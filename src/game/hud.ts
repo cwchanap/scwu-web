@@ -493,7 +493,11 @@ export function createHud(
     .setDepth(screenDepth(0x19))
     .setVisible(false);
 
-  return (match: Match) => {
+  // The counter's caller passes the scene's gated live-battle count so
+  // the canvas tag and GameStatus.enemiesRemaining always agree — a
+  // screen or a newer load hides both at once. Required, never defaulted:
+  // a transition passes undefined to hide, which a default would swallow.
+  return (match: Match, remaining: number | undefined) => {
     // In a story the 2P side shows the enemy, and nothing while there is
     // none (0x40ddf5, 0x40de53, 0x40a50e).
     [match.fighters[0], match.rival].forEach((f, index) => {
@@ -568,7 +572,6 @@ export function createHud(
       Math.floor(match.ticks / 10) % 8
     ];
     cheatTag.setVisible(match.cheated);
-    const remaining = match.enemiesRemaining;
     enemiesTag
       .setVisible(remaining !== undefined)
       .setText(remaining === undefined ? '' : `ENEMIES LEFT: ${remaining}`);

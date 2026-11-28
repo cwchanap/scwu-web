@@ -126,7 +126,7 @@ it('draws the Damage cut labels over the face strips and names', () => {
   const update = createHud(hud.as, (key) => key);
   const match = new Match('cpu', true);
   match.useCheats({ ...DEFAULT_CHEATS, enabled: true });
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.cuts().map((cut) => cut.depth)).toEqual([
     screenDepth(0x1a),
     screenDepth(0x1a),
@@ -137,13 +137,13 @@ it('shows the CHEAT tag only for a battle whose effective cheats are on', () => 
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
   const native = new Match('cpu', true);
-  update(native);
+  update(native, native.enemiesRemaining);
   expect(hud.tag().visible).toBe(false);
   const cheated = new Match('cpu', true);
   cheated.useCheats({ ...DEFAULT_CHEATS, enabled: true });
-  update(cheated);
+  update(cheated, cheated.enemiesRemaining);
   expect(hud.tag().visible).toBe(true);
-  update(native);
+  update(native, native.enemiesRemaining);
   expect(hud.tag().visible).toBe(false);
 });
 
@@ -151,14 +151,15 @@ it('shows the CHEAT tag from a mid-match summon alone (HPA-972)', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
   const match = new Match('cpu', true);
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.tag().visible).toBe(false);
   // A summon into a battle whose snapshot is still disabled marks it.
   match.summon('zoma', -1, DEFAULT_CHEATS);
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.tag().visible).toBe(true);
   // The next battle's native match clears it again.
-  update(new Match('cpu', true));
+  const cpu = new Match('cpu', true);
+  update(cpu, cpu.enemiesRemaining);
   expect(hud.tag().visible).toBe(false);
 });
 
@@ -169,7 +170,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
   const native = new Match('cpu', true);
-  update(native);
+  update(native, native.enemiesRemaining);
   expect(hud.counter().visible).toBe(false);
   const chaos = Match.story(
     'ryuko',
@@ -179,7 +180,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
     undefined,
     true,
   );
-  update(chaos);
+  update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 34');
   expect(hud.counter().depth).toBe(screenDepth(0x19));
@@ -198,18 +199,18 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
     chaos as unknown as { knockOut(f: unknown, wasOut: boolean): void }
   ).knockOut(first, false);
   chaos.step();
-  update(chaos);
+  update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 33');
   // Every queue spent and every seated hostile down: zero shows.
   for (const lane of (chaos as unknown as { lanes: { queue: unknown[] }[] })
     .lanes)
     lane.queue.length = 0;
   for (const f of chaos.fighters.slice(1)) f.downed = true;
-  update(chaos);
+  update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 0');
   // Off the route it goes away again.
-  update(native);
+  update(native, native.enemiesRemaining);
   expect(hud.counter().visible).toBe(false);
 });
 
@@ -223,7 +224,7 @@ it('crops the HUD life bar by the battle’s effective maximum', () => {
     playerHpMultiplier: 2,
     enemyHpMultiplier: 2,
   });
-  update(cheated);
+  update(cheated, cheated.enemiesRemaining);
   // Both bars full at their scaled maxima: 1020/1020 each.
   expect(hud.lifeBars().map((bar) => bar.crop)).toEqual([
     { x: 0, width: 254 },
@@ -231,7 +232,7 @@ it('crops the HUD life bar by the battle’s effective maximum', () => {
   ]);
   // Half life shows half the bar against the doubled maximum, not none.
   cheated.fighters[0].hp = 510;
-  update(cheated);
+  update(cheated, cheated.enemiesRemaining);
   expect(hud.lifeBars()[0].crop).toEqual({ x: 127, width: 127 });
 });
 
@@ -239,7 +240,7 @@ it('keeps the native UNDER PW glow with cheats off', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
   const match = new Match('cpu', true);
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.underPower().map((bar) => bar.visible)).toEqual([true, true]);
   expect(hud.marks().map((mark) => mark.visible)).toEqual([false, false]);
   expect(hud.glows().map((glow) => glow.visible)).toEqual([false, false]);
@@ -255,7 +256,7 @@ it('freezes the absent rival’s glow across a blink boundary', () => {
   const first = scenarioOf('ryuko')[0] as Battle;
   const match = Match.story('ryuko', first, 0);
   expect(match.rival).toBeNull();
-  update(match);
+  update(match, match.enemiesRemaining);
   // The layout keeps the strip drawn with no enemy (0x40de7f), but its
   // blink only runs where a fighter does — the absent texture stays put.
   const [one, two] = hud.underPower();
@@ -263,11 +264,11 @@ it('freezes the absent rival’s glow across a blink boundary', () => {
   expect(one.texture).toBe('ui-135');
   expect(two.texture).toBe('');
   match.ticks = 15;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(one.texture).toBe('ui-135·');
   expect(two.texture).toBe('');
   match.ticks = 30;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(one.texture).toBe('ui-135');
   expect(two.texture).toBe('');
 });
@@ -277,7 +278,7 @@ it('hides the fixed glow under cheats and marks the real line (10%–60%)', () =
   const update = createHud(hud.as, (key) => key);
   const match = new Match('cpu', true);
   match.useCheats({ ...DEFAULT_CHEATS, enabled: true, lowHpLine: 60 });
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.underPower().map((bar) => bar.visible)).toEqual([false, false]);
   // 1P's bar keeps its right columns: the 60% mark (306 of 510) sits at
   // 22 + 254·(1 − 306/510) in source pixels, at the 1.5× HUD scale.
@@ -291,28 +292,29 @@ it('hides the fixed glow under cheats and marks the real line (10%–60%)', () =
   expect(hud.cuts()[0].text).toBe('Damage cut: 40%');
   // At the line the 1P side lights up; the rival at full HP stays dark.
   one.hp = 306;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.glows().map((glow) => glow.visible)).toEqual([true, false]);
   // One point above the line it goes out again.
   one.hp = 307;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.glows()[0].visible).toBe(false);
   // The 10% line reads 51 of 510: the marker sits just inside the bar.
   const low = new Match('cpu', true);
   low.useCheats({ ...DEFAULT_CHEATS, enabled: true, lowHpLine: 10 });
   low.fighters[0].hp = 51;
-  update(low);
+  update(low, low.enemiesRemaining);
   expect(hud.glows()[0].visible).toBe(true);
   low.fighters[0].hp = 52;
-  update(low);
+  update(low, low.enemiesRemaining);
   expect(hud.glows()[0].visible).toBe(false);
   // A dead fighter's strip draws no line, and a native battle restores
   // the fixed glow.
   one.hp = 0;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.marks()[0].visible).toBe(false);
   expect(hud.cuts()[0].visible).toBe(false);
-  update(new Match('cpu', true));
+  const cpu = new Match('cpu', true);
+  update(cpu, cpu.enemiesRemaining);
   expect(hud.underPower()[0].visible).toBe(true);
   expect(hud.marks()[0].visible).toBe(false);
 });
@@ -326,13 +328,13 @@ it('keeps the low-HP line visible on a living fighter whose bar crops to 0 wide'
   // nothing natively, but the fighter is alive: the line, highlight and
   // cut stay.
   match.fighters[0].hp = 2;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.marks()[0].visible).toBe(true);
   expect(hud.glows()[0].visible).toBe(true);
   expect(hud.cuts()[0].visible).toBe(true);
   // A dead fighter keeps every part hidden.
   match.fighters[0].hp = 0;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.marks()[0].visible).toBe(false);
   expect(hud.glows()[0].visible).toBe(false);
   expect(hud.cuts()[0].visible).toBe(false);
@@ -349,7 +351,7 @@ it('keeps the low-HP highlight independent of a 0× Damage cut', () => {
     lowHpLine: 60,
   });
   match.fighters[0].hp = 100;
-  update(match);
+  update(match, match.enemiesRemaining);
   expect(hud.glows()[0].visible).toBe(true);
   expect(hud.cuts()[0].visible).toBe(true);
   expect(hud.cuts()[0].text).toBe('Damage cut: 0%');
@@ -360,7 +362,7 @@ it('shows each side its own Damage cut', () => {
   const update = createHud(hud.as, (key) => key);
   const match = new Match('practice', false, 0, ['ryuko', 'alpha']);
   match.useCheats({ ...DEFAULT_CHEATS, enabled: true, lowHpLine: 100 });
-  update(match);
+  update(match, match.enemiesRemaining);
   // Ryuko keeps 60% of a loss, ALPHA her native 45%: at the 100% line
   // both sides light up with their own number.
   expect(hud.cuts()[0].text).toBe('Damage cut: 40%');
@@ -391,7 +393,7 @@ it('draws the stock count from the source 0–6 digits and the authored 7–10 a
   const match = new Match('cpu', true);
   for (let stock = 0; stock <= 10; stock++) {
     match.fighters[0].stock = stock;
-    update(match);
+    update(match, match.enemiesRemaining);
     expect(hud.stocks()[0].texture).toBe(stockTexture(stock));
     expect(hud.stocks()[0].visible).toBe(true);
   }

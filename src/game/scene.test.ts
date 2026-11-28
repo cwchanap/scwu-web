@@ -1450,7 +1450,7 @@ describe('cheats (HPA-767)', () => {
     const rival = match.fighters[1]!;
     view.match = match;
     (view.drawLifeBars as () => void)();
-    updateHud(match);
+    updateHud(match, match.enemiesRemaining);
     // Both renderers read the rival's own cut — ALPHA's native 45% — and
     // at full HP neither highlights. The arena's one bar is the rival's
     // (the 1P seats without the bar bit in a Vs. match).
@@ -1465,7 +1465,7 @@ describe('cheats (HPA-767)', () => {
     rival.hp = match.lifeLineMark(rival);
     drawn.length = 0;
     (view.drawLifeBars as () => void)();
-    updateHud(match);
+    updateHud(match, match.enemiesRemaining);
     expect(hud.glows()[1].visible).toBe(true);
     expect(drawn.some((r) => r.color === 0xff3020)).toBe(true);
     expect(hud.cuts()[1].text).toBe(rivalLabel.text);
@@ -2747,8 +2747,22 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     const first = scene.match;
     // The live battle announces its full derived count.
     expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
-    // The 1P falls: the battle's Continue flag (bit 0) opens the screen.
-    first.fighters[0]!.hp = 0;
+    // Deplete it for real before losing — one lane hostile's actual KO is
+    // 33 — so YES restoring 34 proves the queues reset, not the value.
+    const one = first.fighters[0]!;
+    const foe = first.fighters[1]!;
+    foe.hp = 0;
+    foe.caught = one;
+    (
+      first as unknown as { knockOut(f: unknown, wasOut: boolean): void }
+    ).knockOut(foe, false);
+    first.step();
+    (view.report as () => void)();
+    expect(first.enemiesRemaining).toBe(33);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(33);
+    // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
+    // the screen.
+    one.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
     (view.matchOver as () => void)();
     await vi.waitFor(() => expect(completes).toHaveLength(1));
@@ -2766,9 +2780,40 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second.battle).toBe(first.battle);
     expect(second.fighters).toHaveLength(6);
     expect(story.route).toBe('br-chaos');
-    // The retry's queues and count are full again on the same lineup.
+    // The retry's queues, count and 1P life are all full again on the
+    // same lineup.
     expect(second.enemiesRemaining).toBe(34);
+    expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
     expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
+  });
+
+  it('a lost CHAOS battle’s Continue NO exits to the title with the count gone', async () => {
+    const { scene, view, artIn, completes, finishLoad, statuses } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = () => true;
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    stepSelect(view);
+    await passRouteDemo(view, completes, finishLoad, 23);
+    const first = scene.match;
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
+    first.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    (view.matchOver as () => void)();
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    expect(view.select).toBeInstanceOf(Continue);
+    // NO through the screen's own controls: a direction moves the cursor
+    // to it, a button confirms, and the title takes over — the lost
+    // match stays behind it, its count announced nowhere.
+    stepSelect(view); // the arm tick
+    (view.stepSelect as (input: object) => void)({ right: true });
+    stepSelect(view); // released: the screen's latch clears for the press
+    (view.stepSelect as (input: object) => void)({ kick: true });
+    expect(view.select).toBeInstanceOf(Title);
+    expect(scene.match).toBe(first);
+    expect(statuses.at(-1)?.enemiesRemaining).toBeUndefined();
   });
 
   it('a fresh CHAOS selection builds a new Story with the route’s own seed', async () => {
@@ -3839,5 +3884,81 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       false,
     );
     expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  // HPA-770 task 3 review: the canvas ENEMIES LEFT tag and the status
+  // announcement read the same gated count — a transition hides both at
+  // once, not just the sr-only one. Installs a real createHud on the
+  // stub scene and collects the texts it makes; the enemies tag is the
+  // fourth, after CHEAT and the two Damage cut labels.
+  const withHud = (b: ReturnType<typeof chaosBoot>) => {
+    const texts: { text: string; visible: boolean }[] = [];
+    const add = b.view.add as {
+      text: () => { text: string; visible: boolean };
+    };
+    const makeText = add.text;
+    add.text = () => {
+      const o = makeText();
+      texts.push(o);
+      return o;
+    };
+    (b.view as { updateHud?: unknown }).updateHud = createHud(
+      b.scene as unknown as Phaser.Scene,
+      (key: string) => key,
+    );
+    return { counter: () => texts[3]! };
+  };
+
+  it('hides the canvas counter with the status while the lost battle’s continue loads', async () => {
+    const b = chaosBoot();
+    const { counter } = withHud(b);
+    const match = b.begin();
+    b.upd();
+    expect(counter().visible).toBe(true);
+    expect(counter().text).toBe('ENEMIES LEFT: 34');
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(34);
+    // The 1P falls: matchOver's Continue load is itself the transition —
+    // both outputs are gone before the screen even exists.
+    match.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !match.resultReady; i++) match.step();
+    // Completions the battle's own loads registered stay pending — the
+    // screen's is the next one.
+    const pending = b.completes.length;
+    (b.view.matchOver as () => void)();
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    await vi.waitFor(() => expect(b.completes.length).toBeGreaterThan(pending));
+    b.finishLoad();
+    expect(b.view.select).toBeInstanceOf(Continue);
+    b.upd();
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  it('hides the canvas counter with the status when a screen opens over the battle', () => {
+    const b = chaosBoot();
+    const { counter } = withHud(b);
+    b.begin();
+    b.upd();
+    expect(counter().visible).toBe(true);
+    expect(counter().text).toBe('ENEMIES LEFT: 34');
+    (b.view.openTitle as () => void)();
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  it('hides the canvas counter with the status while a newer match loads', () => {
+    const b = chaosBoot();
+    const { counter } = withHud(b);
+    b.begin();
+    b.upd();
+    expect(counter().visible).toBe(true);
+    // The request alone ends the old match's count — its frozen frame may
+    // stay through the load, but neither output does.
+    b.startVs(['ryuko', 'zaku']);
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    b.upd();
+    expect(counter().visible).toBe(false);
   });
 });

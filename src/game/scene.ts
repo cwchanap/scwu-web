@@ -635,6 +635,8 @@ export class TrainingScene extends Phaser.Scene {
     this.cheatedBeforeRoute = undefined;
     this.cancelSummon();
     this.loading = false;
+    // The canvas tag hides with the status as the screen covers the match.
+    this.updateHud?.(this.match, this.liveEnemiesRemaining);
     this.report();
   }
   // A step of the title or the select screen with this tick's controls. VS
@@ -819,6 +821,10 @@ export class TrainingScene extends Phaser.Scene {
     // lands and again after its art, as `wanted` guards a match start.
     const request = (this.demoRequest = {});
     this.loading = true;
+    // A screen's load already covers the old frame: hide the count now,
+    // not when the screen lands.
+    this.updateHud?.(this.match, this.liveEnemiesRemaining);
+    this.report();
     void STORY_DEMOS[`./generated/demos/${index}.json`]().then((demo) => {
       if (this.demoRequest !== request) return;
       const prefix = `demo${index}`;
@@ -860,6 +866,9 @@ export class TrainingScene extends Phaser.Scene {
     // a finished one must go with it so a dialog closing can't replay its
     // pick.
     this.demoRequest = undefined;
+    // The outgoing match's count goes with the request, before the new
+    // one begins.
+    this.updateHud?.(this.match, this.liveEnemiesRemaining);
     const players = new Set([
       ...match.fighters.map((f) => f.who),
       ...(match.teams?.flat() ?? []),
@@ -2119,7 +2128,7 @@ export class TrainingScene extends Phaser.Scene {
       );
       this.drawLifeBars();
       this.frame++;
-      this.updateHud?.(this.match);
+      this.updateHud?.(this.match, this.liveEnemiesRemaining);
       this.report();
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
@@ -2139,6 +2148,20 @@ export class TrainingScene extends Phaser.Scene {
       this.select instanceof ModeSelect ||
       (this.select instanceof CharacterSelect && this.select.story)
     );
+  }
+
+  // The one count the canvas tag and GameStatus.enemiesRemaining share
+  // (HPA-770): the live battle's own, undefined the moment it is not the
+  // live one — a screen sits over it, a screen's load runs, or a newer
+  // match is on the wire. Every transition below re-reads it, so both
+  // outputs hide together; report()'s value and the updateHud call's are
+  // the same expression.
+  private get liveEnemiesRemaining() {
+    return !this.select &&
+      !this.demoRequest &&
+      (!this.wanted || this.wanted === this.match)
+      ? this.match.enemiesRemaining
+      : undefined;
   }
 
   private report() {
@@ -2176,12 +2199,7 @@ export class TrainingScene extends Phaser.Scene {
       cheated: this.runCheated,
       // Only the live battle's own count — a screen over the old match or
       // a newer match mid-load announces nothing (HPA-770).
-      enemiesRemaining:
-        !this.select &&
-        !this.demoRequest &&
-        (!this.wanted || this.wanted === this.match)
-          ? this.match.enemiesRemaining
-          : undefined,
+      enemiesRemaining: this.liveEnemiesRemaining,
     };
     const serialized = JSON.stringify(status);
     if (serialized !== this.lastStatus) {
