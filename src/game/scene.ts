@@ -241,8 +241,9 @@ export class TrainingScene extends Phaser.Scene {
   // colour state, not seating. Reset whenever the idle programs are.
   private seated: Fighter[] = [...this.match.fighters];
   // The seated-residency gate's in-flight load batch, so one completion
-  // check arms per batch rather than a listener every tick.
-  private seatLoad?: object;
+  // check arms per batch rather than a listener every tick. Its whos are
+  // every fighter the batch was asked for, adopted as each lands.
+  private seatLoad?: { whos: Set<Who> };
   private ready = false;
   private error = '';
   private lastStatus = '';
@@ -1205,27 +1206,31 @@ export class TrainingScene extends Phaser.Scene {
     }
     if (!heads.length) return;
     for (const who of heads) this.loadPlayer(who);
-    this.armBatch();
+    this.armBatch(heads);
     this.load.start();
   }
 
   // Authored (HPA-770): one completion check per loader batch, shared by
   // the lookahead prefetch and the seated gate whenever their packs join
-  // the same batch. At completion it adopts what actually landed of the
-  // then-current seated fighters and lane heads — a refill mid-load moves
-  // both on, and what landed but is no longer needed re-adopts whenever
-  // it is.
-  private armBatch() {
-    if (this.seatLoad) return;
-    const batch = (this.seatLoad = {});
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.seatLoad === batch) this.seatLoad = undefined;
-      for (const who of [
-        ...this.match.fighters.map((f) => f.who),
-        ...this.match.lookahead,
-      ])
-        if (this.residentPack(who)) this.players.add(who);
-    });
+  // the same batch. The batch remembers every fighter it was asked for,
+  // and at completion adopts those actually resident — never a failed
+  // pack, which decodes nothing. Adoption keyed on the batch's own
+  // requests rather than the completion-time match: a match can start
+  // synchronously while the heads are still in flight, and a late head
+  // no live seat names must still enter the players set — the sweeps
+  // visit players alone, so an untracked landing could never be evicted.
+  private armBatch(whos: Who[]) {
+    let batch = this.seatLoad;
+    if (!batch) {
+      batch = this.seatLoad = { whos: new Set<Who>() };
+      const armed = batch;
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+        if (this.seatLoad === armed) this.seatLoad = undefined;
+        for (const who of armed.whos)
+          if (this.residentPack(who)) this.players.add(who);
+      });
+    }
+    for (const who of whos) batch.whos.add(who);
   }
 
   // Authored (HPA-770): the seated-only residency gate. Every fighter
@@ -1237,21 +1242,22 @@ export class TrainingScene extends Phaser.Scene {
   // and resets the fixed clock, so the load-time ticks never catch up and
   // the match and its music resume untouched once the pack lands.
   private seatedResident() {
-    let missing = false;
+    const missing: Who[] = [];
     for (const f of this.match.fighters) {
       if (this.players.has(f.who)) continue;
       if (this.residentPack(f.who)) {
         this.players.add(f.who);
         continue;
       }
-      missing = true;
+      missing.push(f.who);
       this.loadPlayer(f.who);
     }
-    if (!missing) return true;
-    if (!this.seatLoad) {
-      this.armBatch();
-      this.load.start();
-    }
+    if (!missing.length) return true;
+    const fresh = !this.seatLoad;
+    // The requests merge into the batch even when it is already flying:
+    // its one completion check adopts them as they land.
+    this.armBatch(missing);
+    if (fresh) this.load.start();
     return false;
   }
 
