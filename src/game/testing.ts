@@ -44,8 +44,10 @@ export const signArt = () => artFiles(checkout, 'art/signs');
 
 // export_assets.py's exporter() fingerprint, which scripts/fingerprint.sh (the
 // name of a commit's bundle in R2) must reproduce: the script bytes, then
-// authored_art() (the committed art it reads) in the same order.
-export const exporterSha = () => {
+// authored_art() (the committed art it reads) in the same order. Paths stay
+// filesystem paths — a `sign#1.png` fragment or a space is no URL syntax —
+// and root relocates the whole tree for the fingerprint's fixture copies.
+export const exporterSha = (root = checkout) => {
   const hash = createHash('sha256');
   for (const name of [
     'scripts/export_assets.py',
@@ -54,10 +56,10 @@ export const exporterSha = () => {
     'art/hud/en-900.png',
     'art/hud/en-1000.png',
     'art/dora/name.png',
-    ...shuwaArt(),
-    ...signArt(),
+    ...artFiles(root, 'art/shuwa/game'),
+    ...artFiles(root, 'art/signs'),
   ])
-    hash.update(readFileSync(new URL(`../../${name}`, import.meta.url)));
+    hash.update(readFileSync(join(root, name)));
   return hash.digest('hex');
 };
 
