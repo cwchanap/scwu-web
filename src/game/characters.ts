@@ -186,6 +186,8 @@ export type Lamp = {
   charges: number;
   colors: [number, number][];
   images: number[];
+  // The sound of his beep as the lamp turns red (HPA-1307).
+  beep?: number;
 };
 // An op 0x1f test of a global.
 export type GlobalTest = {

@@ -96,18 +96,18 @@ What `scripts/export_assets.py` reads to build SHUWA, a fighter with no original
 here is his own and committed; the donor's data is read from the game's files at export time. Nothing under `art/` may be
 cut from the game.
 
-| File               | What it is                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------------- |
-| `drawings/<n>.png` | His drawings: 8-bit palette PNGs on one shared palette (colour 0 is clear), cropped to the figure  |
-| `anchors.json`     | `{drawing: {anchor: [x, y], size: [w, h]}}`: the pixel of the drawing the game puts on the fighter |
-| `fx/<id>.png`      | His effects, one per donor image they replace, the donor image's exact size (palette PNGs)         |
-| `ui/portrait.png`  | His select portrait (donor image 419) and guide hero                                               |
-| `ui/name.png`      | His name lettering (donor image 464): select screen, HUD, Menu and guide                           |
-| `ui/tile.png`      | His 24 x 60 face, painted over cell 42 of the select sheets                                        |
-| `ui/hud-face.png`  | The HUD face (donor images 2000 to 2002 show it)                                                   |
-| `ui/palettes.json` | His eight colour schemes                                                                           |
-| `sound/<clip>`     | His 24 sounds (HPA-1307; `art/shuwa/sound/README.md`), once `spec.json` `sounds` maps them         |
-| `spec.json`        | Stats, command table, which drawing stands in for each donor image (below)                         |
+| File               | What it is                                                                                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `drawings/<n>.png` | His drawings: 8-bit palette PNGs on one shared palette (colour 0 is clear), cropped to the figure               |
+| `anchors.json`     | `{drawing: {anchor: [x, y], size: [w, h]}}`: the pixel of the drawing the game puts on the fighter              |
+| `fx/<id>.png`      | His effects, one per donor image they replace, the donor image's exact size (palette PNGs)                      |
+| `ui/portrait.png`  | His select portrait (donor image 419) and guide hero                                                            |
+| `ui/name.png`      | His name lettering (donor image 464): select screen, HUD, Menu and guide                                        |
+| `ui/tile.png`      | His 24 x 60 face, painted over cell 42 of the select sheets                                                     |
+| `ui/hud-face.png`  | The HUD face (donor images 2000 to 2002 show it)                                                                |
+| `ui/palettes.json` | His eight colour schemes                                                                                        |
+| `sound/<clip>`     | His 24 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
+| `spec.json`        | Stats, command table, which drawing stands in for each donor image (below)                                      |
 
 `tools/game_art.py` and `tools/game_fx.py` make the PNGs and `anchors.json` from the raw drawings; `spec.json` is written by hand.
 
@@ -150,7 +150,11 @@ cut from the game.
   (`select/13.png`, `select/30.png`). `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
 - `sounds`: `{donor sound index: clip}`, a clip under `sound/` that the export publishes as `sounds/shuwa-<index>.wav` in
-  place of the donor's sound. Empty: HPA-1307 added the clips (`art/shuwa/sound/README.md`), nothing maps them yet.
+  place of the donor's sound, wherever it is cued (HPA-1307). The exporter refuses an index he has no sound for.
+- `cues`: `[{clip, at: {target: tick}, replace?: index}]`, for a donor sound that more than one move shares. `target` is a script key
+  (`"226"`, `"319+5"`) and `tick` the tick of its sound event, or `clip:<name>` and a frame of that clip. With `replace` the event of
+  that sound at that tick plays the clip instead (the exporter refuses a tick with no such event); without it the clip is added there.
+  Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
   only in EX mode; SPECIUM gives it RING's 31.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for the commands `new` fills are
@@ -162,6 +166,7 @@ cut from the game.
   at his low-life line (`lifeLineMark`), passes the test and skips the adds, so shots are free. `colors` (`{from: to}`, hex RGB) are
   the lamp's blues and the reds they blink to; the export lists his own drawings (not the donor's effects) as `lamp.images`, the
   images the scene recolours.
+  `beep` is a clip under `sound/`: the engine plays it each time the low-life blink turns red (every 50 ticks while `lampLow`).
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his

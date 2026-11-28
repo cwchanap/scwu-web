@@ -5992,6 +5992,14 @@ export class Match {
     }
     if (!this.winner && !this.picking) {
       this.ticks++;
+      // Authored (HPA-1307): SHUWA's lamp beeps as it turns red, so once per
+      // blink (`lampRed` is on for the first 25 ticks of every 50).
+      if (this.ticks % 50 === 0)
+        this.fighters.forEach((f, owner) => {
+          const beep = lampOf(f.who)?.beep;
+          if (beep !== undefined && f.present && this.lampLow(f))
+            this.sounds.push({ owner, index: beep });
+        });
       // Authored (HPA-972): round 1's first active tick grants 1P its
       // starting EN — one stock under the cap and no stored power — after
       // the intro's phase 0 has returned, which no-intro practice reaches
