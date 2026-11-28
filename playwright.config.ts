@@ -1,26 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
 
-if (!process.env.CI) {
-  const index = process.argv.findIndex(
-    (arg) =>
-      arg === '--workers' ||
-      arg === '-j' ||
-      arg.startsWith('--workers=') ||
-      /^-j=?\d/.test(arg),
-  );
-  if (index >= 0) {
-    const arg = process.argv[index];
-    const workers =
-      arg === '--workers' || arg === '-j'
-        ? process.argv[index + 1]
-        : arg.startsWith('--workers=')
-          ? arg.slice('--workers='.length)
-          : arg.slice(2).replace(/^=/, '');
-    if (workers !== '1')
-      throw new Error('Local E2E runs must use --workers=1 to limit memory.');
-  }
-}
-
 // The server builds its own unconfigured and configured bundles first; the
 // game's data and art must already be exported (`bun run assets`). Art comes
 // from VITE_ASSET_BASE when set, or the bundled assets otherwise.
@@ -28,7 +7,7 @@ export default defineConfig({
   testDir: 'e2e',
   // Booting loads the fighters' data and art, over the network from R2 in CI.
   timeout: 90_000,
-  workers: process.env.CI ? undefined : 1,
+  workers: process.env.GITHUB_ACTIONS === 'true' ? undefined : 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI
