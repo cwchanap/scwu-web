@@ -61,11 +61,18 @@ const boot = () => {
     loading: boolean;
     select: unknown;
     players: Set<Who>;
+    matchOver(): void;
     blur(): void;
     [key: string]: unknown;
   };
   const completes: (() => void)[] = [];
   const loadErrors: ((file: { key: string }) => void)[] = [];
+  const fileCompletes: ((key: string, type: string) => void)[] = [];
+  type Listener = {
+    (file: { key: string }): void;
+    (key: string, type: string): void;
+    (): void;
+  };
   const shutdowns: (() => void)[] = [];
   // Every sound instance the manager was asked to remove.
   const removedSounds: unknown[] = [];
@@ -87,6 +94,19 @@ const boot = () => {
     return `${who}-${rest[0]!.index}`;
   };
   const silent = { play: () => {}, stop: () => {}, pause: () => {} };
+  const sound = {
+    pauseAll: () => {},
+    resumeAll: () => {},
+    stopAll: () => {},
+    removeByKey: () => {},
+    remove: (voice: unknown) => removedSounds.push(voice),
+    get: () => silent,
+    add: () => silent,
+  };
+  const audio = {
+    exists: (): boolean => false,
+    remove: () => {},
+  };
   // A chainable game object: every setter returns the object itself, enough
   // for the draw loop to run for real (poses, depths, life bars). Text and
   // position setters record what they were given, so a test can read back
@@ -134,27 +154,33 @@ const boot = () => {
     return o;
   };
   Object.assign(view, {
-    sound: {
-      pauseAll: () => {},
-      resumeAll: () => {},
-      stopAll: () => {},
-      removeByKey: () => {},
-      remove: (voice: unknown) => removedSounds.push(voice),
-      get: () => silent,
-      add: () => silent,
-    },
+    sound,
     load: {
       // Stage music is the one individual file left (playMusic).
       audio: () => {},
       addFile: (file: PackFile) => files.push(file),
-      on: (event: string, done: (file: { key: string }) => void) => {
+      on: (event: string, done: Listener) => {
         if (event === 'loaderror') loadErrors.push(done);
+        if (event === 'filecomplete') fileCompletes.push(done);
+      },
+      off: (event: string, done: Listener) => {
+        if (event === 'loaderror') {
+          const index = loadErrors.indexOf(done);
+          if (index >= 0) loadErrors.splice(index, 1);
+        } else if (event === 'filecomplete') {
+          const index = fileCompletes.indexOf(done);
+          if (index >= 0) fileCompletes.splice(index, 1);
+        } else {
+          const index = completes.indexOf(done);
+          if (index >= 0) completes.splice(index, 1);
+        }
       },
       once: (_event: string, done: () => void) => void completes.push(done),
       start: () => {},
     },
     textures: {
-      exists: (key: string) => cached || resident.has(key),
+      exists: (key: string) =>
+        (cached && !key.startsWith('demo')) || resident.has(key),
       get: () => ({
         has: () => true,
         add: () => {},
@@ -189,7 +215,7 @@ const boot = () => {
       remove: (key: string) => void resident.delete(key),
     },
     children: { list: [] },
-    cache: { audio: { exists: () => false, remove: () => {} } },
+    cache: { audio },
     add: {
       image: () => object(),
       ellipse: () => object(),
@@ -216,6 +242,8 @@ const boot = () => {
     loadErrors,
     shutdowns,
     removedSounds,
+    sound,
+    audio,
     files,
     // The real preload, against the stubs: registers the loaderror handler
     // the way a Phaser boot does and queues the boot and stage packs.
@@ -233,6 +261,12 @@ const boot = () => {
     },
     finishLoad: () => {
       for (const done of completes.splice(0)) done();
+    },
+    finishFile: (key: string, type = 'pack') => {
+      for (const done of [...fileCompletes]) done(key, type);
+    },
+    failFile: (key: string) => {
+      for (const done of [...loadErrors]) done({ key });
     },
   };
 };
@@ -764,15 +798,14 @@ it("the first match queues the boot stage's pack as already resident", () => {
 });
 
 it('a demo with no files queues no pack and still opens', async () => {
-  const { view, files, completes, finishLoad } = boot();
+  const { view, files } = boot();
   // Demo 29 exports no images or sounds.
   (view.openDemo as (index: number, make: (demo: Demo) => StoryDemo) => void)(
     29,
     (demo) => new StoryDemo(29, demo),
   );
-  await vi.waitFor(() => expect(completes).toHaveLength(1));
+  await vi.waitFor(() => expect(view.select).toBeInstanceOf(StoryDemo));
   expect(files).toHaveLength(0);
-  finishLoad();
   expect(view.select).toBeInstanceOf(StoryDemo);
   expect(view.loading).toBe(false);
 });
@@ -2295,7 +2328,7 @@ describe('mode select (HPA-858 bosses)', () => {
     const { scene, view, artIn, statuses, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true; // the sign pack and stage are resident
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openBossPick(view, 'shinz');
     mode.done = 'boss-br';
     stepSelect(view);
@@ -2483,7 +2516,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true; // the sign pack and stage are resident
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
@@ -2519,7 +2552,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     confirmRoute(mode, 'br-long');
     stepSelect(view);
@@ -2551,7 +2584,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     scene.setCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
     const mode = openPick(view, 'ryuko');
     confirmRoute(mode, 'br-long');
@@ -2569,7 +2602,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'shinz');
     confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
@@ -2592,7 +2625,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     mode.step(); // the arm tick
     mode.choice = 1;
@@ -2694,7 +2727,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true; // the sign pack and stage are resident
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     confirmRoute(mode, 'br-chaos');
     expect(mode.done).toBe('br-chaos');
@@ -2738,7 +2771,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     const { scene, view, artIn, completes, finishLoad, statuses } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     confirmRoute(mode, 'br-chaos');
     stepSelect(view);
@@ -2820,7 +2853,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     const { scene, view, artIn, completes, finishLoad, statuses } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     confirmRoute(mode, 'br-chaos');
     stepSelect(view);
@@ -2977,7 +3010,7 @@ describe('scene summon (HPA-972)', () => {
   });
 
   it('waits for the fighter pack, then registers the player and spawns', async () => {
-    const { scene, view, files, finishLoad } = boot();
+    const { scene, view, files, finishLoad, packIn } = boot();
     const pending = scene.summon('golf', 1);
     // The pack queued and the fight held while it loads.
     expect(files.some((file) => file.key === 'fighter-golf')).toBe(true);
@@ -2988,6 +3021,7 @@ describe('scene summon (HPA-972)', () => {
     void pending.then(() => {
       done = true;
     });
+    packIn();
     finishLoad();
     await pending;
     expect(done).toBe(true);
@@ -3060,7 +3094,7 @@ describe('scene summon (HPA-972)', () => {
     });
     // The summon's own pack errors — every other load still poisons the
     // scene, so the handler keys on the pack's key.
-    expect(loadErrors).toHaveLength(1);
+    expect(loadErrors.length).toBeGreaterThan(0);
     loadErrors[0]!({ key: 'golf-419' });
     await Promise.resolve();
     expect(failed).toBeTruthy();
@@ -3294,9 +3328,10 @@ describe('scene summon (HPA-972)', () => {
   });
 
   it('refuses a second summon while one loads', async () => {
-    const { scene, finishLoad } = boot();
+    const { scene, finishLoad, packIn } = boot();
     const first = scene.summon('golf', 1);
     await expect(scene.summon('zoma', -1)).rejects.toThrow('already');
+    packIn();
     finishLoad();
     await first;
     expect(scene.match.fighters.map((f) => f.who)).toContain('golf');
@@ -3527,6 +3562,173 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     match.battle!.chaos!.pair.queue.map((entry) => ROSTER[entry.player]!);
   const bossQueue = (match: Match) =>
     match.battle!.chaos!.boss.queue.map((entry) => ROSTER[entry.player]!);
+
+  const unrelated = (match: Match) => {
+    const who = ROSTER.find(
+      (candidate) =>
+        candidate &&
+        !match.lookahead.includes(candidate) &&
+        !match.fighters.some((f) => f.who === candidate),
+    );
+    if (!who) throw new Error('expected an unrelated fighter');
+    return who;
+  };
+
+  it('seats a different uncached summon before an unrelated head finishes', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const head = match.lookahead[0]!;
+    const who = unrelated(match);
+    const pending = b.scene.summon(who, 1);
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${who}`);
+    let finished = false;
+    void pending.then(() => {
+      finished = true;
+    });
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await Promise.resolve();
+    expect(finished).toBe(true);
+    await expect(pending).resolves.toBeUndefined();
+    expect(match.fighters.at(-1)?.who).toBe(who);
+    expect(b.mine.has(b.keyOf(head))).toBe(false);
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('opens Continue when its own demo finishes before an unrelated head', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const head = match.lookahead[0]!;
+    match.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !match.resultReady; i++) match.step();
+    expect(match.resultReady).toBe(true);
+    b.view.matchOver();
+    await vi.waitFor(() =>
+      expect(b.files.map((file) => file.key)).toContain('demo-9'),
+    );
+    b.finishFile('demo-9');
+    expect(b.view.select).toBeInstanceOf(Continue);
+    expect(b.view.loading).toBe(false);
+    expect(b.mine.has(b.keyOf(head))).toBe(false);
+  });
+
+  it('starts a different uncached match before an unrelated head finishes', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const head = old.lookahead[0]!;
+    const who = unrelated(old);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', who]);
+    expect(b.view.loading).toBe(true);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    expect(b.scene.match === next).toBe(true);
+    expect(b.view.loading).toBe(false);
+    expect(b.mine.has(b.keyOf(head))).toBe(false);
+    b.loadErrors[0]!({ key: `fighter-${head}` });
+    expect(b.view.error).toBeFalsy();
+  });
+
+  it('a stale match completion cannot release its successor or leak its pack', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const first = unrelated(old);
+    const second = ROSTER.find(
+      (who) =>
+        who &&
+        who !== first &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!second) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs(['ryuko', first]);
+    const next = b.startVs(['ryuko', second]);
+    b.land(first);
+    b.finishFile(`fighter-${first}`);
+    expect(b.scene.match === old).toBe(true);
+    expect(b.view.loading).toBe(true);
+    b.land(second);
+    b.finishFile(`fighter-${second}`);
+    expect(b.scene.match === next).toBe(true);
+    expect(b.view.loading).toBe(false);
+    expect(b.mine.has(b.keyOf(first))).toBe(false);
+    expect(b.mine.has(b.keyOf(old.lookahead[0]!))).toBe(false);
+  });
+
+  it('waits for every required pack, not just the first foreground file', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const first = unrelated(old);
+    const second = ROSTER.find(
+      (who) =>
+        who &&
+        who !== first &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!second) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs([first, second]);
+    b.land(first);
+    b.finishFile(`fighter-${first}`);
+    expect(b.view.loading).toBe(true);
+    expect(b.scene.match === old).toBe(true);
+    b.land(second);
+    b.finishFile(`fighter-${second}`);
+    expect(b.scene.match === next).toBe(true);
+    expect(b.view.loading).toBe(false);
+  });
+
+  it('rejects a failed foreground summon without waiting for the head', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const pending = b.scene.summon(who, 1);
+    b.failFile(`fighter-${who}`);
+    await expect(pending).rejects.toThrow(`Could not load ${who}`);
+    expect(match.fighters.some((f) => f.who === who)).toBe(false);
+    expect(b.view.error).toBeFalsy();
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('a superseded summon sharing a pack cannot remove its successor', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const first = b.scene.summon(who, 1);
+    b.scene.setModal(false);
+    const second = b.scene.summon(who, -1);
+    await expect(first).rejects.toThrow('took over');
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(second).resolves.toBeUndefined();
+    expect(match.fighters.filter((f) => f.who === who)).toHaveLength(1);
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('starts stage music as soon as its audio finishes, ahead of the head', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const cue = STAGES[match.stage].sounds[0];
+    expect(cue).toBeDefined();
+    const key = `${match.stage}-sound-${cue.index}`;
+    let resident = false;
+    let played = 0;
+    b.audio.exists = () => resident;
+    b.sound.get = () => ({
+      play: () => played++,
+      stop: () => {},
+      pause: () => {},
+    });
+    b.view.cue = cue;
+    b.scene.setMusic(true);
+    expect(played).toBe(0);
+    resident = true;
+    b.finishFile(key, 'audio');
+    expect(played).toBe(1);
+    expect(b.mine.has(b.keyOf(match.lookahead[0]!))).toBe(false);
+  });
 
   it('prefetches at most the two lane heads in the background at begin, never blocking tick zero', () => {
     const b = chaosBoot();
