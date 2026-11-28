@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // SHUWA (HPA-1304, HPA-1305, HPA-1308), the one authored fighter: his pack,
@@ -6,6 +7,29 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // select screen's seat 42 in a non-default scheme for practice in 1P, then
 // through the Menu's own controls as the Vs. CPU 2P. His rules are the Vitest
 // suite's (shuwa.test.ts, exporter.test.ts); here only the browser path.
+
+// His sounds (HPA-1307) heard from the browser with no hook in the game:
+// Phaser starts each sound as a Web Audio buffer source, so an init script
+// records the length of every buffer started, and a clip is heard when one
+// of its length (which decoding keeps) was. seconds() reads that length from
+// the committed WAV; the packed bytes are the Vitest suite's.
+const seconds = (clip: string) => {
+  const wav = readFileSync(
+    new URL(`../../art/shuwa/game/sound/${clip}.wav`, import.meta.url),
+  );
+  for (let at = 12; at + 8 <= wav.length; at += 8 + wav.readUInt32LE(at + 4))
+    if (wav.toString('ascii', at, at + 4) === 'data')
+      return wav.readUInt32LE(at + 4) / wav.readUInt32LE(28);
+  throw new Error(`${clip}.wav has no data chunk`);
+};
+const heard = (page: Page, clip: string) =>
+  page.evaluate(
+    (length) =>
+      (window as unknown as { played: number[] }).played.filter(
+        (played) => Math.abs(played - length) < 0.002,
+      ).length,
+    seconds(clip),
+  );
 
 // Into a practice battle, as smoke.spec.ts boots: buttons skip T2 and pick
 // VS single, then `picks` drives the select screen and the battle starts
@@ -171,6 +195,17 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  await page.addInitScript(() => {
+    const played: number[] = [];
+    (window as unknown as { played: number[] }).played = played;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (
+      ...args: Parameters<typeof start>
+    ) {
+      if (this.buffer) played.push(this.buffer.duration);
+      return start.apply(this, args);
+    };
+  });
   await page.goto('/');
   // Practice: the 1P cursor leaves Ryuko's cell up, wrapping to the
   // bottom row, and two right reach seat 42, where his portrait and name
@@ -216,6 +251,16 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   }).toPass({ timeout: 10_000 });
   await page.screenshot({ path: test.info().outputPath('shuwa-practice.png') });
 
+  // His own sound on a move: E recharges at any time, and RECHARGE hums
+  // its own clip, which the game started.
+  await expect(health).toContainText('Action: idle', { timeout: 20_000 });
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect
+      .poll(() => heard(page, 'recharge-hum'), { timeout: 1_000 })
+      .toBeGreaterThan(0);
+  }).toPass({ timeout: 10_000 });
+
   // The lamp: blue at full life in every frame. Under the low-life line
   // (144 of 480) the practice Low health hold puts him at 143, and it
   // blinks red, the drawing's lamp blues swapped for reds and nothing
@@ -235,6 +280,11 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
     4,
   );
   expect(low.swapped, 'only the lamp changed colour').toBe(true);
+  // It beeped as each red began: two red phases or more went by.
+  expect(
+    await heard(page, 'lamp-beep'),
+    'the lamp beeped',
+  ).toBeGreaterThanOrEqual(2);
   await page.screenshot({ path: test.info().outputPath('shuwa-lamp.png') });
   await menu.click();
   await dialog.getByLabel('Low health').uncheck();

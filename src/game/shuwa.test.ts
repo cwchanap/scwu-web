@@ -5,7 +5,8 @@ import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { exMode, fighterPose, LIFE, Match } from './match';
 import type { Fighter, Input } from './match';
-import { named, objects, playing, pose, RYUKO } from './testing';
+import { bytesOf, parsePack } from './packs';
+import { itWithArt, named, objects, playing, pose, RYUKO } from './testing';
 
 // SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings,
 // his command table and SWING without the missile volley. `who` on side
@@ -630,9 +631,8 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     cues: { clip: string }[];
     lamp: { beep: string };
   };
-  const clips = readdirSync(
-    new URL('../../art/shuwa/game/sound/', import.meta.url),
-  ).map((file) => file.replace('.wav', ''));
+  const SOUNDS = new URL('../../art/shuwa/game/sound/', import.meta.url);
+  const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
   // The clip behind each of his sounds: spec.sounds' own numbers, then the
   // cues' and the lamp's clips from OWN_SOUNDS (20000) on, in the order the
   // exporter meets them.
@@ -665,6 +665,27 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   }
   const at = (t: number, input: Input) => (now: number) =>
     now === t ? input : {};
+
+  itWithArt('packs every clip byte for byte under its number', () => {
+    // The tests below trust `names`; this is the one that the pack a player
+    // downloads holds the committed WAV behind each number (two clips copied
+    // under each other's names would pass them all).
+    const file = new URL(
+      '../../public/assets/packs/fighter-shuwa.bin',
+      import.meta.url,
+    );
+    const pack = parsePack(new Uint8Array(readFileSync(file)).buffer);
+    for (const [index, clip] of names) {
+      const range = pack.sounds[`shuwa-sound-${index}`];
+      expect(range, `sound ${index} (${clip})`).toBeDefined();
+      expect(
+        Buffer.from(bytesOf(pack, range)).equals(
+          readFileSync(new URL(`${clip}.wav`, SOUNDS)),
+        ),
+        `sound ${index} is ${clip}.wav`,
+      ).toBe(true);
+    }
+  });
 
   // Only his own clips, in the order they play: the rest are RYUKO's or a
   // donor's sounds he keeps (`#<n>`).
