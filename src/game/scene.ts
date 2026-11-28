@@ -159,7 +159,7 @@ const keyMap: Record<string, Control> = {
 };
 
 // A summon awaiting its fighter pack (HPA-972): the token a later load's
-// COMPLETE handler compares against, the match it must still be, and the
+// file-completion handler compares against, the match it must still be, and the
 // promise App's dialog awaits.
 interface SummonRequest {
   who: Who;
@@ -742,9 +742,10 @@ export class TrainingScene extends Phaser.Scene {
     this.load.addFile(
       new PackFile(this.load, 'mode-select', () => this.modeSelectLoaded()),
     );
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+    this.afterFiles([{ type: 'pack', key: 'mode-select' }], () => {
       if (this.demoRequest !== request) return;
       this.loading = false;
+      if (this.error) return this.report();
       this.open(new ModeSelect(select), true);
     });
     this.load.start();
@@ -833,6 +834,7 @@ export class TrainingScene extends Phaser.Scene {
         if (sound.seconds >= TRACK_SECONDS)
           this.demoTracks.add(`${prefix}-sound-${sound.index}`);
       // Its images and sounds come as one pack, none for a demo with neither.
+      let missing = false;
       if (demo.images.length || demo.sounds.length) {
         const resident = demo.images.length
           ? () => this.textures.exists(`${prefix}-${demo.images[0].index}`)
@@ -840,14 +842,20 @@ export class TrainingScene extends Phaser.Scene {
               this.cache.audio.exists(
                 `${prefix}-sound-${demo.sounds[0].index}`,
               );
-        this.load.addFile(new PackFile(this.load, `demo-${index}`, resident));
+        missing = !resident();
+        if (missing)
+          this.load.addFile(new PackFile(this.load, `demo-${index}`, resident));
       }
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      const open = () => {
         if (this.demoRequest !== request) return;
         this.loading = false;
+        if (this.error) return this.report();
         this.open(make(demo));
-      });
-      this.load.start();
+      };
+      if (missing) {
+        this.afterFiles([{ type: 'pack', key: `demo-${index}` }], open);
+        this.load.start();
+      } else open();
     });
   }
 
@@ -872,6 +880,8 @@ export class TrainingScene extends Phaser.Scene {
       ...match.fighters.map((f) => f.who),
       ...(match.teams?.flat() ?? []),
     ]);
+    for (const who of players)
+      if (this.residentPack(who)) this.players.add(who);
     const missing = [...players].filter((who) => !this.players.has(who));
     const start = () => {
       // A pack this load waited on can have failed under another owner's
@@ -883,9 +893,9 @@ export class TrainingScene extends Phaser.Scene {
         if (this.residentPack(who)) this.players.add(who);
       if (this.wanted !== match) return;
       const lost = missing.find((who) => !this.players.has(who));
-      if (lost) {
+      if (lost || this.error) {
         this.loading = false;
-        if (!this.error)
+        if (lost && !this.error)
           this.error = `Could not load fighter-${lost}. Run bun run assets, then reload.`;
         this.report();
         return;
@@ -898,13 +908,43 @@ export class TrainingScene extends Phaser.Scene {
     const { stage } = match;
     if (!missing.length && this.stageLoaded(stage)) return start();
     this.loading = true;
+    const stageMissing = !this.stageLoaded(stage);
     this.loadStage(stage);
     for (const who of missing) this.loadPlayer(who);
-    this.load.once(Phaser.Loader.Events.COMPLETE, start);
+    this.afterFiles(
+      [
+        ...(stageMissing ? [{ type: 'pack', key: `stage-${stage}` }] : []),
+        ...missing.map((who) => ({ type: 'pack', key: `fighter-${who}` })),
+      ],
+      start,
+    );
     this.load.start();
     // The request just changed; a pick mid-load reads its mode, not the
     // match it replaces.
     this.report();
+  }
+  // Phaser emits filecomplete after caching each file; COMPLETE waits for
+  // unrelated background loads too. The fallback handles rejected duplicates.
+  private afterFiles(files: { type: string; key: string }[], done: () => void) {
+    const pending = new Set(files.map(({ type, key }) => `${type}:${key}`));
+    if (!pending.size) return done();
+    const finish = () => {
+      this.load.off(Phaser.Loader.Events.FILE_COMPLETE, completed);
+      this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
+      this.load.off(Phaser.Loader.Events.COMPLETE, finish);
+      done();
+    };
+    const completed = (key: string, type: string) => {
+      if (pending.delete(`${type}:${key}`) && !pending.size) finish();
+    };
+    const failed = (file: Phaser.Loader.File) => {
+      for (const { type, key } of files)
+        if (key === file.key) pending.delete(`${type}:${key}`);
+      if (!pending.size) finish();
+    };
+    this.load.on(Phaser.Loader.Events.FILE_COMPLETE, completed);
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
+    this.load.once(Phaser.Loader.Events.COMPLETE, finish);
   }
   // A player's images and sounds its select screens don't show, as one pack;
   // the select screens' own are in the boot pack, which preload loads, and
@@ -1323,11 +1363,11 @@ export class TrainingScene extends Phaser.Scene {
     // per request so a stubbed test scene can fire the same hook the
     // real Phaser boot does.
     this.events.once('shutdown', request.shutdown);
-    if (this.players.has(who)) {
+    if (this.players.has(who) || this.residentPack(who)) {
       this.spawnSummon(request);
       return promise;
     }
-    // The pack is outstanding until it settles (COMPLETE or loaderror),
+    // The pack is outstanding until it settles (filecomplete or loaderror),
     // so a cancel followed by its failure still fails the summon alone.
     // A second summon of the same fighter supersedes a stale entry — its
     // own load dedupes against the in-flight pack or the adopted art.
@@ -1336,8 +1376,8 @@ export class TrainingScene extends Phaser.Scene {
       ?.reject(new Error('Another summon took over the load.'));
     this.summonLoads.set(who, request);
     this.loadPlayer(who);
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      this.summonLoads.delete(who);
+    this.afterFiles([{ type: 'pack', key: `fighter-${who}` }], () => {
+      if (this.summonLoads.get(who) === request) this.summonLoads.delete(who);
       this.spawnSummon(request);
     });
     this.load.start();
@@ -1345,7 +1385,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   // The request token decides: anything else — a cancel, a newer request,
-  // a later load's COMPLETE — leaves the match as it stands.
+  // a later load's completion — leaves the match as it stands.
   private spawnSummon(request: SummonRequest) {
     const live = this.summonRequest === request;
     this.settleSummon(request);
@@ -1360,6 +1400,12 @@ export class TrainingScene extends Phaser.Scene {
       if (this.residentPack(request.who)) this.players.add(request.who);
       request.reject(
         new Error('The match moved on before the fighter loaded.'),
+      );
+      return;
+    }
+    if (!this.residentPack(request.who)) {
+      request.reject(
+        new Error(`Could not load ${request.who}. The match is unchanged.`),
       );
       return;
     }
@@ -1424,7 +1470,7 @@ export class TrainingScene extends Phaser.Scene {
 
   // Cancel an in-flight summon: the request stops being live so nothing
   // spawns into the match its dialog left. The await itself still
-  // settles with the pack — COMPLETE's 'moved on', or a loaderror's own
+  // settles with the pack — completion's 'moved on', or a loaderror's own
   // message — so the report lands when the load's fate is known rather
   // than at the close, and the scene reads the settled outcome it would
   // read on a completed summon.
@@ -1435,7 +1481,7 @@ export class TrainingScene extends Phaser.Scene {
 
   // The armed shutdown sweep runs this: a cancelled request dropped its
   // own hook with the dialog that asked for it, and the loader's
-  // COMPLETE/loaderror listeners die with the scene, so without the
+  // loader listeners die with the scene, so without the
   // sweep its outstanding pack would never settle — the Menu's confirm
   // would wait on it forever, `summoning` stuck for its mounted life.
   private settleSummonLoads() {
@@ -1460,8 +1506,8 @@ export class TrainingScene extends Phaser.Scene {
     const key = `${this.match.stage}-sound-${cue.index}`;
     if (!this.cache.audio.exists(key)) {
       this.load.audio(key, BASE + cue.filename);
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-        if (this.cue === cue) this.playMusic();
+      this.afterFiles([{ type: 'audio', key }], () => {
+        if (this.cue === cue && this.cache.audio.exists(key)) this.playMusic();
       });
       this.load.start();
       return;

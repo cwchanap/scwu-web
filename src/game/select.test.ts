@@ -1197,6 +1197,19 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(last.done).toBe('boss-br');
   });
 
+  it('falls back to boss ANOTHER after remembering regular CHAOS', () => {
+    const regular = new ModeSelect(picked());
+    toRoutes(regular);
+    regular.choice = routeIndex('ryuko', 'br-chaos');
+    press(regular, { punch: true });
+    expect(regular.done).toBe('br-chaos');
+    const boss = new ModeSelect(picked('zenka'));
+    toRoutes(boss);
+    expect(boss.choice).toBe(0);
+    press(boss, { punch: true });
+    expect(boss.done).toBe('boss-br');
+  });
+
   it('lays two, three and four boards on-canvas and clear of each other, lit and dim', () => {
     for (const count of [2, 3, 4]) {
       const { spots, scale, active } = signRow(count, 285);

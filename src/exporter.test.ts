@@ -1303,4 +1303,20 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
     const file = readFileSync('public/assets/zaku/8007.png');
     expect(sha).toBe(createHash('sha256').update(file).digest('hex'));
   });
+
+  itWithArt(
+    'rejects oversized sign lettering with its name and dimensions',
+    () => {
+      const out = python(
+        'import sys; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+          'try:\n' +
+          '    ex.sign_board((2, 3, bytes(24)), 0, (3, 4, bytes(48)), "oversized.png")\n' +
+          'except ValueError as e:\n' +
+          '    print(e)',
+      );
+      expect(out).toContain('oversized.png');
+      expect(out).toContain('3x4');
+      expect(out).toContain('2x3');
+    },
+  );
 });

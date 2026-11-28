@@ -5,6 +5,7 @@ import type { Stage, Who } from './characters';
 import ui from './generated/ui.json';
 import select from './generated/select.json';
 import t2 from './generated/t2.json';
+import manifest from './generated/assets-version.json';
 import {
   bytesOf,
   MODE_SELECT_SIGN_KEYS,
@@ -231,6 +232,8 @@ describe('exported packs', () => {
       expect(pack.images['zaku-8007']).toBeDefined();
       expect(pack.images['pachelo-8004']).toBeDefined();
       expect(pack.sounds).toEqual({});
+      expect(manifest.files).toContain('packs/mode-select.bin');
+      expect(manifest.files).not.toContain('zaku/8007.png');
       // The pack's zaku-8007 entry is the exported composite's exact
       // bytes.
       const file = readFileSync(new URL('zaku/8007.png', ASSETS));

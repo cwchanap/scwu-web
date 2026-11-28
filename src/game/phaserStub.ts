@@ -45,7 +45,11 @@ export default {
   BlendModes: { NORMAL: 0, ADD: 1 },
   Loader: {
     File,
-    Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' },
+    Events: {
+      COMPLETE: 'complete',
+      FILE_COMPLETE: 'filecomplete',
+      FILE_LOAD_ERROR: 'loaderror',
+    },
     FILE_PROCESSING,
     FILE_ERRORED,
     FILE_COMPLETE,

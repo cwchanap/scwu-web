@@ -902,7 +902,7 @@ def rotate_hue(r, g, b, shift):
     return round(rr * 255), round(gg * 255), round(bb * 255)
 
 
-def sign_board(frame, shift, lettering):
+def sign_board(frame, shift, lettering, name):
     """A sign board composited from a blank frame and lettering, both (width, height, RGBA):
     the frame hue-shifted `shift` degrees in HLS (lightness, saturation and alpha untouched),
     the lettering given the same shift — it reads as one sign — then composited source-over
@@ -910,6 +910,8 @@ def sign_board(frame, shift, lettering):
     y ≈ 102 in the 260×204 board). Returns the board's RGBA. B.R. CHAOS rides it now;
     LONG's lettering composes the same way when it lands."""
     (width, height, frame_rgba), (letter_width, letter_height, letters) = frame, lettering
+    if letter_width > width or letter_height > height:
+        raise ValueError(f"{name}: lettering {letter_width}x{letter_height} exceeds frame {width}x{height}")
     frame_rgba, letters = bytearray(frame_rgba), bytearray(letters)
     for rgba, count in ((frame_rgba, width * height), (letters, letter_width * letter_height)):
         for i in range(count):
@@ -944,7 +946,7 @@ def chaos_sign(c, used):
     frame = (width, height, image_rgba(c, 8004))
     lettering = decode_rgba_png((ROOT / "art/signs/br-chaos.png").read_bytes())
     # The violet of HPA-765's CHAOS mockup: the pink hue band shifted -63 degrees.
-    board = sign_board(frame, -63, lettering)
+    board = sign_board(frame, -63, lettering, "art/signs/br-chaos.png")
     return rgba_png(width, height, board), width, height
 
 
