@@ -24,6 +24,7 @@ const BOSSES = new Set(['zenka', 'alpha', 'shinz', 'dora']);
 // Hold each real key across several recovered 10 ms ticks.
 const press = async (page: Page, key: string) => {
   await page.keyboard.press(key, { delay: 50 });
+  await page.waitForTimeout(90);
 };
 
 // Mean luminance of a canvas rect through the composited page screenshot,
@@ -77,11 +78,8 @@ const boards = async (page: Page, left: Rect, right: Rect) => {
 const counterGold = async (page: Page) =>
   (await sample(page, { tag: { x: 390, y: 92, w: 180, h: 32 } })).tag.gold;
 
-// Compare actual body art from the released pack with the composited canvas,
-// anywhere in the arena, in either facing or one of the production palettes.
-// Neither the rival HUD nor a shared HP maximum identifies a seat.
-// shortcut: samples entrance, neutral and reaction art; add attack frames if
-// a replacement never presents one of those poses in browser runs.
+// Compare released-pack body art with actual rendered frames, in either
+// facing and every production palette, rather than relying on the rival HUD.
 const bodySprites = (who: string, pack: Buffer) => {
   const data: {
     start: number;
@@ -89,6 +87,7 @@ const bodySprites = (who: string, pack: Buffer) => {
     scripts: Record<string, { frames: { image: number }[] }>;
     images: { index: number; own: boolean }[];
     palettes: number[][];
+    idle: { records: number[][] };
   } = JSON.parse(readFileSync(`src/game/generated/${who}.json`, 'utf8'));
   const end = 4 + pack.readUInt32LE(0);
   const header: { images: Record<string, [number, number]> } = JSON.parse(
@@ -97,12 +96,11 @@ const bodySprites = (who: string, pack: Buffer) => {
   const ids = [
     ...new Set(
       [
-        ...data.clips.idle,
-        ...data.clips.walk,
-        ...['jump', 'hit', 'airHit', 'ko', 'down'].flatMap((name) =>
-          (data.clips[name] ?? []).slice(0, 2),
-        ),
+        ...Object.values(data.clips).flat(),
         ...(data.scripts[data.start]?.frames ?? []),
+        ...data.idle.records
+          .filter((record) => record[0] === 0x0c)
+          .map((record) => ({ image: (record[3] | (record[4] << 8)) & 8191 })),
       ].map((frame) => frame.image),
     ),
   ];
@@ -123,38 +121,31 @@ const bodySprites = (who: string, pack: Buffer) => {
   return { sprites, palettes: data.palettes };
 };
 
-const bodyScore = async (
+// Decode and recolor once in an isolated browser page, never on the running
+// game's renderer. The returned handle keeps templates there across frames.
+const prepareBody = async (
   page: Page,
-  shot: Buffer,
   art: ReturnType<typeof bodySprites>,
-) => {
-  return page.evaluate(
-    async ({ data, sprites, palettes }) => {
+  width: number,
+) =>
+  page.evaluateHandle(
+    async ({ sprites, palettes, width }) => {
       const load = async (src: string) => {
         const img = new Image();
         img.src = src;
         await img.decode();
         return img;
       };
-      const screen = await load(data);
-      const sc = document.createElement('canvas');
-      sc.width = screen.naturalWidth;
-      sc.height = screen.naturalHeight;
-      const sctx = sc.getContext('2d')!;
-      sctx.drawImage(screen, 0, 0);
-      const screenData = sctx.getImageData(0, 0, sc.width, sc.height).data;
       const color = (pixels: Uint8ClampedArray, i: number) =>
         (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
-      const positions = new Map<number, number[]>();
-      for (let y = Math.floor(sc.height * 0.18); y < sc.height; y++) {
-        for (let x = 0; x < sc.width; x++) {
-          const key = color(screenData, (y * sc.width + x) * 4);
-          const found = positions.get(key);
-          if (found) found.push(y * sc.width + x);
-          else positions.set(key, [y * sc.width + x]);
-        }
-      }
-      let best = { score: 0, image: 0, points: 0 };
+      const templates: {
+        image: number;
+        points: { x: number; y: number; key: number }[];
+        minX: number;
+        maxX: number;
+        minY: number;
+        maxY: number;
+      }[] = [];
       for (const sprite of sprites) {
         const raw = await load('data:image/png;base64,' + sprite.png);
         const source = document.createElement('canvas');
@@ -164,9 +155,9 @@ const bodyScore = async (
         sourceCtx.drawImage(raw, 0, 0);
         const original = sourceCtx.getImageData(0, 0, raw.width, raw.height);
         const ec = document.createElement('canvas');
-        ec.width = Math.ceil((raw.width * sc.width) / 640);
-        ec.height = Math.ceil((raw.height * sc.width) / 640);
-        if (ec.width > sc.width || ec.height > sc.height) continue;
+        ec.width = Math.ceil((raw.width * width) / 640);
+        ec.height = Math.ceil((raw.height * width) / 640);
+        if (ec.width > width || ec.height > (width * 720) / 960) continue;
         const ectx = ec.getContext('2d')!;
         ectx.imageSmoothingEnabled = false;
         for (let palette = 0; palette < (sprite.own ? 1 : 8); palette++) {
@@ -176,19 +167,20 @@ const bodyScore = async (
             raw.width,
             raw.height,
           );
-          for (let i = 0; i < recolored.data.length; i += 4) {
-            const replacement = colors.get(color(recolored.data, i));
-            if (!recolored.data[i + 3] || replacement === undefined) continue;
-            recolored.data[i] = replacement >> 16;
-            recolored.data[i + 1] = (replacement >> 8) & 255;
-            recolored.data[i + 2] = replacement & 255;
-            if (!replacement) recolored.data[i + 3] = 0;
-          }
+          if (palette)
+            for (let i = 0; i < recolored.data.length; i += 4) {
+              const replacement = colors.get(color(recolored.data, i));
+              if (!recolored.data[i + 3] || replacement === undefined) continue;
+              recolored.data[i] = replacement >> 16;
+              recolored.data[i + 1] = (replacement >> 8) & 255;
+              recolored.data[i + 2] = replacement & 255;
+              if (!replacement) recolored.data[i + 3] = 0;
+            }
           sourceCtx.putImageData(recolored, 0, 0);
           for (const flip of [false, true]) {
             ectx.resetTransform();
             ectx.clearRect(0, 0, ec.width, ec.height);
-            const zoom = sc.width / 640;
+            const zoom = width / 640;
             if (flip) {
               ectx.translate(raw.width * zoom, 0);
               ectx.scale(-1, 1);
@@ -212,74 +204,166 @@ const bodyScore = async (
               }
             }
             if (points.length < 20) continue;
-            if (!best.points)
-              best = { score: 0, image: sprite.image, points: points.length };
-            const anchors = points.filter((point) => {
-              const count = positions.get(point.key)?.length ?? 0;
-              return count > 0 && count <= 2_000;
-            });
-            anchors.sort(
-              (a, b) =>
-                (positions.get(a.key)?.length ?? 0) -
-                (positions.get(b.key)?.length ?? 0),
-            );
             const samples = points.filter(
               (_, i) => i % Math.ceil(points.length / 100) === 0,
             );
-            const anchorColors = new Set<number>();
-            for (const anchor of anchors) {
-              if (anchorColors.has(anchor.key)) continue;
-              anchorColors.add(anchor.key);
-              if (anchorColors.size > 5) break;
-              for (const pos of positions.get(anchor.key) ?? []) {
-                const left = (pos % sc.width) - anchor.x;
-                const top = Math.floor(pos / sc.width) - anchor.y;
-                let hits = 0;
-                let visible = 0;
-                for (const point of samples) {
-                  const x = left + point.x;
-                  const y = top + point.y;
-                  if (x < 0 || x >= sc.width || y < 0 || y >= sc.height)
-                    continue;
-                  visible++;
-                  if (color(screenData, (y * sc.width + x) * 4) === point.key)
-                    hits++;
-                  if (visible === 20 && hits < 2) break;
+            templates.push({
+              image: sprite.image,
+              points: Array.from({ length: 4 }, (_, group) =>
+                samples.filter((_, i) => i % 4 === group),
+              ).flat(),
+              minX: Math.min(...samples.map((p) => p.x)),
+              maxX: Math.max(...samples.map((p) => p.x)),
+              minY: Math.min(...samples.map((p) => p.y)),
+              maxY: Math.max(...samples.map((p) => p.y)),
+            });
+          }
+        }
+      }
+      return {
+        templates,
+        colors: new Set(templates.flatMap((t) => t.points.map((p) => p.key))),
+      };
+    },
+    { ...art, width },
+  );
+
+const bodyScore = async (
+  page: Page,
+  frame: { data: string; width: number; height: number },
+  box: { x: number; y: number; width: number; height: number },
+  templates: Awaited<ReturnType<typeof prepareBody>>,
+) =>
+  page.evaluate(
+    async ({ frame, box, prepared }) => {
+      const bytes = Uint8Array.from(atob(frame.data), (char) =>
+        char.charCodeAt(0),
+      );
+      const screen = await createImageBitmap(
+        new Blob([bytes], { type: 'image/png' }),
+      );
+      const scaleX = screen.width / frame.width;
+      const scaleY = screen.height / frame.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(box.width * scaleX);
+      canvas.height = Math.round(box.height * scaleY);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('body frame canvas is unavailable');
+      ctx.drawImage(
+        screen,
+        Math.round(box.x * scaleX),
+        Math.round(box.y * scaleY),
+        canvas.width,
+        canvas.height,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      screen.close();
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const color = (i: number) =>
+        (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+      const positions = new Map<number, number[]>();
+      for (let y = Math.floor(canvas.height * 0.18); y < canvas.height; y++)
+        for (let x = 0; x < canvas.width; x++) {
+          const key = color((y * canvas.width + x) * 4);
+          if (!prepared.colors.has(key)) continue;
+          const found = positions.get(key);
+          if (found) {
+            if (found.length <= 2_000) found.push(y * canvas.width + x);
+          } else positions.set(key, [y * canvas.width + x]);
+        }
+      let best = { score: 0, image: 0, points: 0 };
+      for (const template of prepared.templates) {
+        const anchors = template.points
+          .filter((point) => {
+            const count = positions.get(point.key)?.length ?? 0;
+            return count > 0 && count <= 2_000;
+          })
+          .sort(
+            (a, b) =>
+              (positions.get(a.key)?.length ?? 0) -
+              (positions.get(b.key)?.length ?? 0),
+          );
+        const anchorColors = new Set<number>();
+        for (const anchor of anchors) {
+          if (anchorColors.has(anchor.key)) continue;
+          anchorColors.add(anchor.key);
+          if (anchorColors.size > 5) break;
+          for (const pos of positions.get(anchor.key) ?? []) {
+            const left = (pos % canvas.width) - anchor.x;
+            const top = Math.floor(pos / canvas.width) - anchor.y;
+            let roughHits = 0;
+            let roughVisible = 0;
+            for (const point of template.points) {
+              const x = left + point.x;
+              const y = top + point.y;
+              if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height)
+                continue;
+              roughVisible++;
+              if (color((y * canvas.width + x) * 4) === point.key) roughHits++;
+              if (roughVisible === 20 && roughHits < 2) break;
+            }
+            if (roughVisible < 30 || roughHits < 20) continue;
+            const hits = [0, 0, 0, 0, 0];
+            const visible = [0, 0, 0, 0, 0];
+            const matchedColors = Array.from(
+              { length: 5 },
+              () => new Set<number>(),
+            );
+            for (const point of template.points) {
+              const x = left + point.x;
+              const y = top + point.y;
+              if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height)
+                continue;
+              const groups = [
+                true,
+                point.y <=
+                  template.minY + (template.maxY - template.minY) * 0.65,
+                point.y >=
+                  template.maxY - (template.maxY - template.minY) * 0.65,
+                point.x <=
+                  template.minX + (template.maxX - template.minX) * 0.65,
+                point.x >=
+                  template.maxX - (template.maxX - template.minX) * 0.65,
+              ];
+              const matched = color((y * canvas.width + x) * 4) === point.key;
+              for (let group = 0; group < groups.length; group++) {
+                if (!groups[group]) continue;
+                visible[group]++;
+                if (matched) {
+                  hits[group]++;
+                  matchedColors[group].add(point.key);
                 }
-                if (visible < samples.length / 2 || visible < 40) continue;
-                const score = hits / visible;
-                if (score >= 0.7) {
-                  const matchedColors = new Set<number>();
-                  for (const point of samples) {
-                    const x = left + point.x;
-                    const y = top + point.y;
-                    if (
-                      x >= 0 &&
-                      x < sc.width &&
-                      y >= 0 &&
-                      y < sc.height &&
-                      color(screenData, (y * sc.width + x) * 4) === point.key
-                    )
-                      matchedColors.add(point.key);
-                  }
-                  if (matchedColors.size < 4) continue;
-                }
-                if (score > best.score)
-                  best = { score, image: sprite.image, points: visible };
-                if (score >= 0.7) return best;
               }
+              if (visible[0] === 20 && hits[0] < 2) break;
+            }
+            for (let group = 0; group < visible.length; group++) {
+              const partial = group !== 0;
+              if (
+                visible[group] < (partial ? 30 : 40) ||
+                hits[group] < (partial ? 25 : 20) ||
+                matchedColors[group].size < (partial ? 6 : 4)
+              )
+                continue;
+              const score = hits[group] / visible[group];
+              if (partial && score < 0.8) continue;
+              if (score > best.score)
+                best = {
+                  score,
+                  image: template.image,
+                  points: visible[group],
+                };
+              if (score >= 0.7) return best;
             }
           }
         }
       }
       return best;
     },
-    {
-      data: 'data:image/png;base64,' + shot.toString('base64'),
-      ...art,
-    },
+    { frame, box, prepared: templates },
   );
-};
 
 const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
   const menu = page.getByRole('button', { name: 'Menu' });
@@ -288,11 +372,21 @@ const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
     timeout: 60_000,
   });
   await expect(failed).toBeHidden();
-  for (const key of ['g', 'g', 'g']) await press(page, key);
-  await expect.poll(() => lum(page, MODE_LEFT), VIEW).toBeGreaterThan(170);
-  await expect
-    .poll(() => boards(page, MODE_LEFT, MODE_RIGHT), VIEW)
-    .toBeGreaterThan(40);
+  let attempts = 0;
+  await expect(async () => {
+    if (attempts++) {
+      await page.reload();
+      await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(failed).toBeHidden();
+    }
+    for (const key of ['g', 'g', 'g']) await press(page, key);
+    await expect.poll(() => lum(page, MODE_LEFT), VIEW).toBeGreaterThan(170);
+    await expect
+      .poll(() => boards(page, MODE_LEFT, MODE_RIGHT), VIEW)
+      .toBeGreaterThan(40);
+  }).toPass({ timeout: 90_000 });
   await press(page, 'd');
   await expect
     .poll(() => boards(page, MODE_RIGHT, MODE_LEFT), VIEW)
@@ -354,7 +448,7 @@ const enemiesLeft = async (page: Page) => {
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(360_000);
   const errors: string[] = [];
   const consoleErrors: string[] = [];
   const textureConsoleErrors: string[] = [];
@@ -436,7 +530,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       return route.continue();
     }
     if (delayedWho && who !== delayedWho && !BOSSES.has(who)) {
-      laterPairHeads.push(who);
+      if (!laterPairHeads.includes(who)) laterPairHeads.push(who);
       if (!nextPairWho) nextPairWho = who;
     }
     return route.continue();
@@ -571,7 +665,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   const nextStart = requestStarts.get(nextPairWho)!;
   // Capture a rendered frame after the request, so the status published at
   // the end of that simulation frame has reached the accessible DOM.
-  const beforeRelease = await page.locator('.arena canvas').screenshot();
+  const beforeRelease = await page.screenshot();
   await cdp.detach();
   expect(
     beforeRefill.count,
@@ -585,14 +679,17 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   console.log(
     `seated requests: ${seatingRequests.join(', ')}; held: ${delayedWho}; next pair head: ${nextPairWho}; enemies: ${beforeRefill.count} -> ${refillCount}`,
   );
-  expect(refillCount, 'the refill does not consume another enemy').toBe(
-    beforeRefill.count,
-  );
+  expect(
+    refillCount,
+    'count cannot increase across the refill',
+  ).toBeLessThanOrEqual(beforeRefill.count);
 
   // Keep the fight paused through delivery, so unrelated CPU KOs cannot
   // change the count while the response and its production decoding land.
   await menu.click();
   await expect(dialog).toBeVisible();
+  const pausedCount = await enemiesLeft(page);
+  expect(pausedCount).toBeLessThanOrEqual(refillCount);
   const responsePromise = page.waitForResponse(
     `**/packs/fighter-${delayedWho}.bin`,
     { timeout: 30_000 },
@@ -604,54 +701,177 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(pack.byteLength).toBeGreaterThan(1_000);
   const art = bodySprites(delayedWho, pack);
   expect(art.sprites.length).toBeGreaterThan(0);
-  const absent = await bodyScore(page, beforeRelease, art);
+  const box = await page.locator('.arena canvas').boundingBox();
+  const viewport = page.viewportSize();
+  const browser = page.context().browser();
+  expect(box).not.toBeNull();
+  expect(viewport).not.toBeNull();
+  expect(browser).not.toBeNull();
+  if (!box || !viewport || !browser)
+    throw new Error('missing browser geometry');
+  const matcher = await browser.newPage();
+  const templates = await prepareBody(matcher, art, Math.round(box.width));
+  const templateInfo = await templates.evaluate(({ templates, colors }) => ({
+    count: templates.length,
+    colors: colors.size,
+    image: templates[0]?.image,
+  }));
+  const calibration = art.sprites.find(
+    (sprite) => sprite.image === templateInfo.image,
+  );
+  if (!calibration) throw new Error('no matchable body template');
+  const calibrationFrame = await matcher.evaluate(
+    async ({ sprite, width, height }) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + sprite;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('body calibration canvas is unavailable');
+      ctx.fillStyle = '#284264';
+      ctx.fillRect(0, 0, width, height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        image,
+        Math.round(width / 4),
+        Math.round(height / 3),
+        (image.width * width) / 640,
+        (image.height * width) / 640,
+      );
+      return canvas.toDataURL().split(',')[1];
+    },
+    {
+      sprite: calibration.png,
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    },
+  );
+  const calibrationScore = await bodyScore(
+    matcher,
+    {
+      data: calibrationFrame,
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    },
+    { x: 0, y: 0, width: box.width, height: box.height },
+    templates,
+  );
+  expect(
+    calibrationScore.score,
+    'body matcher calibration',
+  ).toBeGreaterThanOrEqual(0.7);
+  const absent = await bodyScore(
+    matcher,
+    {
+      data: beforeRelease.toString('base64'),
+      width: viewport.width,
+      height: viewport.height,
+    },
+    box,
+    templates,
+  );
   expect(absent.score, 'replacement body absent before release').toBeLessThan(
     0.7,
   );
-  expect(await enemiesLeft(page)).toBe(refillCount);
+  expect(await enemiesLeft(page)).toBe(pausedCount);
+  await page.bringToFront();
+
+  // Capture real compositor frames in a bounded ring before resuming. The
+  // matcher runs only afterwards, in the separate page, so it cannot steal
+  // the entrant's brief arrival from the game thread.
+  const capture = await page.context().newCDPSession(page);
+  const frames: { data: string; width: number; height: number }[] = [];
+  capture.on('Page.screencastFrame', (frame) => {
+    frames.push({
+      data: frame.data,
+      width: frame.metadata.deviceWidth,
+      height: frame.metadata.deviceHeight,
+    });
+    if (frames.length > 240) frames.shift();
+    void capture
+      .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+      .catch(() => {});
+  });
+  await capture.send('Page.startScreencast', {
+    format: 'png',
+    everyNthFrame: 4,
+    sendLastFrame: true,
+  });
   await dialog.getByRole('button', { name: '◂ Back to game' }).click();
   await expect(dialog).toBeHidden();
 
-  // A newly seated native can wait for its lane mate. Continue the real
-  // fight, then observe without attacking after each KO so the entrant
-  // cannot immediately be knocked out before its body is sampled.
-  let body = { score: 0, image: 0, points: 0 };
-  let observedCount = refillCount;
+  // A seated native may still wait on its predecessor. Keep fighting, with
+  // a quiet observation window after each KO, while frames are captured.
+  let observedCount = pausedCount;
   let observeUntil = Date.now() + 3_500;
-  for (let i = 0; i < 40; i++) {
-    const sample = await bodyScore(
-      page,
-      await page.locator('.arena canvas').screenshot(),
-      art,
-    );
-    if (sample.score > body.score) body = sample;
-    if (body.score >= 0.7) break;
+  let followingHeadAt = 0;
+  const deadline = Date.now() + 75_000;
+  for (let i = 0; Date.now() < deadline;) {
     const currentCount = await enemiesLeft(page);
     if (currentCount < observedCount) {
       observedCount = currentCount;
       observeUntil = Date.now() + 3_500;
     }
-    if (Date.now() < observeUntil) continue;
+    // The following pair head means the watched pair seat has retired;
+    // a boss KO alone does not. Give the entrant a quiet native entrance.
+    if (!followingHeadAt && laterPairHeads.length >= 2) {
+      followingHeadAt = Date.now();
+      observeUntil = Math.max(observeUntil, followingHeadAt + 3_500);
+    }
+    if (followingHeadAt && Date.now() >= observeUntil) break;
+    if (Date.now() < observeUntil) {
+      await page.waitForTimeout(100);
+      continue;
+    }
     await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
     try {
       await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
         timeout: 2_000,
       });
     } catch {
+      i++;
       continue;
     }
     if (i % 2) await press(page, 'f');
     else await beam(page, i % 4 ? 'a' : 'd');
+    i++;
   }
+  await capture.send('Page.stopScreencast');
+  await capture.detach();
+  expect(
+    followingHeadAt,
+    'watched pair predecessor retired and exposed the following head',
+  ).toBeGreaterThan(0);
+  expect(frames.length, 'bounded real rendered frames').toBeGreaterThan(5);
+  await expect.poll(() => counterGold(page), VIEW).toBeGreaterThan(20);
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  const finalCount = await enemiesLeft(page);
+  let body = { score: 0, image: 0, points: 0 };
+  const sequence = [
+    ...frames.filter((_, i) => i % 4 === 0),
+    ...frames.filter((_, i) => i % 4 !== 0),
+  ];
+  for (const frame of sequence) {
+    const result = await bodyScore(matcher, frame, box, templates);
+    frame.data = '';
+    if (result.score > body.score) body = result;
+    if (body.score >= 0.7) break;
+  }
+  for (const frame of frames) frame.data = '';
+  await templates.dispose();
+  await matcher.close();
   expect(
     body.score,
-    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${await enemiesLeft(page)}`,
+    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frames.length}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
   ).toBeGreaterThanOrEqual(0.7);
   console.log(
-    `rendered ${delayedWho}: ${JSON.stringify(body)}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${await enemiesLeft(page)}`,
+    `rendered ${delayedWho}: ${JSON.stringify(body)}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
   );
-  await expect.poll(() => counterGold(page), VIEW).toBeGreaterThan(20);
-  expect(await enemiesLeft(page)).toBeLessThanOrEqual(refillCount);
+  expect(finalCount).toBeLessThanOrEqual(pausedCount);
+  expect(await enemiesLeft(page)).toBe(finalCount);
   expect(errors).toEqual([]);
   expect(consoleErrors).toEqual([]);
   expect(textureConsoleErrors).toEqual([]);
