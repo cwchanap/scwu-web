@@ -674,7 +674,7 @@ describe('brChaosBattle in Match', () => {
     expect(ally!.present).toBe(true);
   });
 
-  it('plays the interim four-enemy battle winnable, no revive, and loses on the 1P’s KO', () => {
+  it('does not end on the four opening KOs — the lanes refill — and loses on the 1P’s KO', () => {
     const match = open();
     toFight(match);
     const [one] = match.fighters;
@@ -687,9 +687,9 @@ describe('brChaosBattle in Match', () => {
       expect(enemy.present, `enemy ${i} in place`).toBe(true);
       knockOut(match, enemy, one!);
       for (let t = 0; t < 3; t++) match.step();
-      expect(match.winner, `after ${i} KOs`).toBe(i === 4 ? 'player' : null);
+      // Every lane still holds unseated enemies: no sweep, no win.
+      expect(match.winner, `after ${i + 1} KOs`).toBe(null);
     }
-    expect(match).toMatchObject({ winner: 'player', lost: 0 });
 
     const loss = open();
     toFight(loss);
