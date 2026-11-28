@@ -25,13 +25,77 @@ import {
   placement,
   type Frame as Placed,
 } from './game/standing';
-import { exporterSha, itWithArt, shuwaArt } from './game/testing';
+import { inflateSync } from 'node:zlib';
+import {
+  artFiles,
+  exporterSha,
+  itWithArt,
+  shuwaArt,
+  signArt,
+} from './game/testing';
 import manifest from './game/generated/assets-version.json';
 
 const python = (expression: string) =>
   execFileSync('python3', ['-B', '-c', expression], {
     encoding: 'utf8',
   }).trim();
+
+// The files a fingerprint copy of the checkout carries: the exporter, the
+// shell build, the committed art it reads (the EN digits, DoraEmon's
+// nameplate, SHUWA's tree and the signs' lettering), the sources dom_art()
+// scans and the handoff parsers the script imports.
+const fingerprintFiles = () => [
+  'scripts/export_assets.py',
+  'scripts/fingerprint.sh',
+  'art/hud/en-700.png',
+  'art/hud/en-800.png',
+  'art/hud/en-900.png',
+  'art/hud/en-1000.png',
+  'art/dora/name.png',
+  ...shuwaArt(),
+  ...signArt(),
+  'src/App.svelte',
+  'src/Menu.svelte',
+  'src/instructions/Instructions.svelte',
+  'src/instructions/moves.ts',
+  'src/instructions/page.ts',
+  'src/profile/Profile.svelte',
+  'src/profile/main.ts',
+  'scwu-web-handoff/research/tools/scwu_images.py',
+  'scwu-web-handoff/research/tools/scwu_animation.py',
+];
+const copyFingerprintTree = (root: string) => {
+  for (const name of fingerprintFiles()) {
+    const target = join(root, name);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(new URL(`../${name}`, import.meta.url), target);
+  }
+};
+// The three fingerprints of the copied tree: python's inputs()/exporter()
+// and the shell script_sha.
+const fingerprints = (root: string) => {
+  const [inputs, exporter] = execFileSync(
+    'python3',
+    [
+      '-B',
+      '-c',
+      'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.inputs(), export_assets.exporter())',
+    ],
+    { encoding: 'utf8', cwd: root },
+  )
+    .trim()
+    .split(' ');
+  const shell = spawnSync('bash', ['scripts/fingerprint.sh'], {
+    encoding: 'utf8',
+    cwd: root,
+  });
+  expect(shell.status).toBe(0);
+  return {
+    inputs: inputs!,
+    exporter: exporter!,
+    shell: shell.stdout.trim(),
+  };
+};
 
 // The literal paths Menu.svelte names — the same broadened scan dom_art() runs
 // (whole nested paths: a stage thumbnail is stages/<stage>/<image>.png).
@@ -103,54 +167,8 @@ describe('exporter fingerprint', () => {
     );
     const root = mkdtempSync(join(tmpdir(), 'exporter-art-edit-'));
     try {
-      for (const name of [
-        'scripts/export_assets.py',
-        'scripts/fingerprint.sh',
-        'art/hud/en-700.png',
-        'art/hud/en-800.png',
-        'art/hud/en-900.png',
-        'art/hud/en-1000.png',
-        'art/dora/name.png',
-        ...shuwaArt(),
-        'src/App.svelte',
-        'src/Menu.svelte',
-        'src/instructions/Instructions.svelte',
-        'src/instructions/moves.ts',
-        'src/instructions/page.ts',
-        'src/profile/Profile.svelte',
-        'src/profile/main.ts',
-        'scwu-web-handoff/research/tools/scwu_images.py',
-        'scwu-web-handoff/research/tools/scwu_animation.py',
-      ]) {
-        const target = join(root, name);
-        mkdirSync(dirname(target), { recursive: true });
-        copyFileSync(new URL(`../${name}`, import.meta.url), target);
-      }
-      const fingerprints = () => {
-        const [inputs, exporter] = execFileSync(
-          'python3',
-          [
-            '-B',
-            '-c',
-            'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.inputs(), export_assets.exporter())',
-          ],
-          { encoding: 'utf8', cwd: root },
-        )
-          .trim()
-          .split(' ');
-        const shell = spawnSync('bash', ['scripts/fingerprint.sh'], {
-          encoding: 'utf8',
-          cwd: root,
-        });
-        expect(shell.status).toBe(0);
-        return {
-          inputs: inputs!,
-          exporter: exporter!,
-          shell: shell.stdout.trim(),
-        };
-      };
-
-      const before = fingerprints();
+      copyFingerprintTree(root);
+      const before = fingerprints(root);
       // The copy is faithful: its exporter() matches the real checkout's.
       expect(before.exporter).toBe(exporterSha());
       expect(before.shell).toBe(before.exporter);
@@ -162,7 +180,7 @@ describe('exporter fingerprint', () => {
         Buffer.concat([readFileSync(victim), Buffer.from('art-edit')]),
       );
 
-      const after = fingerprints();
+      const after = fingerprints(root);
       expect(after.exporter, 'python exporter()').not.toBe(before.exporter);
       expect(after.inputs, 'python inputs()').not.toBe(before.inputs);
       expect(after.shell, 'fingerprint.sh').not.toBe(before.shell);
@@ -175,6 +193,142 @@ describe('exporter fingerprint', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+
+  itWithArt(
+    'moves when either sign lettering is edited, in an isolated copy',
+    () => {
+      // The signs' mutation experiment (HPA-770): CHAOS's new input and the
+      // existing LONG one both feed every fingerprint, so a lettering redraw
+      // invalidates the Cloudflare builds' check with no per-file edit.
+      const root = mkdtempSync(join(tmpdir(), 'exporter-sign-edit-'));
+      try {
+        copyFingerprintTree(root);
+        for (const name of signArt()) {
+          const before = fingerprints(root);
+          expect(before.exporter).toBe(exporterSha());
+          const victim = join(root, name);
+          const original = readFileSync(victim);
+          writeFileSync(victim, Buffer.concat([original, Buffer.from('e')]));
+          const after = fingerprints(root);
+          expect(after.exporter, `${name} exporter()`).not.toBe(
+            before.exporter,
+          );
+          expect(after.inputs, `${name} inputs()`).not.toBe(before.inputs);
+          expect(after.shell, `${name} script_sha`).not.toBe(before.shell);
+          expect(after.shell).toBe(after.exporter);
+          writeFileSync(victim, original);
+        }
+        // The sign tree held both letterings, so the loop above ran for
+        // CHAOS and LONG.
+        expect(signArt().sort()).toEqual([
+          'art/signs/br-chaos.png',
+          'art/signs/br-long.png',
+        ]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  itWithArt(
+    'enumerates the sign tree recursively and sorted, dotfiles excluded',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'exporter-sign-tree-'));
+      try {
+        copyFingerprintTree(root);
+        const before = fingerprints(root);
+        // A nested file joins the enumeration and moves every fingerprint.
+        mkdirSync(join(root, 'art/signs/nested/deep'), { recursive: true });
+        writeFileSync(join(root, 'art/signs/nested/deep/extra.png'), 'x');
+        const nested = fingerprints(root);
+        for (const key of ['exporter', 'inputs', 'shell'] as const)
+          expect(nested[key], `nested ${key}`).not.toBe(before[key]);
+        // A dotfile — even nested — is no input: nothing moves again.
+        writeFileSync(join(root, 'art/signs/.DS_Store'), 'x');
+        writeFileSync(join(root, 'art/signs/nested/.hidden.png'), 'x');
+        const dotted = fingerprints(root);
+        for (const key of ['exporter', 'inputs', 'shell'] as const)
+          expect(dotted[key], `dotfile ${key}`).toBe(nested[key]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('enumerates a fixture tree recursively and sorted, dotfiles excluded (TS)', () => {
+    // The TypeScript consumer's own enumeration against a synthetic tree:
+    // the same recursive, sorted, dotfile-free listing the python and shell
+    // copies prove above.
+    const root = mkdtempSync(join(tmpdir(), 'art-files-'));
+    try {
+      for (const name of [
+        'art/signs/b.png',
+        'art/signs/a.png',
+        'art/signs/nested/c.png',
+        'art/signs/nested/deep/d.png',
+      ]) {
+        mkdirSync(dirname(join(root, name)), { recursive: true });
+        writeFileSync(join(root, name), 'x');
+      }
+      writeFileSync(join(root, 'art/signs/.DS_Store'), 'x');
+      mkdirSync(join(root, 'art/signs/nested/.dotdir'), { recursive: true });
+      writeFileSync(join(root, 'art/signs/nested/.dotdir/e.png'), 'x');
+      writeFileSync(join(root, 'art/signs/nested/.hidden.png'), 'x');
+      // Dotfiles drop out wherever they sit; a file inside a dot-directory
+      // is no dotfile itself — the shell's `! -name '.*'` and python's
+      // name test both keep it, as the SHUWA precedent always has.
+      expect(artFiles(root, 'art/signs')).toEqual([
+        'art/signs/a.png',
+        'art/signs/b.png',
+        'art/signs/nested/.dotdir/e.png',
+        'art/signs/nested/c.png',
+        'art/signs/nested/deep/d.png',
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("build.sh's branches and CI's fetch-generated.sh hash the same files as the shared digest", () => {
+    // The three shell consumers list the fingerprint's files inline. Their
+    // cat pipelines — build.sh's sha256sum and shasum branches alike and
+    // the CI fetch's want — must be the same text, so the sign tree rides
+    // all of them with no per-file edit; the agreement test above proves
+    // the pipeline's bytes match python's and the shared digest.
+    const build = readFileSync(
+      new URL('../scripts/build.sh', import.meta.url),
+      'utf8',
+    );
+    const cats = [
+      ...build.matchAll(
+        /cat (scripts\/export_assets\.py.+) \| (?:sha256sum|shasum -a 256)$/gm,
+      ),
+    ].map((m) => m[1]);
+    expect(cats).toHaveLength(2);
+    expect(cats[0], "build.sh's two branches differ").toBe(cats[1]);
+    const fetch = readFileSync(
+      new URL('../.github/scripts/fetch-generated.sh', import.meta.url),
+      'utf8',
+    );
+    const want =
+      /want=\$\(cat (scripts\/export_assets\.py.+) \| sha256sum/.exec(fetch);
+    expect(want, 'CI fetch-generated.sh want pipeline').not.toBeNull();
+    expect(want![1]).toBe(cats[0]);
+    // The sign tree is in the one shared list, after SHUWA's, with no
+    // per-file hardcoding of either lettering.
+    expect(cats[0]).toContain('art/signs');
+    expect(cats[0]).not.toContain('br-chaos.png');
+    expect(cats[0]).not.toContain('br-long.png');
+    // And the shell pipeline's bytes hash to the shared digest here and
+    // now — the real checkout, whichever branch this platform takes.
+    const shell = spawnSync(
+      'bash',
+      ['-c', `cat ${cats[0]} | shasum -a 256 | awk '{print $1}'`],
+      { encoding: 'utf8' },
+    );
+    expect(shell.status).toBe(0);
+    expect(shell.stdout.trim()).toBe(exporterSha());
   });
 });
 
@@ -638,5 +792,366 @@ describe("SHUWA's authored export", () => {
     }
     expect(art.size).toBeGreaterThan(100);
     expect(found).toEqual([]);
+  });
+});
+
+// B.R. CHAOS's authored sign (HPA-770): ZAKU's blank frame 8004 hue-shifted
+// to violet with HPA-1034's lettering composited centred, pinned as ZAKU's
+// image 8007 at export. The oracle below decodes the PNGs and reimplements
+// the rotation/compositing independently, so the exporter's own math is not
+// trusted on its own word.
+interface Png {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+// A minimal PNG decoder: 8-bit non-interlaced, colour type 6 (RGBA) or 3
+// (indexed, with tRNS) — the shapes the exporter writes and the lettering is
+// drawn in.
+const decodePng = (bytes: Buffer): Png => {
+  expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  let pos = 8;
+  let width = 0,
+    height = 0,
+    type = 0,
+    interlace = 0;
+  const idat: Buffer[] = [];
+  let plte: Buffer | null = null;
+  let trns: Buffer | null = null;
+  while (pos < bytes.length) {
+    const length = bytes.readUInt32BE(pos);
+    const kind = bytes.subarray(pos + 4, pos + 8).toString('latin1');
+    const payload = bytes.subarray(pos + 8, pos + 8 + length);
+    if (kind === 'IHDR') {
+      width = payload.readUInt32BE(0);
+      height = payload.readUInt32BE(4);
+      expect(payload[8]).toBe(8);
+      type = payload[9];
+      interlace = payload[12];
+    } else if (kind === 'IDAT') idat.push(payload);
+    else if (kind === 'PLTE') plte = payload;
+    else if (kind === 'tRNS') trns = payload;
+    pos += 12 + length;
+  }
+  expect(interlace, 'interlaced PNG').toBe(0);
+  expect([3, 6], 'colour type').toContain(type);
+  const bpp = type === 6 ? 4 : 1;
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * bpp;
+  const out = new Uint8Array(width * height * bpp);
+  let at = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[at++];
+    const row = out.subarray(y * stride, (y + 1) * stride);
+    const prev = y ? out.subarray((y - 1) * stride, y * stride) : null;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[at++];
+      const a = i >= bpp ? row[i - bpp] : 0;
+      const b = prev ? prev[i] : 0;
+      const c = i >= bpp && prev ? prev[i - bpp] : 0;
+      let v: number;
+      if (filter === 0) v = x;
+      else if (filter === 1) v = x + a;
+      else if (filter === 2) v = x + b;
+      else if (filter === 3) v = x + ((a + b) >> 1);
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a),
+          pb = Math.abs(p - b),
+          pc = Math.abs(p - c);
+        v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+      } else throw new Error(`unknown filter ${filter}`);
+      row[i] = v & 255;
+    }
+  }
+  if (type === 6) return { width, height, rgba: out };
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const index = out[i];
+    rgba[i * 4] = plte![index * 3];
+    rgba[i * 4 + 1] = plte![index * 3 + 1];
+    rgba[i * 4 + 2] = plte![index * 3 + 2];
+    rgba[i * 4 + 3] = trns && index < trns.length ? trns[index] : 255;
+  }
+  return { width, height, rgba };
+};
+
+// colorsys's rgb_to_hls/hls_to_rgb, ported line for line: python and JS share
+// IEEE doubles, so the same operations round identically — banker's rounding
+// included (python's round()), and python's floored modulo, which correcting
+// a negative remainder by one addition reproduces exactly ((x + n) % n would
+// round twice and drift a ulp).
+const pyRound = (x: number) => {
+  const floor = Math.floor(x);
+  const diff = x - floor;
+  if (diff > 0.5) return floor + 1;
+  if (diff < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
+};
+const pymod = (x: number, n: number) => {
+  const m = x % n;
+  return m < 0 ? m + n : m;
+};
+const rgbToHls = (r: number, g: number, b: number) => {
+  const maxc = Math.max(r, g, b);
+  const minc = Math.min(r, g, b);
+  const sumc = maxc + minc;
+  const rangec = maxc - minc;
+  const l = sumc / 2;
+  if (minc === maxc) return [0, l, 0] as const;
+  const s = l <= 0.5 ? rangec / sumc : rangec / (2 - maxc - minc);
+  const rc = (maxc - r) / rangec;
+  const gc = (maxc - g) / rangec;
+  const bc = (maxc - b) / rangec;
+  let h: number;
+  if (r === maxc) h = bc - gc;
+  else if (g === maxc) h = 2 + rc - bc;
+  else h = 4 + gc - rc;
+  return [pymod(h / 6, 1), l, s] as const;
+};
+const hlsV = (m1: number, m2: number, hue: number) => {
+  hue = pymod(hue, 1);
+  if (hue < 1 / 6) return m1 + (m2 - m1) * hue * 6;
+  if (hue < 0.5) return m2;
+  if (hue < 2 / 3) return m1 + (m2 - m1) * (2 / 3 - hue) * 6;
+  return m1;
+};
+const hlsToRgb = (h: number, l: number, s: number) => {
+  if (s === 0) return [l, l, l] as const;
+  const m2 = l <= 0.5 ? l * (1 + s) : l + s - l * s;
+  const m1 = 2 * l - m2;
+  return [hlsV(m1, m2, h + 1 / 3), hlsV(m1, m2, h), hlsV(m1, m2, h - 1 / 3)];
+};
+// The independent oracle of the exporter's hue rotation: shift degrees in
+// HLS, lightness/saturation/alpha untouched.
+const rotateHue = (r: number, g: number, b: number, shift: number) => {
+  const [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
+  const rotated = pymod(h * 360 + shift, 360) / 360;
+  const [rr, gg, bb] = hlsToRgb(rotated, l, s);
+  return [pyRound(rr * 255), pyRound(gg * 255), pyRound(bb * 255)] as const;
+};
+const pixelAt = (png: Png, x: number, y: number) => {
+  const i = (y * png.width + x) * 4;
+  return [...png.rgba.subarray(i, i + 4)];
+};
+
+describe("B.R. CHAOS's authored sign (HPA-770)", () => {
+  const board = () => decodePng(readFileSync('public/assets/zaku/8007.png'));
+  const frame = () => decodePng(readFileSync('public/assets/zaku/8004.png'));
+  const lettering = () => decodePng(readFileSync('art/signs/br-chaos.png'));
+
+  itWithArt(
+    'is the 260×204 violet composite, centred lettering, alpha kept',
+    () => {
+      const sign = board();
+      expect([sign.width, sign.height]).toEqual([260, 204]);
+      const pink = frame();
+      const letters = lettering();
+      expect([letters.width, letters.height]).toEqual([200, 60]);
+      const x0 = (260 - 200) / 2;
+      const y0 = (204 - 60) / 2;
+      expect([x0, y0]).toEqual([30, 72]);
+      // Every pixel: the frame hue-shifted -63°, the lettering given the same
+      // shift and composited source-over centred — independently recomputed.
+      let checked = 0;
+      for (let y = 0; y < 204; y++)
+        for (let x = 0; x < 260; x++) {
+          const i = (y * 260 + x) * 4;
+          const [fr, fg, fb, fa] = pink.rgba.subarray(i, i + 4);
+          const [rr, rg, rb] = rotateHue(fr, fg, fb, -63);
+          let expect_ = [rr, rg, rb, fa];
+          const lx = x - x0,
+            ly = y - y0;
+          if (lx >= 0 && lx < 200 && ly >= 0 && ly < 60) {
+            const li = (ly * 200 + lx) * 4;
+            const sa = letters.rgba[li + 3];
+            if (sa) {
+              const [lr, lg, lb] = rotateHue(
+                letters.rgba[li],
+                letters.rgba[li + 1],
+                letters.rgba[li + 2],
+                -63,
+              );
+              const inv = 255 - sa;
+              const da = fa;
+              const oa = sa + (da * inv) / 255;
+              expect_ = [
+                pyRound((lr * sa + (rr * da * inv) / 255) / oa),
+                pyRound((lg * sa + (rg * da * inv) / 255) / oa),
+                pyRound((lb * sa + (rb * da * inv) / 255) / oa),
+                pyRound(oa),
+              ];
+            }
+          }
+          expect(pixelAt(sign, x, y), `pixel ${x},${y}`).toEqual(expect_);
+          checked++;
+        }
+      expect(checked).toBe(260 * 204);
+    },
+  );
+
+  itWithArt(
+    'keeps the white interior, shifts the frame violet, preserves alpha',
+    () => {
+      const sign = board();
+      const pink = frame();
+      // The transparent corners stay exactly transparent (alpha preserved).
+      expect(pixelAt(sign, 0, 0)[3]).toBe(0);
+      expect(pixelAt(sign, 0, 0)).toEqual(pixelAt(pink, 0, 0));
+      // The frame's palette spots away from the lettering: exact violets.
+      const spots: [number, number, number[]][] = [
+        // mid pink (226,0,127) -> violet (88,0,226)
+        [20, 0, [88, 0, 226, 255]],
+        // light pink (255,189,214) -> (227,189,255)
+        [10, 0, [227, 189, 255, 255]],
+      ];
+      for (const [x, y, want] of spots) {
+        const source = pixelAt(pink, x, y);
+        expect(
+          rotateHue(source[0], source[1], source[2], -63),
+          `${x},${y}`,
+        ).toEqual(want.slice(0, 3));
+        expect(pixelAt(sign, x, y), `sign ${x},${y}`).toEqual(want);
+      }
+      // The white interior is unsaturated: unchanged by the shift. A spot
+      // inside the board clear of the lettering (x 30–230, y 72–132).
+      expect(pixelAt(pink, 130, 30)).toEqual([255, 255, 255, 255]);
+      expect(pixelAt(sign, 130, 30)).toEqual([255, 255, 255, 255]);
+      // No pink survives: every coloured pixel's hue sits in the violet band
+      // (the composite's saturated hues measure exactly 240–280), never the
+      // pink one. Near-white pixels sit out: their 1-ulp tints give the HLS
+      // saturation a meaningless denominator ((255,254,255) reads s 1.0).
+      for (let i = 0; i < 260 * 204; i++) {
+        const [r, g, b, a] = sign.rgba.subarray(i * 4, i * 4 + 4);
+        if (!a) continue;
+        const [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
+        if (s < 0.2 || l > 0.95) continue;
+        expect(h * 360, `pixel ${i} hue`).toBeGreaterThan(230);
+        expect(h * 360, `pixel ${i} hue`).toBeLessThan(295);
+      }
+    },
+  );
+
+  itWithArt(
+    'centres the lettering where the native signs centre theirs',
+    () => {
+      const sign = board();
+      // The lettering ink — the interior's saturated violet pixels — bounds
+      // the same centre as the native signs' (x ≈ 129, y ≈ 102 in the
+      // 260×204 source, measured on ZAKU's 8006/8001).
+      let minX = 260,
+        maxX = -1,
+        minY = 204,
+        maxY = -1;
+      for (let y = 40; y < 164; y++)
+        for (let x = 30; x < 230; x++) {
+          const [r, g, b, a] = pixelAt(sign, x, y);
+          if (!a) continue;
+          const [, , s] = rgbToHls(r / 255, g / 255, b / 255);
+          if (s > 0.5) {
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+          }
+        }
+      expect((minX + maxX) / 2).toBeGreaterThanOrEqual(127);
+      expect((minX + maxX) / 2).toBeLessThanOrEqual(131);
+      expect((minY + maxY) / 2).toBeGreaterThanOrEqual(100);
+      expect((minY + maxY) / 2).toBeLessThanOrEqual(104);
+    },
+  );
+
+  itWithArt(
+    'carries the exact zaku-8007 metadata in zaku.json, own-palette',
+    () => {
+      const zaku = JSON.parse(
+        readFileSync('src/game/generated/zaku.json', 'utf8'),
+      ) as {
+        images: {
+          index: number;
+          width: number;
+          height: number;
+          filename: string;
+          own?: boolean;
+        }[];
+      };
+      const entries = zaku.images.filter((image) => image.index === 8007);
+      expect(entries).toEqual([
+        {
+          index: 8007,
+          width: 260,
+          height: 204,
+          filename: 'zaku/8007.png',
+          own: true,
+        },
+      ]);
+      // Sorted into the native images, never overwriting them: 8004/8006 stay.
+      const indexes = zaku.images.map((image) => image.index);
+      expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
+      for (const native of [8001, 8004, 8005, 8006])
+        expect(indexes, `${native}`).toContain(native);
+    },
+  );
+
+  itWithArt('preserves the native ZAKU and PAC-HELO boards', () => {
+    // The blank ZAKU 8004 stays the pink indexed original; PAC-HELO's 8004
+    // stays cyan — neither is rewritten or recoloured by the composite.
+    const pink = frame();
+    expect(pixelAt(pink, 20, 0).slice(0, 3)).toEqual([226, 0, 127]);
+    const cyan = decodePng(readFileSync('public/assets/pachelo/8004.png'));
+    expect(pixelAt(cyan, 10, 0).slice(0, 3)).toEqual([0, 255, 255]);
+    // And the composite is none of the committed art verbatim.
+    expect(readFileSync('public/assets/zaku/8007.png')).not.toEqual(
+      readFileSync('public/assets/zaku/8004.png'),
+    );
+  });
+
+  itWithArt('asserts zaku 8007 is unused by the native source art', () => {
+    // The precondition on the real handoff: the container's own 8007 slot
+    // is blank and no display record in ZAKU's programs shows it.
+    const out = python(
+      'import sys; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+        'data, c, p = ex.player(*ex.FIGHTERS["zaku"]["source"])\n' +
+        'r = c.images[8007]\n' +
+        'refs = sum(1 for pc in range(len(p.records)) if p.records[pc][0] == 0x0c and (p.records[pc][3] | (p.records[pc][4] << 8)) & 8191 == 8007)\n' +
+        'print(r.width, r.height, refs)',
+    );
+    expect(out).toBe('0 0 0');
+  });
+
+  itWithArt(
+    'refuses to export when the native source art collides with 8007',
+    () => {
+      // The guard itself: fed a reference to 8007, chaos_sign exits rather
+      // than overwrite native art. Generated original data is not in git, so
+      // this is the only failing-loud proof.
+      const out = python(
+        'import sys; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+          'data, c, p = ex.player(*ex.FIGHTERS["zaku"]["source"])\n' +
+          'try:\n' +
+          '    ex.chaos_sign(c, {8007})\n' +
+          '    print("composed")\n' +
+          'except SystemExit as e:\n' +
+          '    print("exit", e.code)',
+      );
+      expect(out).toMatch(/^exit /);
+      expect(out).toContain('8007');
+    },
+  );
+
+  itWithArt('composes from the real container without colliding', () => {
+    // On the real handoff the guard passes and the composite comes out the
+    // exact bytes the export wrote.
+    const out = python(
+      'import sys, hashlib; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+        'data, c, p = ex.player(*ex.FIGHTERS["zaku"]["source"])\n' +
+        'png, w, h = ex.chaos_sign(c, set())\n' +
+        'print(w, h, hashlib.sha256(png).hexdigest())',
+    );
+    const [w, h, sha] = out.split(' ');
+    expect([w, h]).toEqual(['260', '204']);
+    const file = readFileSync('public/assets/zaku/8007.png');
+    expect(sha).toBe(createHash('sha256').update(file).digest('hex'));
   });
 });
