@@ -31,6 +31,7 @@ import {
   brAnotherStages,
   brLongBattle,
 } from './br-another';
+import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
 import { PackFile } from './packLoader';
 import { itWithArt } from './testing';
@@ -2748,6 +2749,65 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(story).not.toBe(first);
     expect(story.route).toBe('br-chaos');
     expect(story.step).toBe(0);
+  });
+
+  // HPA-770 review: the lineup seed draws for a CHAOS pick alone. STORY,
+  // ZERO, ANOTHER and LONG keep their existing RNG sequence — the demo
+  // and match seeds included — so the pick itself consumes nothing.
+  it('draws no seed for a LONG pick and exactly one for a CHAOS pick', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      for (const route of ['br-long', 'br-chaos'] as const) {
+        const { view, artIn } = boot();
+        artIn();
+        const textures = view.textures as { exists: (key: string) => boolean };
+        textures.exists = () => true;
+        const mode = openPick(view, 'ryuko');
+        confirmRoute(mode, route);
+        expect(mode.done).toBe(route);
+        // The synchronous dispatch alone: the demo's own seed draws after
+        // its load, outside this window.
+        spy.mockClear();
+        stepSelect(view);
+        expect(spy, route).toHaveBeenCalledTimes(route === 'br-chaos' ? 1 : 0);
+        spy.mockClear();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('seeds each fresh CHAOS pick from the draw at pick time', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const { view, artIn } = boot();
+      artIn();
+      const textures = view.textures as { exists: (key: string) => boolean };
+      textures.exists = () => true;
+      // A constant draw pins the seed exactly: floor(c × 2³²) with c a
+      // small dyadic is exact, so the pick's whole window seeds 7, then
+      // the fresh pick's seeds 8.
+      const lineups: number[][] = [];
+      for (const seed of [7, 8]) {
+        spy.mockImplementation(() => seed / 2 ** 32);
+        const mode = openPick(view, 'ryuko');
+        confirmRoute(mode, 'br-chaos');
+        stepSelect(view);
+        const story = view.story as Story;
+        expect(story.route).toBe('br-chaos');
+        // The demo step is consumed; the next read is the seeded battle.
+        const next = story.next();
+        if (next.kind !== 'battle') throw new Error('expected the battle');
+        expect(next.battle, `seed ${seed}`).toEqual(
+          brChaosBattle('ryuko', seed),
+        );
+        lineups.push(next.battle.slots.map((s) => s!.player));
+      }
+      // Own seed per pick: the two controlled lineups differ.
+      expect(lineups[0]).not.toEqual(lineups[1]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
