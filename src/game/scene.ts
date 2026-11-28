@@ -348,17 +348,16 @@ export class TrainingScene extends Phaser.Scene {
       );
       if (who) {
         // The request may no longer be live — a close cancelled it — but
-        // its await still settles here, with the pack's real fate. The
-        // settle drops the ownership, so the pack-level error that follows
-        // is no longer a summon key: a pack the match shares errors the
-        // scene there instead (HPA-972).
+        // its await still settles here, with the pack's real fate. A pack
+        // emits this error exactly once, so the summon settling never
+        // returns on its own: a pack the seated or incoming match also
+        // needs fails the scene below in the same breath (HPA-770).
         const request = this.summonLoads.get(who)!;
         this.summonLoads.delete(who);
         this.settleSummon(request);
         request.reject(
           new Error(`Could not load ${who}. The match is unchanged.`),
         );
-        return;
       }
       if (fighter && !required) return;
       this.error = `Could not load ${file.key}. Run bun run assets, then reload.`;
@@ -1206,11 +1205,27 @@ export class TrainingScene extends Phaser.Scene {
     }
     if (!heads.length) return;
     for (const who of heads) this.loadPlayer(who);
+    this.armBatch();
+    this.load.start();
+  }
+
+  // Authored (HPA-770): one completion check per loader batch, shared by
+  // the lookahead prefetch and the seated gate whenever their packs join
+  // the same batch. At completion it adopts what actually landed of the
+  // then-current seated fighters and lane heads — a refill mid-load moves
+  // both on, and what landed but is no longer needed re-adopts whenever
+  // it is.
+  private armBatch() {
+    if (this.seatLoad) return;
+    const batch = (this.seatLoad = {});
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      for (const who of heads)
+      if (this.seatLoad === batch) this.seatLoad = undefined;
+      for (const who of [
+        ...this.match.fighters.map((f) => f.who),
+        ...this.match.lookahead,
+      ])
         if (this.residentPack(who)) this.players.add(who);
     });
-    this.load.start();
   }
 
   // Authored (HPA-770): the seated-only residency gate. Every fighter
@@ -1234,12 +1249,7 @@ export class TrainingScene extends Phaser.Scene {
     }
     if (!missing) return true;
     if (!this.seatLoad) {
-      const batch = (this.seatLoad = {});
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-        if (this.seatLoad === batch) this.seatLoad = undefined;
-        for (const f of this.match.fighters)
-          if (this.residentPack(f.who)) this.players.add(f.who);
-      });
+      this.armBatch();
       this.load.start();
     }
     return false;
@@ -1344,24 +1354,31 @@ export class TrainingScene extends Phaser.Scene {
     // The fighter's art is here (loaded or resident), so it stays unloadable
     // with the match's own players.
     this.players.add(request.who);
-    // Its idle program starts at once and holds a frame, so the draw loop
-    // can pose it before the next unfrozen tick rebuilds the VM.
-    const vm = this.match.idleVM(f, index);
-    vm.tick();
-    this.idle.push(vm);
-    this.idling.push(false);
-    // A story's summon takes the palette its seat drew; versus and
-    // practice draw with none. Written at the fighter's index — the held
-    // array can run longer than the roster after a story reset left it,
-    // so a push would leave the stale entry at the summon's slot.
-    this.palettes[index] = this.match.battle
-      ? (this.match.palettes[index] ?? 0)
-      : 0;
-    this.growFighters(this.match.fighters.length);
+    this.installSeat(index, f);
     // A summon marks the run cheated at once, snapshot enabled or not.
     this.runCheated ||= this.match.cheated;
     this.report();
     request.resolve();
+  }
+
+  // Authored (HPA-770): one per-seat installation for every fighter
+  // taking a seat past the round's own reset — a summon's extension, a
+  // CHAOS refill's replacement. Tracks the fighter for the refill scan at
+  // once; its idle program starts with a frame held, so the draw loop can
+  // pose it before the next unfrozen tick rebuilds the VM. A story's seat
+  // takes the palette it drew, versus and practice none — written at the
+  // fighter's index, since the held array can run longer than the roster
+  // after a story reset left it — and the sprite pool grows to reach it.
+  private installSeat(index: number, f: Fighter) {
+    this.seated[index] = f;
+    const vm = this.match.idleVM(f, index);
+    vm.tick();
+    this.idle[index] = vm;
+    this.idling[index] = false;
+    this.palettes[index] = this.match.battle
+      ? (this.match.palettes[index] ?? 0)
+      : 0;
+    this.growFighters(this.match.fighters.length);
   }
 
   // Settle a request: clear it while it is still the live one and take
@@ -1830,6 +1847,10 @@ export class TrainingScene extends Phaser.Scene {
           this.match.step(
             Object.fromEntries([...controls].map((control) => [control, true])),
           );
+          // A round change reseats every fighter object at once — the
+          // round's own reset, never a refill: resetIdle tracks the new
+          // seating first, so the scan below never mistakes it for one.
+          if (this.match.round !== round) this.resetIdle();
           // Authored (HPA-770): a CHAOS refill replaces a fighter object
           // in place at the end of the step. Before sounds, idle and draw
           // read the index, detach what was the retired seat's: its voice
@@ -1846,30 +1867,33 @@ export class TrainingScene extends Phaser.Scene {
               this.seated[i] = f;
               continue;
             }
-            this.seated[i] = f;
             refilled = true;
             for (const [id, voice] of [...this.voices])
               if (id.startsWith(`${i}:`)) {
                 voice.stop();
+                // Off the manager too, not just the map — a dropped
+                // instance would leak in it, the next play of the key
+                // adding another. Only this seat's instance goes: the
+                // shared audio key and its other seats' instances stay.
+                this.sound.remove(voice);
                 this.voices.delete(id);
               }
-            const vm = this.match.idleVM(f, i);
-            vm.tick();
-            this.idle[i] = vm;
-            this.idling[i] = false;
-            if (this.match.battle)
-              this.palettes[i] = this.match.palettes[i] ?? 0;
+            this.installSeat(i, f);
           }
-          if (refilled) {
+          // The sweep is the lanes' own: only a CHAOS refill retires a
+          // fighter, and only its keep-set — the seated plus the lanes'
+          // lookahead and every team member whenReady preloaded — knows
+          // what the fight still needs.
+          if (refilled && this.match.battle?.chaos) {
             this.unloadPlayers(
               new Set([
                 ...this.match.fighters.map((f) => f.who),
                 ...this.match.lookahead,
+                ...(this.match.teams?.flat() ?? []),
               ]),
             );
             this.prefetchLookahead();
           }
-          if (this.match.round !== round) this.resetIdle();
           this.roundPalettes();
           if (this.match.resultReady) this.matchOver();
           // A sound a fighter's export lacks is an empty one, which stops
