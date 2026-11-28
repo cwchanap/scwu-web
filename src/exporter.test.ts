@@ -92,8 +92,11 @@ const shellRun = (script: string, root: string, env?: NodeJS.ProcessEnv) => {
   expect(run.stderr).toBe('');
   return run.stdout.trim();
 };
-const digests = (root: string, overrides?: NodeJS.ProcessEnv) => {
-  const env = { ...process.env, ...overrides };
+const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
+  // python and the sed/grep extraction are the harness's own machinery and
+  // a launcher host's python may itself shell out to ambient-PATH commands:
+  // both always run on the ambient environment. The PATH restriction is
+  // only for the shell hash invocations whose tool resolution is under test.
   const [inputs, exporter] = execFileSync(
     'python3',
     [
@@ -101,43 +104,43 @@ const digests = (root: string, overrides?: NodeJS.ProcessEnv) => {
       '-c',
       'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.inputs(), export_assets.exporter())',
     ],
-    { encoding: 'utf8', cwd: root, env },
+    { encoding: 'utf8', cwd: root },
   )
     .trim()
     .split(' ');
-  // Two shim dirs: one holding the pipeline's tools but no sha256sum (forces
-  // fingerprint.sh's shasum branch on any host, and simulates a shasum-only
-  // host as the ambient PATH), one adding a test-only sha256sum shim backed
-  // by shasum -a 256 — byte-compatible, so fingerprint.sh's primary branch
-  // still runs where the real tool is missing.
+  // Two shim dirs: one holding the hash pipeline's tools but no sha256sum
+  // (forces fingerprint.sh's shasum branch on any host, and simulates a
+  // shasum-only host for the hash invocations), one adding a test-only
+  // sha256sum shim backed by shasum -a 256 — byte-compatible, so
+  // fingerprint.sh's primary branch still runs where the real tool is missing.
   const shim = join(root, 'shim');
   const shimSha = join(root, 'shim-sha');
   if (!existsSync(shim)) {
     for (const dir of [shim, shimSha]) mkdirSync(dir, { recursive: true });
-    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk', 'shasum']) {
-      const real = shellRun(`command -v ${tool}`, root);
-      symlinkSync(real, join(shim, tool));
-      symlinkSync(real, join(shimSha, tool));
-    }
+    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk', 'shasum'])
+      symlinkSync(shellRun(`command -v ${tool}`, root), join(shim, tool));
     const shimmed = join(shimSha, 'sha256sum');
     writeFileSync(shimmed, '#!/bin/sh\nexec shasum -a 256 "$@"\n');
     chmodSync(shimmed, 0o755);
   }
-  const natural = shellRun('bash scripts/fingerprint.sh', root, overrides);
+  const natural = shellRun('bash scripts/fingerprint.sh', root, hashOverrides);
   const shasumBranch = shellRun('bash scripts/fingerprint.sh', root, {
-    ...overrides,
+    ...hashOverrides,
     PATH: shim,
   });
-  // Where the ambient PATH has no sha256sum, the test-only shim stands in
-  // for fingerprint.sh's primary sha256sum branch.
+  // Where the PATH the hash invocations see has no sha256sum, the test-only
+  // shim stands in for fingerprint.sh's primary sha256sum branch.
   const detection = spawnSync('bash', ['-c', 'command -v sha256sum'], {
     encoding: 'utf8',
-    env,
+    env: { ...process.env, ...hashOverrides },
   });
   const shaEnv =
     detection.status === 0
-      ? overrides
-      : { ...overrides, PATH: `${shimSha}:${env.PATH}` };
+      ? hashOverrides
+      : {
+          ...hashOverrides,
+          PATH: `${shimSha}:${hashOverrides?.PATH ?? process.env.PATH}`,
+        };
   const primary = shellRun('bash scripts/fingerprint.sh', root, shaEnv);
   return {
     inputs: inputs!,
@@ -267,6 +270,21 @@ describe('exporter fingerprint', () => {
       // lettering redraw — or a future sign joining the tree — invalidates
       // the Cloudflare builds' check with no per-file consumer edit.
       const root = mkdtempSync(join(tmpdir(), 'exporter-signs-'));
+      // A host whose python3 is a launcher relying on ambient-PATH commands
+      // (a version manager's shim, say): it invokes dirname, which the
+      // restricted hash PATH does not carry. python and the extraction must
+      // stay on the ambient PATH; only the shell hash invocations are
+      // restricted.
+      const launcherBin = join(root, 'launcher-bin');
+      mkdirSync(launcherBin, { recursive: true });
+      const realPython = shellRun('command -v python3', root);
+      writeFileSync(
+        join(launcherBin, 'python3'),
+        `#!/bin/sh\ndirname /x >/dev/null 2>&1 || exit 1\nexec '${realPython}' "$@"\n`,
+      );
+      chmodSync(join(launcherBin, 'python3'), 0o755);
+      const realPath = process.env.PATH;
+      process.env.PATH = `${launcherBin}:${realPath}`;
       try {
         copyFingerprintTree(root);
         for (const [name, bytes] of [
@@ -284,9 +302,25 @@ describe('exporter fingerprint', () => {
 
         const before = digests(root);
         expectAgreement(before);
-        // A shasum-only host, simulated: the ambient PATH is the shim dir
-        // without sha256sum, so detection falls back to the test-only shim
-        // for the primary branch and the CI assignment — agreement holds.
+        // The launcher really does rely on ambient commands: under the
+        // restricted hash PATH it cannot even start.
+        const restricted = spawnSync(
+          join(launcherBin, 'python3'),
+          ['--version'],
+          {
+            encoding: 'utf8',
+            env: { ...process.env, PATH: join(root, 'shim') },
+          },
+        );
+        expect(
+          restricted.status,
+          'launcher under the restricted PATH',
+        ).not.toBe(0);
+        // A shasum-only host, simulated: the shell hash invocations see the
+        // shim dir without sha256sum, so detection falls back to the
+        // test-only shim for the primary branch and the CI assignment —
+        // while python (through the launcher) and the extraction stay on
+        // the ambient PATH. Agreement holds.
         const shasumOnly = digests(root, { PATH: join(root, 'shim') });
         expectAgreement(shasumOnly);
         expect(shasumOnly.exporter, 'simulated host digest').toBe(
@@ -324,6 +358,7 @@ describe('exporter fingerprint', () => {
         expect(dotted.exporter, 'dotfile exporter()').toBe(before.exporter);
         expectAgreement(dotted);
       } finally {
+        process.env.PATH = realPath;
         rmSync(root, { recursive: true, force: true });
       }
     },
