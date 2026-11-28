@@ -82,6 +82,11 @@ export interface GameStatus {
   // Whether any battle of the run — this match, or the story route so
   // far — began with cheats on (authored, HPA-767; HPA-771 reads it).
   cheated: boolean;
+  // Authored (HPA-770): the live CHAOS battle's remaining enemies — the
+  // same derived count the canvas ENEMIES LEFT tag shows. Undefined off
+  // the route and whenever the match it belongs to is not the live one:
+  // a screen sits over it or a newer match is loading.
+  enemiesRemaining?: number;
 }
 export const initialStatus: GameStatus = {
   ready: false,
@@ -2169,6 +2174,14 @@ export class TrainingScene extends Phaser.Scene {
           : this.match.mode),
       music: this.music,
       cheated: this.runCheated,
+      // Only the live battle's own count — a screen over the old match or
+      // a newer match mid-load announces nothing (HPA-770).
+      enemiesRemaining:
+        !this.select &&
+        !this.demoRequest &&
+        (!this.wanted || this.wanted === this.match)
+          ? this.match.enemiesRemaining
+          : undefined,
     };
     const serialized = JSON.stringify(status);
     if (serialized !== this.lastStatus) {
