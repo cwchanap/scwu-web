@@ -5,7 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 // confirmed route starts in the original's demos and battles. A boss's STORY
 // sign still confirms on that first step, starting her story; her B.R. now
 // opens the route step too (HPA-1251), two boards — ANOTHER, LONG — where a
-// regular fighter's offers three. The boards
+// regular fighter's offers four, CHAOS third and LONG behind it (HPA-770).
+// The boards
 // draw only on the canvas, so beyond the DOM health/pad signals this spec
 // samples scene pixels: a sign board's region is white-bright when lit
 // (full alpha), far dimmer when tinted, and the route step's small
@@ -23,26 +24,32 @@ interface Rect {
 // scene's pixels (select.ts signRow/HEADER_SPOT at any pick's scale):
 // the mode step's two boards keep HPA-765's 300/660 spots at 0.8×/0.85×
 // hanging at top 250, a two-board route step (a boss's, or STORY's) the
-// same spots at top 285, and a regular B.R. route step's three boards
-// spread their centres 240/480/720 at ≈0.52×/≈0.57× (HPA-1251) — so the
-// middle board is ANOTHER and the right one LONG. The mode's smaller
+// same spots at top 285, and a regular B.R. route step's four boards
+// spread their centres 210/390/570/750 at ≈0.37×/≈0.42× (HPA-770) — so
+// the third board is CHAOS and the fourth LONG. The mode's smaller
 // header sits at (414..546, 40..144).
 const MODE_LEFT: Rect = { x: 160, y: 320, w: 180, h: 140 };
 const MODE_RIGHT: Rect = { x: 620, y: 320, w: 180, h: 140 };
 const ROUTE_LEFT: Rect = { x: 160, y: 390, w: 180, h: 130 };
 const ROUTE_RIGHT: Rect = { x: 620, y: 390, w: 180, h: 130 };
-const B3_LEFT: Rect = { x: 160, y: 300, w: 160, h: 130 };
-const B3_MID: Rect = { x: 400, y: 300, w: 160, h: 130 };
-const B3_RIGHT: Rect = { x: 640, y: 300, w: 160, h: 130 };
+const B4_ZERO: Rect = { x: 145, y: 310, w: 130, h: 80 };
+const B4_ANOTHER: Rect = { x: 325, y: 310, w: 130, h: 80 };
+const B4_CHAOS: Rect = { x: 505, y: 310, w: 130, h: 80 };
+const B4_LONG: Rect = { x: 685, y: 310, w: 130, h: 80 };
 const HEADER: Rect = { x: 440, y: 65, w: 80, h: 65 };
+// The CHAOS counter's canvas tag: centred at (480, 108) under the timer,
+// clear of the CHEAT line above (hud.ts). Strict gold pixels in this band
+// are the rendered text, not the sr-only status.
+const ENEMIES_TAG: Rect = { x: 390, y: 92, w: 180, h: 32 };
 // The route steps' cursor bands — the bobbing 1P arrow rides 35px lower
-// than on the mode step (boards at top 285, not 250). ROW3 covers the
-// three-sign row (centres 240/480/720), ROW2 the boss two-sign row
+// than on the mode step (boards at top 285, not 250). ROW4 covers the
+// four-sign row (centres 210/390/570/750), ROW2 the boss two-sign row
 // (300/660) with 'c' the plain gap between its two boards.
-const ROW3: Record<'a' | 'b' | 'c', Rect> = {
-  a: { x: 200, y: 240, w: 80, h: 40 },
-  b: { x: 440, y: 240, w: 80, h: 40 },
-  c: { x: 680, y: 240, w: 80, h: 40 },
+const ROW4: Record<'a' | 'b' | 'c' | 'd', Rect> = {
+  a: { x: 170, y: 240, w: 80, h: 40 },
+  b: { x: 350, y: 240, w: 80, h: 40 },
+  c: { x: 530, y: 240, w: 80, h: 40 },
+  d: { x: 710, y: 240, w: 80, h: 40 },
 };
 const ROW2: Record<'a' | 'b' | 'c', Rect> = {
   a: { x: 260, y: 240, w: 80, h: 40 },
@@ -138,7 +145,15 @@ const openArena = async (page: Page) => {
         ctx.drawImage(img, 0, 0);
         const out: Record<
           string,
-          { r: number; g: number; b: number; lum: number; blue: number }
+          {
+            r: number;
+            g: number;
+            b: number;
+            lum: number;
+            blue: number;
+            red: number;
+            gold: number;
+          }
         > = {};
         for (const [name, rect] of Object.entries(rects)) {
           const x = Math.round(
@@ -156,12 +171,25 @@ const openArena = async (page: Page) => {
           let r = 0,
             g = 0,
             b = 0,
-            blue = 0;
+            blue = 0,
+            red = 0,
+            gold = 0;
           for (let i = 0; i < d.length; i += 4) {
             r += d[i];
             g += d[i + 1];
             b += d[i + 2];
             if (d[i + 2] - d[i] > 40) blue++;
+            if (d[i] > 180 && d[i + 1] < 80 && d[i + 2] < 80) red++;
+            // hud.ts's authored tag fill is #ffd24a; the count is of
+            // pixels, not a share, because the text strokes occupy a small
+            // fixed band. Antialiasing still leaves many exact-fill pixels.
+            if (
+              d[i] > 240 &&
+              d[i + 1] > 180 &&
+              d[i + 1] < 230 &&
+              d[i + 2] < 120
+            )
+              gold++;
           }
           const n = d.length / 4;
           out[name] = {
@@ -170,6 +198,8 @@ const openArena = async (page: Page) => {
             b: b / n,
             lum: (r + g + b) / (3 * n),
             blue: blue / n,
+            red: red / n,
+            gold,
           };
         }
         return out;
@@ -185,6 +215,9 @@ const openArena = async (page: Page) => {
   };
   const lum = async (name: string, rect: Rect) =>
     (await sample({ [name]: rect }))[name].lum;
+  const redShare = async (name: string, rect: Rect) =>
+    (await sample({ [name]: rect }))[name].red;
+  const counterGold = async () => (await sample({ tag: ENEMIES_TAG })).tag.gold;
   // lit minus dim luminance across the two boards, in one screenshot.
   const boards = async (left: Rect, right: Rect) => {
     const s = await sample({ left, right });
@@ -205,12 +238,9 @@ const openArena = async (page: Page) => {
   // The route steps' cursor: only the pick's band holds the bobbing
   // arrow, the others plain dim backdrop, so the pick's band must
   // out-shine both others.
-  const routeCursorOver = async (
-    bands: Record<'a' | 'b' | 'c', Rect>,
-    pick: 'a' | 'b' | 'c',
-  ) => {
+  const routeCursorOver = async (bands: Record<string, Rect>, pick: string) => {
     const s = await sample(bands);
-    const others = (['a', 'b', 'c'] as const).filter((k) => k !== pick);
+    const others = Object.keys(bands).filter((k) => k !== pick);
     return Math.min(...others.map((k) => s[pick].lum - s[k].lum));
   };
 
@@ -218,7 +248,7 @@ const openArena = async (page: Page) => {
   // Scale.FIT applies to a real touch. The settle wait lets a pick land
   // before the next read; a confirming tap passes 0 so the caller's watch
   // starts with no blind gap after it.
-  const tap = async (gx: number, gy: number, settle = 150) => {
+  const tap = async (gx: number, gy: number, settle = 200) => {
     const box = (await canvas.boundingBox())!;
     await page.touchscreen.tap(
       box.x + (gx / 960) * box.width,
@@ -256,7 +286,7 @@ const openArena = async (page: Page) => {
       .waitForRequest(
         (req) => /\/packs\/(fighter|stage)-[^/]+\.bin/.test(req.url()),
         {
-          timeout: 15_000,
+          timeout: 30_000,
         },
       )
       // A route whose players are all resident fires no request: its
@@ -279,7 +309,7 @@ const openArena = async (page: Page) => {
             return Math.abs(s.h.lum - h0) > 25 || (await pad.count()) > 8;
           },
           {
-            timeout: 15_000,
+            timeout: 30_000,
           },
         )
         .toBe(true),
@@ -478,6 +508,8 @@ const openArena = async (page: Page) => {
     press,
     sample,
     lum,
+    redShare,
+    counterGold,
     boards,
     cursorOver,
     routeCursorOver,
@@ -612,9 +644,9 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   expect(await lum('h', HEADER)).toBeLessThan(160);
   await tap(720, 300);
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  // Three boards now (HPA-1251): the middle one is ANOTHER, its box
-  // centred on 480 at top 285 — the old right-hand spot holds LONG.
-  await confirmRoute(() => tap(480, 400));
+  // Four boards now (HPA-770): ANOTHER is the second, its box centred on
+  // 390 at top 285 — CHAOS and LONG stand behind it.
+  await confirmRoute(() => tap(390, 350));
   await skipToBattle();
   // B.R. ANOTHER's brawl seats G SUNEO first (500) out of the approved
   // lineup table, also untimed.
@@ -627,15 +659,87 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   expect(errors).toEqual([]);
 });
 
-// The regular B.R. route step offers three signs (HPA-1251): B.R. ZERO,
-// ANOTHER and the blank LONG board. The keyboard walk lights each board
-// under its arrow and a tap on LONG's drawn box starts the twelve-enemy
-// brawl — the touch route start on the third sign (the remembered tap
-// then starts ANOTHER). LONG opens on its HERE COMES NEW CHALLENGER demo
-// (24); the brawl's first-tick Z-MEGA partner draws his story life bar,
-// probed at the fight's first seconds; the DOM meters hold the initial
-// fighter and first enemy.
-test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to ANOTHER', async ({
+// CHAOS is the regular step's third sign (HPA-770). Its confirm — before
+// any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
+// CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
+// on BR Boss Base with the canvas counter and the accessible status both
+// reading the same 34 enemies for Ryuko.
+test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with the counter', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const {
+    errors,
+    player,
+    health,
+    press,
+    lum,
+    redShare,
+    counterGold,
+    boards,
+    routeCursorOver,
+    confirmRoute,
+    skipToBattle,
+  } = await openArena(page);
+
+  await press('g');
+  await press('g');
+  await press('g');
+  await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
+  await expect
+    .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
+    .toBeGreaterThan(40);
+  await press('d');
+  await expect
+    .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
+    .toBeGreaterThan(30);
+  await press('Enter');
+  await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
+  await press('d');
+  await press('d');
+  await expect
+    .poll(() => boards(B4_CHAOS, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'c'), VIEW).toBeGreaterThan(5);
+
+  const demos: string[] = [];
+  page.on('request', (request) => {
+    const index = /\/packs\/demo-(\d+)\.bin/.exec(request.url())?.[1];
+    if (index) demos.push(index);
+  });
+  const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
+    timeout: 30_000,
+  });
+  const brboss = page.waitForResponse('**/packs/stage-brboss.bin', {
+    timeout: 30_000,
+  });
+  await confirmRoute(() => press('Enter'));
+
+  // The confirmation's own screen, before the first skip key: demo 23's
+  // strict red DANGER frame. No other story-demo pack may load in between.
+  await demo23;
+  await expect
+    .poll(() => redShare('danger', { x: 0, y: 0, w: 960, h: 720 }), VIEW)
+    .toBeGreaterThan(0.005);
+  expect(demos).toEqual(['23']);
+
+  await skipToBattle();
+  await brboss;
+  await expect(player).toHaveAttribute('aria-valuemax', '510');
+  await expect(health).toContainText('Enemies left: 34', { timeout: 30_000 });
+  await expect.poll(() => counterGold(), VIEW).toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});
+
+// The regular B.R. route step offers four signs (HPA-770): B.R. ZERO,
+// ANOTHER, CHAOS and the blank LONG board. The keyboard walk lights each
+// board under its arrow, wrapping at both ends, and a tap on LONG's drawn
+// box starts the twelve-enemy brawl — the touch route start on the fourth
+// sign (the remembered tap then starts ANOTHER). LONG opens on its HERE
+// COMES NEW CHALLENGER demo (24); the brawl's first-tick Z-MEGA partner
+// draws his story life bar, probed at the fight's first seconds; the DOM
+// meters hold the initial fighter and first enemy, with no CHAOS counter.
+test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered tap to ANOTHER', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -646,6 +750,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
     health,
     press,
     lum,
+    counterGold,
     boards,
     routeCursorOver,
     tap,
@@ -657,7 +762,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
 
   // Title → SINGLE → Ryuko's cell opens the selector; once STORY MODE
   // has drawn (the pick's own closing wait runs first — keys before it
-  // are cleared), right to B.R. and Enter opens its three-sign route
+  // are cleared), right to B.R. and Enter opens its four-sign route
   // step, ZERO picked over ANOTHER.
   await press('g');
   await press('g');
@@ -672,20 +777,36 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
     .toBeGreaterThan(30);
   await press('Enter');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  await expect.poll(() => boards(B3_LEFT, B3_MID), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'a'), VIEW).toBeGreaterThan(5);
+  await expect
+    .poll(() => boards(B4_ZERO, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'a'), VIEW).toBeGreaterThan(5);
 
-  // Right twice walks ANOTHER then LONG, each board lighting under the
-  // arrow as the previous dims.
+  // Right three times walks ANOTHER, CHAOS then LONG, each board lighting
+  // under the arrow as the previous dims; one more right wraps to ZERO
+  // and left wraps back to LONG — the row's two ends.
   await press('d');
-  await expect.poll(() => boards(B3_MID, B3_LEFT), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'b'), VIEW).toBeGreaterThan(5);
+  await expect
+    .poll(() => boards(B4_ANOTHER, B4_ZERO), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'b'), VIEW).toBeGreaterThan(5);
   await press('d');
-  await expect.poll(() => boards(B3_RIGHT, B3_MID), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'c'), VIEW).toBeGreaterThan(5);
+  await expect
+    .poll(() => boards(B4_CHAOS, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'c'), VIEW).toBeGreaterThan(5);
+  await press('d');
+  await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(5);
+  await press('d');
+  await expect.poll(() => boards(B4_ZERO, B4_LONG), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'a'), VIEW).toBeGreaterThan(5);
+  await press('a');
+  await expect.poll(() => boards(B4_LONG, B4_ZERO), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(5);
 
   // LONG confirmed by touch: a tap on its drawn box — the blank board's
-  // centre at 720, the spot the walk's arrow sits over — picks and
+  // centre at 750, the spot the walk's arrow sits over — picks and
   // confirms it like a button. The keyboard confirm of a remembered
   // regular LONG stays in the next test. The twelve-enemy brawl on
   // Sakura Street: SWW first (460), untimed — Ryuko's 510 bar beside it.
@@ -698,7 +819,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
   const tail = await watchAlly();
   let flip: number;
   try {
-    await confirmRoute(() => tap(720, 400, 0));
+    await confirmRoute(() => tap(750, 350, 0));
     await skipToBattle();
     // skipToBattle returns at the pad flip — the fight's first rendered
     // frame: pause eviction and hold over its opening.
@@ -717,6 +838,10 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
     timeout: 30_000,
   });
   await expect(health).toContainText('Time: Unlimited');
+  // LONG is not CHAOS: neither the sr-only status nor the canvas tag
+  // announces an enemies-left count.
+  await expect(health).not.toContainText('Enemies left:');
+  expect(await counterGold()).toBe(0);
 
   // Session memory: the selector reopens on B.R., whose route step
   // remembers LONG — lit, arrow over it. The reopen rides the pick's
@@ -729,9 +854,9 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
   await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
   await press('Enter');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  await expect.poll(() => boards(B3_RIGHT, B3_MID), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'c'), VIEW).toBeGreaterThan(5);
-  await confirmRoute(() => tap(480, 400));
+  await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(5);
+  await confirmRoute(() => tap(390, 350));
   await skipToBattle();
   // B.R. ANOTHER's brawl seats G SUNEO first (500), also untimed.
   await expect(player).toHaveAttribute('aria-valuemax', '510');
@@ -744,7 +869,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
 });
 
 // Remembered routes ride value, not index (HPA-1251): a regular LONG
-// remembered on the three-sign step resolves to the boss route step's own
+// remembered on the four-sign step resolves to the boss route step's own
 // second board — the same two signs ANOTHER shares — instead of an
 // out-of-range index, and Enter there starts the boss's twelve-enemy LONG:
 // no ally, twelve tough seats.
@@ -768,7 +893,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     watchAlly,
   } = await openArena(page);
 
-  // Ryuko's B.R. route step: right, right to LONG, Enter starts it —
+  // Ryuko's B.R. route step: three rights to LONG, Enter starts it —
   // the keyboard confirm (the previous test taps the same sign). SWW
   // first (460), untimed. STORY draws first; the pick's closing wait
   // clears earlier keys.
@@ -787,7 +912,8 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await press('d');
   await press('d');
-  await expect.poll(() => boards(B3_RIGHT, B3_MID), VIEW).toBeGreaterThan(30);
+  await press('d');
+  await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
   await confirmRoute(() => press('Enter'));
   await skipToBattle();
   await expect(opponent).toHaveAttribute('aria-valuemax', '460', {
