@@ -259,7 +259,7 @@ describe('exporter fingerprint', () => {
   });
 
   itWithArt(
-    'every consumer agrees in the one sorted order across sign mutations, in one isolated fixture',
+    'every consumer agrees across sign mutations with an apostrophe in the Python path',
     () => {
       // The signs' experiment (HPA-770): one copied tree carrying distinct
       // nested contents and the hostile names the enumeration must survive
@@ -277,15 +277,27 @@ describe('exporter fingerprint', () => {
       // restricted.
       const launcherBin = join(root, 'launcher-bin');
       mkdirSync(launcherBin, { recursive: true });
-      const realPython = shellRun('command -v python3', root);
+      const realPython = join(root, "O'Connor", 'python3');
+      mkdirSync(dirname(realPython), { recursive: true });
+      symlinkSync(shellRun('command -v python3', root), realPython);
       writeFileSync(
         join(launcherBin, 'python3'),
-        `#!/bin/sh\ndirname /x >/dev/null 2>&1 || exit 1\nexec '${realPython}' "$@"\n`,
+        '#!/bin/sh\ndirname /x >/dev/null 2>&1 || exit 1\nexec "$REAL_PYTHON" "$@"\n',
       );
       chmodSync(join(launcherBin, 'python3'), 0o755);
       const realPath = process.env.PATH;
+      const previousPython = process.env.REAL_PYTHON;
       process.env.PATH = `${launcherBin}:${realPath}`;
+      process.env.REAL_PYTHON = realPython;
       try {
+        expect(
+          execFileSync(realPython, ['--version'], { encoding: 'utf8' }),
+        ).toMatch(/^Python 3\./);
+        expect(
+          execFileSync('python3', ['-c', 'print("launcher-ok")'], {
+            encoding: 'utf8',
+          }).trim(),
+        ).toBe('launcher-ok');
         copyFingerprintTree(root);
         for (const [name, bytes] of [
           ['art/signs/nested/deep/extra.png', 'nested'],
@@ -359,6 +371,8 @@ describe('exporter fingerprint', () => {
         expectAgreement(dotted);
       } finally {
         process.env.PATH = realPath;
+        if (previousPython === undefined) delete process.env.REAL_PYTHON;
+        else process.env.REAL_PYTHON = previousPython;
         rmSync(root, { recursive: true, force: true });
       }
     },
