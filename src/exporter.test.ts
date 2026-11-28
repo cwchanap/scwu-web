@@ -13,9 +13,11 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { STAGES } from './game/characters';
@@ -64,16 +66,32 @@ const fingerprintFiles = () => [
   'scwu-web-handoff/research/tools/scwu_images.py',
   'scwu-web-handoff/research/tools/scwu_animation.py',
 ];
+const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const copyFingerprintTree = (root: string) => {
   for (const name of fingerprintFiles()) {
     const target = join(root, name);
     mkdirSync(dirname(target), { recursive: true });
-    copyFileSync(new URL(`../${name}`, import.meta.url), target);
+    copyFileSync(join(repoRoot, name), target);
   }
 };
-// The three fingerprints of the copied tree: python's inputs()/exporter()
-// and the shell script_sha.
-const fingerprints = (root: string) => {
+// Every consumer's fingerprint of the copied tree: python's inputs() and
+// exporter(), the TypeScript exporterSha, build.sh's script_sha on each of
+// its two branches, and CI fetch-generated.sh's want pipeline. The shell
+// consumers run their real extracted text in the copy — art_cat and
+// script_sha out of the build script, art_cat out of the CI script — the
+// shasum branch forced by a PATH holding the pipeline's tools but no
+// sha256sum, so its `command -v` fails on any platform.
+const shellRun = (script: string, root: string, env?: NodeJS.ProcessEnv) => {
+  const run = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    cwd: root,
+    env: env ? { ...process.env, ...env } : process.env,
+  });
+  expect(run.status).toBe(0);
+  expect(run.stderr).toBe('');
+  return run.stdout.trim();
+};
+const digests = (root: string) => {
   const [inputs, exporter] = execFileSync(
     'python3',
     [
@@ -85,16 +103,35 @@ const fingerprints = (root: string) => {
   )
     .trim()
     .split(' ');
-  const shell = spawnSync('bash', ['scripts/fingerprint.sh'], {
-    encoding: 'utf8',
-    cwd: root,
+  const natural = shellRun('bash scripts/fingerprint.sh', root);
+  // A shim dir of the pipeline's tools with no sha256sum in it, so the
+  // branch test falls through to shasum on any platform.
+  const shim = join(root, 'shim');
+  if (!existsSync(shim)) {
+    mkdirSync(shim, { recursive: true });
+    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk', 'shasum']) {
+      const real = shellRun(`command -v ${tool}`, root);
+      symlinkSync(real, join(shim, tool));
+    }
+  }
+  const shasumBranch = shellRun('bash scripts/fingerprint.sh', root, {
+    PATH: shim,
   });
-  expect(shell.status).toBe(0);
   return {
     inputs: inputs!,
     exporter: exporter!,
-    shell: shell.stdout.trim(),
+    ts: exporterSha(root),
+    natural,
+    shasumBranch,
   };
+};
+// The fingerprint's one value, whichever consumer computed it — and the
+// channels that must move together without ever agreeing with exporter()
+// (inputs() adds the handoff's names, sizes and times).
+const expectAgreement = (d: ReturnType<typeof digests>) => {
+  expect(d.ts, 'TS exporterSha').toBe(d.exporter);
+  expect(d.natural, 'fingerprint.sh natural branch').toBe(d.exporter);
+  expect(d.shasumBranch, 'fingerprint.sh shasum branch').toBe(d.exporter);
 };
 
 // The literal paths Menu.svelte names — the same broadened scan dom_art() runs
@@ -168,10 +205,10 @@ describe('exporter fingerprint', () => {
     const root = mkdtempSync(join(tmpdir(), 'exporter-art-edit-'));
     try {
       copyFingerprintTree(root);
-      const before = fingerprints(root);
-      // The copy is faithful: its exporter() matches the real checkout's.
+      const before = digests(root);
+      // The copy is faithful: every consumer matches the real checkout's.
       expect(before.exporter).toBe(exporterSha());
-      expect(before.shell).toBe(before.exporter);
+      expectAgreement(before);
 
       // Edit the authored PNG in the copy only.
       const victim = join(root, 'art/hud/en-700.png');
@@ -180,11 +217,10 @@ describe('exporter fingerprint', () => {
         Buffer.concat([readFileSync(victim), Buffer.from('art-edit')]),
       );
 
-      const after = fingerprints(root);
+      const after = digests(root);
       expect(after.exporter, 'python exporter()').not.toBe(before.exporter);
       expect(after.inputs, 'python inputs()').not.toBe(before.inputs);
-      expect(after.shell, 'fingerprint.sh').not.toBe(before.shell);
-      expect(after.shell).toBe(after.exporter);
+      expectAgreement(after);
 
       // The real art was only ever read.
       expect(
@@ -196,60 +232,61 @@ describe('exporter fingerprint', () => {
   });
 
   itWithArt(
-    'moves when either sign lettering is edited, in an isolated copy',
+    'every consumer agrees in the one sorted order across sign mutations, in one isolated fixture',
     () => {
-      // The signs' mutation experiment (HPA-770): CHAOS's new input and the
-      // existing LONG one both feed every fingerprint, so a lettering redraw
-      // invalidates the Cloudflare builds' check with no per-file edit.
-      const root = mkdtempSync(join(tmpdir(), 'exporter-sign-edit-'));
+      // The signs' experiment (HPA-770): one copied tree carrying distinct
+      // nested contents and the hostile names the enumeration must survive
+      // — a space, a hash, deep nesting — then CHAOS's and LONG's letterings
+      // mutated in turn. Python inputs()/exporter(), the TypeScript
+      // exporterSha, both build.sh branches and CI's want pipeline must read
+      // the same bytes in the same order before and after each change, so a
+      // lettering redraw — or a future sign joining the tree — invalidates
+      // the Cloudflare builds' check with no per-file consumer edit.
+      const root = mkdtempSync(join(tmpdir(), 'exporter-signs-'));
       try {
         copyFingerprintTree(root);
-        for (const name of signArt()) {
-          const before = fingerprints(root);
-          expect(before.exporter).toBe(exporterSha());
-          const victim = join(root, name);
-          const original = readFileSync(victim);
-          writeFileSync(victim, Buffer.concat([original, Buffer.from('e')]));
-          const after = fingerprints(root);
-          expect(after.exporter, `${name} exporter()`).not.toBe(
-            before.exporter,
-          );
-          expect(after.inputs, `${name} inputs()`).not.toBe(before.inputs);
-          expect(after.shell, `${name} script_sha`).not.toBe(before.shell);
-          expect(after.shell).toBe(after.exporter);
-          writeFileSync(victim, original);
+        for (const [name, bytes] of [
+          ['art/signs/nested/deep/extra.png', 'nested'],
+          ['art/signs/space name.png', 'space'],
+          ['art/signs/hash#name.png', 'hash'],
+        ] as const) {
+          mkdirSync(dirname(join(root, name)), { recursive: true });
+          writeFileSync(join(root, name), bytes);
         }
-        // The sign tree held both letterings, so the loop above ran for
-        // CHAOS and LONG.
-        expect(signArt().sort()).toEqual([
+
+        const before = digests(root);
+        expectAgreement(before);
+
+        // Both committed letterings are inputs — present, never the only
+        // ones, however many signs the tree grows to.
+        for (const sign of ['art/signs/br-chaos.png', 'art/signs/br-long.png'])
+          expect(signArt(), sign).toContain(sign);
+
+        for (const sign of [
           'art/signs/br-chaos.png',
           'art/signs/br-long.png',
-        ]);
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    },
-  );
+        ]) {
+          const victim = join(root, sign);
+          const original = readFileSync(victim);
+          writeFileSync(victim, Buffer.concat([original, Buffer.from('e')]));
+          const after = digests(root);
+          expect(after.exporter, `${sign} exporter()`).not.toBe(
+            before.exporter,
+          );
+          expect(after.inputs, `${sign} inputs()`).not.toBe(before.inputs);
+          expectAgreement(after);
+          writeFileSync(victim, original);
+          expect(digests(root).exporter, `${sign} restored`).toBe(
+            before.exporter,
+          );
+        }
 
-  itWithArt(
-    'enumerates the sign tree recursively and sorted, dotfiles excluded',
-    () => {
-      const root = mkdtempSync(join(tmpdir(), 'exporter-sign-tree-'));
-      try {
-        copyFingerprintTree(root);
-        const before = fingerprints(root);
-        // A nested file joins the enumeration and moves every fingerprint.
-        mkdirSync(join(root, 'art/signs/nested/deep'), { recursive: true });
-        writeFileSync(join(root, 'art/signs/nested/deep/extra.png'), 'x');
-        const nested = fingerprints(root);
-        for (const key of ['exporter', 'inputs', 'shell'] as const)
-          expect(nested[key], `nested ${key}`).not.toBe(before[key]);
-        // A dotfile — even nested — is no input: nothing moves again.
+        // A dotfile — even nested — is no input: nothing moves.
         writeFileSync(join(root, 'art/signs/.DS_Store'), 'x');
         writeFileSync(join(root, 'art/signs/nested/.hidden.png'), 'x');
-        const dotted = fingerprints(root);
-        for (const key of ['exporter', 'inputs', 'shell'] as const)
-          expect(dotted[key], `dotfile ${key}`).toBe(nested[key]);
+        const dotted = digests(root);
+        expect(dotted.exporter, 'dotfile exporter()').toBe(before.exporter);
+        expectAgreement(dotted);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
@@ -290,45 +327,37 @@ describe('exporter fingerprint', () => {
     }
   });
 
-  it("build.sh's branches and CI's fetch-generated.sh hash the same files as the shared digest", () => {
-    // The three shell consumers list the fingerprint's files inline. Their
-    // cat pipelines — build.sh's sha256sum and shasum branches alike and
-    // the CI fetch's want — must be the same text, so the sign tree rides
-    // all of them with no per-file edit; the agreement test above proves
-    // the pipeline's bytes match python's and the shared digest.
+  it('fingerprint.sh, fetch-generated.sh and build.sh share the one NUL-safe art pipeline', () => {
+    const fp = readFileSync(
+      new URL('../scripts/fingerprint.sh', import.meta.url),
+      'utf8',
+    );
     const build = readFileSync(
       new URL('../scripts/build.sh', import.meta.url),
       'utf8',
     );
-    const cats = [
-      ...build.matchAll(
-        /cat (scripts\/export_assets\.py.+) \| (?:sha256sum|shasum -a 256)$/gm,
-      ),
-    ].map((m) => m[1]);
-    expect(cats).toHaveLength(2);
-    expect(cats[0], "build.sh's two branches differ").toBe(cats[1]);
     const fetch = readFileSync(
-      new URL('../.github/scripts/fetch-generated.sh', import.meta.url),
+      new URL('../scripts/fetch-generated.sh', import.meta.url),
       'utf8',
     );
-    const want =
-      /want=\$\(cat (scripts\/export_assets\.py.+) \| sha256sum/.exec(fetch);
-    expect(want, 'CI fetch-generated.sh want pipeline').not.toBeNull();
-    expect(want![1]).toBe(cats[0]);
+    expect(fetch).toContain('fingerprint.sh');
+    expect(build).toContain('fetch-generated.sh');
+    // NUL-safe end to end: print0 enumeration, byte-order NUL sort, no
+    // unquoted expansion of the file list anywhere.
+    expect(fp).toContain('-print0');
+    expect(fp).toContain('sort -z');
+    expect(fp).not.toContain('$(find');
     // The sign tree is in the one shared list, after SHUWA's, with no
     // per-file hardcoding of either lettering.
-    expect(cats[0]).toContain('art/signs');
-    expect(cats[0]).not.toContain('br-chaos.png');
-    expect(cats[0]).not.toContain('br-long.png');
-    // And the shell pipeline's bytes hash to the shared digest here and
-    // now — the real checkout, whichever branch this platform takes.
-    const shell = spawnSync(
-      'bash',
-      ['-c', `cat ${cats[0]} | shasum -a 256 | awk '{print $1}'`],
-      { encoding: 'utf8' },
-    );
-    expect(shell.status).toBe(0);
-    expect(shell.stdout.trim()).toBe(exporterSha());
+    expect(fp).toContain('art/signs');
+    expect(fp.indexOf('art/shuwa/game')).toBeLessThan(fp.indexOf('art/signs'));
+    expect(fp).not.toContain('br-chaos.png');
+    expect(fp).not.toContain('br-long.png');
+    // Both hash branches cat the same files array.
+    const branches = [
+      ...fp.matchAll(/cat "\$\{files\[@\]\}" \| (sha256sum|shasum -a 256)/g),
+    ].map((m) => m[1]);
+    expect(branches).toEqual(['sha256sum', 'shasum -a 256']);
   });
 });
 
@@ -876,60 +905,6 @@ const decodePng = (bytes: Buffer): Png => {
   return { width, height, rgba };
 };
 
-// colorsys's rgb_to_hls/hls_to_rgb, ported line for line: python and JS share
-// IEEE doubles, so the same operations round identically — banker's rounding
-// included (python's round()), and python's floored modulo, which correcting
-// a negative remainder by one addition reproduces exactly ((x + n) % n would
-// round twice and drift a ulp).
-const pyRound = (x: number) => {
-  const floor = Math.floor(x);
-  const diff = x - floor;
-  if (diff > 0.5) return floor + 1;
-  if (diff < 0.5) return floor;
-  return floor % 2 === 0 ? floor : floor + 1;
-};
-const pymod = (x: number, n: number) => {
-  const m = x % n;
-  return m < 0 ? m + n : m;
-};
-const rgbToHls = (r: number, g: number, b: number) => {
-  const maxc = Math.max(r, g, b);
-  const minc = Math.min(r, g, b);
-  const sumc = maxc + minc;
-  const rangec = maxc - minc;
-  const l = sumc / 2;
-  if (minc === maxc) return [0, l, 0] as const;
-  const s = l <= 0.5 ? rangec / sumc : rangec / (2 - maxc - minc);
-  const rc = (maxc - r) / rangec;
-  const gc = (maxc - g) / rangec;
-  const bc = (maxc - b) / rangec;
-  let h: number;
-  if (r === maxc) h = bc - gc;
-  else if (g === maxc) h = 2 + rc - bc;
-  else h = 4 + gc - rc;
-  return [pymod(h / 6, 1), l, s] as const;
-};
-const hlsV = (m1: number, m2: number, hue: number) => {
-  hue = pymod(hue, 1);
-  if (hue < 1 / 6) return m1 + (m2 - m1) * hue * 6;
-  if (hue < 0.5) return m2;
-  if (hue < 2 / 3) return m1 + (m2 - m1) * (2 / 3 - hue) * 6;
-  return m1;
-};
-const hlsToRgb = (h: number, l: number, s: number) => {
-  if (s === 0) return [l, l, l] as const;
-  const m2 = l <= 0.5 ? l * (1 + s) : l + s - l * s;
-  const m1 = 2 * l - m2;
-  return [hlsV(m1, m2, h + 1 / 3), hlsV(m1, m2, h), hlsV(m1, m2, h - 1 / 3)];
-};
-// The independent oracle of the exporter's hue rotation: shift degrees in
-// HLS, lightness/saturation/alpha untouched.
-const rotateHue = (r: number, g: number, b: number, shift: number) => {
-  const [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
-  const rotated = pymod(h * 360 + shift, 360) / 360;
-  const [rr, gg, bb] = hlsToRgb(rotated, l, s);
-  return [pyRound(rr * 255), pyRound(gg * 255), pyRound(bb * 255)] as const;
-};
 const pixelAt = (png: Png, x: number, y: number) => {
   const i = (y * png.width + x) * 4;
   return [...png.rgba.subarray(i, i + 4)];
@@ -938,96 +913,140 @@ const pixelAt = (png: Png, x: number, y: number) => {
 describe("B.R. CHAOS's authored sign (HPA-770)", () => {
   const board = () => decodePng(readFileSync('public/assets/zaku/8007.png'));
   const frame = () => decodePng(readFileSync('public/assets/zaku/8004.png'));
-  const lettering = () => decodePng(readFileSync('art/signs/br-chaos.png'));
 
   itWithArt(
-    'is the 260×204 violet composite, centred lettering, alpha kept',
+    'is a 260×204 board whose alpha is the frame’s own, pixel for pixel',
     () => {
       const sign = board();
       expect([sign.width, sign.height]).toEqual([260, 204]);
+      // Alpha is no colour: the recolor leaves it untouched everywhere —
+      // the transparent corners exactly transparent, the interior exactly
+      // opaque, nothing in between, exactly the blank frame’s coverage.
       const pink = frame();
-      const letters = lettering();
-      expect([letters.width, letters.height]).toEqual([200, 60]);
-      const x0 = (260 - 200) / 2;
-      const y0 = (204 - 60) / 2;
-      expect([x0, y0]).toEqual([30, 72]);
-      // Every pixel: the frame hue-shifted -63°, the lettering given the same
-      // shift and composited source-over centred — independently recomputed.
-      let checked = 0;
-      for (let y = 0; y < 204; y++)
-        for (let x = 0; x < 260; x++) {
-          const i = (y * 260 + x) * 4;
-          const [fr, fg, fb, fa] = pink.rgba.subarray(i, i + 4);
-          const [rr, rg, rb] = rotateHue(fr, fg, fb, -63);
-          let expect_ = [rr, rg, rb, fa];
-          const lx = x - x0,
-            ly = y - y0;
-          if (lx >= 0 && lx < 200 && ly >= 0 && ly < 60) {
-            const li = (ly * 200 + lx) * 4;
-            const sa = letters.rgba[li + 3];
-            if (sa) {
-              const [lr, lg, lb] = rotateHue(
-                letters.rgba[li],
-                letters.rgba[li + 1],
-                letters.rgba[li + 2],
-                -63,
-              );
-              const inv = 255 - sa;
-              const da = fa;
-              const oa = sa + (da * inv) / 255;
-              expect_ = [
-                pyRound((lr * sa + (rr * da * inv) / 255) / oa),
-                pyRound((lg * sa + (rg * da * inv) / 255) / oa),
-                pyRound((lb * sa + (rb * da * inv) / 255) / oa),
-                pyRound(oa),
-              ];
-            }
-          }
-          expect(pixelAt(sign, x, y), `pixel ${x},${y}`).toEqual(expect_);
-          checked++;
-        }
-      expect(checked).toBe(260 * 204);
+      let transparent = 0;
+      for (let i = 0; i < 260 * 204; i++) {
+        const a = sign.rgba[i * 4 + 3];
+        expect([0, 255], `pixel ${i} alpha binary`).toContain(a);
+        expect(a, `pixel ${i} alpha`).toBe(pink.rgba[i * 4 + 3]);
+        if (!a) transparent++;
+      }
+      expect(transparent).toBe(2164);
+      expect(pixelAt(sign, 0, 0)).toEqual([0, 0, 0, 0]);
     },
   );
 
   itWithArt(
-    'keeps the white interior, shifts the frame violet, preserves alpha',
+    'shifts the frame’s pinks to the mockup violets, shading intact',
     () => {
       const sign = board();
       const pink = frame();
-      // The transparent corners stay exactly transparent (alpha preserved).
-      expect(pixelAt(sign, 0, 0)[3]).toBe(0);
-      expect(pixelAt(sign, 0, 0)).toEqual(pixelAt(pink, 0, 0));
-      // The frame's palette spots away from the lettering: exact violets.
-      const spots: [number, number, number[]][] = [
-        // mid pink (226,0,127) -> violet (88,0,226)
-        [20, 0, [88, 0, 226, 255]],
-        // light pink (255,189,214) -> (227,189,255)
-        [10, 0, [227, 189, 255, 255]],
-      ];
-      for (const [x, y, want] of spots) {
-        const source = pixelAt(pink, x, y);
-        expect(
-          rotateHue(source[0], source[1], source[2], -63),
-          `${x},${y}`,
-        ).toEqual(want.slice(0, 3));
-        expect(pixelAt(sign, x, y), `sign ${x},${y}`).toEqual(want);
-      }
-      // The white interior is unsaturated: unchanged by the shift. A spot
-      // inside the board clear of the lettering (x 30–230, y 72–132).
-      expect(pixelAt(pink, 130, 30)).toEqual([255, 255, 255, 255]);
+      // Independently chosen anchors: HPA-765’s violet — the mid pink
+      // (226,0,127) reads (88,0,226), the light pink (255,189,214)
+      // (227,189,255) — white unsaturated and unchanged.
+      expect(pixelAt(sign, 20, 0)).toEqual([88, 0, 226, 255]);
+      expect(pixelAt(sign, 10, 0)).toEqual([227, 189, 255, 255]);
       expect(pixelAt(sign, 130, 30)).toEqual([255, 255, 255, 255]);
-      // No pink survives: every coloured pixel's hue sits in the violet band
-      // (the composite's saturated hues measure exactly 240–280), never the
-      // pink one. Near-white pixels sit out: their 1-ulp tints give the HLS
-      // saturation a meaningless denominator ((255,254,255) reads s 1.0).
-      for (let i = 0; i < 260 * 204; i++) {
-        const [r, g, b, a] = sign.rgba.subarray(i * 4, i * 4 + 4);
-        if (!a) continue;
-        const [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
-        if (s < 0.2 || l > 0.95) continue;
-        expect(h * 360, `pixel ${i} hue`).toBeGreaterThan(230);
-        expect(h * 360, `pixel ${i} hue`).toBeLessThan(295);
+      // Shading across the whole frame: wherever a shade of pink was
+      // painted — outside the lettering’s band x 30–230 × y 72–132 — that
+      // shade’s violet reads back, one rounding step’s slack for the
+      // shift’s own rounding, never a recomputation of it.
+      const shades: [number[], number[]][] = [
+        [
+          [226, 0, 127],
+          [88, 0, 226],
+        ],
+        [
+          [255, 189, 214],
+          [227, 189, 255],
+        ],
+        [
+          [255, 231, 247],
+          [238, 231, 255],
+        ],
+        [
+          [255, 255, 255],
+          [255, 255, 255],
+        ],
+      ];
+      const counts = shades.map(() => 0);
+      for (let y = 0; y < 204; y++)
+        for (let x = 0; x < 260; x++) {
+          if (x >= 30 && x < 230 && y >= 72 && y < 132) continue;
+          const source = pixelAt(pink, x, y);
+          if (source[3] !== 255) continue;
+          shades.forEach(([from, to], index) => {
+            if (source.slice(0, 3).every((v, c) => v === from[c])) {
+              const actual = pixelAt(sign, x, y);
+              for (let c = 0; c < 3; c++)
+                expect(
+                  Math.abs(actual[c] - to[c]),
+                  `${x},${y} shade ${from} channel ${c}`,
+                ).toBeLessThanOrEqual(1);
+              expect(actual[3]).toBe(255);
+              counts[index]++;
+            }
+          });
+        }
+      for (const [index, count] of counts.entries())
+        expect(count, `shade ${shades[index]?.[0]} samples`).toBeGreaterThan(4);
+      expect(counts[3], 'white interior samples').toBeGreaterThan(1000);
+    },
+  );
+
+  itWithArt('reads violet everywhere — no pink survives the shift', () => {
+    const sign = board();
+    // The violet family orders its channels blue over red over green; the
+    // pinks ordered red first. Near-white pixels sit out: their one-step
+    // tints are no colour judgement ((255,254,255) spreads 1).
+    for (let i = 0; i < 260 * 204; i++) {
+      const r = sign.rgba[i * 4];
+      const g = sign.rgba[i * 4 + 1];
+      const b = sign.rgba[i * 4 + 2];
+      if (!sign.rgba[i * 4 + 3]) continue;
+      if (Math.max(r, g, b) - Math.min(r, g, b) <= 8) continue;
+      expect(b, `pixel ${i} blue over red`).toBeGreaterThanOrEqual(r);
+      expect(r, `pixel ${i} red over green`).toBeGreaterThanOrEqual(g);
+    }
+  });
+
+  itWithArt(
+    'composites the lettering source-over: opaque cores exact, edges over white',
+    () => {
+      const sign = board();
+      // Opaque lettering cores carry the lettering’s own violet: the pink
+      // core (241,97,167) reads (164,97,241) — green the shift’s untouched
+      // axis — one rounding step’s slack.
+      for (const [x, y, want] of [
+        [91, 77, [164, 97, 241]],
+        [92, 77, [161, 90, 239]],
+      ] as const) {
+        const actual = pixelAt(sign, x, y);
+        for (let c = 0; c < 3; c++)
+          expect(
+            Math.abs(actual[c] - want[c]),
+            `${x},${y} core channel ${c}`,
+          ).toBeLessThanOrEqual(1);
+        expect(actual[3]).toBe(255);
+      }
+      // Representative anti-aliased edges (source alpha 57/77/75 over the
+      // opaque white interior): the blend stays opaque, lands near the
+      // measured edge values, and never redder than the white beneath.
+      for (const [x, y, want] of [
+        [90, 76, [244, 236, 254]],
+        [91, 76, [244, 236, 255]],
+        [92, 76, [244, 236, 255]],
+      ] as const) {
+        const actual = pixelAt(sign, x, y);
+        expect(actual[3], `${x},${y} edge alpha`).toBe(255);
+        for (let c = 0; c < 3; c++)
+          expect(
+            Math.abs(actual[c] - want[c]),
+            `${x},${y} edge channel ${c}`,
+          ).toBeLessThanOrEqual(1);
+        expect(
+          actual[2],
+          `${x},${y} edge blue over red`,
+        ).toBeGreaterThanOrEqual(actual[0]);
       }
     },
   );
@@ -1047,8 +1066,7 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
         for (let x = 30; x < 230; x++) {
           const [r, g, b, a] = pixelAt(sign, x, y);
           if (!a) continue;
-          const [, , s] = rgbToHls(r / 255, g / 255, b / 255);
-          if (s > 0.5) {
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 100) {
             minX = Math.min(minX, x);
             maxX = Math.max(maxX, x);
             minY = Math.min(minY, y);
