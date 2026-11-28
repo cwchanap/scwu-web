@@ -94,8 +94,10 @@ const hudScene = () => {
         rects.push(s);
         return s;
       },
-      text: () => {
+      text: (x = 0, y = 0) => {
         const s = sprite();
+        s.x = x;
+        s.y = y;
         texts.push(s);
         return s;
       },
@@ -181,6 +183,11 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   expect(hud.counter().visible).toBe(true);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 34');
   expect(hud.counter().depth).toBe(screenDepth(0x19));
+  // The mockup's spot: centred under the timer, its centre near
+  // (480, 108) on the 960×720 canvas — below the CHEAT tag's line (66).
+  expect(hud.counter().x).toBe(480);
+  expect(hud.counter().y).toBe(108);
+  expect(hud.counter().y).toBeGreaterThan(hud.tag().y);
   // An actual KO drops the count; the queued enemies still to come
   // keep it nonzero while all their seated fellows stand or lie.
   const one = chaos.fighters[0]!;
