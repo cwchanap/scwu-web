@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from '@playwright/test';
 
 // HPA-770's short browser refill check: production Cheats, the production
 // pack loader, one real network-held lookahead pack, accessible GameStatus
@@ -152,7 +157,10 @@ const bodyImages = (data: BodyData) => {
 
 const bodySprites = (who: string, pack: Buffer) => {
   const data: BodyData = JSON.parse(
-    readFileSync(`src/game/generated/${who}.json`, 'utf8'),
+    readFileSync(
+      `src/game/generated/${who === 'ryuko' ? 'assets' : who}.json`,
+      'utf8',
+    ),
   );
   const end = 4 + pack.readUInt32LE(0);
   const header: { images: Record<string, [number, number]> } = JSON.parse(
@@ -160,13 +168,14 @@ const bodySprites = (who: string, pack: Buffer) => {
   );
   const sprites = [...bodyImages(data)].flatMap(([image, tints]) => {
     const range = header.images[`${who}-${image}`];
-    if (!range) return [];
+    const metadata = data.images.find((item) => item.index === image);
+    // Own-palette images can be shared effects rather than fighter identity.
+    if (!range || !metadata || metadata.own) return [];
     const [offset, length] = range;
     return [
       {
         image,
         tints: [...tints.values()],
-        own: !!data.images.find((item) => item.index === image)?.own,
         png: pack
           .subarray(end + offset, end + offset + length)
           .toString('base64'),
@@ -215,7 +224,7 @@ const prepareBody = async (
         if (ec.width > width || ec.height > (width * 720) / 960) continue;
         const ectx = ec.getContext('2d')!;
         ectx.imageSmoothingEnabled = false;
-        for (let palette = 0; palette < (sprite.own ? 1 : 8); palette++) {
+        for (let palette = 0; palette < 8; palette++) {
           const colors = new Map(palettes.map((row) => [row[0], row[palette]]));
           const recolored = new ImageData(
             new Uint8ClampedArray(original.data),
@@ -521,6 +530,56 @@ const enemiesLeft = async (page: Page) => {
   return Number(/Enemies left: (\d+)/.exec(text)?.[1] ?? Number.NaN);
 };
 
+const loadFighterPack = async (request: APIRequestContext, who: string) => {
+  const version: { version: string } = JSON.parse(
+    readFileSync('src/game/generated/assets-version.json', 'utf8'),
+  );
+  const base = process.env.VITE_ASSET_BASE
+    ? `${process.env.VITE_ASSET_BASE.replace(/\/+$/, '')}/${version.version}/`
+    : '/assets/';
+  const response = await request.get(`${base}packs/fighter-${who}.bin`);
+  expect(response.ok(), `published ${who} pack`).toBe(true);
+  return response.body();
+};
+
+const packedImage = (pack: Buffer, key: string) => {
+  const end = 4 + pack.readUInt32LE(0);
+  const header: { images: Record<string, [number, number]> } = JSON.parse(
+    pack.subarray(4, end).toString(),
+  );
+  const range = header.images[key];
+  if (!range) throw new Error(`missing packed image ${key}`);
+  return pack.subarray(end + range[0], end + range[0] + range[1]);
+};
+
+const bodyCalibrationFrame = async (page: Page, png: string) =>
+  page.evaluate(async (sprite) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + sprite;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 960;
+    canvas.height = 720;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#284264';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, 240, 240, image.width * 1.5, image.height * 1.5);
+    return canvas.toDataURL().split(',')[1];
+  }, png);
+
+const calibrationScore = async (
+  page: Page,
+  png: string,
+  templates: Awaited<ReturnType<typeof prepareBody>>,
+) =>
+  bodyScore(
+    page,
+    { data: await bodyCalibrationFrame(page, png), width: 960, height: 720 },
+    { x: 0, y: 0, width: 960, height: 720 },
+    templates,
+  );
+
 test('capture cadence budgets for a representative 30-second native wait', () => {
   // One immediate frame and a 60 Hz compositor, with the observed OGI PNG
   // memory size rounded up, for thirty one-second capture windows.
@@ -529,7 +588,7 @@ test('capture cadence budgets for a representative 30-second native wait', () =>
   expect(frames).toBeLessThan(CAPTURE.maxFrames);
 });
 
-test('OGI branched entrance body images are available to the matcher', () => {
+test('OGI branched entrance and AMIRO body images are available to the matcher', () => {
   const ogi: BodyData = JSON.parse(
     readFileSync('src/game/generated/ogi.json', 'utf8'),
   );
@@ -543,6 +602,82 @@ test('OGI branched entrance body images are available to the matcher', () => {
       [8, 2, 2],
     ]),
   );
+  for (let image = 618; image <= 625; image++) {
+    const item = ogi.images.find((entry) => entry.index === image);
+    expect(images.has(image)).toBe(true);
+    expect(item).toBeDefined();
+    expect(item?.own).not.toBe(true);
+  }
+  const amiro: BodyData = JSON.parse(
+    readFileSync('src/game/generated/amiro.json', 'utf8'),
+  );
+  expect(bodyImages(amiro).has(113)).toBe(true);
+  const amiroBody = amiro.images.find((item) => item.index === 113);
+  expect(amiroBody).toBeDefined();
+  expect(amiroBody?.own).not.toBe(true);
+});
+
+test('a mate’s shared published pose cannot identify the held fighter', async ({
+  page,
+  request,
+}) => {
+  for (const who of ['masa', 'times']) {
+    const data: BodyData = JSON.parse(
+      readFileSync(`src/game/generated/${who}.json`, 'utf8'),
+    );
+    expect(bodyImages(data).has(264)).toBe(true);
+    expect(data.images.find((item) => item.index === 264)?.own).toBe(true);
+  }
+  const masaPack = await loadFighterPack(request, 'masa');
+  const masa = bodySprites('masa', masaPack);
+  const timesPack = await loadFighterPack(request, 'times');
+  const timesShared = packedImage(timesPack, 'times-264');
+  expect(timesShared.equals(packedImage(masaPack, 'masa-264'))).toBe(true);
+  const templates = await prepareBody(page, masa, 480);
+  const body = masa.sprites.find((sprite) => sprite.image === 116);
+  expect(body).toBeDefined();
+  if (!body) throw new Error('MASA body 116 missing');
+  const positive = await calibrationScore(page, body.png, templates);
+  expect(positive.score, 'MASA body calibration').toBeGreaterThanOrEqual(0.7);
+  const negative = await calibrationScore(
+    page,
+    timesShared.toString('base64'),
+    templates,
+  );
+  console.log(
+    `MASA body calibration: ${JSON.stringify(positive)}; TIMES 264: ${JSON.stringify(negative)}`,
+  );
+  expect(
+    negative.score,
+    `TIMES 264 misidentified as MASA: ${JSON.stringify(negative)}`,
+  ).toBeLessThan(0.7);
+  expect(masa.sprites.map((sprite) => sprite.image)).not.toContain(264);
+  await templates.dispose();
+});
+
+test('RYUKO metadata alias keeps body art but not blank sentinels', async ({
+  page,
+  request,
+}) => {
+  const pack = await loadFighterPack(request, 'ryuko');
+  const art = bodySprites('ryuko', pack);
+  const images = art.sprites.map((sprite) => sprite.image);
+  expect(images).toEqual(expect.arrayContaining([0, 1, 8191]));
+  const templates = await prepareBody(page, art, 480);
+  const info = await templates.evaluate(({ templates }) => ({
+    images: [...new Set(templates.map((template) => template.image))],
+    counts: templates.map((template) => template.points.length),
+  }));
+  expect(info.images).toContain(1);
+  expect(info.images).not.toContain(0);
+  expect(info.images).not.toContain(8191);
+  expect(Math.min(...info.counts)).toBeGreaterThanOrEqual(20);
+  const body = art.sprites.find((sprite) => sprite.image === 1);
+  if (!body) throw new Error('RYUKO body 1 missing');
+  const positive = await calibrationScore(page, body.png, templates);
+  console.log(`RYUKO body calibration: ${JSON.stringify(positive)}`);
+  expect(positive.score, 'RYUKO body calibration').toBeGreaterThanOrEqual(0.7);
+  await templates.dispose();
 });
 
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
