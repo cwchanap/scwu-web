@@ -636,7 +636,7 @@ export class TrainingScene extends Phaser.Scene {
     this.cancelSummon();
     this.loading = false;
     // The canvas tag hides with the status as the screen covers the match.
-    this.updateHud?.(this.match, this.liveEnemiesRemaining);
+    this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
     this.report();
   }
   // A step of the title or the select screen with this tick's controls. VS
@@ -823,7 +823,7 @@ export class TrainingScene extends Phaser.Scene {
     this.loading = true;
     // A screen's load already covers the old frame: hide the count now,
     // not when the screen lands.
-    this.updateHud?.(this.match, this.liveEnemiesRemaining);
+    this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
     this.report();
     void STORY_DEMOS[`./generated/demos/${index}.json`]().then((demo) => {
       if (this.demoRequest !== request) return;
@@ -868,7 +868,7 @@ export class TrainingScene extends Phaser.Scene {
     this.demoRequest = undefined;
     // The outgoing match's count goes with the request, before the new
     // one begins.
-    this.updateHud?.(this.match, this.liveEnemiesRemaining);
+    this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
     const players = new Set([
       ...match.fighters.map((f) => f.who),
       ...(match.teams?.flat() ?? []),

@@ -2747,18 +2747,39 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     const first = scene.match;
     // The live battle announces its full derived count.
     expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
-    // Deplete it for real before losing — one lane hostile's actual KO is
-    // 33 — so YES restoring 34 proves the queues reset, not the value.
+    // The lineup and lane queues the retry must restore, taken before the
+    // battle consumes anything.
+    const originalLineup = first.fighters.map((f) => f.who);
+    const lanes = () =>
+      (first as unknown as { lanes: { queue: { player: number }[] }[] }).lanes;
+    const originalQueues = lanes().map((lane) =>
+      lane.queue.map((entry) => entry.player),
+    );
+    // Deplete for real AND let the KO consume a queue entry: the downed
+    // seat retires at its window and the pair lane's head seats in place.
+    // The retry must rebuild all of that, not just the number.
     const one = first.fighters[0]!;
     const foe = first.fighters[1]!;
+    const head = ROSTER[originalQueues[0]![0]!]!;
     foe.hp = 0;
     foe.caught = one;
     (
       first as unknown as { knockOut(f: unknown, wasOut: boolean): void }
     ).knockOut(foe, false);
-    first.step();
-    (view.report as () => void)();
+    let refill = 0;
+    while (first.fighters[1] === foe && refill < 800) {
+      first.step();
+      refill++;
+    }
+    // The seat was replaced by the lane's head and its queue advanced;
+    // the count holds at 33 — retired-out equals seated-in.
+    expect(first.fighters[1]).not.toBe(foe);
+    expect(first.fighters[1]!.who).toBe(head);
+    expect(lanes()[0]!.queue.map((e) => e.player)).toEqual(
+      originalQueues[0]!.slice(1),
+    );
     expect(first.enemiesRemaining).toBe(33);
+    (view.report as () => void)();
     expect(statuses.at(-1)?.enemiesRemaining).toBe(33);
     // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
     // the screen.
@@ -2780,8 +2801,15 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second.battle).toBe(first.battle);
     expect(second.fighters).toHaveLength(6);
     expect(story.route).toBe('br-chaos');
-    // The retry's queues, count and 1P life are all full again on the
-    // same lineup.
+    // The retry restores the original lineup — the seat the refill
+    // replaced seats its first occupant again — and full queues, count
+    // and 1P life.
+    expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
+    expect(
+      (
+        second as unknown as { lanes: { queue: { player: number }[] }[] }
+      ).lanes.map((lane) => lane.queue.map((entry) => entry.player)),
+    ).toEqual(originalQueues);
     expect(second.enemiesRemaining).toBe(34);
     expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
     expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
@@ -3890,9 +3918,12 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
   // announcement read the same gated count — a transition hides both at
   // once, not just the sr-only one. Installs a real createHud on the
   // stub scene and collects the texts it makes; the enemies tag is the
-  // fourth, after CHEAT and the two Damage cut labels.
+  // fourth, after CHEAT and the two Damage cut labels. `tinted` records
+  // the texture passes a full redraw makes — a transition must stay
+  // empty, since a stale frame's redraw can substitute missing textures.
   const withHud = (b: ReturnType<typeof chaosBoot>) => {
     const texts: { text: string; visible: boolean }[] = [];
+    const tinted: string[] = [];
     const add = b.view.add as {
       text: () => { text: string; visible: boolean };
     };
@@ -3904,19 +3935,23 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     };
     (b.view as { updateHud?: unknown }).updateHud = createHud(
       b.scene as unknown as Phaser.Scene,
-      (key: string) => key,
+      (key: string) => {
+        tinted.push(key);
+        return key;
+      },
     );
-    return { counter: () => texts[3]! };
+    return { counter: () => texts[3]!, tinted };
   };
 
   it('hides the canvas counter with the status while the lost battle’s continue loads', async () => {
     const b = chaosBoot();
-    const { counter } = withHud(b);
+    const { counter, tinted } = withHud(b);
     const match = b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
     expect(counter().text).toBe('ENEMIES LEFT: 34');
     expect(b.statuses.at(-1)?.enemiesRemaining).toBe(34);
+    tinted.length = 0;
     // The 1P falls: matchOver's Continue load is itself the transition —
     // both outputs are gone before the screen even exists.
     match.fighters[0]!.hp = 0;
@@ -3927,6 +3962,8 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     (b.view.matchOver as () => void)();
     expect(counter().visible).toBe(false);
     expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Only the counter updated: no native HUD redraw on the dead frame.
+    expect(tinted).toEqual([]);
     await vi.waitFor(() => expect(b.completes.length).toBeGreaterThan(pending));
     b.finishLoad();
     expect(b.view.select).toBeInstanceOf(Continue);
@@ -3937,27 +3974,33 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
 
   it('hides the canvas counter with the status when a screen opens over the battle', () => {
     const b = chaosBoot();
-    const { counter } = withHud(b);
+    const { counter, tinted } = withHud(b);
     b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
     expect(counter().text).toBe('ENEMIES LEFT: 34');
+    tinted.length = 0;
     (b.view.openTitle as () => void)();
     expect(counter().visible).toBe(false);
     expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Only the counter updated: the outgoing HUD keeps its drawn frame.
+    expect(tinted).toEqual([]);
   });
 
   it('hides the canvas counter with the status while a newer match loads', () => {
     const b = chaosBoot();
-    const { counter } = withHud(b);
+    const { counter, tinted } = withHud(b);
     b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
+    tinted.length = 0;
     // The request alone ends the old match's count — its frozen frame may
     // stay through the load, but neither output does.
     b.startVs(['ryuko', 'zaku']);
     expect(counter().visible).toBe(false);
     expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Only the counter updated: no native HUD redraw on the dead frame.
+    expect(tinted).toEqual([]);
     b.upd();
     expect(counter().visible).toBe(false);
   });
