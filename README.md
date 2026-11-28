@@ -27,7 +27,7 @@ bun run e2e      # Playwright suites; the web server builds dedicated dist-e2e-*
 
 ## Deploy to Cloudflare
 
-The Worker serves `dist/` and handles the sign-in API with a D1 binding (`wrangler.jsonc`). The art and audio live in a public R2 bucket by the owner's choice, and the page loads them from `VITE_ASSET_BASE` (`src/game/assetBase.ts`; unset, from this site's own `/assets/`). Cloudflare's build has no `scwu-web-handoff/`, so `scripts/upload_r2.sh` also uploads `src/game/generated/` as `generated.tar.gz`, which `bun run build` (`scripts/build.sh`) downloads when `WORKERS_CI` is set.
+The Worker serves `dist/` and handles the sign-in API with a D1 binding (`wrangler.jsonc`). The art and audio live in a public R2 bucket by the owner's choice, and the page loads them from `VITE_ASSET_BASE` (`src/game/assetBase.ts`; unset, from this site's own `/assets/`). Cloudflare's build has no `scwu-web-handoff/`, so `scripts/upload_r2.sh` also uploads `src/game/generated/` as `bundles/<fingerprint>/generated.tar.gz`, and `bun run build` (`scripts/build.sh`) downloads the one for its commit when `WORKERS_CI` is set.
 
 One-time setup:
 
@@ -43,13 +43,13 @@ One-time setup:
 
 4. In the Cloudflare dashboard, create a Worker named `scwu-web` from this repo. Keep the default build command (`bun run build`) and deploy command (`npx wrangler deploy`), and add the build variable `VITE_ASSET_BASE` set to the bucket's public URL.
 
-Whenever the export changes: `bun run assets`, then `bun run upload:r2`, then push. The first deploy needs the upload before CI's e2e passes; if the push came first, re-run the failed build afterwards.
+Whenever `scripts/export_assets.py` or the committed art it reads changes: `bun run assets`, then `bun run upload:r2`, then push. An upload from a branch never changes what main or another branch fetches, so upload before the push and CI passes on its first run; if the push came first, re-run the failed jobs after the upload.
 
 How the bucket is laid out:
 
 - `upload:r2` puts the files listed in `src/game/generated/assets-version.json` under `<version>/` (the export's content hash) with `Cache-Control: public, max-age=31536000, immutable`. `assetBase.ts` appends the version to `VITE_ASSET_BASE`, so a new export is a new prefix and older builds keep working. The upload deletes nothing, and refuses to run on an unfinished or modified export (rerun `bun run assets`).
-- `generated.tar.gz` and `fixtures.tar.gz` sit at the bucket root with `Cache-Control: no-cache`; `generated.tar.gz` goes up last.
-- The Workers build refuses a commit whose `scripts/export_assets.py` does not match the tarball's `.exporter` fingerprint, so a forgotten re-upload fails the build. Workers Builds runs no tests, so a changed DOM-named art path also needs `upload:r2` before the push.
+- `generated.tar.gz` and `fixtures.tar.gz` go under `bundles/<fingerprint>/`, one pair per export, with `Cache-Control: no-cache`; `generated.tar.gz` goes up last. The fingerprint is the export's `.exporter`: `scripts/export_assets.py` plus the committed art it reads, which `scripts/fingerprint.sh` recomputes from a checkout. `upload:r2` refuses an export the checkout would not reproduce.
+- CI and the Workers build fetch the bundle for their own commit's fingerprint (`scripts/fetch-generated.sh`), so branches never overwrite each other and an old commit still rebuilds. A commit whose fingerprint was never uploaded fails with the step to run. Workers Builds runs no tests, so a changed DOM-named art path also needs `upload:r2` before the push (it does not move the fingerprint, so that upload replaces the fingerprint's bundle).
 - Cloudflare's default cache skips `.wav`: add a Cache Rule on the bucket's custom domain matching `http.host` to the bucket's host and `http.request.uri.path.extension` to `wav`, with Cache eligibility set to Eligible for cache.
 - Pack audio is WebAudio only; the loader skips sounds when there is no `AudioContext`.
 
@@ -60,7 +60,7 @@ AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPO
   aws s3 rm --recursive "s3://$R2_BUCKET/<version>/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 ```
 
-Legacy root-level art from before packs (`ryuko/`, `text.png`, …) goes the same way. Never run `--recursive` on the bucket root, which also holds the tarballs and every version.
+Old bundles (`bundles/<fingerprint>/`), the root-level `generated.tar.gz` and `fixtures.tar.gz` from before bundles, and legacy root-level art from before packs (`ryuko/`, `text.png`, …) go the same way. Never run `--recursive` on the bucket root, which holds every version and bundle.
 
 Builds of other branches (Worker Previews) do not inherit production settings: in the Worker's **Settings** → **Build**, add the same `VITE_ASSET_BASE` to the Previews build variables and set the Preview command to `npx wrangler preview` (`wrangler.jsonc` carries the Preview configuration it needs).
 
@@ -89,13 +89,13 @@ Owner setup:
 
 Local development is two processes, since `vite.config.ts` proxies `/api` to `127.0.0.1:8787`: start `bunx wrangler dev --port 8787` in one terminal (it needs `dist/` to exist — run `bun run build` once or `mkdir -p dist` — and reads `.dev.vars` and the committed `vars`), and in another `VITE_GOOGLE_CLIENT_ID=<public-id> bun run dev`. Omit the variable for the unconfigured mode, which needs no second process at all. The proxy preserves the browser's `Host`, so the Worker's same-origin check on the mutation routes still passes, and `wrangler dev` binds `DB` to its local SQLite once the `--local` migration has run. Wrangler's vars do not reach the separate Vite process — supply the public build-time ID there explicitly.
 
-The fingerprint check described in Deploy to Cloudflare applies after changes to `scripts/export_assets.py`: `bun run upload:r2` must run — with the owner's authorization — before pushing the new exporter. A Cloudflare Preview deploy is not one of the Actions jobs. Verify real Google sign-in, the Menu identity row and `/api/me` against a Preview after setup is complete.
+The bundle fetch described in Deploy to Cloudflare applies after changes to `scripts/export_assets.py` or its committed art: `bun run upload:r2` must run — with the owner's authorization — before pushing them. A Cloudflare Preview deploy is not one of the Actions jobs. Verify real Google sign-in, the Menu identity row and `/api/me` against a Preview after setup is complete.
 
 ## CI
 
 GitHub Actions (`.github/workflows/`) runs on pushes to `main` and on ready-for-review pull requests: **Build and Lint**, **Run Unit Tests** and **Playwright Tests** (`e2e/`, against the dedicated configured and unconfigured `dist-e2e-*` bundles the web server builds — not the `dist/` build). All three jobs are skipped while a pull request is a draft, so local runs are the only verification until it is marked ready. Dependabot opens weekly grouped PRs for Bun and Actions.
 
-Runners have no handoff, so `.github/scripts/fetch-generated.sh` downloads `generated.tar.gz` and `fixtures.tar.gz` from the R2 bucket and refuses data whose `.exporter` fingerprint does not match `scripts/export_assets.py`. Set the repository variable `VITE_ASSET_BASE` to the bucket's public URL (Settings → Secrets and variables → Actions → Variables). After changing `export_assets.py`, run `bun run assets && bun run upload:r2` before pushing. Locally, `bun run build && bun run e2e` runs the browser test.
+Runners have no handoff, so `scripts/fetch-generated.sh` downloads this commit's `bundles/<fingerprint>/generated.tar.gz` and `fixtures.tar.gz` from the R2 bucket, and fails with the upload step when that fingerprint was never uploaded. Set the repository variable `VITE_ASSET_BASE` to the bucket's public URL (Settings → Secrets and variables → Actions → Variables). After changing `export_assets.py` or its committed art, run `bun run assets && bun run upload:r2` before pushing. Locally, `bun run build && bun run e2e` runs the browser test.
 
 ## Play
 
