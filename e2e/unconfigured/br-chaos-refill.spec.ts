@@ -20,6 +20,12 @@ const B4_CHAOS: Rect = { x: 505, y: 310, w: 130, h: 80 };
 const B4_ANOTHER: Rect = { x: 325, y: 310, w: 130, h: 80 };
 const VIEW = { timeout: 15_000 };
 const BOSSES = new Set(['zenka', 'alpha', 'shinz', 'dora']);
+const CAPTURE = {
+  everyNthFrame: 60,
+  windowFrames: 2,
+  totalBytes: 48 * 1024 * 1024,
+  maxFrames: 180,
+};
 
 // Hold each real key across several recovered 10 ms ticks.
 const press = async (page: Page, key: string) => {
@@ -80,37 +86,86 @@ const counterGold = async (page: Page) =>
 
 // Compare released-pack body art with actual rendered frames, in either
 // facing and every production palette, rather than relying on the rival HUD.
+type BodyData = {
+  start: number;
+  clips: Record<string, { image: number }[]>;
+  scripts: Record<
+    string,
+    {
+      frames: { image: number }[];
+      events: {
+        op: string;
+        action?: number;
+        offset?: number;
+        r?: number;
+        g?: number;
+        b?: number;
+      }[];
+    }
+  >;
+  images: { index: number; own: boolean }[];
+  palettes: number[][];
+  idle: { records: number[][] };
+};
+type Tint = [number, number, number];
+const bodyImages = (data: BodyData) => {
+  const images = new Map<number, Map<string, Tint>>();
+  const add = (image: number, tints: Tint[] = []) => {
+    if (!images.has(image)) images.set(image, new Map([['0,0,0', [0, 0, 0]]]));
+    const colors = images.get(image)!;
+    for (const tint of tints) colors.set(tint.join(','), tint);
+  };
+  for (const frame of Object.values(data.clips).flat()) add(frame.image);
+  for (const record of data.idle.records)
+    if (record[0] === 0x0c) add((record[3] | (record[4] << 8)) & 8191);
+  // Intro checks can branch to another body script; spawn scripts are effects.
+  const pending = [String(data.start)];
+  const seen = new Set<string>();
+  while (pending.length) {
+    const key = pending.pop()!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const script = data.scripts[key];
+    if (!script) continue;
+    const tints: Tint[] = script.events.flatMap((event) =>
+      event.op === 'color' &&
+      event.r !== undefined &&
+      event.g !== undefined &&
+      event.b !== undefined
+        ? [[event.r, event.g, event.b]]
+        : [],
+    );
+    for (const frame of script.frames) add(frame.image, tints);
+    for (const event of script.events) {
+      if (
+        (event.op !== 'test' && event.op !== 'random') ||
+        event.action === undefined
+      )
+        continue;
+      pending.push(
+        event.offset ? `${event.action}+${event.offset}` : String(event.action),
+      );
+    }
+  }
+  return images;
+};
+
 const bodySprites = (who: string, pack: Buffer) => {
-  const data: {
-    start: number;
-    clips: Record<string, { image: number }[]>;
-    scripts: Record<string, { frames: { image: number }[] }>;
-    images: { index: number; own: boolean }[];
-    palettes: number[][];
-    idle: { records: number[][] };
-  } = JSON.parse(readFileSync(`src/game/generated/${who}.json`, 'utf8'));
+  const data: BodyData = JSON.parse(
+    readFileSync(`src/game/generated/${who}.json`, 'utf8'),
+  );
   const end = 4 + pack.readUInt32LE(0);
   const header: { images: Record<string, [number, number]> } = JSON.parse(
     pack.subarray(4, end).toString(),
   );
-  const ids = [
-    ...new Set(
-      [
-        ...Object.values(data.clips).flat(),
-        ...(data.scripts[data.start]?.frames ?? []),
-        ...data.idle.records
-          .filter((record) => record[0] === 0x0c)
-          .map((record) => ({ image: (record[3] | (record[4] << 8)) & 8191 })),
-      ].map((frame) => frame.image),
-    ),
-  ];
-  const sprites = ids.flatMap((image) => {
+  const sprites = [...bodyImages(data)].flatMap(([image, tints]) => {
     const range = header.images[`${who}-${image}`];
     if (!range) return [];
     const [offset, length] = range;
     return [
       {
         image,
+        tints: [...tints.values()],
         own: !!data.images.find((item) => item.index === image)?.own,
         png: pack
           .subarray(end + offset, end + offset + length)
@@ -176,47 +231,66 @@ const prepareBody = async (
               recolored.data[i + 2] = replacement & 255;
               if (!replacement) recolored.data[i + 3] = 0;
             }
-          sourceCtx.putImageData(recolored, 0, 0);
-          for (const flip of [false, true]) {
-            ectx.resetTransform();
-            ectx.clearRect(0, 0, ec.width, ec.height);
-            const zoom = width / 640;
-            if (flip) {
-              ectx.translate(raw.width * zoom, 0);
-              ectx.scale(-1, 1);
-            }
-            ectx.drawImage(source, 0, 0, raw.width * zoom, raw.height * zoom);
-            const pixels = ectx.getImageData(0, 0, ec.width, ec.height).data;
-            const points: { x: number; y: number; key: number }[] = [];
-            for (let y = 2; y < ec.height - 2; y += 3) {
-              for (let x = 2; x < ec.width - 2; x += 3) {
-                const i = (y * ec.width + x) * 4;
-                const key = color(pixels, i);
-                if (
-                  pixels[i + 3] !== 255 ||
-                  color(pixels, i - 4) !== key ||
-                  color(pixels, i + 4) !== key ||
-                  color(pixels, i - ec.width * 4) !== key ||
-                  color(pixels, i + ec.width * 4) !== key
-                )
-                  continue;
-                points.push({ x, y, key });
-              }
-            }
-            if (points.length < 20) continue;
-            const samples = points.filter(
-              (_, i) => i % Math.ceil(points.length / 100) === 0,
+          for (const tint of sprite.tints) {
+            const tinted = new ImageData(
+              new Uint8ClampedArray(recolored.data),
+              raw.width,
+              raw.height,
             );
-            templates.push({
-              image: sprite.image,
-              points: Array.from({ length: 4 }, (_, group) =>
-                samples.filter((_, i) => i % 4 === group),
-              ).flat(),
-              minX: Math.min(...samples.map((p) => p.x)),
-              maxX: Math.max(...samples.map((p) => p.x)),
-              minY: Math.min(...samples.map((p) => p.y)),
-              maxY: Math.max(...samples.map((p) => p.y)),
-            });
+            if (tint.some((channel) => channel !== 0))
+              for (let i = 0; i < tinted.data.length; i += 4)
+                for (let channel = 0; channel < 3; channel++) {
+                  const value = Math.min(
+                    31,
+                    Math.max(
+                      0,
+                      (tinted.data[i + channel] >> 3) + tint[channel],
+                    ),
+                  );
+                  tinted.data[i + channel] = (value << 3) | (value >> 2);
+                }
+            sourceCtx.putImageData(tinted, 0, 0);
+            for (const flip of [false, true]) {
+              ectx.resetTransform();
+              ectx.clearRect(0, 0, ec.width, ec.height);
+              const zoom = width / 640;
+              if (flip) {
+                ectx.translate(raw.width * zoom, 0);
+                ectx.scale(-1, 1);
+              }
+              ectx.drawImage(source, 0, 0, raw.width * zoom, raw.height * zoom);
+              const pixels = ectx.getImageData(0, 0, ec.width, ec.height).data;
+              const points: { x: number; y: number; key: number }[] = [];
+              for (let y = 2; y < ec.height - 2; y += 3) {
+                for (let x = 2; x < ec.width - 2; x += 3) {
+                  const i = (y * ec.width + x) * 4;
+                  const key = color(pixels, i);
+                  if (
+                    pixels[i + 3] !== 255 ||
+                    color(pixels, i - 4) !== key ||
+                    color(pixels, i + 4) !== key ||
+                    color(pixels, i - ec.width * 4) !== key ||
+                    color(pixels, i + ec.width * 4) !== key
+                  )
+                    continue;
+                  points.push({ x, y, key });
+                }
+              }
+              if (points.length < 20) continue;
+              const samples = points.filter(
+                (_, i) => i % Math.ceil(points.length / 100) === 0,
+              );
+              templates.push({
+                image: sprite.image,
+                points: Array.from({ length: 4 }, (_, group) =>
+                  samples.filter((_, i) => i % 4 === group),
+                ).flat(),
+                minX: Math.min(...samples.map((p) => p.x)),
+                maxX: Math.max(...samples.map((p) => p.x)),
+                minY: Math.min(...samples.map((p) => p.y)),
+                maxY: Math.max(...samples.map((p) => p.y)),
+              });
+            }
           }
         }
       }
@@ -446,6 +520,30 @@ const enemiesLeft = async (page: Page) => {
     (await page.locator('[aria-label="Match health"]').textContent()) ?? '';
   return Number(/Enemies left: (\d+)/.exec(text)?.[1] ?? Number.NaN);
 };
+
+test('capture cadence budgets for a representative 30-second native wait', () => {
+  // One immediate frame and a 60 Hz compositor, with the observed OGI PNG
+  // memory size rounded up, for thirty one-second capture windows.
+  const frames = 30 * (1 + Math.ceil(60 / CAPTURE.everyNthFrame));
+  expect(frames * 620_000).toBeLessThan(CAPTURE.totalBytes);
+  expect(frames).toBeLessThan(CAPTURE.maxFrames);
+});
+
+test('OGI branched entrance body images are available to the matcher', () => {
+  const ogi: BodyData = JSON.parse(
+    readFileSync('src/game/generated/ogi.json', 'utf8'),
+  );
+  const images = bodyImages(ogi);
+  expect(ogi.scripts['37'].frames.map((frame) => frame.image)).toContain(618);
+  expect([...images.keys()]).toContain(618);
+  expect([...images.get(618)!.values()]).toEqual(
+    expect.arrayContaining([
+      [0, 0, 0],
+      [10, 5, 5],
+      [8, 2, 2],
+    ]),
+  );
+});
 
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
   page,
@@ -718,43 +816,68 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     count: templates.length,
     colors: colors.size,
     image: templates[0]?.image,
+    images: [...new Set(templates.map((template) => template.image))],
   }));
   const calibration = art.sprites.find(
     (sprite) => sprite.image === templateInfo.image,
   );
   if (!calibration) throw new Error('no matchable body template');
-  const calibrationFrame = await matcher.evaluate(
-    async ({ sprite, width, height }) => {
-      const image = new Image();
-      image.src = 'data:image/png;base64,' + sprite;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('body calibration canvas is unavailable');
-      ctx.fillStyle = '#284264';
-      ctx.fillRect(0, 0, width, height);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(
-        image,
-        Math.round(width / 4),
-        Math.round(height / 3),
-        (image.width * width) / 640,
-        (image.height * width) / 640,
-      );
-      return canvas.toDataURL().split(',')[1];
-    },
-    {
-      sprite: calibration.png,
-      width: Math.round(box.width),
-      height: Math.round(box.height),
-    },
-  );
+  const calibrationFrame = (sprite: string, tint: Tint) =>
+    matcher.evaluate(
+      async ({ sprite, tint, width, height }) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + sprite;
+        await image.decode();
+        const source = document.createElement('canvas');
+        source.width = image.width;
+        source.height = image.height;
+        const sourceCtx = source.getContext('2d')!;
+        sourceCtx.drawImage(image, 0, 0);
+        if (tint.some((channel) => channel !== 0)) {
+          const pixels = sourceCtx.getImageData(
+            0,
+            0,
+            image.width,
+            image.height,
+          );
+          for (let i = 0; i < pixels.data.length; i += 4)
+            for (let channel = 0; channel < 3; channel++) {
+              const value = Math.min(
+                31,
+                Math.max(0, (pixels.data[i + channel] >> 3) + tint[channel]),
+              );
+              pixels.data[i + channel] = (value << 3) | (value >> 2);
+            }
+          sourceCtx.putImageData(pixels, 0, 0);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('body calibration canvas is unavailable');
+        ctx.fillStyle = '#284264';
+        ctx.fillRect(0, 0, width, height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          source,
+          Math.round(width / 4),
+          Math.round(height / 3),
+          (image.width * width) / 640,
+          (image.height * width) / 640,
+        );
+        return canvas.toDataURL().split(',')[1];
+      },
+      {
+        sprite,
+        tint,
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+      },
+    );
   const calibrationScore = await bodyScore(
     matcher,
     {
-      data: calibrationFrame,
+      data: await calibrationFrame(calibration.png, [0, 0, 0]),
       width: Math.round(box.width),
       height: Math.round(box.height),
     },
@@ -765,6 +888,30 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     calibrationScore.score,
     'body matcher calibration',
   ).toBeGreaterThanOrEqual(0.7);
+  // Fully black fades do not carry enough colors to establish identity.
+  const tinted = art.sprites
+    .filter((sprite) => templateInfo.images.includes(sprite.image))
+    .flatMap((sprite) =>
+      sprite.tints
+        .filter((tint) => tint.some((channel) => channel > 0))
+        .map((tint) => ({ sprite, tint })),
+    )[0];
+  if (tinted) {
+    const score = await bodyScore(
+      matcher,
+      {
+        data: await calibrationFrame(tinted.sprite.png, tinted.tint),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+      },
+      { x: 0, y: 0, width: box.width, height: box.height },
+      templates,
+    );
+    expect(
+      score.score,
+      `body matcher tinted calibration: ${JSON.stringify(tinted.tint)}`,
+    ).toBeGreaterThanOrEqual(0.7);
+  }
   const absent = await bodyScore(
     matcher,
     {
@@ -781,13 +928,15 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(await enemiesLeft(page)).toBe(pausedCount);
   await page.bringToFront();
 
+  // The refill can wait on its mate; sparse windows preserve the byte budget
+  // until it actually enters rather than recording only the earlier fight.
   // Short capture windows start before resume and each input opportunity.
   // Matching runs on the isolated page only after the production menu has
   // paused the fight, so it cannot steal frames from the game thread.
   const capture = await page.context().newCDPSession(page);
   const windowBytes = 5 * 1024 * 1024;
-  const totalBytes = 48 * 1024 * 1024;
-  const maxFrames = 180;
+  const totalBytes = CAPTURE.totalBytes;
+  const maxFrames = CAPTURE.maxFrames;
   let bytes = 0;
   let frameCount = 0;
   let body = { score: 0, image: 0, points: 0 };
@@ -835,7 +984,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     capture.on('Page.screencastFrame', onFrame);
     await capture.send('Page.startScreencast', {
       format: 'png',
-      everyNthFrame: 15,
+      everyNthFrame: CAPTURE.everyNthFrame,
       maxWidth: Math.round(viewport.width / 2),
       maxHeight: Math.round(viewport.height / 2),
       sendLastFrame: true,
@@ -843,7 +992,8 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     await dialog.getByRole('button', { name: '◂ Back to game' }).click();
     await expect(dialog).toBeHidden();
     if (i) {
-      await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
+      // Sweep both spawn sides into view without obscuring them with a super.
+      await holdKey(page, (i - 1) % 12 < 6 ? 'd' : 'a', 900);
       let controllable = true;
       try {
         await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
@@ -853,12 +1003,11 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
         // A reaction can temporarily prevent a command from starting.
         controllable = false;
       }
-      if (controllable && i % 2) await press(page, 'f');
-      else if (controllable) await beam(page, i % 4 ? 'a' : 'd');
+      if (controllable && i % 6 === 0) await press(page, 'g');
     }
     try {
       await expect
-        .poll(() => frames.length >= 6 || full, {
+        .poll(() => frames.length >= CAPTURE.windowFrames || full, {
           timeout: 1_600,
           intervals: [50],
         })
