@@ -497,7 +497,16 @@ export function createHud(
   // the canvas tag and GameStatus.enemiesRemaining always agree — a
   // screen or a newer load hides both at once. Required, never defaulted:
   // a transition passes undefined to hide, which a default would swallow.
-  return (match: Match, remaining: number | undefined) => {
+  // Its own setter exists for those transitions: hiding the tag must not
+  // redraw the rest of the HUD on a frame the next screen replaces —
+  // before the first battle the strip/portrait tints would pick textures
+  // the boot pack lacks (HPA-770 round 2).
+  const setEnemiesRemaining = (remaining: number | undefined) => {
+    enemiesTag
+      .setVisible(remaining !== undefined)
+      .setText(remaining === undefined ? '' : `ENEMIES LEFT: ${remaining}`);
+  };
+  const update = (match: Match, remaining: number | undefined) => {
     // In a story the 2P side shows the enemy, and nothing while there is
     // none (0x40ddf5, 0x40de53, 0x40a50e).
     [match.fighters[0], match.rival].forEach((f, index) => {
@@ -572,9 +581,7 @@ export function createHud(
       Math.floor(match.ticks / 10) % 8
     ];
     cheatTag.setVisible(match.cheated);
-    enemiesTag
-      .setVisible(remaining !== undefined)
-      .setText(remaining === undefined ? '' : `ENEMIES LEFT: ${remaining}`);
+    setEnemiesRemaining(remaining);
     strips.forEach((strip, index) =>
       strip.setTexture(tint(`ui-${40 + index}`, { r: dim, g: dim, b: dim })),
     );
@@ -634,4 +641,8 @@ export function createHud(
           );
     });
   };
+  // Transitions hide the counter through this alone; the rest of the HUD
+  // stays on the per-frame update path.
+  update.setEnemiesRemaining = setEnemiesRemaining;
+  return update;
 }
