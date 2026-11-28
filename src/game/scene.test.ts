@@ -3344,8 +3344,14 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const textures = b.view.textures as {
       exists: (key: string) => boolean;
       get: (key: string) => unknown;
+      getTextureKeys: () => string[];
+      remove: (key: string) => void;
     };
     textures.exists = (key) => mine.has(key);
+    // The sweep reads the live keys through getTextureKeys: the cache this
+    // harness bounds is `mine`, so a swept pack's keys really leave it.
+    textures.getTextureKeys = () => [...mine];
+    textures.remove = (key) => void mine.delete(key);
     // Every texture body actually read and every voice actually added, so a
     // test can prove the not-resident waiting seat is never drawn nor
     // sounded — exists() probes are the gate's own residency checks, not
@@ -3395,7 +3401,46 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       (b.view as unknown as { paused: boolean }).paused = false;
       b.scene.update(0, delta);
     };
-    return { ...b, mine, admit, land, evict, begin, upd, accessed };
+    // A CHAOS opening driven the production way — whenReady loads the
+    // seated packs, its completion begins the match, and begin's prefetch
+    // puts the lane heads on the wire. The caller lands the seated packs
+    // and finishes the load.
+    const openWhenReady = (who: Who = 'ryuko', seed = 7) => {
+      const match = Match.story(
+        who,
+        brChaosBattle(who, seed),
+        0,
+        undefined,
+        undefined,
+        true,
+      );
+      (b.view.whenReady as (m: Match, then: () => void) => void)(match, () =>
+        (b.view.begin as (m: Match, paused?: boolean) => void)(match, false),
+      );
+      return match;
+    };
+    // A versus match started through whenReady too — the superseding
+    // load of the round-2 scenarios.
+    const startVs = (whos: [Who, Who]) => {
+      const match = new Match('cpu', true, 0, whos, 'court');
+      (b.view.whenReady as (m: Match, then: () => void) => void)(match, () =>
+        (b.view.begin as (m: Match, paused?: boolean) => void)(match, false),
+      );
+      return match;
+    };
+    return {
+      ...b,
+      mine,
+      admit,
+      land,
+      evict,
+      begin,
+      upd,
+      accessed,
+      keyOf: residentKeyOf,
+      openWhenReady,
+      startVs,
+    };
   };
   const pairQueue = (match: Match) =>
     match.battle!.chaos!.pair.queue.map((entry) => ROSTER[entry.player]!);
@@ -3669,5 +3714,70 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(players.has('zoma')).toBe(true);
     expect(players.has('ryuko')).toBe(true);
     expect(players.has('golf')).toBe(true);
+  });
+
+  // A CHAOS opening through whenReady, then a synchronous supersession
+  // while the lane heads are still on the wire — the round-2 scenario.
+  const supersedeInFlightHeads = (b: ReturnType<typeof chaosBoot>) => {
+    const chaos = b.openWhenReady();
+    expect(b.view.loading).toBe(true);
+    for (const f of chaos.fighters) b.land(f.who);
+    b.finishLoad();
+    expect(b.view.loading).toBeFalsy();
+    expect(b.scene.match).toBe(chaos);
+    // The begin's prefetch put both lane heads on the wire behind one
+    // completion check — the batch's only listener.
+    const heads = [...chaos.lookahead];
+    expect(heads).toHaveLength(2);
+    for (const head of heads)
+      expect(b.files.map((file) => file.key)).toContain(`fighter-${head}`);
+    expect(b.completes).toHaveLength(1);
+    // An already-resident match starts synchronously: the heads stay in
+    // flight, the new match is live at once.
+    b.admit('zaku');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const vs = b.startVs(['ryuko', 'zaku']);
+    expect(b.scene.match).toBe(vs);
+    expect(b.view.loading).toBeFalsy();
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    return { chaos, heads, vs };
+  };
+
+  it('adopts a superseded head that lands late, so the next sweep bounds cache residency', () => {
+    const b = chaosBoot();
+    const { heads } = supersedeInFlightHeads(b);
+    const players = b.view.players as Set<Who>;
+    // The old batch's completion lands the heads' packs: they enter the
+    // players set — tracked, so a later sweep can account for them.
+    for (const head of heads) b.land(head);
+    b.finishLoad();
+    for (const head of heads) expect(players.has(head)).toBe(true);
+    // The new match and its loading state are untouched by the late
+    // completion: no error, nothing loading, the versus match live.
+    expect(b.scene.match.fighters.map((f) => f.who)).toEqual(['ryuko', 'zaku']);
+    expect(b.view.loading).toBeFalsy();
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    // The next sweep evicts them — their cache keys leave with their
+    // adoption entry, not a byte stuck behind.
+    b.admit('golf');
+    b.startVs(['ryuko', 'golf']);
+    for (const head of heads) {
+      expect(players.has(head)).toBe(false);
+      expect(b.mine.has(b.keyOf(head))).toBe(false);
+    }
+  });
+
+  it('a superseded head’s late error leaves the new match and loading state intact', () => {
+    const b = chaosBoot();
+    const { heads, vs } = supersedeInFlightHeads(b);
+    b.loadErrors[0]!({ key: `fighter-${heads[0]}` });
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    expect(b.scene.match).toBe(vs);
+    expect(b.view.loading).toBeFalsy();
+    // Nor does the batch's completion track the failure as residency: a
+    // failed pack decoded nothing, so nothing enters the players set.
+    b.finishLoad();
+    expect((b.view.players as Set<Who>).has(heads[0]!)).toBe(false);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
   });
 });
