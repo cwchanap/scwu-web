@@ -4,11 +4,10 @@
 // 0x4084f0): their demos (T2 — T1's intro is skipped (authored) — CHAR
 // SELECT, TEAM VS, the story's, CONTINUE), the KGT cursors and each hovered
 // player's select face, run from their raw records.
-import { CHARACTERS } from './characters';
+import { ART_SCALE, CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { NORMAL_COLOR } from './animations';
 import type { Color } from './animations';
-import { ART_SCALE } from './match';
 import type { Input } from './match';
 import { rand } from './standing';
 import type { Frame } from './standing';

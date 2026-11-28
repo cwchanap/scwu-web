@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ASSET_BASE as BASE } from './assetBase';
-import { CHARACTERS, lampOf, lifeOf, STAGES } from './characters';
+import { ART_SCALE, CHARACTERS, lampOf, lifeOf, STAGES } from './characters';
 import type { Container, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -38,7 +38,6 @@ import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
 import {
   afterimageColor,
-  ART_SCALE,
   drawnColor,
   fighterPose,
   FixedClock,
