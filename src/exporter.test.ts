@@ -74,20 +74,15 @@ const bootPack = () =>
   );
 
 describe('exporter fingerprint', () => {
-  itWithArt('agrees between python, build.sh and the shared digest', () => {
+  itWithArt('agrees between python, fingerprint.sh and testing.ts', () => {
     const want = exporterSha();
     const pythonValue = python(
       'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.exporter())',
     );
     expect(pythonValue).toBe(want);
-    const shell = spawnSync(
-      'bash',
-      [
-        '-c',
-        'eval "$(sed -n \'/^script_sha()/,/^}/p\' scripts/build.sh)"; script_sha',
-      ],
-      { encoding: 'utf8' },
-    );
+    const shell = spawnSync('bash', ['scripts/fingerprint.sh'], {
+      encoding: 'utf8',
+    });
     expect(shell.status).toBe(0);
     expect(shell.stdout.trim()).toBe(want);
     // No longer the old script-plus-name-PNG fingerprint: the authored EN art
@@ -110,7 +105,7 @@ describe('exporter fingerprint', () => {
     try {
       for (const name of [
         'scripts/export_assets.py',
-        'scripts/build.sh',
+        'scripts/fingerprint.sh',
         'art/hud/en-700.png',
         'art/hud/en-800.png',
         'art/hud/en-900.png',
@@ -143,14 +138,10 @@ describe('exporter fingerprint', () => {
         )
           .trim()
           .split(' ');
-        const shell = spawnSync(
-          'bash',
-          [
-            '-c',
-            'eval "$(sed -n \'/^script_sha()/,/^}/p\' scripts/build.sh)"; script_sha',
-          ],
-          { encoding: 'utf8', cwd: root },
-        );
+        const shell = spawnSync('bash', ['scripts/fingerprint.sh'], {
+          encoding: 'utf8',
+          cwd: root,
+        });
         expect(shell.status).toBe(0);
         return {
           inputs: inputs!,
@@ -174,7 +165,7 @@ describe('exporter fingerprint', () => {
       const after = fingerprints();
       expect(after.exporter, 'python exporter()').not.toBe(before.exporter);
       expect(after.inputs, 'python inputs()').not.toBe(before.inputs);
-      expect(after.shell, 'shell script_sha').not.toBe(before.shell);
+      expect(after.shell, 'fingerprint.sh').not.toBe(before.shell);
       expect(after.shell).toBe(after.exporter);
 
       // The real art was only ever read.

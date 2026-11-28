@@ -32,8 +32,8 @@ export const shuwaArt = () =>
     )
     .sort();
 
-// export_assets.py's exporter() fingerprint, which build.sh's script_sha and
-// CI's fetch-generated.sh must reproduce: the script bytes, then
+// export_assets.py's exporter() fingerprint, which scripts/fingerprint.sh (the
+// name of a commit's bundle in R2) must reproduce: the script bytes, then
 // authored_art() (the committed art it reads) in the same order.
 export const exporterSha = () => {
   const hash = createHash('sha256');

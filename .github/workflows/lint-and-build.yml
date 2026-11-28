@@ -29,8 +29,8 @@ jobs:
         run: bun run format:check
       - name: Lint
         run: bun run lint
-      - name: Fetch generated data from R2
-        run: bash .github/scripts/fetch-generated.sh
+      - name: Fetch this commit's generated data and fixtures from R2
+        run: bash scripts/fetch-generated.sh
       - name: Type check
         run: bun run check
       - name: Build

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { createReadStream } from 'node:fs';
+import { createReadStream, readFileSync } from 'node:fs';
 import {
   mkdtempSync,
   mkdirSync,
@@ -72,11 +72,11 @@ describe('build client ID guard', () => {
   });
 });
 
-// The Workers Builds fingerprint gate (scripts/build.sh under WORKERS_CI): a
-// generated.tar.gz stands in for R2's, served from a local server, and stub
-// bun/bunx skip the rest of the build. The sandbox symlinks art/ and scripts/
-// so script_sha cats this checkout's exporter and committed art.
-describe('Workers Builds fingerprint gate', () => {
+// The Workers Builds fetch (scripts/build.sh under WORKERS_CI): a local server
+// stands in for R2 and holds one bundle, bundles/<fingerprint>/generated.tar.gz,
+// and stub bun/bunx skip the rest of the build. The sandbox symlinks art/ and
+// scripts/ so fingerprint.sh cats this checkout's exporter and committed art.
+describe('Workers Builds bundle fetch', () => {
   const sandbox = () => {
     const root = resolve('.');
     const dir = mkdtempSync(join(tmpdir(), 'scwu-workers-'));
@@ -94,7 +94,7 @@ describe('Workers Builds fingerprint gate', () => {
     return dir;
   };
 
-  // The generated.tar.gz R2 would serve, holding one .exporter fingerprint.
+  // The generated.tar.gz upload:r2 leaves for one fingerprint.
   const tarball = (fingerprint: string) => {
     const www = mkdtempSync(join(tmpdir(), 'scwu-www-'));
     writeFileSync(join(www, '.exporter'), `${fingerprint}\n`);
@@ -103,10 +103,15 @@ describe('Workers Builds fingerprint gate', () => {
     return { www, out };
   };
 
-  async function runWorkersBuild(fingerprint: string) {
+  async function runWorkersBuild(uploaded: string) {
     const dir = sandbox();
-    const { www, out } = tarball(fingerprint);
-    const server = createServer((_request, response) => {
+    const { www, out } = tarball(uploaded);
+    const server = createServer((request, response) => {
+      if (request.url !== `/bundles/${uploaded}/generated.tar.gz`) {
+        response.statusCode = 404;
+        response.end();
+        return;
+      }
       response.setHeader('content-type', 'application/gzip');
       createReadStream(out).pipe(response);
     });
@@ -115,40 +120,54 @@ describe('Workers Builds fingerprint gate', () => {
     );
     const { port } = server.address() as AddressInfo;
     try {
-      return await new Promise<{ status: number | null; stderr: string }>(
-        (done) => {
-          let stderr = '';
-          const child = spawn('bash', [resolve('scripts/build.sh')], {
-            cwd: dir,
-            env: {
-              PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
-              WORKERS_CI: '1',
-              VITE_ASSET_BASE: `http://127.0.0.1:${port}`,
-              VITE_GOOGLE_CLIENT_ID: 'client',
-              no_proxy: '127.0.0.1,localhost',
-              NO_PROXY: '127.0.0.1,localhost',
-            },
-          });
-          child.stderr.on('data', (chunk) => (stderr += chunk));
-          child.on('close', (code) => done({ status: code, stderr }));
-        },
-      );
+      return await new Promise<{
+        status: number | null;
+        stderr: string;
+        dir: string;
+      }>((done) => {
+        let stderr = '';
+        const child = spawn('bash', [resolve('scripts/build.sh')], {
+          cwd: dir,
+          env: {
+            PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+            WORKERS_CI: '1',
+            VITE_ASSET_BASE: `http://127.0.0.1:${port}/`,
+            VITE_GOOGLE_CLIENT_ID: 'client',
+            no_proxy: '127.0.0.1,localhost',
+            NO_PROXY: '127.0.0.1,localhost',
+          },
+        });
+        child.stderr.on('data', (chunk) => (stderr += chunk));
+        child.on('close', (code) => done({ status: code, stderr, dir }));
+      });
     } finally {
       server.close();
-      rmSync(dir, { recursive: true, force: true });
       rmSync(www, { recursive: true, force: true });
     }
   }
 
-  it('builds on refreshed artifacts whose fingerprint matches', async () => {
+  it("builds on the bundle uploaded for this commit's fingerprint", async () => {
     const result = await runWorkersBuild(exporterSha());
-    expect(result.stderr).toBe('');
-    expect(result.status).toBe(0);
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(
+        readFileSync(join(result.dir, 'src/game/generated/.exporter'), 'utf8'),
+      ).toBe(`${exporterSha()}\n`);
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
   });
 
-  it('refuses a stale generated.tar.gz until upload:r2 runs', async () => {
-    const result = await runWorkersBuild('0000000000000000');
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('upload:r2');
+  it('fails with the upload step when this fingerprint has no bundle', async () => {
+    // Another branch's upload is in the bucket, not this commit's.
+    const result = await runWorkersBuild('0'.repeat(64));
+    try {
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(exporterSha());
+      expect(result.stderr).toContain('upload:r2');
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
   });
 });
