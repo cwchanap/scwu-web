@@ -245,16 +245,13 @@ const openArena = async (page: Page) => {
   };
 
   // A canvas tap at a 960×720 game point — the same conversion Phaser's
-  // Scale.FIT applies to a real touch. The settle wait lets a pick land
-  // before the next read; a confirming tap passes 0 so the caller's watch
-  // starts with no blind gap after it.
-  const tap = async (gx: number, gy: number, settle = 200) => {
+  // Scale.FIT applies to a real touch. Callers observe the resulting board.
+  const tap = async (gx: number, gy: number) => {
     const box = (await canvas.boundingBox())!;
     await page.touchscreen.tap(
       box.x + (gx / 960) * box.width,
       box.y + (gy / 720) * box.height,
     );
-    if (settle) await page.waitForTimeout(settle);
   };
 
   // A route-confirming key or tap must leave the selector on its own,
@@ -370,8 +367,8 @@ const openArena = async (page: Page) => {
   // to the compositor's CDP screencast and decodes its frames after the
   // fact. Before the battle pad flips, the ring keeps the last 15 seconds
   // (sampled at every other frame) so even a multi-second pad-detection lag
-  // keeps the opening; once the flip is marked, eviction pauses through the
-  // post-flip hold.
+  // keeps the opening; once the flip is marked, eviction pauses until the
+  // required post-flip frames arrive.
   const watchAlly = async () => {
     const frames: { t: number; bar: number }[] = [];
     const shots: {
@@ -409,60 +406,83 @@ const openArena = async (page: Page) => {
       everyNthFrame: 2,
       sendLastFrame: true,
     });
+    const measure = async () => {
+      const batch = shots.splice(0);
+      if (!batch.length) return;
+      const box = await canvas.boundingBox();
+      if (!box) return;
+      const measured = await page.evaluate(
+        async ({ shots, rect, box }) => {
+          const out: { t: number; bar: number }[] = [];
+          for (const shot of shots) {
+            const img = new Image();
+            img.src = 'data:image/jpeg;base64,' + shot.data;
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(img, 0, 0);
+            const scaleX = img.naturalWidth / shot.width;
+            const scaleY = img.naturalHeight / shot.height;
+            const band = (rect: Rect) => {
+              const x = Math.round(
+                (box.x + (rect.x / 960) * box.width) * scaleX,
+              );
+              const y = Math.round(
+                (box.y + (rect.y / 720) * box.height) * scaleY,
+              );
+              const w = Math.max(
+                1,
+                Math.round((rect.w / 960) * box.width * scaleX),
+              );
+              const h = Math.max(
+                1,
+                Math.round((rect.h / 720) * box.height * scaleY),
+              );
+              // The bar's pure green (0x00ff00), with JPEG slack.
+              const d = ctx.getImageData(x, y, w, h).data;
+              let green = 0;
+              for (let i = 0; i < d.length; i += 4)
+                if (d[i + 1] > 180 && d[i] < 90 && d[i + 2] < 90) green++;
+              return green / (d.length / 4);
+            };
+            out.push({ t: shot.t, bar: band(rect) });
+          }
+          return out;
+        },
+        { shots: batch, rect: BAR, box },
+      );
+      frames.push(...measured);
+    };
     return {
       frames,
       markFlip: () => {
         frozen = true;
         return Date.now() - t0;
       },
+      waitForBar: async (flip: number) => {
+        await expect
+          .poll(
+            async () => {
+              await measure();
+              return frames.some((f) => f.t >= flip && f.bar > BAR_SEEN);
+            },
+            { timeout: 20_000 },
+          )
+          .toBe(true);
+      },
+      waitForFrames: async (flip: number, count: number) => {
+        await expect
+          .poll(() => shots.filter((f) => f.t >= flip).length, {
+            timeout: 20_000,
+          })
+          .toBeGreaterThanOrEqual(count);
+      },
       stop: async () => {
         await cdp.send('Page.stopScreencast').catch(() => {});
         await cdp.detach().catch(() => {});
-        const box = await canvas.boundingBox();
-        if (!box) return;
-        const measured = await page.evaluate(
-          async ({ shots, rect, box }) => {
-            const out: { t: number; bar: number }[] = [];
-            for (const shot of shots) {
-              const img = new Image();
-              img.src = 'data:image/jpeg;base64,' + shot.data;
-              await img.decode();
-              const c = document.createElement('canvas');
-              c.width = img.naturalWidth;
-              c.height = img.naturalHeight;
-              const ctx = c.getContext('2d')!;
-              ctx.drawImage(img, 0, 0);
-              const scaleX = img.naturalWidth / shot.width;
-              const scaleY = img.naturalHeight / shot.height;
-              const band = (rect: Rect) => {
-                const x = Math.round(
-                  (box.x + (rect.x / 960) * box.width) * scaleX,
-                );
-                const y = Math.round(
-                  (box.y + (rect.y / 720) * box.height) * scaleY,
-                );
-                const w = Math.max(
-                  1,
-                  Math.round((rect.w / 960) * box.width * scaleX),
-                );
-                const h = Math.max(
-                  1,
-                  Math.round((rect.h / 720) * box.height * scaleY),
-                );
-                // The bar's pure green (0x00ff00), with JPEG slack.
-                const d = ctx.getImageData(x, y, w, h).data;
-                let green = 0;
-                for (let i = 0; i < d.length; i += 4)
-                  if (d[i + 1] > 180 && d[i] < 90 && d[i + 2] < 90) green++;
-                return green / (d.length / 4);
-              };
-              out.push({ t: shot.t, bar: band(rect) });
-            }
-            return out;
-          },
-          { shots, rect: BAR, box },
-        );
-        frames.push(...measured);
+        await measure();
       },
     };
   };
@@ -474,8 +494,16 @@ const openArena = async (page: Page) => {
   const skipToBattle = async () => {
     const deadline = Date.now() + 90_000;
     while ((await pad.count()) <= 8 && Date.now() < deadline) {
-      await page.keyboard.press('g');
-      await page.waitForTimeout(300);
+      // The key hold spans several recovered 10 ms ticks; the pad predicate
+      // gates the next skip attempt rather than a fixed synchronization sleep.
+      await page.keyboard.press('g', { delay: 50 });
+      try {
+        await expect
+          .poll(() => pad.count(), { timeout: 500 })
+          .toBeGreaterThan(8);
+      } catch {
+        // The demo or pack load is still in progress; retry the real input.
+      }
     }
     await expect
       .poll(() => pad.count(), { timeout: 30_000 })
@@ -638,6 +666,23 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // lit over dimmed B.R. and no route header lights — a mistaken pick or
   // confirm would have flipped the boards or lit the header band.
   await tap(480, 394);
+  // A no-change assertion must read a frame rendered after the tap, not
+  // the still-visible frame from before Phaser handled the pointer.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('no post-tap frame')),
+          10_000,
+        );
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            clearTimeout(timeout);
+            resolve();
+          }),
+        );
+      }),
+  );
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
@@ -811,7 +856,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   // regular LONG stays in the next test. The twelve-enemy brawl on
   // Sakura Street: SWW first (460), untimed — Ryuko's 510 bar beside it.
   // The partner's own initial trace: the screencast watch starts before
-  // the confirming tap (with settle 0 so there is no blind gap) and keeps
+  // the confirming tap and keeps
   // the demo and the opening however long the pack load and pad flip
   // take. Only the partner's life bar paints the band's pure green, so a
   // missing partner can't fake the probe. No combat loop, no production
@@ -819,12 +864,12 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   const tail = await watchAlly();
   let flip: number;
   try {
-    await confirmRoute(() => tap(750, 350, 0));
+    await confirmRoute(() => tap(750, 350));
     await skipToBattle();
     // skipToBattle returns at the pad flip — the fight's first rendered
-    // frame: pause eviction and hold over its opening.
+    // frame: pause eviction and wait for the partner bar in a captured frame.
     flip = tail.markFlip();
-    await page.waitForTimeout(2_000);
+    await tail.waitForBar(flip);
   } finally {
     await tail.stop();
   }
@@ -958,10 +1003,10 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   const tail = await watchAlly();
   let flip: number;
   try {
-    await confirmRoute(() => tap(660, 400, 0));
+    await confirmRoute(() => tap(660, 400));
     await skipToBattle();
     flip = tail.markFlip();
-    await page.waitForTimeout(2_000);
+    await tail.waitForFrames(flip, 30);
   } finally {
     await tail.stop();
   }
@@ -1020,7 +1065,7 @@ test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 tw
   // dimmed — under the lit mode header, where a regular fighter's offers
   // three. The header lighting after the tap proves the step, and Enter
   // then confirms ANOTHER off it.
-  await tap(720, 300, 0);
+  await tap(720, 300);
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)
@@ -1139,7 +1184,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   // route's stage 1 seats SHIN-Z native (800) over the drawn pair's
   // first fighter feng at twice her native 470 — 940 — the donor
   // header's time 0 running untimed.
-  await tap(720, 300, 0);
+  await tap(720, 300);
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)

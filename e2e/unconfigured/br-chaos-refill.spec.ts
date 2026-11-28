@@ -453,6 +453,18 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(initialLoadStarted).toBe(true);
   expect(seatingPending.size).toBe(0);
 
+  // Browser network-start timestamps protect the checkpoint from delayed
+  // route callbacks in the Playwright worker.
+  const cdp = await page.context().newCDPSession(page);
+  const requestStarts = new Map<string, number>();
+  cdp.on('Network.requestWillBeSent', (event) => {
+    const who = /\/packs\/fighter-([a-z0-9-]+)\.bin/.exec(
+      event.request.url,
+    )?.[1];
+    if (who) requestStarts.set(who, event.wallTime * 1_000);
+  });
+  await cdp.send('Network.enable');
+
   // The lookahead is still pending, yet the live arena accepts input and
   // advances — the non-blocking prefetch rule. Wait out the fixed entrance
   // first, then prove a held direction reaches the recovered walk action;
@@ -480,48 +492,105 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   );
   expect(delayedFinished, 'lookahead is still on the network').toBe(false);
 
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
+  let beforeRefill = { count: 34, at: 0 };
+  const checkpointKo = async () => {
+    const count = await enemiesLeft(page);
+    if (!(count < beforeRefill.count)) return;
+    expect(nextPairWho, 'KO observed before the held pair head is seated').toBe(
+      '',
+    );
+    // Freeze through a rendered frame: a refill whose next-head request was
+    // already queued must be exposed before this checkpoint is accepted.
+    await menu.click();
+    await expect(dialog).toBeVisible();
+    await page.locator('.arena canvas').screenshot();
+    expect(nextPairWho, 'no next pair head while KO checkpoint is paused').toBe(
+      '',
+    );
+    expect(delayedFinished).toBe(false);
+    beforeRefill = await health.evaluate((node) => ({
+      count: Number(/Enemies left: (\d+)/.exec(node.textContent ?? '')?.[1]),
+      at: Date.now(),
+    }));
+    expect(beforeRefill.count, 'a real KO drops the count').toBeLessThan(34);
+    await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+    await expect(dialog).toBeHidden();
+  };
+
   // Move into the melee and use IORI or the ranged beam. Either lane can KO
   // first, and either side can become forward during the fight.
-  let beforeRefill = 34;
+  await checkpointKo();
   for (let i = 0; i < 40 && !nextPairWho; i++) {
-    beforeRefill = await enemiesLeft(page);
     await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
+    await checkpointKo();
     try {
-      await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
-        timeout: 2_000,
-      });
+      await expect
+        .poll(
+          async () => {
+            const text = (await health.textContent()) ?? '';
+            const count = Number(/Enemies left: (\d+)/.exec(text)?.[1]);
+            return (
+              !!nextPairWho ||
+              count < beforeRefill.count ||
+              /Action: (idle|(back)?walk)/.test(text)
+            );
+          },
+          { timeout: 2_000 },
+        )
+        .toBe(true);
     } catch {
       // Reactions can temporarily prevent a command from starting.
+      await checkpointKo();
       continue;
     }
-    if (!nextPairWho) beforeRefill = await enemiesLeft(page);
+    await checkpointKo();
+    if (nextPairWho) break;
     if (i % 2) await press(page, 'f');
     else await beam(page, i % 4 ? 'a' : 'd');
-    if (!nextPairWho) beforeRefill = await enemiesLeft(page);
+    await checkpointKo();
     try {
-      await expect.poll(() => nextPairWho, { timeout: 500 }).not.toBe('');
+      await expect
+        .poll(
+          async () =>
+            !!nextPairWho || (await enemiesLeft(page)) < beforeRefill.count,
+          { timeout: 500 },
+        )
+        .toBe(true);
     } catch {
       // No pair refill yet; continue the fight.
     }
+    await checkpointKo();
   }
-  const count = await enemiesLeft(page);
-  expect(count, 'a real KO drops the count').toBeLessThan(34);
   expect(nextPairWho, 'next pair head requested after a refill').not.toBe('');
   expect(nextPairWho).not.toBe(delayedWho);
-  const refillCount = count;
-  expect(refillCount).toBeLessThan(34);
+  await expect
+    .poll(() => requestStarts.get(nextPairWho) ?? 0, { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  const nextStart = requestStarts.get(nextPairWho)!;
+  // Capture a rendered frame after the request, so the status published at
+  // the end of that simulation frame has reached the accessible DOM.
+  const beforeRelease = await page.locator('.arena canvas').screenshot();
+  await cdp.detach();
+  expect(
+    beforeRefill.count,
+    'a KO was observed while the held pack was still unseated',
+  ).toBeLessThan(34);
+  expect(
+    beforeRefill.at,
+    'KO checkpoint precedes next pair request',
+  ).toBeLessThan(nextStart);
+  const refillCount = await enemiesLeft(page);
   console.log(
-    `seated requests: ${seatingRequests.join(', ')}; held: ${delayedWho}; next pair head: ${nextPairWho}; enemies: ${beforeRefill} -> ${refillCount}`,
+    `seated requests: ${seatingRequests.join(', ')}; held: ${delayedWho}; next pair head: ${nextPairWho}; enemies: ${beforeRefill.count} -> ${refillCount}`,
   );
   expect(refillCount, 'the refill does not consume another enemy').toBe(
-    beforeRefill,
+    beforeRefill.count,
   );
-  const beforeRelease = await page.locator('.arena canvas').screenshot();
 
   // Keep the fight paused through delivery, so unrelated CPU KOs cannot
   // change the count while the response and its production decoding land.
-  const menu = page.getByRole('button', { name: 'Menu' });
-  const dialog = page.getByRole('dialog', { name: 'Menu' });
   await menu.click();
   await expect(dialog).toBeVisible();
   const responsePromise = page.waitForResponse(
