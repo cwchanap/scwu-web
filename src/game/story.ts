@@ -5,6 +5,7 @@ import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import { brAnotherStory, brLongStory, bossBrAnotherStory } from './br-another';
+import { brChaosStory } from './br-chaos';
 import { BOSSES, ROSTER } from './select';
 
 export interface Slot {
@@ -27,6 +28,19 @@ export interface Slot {
   // exported slots never set it.
   tough?: boolean;
 }
+// Authored (HPA-770): one not-yet-seated enemy in a B.R. CHAOS lane's
+// immutable ordered queue — its roster index and, for the pair lane, the
+// canonical pair it enters with (the bosses carry none).
+export interface ChaosEntry {
+  player: number;
+  pair?: number;
+}
+export interface ChaosLane {
+  // The lane's two story seat numbers.
+  seats: readonly [number, number];
+  // The entries still waiting off-stage, in entering order.
+  queue: readonly ChaosEntry[];
+}
 export interface Battle {
   type: 1;
   stage: number;
@@ -40,6 +54,12 @@ export interface Battle {
   koScorer: number;
   koPoints: number;
   slots: (Slot | null)[];
+  // Authored (HPA-770): a B.R. CHAOS battle's pair and boss lanes — the
+  // narrow payload the refill task reads. Never a 36-slot list.
+  chaos?: {
+    pair: ChaosLane;
+    boss: ChaosLane;
+  };
 }
 export type Step =
   | Battle
@@ -100,11 +120,20 @@ export const scenarioOf = (who: Who) =>
 // The routes a mode-select battle's Chii signs offer (docs/evidence.md,
 // Globals): striking a sign KO's it into taking the 1P's life by its take —
 // 100 for Easy, 346 for Hard, 347 for BR ZERO and 348 for BR Another —
-// which steps 1–3's jumps read. The four bosses' generated B.R. ANOTHER
-// route ('boss-br') and the generated B.R. LONG route ('br-long', HPA-1035
-// §3/§8) carry no Chii-sign take.
+// which steps 1–3's jumps read. The generated routes — the four bosses'
+// B.R. ANOTHER ('boss-br'), B.R. LONG ('br-long', HPA-1035 §3/§8) and
+// B.R. CHAOS ('br-chaos', HPA-770) — carry no Chii-sign take.
 export type SignRoute = 'story-easy' | 'story-hard' | 'br-zero' | 'br-another';
-export type Route = SignRoute | 'boss-br' | 'br-long';
+// The generated B.R. routes: a fresh Story's own seeded or tabled run,
+// entered without the Chii sign battle's life take.
+export type GeneratedRoute = 'boss-br' | 'br-long' | 'br-chaos';
+export type Route = SignRoute | GeneratedRoute;
+// Authored (HPA-770): the one guard for the generated-route set, replacing
+// the equality chains the story runner and the mode-select dispatch grew.
+export const isGeneratedRoute = (
+  route: string | null | undefined,
+): route is GeneratedRoute =>
+  route === 'boss-br' || route === 'br-long' || route === 'br-chaos';
 export const TAKES: Record<SignRoute, number> = {
   'story-easy': 100,
   'story-hard': 346,
@@ -193,16 +222,33 @@ const BR_LONG_STORIES = new Map<Who, readonly Step[]>(
 export class Story {
   // The step counter (0x424f28), which the title sets to −1 (0x408263).
   step = -1;
-  // Authored (HPA-858): the route this run is on — the picked sign route,
-  // the bosses' generated B.R. ANOTHER ('boss-br'), or B.R. LONG
-  // ('br-long', HPA-1251) — which marks the battles it starts B.R.; null
-  // on an ordinary story.
+  // Authored (HPA-858): the route this run is on — the picked sign route
+  // or a generated one ('boss-br', 'br-long', 'br-chaos') — which marks
+  // the battles it starts B.R.; null on an ordinary story.
   route: Route | null;
+  // Authored (HPA-770): a B.R. CHAOS run's own seeded steps, built once
+  // per Story instance — the immutable lineup a Continue's YES replays
+  // unchanged and a fresh mode-select pick reseeds.
+  private chaos?: readonly Step[];
 
   constructor(
     readonly who: Who,
     route: Route | null = null,
+    seed?: number,
   ) {
+    // Authored (HPA-770): only the 34 mode-select fighters route CHAOS —
+    // the four bosses and the non-mode-select fighters never do, however
+    // the constructor is reached.
+    if (route === 'br-chaos') {
+      if (!MODE_SELECT_FIGHTERS.includes(who))
+        throw new Error(
+          `B.R. CHAOS seats only the mode-select fighters, not ${who}`,
+        );
+      this.chaos = brChaosStory(
+        who,
+        seed ?? Math.floor(Math.random() * 2 ** 32),
+      );
+    }
     this.route = route;
   }
 
@@ -210,8 +256,7 @@ export class Story {
     return (
       this.route === 'br-zero' ||
       this.route === 'br-another' ||
-      this.route === 'boss-br' ||
-      this.route === 'br-long'
+      isGeneratedRoute(this.route)
     );
   }
 
@@ -219,11 +264,13 @@ export class Story {
   // in the last battle (0x424e64) for its jumps.
   next(life = 0, lost = 0): Next {
     const scenario =
+      this.chaos ??
       (this.route === 'boss-br'
         ? BOSS_BR_STORIES.get(this.who)
         : this.route === 'br-long'
           ? BR_LONG_STORIES.get(this.who)
-          : undefined) ?? scenarioOf(this.who);
+          : undefined) ??
+      scenarioOf(this.who);
     // More than 200 steps in one run, a step out of 0–99, an empty step
     // (type 0) or the end (4) return to the title (0x406b75–0x406bcb).
     for (let runs = 1; runs <= 200; runs++) {
