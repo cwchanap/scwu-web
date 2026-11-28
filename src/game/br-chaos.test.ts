@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, desperationOf, lifeOf } from './characters';
 import type { Who } from './characters';
+import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
 import type { Fighter } from './match';
 import { BOSSES, ROSTER } from './select';
@@ -511,6 +512,95 @@ describe('Story on the br-chaos route', () => {
     // The 34 eligible fighters all build.
     for (const who of ELIGIBLE)
       expect(new Story(who, 'br-chaos', 7).route, who).toBe('br-chaos');
+  });
+});
+
+// HPA-770 review: the snapshot a Continue replays is deeply immutable —
+// no consumer can change an enemy on the exact battle object the retry
+// seats, however it is reached.
+describe('the immutable CHAOS snapshot', () => {
+  it('deep-freezes the battle: slots array and objects, lanes, queues and entries', () => {
+    for (const who of ELIGIBLE) {
+      const battle = brChaosBattle(who, 7);
+      expect(Object.isFrozen(battle), who).toBe(true);
+      expect(Object.isFrozen(battle.slots), `${who} slots`).toBe(true);
+      for (const [i, slot] of battle.slots.entries())
+        expect(Object.isFrozen(slot), `${who} slot ${i}`).toBe(true);
+      expect(Object.isFrozen(battle.chaos), `${who} chaos`).toBe(true);
+      for (const [name, lane] of [
+        ['pair', battle.chaos!.pair],
+        ['boss', battle.chaos!.boss],
+      ] as const) {
+        expect(Object.isFrozen(lane), `${who} ${name} lane`).toBe(true);
+        expect(Object.isFrozen(lane.seats), `${who} ${name} seats`).toBe(true);
+        expect(Object.isFrozen(lane.queue), `${who} ${name} queue`).toBe(true);
+        for (const [k, entry] of lane.queue.entries())
+          expect(Object.isFrozen(entry), `${who} ${name} entry ${k}`).toBe(
+            true,
+          );
+      }
+    }
+  });
+
+  it('freezes the route’s steps array and its demo and end steps', () => {
+    const steps = brChaosStory('ryuko', 7);
+    expect(Object.isFrozen(steps)).toBe(true);
+    for (const step of steps) expect(Object.isFrozen(step)).toBe(true);
+  });
+
+  it('rejects a write to the exact battle object Continue replays', () => {
+    const story = new Story('ryuko', 'br-chaos', 7);
+    story.next();
+    const first = story.next();
+    if (first.kind !== 'battle') throw new Error('expected the battle');
+    const battle = first.battle;
+    // The same object the retry seats — a write to any of its mutable-
+    // looking surfaces throws in strict mode and changes nothing.
+    expect(story.retry().kind).toBe('battle');
+    const slot = battle.slots[0]!;
+    const entry = battle.chaos!.pair.queue[0]!;
+    expect(() => {
+      (slot as { player: number }).player = 99;
+    }).toThrow(TypeError);
+    expect(() => {
+      (entry as { player: number }).player = 99;
+    }).toThrow(TypeError);
+    expect(() => {
+      (battle.slots as (Slot | null)[]).push(null);
+    }).toThrow(TypeError);
+    expect(() => {
+      (battle.chaos!.pair.queue as { player: number }[]).push({ player: 99 });
+    }).toThrow(TypeError);
+    expect(() => {
+      (battle.chaos!.pair as { seats: readonly number[] }).seats = [9, 9];
+    }).toThrow(TypeError);
+    expect(() => {
+      (battle as { stage: number }).stage = 1;
+    }).toThrow(TypeError);
+    // Nothing moved: the lineup the retry replays is the seeded one.
+    expect(slot.player).toBe(brChaosBattle('ryuko', 7).slots[0]!.player);
+    expect(entry.player).toBe(26);
+    expect(battle.slots).toHaveLength(5);
+    expect(battle.stage).toBe(15);
+  });
+
+  it('keeps the frozen snapshot readable through a whole match, cheats or not', () => {
+    const battle = brChaosBattle('ryuko', 7);
+    const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
+    for (let t = 0; t < 200; t++) match.step();
+    expect(match.fighters).toHaveLength(6);
+    // The cheat paths read the frozen slots without a write: a No-partner
+    // reseat drops the ally onto its own copy, the battle object unchanged.
+    const cheaty = Match.story('ryuko', battle, 0, undefined, undefined, true);
+    cheaty.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
+    for (let t = 0; t < 200; t++) cheaty.step();
+    expect(cheaty.fighters).toHaveLength(5);
+    expect(battle.slots).toHaveLength(5);
+    expect(battle.slots[4]!.player).toBe(ROSTER.indexOf('zoma'));
+    // The source data the builders read is never frozen by a build.
+    const donor = sourceStep('ryuko', finaleIndex('ryuko'));
+    expect(Object.isFrozen(donor)).toBe(false);
+    for (const slot of donor.slots) expect(Object.isFrozen(slot)).toBe(false);
   });
 });
 

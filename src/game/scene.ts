@@ -660,7 +660,9 @@ export class TrainingScene extends Phaser.Scene {
       this.story = new Story(
         who,
         isGeneratedRoute(done) ? done : null,
-        randomSeed(),
+        // The lineup seed draws for a CHAOS pick alone (HPA-770): STORY,
+        // ZERO, ANOTHER and LONG keep their existing RNG sequence.
+        done === 'br-chaos' ? randomSeed() : undefined,
       );
       if (done === 'story' || isGeneratedRoute(done)) {
         this.runStory(this.story.next());

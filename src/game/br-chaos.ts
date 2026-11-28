@@ -30,6 +30,22 @@ const BOSS_X: readonly [number, number] = [450, 850];
 // The canonical 16-pair donor pool in exact stage-pool order — no re-sort.
 const CHAOS_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
 
+// Authored (HPA-770): the snapshot a run replays is deeply frozen — the
+// battle, its slots array and objects, the lanes, their seat pairs and
+// queues and every entry — so no consumer can change an enemy on the
+// exact object a Continue's YES seats again. The freeze reaches only the
+// built copies: every slot is already a fresh spread of its donor recipe,
+// so the shared source data stays writable. Whatever a Match must change
+// it keeps in its own state, never in the snapshot.
+const deepFreeze = <T>(value: T): T => {
+  if (!value || typeof value !== 'object') return value;
+  if (!Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+};
+
 // Authored (HPA-770): the immutable seeded CHAOS battle. One seed stream
 // shuffles the sixteen pair units as units — members kept in canonical
 // order — then the four boss seats, pairs first as the generated ANOTHER
@@ -92,7 +108,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
       },
     ];
   };
-  return {
+  const battle: Battle = {
     type: 1,
     stage: 15,
     rounds: 1,
@@ -114,13 +130,18 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
       boss: { seats: [3, 4], queue: bosses.slice(2) },
     },
   };
+  return deepFreeze(battle);
 };
 
 // Authored (HPA-770): the route's steps — the red DANGER!! HERE COMES NEW
 // CHALLENGER loading screen, the one battle, the end step. A continue's
-// retry reruns the battle, not the demo.
-export const brChaosStory = (who: Who, seed: number): readonly Step[] => [
-  { type: 2, demo: BR_CHAOS_DEMO },
-  brChaosBattle(who, seed),
-  { type: 4 },
-];
+// retry reruns the battle, not the demo. The whole run is frozen with the
+// battle: the steps array and its demo and end steps included.
+export const brChaosStory = (who: Who, seed: number): readonly Step[] => {
+  const steps: Step[] = [
+    { type: 2, demo: BR_CHAOS_DEMO },
+    brChaosBattle(who, seed),
+    { type: 4 },
+  ];
+  return deepFreeze(steps);
+};

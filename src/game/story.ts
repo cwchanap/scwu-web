@@ -30,16 +30,17 @@ export interface Slot {
 }
 // Authored (HPA-770): one not-yet-seated enemy in a B.R. CHAOS lane's
 // immutable ordered queue — its roster index and, for the pair lane, the
-// canonical pair it enters with (the bosses carry none).
+// canonical pair it enters with (the bosses carry none). Readonly through
+// and through: the built snapshot is frozen at runtime with it.
 export interface ChaosEntry {
-  player: number;
-  pair?: number;
+  readonly player: number;
+  readonly pair?: number;
 }
 export interface ChaosLane {
   // The lane's two story seat numbers.
-  seats: readonly [number, number];
+  readonly seats: readonly [number, number];
   // The entries still waiting off-stage, in entering order.
-  queue: readonly ChaosEntry[];
+  readonly queue: readonly ChaosEntry[];
 }
 export interface Battle {
   type: 1;
@@ -56,9 +57,9 @@ export interface Battle {
   slots: (Slot | null)[];
   // Authored (HPA-770): a B.R. CHAOS battle's pair and boss lanes — the
   // narrow payload the refill task reads. Never a 36-slot list.
-  chaos?: {
-    pair: ChaosLane;
-    boss: ChaosLane;
+  readonly chaos?: {
+    readonly pair: ChaosLane;
+    readonly boss: ChaosLane;
   };
 }
 export type Step =
