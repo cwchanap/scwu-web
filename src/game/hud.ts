@@ -473,6 +473,23 @@ export function createHud(
       .setDepth(screenDepth(0x1a))
       .setVisible(false),
   );
+  // Authored (HPA-770): the CHAOS route's enemies-left counter, centred
+  // under the timer below the CHEAT tag's line. It rides the same derived
+  // count GameStatus.enemiesRemaining announces — hidden off the route,
+  // where the count is undefined, and counting down to a still-shown zero.
+  const enemiesTag = scene.add
+    .text(320 * scale, 60 * scale, '', {
+      fontFamily: 'monospace',
+      fontSize: '15px',
+      fontStyle: 'italic bold',
+      color: '#ffd24a',
+      stroke: '#7a2d00',
+      strokeThickness: 3,
+    })
+    .setOrigin(0.5)
+    .setScrollFactor(0)
+    .setDepth(screenDepth(0x19))
+    .setVisible(false);
 
   return (match: Match) => {
     // In a story the 2P side shows the enemy, and nothing while there is
@@ -549,6 +566,10 @@ export function createHud(
       Math.floor(match.ticks / 10) % 8
     ];
     cheatTag.setVisible(match.cheated);
+    const remaining = match.enemiesRemaining;
+    enemiesTag
+      .setVisible(remaining !== undefined)
+      .setText(remaining === undefined ? '' : `ENEMIES LEFT: ${remaining}`);
     strips.forEach((strip, index) =>
       strip.setTexture(tint(`ui-${40 + index}`, { r: dim, g: dim, b: dim })),
     );
