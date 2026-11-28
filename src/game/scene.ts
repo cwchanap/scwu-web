@@ -235,6 +235,14 @@ export class TrainingScene extends Phaser.Scene {
   private idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
   // Whether each fighter's idle program ran on the last unfrozen step.
   private idling = [true, true];
+  // Authored (HPA-770): the fighter object identity last seen at each
+  // index — a CHAOS refill replaces one in place, which the per-step scan
+  // detects here. Distinct from the fader's `drawn` WeakMap, which tracks
+  // colour state, not seating. Reset whenever the idle programs are.
+  private seated: Fighter[] = [...this.match.fighters];
+  // The seated-residency gate's in-flight load batch, so one completion
+  // check arms per batch rather than a listener every tick.
+  private seatLoad?: object;
   private ready = false;
   private error = '';
   private lastStatus = '';
@@ -318,6 +326,21 @@ export class TrainingScene extends Phaser.Scene {
       // its dialog close cancelled the request, so a late failure cannot
       // poison the scene. Any other load — a stage, a fighter a match
       // seats — still fails the scene.
+      // Authored (HPA-770): a fighter's pack the active seated match — or
+      // the incoming one whenReady is loading — actually needs fails the
+      // scene even when the load began as a summon or a background lane
+      // prefetch; one no seated or incoming fighter uses — a stale
+      // prefetch or a superseded match's leftover — settles alone and
+      // never poisons the live scene.
+      const fighter = (Object.keys(CHARACTERS) as Who[]).find(
+        (who) =>
+          file.key === `fighter-${who}` || file.key.startsWith(`${who}-`),
+      );
+      const evaluating =
+        this.wanted && this.wanted !== this.match ? this.wanted : this.match;
+      const required =
+        fighter !== undefined &&
+        evaluating.fighters.some((f) => f.who === fighter);
       const who = [...this.summonLoads.keys()].find(
         (loading) =>
           file.key === `fighter-${loading}` ||
@@ -325,7 +348,10 @@ export class TrainingScene extends Phaser.Scene {
       );
       if (who) {
         // The request may no longer be live — a close cancelled it — but
-        // its await still settles here, with the pack's real fate.
+        // its await still settles here, with the pack's real fate. The
+        // settle drops the ownership, so the pack-level error that follows
+        // is no longer a summon key: a pack the match shares errors the
+        // scene there instead (HPA-972).
         const request = this.summonLoads.get(who)!;
         this.summonLoads.delete(who);
         this.settleSummon(request);
@@ -334,6 +360,7 @@ export class TrainingScene extends Phaser.Scene {
         );
         return;
       }
+      if (fighter && !required) return;
       this.error = `Could not load ${file.key}. Run bun run assets, then reload.`;
       this.report();
     });
@@ -1132,6 +1159,9 @@ export class TrainingScene extends Phaser.Scene {
     this.resetIdle();
     this.paused = paused;
     this.clearInput();
+    // Authored (HPA-770): the lanes' lookahead heads load in the
+    // background from the first tick — never blocking it.
+    this.prefetchLookahead();
     this.report();
   }
 
@@ -1153,6 +1183,66 @@ export class TrainingScene extends Phaser.Scene {
     this.idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
     this.idling = this.match.fighters.map(() => true);
     this.idle.forEach((vm) => vm.tick());
+    this.seated = [...this.match.fighters];
+  }
+
+  // Authored (HPA-770): the lanes' bounded lookahead — after a begin and
+  // each refill sweep, start the unseated lane heads' packs in the
+  // background, at most one per lane. Never `loading`: the fight, its
+  // inputs, the menu and summons all run while a future enemy's art is
+  // still on the wire, and the gate seats it only when a refill actually
+  // needs it. Already resident or in-flight packs dedupe through
+  // residentPack/loadPlayer; the completion check just adopts what landed.
+  private prefetchLookahead() {
+    if (this.error) return;
+    const heads: Who[] = [];
+    for (const who of this.match.lookahead) {
+      if (this.players.has(who)) continue;
+      if (this.residentPack(who)) {
+        this.players.add(who);
+        continue;
+      }
+      heads.push(who);
+    }
+    if (!heads.length) return;
+    for (const who of heads) this.loadPlayer(who);
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      for (const who of heads)
+        if (this.residentPack(who)) this.players.add(who);
+    });
+    this.load.start();
+  }
+
+  // Authored (HPA-770): the seated-only residency gate. Every fighter
+  // currently seated in the match — waiting natives included — must have
+  // its pack resident before the fixed step may run: a CHAOS refill seats
+  // a replacement whose art the lookahead may still be fetching. Missing
+  // packs load through the same loader (a prefetch already in flight
+  // dedupes), one completion check per batch; the caller skips the step
+  // and resets the fixed clock, so the load-time ticks never catch up and
+  // the match and its music resume untouched once the pack lands.
+  private seatedResident() {
+    let missing = false;
+    for (const f of this.match.fighters) {
+      if (this.players.has(f.who)) continue;
+      if (this.residentPack(f.who)) {
+        this.players.add(f.who);
+        continue;
+      }
+      missing = true;
+      this.loadPlayer(f.who);
+    }
+    if (!missing) return true;
+    if (!this.seatLoad) {
+      const batch = (this.seatLoad = {});
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+        if (this.seatLoad === batch) this.seatLoad = undefined;
+        for (const f of this.match.fighters)
+          if (this.residentPack(f.who)) this.players.add(f.who);
+      });
+      this.load.start();
+    }
+    return false;
   }
 
   setMusic(on: boolean) {
@@ -1725,12 +1815,60 @@ export class TrainingScene extends Phaser.Scene {
         this.clock.advance(delta, () => {
           // The match is over once it opens a screen or loads the next.
           if (this.select || this.loading) return;
+          // Authored (HPA-770): before every fixed step — several can run
+          // in one animation frame — the seated fighters' packs must all
+          // be resident. A refill at the end of step T is gated here at
+          // T+1, in this same frame if need be; the fixed clock resets so
+          // the load-time ticks never catch up.
+          if (!this.seatedResident()) {
+            this.clock.reset();
+            return;
+          }
           const controls = this.controls();
           const frozen = this.match.fighters.map((f) => f.hitStop > 0);
           const { round } = this.match;
           this.match.step(
             Object.fromEntries([...controls].map((control) => [control, true])),
           );
+          // Authored (HPA-770): a CHAOS refill replaces a fighter object
+          // in place at the end of the step. Before sounds, idle and draw
+          // read the index, detach what was the retired seat's: its voice
+          // instances keyed `${i}:` alone — never the shared audio key,
+          // which other seats may still use — then install the fresh idle
+          // program and palette, sweep the retired-only packs now that
+          // every simulation/render reference is detached, and start the
+          // newly exposed lookahead head.
+          let refilled = false;
+          for (let i = 0; i < this.match.fighters.length; i++) {
+            const f = this.match.fighters[i]!;
+            if (this.seated[i] === f) continue;
+            if (this.seated[i] === undefined) {
+              this.seated[i] = f;
+              continue;
+            }
+            this.seated[i] = f;
+            refilled = true;
+            for (const [id, voice] of [...this.voices])
+              if (id.startsWith(`${i}:`)) {
+                voice.stop();
+                this.voices.delete(id);
+              }
+            const vm = this.match.idleVM(f, i);
+            vm.tick();
+            this.idle[i] = vm;
+            this.idling[i] = false;
+            if (this.match.battle)
+              this.palettes[i] = this.match.palettes[i] ?? 0;
+          }
+          if (refilled) {
+            this.unloadPlayers(
+              new Set([
+                ...this.match.fighters.map((f) => f.who),
+                ...this.match.lookahead,
+              ]),
+            );
+            this.prefetchLookahead();
+          }
           if (this.match.round !== round) this.resetIdle();
           this.roundPalettes();
           if (this.match.resultReady) this.matchOver();
