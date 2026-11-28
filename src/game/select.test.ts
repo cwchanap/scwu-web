@@ -759,9 +759,10 @@ describe('mode select (authored, HPA-765)', () => {
     expect(mode.tap(720, 394)).toBe(true);
     expect(mode.stage).toBe(1);
     // B.R.'s four routes hang beside each other under the mode's board —
-    // CHAOS and LONG both riding the blank 8004 until their lettering.
+    // CHAOS on ZAKU's lettered violet 8007 (HPA-770), LONG still riding
+    // the blank 8004 until its lettering.
     expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-      8006, 8006, 8004, 8004, 8001,
+      8006, 8006, 8007, 8004, 8001,
     ]);
     // A second tap within the 15-tick cooldown does not confirm the
     // overlapping route board immediately.
@@ -835,14 +836,21 @@ describe('mode select (authored, HPA-765)', () => {
       83,
     );
     // The generated routes ride existing boards instead: boss B.R.
-    // ANOTHER the PAC-HELO 8006 sign, CHAOS and LONG the blank 8004
-    // (HPA-770's interim placeholder, as LONG's already is).
+    // ANOTHER the PAC-HELO 8006 sign, CHAOS ZAKU's authored violet 8007
+    // (HPA-770) and LONG the blank 8004 still.
     expect(routeBoards('zenka', 'br').map((b) => b.image)).toEqual([
       8006, 8004,
     ]);
     expect(routeBoards('ryuko', 'br').map((b) => b.image)).toEqual([
-      8006, 8006, 8004, 8004,
+      8006, 8006, 8007, 8004,
     ]);
+    // CHAOS keeps clear of every native sign: the image is ZAKU's own
+    // authored 8007, no shared blank — LONG's board is unchanged.
+    expect(routeBoards('ryuko', 'br')[2]).toEqual({
+      who: 'zaku',
+      image: 8007,
+      route: 'br-chaos',
+    });
   });
 
   // A sign's drawn box, read off its object as the sprite draws it: the
@@ -1100,8 +1108,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
   });
 
   // A route's board index on the fighter's B.R. step, however many boards
-  // the step offers — identified by route value, not pixels (HPA-770's
-  // interim CHAOS board shares LONG's blank 8004).
+  // the step offers — identified by route value, not pixels.
   const routeIndex = (who: Who, route: string) =>
     routeBoards(who, 'br').findIndex((b) => b.route === route);
 
@@ -1109,7 +1116,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
     const mode = new ModeSelect(picked());
     toRoutes(mode);
     expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-      8006, 8006, 8004, 8004, 8001,
+      8006, 8006, 8007, 8004, 8001,
     ]);
     const chaos = routeIndex('ryuko', 'br-chaos');
     const long = routeIndex('ryuko', 'br-long');
@@ -1117,10 +1124,20 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(long).toBe(3);
     mode.choice = chaos;
     mode.step();
-    // The lit blank board draws a size larger than its dim neighbours.
+    // The lit violet board draws a size larger than its dim neighbours.
     expect(signs(mode)[chaos].scale).toBeGreaterThan(
       signs(mode)[chaos - 1].scale!,
     );
+    // CHAOS's board is ZAKU's authored 8007 where every other route sign
+    // is a native Chii board or LONG's blank PAC-HELO 8004 (the header
+    // the mode's own PAC-HELO 8001).
+    expect(signs(mode).map((o) => o.container)).toEqual([
+      'zaku',
+      'pachelo',
+      'zaku',
+      'pachelo',
+      'pachelo',
+    ]);
     press(mode, { punch: true });
     expect(mode.done).toBe('br-chaos');
 

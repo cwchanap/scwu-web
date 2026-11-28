@@ -3,6 +3,8 @@
 // spawn (the axe, DST's missiles).
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { it } from 'vitest';
 import type { ObjectKey } from './animations';
 import { CHARACTERS } from './characters';
@@ -17,20 +19,28 @@ import type { Effect, Fighter, Input } from './match';
 // when CI is set.
 export const itWithArt = it.skipIf(!!process.env.CI);
 
-// SHUWA's committed files (art/shuwa/game, dotfiles aside), sorted by path,
-// as export_assets.py's authored_art() lists them after AUTHORED_ART.
-export const shuwaArt = () =>
-  readdirSync(new URL('../../art/shuwa/game', import.meta.url), {
-    recursive: true,
-    encoding: 'utf8',
-  })
-    .map((name) => `art/shuwa/game/${name}`)
+// Every file under `dir` of the checkout at `root` — dotfiles aside,
+// directories dropped, sorted by path — the recursive enumeration
+// export_assets.py's art_tree() and the shells' finds share.
+export const artFiles = (root: string, dir: string) =>
+  readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+    .map((name) => `${dir}/${name}`)
     .filter(
       (name) =>
         !name.split('/').pop()!.startsWith('.') &&
-        statSync(new URL(`../../${name}`, import.meta.url)).isFile(),
+        statSync(join(root, name)).isFile(),
     )
     .sort();
+
+const checkout = fileURLToPath(new URL('../../', import.meta.url));
+
+// SHUWA's committed files (art/shuwa/game, dotfiles aside), sorted by path,
+// as export_assets.py's authored_art() lists them after AUTHORED_ART.
+export const shuwaArt = () => artFiles(checkout, 'art/shuwa/game');
+
+// The signs' committed lettering (art/signs), after SHUWA's in
+// authored_art()'s order.
+export const signArt = () => artFiles(checkout, 'art/signs');
 
 // export_assets.py's exporter() fingerprint, which scripts/fingerprint.sh (the
 // name of a commit's bundle in R2) must reproduce: the script bytes, then
@@ -45,6 +55,7 @@ export const exporterSha = () => {
     'art/hud/en-1000.png',
     'art/dora/name.png',
     ...shuwaArt(),
+    ...signArt(),
   ])
     hash.update(readFileSync(new URL(`../../${name}`, import.meta.url)));
   return hash.digest('hex');
