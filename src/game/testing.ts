@@ -21,7 +21,10 @@ export const itWithArt = it.skipIf(!!process.env.CI);
 
 // Every file under `dir` of the checkout at `root` — dotfiles aside,
 // directories dropped, sorted by path — the recursive enumeration
-// export_assets.py's art_tree() and the shells' finds share.
+// export_assets.py's art_tree() and the shells' finds share. The order is
+// the filesystem bytes' own (the shells' LC_ALL=C): UTF-8 byte order is
+// code-point order, but JavaScript's default sort compares UTF-16 units,
+// where U+10000's surrogate lead (0xD800) sorts before U+E000.
 export const artFiles = (root: string, dir: string) =>
   readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
     .map((name) => `${dir}/${name}`)
@@ -30,7 +33,9 @@ export const artFiles = (root: string, dir: string) =>
         !name.split('/').pop()!.startsWith('.') &&
         statSync(join(root, name)).isFile(),
     )
-    .sort();
+    .sort((a, b) =>
+      Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')),
+    );
 
 const checkout = fileURLToPath(new URL('../../', import.meta.url));
 

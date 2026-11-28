@@ -5,6 +5,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -91,7 +92,8 @@ const shellRun = (script: string, root: string, env?: NodeJS.ProcessEnv) => {
   expect(run.stderr).toBe('');
   return run.stdout.trim();
 };
-const digests = (root: string) => {
+const digests = (root: string, overrides?: NodeJS.ProcessEnv) => {
+  const env = { ...process.env, ...overrides };
   const [inputs, exporter] = execFileSync(
     'python3',
     [
@@ -99,30 +101,51 @@ const digests = (root: string) => {
       '-c',
       'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.inputs(), export_assets.exporter())',
     ],
-    { encoding: 'utf8', cwd: root },
+    { encoding: 'utf8', cwd: root, env },
   )
     .trim()
     .split(' ');
-  const natural = shellRun('bash scripts/fingerprint.sh', root);
-  // A shim dir of the pipeline's tools with no sha256sum in it, so the
-  // branch test falls through to shasum on any platform.
+  // Two shim dirs: one holding the pipeline's tools but no sha256sum (forces
+  // fingerprint.sh's shasum branch on any host, and simulates a shasum-only
+  // host as the ambient PATH), one adding a test-only sha256sum shim backed
+  // by shasum -a 256 — byte-compatible, so fingerprint.sh's primary branch
+  // still runs where the real tool is missing.
   const shim = join(root, 'shim');
+  const shimSha = join(root, 'shim-sha');
   if (!existsSync(shim)) {
-    mkdirSync(shim, { recursive: true });
+    for (const dir of [shim, shimSha]) mkdirSync(dir, { recursive: true });
     for (const tool of ['bash', 'cat', 'find', 'sort', 'awk', 'shasum']) {
       const real = shellRun(`command -v ${tool}`, root);
       symlinkSync(real, join(shim, tool));
+      symlinkSync(real, join(shimSha, tool));
     }
+    const shimmed = join(shimSha, 'sha256sum');
+    writeFileSync(shimmed, '#!/bin/sh\nexec shasum -a 256 "$@"\n');
+    chmodSync(shimmed, 0o755);
   }
+  const natural = shellRun('bash scripts/fingerprint.sh', root, overrides);
   const shasumBranch = shellRun('bash scripts/fingerprint.sh', root, {
+    ...overrides,
     PATH: shim,
   });
+  // Where the ambient PATH has no sha256sum, the test-only shim stands in
+  // for fingerprint.sh's primary sha256sum branch.
+  const detection = spawnSync('bash', ['-c', 'command -v sha256sum'], {
+    encoding: 'utf8',
+    env,
+  });
+  const shaEnv =
+    detection.status === 0
+      ? overrides
+      : { ...overrides, PATH: `${shimSha}:${env.PATH}` };
+  const primary = shellRun('bash scripts/fingerprint.sh', root, shaEnv);
   return {
     inputs: inputs!,
     exporter: exporter!,
     ts: exporterSha(root),
     natural,
     shasumBranch,
+    primary,
   };
 };
 // The fingerprint's one value, whichever consumer computed it — and the
@@ -131,6 +154,7 @@ const digests = (root: string) => {
 const expectAgreement = (d: ReturnType<typeof digests>) => {
   expect(d.ts, 'TS exporterSha').toBe(d.exporter);
   expect(d.natural, 'fingerprint.sh natural branch').toBe(d.exporter);
+  expect(d.primary, 'fingerprint.sh sha256sum branch').toBe(d.exporter);
   expect(d.shasumBranch, 'fingerprint.sh shasum branch').toBe(d.exporter);
 };
 
@@ -249,6 +273,10 @@ describe('exporter fingerprint', () => {
           ['art/signs/nested/deep/extra.png', 'nested'],
           ['art/signs/space name.png', 'space'],
           ['art/signs/hash#name.png', 'hash'],
+          ['art/signs/edge-\u{e000}.png', 'private-use'],
+          ['art/signs/edge-\u{10000}.png', 'astral'],
+          ['art/shuwa/game/edge-\u{e000}.png', 'shuwa-private-use'],
+          ['art/shuwa/game/edge-\u{10000}.png', 'shuwa-astral'],
         ] as const) {
           mkdirSync(dirname(join(root, name)), { recursive: true });
           writeFileSync(join(root, name), bytes);
@@ -256,6 +284,14 @@ describe('exporter fingerprint', () => {
 
         const before = digests(root);
         expectAgreement(before);
+        // A shasum-only host, simulated: the ambient PATH is the shim dir
+        // without sha256sum, so detection falls back to the test-only shim
+        // for the primary branch and the CI assignment — agreement holds.
+        const shasumOnly = digests(root, { PATH: join(root, 'shim') });
+        expectAgreement(shasumOnly);
+        expect(shasumOnly.exporter, 'simulated host digest').toBe(
+          before.exporter,
+        );
 
         // Both committed letterings are inputs — present, never the only
         // ones, however many signs the tree grows to.

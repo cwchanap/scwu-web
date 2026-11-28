@@ -7,6 +7,7 @@ Original containers and executables never enter the public directory.
 import colorsys
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -5546,9 +5547,13 @@ AUTHORED_ART = ("art/hud/en-700.png", "art/hud/en-800.png", "art/hud/en-900.png"
 def art_tree(folder):
     """Every file under `folder`, dotfiles aside, sorted by path — the recursive
     enumeration build.sh's and fetch-generated.sh's finds and testing.ts's
-    artFiles share."""
-    return sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob("*")
-                  if path.is_file() and not path.name.startswith("."))
+    artFiles share. The order is the filesystem bytes' own (the shells'
+    LC_ALL=C): for valid UTF-8 names code-point order already is byte order,
+    but keying on os.fsencode keeps the bytes explicit — and right for the
+    surrogateescape names a non-UTF-8 filesystem can carry."""
+    return sorted((path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob("*")
+                   if path.is_file() and not path.name.startswith(".")),
+                  key=os.fsencode)
 
 
 def authored_art():
