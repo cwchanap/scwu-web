@@ -28,7 +28,7 @@ jobs:
           node-version: '24'
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Fetch generated data and fixtures from R2
-        run: bash .github/scripts/fetch-generated.sh
+      - name: Fetch this commit's generated data and fixtures from R2
+        run: bash scripts/fetch-generated.sh
       - name: Run unit tests
         run: bun run test
