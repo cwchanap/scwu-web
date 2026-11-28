@@ -15,7 +15,9 @@ export interface BrAnotherStages {
 
 const FOLDED: readonly Who[] = ['masa', 'times', 'zmega', 'rario'];
 const TWINS: readonly Who[] = ['yinan', 'aya'];
-const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
+// Exported unchanged for B.R. CHAOS (HPA-770), whose donor pool is exactly
+// [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS] in this order, no re-sort.
+export const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
   [0, 1],
   [2, 3],
   [4, 5],
@@ -29,13 +31,15 @@ const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
   [20, 21],
   [22, 23],
 ];
-const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
+export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
   [24, 25],
   [28, 29],
   [40, 41],
   [26, 27],
 ];
-const BOSS_SEATS: readonly number[] = BOSSES.map((who) => ROSTER.indexOf(who));
+export const BOSS_SEATS: readonly number[] = BOSSES.map((who) =>
+  ROSTER.indexOf(who),
+);
 const BOSS_ARENAS: Record<Boss, number> = {
   zenka: 12,
   alpha: 14,
@@ -62,7 +66,9 @@ const FOLDED_START = 44;
 // (HPA-858): one stream per boss, seeded by its ROSTER seat, every stage
 // drawn in order. The approved table rows (br-lineups.ts) seat everyone
 // else's B.R. stages and every B.R. LONG.
-const seededShuffle = (start: number) => {
+// Exported unchanged for B.R. CHAOS (HPA-770): one stream per built run,
+// each shuffle drawing it on — the seed never resets mid-run.
+export const seededShuffle = (start: number) => {
   let seed = start;
   return <T>(units: readonly T[]): T[] => {
     const shuffled = [...units];
@@ -76,11 +82,22 @@ const seededShuffle = (start: number) => {
   };
 };
 
-const finaleIndex = (who: Who) =>
+export const finaleIndex = (who: Who) =>
   FOLDED.includes(who) ? 49 : TWINS.includes(who) ? 67 : 65;
 
-const sourceStep = (who: Who, index: number) =>
+export const sourceStep = (who: Who, index: number) =>
   (CHARACTERS[who].scenario as readonly Step[])[index] as Battle;
+
+// The ordinary delayed-ally recipe the generated B.R. routes share
+// (HPA-770): the donor battle's own partner slot — the source data already
+// seats the fighter's mate there, Z-MEGA and RARIO reciprocally — rebuilt
+// to watch the 1P and enter at the 1P's own desperation mark rather than
+// keeping the donor's stale threshold (sww's opener ships below 160).
+export const delayedAlly = (donor: Battle, who: Who): Slot => ({
+  ...donor.slots[6]!,
+  watch: 0,
+  below: desperationOf(who),
+});
 
 // Approved (HPA-1035 §7): the seats are the typed row's Who names in entering
 // order, mapped back to ROSTER seats.
@@ -100,11 +117,7 @@ const onStageAlly = (base: Slot, partner: Who, x: number): Slot => ({
 
 // The usual story partner: its donor's delayed entry, rebuilt to watch the
 // 1P at the 1P's own desperation mark.
-const usualAlly = (who: Who, donor: Battle): Slot => ({
-  ...donor.slots[6]!,
-  watch: 0,
-  below: desperationOf(who),
-});
+const usualAlly = (who: Who, donor: Battle): Slot => delayedAlly(donor, who);
 
 const assemble = (
   roles: Battle,
