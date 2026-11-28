@@ -259,7 +259,7 @@ describe('exporter fingerprint', () => {
   });
 
   itWithArt(
-    'every consumer agrees across sign mutations with an apostrophe in the Python path',
+    'every consumer agrees across sign mutations with an apostrophe path and sibling-relative Python wrapper',
     () => {
       // The signs' experiment (HPA-770): one copied tree carrying distinct
       // nested contents and the hostile names the enumeration must survive
@@ -277,19 +277,53 @@ describe('exporter fingerprint', () => {
       // restricted.
       const launcherBin = join(root, 'launcher-bin');
       mkdirSync(launcherBin, { recursive: true });
+      // Model a host wrapper that locates its interpreter alongside $0.
+      // Symlinking this wrapper elsewhere makes that sibling lookup fail.
+      const hostBin = join(root, "O'Connor host");
+      mkdirSync(hostBin, { recursive: true });
+      const hostPython = join(hostBin, 'python3');
+      const systemPython = shellRun('command -v python3', root);
+      writeFileSync(
+        hostPython,
+        '#!/bin/sh\ndir=$(dirname "$0")\nprintf "%s\\n" "$0" >> "$dir/calls"\nexec "$dir/python-real" "$@"\n',
+      );
+      writeFileSync(
+        join(hostBin, 'python-real'),
+        '#!/bin/sh\nexec "$EXPORTER_TEST_SYSTEM_PYTHON" "$@"\n',
+      );
+      chmodSync(hostPython, 0o755);
+      chmodSync(join(hostBin, 'python-real'), 0o755);
       const realPython = join(root, "O'Connor", 'python3');
       mkdirSync(dirname(realPython), { recursive: true });
-      symlinkSync(shellRun('command -v python3', root), realPython);
+      writeFileSync(
+        realPython,
+        '#!/bin/sh\nexec "$EXPORTER_TEST_HOST_PYTHON" "$@"\n',
+      );
+      chmodSync(realPython, 0o755);
+      const brokenLink = join(dirname(realPython), 'symlink-python3');
+      symlinkSync(hostPython, brokenLink);
       writeFileSync(
         join(launcherBin, 'python3'),
-        '#!/bin/sh\ndirname /x >/dev/null 2>&1 || exit 1\nexec "$REAL_PYTHON" "$@"\n',
+        '#!/bin/sh\ndirname /x >/dev/null 2>&1 || exit 1\nexec "$EXPORTER_TEST_PYTHON" "$@"\n',
       );
       chmodSync(join(launcherBin, 'python3'), 0o755);
       const realPath = process.env.PATH;
-      const previousPython = process.env.REAL_PYTHON;
+      const previousPython = process.env.EXPORTER_TEST_PYTHON;
+      const previousHostPython = process.env.EXPORTER_TEST_HOST_PYTHON;
+      const previousSystemPython = process.env.EXPORTER_TEST_SYSTEM_PYTHON;
       process.env.PATH = `${launcherBin}:${realPath}`;
-      process.env.REAL_PYTHON = realPython;
+      process.env.EXPORTER_TEST_PYTHON = realPython;
+      process.env.EXPORTER_TEST_HOST_PYTHON = hostPython;
+      process.env.EXPORTER_TEST_SYSTEM_PYTHON = systemPython;
       try {
+        expect(
+          execFileSync(hostPython, ['--version'], { encoding: 'utf8' }),
+        ).toMatch(/^Python 3\./);
+        const linked = spawnSync(brokenLink, ['--version'], {
+          encoding: 'utf8',
+        });
+        expect(linked.status, 'symlinked sibling-relative wrapper').not.toBe(0);
+        expect(linked.stderr).toContain('python-real');
         expect(
           execFileSync(realPython, ['--version'], { encoding: 'utf8' }),
         ).toMatch(/^Python 3\./);
@@ -369,10 +403,22 @@ describe('exporter fingerprint', () => {
         const dotted = digests(root);
         expect(dotted.exporter, 'dotfile exporter()').toBe(before.exporter);
         expectAgreement(dotted);
+        const hostCalls = readFileSync(join(hostBin, 'calls'), 'utf8')
+          .trim()
+          .split('\n');
+        expect(hostCalls.length).toBeGreaterThan(2);
+        expect(new Set(hostCalls)).toEqual(new Set([hostPython]));
       } finally {
         process.env.PATH = realPath;
-        if (previousPython === undefined) delete process.env.REAL_PYTHON;
-        else process.env.REAL_PYTHON = previousPython;
+        if (previousPython === undefined)
+          delete process.env.EXPORTER_TEST_PYTHON;
+        else process.env.EXPORTER_TEST_PYTHON = previousPython;
+        if (previousHostPython === undefined)
+          delete process.env.EXPORTER_TEST_HOST_PYTHON;
+        else process.env.EXPORTER_TEST_HOST_PYTHON = previousHostPython;
+        if (previousSystemPython === undefined)
+          delete process.env.EXPORTER_TEST_SYSTEM_PYTHON;
+        else process.env.EXPORTER_TEST_SYSTEM_PYTHON = previousSystemPython;
         rmSync(root, { recursive: true, force: true });
       }
     },
