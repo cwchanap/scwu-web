@@ -48,8 +48,8 @@ const bootIntoBattle = async (page: Page, picks: string[], life: string) => {
         await page.screenshot({
           path: test.info().outputPath('shuwa-select.png'),
         });
-      else await page.keyboard.press(key);
-      await page.waitForTimeout(80);
+      else await page.keyboard.press(key, { delay: 50 });
+      await page.waitForTimeout(90);
     }
     await expect(health).toContainText(life, { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
