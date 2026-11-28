@@ -156,18 +156,31 @@ const boot = () => {
         add: () => {},
         getSourceImage: () => ({ width: 1, height: 1 }),
       }),
-      // A one-pixel canvas: enough for the palette and tint paths the
-      // recoloring seats take, without a real raster.
-      createCanvas: () => ({
-        width: 1,
-        height: 1,
-        context: { drawImage: () => {}, putImageData: () => {} },
-        getData: () => ({ data: new Uint8ClampedArray(4) }),
-        setSize: () => {},
-        update: () => {},
-        refresh: () => {},
-        remove: () => {},
-      }),
+      // A one-pixel canvas with the CanvasTexture API the palette and tint
+      // paths really use: getData sized to the region, putData chainable
+      // into refresh, both round-tripping the pixels they are given.
+      createCanvas: (_key: string, width = 1, height = 1) => {
+        const pixels = new Uint8ClampedArray(width * height * 4);
+        const canvas = {
+          width,
+          height,
+          context: { drawImage: () => {}, putImageData: () => {} },
+          getData: (x: number, y: number, w: number, h: number) => ({
+            data: pixels.slice(0, w * h * 4),
+            width: w,
+            height: h,
+          }),
+          putData: (data: { data: Uint8ClampedArray }) => {
+            pixels.set(data.data.subarray(0, pixels.length));
+            return canvas;
+          },
+          setSize: () => {},
+          update: () => {},
+          refresh: () => canvas,
+          remove: () => {},
+        };
+        return canvas;
+      },
       getTextureKeys: () => [...resident],
       remove: (key: string) => void resident.delete(key),
     },
@@ -3271,8 +3284,27 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       );
       return `${who}-${rest[0]!.index}`;
     };
-    const textures = b.view.textures as { exists: (key: string) => boolean };
+    const textures = b.view.textures as {
+      exists: (key: string) => boolean;
+      get: (key: string) => unknown;
+    };
     textures.exists = (key) => mine.has(key);
+    // Every texture body actually read and every voice actually added, so a
+    // test can prove the not-resident waiting seat is never drawn nor
+    // sounded — exists() probes are the gate's own residency checks, not
+    // pack access, and stay untracked.
+    const accessed: string[] = [];
+    const get = textures.get;
+    textures.get = (key: string) => {
+      accessed.push(key);
+      return get(key);
+    };
+    const sound = b.view.sound as { add: (key: string) => unknown };
+    const add = sound.add;
+    sound.add = (key: string) => {
+      accessed.push(key);
+      return add(key);
+    };
     const players = b.view.players as Set<Who>;
     const admit = (who: Who) => {
       mine.add(residentKeyOf(who));
@@ -3303,7 +3335,7 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       (b.view as unknown as { paused: boolean }).paused = false;
       b.scene.update(0, delta);
     };
-    return { ...b, mine, admit, evict, begin, upd };
+    return { ...b, mine, admit, evict, begin, upd, accessed };
   };
   const pairQueue = (match: Match) =>
     match.battle!.chaos!.pair.queue.map((entry) => ROSTER[entry.player]!);
@@ -3361,39 +3393,66 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       match.fighters[0]!.hp = match.fighters[0]!.maxHp;
       match.step({});
     }
+    const refilledAt = match.roundTicks;
     expect(match.fighters[1]!.who).toBe(replacement);
     // The refill step's replacement is not resident: the next fixed step is
     // gated — the clock never advances the match past the refill tick.
     const frozen = match.roundTicks;
     b.upd();
     expect(match.roundTicks).toBe(frozen);
-    // Once the pack is resident the gate opens again. The first gated
-    // frame's draw of the not-yet-loaded seat tripped the stub raster's
-    // error path — a harness artifact the resident pack now clears.
+    // The waiting replacement is hidden and silent: the real update sets no
+    // error, and nothing reads its pack — no texture body under its art
+    // keys, no voice under its sound keys.
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    expect(
+      b.accessed.filter(
+        (key) =>
+          key.startsWith(`${replacement}-`) ||
+          key.startsWith(`fighter-${replacement}`),
+      ),
+    ).toEqual([]);
+    b.upd();
+    expect(match.roundTicks).toBe(frozen);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    // Once the pack is resident the gate opens again — with no error
+    // anywhere along the way.
     b.admit(replacement);
     b.finishLoad();
-    (b.view as unknown as { error: string }).error = '';
     b.upd();
     expect(match.roundTicks).toBeGreaterThan(frozen);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
 
     // The same boundary inside one animation frame: a fresh match stepped
-    // to just before the refill, then a 50 ms frame through the scene —
-    // only the refilling tick runs; every later tick of the frame is gated.
+    // to the tick before the refill, then a 50 ms frame through the scene —
+    // the refilling tick runs inside the frame and every later tick of it
+    // is gated.
     const b2 = chaosBoot();
     const match2 = b2.begin();
     const first2 = match2.fighters[1]!;
     first2.hp = 0;
     first2.downed = true;
-    while (match2.fighters[1] === first2) {
+    while (match2.roundTicks < refilledAt - 1) {
       match2.fighters[0]!.hp = match2.fighters[0]!.maxHp;
       match2.step({});
     }
-    // Rewind one tick's worth of state is impossible; instead verify the
-    // frame boundary directly: the first tick of the frame is gated at
-    // once, whatever the frame carries.
-    const frozen2 = match2.roundTicks;
+    expect(match2.fighters[1]).toBe(first2);
     b2.upd(50);
-    expect(match2.roundTicks).toBe(frozen2);
+    expect(match2.fighters[1]).not.toBe(first2);
+    expect(match2.roundTicks).toBe(refilledAt);
+    expect((b2.view as unknown as { error: string }).error).toBeFalsy();
+    expect(
+      b2.accessed.filter(
+        (key) =>
+          key.startsWith(`${replacement}-`) ||
+          key.startsWith(`fighter-${replacement}`),
+      ),
+    ).toEqual([]);
+    // The hidden waiting seat's sprite never draws either.
+    const sprites = b2.view.sprites as { visible: boolean }[];
+    expect(sprites[1]!.visible).toBe(false);
+    // The tracking itself is not vacuous: the resident seats' recolor
+    // reads do land in it.
+    expect(b2.accessed.length).toBeGreaterThan(0);
   });
 
   it('detaches only the retired seat’s voices on a refill and sweeps its pack', () => {
@@ -3419,9 +3478,9 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       match.step({});
     }
     const before = match.roundTicks;
-    (b.view as unknown as { error: string }).error = '';
     b.upd();
     expect(match.roundTicks).toBeGreaterThan(before);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
     expect(voices.has('1:' + retiredWho + '-sound-3')).toBe(false);
     expect(voices.has('1:' + retiredWho + '-sound-4')).toBe(false);
     expect(voices.has('3:shinz-sound-2')).toBe(true);
