@@ -4,8 +4,9 @@ His own voice and sound effects (HPA-1307): 24 one-shot clips made with ElevenLa
 game. The WAVs live in `../game/sound/`, inside the assets fingerprint, so the exporter can read them (the ticket named
 `art/shuwa/sound/`, which only holds this README, outside the fingerprint, so a doc edit never forces an upload).
 
-They are **not wired in yet**: `../game/spec.json` `sounds` is still empty, so the game plays the donor's sounds until a
-follow-up maps a donor sound index to each clip (`{donor sound index: clip}`, published as `sounds/shuwa-<index>.wav`).
+They are wired in (HPA-1307, second PR): `../game/spec.json` `sounds` maps a donor sound index to a clip, `cues` retargets
+or adds one at a tick of one script, and `lamp.beep` is the lamp's. "Where each clip plays" below lists them; the donor's
+(RYUKO's) other sounds, hit sparks and the like, still play beside them.
 
 Each clip is 22050 Hz, mono, 16-bit PCM, like the game's own sounds, with a peak at or under -1 dBFS (the soft limiter
 below keeps the loudest clips there). RYUKO's 46 sounds have a median RMS of -13.4 dBFS, so these sit at about -14 to
@@ -87,15 +88,64 @@ Every ElevenLabs take (an mp3) was converted the same way, with a short numpy an
 
 ## Choosing the takes
 
-Nobody listened to these clips before the PR: the picks were made by measurement. Voice takes were kept for a clean
-single burst (no pause, no stray noise at the end), the fastest attack (so the shout lands on the strike frame) and the
-better-voiced pitch track; effects by the checks above. **Listen to all 24 before wiring them in.** Everything was
-generated in two ElevenLabs flows, "SHUWA sound effects (HPA-1307)" (`GQqoA00LHnVgssl5WRSQ`) and "SHUWA voice
-(HPA-1307)" (`bMTYJ0DNcUdwOrhMGt0d`), where the other takes are still on the canvas.
+Nobody listened to these clips before they were wired: the picks were made by measurement, and the wiring below is from
+RYUKO's own cues (which move plays which sound) and each sound's spectrogram (harmonic stripes are a voice). **Listen to
+all 24 in the game**; a clip that is wrong for its place is one line in `spec.json`. Everything was generated in two
+ElevenLabs flows, "SHUWA sound effects (HPA-1307)" (`GQqoA00LHnVgssl5WRSQ`) and "SHUWA voice (HPA-1307)"
+(`bMTYJ0DNcUdwOrhMGt0d`), where the other takes are still on the canvas.
+
+## Where each clip plays
+
+`sounds` swaps a donor sound for a clip everywhere that sound is cued (the first part of this table). Where one donor
+sound is shared by moves that need different clips, a `cues` entry retargets it at one tick of one script, or adds a clip
+there (the second part). Indices above 11000 are the grafts' (donor's number plus 11000 SHUWATCH, 12000 BARRIER, 13000
+RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.wav`, and the cues' and the lamp's as
+`sounds/shuwa-2000x.wav` (`OWN_SOUNDS` in the exporter).
+
+| Clip                 | Donor sound (`sounds`)                              | Plays on                                                                  |
+| -------------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `voice-light`        | 12                                                  | Punch 2, kick 2, Hit Up, IORI and ULTRA SWING's hits                      |
+| `voice-medium`       | 6                                                   | Punch 3 and a few specials                                                |
+| `voice-heavy`        | 8                                                   | Kick 3                                                                    |
+| `voice-super`        | 2, 7, 9, 11, 14014                                  | The shout of SPECIUM RAY, THREE MINUTES, ULTRA SWING, GIANT STEP and more |
+| `voice-throw`        | 10                                                  | CHUCK, SWING                                                              |
+| `voice-hit`          | 1, 14                                               | Every hit reaction, and a refused super (1, no stock)                     |
+| `voice-knockdown`    | 15                                                  | Knocked down or launched                                                  |
+| `voice-ko`           | 16                                                  | KO                                                                        |
+| `voice-shuwa`        | 11008, 12021                                        | SHUWATCH, BARRIER (grafts); `cues` below add it to RING and SPECIUM       |
+| `voice-win`          | `cues`: the win clip, frame 1 (was 39)              | His win                                                                   |
+| `transform`          | 22, 14056                                           | The sparkle opening every super, GIANT STEP's change                      |
+| `three-minutes-beam` | 13                                                  | THREE MINUTES' beam                                                       |
+| `shuwatch-takeoff`   | 11021                                               | SHUWATCH's take-off                                                       |
+| `barrier-rise`       | 12038                                               | BARRIER going up                                                          |
+| `barrier-reflect`    | 12041                                               | BARRIER deflecting                                                        |
+| `recharge-hum`       | 13009                                               | RECHARGE                                                                  |
+| `giant-fall`         | 14051                                               | GIANT STEP's dive                                                         |
+| `giant-stomp`        | 14062                                               | GIANT STEP's landing                                                      |
+| `ring-spin`          | `cues`: replaces 41 at 226 tick 16                  | RING's throw                                                              |
+| `specium-shot`       | `cues`: replaces 26 at 231 tick 18                  | SPECIUM's shot                                                            |
+| `specium-ray`        | `cues`: replaces 20 at 263, 264, 265, 278, 279, 280 | SPECIUM RAY's beam                                                        |
+| `chuck-whoosh`       | `cues`: replaces 37 at 197 and 198 tick 5           | CHUCK's throw                                                             |
+| `spin-whoosh`        | `cues`: replaces 37 at 215, 222 and 320 tick 5      | SWING and ULTRA SWING's spin                                              |
+| `lamp-beep`          | `lamp.beep`                                         | The lamp turning red at 30% life or less, once a blink (`Match.step`)     |
+
+His own voice is on every move he shares with RYUKO. RYUKO's MUSASHI cries (4 and 5) are unreachable in his table.
+
+### Doubtful
+
+- **`transform` on every super.** RYUKO's 22 is a flash that opens each of her supers (and her Hit Up counter, 174), not
+  only the giant's change, so the sparkle plays at the start of SPECIUM RAY, THREE MINUTES and the rest. If it is wrong
+  there, point 22 at nothing and keep `14056`.
+- **One `voice-super` for five shouts.** RYUKO has five different long cries (2, 7, 9, 11 and the giant's 14014); they
+  all become the same "Shuwaaa!". A second take of that prompt would fix the repeat.
+- **A refused super grunts `voice-hit`.** RYUKO's 1 plays when a super is pressed with no stock; it only sounds like a hit
+  because there is one voice for pain.
+- **Layered, not replaced.** The beams still play the donor's hum (`ryuko-32`) and spark sounds beside `specium-ray` and
+  `three-minutes-beam`; I could not tell which one is the beam's own, so they stack. RYUKO's other effects (impacts, the
+  stomps) play unchanged beside his clips.
+- **No select voice.** RYUKO's select programs (66 and 67) cue no sound, so there is nothing to fill on the select screen.
 
 ## After this lands
 
-- Adding the WAVs changes the assets fingerprint, so `bun run upload:r2` has to run once after the merge (README,
+- The WAVs and the exporter changed the assets fingerprint, so `bun run upload:r2` has to run once after the merge (README,
   "Deploy to Cloudflare"), or Workers Builds on main refuses the old R2 bundle.
-- Wiring is a `spec.json` `sounds` entry per clip: the donor sound index it replaces (RYUKO's, or a graft's renumbered
-  sound for SHUWATCH, BARRIER, RECHARGE and GIANT STEP) and the file name under `sound/`.

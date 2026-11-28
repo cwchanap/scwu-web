@@ -4420,6 +4420,9 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
 # RYUKO's export with his own drawings, effects and stats (art/shuwa/game;
 # art/shuwa/README.md, "The game's spec", is the contract).
 SHUWA = ROOT / "art/shuwa/game"
+# His own sound numbers (HPA-1307 follow-up: spec.json's cues and the lamp's beep), clear of hers (1 to 47) and the
+# grafts' (their donor's number plus 11000 to 14000).
+OWN_SOUNDS = 20000
 # The scripts his drawings were placed against first (art/shuwa/tools/
 # donor_data.py's RYUKO): a donor image's reference placement is its first
 # frame in these, then in her other scripts, then in her clips.
@@ -4770,12 +4773,45 @@ def export_authored(ryuko, roots):
     table = json.loads((SHUWA / spec["ui"]["palettes"]).read_text(encoding="utf8"))["colors"]
     rows = [[int(c, 16) for c in row] for row in table.values()]
     data["palettes"] = [r for r in ryuko["palettes"] if r[0] not in {row[0] for row in rows}] + rows
-    # His voice and sounds (HPA-1307): spec.json's `sounds` maps one of her sound numbers to his clip in sound/, which
-    # that number then plays. Until his clips exist the map is empty and he keeps her sounds.
+    # His voice and sounds (HPA-1307): spec.json's `sounds` maps one of her sound numbers (or a graft's renumbered one)
+    # to his clip in sound/, which every cue of that number then plays. A number he shares with moves that keep it is
+    # a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip, "clip:<name>"), in place of
+    # the sound it names or on top of the tick's own. His own sounds are numbered from OWN_SOUNDS; the lamp's beep, which
+    # match.ts cues on each red blink, comes last.
+    if unknown := sorted(int(n) for n in spec["sounds"] if int(n) not in {s["index"] for s in data["sounds"]}):
+        sys.exit(f"SHUWA's sounds name {unknown}, which no sound of his has; refusing to export.")
     for sound in data["sounds"]:
         if clip := spec["sounds"].get(str(sound["index"])):
             sound["filename"] = f"sounds/shuwa-{sound['index']}.wav"
             write_if_changed(PUBLIC / sound["filename"], (SHUWA / "sound" / clip).read_bytes())
+    his_sounds = {}
+
+    def his_sound(clip):
+        if clip not in his_sounds:
+            index = his_sounds[clip] = OWN_SOUNDS + len(his_sounds)
+            data["sounds"].append({"index": index, "filename": f"sounds/shuwa-{index}.wav"})
+            write_if_changed(PUBLIC / f"sounds/shuwa-{index}.wav", (SHUWA / "sound" / clip).read_bytes())
+        return his_sounds[clip]
+
+    for cue in spec["cues"]:
+        index, old = his_sound(cue["clip"]), cue.get("replace")
+        for target, t in cue["at"].items():
+            frames = clips.get(target[5:]) if target.startswith("clip:") else None
+            if target not in scripts and not (frames and t < len(frames)):
+                sys.exit(f"SHUWA's cue {cue['clip']} names {target} at {t}, which he lacks; refusing to export.")
+            events = scripts[target]["events"] if frames is None else frames[t].setdefault("events", [])
+            same = [e for e in events if e["op"] == "sound" and e["index"] == old and (frames or e["t"] == t)]
+            if old is not None and not same:
+                sys.exit(f"SHUWA's cue {cue['clip']} finds no sound {old} at {target} {t}; refusing to export.")
+            if old is not None:
+                for e in same:
+                    e["index"] = index
+            elif frames is not None:
+                events.append(dict(op="sound", index=index))
+            else:
+                events.insert(next((i for i, e in enumerate(events) if e["t"] > t), len(events)),
+                              dict(op="sound", index=index, t=t))
+    data["lamp"]["beep"] = his_sound(spec["lamp"]["beep"])
     # His select programs (seat 42, select.ts): her select face (67, the portrait sliding in) and *NAME (66). Her
     # TEAM VS card (68, images 465 and 466, which her face jumps to at global 3 = 100) is not his: TEAM VS keeps his
     # seat shut, and the jump is zeroed so nothing reaches it.

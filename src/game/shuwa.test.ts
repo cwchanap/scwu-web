@@ -1,10 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, lampOf, lifeOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { exMode, fighterPose, LIFE, Match } from './match';
 import type { Fighter, Input } from './match';
-import { named, objects, playing, RYUKO } from './testing';
+import { named, objects, playing, pose, RYUKO } from './testing';
 
 // SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings,
 // his command table and SWING without the missile volley. `who` on side
@@ -615,5 +616,188 @@ describe("SHUWA's lamp (HPA-1305)", () => {
     // Each round seats new fighters (nextRound), their variables empty.
     expect(match.round).toBe(2);
     expect(match.fighters[0]).toMatchObject({ who: 'shuwa', variables: {} });
+  });
+});
+
+describe("SHUWA's voice and sounds (HPA-1307)", () => {
+  const CLIPS = new URL('../../art/shuwa/game/sound/', import.meta.url);
+  const clips = readdirSync(CLIPS).map(
+    (file) =>
+      [file.replace('.wav', ''), readFileSync(new URL(file, CLIPS))] as const,
+  );
+  // The clip behind each of his own sounds, found by its bytes (the export
+  // publishes each as it is in art/shuwa/game/sound/).
+  const names = new Map<number, string>();
+  for (const { index, filename } of CHARACTERS.shuwa.sounds) {
+    if (!filename.startsWith('sounds/shuwa-')) continue;
+    const bytes = readFileSync(
+      new URL(`../../public/assets/${filename}`, import.meta.url),
+    );
+    names.set(index, clips.find(([, clip]) => clip.equals(bytes))?.[0] ?? '?');
+  }
+  // What he sounds like through `ticks`: the clip of each cue of his, or
+  // `#<n>` for one of RYUKO's or a donor's that he keeps.
+  function heard(
+    mine: (t: number) => Input,
+    theirs: (t: number) => Input = () => ({}),
+    { gap = 130, ticks = 400, hp = 0, other = 0 } = {},
+  ) {
+    const { match, f, step, other: them } = duel('shuwa', 0, gap);
+    if (hp) f.hp = hp;
+    if (other) them.hp = other;
+    const played: string[] = [];
+    for (let t = 0; t < ticks; t++) {
+      step(mine(t), theirs(t));
+      for (const { owner, index } of match.sounds)
+        if (owner === 0) played.push(names.get(index) ?? `#${index}`);
+    }
+    return played;
+  }
+  const at = (t: number, input: Input) => (now: number) =>
+    now === t ? input : {};
+
+  // Only his own clips, in the order they play: the rest are RYUKO's or a
+  // donor's sounds he keeps (`#<n>`).
+  const his = (played: string[]) => played.filter((s) => !s.startsWith('#'));
+
+  it('has every clip behind one of his sounds', () => {
+    expect([...new Set(names.values())].sort()).toEqual(
+      clips.map(([name]) => name).sort(),
+    );
+  });
+
+  it.each([
+    ['RING', at(2, { axe: true }), {}, ['ring-spin', 'voice-shuwa']],
+    [
+      'SPECIUM',
+      motion('d f f+P'),
+      { gap: 300 },
+      ['specium-shot', 'voice-shuwa'],
+    ],
+    [
+      'SPECIUM RAY',
+      at(2, { getterBeam: true }),
+      { gap: 200, ticks: 300 },
+      ['transform', 'voice-super', 'specium-ray'],
+    ],
+    [
+      'THREE MINUTES',
+      at(2, { megaBeam: true }),
+      { gap: 200, ticks: 900 },
+      ['transform', 'voice-super', 'three-minutes-beam'],
+    ],
+    [
+      'ULTRA SWING',
+      at(2, { changeAttack: true }),
+      { gap: 200, ticks: 900 },
+      [
+        'transform',
+        'spin-whoosh',
+        'voice-light',
+        'transform',
+        'voice-super',
+        'transform',
+      ],
+    ],
+    [
+      'GIANT STEP',
+      at(2, { musashi: true }),
+      { gap: 250, ticks: 300 },
+      ['transform', 'voice-super', 'giant-fall', 'giant-stomp'],
+    ],
+    [
+      'SHUWATCH',
+      at(2, { drill: true }),
+      { ticks: 120 },
+      ['voice-shuwa', 'shuwatch-takeoff'],
+    ],
+    ['RECHARGE', at(2, { ex: true }), { ticks: 120 }, ['recharge-hum']],
+    [
+      'SWING',
+      at(2, { dst: true }),
+      { ticks: 300 },
+      ['voice-throw', 'spin-whoosh'],
+    ],
+    [
+      'CHUCK',
+      at(2, { throw: true }),
+      { gap: 80, ticks: 250 },
+      ['voice-throw', 'chuck-whoosh'],
+    ],
+    ['Hit Up', at(2, { hitUp: true }), { ticks: 100 }, ['voice-light']],
+  ] as const)('sounds like his own on %s', (_, mine, options, expected) => {
+    expect(his(heard(mine, undefined, options))).toEqual(expected);
+  });
+
+  it('raises BARRIER and rings when it deflects a hit', () => {
+    const played = heard(at(2, { iori: true }), at(0, { axe: true }), {
+      gap: 300,
+      ticks: 300,
+    });
+    expect(his(played)).toEqual([
+      'barrier-rise',
+      'barrier-reflect',
+      'voice-shuwa',
+    ]);
+  });
+
+  it('grunts when hit, cries when knocked down or KOd, speaks when he wins', () => {
+    const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
+    expect(his(heard(() => ({}), punches, { gap: 80, ticks: 200 }))).toEqual([
+      'voice-hit',
+    ]);
+    expect(
+      his(heard(() => ({}), punches, { gap: 80, ticks: 200, hp: 5 })),
+    ).toEqual(['voice-ko']);
+    // The launched falls RYUKO's clips play her cry on.
+    for (const action of ['twist', 'twistSide', 'launchDown']) {
+      const { match, f, step } = duel('shuwa');
+      pose(match, f, action, 0);
+      step({});
+      expect(
+        match.sounds
+          .filter((s) => s.owner === 0)
+          .map((s) => names.get(s.index)),
+        action,
+      ).toEqual(['voice-knockdown']);
+    }
+    const match = new Match('cpu', true, 1, ['shuwa', 'ryuko']);
+    while (match.roundTicks <= match.fightTick) match.step();
+    match.fighters[1].hp = 0;
+    const won: (string | undefined)[] = [];
+    for (let t = 0; t < 500; t++) {
+      match.step();
+      for (const { owner, index } of match.sounds)
+        if (owner === 0) won.push(names.get(index));
+    }
+    expect(won).toEqual(['voice-win']);
+  });
+
+  it('beeps as his lamp turns red, once a blink, and not above the line', () => {
+    expect(
+      his(
+        heard(
+          () => ({}),
+          () => ({}),
+          { hp: 144, ticks: 150 },
+        ),
+      ),
+    ).toEqual(['lamp-beep', 'lamp-beep', 'lamp-beep']);
+    expect(
+      heard(
+        () => ({}),
+        () => ({}),
+        { hp: 145, ticks: 150 },
+      ),
+    ).toEqual([]);
+    // RYUKO has no lamp.
+    const { match, f } = duel('ryuko');
+    f.hp = 144;
+    const beeps = [];
+    for (let t = 0; t < 150; t++) {
+      match.step();
+      beeps.push(...match.sounds.filter((s) => s.owner === 0));
+    }
+    expect(beeps).toEqual([]);
   });
 });

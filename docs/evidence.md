@@ -301,9 +301,20 @@ Authored throughout: the source has no seat, portrait or colours for him. The ar
   - **Name.** `ui/name.png` (91 x 20) replaces her 464, the lettering 66 fades in. The HUD (`NAMES`), the Menu and the guide show it too.
 - **HUD face.** `ui/hud-face.png` replaces 2000–2002 (`hudFaceImages`), as before.
 - **Colours.** `ui/palettes.json` gives his eight schemes, one row of eight colours per source colour (row[0], the colour itself, is scheme 1). They replace her rows for his colours; her rows for colours he does not use stay. His drawings and portrait take them (`schemed`, not `own`); effects, blanks, the HUD face and the name keep their colours. The lamp's three blues map to themselves in every scheme, and the low-life blink (`lampLit`) recolours after the scheme, so it shows red in every scheme.
-- **Sounds (hook).** `spec.sounds` maps one of her sound indices to a clip under `art/shuwa/game/sound/`; the export writes it as `sounds/shuwa-<index>.wav`. It is empty until HPA-1307's voice clips land.
+- **Sounds (hook).** `spec.sounds` maps one of her sound indices to a clip under `art/shuwa/game/sound/`; the export writes it as `sounds/shuwa-<index>.wav`. HPA-1307 fills it (below).
 - **Stand-ins gone.** The Menu's own face tiles (`OWN_TILES`, `shuwa/9000.png`), the guide's extra face link and HPA-1304's cropped HUD face are removed: the Menu, the summon grid and the guide read his seat on the sheet like everyone's.
 - **Upload.** The export changed (`art/shuwa/game` is in the fingerprint), so the PR's checks and the Cloudflare build fail until `bun run upload:r2` runs: from the PR head before merge (main then fails until it merges) or from main after.
+
+## SHUWA's voice and sounds (HPA-1307, 2026-11-28)
+
+Authored: no recovered data changes. His 24 clips (`art/shuwa/game/sound/`, the table in `art/shuwa/sound/README.md`) replace sounds and add cues in `export_authored`; the engine plays what the export cues, as it does for everyone.
+
+- **Whole sounds (`spec.sounds`).** A donor sound maps to a clip wherever it is cued: her voices (1, 2, 6 to 12, 14 to 16), the flash that opens her supers (22), THREE MINUTES' beam (13) and the grafts' (SHUWATCH, BARRIER, RECHARGE and GIANT STEP's, at their donors' number plus 11000 to 14000). Her voices were told from her effects by the cue each one sits on (a move's first tick, a hit reaction's, the KO's) and by spectrogram (harmonic stripes). 4 and 5 are MUSASHI's, which his table never reaches. The rest of her effects (impacts, sparks, the beam hum) stay hers.
+- **Cues (`spec.cues`).** Her 20 (a beam), 26, 37, 39 and 41 are shared by moves that need different clips, so a cue retargets the sound event at one tick of one script (or the win clip's frame 1), by tick. Clips with no donor sound of their own (`voice-shuwa` on RING and SPECIUM) are added at the tick the shot leaves. The exporter refuses a cue whose script, tick or sound is not there.
+- **Lamp (`lamp.beep`).** `Match.step` pushes his beep when the low-life blink turns red (`ticks % 50 === 0` while `lampLow`), so it plays once per blink. RYUKO has no lamp, so nothing plays for her.
+- **Select.** RYUKO's select programs (66 and 67) cue no sound, so there is no select voice to fill.
+- **Unmapped sounds.** Each keeps its donor's file in his table, since a sound his export lacked would stop every sound (`scene.ts`).
+- **Upload.** The WAVs and the exporter changed the fingerprint: `bun run upload:r2` after the merge.
 
 ## Strict battle-scoped no-revive (HPA-1251, 2026-11-22)
 
