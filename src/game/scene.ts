@@ -24,7 +24,7 @@ import {
   TITLE,
 } from './select';
 import type { Demo, SelectObject } from './select';
-import { hasModeSelect, routeLife, Story } from './story';
+import { hasModeSelect, isGeneratedRoute, routeLife, Story } from './story';
 import type { Battle, Next } from './story';
 import {
   createHud,
@@ -644,9 +644,11 @@ export class TrainingScene extends Phaser.Scene {
     // The mode select's pick (authored, HPA-765): a native sign route
     // enters as if the 1P struck its Chii sign — the skipped battle's life
     // left for its jumps — while the generated routes ('boss-br', HPA-858;
-    // 'br-long', HPA-1251) are a fresh Story's own run, whose first step
-    // is its opening loading screen (a demo) with no Chii-sign jumps to
-    // feed. STORY starts plain.
+    // 'br-long', HPA-1251; 'br-chaos', HPA-770) are a fresh Story's own
+    // run, whose first step is its opening loading screen (a demo) with no
+    // Chii-sign jumps to feed. STORY starts plain. The seed draws once
+    // here per pick, so a CHAOS run's lineup stays immutable through its
+    // retries and a fresh pick redraws.
     if (select instanceof ModeSelect) {
       const { who, done } = select;
       const cheated = this.runCheated;
@@ -657,9 +659,10 @@ export class TrainingScene extends Phaser.Scene {
       this.cheatedBeforeRoute = undefined;
       this.story = new Story(
         who,
-        done === 'boss-br' || done === 'br-long' ? done : null,
+        isGeneratedRoute(done) ? done : null,
+        randomSeed(),
       );
-      if (done === 'story' || done === 'boss-br' || done === 'br-long') {
+      if (done === 'story' || isGeneratedRoute(done)) {
         this.runStory(this.story.next());
       } else if (done) {
         [this.storyLife, this.storyLost] = [routeLife(who, done), 0];

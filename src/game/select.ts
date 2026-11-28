@@ -813,12 +813,14 @@ export const MODE_BOARDS: readonly ModeBoard[] = [
   { who: 'zaku', image: 8001 },
   { who: 'pachelo', image: 8001 },
 ];
-// The route step's boards per fighter and mode (authored, HPA-1251): a
-// regular fighter's STORY offers the two native signs, its B.R. ZERO,
-// ANOTHER and the generated LONG; a boss's B.R. drops ZERO for its
-// generated ANOTHER ('boss-br') and the same LONG; its STORY confirms on
-// the mode step, so no boards. LONG rides PAC-HELO's blank 8004 board
-// until HPA-1034's lettered sign replaces it.
+// The route step's boards per fighter and mode (authored, HPA-1251;
+// HPA-770): a regular fighter's STORY offers the two native signs, its
+// B.R. ZERO, ANOTHER, the generated CHAOS third and LONG behind it; a
+// boss's B.R. drops ZERO for its generated ANOTHER ('boss-br') and the
+// same LONG — no CHAOS, which seats the mode-select fighters alone — and
+// its STORY confirms on the mode step, so no boards. CHAOS and LONG ride
+// PAC-HELO's blank 8004 board as interim placeholders until their
+// lettered signs land, identified by route value, not pixels.
 const STORY_ROUTE_BOARDS = [
   { who: 'zaku', image: 8005, route: 'story-easy' },
   { who: 'pachelo', image: 8005, route: 'story-hard' },
@@ -826,6 +828,7 @@ const STORY_ROUTE_BOARDS = [
 const BR_ROUTE_BOARDS = [
   { who: 'zaku', image: 8006, route: 'br-zero' },
   { who: 'pachelo', image: 8006, route: 'br-another' },
+  { who: 'pachelo', image: 8004, route: 'br-chaos' },
   { who: 'pachelo', image: 8004, route: 'br-long' },
 ] as const;
 const BOSS_ROUTE_BOARDS = [

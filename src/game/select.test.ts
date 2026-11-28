@@ -758,9 +758,10 @@ describe('mode select (authored, HPA-765)', () => {
     // button press does.
     expect(mode.tap(720, 394)).toBe(true);
     expect(mode.stage).toBe(1);
-    // B.R.'s three routes hang beside each other under the mode's board.
+    // B.R.'s four routes hang beside each other under the mode's board —
+    // CHAOS and LONG both riding the blank 8004 until their lettering.
     expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-      8006, 8006, 8004, 8001,
+      8006, 8006, 8004, 8004, 8001,
     ]);
     // A second tap within the 15-tick cooldown does not confirm the
     // overlapping route board immediately.
@@ -768,7 +769,7 @@ describe('mode select (authored, HPA-765)', () => {
     const mid = signs(mode).map(boxOf)[1];
     expect(mode.tap(mid.x + mid.w / 2, mid.y + mid.h / 2)).toBe(false);
     expect(mode.done).toBeNull();
-    // Once the cooldown elapses, the middle route board lands its route.
+    // Once the cooldown elapses, the ANOTHER route board lands its route.
     mode.step();
     expect(mode.tap(mid.x + mid.w / 2, mid.y + mid.h / 2)).toBe(true);
     expect(mode.done).toBe('br-another');
@@ -834,9 +835,13 @@ describe('mode select (authored, HPA-765)', () => {
       83,
     );
     // The generated routes ride existing boards instead: boss B.R.
-    // ANOTHER the PAC-HELO 8006 sign, LONG the blank 8004.
+    // ANOTHER the PAC-HELO 8006 sign, CHAOS and LONG the blank 8004
+    // (HPA-770's interim placeholder, as LONG's already is).
     expect(routeBoards('zenka', 'br').map((b) => b.image)).toEqual([
       8006, 8004,
+    ]);
+    expect(routeBoards('ryuko', 'br').map((b) => b.image)).toEqual([
+      8006, 8006, 8004, 8004,
     ]);
   });
 
@@ -1059,14 +1064,16 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(mode.stage).toBe(1);
   };
 
-  it('offers STORY two routes, regular B.R. three and boss B.R. two; boss STORY confirms outright', () => {
+  it('offers STORY two routes, regular B.R. four and boss B.R. two; boss STORY confirms outright', () => {
     expect(routeBoards('ryuko', 'story').map((b) => b.route)).toEqual([
       'story-easy',
       'story-hard',
     ]);
+    // CHAOS third as the ticket asks, LONG preserved behind it (HPA-770).
     expect(routeBoards('ryuko', 'br').map((b) => b.route)).toEqual([
       'br-zero',
       'br-another',
+      'br-chaos',
       'br-long',
     ]);
     for (const boss of BOSSES) {
@@ -1092,37 +1099,53 @@ describe('mode select (HPA-1251 generated routes)', () => {
     });
   });
 
-  it('confirms B.R. LONG on the three-board step by key and by tap', () => {
+  // A route's board index on the fighter's B.R. step, however many boards
+  // the step offers — identified by route value, not pixels (HPA-770's
+  // interim CHAOS board shares LONG's blank 8004).
+  const routeIndex = (who: Who, route: string) =>
+    routeBoards(who, 'br').findIndex((b) => b.route === route);
+
+  it('confirms B.R. CHAOS third and B.R. LONG behind it by key and by tap', () => {
     const mode = new ModeSelect(picked());
     toRoutes(mode);
     expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-      8006, 8006, 8004, 8001,
+      8006, 8006, 8004, 8004, 8001,
     ]);
-    mode.choice = 2;
+    const chaos = routeIndex('ryuko', 'br-chaos');
+    const long = routeIndex('ryuko', 'br-long');
+    expect(chaos).toBe(2);
+    expect(long).toBe(3);
+    mode.choice = chaos;
     mode.step();
     // The lit blank board draws a size larger than its dim neighbours.
-    expect(signs(mode)[2].scale).toBeGreaterThan(signs(mode)[1].scale!);
+    expect(signs(mode)[chaos].scale).toBeGreaterThan(
+      signs(mode)[chaos - 1].scale!,
+    );
     press(mode, { punch: true });
-    expect(mode.done).toBe('br-long');
+    expect(mode.done).toBe('br-chaos');
 
-    // A tap on the blank board's drawn box lands the same route.
+    // A tap on LONG's blank board lands its own route, not CHAOS.
     const tapped = new ModeSelect(picked());
     toRoutes(tapped);
-    const long = signs(tapped).map(boxOf)[2];
-    expect(tapped.tap(long.x + 1, long.y + 1)).toBe(true);
+    const box = signs(tapped).map(boxOf)[long];
+    expect(tapped.tap(box.x + 1, box.y + 1)).toBe(true);
     expect(tapped.done).toBe('br-long');
   });
 
-  it('steps any direction across the three B.R. boards, wrapping — no XOR', () => {
+  it('steps any direction across the four B.R. boards, wrapping — no XOR', () => {
     const mode = new ModeSelect(picked());
     toRoutes(mode);
+    const count = routeBoards('ryuko', 'br').length;
+    expect(count).toBe(4);
+    // Left/up step a board back, right/down forward — one each, wrapping,
+    // so the chain ends where it started.
     const start = mode.choice;
     press(mode, { left: true });
-    expect(mode.choice).toBe((start + 2) % 3);
+    expect(mode.choice).toBe((start + count - 1) % count);
     press(mode, { jump: true }); // up
-    expect(mode.choice).toBe((start + 1) % 3);
+    expect(mode.choice).toBe((start + count - 2) % count);
     press(mode, { right: true });
-    expect(mode.choice).toBe((start + 2) % 3);
+    expect(mode.choice).toBe((start + count - 1) % count);
     press(mode, { crouch: true }); // down
     expect(mode.choice).toBe(start);
   });
@@ -1131,22 +1154,23 @@ describe('mode select (HPA-1251 generated routes)', () => {
     // Regular B.R.: remember LONG.
     const regular = new ModeSelect(picked());
     toRoutes(regular);
-    regular.choice = 2;
+    regular.choice = routeIndex('ryuko', 'br-long');
     press(regular, { punch: true });
     expect(regular.done).toBe('br-long');
     // A boss's two-board step resolves the remembered LONG where it
     // offers it — not an out-of-range index.
     const boss = new ModeSelect(picked('zenka'));
     toRoutes(boss);
+    expect(boss.choice).toBe(routeIndex('zenka', 'br-long'));
     expect(boss.choice).toBe(1);
     expect(signs(boss)[1].scale).toBeGreaterThan(signs(boss)[0].scale!);
-    // Back on a regular step the same value sits on its third board.
+    // Back on a regular step the same value sits on its last board.
     const again = new ModeSelect(picked());
     toRoutes(again);
-    expect(again.choice).toBe(2);
+    expect(again.choice).toBe(routeIndex('ryuko', 'br-long'));
     // …and picking ANOTHER there is what the next boss step remembers —
     // absent from its boards, it falls back to the first (ANOTHER).
-    again.choice = 1;
+    again.choice = routeIndex('ryuko', 'br-another');
     press(again, { punch: true });
     expect(again.done).toBe('br-another');
     const last = new ModeSelect(picked('shinz'));

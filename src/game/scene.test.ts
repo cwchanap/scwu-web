@@ -19,12 +19,13 @@ import {
   CharacterSelect,
   Continue,
   ModeSelect,
+  routeBoards,
   StoryDemo,
   Title,
 } from './select';
 import type { Demo } from './select';
 import { scenarioOf, Story, TAKES } from './story';
-import type { Battle } from './story';
+import type { Battle, Route } from './story';
 import {
   bossBrAnotherStages,
   brAnotherStages,
@@ -2410,16 +2411,20 @@ describe('mode select (HPA-1251 LONG route)', () => {
     textures.exists = origExists;
     return view.select as ModeSelect;
   };
-  // Keyboard to B.R.'s route step and onto its index-th board: each press
-  // waits a release tick first — a press is a fresh edge — and the walk
-  // wraps so any remembered cursor lands there.
-  const confirmRoute = (mode: ModeSelect, index: number) => {
+  // Keyboard to B.R.'s route step and onto the given route's board,
+  // wherever the step's count seats it (HPA-770 seats four for a regular):
+  // each press waits a release tick first — a press is a fresh edge — and
+  // the walk wraps so any remembered cursor lands there.
+  const confirmRoute = (mode: ModeSelect, route: Route) => {
     mode.step(); // the arm tick
     mode.choice = 1;
     mode.step({});
     mode.step({ punch: true });
     expect(mode.stage).toBe(1);
-    for (let i = 0; i < 4 && mode.choice !== index; i++) {
+    const boards = routeBoards(mode.who, 'br');
+    const index = boards.findIndex((board) => board.route === route);
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < 8 && mode.choice !== index; i++) {
       mode.step({});
       mode.step({ right: true });
     }
@@ -2444,7 +2449,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = () => true; // the sign pack and stage are resident
     const mode = openPick(view, 'ryuko');
-    confirmRoute(mode, 2); // ZERO, ANOTHER, LONG
+    confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
     stepSelect(view);
     const story = view.story as Story;
@@ -2480,7 +2485,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = () => true;
     const mode = openPick(view, 'ryuko');
-    confirmRoute(mode, 2);
+    confirmRoute(mode, 'br-long');
     stepSelect(view);
     const story = view.story as Story;
     expect(story.route).toBe('br-long');
@@ -2513,7 +2518,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     textures.exists = () => true;
     scene.setCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
     const mode = openPick(view, 'ryuko');
-    confirmRoute(mode, 2);
+    confirmRoute(mode, 'br-long');
     stepSelect(view);
     const story = view.story as Story;
     expect(story.route).toBe('br-long');
@@ -2530,7 +2535,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = () => true;
     const mode = openPick(view, 'shinz');
-    confirmRoute(mode, 1); // ANOTHER, LONG
+    confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
     stepSelect(view);
     const story = view.story as Story;
@@ -2556,12 +2561,14 @@ describe('mode select (HPA-1251 LONG route)', () => {
     mode.step(); // the arm tick
     mode.choice = 1;
     mode.step({});
-    mode.step({ punch: true }); // B.R.'s three boards
+    mode.step({ punch: true }); // B.R.'s four boards
     const long = (
       mode.objects.filter(
         (o) => o.alive && o.frame && o.container !== 'kgt',
       ) as { x: number; y: number; scale?: number }[]
-    ).map(boxOf)[2];
+    ).map(boxOf)[
+      routeBoards('ryuko', 'br').findIndex((board) => board.route === 'br-long')
+    ];
     expect(mode.tap(long.x + 1, long.y + 1)).toBe(true);
     expect(mode.done).toBe('br-long');
     stepSelect(view);
@@ -2610,6 +2617,137 @@ describe('mode select (HPA-1251 LONG route)', () => {
     finishLoad();
     expect(view.select).toBe(mode);
     expect(view.wanted).toBeUndefined();
+  });
+});
+
+// HPA-770: the generated B.R. CHAOS route through the selector — the real
+// select → scene → Story → Match path on the interim playable lineup.
+describe('mode select (HPA-770 CHAOS route)', () => {
+  // A finished story select whose pick is the given fighter, with the
+  // selector's sign pack resident, for the menu to sit over.
+  const openPick = (view: { [key: string]: unknown }, who: Who) => {
+    const textures = view.textures as { exists: (key: string) => boolean };
+    const origExists = textures.exists;
+    textures.exists = () => true;
+    const select = new CharacterSelect(undefined, true);
+    view.select = select;
+    select.done = [who, who];
+    stepSelect(view);
+    textures.exists = origExists;
+    return view.select as ModeSelect;
+  };
+  const confirmRoute = (mode: ModeSelect, route: Route) => {
+    mode.step(); // the arm tick
+    mode.choice = 1;
+    mode.step({});
+    mode.step({ punch: true });
+    expect(mode.stage).toBe(1);
+    const boards = routeBoards(mode.who, 'br');
+    const index = boards.findIndex((board) => board.route === route);
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < 8 && mode.choice !== index; i++) {
+      mode.step({});
+      mode.step({ right: true });
+    }
+    expect(mode.choice).toBe(index);
+    mode.step({});
+    mode.step({ punch: true });
+  };
+
+  it('carries a keyboard CHAOS pick through demo 23 into a B.R. match on BR Boss Base', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = () => true; // the sign pack and stage are resident
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    expect(mode.done).toBe('br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    // The generated route a fresh Story owns, marked B.R. from the pick.
+    expect(story.who).toBe('ryuko');
+    expect(story.route).toBe('br-chaos');
+    expect(story.br).toBe(true);
+    // It starts on its own first step — no routeLife take, no Chii-sign
+    // jumps: the red DANGER!! HERE COMES NEW CHALLENGER screen, demo 23.
+    expect(story.step).toBe(0);
+    expect(view.storyLife).toBe(0);
+    expect(view.storyLost).toBe(0);
+    await passRouteDemo(view, completes, finishLoad, 23);
+    // The interim battle is on: BR Boss Base, marked B.R., the 1P, its
+    // four lane openers and seconds and the waiting mate — six seats.
+    expect(view.select).toBeNull();
+    expect(scene.match.br).toBe(true);
+    expect(scene.match.stage).toBe('brboss');
+    expect(scene.match.battle?.type).toBe(1);
+    expect(scene.match.battle?.rounds).toBe(1);
+    expect(scene.match.battle?.time).toBe(0);
+    expect(scene.match.fighters).toHaveLength(6);
+    expect(scene.match.fighters[0]!.who).toBe('ryuko');
+    expect(scene.match.fighters.map((f) => f.present)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    // Native stats on the route: no boss toughness, no cheat snapshot.
+    expect(scene.match.cheats).toEqual(DEFAULT_CHEATS);
+    for (const f of scene.match.fighters.slice(1))
+      expect(f, f.who).toMatchObject({ maxHp: lifeOf(f.who) });
+  });
+
+  it('a lost CHAOS battle runs Continue into the identical immutable lineup', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = () => true;
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    expect(story.route).toBe('br-chaos');
+    await passRouteDemo(view, completes, finishLoad, 23);
+    const first = scene.match;
+    // The 1P falls: the battle's Continue flag (bit 0) opens the screen.
+    first.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    (view.matchOver as () => void)();
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    expect(view.select).toBeInstanceOf(Continue);
+    // YES replays the same immutable lineup — the very battle object the
+    // Story built once — still on the route, not its loading screen.
+    stepSelect(view); // the arm tick
+    (view.stepSelect as (input: object) => void)({ kick: true });
+    const second = scene.match;
+    expect(second).not.toBe(first);
+    expect(view.select).toBeNull();
+    expect(second.battle).toBe(first.battle);
+    expect(second.fighters).toHaveLength(6);
+    expect(story.route).toBe('br-chaos');
+  });
+
+  it('a fresh CHAOS selection builds a new Story with the route’s own seed', async () => {
+    const { view, artIn } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = () => true;
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    stepSelect(view);
+    const first = view.story as Story;
+    expect(first.route).toBe('br-chaos');
+    // Picking the route again makes a new Story, its own seeded lineup —
+    // not a shared global scenario.
+    const second = openPick(view, 'ryuko');
+    confirmRoute(second, 'br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    expect(story).not.toBe(first);
+    expect(story.route).toBe('br-chaos');
+    expect(story.step).toBe(0);
   });
 });
 
