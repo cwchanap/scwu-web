@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { bytesOf, parsePack } from '../../src/game/packData';
 
 // The quick mode select (HPA-765): SINGLE's story pick opens the authored
 // two-step selector — STORY/B.R. sign boards, then the mode's routes — and a
@@ -54,7 +54,6 @@ const ROW2: Record<'a' | 'b' | 'c', Rect> = {
   b: { x: 612, y: 218, w: 56, h: 55 },
   c: { x: 432, y: 218, w: 56, h: 55 },
 };
-const CURSOR = readFileSync('public/assets/ui/170.png').toString('base64');
 // The LONG partner's trace on the fight's canvas: his story life bar
 // (Match.lifeBars — the seat's 0x1 flag, owner 26 Nov 2026), a pure-green
 // strip under his feet that no hostile draws (the Enemy HP bars option is
@@ -83,8 +82,20 @@ const openArena = async (page: Page) => {
   const canvas = page.locator('.arena canvas');
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
+  let cursor = '';
   const boot = async () => {
+    const bootPack = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/packs/boot.bin'),
+      { timeout: 60_000 },
+    );
     await page.goto('/');
+    const response = await bootPack;
+    expect(response.ok()).toBe(true);
+    const pack = parsePack(Uint8Array.from(await response.body()).buffer);
+    const glyph = pack.images['ui-170'];
+    if (!glyph) throw new Error('boot pack lacks the ui-170 cursor');
+    cursor = Buffer.from(bytesOf(pack, glyph)).toString('base64');
     await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
       timeout: 60_000,
     });
@@ -282,7 +293,7 @@ const openArena = async (page: Page) => {
       },
       {
         data: shot.toString('base64'),
-        glyph: CURSOR,
+        glyph: cursor,
         box,
         bounds: bands[pick],
         ratio: await page.evaluate(() => devicePixelRatio),
