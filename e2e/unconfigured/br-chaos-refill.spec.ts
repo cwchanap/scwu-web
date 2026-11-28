@@ -1,15 +1,5 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-
-// The production generated export's own life value; the test cannot import
-// characters.ts because Playwright's runner does not apply the app's JSON
-// import attributes. The random replacement's key chooses the file.
-const lifeOf = (who: string): number => {
-  const file = who === 'ryuko' ? 'assets' : who;
-  return JSON.parse(readFileSync(`src/game/generated/${file}.json`, 'utf8'))
-    .life;
-};
 
 // HPA-770's short browser refill check: production Cheats, the production
 // pack loader, one real network-held lookahead pack, accessible GameStatus
@@ -31,11 +21,9 @@ const B4_ANOTHER: Rect = { x: 325, y: 310, w: 130, h: 80 };
 const VIEW = { timeout: 15_000 };
 const BOSSES = new Set(['zenka', 'alpha', 'shinz', 'dora']);
 
+// Hold each real key across several recovered 10 ms ticks.
 const press = async (page: Page, key: string) => {
-  await page.keyboard.press(key);
-  // Controls landing on one 10 ms tick merge; this is input cadence, not a
-  // synchronization sleep.
-  await page.waitForTimeout(90);
+  await page.keyboard.press(key, { delay: 50 });
 };
 
 // Mean luminance of a canvas rect through the composited page screenshot,
@@ -89,7 +77,211 @@ const boards = async (page: Page, left: Rect, right: Rect) => {
 const counterGold = async (page: Page) =>
   (await sample(page, { tag: { x: 390, y: 92, w: 180, h: 32 } })).tag.gold;
 
-const enterChaos = async (page: Page) => {
+// Compare actual body art from the released pack with the composited canvas,
+// anywhere in the arena, in either facing or one of the production palettes.
+// Neither the rival HUD nor a shared HP maximum identifies a seat.
+// shortcut: samples entrance, neutral and reaction art; add attack frames if
+// a replacement never presents one of those poses in browser runs.
+const bodySprites = (who: string, pack: Buffer) => {
+  const data: {
+    start: number;
+    clips: Record<string, { image: number }[]>;
+    scripts: Record<string, { frames: { image: number }[] }>;
+    images: { index: number; own: boolean }[];
+    palettes: number[][];
+  } = JSON.parse(readFileSync(`src/game/generated/${who}.json`, 'utf8'));
+  const end = 4 + pack.readUInt32LE(0);
+  const header: { images: Record<string, [number, number]> } = JSON.parse(
+    pack.subarray(4, end).toString(),
+  );
+  const ids = [
+    ...new Set(
+      [
+        ...data.clips.idle,
+        ...data.clips.walk,
+        ...['jump', 'hit', 'airHit', 'ko', 'down'].flatMap((name) =>
+          (data.clips[name] ?? []).slice(0, 2),
+        ),
+        ...(data.scripts[data.start]?.frames ?? []),
+      ].map((frame) => frame.image),
+    ),
+  ];
+  const sprites = ids.flatMap((image) => {
+    const range = header.images[`${who}-${image}`];
+    if (!range) return [];
+    const [offset, length] = range;
+    return [
+      {
+        image,
+        own: !!data.images.find((item) => item.index === image)?.own,
+        png: pack
+          .subarray(end + offset, end + offset + length)
+          .toString('base64'),
+      },
+    ];
+  });
+  return { sprites, palettes: data.palettes };
+};
+
+const bodyScore = async (
+  page: Page,
+  shot: Buffer,
+  art: ReturnType<typeof bodySprites>,
+) => {
+  return page.evaluate(
+    async ({ data, sprites, palettes }) => {
+      const load = async (src: string) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        return img;
+      };
+      const screen = await load(data);
+      const sc = document.createElement('canvas');
+      sc.width = screen.naturalWidth;
+      sc.height = screen.naturalHeight;
+      const sctx = sc.getContext('2d')!;
+      sctx.drawImage(screen, 0, 0);
+      const screenData = sctx.getImageData(0, 0, sc.width, sc.height).data;
+      const color = (pixels: Uint8ClampedArray, i: number) =>
+        (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+      const positions = new Map<number, number[]>();
+      for (let y = Math.floor(sc.height * 0.18); y < sc.height; y++) {
+        for (let x = 0; x < sc.width; x++) {
+          const key = color(screenData, (y * sc.width + x) * 4);
+          const found = positions.get(key);
+          if (found) found.push(y * sc.width + x);
+          else positions.set(key, [y * sc.width + x]);
+        }
+      }
+      let best = { score: 0, image: 0, points: 0 };
+      for (const sprite of sprites) {
+        const raw = await load('data:image/png;base64,' + sprite.png);
+        const source = document.createElement('canvas');
+        source.width = raw.width;
+        source.height = raw.height;
+        const sourceCtx = source.getContext('2d')!;
+        sourceCtx.drawImage(raw, 0, 0);
+        const original = sourceCtx.getImageData(0, 0, raw.width, raw.height);
+        const ec = document.createElement('canvas');
+        ec.width = Math.ceil((raw.width * sc.width) / 640);
+        ec.height = Math.ceil((raw.height * sc.width) / 640);
+        if (ec.width > sc.width || ec.height > sc.height) continue;
+        const ectx = ec.getContext('2d')!;
+        ectx.imageSmoothingEnabled = false;
+        for (let palette = 0; palette < (sprite.own ? 1 : 8); palette++) {
+          const colors = new Map(palettes.map((row) => [row[0], row[palette]]));
+          const recolored = new ImageData(
+            new Uint8ClampedArray(original.data),
+            raw.width,
+            raw.height,
+          );
+          for (let i = 0; i < recolored.data.length; i += 4) {
+            const replacement = colors.get(color(recolored.data, i));
+            if (!recolored.data[i + 3] || replacement === undefined) continue;
+            recolored.data[i] = replacement >> 16;
+            recolored.data[i + 1] = (replacement >> 8) & 255;
+            recolored.data[i + 2] = replacement & 255;
+            if (!replacement) recolored.data[i + 3] = 0;
+          }
+          sourceCtx.putImageData(recolored, 0, 0);
+          for (const flip of [false, true]) {
+            ectx.resetTransform();
+            ectx.clearRect(0, 0, ec.width, ec.height);
+            const zoom = sc.width / 640;
+            if (flip) {
+              ectx.translate(raw.width * zoom, 0);
+              ectx.scale(-1, 1);
+            }
+            ectx.drawImage(source, 0, 0, raw.width * zoom, raw.height * zoom);
+            const pixels = ectx.getImageData(0, 0, ec.width, ec.height).data;
+            const points: { x: number; y: number; key: number }[] = [];
+            for (let y = 2; y < ec.height - 2; y += 6) {
+              for (let x = 2; x < ec.width - 2; x += 6) {
+                const i = (y * ec.width + x) * 4;
+                const key = color(pixels, i);
+                if (
+                  pixels[i + 3] !== 255 ||
+                  color(pixels, i - 4) !== key ||
+                  color(pixels, i + 4) !== key ||
+                  color(pixels, i - ec.width * 4) !== key ||
+                  color(pixels, i + ec.width * 4) !== key
+                )
+                  continue;
+                points.push({ x, y, key });
+              }
+            }
+            if (points.length < 20) continue;
+            if (!best.points)
+              best = { score: 0, image: sprite.image, points: points.length };
+            const anchors = points.filter((point) => {
+              const count = positions.get(point.key)?.length ?? 0;
+              return count > 0 && count <= 2_000;
+            });
+            anchors.sort(
+              (a, b) =>
+                (positions.get(a.key)?.length ?? 0) -
+                (positions.get(b.key)?.length ?? 0),
+            );
+            const samples = points.filter(
+              (_, i) => i % Math.ceil(points.length / 100) === 0,
+            );
+            const anchorColors = new Set<number>();
+            for (const anchor of anchors) {
+              if (anchorColors.has(anchor.key)) continue;
+              anchorColors.add(anchor.key);
+              if (anchorColors.size > 5) break;
+              for (const pos of positions.get(anchor.key) ?? []) {
+                const left = (pos % sc.width) - anchor.x;
+                const top = Math.floor(pos / sc.width) - anchor.y;
+                let hits = 0;
+                let visible = 0;
+                for (const point of samples) {
+                  const x = left + point.x;
+                  const y = top + point.y;
+                  if (x < 0 || x >= sc.width || y < 0 || y >= sc.height)
+                    continue;
+                  visible++;
+                  if (color(screenData, (y * sc.width + x) * 4) === point.key)
+                    hits++;
+                  if (visible === 20 && hits < 2) break;
+                }
+                if (visible < samples.length / 2 || visible < 40) continue;
+                const score = hits / visible;
+                if (score >= 0.7) {
+                  const matchedColors = new Set<number>();
+                  for (const point of samples) {
+                    const x = left + point.x;
+                    const y = top + point.y;
+                    if (
+                      x >= 0 &&
+                      x < sc.width &&
+                      y >= 0 &&
+                      y < sc.height &&
+                      color(screenData, (y * sc.width + x) * 4) === point.key
+                    )
+                      matchedColors.add(point.key);
+                  }
+                  if (matchedColors.size < 4) continue;
+                }
+                if (score > best.score)
+                  best = { score, image: sprite.image, points: visible };
+                if (score >= 0.7) return best;
+              }
+            }
+          }
+        }
+      }
+      return best;
+    },
+    {
+      data: 'data:image/png;base64,' + shot.toString('base64'),
+      ...art,
+    },
+  );
+};
+
+const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
   await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
@@ -108,10 +300,14 @@ const enterChaos = async (page: Page) => {
   await press(page, 'Enter');
   await expect.poll(() => lum(page, HEADER), VIEW).toBeGreaterThan(160);
   await press(page, 'd');
+  await expect
+    .poll(() => boards(page, B4_ANOTHER, B4_CHAOS), VIEW)
+    .toBeGreaterThan(30);
   await press(page, 'd');
   await expect
     .poll(() => boards(page, B4_CHAOS, B4_ANOTHER), VIEW)
     .toBeGreaterThan(30);
+  beforeConfirm?.();
   await press(page, 'Enter');
 };
 
@@ -119,24 +315,33 @@ const skipToBattle = async (page: Page) => {
   const pad = page.locator('.touch-controls button');
   const deadline = Date.now() + 90_000;
   while ((await pad.count()) <= 8 && Date.now() < deadline) {
-    await page.keyboard.press('g');
-    await page.waitForTimeout(300);
+    await press(page, 'g');
+    try {
+      // Bounded condition wait: it returns as soon as the arena's own pad
+      // appears, and a timeout only means this skip press was dropped while
+      // the demo or packs were still loading.
+      await expect.poll(() => pad.count(), { timeout: 500 }).toBeGreaterThan(8);
+    } catch {
+      // Send the next real key press.
+    }
   }
   await expect.poll(() => pad.count(), { timeout: 30_000 }).toBeGreaterThan(8);
 };
 
-// Ryuko's production ↓↘→+P axe command in keyboard cadence. Directional
-// commands are relative to the side she faces, so callers alternate the
-// physical side in the chaotic melee instead of assuming it.
-const throwAxe = async (page: Page, side: 'a' | 'd') => {
-  await page.keyboard.down('s');
-  await page.waitForTimeout(40);
+// A deliberate movement hold. This defines how long the physical key is
+// down; it is not a wait for a resulting game state.
+const holdKey = async (page: Page, key: string, ms: number) => {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
+};
+
+// The motion steps need separate ticks; the side is relative to facing.
+const beam = async (page: Page, side: 'a' | 'd') => {
+  for (const key of ['s', side, 's']) await holdKey(page, key, 40);
   await page.keyboard.down(side);
   await page.waitForTimeout(40);
-  await page.keyboard.up('s');
-  await page.waitForTimeout(40);
-  await page.keyboard.press('g');
-  await page.waitForTimeout(40);
+  await press(page, 'g');
   await page.keyboard.up(side);
 };
 
@@ -146,32 +351,20 @@ const enemiesLeft = async (page: Page) => {
   return Number(/Enemies left: (\d+)/.exec(text)?.[1] ?? Number.NaN);
 };
 
-const canvasDigest = async (page: Page) =>
-  createHash('sha256')
-    .update(await page.locator('.arena canvas').screenshot())
-    .digest('hex');
-
-// The seated-residency stall is a rendered condition: with the fixed clock
-// gated, even the idle programs stop, so consecutive compositor frames are
-// byte-identical. During the live brawl at least one of the four CPUs or
-// the player animation moves within this window.
-const arenaStalled = async (page: Page) => {
-  const first = await canvasDigest(page);
-  for (let i = 0; i < 24; i++) {
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(resolve)),
-    );
-    if ((await canvasDigest(page)) !== first) return false;
-  }
-  return true;
-};
-
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
   page,
 }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
+  const consoleErrors: string[] = [];
+  const textureConsoleErrors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    const text = message.text();
+    if (message.type() === 'error') consoleErrors.push(text);
+    if (/texture/i.test(text) && ['error', 'warning'].includes(message.type()))
+      textureConsoleErrors.push(`${message.type()}: ${text}`);
+  });
 
   // Production Cheats through their persisted schema: enough life to keep
   // the representative fight alive and enough damage for a fast actual KO.
@@ -182,19 +375,53 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
         enabled: true,
         playerHpMultiplier: 100,
         playerDamageMultiplier: 100,
+        unlimitedEn: true,
       }),
     );
   });
 
-  // The first six fighter-pack requests seat the CHAOS battle itself (1P,
-  // four opening lane occupants and the ally). Later non-boss requests are
-  // pair-lane lookahead; bosses name the other lane. Delay exactly that
-  // first unseated pair head, whoever the random lineup drew.
-  let fighterRequests = 0;
+  // Initial battle seating is one synchronous loader batch in production:
+  // whenReady queues the stage and missing seated fighters in one batch;
+  // begin() can prefetch only after that batch completes. Track the actual
+  // in-flight requests rather than assuming how many packs were resident.
+  let chaosConfirming = false;
+  let initialLoadStarted = false;
+  let initialLoadSealed = false;
+  const seatingPending = new Set<import('@playwright/test').Request>();
+  const seatingRequests: string[] = [];
+  const packKind = (url: string) =>
+    /\/packs\/(fighter|stage)-[^/]+\.bin/.test(url);
+  page.on('request', (request) => {
+    if (!chaosConfirming || initialLoadSealed || !packKind(request.url()))
+      return;
+    initialLoadStarted = true;
+    seatingPending.add(request);
+    const who = /\/packs\/fighter-([a-z0-9-]+)\.bin/.exec(request.url())?.[1];
+    if (who) seatingRequests.push(who);
+  });
+  page.on('requestfinished', (request) => {
+    if (
+      chaosConfirming &&
+      initialLoadStarted &&
+      !initialLoadSealed &&
+      seatingPending.delete(request) &&
+      seatingPending.size === 0
+    )
+      initialLoadSealed = true;
+  });
+
+  // After that seating batch, non-boss requests are pair-lane lookahead;
+  // bosses name the other lane. Delay exactly the first unseated pair head,
+  // whoever the random lineup drew.
   let delayedWho = '';
   let nextPairWho = '';
+  const laterPairHeads: string[] = [];
+  let delayedFinished = false;
+  page.on('requestfinished', (request) => {
+    if (request.url().endsWith(`/packs/fighter-${delayedWho}.bin`))
+      delayedFinished = true;
+  });
   let releaseLookahead!: () => void;
-  let delayedResponse: Promise<import('@playwright/test').Response> | undefined;
   const lookaheadGate = new Promise<void>((resolve) => {
     releaseLookahead = resolve;
   });
@@ -202,91 +429,161 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     const who =
       /\/packs\/fighter-([a-z0-9-]+)\.bin/.exec(route.request().url())?.[1] ??
       '';
-    fighterRequests++;
-    if (fighterRequests <= 6) return route.continue();
+    if (!chaosConfirming || !initialLoadSealed) return route.continue();
     if (!delayedWho && !BOSSES.has(who)) {
       delayedWho = who;
-      delayedResponse = page.waitForResponse(`**/packs/fighter-${who}.bin`, {
-        timeout: 30_000,
-      });
       await lookaheadGate;
       return route.continue();
     }
-    if (delayedWho && who !== delayedWho && !BOSSES.has(who) && !nextPairWho)
-      nextPairWho = who;
+    if (delayedWho && who !== delayedWho && !BOSSES.has(who)) {
+      laterPairHeads.push(who);
+      if (!nextPairWho) nextPairWho = who;
+    }
     return route.continue();
   });
 
   await page.goto('/');
-  await enterChaos(page);
+  await enterChaos(page, () => {
+    chaosConfirming = true;
+  });
   await skipToBattle(page);
   const health = page.locator('[aria-label="Match health"]');
-  const opponent = page.getByLabel('Opponent health');
   await expect(health).toContainText('Enemies left: 34', { timeout: 30_000 });
   expect(delayedWho, 'pair-lane lookahead pack requested').not.toBe('');
-  expect(fighterRequests).toBeGreaterThanOrEqual(8);
+  expect(initialLoadStarted).toBe(true);
+  expect(seatingPending.size).toBe(0);
 
   // The lookahead is still pending, yet the live arena accepts input and
-  // advances — the non-blocking prefetch rule.
-  await page.keyboard.down('d');
-  await expect(health).toContainText(/Action: (?!idle)/);
-  await page.keyboard.up('d');
-
-  // Drive real combat with Ryuko's single-key IORI. Each poll is bounded;
-  // the randomCPU brawl is not assumed to fall in any fixed order.
-  let count = 34;
-  for (let i = 0; i < 14 && count === 34; i++) {
-    await throwAxe(page, i % 2 ? 'a' : 'd');
+  // advances — the non-blocking prefetch rule. Wait out the fixed entrance
+  // first, then prove a held direction reaches the recovered walk action;
+  // the earlier non-idle entrance alone would not prove input was accepted.
+  let walked = false;
+  for (let i = 0; i < 8 && !walked; i++) {
     try {
-      await expect
-        .poll(() => enemiesLeft(page), { timeout: 1_000 })
-        .toBeLessThan(34);
+      await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
+        timeout: 3_000,
+      });
+      await page.keyboard.down('d');
+      await expect(health).toContainText(/Action: (back)?walk/, {
+        timeout: 700,
+      });
+      walked = true;
     } catch {
-      // No hit landed yet; press again.
+      // A CPU can hit the player out of the entrance; retry the real input
+      // in the next controllable window rather than weakening the proof.
+    } finally {
+      await page.keyboard.up('d');
     }
-    count = await enemiesLeft(page);
   }
-  expect(count, 'a real KO drops the count').toBeLessThan(34);
-
-  // The pair replacement seats while its lookahead is still held: the
-  // fixed-step gate stalls rendering. The count must already have fallen —
-  // refill itself must not move it.
-  await expect.poll(() => arenaStalled(page), { timeout: 20_000 }).toBe(true);
-  const stalledCount = await enemiesLeft(page);
-  expect(stalledCount).toBe(count);
-
-  // The refill exposes the lane's next head on the real network. Then the
-  // explicit gate releases the delayed pack; assert the actual response.
-  await expect.poll(() => nextPairWho, { timeout: 10_000 }).not.toBe('');
-  expect(nextPairWho).not.toBe(delayedWho);
-  releaseLookahead();
-  const response = await delayedResponse!;
-  expect(response.ok()).toBe(true);
-  expect((await response.body()).byteLength).toBeGreaterThan(1_000);
-  await expect
-    .poll(() => enemiesLeft(page), { timeout: 5_000 })
-    .toBe(stalledCount);
-
-  // Keep fighting with production input. When the rendered replacement is
-  // struck, the story HUD's rival meter takes its exact native maximum;
-  // the canvas counter remains rendered through it. The fighter is random,
-  // so the expected maximum comes from the production character table.
-  const replacementMax = lifeOf(delayedWho);
-  const before = await canvasDigest(page);
-  for (let i = 0; i < 24; i++) {
-    await throwAxe(page, i % 2 ? 'a' : 'd');
-    if (
-      (await opponent.getAttribute('aria-valuemax')) === String(replacementMax)
-    )
-      break;
-  }
-  await expect(opponent).toHaveAttribute(
-    'aria-valuemax',
-    String(replacementMax),
-    { timeout: 20_000 },
+  expect(walked, 'held direction reaches walk while lookahead loads').toBe(
+    true,
   );
-  expect(await canvasDigest(page)).not.toBe(before);
+  expect(delayedFinished, 'lookahead is still on the network').toBe(false);
+
+  // Move into the melee and use IORI or the ranged beam. Either lane can KO
+  // first, and either side can become forward during the fight.
+  let beforeRefill = 34;
+  for (let i = 0; i < 40 && !nextPairWho; i++) {
+    beforeRefill = await enemiesLeft(page);
+    await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
+    try {
+      await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
+        timeout: 2_000,
+      });
+    } catch {
+      // Reactions can temporarily prevent a command from starting.
+      continue;
+    }
+    if (!nextPairWho) beforeRefill = await enemiesLeft(page);
+    if (i % 2) await press(page, 'f');
+    else await beam(page, i % 4 ? 'a' : 'd');
+    if (!nextPairWho) beforeRefill = await enemiesLeft(page);
+    try {
+      await expect.poll(() => nextPairWho, { timeout: 500 }).not.toBe('');
+    } catch {
+      // No pair refill yet; continue the fight.
+    }
+  }
+  const count = await enemiesLeft(page);
+  expect(count, 'a real KO drops the count').toBeLessThan(34);
+  expect(nextPairWho, 'next pair head requested after a refill').not.toBe('');
+  expect(nextPairWho).not.toBe(delayedWho);
+  const refillCount = count;
+  expect(refillCount).toBeLessThan(34);
+  console.log(
+    `seated requests: ${seatingRequests.join(', ')}; held: ${delayedWho}; next pair head: ${nextPairWho}; enemies: ${beforeRefill} -> ${refillCount}`,
+  );
+  expect(refillCount, 'the refill does not consume another enemy').toBe(
+    beforeRefill,
+  );
+  const beforeRelease = await page.locator('.arena canvas').screenshot();
+
+  // Keep the fight paused through delivery, so unrelated CPU KOs cannot
+  // change the count while the response and its production decoding land.
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  const responsePromise = page.waitForResponse(
+    `**/packs/fighter-${delayedWho}.bin`,
+    { timeout: 30_000 },
+  );
+  releaseLookahead();
+  const response = await responsePromise;
+  expect(response.ok()).toBe(true);
+  const pack = await response.body();
+  expect(pack.byteLength).toBeGreaterThan(1_000);
+  const art = bodySprites(delayedWho, pack);
+  expect(art.sprites.length).toBeGreaterThan(0);
+  const absent = await bodyScore(page, beforeRelease, art);
+  expect(absent.score, 'replacement body absent before release').toBeLessThan(
+    0.7,
+  );
+  expect(await enemiesLeft(page)).toBe(refillCount);
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+
+  // A newly seated native can wait for its lane mate. Continue the real
+  // fight, then observe without attacking after each KO so the entrant
+  // cannot immediately be knocked out before its body is sampled.
+  let body = { score: 0, image: 0, points: 0 };
+  let observedCount = refillCount;
+  let observeUntil = Date.now() + 3_500;
+  for (let i = 0; i < 40; i++) {
+    const sample = await bodyScore(
+      page,
+      await page.locator('.arena canvas').screenshot(),
+      art,
+    );
+    if (sample.score > body.score) body = sample;
+    if (body.score >= 0.7) break;
+    const currentCount = await enemiesLeft(page);
+    if (currentCount < observedCount) {
+      observedCount = currentCount;
+      observeUntil = Date.now() + 3_500;
+    }
+    if (Date.now() < observeUntil) continue;
+    await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
+    try {
+      await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
+        timeout: 2_000,
+      });
+    } catch {
+      continue;
+    }
+    if (i % 2) await press(page, 'f');
+    else await beam(page, i % 4 ? 'a' : 'd');
+  }
+  expect(
+    body.score,
+    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${await enemiesLeft(page)}`,
+  ).toBeGreaterThanOrEqual(0.7);
+  console.log(
+    `rendered ${delayedWho}: ${JSON.stringify(body)}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${await enemiesLeft(page)}`,
+  );
   await expect.poll(() => counterGold(page), VIEW).toBeGreaterThan(20);
-  await expect(health).toContainText(`Enemies left: ${stalledCount}`);
+  expect(await enemiesLeft(page)).toBeLessThanOrEqual(refillCount);
   expect(errors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
+  expect(textureConsoleErrors).toEqual([]);
 });
