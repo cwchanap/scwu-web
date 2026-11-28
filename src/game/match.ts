@@ -174,7 +174,8 @@ export const WIDTH = 960;
 export const STAGE_WIDTH = 1920;
 export const HEIGHT = 720;
 export const GROUND = 636;
-export const ART_SCALE = 1.5;
+// ART_SCALE lives in characters.ts: the select screen needs it, and importing
+// it from here made select and match a two-way import cycle (HPA-770).
 // The walls with the camera at either end of the stage: 50 source pixels in.
 export const FIGHTER_MARGIN = 50 * 1.5;
 // Authored (HPA-972): the roster cap for summons, beyond which `summon`
