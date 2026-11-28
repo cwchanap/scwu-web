@@ -620,21 +620,31 @@ describe("SHUWA's lamp (HPA-1305)", () => {
 });
 
 describe("SHUWA's voice and sounds (HPA-1307)", () => {
-  const CLIPS = new URL('../../art/shuwa/game/sound/', import.meta.url);
-  const clips = readdirSync(CLIPS).map(
-    (file) =>
-      [file.replace('.wav', ''), readFileSync(new URL(file, CLIPS))] as const,
+  const spec = JSON.parse(
+    readFileSync(
+      new URL('../../art/shuwa/game/spec.json', import.meta.url),
+      'utf8',
+    ),
+  ) as {
+    sounds: Record<string, string>;
+    cues: { clip: string }[];
+    lamp: { beep: string };
+  };
+  const clips = readdirSync(
+    new URL('../../art/shuwa/game/sound/', import.meta.url),
+  ).map((file) => file.replace('.wav', ''));
+  // The clip behind each of his sounds: spec.sounds' own numbers, then the
+  // cues' and the lamp's clips from OWN_SOUNDS (20000) on, in the order the
+  // exporter meets them.
+  const names = new Map<number, string>(
+    Object.entries(spec.sounds).map(([index, clip]) => [
+      Number(index),
+      clip.replace('.wav', ''),
+    ]),
   );
-  // The clip behind each of his own sounds, found by its bytes (the export
-  // publishes each as it is in art/shuwa/game/sound/).
-  const names = new Map<number, string>();
-  for (const { index, filename } of CHARACTERS.shuwa.sounds) {
-    if (!filename.startsWith('sounds/shuwa-')) continue;
-    const bytes = readFileSync(
-      new URL(`../../public/assets/${filename}`, import.meta.url),
-    );
-    names.set(index, clips.find(([, clip]) => clip.equals(bytes))?.[0] ?? '?');
-  }
+  [...new Set([...spec.cues.map((c) => c.clip), spec.lamp.beep])].forEach(
+    (clip, n) => names.set(20000 + n, clip.replace('.wav', '')),
+  );
   // What he sounds like through `ticks`: the clip of each cue of his, or
   // `#<n>` for one of RYUKO's or a donor's that he keeps.
   function heard(
@@ -660,10 +670,15 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   // donor's sounds he keeps (`#<n>`).
   const his = (played: string[]) => played.filter((s) => !s.startsWith('#'));
 
-  it('has every clip behind one of his sounds', () => {
-    expect([...new Set(names.values())].sort()).toEqual(
-      clips.map(([name]) => name).sort(),
+  it('has every clip behind one of his sounds, published as his own', () => {
+    expect([...new Set(names.values())].sort()).toEqual(clips.sort());
+    const published = new Map(
+      CHARACTERS.shuwa.sounds.map((s) => [s.index, s.filename]),
     );
+    for (const index of names.keys())
+      expect(published.get(index), `${index}`).toBe(
+        `sounds/shuwa-${index}.wav`,
+      );
   });
 
   it.each([
