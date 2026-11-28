@@ -259,13 +259,10 @@ const openArena = async (page: Page) => {
   // draws only while the route step is up, and it holds fixed opaque
   // values there — flipping the pick (a direction, or a tap that
   // selected without confirming) dims a board but never touches it.
-  // Read it before the one confirm input, then require it to change
-  // with nothing else pressed — a dropped Enter or tap, or an input
-  // that only moved the highlight, leaves it fixed and times the poll
-  // out. Without this gate skipToBattle's own 'g' would confirm the
-  // highlighted route and mask the miss (both screens show the same
-  // eight pad buttons).
-  const confirmRoute = async (send: () => Promise<void>) => {
+  // Read it before confirmation, then require it to change with no skip
+  // input: a dropped Enter or tap, or an input that only moved the highlight,
+  // leaves it fixed. Otherwise skipToBattle's 'g' could mask the miss.
+  const confirmRoute = async (send: () => Promise<void>, retry = false) => {
     const s0 = await sample({ h: HEADER });
     const h0 = s0.h.lum;
     // The route's own packs are the confirm's earliest proof (HPA-1251):
@@ -303,7 +300,12 @@ const openArena = async (page: Page) => {
             // once it loads — read as bright under the header band as the
             // sign did, the battle's own pad (more than the screens' eight
             // controls, which a story demo keeps) says the selector left.
-            return Math.abs(s.h.lum - h0) > 25 || (await pad.count()) > 8;
+            if (Math.abs(s.h.lum - h0) > 25 || (await pad.count()) > 8)
+              return true;
+            // The B.R. header can draw before the previous tap's cooldown
+            // expires. Retry only while confirmation has not been observed.
+            if (retry && !settled) await send();
+            return false;
           },
           {
             timeout: 30_000,
@@ -691,7 +693,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   // Four boards now (HPA-770): ANOTHER is the second, its box centred on
   // 390 at top 285 — CHAOS and LONG stand behind it.
-  await confirmRoute(() => tap(390, 350));
+  await confirmRoute(() => tap(390, 350), true);
   await skipToBattle();
   // B.R. ANOTHER's brawl seats G SUNEO first (500) out of the approved
   // lineup table, also untimed.
