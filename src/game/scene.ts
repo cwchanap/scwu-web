@@ -167,6 +167,7 @@ interface SummonRequest {
   match: Match;
   resolve: () => void;
   reject: (error: unknown) => void;
+  cancelWait?: () => void;
   // The per-request shutdown hook, so settling — success, cancel or a
   // replaced request — removes it instead of letting one per summon
   // accumulate on the scene until shutdown.
@@ -262,6 +263,7 @@ export class TrainingScene extends Phaser.Scene {
   private music = true;
   private cue?: { index: number; filename: string; loop: boolean };
   private track?: Phaser.Sound.BaseSound;
+  private musicWait?: () => void;
   // The title, which the game opens on, then the select screen, or story
   // mode's demos and continue screen.
   private select:
@@ -285,6 +287,8 @@ export class TrainingScene extends Phaser.Scene {
   // last loaded for.
   private players = new Set<Who>();
   private wanted?: Match;
+  private matchWait?: () => void;
+  private screenWait?: () => void;
   // The demo load last asked for (openDemo): a screen opening, a match
   // start or a newer request supersedes it — `wanted`'s twin for screens.
   private demoRequest?: object;
@@ -323,6 +327,29 @@ export class TrainingScene extends Phaser.Scene {
     this.load.addFile(
       new PackFile(this.load, 'boot', () => this.textures.exists('text')),
     );
+    this.load.on(
+      Phaser.Loader.Events.FILE_COMPLETE,
+      (key: string, type: string) => {
+        if (type !== 'pack') return;
+        const who = (Object.keys(CHARACTERS) as Who[]).find(
+          (fighter) => key === `fighter-${fighter}`,
+        );
+        if (!who || !this.residentPack(who)) return;
+        this.players.add(who);
+        const needed = (match: Match) =>
+          match.fighters.some((f) => f.who === who) ||
+          match.lookahead.includes(who) ||
+          (match.teams?.flat().includes(who) ?? false);
+        if (
+          !needed(this.match) &&
+          !(this.wanted && needed(this.wanted)) &&
+          !this.summonLoads.has(who)
+        )
+          this.unloadPlayers(
+            new Set([...this.players].filter((p) => p !== who)),
+          );
+      },
+    );
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
       // A summon's own pack failing fails the summon alone (HPA-972): the
       // match stays intact and the dialog reports it. A pack's key names
@@ -359,6 +386,7 @@ export class TrainingScene extends Phaser.Scene {
         // needs fails the scene below in the same breath (HPA-770).
         const request = this.summonLoads.get(who)!;
         this.summonLoads.delete(who);
+        request.cancelWait?.();
         this.settleSummon(request);
         request.reject(
           new Error(`Could not load ${who}. The match is unchanged.`),
@@ -399,6 +427,9 @@ export class TrainingScene extends Phaser.Scene {
       this.tap(pointer.x, pointer.y),
     );
     this.events.once('shutdown', () => {
+      this.matchWait?.();
+      this.screenWait?.();
+      this.musicWait?.();
       window.removeEventListener('keydown', this.keydown);
       window.removeEventListener('keyup', this.keyup);
       window.removeEventListener('blur', this.blur);
@@ -458,6 +489,10 @@ export class TrainingScene extends Phaser.Scene {
             this.demoRequest === this.routeLoad)
         ) {
           this.wanted = undefined;
+          this.matchWait?.();
+          this.matchWait = undefined;
+          this.screenWait?.();
+          this.screenWait = undefined;
           this.demoRequest = undefined;
           this.loading = false;
           if (this.cheatedBeforeRoute !== undefined) {
@@ -615,6 +650,8 @@ export class TrainingScene extends Phaser.Scene {
     this.open(new Title());
   }
   private open(screen: NonNullable<TrainingScene['select']>, overlay = false) {
+    this.musicWait?.();
+    this.musicWait = undefined;
     if (!overlay && this.select instanceof ModeSelect) this.unloadSigns();
     screen.globals = this.globals;
     this.select = screen;
@@ -629,6 +666,10 @@ export class TrainingScene extends Phaser.Scene {
     // A match start still loading when the screen opens is obsolete, and a
     // demo load is too: its screen must not open over this one.
     this.wanted = undefined;
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     this.demoRequest = undefined;
     this.routeLoad = undefined;
     this.cheatedBeforeRoute = undefined;
@@ -736,18 +777,27 @@ export class TrainingScene extends Phaser.Scene {
     return MODE_SELECT_SIGN_KEYS.every((key) => this.textures.exists(key));
   }
   private openModeSelect(select: CharacterSelect) {
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.wanted = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     if (this.modeSelectLoaded()) return this.open(new ModeSelect(select), true);
     const request = (this.demoRequest = {});
     this.loading = true;
     this.load.addFile(
       new PackFile(this.load, 'mode-select', () => this.modeSelectLoaded()),
     );
-    this.afterFiles([{ type: 'pack', key: 'mode-select' }], () => {
-      if (this.demoRequest !== request) return;
-      this.loading = false;
-      if (this.error) return this.report();
-      this.open(new ModeSelect(select), true);
-    });
+    this.screenWait = this.afterFiles(
+      [{ type: 'pack', key: 'mode-select' }],
+      () => {
+        if (this.demoRequest !== request) return;
+        this.screenWait = undefined;
+        this.loading = false;
+        if (this.error) return this.report();
+        this.open(new ModeSelect(select), true);
+      },
+    );
     this.load.start();
   }
 
@@ -815,6 +865,11 @@ export class TrainingScene extends Phaser.Scene {
     index: number,
     make: (demo: StoryDemoData) => StoryDemo | Continue | CharacterSelect,
   ) {
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.wanted = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     // Authored: the request this load answers, superseded by any navigation
     // or a newer one — an Escape to the title while it runs can't be pulled
     // back into the screen the load would open. Checked after the module
@@ -848,12 +903,16 @@ export class TrainingScene extends Phaser.Scene {
       }
       const open = () => {
         if (this.demoRequest !== request) return;
+        this.screenWait = undefined;
         this.loading = false;
         if (this.error) return this.report();
         this.open(make(demo));
       };
       if (missing) {
-        this.afterFiles([{ type: 'pack', key: `demo-${index}` }], open);
+        this.screenWait = this.afterFiles(
+          [{ type: 'pack', key: `demo-${index}` }],
+          open,
+        );
         this.load.start();
       } else open();
     });
@@ -865,6 +924,10 @@ export class TrainingScene extends Phaser.Scene {
   // screens' images and sounds. All 45 players' images decode to about 6 GB.
   // Only the last match asked for starts.
   private whenReady(match: Match, then: () => void) {
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     this.wanted = match;
     // A match start likewise supersedes a demo load still in flight. The
     // screen stays until the match begins — dropping it early would leave
@@ -892,6 +955,7 @@ export class TrainingScene extends Phaser.Scene {
       for (const who of missing)
         if (this.residentPack(who)) this.players.add(who);
       if (this.wanted !== match) return;
+      this.matchWait = undefined;
       const lost = missing.find((who) => !this.players.has(who));
       if (lost || this.error) {
         this.loading = false;
@@ -911,7 +975,7 @@ export class TrainingScene extends Phaser.Scene {
     const stageMissing = !this.stageLoaded(stage);
     this.loadStage(stage);
     for (const who of missing) this.loadPlayer(who);
-    this.afterFiles(
+    this.matchWait = this.afterFiles(
       [
         ...(stageMissing ? [{ type: 'pack', key: `stage-${stage}` }] : []),
         ...missing.map((who) => ({ type: 'pack', key: `fighter-${who}` })),
@@ -927,11 +991,20 @@ export class TrainingScene extends Phaser.Scene {
   // unrelated background loads too. The fallback handles rejected duplicates.
   private afterFiles(files: { type: string; key: string }[], done: () => void) {
     const pending = new Set(files.map(({ type, key }) => `${type}:${key}`));
-    if (!pending.size) return done();
-    const finish = () => {
+    if (!pending.size) {
+      done();
+      return () => {};
+    }
+    let active = true;
+    const cancel = () => {
+      active = false;
       this.load.off(Phaser.Loader.Events.FILE_COMPLETE, completed);
       this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
       this.load.off(Phaser.Loader.Events.COMPLETE, finish);
+    };
+    const finish = () => {
+      if (!active) return;
+      cancel();
       done();
     };
     const completed = (key: string, type: string) => {
@@ -945,6 +1018,7 @@ export class TrainingScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, completed);
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
     this.load.once(Phaser.Loader.Events.COMPLETE, finish);
+    return cancel;
   }
   // A player's images and sounds its select screens don't show, as one pack;
   // the select screens' own are in the boot pack, which preload loads, and
@@ -989,14 +1063,20 @@ export class TrainingScene extends Phaser.Scene {
   private unloadPlayers(keep: Set<Who>) {
     const textures = new Set<string>();
     const sounds = new Set<string>();
+    const signs = new Set(MODE_SELECT_SIGN_KEYS);
     for (const who of this.players) {
       if (keep.has(who)) continue;
       this.players.delete(who);
       const select = selectAssets[who];
       // Its recoloured and tinted copies too (`${key}@palette`, `${key}:rgb`).
       for (const key of this.textures.getTextureKeys()) {
-        const [, owner, image] = /^([a-z]+)-(\d+)/.exec(key) ?? [];
-        if (owner === who && !select.images.has(Number(image)))
+        const [base, owner, image] = /^([a-z]+)-(\d+)/.exec(key) ?? [];
+        if (
+          base &&
+          owner === who &&
+          !select.images.has(Number(image)) &&
+          !signs.has(base)
+        )
           textures.add(key);
       }
       for (const { index } of CHARACTERS[who].sounds)
@@ -1206,6 +1286,8 @@ export class TrainingScene extends Phaser.Scene {
     this.runCheated ||= this.match.cheats.enabled;
     // A match starting clears every sound the screen or the old match left.
     this.sound.stopAll();
+    this.musicWait?.();
+    this.musicWait = undefined;
     this.cue = undefined;
     this.shake = { x: still(), y: still() };
     this.quake = this.match.quake;
@@ -1352,6 +1434,8 @@ export class TrainingScene extends Phaser.Scene {
       resolve,
       reject,
       shutdown: () => {
+        request.cancelWait?.();
+        if (this.summonLoads.get(who) === request) this.summonLoads.delete(who);
         this.settleSummon(request);
         request.reject(new Error('The scene shut down.'));
       },
@@ -1371,15 +1455,21 @@ export class TrainingScene extends Phaser.Scene {
     // so a cancel followed by its failure still fails the summon alone.
     // A second summon of the same fighter supersedes a stale entry — its
     // own load dedupes against the in-flight pack or the adopted art.
-    this.summonLoads
-      .get(who)
-      ?.reject(new Error('Another summon took over the load.'));
+    const previous = this.summonLoads.get(who);
+    if (previous) {
+      previous.cancelWait?.();
+      previous.reject(new Error('Another summon took over the load.'));
+    }
     this.summonLoads.set(who, request);
     this.loadPlayer(who);
-    this.afterFiles([{ type: 'pack', key: `fighter-${who}` }], () => {
-      if (this.summonLoads.get(who) === request) this.summonLoads.delete(who);
-      this.spawnSummon(request);
-    });
+    request.cancelWait = this.afterFiles(
+      [{ type: 'pack', key: `fighter-${who}` }],
+      () => {
+        request.cancelWait = undefined;
+        if (this.summonLoads.get(who) === request) this.summonLoads.delete(who);
+        this.spawnSummon(request);
+      },
+    );
     this.load.start();
     return promise;
   }
@@ -1486,6 +1576,7 @@ export class TrainingScene extends Phaser.Scene {
   // would wait on it forever, `summoning` stuck for its mounted life.
   private settleSummonLoads() {
     for (const request of this.summonLoads.values()) {
+      request.cancelWait?.();
       this.settleSummon(request);
       request.reject(new Error('The scene shut down.'));
     }
@@ -1497,16 +1588,23 @@ export class TrainingScene extends Phaser.Scene {
     const { stage } = this.match;
     this.cue = STAGES[stage].sounds.find((s) => s.index === index);
     if (this.cue) this.playMusic();
-    else this.sound.stopAll();
+    else {
+      this.musicWait?.();
+      this.musicWait = undefined;
+      this.sound.stopAll();
+    }
   }
   private playMusic() {
+    this.musicWait?.();
+    this.musicWait = undefined;
     this.track?.stop();
     const cue = this.cue;
     if (!this.music || !cue) return;
     const key = `${this.match.stage}-sound-${cue.index}`;
     if (!this.cache.audio.exists(key)) {
       this.load.audio(key, BASE + cue.filename);
-      this.afterFiles([{ type: 'audio', key }], () => {
+      this.musicWait = this.afterFiles([{ type: 'audio', key }], () => {
+        this.musicWait = undefined;
         if (this.cue === cue && this.cache.audio.exists(key)) this.playMusic();
       });
       this.load.start();

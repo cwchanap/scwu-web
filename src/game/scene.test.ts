@@ -3656,6 +3656,103 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(b.mine.has(b.keyOf(old.lookahead[0]!))).toBe(false);
   });
 
+  it('evicts a partially landed superseded pack while keeping the shared pack', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const first = unrelated(old);
+    const shared = ROSTER.find(
+      (who) =>
+        who &&
+        who !== first &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!shared) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs([first, shared]);
+    b.land(first);
+    b.finishFile(`fighter-${first}`);
+    const next = b.startVs(['ryuko', shared]);
+    expect(b.completes).toHaveLength(2);
+    b.land(shared);
+    b.finishFile(`fighter-${shared}`);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(first))).toBe(false);
+    expect(b.mine.has(b.keyOf(shared))).toBe(true);
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('evicts a late superseded pack without evicting its shared successor', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const shared = unrelated(old);
+    const held = ROSTER.find(
+      (who) =>
+        who &&
+        who !== shared &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!held) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs([shared, held]);
+    b.land(shared);
+    b.finishFile(`fighter-${shared}`);
+    const next = b.startVs(['ryuko', shared]);
+    expect(b.scene.match).toBe(next);
+    expect(b.completes).toHaveLength(1);
+    expect(b.mine.has(b.keyOf(shared))).toBe(true);
+    b.land(held);
+    b.finishFile(`fighter-${held}`);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(held))).toBe(false);
+    expect(b.mine.has(b.keyOf(shared))).toBe(true);
+    expect(b.view.error).toBeFalsy();
+  });
+
+  it('adopts a landed lookahead before another held head and sweeps it on a new match', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const [landed, held] = old.lookahead;
+    expect(landed).toBeDefined();
+    expect(held).toBeDefined();
+    b.land(landed!);
+    b.finishFile(`fighter-${landed}`);
+    expect((b.view.players as Set<Who>).has(landed!)).toBe(true);
+    expect(b.mine.has(b.keyOf(held!))).toBe(false);
+    const nextWho = unrelated(old);
+    b.admit(nextWho);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', nextWho]);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(landed!))).toBe(false);
+    b.land(held!);
+    b.finishFile(`fighter-${held}`);
+    expect(b.mine.has(b.keyOf(held!))).toBe(false);
+    expect(b.scene.match).toBe(next);
+  });
+
+  it('keeps mode-select signs when a superseded fighter pack lands', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const who = (['zaku', 'pachelo'] as const).find(
+      (candidate) =>
+        !old.lookahead.includes(candidate) &&
+        !old.fighters.some((f) => f.who === candidate),
+    );
+    if (!who) throw new Error('expected an unrelated sign owner');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs(['ryuko', who]);
+    const next = b.startVs(['ryuko', old.fighters[1]!.who]);
+    const sign = `${who}-8005`;
+    b.mine.add(sign);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(who))).toBe(false);
+    expect(b.mine.has(sign)).toBe(true);
+  });
+
   it('waits for every required pack, not just the first foreground file', () => {
     const b = chaosBoot();
     const old = b.begin();
@@ -3700,11 +3797,45 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.scene.setModal(false);
     const second = b.scene.summon(who, -1);
     await expect(first).rejects.toThrow('took over');
+    expect(b.completes).toHaveLength(2);
     b.land(who);
     b.finishFile(`fighter-${who}`);
     await expect(second).resolves.toBeUndefined();
     expect(match.fighters.filter((f) => f.who === who)).toHaveLength(1);
     expect(b.completes).toHaveLength(1);
+  });
+
+  it('adopts a cancelled summon landing for reuse after its dialog closed', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const pending = b.scene.summon(who, 1);
+    b.scene.setModal(false);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(pending).rejects.toThrow('moved on');
+    expect(b.mine.has(b.keyOf(who))).toBe(true);
+    expect(match.fighters.some((f) => f.who === who)).toBe(false);
+    const queued = b.files.length;
+    await expect(b.scene.summon(who, 1)).resolves.toBeUndefined();
+    expect(b.files).toHaveLength(queued);
+    expect(match.fighters.some((f) => f.who === who)).toBe(true);
+  });
+
+  it('keeps a cancelled summon pack shared with an incoming match', async () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const who = unrelated(old);
+    const pending = b.scene.summon(who, 1);
+    b.scene.setModal(false);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', who]);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(pending).rejects.toThrow('moved on');
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(who))).toBe(true);
+    expect(b.view.error).toBeFalsy();
   });
 
   it('starts stage music as soon as its audio finishes, ahead of the head', () => {
@@ -3726,6 +3857,33 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(played).toBe(0);
     resident = true;
     b.finishFile(key, 'audio');
+    expect(played).toBe(1);
+    expect(b.mine.has(b.keyOf(match.lookahead[0]!))).toBe(false);
+  });
+
+  it('detaches a superseded music waiter without waiting for the head', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const cue = STAGES[match.stage].sounds[0];
+    expect(cue).toBeDefined();
+    const key = `${match.stage}-sound-${cue.index}`;
+    let resident = false;
+    let played = 0;
+    b.audio.exists = () => resident;
+    b.sound.get = () => ({
+      play: () => played++,
+      stop: () => {},
+      pause: () => {},
+    });
+    b.view.cue = cue;
+    b.scene.setMusic(true);
+    expect(b.completes).toHaveLength(2);
+    b.scene.setMusic(false);
+    expect(b.completes).toHaveLength(1);
+    resident = true;
+    b.finishFile(key, 'audio');
+    expect(played).toBe(0);
+    b.scene.setMusic(true);
     expect(played).toBe(1);
     expect(b.mine.has(b.keyOf(match.lookahead[0]!))).toBe(false);
   });

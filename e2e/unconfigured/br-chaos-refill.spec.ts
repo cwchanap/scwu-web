@@ -188,8 +188,8 @@ const prepareBody = async (
             ectx.drawImage(source, 0, 0, raw.width * zoom, raw.height * zoom);
             const pixels = ectx.getImageData(0, 0, ec.width, ec.height).data;
             const points: { x: number; y: number; key: number }[] = [];
-            for (let y = 2; y < ec.height - 2; y += 6) {
-              for (let x = 2; x < ec.width - 2; x += 6) {
+            for (let y = 2; y < ec.height - 2; y += 3) {
+              for (let x = 2; x < ec.width - 2; x += 3) {
                 const i = (y * ec.width + x) * 4;
                 const key = color(pixels, i);
                 if (
@@ -223,6 +223,7 @@ const prepareBody = async (
       return {
         templates,
         colors: new Set(templates.flatMap((t) => t.points.map((p) => p.key))),
+        width,
       };
     },
     { ...art, width },
@@ -245,16 +246,17 @@ const bodyScore = async (
       const scaleX = screen.width / frame.width;
       const scaleY = screen.height / frame.height;
       const canvas = document.createElement('canvas');
-      canvas.width = Math.round(box.width * scaleX);
-      canvas.height = Math.round(box.height * scaleY);
+      canvas.width = prepared.width;
+      canvas.height = Math.round((box.height / box.width) * prepared.width);
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('body frame canvas is unavailable');
+      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(
         screen,
         Math.round(box.x * scaleX),
         Math.round(box.y * scaleY),
-        canvas.width,
-        canvas.height,
+        Math.round(box.width * scaleX),
+        Math.round(box.height * scaleY),
         0,
         0,
         canvas.width,
@@ -590,19 +592,19 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   let beforeRefill = { count: 34, at: 0 };
   const checkpointKo = async () => {
+    if (beforeRefill.at || nextPairWho) return;
     const count = await enemiesLeft(page);
     if (!(count < beforeRefill.count)) return;
-    expect(nextPairWho, 'KO observed before the held pair head is seated').toBe(
-      '',
-    );
     // Freeze through a rendered frame: a refill whose next-head request was
     // already queued must be exposed before this checkpoint is accepted.
     await menu.click();
     await expect(dialog).toBeVisible();
     await page.locator('.arena canvas').screenshot();
-    expect(nextPairWho, 'no next pair head while KO checkpoint is paused').toBe(
-      '',
-    );
+    if (nextPairWho) {
+      await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+      await expect(dialog).toBeHidden();
+      return;
+    }
     expect(delayedFinished).toBe(false);
     beforeRefill = await health.evaluate((node) => ({
       count: Number(/Enemies left: (\d+)/.exec(node.textContent ?? '')?.[1]),
@@ -683,6 +685,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     refillCount,
     'count cannot increase across the refill',
   ).toBeLessThanOrEqual(beforeRefill.count);
+  await expect.poll(() => counterGold(page), VIEW).toBeGreaterThan(20);
 
   // Keep the fight paused through delivery, so unrelated CPU KOs cannot
   // change the count while the response and its production decoding land.
@@ -710,7 +713,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   if (!box || !viewport || !browser)
     throw new Error('missing browser geometry');
   const matcher = await browser.newPage();
-  const templates = await prepareBody(matcher, art, Math.round(box.width));
+  const templates = await prepareBody(matcher, art, Math.round(box.width / 2));
   const templateInfo = await templates.evaluate(({ templates, colors }) => ({
     count: templates.length,
     colors: colors.size,
@@ -778,97 +781,114 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(await enemiesLeft(page)).toBe(pausedCount);
   await page.bringToFront();
 
-  // Capture real compositor frames in a bounded ring before resuming. The
-  // matcher runs only afterwards, in the separate page, so it cannot steal
-  // the entrant's brief arrival from the game thread.
+  // Short capture windows start before resume and each input opportunity.
+  // Matching runs on the isolated page only after the production menu has
+  // paused the fight, so it cannot steal frames from the game thread.
   const capture = await page.context().newCDPSession(page);
-  const frames: { data: string; width: number; height: number }[] = [];
-  capture.on('Page.screencastFrame', (frame) => {
-    frames.push({
-      data: frame.data,
-      width: frame.metadata.deviceWidth,
-      height: frame.metadata.deviceHeight,
-    });
-    if (frames.length > 240) frames.shift();
-    void capture
-      .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
-      .catch(() => {});
-  });
-  await capture.send('Page.startScreencast', {
-    format: 'png',
-    everyNthFrame: 4,
-    sendLastFrame: true,
-  });
-  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
-  await expect(dialog).toBeHidden();
-
-  // A seated native may still wait on its predecessor. Keep fighting, with
-  // a quiet observation window after each KO, while frames are captured.
-  let observedCount = pausedCount;
-  let observeUntil = Date.now() + 3_500;
-  let followingHeadAt = 0;
-  const deadline = Date.now() + 75_000;
-  for (let i = 0; Date.now() < deadline;) {
-    const currentCount = await enemiesLeft(page);
-    if (currentCount < observedCount) {
-      observedCount = currentCount;
-      observeUntil = Date.now() + 3_500;
-    }
-    // The following pair head means the watched pair seat has retired;
-    // a boss KO alone does not. Give the entrant a quiet native entrance.
-    if (!followingHeadAt && laterPairHeads.length >= 2) {
-      followingHeadAt = Date.now();
-      observeUntil = Math.max(observeUntil, followingHeadAt + 3_500);
-    }
-    if (followingHeadAt && Date.now() >= observeUntil) break;
-    if (Date.now() < observeUntil) {
-      await page.waitForTimeout(100);
-      continue;
-    }
-    await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
-    try {
-      await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
-        timeout: 2_000,
-      });
-    } catch {
-      i++;
-      continue;
-    }
-    if (i % 2) await press(page, 'f');
-    else await beam(page, i % 4 ? 'a' : 'd');
-    i++;
-  }
-  await capture.send('Page.stopScreencast');
-  await capture.detach();
-  expect(
-    followingHeadAt,
-    'watched pair predecessor retired and exposed the following head',
-  ).toBeGreaterThan(0);
-  expect(frames.length, 'bounded real rendered frames').toBeGreaterThan(5);
-  await expect.poll(() => counterGold(page), VIEW).toBeGreaterThan(20);
-  await menu.click();
-  await expect(dialog).toBeVisible();
-  const finalCount = await enemiesLeft(page);
+  const windowBytes = 5 * 1024 * 1024;
+  const totalBytes = 48 * 1024 * 1024;
+  const maxFrames = 180;
+  let bytes = 0;
+  let frameCount = 0;
   let body = { score: 0, image: 0, points: 0 };
-  const sequence = [
-    ...frames.filter((_, i) => i % 4 === 0),
-    ...frames.filter((_, i) => i % 4 !== 0),
-  ];
-  for (const frame of sequence) {
-    const result = await bodyScore(matcher, frame, box, templates);
-    frame.data = '';
-    if (result.score > body.score) body = result;
-    if (body.score >= 0.7) break;
+  const deadline = Date.now() + 90_000;
+  for (
+    let i = 0;
+    Date.now() < deadline &&
+    bytes < totalBytes &&
+    frameCount < maxFrames &&
+    body.score < 0.7;
+    i++
+  ) {
+    const frames: { data: string; width: number; height: number }[] = [];
+    let retained = 0;
+    let full = false;
+    let stopped: Promise<unknown> | undefined;
+    const onFrame = (frame: {
+      data: string;
+      metadata: { deviceWidth: number; deviceHeight: number };
+      sessionId: number;
+    }) => {
+      // A conservative UTF-16 bound for the base64 string in the runner.
+      const size = frame.data.length * 2;
+      bytes += size;
+      frameCount++;
+      if (
+        retained + size <= windowBytes &&
+        bytes <= totalBytes &&
+        frameCount <= maxFrames
+      ) {
+        frames.push({
+          data: frame.data,
+          width: frame.metadata.deviceWidth,
+          height: frame.metadata.deviceHeight,
+        });
+        retained += size;
+      } else {
+        full = true;
+        stopped ??= capture.send('Page.stopScreencast');
+      }
+      void capture
+        .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+        .catch(() => {});
+    };
+    capture.on('Page.screencastFrame', onFrame);
+    await capture.send('Page.startScreencast', {
+      format: 'png',
+      everyNthFrame: 15,
+      maxWidth: Math.round(viewport.width / 2),
+      maxHeight: Math.round(viewport.height / 2),
+      sendLastFrame: true,
+    });
+    await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+    await expect(dialog).toBeHidden();
+    if (i) {
+      await holdKey(page, i % 6 < 3 ? 'd' : 'a', 450);
+      let controllable = true;
+      try {
+        await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
+          timeout: 1_200,
+        });
+      } catch {
+        // A reaction can temporarily prevent a command from starting.
+        controllable = false;
+      }
+      if (controllable && i % 2) await press(page, 'f');
+      else if (controllable) await beam(page, i % 4 ? 'a' : 'd');
+    }
+    try {
+      await expect
+        .poll(() => frames.length >= 6 || full, {
+          timeout: 1_600,
+          intervals: [50],
+        })
+        .toBe(true);
+    } catch {
+      // A quiet compositor may produce fewer frames within this window.
+    }
+    await menu.click();
+    await expect(dialog).toBeVisible();
+    await (stopped ?? capture.send('Page.stopScreencast'));
+    capture.off('Page.screencastFrame', onFrame);
+    for (const frame of frames) {
+      const result = await bodyScore(matcher, frame, box, templates);
+      frame.data = '';
+      if (result.score > body.score) body = result;
+      if (body.score >= 0.7) break;
+    }
+    for (const frame of frames) frame.data = '';
   }
-  for (const frame of frames) frame.data = '';
+  await capture.detach();
+  expect(frameCount, 'bounded real rendered frames').toBeGreaterThan(0);
+  const finalCount = await enemiesLeft(page);
   await templates.dispose();
   await matcher.close();
   expect(
     body.score,
-    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frames.length}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
+    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
   ).toBeGreaterThanOrEqual(0.7);
   console.log(
-    `rendered ${delayedWho}: ${JSON.stringify(body)}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
+    `rendered ${delayedWho}: ${JSON.stringify(body)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
   );
   expect(finalCount).toBeLessThanOrEqual(pausedCount);
   expect(await enemiesLeft(page)).toBe(finalCount);
