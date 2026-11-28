@@ -24,6 +24,7 @@ import {
 import { Match } from './match';
 import { scenarioOf } from './story';
 import type { Battle } from './story';
+import { brChaosBattle } from './br-chaos';
 
 // A stand-in Phaser scene for createHud: every image, rectangle and text
 // records the texture, text, position, crop and visibility the HUD sets on
@@ -107,12 +108,14 @@ const hudScene = () => {
     lifeBars: () => [images[5], images[6]],
     stocks: () => [images[22], images[23]],
     // The UNDER PW glow (2nd/3rd image), the cheat line's markers and
-    // highlights, and the CHEAT tag plus the two Damage cut texts.
+    // highlights, and the CHEAT tag plus the two Damage cut texts. The
+    // CHAOS enemies-left counter is the fourth text.
     underPower: () => [images[1], images[2]],
     marks: () => [rects[0], rects[1]],
     glows: () => [rects[2], rects[3]],
     tag: () => texts[0],
     cuts: () => [texts[1], texts[2]],
+    counter: () => texts[3],
   };
 };
 
@@ -155,6 +158,52 @@ it('shows the CHEAT tag from a mid-match summon alone (HPA-972)', () => {
   // The next battle's native match clears it again.
   update(new Match('cpu', true));
   expect(hud.tag().visible).toBe(false);
+});
+
+// Authored (HPA-770): the canvas ENEMIES LEFT counter rides the CHAOS
+// route's derived count alone — hidden off the route, counting the KOs
+// as they fall, zero still shown.
+it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const native = new Match('cpu', true);
+  update(native);
+  expect(hud.counter().visible).toBe(false);
+  const chaos = Match.story(
+    'ryuko',
+    brChaosBattle('ryuko', 7),
+    0,
+    undefined,
+    undefined,
+    true,
+  );
+  update(chaos);
+  expect(hud.counter().visible).toBe(true);
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 34');
+  expect(hud.counter().depth).toBe(screenDepth(0x19));
+  // An actual KO drops the count; the queued enemies still to come
+  // keep it nonzero while all their seated fellows stand or lie.
+  const one = chaos.fighters[0]!;
+  const first = chaos.fighters[1]!;
+  first.hp = 0;
+  first.caught = one;
+  (
+    chaos as unknown as { knockOut(f: unknown, wasOut: boolean): void }
+  ).knockOut(first, false);
+  chaos.step();
+  update(chaos);
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 33');
+  // Every queue spent and every seated hostile down: zero shows.
+  for (const lane of (chaos as unknown as { lanes: { queue: unknown[] }[] })
+    .lanes)
+    lane.queue.length = 0;
+  for (const f of chaos.fighters.slice(1)) f.downed = true;
+  update(chaos);
+  expect(hud.counter().visible).toBe(true);
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 0');
+  // Off the route it goes away again.
+  update(native);
+  expect(hud.counter().visible).toBe(false);
 });
 
 it('crops the HUD life bar by the battle’s effective maximum', () => {

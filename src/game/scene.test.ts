@@ -2734,7 +2734,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
   });
 
   it('a lost CHAOS battle runs Continue into the identical immutable lineup', async () => {
-    const { scene, view, artIn, completes, finishLoad } = boot();
+    const { scene, view, artIn, completes, finishLoad, statuses } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = () => true;
@@ -2745,6 +2745,8 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(story.route).toBe('br-chaos');
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
+    // The live battle announces its full derived count.
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
     // The 1P falls: the battle's Continue flag (bit 0) opens the screen.
     first.fighters[0]!.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
@@ -2752,6 +2754,8 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     await vi.waitFor(() => expect(completes).toHaveLength(1));
     finishLoad();
     expect(view.select).toBeInstanceOf(Continue);
+    // The finished battle kept behind the screen announces nothing.
+    expect(statuses.at(-1)?.enemiesRemaining).toBeUndefined();
     // YES replays the same immutable lineup — the very battle object the
     // Story built once — still on the route, not its loading screen.
     stepSelect(view); // the arm tick
@@ -2762,6 +2766,9 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second.battle).toBe(first.battle);
     expect(second.fighters).toHaveLength(6);
     expect(story.route).toBe('br-chaos');
+    // The retry's queues and count are full again on the same lineup.
+    expect(second.enemiesRemaining).toBe(34);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
   });
 
   it('a fresh CHAOS selection builds a new Story with the route’s own seed', async () => {
@@ -3779,5 +3786,58 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.finishLoad();
     expect((b.view.players as Set<Who>).has(heads[0]!)).toBe(false);
     expect((b.view as unknown as { error: string }).error).toBeFalsy();
+  });
+
+  // HPA-770 task 3: GameStatus.enemiesRemaining announces the same
+  // derived count the canvas counter shows — only while its CHAOS battle
+  // is the live one.
+  it('reports enemiesRemaining while its CHAOS battle is live, falling on each KO', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(34);
+    // A real KO drops the announced count.
+    const one = match.fighters[0]!;
+    const first = match.fighters[1]!;
+    first.hp = 0;
+    first.caught = one;
+    (
+      match as unknown as { knockOut(f: unknown, wasOut: boolean): void }
+    ).knockOut(first, false);
+    match.step({});
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(33);
+  });
+
+  it('reports zero, then hides the count over a screen or a newer load', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    // Every lane spent and every seated hostile down: the count is 0,
+    // still defined, still announced.
+    for (const lane of (match as unknown as { lanes: { queue: unknown[] }[] })
+      .lanes)
+      lane.queue.length = 0;
+    for (const f of match.fighters.slice(1)) f.downed = true;
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(0);
+    // Any screen over the old match — title, select, demo or continue —
+    // hides the count with it.
+    b.view.select = new Title();
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Live again but a newer match loading: the old battle's count is
+    // not the requested one's to show.
+    b.view.select = null;
+    b.view.wanted = new Match('cpu', true);
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  it('reports no enemiesRemaining off the CHAOS route', () => {
+    const b = chaosBoot();
+    (b.view.begin as (m: Match, paused?: boolean) => void)(
+      new Match('cpu', true),
+      false,
+    );
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
   });
 });
