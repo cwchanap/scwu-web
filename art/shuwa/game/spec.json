@@ -262,7 +262,32 @@
     "hudFaceImages": [2000, 2001, 2002],
     "palettes": "ui/palettes.json"
   },
-  "sounds": {},
+  "sounds": {
+    "1": "voice-hit.wav",
+    "2": "voice-super.wav",
+    "6": "voice-medium.wav",
+    "7": "voice-super.wav",
+    "8": "voice-heavy.wav",
+    "9": "voice-super.wav",
+    "10": "voice-throw.wav",
+    "11": "voice-super.wav",
+    "12": "voice-light.wav",
+    "13": "three-minutes-beam.wav",
+    "14": "voice-hit.wav",
+    "15": "voice-knockdown.wav",
+    "16": "voice-ko.wav",
+    "22": "transform.wav",
+    "11008": "voice-shuwa.wav",
+    "11021": "shuwatch-takeoff.wav",
+    "12021": "voice-shuwa.wav",
+    "12038": "barrier-rise.wav",
+    "12041": "barrier-reflect.wav",
+    "13009": "recharge-hum.wav",
+    "14014": "voice-super.wav",
+    "14051": "giant-fall.wav",
+    "14056": "transform.wav",
+    "14062": "giant-stomp.wav"
+  },
   "levels": {
     "231": 31
   },
@@ -297,7 +322,8 @@
       "68c8f8": "f88088",
       "1870d8": "e82028",
       "102868": "a81018"
-    }
+    },
+    "beep": "lamp-beep.wav"
   },
   "grafts": [
     {
@@ -436,6 +462,71 @@
           }
         }
       ]
+    }
+  ],
+  "cues": [
+    {
+      "clip": "ring-spin.wav",
+      "at": {
+        "226": 16
+      },
+      "replace": 41
+    },
+    {
+      "clip": "voice-shuwa.wav",
+      "at": {
+        "226": 16,
+        "231": 18
+      }
+    },
+    {
+      "clip": "specium-shot.wav",
+      "at": {
+        "231": 18
+      },
+      "replace": 26
+    },
+    {
+      "clip": "specium-ray.wav",
+      "at": {
+        "263": 95,
+        "264": 95,
+        "278": 95,
+        "280": 95
+      },
+      "replace": 20
+    },
+    {
+      "clip": "specium-ray.wav",
+      "at": {
+        "265": 85,
+        "279": 85
+      },
+      "replace": 20
+    },
+    {
+      "clip": "chuck-whoosh.wav",
+      "at": {
+        "197": 5,
+        "198": 5
+      },
+      "replace": 37
+    },
+    {
+      "clip": "spin-whoosh.wav",
+      "at": {
+        "215": 5,
+        "222": 170,
+        "320": 5
+      },
+      "replace": 37
+    },
+    {
+      "clip": "voice-win.wav",
+      "at": {
+        "clip:win": 1
+      },
+      "replace": 39
     }
   ]
 }
