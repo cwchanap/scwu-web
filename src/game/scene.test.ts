@@ -6,7 +6,8 @@ import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
-import { ART_SCALE, Match } from './match';
+import { ART_SCALE } from './characters';
+import { Match } from './match';
 import type { Fighter } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
