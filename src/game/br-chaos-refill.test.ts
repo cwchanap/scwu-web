@@ -134,17 +134,44 @@ describe('CHAOS lane refill timing (HPA-770)', () => {
     expect(match.fighters[1]).not.toBe(first);
   });
 
-  it('never refills once the 1P is down, even with eligible seats', () => {
+  it('never refills when a native hit downs the 1P on a fully eligible tick', () => {
     const match = open();
     toFight(match);
     const [one, first] = match.fighters;
-    knockOut(match, first!, one!);
-    // Part-way to the boundary, drop the 1P too.
-    for (let t = 0; t < 60; t++) match.step();
-    knockOut(match, one!, match.fighters[3]!);
-    const seatOne = match.fighters[1];
+    // Down the first pair enemy at the fight's start, far off-stage so
+    // the melee can't juggle it, and pin its hit stop deeply negative:
+    // the scan reads hitStop !== 0 and defers however the fight's pauses
+    // accumulate. (Direct downing, not knockOut — the KO's global pauses
+    // would perturb the very cadence this relies on, and the scan reads
+    // only downed and hitStop of the seat.)
+    first!.hp = 0;
+    first!.downed = true;
+    first!.x = 30000;
+    // The seed's combat is deterministic with the victim inert: topped
+    // up, the 1P's hp drops land on fixed ticks (10, 257, 495). At 1 hp
+    // the second of them — long past the seat's 120-tick eligibility —
+    // kills through the native hit path: a lane hostile's strike in the
+    // melee. The pin lifts exactly for that step, so the scan ending it
+    // sees hitStop precisely zero (measured: no pause of the lethal hit
+    // reaches the far-off victim) with the window long behind — the seat
+    // is as eligible as it ever gets.
+    const HIT = 257;
+    for (let t = 1; t <= HIT; t++) {
+      first!.hitStop = t === HIT ? 0 : -1000000;
+      one!.hp = t === HIT ? 1 : one!.maxHp;
+      match.step();
+    }
+    // The round-over read runs before the tick's hit test, so at the
+    // scan ending the lethal tick the outcome is not yet being picked:
+    // only the 1P-life guard stands between this seat and its refill.
+    expect(one!.hp).toBe(0);
+    expect(match.winner).toBeNull();
+    expect((match as unknown as { picking: unknown }).picking).toBeNull();
+    expect(match.fighters[1]).toBe(first);
+    // Nor does the seat retire afterwards: the outcome resolves to the
+    // opponent with the victim still in place.
     for (let t = 0; t < 200; t++) match.step();
-    expect(match.fighters[1]).toBe(seatOne);
+    expect(match.fighters[1]).toBe(first);
     expect(match.winner).toBe('opponent');
   });
 });
@@ -365,6 +392,72 @@ describe('CHAOS refill installation (HPA-770)', () => {
     expect(match.enemy).not.toBe(1);
     expect(one!.caught).not.toBe(first);
     expect(match.fighters[3]!.target).not.toBe(first);
+  });
+
+  it('clears a contact reference to a projectile that expired before the refill', () => {
+    const match = open();
+    toFight(match);
+    const [one, first] = match.fighters;
+    const m = match as unknown as {
+      spawnObject(parent: Fighter, owner: number, event: object): void;
+      effects: Effect[];
+      freeing: Effect[];
+    };
+    const spawn = (parent: Fighter, owner: number, slot: number) => {
+      m.spawnObject(parent, owner, {
+        flags: 0x24,
+        action: CHARACTERS[parent.who].charge,
+        offset: 0,
+        x: 0,
+        y: 0,
+        slot,
+        z: 0,
+      });
+      return m.effects.find((e) => e.owner === owner)!;
+    };
+    // Seat 1's projectile meets a striker: the contact the meet records
+    // names the effect itself (match.ts meet — a fighter striking an
+    // enemy object keeps it as its caught). The victim is the waiting
+    // ally: never present, it neither strikes nor is struck, so the pin
+    // is exactly what a continuous contact reference would be.
+    const effect = spawn(first!, 1, 3);
+    const victim = match.fighters[5]!;
+    victim.caught = effect;
+    knockOut(match, first!, one!);
+    // The projectile runs out before the refill boundary: expiry is the
+    // object leaving both effect lists — pinned directly, since the
+    // release path under test reads only the seat that owned it, never
+    // how it ended.
+    m.effects = m.effects.filter((e) => e !== effect);
+    stepsToRefill(match, 1);
+    expect(m.effects).not.toContain(effect);
+    expect(m.freeing).not.toContain(effect);
+    // The stale reference goes with the retired seat: left in place it
+    // would resolve the expired projectile's owner index onto the
+    // replacement through met() and knockOut().
+    expect(victim.caught).toBeNull();
+
+    // The same pin into the untouched boss seat survives the refill.
+    const second = open();
+    toFight(second);
+    const m2 = second as unknown as {
+      spawnObject(parent: Fighter, owner: number, event: object): void;
+      effects: Effect[];
+    };
+    m2.spawnObject(second.fighters[3]!, 3, {
+      flags: 0x24,
+      action: CHARACTERS[second.fighters[3]!.who].charge,
+      offset: 0,
+      x: 0,
+      y: 0,
+      slot: 4,
+      z: 0,
+    });
+    const kept = m2.effects.find((e) => e.owner === 3)!;
+    second.fighters[5]!.caught = kept;
+    knockOut(second, second.fighters[1]!, second.fighters[0]!);
+    stepsToRefill(second, 1);
+    expect(second.fighters[5]!.caught).toBe(kept);
   });
 
   it('releases a living victim the retired holder held at hitStop −1', () => {
@@ -620,9 +713,13 @@ describe('full CHAOS gauntlet simulations (HPA-770)', () => {
   });
 
   it('wins Z-MEGA’s full 36-enemy battle', () => {
-    const { match, seated } = simulate('zmega', 3, 36);
+    const { match, steps, seated, enemyOnEnemy } = simulate('zmega', 3, 36);
     expect(match.winner).toBe('player');
     expect(match.enemiesRemaining).toBe(0);
     expect(seated.size).toBeGreaterThanOrEqual(36);
+    // The mutually hostile lanes KO'd each other without the drive's
+    // help here too — four of the thirty-six in this seed.
+    expect(enemyOnEnemy).toBeGreaterThanOrEqual(1);
+    expect(steps).toBeLessThan(40000);
   });
 });

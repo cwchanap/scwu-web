@@ -66,6 +66,8 @@ const boot = () => {
   const completes: (() => void)[] = [];
   const loadErrors: ((file: { key: string }) => void)[] = [];
   const shutdowns: (() => void)[] = [];
+  // Every sound instance the manager was asked to remove.
+  const removedSounds: unknown[] = [];
   // The packs the scene queued (boot, stage, fighter and demo), in order.
   const files: PackFile[] = [];
   let cached = false;
@@ -136,6 +138,7 @@ const boot = () => {
       resumeAll: () => {},
       stopAll: () => {},
       removeByKey: () => {},
+      remove: (voice: unknown) => removedSounds.push(voice),
       get: () => silent,
       add: () => silent,
     },
@@ -211,6 +214,7 @@ const boot = () => {
     completes,
     loadErrors,
     shutdowns,
+    removedSounds,
     files,
     // The real preload, against the stubs: registers the loaderror handler
     // the way a Phaser boot does and queues the boot and stage packs.
@@ -2879,6 +2883,18 @@ describe('scene summon (HPA-972)', () => {
     expect(view.modal).toBe(true);
   });
 
+  it('tracks the summon in the seated scan at install time', async () => {
+    const { scene, artIn } = boot();
+    artIn();
+    scene.setModal(true);
+    await scene.summon('golf', 1);
+    // The install itself writes the scan's tracking: no update has run,
+    // yet the seat is no longer the scan's to discover.
+    const seated = (scene as unknown as { seated: unknown[] }).seated;
+    expect(seated).toHaveLength(3);
+    expect(seated[2]).toBe(scene.match.fighters[2]);
+  });
+
   it('waits for the fighter pack, then registers the player and spawns', async () => {
     const { scene, view, files, finishLoad } = boot();
     const pending = scene.summon('golf', 1);
@@ -3233,9 +3249,9 @@ describe('scene summon (HPA-972)', () => {
     loadErrors[0]!({ key: 'golf-419' });
     await expect(pending).rejects.toThrow('Could not load golf');
     finishLoad();
-    expect((scene as unknown as { error: string }).error).toContain(
-      'fighter-golf',
-    );
+    // The scene fails at the error itself — the incoming match needs the
+    // pack — not only when the load completes without it.
+    expect((scene as unknown as { error: string }).error).toContain('golf-419');
     expect(scene.match.fighters.map((f) => f.who)).not.toContain('golf');
   });
 
@@ -3263,6 +3279,47 @@ describe('scene summon (HPA-972)', () => {
     await scene.summon('golf', 1);
     expect(view.palettes).toHaveLength(3);
     expect(view.palettes[2]).toBe(0);
+  });
+});
+
+// HPA-770 task 2: the loaderror ownership evaluation reads the incoming
+// match while one loads — a superseded load's late fate never poisons it.
+describe('superseded match loads (HPA-770)', () => {
+  it('swallows a late error for a pack only the superseded match needed', () => {
+    const { scene, view, loadErrors, preload } = boot();
+    preload();
+    // Golf's match load in flight when Zaku's supersedes it: the error the
+    // first load still sends reads the incoming match, which never seats
+    // golf.
+    scene.setOpponent('golf');
+    expect(view.loading).toBe(true);
+    scene.setOpponent('zaku');
+    loadErrors[0]!({ key: 'fighter-golf' });
+    expect((view as { error?: string }).error ?? '').toBe('');
+    // One the incoming match does seat still fails the scene at once.
+    loadErrors[0]!({ key: 'fighter-zaku' });
+    expect((scene as unknown as { error: string }).error).toContain(
+      'fighter-zaku',
+    );
+  });
+
+  it('a superseded load’s late completion neither begins nor blocks the incoming match', () => {
+    const { scene, view, files, completes, preload } = boot();
+    preload();
+    scene.setOpponent('golf');
+    const first = files.length;
+    scene.setOpponent('zaku');
+    // Both loads' completions fire in order — the stub wires no selective
+    // batch — the stale one returns on the wanted check, the live one
+    // begins the incoming match.
+    expect(files.length).toBeGreaterThan(first);
+    (view.players as Set<Who>).add('ryuko');
+    (view.players as Set<Who>).add('zaku');
+    for (const done of completes.splice(0)) done();
+    expect(scene.match.fighters.map((f) => f.who)).toContain('zaku');
+    expect(scene.match.fighters.map((f) => f.who)).not.toContain('golf');
+    expect((view as { error?: string }).error ?? '').toBe('');
+    expect(view.loading).toBe(false);
   });
 });
 
@@ -3310,6 +3367,9 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       mine.add(residentKeyOf(who));
       players.add(who);
     };
+    // The pack decoded into the caches without the players-set adoption —
+    // what the wire landing before the completion check runs leaves.
+    const land = (who: Who) => mine.add(residentKeyOf(who));
     const evict = (who: Who) => {
       mine.delete(residentKeyOf(who));
       players.delete(who);
@@ -3335,7 +3395,7 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       (b.view as unknown as { paused: boolean }).paused = false;
       b.scene.update(0, delta);
     };
-    return { ...b, mine, admit, evict, begin, upd, accessed };
+    return { ...b, mine, admit, land, evict, begin, upd, accessed };
   };
   const pairQueue = (match: Match) =>
     match.battle!.chaos!.pair.queue.map((entry) => ROSTER[entry.player]!);
@@ -3378,6 +3438,31 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.finishLoad();
     b.upd();
     expect(match.roundTicks).toBeGreaterThan(before);
+  });
+
+  it('shares one completion check when the seated gate joins the prefetch’s batch', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    // The begin's prefetch armed the batch's one listener.
+    expect(b.completes).toHaveLength(1);
+    // A seated pack goes missing mid-flight: the gate's packs join the
+    // same loader batch, and the one completion check adopts both the
+    // seated and the lookahead requests — no second listener.
+    const who = match.fighters[1]!.who;
+    b.evict(who);
+    b.upd();
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${who}`);
+    expect(b.completes).toHaveLength(1);
+    // …and the one check still adopts both sides: the lane heads and the
+    // seated pack land in the caches, and completion carries them into
+    // the players set without any further request.
+    expect((b.view.players as Set<Who>).has(who)).toBe(false);
+    b.land(who);
+    for (const head of match.lookahead) b.land(head);
+    b.finishLoad();
+    expect((b.view.players as Set<Who>).has(who)).toBe(true);
+    for (const head of match.lookahead)
+      expect((b.view.players as Set<Who>).has(head)).toBe(true);
   });
 
   it('gates the tick after a refill seats a fighter whose pack is missing, mid-frame included', () => {
@@ -3466,9 +3551,18 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const voices = b.view.voices as Map<string, { stop: () => void }>;
     let stopped = 0;
     const voice = () => ({ stop: () => stopped++ });
-    voices.set(`1:${retiredWho}-sound-3`, voice());
-    voices.set(`1:${retiredWho}-sound-4`, voice());
-    voices.set('3:shinz-sound-2', voice());
+    const seatOneA = voice();
+    const seatOneB = voice();
+    const shared = voice();
+    const seatTwoWho = match.fighters[2]!.who;
+    voices.set(`1:${retiredWho}-sound-4`, seatOneA);
+    voices.set(`1:${seatTwoWho}-sound-3`, seatOneB);
+    // Another seat's voice of the same audio key — an instance of its own
+    // the detach must never touch — plus an unrelated one. Seat 2 keeps
+    // its fighter, so the shared key's pack is never swept either.
+    voices.set(`2:${seatTwoWho}-sound-3`, shared);
+    const other = voice();
+    voices.set('3:shinz-sound-2', other);
     first.hp = 0;
     first.downed = true;
     // Drive the match to the refill; the scene's next fixed tick then scans
@@ -3481,10 +3575,18 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.upd();
     expect(match.roundTicks).toBeGreaterThan(before);
     expect((b.view as unknown as { error: string }).error).toBeFalsy();
-    expect(voices.has('1:' + retiredWho + '-sound-3')).toBe(false);
     expect(voices.has('1:' + retiredWho + '-sound-4')).toBe(false);
+    expect(voices.has(`1:${seatTwoWho}-sound-3`)).toBe(false);
+    expect(voices.has(`2:${seatTwoWho}-sound-3`)).toBe(true);
     expect(voices.has('3:shinz-sound-2')).toBe(true);
     expect(stopped).toBe(2);
+    // The retired seat's instances leave the sound manager itself — not
+    // just the map — while the shared key's other instance never does.
+    expect(b.removedSounds).toContain(seatOneA);
+    expect(b.removedSounds).toContain(seatOneB);
+    expect(b.removedSounds).not.toContain(shared);
+    expect(b.removedSounds).not.toContain(other);
+    expect(b.removedSounds).toHaveLength(2);
     // The retired-only pack is swept once references are detached; the
     // resident texture key is gone and the fighter leaves the players set.
     expect(
@@ -3500,14 +3602,72 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const match = b.begin();
     const seated = match.fighters[1]!.who;
     const error = b.loadErrors[0]!;
-    // A fighter no seat nor incoming match uses: swallowed.
-    error({ key: 'fighter-golf' });
+    // The opening lookahead head really is in flight — the begin's
+    // prefetch queued it — and seats nowhere: its failure is a mere
+    // prefetch's, swallowed.
+    const [head] = match.lookahead;
+    expect(head).toBeDefined();
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${head}`);
+    expect(match.fighters.some((f) => f.who === head)).toBe(false);
+    error({ key: `fighter-${head}` });
     expect(b.view.error).toBeFalsy();
-    // An unseated lane head — a mere prefetch — is not required either.
-    error({ key: `fighter-${pairQueue(match)[1]}` });
+    // A fighter no seat nor incoming match uses: swallowed too.
+    error({ key: 'fighter-golf' });
     expect(b.view.error).toBeFalsy();
     // A seated fighter's own pack failing takes the existing error path.
     error({ key: `fighter-${seated}` });
     expect(b.view.error).toBeTruthy();
+  });
+
+  it('fails the scene when a summon-owned pack the seated match needs fails', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = match.fighters[1]!.who;
+    // The seat's pack goes missing and the same fighter is summoned: the
+    // one pack in flight is the summon's own AND the seated match's.
+    b.evict(who);
+    const pending = b.scene.summon(who, 1);
+    let failed: unknown = null;
+    void pending.catch((error: unknown) => {
+      failed = error;
+    });
+    b.loadErrors[0]!({ key: `fighter-${who}` });
+    await Promise.resolve();
+    // Both fates land: the summon alone rejects, and the scene fails for
+    // the pack its seated fighter still needs — the one emission a
+    // pack's failure ever sends.
+    expect(failed).toBeTruthy();
+    expect((b.view as unknown as { error: string }).error).toContain(
+      'Run bun run assets',
+    );
+  });
+
+  it('a VS multi round change is not a refill: the reserve members’ packs stay resident', () => {
+    const b = chaosBoot();
+    // Player team ryuko/zoma, opponent zaku/golf — every member's pack
+    // resident, as whenReady seats them. Round 1 opens ryuko against zaku.
+    for (const who of ['ryuko', 'zoma', 'zaku', 'golf'] as Who[]) b.admit(who);
+    const match = Match.team(
+      [
+        ['ryuko', 'zoma'],
+        ['zaku', 'golf'],
+      ],
+      'court',
+    );
+    (b.view.begin as (m: Match, paused?: boolean) => void)(match, false);
+    const players = b.view.players as Set<Who>;
+    expect(players.has('zoma')).toBe(true);
+    // The 1P takes round 1: round 2 seats ryuko against golf, zoma still
+    // waiting in the reserve.
+    match.fighters[1]!.hp = 0;
+    const { round } = match;
+    for (let n = 0; n < 2000 && match.round === round; n++) b.upd(50);
+    expect(match.round).toBe(round + 1);
+    expect(match.fighters[1]!.who).toBe('golf');
+    // The reseat is the round's own — resetIdle's — never a refill sweep:
+    // the reserve member whenReady preloaded keeps its pack.
+    expect(players.has('zoma')).toBe(true);
+    expect(players.has('ryuko')).toBe(true);
+    expect(players.has('golf')).toBe(true);
   });
 });

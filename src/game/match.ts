@@ -2370,7 +2370,7 @@ export class Match {
       const caught = f.caught;
       if (
         caught !== old &&
-        !(caught && 'clip' in caught && removed.has(caught))
+        !(caught && 'clip' in caught && caught.owner === index)
       )
         continue;
       f.caught = null;
