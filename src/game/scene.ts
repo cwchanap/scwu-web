@@ -965,7 +965,7 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       this.loading = false;
-      this.unloadPlayers(players);
+      this.unloadPlayers(new Set([...players, ...match.lookahead]));
       this.leaveScreen();
       then();
     };

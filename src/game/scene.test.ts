@@ -3612,6 +3612,77 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(b.mine.has(b.keyOf(head))).toBe(false);
   });
 
+  it('keeps a shared landed head on Continue retry without waiting for lookahead', async () => {
+    const retry = async () => {
+      const b = chaosBoot();
+      const story = new Story('ryuko', 'br-chaos', 7);
+      expect(story.next().kind).toBe('demo');
+      expect(story.next().kind).toBe('battle');
+      b.view.story = story;
+      const first = b.begin();
+      const [pairHead, bossHead] = first.lookahead;
+      if (!pairHead || !bossHead) throw new Error('expected two lane heads');
+      const boss = first.fighters[3]!;
+      const one = first.fighters[0]!;
+      b.land(bossHead);
+      b.finishFile(`fighter-${bossHead}`);
+      boss.hp = 0;
+      boss.caught = one;
+      (
+        first as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
+      ).knockOut(boss, false);
+      for (let i = 0; i < 800 && first.fighters[3] === boss; i++) {
+        one.hp = one.maxHp;
+        first.step();
+      }
+      expect(first.fighters[3]?.who).toBe(bossHead);
+      b.upd();
+      expect(b.mine.has(b.keyOf(boss.who))).toBe(false);
+      expect(first.lookahead[0]).toBe(pairHead);
+      b.mine.add(`brboss-${STAGES.brboss.images[0]!.index}`);
+      one.hp = 0;
+      for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+      expect(first.resultReady).toBe(true);
+      b.view.matchOver();
+      await vi.waitFor(() =>
+        expect(b.files.map((file) => file.key)).toContain('demo-9'),
+      );
+      b.finishFile('demo-9');
+      expect(b.view.select).toBeInstanceOf(Continue);
+      stepSelect(b.view);
+      (b.view.stepSelect as (input: object) => void)({ kick: true });
+      expect(b.view.loading).toBe(true);
+      expect(b.scene.match).toBe(first);
+      return { b, first, pairHead, boss: boss.who };
+    };
+
+    const landed = await retry();
+    const headFile = `fighter-${landed.pairHead}`;
+    const requests = landed.b.files.filter(
+      (file) => file.key === headFile,
+    ).length;
+    expect(requests).toBeGreaterThan(0);
+    landed.b.land(landed.pairHead);
+    landed.b.finishFile(headFile);
+    expect(landed.b.view.loading).toBe(true);
+    expect(landed.b.scene.match).toBe(landed.first);
+    landed.b.land(landed.boss);
+    landed.b.finishFile(`fighter-${landed.boss}`);
+    expect(landed.b.scene.match).not.toBe(landed.first);
+    expect(landed.b.view.loading).toBe(false);
+    expect(landed.b.mine.has(landed.b.keyOf(landed.pairHead))).toBe(true);
+    expect(landed.b.files.filter((file) => file.key === headFile)).toHaveLength(
+      requests,
+    );
+
+    const held = await retry();
+    held.b.land(held.boss);
+    held.b.finishFile(`fighter-${held.boss}`);
+    expect(held.b.scene.match).not.toBe(held.first);
+    expect(held.b.view.loading).toBe(false);
+    expect(held.b.mine.has(held.b.keyOf(held.pairHead))).toBe(false);
+  });
+
   it('starts a different uncached match before an unrelated head finishes', () => {
     const b = chaosBoot();
     const old = b.begin();
