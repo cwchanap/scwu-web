@@ -474,11 +474,13 @@ export function createHud(
       .setVisible(false),
   );
   // Authored (HPA-770): the CHAOS route's enemies-left counter, centred
-  // under the timer below the CHEAT tag's line. It rides the same derived
-  // count GameStatus.enemiesRemaining announces — hidden off the route,
+  // under the timer where the ticket's in-match mockup puts it — its
+  // centre near (480, 108) on the 960×720 canvas, clear of the CHEAT
+  // tag's line above. It rides the same derived count
+  // GameStatus.enemiesRemaining announces — hidden off the route,
   // where the count is undefined, and counting down to a still-shown zero.
   const enemiesTag = scene.add
-    .text(320 * scale, 60 * scale, '', {
+    .text(320 * scale, 72 * scale, '', {
       fontFamily: 'monospace',
       fontSize: '15px',
       fontStyle: 'italic bold',
