@@ -32,7 +32,7 @@ It needs `OPENAI_API_KEY` in the environment and never prints it. The model is `
 model_reasoning_effort=xhigh`, no API key; three at once): it gets the same prompt, key drawing and guide, makes the image with
 its own image tool and saves it as `out/raw/<pose>.png`, with its log beside it as `<pose>.codex.log`. It needs Pillow (checked
 first). A new drawing replaces the accepted one only if it is a valid image of the size `poses.txt` names; otherwise it prints
-`FAILED` and the accepted drawing stays (a wrong-size one is left as `<pose>.new.png` to look at).
+`FAILED` and the accepted drawing stays (a wrong-size one is left as `new/<pose>.png` in that folder to look at).
 
 ## Build the sprites and the page
 
