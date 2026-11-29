@@ -457,6 +457,7 @@ describe('ZIRO (28 ZIRO.PLAYER)', () => {
       }
       return { ziro, cued, stood, rngSeed: m.cpu.seed };
     };
+    // LONG's companion shifts the RNG stream; these seeds still cover cues 12 and 29.
     const pairs = [0, 8, 200].map((seed) => ({
       br: run(seed, true),
       native: run(seed, false),
