@@ -62,7 +62,7 @@ AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPO
 
 Old bundles (`bundles/<fingerprint>/`), the root-level `generated.tar.gz` and `fixtures.tar.gz` from before bundles, and legacy root-level art from before packs (`ryuko/`, `text.png`, …) go the same way. Never run `--recursive` on the bucket root, which holds every version and bundle.
 
-Builds of other branches (Worker Previews) do not inherit production settings: in the Worker's **Settings** → **Build**, add the same `VITE_ASSET_BASE` to the Previews build variables and set the Preview command to `npx wrangler preview` (`wrangler.jsonc` carries the Preview configuration it needs).
+Builds of other branches (Worker Previews) do not inherit production settings: in the Worker's **Settings** → **Build**, add the same `VITE_ASSET_BASE` to the Previews build variables and set the Preview command to `npx wrangler preview` (`wrangler.jsonc` carries the Preview configuration it needs). Because Previews share the bucket's root `generated.tar.gz` and `fixtures.tar.gz` with `main`, only run `bun run upload:r2` from a branch when you are ready to validate a Preview build with changed exports (already deployed sites stay protected by their `<version>/` prefixes, but new builds of `main` read the root tarballs); if Preview validation stops before merge, check out `main` and run `bun run assets && bun run upload:r2` to restore `main`'s matching archives.
 
 ## Sign-in and profile
 

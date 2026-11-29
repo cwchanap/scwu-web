@@ -2,7 +2,7 @@
 // source action; these name the ones the tests drive, and the objects they
 // spawn (the axe, DST's missiles).
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { it } from 'vitest';
@@ -31,7 +31,7 @@ export const artFiles = (root: string, dir: string) =>
     .filter(
       (name) =>
         !name.split('/').pop()!.startsWith('.') &&
-        statSync(join(root, name)).isFile(),
+        lstatSync(join(root, name)).isFile(),
     )
     .sort((a, b) =>
       Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')),

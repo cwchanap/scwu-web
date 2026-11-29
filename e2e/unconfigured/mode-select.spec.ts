@@ -816,14 +816,16 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   expect(await routeCursorOver(ROW4, 'c')).toBeLessThan(70);
 
   const demos: string[] = [];
+  let brbossOk = false;
   page.on('request', (request) => {
     const index = /\/packs\/demo-(\d+)\.bin/.exec(request.url())?.[1];
     if (index) demos.push(index);
   });
-  const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
-    timeout: 30_000,
+  page.on('response', (response) => {
+    if (/\/packs\/stage-brboss\.bin(?:[?#]|$)/.test(response.url()))
+      brbossOk = response.ok();
   });
-  const brboss = page.waitForResponse('**/packs/stage-brboss.bin', {
+  const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
     timeout: 30_000,
   });
   await confirmRoute(() => tap(570, 350), true);
@@ -837,7 +839,7 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   expect(demos).toEqual(['23']);
 
   await skipToBattle();
-  await brboss;
+  await expect.poll(() => brbossOk, { timeout: 30_000 }).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
   await expect(health).toContainText('Enemies left: 34', { timeout: 30_000 });

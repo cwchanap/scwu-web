@@ -117,11 +117,25 @@ const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
   const shimSha = join(root, 'shim-sha');
   if (!existsSync(shim)) {
     for (const dir of [shim, shimSha]) mkdirSync(dir, { recursive: true });
-    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk', 'shasum'])
+    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk'])
       symlinkSync(shellRun(`command -v ${tool}`, root), join(shim, tool));
-    const shimmed = join(shimSha, 'sha256sum');
-    writeFileSync(shimmed, '#!/bin/sh\nexec shasum -a 256 "$@"\n');
-    chmodSync(shimmed, 0o755);
+    const hasShasum = spawnSync('bash', ['-c', 'command -v shasum'], {
+      encoding: 'utf8',
+    });
+    if (hasShasum.status === 0) {
+      symlinkSync(hasShasum.stdout.trim(), join(shim, 'shasum'));
+      const shimmed = join(shimSha, 'sha256sum');
+      writeFileSync(shimmed, '#!/bin/sh\nexec shasum -a 256 "$@"\n');
+      chmodSync(shimmed, 0o755);
+    } else {
+      const sha256sumPath = shellRun('command -v sha256sum', root);
+      const shimmedShasum = join(shim, 'shasum');
+      writeFileSync(
+        shimmedShasum,
+        `#!/bin/sh\nif [ "\${1:-}" = "-a" ] && [ "\${2:-}" = "256" ]; then shift 2; fi\nexec "${sha256sumPath}" "$@"\n`,
+      );
+      chmodSync(shimmedShasum, 0o755);
+    }
   }
   const natural = shellRun('bash scripts/fingerprint.sh', root, hashOverrides);
   const shasumBranch = shellRun('bash scripts/fingerprint.sh', root, {
@@ -400,9 +414,19 @@ describe('exporter fingerprint', () => {
         // A dotfile — even nested — is no input: nothing moves.
         writeFileSync(join(root, 'art/signs/.DS_Store'), 'x');
         writeFileSync(join(root, 'art/signs/nested/.hidden.png'), 'x');
+        // A symlink is excluded consistently by Python, TS, build.sh and CI.
+        symlinkSync(
+          join(root, 'art/signs/br-chaos.png'),
+          join(root, 'art/signs/linked.png'),
+        );
         const dotted = digests(root);
-        expect(dotted.exporter, 'dotfile exporter()').toBe(before.exporter);
+        expect(dotted.exporter, 'dotfile and symlink exporter()').toBe(
+          before.exporter,
+        );
         expectAgreement(dotted);
+        expect(artFiles(root, 'art/signs')).not.toContain(
+          'art/signs/linked.png',
+        );
         const hostCalls = readFileSync(join(hostBin, 'calls'), 'utf8')
           .trim()
           .split('\n');
@@ -957,9 +981,10 @@ describe("SHUWA's authored export", () => {
 
 // B.R. CHAOS's authored sign (HPA-770): ZAKU's blank frame 8004 hue-shifted
 // to violet with HPA-1034's lettering composited centred, pinned as ZAKU's
-// image 8007 at export. The oracle below decodes the PNGs and reimplements
-// the rotation/compositing independently, so the exporter's own math is not
-// trusted on its own word.
+// image 8007 at export. The checks below decode the PNGs and verify frame
+// alpha pixel-for-pixel, selected shade/core/edge RGB samples, violet hue
+// ordering across all saturated pixels, lettering centering bounds, and the
+// SHA-256 match against Python `chaos_sign`.
 interface Png {
   width: number;
   height: number;
@@ -1317,6 +1342,51 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
       expect(out).toContain('oversized.png');
       expect(out).toContain('3x4');
       expect(out).toContain('2x3');
+    },
+  );
+
+  itWithArt(
+    'refuses to compose when art/signs/br-chaos.png is a symlink and invalidates up_to_date if 8007.png is missing',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'chaos-sign-symlink-'));
+      try {
+        mkdirSync(join(root, 'art/signs'), { recursive: true });
+        writeFileSync(
+          join(root, 'art/signs/real.png'),
+          readFileSync('art/signs/br-chaos.png'),
+        );
+        symlinkSync(
+          join(root, 'art/signs/real.png'),
+          join(root, 'art/signs/br-chaos.png'),
+        );
+        const symlinkOut = python(
+          'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+            'data, c, p = ex.player(*ex.FIGHTERS["zaku"]["source"])\n' +
+            `ex.ROOT = Path(${JSON.stringify(root)})\n` +
+            'try:\n' +
+            '    ex.chaos_sign(c, set())\n' +
+            '    print("composed")\n' +
+            'except SystemExit as e:\n' +
+            '    print("exit", e.code)',
+        );
+        expect(symlinkOut).toMatch(/^exit /);
+        expect(symlinkOut).toContain('symbolic link');
+
+        mkdirSync(join(root, 'public/zaku'), { recursive: true });
+        mkdirSync(join(root, 'fixtures'), { recursive: true });
+        writeFileSync(join(root, 'fixtures/stub.json'), '{}');
+        writeFileSync(join(root, 'stamp'), 'k');
+        const cacheOut = python(
+          'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+            `root = Path(${JSON.stringify(root)})\n` +
+            'ex.PUBLIC = root / "public"\n' +
+            'ex.FIXTURES = root / "fixtures"\n' +
+            'print(ex.up_to_date(root / "stamp", "k"))',
+        );
+        expect(cacheOut).toBe('False');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     },
   );
 });

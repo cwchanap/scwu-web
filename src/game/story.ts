@@ -265,7 +265,7 @@ export class Story {
   // in the last battle (0x424e64) for its jumps.
   next(life = 0, lost = 0): Next {
     const scenario =
-      this.chaos ??
+      (this.route === 'br-chaos' ? this.chaos : undefined) ??
       (this.route === 'boss-br'
         ? BOSS_BR_STORIES.get(this.who)
         : this.route === 'br-long'

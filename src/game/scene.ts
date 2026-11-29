@@ -369,9 +369,14 @@ export class TrainingScene extends Phaser.Scene {
           file.key === `fighter-${who}` || file.key.startsWith(`${who}-`),
       );
       const evaluating =
-        this.wanted && this.wanted !== this.match ? this.wanted : this.match;
+        this.wanted && this.wanted !== this.match
+          ? this.wanted
+          : !this.select && !this.demoRequest
+            ? this.match
+            : undefined;
       const required =
         fighter !== undefined &&
+        evaluating !== undefined &&
         evaluating.fighters.some((f) => f.who === fighter);
       const who = [...this.summonLoads.keys()].find(
         (loading) =>
@@ -2150,7 +2155,9 @@ export class TrainingScene extends Phaser.Scene {
         // A held pose places by its holder's facing.
         const by = f.caught;
         const holder =
-          (by && !('clip' in by) ? by : this.match.fighters[1 - i]) ?? f;
+          f.held?.holder ??
+          (by && !('clip' in by) ? by : this.match.fighters[1 - i]) ??
+          f;
         const p = (pose.held ? heldPlacement : placement)(
           pose,
           pose.width,

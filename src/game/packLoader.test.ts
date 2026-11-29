@@ -289,4 +289,28 @@ describe('PackFile', () => {
     expect(revoked()).toEqual(blobs);
     expect(blobs).toHaveLength(2);
   });
+
+  it('releases decoded payload and xhrLoader on pendingDestroy while keeping cache entries', async () => {
+    const fake = loader();
+    const file = fileWith(
+      fake,
+      pack({ 'fighter-yinan-1': [1] }, { 'fighter-yinan-sound-1': [3] }),
+    );
+    await file.onProcess();
+    expect(file.data).toBeTruthy();
+    file.pendingDestroy();
+    expect(fake.emit).toHaveBeenCalledWith(
+      Phaser.Loader.Events.FILE_COMPLETE,
+      'fighter-yinan',
+      'pack',
+      expect.objectContaining({
+        images: expect.any(Map),
+        sounds: expect.any(Map),
+      }),
+    );
+    expect(file.data).toBeNull();
+    expect(file.xhrLoader).toBeNull();
+    expect(fake.textureManager.addImage).toHaveBeenCalledTimes(1);
+    expect(fake.cacheManager.audio.add).toHaveBeenCalledTimes(1);
+  });
 });

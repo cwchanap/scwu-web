@@ -942,9 +942,12 @@ def chaos_sign(c, used):
     fails the export rather than overwrite native art."""
     if 8007 in used or c.images[8007].width or c.images[8007].height:
         sys.exit("ZAKU's native source art uses image 8007; refusing to export over it.")
+    sign_path = ROOT / "art/signs/br-chaos.png"
+    if sign_path.is_symlink():
+        sys.exit("art/signs/br-chaos.png is a symbolic link; refusing to export.")
     width, height = c.images[8004].width, c.images[8004].height
     frame = (width, height, image_rgba(c, 8004))
-    lettering = decode_rgba_png((ROOT / "art/signs/br-chaos.png").read_bytes())
+    lettering = decode_rgba_png(sign_path.read_bytes())
     # The violet of HPA-765's CHAOS mockup: the pink hue band shifted -63 degrees.
     board = sign_board(frame, -63, lettering, "art/signs/br-chaos.png")
     return rgba_png(width, height, board), width, height
@@ -5554,7 +5557,7 @@ def art_tree(folder):
     but keying on os.fsencode keeps the bytes explicit — and right for the
     surrogateescape names a non-UTF-8 filesystem can carry."""
     return sorted((path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob("*")
-                   if path.is_file() and not path.name.startswith(".")),
+                   if not path.is_symlink() and path.is_file() and not path.name.startswith(".")),
                   key=os.fsencode)
 
 
@@ -5683,11 +5686,14 @@ def exporter():
 
 def up_to_date(stamp, key):
     """Whether the last export's outputs still stand: the inputs stamp matches, the fixtures are in
-    place, and the manifest parses with every published file still hashing to the version it names.
-    A drifted file or a manifest that will not parse exports again rather than trust stale output."""
+    place, the standalone CHAOS sign exists, and the manifest parses with every published file still
+    hashing to the version it names. A drifted file or a manifest that will not parse exports again
+    rather than trust stale output."""
     if not stamp.exists() or stamp.read_text() != key:
         return False
     if not FIXTURES.is_dir() or not any(FIXTURES.iterdir()):
+        return False
+    if not (PUBLIC / "zaku/8007.png").is_file():
         return False
     try:
         manifest = json.loads((GENERATED / "assets-version.json").read_text(encoding="utf8"))
