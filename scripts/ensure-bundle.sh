@@ -17,7 +17,7 @@ fingerprint=$(bash scripts/fingerprint.sh)
 
 # generated.tar.gz goes up last, so it stands for the whole upload. The query
 # string skips a 404 Cloudflare's cache may still hold for the plain URL.
-if curl -fsI -o /dev/null "${VITE_ASSET_BASE%/}/bundles/$fingerprint/generated.tar.gz?t=$(date +%s)$RANDOM"; then
+if curl -fsIL -o /dev/null "${VITE_ASSET_BASE%/}/bundles/$fingerprint/generated.tar.gz?t=$(date +%s)$RANDOM"; then
   echo "bundles/$fingerprint/ is already in R2"
   exit 0
 fi
