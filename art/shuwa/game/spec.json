@@ -264,11 +264,11 @@
   },
   "sounds": {
     "1": "voice-hit.wav",
-    "2": "voice-super.wav",
+    "2": "voice-jp-specium-ray.wav",
     "6": "voice-medium.wav",
     "7": "voice-super.wav",
     "8": "voice-heavy.wav",
-    "9": "voice-super.wav",
+    "9": "voice-jp-specium-ray.wav",
     "10": "voice-throw.wav",
     "11": "voice-super.wav",
     "12": "voice-light.wav",
@@ -277,13 +277,13 @@
     "15": "voice-knockdown.wav",
     "16": "voice-ko.wav",
     "22": "transform.wav",
-    "11008": "voice-shuwa.wav",
+    "11008": "voice-jp-shuwatch.wav",
     "11021": "shuwatch-takeoff.wav",
-    "12021": "voice-shuwa.wav",
+    "12021": "voice-jp-barrier.wav",
     "12038": "barrier-rise.wav",
     "12041": "barrier-reflect.wav",
     "13009": "recharge-hum.wav",
-    "14014": "voice-super.wav",
+    "14014": "voice-jp-giant-step.wav",
     "14051": "giant-fall.wav",
     "14056": "transform.wav",
     "14062": "giant-stomp.wav"
@@ -475,7 +475,6 @@
     {
       "clip": "voice-shuwa.wav",
       "at": {
-        "226": 16,
         "231": 18
       }
     },
@@ -527,6 +526,39 @@
         "clip:win": 1
       },
       "replace": 39
+    },
+    {
+      "clip": "voice-jp-ring.wav",
+      "at": {
+        "226": 16
+      }
+    },
+    {
+      "clip": "voice-jp-three-minutes.wav",
+      "at": {
+        "292": 90
+      },
+      "replace": 7
+    },
+    {
+      "clip": "voice-jp-counter-hit.wav",
+      "at": {
+        "174": 0
+      }
+    },
+    {
+      "clip": "voice-jp-recharge.wav",
+      "at": {
+        "13229": 0
+      }
+    },
+    {
+      "clip": "voice-jp-chuck.wav",
+      "at": {
+        "197": 0,
+        "198": 0
+      },
+      "replace": 10
     }
   ]
 }
