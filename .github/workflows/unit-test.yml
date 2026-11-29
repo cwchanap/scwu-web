@@ -12,6 +12,9 @@ permissions:
 jobs:
   test:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -30,5 +33,16 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Fetch this commit's generated data and fixtures from R2
         run: bash scripts/fetch-generated.sh
-      - name: Run unit tests
-        run: bun run test
+      - name: Run unit tests with coverage
+        run: bun run test:coverage
+      - name: Verify LCOV report
+        run: test -s coverage/lcov.info
+      - name: Upload unit coverage to Codecov
+        if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: coverage/lcov.info
+          disable_search: true
+          flags: unit
+          fail_ci_if_error: false

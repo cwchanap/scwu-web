@@ -20,5 +20,6 @@ art/shuwa/out/
 .wrangler/
 .env
 .dev.vars*
+/coverage/
 playwright-report/
 test-results/
