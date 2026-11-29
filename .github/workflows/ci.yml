@@ -17,7 +17,8 @@ jobs:
   # bucket when it is missing: export, then upload:r2 (scripts/ensure-bundle.sh).
   # On a pull request it also covers the head, the commit Workers Builds
   # builds; the jobs below test the merge with main. Runs on drafts too, so
-  # their Workers preview builds find their bundle.
+  # their Workers preview builds find their bundle. The jobs below run even when
+  # it fails, so a missing bundle shows as their red fetch step, not as skips.
   assets:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -46,7 +47,7 @@ jobs:
 
   build-and-lint:
     needs: assets
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -71,7 +72,7 @@ jobs:
 
   test:
     needs: assets
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -93,7 +94,7 @@ jobs:
 
   playwright:
     needs: assets
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
