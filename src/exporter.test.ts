@@ -76,12 +76,10 @@ const copyFingerprintTree = (root: string) => {
   }
 };
 // Every consumer's fingerprint of the copied tree: python's inputs() and
-// exporter(), the TypeScript exporterSha, build.sh's script_sha on each of
-// its two branches, and CI fetch-generated.sh's want pipeline. The shell
-// consumers run their real extracted text in the copy — art_cat and
-// script_sha out of the build script, art_cat out of the CI script — the
-// shasum branch forced by a PATH holding the pipeline's tools but no
-// sha256sum, so its `command -v` fails on any platform.
+// exporter(), the TypeScript exporterSha, and scripts/fingerprint.sh on each
+// of its two branches — the shasum branch forced by a PATH holding the
+// pipeline's tools but no sha256sum, so its `command -v` fails on any
+// platform.
 const shellRun = (script: string, root: string, env?: NodeJS.ProcessEnv) => {
   const run = spawnSync('bash', ['-c', script], {
     encoding: 'utf8',

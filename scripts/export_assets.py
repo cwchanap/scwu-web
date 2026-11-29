@@ -5542,16 +5542,15 @@ def export_demo(key, name, sha256, out):
 # 700–1000, then Dora's nameplate, then every file of SHUWA's (art/shuwa/game,
 # dotfiles aside) sorted by path, then the mode-select signs' lettering
 # (art/signs) the same way. One order, hashed by inputs() and exporter()
-# and concatenated in the same order by build.sh's script_sha, CI's
-# fetch-generated.sh and testing.ts's exporterSha (the Cloudflare builds'
-# fingerprint).
+# and concatenated in the same order by scripts/fingerprint.sh (used by
+# scripts/fetch-generated.sh and upload_r2.sh) and testing.ts's exporterSha.
 AUTHORED_ART = ("art/hud/en-700.png", "art/hud/en-800.png", "art/hud/en-900.png",
                 "art/hud/en-1000.png", "art/dora/name.png")
 
 
 def art_tree(folder):
-    """Every file under `folder`, dotfiles aside, sorted by path — the recursive
-    enumeration build.sh's and fetch-generated.sh's finds and testing.ts's
+    """Every file under `folder`, dotfiles and symlinks aside, sorted by path —
+    the recursive enumeration scripts/fingerprint.sh's finds and testing.ts's
     artFiles share. The order is the filesystem bytes' own (the shells'
     LC_ALL=C): for valid UTF-8 names code-point order already is byte order,
     but keying on os.fsencode keeps the bytes explicit — and right for the
