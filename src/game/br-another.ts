@@ -98,6 +98,14 @@ const onStageAlly = (base: Slot, partner: Who, x: number): Slot => ({
   flags: (base.flags | 0x201) & ~0x6,
 });
 
+// The usual story partner: its donor's delayed entry, rebuilt to watch the
+// 1P at the 1P's own desperation mark.
+const usualAlly = (who: Who, donor: Battle): Slot => ({
+  ...donor.slots[6]!,
+  watch: 0,
+  below: desperationOf(who),
+});
+
 const assemble = (
   roles: Battle,
   header: Battle,
@@ -189,28 +197,23 @@ export const brAnotherStages = (who: Who): BrAnotherStages => {
   const opener = folded
     ? sourceStep(who, 45)
     : sourceStep(who, finaleIndex(who) - 2);
-  const allyOf = (donor: Battle): Slot => ({
-    ...donor.slots[6]!,
-    watch: 0,
-    below: desperationOf(who),
-  });
   const stage1 = assemble(
     folded ? sourceStep('ryuko', 63) : opener,
     opener,
     seats(row.stage1),
     true,
     9,
-    [allyOf(folded ? finale : opener)],
+    [usualAlly(who, folded ? finale : opener)],
   );
   const stage2 = assemble(finale, finale, seats(row.stage2), true, 3, [
-    allyOf(finale),
+    usualAlly(who, finale),
   ]);
   const bosses = seats([row.stage3]);
   const donor = finale.slots[6]!;
   const immediates = STAGE3_PARTNERS.filter((partner) => partner !== who);
   const allies: Slot[] = [];
   if (!immediates.some((partner) => ROSTER.indexOf(partner) === donor.player))
-    allies.push(allyOf(finale));
+    allies.push(usualAlly(who, finale));
   for (const partner of immediates)
     allies.push(onStageAlly(donor, partner, stage3PartnerX(finale.x, partner)));
   const stage3 = assemble(
@@ -338,16 +341,17 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 
 // Authored (HPA-1035 §3, §8): the one-battle B.R. LONG brawl — the six
 // approved ordered pairs (twelve enemies) on Sakura Street with the header
-// and roles of ryuko's own stage-9 opener (63). An ordinary player adds
-// Z-MEGA as the sole partner (owner, 26 Nov 2026, replacing DoraEmon) —
-// RARIO for a Z-MEGA player, as HPA-1148 pairs the two — onStageAlly's
-// immediate ally rebuilt from the opener's first slot, so he is on stage
-// from the first tick and draws his bar like any partner; a boss player
-// has no ally and all twelve hostile seats marked tough (Slot.tough;
-// match.ts applies the stats). Pacing stays native: the first enemy is
-// present at the start and each next enters once its predecessor falls
-// below its own desperation mark (assemble's watch/below, read through
-// match.ts lifeMark).
+// and roles of ryuko's own stage-9 opener (63). An ordinary player keeps
+// the usual delayed story partner (owner, 28 Nov 2026) and adds Z-MEGA as
+// an immediate partner (owner, 26 Nov 2026, replacing DoraEmon) — RARIO
+// for a Z-MEGA player, as HPA-1148 pairs the two, with the reciprocal
+// overlap seated only once. The immediate ally is rebuilt from the
+// opener's first slot, so he is on stage from the first tick and draws his
+// bar like any partner; a boss player has no ally and all twelve hostile
+// seats marked tough (Slot.tough; match.ts applies the stats). Pacing
+// stays native: the first enemy is present at the start and each next
+// enters once its predecessor falls below its own desperation mark
+// (assemble's watch/below, read through match.ts lifeMark).
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';
 export const brLongBattle = (who: Who): Battle => {
@@ -355,9 +359,13 @@ export const brLongBattle = (who: Who): Battle => {
   if (!row) throw new Error(`${who} has no approved B.R. LONG row`);
   const roles = sourceStep('ryuko', 63);
   const boss = (BOSSES as readonly Who[]).includes(who);
-  const allies = boss
-    ? []
-    : [onStageAlly(roles.slots[0]!, brLongPartner(who), 450)];
+  const allies: Slot[] = [];
+  if (!boss) {
+    const partner = brLongPartner(who);
+    const usual = usualAlly(who, sourceStep(who, finaleIndex(who)));
+    if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
+    allies.push(onStageAlly(roles.slots[0]!, partner, 450));
+  }
   const battle = assemble(roles, roles, seats(row), true, 9, allies);
   if (boss) for (const slot of battle.slots) slot!.tough = true;
   return battle;

@@ -2459,12 +2459,13 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(view.storyLost).toBe(0);
     await passRouteDemo(view, completes, finishLoad, 24);
     // The route's battle is on: Sakura Street, marked B.R., with the 1P,
-    // its twelve enemies and the first-tick Z-MEGA ally (14 seats).
+    // its twelve enemies, the delayed usual companion and the first-tick
+    // Z-MEGA ally (15 seats).
     expect(view.select).toBeNull();
     expect(scene.match.br).toBe(true);
     expect(scene.match.battle).toEqual(brLongBattle('ryuko'));
     expect(scene.match.stage).toBe('sakura');
-    expect(scene.match.fighters).toHaveLength(14);
+    expect(scene.match.fighters).toHaveLength(15);
     const partner = scene.match.fighters.at(-1)!;
     expect(partner.who).toBe('zmega');
     expect(partner.present).toBe(true);
@@ -2500,12 +2501,12 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toEqual(brLongBattle('ryuko'));
-    expect(second.fighters).toHaveLength(14);
+    expect(second.fighters).toHaveLength(15);
     expect(second.fighters.at(-1)?.who).toBe('zmega');
     expect(story.route).toBe('br-long');
   });
 
-  it('the HPA-972 no-partner cheat drops the ally from the LONG match', async () => {
+  it('the HPA-972 no-partner cheat drops the allies from the LONG match', async () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
