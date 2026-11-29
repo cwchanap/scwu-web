@@ -457,7 +457,7 @@ describe('ZIRO (28 ZIRO.PLAYER)', () => {
       }
       return { ziro, cued, stood, rngSeed: m.cpu.seed };
     };
-    const pairs = [0, 1, 200].map((seed) => ({
+    const pairs = [0, 8, 200].map((seed) => ({
       br: run(seed, true),
       native: run(seed, false),
     }));
