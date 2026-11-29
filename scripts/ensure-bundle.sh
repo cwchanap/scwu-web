@@ -8,10 +8,12 @@
 #   scripts/ensure-bundle.sh
 #
 # Needs VITE_ASSET_BASE, and on a miss upload_r2.sh's variables. Run from the
-# repo root.
+# root of the checkout to cover: it uses that checkout's fingerprint.sh,
+# exporter and upload_r2.sh, so CI can run this copy against a pull request
+# head that predates it.
 set -euo pipefail
 : "${VITE_ASSET_BASE:?set VITE_ASSET_BASE to the public URL of the R2 bucket}"
-fingerprint=$(bash "$(dirname "$0")/fingerprint.sh")
+fingerprint=$(bash scripts/fingerprint.sh)
 
 # generated.tar.gz goes up last, so it stands for the whole upload. The query
 # string skips a 404 Cloudflare's cache may still hold for the plain URL.
