@@ -1374,18 +1374,25 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
         expect(symlinkOut).toMatch(/^exit /);
         expect(symlinkOut).toContain('symbolic link');
 
-        mkdirSync(join(root, 'public/zaku'), { recursive: true });
+        mkdirSync(join(root, 'public/pachelo'), { recursive: true });
         mkdirSync(join(root, 'fixtures'), { recursive: true });
+        mkdirSync(join(root, 'generated'), { recursive: true });
         writeFileSync(join(root, 'fixtures/stub.json'), '{}');
         writeFileSync(join(root, 'stamp'), 'k');
+        writeFileSync(join(root, 'public/pachelo/8007.png'), 'x');
         const cacheOut = python(
-          'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+          'import sys, json; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
             `root = Path(${JSON.stringify(root)})\n` +
             'ex.PUBLIC = root / "public"\n' +
             'ex.FIXTURES = root / "fixtures"\n' +
+            'ex.GENERATED = root / "generated"\n' +
+            '(ex.GENERATED / "assets-version.json").write_text(json.dumps(dict(files=[], version=ex.assets_version([]))))\n' +
+            'print(ex.up_to_date(root / "stamp", "k"))\n' +
+            '(ex.PUBLIC / "zaku").mkdir(parents=True, exist_ok=True)\n' +
+            '(ex.PUBLIC / "zaku/8007.png").write_bytes(b"x")\n' +
             'print(ex.up_to_date(root / "stamp", "k"))',
         );
-        expect(cacheOut).toBe('False');
+        expect(cacheOut.split('\n')).toEqual(['False', 'True']);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
@@ -1556,17 +1563,23 @@ describe("B.R. LONG's authored sign (HPA-1251)", () => {
 
         mkdirSync(join(root, 'public/zaku'), { recursive: true });
         mkdirSync(join(root, 'fixtures'), { recursive: true });
+        mkdirSync(join(root, 'generated'), { recursive: true });
         writeFileSync(join(root, 'fixtures/stub.json'), '{}');
         writeFileSync(join(root, 'stamp'), 'k');
         writeFileSync(join(root, 'public/zaku/8007.png'), 'x');
         const cacheOut = python(
-          'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+          'import sys, json; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
             `root = Path(${JSON.stringify(root)})\n` +
             'ex.PUBLIC = root / "public"\n' +
             'ex.FIXTURES = root / "fixtures"\n' +
+            'ex.GENERATED = root / "generated"\n' +
+            '(ex.GENERATED / "assets-version.json").write_text(json.dumps(dict(files=[], version=ex.assets_version([]))))\n' +
+            'print(ex.up_to_date(root / "stamp", "k"))\n' +
+            '(ex.PUBLIC / "pachelo").mkdir(parents=True, exist_ok=True)\n' +
+            '(ex.PUBLIC / "pachelo/8007.png").write_bytes(b"x")\n' +
             'print(ex.up_to_date(root / "stamp", "k"))',
         );
-        expect(cacheOut).toBe('False');
+        expect(cacheOut.split('\n')).toEqual(['False', 'True']);
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
