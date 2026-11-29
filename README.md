@@ -69,7 +69,7 @@ AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPO
   aws s3 rm --recursive "s3://$R2_BUCKET/<version>/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 ```
 
-Old bundles (`bundles/<fingerprint>/`), the root-level `generated.tar.gz` and `fixtures.tar.gz` from before bundles, and legacy root-level art from before packs (`ryuko/`, `text.png`, …) go the same way. Never run `--recursive` on the bucket root, which holds every version and bundle.
+Prune `bundles/<fingerprint>/` together with the versions: a bundle names the version it was exported with, and CI takes a bundle that is still there as ready, so a kept bundle whose version is gone would build a game pointing at missing files. CI exports again any bundle a later push needs. Old bundles, the root-level `generated.tar.gz` and `fixtures.tar.gz` from before bundles, and legacy root-level art from before packs (`ryuko/`, `text.png`, …) go the same way. Never run `--recursive` on the bucket root, which holds every version and bundle.
 
 Builds of other branches (Worker Previews) do not inherit production settings: in the Worker's **Settings** → **Build**, add the same `VITE_ASSET_BASE` to the Previews build variables and set the Preview command to `npx wrangler preview` (`wrangler.jsonc` carries the Preview configuration it needs).
 
