@@ -7,15 +7,23 @@
 #   bash art/shuwa/draw.sh p1-33 k1-72   # single poses; batches and poses can be mixed
 # Needs OPENAI_API_KEY in the environment; the key is never printed. Writes out/raw/<pose>.png beside this script.
 # IMAGE_MODEL overrides the model (default gpt-image-2.6-sunburst).
+# ENGINE=codex draws each pose with the codex agent instead of the API (no key needed, codex is signed in): the same prompt,
+# key drawing and guide go to `codex exec --model gpt-6-luna -c model_reasoning_effort=xhigh`, which makes the image with its
+# own image tool and saves it as out/raw/<pose>.png; its log is out/raw/<pose>.codex.log. Three poses run at once.
 set -uo pipefail
 # A relative ASSETS or GENERATED is read from where the command runs, so both are made absolute before the cd.
 abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 A=$(abs "${ASSETS:-$(dirname "$0")/../../public/assets}")
 G=$(abs "${GENERATED:-$(dirname "$0")/../../src/game/generated}")
 cd "$(dirname "$0")"
-: "${OPENAI_API_KEY:?OPENAI_API_KEY is not set}"
+ENGINE=${ENGINE:-api}
+if [ "$ENGINE" = codex ]; then
+  command -v codex > /dev/null || { echo "codex is not on PATH"; exit 1; }
+else
+  : "${OPENAI_API_KEY:?OPENAI_API_KEY is not set}"
+fi
 [ $# -gt 0 ] || { echo "usage: draw.sh BATCH|POSE..."; exit 1; }
-export IMAGE_MODEL=${IMAGE_MODEL:-gpt-image-2.6-sunburst} OUT=out/raw
+export IMAGE_MODEL=${IMAGE_MODEL:-gpt-image-2.6-sunburst} OUT=out/raw ENGINE
 mkdir -p "$OUT"
 poses=()
 for a in "$@"; do
@@ -34,9 +42,26 @@ for k in "${poses[@]}"; do
   python3 -I tools/posref.py "$A/${guide%-*}" "${guide%-*}" "${guide##*-}" "$form" "$size" || exit 1
 done
 
+# One pose through the codex agent: the references are attached in the order the prompt names them (image 1, image 2).
+draw_codex() {
+  local k=$1 guide=$2 form=$3 size=$4 out="$PWD/$OUT/$1.png" log="$OUT/$1.codex.log" got
+  local imgs=(-i "refs/$form.png") order="image 1 is SHUWA's key drawing"
+  [ "$guide" = - ] || { imgs+=(-i "out/posrefs/$guide.png"); order="$order, image 2 is the pose and size guide"; }
+  rm -f "$out"
+  codex exec --model gpt-6-luna -c model_reasoning_effort=xhigh --skip-git-repo-check --sandbox workspace-write \
+    "${imgs[@]}" -- "Make one image with your image generation tool, following the brief below exactly. The attached images are its references ($order). The image must be ${size} ($([ "${size%x*}" -lt "${size#*x}" ] && echo portrait || echo landscape)). Do not draw it with code and do not edit its pixels afterwards. When it is done, copy the generated PNG to $out and reply with that path only.
+
+$(cat "prompts/$k.txt")" > "$log" 2>&1
+  [ -s "$out" ] || { echo "FAILED $k: codex saved no $out (see $log)"; return 1; }
+  got=$(python3 -I -c 'import sys; from PIL import Image; print("x".join(map(str, Image.open(sys.argv[1]).size)))' "$out") || { echo "FAILED $k: $out is not an image"; return 1; }
+  [ "$got" = "$size" ] || echo "WARNING $k: drew $got, poses.txt says $size"
+  echo "wrote $out ($got)"
+}
+
 draw() {
   local k guide form size tmp status
   read -r k _ guide form size < <(awk -v k="$1" '$1 == k' poses.txt)
+  if [ "$ENGINE" = codex ]; then draw_codex "$k" "$guide" "$form" "$size"; return; fi
   local imgs=(-F "image[]=@refs/$form.png")
   [ "$guide" = - ] || imgs+=(-F "image[]=@out/posrefs/$guide.png")
   tmp=$(mktemp)
@@ -56,6 +81,6 @@ print("wrote", sys.argv[2])
   rm -f "$tmp"
   return $status
 }
-export -f draw
-echo "model $IMAGE_MODEL, ${#poses[@]} poses"
-printf '%s\n' "${poses[@]}" | xargs -P 4 -I{} bash -c 'draw {}'
+export -f draw draw_codex
+if [ "$ENGINE" = codex ]; then echo "codex gpt-6-luna, ${#poses[@]} poses"; par=3; else echo "model $IMAGE_MODEL, ${#poses[@]} poses"; par=4; fi
+printf '%s\n' "${poses[@]}" | xargs -P "$par" -I{} bash -c 'draw {}'
