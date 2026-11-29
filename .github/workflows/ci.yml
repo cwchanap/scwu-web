@@ -36,10 +36,11 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           path: head
           persist-credentials: false
+      # This checkout's copy of the script, so a head that predates it works.
       - name: Upload the pull request head's bundle if R2 lacks it
         if: github.event_name == 'pull_request'
         working-directory: head
-        run: bash scripts/ensure-bundle.sh
+        run: bash ../scripts/ensure-bundle.sh
       - name: Upload this commit's bundle if R2 lacks it
         run: bash scripts/ensure-bundle.sh
 
