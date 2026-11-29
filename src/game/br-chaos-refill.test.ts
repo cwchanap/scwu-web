@@ -531,6 +531,34 @@ describe('CHAOS refill installation (HPA-770)', () => {
     expect(victim.action).not.toBe('superHeld');
   });
 
+  it('preserves a queued throw release when a downed holder releases its victim', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    const victim = match.fighters[3]!;
+    const m = match as unknown as {
+      runEvent(actor: Fighter, owner: number, event: object): boolean;
+      releaseDownedHolds(): void;
+    };
+    first!.caught = victim;
+    victim.caught = first!;
+    victim.action = 'superHeld';
+    victim.hitStop = -1;
+    victim.held = { pose: 1, flags: 0x10, x: 10, y: 0, holder: first! };
+    victim.bare = true;
+    // Op 0x14 (Chung's chuck release, response 37) has already queued the
+    // victim's flySide when the holder falls later in the same tick.
+    m.runEvent(first!, 1, { op: 'apply', flags: 0, response: 37, x: 0, y: 0 });
+    expect(victim.pending).toMatchObject({ action: 'flySide' });
+    first!.hp = 0;
+    first!.downed = true;
+    m.releaseDownedHolds();
+    expect(victim.pending).toMatchObject({ action: 'flySide' });
+    match.step();
+    expect(victim.pending).toBeNull();
+    expect(victim.action).toBe('flySide');
+  });
+
   it('releases a held victim even after another striker meets its object and rewrites caught', () => {
     const match = open();
     toFight(match);
