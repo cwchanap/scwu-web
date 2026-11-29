@@ -806,10 +806,11 @@ def cued(clips, scripts):
     return ids | {e["index"] for s in scripts.values() for e in s["events"] if e["op"] == "sound"}
 
 
-def export_images(c, folder, image_ids, exclude=()):
+def export_images(c, folder, image_ids, exclude=(), keep=()):
     """Write a player's selected images to public/assets/<folder>/, dropping stale ones.
     `exclude` keeps an index's metadata but skips its write, for images written
-    elsewhere (DoraEmon's resampled portrait and generated nameplate)."""
+    elsewhere (DoraEmon's resampled portrait and generated nameplate).
+    `keep` protects indexes written outside native image_ids from the sweep."""
     (PUBLIC / folder).mkdir(parents=True, exist_ok=True)
     # An empty image (Zoma's 2000, which dragon 2 shows as he vanishes) draws nothing.
     image_ids = {index for index in image_ids if c.images[index].width and c.images[index].height}
@@ -823,8 +824,9 @@ def export_images(c, folder, image_ids, exclude=()):
         # One with its own palette (flag 1) keeps it whichever the player draws with.
         images.append(dict(index=index, width=record.width, height=record.height, filename=filename,
                            **({"own": True} if record.flags & 1 else {})))
+    kept = {str(index) for index in image_ids} | {str(index) for index in keep}
     for path in (PUBLIC / folder).glob("*.png"):
-        if path.stem not in {str(index) for index in image_ids}:
+        if path.stem not in kept:
             path.unlink()
     return images
 
@@ -4492,7 +4494,13 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
                     script["events"].append(
                         dict(op="box", slot=guard, x=0, y=0, w=0, h=0, kind=0,
                              damage=0, t=following["t"]))
-    images = export_images(c, key, image_ids, {140, 247} if key == "dora" else ())
+    images = export_images(
+        c,
+        key,
+        image_ids,
+        {140, 247} if key == "dora" else (),
+        {8007} if key == "zaku" else (),
+    )
     if key == "dora":
         # A standard-height select portrait from his muscular pose; gameplay sprites stay native.
         face = image_rgba(c, 221)
