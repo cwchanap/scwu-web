@@ -2621,7 +2621,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
       expect(f, f.who).toMatchObject({ maxStock: 5 });
   });
 
-  it('a tap on the blank LONG board starts the route (touch)', async () => {
+  it('a tap on the LONG board starts the route (touch)', async () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };

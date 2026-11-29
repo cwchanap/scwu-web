@@ -818,9 +818,8 @@ export const MODE_BOARDS: readonly ModeBoard[] = [
 // boss's B.R. drops ZERO for its generated ANOTHER ('boss-br') and the
 // same LONG — no CHAOS, which seats the mode-select fighters alone — and
 // its STORY confirms on the mode step, so no boards. CHAOS rides ZAKU's
-// authored violet 8007 (HPA-770); LONG still rides PAC-HELO's blank 8004
-// as an interim placeholder until its lettered sign lands, identified by
-// route value, not pixels.
+// authored violet 8007 (HPA-770) and LONG PAC-HELO's authored green 8007
+// (HPA-1251), identified by route value, not pixels.
 const STORY_ROUTE_BOARDS = [
   { who: 'zaku', image: 8005, route: 'story-easy' },
   { who: 'pachelo', image: 8005, route: 'story-hard' },
@@ -829,11 +828,11 @@ const BR_ROUTE_BOARDS = [
   { who: 'zaku', image: 8006, route: 'br-zero' },
   { who: 'pachelo', image: 8006, route: 'br-another' },
   { who: 'zaku', image: 8007, route: 'br-chaos' },
-  { who: 'pachelo', image: 8004, route: 'br-long' },
+  { who: 'pachelo', image: 8007, route: 'br-long' },
 ] as const;
 const BOSS_ROUTE_BOARDS = [
   { who: 'pachelo', image: 8006, route: 'boss-br' },
-  { who: 'pachelo', image: 8004, route: 'br-long' },
+  { who: 'pachelo', image: 8007, route: 'br-long' },
 ] as const;
 export const routeBoards = (
   who: Who,
