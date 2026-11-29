@@ -9,8 +9,11 @@
 # fixtures.tar.gz is src/game/__fixtures__/ (the unit tests' Python oracle
 # traces). upload_r2.sh puts each export's pair under bundles/<fingerprint>/,
 # so every commit fetches the one its own exporter and art made, and uploads
-# from different branches never replace each other. Needs VITE_ASSET_BASE, the
-# bucket's public URL. Run from the repo root.
+# from different branches never replace each other. CI's assets job uploads
+# the bundle a commit lacks (ensure-bundle.sh). Needs VITE_ASSET_BASE, the
+# bucket's public URL. FETCH_WAIT_SECONDS (default 0) keeps retrying a missing
+# bundle that long: Workers Builds starts on the push, before CI has uploaded
+# (build.sh). Run from the repo root.
 set -euo pipefail
 : "${VITE_ASSET_BASE:?set VITE_ASSET_BASE to the public URL of the R2 bucket}"
 fingerprint=$(bash "$(dirname "$0")/fingerprint.sh")
@@ -24,11 +27,17 @@ for name in "$@"; do
     *) echo "unknown bundle $name (generated or fixtures)" >&2; exit 2 ;;
   esac
   tarball=$(mktemp)
-  if ! curl -fsSL --retry 3 -o "$tarball" "$base/$name.tar.gz"; then
-    rm -f "$tarball"
-    echo "No $name.tar.gz in R2 for fingerprint $fingerprint: this commit's scripts/export_assets.py or committed art has not been uploaded. Run bun run assets && bun run upload:r2 from this commit, then re-run." >&2
-    exit 1
-  fi
+  # The query string skips a 404 Cloudflare's cache may hold from a fetch made
+  # before the upload.
+  until curl -fsSL --retry 3 -o "$tarball" "$base/$name.tar.gz?t=$(date +%s)$RANDOM"; do
+    if [ "$SECONDS" -ge "${FETCH_WAIT_SECONDS:-0}" ]; then
+      rm -f "$tarball"
+      echo "No $name.tar.gz in R2 for fingerprint $fingerprint: CI's assets job uploads it for every pull request and push to main; if that job failed, re-run it (or run bun run assets && bun run upload:r2 from this commit), then re-run this." >&2
+      exit 1
+    fi
+    echo "waiting for CI's assets job to upload bundles/$fingerprint/$name.tar.gz"
+    sleep 20
+  done
   mkdir -p "$dir"
   tar -xzf "$tarball" -C "$dir"
   rm -f "$tarball"
