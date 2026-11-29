@@ -848,7 +848,7 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
 });
 
 // The regular B.R. route step offers four signs (HPA-770): B.R. ZERO,
-// ANOTHER, CHAOS and the blank LONG board. The keyboard walk lights each
+// ANOTHER, CHAOS and LONG. The keyboard walk lights each
 // board under its arrow, wrapping at both ends, and a tap on LONG's drawn
 // box starts the twelve-enemy brawl — the touch route start on the fourth
 // sign (the remembered tap then starts ANOTHER). LONG opens on its HERE
@@ -921,7 +921,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   await expect.poll(() => boards(B4_LONG, B4_ZERO), VIEW).toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
 
-  // LONG confirmed by touch: a tap on its drawn box — the blank board's
+  // LONG confirmed by touch: a tap on its drawn box — the board's
   // centre at 750, the spot the walk's arrow sits over — picks and
   // confirms it like a button. The keyboard confirm of a remembered
   // regular LONG stays in the next test. The twelve-enemy brawl on
@@ -1064,7 +1064,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     .toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW2, 'b'), VIEW).toBeGreaterThan(70);
 
-  // A tap on LONG's drawn box — the blank right board's centre at 660,
+  // A tap on LONG's drawn box — the right board's centre at 660,
   // the spot the arrow sits over — confirms it: the boss step's touch
   // route start (the keyboard confirms on this step take ANOTHER in the
   // bosses' own tests). ZENKA's LONG brawl — no ally, twelve tough

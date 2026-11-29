@@ -7,12 +7,12 @@ export type { Pack, PackRange } from './packData';
 // The boards the mode select's Chii signs show (docs/evidence.md, Globals):
 // shipped in their own on-demand `mode-select` pack, loaded when ModeSelect
 // opens and unloaded when it leaves. ZAKU's authored violet 8007 rides
-// along as B.R. CHAOS's sign (HPA-770) and PAC-HELO's blank 8004 as the
-// temporary B.R. LONG sign (HPA-1251) until HPA-1034's lettered sign
-// replaces it; ZAKU's blank 8004 stays with his fighter pack.
+// along as B.R. CHAOS's sign (HPA-770) and PAC-HELO's authored green 8007
+// as B.R. LONG's sign (HPA-1251); both blank 8004 frames stay with their
+// fighter packs.
 export const MODE_SELECT_SIGNS: Partial<Record<Who, readonly number[]>> = {
   zaku: [8001, 8005, 8006, 8007],
-  pachelo: [8001, 8004, 8005, 8006],
+  pachelo: [8001, 8005, 8006, 8007],
 };
 export const MODE_SELECT_SIGN_KEYS = Object.entries(MODE_SELECT_SIGNS).flatMap(
   ([who, images]) => (images ?? []).map((index) => `${who}-${index}`),
