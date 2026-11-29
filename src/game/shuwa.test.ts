@@ -703,7 +703,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   });
 
   it.each([
-    ['RING', at(2, { axe: true }), {}, ['ring-spin', 'voice-shuwa']],
+    ['RING', at(2, { axe: true }), {}, ['ring-spin', 'voice-jp-ring']],
     [
       'SPECIUM',
       motion('d f f+P'),
@@ -714,13 +714,13 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       'SPECIUM RAY',
       at(2, { getterBeam: true }),
       { gap: 200, ticks: 300 },
-      ['transform', 'voice-super', 'specium-ray'],
+      ['transform', 'voice-jp-specium-ray', 'specium-ray'],
     ],
     [
       'THREE MINUTES',
       at(2, { megaBeam: true }),
       { gap: 200, ticks: 900 },
-      ['transform', 'voice-super', 'three-minutes-beam'],
+      ['transform', 'voice-jp-three-minutes', 'three-minutes-beam'],
     ],
     [
       'ULTRA SWING',
@@ -739,15 +739,20 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       'GIANT STEP',
       at(2, { musashi: true }),
       { gap: 250, ticks: 300 },
-      ['transform', 'voice-super', 'giant-fall', 'giant-stomp'],
+      ['transform', 'voice-jp-giant-step', 'giant-fall', 'giant-stomp'],
     ],
     [
       'SHUWATCH',
       at(2, { drill: true }),
       { ticks: 120 },
-      ['voice-shuwa', 'shuwatch-takeoff'],
+      ['voice-jp-shuwatch', 'shuwatch-takeoff'],
     ],
-    ['RECHARGE', at(2, { ex: true }), { ticks: 120 }, ['recharge-hum']],
+    [
+      'RECHARGE',
+      at(2, { ex: true }),
+      { ticks: 120 },
+      ['voice-jp-recharge', 'recharge-hum'],
+    ],
     [
       'SWING',
       at(2, { dst: true }),
@@ -758,7 +763,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       'CHUCK',
       at(2, { throw: true }),
       { gap: 80, ticks: 250 },
-      ['voice-throw', 'chuck-whoosh'],
+      ['voice-jp-chuck', 'chuck-whoosh'],
     ],
     ['Hit Up', at(2, { hitUp: true }), { ticks: 100 }, ['voice-light']],
   ] as const)('sounds like his own on %s', (_, mine, options, expected) => {
@@ -773,7 +778,29 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     expect(his(played)).toEqual([
       'barrier-rise',
       'barrier-reflect',
-      'voice-shuwa',
+      'voice-jp-barrier',
+    ]);
+  });
+
+  it('shouts "Too soft" as his Hit Up counter starts (174)', () => {
+    // The scenario of the counter test above, listening to him: the sparkle
+    // that opens RYUKO's counter, then his line.
+    const match = new Match('practice', false, 0, ['ryuko', 'shuwa']);
+    const [f, target] = match.fighters;
+    target.x = f.x + 130;
+    target.stock = 1;
+    const heard: (string | undefined)[] = [];
+    for (let tick = 0; tick < 120; tick++) {
+      match.step(
+        { punch: tick === 0 },
+        { guard: tick <= 7, hitUp: tick === 19 },
+      );
+      for (const { owner, index } of match.sounds)
+        if (owner === 1) heard.push(names.get(index));
+    }
+    expect(heard.filter(Boolean)).toEqual([
+      'transform',
+      'voice-jp-counter-hit',
     ]);
   });
 

@@ -112,7 +112,7 @@ cut from the game.
 | `ui/tile.png`      | His 24 x 60 face, painted over cell 42 of the select sheets                                                     |
 | `ui/hud-face.png`  | The HUD face (donor images 2000 to 2002 show it)                                                                |
 | `ui/palettes.json` | His eight colour schemes                                                                                        |
-| `sound/<clip>`     | His 24 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
+| `sound/<clip>`     | His 33 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
 | `spec.json`        | Stats, command table, which drawing stands in for each donor image (below)                                      |
 
 `tools/game_art.py` and `tools/game_fx.py` make the PNGs and `anchors.json` from the raw drawings; `spec.json` is written by hand.
