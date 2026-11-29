@@ -72,6 +72,17 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'lcovonly'],
+      include: ['src/**/*.{ts,svelte}'],
+      exclude: [
+        'src/**/*.test.ts',
+        'src/**/*.d.ts',
+        'src/game/generated/**',
+        'src/game/__fixtures__/**',
+      ],
+    },
     // Each file imports every fighter's export (44 MB of JSON); sharing a
     // worker's modules across files saves importing it again for each. Only
     // assetBase.test.ts changes module state, and it resets the registry

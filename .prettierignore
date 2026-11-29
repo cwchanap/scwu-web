@@ -5,6 +5,7 @@ public/assets
 src/game/generated
 src/game/__fixtures__
 .husky/_
+coverage
 playwright-report
 test-results
 bun.lock
