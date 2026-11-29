@@ -1,5 +1,10 @@
 """Batch 2 (normals) pose table: key -> (RYUKO image, form, guide or free, canvas, pose text)."""
 L, P = "1536x1024", "1024x1536"
+# The crouching sweep lifts its boots off the ground at different moments, so the ground-contact anchor would make the
+# body hop from frame to frame. These poses are anchored on the head instead: the anchor sits HEAD_TO_ANCHOR sprite px
+# left of the head's centre, the same for each, so only the leg moves.
+HEAD_ANCHORED = ("ck-95", "ck-96", "ck-97", "ck-98", "ck-99")
+HEAD_TO_ANCHOR = 21
 POSES = {
     "p1-32": (32, "base", "guide", P, "punch wind-up: stepping forward, his free hand pulled back by his shoulder as a flat karate-chop hand, ready to strike; the lantern hand held low by his hip"),
     "p1-33": (33, "base", "guide", P, "quick karate chop: leaning into it, his free arm thrust straight forward at head height with a flat knife-hand, the lantern hand pulled back by his hip, front knee bent"),
