@@ -81,6 +81,8 @@ export default defineConfig({
         'src/**/*.d.ts',
         'src/game/generated/**',
         'src/game/__fixtures__/**',
+        'src/game/testing.ts',
+        'src/game/phaserStub.ts',
       ],
     },
     // Each file imports every fighter's export (44 MB of JSON); sharing a
