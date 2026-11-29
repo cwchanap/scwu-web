@@ -1452,6 +1452,10 @@ describe("B.R. LONG's authored sign (HPA-1251)", () => {
       }
       expect(pixelAt(sign, 10, 0)).toEqual([59, 255, 0, 255]);
       expect(pixelAt(sign, 20, 0)).toEqual([0, 205, 12, 255]);
+      // Lettering cores, one in B.R. and one in LONG, composited over the
+      // white interior: their near-opaque pink inks shift to these greens.
+      expect(pixelAt(sign, 95, 88)).toEqual([53, 210, 3, 255]);
+      expect(pixelAt(sign, 180, 108)).toEqual([48, 209, 1, 255]);
     },
   );
 
