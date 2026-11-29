@@ -28,6 +28,11 @@ from its export, so both scripts make them from your checkout's `public/assets` 
 It needs `OPENAI_API_KEY` in the environment and never prints it. The model is `gpt-image-2.6-sunburst`
 (`IMAGE_MODEL` overrides it). Four requests run at once; a refused pose prints `FAILED <pose>` and the rest carry on.
 
+`ENGINE=codex bash art/shuwa/draw.sh <poses>` draws with the codex agent instead (`codex exec --model gpt-6-luna -c
+model_reasoning_effort=xhigh`, no API key; three at once): it gets the same prompt, key drawing and guide, makes the image with
+its own image tool and saves it as `out/raw/<pose>.png`, with its log beside it as `<pose>.codex.log`. A drawing whose size is not
+the one `poses.txt` names prints a WARNING.
+
 ## Build the sprites and the page
 
 ```sh
