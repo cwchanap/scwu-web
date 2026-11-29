@@ -782,6 +782,37 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(initialLoadStarted).toBe(true);
   expect(seatingPending.size).toBe(0);
 
+  // Record the first real accessible KO count drop (< 34) on the exact DOM
+  // mutation so a 120-tick (1.2 s) refill firing between polling steps cannot
+  // hide the pre-refill KO timestamp.
+  await page.evaluate(() => {
+    const status = document.querySelector(
+      '[aria-label="Match health"] [role="status"]',
+    );
+    if (!status) throw new Error('missing Enemies left status');
+    const holder = window as unknown as {
+      __firstChaosKo?: { count: number; at: number };
+    };
+    delete holder.__firstChaosKo;
+    const record = () => {
+      if (holder.__firstChaosKo) return;
+      const count = Number(
+        /Enemies left: (\d+)/.exec(status.textContent ?? '')?.[1],
+      );
+      if (count < 34) {
+        holder.__firstChaosKo = { count, at: Date.now() };
+        observer.disconnect();
+      }
+    };
+    const observer = new MutationObserver(record);
+    observer.observe(status, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    record();
+  });
+
   // Browser network-start timestamps protect the checkpoint from delayed
   // route callbacks in the Playwright worker.
   const cdp = await page.context().newCDPSession(page);
@@ -796,22 +827,24 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
 
   // The lookahead is still pending, yet the live arena accepts input and
   // advances — the non-blocking prefetch rule. Wait out the fixed entrance
-  // first, then prove a held direction reaches the recovered walk action;
-  // the earlier non-idle entrance alone would not prove input was accepted.
+  // and opening calls, then prove a held direction reaches the recovered walk
+  // action; the earlier non-idle entrance alone would not prove input was
+  // accepted.
   let walked = false;
-  for (let i = 0; i < 8 && !walked; i++) {
+  const walkDeadline = Date.now() + 25_000;
+  while (Date.now() < walkDeadline && !walked) {
     try {
       await expect(health).toContainText(/Action: (idle|(back)?walk)/, {
-        timeout: 3_000,
+        timeout: 5_000,
       });
       await page.keyboard.down('d');
       await expect(health).toContainText(/Action: (back)?walk/, {
-        timeout: 700,
+        timeout: 1_500,
       });
       walked = true;
     } catch {
-      // A CPU can hit the player out of the entrance; retry the real input
-      // in the next controllable window rather than weakening the proof.
+      // Opening calls or a CPU hit can delay control; retry real input in
+      // the next controllable window rather than weakening the proof.
     } finally {
       await page.keyboard.up('d');
     }
@@ -902,6 +935,20 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   // the end of that simulation frame has reached the accessible DOM.
   const beforeRelease = await page.screenshot();
   await cdp.detach();
+  if (!beforeRefill.at) {
+    const observed = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __firstChaosKo?: { count: number; at: number };
+          }
+        ).__firstChaosKo ?? null,
+    );
+    if (observed) beforeRefill = observed;
+  }
+  expect(delayedFinished, 'lookahead is still on the network at refill').toBe(
+    false,
+  );
   expect(
     beforeRefill.count,
     'a KO was observed while the held pack was still unseated',
