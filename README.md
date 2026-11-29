@@ -97,6 +97,8 @@ GitHub Actions (`.github/workflows/`) runs on pushes to `main` and on ready-for-
 
 Runners have no handoff, so `scripts/fetch-generated.sh` downloads this commit's `bundles/<fingerprint>/generated.tar.gz` and `fixtures.tar.gz` from the R2 bucket, and fails with the upload step when that fingerprint was never uploaded. Set the repository variable `VITE_ASSET_BASE` to the bucket's public URL (Settings → Secrets and variables → Actions → Variables). After changing `export_assets.py` or its committed art, run `bun run assets && bun run upload:r2` before pushing. Locally, `bun run build && bun run e2e` runs the browser test.
 
+The unit job requires a nonempty LCOV report at `coverage/lcov.info` and uploads it to Codecov using GitHub Actions OIDC on main pushes and eligible same-repository pull requests. Fork and Dependabot pull requests still generate the report but skip the upload. Upload errors do not fail CI. With generated data and fixtures in place, use `bun run test:coverage` locally.
+
 ## Play
 
 | Input                        | Action                                                                                     |
