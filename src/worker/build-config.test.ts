@@ -107,7 +107,9 @@ describe('Workers Builds bundle fetch', () => {
     const dir = sandbox();
     const { www, out } = tarball(uploaded);
     const server = createServer((request, response) => {
-      if (request.url !== `/bundles/${uploaded}/generated.tar.gz`) {
+      // fetch-generated.sh adds a cache-busting query string.
+      const path = new URL(request.url ?? '/', 'http://bucket').pathname;
+      if (path !== `/bundles/${uploaded}/generated.tar.gz`) {
         response.statusCode = 404;
         response.end();
         return;
@@ -133,6 +135,8 @@ describe('Workers Builds bundle fetch', () => {
             WORKERS_CI: '1',
             VITE_ASSET_BASE: `http://127.0.0.1:${port}/`,
             VITE_GOOGLE_CLIENT_ID: 'client',
+            // Fail a missing bundle at once rather than wait for CI's upload.
+            FETCH_WAIT_SECONDS: '0',
             no_proxy: '127.0.0.1,localhost',
             NO_PROXY: '127.0.0.1,localhost',
           },
