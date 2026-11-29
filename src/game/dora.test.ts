@@ -1896,16 +1896,17 @@ describe("DoraEmon's modes and seats (authored, HPA-858)", () => {
     // — loses both KO RELOAD entries with the player's and stays down at 0
     // life, his stocks unspent.
     const long = brLongBattle('ryuko');
+    const partnerSlot = long.slots.length - 1;
     const battle = {
       ...long,
       slots: long.slots.map((slot, i) =>
-        i === 12 ? { ...slot!, player: ROSTER.indexOf('dora') } : slot,
+        i === partnerSlot ? { ...slot!, player: ROSTER.indexOf('dora') } : slot,
       ),
     };
     const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
-    const dora = match.fighters[13];
+    const dora = match.fighters[partnerSlot + 1]!;
     expect(dora.who).toBe('dora');
-    driveCpus(match, 13, {});
+    driveCpus(match, partnerSlot + 1, {});
     while (match.roundTicks <= match.fightTick) match.step();
     match.globals[0] = 10;
     dora.stock = 4;

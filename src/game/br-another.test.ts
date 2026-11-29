@@ -1283,7 +1283,11 @@ describe('B.R. LONG route', () => {
     for (const [who, row] of rows) {
       const battle = longBattle(who);
       expect(battle.stage, who).toBe(9);
-      expect(battle.slots, who).toHaveLength(isBoss(who) ? 12 : 13);
+      const overlaps =
+        !isBoss(who) &&
+        finaleOf(who).slots[6]!.player === ROSTER.indexOf(brLongPartner(who));
+      const allies = isBoss(who) ? 0 : overlaps ? 1 : 2;
+      expect(battle.slots, who).toHaveLength(12 + allies);
       expect(namesOf(battle).slice(0, 12), who).toEqual(row.flat());
       for (const key of HEADER_KEYS)
         expect(battle[key], `${who} ${key}`).toBe(opener[key]);
@@ -1381,6 +1385,38 @@ describe('B.R. LONG route', () => {
     }
   });
 
+  it('restores the BR Another companion as the delayed ally beside the first-tick partner', () => {
+    const battle = longBattle('ryuko');
+    const donor = finaleOf('ryuko').slots[6]!;
+    const [companion, immediate] = battle.slots.slice(-2);
+    expect(companion, 'ryuko companion').toEqual({
+      ...donor,
+      watch: 0,
+      below: desperationOf('ryuko'),
+      enemies: 0x1ffe,
+    });
+    expect(immediate!.player, 'ryuko immediate').toBe(ROSTER.indexOf('zmega'));
+    // The reciprocal Z-MEGA/RARIO companions are the first-tick partner
+    // already, so seating both must never duplicate either one.
+    for (const who of ['zmega', 'rario'] as Who[]) {
+      const allies = allySlotsOf(longBattle(who));
+      expect(allies, who).toHaveLength(1);
+      expect(allies[0]!.player, who).toBe(ROSTER.indexOf(brLongPartner(who)));
+    }
+
+    const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
+    while (match.roundTicks <= match.fightTick) match.step();
+    const [player] = match.fighters;
+    const delayed = match.fighters.at(-2)!;
+    expect([delayed.who, delayed.present]).toEqual(['zoma', false]);
+    expect(match.lifeBars.map((f) => f.who)).toEqual(['zmega']);
+    player.hp = desperationOf('ryuko') - 1;
+    match.step();
+    match.step();
+    expect([delayed.present, delayed.shown]).toEqual([true, true]);
+    expect(match.lifeBars.map((f) => f.who)).toEqual(['zoma', 'zmega']);
+  });
+
   it('paces natively: the first enemy present, each next waiting on its predecessor’s own mark', () => {
     for (const [who] of rows) {
       const battle = longBattle(who);
@@ -1449,7 +1485,7 @@ describe('B.R. LONG route', () => {
     expect([...combos.values()].filter((n) => n === 2)).toHaveLength(36);
   });
 
-  it('seats 14 native fighters for an ordinary player and 13 for a boss, Z-MEGA present from the first tick', () => {
+  it('seats 15 native fighters for an ordinary player and 13 for a boss, Z-MEGA present from the first tick', () => {
     const ordinary = Match.story(
       'ryuko',
       longBattle('ryuko'),
@@ -1472,13 +1508,15 @@ describe('B.R. LONG route', () => {
       'masa',
       'dido',
       'sakuya',
+      'zoma',
       'zmega',
     ]);
-    // The 1P, the first enemy and Z-MEGA are in; the other eleven wait.
+    // The 1P, the first enemy and Z-MEGA are in; the other enemies and the
+    // delayed companion wait.
     expect(ordinary.fighters.map((f) => f.present)).toEqual([
       true,
       true,
-      ...Array<boolean>(11).fill(false),
+      ...Array<boolean>(12).fill(false),
       true,
     ]);
     const boss = Match.story('dora', longBattle('dora'));
@@ -1523,7 +1561,7 @@ describe('B.R. LONG route', () => {
     expect(second.present).toBe(true);
   });
 
-  it('keeps HPA-972’s no-partner cheat removing Z-MEGA without corrupting the waits', () => {
+  it('keeps HPA-972’s no-partner cheat removing the allies without corrupting the waits', () => {
     const match = Match.story(
       'ryuko',
       longBattle('ryuko'),
