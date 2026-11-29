@@ -106,7 +106,7 @@ def main(raw, ref_dir, prev, out, ryuko_json, ryuko_png):
             canvas_x[name] = (posref.point(R["frames"][str(n)], form, size)[0] - x0) * s0 / use
         elif (form, size) in posref.POINT and size == "1024x1536":
             canvas_x[name] = (posref.POINT[(form, size)][0] - x0) * s0 / use
-        elif name in HEAD_ANCHORED:
+        elif name in HEAD_ANCHORED and score >= 0.6:  # a head that did not match keeps the feet anchor
             canvas_x[name] = (head_x - x0) * s0 / use - HEAD_TO_ANCHOR
         report[name] = dict(head=round(float(f), 3), head_score=round(float(score), 3), used=round(float(use), 3),
                             size=f"{spr[name].shape[1]}x{spr[name].shape[0]}", specks=round(crisp.specks(spr[name]), 1))

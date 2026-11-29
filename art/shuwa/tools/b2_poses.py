@@ -2,7 +2,8 @@
 L, P = "1536x1024", "1024x1536"
 # The crouching sweep lifts its boots off the ground at different moments, so the ground-contact anchor would make the
 # body hop from frame to frame. These poses are anchored on the head instead: the anchor sits HEAD_TO_ANCHOR sprite px
-# left of the head's centre, the same for each, so only the leg moves.
+# left of the head's centre, the same for each, so only the leg moves. A head the template cannot match (score under 0.6)
+# gives no centre to anchor on, so that drawing keeps the feet anchor.
 HEAD_ANCHORED = ("ck-95", "ck-96", "ck-97", "ck-98", "ck-99")
 HEAD_TO_ANCHOR = 21
 POSES = {
