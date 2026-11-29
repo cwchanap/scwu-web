@@ -157,7 +157,7 @@ def main(raw, refs_dir, round7, data, assets, out):
             ax = (posref.point(frames[donor][str(n)], form, size, posref.SCALE[form] * k)[0] - x0) * s0 / use
         elif (form, size) in posref.POINT and size == "1024x1536":
             ax = (posref.POINT[form, size][0] - x0) * s0 / use
-        elif name in HEAD_ANCHORED:
+        elif name in HEAD_ANCHORED and score >= 0.6:  # a head that did not match keeps the feet anchor
             ax = (head_x - x0) * s0 / use - HEAD_TO_ANCHOR
         sprites[name] = spr
         anchors[name] = [round(float(ax)), int(ay)]

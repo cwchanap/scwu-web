@@ -44,16 +44,17 @@ done
 
 # One pose through the codex agent: the references are attached in the order the prompt names them (image 1, image 2).
 draw_codex() {
-  local k=$1 guide=$2 form=$3 size=$4 out="$PWD/$OUT/$1.png" log="$OUT/$1.codex.log" got
+  local k=$1 guide=$2 form=$3 size=$4 out="$PWD/$OUT/$1.png" new="$PWD/$OUT/$1.new.png" log="$OUT/$1.codex.log" got
   local imgs=(-i "refs/$form.png") order="image 1 is SHUWA's key drawing"
   [ "$guide" = - ] || { imgs+=(-i "out/posrefs/$guide.png"); order="$order, image 2 is the pose and size guide"; }
-  rm -f "$out"
+  rm -f "$new" # codex saves to a new file, so a drawing already accepted is replaced only by a valid one
   codex exec --model gpt-6-luna -c model_reasoning_effort=xhigh --skip-git-repo-check --sandbox workspace-write \
-    "${imgs[@]}" -- "Make one image with your image generation tool, following the brief below exactly. The attached images are its references ($order). The image must be ${size} ($([ "${size%x*}" -lt "${size#*x}" ] && echo portrait || echo landscape)). Do not draw it with code and do not edit its pixels afterwards. When it is done, copy the generated PNG to $out and reply with that path only.
+    "${imgs[@]}" -- "Make one image with your image generation tool, following the brief below exactly. The attached images are its references ($order). The image must be ${size} ($([ "${size%x*}" -lt "${size#*x}" ] && echo portrait || echo landscape)). Do not draw it with code and do not edit its pixels afterwards. When it is done, copy the generated PNG to $new and reply with that path only.
 
 $(cat "prompts/$k.txt")" > "$log" 2>&1
-  [ -s "$out" ] || { echo "FAILED $k: codex saved no $out (see $log)"; return 1; }
-  got=$(python3 -I -c 'import sys; from PIL import Image; print("x".join(map(str, Image.open(sys.argv[1]).size)))' "$out") || { echo "FAILED $k: $out is not an image"; return 1; }
+  [ -s "$new" ] || { echo "FAILED $k: codex saved no $new (see $log)"; return 1; }
+  got=$(python3 -I -c 'import sys; from PIL import Image; print("x".join(map(str, Image.open(sys.argv[1]).size)))' "$new") || { rm -f "$new"; echo "FAILED $k: $new is not an image"; return 1; }
+  mv -f "$new" "$out"
   [ "$got" = "$size" ] || echo "WARNING $k: drew $got, poses.txt says $size"
   echo "wrote $out ($got)"
 }
