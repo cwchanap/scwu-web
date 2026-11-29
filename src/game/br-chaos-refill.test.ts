@@ -596,6 +596,81 @@ describe('CHAOS refill installation (HPA-770)', () => {
     expect(victim.action).not.toBe('superHeld');
   });
 
+  it('keeps another active holder’s grab intact when a seat with a stale caught retires', () => {
+    const match = open();
+    toFight(match);
+    const [one, retired, , activeHolder] = match.fighters;
+    const victim = match.fighters[4]!;
+    // Stale caught names the retiring seat, while held.holder names another
+    // living fighter mid-hold.
+    victim.caught = retired!;
+    victim.action = 'superHeld';
+    victim.hitStop = -1;
+    victim.held = {
+      pose: 1,
+      flags: 0x10,
+      x: 10,
+      y: 0,
+      holder: activeHolder!,
+    };
+    victim.bare = true;
+    knockOut(match, retired!, one!);
+    expect(stepsToRefill(match, 1)).toBeGreaterThan(0);
+    expect(victim.caught).toBeNull();
+    expect(victim.action).toBe('superHeld');
+    expect(victim.hitStop).toBe(-1);
+    expect(victim.held?.holder).toBe(activeHolder);
+    expect(victim.bare).toBe(true);
+  });
+
+  it('releases a held victim when its downed holder has no refill seat (empty queue or ally)', () => {
+    const match = open();
+    toFight(match);
+    const [one, lastEntrant] = match.fighters;
+    const victim = match.fighters[3]!;
+    const lanes = (match as unknown as { lanes: { queue: unknown[] }[] }).lanes;
+    for (const lane of lanes) lane.queue.length = 0;
+    // Empty queues mean refillChaos never retires lastEntrant via releaseSeat.
+    victim.caught = lastEntrant!;
+    victim.action = 'superHeld';
+    victim.hitStop = -1;
+    victim.held = {
+      pose: 1,
+      flags: 0x10,
+      x: 10,
+      y: 0,
+      holder: lastEntrant!,
+    };
+    victim.bare = true;
+    knockOut(match, lastEntrant!, one!);
+    match.step();
+    expect(victim.hitStop).toBe(0);
+    expect(victim.held).toBeNull();
+    expect(victim.bare).toBe(false);
+    expect(victim.action).not.toBe('superHeld');
+
+    // A previously downed fighter that revived (downed=true, hp>0, standing)
+    // is not treated as downed for its own active holds.
+    const revivedMatch = open();
+    toFight(revivedMatch);
+    const [, revivedHolder, , heldVictim] = revivedMatch.fighters;
+    revivedHolder!.downed = true;
+    heldVictim!.action = 'superHeld';
+    heldVictim!.hitStop = -1;
+    heldVictim!.held = {
+      pose: 1,
+      flags: 0x10,
+      x: 10,
+      y: 0,
+      holder: revivedHolder!,
+    };
+    heldVictim!.bare = true;
+    revivedMatch.step();
+    expect(heldVictim!.action).toBe('superHeld');
+    expect(heldVictim!.hitStop).toBe(-1);
+    expect(heldVictim!.held?.holder).toBe(revivedHolder);
+  });
+
   it('applies the frozen cheat snapshot to replacements exactly once', () => {
     const match = open();
     match.useCheats({ ...DEFAULT_CHEATS, enabled: true, enemyHpMultiplier: 2 });

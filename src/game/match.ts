@@ -115,13 +115,13 @@ interface LaneCursor {
   firstDown: Partial<Record<number, number>>;
 }
 // The canonical pair a roster seat belongs to, as the queue entries carry
-// it — the pair units in exact stage-pool order, no re-sort. Lazy: select
-// and match import each other, so the pools only read once both modules
-// have settled — at the first call, never at load.
-let chaosPool: readonly (readonly number[])[] | undefined;
+// it — the pair units in exact stage-pool order, no re-sort.
+const CHAOS_POOL: readonly (readonly number[])[] = [
+  ...STAGE_ONE_POOL,
+  ...STAGE_TWO_PAIRS,
+];
 const chaosPairOf = (player: number) => {
-  chaosPool ??= [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
-  const pair = chaosPool.findIndex((members) => members.includes(player));
+  const pair = CHAOS_POOL.findIndex((members) => members.includes(player));
   return pair < 0 ? undefined : pair;
 };
 const EMPTY_COMMANDS: ReadonlySet<number> = new Set();
@@ -2380,20 +2380,47 @@ export class Match {
         caught === old ||
         !!(caught && 'clip' in caught && caught.owner === index);
       if (caughtOld) f.caught = null;
-      if (!caughtOld && f.held?.holder !== old) continue;
-      if (f.hp <= 0 || f.downed) continue;
-      if (f.action !== 'superHeld' && !f.held?.pose) continue;
-      f.hitStop = 0;
-      f.held = null;
-      f.bare = false;
+      // When held.holder names another active holder, a stale caught alone
+      // must not cut its grab.
+      const holder = f.held?.holder;
+      if (holder ? holder === old : caughtOld) this.releaseVictim(f);
+    }
+  }
+
+  private releaseVictim(f: Fighter) {
+    if (f.hp <= 0 || f.downed) return;
+    if (f.action !== 'superHeld' && !f.held?.pose) return;
+    f.hitStop = 0;
+    f.held = null;
+    f.bare = false;
+    if (
+      f.pending &&
+      !('key' in f.pending) &&
+      f.pending.action !== 'down' &&
+      f.pending.action !== 'koAgain'
+    )
+      f.pending = null;
+    this.action(f, 'idle', true);
+  }
+
+  // Authored (HPA-770): a victim frozen at hitStop −1 by a downed holder
+  // whose seat is never replaced (a lane's last entrant, an ally or a summon)
+  // still returns to neutral on its holder's fall.
+  private releaseDownedHolds() {
+    for (const f of this.fighters) {
+      const holder = f.held?.holder;
       if (
-        f.pending &&
-        !('key' in f.pending) &&
-        f.pending.action !== 'down' &&
-        f.pending.action !== 'koAgain'
+        holder &&
+        (holder.hp <= 0 ||
+          holder.action === 'down' ||
+          holder.action === 'koAgain' ||
+          holder.action === 'koLand' ||
+          (holder.pending &&
+            !('key' in holder.pending) &&
+            (holder.pending.action === 'down' ||
+              holder.pending.action === 'koAgain')))
       )
-        f.pending = null;
-      this.action(f, 'idle', true);
+        this.releaseVictim(f);
     }
   }
 
@@ -5981,6 +6008,7 @@ export class Match {
     // step, after every contact, KO and reward of the tick — never mid-hit
     // pass or into a result already being picked.
     this.refillChaos();
+    this.releaseDownedHolds();
   }
 
   private taken() {
