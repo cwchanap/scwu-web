@@ -51,11 +51,13 @@ export class PackFile extends Phaser.Loader.File {
       console.error(error);
       // onProcessError alone never emits loaderror (File.js), which the
       // scene's overlay listens for.
+      this.xhrLoader = null;
       this.loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, this);
       this.onProcessError();
       return;
     }
     revoke(urls);
+    this.xhrLoader = null;
     this.data = decoded;
     this.onProcessComplete();
   }
@@ -66,6 +68,15 @@ export class PackFile extends Phaser.Loader.File {
       this.loader.textureManager.addImage(key, image);
     for (const [key, buffer] of sounds)
       this.loader.cacheManager.audio.add(key, buffer);
+  }
+
+  // Phaser queues completed files in _deleteQueue until the whole batch ends,
+  // so clear our payload references right after FILE_COMPLETE notification:
+  // otherwise a slow lookahead download pins retired packs' images/audio.
+  pendingDestroy() {
+    super.pendingDestroy();
+    this.data = null;
+    this.xhrLoader = null;
   }
 
   // Decodes every entry its cache lacks. It rejects, once all have settled,

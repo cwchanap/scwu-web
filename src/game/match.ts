@@ -1265,8 +1265,15 @@ export interface Fighter {
   // 300/325): showing nothing, its panel opaque, or its panel at 50%, for
   // `left` more ticks.
   black: { shown: 'none' | 'opaque' | 'half'; left: number };
-  // Set on a fighter held by a super: op 0x07's pose, flags and holder offset.
-  held: { pose: number; flags: number; x: number; y: number } | null;
+  // Set on a fighter held by a super: op 0x07's pose, flags, holder offset,
+  // and (for CHAOS retirement cleanup) the holding fighter.
+  held: {
+    pose: number;
+    flags: number;
+    x: number;
+    y: number;
+    holder?: Fighter;
+  } | null;
   // Op 0x07 cleared its body boxes (0x40e550), which only its own op 0x19s
   // set again, as the next action it enters runs them.
   bare: boolean;
@@ -2369,12 +2376,11 @@ export class Match {
       if (f.target === old) f.target = null;
       if (f.struckBy === old) f.struckBy = null;
       const caught = f.caught;
-      if (
-        caught !== old &&
-        !(caught && 'clip' in caught && caught.owner === index)
-      )
-        continue;
-      f.caught = null;
+      const caughtOld =
+        caught === old ||
+        !!(caught && 'clip' in caught && caught.owner === index);
+      if (caughtOld) f.caught = null;
+      if (!caughtOld && f.held?.holder !== old) continue;
       if (f.hp <= 0 || f.downed) continue;
       if (f.action !== 'superHeld' && !f.held?.pose) continue;
       f.hitStop = 0;
@@ -4381,6 +4387,7 @@ export class Match {
           flags: event.flags,
           x: event.x,
           y: event.y,
+          holder: self,
         };
         // The hold replaces the victim's stop (+0x40 at -1, 0x41303a) and
         // zeroes its motion (0x412f66). It clears the victim's boxes and
@@ -4415,7 +4422,13 @@ export class Match {
           ? undefined
           : ownTimeline(other.who, event.response);
         if ((!reaction && !timeline) || !this.struck(self, other)) break;
-        other.held = { pose: 0, flags: event.flags, x: event.x, y: event.y };
+        other.held = {
+          pose: 0,
+          flags: event.flags,
+          x: event.x,
+          y: event.y,
+          holder: self,
+        };
         this.placeHeld(self, other);
         // Like a contact it queues the reaction (0x413136), and it clears
         // the victim's stop (0x413147).
