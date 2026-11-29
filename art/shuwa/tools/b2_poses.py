@@ -1,5 +1,11 @@
 """Batch 2 (normals) pose table: key -> (RYUKO image, form, guide or free, canvas, pose text)."""
 L, P = "1536x1024", "1024x1536"
+# The crouching sweep lifts its boots off the ground at different moments, so the ground-contact anchor would make the
+# body hop from frame to frame. These poses are anchored on the head instead: the anchor sits HEAD_TO_ANCHOR sprite px
+# left of the head's centre, the same for each, so only the leg moves. A head the template cannot match (score under 0.6)
+# gives no centre to anchor on, so that drawing keeps the feet anchor.
+HEAD_ANCHORED = ("ck-95", "ck-96", "ck-97", "ck-98", "ck-99")
+HEAD_TO_ANCHOR = 21
 POSES = {
     "p1-32": (32, "base", "guide", P, "punch wind-up: stepping forward, his free hand pulled back by his shoulder as a flat karate-chop hand, ready to strike; the lantern hand held low by his hip"),
     "p1-33": (33, "base", "guide", P, "quick karate chop: leaning into it, his free arm thrust straight forward at head height with a flat knife-hand, the lantern hand pulled back by his hip, front knee bent"),
@@ -21,14 +27,22 @@ POSES = {
     "k1-72": (72, "base", "guide", P, "front kick: standing on one leg, the front leg kicked straight forward at waist height with the sole of the boot forward, body leaning back slightly, arms back for balance"),
     "k3-75": (75, "hero", "guide", P, "high kick wind-up: standing on one leg, the kicking knee pulled up high to his chest, arms in a guard"),
     "k3-76": (76, "hero", "guide", P, "high side kick: standing on one leg, the other leg kicked straight forward at head height, body leaning back, arms back for balance"),
+    "k3-77": (77, "hero", "guide", P, "high kick at its highest: standing on one leg, the other leg raised forward and steeply up so the boot is above shoulder height, body leaning back, arms back for balance. Follow image 2 for the angle of the leg"),
     "k3-78": (78, "hero", "guide", P, "after the kick: landing back in a wide fighting stance, arms in a guard"),
     "k4-79": (79, "hero", "guide", P, "kick flurry wind-up: body turned slightly away, arms drawn back, weight on the back leg"),
+    "k4-80": (80, "hero", "free", P, "kick flurry starting: weight on the back leg, the front knee lifting toward his waist with the shin hanging down, body leaning back slightly, arms starting to swing out to the sides"),
+    "k4-81": (81, "hero", "free", P, "rapid kicks, first kick coming out: standing on the back leg, the front leg half extended forward with the knee still bent and the boot at waist height, arms held out for balance"),
     "k4-82": (82, "hero", "free", P, "rapid kicks: standing on one leg, the other leg kicking straight forward at chest height, arms held out for balance"),
     "k4-83": (83, "hero", "free", P, "rapid kicks, second beat: standing on one leg, the other leg kicking straight forward at waist height, a little lower than a chest-high kick, arms held out for balance"),
+    "ak-85": (85, "hero", "free", P, "jump kick, leaving the ground: just off the floor in the air with both knees bent under him and the toes pointing down, arms flung out to the sides"),
     "ak-86": (86, "hero", "free", P, "jump kick wind-up: in the air with both knees tucked up to his chest, arms in a guard, feet off the ground"),
     "ak-87": (87, "hero", "free", P, "flying kick: in the air diving forward and down at a 45 degree angle, the front leg kicked straight down and forward, the back leg tucked, arms swept back, feet off the ground"),
+    "ak-88": (88, "hero", "free", P, "flying kick, a beat after full stretch: still in the air diving forward and down, the front leg a little less straight than at full stretch with the knee slightly bent, the back leg tucked, arms swept back, feet off the ground"),
     "ck-95": (95, "hero", "free", L, "low sweep wind-up: crouched very low on one knee, one hand on the ground, the other leg pulled in"),
+    "ck-96": (96, "hero", "free", L, "low sweep starting: crouched very low with one hand on the ground, the kicking leg just beginning to slide out forward, knee still well bent, boot a little off the ground"),
+    "ck-97": (97, "hero", "free", L, "low sweep halfway: crouched very low with one hand on the ground, the kicking leg half extended forward along the ground, knee slightly bent"),
     "ck-98": (98, "hero", "free", L, "low sweep kick: crouched very low with one hand on the ground, the other leg kicked out straight forward along the ground"),
+    "ck-99": (99, "hero", "free", L, "low sweep at its furthest point: the same low, compact crouch as a low sweep kick, body low with the head level, one hand on the ground, the other arm tucked in close, the kicking leg straight along the ground and stretched out only a little further than a normal sweep, the boot just off the ground with the toes up. Keep the whole figure small, with the head exactly the size of the head in image 1 and a wide margin of empty blue around it"),
     "ch-103": (103, "hero", "free", P, "grab: leaning forward with bent knees, both arms reaching straight forward at chest height with open hands to grab someone"),
     "ch-105": (105, "hero", "free", P, "holding: both hands clamped shut in front of his chest as if gripping someone's collar, pulling them close, knees bent. Draw only SHUWA"),
     "ch-104": (104, "hero", "free", P, "grab closing: leaning forward with bent knees, both arms forward at chest height, elbows bending as the half-closed hands pull in toward his chest. Draw only SHUWA"),

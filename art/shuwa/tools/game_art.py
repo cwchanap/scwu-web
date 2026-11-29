@@ -31,7 +31,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
 import game_fx  # noqa: E402
 import posref  # noqa: E402
-from b2_poses import POSES as B2  # noqa: E402
+from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES as B2  # noqa: E402
 from b3_poses import POSES as B3  # noqa: E402
 from v4 import BASE_ACTION, Ref, feet, load, pixel  # noqa: E402
 
@@ -127,8 +127,9 @@ def main(raw, refs_dir, round7, data, assets, out):
         if not (raw / f"{name}.png").exists() or row["batch"] not in ("b1", "b2", "b3"):
             continue
         a, bg = load(raw, name)
-        (f, _, _), score = refs[row["form"]][0].find(a, np.arange(0.75, 1.26, 0.01))
-        found[name] = a, bg, f, score
+        r = refs[row["form"]][0]
+        (f, hx, _), score = r.find(a, np.arange(0.75, 1.26, 0.01))
+        found[name] = a, bg, f, score, hx + r.tpl.shape[1] * f / 2  # and the head's centre
     # A head the template can't match (score under 0.6: spins, back views, arms over the head) takes the median scale
     # of its batch and form, as the preview builders do.
     median = {}
@@ -138,7 +139,7 @@ def main(raw, refs_dir, round7, data, assets, out):
             median[batch, form] = float(np.median(fs or [1.0]))
 
     sprites, anchors = {}, {}
-    for name, (a, bg, f, score) in found.items():
+    for name, (a, bg, f, score, head_x) in found.items():
         row = rows[name]
         form, size = row["form"], row["size"]
         use = f if score >= 0.6 else median[row["batch"], form]
@@ -156,6 +157,8 @@ def main(raw, refs_dir, round7, data, assets, out):
             ax = (posref.point(frames[donor][str(n)], form, size, posref.SCALE[form] * k)[0] - x0) * s0 / use
         elif (form, size) in posref.POINT and size == "1024x1536":
             ax = (posref.POINT[form, size][0] - x0) * s0 / use
+        elif name in HEAD_ANCHORED and score >= 0.6:  # a head that did not match keeps the feet anchor
+            ax = (head_x - x0) * s0 / use - HEAD_TO_ANCHOR
         sprites[name] = spr
         anchors[name] = [round(float(ax)), int(ay)]
 
