@@ -200,6 +200,9 @@ export type GlobalTest = {
 };
 export type Stage = keyof typeof stages;
 export const STAGES = stages;
+// The source art is drawn at 1.5× the source pixel grid: canvas pixels are
+// source pixels × ART_SCALE (the 960-wide canvas views 640 source pixels).
+export const ART_SCALE = 1.5;
 // The container an object's scripts and images come from: a player's, the
 // stage's, or SCWU.KGT's (the hit count's objects, export_ui).
 export type Container = Who | Stage | 'kgt';

@@ -1,11 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { bytesOf, parsePack } from '../../src/game/packData';
 
 // The quick mode select (HPA-765): SINGLE's story pick opens the authored
 // two-step selector — STORY/B.R. sign boards, then the mode's routes — and a
 // confirmed route starts in the original's demos and battles. A boss's STORY
 // sign still confirms on that first step, starting her story; her B.R. now
 // opens the route step too (HPA-1251), two boards — ANOTHER, LONG — where a
-// regular fighter's offers three. The boards
+// regular fighter's offers four, CHAOS third and LONG behind it (HPA-770).
+// The boards
 // draw only on the canvas, so beyond the DOM health/pad signals this spec
 // samples scene pixels: a sign board's region is white-bright when lit
 // (full alpha), far dimmer when tinted, and the route step's small
@@ -23,31 +25,34 @@ interface Rect {
 // scene's pixels (select.ts signRow/HEADER_SPOT at any pick's scale):
 // the mode step's two boards keep HPA-765's 300/660 spots at 0.8×/0.85×
 // hanging at top 250, a two-board route step (a boss's, or STORY's) the
-// same spots at top 285, and a regular B.R. route step's three boards
-// spread their centres 240/480/720 at ≈0.52×/≈0.57× (HPA-1251) — so the
-// middle board is ANOTHER and the right one LONG. The mode's smaller
+// same spots at top 285, and a regular B.R. route step's four boards
+// spread their centres 210/390/570/750 at ≈0.37×/≈0.42× (HPA-770) — so
+// the third board is CHAOS and the fourth LONG. The mode's smaller
 // header sits at (414..546, 40..144).
 const MODE_LEFT: Rect = { x: 160, y: 320, w: 180, h: 140 };
 const MODE_RIGHT: Rect = { x: 620, y: 320, w: 180, h: 140 };
 const ROUTE_LEFT: Rect = { x: 160, y: 390, w: 180, h: 130 };
 const ROUTE_RIGHT: Rect = { x: 620, y: 390, w: 180, h: 130 };
-const B3_LEFT: Rect = { x: 160, y: 300, w: 160, h: 130 };
-const B3_MID: Rect = { x: 400, y: 300, w: 160, h: 130 };
-const B3_RIGHT: Rect = { x: 640, y: 300, w: 160, h: 130 };
+const B4_ZERO: Rect = { x: 145, y: 310, w: 130, h: 80 };
+const B4_ANOTHER: Rect = { x: 325, y: 310, w: 130, h: 80 };
+const B4_CHAOS: Rect = { x: 505, y: 310, w: 130, h: 80 };
+const B4_LONG: Rect = { x: 685, y: 310, w: 130, h: 80 };
 const HEADER: Rect = { x: 440, y: 65, w: 80, h: 65 };
-// The route steps' cursor bands — the bobbing 1P arrow rides 35px lower
-// than on the mode step (boards at top 285, not 250). ROW3 covers the
-// three-sign row (centres 240/480/720), ROW2 the boss two-sign row
-// (300/660) with 'c' the plain gap between its two boards.
-const ROW3: Record<'a' | 'b' | 'c', Rect> = {
-  a: { x: 200, y: 240, w: 80, h: 40 },
-  b: { x: 440, y: 240, w: 80, h: 40 },
-  c: { x: 680, y: 240, w: 80, h: 40 },
+// The CHAOS counter's canvas tag: centred at (480, 108) under the timer,
+// clear of the CHEAT line above (hud.ts). Strict gold pixels in this band
+// are the rendered text, not the sr-only status.
+const ENEMIES_TAG: Rect = { x: 390, y: 92, w: 180, h: 32 };
+// The full bobbing bounds of KGT action 84's 29×26 image 170.
+const ROW4: Record<'a' | 'b' | 'c' | 'd', Rect> = {
+  a: { x: 162, y: 218, w: 56, h: 55 },
+  b: { x: 342, y: 218, w: 56, h: 55 },
+  c: { x: 522, y: 218, w: 56, h: 55 },
+  d: { x: 702, y: 218, w: 56, h: 55 },
 };
 const ROW2: Record<'a' | 'b' | 'c', Rect> = {
-  a: { x: 260, y: 240, w: 80, h: 40 },
-  b: { x: 620, y: 240, w: 80, h: 40 },
-  c: { x: 440, y: 240, w: 80, h: 40 },
+  a: { x: 252, y: 218, w: 56, h: 55 },
+  b: { x: 612, y: 218, w: 56, h: 55 },
+  c: { x: 432, y: 218, w: 56, h: 55 },
 };
 // The LONG partner's trace on the fight's canvas: his story life bar
 // (Match.lifeBars — the seat's 0x1 flag, owner 26 Nov 2026), a pure-green
@@ -77,8 +82,20 @@ const openArena = async (page: Page) => {
   const canvas = page.locator('.arena canvas');
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
+  let cursor = '';
   const boot = async () => {
+    const bootPack = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/packs/boot.bin'),
+      { timeout: 60_000 },
+    );
     await page.goto('/');
+    const response = await bootPack;
+    expect(response.ok()).toBe(true);
+    const pack = parsePack(Uint8Array.from(await response.body()).buffer);
+    const glyph = pack.images['ui-170'];
+    if (!glyph) throw new Error('boot pack lacks the ui-170 cursor');
+    cursor = Buffer.from(bytesOf(pack, glyph)).toString('base64');
     await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
       timeout: 60_000,
     });
@@ -107,7 +124,8 @@ const openArena = async (page: Page) => {
   // that region — the ally watch uses it to fit many more samples into
   // the fight's first second under runner load.
   const sample = async (rects: Record<string, Rect>, clip?: Rect) => {
-    const box = (await canvas.boundingBox())!;
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('mode-select canvas is not visible');
     const shot = clip
       ? await page.screenshot({
           clip: {
@@ -134,11 +152,20 @@ const openArena = async (page: Page) => {
         const c = document.createElement('canvas');
         c.width = img.naturalWidth;
         c.height = img.naturalHeight;
-        const ctx = c.getContext('2d')!;
+        const ctx = c.getContext('2d');
+        if (!ctx) throw new Error('screen canvas is unavailable');
         ctx.drawImage(img, 0, 0);
         const out: Record<
           string,
-          { r: number; g: number; b: number; lum: number; blue: number }
+          {
+            r: number;
+            g: number;
+            b: number;
+            lum: number;
+            blue: number;
+            red: number;
+            gold: number;
+          }
         > = {};
         for (const [name, rect] of Object.entries(rects)) {
           const x = Math.round(
@@ -156,12 +183,25 @@ const openArena = async (page: Page) => {
           let r = 0,
             g = 0,
             b = 0,
-            blue = 0;
+            blue = 0,
+            red = 0,
+            gold = 0;
           for (let i = 0; i < d.length; i += 4) {
             r += d[i];
             g += d[i + 1];
             b += d[i + 2];
             if (d[i + 2] - d[i] > 40) blue++;
+            if (d[i] > 180 && d[i + 1] < 80 && d[i + 2] < 80) red++;
+            // hud.ts's authored tag fill is #ffd24a; the count is of
+            // pixels, not a share, because the text strokes occupy a small
+            // fixed band. Antialiasing still leaves many exact-fill pixels.
+            if (
+              d[i] > 240 &&
+              d[i + 1] > 180 &&
+              d[i + 1] < 230 &&
+              d[i + 2] < 120
+            )
+              gold++;
           }
           const n = d.length / 4;
           out[name] = {
@@ -170,6 +210,8 @@ const openArena = async (page: Page) => {
             b: b / n,
             lum: (r + g + b) / (3 * n),
             blue: blue / n,
+            red: red / n,
+            gold,
           };
         }
         return out;
@@ -185,46 +227,96 @@ const openArena = async (page: Page) => {
   };
   const lum = async (name: string, rect: Rect) =>
     (await sample({ [name]: rect }))[name].lum;
+  const redShare = async (name: string, rect: Rect) =>
+    (await sample({ [name]: rect }))[name].red;
+  const counterGold = async () => (await sample({ tag: ENEMIES_TAG })).tag.gold;
   // lit minus dim luminance across the two boards, in one screenshot.
   const boards = async (left: Rect, right: Rect) => {
     const s = await sample({ left, right });
     return s.left.lum - s.right.lum;
   };
-  // The KGT 1P cursor bobs just above the pick's board top-centre and is
-  // the only thing drawing there — the bands sit over the dimmed select
-  // screen, sampled in one screenshot so their background difference is
-  // fixed. The side it brightens follows the pick, so a signed flip is
-  // its appearance and placement in one probe.
-  const cursorOver = async (side: 'l' | 'r') => {
-    const s = await sample({
-      l: { x: 260, y: 205, w: 80, h: 45 },
-      r: { x: 620, y: 205, w: 80, h: 45 },
-    });
-    return side === 'l' ? s.l.lum - s.r.lum : s.r.lum - s.l.lum;
+  // Match opaque pixels of the actual cursor glyph, not backdrop brightness.
+  const routeCursorOver = async (bands: Record<string, Rect>, pick: string) => {
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('mode-select canvas is not visible');
+    const shot = await page.screenshot();
+    return page.evaluate(
+      async ({ data, glyph, box, bounds, ratio }) => {
+        const image = async (src: string) => {
+          const img = new Image();
+          img.src = src;
+          await img.decode();
+          return img;
+        };
+        const screen = await image('data:image/png;base64,' + data);
+        const raw = await image('data:image/png;base64,' + glyph);
+        const c = document.createElement('canvas');
+        c.width = screen.width;
+        c.height = screen.height;
+        const ctx = c.getContext('2d');
+        if (!ctx) throw new Error('screen canvas is unavailable');
+        ctx.drawImage(screen, 0, 0);
+        const x = Math.round((box.x + (bounds.x / 960) * box.width) * ratio);
+        const y = Math.round((box.y + (bounds.y / 720) * box.height) * ratio);
+        const w = Math.round((bounds.w / 960) * box.width * ratio);
+        const h = Math.round((bounds.h / 720) * box.height * ratio);
+        const pixels = ctx.getImageData(x, y, w, h).data;
+        const template = document.createElement('canvas');
+        template.width = Math.round((raw.width / 640) * box.width * ratio);
+        template.height = Math.round((raw.height / 640) * box.width * ratio);
+        const t = template.getContext('2d');
+        if (!t) throw new Error('cursor template canvas is unavailable');
+        t.imageSmoothingEnabled = false;
+        t.drawImage(raw, 0, 0, template.width, template.height);
+        const ink = t.getImageData(0, 0, template.width, template.height).data;
+        let best = 0;
+        for (let oy = 0; oy <= h - template.height; oy++)
+          for (let ox = 0; ox <= w - template.width; ox++) {
+            let hits = 0;
+            let total = 0;
+            for (let ty = 1; ty < template.height - 1; ty += 2)
+              for (let tx = 1; tx < template.width - 1; tx += 2) {
+                const ti = (ty * template.width + tx) * 4;
+                if (ink[ti + 3] !== 255) continue;
+                const si = ((oy + ty) * w + ox + tx) * 4;
+                total++;
+                if (
+                  Math.abs(ink[ti] - pixels[si]) < 20 &&
+                  Math.abs(ink[ti + 1] - pixels[si + 1]) < 20 &&
+                  Math.abs(ink[ti + 2] - pixels[si + 2]) < 20
+                )
+                  hits++;
+              }
+            if (total) best = Math.max(best, (100 * hits) / total);
+          }
+        return best;
+      },
+      {
+        data: shot.toString('base64'),
+        glyph: cursor,
+        box,
+        bounds: bands[pick],
+        ratio: await page.evaluate(() => devicePixelRatio),
+      },
+    );
   };
-  // The route steps' cursor: only the pick's band holds the bobbing
-  // arrow, the others plain dim backdrop, so the pick's band must
-  // out-shine both others.
-  const routeCursorOver = async (
-    bands: Record<'a' | 'b' | 'c', Rect>,
-    pick: 'a' | 'b' | 'c',
-  ) => {
-    const s = await sample(bands);
-    const others = (['a', 'b', 'c'] as const).filter((k) => k !== pick);
-    return Math.min(...others.map((k) => s[pick].lum - s[k].lum));
-  };
+  const cursorOver = (side: 'l' | 'r') =>
+    routeCursorOver(
+      {
+        l: { x: 252, y: 183, w: 56, h: 55 },
+        r: { x: 612, y: 183, w: 56, h: 55 },
+      },
+      side,
+    );
 
   // A canvas tap at a 960×720 game point — the same conversion Phaser's
-  // Scale.FIT applies to a real touch. The settle wait lets a pick land
-  // before the next read; a confirming tap passes 0 so the caller's watch
-  // starts with no blind gap after it.
-  const tap = async (gx: number, gy: number, settle = 150) => {
+  // Scale.FIT applies to a real touch. Callers observe the resulting board.
+  const tap = async (gx: number, gy: number) => {
     const box = (await canvas.boundingBox())!;
     await page.touchscreen.tap(
       box.x + (gx / 960) * box.width,
       box.y + (gy / 720) * box.height,
     );
-    if (settle) await page.waitForTimeout(settle);
   };
 
   // A route-confirming key or tap must leave the selector on its own,
@@ -232,13 +324,10 @@ const openArena = async (page: Page) => {
   // draws only while the route step is up, and it holds fixed opaque
   // values there — flipping the pick (a direction, or a tap that
   // selected without confirming) dims a board but never touches it.
-  // Read it before the one confirm input, then require it to change
-  // with nothing else pressed — a dropped Enter or tap, or an input
-  // that only moved the highlight, leaves it fixed and times the poll
-  // out. Without this gate skipToBattle's own 'g' would confirm the
-  // highlighted route and mask the miss (both screens show the same
-  // eight pad buttons).
-  const confirmRoute = async (send: () => Promise<void>) => {
+  // Read it before confirmation, then require it to change with no skip
+  // input: a dropped Enter or tap, or an input that only moved the highlight,
+  // leaves it fixed. Otherwise skipToBattle's 'g' could mask the miss.
+  const confirmRoute = async (send: () => Promise<void>, retry = false) => {
     const s0 = await sample({ h: HEADER });
     const h0 = s0.h.lum;
     // The route's own packs are the confirm's earliest proof (HPA-1251):
@@ -256,7 +345,7 @@ const openArena = async (page: Page) => {
       .waitForRequest(
         (req) => /\/packs\/(fighter|stage)-[^/]+\.bin/.test(req.url()),
         {
-          timeout: 15_000,
+          timeout: 30_000,
         },
       )
       // A route whose players are all resident fires no request: its
@@ -276,10 +365,15 @@ const openArena = async (page: Page) => {
             // once it loads — read as bright under the header band as the
             // sign did, the battle's own pad (more than the screens' eight
             // controls, which a story demo keeps) says the selector left.
-            return Math.abs(s.h.lum - h0) > 25 || (await pad.count()) > 8;
+            if (Math.abs(s.h.lum - h0) > 25 || (await pad.count()) > 8)
+              return true;
+            // The B.R. header can draw before the previous tap's cooldown
+            // expires. Retry only while confirmation has not been observed.
+            if (retry && !settled) await send();
+            return false;
           },
           {
-            timeout: 15_000,
+            timeout: 30_000,
           },
         )
         .toBe(true),
@@ -340,8 +434,8 @@ const openArena = async (page: Page) => {
   // to the compositor's CDP screencast and decodes its frames after the
   // fact. Before the battle pad flips, the ring keeps the last 15 seconds
   // (sampled at every other frame) so even a multi-second pad-detection lag
-  // keeps the opening; once the flip is marked, eviction pauses through the
-  // post-flip hold.
+  // keeps the opening; once the flip is marked, eviction pauses until the
+  // required post-flip frames arrive.
   const watchAlly = async () => {
     const frames: { t: number; bar: number }[] = [];
     const shots: {
@@ -379,60 +473,83 @@ const openArena = async (page: Page) => {
       everyNthFrame: 2,
       sendLastFrame: true,
     });
+    const measure = async () => {
+      const batch = shots.splice(0);
+      if (!batch.length) return;
+      const box = await canvas.boundingBox();
+      if (!box) return;
+      const measured = await page.evaluate(
+        async ({ shots, rect, box }) => {
+          const out: { t: number; bar: number }[] = [];
+          for (const shot of shots) {
+            const img = new Image();
+            img.src = 'data:image/jpeg;base64,' + shot.data;
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            const ctx = c.getContext('2d')!;
+            ctx.drawImage(img, 0, 0);
+            const scaleX = img.naturalWidth / shot.width;
+            const scaleY = img.naturalHeight / shot.height;
+            const band = (rect: Rect) => {
+              const x = Math.round(
+                (box.x + (rect.x / 960) * box.width) * scaleX,
+              );
+              const y = Math.round(
+                (box.y + (rect.y / 720) * box.height) * scaleY,
+              );
+              const w = Math.max(
+                1,
+                Math.round((rect.w / 960) * box.width * scaleX),
+              );
+              const h = Math.max(
+                1,
+                Math.round((rect.h / 720) * box.height * scaleY),
+              );
+              // The bar's pure green (0x00ff00), with JPEG slack.
+              const d = ctx.getImageData(x, y, w, h).data;
+              let green = 0;
+              for (let i = 0; i < d.length; i += 4)
+                if (d[i + 1] > 180 && d[i] < 90 && d[i + 2] < 90) green++;
+              return green / (d.length / 4);
+            };
+            out.push({ t: shot.t, bar: band(rect) });
+          }
+          return out;
+        },
+        { shots: batch, rect: BAR, box },
+      );
+      frames.push(...measured);
+    };
     return {
       frames,
       markFlip: () => {
         frozen = true;
         return Date.now() - t0;
       },
+      waitForBar: async (flip: number) => {
+        await expect
+          .poll(
+            async () => {
+              await measure();
+              return frames.some((f) => f.t >= flip && f.bar > BAR_SEEN);
+            },
+            { timeout: 20_000 },
+          )
+          .toBe(true);
+      },
+      waitForFrames: async (flip: number, count: number) => {
+        await expect
+          .poll(() => shots.filter((f) => f.t >= flip).length, {
+            timeout: 20_000,
+          })
+          .toBeGreaterThanOrEqual(count);
+      },
       stop: async () => {
         await cdp.send('Page.stopScreencast').catch(() => {});
         await cdp.detach().catch(() => {});
-        const box = await canvas.boundingBox();
-        if (!box) return;
-        const measured = await page.evaluate(
-          async ({ shots, rect, box }) => {
-            const out: { t: number; bar: number }[] = [];
-            for (const shot of shots) {
-              const img = new Image();
-              img.src = 'data:image/jpeg;base64,' + shot.data;
-              await img.decode();
-              const c = document.createElement('canvas');
-              c.width = img.naturalWidth;
-              c.height = img.naturalHeight;
-              const ctx = c.getContext('2d')!;
-              ctx.drawImage(img, 0, 0);
-              const scaleX = img.naturalWidth / shot.width;
-              const scaleY = img.naturalHeight / shot.height;
-              const band = (rect: Rect) => {
-                const x = Math.round(
-                  (box.x + (rect.x / 960) * box.width) * scaleX,
-                );
-                const y = Math.round(
-                  (box.y + (rect.y / 720) * box.height) * scaleY,
-                );
-                const w = Math.max(
-                  1,
-                  Math.round((rect.w / 960) * box.width * scaleX),
-                );
-                const h = Math.max(
-                  1,
-                  Math.round((rect.h / 720) * box.height * scaleY),
-                );
-                // The bar's pure green (0x00ff00), with JPEG slack.
-                const d = ctx.getImageData(x, y, w, h).data;
-                let green = 0;
-                for (let i = 0; i < d.length; i += 4)
-                  if (d[i + 1] > 180 && d[i] < 90 && d[i + 2] < 90) green++;
-                return green / (d.length / 4);
-              };
-              out.push({ t: shot.t, bar: band(rect) });
-            }
-            return out;
-          },
-          { shots, rect: BAR, box },
-        );
-        frames.push(...measured);
+        await measure();
       },
     };
   };
@@ -444,8 +561,16 @@ const openArena = async (page: Page) => {
   const skipToBattle = async () => {
     const deadline = Date.now() + 90_000;
     while ((await pad.count()) <= 8 && Date.now() < deadline) {
-      await page.keyboard.press('g');
-      await page.waitForTimeout(300);
+      // The key hold spans several recovered 10 ms ticks; the pad predicate
+      // gates the next skip attempt rather than a fixed synchronization sleep.
+      await page.keyboard.press('g', { delay: 50 });
+      try {
+        await expect
+          .poll(() => pad.count(), { timeout: 500 })
+          .toBeGreaterThan(8);
+      } catch {
+        // The demo or pack load is still in progress; retry the real input.
+      }
     }
     await expect
       .poll(() => pad.count(), { timeout: 30_000 })
@@ -478,6 +603,8 @@ const openArena = async (page: Page) => {
     press,
     sample,
     lum,
+    redShare,
+    counterGold,
     boards,
     cursorOver,
     routeCursorOver,
@@ -606,15 +733,32 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // lit over dimmed B.R. and no route header lights — a mistaken pick or
   // confirm would have flipped the boards or lit the header band.
   await tap(480, 394);
+  // A no-change assertion must read a frame rendered after the tap, not
+  // the still-visible frame from before Phaser handled the pointer.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('no post-tap frame')),
+          10_000,
+        );
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            clearTimeout(timeout);
+            resolve();
+          }),
+        );
+      }),
+  );
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
   expect(await lum('h', HEADER)).toBeLessThan(160);
   await tap(720, 300);
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  // Three boards now (HPA-1251): the middle one is ANOTHER, its box
-  // centred on 480 at top 285 — the old right-hand spot holds LONG.
-  await confirmRoute(() => tap(480, 400));
+  // Four boards now (HPA-770): ANOTHER is the second, its box centred on
+  // 390 at top 285 — CHAOS and LONG stand behind it.
+  await confirmRoute(() => tap(390, 350), true);
   await skipToBattle();
   // B.R. ANOTHER's brawl seats G SUNEO first (500) out of the approved
   // lineup table, also untimed.
@@ -627,15 +771,91 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   expect(errors).toEqual([]);
 });
 
-// The regular B.R. route step offers three signs (HPA-1251): B.R. ZERO,
-// ANOTHER and the blank LONG board. The keyboard walk lights each board
-// under its arrow and a tap on LONG's drawn box starts the twelve-enemy
-// brawl — the touch route start on the third sign (the remembered tap
-// then starts ANOTHER). LONG opens on its HERE COMES NEW CHALLENGER demo
-// (24); the brawl's first-tick Z-MEGA partner draws his story life bar,
-// probed at the fight's first seconds; the DOM meters hold the initial
-// fighter and first enemy.
-test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to ANOTHER', async ({
+// CHAOS is the regular step's third sign (HPA-770). Its confirm — before
+// any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
+// CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
+// on BR Boss Base with the canvas counter and the accessible status both
+// reading the same 34 enemies for Ryuko.
+test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with the counter', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const {
+    errors,
+    player,
+    health,
+    press,
+    lum,
+    redShare,
+    counterGold,
+    boards,
+    routeCursorOver,
+    tap,
+    confirmRoute,
+    skipToBattle,
+  } = await openArena(page);
+
+  await press('g');
+  await press('g');
+  await press('g');
+  await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
+  await expect
+    .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
+    .toBeGreaterThan(40);
+  await press('d');
+  await expect
+    .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
+    .toBeGreaterThan(30);
+  await press('Enter');
+  await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
+  await press('d');
+  await expect
+    .poll(() => boards(B4_ANOTHER, B4_CHAOS), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'b'), VIEW).toBeGreaterThan(70);
+  expect(await routeCursorOver(ROW4, 'c')).toBeLessThan(70);
+
+  const demos: string[] = [];
+  let brbossOk = false;
+  page.on('request', (request) => {
+    const index = /\/packs\/demo-(\d+)\.bin/.exec(request.url())?.[1];
+    if (index) demos.push(index);
+  });
+  page.on('response', (response) => {
+    if (/\/packs\/stage-brboss\.bin(?:[?#]|$)/.test(response.url()))
+      brbossOk = response.ok();
+  });
+  const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
+    timeout: 30_000,
+  });
+  await confirmRoute(() => tap(570, 350), true);
+
+  // The confirmation's own screen, before the first skip key: demo 23's
+  // strict red DANGER frame. No other story-demo pack may load in between.
+  await demo23;
+  await expect
+    .poll(() => redShare('danger', { x: 0, y: 0, w: 960, h: 720 }), VIEW)
+    .toBeGreaterThan(0.005);
+  expect(demos).toEqual(['23']);
+
+  await skipToBattle();
+  await expect.poll(() => brbossOk, { timeout: 30_000 }).toBe(true);
+  expect(demos).toEqual(['23']);
+  await expect(player).toHaveAttribute('aria-valuemax', '510');
+  await expect(health).toContainText('Enemies left: 34', { timeout: 30_000 });
+  await expect.poll(() => counterGold(), VIEW).toBeGreaterThan(20);
+  expect(errors).toEqual([]);
+});
+
+// The regular B.R. route step offers four signs (HPA-770): B.R. ZERO,
+// ANOTHER, CHAOS and the blank LONG board. The keyboard walk lights each
+// board under its arrow, wrapping at both ends, and a tap on LONG's drawn
+// box starts the twelve-enemy brawl — the touch route start on the fourth
+// sign (the remembered tap then starts ANOTHER). LONG opens on its HERE
+// COMES NEW CHALLENGER demo (24); the brawl's first-tick Z-MEGA partner
+// draws his story life bar, probed at the fight's first seconds; the DOM
+// meters hold the initial fighter and first enemy, with no CHAOS counter.
+test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered tap to ANOTHER', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -646,6 +866,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
     health,
     press,
     lum,
+    counterGold,
     boards,
     routeCursorOver,
     tap,
@@ -657,7 +878,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
 
   // Title → SINGLE → Ryuko's cell opens the selector; once STORY MODE
   // has drawn (the pick's own closing wait runs first — keys before it
-  // are cleared), right to B.R. and Enter opens its three-sign route
+  // are cleared), right to B.R. and Enter opens its four-sign route
   // step, ZERO picked over ANOTHER.
   await press('g');
   await press('g');
@@ -672,25 +893,41 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
     .toBeGreaterThan(30);
   await press('Enter');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  await expect.poll(() => boards(B3_LEFT, B3_MID), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'a'), VIEW).toBeGreaterThan(5);
+  await expect
+    .poll(() => boards(B4_ZERO, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'a'), VIEW).toBeGreaterThan(70);
 
-  // Right twice walks ANOTHER then LONG, each board lighting under the
-  // arrow as the previous dims.
+  // Right three times walks ANOTHER, CHAOS then LONG, each board lighting
+  // under the arrow as the previous dims; one more right wraps to ZERO
+  // and left wraps back to LONG — the row's two ends.
   await press('d');
-  await expect.poll(() => boards(B3_MID, B3_LEFT), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'b'), VIEW).toBeGreaterThan(5);
+  await expect
+    .poll(() => boards(B4_ANOTHER, B4_ZERO), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'b'), VIEW).toBeGreaterThan(70);
   await press('d');
-  await expect.poll(() => boards(B3_RIGHT, B3_MID), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'c'), VIEW).toBeGreaterThan(5);
+  await expect
+    .poll(() => boards(B4_CHAOS, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'c'), VIEW).toBeGreaterThan(70);
+  await press('d');
+  await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
+  await press('d');
+  await expect.poll(() => boards(B4_ZERO, B4_LONG), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'a'), VIEW).toBeGreaterThan(70);
+  await press('a');
+  await expect.poll(() => boards(B4_LONG, B4_ZERO), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
 
   // LONG confirmed by touch: a tap on its drawn box — the blank board's
-  // centre at 720, the spot the walk's arrow sits over — picks and
+  // centre at 750, the spot the walk's arrow sits over — picks and
   // confirms it like a button. The keyboard confirm of a remembered
   // regular LONG stays in the next test. The twelve-enemy brawl on
   // Sakura Street: SWW first (460), untimed — Ryuko's 510 bar beside it.
   // The partner's own initial trace: the screencast watch starts before
-  // the confirming tap (with settle 0 so there is no blind gap) and keeps
+  // the confirming tap and keeps
   // the demo and the opening however long the pack load and pad flip
   // take. Only the partner's life bar paints the band's pure green, so a
   // missing partner can't fake the probe. No combat loop, no production
@@ -698,12 +935,12 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
   const tail = await watchAlly();
   let flip: number;
   try {
-    await confirmRoute(() => tap(720, 400, 0));
+    await confirmRoute(() => tap(750, 350));
     await skipToBattle();
     // skipToBattle returns at the pad flip — the fight's first rendered
-    // frame: pause eviction and hold over its opening.
+    // frame: pause eviction and wait for the partner bar in a captured frame.
     flip = tail.markFlip();
-    await page.waitForTimeout(2_000);
+    await tail.waitForBar(flip);
   } finally {
     await tail.stop();
   }
@@ -717,6 +954,10 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
     timeout: 30_000,
   });
   await expect(health).toContainText('Time: Unlimited');
+  // LONG is not CHAOS: neither the sr-only status nor the canvas tag
+  // announces an enemies-left count.
+  await expect(health).not.toContainText('Enemies left:');
+  expect(await counterGold()).toBe(0);
 
   // Session memory: the selector reopens on B.R., whose route step
   // remembers LONG — lit, arrow over it. The reopen rides the pick's
@@ -729,9 +970,9 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
   await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
   await press('Enter');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  await expect.poll(() => boards(B3_RIGHT, B3_MID), VIEW).toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW3, 'c'), VIEW).toBeGreaterThan(5);
-  await confirmRoute(() => tap(480, 400));
+  await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
+  await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
+  await confirmRoute(() => tap(390, 350));
   await skipToBattle();
   // B.R. ANOTHER's brawl seats G SUNEO first (500), also untimed.
   await expect(player).toHaveAttribute('aria-valuemax', '510');
@@ -744,7 +985,7 @@ test('regular B.R.: three signs walk to a tapped LONG, then a remembered tap to 
 });
 
 // Remembered routes ride value, not index (HPA-1251): a regular LONG
-// remembered on the three-sign step resolves to the boss route step's own
+// remembered on the four-sign step resolves to the boss route step's own
 // second board — the same two signs ANOTHER shares — instead of an
 // out-of-range index, and Enter there starts the boss's twelve-enemy LONG:
 // no ally, twelve tough seats.
@@ -768,7 +1009,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     watchAlly,
   } = await openArena(page);
 
-  // Ryuko's B.R. route step: right, right to LONG, Enter starts it —
+  // Ryuko's B.R. route step: three rights to LONG, Enter starts it —
   // the keyboard confirm (the previous test taps the same sign). SWW
   // first (460), untimed. STORY draws first; the pick's closing wait
   // clears earlier keys.
@@ -787,7 +1028,8 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await press('d');
   await press('d');
-  await expect.poll(() => boards(B3_RIGHT, B3_MID), VIEW).toBeGreaterThan(30);
+  await press('d');
+  await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
   await confirmRoute(() => press('Enter'));
   await skipToBattle();
   await expect(opponent).toHaveAttribute('aria-valuemax', '460', {
@@ -820,7 +1062,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await expect
     .poll(() => boards(ROUTE_RIGHT, ROUTE_LEFT), VIEW)
     .toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW2, 'b'), VIEW).toBeGreaterThan(5);
+  await expect.poll(() => routeCursorOver(ROW2, 'b'), VIEW).toBeGreaterThan(70);
 
   // A tap on LONG's drawn box — the blank right board's centre at 660,
   // the spot the arrow sits over — confirms it: the boss step's touch
@@ -832,10 +1074,10 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   const tail = await watchAlly();
   let flip: number;
   try {
-    await confirmRoute(() => tap(660, 400, 0));
+    await confirmRoute(() => tap(660, 400));
     await skipToBattle();
     flip = tail.markFlip();
-    await page.waitForTimeout(2_000);
+    await tail.waitForFrames(flip, 30);
   } finally {
     await tail.stop();
   }
@@ -887,14 +1129,14 @@ test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 tw
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(40);
-  await expect.poll(() => cursorOver('l'), VIEW).toBeGreaterThan(5);
+  await expect.poll(() => cursorOver('l'), VIEW).toBeGreaterThan(70);
 
   // A tap on the B.R. sign picks and confirms it, and the confirm opens
   // the boss route step (HPA-1251): two boards — ANOTHER picked, LONG
   // dimmed — under the lit mode header, where a regular fighter's offers
   // three. The header lighting after the tap proves the step, and Enter
   // then confirms ANOTHER off it.
-  await tap(720, 300, 0);
+  await tap(720, 300);
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)
@@ -950,12 +1192,12 @@ test('bosses: STORY MODE keeps the boss’s own story at native seats', async ({
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
-  await expect.poll(() => cursorOver('r'), VIEW).toBeGreaterThan(5);
+  await expect.poll(() => cursorOver('r'), VIEW).toBeGreaterThan(70);
   await press('a');
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
-  await expect.poll(() => cursorOver('l'), VIEW).toBeGreaterThan(5);
+  await expect.poll(() => cursorOver('l'), VIEW).toBeGreaterThan(70);
   // confirmDirect proves the selector left for her demo with the route
   // band never lit before skipToBattle sends its first demo-skip press —
   // a buggy route step would still be up with its band lit, and those
@@ -1013,7 +1255,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   // route's stage 1 seats SHIN-Z native (800) over the drawn pair's
   // first fighter feng at twice her native 470 — 940 — the donor
   // header's time 0 running untimed.
-  await tap(720, 300, 0);
+  await tap(720, 300);
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)

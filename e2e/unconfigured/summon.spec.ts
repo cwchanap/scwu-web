@@ -26,8 +26,8 @@ const bootIntoBattle = async (page: import('@playwright/test').Page) => {
       timeout: 30_000,
     });
     for (const key of ['g', 's', 'g', 'g', 'g']) {
-      await page.keyboard.press(key);
-      await page.waitForTimeout(80);
+      await page.keyboard.press(key, { delay: 50 });
+      await page.waitForTimeout(90);
     }
     await expect(health).toContainText('510 510', { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });

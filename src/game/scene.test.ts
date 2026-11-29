@@ -6,7 +6,8 @@ import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
-import { ART_SCALE, Match } from './match';
+import { ART_SCALE } from './characters';
+import { Match } from './match';
 import type { Fighter } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
@@ -19,17 +20,20 @@ import {
   CharacterSelect,
   Continue,
   ModeSelect,
+  ROSTER,
+  routeBoards,
   StoryDemo,
   Title,
 } from './select';
 import type { Demo } from './select';
 import { scenarioOf, Story, TAKES } from './story';
-import type { Battle } from './story';
+import type { Battle, Route } from './story';
 import {
   bossBrAnotherStages,
   brAnotherStages,
   brLongBattle,
 } from './br-another';
+import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
 import { PackFile } from './packLoader';
 import { itWithArt } from './testing';
@@ -57,12 +61,21 @@ const boot = () => {
     loading: boolean;
     select: unknown;
     players: Set<Who>;
+    matchOver(): void;
     blur(): void;
     [key: string]: unknown;
   };
   const completes: (() => void)[] = [];
   const loadErrors: ((file: { key: string }) => void)[] = [];
+  const fileCompletes: ((key: string, type: string) => void)[] = [];
+  type Listener = {
+    (file: { key: string }): void;
+    (key: string, type: string): void;
+    (): void;
+  };
   const shutdowns: (() => void)[] = [];
+  // Every sound instance the manager was asked to remove.
+  const removedSounds: unknown[] = [];
   // The packs the scene queued (boot, stage, fighter and demo), in order.
   const files: PackFile[] = [];
   let cached = false;
@@ -81,6 +94,19 @@ const boot = () => {
     return `${who}-${rest[0]!.index}`;
   };
   const silent = { play: () => {}, stop: () => {}, pause: () => {} };
+  const sound = {
+    pauseAll: () => {},
+    resumeAll: () => {},
+    stopAll: () => {},
+    removeByKey: () => {},
+    remove: (voice: unknown) => removedSounds.push(voice),
+    get: () => silent,
+    add: () => silent,
+  };
+  const audio = {
+    exists: (): boolean => false,
+    remove: () => {},
+  };
   // A chainable game object: every setter returns the object itself, enough
   // for the draw loop to run for real (poses, depths, life bars). Text and
   // position setters record what they were given, so a test can read back
@@ -128,32 +154,68 @@ const boot = () => {
     return o;
   };
   Object.assign(view, {
-    sound: {
-      pauseAll: () => {},
-      resumeAll: () => {},
-      stopAll: () => {},
-      removeByKey: () => {},
-      get: () => silent,
-      add: () => silent,
-    },
+    sound,
     load: {
       // Stage music is the one individual file left (playMusic).
       audio: () => {},
       addFile: (file: PackFile) => files.push(file),
-      on: (event: string, done: (file: { key: string }) => void) => {
+      on: (event: string, done: Listener) => {
         if (event === 'loaderror') loadErrors.push(done);
+        if (event === 'filecomplete') fileCompletes.push(done);
+      },
+      off: (event: string, done: Listener) => {
+        if (event === 'loaderror') {
+          const index = loadErrors.indexOf(done);
+          if (index >= 0) loadErrors.splice(index, 1);
+        } else if (event === 'filecomplete') {
+          const index = fileCompletes.indexOf(done);
+          if (index >= 0) fileCompletes.splice(index, 1);
+        } else {
+          const index = completes.indexOf(done);
+          if (index >= 0) completes.splice(index, 1);
+        }
       },
       once: (_event: string, done: () => void) => void completes.push(done),
       start: () => {},
     },
     textures: {
-      exists: (key: string) => cached || resident.has(key),
-      get: () => ({ has: () => true, add: () => {} }),
+      exists: (key: string) =>
+        (cached && !key.startsWith('demo')) || resident.has(key),
+      get: () => ({
+        has: () => true,
+        add: () => {},
+        getSourceImage: () => ({ width: 1, height: 1 }),
+      }),
+      // A one-pixel canvas with the CanvasTexture API the palette and tint
+      // paths really use: getData sized to the region, putData chainable
+      // into refresh, both round-tripping the pixels they are given.
+      createCanvas: (_key: string, width = 1, height = 1) => {
+        const pixels = new Uint8ClampedArray(width * height * 4);
+        const canvas = {
+          width,
+          height,
+          context: { drawImage: () => {}, putImageData: () => {} },
+          getData: (x: number, y: number, w: number, h: number) => ({
+            data: pixels.slice(0, w * h * 4),
+            width: w,
+            height: h,
+          }),
+          putData: (data: { data: Uint8ClampedArray }) => {
+            pixels.set(data.data.subarray(0, pixels.length));
+            return canvas;
+          },
+          setSize: () => {},
+          update: () => {},
+          refresh: () => canvas,
+          remove: () => {},
+        };
+        return canvas;
+      },
       getTextureKeys: () => [...resident],
       remove: (key: string) => void resident.delete(key),
     },
     children: { list: [] },
-    cache: { audio: { exists: () => false, remove: () => {} } },
+    cache: { audio },
     add: {
       image: () => object(),
       ellipse: () => object(),
@@ -179,6 +241,9 @@ const boot = () => {
     completes,
     loadErrors,
     shutdowns,
+    removedSounds,
+    sound,
+    audio,
     files,
     // The real preload, against the stubs: registers the loaderror handler
     // the way a Phaser boot does and queues the boot and stage packs.
@@ -196,6 +261,12 @@ const boot = () => {
     },
     finishLoad: () => {
       for (const done of completes.splice(0)) done();
+    },
+    finishFile: (key: string, type = 'pack') => {
+      for (const done of [...fileCompletes]) done(key, type);
+    },
+    failFile: (key: string) => {
+      for (const done of [...loadErrors]) done({ key });
     },
   };
 };
@@ -727,15 +798,14 @@ it("the first match queues the boot stage's pack as already resident", () => {
 });
 
 it('a demo with no files queues no pack and still opens', async () => {
-  const { view, files, completes, finishLoad } = boot();
+  const { view, files } = boot();
   // Demo 29 exports no images or sounds.
   (view.openDemo as (index: number, make: (demo: Demo) => StoryDemo) => void)(
     29,
     (demo) => new StoryDemo(29, demo),
   );
-  await vi.waitFor(() => expect(completes).toHaveLength(1));
+  await vi.waitFor(() => expect(view.select).toBeInstanceOf(StoryDemo));
   expect(files).toHaveLength(0);
-  finishLoad();
   expect(view.select).toBeInstanceOf(StoryDemo);
   expect(view.loading).toBe(false);
 });
@@ -1414,7 +1484,7 @@ describe('cheats (HPA-767)', () => {
     const rival = match.fighters[1]!;
     view.match = match;
     (view.drawLifeBars as () => void)();
-    updateHud(match);
+    updateHud(match, match.enemiesRemaining);
     // Both renderers read the rival's own cut — ALPHA's native 45% — and
     // at full HP neither highlights. The arena's one bar is the rival's
     // (the 1P seats without the bar bit in a Vs. match).
@@ -1429,7 +1499,7 @@ describe('cheats (HPA-767)', () => {
     rival.hp = match.lifeLineMark(rival);
     drawn.length = 0;
     (view.drawLifeBars as () => void)();
-    updateHud(match);
+    updateHud(match, match.enemiesRemaining);
     expect(hud.glows()[1].visible).toBe(true);
     expect(drawn.some((r) => r.color === 0xff3020)).toBe(true);
     expect(hud.cuts()[1].text).toBe(rivalLabel.text);
@@ -2258,7 +2328,7 @@ describe('mode select (HPA-858 bosses)', () => {
     const { scene, view, artIn, statuses, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true; // the sign pack and stage are resident
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openBossPick(view, 'shinz');
     mode.done = 'boss-br';
     stepSelect(view);
@@ -2410,16 +2480,20 @@ describe('mode select (HPA-1251 LONG route)', () => {
     textures.exists = origExists;
     return view.select as ModeSelect;
   };
-  // Keyboard to B.R.'s route step and onto its index-th board: each press
-  // waits a release tick first — a press is a fresh edge — and the walk
-  // wraps so any remembered cursor lands there.
-  const confirmRoute = (mode: ModeSelect, index: number) => {
+  // Keyboard to B.R.'s route step and onto the given route's board,
+  // wherever the step's count seats it (HPA-770 seats four for a regular):
+  // each press waits a release tick first — a press is a fresh edge — and
+  // the walk wraps so any remembered cursor lands there.
+  const confirmRoute = (mode: ModeSelect, route: Route) => {
     mode.step(); // the arm tick
     mode.choice = 1;
     mode.step({});
     mode.step({ punch: true });
     expect(mode.stage).toBe(1);
-    for (let i = 0; i < 4 && mode.choice !== index; i++) {
+    const boards = routeBoards(mode.who, 'br');
+    const index = boards.findIndex((board) => board.route === route);
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < 8 && mode.choice !== index; i++) {
       mode.step({});
       mode.step({ right: true });
     }
@@ -2442,9 +2516,9 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true; // the sign pack and stage are resident
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
-    confirmRoute(mode, 2); // ZERO, ANOTHER, LONG
+    confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
     stepSelect(view);
     const story = view.story as Story;
@@ -2459,12 +2533,13 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(view.storyLost).toBe(0);
     await passRouteDemo(view, completes, finishLoad, 24);
     // The route's battle is on: Sakura Street, marked B.R., with the 1P,
-    // its twelve enemies and the first-tick Z-MEGA ally (14 seats).
+    // its twelve enemies, the delayed usual companion and the first-tick
+    // Z-MEGA ally (15 seats).
     expect(view.select).toBeNull();
     expect(scene.match.br).toBe(true);
     expect(scene.match.battle).toEqual(brLongBattle('ryuko'));
     expect(scene.match.stage).toBe('sakura');
-    expect(scene.match.fighters).toHaveLength(14);
+    expect(scene.match.fighters).toHaveLength(15);
     const partner = scene.match.fighters.at(-1)!;
     expect(partner.who).toBe('zmega');
     expect(partner.present).toBe(true);
@@ -2477,9 +2552,9 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
-    confirmRoute(mode, 2);
+    confirmRoute(mode, 'br-long');
     stepSelect(view);
     const story = view.story as Story;
     expect(story.route).toBe('br-long');
@@ -2500,19 +2575,19 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toEqual(brLongBattle('ryuko'));
-    expect(second.fighters).toHaveLength(14);
+    expect(second.fighters).toHaveLength(15);
     expect(second.fighters.at(-1)?.who).toBe('zmega');
     expect(story.route).toBe('br-long');
   });
 
-  it('the HPA-972 no-partner cheat drops the ally from the LONG match', async () => {
+  it('the HPA-972 no-partner cheat drops the allies from the LONG match', async () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     scene.setCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
     const mode = openPick(view, 'ryuko');
-    confirmRoute(mode, 2);
+    confirmRoute(mode, 'br-long');
     stepSelect(view);
     const story = view.story as Story;
     expect(story.route).toBe('br-long');
@@ -2527,9 +2602,9 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'shinz');
-    confirmRoute(mode, 1); // ANOTHER, LONG
+    confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
     stepSelect(view);
     const story = view.story as Story;
@@ -2550,17 +2625,19 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
-    textures.exists = () => true;
+    textures.exists = (key) => !key.startsWith('demo');
     const mode = openPick(view, 'ryuko');
     mode.step(); // the arm tick
     mode.choice = 1;
     mode.step({});
-    mode.step({ punch: true }); // B.R.'s three boards
+    mode.step({ punch: true }); // B.R.'s four boards
     const long = (
       mode.objects.filter(
         (o) => o.alive && o.frame && o.container !== 'kgt',
       ) as { x: number; y: number; scale?: number }[]
-    ).map(boxOf)[2];
+    ).map(boxOf)[
+      routeBoards('ryuko', 'br').findIndex((board) => board.route === 'br-long')
+    ];
     expect(mode.tap(long.x + 1, long.y + 1)).toBe(true);
     expect(mode.done).toBe('br-long');
     stepSelect(view);
@@ -2612,6 +2689,276 @@ describe('mode select (HPA-1251 LONG route)', () => {
   });
 });
 
+// HPA-770: the generated B.R. CHAOS route through the selector — the real
+// select → scene → Story → Match path on the interim playable lineup.
+describe('mode select (HPA-770 CHAOS route)', () => {
+  // A finished story select whose pick is the given fighter, with the
+  // selector's sign pack resident, for the menu to sit over.
+  const openPick = (view: { [key: string]: unknown }, who: Who) => {
+    const textures = view.textures as { exists: (key: string) => boolean };
+    const origExists = textures.exists;
+    textures.exists = () => true;
+    const select = new CharacterSelect(undefined, true);
+    view.select = select;
+    select.done = [who, who];
+    stepSelect(view);
+    textures.exists = origExists;
+    return view.select as ModeSelect;
+  };
+  const confirmRoute = (mode: ModeSelect, route: Route) => {
+    mode.step(); // the arm tick
+    mode.choice = 1;
+    mode.step({});
+    mode.step({ punch: true });
+    expect(mode.stage).toBe(1);
+    const boards = routeBoards(mode.who, 'br');
+    const index = boards.findIndex((board) => board.route === route);
+    expect(index).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < 8 && mode.choice !== index; i++) {
+      mode.step({});
+      mode.step({ right: true });
+    }
+    expect(mode.choice).toBe(index);
+    mode.step({});
+    mode.step({ punch: true });
+  };
+
+  it('carries a keyboard CHAOS pick through demo 23 into a B.R. match on BR Boss Base', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    expect(mode.done).toBe('br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    // The generated route a fresh Story owns, marked B.R. from the pick.
+    expect(story.who).toBe('ryuko');
+    expect(story.route).toBe('br-chaos');
+    expect(story.br).toBe(true);
+    // It starts on its own first step — no routeLife take, no Chii-sign
+    // jumps: the red DANGER!! HERE COMES NEW CHALLENGER screen, demo 23.
+    expect(story.step).toBe(0);
+    expect(view.storyLife).toBe(0);
+    expect(view.storyLost).toBe(0);
+    await passRouteDemo(view, completes, finishLoad, 23);
+    // The interim battle is on: BR Boss Base, marked B.R., the 1P, its
+    // four lane openers and seconds and the waiting mate — six seats.
+    expect(view.select).toBeNull();
+    expect(scene.match.br).toBe(true);
+    expect(scene.match.stage).toBe('brboss');
+    expect(scene.match.battle?.type).toBe(1);
+    expect(scene.match.battle?.rounds).toBe(1);
+    expect(scene.match.battle?.time).toBe(0);
+    expect(scene.match.fighters).toHaveLength(6);
+    expect(scene.match.fighters[0]!.who).toBe('ryuko');
+    expect(scene.match.fighters.map((f) => f.present)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    // Native stats on the route: no boss toughness, no cheat snapshot.
+    expect(scene.match.cheats).toEqual(DEFAULT_CHEATS);
+    for (const f of scene.match.fighters.slice(1))
+      expect(f, f.who).toMatchObject({ maxHp: lifeOf(f.who) });
+  });
+
+  it('a lost CHAOS battle runs Continue into the identical immutable lineup', async () => {
+    const { scene, view, artIn, completes, finishLoad, statuses } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    expect(story.route).toBe('br-chaos');
+    await passRouteDemo(view, completes, finishLoad, 23);
+    const first = scene.match;
+    // The live battle announces its full derived count.
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
+    // The lineup and lane queues the retry must restore, taken before the
+    // battle consumes anything.
+    const originalLineup = first.fighters.map((f) => f.who);
+    const lanes = () =>
+      (first as unknown as { lanes: { queue: { player: number }[] }[] }).lanes;
+    const originalQueues = lanes().map((lane) =>
+      lane.queue.map((entry) => entry.player),
+    );
+    // Deplete for real AND let the KO consume a queue entry: the downed
+    // seat retires at its window and the pair lane's head seats in place.
+    // The retry must rebuild all of that, not just the number.
+    const one = first.fighters[0]!;
+    const foe = first.fighters[1]!;
+    const head = ROSTER[originalQueues[0]![0]!]!;
+    foe.hp = 0;
+    foe.caught = one;
+    (
+      first as unknown as { knockOut(f: unknown, wasOut: boolean): void }
+    ).knockOut(foe, false);
+    let refill = 0;
+    while (first.fighters[1] === foe && refill < 800) {
+      first.step();
+      refill++;
+    }
+    // The seat was replaced by the lane's head and its queue advanced;
+    // the count holds at 33 — retired-out equals seated-in.
+    expect(first.fighters[1]).not.toBe(foe);
+    expect(first.fighters[1]!.who).toBe(head);
+    expect(lanes()[0]!.queue.map((e) => e.player)).toEqual(
+      originalQueues[0]!.slice(1),
+    );
+    expect(first.enemiesRemaining).toBe(33);
+    (view.report as () => void)();
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(33);
+    // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
+    // the screen.
+    one.hp = 0;
+    for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    (view.matchOver as () => void)();
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    expect(view.select).toBeInstanceOf(Continue);
+    // The finished battle kept behind the screen announces nothing.
+    expect(statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // YES replays the same immutable lineup — the very battle object the
+    // Story built once — still on the route, not its loading screen.
+    stepSelect(view); // the arm tick
+    (view.stepSelect as (input: object) => void)({ kick: true });
+    const second = scene.match;
+    expect(second).not.toBe(first);
+    expect(view.select).toBeNull();
+    expect(second.battle).toBe(first.battle);
+    expect(second.fighters).toHaveLength(6);
+    expect(story.route).toBe('br-chaos');
+    // The retry restores the original lineup — the seat the refill
+    // replaced seats its first occupant again — and full queues, count
+    // and 1P life.
+    expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
+    expect(
+      (
+        second as unknown as { lanes: { queue: { player: number }[] }[] }
+      ).lanes.map((lane) => lane.queue.map((entry) => entry.player)),
+    ).toEqual(originalQueues);
+    expect(second.enemiesRemaining).toBe(34);
+    expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
+  });
+
+  it('a lost CHAOS battle’s Continue NO exits to the title with the count gone', async () => {
+    const { scene, view, artIn, completes, finishLoad, statuses } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    stepSelect(view);
+    await passRouteDemo(view, completes, finishLoad, 23);
+    const first = scene.match;
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(34);
+    first.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    (view.matchOver as () => void)();
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    expect(view.select).toBeInstanceOf(Continue);
+    // NO through the screen's own controls: a direction moves the cursor
+    // to it, a button confirms, and the title takes over — the lost
+    // match stays behind it, its count announced nowhere.
+    stepSelect(view); // the arm tick
+    (view.stepSelect as (input: object) => void)({ right: true });
+    stepSelect(view); // released: the screen's latch clears for the press
+    (view.stepSelect as (input: object) => void)({ kick: true });
+    expect(view.select).toBeInstanceOf(Title);
+    expect(scene.match).toBe(first);
+    expect(statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  it('a fresh CHAOS selection builds a new Story with the route’s own seed', async () => {
+    const { view, artIn } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = () => true;
+    const mode = openPick(view, 'ryuko');
+    confirmRoute(mode, 'br-chaos');
+    stepSelect(view);
+    const first = view.story as Story;
+    expect(first.route).toBe('br-chaos');
+    // Picking the route again makes a new Story, its own seeded lineup —
+    // not a shared global scenario.
+    const second = openPick(view, 'ryuko');
+    confirmRoute(second, 'br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    expect(story).not.toBe(first);
+    expect(story.route).toBe('br-chaos');
+    expect(story.step).toBe(0);
+  });
+
+  // HPA-770 review: the lineup seed draws for a CHAOS pick alone. STORY,
+  // ZERO, ANOTHER and LONG keep their existing RNG sequence — the demo
+  // and match seeds included — so the pick itself consumes nothing.
+  it('draws no seed for a LONG pick and exactly one for a CHAOS pick', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      for (const route of ['br-long', 'br-chaos'] as const) {
+        const { view, artIn } = boot();
+        artIn();
+        const textures = view.textures as { exists: (key: string) => boolean };
+        textures.exists = () => true;
+        const mode = openPick(view, 'ryuko');
+        confirmRoute(mode, route);
+        expect(mode.done).toBe(route);
+        // The synchronous dispatch alone: the demo's own seed draws after
+        // its load, outside this window.
+        spy.mockClear();
+        stepSelect(view);
+        expect(spy, route).toHaveBeenCalledTimes(route === 'br-chaos' ? 1 : 0);
+        spy.mockClear();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('seeds each fresh CHAOS pick from the draw at pick time', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const { view, artIn } = boot();
+      artIn();
+      const textures = view.textures as { exists: (key: string) => boolean };
+      textures.exists = () => true;
+      // A constant draw pins the seed exactly: floor(c × 2³²) with c a
+      // small dyadic is exact, so the pick's whole window seeds 7, then
+      // the fresh pick's seeds 8.
+      const lineups: number[][] = [];
+      for (const seed of [7, 8]) {
+        spy.mockImplementation(() => seed / 2 ** 32);
+        const mode = openPick(view, 'ryuko');
+        confirmRoute(mode, 'br-chaos');
+        stepSelect(view);
+        const story = view.story as Story;
+        expect(story.route).toBe('br-chaos');
+        // The demo step is consumed; the next read is the seeded battle.
+        const next = story.next();
+        if (next.kind !== 'battle') throw new Error('expected the battle');
+        expect(next.battle, `seed ${seed}`).toEqual(
+          brChaosBattle('ryuko', seed),
+        );
+        lineups.push(next.battle.slots.map((s) => s!.player));
+      }
+      // Own seed per pick: the two controlled lineups differ.
+      expect(lineups[0]).not.toEqual(lineups[1]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('scene summon (HPA-972)', () => {
   const idleOf = (scene: TrainingScene, index: number) =>
     (scene as unknown as { idle: { frame: unknown; seed: number }[] }).idle[
@@ -2650,8 +2997,20 @@ describe('scene summon (HPA-972)', () => {
     expect(view.modal).toBe(true);
   });
 
+  it('tracks the summon in the seated scan at install time', async () => {
+    const { scene, artIn } = boot();
+    artIn();
+    scene.setModal(true);
+    await scene.summon('golf', 1);
+    // The install itself writes the scan's tracking: no update has run,
+    // yet the seat is no longer the scan's to discover.
+    const seated = (scene as unknown as { seated: unknown[] }).seated;
+    expect(seated).toHaveLength(3);
+    expect(seated[2]).toBe(scene.match.fighters[2]);
+  });
+
   it('waits for the fighter pack, then registers the player and spawns', async () => {
-    const { scene, view, files, finishLoad } = boot();
+    const { scene, view, files, finishLoad, packIn } = boot();
     const pending = scene.summon('golf', 1);
     // The pack queued and the fight held while it loads.
     expect(files.some((file) => file.key === 'fighter-golf')).toBe(true);
@@ -2662,6 +3021,7 @@ describe('scene summon (HPA-972)', () => {
     void pending.then(() => {
       done = true;
     });
+    packIn();
     finishLoad();
     await pending;
     expect(done).toBe(true);
@@ -2734,7 +3094,7 @@ describe('scene summon (HPA-972)', () => {
     });
     // The summon's own pack errors — every other load still poisons the
     // scene, so the handler keys on the pack's key.
-    expect(loadErrors).toHaveLength(1);
+    expect(loadErrors.length).toBeGreaterThan(0);
     loadErrors[0]!({ key: 'golf-419' });
     await Promise.resolve();
     expect(failed).toBeTruthy();
@@ -2968,9 +3328,10 @@ describe('scene summon (HPA-972)', () => {
   });
 
   it('refuses a second summon while one loads', async () => {
-    const { scene, finishLoad } = boot();
+    const { scene, finishLoad, packIn } = boot();
     const first = scene.summon('golf', 1);
     await expect(scene.summon('zoma', -1)).rejects.toThrow('already');
+    packIn();
     finishLoad();
     await first;
     expect(scene.match.fighters.map((f) => f.who)).toContain('golf');
@@ -3004,9 +3365,9 @@ describe('scene summon (HPA-972)', () => {
     loadErrors[0]!({ key: 'golf-419' });
     await expect(pending).rejects.toThrow('Could not load golf');
     finishLoad();
-    expect((scene as unknown as { error: string }).error).toContain(
-      'fighter-golf',
-    );
+    // The scene fails at the error itself — the incoming match needs the
+    // pack — not only when the load completes without it.
+    expect((scene as unknown as { error: string }).error).toContain('golf-419');
     expect(scene.match.fighters.map((f) => f.who)).not.toContain('golf');
   });
 
@@ -3034,5 +3395,1065 @@ describe('scene summon (HPA-972)', () => {
     await scene.summon('golf', 1);
     expect(view.palettes).toHaveLength(3);
     expect(view.palettes[2]).toBe(0);
+  });
+});
+
+// HPA-770 task 2: the loaderror ownership evaluation reads the incoming
+// match while one loads — a superseded load's late fate never poisons it.
+describe('superseded match loads (HPA-770)', () => {
+  it('swallows a late error for a pack only the superseded match needed', () => {
+    const { scene, view, loadErrors, preload } = boot();
+    preload();
+    // Golf's match load in flight when Zaku's supersedes it: the error the
+    // first load still sends reads the incoming match, which never seats
+    // golf.
+    scene.setOpponent('golf');
+    expect(view.loading).toBe(true);
+    scene.setOpponent('zaku');
+    loadErrors[0]!({ key: 'fighter-golf' });
+    expect((view as { error?: string }).error ?? '').toBe('');
+    // One the incoming match does seat still fails the scene at once.
+    loadErrors[0]!({ key: 'fighter-zaku' });
+    expect((scene as unknown as { error: string }).error).toContain(
+      'fighter-zaku',
+    );
+  });
+
+  it('a superseded load’s late completion neither begins nor blocks the incoming match', () => {
+    const { scene, view, files, completes, preload } = boot();
+    preload();
+    scene.setOpponent('golf');
+    const first = files.length;
+    scene.setOpponent('zaku');
+    // Both loads' completions fire in order — the stub wires no selective
+    // batch — the stale one returns on the wanted check, the live one
+    // begins the incoming match.
+    expect(files.length).toBeGreaterThan(first);
+    (view.players as Set<Who>).add('ryuko');
+    (view.players as Set<Who>).add('zaku');
+    for (const done of completes.splice(0)) done();
+    expect(scene.match.fighters.map((f) => f.who)).toContain('zaku');
+    expect(scene.match.fighters.map((f) => f.who)).not.toContain('golf');
+    expect((view as { error?: string }).error ?? '').toBe('');
+    expect(view.loading).toBe(false);
+  });
+});
+
+// HPA-770 task 2: the seated-only residency gate, the bounded lookahead
+// prefetch and the per-seat refill installation, on the Phaser-stub harness.
+describe('CHAOS scene refill loading (HPA-770)', () => {
+  // A boot with per-fighter residency control: only admitted fighters read
+  // resident, so the gate and the prefetch can be driven exactly.
+  const chaosBoot = () => {
+    const b = boot();
+    b.preload();
+    const mine = new Set<string>();
+    const residentKeyOf = (who: Who) => {
+      const { images } = CHARACTERS[who];
+      const select = selectAssets[who];
+      const signs = new Set(MODE_SELECT_SIGNS[who] ?? []);
+      const rest = images.filter(
+        (image) => !select.images.has(image.index) && !signs.has(image.index),
+      );
+      return `${who}-${rest[0]!.index}`;
+    };
+    const textures = b.view.textures as {
+      exists: (key: string) => boolean;
+      get: (key: string) => unknown;
+      getTextureKeys: () => string[];
+      remove: (key: string) => void;
+    };
+    textures.exists = (key) => mine.has(key);
+    // The sweep reads the live keys through getTextureKeys: the cache this
+    // harness bounds is `mine`, so a swept pack's keys really leave it.
+    textures.getTextureKeys = () => [...mine];
+    textures.remove = (key) => void mine.delete(key);
+    // Every texture body actually read and every voice actually added, so a
+    // test can prove the not-resident waiting seat is never drawn nor
+    // sounded — exists() probes are the gate's own residency checks, not
+    // pack access, and stay untracked.
+    const accessed: string[] = [];
+    const get = textures.get;
+    textures.get = (key: string) => {
+      accessed.push(key);
+      return get(key);
+    };
+    const sound = b.view.sound as { add: (key: string) => unknown };
+    const add = sound.add;
+    sound.add = (key: string) => {
+      accessed.push(key);
+      return add(key);
+    };
+    const players = b.view.players as Set<Who>;
+    const admit = (who: Who) => {
+      mine.add(residentKeyOf(who));
+      players.add(who);
+    };
+    // The pack decoded into the caches without the players-set adoption —
+    // what the wire landing before the completion check runs leaves.
+    const land = (who: Who) => mine.add(residentKeyOf(who));
+    const evict = (who: Who) => {
+      mine.delete(residentKeyOf(who));
+      players.delete(who);
+    };
+    const begin = (who: Who = 'ryuko', seed = 7) => {
+      const match = Match.story(
+        who,
+        brChaosBattle(who, seed),
+        0,
+        undefined,
+        undefined,
+        true,
+      );
+      for (const f of match.fighters) admit(f.who);
+      (b.view.begin as (m: Match, paused?: boolean) => void)(match, false);
+      // The stub textures cannot recolor; palette-zero seats draw plain.
+      for (let i = 0; i < match.fighters.length; i++) match.palettes[i] = 0;
+      return match;
+    };
+    // The harness's window never really blurs, but paused state from any
+    // edge interferes with fixed-step driving: pin it per update.
+    const upd = (delta = 10) => {
+      (b.view as unknown as { paused: boolean }).paused = false;
+      b.scene.update(0, delta);
+    };
+    // A CHAOS opening driven the production way — whenReady loads the
+    // seated packs, its completion begins the match, and begin's prefetch
+    // puts the lane heads on the wire. The caller lands the seated packs
+    // and finishes the load.
+    const openWhenReady = (who: Who = 'ryuko', seed = 7) => {
+      const match = Match.story(
+        who,
+        brChaosBattle(who, seed),
+        0,
+        undefined,
+        undefined,
+        true,
+      );
+      (b.view.whenReady as (m: Match, then: () => void) => void)(match, () =>
+        (b.view.begin as (m: Match, paused?: boolean) => void)(match, false),
+      );
+      return match;
+    };
+    // A versus match started through whenReady too — the superseding
+    // load of the round-2 scenarios.
+    const startVs = (whos: [Who, Who]) => {
+      const match = new Match('cpu', true, 0, whos, 'court');
+      (b.view.whenReady as (m: Match, then: () => void) => void)(match, () =>
+        (b.view.begin as (m: Match, paused?: boolean) => void)(match, false),
+      );
+      return match;
+    };
+    return {
+      ...b,
+      mine,
+      admit,
+      land,
+      evict,
+      begin,
+      upd,
+      accessed,
+      keyOf: residentKeyOf,
+      openWhenReady,
+      startVs,
+    };
+  };
+  const pairQueue = (match: Match) =>
+    match.battle!.chaos!.pair.queue.map((entry) => ROSTER[entry.player]!);
+  const bossQueue = (match: Match) =>
+    match.battle!.chaos!.boss.queue.map((entry) => ROSTER[entry.player]!);
+
+  const unrelated = (match: Match) => {
+    const who = ROSTER.find(
+      (candidate) =>
+        candidate &&
+        !match.lookahead.includes(candidate) &&
+        !match.fighters.some((f) => f.who === candidate),
+    );
+    if (!who) throw new Error('expected an unrelated fighter');
+    return who;
+  };
+
+  it('seats a different uncached summon before an unrelated head finishes', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const head = match.lookahead[0]!;
+    const who = unrelated(match);
+    const pending = b.scene.summon(who, 1);
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${who}`);
+    let finished = false;
+    void pending.then(() => {
+      finished = true;
+    });
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await Promise.resolve();
+    expect(finished).toBe(true);
+    await expect(pending).resolves.toBeUndefined();
+    expect(match.fighters.at(-1)?.who).toBe(who);
+    expect(b.mine.has(b.keyOf(head))).toBe(false);
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('opens Continue when its own demo finishes before an unrelated head', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const head = match.lookahead[0]!;
+    match.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !match.resultReady; i++) match.step();
+    expect(match.resultReady).toBe(true);
+    b.view.matchOver();
+    await vi.waitFor(() =>
+      expect(b.files.map((file) => file.key)).toContain('demo-9'),
+    );
+    b.finishFile('demo-9');
+    expect(b.view.select).toBeInstanceOf(Continue);
+    expect(b.view.loading).toBe(false);
+    expect(b.mine.has(b.keyOf(head))).toBe(false);
+  });
+
+  it('keeps a shared landed head on Continue retry without waiting for lookahead', async () => {
+    const retry = async () => {
+      const b = chaosBoot();
+      const story = new Story('ryuko', 'br-chaos', 7);
+      expect(story.next().kind).toBe('demo');
+      expect(story.next().kind).toBe('battle');
+      b.view.story = story;
+      const first = b.begin();
+      const [pairHead, bossHead] = first.lookahead;
+      if (!pairHead || !bossHead) throw new Error('expected two lane heads');
+      const boss = first.fighters[3]!;
+      const one = first.fighters[0]!;
+      b.land(bossHead);
+      b.finishFile(`fighter-${bossHead}`);
+      boss.hp = 0;
+      boss.caught = one;
+      (
+        first as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
+      ).knockOut(boss, false);
+      for (let i = 0; i < 800 && first.fighters[3] === boss; i++) {
+        one.hp = one.maxHp;
+        first.step();
+      }
+      expect(first.fighters[3]?.who).toBe(bossHead);
+      b.upd();
+      expect(b.mine.has(b.keyOf(boss.who))).toBe(false);
+      expect(first.lookahead[0]).toBe(pairHead);
+      b.mine.add(`brboss-${STAGES.brboss.images[0]!.index}`);
+      one.hp = 0;
+      for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+      expect(first.resultReady).toBe(true);
+      b.view.matchOver();
+      await vi.waitFor(() =>
+        expect(b.files.map((file) => file.key)).toContain('demo-9'),
+      );
+      b.finishFile('demo-9');
+      expect(b.view.select).toBeInstanceOf(Continue);
+      stepSelect(b.view);
+      (b.view.stepSelect as (input: object) => void)({ kick: true });
+      expect(b.view.loading).toBe(true);
+      expect(b.scene.match).toBe(first);
+      return { b, first, pairHead, boss: boss.who };
+    };
+
+    const landed = await retry();
+    const headFile = `fighter-${landed.pairHead}`;
+    const requests = landed.b.files.filter(
+      (file) => file.key === headFile,
+    ).length;
+    expect(requests).toBeGreaterThan(0);
+    landed.b.land(landed.pairHead);
+    landed.b.finishFile(headFile);
+    expect(landed.b.view.loading).toBe(true);
+    expect(landed.b.scene.match).toBe(landed.first);
+    landed.b.land(landed.boss);
+    landed.b.finishFile(`fighter-${landed.boss}`);
+    expect(landed.b.scene.match).not.toBe(landed.first);
+    expect(landed.b.view.loading).toBe(false);
+    expect(landed.b.mine.has(landed.b.keyOf(landed.pairHead))).toBe(true);
+    expect(landed.b.files.filter((file) => file.key === headFile)).toHaveLength(
+      requests,
+    );
+
+    const held = await retry();
+    held.b.land(held.boss);
+    held.b.finishFile(`fighter-${held.boss}`);
+    expect(held.b.scene.match).not.toBe(held.first);
+    expect(held.b.view.loading).toBe(false);
+    expect(held.b.mine.has(held.b.keyOf(held.pairHead))).toBe(false);
+  });
+
+  it('starts a different uncached match before an unrelated head finishes', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const head = old.lookahead[0]!;
+    const who = unrelated(old);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', who]);
+    expect(b.view.loading).toBe(true);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    expect(b.scene.match === next).toBe(true);
+    expect(b.view.loading).toBe(false);
+    expect(b.mine.has(b.keyOf(head))).toBe(false);
+    b.loadErrors[0]!({ key: `fighter-${head}` });
+    expect(b.view.error).toBeFalsy();
+  });
+
+  it('a stale match completion cannot release its successor or leak its pack', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const first = unrelated(old);
+    const second = ROSTER.find(
+      (who) =>
+        who &&
+        who !== first &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!second) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs(['ryuko', first]);
+    const next = b.startVs(['ryuko', second]);
+    b.land(first);
+    b.finishFile(`fighter-${first}`);
+    expect(b.scene.match === old).toBe(true);
+    expect(b.view.loading).toBe(true);
+    b.land(second);
+    b.finishFile(`fighter-${second}`);
+    expect(b.scene.match === next).toBe(true);
+    expect(b.view.loading).toBe(false);
+    expect(b.mine.has(b.keyOf(first))).toBe(false);
+    expect(b.mine.has(b.keyOf(old.lookahead[0]!))).toBe(false);
+  });
+
+  it('evicts a partially landed superseded pack while keeping the shared pack', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const first = unrelated(old);
+    const shared = ROSTER.find(
+      (who) =>
+        who &&
+        who !== first &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!shared) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs([first, shared]);
+    b.land(first);
+    b.finishFile(`fighter-${first}`);
+    const next = b.startVs(['ryuko', shared]);
+    expect(b.completes).toHaveLength(2);
+    b.land(shared);
+    b.finishFile(`fighter-${shared}`);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(first))).toBe(false);
+    expect(b.mine.has(b.keyOf(shared))).toBe(true);
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('evicts a late superseded pack without evicting its shared successor', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const shared = unrelated(old);
+    const held = ROSTER.find(
+      (who) =>
+        who &&
+        who !== shared &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!held) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs([shared, held]);
+    b.land(shared);
+    b.finishFile(`fighter-${shared}`);
+    const next = b.startVs(['ryuko', shared]);
+    expect(b.scene.match).toBe(next);
+    expect(b.completes).toHaveLength(1);
+    expect(b.mine.has(b.keyOf(shared))).toBe(true);
+    b.land(held);
+    b.finishFile(`fighter-${held}`);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(held))).toBe(false);
+    expect(b.mine.has(b.keyOf(shared))).toBe(true);
+    expect(b.view.error).toBeFalsy();
+  });
+
+  it('adopts a landed lookahead before another held head and sweeps it on a new match', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const [landed, held] = old.lookahead;
+    expect(landed).toBeDefined();
+    expect(held).toBeDefined();
+    b.land(landed!);
+    b.finishFile(`fighter-${landed}`);
+    expect((b.view.players as Set<Who>).has(landed!)).toBe(true);
+    expect(b.mine.has(b.keyOf(held!))).toBe(false);
+    const nextWho = unrelated(old);
+    b.admit(nextWho);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', nextWho]);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(landed!))).toBe(false);
+    b.land(held!);
+    b.finishFile(`fighter-${held}`);
+    expect(b.mine.has(b.keyOf(held!))).toBe(false);
+    expect(b.scene.match).toBe(next);
+  });
+
+  it('keeps mode-select signs when a superseded fighter pack lands', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const who = (['zaku', 'pachelo'] as const).find(
+      (candidate) =>
+        !old.lookahead.includes(candidate) &&
+        !old.fighters.some((f) => f.who === candidate),
+    );
+    if (!who) throw new Error('expected an unrelated sign owner');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs(['ryuko', who]);
+    const next = b.startVs(['ryuko', old.fighters[1]!.who]);
+    const sign = `${who}-8005`;
+    b.mine.add(sign);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(who))).toBe(false);
+    expect(b.mine.has(sign)).toBe(true);
+  });
+
+  it('waits for every required pack, not just the first foreground file', () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const first = unrelated(old);
+    const second = ROSTER.find(
+      (who) =>
+        who &&
+        who !== first &&
+        !old.lookahead.includes(who) &&
+        !old.fighters.some((f) => f.who === who),
+    );
+    if (!second) throw new Error('expected a second unrelated fighter');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs([first, second]);
+    b.land(first);
+    b.finishFile(`fighter-${first}`);
+    expect(b.view.loading).toBe(true);
+    expect(b.scene.match === old).toBe(true);
+    b.land(second);
+    b.finishFile(`fighter-${second}`);
+    expect(b.scene.match === next).toBe(true);
+    expect(b.view.loading).toBe(false);
+  });
+
+  it('rejects a failed foreground summon without waiting for the head', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const pending = b.scene.summon(who, 1);
+    b.failFile(`fighter-${who}`);
+    await expect(pending).rejects.toThrow(`Could not load ${who}`);
+    expect(match.fighters.some((f) => f.who === who)).toBe(false);
+    expect(b.view.error).toBeFalsy();
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('a superseded summon sharing a pack cannot remove its successor', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const first = b.scene.summon(who, 1);
+    b.scene.setModal(false);
+    const second = b.scene.summon(who, -1);
+    await expect(first).rejects.toThrow('took over');
+    expect(b.completes).toHaveLength(2);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(second).resolves.toBeUndefined();
+    expect(match.fighters.filter((f) => f.who === who)).toHaveLength(1);
+    expect(b.completes).toHaveLength(1);
+  });
+
+  it('adopts a cancelled summon landing for reuse after its dialog closed', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const pending = b.scene.summon(who, 1);
+    b.scene.setModal(false);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(pending).rejects.toThrow('moved on');
+    expect(b.mine.has(b.keyOf(who))).toBe(true);
+    expect(match.fighters.some((f) => f.who === who)).toBe(false);
+    const queued = b.files.length;
+    await expect(b.scene.summon(who, 1)).resolves.toBeUndefined();
+    expect(b.files).toHaveLength(queued);
+    expect(match.fighters.some((f) => f.who === who)).toBe(true);
+  });
+
+  it('keeps a cancelled summon pack shared with an incoming match', async () => {
+    const b = chaosBoot();
+    const old = b.begin();
+    const who = unrelated(old);
+    const pending = b.scene.summon(who, 1);
+    b.scene.setModal(false);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', who]);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(pending).rejects.toThrow('moved on');
+    expect(b.scene.match).toBe(next);
+    expect(b.mine.has(b.keyOf(who))).toBe(true);
+    expect(b.view.error).toBeFalsy();
+  });
+
+  it('starts stage music as soon as its audio finishes, ahead of the head', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const cue = STAGES[match.stage].sounds[0];
+    expect(cue).toBeDefined();
+    const key = `${match.stage}-sound-${cue.index}`;
+    let resident = false;
+    let played = 0;
+    b.audio.exists = () => resident;
+    b.sound.get = () => ({
+      play: () => played++,
+      stop: () => {},
+      pause: () => {},
+    });
+    b.view.cue = cue;
+    b.scene.setMusic(true);
+    expect(played).toBe(0);
+    resident = true;
+    b.finishFile(key, 'audio');
+    expect(played).toBe(1);
+    expect(b.mine.has(b.keyOf(match.lookahead[0]!))).toBe(false);
+  });
+
+  it('detaches a superseded music waiter without waiting for the head', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const cue = STAGES[match.stage].sounds[0];
+    expect(cue).toBeDefined();
+    const key = `${match.stage}-sound-${cue.index}`;
+    let resident = false;
+    let played = 0;
+    b.audio.exists = () => resident;
+    b.sound.get = () => ({
+      play: () => played++,
+      stop: () => {},
+      pause: () => {},
+    });
+    b.view.cue = cue;
+    b.scene.setMusic(true);
+    expect(b.completes).toHaveLength(2);
+    b.scene.setMusic(false);
+    expect(b.completes).toHaveLength(1);
+    resident = true;
+    b.finishFile(key, 'audio');
+    expect(played).toBe(0);
+    b.scene.setMusic(true);
+    expect(played).toBe(1);
+    expect(b.mine.has(b.keyOf(match.lookahead[0]!))).toBe(false);
+  });
+
+  it('prefetches at most the two lane heads in the background at begin, never blocking tick zero', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    expect(match.lookahead).toHaveLength(2);
+    const keys = b.files.map((file) => file.key);
+    for (const who of match.lookahead) expect(keys).toContain(`fighter-${who}`);
+    // Nothing deeper in either queue — the prefetch is bounded.
+    for (const who of [
+      ...pairQueue(match).slice(1),
+      ...bossQueue(match).slice(1),
+    ])
+      expect(keys).not.toContain(`fighter-${who}`);
+    expect(b.view.loading).toBeFalsy();
+    // Tick zero and beyond run while the heads are still on the wire.
+    const before = match.roundTicks;
+    b.upd();
+    expect(match.roundTicks).toBeGreaterThan(before);
+    expect(b.view.loading).toBeFalsy();
+  });
+
+  it('skips the fixed step while a seated pack is missing and resumes once resident', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = match.fighters[1]!.who;
+    b.evict(who);
+    const before = match.roundTicks;
+    b.upd();
+    b.upd();
+    expect(match.roundTicks).toBe(before);
+    // The same loader carries it: one batch, no blocking flag.
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${who}`);
+    expect(b.view.loading).toBeFalsy();
+    b.admit(who);
+    b.finishLoad();
+    b.upd();
+    expect(match.roundTicks).toBeGreaterThan(before);
+  });
+
+  it('shares one completion check when the seated gate joins the prefetch’s batch', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    // The begin's prefetch armed the batch's one listener.
+    expect(b.completes).toHaveLength(1);
+    // A seated pack goes missing mid-flight: the gate's packs join the
+    // same loader batch, and the one completion check adopts both the
+    // seated and the lookahead requests — no second listener.
+    const who = match.fighters[1]!.who;
+    b.evict(who);
+    b.upd();
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${who}`);
+    expect(b.completes).toHaveLength(1);
+    // …and the one check still adopts both sides: the lane heads and the
+    // seated pack land in the caches, and completion carries them into
+    // the players set without any further request.
+    expect((b.view.players as Set<Who>).has(who)).toBe(false);
+    b.land(who);
+    for (const head of match.lookahead) b.land(head);
+    b.finishLoad();
+    expect((b.view.players as Set<Who>).has(who)).toBe(true);
+    for (const head of match.lookahead)
+      expect((b.view.players as Set<Who>).has(head)).toBe(true);
+  });
+
+  it('gates the tick after a refill seats a fighter whose pack is missing, mid-frame included', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    const replacement = pairQueue(match)[0]!;
+    first.hp = 0;
+    first.downed = true;
+    // Drive the match itself to the refill; the scene has not updated yet,
+    // so its clock starts clean.
+    for (let t = 0; t < 400 && match.fighters[1] === first; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      match.step({});
+    }
+    expect(match.fighters[1]).not.toBe(first);
+    const refilledAt = match.roundTicks;
+    expect(match.fighters[1]!.who).toBe(replacement);
+    // The refill step's replacement is not resident: the next fixed step is
+    // gated — the clock never advances the match past the refill tick.
+    const frozen = match.roundTicks;
+    b.upd();
+    expect(match.roundTicks).toBe(frozen);
+    // The waiting replacement is hidden and silent: the real update sets no
+    // error, and nothing reads its pack — no texture body under its art
+    // keys, no voice under its sound keys.
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    expect(
+      b.accessed.filter(
+        (key) =>
+          key.startsWith(`${replacement}-`) ||
+          key.startsWith(`fighter-${replacement}`),
+      ),
+    ).toEqual([]);
+    b.upd();
+    expect(match.roundTicks).toBe(frozen);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    // Once the pack is resident the gate opens again — with no error
+    // anywhere along the way.
+    b.admit(replacement);
+    b.finishLoad();
+    b.upd();
+    expect(match.roundTicks).toBeGreaterThan(frozen);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+
+    // The same boundary inside one animation frame: a fresh match stepped
+    // to the tick before the refill, then a 50 ms frame through the scene —
+    // the refilling tick runs inside the frame and every later tick of it
+    // is gated.
+    const b2 = chaosBoot();
+    const match2 = b2.begin();
+    const first2 = match2.fighters[1]!;
+    first2.hp = 0;
+    first2.downed = true;
+    for (let t = 0; t < 400 && match2.roundTicks < refilledAt - 1; t++) {
+      match2.fighters[0]!.hp = match2.fighters[0]!.maxHp;
+      match2.step({});
+    }
+    expect(match2.roundTicks).toBe(refilledAt - 1);
+    expect(match2.fighters[1]).toBe(first2);
+    b2.upd(50);
+    expect(match2.fighters[1]).not.toBe(first2);
+    expect(match2.roundTicks).toBe(refilledAt);
+    expect((b2.view as unknown as { error: string }).error).toBeFalsy();
+    expect(
+      b2.accessed.filter(
+        (key) =>
+          key.startsWith(`${replacement}-`) ||
+          key.startsWith(`fighter-${replacement}`),
+      ),
+    ).toEqual([]);
+    // The hidden waiting seat's sprite never draws either.
+    const sprites = b2.view.sprites as { visible: boolean }[];
+    expect(sprites[1]!.visible).toBe(false);
+    // The tracking itself is not vacuous: the resident seats' recolor
+    // reads do land in it.
+    expect(b2.accessed.length).toBeGreaterThan(0);
+  });
+
+  it('detaches only the retired seat’s voices on a refill and sweeps its pack', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    const retiredWho = first.who;
+    const replacement = pairQueue(match)[0]!;
+    // Admit the replacement ahead, so the refill itself is not gated.
+    b.admit(replacement);
+    const voices = b.view.voices as Map<string, { stop: () => void }>;
+    let stopped = 0;
+    const voice = () => ({ stop: () => stopped++ });
+    const seatOneA = voice();
+    const seatOneB = voice();
+    const shared = voice();
+    const seatTwoWho = match.fighters[2]!.who;
+    voices.set(`1:${retiredWho}-sound-4`, seatOneA);
+    voices.set(`1:${seatTwoWho}-sound-3`, seatOneB);
+    // Another seat's voice of the same audio key — an instance of its own
+    // the detach must never touch — plus an unrelated one. Seat 2 keeps
+    // its fighter, so the shared key's pack is never swept either.
+    voices.set(`2:${seatTwoWho}-sound-3`, shared);
+    const other = voice();
+    voices.set('3:shinz-sound-2', other);
+    first.hp = 0;
+    first.downed = true;
+    // Drive the match to the refill; the scene's next fixed tick then scans
+    // the swapped seat.
+    for (let t = 0; t < 400 && match.fighters[1] === first; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      match.step({});
+    }
+    expect(match.fighters[1]).not.toBe(first);
+    const before = match.roundTicks;
+    b.upd();
+    expect(match.roundTicks).toBeGreaterThan(before);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    expect(voices.has('1:' + retiredWho + '-sound-4')).toBe(false);
+    expect(voices.has(`1:${seatTwoWho}-sound-3`)).toBe(false);
+    expect(voices.has(`2:${seatTwoWho}-sound-3`)).toBe(true);
+    expect(voices.has('3:shinz-sound-2')).toBe(true);
+    expect(stopped).toBe(2);
+    // The retired seat's instances leave the sound manager itself — not
+    // just the map — while the shared key's other instance never does.
+    expect(b.removedSounds).toContain(seatOneA);
+    expect(b.removedSounds).toContain(seatOneB);
+    expect(b.removedSounds).not.toContain(shared);
+    expect(b.removedSounds).not.toContain(other);
+    expect(b.removedSounds).toHaveLength(2);
+    // The retired-only pack is swept once references are detached; the
+    // resident texture key is gone and the fighter leaves the players set.
+    expect(
+      (b.view.players as Set<Who>).has(retiredWho),
+      'retired who leaves players',
+    ).toBe(false);
+    // …unless another seat shares it — the heads and occupants retain theirs.
+    expect((b.view.players as Set<Who>).has(replacement)).toBe(true);
+  });
+
+  it('fails the scene for a seated fighter’s pack error but never a stale prefetch', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const seated = match.fighters[1]!.who;
+    const error = b.loadErrors[0]!;
+    // The opening lookahead head really is in flight — the begin's
+    // prefetch queued it — and seats nowhere: its failure is a mere
+    // prefetch's, swallowed.
+    const [head] = match.lookahead;
+    expect(head).toBeDefined();
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${head}`);
+    expect(match.fighters.some((f) => f.who === head)).toBe(false);
+    error({ key: `fighter-${head}` });
+    expect(b.view.error).toBeFalsy();
+    // A fighter no seat nor incoming match uses: swallowed too.
+    error({ key: 'fighter-golf' });
+    expect(b.view.error).toBeFalsy();
+    // A seated fighter's own pack failing takes the existing error path.
+    error({ key: `fighter-${seated}` });
+    expect(b.view.error).toBeTruthy();
+  });
+
+  it('ignores an outgoing seated fighter pack error after Character select opens', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const seated = match.fighters[1]!.who;
+    const error = b.loadErrors[0]!;
+    // Simulate leaving to Character select while an outgoing seat's pack
+    // is still loading: open() clears wanted while keeping the old match.
+    (b.view.open as (screen: unknown) => void)(new CharacterSelect());
+    expect(b.view.select).toBeInstanceOf(CharacterSelect);
+    error({ key: `fighter-${seated}` });
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    const select = b.view.select as unknown as { tick: number };
+    const before = select.tick;
+    b.upd(20);
+    expect(select.tick).toBeGreaterThan(before);
+  });
+
+  it('fails the scene when a summon-owned pack the seated match needs fails', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = match.fighters[1]!.who;
+    // The seat's pack goes missing and the same fighter is summoned: the
+    // one pack in flight is the summon's own AND the seated match's.
+    b.evict(who);
+    const pending = b.scene.summon(who, 1);
+    let failed: unknown = null;
+    void pending.catch((error: unknown) => {
+      failed = error;
+    });
+    b.loadErrors[0]!({ key: `fighter-${who}` });
+    await Promise.resolve();
+    // Both fates land: the summon alone rejects, and the scene fails for
+    // the pack its seated fighter still needs — the one emission a
+    // pack's failure ever sends.
+    expect(failed).toBeTruthy();
+    expect((b.view as unknown as { error: string }).error).toContain(
+      'Run bun run assets',
+    );
+  });
+
+  it('a VS multi round change is not a refill: the reserve members’ packs stay resident', () => {
+    const b = chaosBoot();
+    // Player team ryuko/zoma, opponent zaku/golf — every member's pack
+    // resident, as whenReady seats them. Round 1 opens ryuko against zaku.
+    for (const who of ['ryuko', 'zoma', 'zaku', 'golf'] as Who[]) b.admit(who);
+    const match = Match.team(
+      [
+        ['ryuko', 'zoma'],
+        ['zaku', 'golf'],
+      ],
+      'court',
+    );
+    (b.view.begin as (m: Match, paused?: boolean) => void)(match, false);
+    const players = b.view.players as Set<Who>;
+    expect(players.has('zoma')).toBe(true);
+    // The 1P takes round 1: round 2 seats ryuko against golf, zoma still
+    // waiting in the reserve.
+    match.fighters[1]!.hp = 0;
+    const { round } = match;
+    for (let n = 0; n < 2000 && match.round === round; n++) b.upd(50);
+    expect(match.round).toBe(round + 1);
+    expect(match.fighters[1]!.who).toBe('golf');
+    // The reseat is the round's own — resetIdle's — never a refill sweep:
+    // the reserve member whenReady preloaded keeps its pack.
+    expect(players.has('zoma')).toBe(true);
+    expect(players.has('ryuko')).toBe(true);
+    expect(players.has('golf')).toBe(true);
+  });
+
+  // A CHAOS opening through whenReady, then a synchronous supersession
+  // while the lane heads are still on the wire — the round-2 scenario.
+  const supersedeInFlightHeads = (b: ReturnType<typeof chaosBoot>) => {
+    const chaos = b.openWhenReady();
+    expect(b.view.loading).toBe(true);
+    for (const f of chaos.fighters) b.land(f.who);
+    b.finishLoad();
+    expect(b.view.loading).toBeFalsy();
+    expect(b.scene.match).toBe(chaos);
+    // The begin's prefetch put both lane heads on the wire behind one
+    // completion check — the batch's only listener.
+    const heads = [...chaos.lookahead];
+    expect(heads).toHaveLength(2);
+    for (const head of heads)
+      expect(b.files.map((file) => file.key)).toContain(`fighter-${head}`);
+    expect(b.completes).toHaveLength(1);
+    // An already-resident match starts synchronously: the heads stay in
+    // flight, the new match is live at once.
+    b.admit('zaku');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const vs = b.startVs(['ryuko', 'zaku']);
+    expect(b.scene.match).toBe(vs);
+    expect(b.view.loading).toBeFalsy();
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    return { chaos, heads, vs };
+  };
+
+  it('adopts a superseded head that lands late, so the next sweep bounds cache residency', () => {
+    const b = chaosBoot();
+    const { heads } = supersedeInFlightHeads(b);
+    const players = b.view.players as Set<Who>;
+    // The old batch's completion lands the heads' packs: they enter the
+    // players set — tracked, so a later sweep can account for them.
+    for (const head of heads) b.land(head);
+    b.finishLoad();
+    for (const head of heads) expect(players.has(head)).toBe(true);
+    // The new match and its loading state are untouched by the late
+    // completion: no error, nothing loading, the versus match live.
+    expect(b.scene.match.fighters.map((f) => f.who)).toEqual(['ryuko', 'zaku']);
+    expect(b.view.loading).toBeFalsy();
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    // The next sweep evicts them — their cache keys leave with their
+    // adoption entry, not a byte stuck behind.
+    b.admit('golf');
+    b.startVs(['ryuko', 'golf']);
+    for (const head of heads) {
+      expect(players.has(head)).toBe(false);
+      expect(b.mine.has(b.keyOf(head))).toBe(false);
+    }
+  });
+
+  it('a superseded head’s late error leaves the new match and loading state intact', () => {
+    const b = chaosBoot();
+    const { heads, vs } = supersedeInFlightHeads(b);
+    b.loadErrors[0]!({ key: `fighter-${heads[0]}` });
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    expect(b.scene.match).toBe(vs);
+    expect(b.view.loading).toBeFalsy();
+    // Nor does the batch's completion track the failure as residency: a
+    // failed pack decoded nothing, so nothing enters the players set.
+    b.finishLoad();
+    expect((b.view.players as Set<Who>).has(heads[0]!)).toBe(false);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+  });
+
+  // HPA-770 task 3: GameStatus.enemiesRemaining announces the same
+  // derived count the canvas counter shows — only while its CHAOS battle
+  // is the live one.
+  it('reports enemiesRemaining while its CHAOS battle is live, falling on each KO', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(34);
+    // A real KO drops the announced count.
+    const one = match.fighters[0]!;
+    const first = match.fighters[1]!;
+    first.hp = 0;
+    first.caught = one;
+    (
+      match as unknown as { knockOut(f: unknown, wasOut: boolean): void }
+    ).knockOut(first, false);
+    match.step({});
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(33);
+  });
+
+  it('reports zero, then hides the count over a screen or a newer load', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    // Every lane spent and every seated hostile down: the count is 0,
+    // still defined, still announced.
+    for (const lane of (match as unknown as { lanes: { queue: unknown[] }[] })
+      .lanes)
+      lane.queue.length = 0;
+    for (const f of match.fighters.slice(1)) f.downed = true;
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(0);
+    // Any screen over the old match — title, select, demo or continue —
+    // hides the count with it.
+    b.view.select = new Title();
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Live again but a newer match loading: the old battle's count is
+    // not the requested one's to show.
+    b.view.select = null;
+    b.view.wanted = new Match('cpu', true);
+    (b.view.report as () => void)();
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  it('reports no enemiesRemaining off the CHAOS route', () => {
+    const b = chaosBoot();
+    (b.view.begin as (m: Match, paused?: boolean) => void)(
+      new Match('cpu', true),
+      false,
+    );
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  // HPA-770 task 3 review: the canvas ENEMIES LEFT tag and the status
+  // announcement read the same gated count — a transition hides both at
+  // once, not just the sr-only one. Installs a real createHud on the
+  // stub scene and collects the texts it makes; the enemies tag is the
+  // fourth, after CHEAT and the two Damage cut labels. `tinted` records
+  // the texture passes a full redraw makes — a transition must stay
+  // empty, since a stale frame's redraw can substitute missing textures.
+  const withHud = (b: ReturnType<typeof chaosBoot>) => {
+    const texts: { text: string; visible: boolean }[] = [];
+    const tinted: string[] = [];
+    const add = b.view.add as {
+      text: () => { text: string; visible: boolean };
+    };
+    const makeText = add.text;
+    add.text = () => {
+      const o = makeText();
+      texts.push(o);
+      return o;
+    };
+    (b.view as { updateHud?: unknown }).updateHud = createHud(
+      b.scene as unknown as Phaser.Scene,
+      (key: string) => {
+        tinted.push(key);
+        return key;
+      },
+    );
+    return { counter: () => texts[3]!, tinted };
+  };
+
+  it('hides the canvas counter with the status while the lost battle’s continue loads', async () => {
+    const b = chaosBoot();
+    const { counter, tinted } = withHud(b);
+    const match = b.begin();
+    b.upd();
+    expect(counter().visible).toBe(true);
+    expect(counter().text).toBe('ENEMIES LEFT: 34');
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(34);
+    tinted.length = 0;
+    // The 1P falls: matchOver's Continue load is itself the transition —
+    // both outputs are gone before the screen even exists.
+    match.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !match.resultReady; i++) match.step();
+    // Completions the battle's own loads registered stay pending — the
+    // screen's is the next one.
+    const pending = b.completes.length;
+    (b.view.matchOver as () => void)();
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Only the counter updated: no native HUD redraw on the dead frame.
+    expect(tinted).toEqual([]);
+    await vi.waitFor(() => expect(b.completes.length).toBeGreaterThan(pending));
+    b.finishLoad();
+    expect(b.view.select).toBeInstanceOf(Continue);
+    b.upd();
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+  });
+
+  it('hides the canvas counter with the status when a screen opens over the battle', () => {
+    const b = chaosBoot();
+    const { counter, tinted } = withHud(b);
+    b.begin();
+    b.upd();
+    expect(counter().visible).toBe(true);
+    expect(counter().text).toBe('ENEMIES LEFT: 34');
+    tinted.length = 0;
+    (b.view.openTitle as () => void)();
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Only the counter updated: the outgoing HUD keeps its drawn frame.
+    expect(tinted).toEqual([]);
+  });
+
+  it('hides the canvas counter with the status while a newer match loads', () => {
+    const b = chaosBoot();
+    const { counter, tinted } = withHud(b);
+    b.begin();
+    b.upd();
+    expect(counter().visible).toBe(true);
+    tinted.length = 0;
+    // The request alone ends the old match's count — its frozen frame may
+    // stay through the load, but neither output does.
+    b.startVs(['ryuko', 'zaku']);
+    expect(counter().visible).toBe(false);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
+    // Only the counter updated: no native HUD redraw on the dead frame.
+    expect(tinted).toEqual([]);
+    b.upd();
+    expect(counter().visible).toBe(false);
   });
 });

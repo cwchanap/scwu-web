@@ -473,8 +473,40 @@ export function createHud(
       .setDepth(screenDepth(0x1a))
       .setVisible(false),
   );
+  // Authored (HPA-770): the CHAOS route's enemies-left counter, centred
+  // under the timer where the ticket's in-match mockup puts it — its
+  // centre near (480, 108) on the 960×720 canvas, clear of the CHEAT
+  // tag's line above. It rides the same derived count
+  // GameStatus.enemiesRemaining announces — hidden off the route,
+  // where the count is undefined, and counting down to a still-shown zero.
+  const enemiesTag = scene.add
+    .text(320 * scale, 72 * scale, '', {
+      fontFamily: 'monospace',
+      fontSize: '15px',
+      fontStyle: 'italic bold',
+      color: '#ffd24a',
+      stroke: '#7a2d00',
+      strokeThickness: 3,
+    })
+    .setOrigin(0.5)
+    .setScrollFactor(0)
+    .setDepth(screenDepth(0x19))
+    .setVisible(false);
 
-  return (match: Match) => {
+  // The counter's caller passes the scene's gated live-battle count so
+  // the canvas tag and GameStatus.enemiesRemaining always agree — a
+  // screen or a newer load hides both at once. Required, never defaulted:
+  // a transition passes undefined to hide, which a default would swallow.
+  // Its own setter exists for those transitions: hiding the tag must not
+  // redraw the rest of the HUD on a frame the next screen replaces —
+  // before the first battle the strip/portrait tints would pick textures
+  // the boot pack lacks (HPA-770 round 2).
+  const setEnemiesRemaining = (remaining: number | undefined) => {
+    enemiesTag
+      .setVisible(remaining !== undefined)
+      .setText(remaining === undefined ? '' : `ENEMIES LEFT: ${remaining}`);
+  };
+  const update = (match: Match, remaining: number | undefined) => {
     // In a story the 2P side shows the enemy, and nothing while there is
     // none (0x40ddf5, 0x40de53, 0x40a50e).
     [match.fighters[0], match.rival].forEach((f, index) => {
@@ -549,6 +581,7 @@ export function createHud(
       Math.floor(match.ticks / 10) % 8
     ];
     cheatTag.setVisible(match.cheated);
+    setEnemiesRemaining(remaining);
     strips.forEach((strip, index) =>
       strip.setTexture(tint(`ui-${40 + index}`, { r: dim, g: dim, b: dim })),
     );
@@ -608,4 +641,8 @@ export function createHud(
           );
     });
   };
+  // Transitions hide the counter through this alone; the rest of the HUD
+  // stays on the per-frame update path.
+  update.setEnemiesRemaining = setEnemiesRemaining;
+  return update;
 }

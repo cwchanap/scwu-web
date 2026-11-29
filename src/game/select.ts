@@ -4,11 +4,10 @@
 // 0x4084f0): their demos (T2 — T1's intro is skipped (authored) — CHAR
 // SELECT, TEAM VS, the story's, CONTINUE), the KGT cursors and each hovered
 // player's select face, run from their raw records.
-import { CHARACTERS } from './characters';
+import { ART_SCALE, CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { NORMAL_COLOR } from './animations';
 import type { Color } from './animations';
-import { ART_SCALE } from './match';
 import type { Input } from './match';
 import { rand } from './standing';
 import type { Frame } from './standing';
@@ -813,12 +812,15 @@ export const MODE_BOARDS: readonly ModeBoard[] = [
   { who: 'zaku', image: 8001 },
   { who: 'pachelo', image: 8001 },
 ];
-// The route step's boards per fighter and mode (authored, HPA-1251): a
-// regular fighter's STORY offers the two native signs, its B.R. ZERO,
-// ANOTHER and the generated LONG; a boss's B.R. drops ZERO for its
-// generated ANOTHER ('boss-br') and the same LONG; its STORY confirms on
-// the mode step, so no boards. LONG rides PAC-HELO's blank 8004 board
-// until HPA-1034's lettered sign replaces it.
+// The route step's boards per fighter and mode (authored, HPA-1251;
+// HPA-770): a regular fighter's STORY offers the two native signs, its
+// B.R. ZERO, ANOTHER, the generated CHAOS third and LONG behind it; a
+// boss's B.R. drops ZERO for its generated ANOTHER ('boss-br') and the
+// same LONG — no CHAOS, which seats the mode-select fighters alone — and
+// its STORY confirms on the mode step, so no boards. CHAOS rides ZAKU's
+// authored violet 8007 (HPA-770); LONG still rides PAC-HELO's blank 8004
+// as an interim placeholder until its lettered sign lands, identified by
+// route value, not pixels.
 const STORY_ROUTE_BOARDS = [
   { who: 'zaku', image: 8005, route: 'story-easy' },
   { who: 'pachelo', image: 8005, route: 'story-hard' },
@@ -826,6 +828,7 @@ const STORY_ROUTE_BOARDS = [
 const BR_ROUTE_BOARDS = [
   { who: 'zaku', image: 8006, route: 'br-zero' },
   { who: 'pachelo', image: 8006, route: 'br-another' },
+  { who: 'zaku', image: 8007, route: 'br-chaos' },
   { who: 'pachelo', image: 8004, route: 'br-long' },
 ] as const;
 const BOSS_ROUTE_BOARDS = [

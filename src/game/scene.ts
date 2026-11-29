@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ASSET_BASE as BASE } from './assetBase';
-import { CHARACTERS, lampOf, lifeOf, STAGES } from './characters';
+import { ART_SCALE, CHARACTERS, lampOf, lifeOf, STAGES } from './characters';
 import type { Container, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -24,7 +24,7 @@ import {
   TITLE,
 } from './select';
 import type { Demo, SelectObject } from './select';
-import { hasModeSelect, routeLife, Story } from './story';
+import { hasModeSelect, isGeneratedRoute, routeLife, Story } from './story';
 import type { Battle, Next } from './story';
 import {
   createHud,
@@ -38,7 +38,6 @@ import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
 import {
   afterimageColor,
-  ART_SCALE,
   drawnColor,
   fighterPose,
   FixedClock,
@@ -82,6 +81,11 @@ export interface GameStatus {
   // Whether any battle of the run — this match, or the story route so
   // far — began with cheats on (authored, HPA-767; HPA-771 reads it).
   cheated: boolean;
+  // Authored (HPA-770): the live CHAOS battle's remaining enemies — the
+  // same derived count the canvas ENEMIES LEFT tag shows. Undefined off
+  // the route and whenever the match it belongs to is not the live one:
+  // a screen sits over it or a newer match is loading.
+  enemiesRemaining?: number;
 }
 export const initialStatus: GameStatus = {
   ready: false,
@@ -155,7 +159,7 @@ const keyMap: Record<string, Control> = {
 };
 
 // A summon awaiting its fighter pack (HPA-972): the token a later load's
-// COMPLETE handler compares against, the match it must still be, and the
+// file-completion handler compares against, the match it must still be, and the
 // promise App's dialog awaits.
 interface SummonRequest {
   who: Who;
@@ -163,6 +167,7 @@ interface SummonRequest {
   match: Match;
   resolve: () => void;
   reject: (error: unknown) => void;
+  cancelWait?: () => void;
   // The per-request shutdown hook, so settling — success, cancel or a
   // replaced request — removes it instead of letting one per summon
   // accumulate on the scene until shutdown.
@@ -235,6 +240,15 @@ export class TrainingScene extends Phaser.Scene {
   private idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
   // Whether each fighter's idle program ran on the last unfrozen step.
   private idling = [true, true];
+  // Authored (HPA-770): the fighter object identity last seen at each
+  // index — a CHAOS refill replaces one in place, which the per-step scan
+  // detects here. Distinct from the fader's `drawn` WeakMap, which tracks
+  // colour state, not seating. Reset whenever the idle programs are.
+  private seated: Fighter[] = [...this.match.fighters];
+  // The seated-residency gate's in-flight load batch, so one completion
+  // check arms per batch rather than a listener every tick. Its whos are
+  // every fighter the batch was asked for, adopted as each lands.
+  private seatLoad?: { whos: Set<Who> };
   private ready = false;
   private error = '';
   private lastStatus = '';
@@ -249,6 +263,7 @@ export class TrainingScene extends Phaser.Scene {
   private music = true;
   private cue?: { index: number; filename: string; loop: boolean };
   private track?: Phaser.Sound.BaseSound;
+  private musicWait?: () => void;
   // The title, which the game opens on, then the select screen, or story
   // mode's demos and continue screen.
   private select:
@@ -272,6 +287,8 @@ export class TrainingScene extends Phaser.Scene {
   // last loaded for.
   private players = new Set<Who>();
   private wanted?: Match;
+  private matchWait?: () => void;
+  private screenWait?: () => void;
   // The demo load last asked for (openDemo): a screen opening, a match
   // start or a newer request supersedes it — `wanted`'s twin for screens.
   private demoRequest?: object;
@@ -310,6 +327,29 @@ export class TrainingScene extends Phaser.Scene {
     this.load.addFile(
       new PackFile(this.load, 'boot', () => this.textures.exists('text')),
     );
+    this.load.on(
+      Phaser.Loader.Events.FILE_COMPLETE,
+      (key: string, type: string) => {
+        if (type !== 'pack') return;
+        const who = (Object.keys(CHARACTERS) as Who[]).find(
+          (fighter) => key === `fighter-${fighter}`,
+        );
+        if (!who || !this.residentPack(who)) return;
+        this.players.add(who);
+        const needed = (match: Match) =>
+          match.fighters.some((f) => f.who === who) ||
+          match.lookahead.includes(who) ||
+          (match.teams?.flat().includes(who) ?? false);
+        if (
+          !needed(this.match) &&
+          !(this.wanted && needed(this.wanted)) &&
+          !this.summonLoads.has(who)
+        )
+          this.unloadPlayers(
+            new Set([...this.players].filter((p) => p !== who)),
+          );
+      },
+    );
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
       // A summon's own pack failing fails the summon alone (HPA-972): the
       // match stays intact and the dialog reports it. A pack's key names
@@ -318,6 +358,26 @@ export class TrainingScene extends Phaser.Scene {
       // its dialog close cancelled the request, so a late failure cannot
       // poison the scene. Any other load — a stage, a fighter a match
       // seats — still fails the scene.
+      // Authored (HPA-770): a fighter's pack the active seated match — or
+      // the incoming one whenReady is loading — actually needs fails the
+      // scene even when the load began as a summon or a background lane
+      // prefetch; one no seated or incoming fighter uses — a stale
+      // prefetch or a superseded match's leftover — settles alone and
+      // never poisons the live scene.
+      const fighter = (Object.keys(CHARACTERS) as Who[]).find(
+        (who) =>
+          file.key === `fighter-${who}` || file.key.startsWith(`${who}-`),
+      );
+      const evaluating =
+        this.wanted && this.wanted !== this.match
+          ? this.wanted
+          : !this.select && !this.demoRequest
+            ? this.match
+            : undefined;
+      const required =
+        fighter !== undefined &&
+        evaluating !== undefined &&
+        evaluating.fighters.some((f) => f.who === fighter);
       const who = [...this.summonLoads.keys()].find(
         (loading) =>
           file.key === `fighter-${loading}` ||
@@ -325,15 +385,19 @@ export class TrainingScene extends Phaser.Scene {
       );
       if (who) {
         // The request may no longer be live — a close cancelled it — but
-        // its await still settles here, with the pack's real fate.
+        // its await still settles here, with the pack's real fate. A pack
+        // emits this error exactly once, so the summon settling never
+        // returns on its own: a pack the seated or incoming match also
+        // needs fails the scene below in the same breath (HPA-770).
         const request = this.summonLoads.get(who)!;
         this.summonLoads.delete(who);
+        request.cancelWait?.();
         this.settleSummon(request);
         request.reject(
           new Error(`Could not load ${who}. The match is unchanged.`),
         );
-        return;
       }
+      if (fighter && !required) return;
       this.error = `Could not load ${file.key}. Run bun run assets, then reload.`;
       this.report();
     });
@@ -368,6 +432,9 @@ export class TrainingScene extends Phaser.Scene {
       this.tap(pointer.x, pointer.y),
     );
     this.events.once('shutdown', () => {
+      this.matchWait?.();
+      this.screenWait?.();
+      this.musicWait?.();
       window.removeEventListener('keydown', this.keydown);
       window.removeEventListener('keyup', this.keyup);
       window.removeEventListener('blur', this.blur);
@@ -427,6 +494,10 @@ export class TrainingScene extends Phaser.Scene {
             this.demoRequest === this.routeLoad)
         ) {
           this.wanted = undefined;
+          this.matchWait?.();
+          this.matchWait = undefined;
+          this.screenWait?.();
+          this.screenWait = undefined;
           this.demoRequest = undefined;
           this.loading = false;
           if (this.cheatedBeforeRoute !== undefined) {
@@ -584,6 +655,8 @@ export class TrainingScene extends Phaser.Scene {
     this.open(new Title());
   }
   private open(screen: NonNullable<TrainingScene['select']>, overlay = false) {
+    this.musicWait?.();
+    this.musicWait = undefined;
     if (!overlay && this.select instanceof ModeSelect) this.unloadSigns();
     screen.globals = this.globals;
     this.select = screen;
@@ -598,11 +671,17 @@ export class TrainingScene extends Phaser.Scene {
     // A match start still loading when the screen opens is obsolete, and a
     // demo load is too: its screen must not open over this one.
     this.wanted = undefined;
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     this.demoRequest = undefined;
     this.routeLoad = undefined;
     this.cheatedBeforeRoute = undefined;
     this.cancelSummon();
     this.loading = false;
+    // The canvas tag hides with the status as the screen covers the match.
+    this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
     this.report();
   }
   // A step of the title or the select screen with this tick's controls. VS
@@ -644,9 +723,11 @@ export class TrainingScene extends Phaser.Scene {
     // The mode select's pick (authored, HPA-765): a native sign route
     // enters as if the 1P struck its Chii sign — the skipped battle's life
     // left for its jumps — while the generated routes ('boss-br', HPA-858;
-    // 'br-long', HPA-1251) are a fresh Story's own run, whose first step
-    // is its opening loading screen (a demo) with no Chii-sign jumps to
-    // feed. STORY starts plain.
+    // 'br-long', HPA-1251; 'br-chaos', HPA-770) are a fresh Story's own
+    // run, whose first step is its opening loading screen (a demo) with no
+    // Chii-sign jumps to feed. STORY starts plain. The seed draws once
+    // here per pick, so a CHAOS run's lineup stays immutable through its
+    // retries and a fresh pick redraws.
     if (select instanceof ModeSelect) {
       const { who, done } = select;
       const cheated = this.runCheated;
@@ -657,9 +738,12 @@ export class TrainingScene extends Phaser.Scene {
       this.cheatedBeforeRoute = undefined;
       this.story = new Story(
         who,
-        done === 'boss-br' || done === 'br-long' ? done : null,
+        isGeneratedRoute(done) ? done : null,
+        // The lineup seed draws for a CHAOS pick alone (HPA-770): STORY,
+        // ZERO, ANOTHER and LONG keep their existing RNG sequence.
+        done === 'br-chaos' ? randomSeed() : undefined,
       );
-      if (done === 'story' || done === 'boss-br' || done === 'br-long') {
+      if (done === 'story' || isGeneratedRoute(done)) {
         this.runStory(this.story.next());
       } else if (done) {
         [this.storyLife, this.storyLost] = [routeLife(who, done), 0];
@@ -698,17 +782,27 @@ export class TrainingScene extends Phaser.Scene {
     return MODE_SELECT_SIGN_KEYS.every((key) => this.textures.exists(key));
   }
   private openModeSelect(select: CharacterSelect) {
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.wanted = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     if (this.modeSelectLoaded()) return this.open(new ModeSelect(select), true);
     const request = (this.demoRequest = {});
     this.loading = true;
     this.load.addFile(
       new PackFile(this.load, 'mode-select', () => this.modeSelectLoaded()),
     );
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      if (this.demoRequest !== request) return;
-      this.loading = false;
-      this.open(new ModeSelect(select), true);
-    });
+    this.screenWait = this.afterFiles(
+      [{ type: 'pack', key: 'mode-select' }],
+      () => {
+        if (this.demoRequest !== request) return;
+        this.screenWait = undefined;
+        this.loading = false;
+        if (this.error) return this.report();
+        this.open(new ModeSelect(select), true);
+      },
+    );
     this.load.start();
   }
 
@@ -776,12 +870,21 @@ export class TrainingScene extends Phaser.Scene {
     index: number,
     make: (demo: StoryDemoData) => StoryDemo | Continue | CharacterSelect,
   ) {
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.wanted = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     // Authored: the request this load answers, superseded by any navigation
     // or a newer one — an Escape to the title while it runs can't be pulled
     // back into the screen the load would open. Checked after the module
     // lands and again after its art, as `wanted` guards a match start.
     const request = (this.demoRequest = {});
     this.loading = true;
+    // A screen's load already covers the old frame: hide the count now,
+    // not when the screen lands.
+    this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
+    this.report();
     void STORY_DEMOS[`./generated/demos/${index}.json`]().then((demo) => {
       if (this.demoRequest !== request) return;
       const prefix = `demo${index}`;
@@ -791,6 +894,7 @@ export class TrainingScene extends Phaser.Scene {
         if (sound.seconds >= TRACK_SECONDS)
           this.demoTracks.add(`${prefix}-sound-${sound.index}`);
       // Its images and sounds come as one pack, none for a demo with neither.
+      let missing = false;
       if (demo.images.length || demo.sounds.length) {
         const resident = demo.images.length
           ? () => this.textures.exists(`${prefix}-${demo.images[0].index}`)
@@ -798,14 +902,24 @@ export class TrainingScene extends Phaser.Scene {
               this.cache.audio.exists(
                 `${prefix}-sound-${demo.sounds[0].index}`,
               );
-        this.load.addFile(new PackFile(this.load, `demo-${index}`, resident));
+        missing = !resident();
+        if (missing)
+          this.load.addFile(new PackFile(this.load, `demo-${index}`, resident));
       }
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+      const open = () => {
         if (this.demoRequest !== request) return;
+        this.screenWait = undefined;
         this.loading = false;
+        if (this.error) return this.report();
         this.open(make(demo));
-      });
-      this.load.start();
+      };
+      if (missing) {
+        this.screenWait = this.afterFiles(
+          [{ type: 'pack', key: `demo-${index}` }],
+          open,
+        );
+        this.load.start();
+      } else open();
     });
   }
 
@@ -815,6 +929,10 @@ export class TrainingScene extends Phaser.Scene {
   // screens' images and sounds. All 45 players' images decode to about 6 GB.
   // Only the last match asked for starts.
   private whenReady(match: Match, then: () => void) {
+    this.matchWait?.();
+    this.matchWait = undefined;
+    this.screenWait?.();
+    this.screenWait = undefined;
     this.wanted = match;
     // A match start likewise supersedes a demo load still in flight. The
     // screen stays until the match begins — dropping it early would leave
@@ -823,10 +941,15 @@ export class TrainingScene extends Phaser.Scene {
     // a finished one must go with it so a dialog closing can't replay its
     // pick.
     this.demoRequest = undefined;
+    // The outgoing match's count goes with the request, before the new
+    // one begins.
+    this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
     const players = new Set([
       ...match.fighters.map((f) => f.who),
       ...(match.teams?.flat() ?? []),
     ]);
+    for (const who of players)
+      if (this.residentPack(who)) this.players.add(who);
     const missing = [...players].filter((who) => !this.players.has(who));
     const start = () => {
       // A pack this load waited on can have failed under another owner's
@@ -837,29 +960,70 @@ export class TrainingScene extends Phaser.Scene {
       for (const who of missing)
         if (this.residentPack(who)) this.players.add(who);
       if (this.wanted !== match) return;
+      this.matchWait = undefined;
       const lost = missing.find((who) => !this.players.has(who));
-      if (lost) {
+      if (lost || this.error) {
         this.loading = false;
-        if (!this.error)
+        if (lost && !this.error)
           this.error = `Could not load fighter-${lost}. Run bun run assets, then reload.`;
         this.report();
         return;
       }
       this.loading = false;
-      this.unloadPlayers(players);
+      this.unloadPlayers(new Set([...players, ...match.lookahead]));
       this.leaveScreen();
       then();
     };
     const { stage } = match;
     if (!missing.length && this.stageLoaded(stage)) return start();
     this.loading = true;
+    const stageMissing = !this.stageLoaded(stage);
     this.loadStage(stage);
     for (const who of missing) this.loadPlayer(who);
-    this.load.once(Phaser.Loader.Events.COMPLETE, start);
+    this.matchWait = this.afterFiles(
+      [
+        ...(stageMissing ? [{ type: 'pack', key: `stage-${stage}` }] : []),
+        ...missing.map((who) => ({ type: 'pack', key: `fighter-${who}` })),
+      ],
+      start,
+    );
     this.load.start();
     // The request just changed; a pick mid-load reads its mode, not the
     // match it replaces.
     this.report();
+  }
+  // Phaser emits filecomplete after caching each file; COMPLETE waits for
+  // unrelated background loads too. The fallback handles rejected duplicates.
+  private afterFiles(files: { type: string; key: string }[], done: () => void) {
+    const pending = new Set(files.map(({ type, key }) => `${type}:${key}`));
+    if (!pending.size) {
+      done();
+      return () => {};
+    }
+    let active = true;
+    const cancel = () => {
+      active = false;
+      this.load.off(Phaser.Loader.Events.FILE_COMPLETE, completed);
+      this.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
+      this.load.off(Phaser.Loader.Events.COMPLETE, finish);
+    };
+    const finish = () => {
+      if (!active) return;
+      cancel();
+      done();
+    };
+    const completed = (key: string, type: string) => {
+      if (pending.delete(`${type}:${key}`) && !pending.size) finish();
+    };
+    const failed = (file: Phaser.Loader.File) => {
+      for (const { type, key } of files)
+        if (key === file.key) pending.delete(`${type}:${key}`);
+      if (!pending.size) finish();
+    };
+    this.load.on(Phaser.Loader.Events.FILE_COMPLETE, completed);
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
+    this.load.once(Phaser.Loader.Events.COMPLETE, finish);
+    return cancel;
   }
   // A player's images and sounds its select screens don't show, as one pack;
   // the select screens' own are in the boot pack, which preload loads, and
@@ -904,14 +1068,20 @@ export class TrainingScene extends Phaser.Scene {
   private unloadPlayers(keep: Set<Who>) {
     const textures = new Set<string>();
     const sounds = new Set<string>();
+    const signs = new Set(MODE_SELECT_SIGN_KEYS);
     for (const who of this.players) {
       if (keep.has(who)) continue;
       this.players.delete(who);
       const select = selectAssets[who];
       // Its recoloured and tinted copies too (`${key}@palette`, `${key}:rgb`).
       for (const key of this.textures.getTextureKeys()) {
-        const [, owner, image] = /^([a-z]+)-(\d+)/.exec(key) ?? [];
-        if (owner === who && !select.images.has(Number(image)))
+        const [base, owner, image] = /^([a-z]+)-(\d+)/.exec(key) ?? [];
+        if (
+          base &&
+          owner === who &&
+          !select.images.has(Number(image)) &&
+          !signs.has(base)
+        )
           textures.add(key);
       }
       for (const { index } of CHARACTERS[who].sounds)
@@ -1121,12 +1291,17 @@ export class TrainingScene extends Phaser.Scene {
     this.runCheated ||= this.match.cheats.enabled;
     // A match starting clears every sound the screen or the old match left.
     this.sound.stopAll();
+    this.musicWait?.();
+    this.musicWait = undefined;
     this.cue = undefined;
     this.shake = { x: still(), y: still() };
     this.quake = this.match.quake;
     this.resetIdle();
     this.paused = paused;
     this.clearInput();
+    // Authored (HPA-770): the lanes' lookahead heads load in the
+    // background from the first tick — never blocking it.
+    this.prefetchLookahead();
     this.report();
   }
 
@@ -1148,6 +1323,82 @@ export class TrainingScene extends Phaser.Scene {
     this.idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
     this.idling = this.match.fighters.map(() => true);
     this.idle.forEach((vm) => vm.tick());
+    this.seated = [...this.match.fighters];
+  }
+
+  // Authored (HPA-770): the lanes' bounded lookahead — after a begin and
+  // each refill sweep, start the unseated lane heads' packs in the
+  // background, at most one per lane. Never `loading`: the fight, its
+  // inputs, the menu and summons all run while a future enemy's art is
+  // still on the wire, and the gate seats it only when a refill actually
+  // needs it. Already resident or in-flight packs dedupe through
+  // residentPack/loadPlayer; the completion check just adopts what landed.
+  private prefetchLookahead() {
+    if (this.error) return;
+    const heads: Who[] = [];
+    for (const who of this.match.lookahead) {
+      if (this.players.has(who)) continue;
+      if (this.residentPack(who)) {
+        this.players.add(who);
+        continue;
+      }
+      heads.push(who);
+    }
+    if (!heads.length) return;
+    for (const who of heads) this.loadPlayer(who);
+    this.armBatch(heads);
+    this.load.start();
+  }
+
+  // Authored (HPA-770): one completion check per loader batch, shared by
+  // the lookahead prefetch and the seated gate whenever their packs join
+  // the same batch. The batch remembers every fighter it was asked for,
+  // and at completion adopts those actually resident — never a failed
+  // pack, which decodes nothing. Adoption keyed on the batch's own
+  // requests rather than the completion-time match: a match can start
+  // synchronously while the heads are still in flight, and a late head
+  // no live seat names must still enter the players set — the sweeps
+  // visit players alone, so an untracked landing could never be evicted.
+  private armBatch(whos: Who[]) {
+    let batch = this.seatLoad;
+    if (!batch) {
+      batch = this.seatLoad = { whos: new Set<Who>() };
+      const armed = batch;
+      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+        if (this.seatLoad === armed) this.seatLoad = undefined;
+        for (const who of armed.whos)
+          if (this.residentPack(who)) this.players.add(who);
+      });
+    }
+    for (const who of whos) batch.whos.add(who);
+  }
+
+  // Authored (HPA-770): the seated-only residency gate. Every fighter
+  // currently seated in the match — waiting natives included — must have
+  // its pack resident before the fixed step may run: a CHAOS refill seats
+  // a replacement whose art the lookahead may still be fetching. Missing
+  // packs load through the same loader (a prefetch already in flight
+  // dedupes), one completion check per batch; the caller skips the step
+  // and resets the fixed clock, so the load-time ticks never catch up and
+  // the match and its music resume untouched once the pack lands.
+  private seatedResident() {
+    const missing: Who[] = [];
+    for (const f of this.match.fighters) {
+      if (this.players.has(f.who)) continue;
+      if (this.residentPack(f.who)) {
+        this.players.add(f.who);
+        continue;
+      }
+      missing.push(f.who);
+      this.loadPlayer(f.who);
+    }
+    if (!missing.length) return true;
+    const fresh = !this.seatLoad;
+    // The requests merge into the batch even when it is already flying:
+    // its one completion check adopts them as they land.
+    this.armBatch(missing);
+    if (fresh) this.load.start();
+    return false;
   }
 
   setMusic(on: boolean) {
@@ -1188,6 +1439,8 @@ export class TrainingScene extends Phaser.Scene {
       resolve,
       reject,
       shutdown: () => {
+        request.cancelWait?.();
+        if (this.summonLoads.get(who) === request) this.summonLoads.delete(who);
         this.settleSummon(request);
         request.reject(new Error('The scene shut down.'));
       },
@@ -1199,29 +1452,35 @@ export class TrainingScene extends Phaser.Scene {
     // per request so a stubbed test scene can fire the same hook the
     // real Phaser boot does.
     this.events.once('shutdown', request.shutdown);
-    if (this.players.has(who)) {
+    if (this.players.has(who) || this.residentPack(who)) {
       this.spawnSummon(request);
       return promise;
     }
-    // The pack is outstanding until it settles (COMPLETE or loaderror),
+    // The pack is outstanding until it settles (filecomplete or loaderror),
     // so a cancel followed by its failure still fails the summon alone.
     // A second summon of the same fighter supersedes a stale entry — its
     // own load dedupes against the in-flight pack or the adopted art.
-    this.summonLoads
-      .get(who)
-      ?.reject(new Error('Another summon took over the load.'));
+    const previous = this.summonLoads.get(who);
+    if (previous) {
+      previous.cancelWait?.();
+      previous.reject(new Error('Another summon took over the load.'));
+    }
     this.summonLoads.set(who, request);
     this.loadPlayer(who);
-    this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      this.summonLoads.delete(who);
-      this.spawnSummon(request);
-    });
+    request.cancelWait = this.afterFiles(
+      [{ type: 'pack', key: `fighter-${who}` }],
+      () => {
+        request.cancelWait = undefined;
+        if (this.summonLoads.get(who) === request) this.summonLoads.delete(who);
+        this.spawnSummon(request);
+      },
+    );
     this.load.start();
     return promise;
   }
 
   // The request token decides: anything else — a cancel, a newer request,
-  // a later load's COMPLETE — leaves the match as it stands.
+  // a later load's completion — leaves the match as it stands.
   private spawnSummon(request: SummonRequest) {
     const live = this.summonRequest === request;
     this.settleSummon(request);
@@ -1239,6 +1498,12 @@ export class TrainingScene extends Phaser.Scene {
       );
       return;
     }
+    if (!this.residentPack(request.who)) {
+      request.reject(
+        new Error(`Could not load ${request.who}. The match is unchanged.`),
+      );
+      return;
+    }
     const f = this.match.summon(request.who, request.side, this.pendingCheats);
     if (!f) {
       request.reject(new Error('The arena is already full.'));
@@ -1249,24 +1514,31 @@ export class TrainingScene extends Phaser.Scene {
     // The fighter's art is here (loaded or resident), so it stays unloadable
     // with the match's own players.
     this.players.add(request.who);
-    // Its idle program starts at once and holds a frame, so the draw loop
-    // can pose it before the next unfrozen tick rebuilds the VM.
-    const vm = this.match.idleVM(f, index);
-    vm.tick();
-    this.idle.push(vm);
-    this.idling.push(false);
-    // A story's summon takes the palette its seat drew; versus and
-    // practice draw with none. Written at the fighter's index — the held
-    // array can run longer than the roster after a story reset left it,
-    // so a push would leave the stale entry at the summon's slot.
-    this.palettes[index] = this.match.battle
-      ? (this.match.palettes[index] ?? 0)
-      : 0;
-    this.growFighters(this.match.fighters.length);
+    this.installSeat(index, f);
     // A summon marks the run cheated at once, snapshot enabled or not.
     this.runCheated ||= this.match.cheated;
     this.report();
     request.resolve();
+  }
+
+  // Authored (HPA-770): one per-seat installation for every fighter
+  // taking a seat past the round's own reset — a summon's extension, a
+  // CHAOS refill's replacement. Tracks the fighter for the refill scan at
+  // once; its idle program starts with a frame held, so the draw loop can
+  // pose it before the next unfrozen tick rebuilds the VM. A story's seat
+  // takes the palette it drew, versus and practice none — written at the
+  // fighter's index, since the held array can run longer than the roster
+  // after a story reset left it — and the sprite pool grows to reach it.
+  private installSeat(index: number, f: Fighter) {
+    this.seated[index] = f;
+    const vm = this.match.idleVM(f, index);
+    vm.tick();
+    this.idle[index] = vm;
+    this.idling[index] = false;
+    this.palettes[index] = this.match.battle
+      ? (this.match.palettes[index] ?? 0)
+      : 0;
+    this.growFighters(this.match.fighters.length);
   }
 
   // Settle a request: clear it while it is still the live one and take
@@ -1293,7 +1565,7 @@ export class TrainingScene extends Phaser.Scene {
 
   // Cancel an in-flight summon: the request stops being live so nothing
   // spawns into the match its dialog left. The await itself still
-  // settles with the pack — COMPLETE's 'moved on', or a loaderror's own
+  // settles with the pack — completion's 'moved on', or a loaderror's own
   // message — so the report lands when the load's fate is known rather
   // than at the close, and the scene reads the settled outcome it would
   // read on a completed summon.
@@ -1304,11 +1576,12 @@ export class TrainingScene extends Phaser.Scene {
 
   // The armed shutdown sweep runs this: a cancelled request dropped its
   // own hook with the dialog that asked for it, and the loader's
-  // COMPLETE/loaderror listeners die with the scene, so without the
+  // loader listeners die with the scene, so without the
   // sweep its outstanding pack would never settle — the Menu's confirm
   // would wait on it forever, `summoning` stuck for its mounted life.
   private settleSummonLoads() {
     for (const request of this.summonLoads.values()) {
+      request.cancelWait?.();
       this.settleSummon(request);
       request.reject(new Error('The scene shut down.'));
     }
@@ -1320,17 +1593,24 @@ export class TrainingScene extends Phaser.Scene {
     const { stage } = this.match;
     this.cue = STAGES[stage].sounds.find((s) => s.index === index);
     if (this.cue) this.playMusic();
-    else this.sound.stopAll();
+    else {
+      this.musicWait?.();
+      this.musicWait = undefined;
+      this.sound.stopAll();
+    }
   }
   private playMusic() {
+    this.musicWait?.();
+    this.musicWait = undefined;
     this.track?.stop();
     const cue = this.cue;
     if (!this.music || !cue) return;
     const key = `${this.match.stage}-sound-${cue.index}`;
     if (!this.cache.audio.exists(key)) {
       this.load.audio(key, BASE + cue.filename);
-      this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-        if (this.cue === cue) this.playMusic();
+      this.musicWait = this.afterFiles([{ type: 'audio', key }], () => {
+        this.musicWait = undefined;
+        if (this.cue === cue && this.cache.audio.exists(key)) this.playMusic();
       });
       this.load.start();
       return;
@@ -1720,13 +2000,68 @@ export class TrainingScene extends Phaser.Scene {
         this.clock.advance(delta, () => {
           // The match is over once it opens a screen or loads the next.
           if (this.select || this.loading) return;
+          // Authored (HPA-770): before every fixed step — several can run
+          // in one animation frame — the seated fighters' packs must all
+          // be resident. A refill at the end of step T is gated here at
+          // T+1, in this same frame if need be; the fixed clock resets so
+          // the load-time ticks never catch up.
+          if (!this.seatedResident()) {
+            this.clock.reset();
+            return;
+          }
           const controls = this.controls();
           const frozen = this.match.fighters.map((f) => f.hitStop > 0);
           const { round } = this.match;
           this.match.step(
             Object.fromEntries([...controls].map((control) => [control, true])),
           );
+          // A round change reseats every fighter object at once — the
+          // round's own reset, never a refill: resetIdle tracks the new
+          // seating first, so the scan below never mistakes it for one.
           if (this.match.round !== round) this.resetIdle();
+          // Authored (HPA-770): a CHAOS refill replaces a fighter object
+          // in place at the end of the step. Before sounds, idle and draw
+          // read the index, detach what was the retired seat's: its voice
+          // instances keyed `${i}:` alone — never the shared audio key,
+          // which other seats may still use — then install the fresh idle
+          // program and palette, sweep the retired-only packs now that
+          // every simulation/render reference is detached, and start the
+          // newly exposed lookahead head.
+          let refilled = false;
+          for (let i = 0; i < this.match.fighters.length; i++) {
+            const f = this.match.fighters[i]!;
+            if (this.seated[i] === f) continue;
+            if (this.seated[i] === undefined) {
+              this.seated[i] = f;
+              continue;
+            }
+            refilled = true;
+            for (const [id, voice] of [...this.voices])
+              if (id.startsWith(`${i}:`)) {
+                voice.stop();
+                // Off the manager too, not just the map — a dropped
+                // instance would leak in it, the next play of the key
+                // adding another. Only this seat's instance goes: the
+                // shared audio key and its other seats' instances stay.
+                this.sound.remove(voice);
+                this.voices.delete(id);
+              }
+            this.installSeat(i, f);
+          }
+          // The sweep is the lanes' own: only a CHAOS refill retires a
+          // fighter, and only its keep-set — the seated plus the lanes'
+          // lookahead and every team member whenReady preloaded — knows
+          // what the fight still needs.
+          if (refilled && this.match.battle?.chaos) {
+            this.unloadPlayers(
+              new Set([
+                ...this.match.fighters.map((f) => f.who),
+                ...this.match.lookahead,
+                ...(this.match.teams?.flat() ?? []),
+              ]),
+            );
+            this.prefetchLookahead();
+          }
           this.roundPalettes();
           if (this.match.resultReady) this.matchOver();
           // A sound a fighter's export lacks is an empty one, which stops
@@ -1820,7 +2155,9 @@ export class TrainingScene extends Phaser.Scene {
         // A held pose places by its holder's facing.
         const by = f.caught;
         const holder =
-          (by && !('clip' in by) ? by : this.match.fighters[1 - i]) ?? f;
+          f.held?.holder ??
+          (by && !('clip' in by) ? by : this.match.fighters[1 - i]) ??
+          f;
         const p = (pose.held ? heldPlacement : placement)(
           pose,
           pose.width,
@@ -1941,7 +2278,7 @@ export class TrainingScene extends Phaser.Scene {
       );
       this.drawLifeBars();
       this.frame++;
-      this.updateHud?.(this.match);
+      this.updateHud?.(this.match, this.liveEnemiesRemaining);
       this.report();
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
@@ -1961,6 +2298,20 @@ export class TrainingScene extends Phaser.Scene {
       this.select instanceof ModeSelect ||
       (this.select instanceof CharacterSelect && this.select.story)
     );
+  }
+
+  // The one count the canvas tag and GameStatus.enemiesRemaining share
+  // (HPA-770): the live battle's own, undefined the moment it is not the
+  // live one — a screen sits over it, a screen's load runs, or a newer
+  // match is on the wire. Every transition below re-reads it, so both
+  // outputs hide together; report()'s value and the updateHud call's are
+  // the same expression.
+  private get liveEnemiesRemaining() {
+    return !this.select &&
+      !this.demoRequest &&
+      (!this.wanted || this.wanted === this.match)
+      ? this.match.enemiesRemaining
+      : undefined;
   }
 
   private report() {
@@ -1996,6 +2347,9 @@ export class TrainingScene extends Phaser.Scene {
           : this.match.mode),
       music: this.music,
       cheated: this.runCheated,
+      // Only the live battle's own count — a screen over the old match or
+      // a newer match mid-load announces nothing (HPA-770).
+      enemiesRemaining: this.liveEnemiesRemaining,
     };
     const serialized = JSON.stringify(status);
     if (serialized !== this.lastStatus) {

@@ -15,7 +15,9 @@ export interface BrAnotherStages {
 
 const FOLDED: readonly Who[] = ['masa', 'times', 'zmega', 'rario'];
 const TWINS: readonly Who[] = ['yinan', 'aya'];
-const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
+// Exported unchanged for B.R. CHAOS (HPA-770), whose donor pool is exactly
+// [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS] in this order, no re-sort.
+export const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
   [0, 1],
   [2, 3],
   [4, 5],
@@ -29,13 +31,15 @@ const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
   [20, 21],
   [22, 23],
 ];
-const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
+export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
   [24, 25],
   [28, 29],
   [40, 41],
   [26, 27],
 ];
-const BOSS_SEATS: readonly number[] = BOSSES.map((who) => ROSTER.indexOf(who));
+export const BOSS_SEATS: readonly number[] = BOSSES.map((who) =>
+  ROSTER.indexOf(who),
+);
 const BOSS_ARENAS: Record<Boss, number> = {
   zenka: 12,
   alpha: 14,
@@ -62,7 +66,9 @@ const FOLDED_START = 44;
 // (HPA-858): one stream per boss, seeded by its ROSTER seat, every stage
 // drawn in order. The approved table rows (br-lineups.ts) seat everyone
 // else's B.R. stages and every B.R. LONG.
-const seededShuffle = (start: number) => {
+// Exported unchanged for B.R. CHAOS (HPA-770): one stream per built run,
+// each shuffle drawing it on — the seed never resets mid-run.
+export const seededShuffle = (start: number) => {
   let seed = start;
   return <T>(units: readonly T[]): T[] => {
     const shuffled = [...units];
@@ -76,11 +82,22 @@ const seededShuffle = (start: number) => {
   };
 };
 
-const finaleIndex = (who: Who) =>
+export const finaleIndex = (who: Who) =>
   FOLDED.includes(who) ? 49 : TWINS.includes(who) ? 67 : 65;
 
-const sourceStep = (who: Who, index: number) =>
+export const sourceStep = (who: Who, index: number) =>
   (CHARACTERS[who].scenario as readonly Step[])[index] as Battle;
+
+// The ordinary delayed-ally recipe the generated B.R. routes share
+// (HPA-770): the donor battle's own partner slot — the source data already
+// seats the fighter's mate there, Z-MEGA and RARIO reciprocally — rebuilt
+// to watch the 1P and enter at the 1P's own desperation mark rather than
+// keeping the donor's stale threshold (sww's opener ships below 160).
+export const delayedAlly = (donor: Battle, who: Who): Slot => ({
+  ...donor.slots[6]!,
+  watch: 0,
+  below: desperationOf(who),
+});
 
 // Approved (HPA-1035 §7): the seats are the typed row's Who names in entering
 // order, mapped back to ROSTER seats.
@@ -97,6 +114,10 @@ const onStageAlly = (base: Slot, partner: Who, x: number): Slot => ({
   x,
   flags: (base.flags | 0x201) & ~0x6,
 });
+
+// The usual story partner: its donor's delayed entry, rebuilt to watch the
+// 1P at the 1P's own desperation mark.
+const usualAlly = (who: Who, donor: Battle): Slot => delayedAlly(donor, who);
 
 const assemble = (
   roles: Battle,
@@ -189,28 +210,23 @@ export const brAnotherStages = (who: Who): BrAnotherStages => {
   const opener = folded
     ? sourceStep(who, 45)
     : sourceStep(who, finaleIndex(who) - 2);
-  const allyOf = (donor: Battle): Slot => ({
-    ...donor.slots[6]!,
-    watch: 0,
-    below: desperationOf(who),
-  });
   const stage1 = assemble(
     folded ? sourceStep('ryuko', 63) : opener,
     opener,
     seats(row.stage1),
     true,
     9,
-    [allyOf(folded ? finale : opener)],
+    [usualAlly(who, folded ? finale : opener)],
   );
   const stage2 = assemble(finale, finale, seats(row.stage2), true, 3, [
-    allyOf(finale),
+    usualAlly(who, finale),
   ]);
   const bosses = seats([row.stage3]);
   const donor = finale.slots[6]!;
   const immediates = STAGE3_PARTNERS.filter((partner) => partner !== who);
   const allies: Slot[] = [];
   if (!immediates.some((partner) => ROSTER.indexOf(partner) === donor.player))
-    allies.push(allyOf(finale));
+    allies.push(usualAlly(who, finale));
   for (const partner of immediates)
     allies.push(onStageAlly(donor, partner, stage3PartnerX(finale.x, partner)));
   const stage3 = assemble(
@@ -338,16 +354,17 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 
 // Authored (HPA-1035 §3, §8): the one-battle B.R. LONG brawl — the six
 // approved ordered pairs (twelve enemies) on Sakura Street with the header
-// and roles of ryuko's own stage-9 opener (63). An ordinary player adds
-// Z-MEGA as the sole partner (owner, 26 Nov 2026, replacing DoraEmon) —
-// RARIO for a Z-MEGA player, as HPA-1148 pairs the two — onStageAlly's
-// immediate ally rebuilt from the opener's first slot, so he is on stage
-// from the first tick and draws his bar like any partner; a boss player
-// has no ally and all twelve hostile seats marked tough (Slot.tough;
-// match.ts applies the stats). Pacing stays native: the first enemy is
-// present at the start and each next enters once its predecessor falls
-// below its own desperation mark (assemble's watch/below, read through
-// match.ts lifeMark).
+// and roles of ryuko's own stage-9 opener (63). An ordinary player keeps
+// the usual delayed story partner (owner, 28 Nov 2026) and adds Z-MEGA as
+// an immediate partner (owner, 26 Nov 2026, replacing DoraEmon) — RARIO
+// for a Z-MEGA player, as HPA-1148 pairs the two, with the reciprocal
+// overlap seated only once. The immediate ally is rebuilt from the
+// opener's first slot, so he is on stage from the first tick and draws his
+// bar like any partner; a boss player has no ally and all twelve hostile
+// seats marked tough (Slot.tough; match.ts applies the stats). Pacing
+// stays native: the first enemy is present at the start and each next
+// enters once its predecessor falls below its own desperation mark
+// (assemble's watch/below, read through match.ts lifeMark).
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';
 export const brLongBattle = (who: Who): Battle => {
@@ -355,9 +372,13 @@ export const brLongBattle = (who: Who): Battle => {
   if (!row) throw new Error(`${who} has no approved B.R. LONG row`);
   const roles = sourceStep('ryuko', 63);
   const boss = (BOSSES as readonly Who[]).includes(who);
-  const allies = boss
-    ? []
-    : [onStageAlly(roles.slots[0]!, brLongPartner(who), 450)];
+  const allies: Slot[] = [];
+  if (!boss) {
+    const partner = brLongPartner(who);
+    const usual = usualAlly(who, sourceStep(who, finaleIndex(who)));
+    if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
+    allies.push(onStageAlly(roles.slots[0]!, partner, 450));
+  }
   const battle = assemble(roles, roles, seats(row), true, 9, allies);
   if (boss) for (const slot of battle.slots) slot!.tough = true;
   return battle;

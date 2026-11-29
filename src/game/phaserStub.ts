@@ -8,8 +8,9 @@ const FILE_PENDING = 10;
 const FILE_PROCESSING = 14;
 const FILE_ERRORED = 16;
 const FILE_COMPLETE = 17;
+const FILE_PENDING_DESTROY = 20;
 
-// Loader.File's two exits from processing (File.js); a test drives onProcess.
+// Loader.File's exits from processing (File.js); a test drives onProcess.
 class File {
   state = FILE_PENDING;
   type: string;
@@ -19,7 +20,10 @@ class File {
   xhrLoader: unknown;
 
   constructor(
-    public loader: { fileProcessComplete(file: File): void },
+    public loader: {
+      fileProcessComplete(file: File): void;
+      emit?: (event: string, ...args: unknown[]) => void;
+    },
     config: { type: string; key: string; url: string },
   ) {
     this.type = config.type;
@@ -36,6 +40,12 @@ class File {
     this.state = FILE_ERRORED;
     this.loader.fileProcessComplete(this);
   }
+
+  pendingDestroy() {
+    if (this.state === FILE_PENDING_DESTROY) return;
+    this.loader.emit?.('filecomplete', this.key, this.type, this.data);
+    this.state = FILE_PENDING_DESTROY;
+  }
 }
 
 export default {
@@ -45,7 +55,11 @@ export default {
   BlendModes: { NORMAL: 0, ADD: 1 },
   Loader: {
     File,
-    Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' },
+    Events: {
+      COMPLETE: 'complete',
+      FILE_COMPLETE: 'filecomplete',
+      FILE_LOAD_ERROR: 'loaderror',
+    },
     FILE_PROCESSING,
     FILE_ERRORED,
     FILE_COMPLETE,

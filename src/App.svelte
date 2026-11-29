@@ -450,6 +450,15 @@
                tech: set when the battle's snapshot runs under Cheat mode
                or a summon joined it (GameStatus.cheated). -->
           {#if status.cheated}<span>Cheat mode is on for this run.</span>{/if}
+          <!-- The canvas HUD's ENEMIES LEFT counter, announced for
+               assistive tech: defined only while a live B.R. CHAOS
+               battle reports it, zero included (GameStatus
+               .enemiesRemaining). -->
+          <span role="status"
+            >{status.enemiesRemaining !== undefined
+              ? `Enemies left: ${status.enemiesRemaining}`
+              : ''}</span
+          >
         </div>
         {#if status.error}
           <div class="stage-overlay">

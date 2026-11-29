@@ -4,8 +4,10 @@ The idle program is executed by the browser VM. Other actions supply visual
 poses ONLY: the prototype defines their playback and gameplay separately.
 Original containers and executables never enter the public directory.
 """
+import colorsys
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -804,10 +806,11 @@ def cued(clips, scripts):
     return ids | {e["index"] for s in scripts.values() for e in s["events"] if e["op"] == "sound"}
 
 
-def export_images(c, folder, image_ids, exclude=()):
+def export_images(c, folder, image_ids, exclude=(), keep=()):
     """Write a player's selected images to public/assets/<folder>/, dropping stale ones.
     `exclude` keeps an index's metadata but skips its write, for images written
-    elsewhere (DoraEmon's resampled portrait and generated nameplate)."""
+    elsewhere (DoraEmon's resampled portrait and generated nameplate).
+    `keep` protects indexes written outside native image_ids from the sweep."""
     (PUBLIC / folder).mkdir(parents=True, exist_ok=True)
     # An empty image (Zoma's 2000, which dragon 2 shows as he vanishes) draws nothing.
     image_ids = {index for index in image_ids if c.images[index].width and c.images[index].height}
@@ -821,8 +824,9 @@ def export_images(c, folder, image_ids, exclude=()):
         # One with its own palette (flag 1) keeps it whichever the player draws with.
         images.append(dict(index=index, width=record.width, height=record.height, filename=filename,
                            **({"own": True} if record.flags & 1 else {})))
+    kept = {str(index) for index in image_ids} | {str(index) for index in keep}
     for path in (PUBLIC / folder).glob("*.png"):
-        if path.stem not in {str(index) for index in image_ids}:
+        if path.stem not in kept:
             path.unlink()
     return images
 
@@ -843,6 +847,112 @@ def image_rgba(c, index):
         r, g, b = palette[i * 4 + 2], palette[i * 4 + 1], palette[i * 4]
         out += bytes((r, g, b, 255 if r or g or b else 0))
     return out
+
+
+def decode_rgba_png(data):
+    """An 8-bit non-interlaced truecolour+alpha PNG (colour type 6) as (width, height, RGBA bytes).
+    The signs' lettering is drawn in exactly this shape; anything else refuses."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        sys.exit("The lettering is not a PNG; refusing to export.")
+    pos, idat, width, height = 8, bytearray(), None, None
+    while pos < len(data):
+        length, kind = struct.unpack_from(">I4s", data, pos)
+        payload = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", payload)
+            if depth != 8 or colour != 6 or interlace != 0:
+                sys.exit(f"The lettering is depth {depth}, colour type {colour}, interlace {interlace}, "
+                         "not 8-bit RGBA; refusing to export.")
+        elif kind == b"IDAT":
+            idat += payload
+        pos += 12 + length
+    raw = zlib.decompress(bytes(idat))
+    stride = width * 4
+    out = bytearray(width * height * 4)
+    at = 0
+    for y in range(height):
+        filter_ = raw[at]
+        at += 1
+        for i in range(stride):
+            x = raw[at]
+            at += 1
+            a = out[y * stride + i - 4] if i >= 4 else 0
+            b = out[(y - 1) * stride + i] if y else 0
+            cc = out[(y - 1) * stride + i - 4] if y and i >= 4 else 0
+            if filter_ == 0:
+                v = x
+            elif filter_ == 1:
+                v = x + a
+            elif filter_ == 2:
+                v = x + b
+            elif filter_ == 3:
+                v = x + (a + b) // 2
+            elif filter_ == 4:
+                p = a + b - cc
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - cc)
+                v = x + (a if pa <= pb and pa <= pc else b if pb <= pc else cc)
+            else:
+                sys.exit(f"The lettering uses unknown PNG filter {filter_}; refusing to export.")
+            out[y * stride + i] = v & 255
+    return width, height, out
+
+
+def rotate_hue(r, g, b, shift):
+    """RGB hue-shifted `shift` degrees in HLS, lightness/saturation untouched."""
+    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    rr, gg, bb = colorsys.hls_to_rgb(((h * 360 + shift) % 360) / 360, l, s)
+    return round(rr * 255), round(gg * 255), round(bb * 255)
+
+
+def sign_board(frame, shift, lettering, name):
+    """A sign board composited from a blank frame and lettering, both (width, height, RGBA):
+    the frame hue-shifted `shift` degrees in HLS (lightness, saturation and alpha untouched),
+    the lettering given the same shift — it reads as one sign — then composited source-over
+    centred both ways, its ink sitting where the native signs centre theirs (x ≈ 129,
+    y ≈ 102 in the 260×204 board). Returns the board's RGBA. B.R. CHAOS rides it now;
+    LONG's lettering composes the same way when it lands."""
+    (width, height, frame_rgba), (letter_width, letter_height, letters) = frame, lettering
+    if letter_width > width or letter_height > height:
+        raise ValueError(f"{name}: lettering {letter_width}x{letter_height} exceeds frame {width}x{height}")
+    frame_rgba, letters = bytearray(frame_rgba), bytearray(letters)
+    for rgba, count in ((frame_rgba, width * height), (letters, letter_width * letter_height)):
+        for i in range(count):
+            at = i * 4
+            rgba[at:at + 3] = bytes(rotate_hue(rgba[at], rgba[at + 1], rgba[at + 2], shift))
+    x0, y0 = (width - letter_width) // 2, (height - letter_height) // 2
+    for ly in range(letter_height):
+        for lx in range(letter_width):
+            s = (ly * letter_width + lx) * 4
+            sa = letters[s + 3]
+            if not sa:
+                continue
+            d = ((y0 + ly) * width + x0 + lx) * 4
+            da = frame_rgba[d + 3]
+            inv = 255 - sa
+            oa = sa + da * inv / 255
+            for channel in range(3):
+                frame_rgba[d + channel] = round((letters[s + channel] * sa + frame_rgba[d + channel] * da * inv / 255) / oa)
+            frame_rgba[d + 3] = round(oa)
+    return frame_rgba
+
+
+def chaos_sign(c, used):
+    """B.R. CHAOS's authored sign (HPA-770): ZAKU's blank frame 8004 hue-shifted to the violet of
+    HPA-765's mockup, HPA-1034's lettering (art/signs/br-chaos.png) composited centred over it.
+    Returns the composite as (png, width, height). The board is pinned ZAKU's image 8007, so the
+    native source art must not use it: `used` is the export's image indexes, and a collision
+    fails the export rather than overwrite native art."""
+    if 8007 in used or c.images[8007].width or c.images[8007].height:
+        sys.exit("ZAKU's native source art uses image 8007; refusing to export over it.")
+    sign_path = ROOT / "art/signs/br-chaos.png"
+    if sign_path.is_symlink():
+        sys.exit("art/signs/br-chaos.png is a symbolic link; refusing to export.")
+    width, height = c.images[8004].width, c.images[8004].height
+    frame = (width, height, image_rgba(c, 8004))
+    lettering = decode_rgba_png(sign_path.read_bytes())
+    # The violet of HPA-765's CHAOS mockup: the pink hue band shifted -63 degrees.
+    board = sign_board(frame, -63, lettering, "art/signs/br-chaos.png")
+    return rgba_png(width, height, board), width, height
 
 
 # Authored: the grids paint cell 45 GATE LOCK and his flag byte (0x4452cc +
@@ -4384,7 +4494,13 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
                     script["events"].append(
                         dict(op="box", slot=guard, x=0, y=0, w=0, h=0, kind=0,
                              damage=0, t=following["t"]))
-    images = export_images(c, key, image_ids, {140, 247} if key == "dora" else ())
+    images = export_images(
+        c,
+        key,
+        image_ids,
+        {140, 247} if key == "dora" else (),
+        {8007} if key == "zaku" else (),
+    )
     if key == "dora":
         # A standard-height select portrait from his muscular pose; gameplay sprites stay native.
         face = image_rgba(c, 221)
@@ -4405,6 +4521,14 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
                 # it; 247's flag 1 already marked it own, as a name's should be.
                 image.update(width=width if image["index"] == 140 else name_width,
                              height=height if image["index"] == 140 else name_height)
+    if key == "zaku":
+        # B.R. CHAOS's authored sign (HPA-770): the violet board composited
+        # from his blank 8004 and HPA-1034's lettering, pinned image 8007 —
+        # mode-select's pack only, never a native frame's.
+        png, sign_width, sign_height = chaos_sign(c, image_ids)
+        write_if_changed(PUBLIC / "zaku/8007.png", png)
+        images.append(dict(index=8007, width=sign_width, height=sign_height, filename="zaku/8007.png", own=True))
+        images.sort(key=lambda image: image["index"])
     write_json(GENERATED / f"{key}.json", dict(source_sha256=hashlib.sha256(data).hexdigest(), images=images,
         sounds=sounds, clips=clips, **tables, scripts=scripts, resultScripts=result_scripts, twins=pairs, aliases=aliases,
         counters=counters, neutralTests=neutral_tests, select=select, palettes=export_palettes(c, image_ids),
@@ -5424,17 +5548,28 @@ def export_demo(key, name, sha256, out):
 
 # The committed art the export reads: HPA-971's authored EN stock digits for
 # 700–1000, then Dora's nameplate, then every file of SHUWA's (art/shuwa/game,
-# dotfiles aside) sorted by path. One order, hashed by inputs() and exporter()
-# and concatenated in the same order by build.sh's script_sha, CI's
-# fetch-generated.sh and testing.ts's exporterSha (the Cloudflare builds'
-# fingerprint).
+# dotfiles aside) sorted by path, then the mode-select signs' lettering
+# (art/signs) the same way. One order, hashed by inputs() and exporter()
+# and concatenated in the same order by scripts/fingerprint.sh (used by
+# scripts/fetch-generated.sh and upload_r2.sh) and testing.ts's exporterSha.
 AUTHORED_ART = ("art/hud/en-700.png", "art/hud/en-800.png", "art/hud/en-900.png",
                 "art/hud/en-1000.png", "art/dora/name.png")
 
 
+def art_tree(folder):
+    """Every file under `folder`, dotfiles and symlinks aside, sorted by path —
+    the recursive enumeration scripts/fingerprint.sh's finds and testing.ts's
+    artFiles share. The order is the filesystem bytes' own (the shells'
+    LC_ALL=C): for valid UTF-8 names code-point order already is byte order,
+    but keying on os.fsencode keeps the bytes explicit — and right for the
+    surrogateescape names a non-UTF-8 filesystem can carry."""
+    return sorted((path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob("*")
+                   if not path.is_symlink() and path.is_file() and not path.name.startswith(".")),
+                  key=os.fsencode)
+
+
 def authored_art():
-    return [*AUTHORED_ART, *sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "art/shuwa/game").rglob("*")
-                                   if path.is_file() and not path.name.startswith("."))]
+    return [*AUTHORED_ART, *art_tree("art/shuwa/game"), *art_tree("art/signs")]
 
 
 def dom_art():
@@ -5476,9 +5611,10 @@ def assets_version(files):
 # player's select programs (select.ts) show or play, within what the player exports. Boot holds them,
 # since the select screen uses them from the start; the rest of a player's files go to its fighter pack.
 # ZAKU's and PAC-HELO's Chii sign boards go to the on-demand mode-select pack (excluded from both boot
-# and fighter packs), PAC-HELO's blank 8004 with them as the temporary B.R. LONG board (HPA-1251) until
-# HPA-1034's lettered sign replaces it; ZAKU's blank 8004 stays in his fighter pack.
-SIGNS = {"zaku": {8001, 8005, 8006}, "pachelo": {8001, 8004, 8005, 8006}}
+# and fighter packs), ZAKU's authored 8007 with them as B.R. CHAOS's board (HPA-770) and PAC-HELO's
+# blank 8004 as the temporary B.R. LONG board (HPA-1251) until HPA-1034's lettered sign replaces it;
+# ZAKU's blank 8004 stays in his fighter pack.
+SIGNS = {"zaku": {8001, 8005, 8006, 8007}, "pachelo": {8001, 8004, 8005, 8006}}
 
 
 def export_packs():
@@ -5557,11 +5693,14 @@ def exporter():
 
 def up_to_date(stamp, key):
     """Whether the last export's outputs still stand: the inputs stamp matches, the fixtures are in
-    place, and the manifest parses with every published file still hashing to the version it names.
-    A drifted file or a manifest that will not parse exports again rather than trust stale output."""
+    place, the standalone CHAOS sign exists, and the manifest parses with every published file still
+    hashing to the version it names. A drifted file or a manifest that will not parse exports again
+    rather than trust stale output."""
     if not stamp.exists() or stamp.read_text() != key:
         return False
     if not FIXTURES.is_dir() or not any(FIXTURES.iterdir()):
+        return False
+    if not (PUBLIC / "zaku/8007.png").is_file():
         return False
     try:
         manifest = json.loads((GENERATED / "assets-version.json").read_text(encoding="utf8"))
