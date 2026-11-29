@@ -19,6 +19,8 @@ cd "$(dirname "$0")"
 ENGINE=${ENGINE:-api}
 if [ "$ENGINE" = codex ]; then
   command -v codex > /dev/null || { echo "codex is not on PATH"; exit 1; }
+  # every drawing is checked with Pillow, so a missing one is found before codex draws anything
+  python3 -I -c 'import PIL' 2> /dev/null || { echo "python3 has no Pillow (pip install pillow)"; exit 1; }
 else
   : "${OPENAI_API_KEY:?OPENAI_API_KEY is not set}"
 fi
@@ -55,8 +57,9 @@ $(cat "prompts/$k.txt")" > "$log" 2>&1
   [ -s "$new" ] || { rm -f "$new"; echo "FAILED $k: codex saved no $new (see $log)"; return 1; }
   # load() decodes the pixels, so a PNG with damaged data is refused too, not only one that does not open
   got=$(python3 -I -c 'import sys; from PIL import Image; im = Image.open(sys.argv[1]); im.load(); print("x".join(map(str, im.size)))' "$new") || { rm -f "$new"; echo "FAILED $k: $new is not an image"; return 1; }
+  # the sprite build places a drawing by the size poses.txt names, so a drawing of another size is left to look at, not accepted
+  [ "$got" = "$size" ] || { echo "FAILED $k: drew $got, poses.txt says $size; left at $new, the accepted drawing is unchanged"; return 1; }
   mv -f "$new" "$out"
-  [ "$got" = "$size" ] || echo "WARNING $k: drew $got, poses.txt says $size"
   echo "wrote $out ($got)"
 }
 
