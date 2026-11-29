@@ -2393,12 +2393,7 @@ export class Match {
     f.hitStop = 0;
     f.held = null;
     f.bare = false;
-    if (
-      f.pending &&
-      !('key' in f.pending) &&
-      f.pending.action !== 'down' &&
-      f.pending.action !== 'koAgain'
-    )
+    if (f.pending && !('key' in f.pending) && f.pending.action === 'superHeld')
       f.pending = null;
     this.action(f, 'idle', true);
   }
