@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import crisp  # noqa: E402
 import fx  # noqa: E402
 import posref  # noqa: E402
-from b2_poses import POSES  # noqa: E402
+from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES  # noqa: E402
 from v4 import BASE_ACTION, Frame, Ref, feet, load, pixel, save  # noqa: E402
 
 # RYUKO image -> SHUWA sprite (b2 pose, or b1 key sprite "b1:<pose>", or the idle stance "idle")
@@ -37,10 +37,10 @@ MAP = {
     53: "ap-54", 54: "ap-55", 55: "ap-56", 56: "ap-56",
     90: "cp-90", 91: "cp-92", 92: "cp-92", 93: "cp-93",
     71: "k1-71", 72: "k1-72", 73: "k1-71",
-    75: "k3-75", 76: "k3-76", 77: "k3-76", 78: "k3-78",
-    79: "k4-79", 80: "k4-79", 81: "k4-82", 82: "k4-82", 83: "k4-83",
-    85: "ak-86", 86: "ak-86", 87: "ak-87", 88: "ak-87",
-    95: "ck-95", 96: "ck-95", 97: "ck-98", 98: "ck-98", 99: "ck-98",
+    75: "k3-75", 76: "k3-76", 77: "k3-77", 78: "k3-78",
+    79: "k4-79", 80: "k4-80", 81: "k4-81", 82: "k4-82", 83: "k4-83",
+    85: "ak-85", 86: "ak-86", 87: "ak-87", 88: "ak-88",
+    95: "ck-95", 96: "ck-96", 97: "ck-97", 98: "ck-98", 99: "ck-99",
     103: "ch-103", 104: "ch-104", 105: "ch-105", 106: "ch-105",
     107: "ct-107", 108: "ct-108", 110: "ct-110", 111: "ct-111",
     113: "hu-113", 114: "hu-114", 115: "hu-115", 116: "hu-116", 117: "hu-117",
@@ -89,13 +89,13 @@ def main(raw, ref_dir, prev, out, ryuko_json, ryuko_png):
             print("missing", name)
             continue
         a, bg = load(raw, name)
-        (f, _, _), score = refs[form][0].find(a, np.arange(0.75, 1.26, 0.01))
-        found[name] = a, bg, f, score
+        (f, hx, _), score = refs[form][0].find(a, np.arange(0.75, 1.26, 0.01))
+        found[name] = a, bg, f, score, hx + refs[form][0].tpl.shape[1] * f / 2  # and the head's centre
     # The model draws a whole batch at about one size (hero heads came out ~0.93 of the master's), so a pose whose
     # head can't be matched (spins, back view, arms over the head) takes its form's median instead of 1.0.
     median = {form: float(np.median([v[2] for k, v in found.items() if POSES[k][1] == form and v[3] >= 0.6] or [1.0]))
               for form in refs}
-    for name, (a, bg, f, score) in found.items():
+    for name, (a, bg, f, score, head_x) in found.items():
         n, form, how = POSES[name][:3]
         s0 = refs[form][1] * (BASE_ACTION if form == "base" else 1)
         use = f if score >= 0.6 else median[form]
@@ -106,6 +106,8 @@ def main(raw, ref_dir, prev, out, ryuko_json, ryuko_png):
             canvas_x[name] = (posref.point(R["frames"][str(n)], form, size)[0] - x0) * s0 / use
         elif (form, size) in posref.POINT and size == "1024x1536":
             canvas_x[name] = (posref.POINT[(form, size)][0] - x0) * s0 / use
+        elif name in HEAD_ANCHORED:
+            canvas_x[name] = (head_x - x0) * s0 / use - HEAD_TO_ANCHOR
         report[name] = dict(head=round(float(f), 3), head_score=round(float(score), 3), used=round(float(use), 3),
                             size=f"{spr[name].shape[1]}x{spr[name].shape[0]}", specks=round(crisp.specks(spr[name]), 1))
     for k, n in B1_SRC.items():
