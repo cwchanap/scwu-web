@@ -454,9 +454,11 @@
                assistive tech: defined only while a live B.R. CHAOS
                battle reports it, zero included (GameStatus
                .enemiesRemaining). -->
-          {#if status.enemiesRemaining !== undefined}<span
-              >Enemies left: {status.enemiesRemaining}</span
-            >{/if}
+          <span role="status"
+            >{status.enemiesRemaining !== undefined
+              ? `Enemies left: ${status.enemiesRemaining}`
+              : ''}</span
+          >
         </div>
         {#if status.error}
           <div class="stage-overlay">

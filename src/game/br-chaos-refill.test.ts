@@ -127,11 +127,18 @@ describe('CHAOS lane refill timing (HPA-770)', () => {
       steps++;
     }
     first!.hitStop = 30;
-    while (match.fighters[1] === before) match.step();
+    let extra = 0;
+    while (extra < 100 && first!.hitStop > 0) {
+      match.step();
+      extra++;
+      if (first!.hitStop > 0) expect(match.fighters[1]).toBe(before);
+    }
     // The stop held hitStop positive past the 120-tick boundary; the
-    // refill lands late, once it ran out.
-    expect(steps + 30).toBeGreaterThan(RETIRE);
-    expect(match.fighters[1]).not.toBe(first);
+    // refill lands at the exact tick hitStop reaches 0.
+    expect(steps + extra).toBe(140);
+    expect(steps + extra).toBeGreaterThan(RETIRE + 1);
+    expect(first!.hitStop).toBe(0);
+    expect(match.fighters[1]).not.toBe(before);
   });
 
   it('never refills when a native hit downs the 1P on a fully eligible tick', () => {
@@ -242,10 +249,15 @@ describe('CHAOS refill watch resolution (HPA-770)', () => {
     const seat2 = match.fighters[2];
     // At the first boundary exactly one seat has been replaced.
     let steps = 0;
-    while (match.fighters[1] === seat1 && match.fighters[2] === seat2) {
+    while (
+      steps < RETIRE + 40 &&
+      match.fighters[1] === seat1 &&
+      match.fighters[2] === seat2
+    ) {
       match.step();
       steps++;
     }
+    expect(match.fighters[1]).not.toBe(seat1);
     expect(steps).toBe(RETIRE + 1);
     const replacedFirst = match.fighters[1] !== seat1;
     expect(replacedFirst).toBe(true);
@@ -288,12 +300,16 @@ describe('CHAOS refill installation (HPA-770)', () => {
     const root = (match as unknown as { cpus: { shared: unknown }[] }).cpus[1]!
       .shared;
     const one = match.fighters[0]!;
+    const cpus = (match as unknown as { cpus: ({ shared: unknown } | null)[] })
+      .cpus;
     // Two seat-1 replacements in a row.
     for (let round = 0; round < 2; round++) {
       const first = match.fighters[1]!;
       first.present = true;
       knockOut(match, first, one);
-      stepsToRefill(match, 1);
+      expect(stepsToRefill(match, 1)).toBeGreaterThan(0);
+      expect(match.fighters[1]).not.toBe(first);
+      expect(cpus[1]!.shared).toBe(root);
       // Let the successor in so the lane is fully entered again.
       const slot = (match as unknown as { waits: (Slot | null)[] }).waits[1];
       if (slot) {
@@ -302,8 +318,6 @@ describe('CHAOS refill installation (HPA-770)', () => {
         match.step();
       }
     }
-    const cpus = (match as unknown as { cpus: ({ shared: unknown } | null)[] })
-      .cpus;
     expect(cpus[1]).not.toBe(root);
     expect(cpus[1]!.shared).toBe(root);
     // A summon chains to the same original root, not through the replaced
@@ -365,8 +379,8 @@ describe('CHAOS refill installation (HPA-770)', () => {
     const match = open();
     toFight(match);
     const [one, first] = match.fighters;
-    // An owned live effect and this tick's cue for seat 1, plus the HUD
-    // rival index naming it.
+    // An owned live effect and the HUD rival index naming seat 1, plus
+    // a sound-emitting object clip owned by seat 1.
     const m = match as unknown as {
       spawnObject(parent: Fighter, owner: number, event: object): void;
       effects: Effect[];
@@ -381,12 +395,46 @@ describe('CHAOS refill installation (HPA-770)', () => {
       z: 0,
     });
     expect(m.effects.some((e) => e.owner === 1)).toBe(true);
+    const soundClip = Object.entries(CHARACTERS[first!.who].scripts)
+      .map(([key, clip]) => ({
+        action: Number(key),
+        event: clip.events.find((e) => e.op === 'sound'),
+      }))
+      .find((entry) => Number.isInteger(entry.action) && entry.event);
+    expect(soundClip).toBeDefined();
     match.enemy = 1;
     one!.caught = first;
     match.fighters[3]!.target = first;
-    knockOut(match, first!, one!);
-    match.sounds.push({ owner: 1, index: 5 });
-    stepsToRefill(match, 1);
+    first!.hp = 0;
+    first!.downed = true;
+    // Step to one tick short of retirement and prove the clip emits an
+    // owner-1 cue after Match.step() clears sounds at the start of a tick.
+    for (let t = 0; t < RETIRE - 1; t++) {
+      one!.hp = one!.maxHp;
+      match.step();
+    }
+    const emitSoundCue = () => {
+      m.spawnObject(first!, 1, {
+        flags: 0x20,
+        action: soundClip!.action,
+        offset: 0,
+        x: 0,
+        y: 0,
+        slot: 4,
+        z: 0,
+      });
+      const spawned = m.effects.find((e) => e.owner === 1 && e.slot === 4)!;
+      spawned.age = soundClip!.event!.t - 1;
+    };
+    emitSoundCue();
+    match.step();
+    expect(match.fighters[1]).toBe(first);
+    expect(match.sounds.some((s) => s.owner === 1)).toBe(true);
+    // On the retirement tick itself, the same cue is emitted during the
+    // step and then stripped by releaseSeat().
+    emitSoundCue();
+    match.step();
+    expect(match.fighters[1]).not.toBe(first);
     expect(m.effects.some((e) => e.owner === 1)).toBe(false);
     expect(match.sounds.some((s) => s.owner === 1)).toBe(false);
     expect(match.enemy).not.toBe(1);
@@ -477,6 +525,71 @@ describe('CHAOS refill installation (HPA-770)', () => {
     first!.downed = true;
     stepsToRefill(match, 1);
     expect(victim.caught).toBeNull();
+    expect(victim.hitStop).toBe(0);
+    expect(victim.held).toBeNull();
+    expect(victim.bare).toBe(false);
+    expect(victim.action).not.toBe('superHeld');
+  });
+
+  it('releases a held victim even after another striker meets its object and rewrites caught', () => {
+    const match = open();
+    toFight(match);
+    const [one, first] = match.fighters;
+    const victim = match.fighters[3]!;
+    const m = match as unknown as {
+      runEvent(actor: Fighter, owner: number, event: object): boolean;
+      spawnObject(parent: Fighter, owner: number, event: object): void;
+      effects: Effect[];
+    };
+    // A grab reaction puts the victim into superHeld, then op 0x07 holds it
+    // and records its holder.
+    first!.caught = victim;
+    victim.caught = first!;
+    victim.action = 'superHeld';
+    m.runEvent(first!, 1, {
+      op: 'hold',
+      pose: 1,
+      flags: 0x10,
+      x: 10,
+      y: 0,
+    });
+    expect(victim.held?.holder).toBe(first);
+    expect(victim.hitStop).toBe(-1);
+    expect(victim.bare).toBe(true);
+    expect(victim.action).toBe('superHeld');
+    // Spawn a live object owned by the held victim with a body box, and
+    // have 1P strike that object so meet() overwrites victim.caught to 1P.
+    const bodyClip = Object.entries(CHARACTERS[victim.who].scripts)
+      .map(([key, clip]) => ({
+        action: Number(key),
+        frame: clip.frames.find((frame) =>
+          frame.body?.some((box) => (box.kind & 6) !== 0),
+        ),
+      }))
+      .find((entry) => Number.isInteger(entry.action) && entry.frame);
+    expect(bodyClip).toBeDefined();
+    m.spawnObject(victim, 3, {
+      flags: 0x24,
+      action: bodyClip!.action,
+      offset: 0,
+      x: 0,
+      y: 0,
+      slot: 3,
+      z: 0,
+    });
+    const obj = m.effects.find((e) => e.owner === 3)!;
+    obj.age = bodyClip!.frame!.t;
+    const body = bodyClip!.frame!.body!.find((box) => (box.kind & 6) !== 0)!;
+    one!.x = obj.x + obj.facing * body.x * 1.5;
+    one!.y = obj.y + body.y * 1.5;
+    one!.box = { x: 0, y: 0, w: 40, h: 40, damage: 0, kind: 1 };
+    one!.hitStop = 0;
+    match.step();
+    expect(victim.caught).toBe(one);
+    // Retiring the original holder still releases the held victim.
+    first!.hp = 0;
+    first!.downed = true;
+    expect(stepsToRefill(match, 1)).toBeGreaterThan(0);
     expect(victim.hitStop).toBe(0);
     expect(victim.held).toBeNull();
     expect(victim.bare).toBe(false);
@@ -576,8 +689,9 @@ describe('enemiesRemaining and the brawl result (HPA-770)', () => {
     match.fighters[1]!.hp = desperationOf(match.fighters[1]!.who) - 1;
     match.fighters[3]!.hp = desperationOf(match.fighters[3]!.who) - 1;
     match.step();
-    for (const i of [1, 2, 3, 4])
-      if (match.fighters[i]!.present) knockOut(match, match.fighters[i]!, one);
+    for (const i of [1, 2, 3, 4]) expect(match.fighters[i]!.present).toBe(true);
+    for (const i of [1, 2, 3, 4]) knockOut(match, match.fighters[i]!, one);
+    for (const i of [1, 2, 3, 4]) expect(match.fighters[i]!.downed).toBe(true);
     for (let t = 0; t < 10; t++) match.step();
     expect((match as unknown as { picking: unknown }).picking).toBeNull();
     expect(match.winner).toBeNull();

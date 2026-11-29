@@ -4031,10 +4031,11 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     first.downed = true;
     // Drive the match itself to the refill; the scene has not updated yet,
     // so its clock starts clean.
-    while (match.fighters[1] === first) {
+    for (let t = 0; t < 400 && match.fighters[1] === first; t++) {
       match.fighters[0]!.hp = match.fighters[0]!.maxHp;
       match.step({});
     }
+    expect(match.fighters[1]).not.toBe(first);
     const refilledAt = match.roundTicks;
     expect(match.fighters[1]!.who).toBe(replacement);
     // The refill step's replacement is not resident: the next fixed step is
@@ -4073,10 +4074,11 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const first2 = match2.fighters[1]!;
     first2.hp = 0;
     first2.downed = true;
-    while (match2.roundTicks < refilledAt - 1) {
+    for (let t = 0; t < 400 && match2.roundTicks < refilledAt - 1; t++) {
       match2.fighters[0]!.hp = match2.fighters[0]!.maxHp;
       match2.step({});
     }
+    expect(match2.roundTicks).toBe(refilledAt - 1);
     expect(match2.fighters[1]).toBe(first2);
     b2.upd(50);
     expect(match2.fighters[1]).not.toBe(first2);
@@ -4124,10 +4126,11 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     first.downed = true;
     // Drive the match to the refill; the scene's next fixed tick then scans
     // the swapped seat.
-    while (match.fighters[1] === first) {
+    for (let t = 0; t < 400 && match.fighters[1] === first; t++) {
       match.fighters[0]!.hp = match.fighters[0]!.maxHp;
       match.step({});
     }
+    expect(match.fighters[1]).not.toBe(first);
     const before = match.roundTicks;
     b.upd();
     expect(match.roundTicks).toBeGreaterThan(before);
@@ -4174,6 +4177,23 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     // A seated fighter's own pack failing takes the existing error path.
     error({ key: `fighter-${seated}` });
     expect(b.view.error).toBeTruthy();
+  });
+
+  it('ignores an outgoing seated fighter pack error after Character select opens', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const seated = match.fighters[1]!.who;
+    const error = b.loadErrors[0]!;
+    // Simulate leaving to Character select while an outgoing seat's pack
+    // is still loading: open() clears wanted while keeping the old match.
+    (b.view.open as (screen: unknown) => void)(new CharacterSelect());
+    expect(b.view.select).toBeInstanceOf(CharacterSelect);
+    error({ key: `fighter-${seated}` });
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    const select = b.view.select as unknown as { tick: number };
+    const before = select.tick;
+    b.upd(20);
+    expect(select.tick).toBeGreaterThan(before);
   });
 
   it('fails the scene when a summon-owned pack the seated match needs fails', async () => {

@@ -513,6 +513,17 @@ describe('Story on the br-chaos route', () => {
     for (const who of ELIGIBLE)
       expect(new Story(who, 'br-chaos', 7).route, who).toBe('br-chaos');
   });
+
+  it('uses the cached CHAOS scenario only while the route remains br-chaos', () => {
+    const story = new Story('ryuko', 'br-chaos', 7);
+    const step = story.startOnRoute('story-easy');
+    expect(story.route).toBe('story-easy');
+    expect(step).toEqual(new Story('ryuko').startOnRoute('story-easy'));
+    expect(step).not.toEqual({
+      kind: 'battle',
+      battle: brChaosBattle('ryuko', 7),
+    });
+  });
 });
 
 // HPA-770 review: the snapshot a Continue replays is deeply immutable —
