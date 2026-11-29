@@ -1568,4 +1568,37 @@ describe("B.R. LONG's authored sign (HPA-1251)", () => {
       }
     },
   );
+
+  itWithArt(
+    'keeps pachelo/8007.png across export_images so identical re-exports preserve the file',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'pachelo-8007-keep-'));
+      try {
+        const pacheloDir = join(root, 'public/pachelo');
+        mkdirSync(pacheloDir, { recursive: true });
+        mkdirSync(join(root, 'generated'), { recursive: true });
+        const boardPath = join(pacheloDir, '8007.png');
+        const stalePath = join(pacheloDir, '9999.png');
+        copyFileSync('public/assets/pachelo/8007.png', boardPath);
+        writeFileSync(stalePath, 'stale');
+        const before = statSync(boardPath);
+        python(
+          'import sys, json; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+            `root = Path(${JSON.stringify(root)})\n` +
+            'ryuko_data = (ex.RESEARCH / "extracted/01 RYUKO.PLAYER").read_bytes()\n' +
+            'rp = ex.Program(ex.Container(ryuko_data))\n' +
+            'responses = json.loads((ex.GENERATED / "assets.json").read_text())["responses"]\n' +
+            'ex.PUBLIC = root / "public"\n' +
+            'ex.GENERATED = root / "generated"\n' +
+            'ex.export_fighter(rp, responses, "pachelo", **ex.FIGHTERS["pachelo"])',
+        );
+        const after = statSync(boardPath);
+        expect(existsSync(stalePath)).toBe(false);
+        expect(after.ino).toBe(before.ino);
+        expect(after.mtimeMs).toBe(before.mtimeMs);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
