@@ -120,12 +120,9 @@ const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
     const hasShasum = spawnSync('bash', ['-c', 'command -v shasum'], {
       encoding: 'utf8',
     });
-    if (hasShasum.status === 0) {
+    if (hasShasum.status === 0)
       symlinkSync(hasShasum.stdout.trim(), join(shim, 'shasum'));
-      const shimmed = join(shimSha, 'sha256sum');
-      writeFileSync(shimmed, '#!/bin/sh\nexec shasum -a 256 "$@"\n');
-      chmodSync(shimmed, 0o755);
-    } else {
+    else {
       const sha256sumPath = shellRun('command -v sha256sum', root);
       const shimmedShasum = join(shim, 'shasum');
       writeFileSync(
@@ -134,6 +131,9 @@ const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
       );
       chmodSync(shimmedShasum, 0o755);
     }
+    const shimmed = join(shimSha, 'sha256sum');
+    writeFileSync(shimmed, '#!/bin/sh\nexec shasum -a 256 "$@"\n');
+    chmodSync(shimmed, 0o755);
   }
   const natural = shellRun('bash scripts/fingerprint.sh', root, hashOverrides);
   const shasumBranch = shellRun('bash scripts/fingerprint.sh', root, {
@@ -153,7 +153,11 @@ const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
           ...hashOverrides,
           PATH: `${shimSha}:${hashOverrides?.PATH ?? process.env.PATH}`,
         };
-  const primary = shellRun('bash scripts/fingerprint.sh', root, shaEnv);
+  const primary = shellRun(
+    'command -v sha256sum >/dev/null && bash scripts/fingerprint.sh',
+    root,
+    shaEnv,
+  );
   return {
     inputs: inputs!,
     exporter: exporter!,
