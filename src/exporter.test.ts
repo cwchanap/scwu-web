@@ -1387,4 +1387,37 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
       }
     },
   );
+
+  itWithArt(
+    'keeps zaku/8007.png across export_images so identical re-exports preserve the file',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'zaku-8007-keep-'));
+      try {
+        const zakuDir = join(root, 'public/zaku');
+        mkdirSync(zakuDir, { recursive: true });
+        mkdirSync(join(root, 'generated'), { recursive: true });
+        const boardPath = join(zakuDir, '8007.png');
+        const stalePath = join(zakuDir, '9999.png');
+        copyFileSync('public/assets/zaku/8007.png', boardPath);
+        writeFileSync(stalePath, 'stale');
+        const before = statSync(boardPath);
+        python(
+          'import sys, json; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+            `root = Path(${JSON.stringify(root)})\n` +
+            'ryuko_data = (ex.RESEARCH / "extracted/01 RYUKO.PLAYER").read_bytes()\n' +
+            'rp = ex.Program(ex.Container(ryuko_data))\n' +
+            'responses = json.loads((ex.GENERATED / "assets.json").read_text())["responses"]\n' +
+            'ex.PUBLIC = root / "public"\n' +
+            'ex.GENERATED = root / "generated"\n' +
+            'ex.export_fighter(rp, responses, "zaku", **ex.FIGHTERS["zaku"])',
+        );
+        const after = statSync(boardPath);
+        expect(existsSync(stalePath)).toBe(false);
+        expect(after.ino).toBe(before.ino);
+        expect(after.mtimeMs).toBe(before.mtimeMs);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
