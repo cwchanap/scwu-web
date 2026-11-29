@@ -904,21 +904,23 @@ def rotate_hue(r, g, b, shift):
     return round(rr * 255), round(gg * 255), round(bb * 255)
 
 
-def sign_board(frame, shift, lettering, name):
+def sign_board(frame, shift, lettering, name, lettering_shift=None):
     """A sign board composited from a blank frame and lettering, both (width, height, RGBA):
     the frame hue-shifted `shift` degrees in HLS (lightness, saturation and alpha untouched),
-    the lettering given the same shift — it reads as one sign — then composited source-over
-    centred both ways, its ink sitting where the native signs centre theirs (x ≈ 129,
-    y ≈ 102 in the 260×204 board). Returns the board's RGBA. B.R. CHAOS rides it now;
-    LONG's lettering composes the same way when it lands."""
+    the lettering given `lettering_shift` or the same shift — it reads as one sign — then
+    composited source-over centred both ways, its ink sitting where the native signs centre
+    theirs (x ≈ 129, y ≈ 102 in the 260×204 board). Returns the board's RGBA."""
     (width, height, frame_rgba), (letter_width, letter_height, letters) = frame, lettering
     if letter_width > width or letter_height > height:
         raise ValueError(f"{name}: lettering {letter_width}x{letter_height} exceeds frame {width}x{height}")
     frame_rgba, letters = bytearray(frame_rgba), bytearray(letters)
-    for rgba, count in ((frame_rgba, width * height), (letters, letter_width * letter_height)):
+    if lettering_shift is None:
+        lettering_shift = shift
+    for rgba, count, hue_shift in ((frame_rgba, width * height, shift),
+                                   (letters, letter_width * letter_height, lettering_shift)):
         for i in range(count):
             at = i * 4
-            rgba[at:at + 3] = bytes(rotate_hue(rgba[at], rgba[at + 1], rgba[at + 2], shift))
+            rgba[at:at + 3] = bytes(rotate_hue(rgba[at], rgba[at + 1], rgba[at + 2], hue_shift))
     x0, y0 = (width - letter_width) // 2, (height - letter_height) // 2
     for ly in range(letter_height):
         for lx in range(letter_width):
@@ -952,6 +954,26 @@ def chaos_sign(c, used):
     lettering = decode_rgba_png(sign_path.read_bytes())
     # The violet of HPA-765's CHAOS mockup: the pink hue band shifted -63 degrees.
     board = sign_board(frame, -63, lettering, "art/signs/br-chaos.png")
+    return rgba_png(width, height, board), width, height
+
+
+def long_sign(c, used):
+    """B.R. LONG's authored sign (HPA-1251): PAC-HELO's blank frame 8004 recoloured green,
+    HPA-1034's lettering (art/signs/br-long.png) recoloured with it and composited centred.
+    Returns the composite as (png, width, height). The board is pinned PAC-HELO's image 8007,
+    so the native source art must not use it: `used` is the export's image indexes, and a
+    collision fails the export rather than overwrite native art."""
+    if 8007 in used or c.images[8007].width or c.images[8007].height:
+        sys.exit("PAC-HELO's native source art uses image 8007; refusing to export over it.")
+    sign_path = ROOT / "art/signs/br-long.png"
+    if sign_path.is_symlink():
+        sys.exit("art/signs/br-long.png is a symbolic link; refusing to export.")
+    width, height = c.images[8004].width, c.images[8004].height
+    frame = (width, height, image_rgba(c, 8004))
+    lettering = decode_rgba_png(sign_path.read_bytes())
+    # The mockup's yellow green: the frame's cyan hue band shifted -74 degrees. The
+    # lettering is drawn in the pink signs' colours, so it takes +136 to the same green.
+    board = sign_board(frame, -74, lettering, "art/signs/br-long.png", 136)
     return rgba_png(width, height, board), width, height
 
 
@@ -4499,7 +4521,7 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
         key,
         image_ids,
         {140, 247} if key == "dora" else (),
-        {8007} if key == "zaku" else (),
+        {8007} if key in ("zaku", "pachelo") else (),
     )
     if key == "dora":
         # A standard-height select portrait from his muscular pose; gameplay sprites stay native.
@@ -4528,6 +4550,14 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
         png, sign_width, sign_height = chaos_sign(c, image_ids)
         write_if_changed(PUBLIC / "zaku/8007.png", png)
         images.append(dict(index=8007, width=sign_width, height=sign_height, filename="zaku/8007.png", own=True))
+        images.sort(key=lambda image: image["index"])
+    if key == "pachelo":
+        # B.R. LONG's authored sign (HPA-1251): the green board composited
+        # from his blank 8004 and HPA-1034's lettering, pinned image 8007 —
+        # mode-select's pack only, never a native frame's.
+        png, sign_width, sign_height = long_sign(c, image_ids)
+        write_if_changed(PUBLIC / "pachelo/8007.png", png)
+        images.append(dict(index=8007, width=sign_width, height=sign_height, filename="pachelo/8007.png", own=True))
         images.sort(key=lambda image: image["index"])
     write_json(GENERATED / f"{key}.json", dict(source_sha256=hashlib.sha256(data).hexdigest(), images=images,
         sounds=sounds, clips=clips, **tables, scripts=scripts, resultScripts=result_scripts, twins=pairs, aliases=aliases,
@@ -5612,9 +5642,8 @@ def assets_version(files):
 # since the select screen uses them from the start; the rest of a player's files go to its fighter pack.
 # ZAKU's and PAC-HELO's Chii sign boards go to the on-demand mode-select pack (excluded from both boot
 # and fighter packs), ZAKU's authored 8007 with them as B.R. CHAOS's board (HPA-770) and PAC-HELO's
-# blank 8004 as the temporary B.R. LONG board (HPA-1251) until HPA-1034's lettered sign replaces it;
-# ZAKU's blank 8004 stays in his fighter pack.
-SIGNS = {"zaku": {8001, 8005, 8006, 8007}, "pachelo": {8001, 8004, 8005, 8006}}
+# authored 8007 as B.R. LONG's board (HPA-1251); both blank 8004 frames stay in their fighter packs.
+SIGNS = {"zaku": {8001, 8005, 8006, 8007}, "pachelo": {8001, 8005, 8006, 8007}}
 
 
 def export_packs():
@@ -5700,7 +5729,7 @@ def up_to_date(stamp, key):
         return False
     if not FIXTURES.is_dir() or not any(FIXTURES.iterdir()):
         return False
-    if not (PUBLIC / "zaku/8007.png").is_file():
+    if not (PUBLIC / "zaku/8007.png").is_file() or not (PUBLIC / "pachelo/8007.png").is_file():
         return False
     try:
         manifest = json.loads((GENERATED / "assets-version.json").read_text(encoding="utf8"))

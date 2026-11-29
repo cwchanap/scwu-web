@@ -759,10 +759,10 @@ describe('mode select (authored, HPA-765)', () => {
     expect(mode.tap(720, 394)).toBe(true);
     expect(mode.stage).toBe(1);
     // B.R.'s four routes hang beside each other under the mode's board —
-    // CHAOS on ZAKU's lettered violet 8007 (HPA-770), LONG still riding
-    // the blank 8004 until its lettering.
+    // CHAOS on ZAKU's lettered violet 8007 (HPA-770), LONG on PAC-HELO's
+    // lettered green 8007 (HPA-1251).
     expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-      8006, 8006, 8007, 8004, 8001,
+      8006, 8006, 8007, 8007, 8001,
     ]);
     // A second tap within the 15-tick cooldown does not confirm the
     // overlapping route board immediately.
@@ -837,15 +837,15 @@ describe('mode select (authored, HPA-765)', () => {
     );
     // The generated routes ride existing boards instead: boss B.R.
     // ANOTHER the PAC-HELO 8006 sign, CHAOS ZAKU's authored violet 8007
-    // (HPA-770) and LONG the blank 8004 still.
+    // (HPA-770) and LONG PAC-HELO's authored green 8007 (HPA-1251).
     expect(routeBoards('zenka', 'br').map((b) => b.image)).toEqual([
-      8006, 8004,
+      8006, 8007,
     ]);
     expect(routeBoards('ryuko', 'br').map((b) => b.image)).toEqual([
-      8006, 8006, 8007, 8004,
+      8006, 8006, 8007, 8007,
     ]);
     // CHAOS keeps clear of every native sign: the image is ZAKU's own
-    // authored 8007, no shared blank — LONG's board is unchanged.
+    // authored 8007, no shared blank.
     expect(routeBoards('ryuko', 'br')[2]).toEqual({
       who: 'zaku',
       image: 8007,
@@ -989,13 +989,13 @@ describe('mode select (authored, HPA-858 bosses)', () => {
       // Two boards under the mode's smaller header: the generated
       // ANOTHER and LONG routes.
       expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-        8006, 8004, 8001,
+        8006, 8007, 8001,
       ]);
       mode.choice = 0;
       press(mode, { punch: true });
       expect(mode.done).toBe('boss-br');
     }
-    // A tap on the blank LONG board lands the generated route.
+    // A tap on the LONG board lands the generated route.
     const tapped = new ModeSelect(bossPicked('shinz'));
     tapped.step();
     tapped.choice = 1;
@@ -1094,15 +1094,15 @@ describe('mode select (HPA-1251 generated routes)', () => {
     }
   });
 
-  it('hangs PAC-HELO’s blank 8004 board as the LONG sign until HPA-1034 lettering lands', () => {
+  it('hangs PAC-HELO’s authored green 8007 board as the LONG sign', () => {
     expect(routeBoards('ryuko', 'br').at(-1)).toEqual({
       who: 'pachelo',
-      image: 8004,
+      image: 8007,
       route: 'br-long',
     });
     expect(routeBoards('dora', 'br').at(-1)).toEqual({
       who: 'pachelo',
-      image: 8004,
+      image: 8007,
       route: 'br-long',
     });
   });
@@ -1116,7 +1116,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
     const mode = new ModeSelect(picked());
     toRoutes(mode);
     expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-      8006, 8006, 8007, 8004, 8001,
+      8006, 8006, 8007, 8007, 8001,
     ]);
     const chaos = routeIndex('ryuko', 'br-chaos');
     const long = routeIndex('ryuko', 'br-long');
@@ -1128,9 +1128,9 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(signs(mode)[chaos].scale).toBeGreaterThan(
       signs(mode)[chaos - 1].scale!,
     );
-    // CHAOS's board is ZAKU's authored 8007 where every other route sign
-    // is a native Chii board or LONG's blank PAC-HELO 8004 (the header
-    // the mode's own PAC-HELO 8001).
+    // CHAOS's board is ZAKU's authored 8007 and LONG's PAC-HELO's; every
+    // other route sign is a native Chii board (the header the mode's own
+    // PAC-HELO 8001).
     expect(signs(mode).map((o) => o.container)).toEqual([
       'zaku',
       'pachelo',
@@ -1141,7 +1141,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
     press(mode, { punch: true });
     expect(mode.done).toBe('br-chaos');
 
-    // A tap on LONG's blank board lands its own route, not CHAOS.
+    // A tap on LONG's board lands its own route, not CHAOS.
     const tapped = new ModeSelect(picked());
     toRoutes(tapped);
     const box = signs(tapped).map(boxOf)[long];

@@ -1425,3 +1425,147 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
     },
   );
 });
+
+describe("B.R. LONG's authored sign (HPA-1251)", () => {
+  const board = () => decodePng(readFileSync('public/assets/pachelo/8007.png'));
+  const frame = () => decodePng(readFileSync('public/assets/pachelo/8004.png'));
+
+  itWithArt(
+    'is the frame-sized green board with the frame’s exact alpha',
+    () => {
+      const sign = board();
+      const cyan = frame();
+      expect([sign.width, sign.height]).toEqual([260, 204]);
+      for (let i = 0; i < 260 * 204; i++) {
+        expect(sign.rgba[i * 4 + 3], `pixel ${i} alpha`).toBe(
+          cyan.rgba[i * 4 + 3],
+        );
+        const [r, g, b] = [
+          sign.rgba[i * 4],
+          sign.rgba[i * 4 + 1],
+          sign.rgba[i * 4 + 2],
+        ];
+        if (!sign.rgba[i * 4 + 3] || Math.max(r, g, b) - Math.min(r, g, b) <= 8)
+          continue;
+        expect(g, `pixel ${i} green over red`).toBeGreaterThanOrEqual(r);
+        expect(g, `pixel ${i} green over blue`).toBeGreaterThanOrEqual(b);
+      }
+      expect(pixelAt(sign, 10, 0)).toEqual([59, 255, 0, 255]);
+      expect(pixelAt(sign, 20, 0)).toEqual([0, 205, 12, 255]);
+    },
+  );
+
+  itWithArt(
+    'carries the exact pachelo-8007 metadata in pachelo.json, own-palette',
+    () => {
+      const pachelo = JSON.parse(
+        readFileSync('src/game/generated/pachelo.json', 'utf8'),
+      ) as {
+        images: {
+          index: number;
+          width: number;
+          height: number;
+          filename: string;
+          own?: boolean;
+        }[];
+      };
+      expect(pachelo.images.filter((image) => image.index === 8007)).toEqual([
+        {
+          index: 8007,
+          width: 260,
+          height: 204,
+          filename: 'pachelo/8007.png',
+          own: true,
+        },
+      ]);
+      const indexes = pachelo.images.map((image) => image.index);
+      expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
+    },
+  );
+
+  itWithArt('asserts pachelo 8007 is unused by the native source art', () => {
+    const out = python(
+      'import sys; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+        'data, c, p = ex.player(*ex.FIGHTERS["pachelo"]["source"])\n' +
+        'r = c.images[8007]\n' +
+        'refs = sum(1 for pc in range(len(p.records)) if p.records[pc][0] == 0x0c and (p.records[pc][3] | (p.records[pc][4] << 8)) & 8191 == 8007)\n' +
+        'print(r.width, r.height, refs)',
+    );
+    expect(out).toBe('0 0 0');
+  });
+
+  itWithArt(
+    'refuses collisions and composes exactly from the real container',
+    () => {
+      const collision = python(
+        'import sys; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+          'data, c, p = ex.player(*ex.FIGHTERS["pachelo"]["source"])\n' +
+          'try:\n' +
+          '    ex.long_sign(c, {8007})\n' +
+          '    print("composed")\n' +
+          'except SystemExit as e:\n' +
+          '    print("exit", e.code)',
+      );
+      expect(collision).toMatch(/^exit /);
+      const out = python(
+        'import sys, hashlib; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+          'data, c, p = ex.player(*ex.FIGHTERS["pachelo"]["source"])\n' +
+          'png, w, h = ex.long_sign(c, set())\n' +
+          'print(w, h, hashlib.sha256(png).hexdigest())',
+      );
+      const [w, h, sha] = out.split(' ');
+      expect([w, h]).toEqual(['260', '204']);
+      expect(sha).toBe(
+        createHash('sha256')
+          .update(readFileSync('public/assets/pachelo/8007.png'))
+          .digest('hex'),
+      );
+    },
+  );
+
+  itWithArt(
+    'refuses a symlinked br-long lettering and requires the exported board for freshness',
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'long-sign-symlink-'));
+      try {
+        mkdirSync(join(root, 'art/signs'), { recursive: true });
+        writeFileSync(
+          join(root, 'art/signs/real.png'),
+          readFileSync('art/signs/br-long.png'),
+        );
+        symlinkSync(
+          join(root, 'art/signs/real.png'),
+          join(root, 'art/signs/br-long.png'),
+        );
+        const symlinkOut = python(
+          'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+            'data, c, p = ex.player(*ex.FIGHTERS["pachelo"]["source"])\n' +
+            `ex.ROOT = Path(${JSON.stringify(root)})\n` +
+            'try:\n' +
+            '    ex.long_sign(c, set())\n' +
+            '    print("composed")\n' +
+            'except SystemExit as e:\n' +
+            '    print("exit", e.code)',
+        );
+        expect(symlinkOut).toMatch(/^exit /);
+        expect(symlinkOut).toContain('symbolic link');
+
+        mkdirSync(join(root, 'public/zaku'), { recursive: true });
+        mkdirSync(join(root, 'fixtures'), { recursive: true });
+        writeFileSync(join(root, 'fixtures/stub.json'), '{}');
+        writeFileSync(join(root, 'stamp'), 'k');
+        writeFileSync(join(root, 'public/zaku/8007.png'), 'x');
+        const cacheOut = python(
+          'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
+            `root = Path(${JSON.stringify(root)})\n` +
+            'ex.PUBLIC = root / "public"\n' +
+            'ex.FIXTURES = root / "fixtures"\n' +
+            'print(ex.up_to_date(root / "stamp", "k"))',
+        );
+        expect(cacheOut).toBe('False');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+});

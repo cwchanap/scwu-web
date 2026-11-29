@@ -218,34 +218,40 @@ describe('exported packs', () => {
   );
 
   itWithArt(
-    'mode-select holds exactly the eight sign boards (the authored CHAOS zaku-8007 and the blank LONG 8004 included) and no sounds',
+    'mode-select holds exactly the eight sign boards (the authored CHAOS zaku-8007 and LONG pachelo-8007 included) and no sounds',
     () => {
       const pack = readPack('mode-select.bin');
       expect(Object.keys(pack.images).sort()).toEqual(
         [...MODE_SELECT_SIGN_KEYS].sort(),
       );
       expect(Object.keys(pack.images)).toHaveLength(8);
-      // ZAKU's authored violet CHAOS board (HPA-770) ships here and
-      // nowhere else; PAC-HELO's blank board ships here as the temporary
-      // LONG sign (HPA-1251) — moved out of his fighter pack until
-      // HPA-1034's lettered sign replaces it.
+      // ZAKU's authored violet CHAOS board (HPA-770) and PAC-HELO's
+      // authored green LONG board (HPA-1251) ship here and nowhere else.
       expect(pack.images['zaku-8007']).toBeDefined();
-      expect(pack.images['pachelo-8004']).toBeDefined();
+      expect(pack.images['pachelo-8007']).toBeDefined();
       expect(pack.sounds).toEqual({});
       expect(manifest.files).toContain('packs/mode-select.bin');
       expect(manifest.files).not.toContain('zaku/8007.png');
-      // The pack's zaku-8007 entry is the exported composite's exact
-      // bytes.
-      const file = readFileSync(new URL('zaku/8007.png', ASSETS));
-      expect(
-        Buffer.from(bytesOf(pack, pack.images['zaku-8007'])).equals(file),
-      ).toBe(true);
+      expect(manifest.files).not.toContain('pachelo/8007.png');
+      // The pack entries are the exported composites' exact bytes.
+      for (const key of ['zaku-8007', 'pachelo-8007'] as const) {
+        const file = readFileSync(
+          new URL(`${key.replace('-', '/')}.png`, ASSETS),
+        );
+        expect(Buffer.from(bytesOf(pack, pack.images[key])).equals(file)).toBe(
+          true,
+        );
+      }
     },
   );
 
-  itWithArt('boot and fighter-zaku hold no zaku-8007 sign board', () => {
+  itWithArt('boot and fighter packs hold no authored sign boards', () => {
     expect(readPack('boot.bin').images['zaku-8007']).toBeUndefined();
+    expect(readPack('boot.bin').images['pachelo-8007']).toBeUndefined();
     expect(readPack('fighter-zaku.bin').images['zaku-8007']).toBeUndefined();
+    expect(
+      readPack('fighter-pachelo.bin').images['pachelo-8007'],
+    ).toBeUndefined();
   });
 
   itWithArt('the fighter packs hold no mode-select sign boards', () => {
