@@ -5748,6 +5748,6 @@ if __name__ == "__main__":
         stamp.unlink(missing_ok=True)
         main()
         stamp.write_text(key)
-    # build.sh checks this against the checked-out script and name PNG before
-    # it trusts the generated.tar.gz it downloads on Workers Builds.
+    # The bundle's name in R2: upload_r2.sh refuses an export whose .exporter is not
+    # the checkout's fingerprint.sh, and files it under bundles/<.exporter>/.
     (GENERATED / ".exporter").write_text(exporter())
