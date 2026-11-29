@@ -23,15 +23,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Require the merge and head trees to match
+      - name: Require current tree for uploaded PR coverage
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$EVENT_NAME" = pull_request ]; then
-            git fetch --depth=1 origin "$PR_HEAD_SHA"
-          fi
+          git fetch --depth=1 origin "$PR_HEAD_SHA"
           merge_tree=$(git rev-parse 'HEAD^{tree}')
           head_tree=$(git rev-parse "$PR_HEAD_SHA^{tree}")
           if [ "$merge_tree" != "$head_tree" ]; then
