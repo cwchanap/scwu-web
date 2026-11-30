@@ -13,6 +13,9 @@ describe('dev server filesystem deny policy', () => {
       },
       'serve',
     );
+    // Vite 8.4 types isFileLoadingAllowed as an environment's config; the dev
+    // server passes the top-level ResolvedConfig, which holds fs/safeModulePaths.
+    const client = config as Parameters<typeof isFileLoadingAllowed>[0];
     for (const file of [
       '.dev.vars',
       '.dev.vars.local',
@@ -20,9 +23,9 @@ describe('dev server filesystem deny policy', () => {
       '.dev.vars.production',
       '.env',
     ]) {
-      expect(isFileLoadingAllowed(config, resolve(root, file))).toBe(false);
+      expect(isFileLoadingAllowed(client, resolve(root, file))).toBe(false);
     }
-    expect(isFileLoadingAllowed(config, resolve(root, 'package.json'))).toBe(
+    expect(isFileLoadingAllowed(client, resolve(root, 'package.json'))).toBe(
       true,
     );
   });

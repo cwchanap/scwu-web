@@ -77,9 +77,9 @@
 </script>
 
 <div class="topbar">
-  <a class="back" href={import.meta.env.BASE_URL} onclick={back}
-    >◂ Back to game</a
-  >
+  <a class="back" href={import.meta.env.BASE_URL} onclick={back}>
+    ◂ Back to game
+  </a>
 </div>
 
 <div class="shell">
