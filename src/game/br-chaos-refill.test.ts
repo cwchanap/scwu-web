@@ -267,6 +267,20 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([120, 7, 120, 7]);
   });
 
+  it('skips each gain whose cheat override is zero', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 0,
+      brEnPerKill: 0,
+    });
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    award(match, one, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
   it('shares the award on a real landed punch', () => {
     const match = open();
     toFight(match);
