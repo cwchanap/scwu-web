@@ -150,9 +150,9 @@
 </script>
 
 <div class="topbar">
-  <a class="back" href={import.meta.env.BASE_URL} onclick={back}
-    >◂ Back to game</a
-  >
+  <a class="back" href={import.meta.env.BASE_URL} onclick={back}>
+    ◂ Back to game
+  </a>
 </div>
 
 <div class="shell">
@@ -174,9 +174,14 @@
       {#if !clientId}
         <p class="unavailable">Sign-in unavailable</p>
       {:else if me}
-        <button class="signout" type="button" onclick={leave} disabled={pending}
-          >Sign out</button
+        <button
+          class="signout"
+          type="button"
+          onclick={leave}
+          disabled={pending}
         >
+          Sign out
+        </button>
         {#if signOutFailed}
           <p class="failed">Sign-out failed — try again.</p>
         {/if}

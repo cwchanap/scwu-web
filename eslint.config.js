@@ -16,6 +16,7 @@ export default ts.config(
       '**/generated/**',
       '**/__fixtures__/**',
       '.husky/**',
+      '.claude/worktrees/**',
       'coverage/**',
       'playwright-report/**',
       'test-results/**',
