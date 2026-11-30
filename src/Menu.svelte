@@ -424,8 +424,10 @@
           // queued close event, so the scene's request dies first.
           onclose();
           dialog?.close();
-        }}>◂ Back to game</button
+        }}
       >
+        ◂ Back to game
+      </button>
       <span class="title">MENU</span>
     </header>
     {#if view === 'summon'}
@@ -437,15 +439,19 @@
             class:on={side === -1}
             aria-pressed={side === -1}
             disabled={summoning}
-            onclick={() => (side = -1)}>Enemy</button
+            onclick={() => (side = -1)}
           >
+            Enemy
+          </button>
           <button
             class="side partner"
             class:on={side === 1}
             aria-pressed={side === 1}
             disabled={summoning}
-            onclick={() => (side = 1)}>Partner</button
+            onclick={() => (side = 1)}
           >
+            Partner
+          </button>
         </div>
         <div class="grid" role="listbox" aria-label="Fighters">
           {#each summonables as entry, i (entry.id)}
@@ -515,8 +521,10 @@
             class="railbtn"
             href={`instructions.html#${fighter}`}
             target="_blank"
-            rel="noopener">Controls ↗</a
+            rel="noopener"
           >
+            Controls ↗
+          </a>
           {#if profileRow}
             <div class="profile">
               <span class="who" class:dim={mePending}>
@@ -528,22 +536,24 @@
                     referrerpolicy="no-referrer"
                   />
                 {/if}
-                <span class="truncate"
-                  >{!identity.loaded
+                <span class="truncate">
+                  {!identity.loaded
                     ? 'Checking…'
                     : identity.user
                       ? identity.user.name
                       : identity.failed
                         ? "Couldn't check sign-in"
-                        : 'Not signed in'}</span
-                >
+                        : 'Not signed in'}
+                </span>
               </span>
               <a
                 class="railbtn"
                 href="profile.html"
                 target="_blank"
-                rel="noopener">Profile ↗</a
+                rel="noopener"
               >
+                Profile ↗
+              </a>
             </div>
           {/if}
         </nav>
@@ -552,8 +562,8 @@
             <section aria-label="Match">
               <h2 class="chrome"><span>MATCH</span></h2>
               <div class="panel stack">
-                <label class="field" data-row
-                  ><span class="label">Opponent</span>
+                <label class="field" data-row>
+                  <span class="label">Opponent</span>
                   <select
                     value={opponentChoice}
                     disabled={!status.ready}
@@ -574,16 +584,16 @@
                     {/if}
                     <optgroup label="Practice partner">
                       {#each DUMMY_BEHAVIORS as behavior (behavior)}
-                        <option value={behavior}
-                          >{PARTNER_LABELS[behavior]}</option
-                        >
+                        <option value={behavior}>
+                          {PARTNER_LABELS[behavior]}
+                        </option>
                       {/each}
                     </optgroup>
                     <optgroup label="Match">
                       <option value="vsCpu">Vs. CPU</option>
                     </optgroup>
-                  </select></label
-                >
+                  </select>
+                </label>
                 <div class="pair">
                   <div class="card" class:disabled={pairDisabled} data-row>
                     <span class="seat">1P</span>
@@ -605,15 +615,17 @@
                         aria-label="Previous 1P fighter"
                         disabled={pairDisabled}
                         onclick={() => onfighter(rosterStep(fighter, -1))}
-                        >◀</button
                       >
+                        ◀
+                      </button>
                       <button
                         data-plus
                         aria-label="Next 1P fighter"
                         disabled={pairDisabled}
                         onclick={() => onfighter(rosterStep(fighter, 1))}
-                        >▶</button
                       >
+                        ▶
+                      </button>
                     </span>
                   </div>
                   <div class="card" class:disabled={pairDisabled} data-row>
@@ -636,15 +648,17 @@
                         aria-label="Previous 2P fighter"
                         disabled={pairDisabled}
                         onclick={() => onopponent(rosterStep(opponent, -1))}
-                        >◀</button
                       >
+                        ◀
+                      </button>
                       <button
                         data-plus
                         aria-label="Next 2P fighter"
                         disabled={pairDisabled}
                         onclick={() => onopponent(rosterStep(opponent, 1))}
-                        >▶</button
                       >
+                        ▶
+                      </button>
                     </span>
                   </div>
                 </div>
@@ -663,48 +677,52 @@
                       data-minus
                       aria-label="Previous stage"
                       disabled={!status.ready || status.story}
-                      onclick={() => onstage(stageStep(stage, -1))}>◀</button
+                      onclick={() => onstage(stageStep(stage, -1))}
                     >
+                      ◀
+                    </button>
                     <button
                       data-plus
                       aria-label="Next stage"
                       disabled={!status.ready || status.story}
-                      onclick={() => onstage(stageStep(stage, 1))}>▶</button
+                      onclick={() => onstage(stageStep(stage, 1))}
                     >
+                      ▶
+                    </button>
                   </span>
                 </div>
-                <label class="check" data-row
-                  ><input
+                <label class="check" data-row>
+                  <input
                     type="checkbox"
                     checked={status.music}
                     disabled={!status.ready}
                     onchange={(event) => onmusic(event.currentTarget.checked)}
                   />
-                  Music</label
-                >
-                <label class="check" data-row
-                  ><input
+                  Music
+                </label>
+                <label class="check" data-row>
+                  <input
                     type="checkbox"
                     checked={practice.enemyBars}
                     disabled={!status.ready}
                     onchange={(event) =>
                       onpractice({ enemyBars: event.currentTarget.checked })}
                   />
-                  Enemy HP bars</label
-                >
+                  Enemy HP bars
+                </label>
                 <div class="practice-only">
-                  <label class="check" data-row
-                    ><input
+                  <label class="check" data-row>
+                    <input
                       type="checkbox"
                       checked={practice.maxStock}
                       disabled={optionsDisabled}
                       onchange={(event) =>
                         onpractice({ maxStock: event.currentTarget.checked })}
                     />
-                    Max stock</label
-                  >
-                  <label class="check" data-row
-                    ><input
+                    Max stock
+                  </label>
+                  <label class="check" data-row>
+                    <input
                       type="checkbox"
                       checked={practice.lowHealth}
                       disabled={optionsDisabled}
@@ -713,8 +731,8 @@
                           lowHealth: event.currentTarget.checked,
                         })}
                     />
-                    Low health</label
-                  >
+                    Low health
+                  </label>
                 </div>
                 <button
                   class="ghost"
@@ -737,15 +755,15 @@
               </h2>
               <div class="panel stack">
                 <div class="master" class:on={cheats.enabled} data-row>
-                  <label class="check"
-                    ><input
+                  <label class="check">
+                    <input
                       type="checkbox"
                       checked={cheats.enabled}
                       onchange={(event) =>
                         oncheats({ enabled: event.currentTarget.checked })}
                     />
-                    Cheat mode</label
-                  >
+                    Cheat mode
+                  </label>
                   <button class="ghost" onclick={() => oncheats(resetCheats())}>
                     Reset all
                   </button>
@@ -761,8 +779,9 @@
                       <span
                         class="label"
                         class:gold={isChangedCheat(cheats, row.field)}
-                        >{row.label}</span
                       >
+                        {row.label}
+                      </span>
                       {#if row.kind === 'stepper'}
                         <span class="value" data-step>
                           <button
@@ -771,8 +790,9 @@
                             disabled={!cheats.enabled}
                             onclick={() =>
                               oncheats(stepCheat(cheats, row.field, -1))}
-                            >◀</button
                           >
+                            ◀
+                          </button>
                           <input
                             type="number"
                             aria-label={row.label}
@@ -805,8 +825,9 @@
                             disabled={!cheats.enabled}
                             onclick={() =>
                               oncheats(stepCheat(cheats, row.field, 1))}
-                            >▶</button
                           >
+                            ▶
+                          </button>
                         </span>
                       {:else if row.kind === 'input'}
                         <span class="value">
