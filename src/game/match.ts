@@ -4567,12 +4567,14 @@ export class Match {
         if (event.otherLife > 0)
           this.gainLife(other, lifeAmount(other, event.otherLife));
         if (event.otherLife < 0) {
+          const alreadyDown = other.hp === 0 || other.downed;
           const damage = this.loseLife(
             other,
             this.outgoingDamage(self, other, -event.otherLife),
           );
           self.hits++;
           self.damage += damage;
+          if (damage && !alreadyDown) this.chaosHitAward(self, other);
           if (other.hp === 0) this.knockOut(other);
         }
         addPower(self, event.selfPower);

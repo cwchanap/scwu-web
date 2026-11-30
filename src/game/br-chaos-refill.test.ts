@@ -281,6 +281,29 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
   });
 
+  it('shares the award on scripted throw damage', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    one.caught = victim;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: object): boolean;
+      }
+    ).runEvent(one, 0, {
+      op: 'power',
+      selfLife: 0,
+      selfPower: 0,
+      otherLife: -10,
+      otherPower: 0,
+      t: 0,
+    });
+    expect(one.hits).toBe(1);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
   it('shares the award on a real landed punch', () => {
     const match = open();
     toFight(match);
