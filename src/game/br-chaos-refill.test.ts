@@ -219,21 +219,22 @@ describe('CHAOS corpses and per-hit awards', () => {
       ax: 0,
       gravity: 0.24,
       moving: 'velocity',
-      action: 'launchUp',
+      action: 'koAgain',
     });
     match.step();
     expect(match.fighters[1]).not.toBe(first);
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
-    const frozenAge = corpse.fighter.age;
-    expect(corpse.fighter.y).toBe(-200);
+    const initialY = corpse.fighter.y;
+    expect(initialY).toBeLessThan(0);
     for (let t = 0; t < 10; t++) match.step();
-    expect(corpse.fighter.y).toBeGreaterThan(-200);
+    expect(corpse.fighter.y).toBeGreaterThan(initialY);
     expect(corpse.fighter.y).toBeLessThan(0);
     for (let t = 0; t < 60; t++) match.step();
     expect(corpse.fighter.y).toBe(0);
-    expect(corpse.fighter.action).toBe('launchUp');
-    expect(corpse.fighter.age).toBe(frozenAge);
+    expect(corpse.fighter.action).toBe('koLand');
+    expect(corpse.fighter.age).toBe(0);
     expect(corpse.fighter.vy).toBe(0);
+    expect(corpse.poseDirty).toBe(true);
   });
 
   const award = (match: Match, striker: Fighter, victim: Fighter) =>

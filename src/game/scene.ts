@@ -1671,13 +1671,27 @@ export class TrainingScene extends Phaser.Scene {
   // Copy each newly retired corpse's final tinted frame into a texture whose
   // key no fighter sweep owns. The corpse can then outlive its pack: CHAOS
   // still streams replacements instead of keeping every defeated fighter's
-  // whole image set resident.
+  // whole image set resident. An airborne corpse keeps its pack until its
+  // landing pose has been copied too. True only when such a landing copy
+  // settled, so the caller can release the donor pack.
   private snapshotCorpses() {
+    let settled = false;
     for (const [index, corpse] of this.match.corpses.entries()) {
-      if (this.corpseTextures[index]) continue;
+      const oldKey = this.corpseTextures[index];
+      if (oldKey && !corpse.poseDirty) continue;
       const f = corpse.fighter;
       const pose = fighterPose(f);
-      if (isBlank(pose, f.who)) continue;
+      if (isBlank(pose, f.who)) {
+        if (oldKey && corpse.poseDirty) {
+          this.textures.remove(oldKey);
+          delete this.corpseTextures[index];
+        }
+        if (corpse.poseDirty) {
+          corpse.poseDirty = false;
+          settled = true;
+        }
+        continue;
+      }
       const sourceKey = this.texture(
         pose.image,
         corpse.color,
@@ -1696,8 +1710,29 @@ export class TrainingScene extends Phaser.Scene {
       if (!canvas) continue;
       canvas.context.drawImage(source, 0, 0);
       canvas.refresh();
+      if (oldKey) this.textures.remove(oldKey);
       this.corpseTextures[index] = key;
+      if (corpse.poseDirty) {
+        corpse.poseDirty = false;
+        settled = true;
+      }
     }
+    return settled;
+  }
+
+  // Every live or incoming pack, plus a retired pack only while its airborne
+  // corpse still needs that art for the landing-pose snapshot.
+  private chaosPackKeep() {
+    const keep = new Set<Who>([
+      ...this.match.fighters.map((f) => f.who),
+      ...this.match.lookahead,
+      ...(this.match.teams?.flat() ?? []),
+    ]);
+    for (const corpse of this.match.corpses) {
+      const f = corpse.fighter;
+      if (corpse.poseDirty || f.y < 0 || f.vy !== 0) keep.add(f.who);
+    }
+    return keep;
   }
 
   private clearCorpseTextures() {
@@ -2099,13 +2134,7 @@ export class TrainingScene extends Phaser.Scene {
           // what the fight still needs.
           if (refilled && this.match.battle?.chaos) {
             this.snapshotCorpses();
-            this.unloadPlayers(
-              new Set([
-                ...this.match.fighters.map((f) => f.who),
-                ...this.match.lookahead,
-                ...(this.match.teams?.flat() ?? []),
-              ]),
-            );
+            this.unloadPlayers(this.chaosPackKeep());
             this.prefetchLookahead();
           }
           this.roundPalettes();
@@ -2186,7 +2215,8 @@ export class TrainingScene extends Phaser.Scene {
           )
           .setFlip(pose.flip_x, pose.flip_y);
       });
-      this.snapshotCorpses();
+      if (this.snapshotCorpses() && this.match.battle?.chaos)
+        this.unloadPlayers(this.chaosPackKeep());
       while (this.corpseShadows.length < this.match.corpses.length)
         this.corpseShadows.push(
           this.add.ellipse(0, GROUND - 1, 94, 13, 0x171311, 0.3),
