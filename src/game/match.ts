@@ -2276,6 +2276,24 @@ export class Match {
     }
   }
 
+  // Corpses stay outside combat, but an airborne one still finishes its
+  // fall. Its frozen final frame then rests on the floor instead of
+  // remaining frozen in the air.
+  private stepCorpses() {
+    for (const { fighter: f } of this.corpses) {
+      if (f.y >= 0 && f.vy === 0) continue;
+      f.vx += f.ax;
+      f.vy += f.gravity;
+      placeX(f, f.x + f.vx);
+      f.y += f.vy;
+      if (f.y >= 0 && f.vy > 0) {
+        f.y = 0;
+        f.vx = f.vy = f.ax = f.gravity = 0;
+        f.moving = 0;
+      } else f.age++;
+    }
+  }
+
   // Retire one eligible downed lane occupant and seat the lane's next
   // enemy in its place: a fresh native waiting fighter at the same compact
   // index and the seat's own spawn anchor — present and shown false, no
@@ -6700,6 +6718,7 @@ export class Match {
       }
     });
     this.moveObjects();
+    this.stepCorpses();
     // Op 0x02 slots 2 and 3: a script's own box queues its guard handler at
     // the contact (0x40f6f1), its hit handler after the motion pass only for
     // a striker with nothing queued (0x40fffd), so a reaction takes an

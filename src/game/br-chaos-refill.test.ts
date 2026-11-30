@@ -205,6 +205,35 @@ describe('CHAOS corpses and per-hit awards', () => {
     ]);
   });
 
+  it('lets an airborne retired enemy fall to the floor', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    first!.downed = true;
+    for (let t = 0; t < RETIRE; t++) match.step();
+    Object.assign(first!, {
+      y: -200,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0.24,
+      moving: 'velocity',
+      action: 'launchUp',
+    });
+    match.step();
+    expect(match.fighters[1]).not.toBe(first);
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.y).toBe(-200);
+    for (let t = 0; t < 10; t++) match.step();
+    expect(corpse.fighter.y).toBeGreaterThan(-200);
+    expect(corpse.fighter.y).toBeLessThan(0);
+    for (let t = 0; t < 60; t++) match.step();
+    expect(corpse.fighter.y).toBe(0);
+    expect(corpse.fighter.action).toBe('launchUp');
+    expect(corpse.fighter.vy).toBe(0);
+  });
+
   const award = (match: Match, striker: Fighter, victim: Fighter) =>
     (
       match as unknown as {
