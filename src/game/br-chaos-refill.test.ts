@@ -287,7 +287,15 @@ describe('CHAOS corpses and per-hit awards', () => {
     const { one, victim, ally } = prepareAward(match);
     victim.x = one.x + 100;
     victim.facing = -1;
-    for (let t = 0; t < 74; t++) match.step({ throw: true });
+    let contactChecked = false;
+    for (let t = 0; t < 74; t++) {
+      match.step({ throw: true });
+      if (!contactChecked && one.hits === 1) {
+        expect([one.hp, ally.hp]).toEqual([100, 100]);
+        contactChecked = true;
+      }
+    }
+    expect(contactChecked).toBe(true);
     expect(victim.action).toBe('dstToss');
     // The grab contact is the first, non-damaging hit; the scripted toss
     // finish is the second and shares the seat award. Its 74-tick path
