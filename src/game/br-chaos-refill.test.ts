@@ -11,6 +11,7 @@ import { ROSTER } from './select';
 import { brChaosBattle } from './br-chaos';
 import { finaleIndex, sourceStep } from './br-another';
 import type { Slot } from './story';
+import { RYUKO, strike } from './testing';
 
 const RETIRE = 120;
 
@@ -180,6 +181,104 @@ describe('CHAOS lane refill timing (HPA-770)', () => {
     for (let t = 0; t < 200; t++) match.step();
     expect(match.fighters[1]).toBe(first);
     expect(match.winner).toBe('opponent');
+  });
+});
+
+describe('CHAOS corpses and per-hit awards', () => {
+  it('keeps the retired enemy as a frozen corpse outside the live fighter seats', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    expect(match.fighters[1]).not.toBe(first);
+    expect(match.corpses).toHaveLength(1);
+    expect(match.corpses[0]!.fighter).toBe(first);
+    expect(match.fighters).not.toContain(first);
+    const { x, y, action, age } = first!;
+    for (let t = 0; t < 30; t++) match.step();
+    expect([first!.x, first!.y, first!.action, first!.age]).toEqual([
+      x,
+      y,
+      action,
+      age,
+    ]);
+  });
+
+  const award = (match: Match, striker: Fighter, victim: Fighter) =>
+    (
+      match as unknown as {
+        chaosHitAward(striker: Fighter, victim: Fighter): void;
+      }
+    ).chaosHitAward(striker, victim);
+
+  const prepareAward = (match: Match) => {
+    const [one, victim, , , , ally] = match.fighters;
+    ally!.present = true;
+    for (const f of [one!, ally!]) {
+      f.hp = 100;
+      f.power = 0;
+      f.stock = 0;
+    }
+    return { one: one!, victim: victim!, ally: ally! };
+  };
+
+  it('pays the victim seat’s HP and EN to the player and present companion', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    award(match, one, victim);
+    // CHAOS seats reuse the donor's 50-HP/10-EN kill award; a hit shares
+    // those amounts with both player-side natives.
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
+  it('pays them when the companion lands the hit, but not for an enemy striker', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    award(match, ally, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+    for (const f of [one, ally]) {
+      f.hp = 100;
+      f.power = 0;
+      f.stock = 0;
+    }
+    const enemy = match.fighters[3]!;
+    award(match, enemy, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it('uses the B.R. HP/EN overrides when cheat mode replaces the award', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 20,
+      brEnPerKill: 7,
+    });
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    award(match, one, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([120, 7, 120, 7]);
+  });
+
+  it('shares the award on a real landed punch', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.x = one.x + 200;
+    victim.facing = -1;
+    strike(match, one, RYUKO.punch);
+    match.step();
+    match.step();
+    expect(one.hits).toBe(1);
+    expect(one.hp).toBe(150);
+    expect(ally.hp).toBe(150);
   });
 });
 

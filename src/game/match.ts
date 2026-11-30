@@ -1381,6 +1381,15 @@ type Pending =
     }
   | { key: ObjectKey };
 type Window = Extract<SourceEvent, { op: 'window' }>;
+// Authored: a downed CHAOS occupant whose seat was recycled. The fighter
+// leaves every simulation array, but this frozen visual record keeps its
+// body drawable after its replacement enters.
+export interface Corpse {
+  fighter: Fighter;
+  palette: number;
+  order: number;
+  color: Color;
+}
 export interface ScriptBox {
   x: number;
   y: number;
@@ -1922,6 +1931,9 @@ export class Match {
   // of the frozen snapshot's queues, which this Match alone consumes. The
   // battle object a Continue's YES seats again never changes.
   private lanes: LaneCursor[] | null = null;
+  // Authored: CHAOS seats recycle for the queue, but defeated enemies stay
+  // visible as frozen corpses beside the living fight.
+  corpses: Corpse[] = [];
   lost = 0;
   // VS multi's teams (0x47006c) and the member each side fights with
   // (0x4700ec, 0x4700f0).
@@ -2286,6 +2298,12 @@ export class Match {
     // chains every later CPU, this seat's successors included, and never
     // acts again as a seat's active CPU itself.
     const root = this.cpu.shared;
+    this.corpses.push({
+      fighter: old,
+      palette: this.palettes[index] ?? 0,
+      order: index - 0.5,
+      color: { ...old.color },
+    });
     this.releaseSeat(index, old);
     const who = ROSTER[entry.player]!;
     const f = fighter(this.battle!.slots[seat - 1]!.x * 1.5, -1, who);
@@ -3015,6 +3033,39 @@ export class Match {
       1,
       Math.round(strength * this.cheats.playerDamageMultiplier),
     );
+  }
+
+  // Authored: in CHAOS a hit landed by the 1P's side pays the victim's
+  // seat award to the 1P and every present native ally. The killer still
+  // receives the slot's own KO award when the enemy falls; this per-hit
+  // share is additional. Cheat overrides replace the HP/EN amounts exactly
+  // as they replace a kill award paid to the 1P.
+  private chaosHitAward(striker: Fighter, victim: Fighter) {
+    if (!this.lanes) return;
+    const strikerIndex = this.fighters.indexOf(striker);
+    const victimIndex = this.fighters.indexOf(victim);
+    if (
+      strikerIndex < 0 ||
+      victimIndex < 0 ||
+      strikerIndex >= this.nativeCount ||
+      victimIndex >= this.nativeCount ||
+      (strikerIndex !== 0 && this.hostile(0, strikerIndex)) ||
+      !this.hostile(0, victimIndex)
+    )
+      return;
+    const slot = this.slots[victimIndex];
+    if (!slot) return;
+    const { brHpPerKill, brEnPerKill } = this.cheats;
+    const hp =
+      this.cheats.enabled && brHpPerKill !== null ? brHpPerKill : slot.life;
+    const en =
+      this.cheats.enabled && brEnPerKill !== null ? brEnPerKill : slot.power;
+    for (const [i, recipient] of this.natives.entries()) {
+      if (i !== 0 && this.hostile(0, i)) continue;
+      if (!recipient.present) continue;
+      if (hp > 0) this.gainLife(recipient, lifeAmount(recipient, hp));
+      if (en > 0) addPower(recipient, en);
+    }
   }
 
   // Where the camera object (0x40af30, state 3) aims: 320 source pixels up
@@ -6542,10 +6593,12 @@ export class Match {
         target,
         boxDamage(box, taken, blocked, f.who, target.struck),
       );
+      const alreadyDown = target.hp === 0 || target.downed;
       const loss = this.loseLife(target, strength);
       if (!blocked && strength) target.struck++;
       f.damage += loss;
       if (!blocked) f.hits++;
+      if (loss && !blocked && !alreadyDown) this.chaosHitAward(f, target);
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim

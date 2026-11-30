@@ -4157,6 +4157,33 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect((b.view.players as Set<Who>).has(replacement)).toBe(true);
   });
 
+  it('draws a retired enemy corpse from its own snapshot after sweeping the pack', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    const retiredWho = first.who;
+    first.hp = 0;
+    first.downed = true;
+    for (let t = 0; t < 200 && match.fighters[1] === first; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      b.upd();
+    }
+    expect(match.fighters[1]).not.toBe(first);
+    expect(match.corpses.map((corpse) => corpse.fighter)).toContain(first);
+    // The corpse draws from a copied corpse-N frame, not the retired
+    // fighter's pack key, so the sweep can still unload the pack.
+    const sprites = b.view.corpseSprites as {
+      texture: string;
+      visible: boolean;
+    }[];
+    expect(sprites[0]!.visible).toBe(true);
+    expect(sprites[0]!.texture).toMatch(/^corpse-/);
+    expect(sprites[0]!.texture).not.toContain(`${retiredWho}-`);
+    expect(b.mine.has(b.keyOf(retiredWho))).toBe(false);
+    const shadows = b.view.corpseShadows as { visible: boolean }[];
+    expect(shadows[0]!.visible).toBe(true);
+  });
+
   it('fails the scene for a seated fighter’s pack error but never a stale prefetch', () => {
     const b = chaosBoot();
     const match = b.begin();

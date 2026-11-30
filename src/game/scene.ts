@@ -224,6 +224,10 @@ export class TrainingScene extends Phaser.Scene {
   private sprites: Phaser.GameObjects.Image[] = [];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   private blacks: Phaser.GameObjects.Image[] = [];
+  private corpseSprites: Phaser.GameObjects.Image[] = [];
+  private corpseShadows: Phaser.GameObjects.Ellipse[] = [];
+  private corpseTextures: (string | undefined)[] = [];
+  private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
@@ -435,6 +439,7 @@ export class TrainingScene extends Phaser.Scene {
       this.matchWait?.();
       this.screenWait?.();
       this.musicWait?.();
+      this.clearCorpseTextures();
       window.removeEventListener('keydown', this.keydown);
       window.removeEventListener('keyup', this.keyup);
       window.removeEventListener('blur', this.blur);
@@ -1276,6 +1281,7 @@ export class TrainingScene extends Phaser.Scene {
     );
   }
   private begin(match: Match, paused = false) {
+    this.clearCorpseTextures();
     this.match = match;
     // The battle's cheat snapshot installs first (match.ts useCheats): a
     // B.R. battle's No partner reseats here, and the displayed palettes
@@ -1660,6 +1666,44 @@ export class TrainingScene extends Phaser.Scene {
           .setVisible(false),
       );
     return sprites;
+  }
+
+  // Copy each newly retired corpse's final tinted frame into a texture whose
+  // key no fighter sweep owns. The corpse can then outlive its pack: CHAOS
+  // still streams replacements instead of keeping every defeated fighter's
+  // whole image set resident.
+  private snapshotCorpses() {
+    for (const [index, corpse] of this.match.corpses.entries()) {
+      if (this.corpseTextures[index]) continue;
+      const f = corpse.fighter;
+      const pose = fighterPose(f);
+      const sourceKey = this.texture(
+        pose.image,
+        corpse.color,
+        f.who,
+        corpse.palette,
+        this.match.lampRed(f),
+      );
+      const source = this.textures.get(sourceKey).getSourceImage() as
+        HTMLImageElement | HTMLCanvasElement;
+      const key = `corpse-${this.corpseSerial++}`;
+      const canvas = this.textures.createCanvas(
+        key,
+        source.width,
+        source.height,
+      );
+      if (!canvas) continue;
+      canvas.context.drawImage(source, 0, 0);
+      canvas.refresh();
+      this.corpseTextures[index] = key;
+    }
+  }
+
+  private clearCorpseTextures() {
+    for (const key of this.corpseTextures) if (key) this.textures.remove(key);
+    this.corpseTextures = [];
+    this.corpseSprites.forEach((sprite) => sprite.setVisible(false));
+    this.corpseShadows.forEach((shadow) => shadow.setVisible(false));
   }
 
   // The pooled Damage cut labels the arena bars show under cheats
@@ -2053,6 +2097,7 @@ export class TrainingScene extends Phaser.Scene {
           // lookahead and every team member whenReady preloaded — knows
           // what the fight still needs.
           if (refilled && this.match.battle?.chaos) {
+            this.snapshotCorpses();
             this.unloadPlayers(
               new Set([
                 ...this.match.fighters.map((f) => f.who),
@@ -2140,6 +2185,46 @@ export class TrainingScene extends Phaser.Scene {
           )
           .setFlip(pose.flip_x, pose.flip_y);
       });
+      this.snapshotCorpses();
+      while (this.corpseShadows.length < this.match.corpses.length)
+        this.corpseShadows.push(
+          this.add.ellipse(0, GROUND - 1, 94, 13, 0x171311, 0.3),
+        );
+      this.pool(this.corpseSprites, this.match.corpses.length).forEach(
+        (sprite, index) => {
+          const corpse = this.match.corpses[index];
+          const texture = corpse && this.corpseTextures[index];
+          sprite.setVisible(Boolean(corpse && texture));
+          this.corpseShadows[index]?.setVisible(Boolean(corpse && texture));
+          if (!corpse || !texture) return;
+          const f = corpse.fighter;
+          const pose = fighterPose(f);
+          const p = (pose.held ? heldPlacement : placement)(
+            pose,
+            pose.width,
+            pose.height,
+            f.x / ART_SCALE,
+            (GROUND + f.y) / ART_SCALE,
+            f.facing === -1,
+          );
+          sprite
+            .setTexture(texture)
+            .setBlendMode(
+              corpse.color.mode === 2
+                ? Phaser.BlendModes.ADD
+                : Phaser.BlendModes.NORMAL,
+            )
+            .setAlpha(
+              corpse.color.mode === 1 ? 0.5 : 1 - corpse.color.fade / 32,
+            )
+            .setDepth(depthOf(f.z, corpse.order))
+            .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
+            .setFlip(p.flip_x, p.flip_y);
+          this.corpseShadows[index]
+            .setPosition(f.x, GROUND - 1)
+            .setAlpha(Math.max(0.1, 0.3 + f.y / 1000));
+        },
+      );
       this.growFighters(this.match.fighters.length);
       this.sprites.forEach((sprite, i) => {
         const f = this.match.fighters[i];
