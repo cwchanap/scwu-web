@@ -281,26 +281,20 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
   });
 
-  it('shares the award on scripted throw damage', () => {
+  it('shares the award when a real throw finish lands', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareAward(match);
-    one.caught = victim;
-    (
-      match as unknown as {
-        runEvent(actor: Fighter, owner: number, event: object): boolean;
-      }
-    ).runEvent(one, 0, {
-      op: 'power',
-      selfLife: 0,
-      selfPower: 0,
-      otherLife: -10,
-      otherPower: 0,
-      t: 0,
-    });
-    expect(one.hits).toBe(1);
+    victim.x = one.x + 100;
+    victim.facing = -1;
+    for (let t = 0; t < 74; t++) match.step({ throw: true });
+    expect(victim.action).toBe('dstToss');
+    // The grab contact is the first, non-damaging hit; the scripted toss
+    // finish is the second and shares the seat award. Its 74-tick path
+    // adds 5 EN before the shared 10.
+    expect(one.hits).toBe(2);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
-      150, 10, 150, 10,
+      150, 15, 150, 15,
     ]);
   });
 
