@@ -2218,6 +2218,7 @@ export class TrainingScene extends Phaser.Scene {
               corpse.color.mode === 1 ? 0.5 : 1 - corpse.color.fade / 32,
             )
             .setDepth(depthOf(f.z, corpse.order))
+            .setOrigin(0)
             .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
             .setFlip(p.flip_x, p.flip_y);
           this.corpseShadows[index]
