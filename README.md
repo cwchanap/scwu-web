@@ -106,7 +106,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull
 
 Runners have no handoff, so the jobs download this commit's `bundles/<fingerprint>/generated.tar.gz` and `fixtures.tar.gz` from the R2 bucket (`scripts/fetch-generated.sh`). The `assets` job (`scripts/ensure-bundle.sh`) makes sure the bundle is there first: when R2 lacks it, the job downloads the handoff from the private `scwu-web-handoff` bucket (`bun run upload:handoff` put it there), runs `bun run assets` and `upload:r2`. On a pull request it does this for the merge with main, which the other jobs test, and for the head, which the Workers Preview builds. A miss costs about five minutes; a hit, a few seconds. It needs the repository variable `VITE_ASSET_BASE`, the bucket's public URL (Settings → Secrets and variables → Actions → Variables), and the secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Deploy to Cloudflare, step 4). Locally, `bun run build && bun run e2e` runs the browser test.
 
-The unit job requires a nonempty LCOV report at `coverage/lcov.info` and uploads it to Codecov using GitHub Actions OIDC on main pushes and eligible same-repository pull requests. Fork and Dependabot pull requests still generate the report but skip the upload. Upload errors do not fail CI. With generated data and fixtures in place, use `bun run test:coverage` locally.
+The `test` job requires a nonempty LCOV report at `coverage/lcov.info` and uploads it to Codecov using GitHub Actions OIDC on main pushes and eligible same-repository pull requests. Fork and Dependabot pull requests still generate the report but skip the upload. Upload errors do not fail CI. With generated data and fixtures in place, use `bun run test:coverage` locally.
 
 ## Play
 
