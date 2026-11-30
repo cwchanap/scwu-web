@@ -683,7 +683,7 @@ test('RYUKO metadata alias keeps body art but not blank sentinels', async ({
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
   page,
 }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(720_000);
   const errors: string[] = [];
   const consoleErrors: string[] = [];
   const textureConsoleErrors: string[] = [];
@@ -1122,7 +1122,10 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   let bytes = 0;
   let frameCount = 0;
   let body = { score: 0, image: 0, points: 0 };
-  const deadline = Date.now() + 90_000;
+  // The held fighter's clear frame can take about twenty sweep windows to come
+  // into view, and a slow runner fits only one window per 10 to 30 s: a 90 s
+  // limit ended the search first. Frame and byte caps still bound the work.
+  const deadline = Date.now() + 420_000;
   for (
     let i = 0;
     Date.now() < deadline &&
