@@ -2290,7 +2290,7 @@ export class Match {
         f.y = 0;
         f.vx = f.vy = f.ax = f.gravity = 0;
         f.moving = 0;
-      } else f.age++;
+      }
     }
   }
 

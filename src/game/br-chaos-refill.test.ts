@@ -224,6 +224,7 @@ describe('CHAOS corpses and per-hit awards', () => {
     match.step();
     expect(match.fighters[1]).not.toBe(first);
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    const frozenAge = corpse.fighter.age;
     expect(corpse.fighter.y).toBe(-200);
     for (let t = 0; t < 10; t++) match.step();
     expect(corpse.fighter.y).toBeGreaterThan(-200);
@@ -231,6 +232,7 @@ describe('CHAOS corpses and per-hit awards', () => {
     for (let t = 0; t < 60; t++) match.step();
     expect(corpse.fighter.y).toBe(0);
     expect(corpse.fighter.action).toBe('launchUp');
+    expect(corpse.fighter.age).toBe(frozenAge);
     expect(corpse.fighter.vy).toBe(0);
   });
 
