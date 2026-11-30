@@ -3,6 +3,8 @@
 # parsers export_assets.py reads) as research.tar.gz to the private R2 bucket
 # CI's assets job downloads it from (ensure-bundle.sh), so CI can export a
 # bundle that is missing. Run once, and again whenever the handoff changes.
+# The bundle fingerprint does not cover the handoff, so a change that alters
+# the export also needs a commit touching export_assets.py (README, step 4).
 # Needs the AWS CLI and upload_r2.sh's R2_ACCOUNT_ID, AWS_ACCESS_KEY_ID and
 # AWS_SECRET_ACCESS_KEY, exported or in .env. The bucket (scwu-web-handoff, or R2_HANDOFF_BUCKET)
 # must already exist, and must stay private: the repo and the workflow are

@@ -22,7 +22,7 @@ bun run format              # Prettier write (format:check to verify)
 bun run validate            # assets + format:check + lint + check + test (the pre-commit hook runs this)
 bun run build               # assets + check + vite build (on Workers Builds, WORKERS_CI: fetch generated/ for this commit's exporter fingerprint from R2 with scripts/fetch-generated.sh, then vite build — export and check skipped)
 bun run upload:r2           # sync the files assets-version.json lists to the R2 bucket's <version>/ (immutable), then generated/ and the fixtures as tarballs under bundles/<fingerprint>/ (no-cache; safe before a push, other branches keep theirs); deletes nothing (needs R2_* and AWS_*, exported or in .env). CI's assets job runs it for any commit whose bundle is missing, so an art or exporter change needs no manual upload
-bun run upload:handoff      # upload scwu-web-handoff/research/ as research.tar.gz to the private scwu-web-handoff bucket, where CI's assets job gets it (once, and after a handoff change)
+bun run upload:handoff      # upload scwu-web-handoff/research/ as research.tar.gz to the private scwu-web-handoff bucket, where CI's assets job gets it (once, and after a handoff change; one that alters the export also needs a commit touching export_assets.py, since the fingerprint does not cover the handoff)
 ```
 
 ## Source data pipeline
