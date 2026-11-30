@@ -252,13 +252,18 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   await page.screenshot({ path: test.info().outputPath('shuwa-practice.png') });
 
   // His own sound on a move: E recharges at any time, and RECHARGE hums
-  // its own clip, which the game started.
+  // its own clip and shouts its own line (HPA-1307), which the game started.
+  // The line is counted from before the press, so an earlier one cannot pass.
   await expect(health).toContainText('Action: idle', { timeout: 20_000 });
+  const shouted = await heard(page, 'voice-jp-recharge');
   await expect(async () => {
     await page.keyboard.press('e');
     await expect
       .poll(() => heard(page, 'recharge-hum'), { timeout: 1_000 })
       .toBeGreaterThan(0);
+    await expect
+      .poll(() => heard(page, 'voice-jp-recharge'), { timeout: 1_000 })
+      .toBeGreaterThan(shouted);
   }).toPass({ timeout: 10_000 });
 
   // The lamp: blue at full life in every frame. Under the low-life line
