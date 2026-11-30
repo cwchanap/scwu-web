@@ -4190,6 +4190,45 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(shadows[0]!.visible).toBe(true);
   });
 
+  it('copies an airborne corpse’s landing pose before sweeping its pack', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    const retiredWho = first.who;
+    first.hp = 0;
+    first.downed = true;
+    for (let t = 0; t < 120; t++) match.step();
+    Object.assign(first, {
+      y: -200,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0.24,
+      moving: 'velocity',
+      action: 'koAgain',
+    });
+    match.step();
+    expect(match.fighters[1]).not.toBe(first);
+    b.land(match.fighters[1]!.who);
+    b.upd();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    const textures = b.view.corpseTextures as (string | undefined)[];
+    const fallingKey = textures[0];
+    expect(fallingKey).toMatch(/^corpse-/);
+    expect((b.view.players as Set<Who>).has(retiredWho)).toBe(true);
+    for (let t = 0; t < 70 && corpse.fighter.y < 0; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      b.upd();
+    }
+    expect(corpse.fighter.y).toBe(0);
+    expect(corpse.fighter.action).toBe('koLand');
+    expect(corpse.poseDirty).toBe(false);
+    b.upd();
+    expect(textures[0]).toMatch(/^corpse-/);
+    expect(textures[0]).not.toBe(fallingKey);
+    expect((b.view.players as Set<Who>).has(retiredWho)).toBe(false);
+  });
+
   it('never snapshots a corpse whose frozen display is blank', () => {
     const b = chaosBoot();
     const match = b.begin();

@@ -1389,6 +1389,8 @@ export interface Corpse {
   palette: number;
   order: number;
   color: Color;
+  // Set when the corpse's landing changes the pose its snapshot must copy.
+  poseDirty?: boolean;
 }
 export interface ScriptBox {
   x: number;
@@ -2277,10 +2279,11 @@ export class Match {
   }
 
   // Corpses stay outside combat, but an airborne one still finishes its
-  // fall. Its frozen final frame then rests on the floor instead of
-  // remaining frozen in the air.
+  // fall. Touchdown enters its normal KO landing pose, so the copied body
+  // lies on the floor instead of keeping the falling frame frozen there.
   private stepCorpses() {
-    for (const { fighter: f } of this.corpses) {
+    for (const corpse of this.corpses) {
+      const f = corpse.fighter;
       if (f.y >= 0 && f.vy === 0) continue;
       f.vx += f.ax;
       f.vy += f.gravity;
@@ -2290,6 +2293,19 @@ export class Match {
         f.y = 0;
         f.vx = f.vy = f.ax = f.gravity = 0;
         f.moving = 0;
+        if (f.action === 'down' || f.action === 'koAgain') {
+          f.action = 'koLand';
+          f.age = 0;
+          f.branch = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : null;
+        } else if (launchMotion[f.action]) {
+          f.action =
+            f.action === 'slamBounce' && !BOUNCE_DOWN.includes(f.who)
+              ? 'knockdown'
+              : launchMotion[f.action]!.land;
+          f.age = 0;
+          f.branch = null;
+        }
+        corpse.poseDirty = true;
       }
     }
   }
