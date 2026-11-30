@@ -7,7 +7,7 @@ import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
 import { ART_SCALE } from './characters';
-import { Match } from './match';
+import { fighterPose, Match } from './match';
 import type { Fighter } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
@@ -78,6 +78,8 @@ const boot = () => {
   const removedSounds: unknown[] = [];
   // The packs the scene queued (boot, stage, fighter and demo), in order.
   const files: PackFile[] = [];
+  // Each canvas copy's target key and tagged source texture key.
+  const canvasCopies: { key: string; sourceKey?: string }[] = [];
   let cached = false;
   // The resident texture keys a finished fighter pack leaves behind — the
   // first non-select image per fighter, what residentPack probes. A real
@@ -185,20 +187,24 @@ const boot = () => {
     textures: {
       exists: (key: string) =>
         (cached && !key.startsWith('demo')) || resident.has(key),
-      get: () => ({
+      get: (key: string) => ({
         has: () => true,
         add: () => {},
-        getSourceImage: () => ({ width: 1, height: 1 }),
+        getSourceImage: () => ({ width: 1, height: 1, key }),
       }),
       // A one-pixel canvas with the CanvasTexture API the palette and tint
       // paths really use: getData sized to the region, putData chainable
       // into refresh, both round-tripping the pixels they are given.
-      createCanvas: (_key: string, width = 1, height = 1) => {
+      createCanvas: (key: string, width = 1, height = 1) => {
         const pixels = new Uint8ClampedArray(width * height * 4);
         const canvas = {
           width,
           height,
-          context: { drawImage: () => {}, putImageData: () => {} },
+          context: {
+            drawImage: (source: { key?: string }) =>
+              void canvasCopies.push({ key, sourceKey: source.key }),
+            putImageData: () => {},
+          },
           getData: (x: number, y: number, w: number, h: number) => ({
             data: pixels.slice(0, w * h * 4),
             width: w,
@@ -249,6 +255,7 @@ const boot = () => {
     sound,
     audio,
     files,
+    canvasCopies,
     // The real preload, against the stubs: registers the loaderror handler
     // the way a Phaser boot does and queues the boot and stage packs.
     preload: () => scene.preload(),
@@ -4214,7 +4221,13 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     const textures = b.view.corpseTextures as (string | undefined)[];
     const fallingKey = textures[0];
+    const fallingImage = fighterPose(first).image;
     expect(fallingKey).toMatch(/^corpse-/);
+    expect(
+      b.canvasCopies
+        .find((copy) => copy.key === fallingKey)
+        ?.sourceKey?.split('@')[0],
+    ).toBe(`${retiredWho}-${fallingImage}`);
     expect((b.view.players as Set<Who>).has(retiredWho)).toBe(true);
     for (let t = 0; t < 70 && corpse.fighter.y < 0; t++) {
       match.fighters[0]!.hp = match.fighters[0]!.maxHp;
@@ -4226,6 +4239,13 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.upd();
     expect(textures[0]).toMatch(/^corpse-/);
     expect(textures[0]).not.toBe(fallingKey);
+    const landingImage = fighterPose(first).image;
+    expect(landingImage).not.toBe(fallingImage);
+    expect(
+      b.canvasCopies
+        .find((copy) => copy.key === textures[0])
+        ?.sourceKey?.split('@')[0],
+    ).toBe(`${retiredWho}-${landingImage}`);
     expect((b.view.players as Set<Who>).has(retiredWho)).toBe(false);
   });
 
