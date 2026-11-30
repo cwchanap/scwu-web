@@ -149,6 +149,10 @@ const boot = () => {
           o.x = args[0] as number;
           o.y = args[1] as number;
         }
+        if (method === 'setOrigin') {
+          o.originX = args[0] as number;
+          o.originY = (args[1] ?? args[0]) as number;
+        }
         return o;
       };
     return o;
@@ -4175,8 +4179,10 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const sprites = b.view.corpseSprites as {
       texture: string;
       visible: boolean;
+      originX?: number;
     }[];
     expect(sprites[0]!.visible).toBe(true);
+    expect(sprites[0]!.originX).toBe(0);
     expect(sprites[0]!.texture).toMatch(/^corpse-/);
     expect(sprites[0]!.texture).not.toContain(`${retiredWho}-`);
     expect(b.mine.has(b.keyOf(retiredWho))).toBe(false);
