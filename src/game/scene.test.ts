@@ -4190,6 +4190,31 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(shadows[0]!.visible).toBe(true);
   });
 
+  it('never snapshots a corpse whose frozen display is blank', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    Object.assign(donor, {
+      who: 'sean',
+      action: 'draw',
+      age: 1000,
+      branch: 0,
+    });
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    b.upd();
+    const textures = b.view.corpseTextures as (string | undefined)[];
+    const sprites = b.view.corpseSprites as { visible: boolean }[];
+    const shadows = b.view.corpseShadows as { visible: boolean }[];
+    expect(textures[0]).toBeUndefined();
+    expect(sprites[0]!.visible).toBe(false);
+    expect(shadows[0]!.visible).toBe(false);
+  });
+
   it('fails the scene for a seated fighter’s pack error but never a stale prefetch', () => {
     const b = chaosBoot();
     const match = b.begin();

@@ -1677,6 +1677,7 @@ export class TrainingScene extends Phaser.Scene {
       if (this.corpseTextures[index]) continue;
       const f = corpse.fighter;
       const pose = fighterPose(f);
+      if (isBlank(pose, f.who)) continue;
       const sourceKey = this.texture(
         pose.image,
         corpse.color,
