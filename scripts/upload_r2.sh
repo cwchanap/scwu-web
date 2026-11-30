@@ -1,10 +1,9 @@
 #!/bin/bash
 # Upload the exported art/audio and the generated data to the R2 bucket that
 # the Cloudflare build and the deployed game read from. Run `bun run assets`
-# first. Needs the AWS CLI and an R2 S3 API token:
+# first. Needs the AWS CLI and an R2 S3 API token, exported or in .env:
 #
-#   export R2_ACCOUNT_ID=... R2_BUCKET=... \
-#          AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+#   R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
 #   scripts/upload_r2.sh
 #
 # The files the game loads (the packs, the stage music and the DOM's art: the
@@ -19,6 +18,9 @@
 # goes up last. Uploading before pushing is safe: nothing another branch reads
 # changes.
 set -euo pipefail
+# Read the keys from the gitignored .env (KEY=value lines) when the shell has
+# not exported them, so any shell can run `bun run upload:r2`.
+if [ -z "${R2_ACCOUNT_ID:-}" ] && [ -f .env ]; then set -a; . ./.env; set +a; fi
 : "${R2_ACCOUNT_ID:?set R2_ACCOUNT_ID}" "${R2_BUCKET:?set R2_BUCKET}"
 
 export AWS_DEFAULT_REGION=auto

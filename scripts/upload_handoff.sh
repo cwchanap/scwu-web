@@ -4,10 +4,11 @@
 # CI's assets job downloads it from (ensure-bundle.sh), so CI can export a
 # bundle that is missing. Run once, and again whenever the handoff changes.
 # Needs the AWS CLI and upload_r2.sh's R2_ACCOUNT_ID, AWS_ACCESS_KEY_ID and
-# AWS_SECRET_ACCESS_KEY. The bucket (scwu-web-handoff, or R2_HANDOFF_BUCKET)
+# AWS_SECRET_ACCESS_KEY, exported or in .env. The bucket (scwu-web-handoff, or R2_HANDOFF_BUCKET)
 # must already exist, and must stay private: the repo and the workflow are
 # public, and the handoff is the original game's files.
 set -euo pipefail
+if [ -z "${R2_ACCOUNT_ID:-}" ] && [ -f .env ]; then set -a; . ./.env; set +a; fi
 : "${R2_ACCOUNT_ID:?set R2_ACCOUNT_ID}"
 if [ ! -d scwu-web-handoff/research ]; then
   echo "no scwu-web-handoff/research beside package.json" >&2

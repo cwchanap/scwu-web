@@ -33,11 +33,11 @@ One-time setup:
 
 1. Create an R2 bucket with a public URL (a custom domain; `r2.dev` is rate-limited).
 2. Allow cross-origin reads for WebGL: `wrangler r2 bucket cors set <bucket> --file scripts/r2_cors.json`.
-3. Create an R2 API token with Object Read & Write, then upload (needs the AWS CLI):
+3. Create an R2 API token with Object Read & Write, put its keys in the gitignored `.env` (or export them), then upload (needs the AWS CLI):
 
    ```sh
+   printf '%s\n' R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... > .env
    bun run assets
-   export R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
    bun run upload:r2
    ```
 
@@ -45,7 +45,7 @@ One-time setup:
 
    ```sh
    bunx wrangler r2 bucket create scwu-web-handoff
-   set -a && . ./.env && set +a && bun run upload:handoff
+   bun run upload:handoff
    ```
 
    Then add the repository secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Settings → Secrets and variables → Actions), the same values as step 3.
