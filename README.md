@@ -48,6 +48,8 @@ One-time setup:
    bun run upload:handoff
    ```
 
+   The bundle fingerprint covers `scripts/export_assets.py` and the committed art, not the handoff, so CI keeps using an existing bundle after a handoff change. When a handoff change alters the export (a fixed parser in `research/tools/`, say), also commit a change to `scripts/export_assets.py`, a comment is enough, so the next push exports a fresh bundle under a new fingerprint. Bundles already in R2 are never replaced.
+
    Then add the repository secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Settings → Secrets and variables → Actions), the same values as step 3.
 
 5. In the Cloudflare dashboard, create a Worker named `scwu-web` from this repo. Keep the default build command (`bun run build`) and deploy command (`npx wrangler deploy`), and add the build variable `VITE_ASSET_BASE` set to the bucket's public URL.
