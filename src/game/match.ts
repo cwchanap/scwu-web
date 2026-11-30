@@ -2300,7 +2300,7 @@ export class Match {
     const root = this.cpu.shared;
     this.corpses.push({
       fighter: old,
-      palette: this.palettes[index] ?? 0,
+      palette: this.palettes[index]!,
       order: index - 0.5,
       color: { ...old.color },
     });
@@ -3053,8 +3053,7 @@ export class Match {
       !this.hostile(0, victimIndex)
     )
       return;
-    const slot = this.slots[victimIndex];
-    if (!slot) return;
+    const slot = this.slots[victimIndex]!;
     const { brHpPerKill, brEnPerKill } = this.cheats;
     const hp =
       this.cheats.enabled && brHpPerKill !== null ? brHpPerKill : slot.life;
