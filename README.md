@@ -54,7 +54,7 @@ One-time setup:
 
 5. In the Cloudflare dashboard, create a Worker named `scwu-web` from this repo. Keep the default build command (`bun run build`) and deploy command (`npx wrangler deploy`), and add the build variable `VITE_ASSET_BASE` set to the bucket's public URL.
 
-Whenever `scripts/export_assets.py` or the committed art it reads changes, just push: CI's `assets` job exports and uploads the new fingerprint's bundle before the other jobs fetch it, and the Workers build waits for it (see CI). A local `bun run assets && bun run upload:r2` still works and does the same; an upload from a branch never changes what main or another branch fetches.
+Whenever `scripts/export_assets.py` or the committed art it reads changes, push to a pull request or to main: CI's `assets` job exports and uploads the new fingerprint's bundle before the other jobs fetch it, and the Workers build waits for it (see CI). CI does not run for a branch without a pull request, so for that branch's Worker Preview run `bun run assets && bun run upload:r2` locally. That works from any branch, and an upload from a branch never changes what main or another branch fetches.
 
 How the bucket is laid out:
 
@@ -64,11 +64,12 @@ How the bucket is laid out:
 - Cloudflare's default cache skips `.wav`: add a Cache Rule on the bucket's custom domain matching `http.host` to the bucket's host and `http.request.uri.path.extension` to `wav`, with Cache eligibility set to Eligible for cache.
 - Pack audio is WebAudio only; the loader skips sounds when there is no `AudioContext`.
 
-Every export that changes a pack makes a new version (about 470 MB), and CI makes one for every such push, so prune now and then. Prune a version once no deployed build or CI run points at it (keep the previous one or two), using the setup-step-3 variables:
+Every export that changes a pack makes a new version (about 470 MB), and CI makes one for every such push, so prune now and then. Prune a version once no deployed build or CI run points at it (keep the previous one or two), using the setup-step-3 variables (the `bash -c` reads them from `.env` when present, and works from fish too):
 
 ```sh
+bash -c 'set -a; [ ! -f .env ] || . ./.env; set +a
 AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-  aws s3 rm --recursive "s3://$R2_BUCKET/<version>/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+  aws s3 rm --recursive "s3://$R2_BUCKET/<version>/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"'
 ```
 
 Prune `bundles/<fingerprint>/` together with the versions: a bundle names the version it was exported with, and CI takes a bundle that is still there as ready, so a kept bundle whose version is gone would build a game pointing at missing files. CI exports again any bundle a later push needs. Old bundles, the root-level `generated.tar.gz` and `fixtures.tar.gz` from before bundles, and legacy root-level art from before packs (`ryuko/`, `text.png`, …) go the same way. Never run `--recursive` on the bucket root, which holds every version and bundle.
