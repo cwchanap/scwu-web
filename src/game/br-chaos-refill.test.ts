@@ -625,7 +625,7 @@ describe('CHAOS corpses and per-hit awards', () => {
     ).reactionStrikers.set(victim, one);
     (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
-      150, 16, 150, 10,
+      150, 13, 150, 10,
     ]);
   });
 

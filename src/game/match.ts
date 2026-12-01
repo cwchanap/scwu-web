@@ -5798,7 +5798,7 @@ export class Match {
         ? ownPower(own, f.who)
         : reactionPower(f);
     addPower(f, victimPower);
-    const striker = this.reactionStrikers.get(f) ?? this.met(f);
+    const striker = this.met(f);
     if (striker) addPower(striker, attackerPower + power);
   }
 
