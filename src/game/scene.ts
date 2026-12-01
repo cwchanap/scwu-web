@@ -1682,7 +1682,7 @@ export class TrainingScene extends Phaser.Scene {
       if (oldKey && !corpse.poseDirty) continue;
       const f = corpse.fighter;
       const pose = fighterPose(f);
-      if (isBlank(pose, f.who)) {
+      const dropSnapshot = () => {
         if (oldKey && corpse.poseDirty) {
           this.corpseSprites[index]?.setTexture('__DEFAULT');
           this.textures.remove(oldKey);
@@ -1692,9 +1692,15 @@ export class TrainingScene extends Phaser.Scene {
           corpse.poseDirty = false;
           settled = true;
         }
+      };
+      if (isBlank(pose, f.who)) {
+        dropSnapshot();
         continue;
       }
-      if (!this.textures.exists(`${f.who}-${pose.image}`)) continue;
+      if (!this.textures.exists(`${f.who}-${pose.image}`)) {
+        dropSnapshot();
+        continue;
+      }
       const sourceKey = this.texture(
         pose.image,
         corpse.color,
@@ -1742,9 +1748,10 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private clearCorpseTextures() {
-    this.corpseSprites.forEach((sprite) =>
-      sprite.setTexture('__DEFAULT').setVisible(false),
-    );
+    this.corpseSprites.forEach((sprite) => {
+      if (!('scene' in sprite) || sprite.scene)
+        sprite.setTexture('__DEFAULT').setVisible(false);
+    });
     for (const key of this.corpseTextures) if (key) this.textures.remove(key);
     this.corpseTextures = [];
     this.corpseShadows.forEach((shadow) => shadow.setVisible(false));
@@ -2244,7 +2251,8 @@ export class TrainingScene extends Phaser.Scene {
             pose.height,
             f.x / ART_SCALE,
             (GROUND + f.y) / ART_SCALE,
-            f.facing === -1,
+            (pose.held ? (f.held?.holder?.facing ?? f.facing) : f.facing) ===
+              -1,
           );
           sprite
             .setTexture(texture)

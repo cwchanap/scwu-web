@@ -4275,6 +4275,7 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       palette: 0,
       order: 0.5,
       color: { ...donor.color },
+      poseDirty: true,
     });
     const textures = b.view.textures as {
       get: (key: string) => unknown;
@@ -4285,9 +4286,78 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       return get(key);
     };
     b.mine.clear();
-    expect(() =>
+    expect(
       (b.view as unknown as { snapshotCorpses(): boolean }).snapshotCorpses(),
+    ).toBe(true);
+    expect(match.corpses[0]!.poseDirty).toBe(false);
+    expect(
+      (b.view.corpseTextures as (string | undefined)[])[0],
+    ).toBeUndefined();
+  });
+
+  it('places a held corpse by its holder’s facing', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    const holder = match.fighters[0]!;
+    donor.held = { pose: 0, flags: 0, x: 0, y: 0, holder };
+    donor.facing = 1;
+    donor.y = -100;
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    holder.facing = 1;
+    b.upd();
+    const sprite = (
+      b.view.corpseSprites as { x: number; flipX?: boolean; flip_x?: boolean }[]
+    )[0]!;
+    const right = { ...sprite };
+    holder.facing = -1;
+    b.upd();
+    expect([sprite.x, sprite.flipX ?? sprite.flip_x]).not.toEqual([
+      right.x,
+      right.flipX ?? right.flip_x,
+    ]);
+  });
+
+  it('skips already destroyed corpse sprites when clearing snapshots at shutdown', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    Object.assign(donor, {
+      hp: 0,
+      y: 0,
+      vy: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', donor.who),
+    });
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    b.upd();
+    const sprite = (
+      b.view.corpseSprites as {
+        scene?: unknown;
+        setTexture(key: string): unknown;
+      }[]
+    )[0]!;
+    Object.defineProperty(sprite, 'scene', { value: undefined });
+    sprite.setTexture = () => {
+      throw new Error('destroyed');
+    };
+    expect(() =>
+      (
+        b.view as unknown as { clearCorpseTextures(): void }
+      ).clearCorpseTextures(),
     ).not.toThrow();
+    expect(b.view.corpseTextures).toEqual([]);
   });
 
   it('detaches pooled corpse sprites before clearing their snapshots on a restart', () => {

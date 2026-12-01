@@ -11,7 +11,6 @@ import {
   heldFrame,
   hurtboxes,
   idlePower,
-  isBlank,
   pushboxes,
   NORMAL_COLOR,
   POSE_EVENTS,
@@ -1379,8 +1378,9 @@ type Pending =
       attackerStop: number;
       power: number;
       own?: number;
+      striker?: Fighter;
     }
-  | { key: ObjectKey };
+  | { key: ObjectKey; striker?: Fighter };
 type Window = Extract<SourceEvent, { op: 'window' }>;
 // Authored: a downed CHAOS occupant whose seat was recycled. The fighter
 // leaves every simulation array, but this frozen visual record keeps its
@@ -1395,13 +1395,6 @@ export interface Corpse {
 }
 export const corpseSettled = (f: Fighter) => {
   if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
-  if (
-    f.branch &&
-    (f.action === 'koLand' || (f.action === 'script' && f.hp === 0)) &&
-    settled(f) &&
-    !isBlank(fighterPose(f), f.who)
-  )
-    return true;
   return (
     f.action === 'koLand' &&
     !f.branch &&
@@ -1899,6 +1892,7 @@ export class Match {
   // Victims whose current hit already paid its shared CHAOS award, so the
   // victim reaction's own damage cannot pay that hit a second time.
   private chaosAwardedHits = new WeakSet<Fighter>();
+  private reactionStrikers = new WeakMap<Fighter, Fighter>();
   // This tick's op 0x03 cues: each fighter's sound table (+0x221c), or the
   // stage's (owner −1), and index.
   sounds: { owner: number; index: number }[] = [];
@@ -3109,9 +3103,9 @@ export class Match {
   // Authored: in CHAOS a hit landed by the 1P's side pays the victim's
   // seat award to the 1P and every present native ally. The killer still
   // receives the slot's own KO award when the enemy falls; this per-hit
-  // share is additional. Cheat overrides replace the HP/EN amounts exactly
-  // as they replace a kill award paid to the 1P.
-  private chaosHitAward(striker: Fighter, victim: Fighter) {
+  // share is additional. Cheat overrides replace only the 1P recipient's
+  // amounts, exactly as they replace a kill award paid to the 1P.
+  private chaosHitAward(striker: Fighter, victim: Fighter, defer?: Slot[]) {
     if (!this.lanes) return;
     const strikerIndex = this.fighters.indexOf(striker);
     const victimIndex = this.fighters.indexOf(victim);
@@ -3128,16 +3122,26 @@ export class Match {
     const award = (slot.flags >> 7) & 3;
     if (award !== 1 && award !== 2) return;
     this.chaosAwardedHits.add(victim);
+    if (defer) defer.push(slot);
+    else this.payChaosHitAward(slot);
+  }
+
+  private payChaosHitAward(slot: Slot) {
     const { brHpPerKill, brEnPerKill } = this.cheats;
-    const hp =
-      this.cheats.enabled && brHpPerKill !== null ? brHpPerKill : slot.life;
-    const en =
-      this.cheats.enabled && brEnPerKill !== null ? brEnPerKill : slot.power;
     for (const [i, recipient] of this.natives.entries()) {
       if (i !== 0 && this.hostile(0, i)) continue;
       if (!recipient.present || recipient.downed || recipient.hp === 0)
         continue;
-      if (hp > 0) this.gainLife(recipient, lifeAmount(recipient, hp));
+      const overridden = i === 0 && this.cheats.enabled;
+      const hp = overridden && brHpPerKill !== null ? brHpPerKill : slot.life;
+      const en = overridden && brEnPerKill !== null ? brEnPerKill : slot.power;
+      if (hp > 0)
+        this.gainLife(
+          recipient,
+          overridden && brHpPerKill !== null
+            ? lifeAmountOf(hp, recipient.maxHp, lifeOf(recipient.who))
+            : lifeAmount(recipient, hp),
+        );
       if (en > 0) addPower(recipient, en);
     }
   }
@@ -4589,7 +4593,7 @@ export class Match {
         other.hitStop = 0;
         if (timeline) {
           this.chaosAwardedHits.delete(other);
-          this.queueKey(other, timeline);
+          this.queueKey(other, timeline, self);
           break;
         }
         this.chaosAwardedHits.delete(other);
@@ -4600,6 +4604,7 @@ export class Match {
           reaction.attackerStop ?? reaction.stop,
           0,
           own,
+          self,
         );
         break;
       }
@@ -4643,7 +4648,9 @@ export class Match {
             floor,
             !take && guardsOne(actor),
           );
-          const striker = take ? this.met(self) : null;
+          const striker = take
+            ? (this.reactionStrikers.get(self) ?? this.met(self))
+            : null;
           if (
             damage &&
             striker &&
@@ -4668,7 +4675,8 @@ export class Match {
           );
           self.hits++;
           self.damage += damage;
-          if (damage && !alreadyDown) this.chaosHitAward(self, other);
+          if (damage && !alreadyDown && !blocks.has(other.action))
+            this.chaosHitAward(self, other);
           if (other.hp === 0) this.knockOut(other);
         }
         addPower(self, event.selfPower);
@@ -5598,8 +5606,8 @@ export class Match {
     return this.br && target.hp === 0;
   }
 
-  private queueKey(target: Fighter, key: ObjectKey) {
-    if (!this.koProtected(target)) target.pending = { key };
+  private queueKey(target: Fighter, key: ObjectKey, striker?: Fighter) {
+    if (!this.koProtected(target)) target.pending = { key, striker };
   }
 
   private queue(
@@ -5609,10 +5617,11 @@ export class Match {
     attackerStop = 0,
     power = 0,
     own?: number,
+    striker?: Fighter,
   ) {
     if (this.koProtected(target) && action !== 'down' && action !== 'koAgain')
       return;
-    target.pending = { action, stop, attackerStop, power, own };
+    target.pending = { action, stop, attackerStop, power, own, striker };
   }
 
   // Authored (HPA-858): a player-controlled DoraEmon (fighter 0) takes the
@@ -5637,6 +5646,8 @@ export class Match {
   private enterPending(f: Fighter) {
     const pending = f.pending!;
     f.pending = null;
+    if (pending.striker) this.reactionStrikers.set(f, pending.striker);
+    else this.reactionStrikers.delete(f);
     if ('key' in pending) return this.enterKey(f, pending.key);
     let { action, stop, attackerStop, power, own } = pending;
     // The lose action takes its first test that passes, after the records
@@ -6653,6 +6664,7 @@ export class Match {
     // bits a contact sets. It queues the victim's reaction (+0x38, 0x40f541),
     // which its next step enters (enterPending), so no stop that reaction
     // adds holds this motion pass.
+    const contactAwards: Slot[] = [];
     for (const {
       f,
       target,
@@ -6695,7 +6707,8 @@ export class Match {
       if (!blocked && strength) target.struck++;
       f.damage += loss;
       if (!blocked) f.hits++;
-      if (loss && !blocked && !alreadyDown) this.chaosHitAward(f, target);
+      if (loss && !blocked && !alreadyDown)
+        this.chaosHitAward(f, target, contactAwards);
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim
@@ -6708,8 +6721,9 @@ export class Match {
       if (loss && target.hp === 0) this.knockOut(target);
       else if (!(this.br && target.hp === 0)) {
         if (!loss || blocked) this.chaosAwardedHits.delete(target);
-        if (timeline) this.queueKey(target, timeline);
-        else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
+        if (timeline) this.queueKey(target, timeline, f);
+        else
+          this.queue(target, reaction!, hitStop, attackerStop, bonus, own, f);
       }
       target.reaction = blocked
         ? target.reaction | 0xc
@@ -6747,6 +6761,7 @@ export class Match {
           }),
         );
     }
+    for (const slot of contactAwards) this.payChaosHitAward(slot);
     // 0x40f36a: a player's box meeting an object's body queues its hit
     // handler at the contact, over whatever is queued, a reaction or KO an
     // earlier player's box queued among them; only a later striker's (a
