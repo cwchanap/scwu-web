@@ -78,19 +78,29 @@ drawn from a description of the move (no guide, no RYUKO frame), three drawings 
 The game does not use them yet: today's drawings stay where they are, and the code ticket (HPA-1359) swaps them in with timing
 and hits of their own.
 
-| Attack (replaces)            | Form   | Drawings (wind-up, strike, recover)              | Holds, ms     |
-| ---------------------------- | ------ | ------------------------------------------------ | ------------- |
-| LANTERN JAB (punch 1)        | worker | `jab-1`, `jab-2`, `jab-3`                        | 80 100 90     |
-| ULTRA CHOP (punch 2)         | hero   | `chop-1`, `chop-2`, `chop-3`                     | 150 170 130   |
-| FLYING RAM (punch 3)         | hero   | `ram-1` crouch, `ram-2` flight, `ram-3` roll out | 180 340 180   |
-| HELMET BUTT (crouch punch)   | worker | `butt-1`, `butt-2`, `butt-3`                     | 150 190 150   |
-| DIVING CHOP (air punch)      | hero   | `dive-1`, `dive-2`, `dive-3` (in the air)        | 130 200 140   |
-| KNEE LIFT (kick 2)           | hero   | `knee-1`, `knee-2`, `knee-3`                     | 140 190 130   |
-| DROP KICK (kick 3)           | hero   | `drop-1`, `drop-2` flight, `drop-3` on his back  | 180 340 180   |
+| Attack (replaces)          | Form   | Drawings (wind-up, strike, recover)              | Holds, ms   |
+| -------------------------- | ------ | ------------------------------------------------ | ----------- |
+| LANTERN JAB (punch 1)      | worker | `jab-1`, `jab-2`, `jab-3`                        | 80 100 90   |
+| ULTRA CHOP (punch 2)       | hero   | `chop-1`, `chop-2`, `chop-3`                     | 150 170 130 |
+| FLYING RAM (punch 3)       | hero   | `ram-1` crouch, `ram-2` flight, `ram-3` roll out | 180 340 180 |
+| HELMET BUTT (crouch punch) | worker | `butt-1`, `butt-2`, `butt-3`                     | 150 190 150 |
+| DIVING CHOP (air punch)    | hero   | `dive-1`, `dive-2`, `dive-3` (in the air)        | 130 200 140 |
+| KNEE LIFT (kick 2)         | hero   | `knee-1`, `knee-2`, `knee-3`                     | 140 190 130 |
+| DROP KICK (kick 3)         | hero   | `drop-1`, `drop-2` flight, `drop-3` on his back  | 180 340 180 |
 
 `tools/b5_poses.py` is the table (RYUKO beat each replaces, form, canvas, anchor) and the preview clips; the preview page lists
 them under "New attacks". The holds add up to each attack's length in HPA-1359. `drop-3` ends on his back, so the code
 ticket follows it with his existing get-up drawing (`getup-69`) or a kip-up of its own.
+
+Two passes were drawn of every attack and the better one kept, judged at game scale on head size against the key drawing,
+reach of the strike, and whether the pose reads as the move: `jab-*` v1, `chop-*` v2, `ram-*` v1, `butt-*` v2, `dive-*` v1,
+`knee-*` v2, `drop-*` v2 (the raws are not in git; the prompts are, so a pass can be redrawn).
+
+Size: a drawing is scaled by the match of his head against the key drawing's (`v4.Ref.find`). The head template fails on a head
+turned or tucked into a flight, roll or landing, and the median of the batch used to size those drawings about 20% small (the
+model draws the whole figure smaller when he is lying down). For hero drawings whose head does not match, `b5_poses.eye_factor`
+sizes them by the area of the larger yellow eye instead (used by `b5.py` and `game_art.py`). `out/b5/report-b5.json` lists
+each drawing's head match, the size used, its anchor and its `reach` (the strike's farthest pixel past the anchor, in game px).
 
 Anchors: a drawing's anchor is the pixel the game puts on his position point, as for every other drawing. Its x is the canvas
 column he is drawn on: where he stands in his key drawing (`posref.POINT`), or for the four landscape drawings (`ram-2`, `ram-3`,
