@@ -613,6 +613,22 @@ describe('CHAOS corpses and per-hit awards', () => {
     ]);
   });
 
+  it('credits GON MISS to the recorded striker instead of a later caught fighter', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.action = 'gonMiss';
+    victim.age = animationDuration('gonMiss', victim.who);
+    victim.caught = match.fighters[3]!;
+    (
+      match as unknown as { reactionStrikers: WeakMap<Fighter, Fighter> }
+    ).reactionStrikers.set(victim, one);
+    (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 13, 150, 10,
+    ]);
+  });
+
   it('pays nothing for scripted otherLife damage while the victim blocks', () => {
     const match = open();
     toFight(match);
