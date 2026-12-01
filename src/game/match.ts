@@ -11,6 +11,7 @@ import {
   heldFrame,
   hurtboxes,
   idlePower,
+  isBlank,
   pushboxes,
   NORMAL_COLOR,
   POSE_EVENTS,
@@ -1397,7 +1398,8 @@ export const corpseSettled = (f: Fighter) => {
   if (
     f.branch &&
     (f.action === 'koLand' || (f.action === 'script' && f.hp === 0)) &&
-    settled(f)
+    settled(f) &&
+    !isBlank(fighterPose(f), f.who)
   )
     return true;
   return (
