@@ -3993,7 +3993,7 @@ export class Match {
       this.knockOut(f);
       return true;
     }
-    this.queue(f, 'launchAway', 13, 13);
+    this.queue(f, 'launchAway', 13, 13, 0, undefined, striker ?? undefined);
     this.enterPending(f);
     if (f.hp === 0) this.knockOut(f);
     return true;
@@ -5798,7 +5798,7 @@ export class Match {
         ? ownPower(own, f.who)
         : reactionPower(f);
     addPower(f, victimPower);
-    const striker = this.met(f);
+    const striker = this.reactionStrikers.get(f) ?? this.met(f);
     if (striker) addPower(striker, attackerPower + power);
   }
 
