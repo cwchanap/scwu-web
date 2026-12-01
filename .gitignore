@@ -17,6 +17,7 @@ __pycache__/
 .worktrees/
 .superpowers/
 art/shuwa/out/
+art/stages/out/
 .wrangler/
 .env
 .dev.vars*

@@ -1,0 +1,14 @@
+Image 1 is a rough flat layout sketch for a stage background of SCWU, a 2D fighting game. Images 2 and 3 are finished backgrounds from the same game: they show the art style to match and nothing else (do not copy their subjects).
+
+Repaint image 1 as a finished background in the style of images 2 and 3. Keep image 1's composition, framing, camera height, horizon and the placement and size of every major element, edge to edge. Replace its flat vector shapes with fully painted, detailed forms.
+
+STYLE: a late-1990s arcade fighting game stage, like a pre-rendered 3D scene finished with anime background painting. Solid volumes with crisp hard edges, smooth airbrushed gradients on surfaces, clean specular highlights, strong one-point perspective toward the centre of the picture, saturated colour, readable shapes. Not photorealistic, not a flat vector cartoon, not pixel art, no film grain, no depth-of-field blur, no vignette.
+
+RULES FOR A FIGHTING GAME STAGE:
+- The bottom eighth of the picture is the floor the fighters stand on, seen from a low camera. It runs the full width, and its back edge is one straight horizontal line at the same height as in image 1. Nothing stands on it: no people, props, text or shadows of unseen things in front of that back edge.
+- No fighters or main characters anywhere. No HUD, life bars, user interface, frame, border, caption or watermark.
+- The strip just above the floor is where the fighters will be drawn, so keep it calmer and lower in contrast than the rest.
+- The top half is seen only when a fighter jumps: keep it simpler than the bottom half.
+- Lettering only where the scene below names it, spelled exactly; no other text.
+
+SCENE, "Summer Shore", midday: a beach cosplay festival. Deep blue sky paling to the horizon, a towering white cumulonimbus on the left, a blazing sun with soft flare rings at the top right, a few gulls. A calm sea from deep blue at the horizon to turquoise at the shore with glittering highlights and a thin line of foam where it meets the sand; a small green island with a white and red lighthouse on the left horizon, a white cruise ship on the right horizon. On the left, a wooden beach hut with a red and white striped awning, a blue sign and a white shaved-ice flag. In the middle, two coconut palms, two striped parasols and a handful of small beachgoers. On the right, an outdoor festival stage: a silver lighting truss, black speaker stacks, and a red-to-orange banner reading "SUMMER COSPLAY FES"; three small idol singers on it. All people are cute chibi anime figures with big heads and colourful hair, flat cel shaded, about one eighth of the picture's height, and all stand behind the floor's back edge. A third palm at the far right edge. The floor: pale golden sand in perspective with soft wind ripples, a few shells and starfish, a darker wet strip along the back edge.
