@@ -33,6 +33,7 @@ import game_fx  # noqa: E402
 import posref  # noqa: E402
 from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES as B2  # noqa: E402
 from b3_poses import POSES as B3  # noqa: E402
+from b5_poses import POSES as B5, canvas_x  # noqa: E402
 from v4 import BASE_ACTION, Ref, feet, load, pixel  # noqa: E402
 
 HERE = Path(__file__).parent.parent
@@ -75,6 +76,8 @@ def source(name, row):
         return SOURCE[name]
     if row["guide"] != "-":
         return int(row["guide"].split("-")[1])
+    if name in B5:
+        return B5[name][0]
     if name in B2:
         return B2[name][0]
     if name in B3:
@@ -124,7 +127,7 @@ def main(raw, refs_dir, round7, data, assets, out):
     found = {}
     for name, row in rows.items():
         # Only the sprite batches: b4 (effects and supers) and ui (select art, tools/ui.py) are built elsewhere.
-        if not (raw / f"{name}.png").exists() or row["batch"] not in ("b1", "b2", "b3"):
+        if not (raw / f"{name}.png").exists() or row["batch"] not in ("b1", "b2", "b3", "b5"):
             continue
         a, bg = load(raw, name)
         r = refs[row["form"]][0]
@@ -133,7 +136,7 @@ def main(raw, refs_dir, round7, data, assets, out):
     # A head the template can't match (score under 0.6: spins, back views, arms over the head) takes the median scale
     # of its batch and form, as the preview builders do.
     median = {}
-    for batch in ("b1", "b2", "b3"):
+    for batch in ("b1", "b2", "b3", "b5"):
         for form in ("base", "hero"):
             fs = [v[2] for k, v in found.items() if rows[k]["batch"] == batch and rows[k]["form"] == form and v[3] >= 0.6]
             median[batch, form] = float(np.median(fs or [1.0]))
@@ -155,6 +158,8 @@ def main(raw, refs_dir, round7, data, assets, out):
         if guided:
             k = 1.0 if donor == "ryuko" else idle["ryuko"] / idle[donor]
             ax = (posref.point(frames[donor][str(n)], form, size, posref.SCALE[form] * k)[0] - x0) * s0 / use
+        elif name in B5:  # his own attacks: the column he is drawn on (the key drawing's feet, or the middle of the canvas)
+            ax = (canvas_x(name) - x0) * s0 / use
         elif (form, size) in posref.POINT and size == "1024x1536":
             ax = (posref.POINT[form, size][0] - x0) * s0 / use
         elif name in HEAD_ANCHORED and score >= 0.6:  # a head that did not match keeps the feet anchor

@@ -7,7 +7,7 @@ drawings into game-size sprite clips and a preview page.
 ## Make the drawings
 
 ```sh
-bash art/shuwa/draw.sh b2            # a whole batch: b1 body, b2 attacks, b3 specials, b4 supers
+bash art/shuwa/draw.sh b2            # a whole batch: b1 body, b2 attacks, b3 specials, b4 supers, b5 his own basic attacks
 bash art/shuwa/draw.sh p1-33 k1-72   # or single poses
 ```
 
@@ -50,8 +50,9 @@ sprites in `public/assets` (`ASSETS=<dir>` points elsewhere). Steps, each buildi
 | b2      | `tools/b2.py`, `tools/b2_poses.py`       | punches and kicks, crouch and air attacks, Hit Up, Chuck                   |
 | b3      | `tools/b3.py`, `tools/b3_poses.py`       | RING, SHUWATCH, BARRIER, SWING, RECHARGE                                   |
 | b4      | `tools/b4.py`, `tools/fx.py`             | effect layers, SPECIUM RAY, THREE MINUTES, GIANT STEP, ULTRA SWING         |
+| b5      | `tools/b5.py`, `tools/b5_poses.py`       | his own basic attacks, three drawings each (below)                         |
 
-`out/b4/` then holds every clip (`frames.json` plus the frames) and `out/shuwa-animations.html` is the preview page.
+`out/b5/` then holds every clip (`frames.json` plus the frames) and `out/shuwa-animations.html` is the preview page.
 
 How a drawing becomes a sprite:
 
@@ -69,6 +70,34 @@ How a drawing becomes a sprite:
   light out to the donor's front edge (`STRIKES` in `tools/b2.py`, `fx.swoosh`), so he reaches where the hit lands.
 - Glows, rings, walls of light and beams are soft-light layers drawn in code (`tools/fx.py`, `tools/b4.py`),
   never part of the fighter drawings.
+
+## His own basic attacks (b5, HPA-1358)
+
+Until now his punches and kicks were RYUKO's moves with his body drawn into RYUKO's poses. b5 is seven attacks of his own,
+drawn from a description of the move (no guide, no RYUKO frame), three drawings each. The second drawing of each is the strike.
+The game does not use them yet: today's drawings stay where they are, and the code ticket (HPA-1359) swaps them in with timing
+and hits of their own.
+
+| Attack (replaces)            | Form   | Drawings (wind-up, strike, recover)              | Holds, ms     |
+| ---------------------------- | ------ | ------------------------------------------------ | ------------- |
+| LANTERN JAB (punch 1)        | worker | `jab-1`, `jab-2`, `jab-3`                        | 80 100 90     |
+| ULTRA CHOP (punch 2)         | hero   | `chop-1`, `chop-2`, `chop-3`                     | 150 170 130   |
+| FLYING RAM (punch 3)         | hero   | `ram-1` crouch, `ram-2` flight, `ram-3` roll out | 180 340 180   |
+| HELMET BUTT (crouch punch)   | worker | `butt-1`, `butt-2`, `butt-3`                     | 150 190 150   |
+| DIVING CHOP (air punch)      | hero   | `dive-1`, `dive-2`, `dive-3` (in the air)        | 130 200 140   |
+| KNEE LIFT (kick 2)           | hero   | `knee-1`, `knee-2`, `knee-3`                     | 140 190 130   |
+| DROP KICK (kick 3)           | hero   | `drop-1`, `drop-2` flight, `drop-3` on his back  | 180 340 180   |
+
+`tools/b5_poses.py` is the table (RYUKO beat each replaces, form, canvas, anchor) and the preview clips; the preview page lists
+them under "New attacks". The holds add up to each attack's length in HPA-1359. `drop-3` ends on his back, so the code
+ticket follows it with his existing get-up drawing (`getup-69`) or a kip-up of its own.
+
+Anchors: a drawing's anchor is the pixel the game puts on his position point, as for every other drawing. Its x is the canvas
+column he is drawn on: where he stands in his key drawing (`posref.POINT`), or for the four landscape drawings (`ram-2`, `ram-3`,
+`drop-2`, `drop-3`: flight, roll, landing, with no feet on the floor) the middle column, where the prompt puts his hips. Its y is
+the drawing's lowest row plus RYUKO's feet-to-position offset in the beat the drawing replaces (`b5_poses.POSES`), so it sits on
+the position point where today's drawing sits. The flight, roll and landing drawings need their height from the code ticket's own
+movement, which no offset of a standing pose can give.
 
 ## The game's drawings
 
