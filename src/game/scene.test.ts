@@ -4181,6 +4181,10 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     }
     expect(match.fighters[1]).not.toBe(first);
     expect(match.corpses.map((corpse) => corpse.fighter)).toContain(first);
+    // One more tick settles the grounded corpse's final frame and lets its
+    // replacement copy release the retired pack.
+    match.step();
+    b.upd();
     // The corpse draws from a copied corpse-N frame, not the retired
     // fighter's pack key, so the sweep can still unload the pack.
     const sprites = b.view.corpseSprites as {
