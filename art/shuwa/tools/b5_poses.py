@@ -10,6 +10,9 @@ POSES: name -> (RYUKO image, form, canvas, anchor).
   portrait poses are placed. "mid": his hips are drawn on the middle column of a landscape canvas, so that is the anchor's x
   (flight, roll and landing poses have no feet to stand on).
 """
+import numpy as np
+from scipy import ndimage as ndi
+
 from posref import POINT
 
 P, L = "1024x1536", "1536x1024"
@@ -60,3 +63,20 @@ def canvas_x(name):
     """The canvas column the drawing's anchor sits on (the model keeps him over it)."""
     _, form, size, anchor = POSES[name]
     return int(size.split("x")[0]) // 2 if anchor == "mid" else POINT[(form, size)][0]
+
+
+def eye_factor(a, ref):
+    """His head size in drawing `a` over the hero key drawing `ref` (both RGB arrays), from the area of the larger yellow eye.
+
+    The head template (v4.Ref.find) fails on a head turned or tucked into a flight, roll or landing, and then takes the
+    median of its batch, which left those drawings about 20% small: the model draws the whole figure smaller when it
+    is lying down (head 0.78 to 0.84 of the key drawing's, the eye areas agreeing with the template in the upright poses).
+    None when there is no eye to measure.
+    """
+    def eye(rgb):
+        a = rgb.astype(int)
+        m = (a[..., 0] > 225) & (a[..., 1] > 215) & (a[..., 2] < 205) & (a[..., 2] > 110)
+        lab, n = ndi.label(m)
+        return float(max(ndi.sum(m, lab, range(1, n + 1)), default=0))
+    e, e0 = eye(a), eye(ref)
+    return (e / e0) ** 0.5 if e and e0 else None

@@ -33,7 +33,7 @@ import game_fx  # noqa: E402
 import posref  # noqa: E402
 from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES as B2  # noqa: E402
 from b3_poses import POSES as B3  # noqa: E402
-from b5_poses import POSES as B5, canvas_x  # noqa: E402
+from b5_poses import POSES as B5, canvas_x, eye_factor  # noqa: E402
 from v4 import BASE_ACTION, Ref, feet, load, pixel  # noqa: E402
 
 HERE = Path(__file__).parent.parent
@@ -124,6 +124,7 @@ def main(raw, refs_dir, round7, data, assets, out):
         r = Ref(a, bg)
         refs[form] = (r, h / r.fig_h)
 
+    hero_key = load(refs_dir, "hero")[0]
     found = {}
     for name, row in rows.items():
         # Only the sprite batches: b4 (effects and supers) and ui (select art, tools/ui.py) are built elsewhere.
@@ -132,6 +133,9 @@ def main(raw, refs_dir, round7, data, assets, out):
         a, bg = load(raw, name)
         r = refs[row["form"]][0]
         (f, hx, _), score = r.find(a, np.arange(0.75, 1.26, 0.01))
+        if score < 0.6 and row["batch"] == "b5" and row["form"] == "hero":  # as b5.py: size a lost head by its eye
+            f = eye_factor(a, hero_key) or f
+            score = 0.6 if 0.6 < f < 1.3 else score
         found[name] = a, bg, f, score, hx + r.tpl.shape[1] * f / 2  # and the head's centre
     # A head the template can't match (score under 0.6: spins, back views, arms over the head) takes the median scale
     # of its batch and form, as the preview builders do.
