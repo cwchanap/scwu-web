@@ -319,6 +319,13 @@ describe('CHAOS corpses and per-hit awards', () => {
       }
     ).chaosHitAward(striker, victim);
 
+  const aimPunch = (match: Match, one: Fighter, victim: Fighter) => {
+    victim.x = one.x + 150;
+    victim.facing = -1;
+    one.facing = 1;
+    for (const f of match.fighters.slice(2, 5)) if (f) f.x = one.x + 900;
+  };
+
   const prepareAward = (match: Match) => {
     const [one, victim, , , , ally] = match.fighters;
     ally!.present = true;
@@ -468,12 +475,36 @@ describe('CHAOS corpses and per-hit awards', () => {
     ]);
   });
 
+  it('does not pay a reaction take again after its damaging hit paid', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    aimPunch(match, one, victim);
+    strike(match, one, RYUKO.punch);
+    match.step();
+    match.step();
+    expect([one.hp, ally.hp]).toEqual([150, 150]);
+    victim.action = 'hit';
+    victim.caught = one;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect([one.hp, ally.hp]).toEqual([150, 150]);
+  });
+
   it('shares the award on a real landed punch', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareAward(match);
-    victim.x = one.x + 200;
-    victim.facing = -1;
+    aimPunch(match, one, victim);
     strike(match, one, RYUKO.punch);
     match.step();
     match.step();
