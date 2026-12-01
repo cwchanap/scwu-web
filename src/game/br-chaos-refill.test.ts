@@ -405,6 +405,27 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
   });
 
+  it('settles a scripted KO corpse whose terminal frame is blank', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: 0,
+      vx: 0,
+      vy: 0,
+      action: 'script',
+      age: 66,
+      branch: 62,
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.action).toBe('koLand');
+    expect(corpse.fighter.branch).toBeNull();
+    expect(corpse.poseDirty).toBe(true);
+  });
+
   it('keeps a corpse that already settled in its scripted KO timeline', () => {
     const match = open();
     toFight(match);
