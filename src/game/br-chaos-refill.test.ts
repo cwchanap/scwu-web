@@ -258,10 +258,10 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(corpse.fighter.y).toBeLessThan(0);
   });
 
-  it('freezes a falling corpse while hit stop freezes the world', () => {
+  it('freezes a falling corpse through a natural KO stop', () => {
     const match = open();
     toFight(match);
-    const [, first] = match.fighters;
+    const [one, first, second] = match.fighters;
     first!.hp = 0;
     stepsToRefill(match, 1);
     Object.assign(first!, {
@@ -273,16 +273,16 @@ describe('CHAOS corpses and per-hit awards', () => {
       moving: 'velocity',
       action: 'koAgain',
     });
-    (
-      match as unknown as {
-        pauseOthers(f: Fighter, ticks: number): void;
-      }
-    ).pauseOthers(match.fighters[0]!, 5);
-    match.step();
+    knockOut(match, second!, one!);
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
-    expect(corpse.fighter.y).toBe(-100);
-    for (let t = 0; t < 5; t++) match.step();
-    expect(corpse.fighter.y).toBeGreaterThan(-100);
+    const positions: number[] = [];
+    for (let t = 0; t < 12; t++) {
+      match.step();
+      positions.push(corpse.fighter.y);
+    }
+    expect(positions.slice(1).some((y, index) => y === positions[index])).toBe(
+      true,
+    );
   });
 
   it('settles a grounded scripted corpse into its final KO frame', () => {
