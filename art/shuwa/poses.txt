@@ -1,6 +1,6 @@
 # One row per SHUWA drawing, read by draw.sh.
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
-# batch: b1 body, b2 attacks, b3 specials, b4 supers, ui the select portrait and face tile (HPA-1306).
+# batch: b1 body, b2 attacks, b3 specials, b4 supers, b5 his own basic attacks (HPA-1358), ui the select portrait and face tile (HPA-1306).
 # guide: out/posrefs/<guide>.png, the donor's sprite for the same pose, sent as image 2 (- draws from the prompt
 #   alone). draw.sh makes it from the game's sprites (tools/posref.py); it is never committed.
 # form: refs/<form>.png, SHUWA's key drawing sent as image 1 (base or hero).
@@ -91,6 +91,28 @@ rc-261       b3    -          hero 1024x1536
 rc-262       b3    -          hero 1024x1536
 rc-263       b3    -          hero 1024x1536
 giant-foot   b4    -          hero 1024x1536
+# b5: SHUWA's own basic attacks (HPA-1358): seven attacks, three drawings each, no guide; tools/b5_poses.py has their anchors and preview clips.
+jab-1        b5    -          base 1024x1536
+jab-2        b5    -          base 1024x1536
+jab-3        b5    -          base 1024x1536
+chop-1       b5    -          hero 1024x1536
+chop-2       b5    -          hero 1024x1536
+chop-3       b5    -          hero 1024x1536
+ram-1        b5    -          hero 1024x1536
+ram-2        b5    -          hero 1536x1024
+ram-3        b5    -          hero 1536x1024
+butt-1       b5    -          base 1024x1536
+butt-2       b5    -          base 1024x1536
+butt-3       b5    -          base 1024x1536
+dive-1       b5    -          hero 1024x1536
+dive-2       b5    -          hero 1024x1536
+dive-3       b5    -          hero 1024x1536
+knee-1       b5    -          hero 1024x1536
+knee-2       b5    -          hero 1024x1536
+knee-3       b5    -          hero 1024x1536
+drop-1       b5    -          hero 1024x1536
+drop-2       b5    -          hero 1536x1024
+drop-3       b5    -          hero 1536x1024
 # ui: the select portrait and face tile variants (HPA-1306); tools/ui.py makes ui/ from them.
 portrait-a   ui    -          base 1024x1536
 portrait-b   ui    -          base 1024x1536

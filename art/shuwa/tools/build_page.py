@@ -25,11 +25,16 @@ LABELS = {"idle": "Idle", "walk": "Walk", "henshin": "Transform", "specium": "SP
           "ring": "RING (\u2193\u2190G)", "shuwatch": "SHUWATCH (\u2192\u2193\u2198G)", "barrier": "BARRIER (F)",
           "swing": "SWING (\u2190\u2193\u2192H)", "recharge": "RECHARGE (\u2193\u2193G)",
           "specRay": "SPECIUM RAY (\u2193\u2192\u2193\u2192G)", "threeMinutes": "THREE MINUTES (\u2193\u2192\u2193\u2192H)",
-          "giantStep": "GIANT STEP (\u2193\u2190\u2193\u2190H)", "ultraSwing": "ULTRA SWING (\u2192\u2193\u2190\u2192\u2193\u2190G)"}
+          "giantStep": "GIANT STEP (\u2193\u2190\u2193\u2190H)", "ultraSwing": "ULTRA SWING (\u2192\u2193\u2190\u2192\u2193\u2190G)",
+          "lanternJab": "Punch 1: LANTERN JAB (G)", "ultraChop": "Punch 2: ULTRA CHOP", "flyingRam": "Punch 3: FLYING RAM",
+          "helmetButt": "Crouch punch: HELMET BUTT", "divingChop": "Air punch: DIVING CHOP", "kneeLift": "Kick 2: KNEE LIFT",
+          "dropKick": "Kick 3: DROP KICK"}
 ATTACKS = {"punch1", "punch2", "punch3", "punch4", "kick1", "kick2", "kick3", "kick4", "crouchPunch", "crouchKick",
            "airPunch", "airKick", "hitUp", "chuck", "chuckThrow"}
 SPECIALS = {"ring", "shuwatch", "barrier", "swing", "recharge"}
 SUPERS = {"specRay", "threeMinutes", "giantStep", "ultraSwing"}
+# his own basic attacks (HPA-1358): three drawings each, not in the game yet
+NEW_ATTACKS = {"lanternJab", "ultraChop", "flyingRam", "helmetButt", "divingChop", "kneeLift", "dropKick"}
 
 
 def uri_png(path):
@@ -40,7 +45,7 @@ def load_set(out_dir):
     out_dir = Path(out_dir)
     meta = json.loads((out_dir / "frames.json").read_text())
     return {k: dict(
-        label=LABELS.get(k, k), group="Supers" if k in SUPERS else "Specials" if k in SPECIALS else "Attacks" if k in ATTACKS else "Body", w=m["width"], h=m["height"], ax=m["anchor"][0], ay=m["anchor"][1],
+        label=LABELS.get(k, k), group="New attacks" if k in NEW_ATTACKS else "Supers" if k in SUPERS else "Specials" if k in SPECIALS else "Attacks" if k in ATTACKS else "Body", w=m["width"], h=m["height"], ax=m["anchor"][0], ay=m["anchor"][1],
         dur=m["durations"], loop=m["loop"], frames=[uri_png(out_dir / f) for f in m["frames"]],
         keys=m.get("keys"),
     ) for k, m in meta.items()}
