@@ -1394,7 +1394,7 @@ export interface Corpse {
   poseDirty?: boolean;
 }
 export const corpseSettled = (f: Fighter) => {
-  if (f.y < 0 || f.vy !== 0 || f.held?.pose) return false;
+  if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
   if (
     f.branch &&
     (f.action === 'koLand' || (f.action === 'script' && f.hp === 0)) &&
@@ -1734,6 +1734,8 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
 // and whether they stand at the stage's ends instead.
 let cameraLeft = 0;
 let stageWalls = false;
+const clampStageX = (x: number) => Math.min(1845, Math.max(75, x));
+
 // In the Vs. modes (0x470058 1 or 2) a player's motion step clamps x to 50
 // and 590 source pixels from the camera (0x40fba2–0x40fca2). A story without
 // letterings bit 2 clamps it to the stage's 50 and 1230 (0x40fac3), but for
@@ -2309,6 +2311,9 @@ export class Match {
     f.action = 'koLand';
     f.branch = null;
     f.age = animationDuration('koLand', f.who);
+    f.z = 0x3c;
+    f.color = { ...NORMAL_COLOR };
+    corpse.color = { ...NORMAL_COLOR };
     corpse.poseDirty = true;
   }
 
@@ -2334,7 +2339,7 @@ export class Match {
       if (f.gravity <= 0) f.gravity = 0.24;
       f.vx += f.ax;
       f.vy += f.gravity;
-      placeX(f, f.x + f.vx);
+      f.x = clampStageX(f.x + f.vx);
       f.y += f.vy;
       if (f.y >= 0 && f.vy > 0) this.settleCorpse(corpse);
     }
@@ -2362,6 +2367,7 @@ export class Match {
     // chains every later CPU, this seat's successors included, and never
     // acts again as a seat's active CPU itself.
     const root = this.cpu.shared;
+    old.z = 0x3c;
     this.corpses.push({
       fighter: old,
       palette: this.palettes[index]!,
@@ -2815,6 +2821,8 @@ export class Match {
     this.hold(0x65, openingLife(this));
     this.freeze = 0;
     this.koStop = 0;
+    this.corpseStop = 0;
+    this.corpseStopPending = 0;
     this.quake.x = this.quake.y = null;
     this.camera = null;
     this.results = [];
@@ -2985,7 +2993,6 @@ export class Match {
           ? -1
           : one.facing
       : one.facing;
-    const clampX = (x: number) => Math.min(1845, Math.max(75, x));
     // ponytail: with no present, living same-side fighter to stand past (an
     // all-ally battle, or all hostiles fallen or waiting), the far side
     // falls back to 135 past the 1P. `downed` stays out of this: it holds
@@ -3000,7 +3007,7 @@ export class Match {
         : Math.min(...far)
       : one.x;
     const f = fighter(
-      clampX(side === 1 ? one.x - dir * 135 : anchor + dir * 135),
+      clampStageX(side === 1 ? one.x - dir * 135 : anchor + dir * 135),
       side === 1 ? dir : (-dir as -1 | 1),
       who,
     );
@@ -3118,7 +3125,8 @@ export class Match {
     )
       return;
     const slot = this.slots[victimIndex]!;
-    if (((slot.flags >> 7) & 3) === 0) return;
+    const award = (slot.flags >> 7) & 3;
+    if (award !== 1 && award !== 2) return;
     this.chaosAwardedHits.add(victim);
     const { brHpPerKill, brEnPerKill } = this.cheats;
     const hp =
@@ -3127,7 +3135,8 @@ export class Match {
       this.cheats.enabled && brEnPerKill !== null ? brEnPerKill : slot.power;
     for (const [i, recipient] of this.natives.entries()) {
       if (i !== 0 && this.hostile(0, i)) continue;
-      if (!recipient.present) continue;
+      if (!recipient.present || recipient.downed || recipient.hp === 0)
+        continue;
       if (hp > 0) this.gainLife(recipient, lifeAmount(recipient, hp));
       if (en > 0) addPower(recipient, en);
     }
@@ -3526,7 +3535,10 @@ export class Match {
     f.connected = false;
     // Air reactions land straight into idle, as landing without a handler
     // clears the bits too (0x4124c3).
-    if (neutralActions.has(action)) toNeutral(f);
+    if (neutralActions.has(action)) {
+      toNeutral(f);
+      this.chaosAwardedHits.delete(f);
+    }
     f.branch =
       branch === undefined ? this.roll(f.who, rolls(f.who)[action]) : branch;
     if (action === 'down') {
@@ -3962,10 +3974,13 @@ export class Match {
       if (event.t !== end) continue;
       if (event.op === 'test' && this.passes(f, f, event)) break;
       if (event.op !== 'power') continue;
+      const alreadyDown = f.hp === 0 || f.downed;
       const damage = this.loseLife(
         f,
         this.outgoingDamage(striker, f, -event.selfLife),
       );
+      if (damage && striker && !alreadyDown && !this.chaosAwardedHits.has(f))
+        this.chaosHitAward(striker, f);
       if (striker) striker.damage += damage;
       addPower(f, event.selfPower);
       if (striker) addPower(striker, event.otherPower);
@@ -4573,9 +4588,11 @@ export class Match {
         // the victim's stop (0x413147).
         other.hitStop = 0;
         if (timeline) {
+          this.chaosAwardedHits.delete(other);
           this.queueKey(other, timeline);
           break;
         }
+        this.chaosAwardedHits.delete(other);
         this.queue(
           other,
           reaction!.action,
@@ -4631,11 +4648,10 @@ export class Match {
             damage &&
             striker &&
             !alreadyDown &&
+            !blocks.has(self.action) &&
             !this.chaosAwardedHits.has(self)
-          ) {
+          )
             this.chaosHitAward(striker, self);
-            this.chaosAwardedHits.add(self);
-          }
           if (self.hp === 0) this.knockOut(self);
         }
         if (!other) {

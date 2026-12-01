@@ -2,7 +2,7 @@
 // resolution, seat installation cleanup, CPU root sharing, the shared
 // brawl outcome and the full 34/36-enemy simulations.
 import { describe, expect, it } from 'vitest';
-import { animationDuration } from './animations';
+import { animationDuration, NORMAL_COLOR } from './animations';
 import { CHARACTERS, desperationOf, twin } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
@@ -12,7 +12,7 @@ import { ROSTER } from './select';
 import { brChaosBattle } from './br-chaos';
 import { finaleIndex, sourceStep } from './br-another';
 import type { Slot } from './story';
-import { RYUKO, strike } from './testing';
+import { RYUKO, spawn, strike } from './testing';
 
 const RETIRE = 120;
 
@@ -311,6 +311,51 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(corpse.poseDirty).toBe(true);
   });
 
+  it('settles a corpse that ended below the floor back at corpse depth', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: 10,
+      vx: 0,
+      vy: 0,
+      z: 0x50,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first!.who),
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.y).toBe(0);
+    expect(corpse.fighter.z).toBe(0x3c);
+    expect(corpse.poseDirty).toBe(true);
+  });
+
+  it('keeps a wall-handler corpse on stage bounds instead of camera bounds', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      x: 1800,
+      y: -20,
+      vx: 20,
+      vy: 0,
+      ax: 0,
+      gravity: 0.24,
+      moving: 'velocity',
+      action: 'script',
+      onWall: 1,
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.x).toBeGreaterThan(1700);
+    expect(corpse.fighter.x).toBeLessThanOrEqual(1845);
+  });
+
   const award = (match: Match, striker: Fighter, victim: Fighter) =>
     (
       match as unknown as {
@@ -531,6 +576,244 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(one.hits).toBe(1);
     expect(one.hp).toBe(150);
     expect(ally.hp).toBe(150);
+  });
+
+  it('settles a faded blank-terminal corpse into a normal-colour KO frame', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    first!.color = { mode: 4, r: 0, g: 0, b: 0, fade: 30 };
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: 0,
+      vx: 0,
+      vy: 0,
+      action: 'script',
+      age: 66,
+      branch: 62,
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.action).toBe('koLand');
+    expect(corpse.fighter.color).toEqual(NORMAL_COLOR);
+    expect(corpse.color).toEqual(NORMAL_COLOR);
+  });
+
+  it('shares the award when GON MISS finish damage lands', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.action = 'gonMiss';
+    victim.age = animationDuration('gonMiss', victim.who);
+    victim.caught = one;
+    (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim);
+    // The striker's own two 3-EN GON MISS gains precede the shared 10.
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 16, 150, 10,
+    ]);
+  });
+
+  it('does not let an enemy reaction take consume a later player-hit award', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    const enemy = match.fighters[3]!;
+    victim.action = 'hit';
+    victim.caught = enemy;
+    const runTake = () =>
+      (
+        match as unknown as {
+          runEvent(actor: Fighter, owner: number, event: unknown): void;
+        }
+      ).runEvent(victim, 1, {
+        op: 'power',
+        selfLife: -10,
+        selfPower: 0,
+        otherLife: 0,
+        otherPower: 0,
+      });
+    runTake();
+    expect([one.hp, ally.hp]).toEqual([100, 100]);
+    victim.hp = victim.maxHp;
+    victim.downed = false;
+    victim.caught = one;
+    runTake();
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
+  it('pays nothing for a damage take inside a block reaction', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.action = 'block';
+    victim.caught = one;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -100,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it('pays a reaction take that follows a damaging hit through a scripted apply', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    aimPunch(match, one, victim);
+    strike(match, one, RYUKO.punch);
+    match.step();
+    match.step();
+    expect([one.hp, ally.hp]).toEqual([150, 150]);
+    victim.action = 'superHeld';
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(one, 0, {
+      op: 'apply',
+      flags: 0,
+      response: 1,
+      x: 0,
+      y: 0,
+      t: 0,
+    });
+    victim.action = 'hit';
+    victim.caught = one;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect([one.hp, ally.hp]).toEqual([200, 200]);
+  });
+
+  it('gives a downed companion neither HP nor EN from a hit award', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    ally.downed = true;
+    award(match, one, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([150, 10, 100, 0]);
+  });
+
+  it('pays nothing for award bits 3, matching the KO award', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    const slots = (match as unknown as { slots: Slot[] }).slots;
+    slots[1] = { ...slots[1], flags: slots[1].flags | (3 << 7) };
+    award(match, one, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it('pays nothing for a blocked hit', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    aimPunch(match, one, victim);
+    ally.x = one.x - 900;
+    ally.hitStop = 100;
+    strike(match, one, RYUKO.punch);
+    victim.reaction |= 0xc;
+    match.step();
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it('pays nothing for hitting an already-downed enemy', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.hp = victim.maxHp;
+    victim.downed = true;
+    victim.caught = one;
+    victim.action = 'hit';
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it('pays a victim reaction take again after the victim returns to neutral', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    aimPunch(match, one, victim);
+    strike(match, one, RYUKO.punch);
+    match.step();
+    match.step();
+    expect([one.hp, ally.hp]).toEqual([150, 150]);
+    (match as unknown as { action(f: Fighter, action: string): void }).action(
+      victim,
+      'idle',
+    );
+    victim.hp = victim.maxHp;
+    victim.downed = false;
+    victim.action = 'hit';
+    victim.caught = one;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect([one.hp, ally.hp]).toEqual([200, 200]);
+  });
+
+  it('shares the award when a projectile hits', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brEnPerKill: 100,
+    });
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.x = one.x + 200;
+    victim.facing = -1;
+    for (const f of match.fighters.slice(2, 5)) if (f) f.x = one.x + 900;
+    spawn(match, 0, RYUKO.dstMissile, { x: victim.x, y: victim.y });
+    for (let t = 0; t < 3; t++) match.step();
+    expect([one.hp, ally.hp]).toEqual([150, 150]);
+    expect(one.stock).toBeGreaterThanOrEqual(1);
+    expect(ally.stock).toBeGreaterThanOrEqual(1);
+  });
+
+  it('pays no shared hit award outside CHAOS', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    const [one, victim] = match.fighters;
+    one.hp = 100;
+    one.power = 0;
+    one.stock = 0;
+    award(match, one, victim);
+    expect([one.hp, one.power]).toEqual([100, 0]);
   });
 });
 
