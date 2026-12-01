@@ -4640,17 +4640,17 @@ export class Match {
             : pairedTake(actor)
               ? lifeShare(self, 1)
               : lifeAmount(self, 1);
+          const striker = take
+            ? (this.reactionStrikers.get(self) ?? this.met(self))
+            : null;
           const damage = this.loseLife(
             self,
             take
-              ? this.outgoingDamage(this.met(self), self, -event.selfLife)
+              ? this.outgoingDamage(striker, self, -event.selfLife)
               : lifeAmount(self, -event.selfLife),
             floor,
             !take && guardsOne(actor),
           );
-          const striker = take
-            ? (this.reactionStrikers.get(self) ?? this.met(self))
-            : null;
           if (
             damage &&
             striker &&
