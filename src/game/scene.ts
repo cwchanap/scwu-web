@@ -34,17 +34,12 @@ import {
   screenDepth,
 } from './hud';
 import { heldPlacement, placement } from './standing';
-import {
-  animationDuration,
-  animationFrame,
-  BLACK,
-  isBlank,
-  NORMAL_COLOR,
-} from './animations';
+import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
 import {
   afterimageColor,
   drawnColor,
+  corpseSettled,
   fighterPose,
   FixedClock,
   GROUND,
@@ -1736,11 +1731,7 @@ export class TrainingScene extends Phaser.Scene {
     ]);
     for (const corpse of this.match.corpses) {
       const f = corpse.fighter;
-      const settled =
-        f.action === 'koLand' &&
-        !f.branch &&
-        f.age >= animationDuration('koLand', f.who);
-      if (!settled || corpse.poseDirty) keep.add(f.who);
+      if (!corpseSettled(f) || corpse.poseDirty) keep.add(f.who);
     }
     return keep;
   }
