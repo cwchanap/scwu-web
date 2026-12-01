@@ -2278,35 +2278,35 @@ export class Match {
     }
   }
 
+  private settleCorpse(corpse: Corpse) {
+    const f = corpse.fighter;
+    f.y = 0;
+    f.vx = f.vy = f.ax = f.gravity = 0;
+    f.moving = 0;
+    f.action = 'koLand';
+    f.branch = null;
+    f.age = animationDuration('koLand', f.who);
+    corpse.poseDirty = true;
+  }
+
   // Corpses stay outside combat, but an airborne one still finishes its
-  // fall. Touchdown enters its normal KO landing pose, so the copied body
-  // lies on the floor instead of keeping the falling frame frozen there.
+  // fall. Once it reaches the floor — or was already there when recycled —
+  // its copy takes the final shared KO-down frame rather than whichever
+  // falling, hit-stopped or scripted frame happened to be current.
   private stepCorpses() {
     for (const corpse of this.corpses) {
       const f = corpse.fighter;
-      if (f.y >= 0 && f.vy === 0) continue;
+      if (f.y >= 0 && f.vy === 0) {
+        const finalAge = animationDuration('koLand', f.who);
+        if (f.action !== 'koLand' || f.branch || f.age < finalAge)
+          this.settleCorpse(corpse);
+        continue;
+      }
       f.vx += f.ax;
       f.vy += f.gravity;
       placeX(f, f.x + f.vx);
       f.y += f.vy;
-      if (f.y >= 0 && f.vy > 0) {
-        f.y = 0;
-        f.vx = f.vy = f.ax = f.gravity = 0;
-        f.moving = 0;
-        if (f.action === 'down' || f.action === 'koAgain') {
-          f.action = 'koLand';
-          f.age = 0;
-          f.branch = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : null;
-        } else if (launchMotion[f.action]) {
-          f.action =
-            f.action === 'slamBounce' && !BOUNCE_DOWN.includes(f.who)
-              ? 'knockdown'
-              : launchMotion[f.action]!.land;
-          f.age = 0;
-          f.branch = null;
-        }
-        corpse.poseDirty = true;
-      }
+      if (f.y >= 0 && f.vy > 0) this.settleCorpse(corpse);
     }
   }
 

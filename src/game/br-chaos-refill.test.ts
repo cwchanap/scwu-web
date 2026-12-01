@@ -2,6 +2,7 @@
 // resolution, seat installation cleanup, CPU root sharing, the shared
 // brawl outcome and the full 34/36-enemy simulations.
 import { describe, expect, it } from 'vitest';
+import { animationDuration } from './animations';
 import { CHARACTERS, desperationOf } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
@@ -195,14 +196,11 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(match.corpses).toHaveLength(1);
     expect(match.corpses[0]!.fighter).toBe(first);
     expect(match.fighters).not.toContain(first);
-    const { x, y, action, age } = first!;
+    const { x, y } = first!;
     for (let t = 0; t < 30; t++) match.step();
-    expect([first!.x, first!.y, first!.action, first!.age]).toEqual([
-      x,
-      y,
-      action,
-      age,
-    ]);
+    expect([first!.x, first!.y]).toEqual([x, y]);
+    expect(first!.action).toBe('koLand');
+    expect(first!.age).toBe(animationDuration('koLand', first!.who));
   });
 
   it('lets an airborne retired enemy fall to the floor', () => {
@@ -210,8 +208,7 @@ describe('CHAOS corpses and per-hit awards', () => {
     toFight(match);
     const [, first] = match.fighters;
     first!.hp = 0;
-    first!.downed = true;
-    for (let t = 0; t < RETIRE; t++) match.step();
+    stepsToRefill(match, 1);
     Object.assign(first!, {
       y: -200,
       vx: 0,
@@ -232,8 +229,33 @@ describe('CHAOS corpses and per-hit awards', () => {
     for (let t = 0; t < 60; t++) match.step();
     expect(corpse.fighter.y).toBe(0);
     expect(corpse.fighter.action).toBe('koLand');
-    expect(corpse.fighter.age).toBe(0);
+    expect(corpse.fighter.age).toBe(
+      animationDuration('koLand', corpse.fighter.who),
+    );
     expect(corpse.fighter.vy).toBe(0);
+    expect(corpse.poseDirty).toBe(true);
+  });
+
+  it('settles a grounded scripted corpse into its final KO frame', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: 0,
+      vx: 0,
+      vy: 0,
+      action: 'script',
+      age: 66,
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.action).toBe('koLand');
+    expect(corpse.fighter.branch).toBeNull();
+    expect(corpse.fighter.age).toBe(
+      animationDuration('koLand', corpse.fighter.who),
+    );
     expect(corpse.poseDirty).toBe(true);
   });
 
