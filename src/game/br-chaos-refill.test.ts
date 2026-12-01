@@ -3,7 +3,7 @@
 // brawl outcome and the full 34/36-enemy simulations.
 import { describe, expect, it } from 'vitest';
 import { animationDuration } from './animations';
-import { CHARACTERS, desperationOf } from './characters';
+import { CHARACTERS, desperationOf, twin } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
@@ -236,6 +236,55 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(corpse.poseDirty).toBe(true);
   });
 
+  it('gives an airborne corpse ordinary fall gravity when its frozen script has none', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: -20,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 'velocity',
+      action: 'script',
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.gravity).toBe(0.24);
+    expect(corpse.fighter.y).toBeGreaterThan(-20);
+    expect(corpse.fighter.y).toBeLessThan(0);
+  });
+
+  it('freezes a falling corpse while hit stop freezes the world', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: -100,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0.24,
+      moving: 'velocity',
+      action: 'koAgain',
+    });
+    (
+      match as unknown as {
+        pauseOthers(f: Fighter, ticks: number): void;
+      }
+    ).pauseOthers(match.fighters[0]!, 5);
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.y).toBe(-100);
+    for (let t = 0; t < 5; t++) match.step();
+    expect(corpse.fighter.y).toBeGreaterThan(-100);
+  });
+
   it('settles a grounded scripted corpse into its final KO frame', () => {
     const match = open();
     toFight(match);
@@ -248,11 +297,15 @@ describe('CHAOS corpses and per-hit awards', () => {
       vy: 0,
       action: 'script',
       age: 66,
+      held: { pose: 1, flags: 0, x: 0, y: 0, holder: first },
+      copy: 1,
     });
     match.step();
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     expect(corpse.fighter.action).toBe('koLand');
     expect(corpse.fighter.branch).toBeNull();
+    expect(corpse.fighter.held).toBeNull();
+    expect(corpse.fighter.copy).toBeNull();
     expect(corpse.fighter.age).toBe(
       animationDuration('koLand', corpse.fighter.who),
     );
@@ -307,6 +360,16 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
   });
 
+  it('pays nothing for a seat whose recipe has no KO award', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    const slots = (match as unknown as { slots: Slot[] }).slots;
+    slots[1] = { ...slots[1], flags: slots[1].flags & ~(3 << 7) };
+    award(match, one, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
   it('uses the B.R. HP/EN overrides when cheat mode replaces the award', () => {
     const match = open();
     match.useCheats({
@@ -333,6 +396,51 @@ describe('CHAOS corpses and per-hit awards', () => {
     const { one, victim, ally } = prepareAward(match);
     award(match, one, victim);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it('keeps a corpse that already settled in its scripted KO timeline', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    stepsToRefill(match, 1);
+    const branch = twin(first!.who, 62);
+    Object.assign(first!, {
+      y: 0,
+      vx: 0,
+      vy: 0,
+      action: 'script',
+      age: 66,
+      branch,
+    });
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    expect(corpse.fighter.action).toBe('script');
+    expect(corpse.fighter.branch).toBe(branch);
+    expect(corpse.fighter.age).toBe(66);
+    expect(corpse.poseDirty).not.toBe(true);
+  });
+
+  it('shares the award for a victim reaction’s own damage take', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.action = 'hit';
+    victim.caught = one;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -100,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
   });
 
   it('shares the award when a real throw finish lands', () => {
