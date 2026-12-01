@@ -1892,6 +1892,9 @@ export class Match {
   private koStop = 0;
   private corpseStop = 0;
   private corpseStopPending = 0;
+  // Victims whose current hit already paid its shared CHAOS award, so the
+  // victim reaction's own damage cannot pay that hit a second time.
+  private chaosAwardedHits = new WeakSet<Fighter>();
   // This tick's op 0x03 cues: each fighter's sound table (+0x221c), or the
   // stage's (owner −1), and index.
   sounds: { owner: number; index: number }[] = [];
@@ -3114,6 +3117,7 @@ export class Match {
       return;
     const slot = this.slots[victimIndex]!;
     if (((slot.flags >> 7) & 3) === 0) return;
+    this.chaosAwardedHits.add(victim);
     const { brHpPerKill, brEnPerKill } = this.cheats;
     const hp =
       this.cheats.enabled && brHpPerKill !== null ? brHpPerKill : slot.life;
@@ -4621,8 +4625,15 @@ export class Match {
             !take && guardsOne(actor),
           );
           const striker = take ? this.met(self) : null;
-          if (damage && striker && !alreadyDown)
+          if (
+            damage &&
+            striker &&
+            !alreadyDown &&
+            !this.chaosAwardedHits.has(self)
+          ) {
             this.chaosHitAward(striker, self);
+            this.chaosAwardedHits.add(self);
+          }
           if (self.hp === 0) this.knockOut(self);
         }
         if (!other) {
@@ -6678,6 +6689,7 @@ export class Match {
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
       else if (!(this.br && target.hp === 0)) {
+        if (!loss || blocked) this.chaosAwardedHits.delete(target);
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
       }
