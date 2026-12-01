@@ -276,13 +276,12 @@ describe('CHAOS corpses and per-hit awards', () => {
     knockOut(match, second!, one!);
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     const positions: number[] = [];
-    for (let t = 0; t < 12; t++) {
+    for (let t = 0; t < 51; t++) {
       match.step();
       positions.push(corpse.fighter.y);
     }
-    expect(positions.slice(1).some((y, index) => y === positions[index])).toBe(
-      true,
-    );
+    expect(positions.slice(0, 50)).toEqual(Array(50).fill(-100));
+    expect(positions[50]).toBeGreaterThan(-100);
   });
 
   it('settles a grounded scripted corpse into its final KO frame', () => {
