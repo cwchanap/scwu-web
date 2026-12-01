@@ -3973,7 +3973,7 @@ export class Match {
   private gonMiss(f: Fighter) {
     const end = animationDuration('gonMiss', f.who);
     if (f.action !== 'gonMiss' || f.age < end) return false;
-    const striker = this.met(f);
+    const striker = this.reactionStrikers.get(f) ?? this.met(f);
     for (const event of script(twin(f.who, GON_MISS), f.who).events) {
       if (event.t !== end) continue;
       if (event.op === 'test' && this.passes(f, f, event)) break;
