@@ -846,6 +846,11 @@ describe('CHAOS corpses and per-hit awards', () => {
 
   it('pays nothing for reaction damage after an enemy projectile hit', () => {
     const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerDamageMultiplier: 2,
+    });
     toFight(match);
     const { one, victim, ally } = prepareAward(match);
     victim.x = one.x + 200;
@@ -860,6 +865,7 @@ describe('CHAOS corpses and per-hit awards', () => {
     for (let t = 0; t < 3; t++) match.step();
     expect(victim.hp).toBeLessThan(victim.maxHp);
     const before = [one.hp, one.power, ally.hp, ally.power];
+    const victimHp = victim.hp;
     victim.action = 'hit';
     (
       match as unknown as {
@@ -873,6 +879,7 @@ describe('CHAOS corpses and per-hit awards', () => {
       otherPower: 0,
     });
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual(before);
+    expect(victim.hp).toBe(victimHp - 10);
   });
 
   it('pays no shared hit award outside CHAOS', () => {
