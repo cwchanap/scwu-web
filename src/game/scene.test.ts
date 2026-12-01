@@ -7,6 +7,7 @@ import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
 import { ART_SCALE } from './characters';
+import { animationDuration } from './animations';
 import { fighterPose, Match } from './match';
 import type { Fighter } from './match';
 import {
@@ -3459,15 +3460,17 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const b = boot();
     b.preload();
     const mine = new Set<string>();
-    const residentKeyOf = (who: Who) => {
+    const restImageKeysOf = (who: Who) => {
       const { images } = CHARACTERS[who];
       const select = selectAssets[who];
       const signs = new Set(MODE_SELECT_SIGNS[who] ?? []);
-      const rest = images.filter(
-        (image) => !select.images.has(image.index) && !signs.has(image.index),
-      );
-      return `${who}-${rest[0]!.index}`;
+      return images
+        .filter(
+          (image) => !select.images.has(image.index) && !signs.has(image.index),
+        )
+        .map((image) => `${who}-${image.index}`);
     };
+    const residentKeyOf = (who: Who) => restImageKeysOf(who)[0]!;
     const textures = b.view.textures as {
       exists: (key: string) => boolean;
       get: (key: string) => unknown;
@@ -3497,14 +3500,16 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     };
     const players = b.view.players as Set<Who>;
     const admit = (who: Who) => {
-      mine.add(residentKeyOf(who));
+      for (const key of restImageKeysOf(who)) mine.add(key);
       players.add(who);
     };
     // The pack decoded into the caches without the players-set adoption —
     // what the wire landing before the completion check runs leaves.
-    const land = (who: Who) => mine.add(residentKeyOf(who));
+    const land = (who: Who) => {
+      for (const key of restImageKeysOf(who)) mine.add(key);
+    };
     const evict = (who: Who) => {
-      mine.delete(residentKeyOf(who));
+      for (const key of restImageKeysOf(who)) mine.delete(key);
       players.delete(who);
     };
     const begin = (who: Who = 'ryuko', seed = 7) => {
@@ -4251,6 +4256,70 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
         ?.sourceKey?.split('@')[0],
     ).toBe(`${retiredWho}-${landingImage}`);
     expect((b.view.players as Set<Who>).has(retiredWho)).toBe(false);
+  });
+
+  it('skips a corpse snapshot whose source pack is already gone', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    Object.assign(donor, {
+      hp: 0,
+      y: 0,
+      vy: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', donor.who),
+    });
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    const textures = b.view.textures as {
+      get: (key: string) => unknown;
+    };
+    const get = textures.get;
+    textures.get = (key: string) => {
+      if (!b.mine.has(key)) throw new Error(`missing ${key}`);
+      return get(key);
+    };
+    b.mine.clear();
+    expect(() =>
+      (b.view as unknown as { snapshotCorpses(): boolean }).snapshotCorpses(),
+    ).not.toThrow();
+  });
+
+  it('detaches pooled corpse sprites before clearing their snapshots on a restart', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    first.hp = 0;
+    first.downed = true;
+    for (let t = 0; t < 200 && match.fighters[1] === first; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      b.upd();
+    }
+    b.land(match.fighters[1]!.who);
+    b.upd();
+    const sprites = b.view.corpseSprites as {
+      texture: string;
+      visible: boolean;
+    }[];
+    expect(sprites[0]!.texture).toMatch(/^corpse-/);
+    const restart = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    for (const f of restart.fighters) b.admit(f.who);
+    (b.view.begin as (m: Match, paused?: boolean) => void)(restart, false);
+    expect(sprites[0]!.texture).toBe('__DEFAULT');
+    expect(sprites[0]!.visible).toBe(false);
+    expect(b.view.corpseTextures).toEqual([]);
   });
 
   it('never snapshots a corpse whose frozen display is blank', () => {

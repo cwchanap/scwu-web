@@ -1684,6 +1684,7 @@ export class TrainingScene extends Phaser.Scene {
       const pose = fighterPose(f);
       if (isBlank(pose, f.who)) {
         if (oldKey && corpse.poseDirty) {
+          this.corpseSprites[index]?.setTexture('__DEFAULT');
           this.textures.remove(oldKey);
           delete this.corpseTextures[index];
         }
@@ -1693,6 +1694,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         continue;
       }
+      if (!this.textures.exists(`${f.who}-${pose.image}`)) continue;
       const sourceKey = this.texture(
         pose.image,
         corpse.color,
@@ -1711,7 +1713,10 @@ export class TrainingScene extends Phaser.Scene {
       if (!canvas) continue;
       canvas.context.drawImage(source, 0, 0);
       canvas.refresh();
-      if (oldKey) this.textures.remove(oldKey);
+      if (oldKey) {
+        this.corpseSprites[index]?.setTexture('__DEFAULT');
+        this.textures.remove(oldKey);
+      }
       this.corpseTextures[index] = key;
       if (corpse.poseDirty) {
         corpse.poseDirty = false;
@@ -1737,9 +1742,11 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   private clearCorpseTextures() {
+    this.corpseSprites.forEach((sprite) =>
+      sprite.setTexture('__DEFAULT').setVisible(false),
+    );
     for (const key of this.corpseTextures) if (key) this.textures.remove(key);
     this.corpseTextures = [];
-    this.corpseSprites.forEach((sprite) => sprite.setVisible(false));
     this.corpseShadows.forEach((shadow) => shadow.setVisible(false));
   }
 
