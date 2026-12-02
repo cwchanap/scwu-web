@@ -2457,6 +2457,7 @@ export class TrainingScene extends Phaser.Scene {
   // constant guarded away.
   private publishE2EChaos() {
     if (typeof __SCWU_E2E__ === 'undefined' || !__SCWU_E2E__) return;
+    /* v8 ignore next 2 -- only the Playwright bundle defines this branch */
     (globalThis as typeof globalThis & { __scwuScene?: unknown }).__scwuScene =
       this;
   }
