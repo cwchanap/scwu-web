@@ -94,12 +94,14 @@ ticket follows it with his existing get-up drawing (`getup-69`) or a kip-up of i
 
 Two passes were drawn of every attack and the better one kept, judged at game scale on head size against the key drawing,
 reach of the strike, and whether the pose reads as the move: `jab-*` v1, `chop-*` v2, `ram-*` v1, `butt-*` v2, `dive-*` v1,
-`knee-*` v2, `drop-*` v2 (the raws are not in git; the prompts are, so a pass can be redrawn).
+`knee-*` v2, `drop-*` v2. The raws are not in git (the prompts are, so a pass can be redrawn); the 21 kept ones are in the
+project files at `shuwa/hpa-1358/raw/`. Copy them into `out/raw/` before a rebuild: `game_art.py` stops without writing anything
+when a committed drawing has no raw, so a build that lacks them cannot drop their anchors.
 
 Size: a drawing is scaled by the match of his head against the key drawing's (`v4.Ref.find`). The head template fails on a head
 turned or tucked into a flight, roll or landing, and the median of the batch used to size those drawings about 20% small (the
 model draws the whole figure smaller when he is lying down). For hero drawings whose head does not match, `b5_poses.eye_factor`
-sizes them by the area of the larger yellow eye instead (used by `b5.py` and `game_art.py`). `out/b5/report-b5.json` lists
+sizes them by the area of the larger yellow eye instead (`b5_poses.lost_head`, used by `b5.py` and `game_art.py`; with no eye to measure they take the batch median). `out/b5/report-b5.json` lists
 each drawing's head match, the size used, its anchor and its `reach` (the strike's farthest pixel past the anchor, in game px).
 
 Anchors: a drawing's anchor is the pixel the game puts on his position point, as for every other drawing. Its x is the canvas

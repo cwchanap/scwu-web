@@ -33,7 +33,7 @@ import game_fx  # noqa: E402
 import posref  # noqa: E402
 from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES as B2  # noqa: E402
 from b3_poses import POSES as B3  # noqa: E402
-from b5_poses import POSES as B5, canvas_x, eye_factor  # noqa: E402
+from b5_poses import POSES as B5, canvas_x, lost_head  # noqa: E402
 from v4 import BASE_ACTION, Ref, feet, load, pixel  # noqa: E402
 
 HERE = Path(__file__).parent.parent
@@ -134,8 +134,7 @@ def main(raw, refs_dir, round7, data, assets, out):
         r = refs[row["form"]][0]
         (f, hx, _), score = r.find(a, np.arange(0.75, 1.26, 0.01))
         if score < 0.6 and row["batch"] == "b5" and row["form"] == "hero":  # as b5.py: size a lost head by its eye
-            f = eye_factor(a, hero_key) or f
-            score = 0.6 if 0.6 < f < 1.3 else score
+            f, score = lost_head(a, hero_key, f, score)
         found[name] = a, bg, f, score, hx + r.tpl.shape[1] * f / 2  # and the head's centre
     # A head the template can't match (score under 0.6: spins, back views, arms over the head) takes the median scale
     # of its batch and form, as the preview builders do.
@@ -196,8 +195,13 @@ def main(raw, refs_dir, round7, data, assets, out):
     sprites["spin-l"], anchors["spin-l"] = np.ascontiguousarray(np.rot90(up, 1)), [uay, uw - 1 - uax]
     sprites["spin-r"], anchors["spin-r"] = np.ascontiguousarray(np.rot90(up, -1)), [uh - 1 - uay, uax]
 
+    # A drawing whose raw is missing is skipped above, which would drop its anchor and leave a stale PNG on another palette.
+    committed = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
+    if lost := sorted(set(committed) - set(sprites)):
+        sys.exit(f"no raw drawing in {raw} for {', '.join(lost)}: nothing written (delete the entry in {out}/anchors.json to drop one)")
+
     # one palette for all of them
-    colours = sorted({tuple(int(v) for v in c) for s in sprites.values() for c in s[s[..., 3] > 0][:, :3]})
+    colours =sorted({tuple(int(v) for v in c) for s in sprites.values() for c in s[s[..., 3] > 0][:, :3]})
     for s in sprites.values():
         assert set(np.unique(s[..., 3])) <= {0, 255}, "drawings must have hard edges"
     pal = {c: i + 1 for i, c in enumerate(colours)}
