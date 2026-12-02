@@ -1230,8 +1230,24 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     vy: number;
     hitStop: number;
     action: string;
+    age: number;
+    hp: number;
     present: boolean;
     downed: boolean;
+    shown: boolean;
+    branch: unknown;
+    copy: unknown;
+    held: unknown;
+    trail: unknown;
+    color: {
+      mode: number;
+      r: number;
+      g: number;
+      b: number;
+      fade: number;
+    };
+    fader: unknown;
+    variables: Record<number, number>;
   };
   type ChaosDebug = {
     cameraX: number;
@@ -1260,6 +1276,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     match: {
       cameraX: number;
       effects: unknown[];
+      step(...args: unknown[]): void;
       corpses: {
         fighter: DebugFighter;
         order: number;
@@ -1267,8 +1284,9 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       fighters: DebugFighter[];
     };
     corpseTextures: (string | null | undefined)[];
-    corpseSprites: { x: number; width: number; visible: boolean }[];
-    sprites: { x: number; width: number }[];
+    corpseSprites: { x: number; displayWidth: number; visible: boolean }[];
+    sprites: { x: number; displayWidth: number }[];
+    shake: Record<'x' | 'y', { offset: number; left: number }>;
     residentPack(who: string): boolean;
   };
   const readChaos = async () =>
@@ -1293,7 +1311,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
             visible: sprite?.visible ?? false,
             sourcePackResident: scene.residentPack(fighter.who),
             left,
-            right: left + (sprite?.width ?? 0),
+            right: left + (sprite?.displayWidth ?? 0),
           };
         }),
         fighters: scene.match.fighters.map((fighter, index) => {
@@ -1306,34 +1324,99 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
             present: fighter.present,
             downed: fighter.downed,
             left,
-            right: left + (sprite?.width ?? 0),
+            right: left + (sprite?.displayWidth ?? 0),
           };
         }),
       } satisfies ChaosDebug;
     });
-  const initialChaos = await readChaos();
   // The verified incoming fighter can itself be recycled while its bounded
-  // pixel scan runs. Any settled swept corpse with a living successor proves
-  // post-refill persistence; the incoming fighter has already been verified.
-  const corpseIndex =
-    initialChaos?.corpses.findIndex((corpse) => {
-      const successor = initialChaos.fighters[Math.round(corpse.seat)];
-      return (
-        corpse.action === 'koLand' &&
-        corpse.texture &&
-        corpse.visible &&
-        !corpse.sourcePackResident &&
-        successor?.present &&
-        !successor.downed
-      );
-    }) ?? -1;
-  expect(
-    corpseIndex,
-    `settled swept corpse with a living successor: ${JSON.stringify(initialChaos)}`,
-  ).toBeGreaterThanOrEqual(0);
-  const victimCorpse = initialChaos?.corpses[corpseIndex];
-  if (!victimCorpse || !initialChaos)
-    throw new Error('missing refilled corpse state');
+  // pixel scan runs. Resume the fight and wait for any settled swept corpse
+  // with a living successor, then freeze and arrange that pair atomically.
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+  let staged:
+    | {
+        corpseIndex: number;
+        seat: number;
+        corpseWho: string;
+        replacementWho: string;
+      }
+    | undefined;
+  let lastChaos: ChaosDebug | undefined;
+  const evidenceDeadline = Date.now() + 15_000;
+  while (!staged && Date.now() < evidenceDeadline) {
+    staged = await page.evaluate(() => {
+      const scene = (
+        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+      ).__scwuScene;
+      if (!scene) return undefined;
+      const corpseIndex = scene.match.corpses.findIndex((entry, index) => {
+        const fighter = entry.fighter;
+        const replacement = scene.match.fighters[Math.round(entry.order + 0.5)];
+        return (
+          fighter.y === 0 &&
+          fighter.vy === 0 &&
+          fighter.action === 'koLand' &&
+          typeof scene.corpseTextures[index] === 'string' &&
+          (scene.corpseSprites[index]?.visible ?? false) &&
+          !scene.residentPack(fighter.who) &&
+          replacement?.present &&
+          replacement.shown &&
+          replacement.hp > 0 &&
+          !replacement.downed
+        );
+      });
+      if (corpseIndex < 0) return undefined;
+      const corpse = scene.match.corpses[corpseIndex]!;
+      const seat = Math.round(corpse.order + 0.5);
+      const replacement = scene.match.fighters[seat]!;
+      scene.match.step = () => {};
+      scene.shake.x.offset = scene.shake.y.offset = 0;
+      scene.shake.x.left = scene.shake.y.left = 0;
+      const base = scene.match.cameraX;
+      corpse.fighter.x = base + 270;
+      corpse.fighter.y = 0;
+      corpse.fighter.vx = 0;
+      corpse.fighter.vy = 0;
+      scene.match.corpses.forEach((entry, index) => {
+        if (index !== corpseIndex) entry.fighter.x = base + 2000 + index * 100;
+      });
+      scene.match.fighters.forEach((fighter, index) => {
+        fighter.x =
+          fighter === replacement ? base + 720 : base + 2000 + index * 100;
+        fighter.y = 0;
+        fighter.vx = 0;
+        fighter.vy = 0;
+        fighter.hitStop = 10_000;
+      });
+      replacement.action = 'walk';
+      replacement.age = 0;
+      replacement.branch = null;
+      replacement.copy = null;
+      replacement.held = null;
+      replacement.trail = null;
+      replacement.fader = null;
+      replacement.variables = {};
+      replacement.color = { mode: 0, r: 0, g: 0, b: 0, fade: 0 };
+      scene.match.effects = [];
+      return {
+        corpseIndex,
+        seat,
+        corpseWho: corpse.fighter.who,
+        replacementWho: replacement.who,
+      };
+    });
+    if (!staged) {
+      lastChaos = await readChaos();
+      await page.waitForTimeout(100);
+    }
+  }
+  if (!staged)
+    throw new Error(
+      `missing settled swept corpse with a living successor: ${JSON.stringify(lastChaos)}`,
+    );
+  const corpseIndex = staged.corpseIndex;
+  const victimCorpse = { who: staged.corpseWho, seat: staged.seat };
 
   // Match the victim's exact exported KO-down frame. The pack bytes come
   // through the test request context, so sweeping the live renderer's
@@ -1360,54 +1443,44 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     Math.round(box.width / 2),
   );
 
-  // Place the already-retired corpse and its active replacement into one
-  // deterministic view through the e2e-only hook. The refill and pack sweep
-  // have already happened through live input; this only arranges the evidence
-  // frame instead of adding another randomized capture loop.
-  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
-  await expect(dialog).toBeHidden();
-  const corpseSeat = Math.round(victimCorpse.seat);
-  expect(
-    await page.evaluate((seat) => {
-      const scene = (
-        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
-      ).__scwuScene;
-      if (!scene) return false;
-      const corpseIndex = scene.match.corpses.findIndex(
-        (entry) => Math.round(entry.order + 0.5) === seat,
-      );
-      const corpse = scene.match.corpses[corpseIndex];
-      const replacement = scene.match.fighters[seat];
-      if (
-        !corpse ||
-        !scene.corpseTextures[corpseIndex] ||
-        !replacement?.present
-      )
-        return false;
-      const base = scene.match.cameraX;
-      corpse.fighter.x = base + 270;
-      corpse.fighter.y = 0;
-      corpse.fighter.vx = 0;
-      corpse.fighter.vy = 0;
-      scene.match.fighters.forEach((fighter, index) => {
-        fighter.x =
-          fighter === replacement
-            ? base + 720
-            : index === 0
-              ? base + 500
-              : base + 1150 + index * 40;
-        fighter.y = 0;
-        fighter.vx = 0;
-        fighter.vy = 0;
-        fighter.hitStop = 10_000;
-      });
-      scene.match.effects = [];
-      return true;
-    }, corpseSeat),
-  ).toBe(true);
-  await page.waitForTimeout(150);
-  const visible = (body: { left: number; right: number }) =>
-    body.right >= 40 && body.left <= 920;
+  // The replacement is frozen in the first exported walk pose, making its
+  // expected art independent of the pose the live fight happened to be in.
+  const replacementData: BodyData = JSON.parse(
+    readFileSync(`src/game/generated/${staged.replacementWho}.json`, 'utf8'),
+  );
+  const replacementImage = replacementData.clips.walk[0]?.image;
+  expect(replacementImage).toBeDefined();
+  const replacementPack = await loadFighterPack(request, staged.replacementWho);
+  const replacementArt = bodySprites(staged.replacementWho, replacementPack, [
+    replacementImage!,
+  ]);
+  replacementArt.sprites = replacementArt.sprites.filter(
+    (sprite) => sprite.image === replacementImage,
+  );
+  expect(replacementArt.sprites.length).toBeGreaterThan(0);
+  const replacementTemplates = await prepareBody(
+    matcher,
+    replacementArt,
+    Math.round(box.width / 2),
+  );
+
+  // The frozen simulation cannot move the story camera during staging. Wait
+  // until rendering catches up and both complete display bounds fit the view.
+  const inFrame = (body: { left: number; right: number }) =>
+    body.left >= 0 && body.right <= 960;
+  await expect
+    .poll(
+      async () => {
+        const debug = await readChaos();
+        const corpse = debug?.corpses[corpseIndex];
+        const replacement = debug?.fighters[staged.seat];
+        return (
+          !!corpse && !!replacement && inFrame(corpse) && inFrame(replacement)
+        );
+      },
+      { timeout: 5_000, intervals: [50] },
+    )
+    .toBe(true);
   const center = (body: { left: number; right: number }) =>
     (body.left + body.right) / 2;
   const visualPositions = (debug: ChaosDebug) => {
@@ -1467,7 +1540,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   const finalReplacementBody =
     visualChaos.fighters[Math.round(finalCorpseBody.seat)]!;
   expect(
-    visible(finalCorpseBody) && visible(finalReplacementBody),
+    inFrame(finalCorpseBody) && inFrame(finalReplacementBody),
     `corpse/replacement camera positions: ${JSON.stringify(positions)}`,
   ).toBe(true);
   console.log(
@@ -1478,7 +1551,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(
     replacementState?.present &&
       !replacementState.downed &&
-      visible(finalReplacementBody),
+      inFrame(finalReplacementBody),
     `active replacement visible in evidence frame: ${JSON.stringify(replacementState)} at ${positions.replacement}`,
   ).toBe(true);
 
@@ -1489,6 +1562,13 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     corpseTemplates,
   );
   await corpseTemplates.dispose();
+  const replacementBody = await bodyScore(
+    matcher,
+    visualFrame,
+    box,
+    replacementTemplates,
+  );
+  await replacementTemplates.dispose();
   const sweptCorpse = visualChaos.corpses[corpseIndex]!;
   expect(
     sweptCorpse.texture &&
@@ -1500,6 +1580,10 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   expect(
     corpseBody.score,
     `rendered ${victimCorpse.who} corpse probe: ${JSON.stringify(corpseBody)}`,
+  ).toBeGreaterThanOrEqual(0.7);
+  expect(
+    replacementBody.score,
+    `rendered ${staged.replacementWho} replacement probe: ${JSON.stringify(replacementBody)}`,
   ).toBeGreaterThanOrEqual(0.7);
   await templates.dispose();
   await matcher.close();
