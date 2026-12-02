@@ -839,17 +839,21 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([150, 10, 100, 0]);
   });
 
-  it('pays nothing for summoned strikers, recipients, or victims', () => {
+  it('pays nothing for summoned allied or enemy strikers, recipients, or victims', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareAward(match);
-    const summoned = match.summon('golf', 1)!;
-    summoned.hp = 100;
-    summoned.power = 0;
-    award(match, summoned, victim);
-    award(match, one, summoned);
+    const summonedAlly = match.summon('golf', 1)!;
+    const summonedEnemy = match.summon('golf', -1)!;
+    for (const summoned of [summonedAlly, summonedEnemy]) {
+      summoned.hp = 100;
+      summoned.power = 0;
+      award(match, summoned, victim);
+      award(match, one, summoned);
+    }
     award(match, one, victim);
-    expect([summoned.hp, summoned.power]).toEqual([100, 0]);
+    expect([summonedAlly.hp, summonedAlly.power]).toEqual([100, 0]);
+    expect([summonedEnemy.hp, summonedEnemy.power]).toEqual([100, 0]);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
       150, 10, 150, 10,
     ]);
