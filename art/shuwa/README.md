@@ -93,8 +93,11 @@ them under "New attacks". The holds add up to each attack's length in HPA-1359. 
 ticket follows it with his existing get-up drawing (`getup-69`) or a kip-up of its own.
 
 Two passes were drawn of every attack and the better one kept, judged at game scale on head size against the key drawing,
-reach of the strike, and whether the pose reads as the move: `jab-*` v1, `chop-*` v2, `ram-*` v1, `butt-*` v2, `dive-*` v1,
-`knee-*` v2, `drop-*` v2. The raws are not in git (the prompts are, so a pass can be redrawn); the 21 kept ones are in the
+reach of the strike, and whether the pose reads as the move: `jab-*` v1, `chop-*` v2, `ram-*` v1, `butt-1` and `butt-2` v2,
+`dive-*` v1, `knee-*` v2, `drop-*` v2. Both passes of `butt-3` came out as standing guards, so it was drawn twice more with a
+low-crouch prompt and the lower one kept (175 px tall at game scale, against 165 for `butt-1` and 173 for the crouch punch's
+recovery `cp-93`). That moved the worker-form median scale from 0.98 to 0.97, and `butt-1`, whose head the template can't
+match, grew from 163 to 165 px with it. The raws are not in git (the prompts are, so a pass can be redrawn); the 21 kept ones are in the
 project files at `shuwa/hpa-1358/raw/`. Copy them into `out/raw/` before a rebuild: `game_art.py` stops without writing anything
 when a committed drawing has no raw, so a build that lacks them cannot drop their anchors.
 
