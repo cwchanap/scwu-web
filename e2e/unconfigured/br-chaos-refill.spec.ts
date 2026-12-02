@@ -682,7 +682,8 @@ test('RYUKO metadata alias keeps body art but not blank sentinels', async ({
 
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
   page,
-}) => {
+  request,
+}, testInfo) => {
   test.setTimeout(720_000);
   const errors: string[] = [];
   const consoleErrors: string[] = [];
@@ -1214,13 +1215,189 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   }
   await capture.detach();
   expect(frameCount, 'bounded real rendered frames').toBeGreaterThan(0);
-  const finalCount = await enemiesLeft(page);
-  await templates.dispose();
-  await matcher.close();
   expect(
     body.score,
-    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
+    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${pausedCount}`,
   ).toBeGreaterThanOrEqual(0.7);
+  type ChaosDebug = {
+    cameraX: number;
+    arrangeCorpse?: (seat: number) => boolean;
+    corpses: {
+      who: string;
+      x: number;
+      action: string;
+      seat: number;
+      texture: boolean;
+      visible: boolean;
+      sourcePackResident: boolean;
+      left: number;
+      right: number;
+    }[];
+    fighters: {
+      who: string;
+      x: number;
+      action: string;
+      present: boolean;
+      left: number;
+      right: number;
+    }[];
+  };
+  const readChaos = async () =>
+    page.evaluate(
+      () =>
+        (globalThis as typeof globalThis & { __scwuChaos?: ChaosDebug })
+          .__scwuChaos,
+    );
+  const initialChaos = await readChaos();
+  const corpseIndex =
+    initialChaos?.corpses.findIndex(
+      (corpse) =>
+        initialChaos.fighters[Math.round(corpse.seat)]?.who === delayedWho,
+    ) ?? -1;
+  expect(
+    corpseIndex,
+    `corpse whose seat now holds ${delayedWho}: ${JSON.stringify(initialChaos)}`,
+  ).toBeGreaterThanOrEqual(0);
+  const victimCorpse = initialChaos?.corpses[corpseIndex];
+  if (!victimCorpse || !initialChaos)
+    throw new Error('missing refilled corpse state');
+
+  // Match the victim's exact exported KO-down frame. The pack bytes come
+  // through the test request context, so sweeping the live renderer's
+  // original pack cannot make this comparison vacuous.
+  const corpseData: BodyData = JSON.parse(
+    readFileSync(`src/game/generated/${victimCorpse.who}.json`, 'utf8'),
+  );
+  const finalImage = corpseData.clips.down.at(-1)?.image;
+  expect(finalImage).toBeDefined();
+  const corpsePack = await loadFighterPack(request, victimCorpse.who);
+  const corpseArt = bodySprites(victimCorpse.who, corpsePack);
+  corpseArt.sprites = corpseArt.sprites.filter(
+    (sprite) => sprite.image === finalImage,
+  );
+  expect(corpseArt.sprites.length).toBeGreaterThan(0);
+  const corpseTemplates = await prepareBody(
+    matcher,
+    corpseArt,
+    Math.round(box.width / 2),
+  );
+
+  // Place the already-retired corpse and its active replacement into one
+  // deterministic view through the e2e-only hook. The refill and pack sweep
+  // have already happened through live input; this only arranges the evidence
+  // frame instead of adding another randomized capture loop.
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+  const corpseSeat = Math.round(victimCorpse.seat);
+  expect(
+    await page.evaluate(
+      (seat) =>
+        (
+          globalThis as typeof globalThis & {
+            __scwuChaos?: ChaosDebug;
+          }
+        ).__scwuChaos?.arrangeCorpse?.(seat),
+      corpseSeat,
+    ),
+  ).toBe(true);
+  await page.waitForTimeout(150);
+  const visible = (body: { left: number; right: number }) =>
+    body.right >= 40 && body.left <= 920;
+  const center = (body: { left: number; right: number }) =>
+    (body.left + body.right) / 2;
+  const visualPositions = (debug: ChaosDebug) => {
+    const corpse = debug.corpses[corpseIndex]!;
+    const replacement = debug.fighters[Math.round(corpse.seat)]!;
+    return {
+      corpse: center(corpse),
+      replacement: center(replacement),
+    };
+  };
+  // Capture through the same half-size compositor path as the replacement
+  // probe; a full-resolution page screenshot is nearest-neighbour
+  // downscaled inside bodyScore and can drop the thin body colors.
+  const evidenceCapture = await page.context().newCDPSession(page);
+  const evidenceFrames: { data: string; width: number; height: number }[] = [];
+  const onEvidenceFrame = (frame: {
+    data: string;
+    metadata: { deviceWidth: number; deviceHeight: number };
+    sessionId: number;
+  }) => {
+    evidenceFrames.push({
+      data: frame.data,
+      width: frame.metadata.deviceWidth,
+      height: frame.metadata.deviceHeight,
+    });
+    void evidenceCapture
+      .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+      .catch(() => {});
+  };
+  evidenceCapture.on('Page.screencastFrame', onEvidenceFrame);
+  await evidenceCapture.send('Page.startScreencast', {
+    format: 'png',
+    everyNthFrame: 1,
+    maxWidth: Math.round(viewport.width / 2),
+    maxHeight: Math.round(viewport.height / 2),
+    sendLastFrame: true,
+  });
+  await expect
+    .poll(() => evidenceFrames.length, { timeout: 5_000 })
+    .toBeGreaterThan(0);
+  await evidenceCapture.send('Page.stopScreencast');
+  evidenceCapture.off('Page.screencastFrame', onEvidenceFrame);
+  await evidenceCapture.detach();
+  const visualFrame = evidenceFrames.at(-1);
+  if (!visualFrame) throw new Error('missing corpse evidence frame');
+  await testInfo.attach('post-refill-corpse-and-replacement.png', {
+    body: Buffer.from(visualFrame.data, 'base64'),
+    contentType: 'image/png',
+  });
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  const visualChaos = await readChaos();
+  if (!visualChaos) throw new Error('missing CHAOS debug state');
+  const finalCount = await enemiesLeft(page);
+  const positions = visualPositions(visualChaos);
+  const finalCorpseBody = visualChaos.corpses[corpseIndex]!;
+  const finalReplacementBody =
+    visualChaos.fighters[Math.round(finalCorpseBody.seat)]!;
+  expect(
+    visible(finalCorpseBody) && visible(finalReplacementBody),
+    `corpse/replacement camera positions: ${JSON.stringify(positions)}`,
+  ).toBe(true);
+  console.log(
+    `corpse visual state: positions=${JSON.stringify(positions)}; corpse=${JSON.stringify(visualChaos.corpses[corpseIndex])}; seat=${JSON.stringify(visualChaos.fighters[Math.round(visualChaos.corpses[corpseIndex]!.seat)])}; corpses=${JSON.stringify(visualChaos.corpses)}`,
+  );
+  const sweptCorpseSeat = Math.round(visualChaos.corpses[corpseIndex]!.seat);
+  const replacementState = visualChaos.fighters[sweptCorpseSeat];
+  expect(
+    replacementState?.present &&
+      replacementState.who === delayedWho &&
+      visible(finalReplacementBody),
+    `active replacement visible in evidence frame: ${JSON.stringify(replacementState)} at ${positions.replacement}`,
+  ).toBe(true);
+
+  const corpseBody = await bodyScore(
+    matcher,
+    visualFrame,
+    box,
+    corpseTemplates,
+  );
+  await corpseTemplates.dispose();
+  const sweptCorpse = visualChaos.corpses[corpseIndex]!;
+  expect(
+    sweptCorpse.texture &&
+      sweptCorpse.visible &&
+      !sweptCorpse.sourcePackResident,
+    `corpse texture after its source pack sweep: ${JSON.stringify(sweptCorpse)}`,
+  ).toBe(true);
+  expect(sweptCorpse.action).toBe('koLand');
+  expect(
+    corpseBody.score,
+    `rendered ${victimCorpse.who} corpse probe: ${JSON.stringify(corpseBody)}`,
+  ).toBeGreaterThanOrEqual(0.7);
+  await templates.dispose();
+  await matcher.close();
   console.log(
     `rendered ${delayedWho}: ${JSON.stringify(body)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
   );
