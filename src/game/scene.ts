@@ -227,7 +227,7 @@ export class TrainingScene extends Phaser.Scene {
   private blacks: Phaser.GameObjects.Image[] = [];
   private corpseSprites: Phaser.GameObjects.Image[] = [];
   private corpseShadows: Phaser.GameObjects.Ellipse[] = [];
-  private corpseTextures: (string | undefined)[] = [];
+  private corpseTextures: (string | null | undefined)[] = [];
   private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
   private layerSprites: Phaser.GameObjects.Image[] = [];
@@ -1679,7 +1679,7 @@ export class TrainingScene extends Phaser.Scene {
     let settled = false;
     for (const [index, corpse] of this.match.corpses.entries()) {
       const oldKey = this.corpseTextures[index];
-      if (oldKey && !corpse.poseDirty) continue;
+      if (oldKey !== undefined && !corpse.poseDirty) continue;
       const f = corpse.fighter;
       const pose = fighterPose(f);
       const dropSnapshot = () => {
@@ -1692,6 +1692,7 @@ export class TrainingScene extends Phaser.Scene {
           corpse.poseDirty = false;
           settled = true;
         }
+        this.corpseTextures[index] ??= null;
       };
       if (isBlank(pose, f.who)) {
         dropSnapshot();
@@ -1754,7 +1755,9 @@ export class TrainingScene extends Phaser.Scene {
     });
     for (const key of this.corpseTextures) if (key) this.textures.remove(key);
     this.corpseTextures = [];
-    this.corpseShadows.forEach((shadow) => shadow.setVisible(false));
+    this.corpseShadows.forEach((shadow) => {
+      if (!('scene' in shadow) || shadow.scene) shadow.setVisible(false);
+    });
   }
 
   // The pooled Damage cut labels the arena bars show under cheats

@@ -1392,6 +1392,8 @@ export interface Corpse {
   color: Color;
   // Set when the corpse's landing changes the pose its snapshot must copy.
   poseDirty?: boolean;
+  stop?: number;
+  stopPending?: number;
 }
 export const corpseSettled = (f: Fighter) => {
   if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
@@ -1887,8 +1889,6 @@ export class Match {
   freeze = 0;
   // PC 611's hold this tick, applied to both fighters after they move.
   private koStop = 0;
-  private corpseStop = 0;
-  private corpseStopPending = 0;
   // Victims whose current hit already paid its shared CHAOS award, so the
   // victim reaction's own damage cannot pay that hit a second time.
   private chaosAwardedHits = new WeakSet<Fighter>();
@@ -2316,15 +2316,15 @@ export class Match {
   // its copy takes the final shared KO-down frame rather than whichever
   // falling, hit-stopped or scripted frame happened to be current.
   private stepCorpses() {
-    if (this.corpseStopPending > 0) {
-      this.corpseStop += this.corpseStopPending;
-      this.corpseStopPending = 0;
-    }
-    if (this.corpseStop > 0) {
-      this.corpseStop--;
-      return;
-    }
     for (const corpse of this.corpses) {
+      if (corpse.stopPending) {
+        corpse.stop = (corpse.stop ?? 0) + corpse.stopPending;
+        corpse.stopPending = 0;
+      }
+      if (corpse.stop) {
+        corpse.stop--;
+        continue;
+      }
       const f = corpse.fighter;
       if (f.y >= 0 && f.vy === 0) {
         if (!corpseSettled(f)) this.settleCorpse(corpse);
@@ -2362,12 +2362,15 @@ export class Match {
     // acts again as a seat's active CPU itself.
     const root = this.cpu.shared;
     old.z = 0x3c;
-    this.corpses.push({
+    const corpse: Corpse = {
       fighter: old,
       palette: this.palettes[index]!,
       order: index - 0.5,
       color: { ...old.color },
-    });
+    };
+    if (old.y >= 0 && old.vy === 0 && !corpseSettled(old))
+      this.settleCorpse(corpse);
+    this.corpses.push(corpse);
     this.releaseSeat(index, old);
     const who = ROSTER[entry.player]!;
     const f = fighter(this.battle!.slots[seat - 1]!.x * 1.5, -1, who);
@@ -2815,8 +2818,6 @@ export class Match {
     this.hold(0x65, openingLife(this));
     this.freeze = 0;
     this.koStop = 0;
-    this.corpseStop = 0;
-    this.corpseStopPending = 0;
     this.quake.x = this.quake.y = null;
     this.camera = null;
     this.results = [];
@@ -3135,13 +3136,7 @@ export class Match {
       const overridden = i === 0 && this.cheats.enabled;
       const hp = overridden && brHpPerKill !== null ? brHpPerKill : slot.life;
       const en = overridden && brEnPerKill !== null ? brEnPerKill : slot.power;
-      if (hp > 0)
-        this.gainLife(
-          recipient,
-          overridden && brHpPerKill !== null
-            ? lifeAmountOf(hp, recipient.maxHp, lifeOf(recipient.who))
-            : lifeAmount(recipient, hp),
-        );
+      if (hp > 0) this.gainLife(recipient, lifeAmount(recipient, hp));
       if (en > 0) addPower(recipient, en);
     }
   }
@@ -3246,8 +3241,14 @@ export class Match {
   // Each saves the player's input word this tick (0x413676, 0x413715).
   // Op 0x1a's stop for the others reaches every other player and the objects
   // following each (0x4136ae–0x413774).
+  private pauseCorpses(ticks: number) {
+    if (ticks <= 0) return;
+    for (const corpse of this.corpses)
+      corpse.stopPending = (corpse.stopPending ?? 0) + ticks;
+  }
+
   private pauseOthers(f: Fighter, ticks: number) {
-    if (ticks > 0) this.corpseStopPending += ticks;
+    this.pauseCorpses(ticks);
     for (const other of this.fighters)
       if (other !== f && other.present) this.pause(other, ticks);
   }
@@ -3542,6 +3543,7 @@ export class Match {
     if (neutralActions.has(action)) {
       toNeutral(f);
       this.chaosAwardedHits.delete(f);
+      this.reactionStrikers.delete(f);
     }
     f.branch =
       branch === undefined ? this.roll(f.who, rolls(f.who)[action]) : branch;
@@ -3974,6 +3976,8 @@ export class Match {
     const end = animationDuration('gonMiss', f.who);
     if (f.action !== 'gonMiss' || f.age < end) return false;
     const striker = this.reactionStrikers.get(f) ?? this.met(f);
+    // CHAOS credits its authored shared award to the real striker; the
+    // recovered op 0x15 transfer outside it keeps the victim's met link.
     const powerStriker = this.lanes ? striker : this.met(f);
     for (const event of script(twin(f.who, GON_MISS), f.who).events) {
       if (event.t !== end) continue;
@@ -5934,6 +5938,8 @@ export class Match {
     // fighter.
     if (airborne && AIR_REACTIONS[f.action]) {
       toNeutral(f);
+      this.chaosAwardedHits.delete(f);
+      this.reactionStrikers.delete(f);
       this.fall(f);
     }
     // Back in neutral once the round is decided, 0x410ff1 enters the result's
@@ -6436,7 +6442,7 @@ export class Match {
       this.inputs.forEach((input, i) => this.record(i, input));
       this.previous = this.inputs.map((input) => ({ ...input }));
       for (const f of this.fighters) if (f.present) this.pause(f, this.koStop);
-      if (this.koStop > 0) this.corpseStopPending += this.koStop;
+      this.pauseCorpses(this.koStop);
       // KGT 13, which round setup spawns after the players at priority 0x65
       // (0x408ce9), steps after the objects below it: it clears global 15
       // (PC 69), the round over, and holds global 14 at 10 for its first 10
@@ -6533,7 +6539,7 @@ export class Match {
     // Applied after both steps, so a double KO holds once; like op 0x1a's
     // other stop it skips a slot still waiting to enter (+0x2238, 0x4136ae).
     for (const f of this.fighters) if (f.present) this.pause(f, this.koStop);
-    if (this.koStop > 0) this.corpseStopPending += this.koStop;
+    this.pauseCorpses(this.koStop);
     // The HUD faces, at 0x65 after KGT 13, spawn their objects on their
     // first step (spawnFaces), and KGT 14 the transition's.
     this.stepObjects(objects.filter((e) => e.z < 0x65));
