@@ -38,6 +38,7 @@ const bundle = async (name: string, clientIdDefine: string) => {
     },
     define: {
       'import.meta.env.VITE_GOOGLE_CLIENT_ID': clientIdDefine,
+      __SCWU_E2E__: 'true',
     },
   });
   linkPublic(outDir);

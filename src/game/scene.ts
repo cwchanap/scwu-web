@@ -59,6 +59,8 @@ import type {
   ShakeAxis,
 } from './match';
 
+declare const __SCWU_E2E__: boolean;
+
 export interface GameStatus {
   ready: boolean;
   paused: boolean;
@@ -2415,6 +2417,7 @@ export class TrainingScene extends Phaser.Scene {
       this.drawLifeBars();
       this.frame++;
       this.updateHud?.(this.match, this.liveEnemiesRemaining);
+      this.publishE2EChaos();
       this.report();
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
@@ -2448,6 +2451,96 @@ export class TrainingScene extends Phaser.Scene {
       (!this.wanted || this.wanted === this.match)
       ? this.match.enemiesRemaining
       : undefined;
+  }
+
+  // Playwright-only match geometry; the e2e bundle defines __SCWU_E2E__,
+  // while production builds leave the undeclared constant guarded away.
+  private publishE2EChaos() {
+    if (typeof __SCWU_E2E__ === 'undefined' || !__SCWU_E2E__) return;
+    const screenBox = (
+      f: (typeof this.match.fighters)[number],
+      pose = fighterPose(f),
+    ) => {
+      const p = (pose.held ? heldPlacement : placement)(
+        pose,
+        pose.width,
+        pose.height,
+        f.x / ART_SCALE,
+        (GROUND + f.y) / ART_SCALE,
+        (pose.held ? (f.held?.holder?.facing ?? f.facing) : f.facing) === -1,
+      );
+      const left = p.left * ART_SCALE - this.match.cameraX;
+      return {
+        left,
+        right: left + pose.width * ART_SCALE,
+      };
+    };
+    (
+      globalThis as typeof globalThis & {
+        __scwuChaos?: unknown;
+      }
+    ).__scwuChaos = {
+      cameraX: this.match.cameraX,
+      cameraY: this.match.cameraY,
+      arrangeCorpse: (seat: number) => {
+        const corpseIndex = this.match.corpses.findIndex(
+          (entry) => Math.round(entry.order + 0.5) === seat,
+        );
+        const corpse = this.match.corpses[corpseIndex];
+        const replacement = this.match.fighters[seat];
+        if (
+          !corpse ||
+          !this.corpseTextures[corpseIndex] ||
+          !replacement?.present
+        )
+          return false;
+        const base = this.match.cameraX;
+        corpse.fighter.x = base + 270;
+        corpse.fighter.y = 0;
+        corpse.fighter.vx = 0;
+        corpse.fighter.vy = 0;
+        this.match.fighters.forEach((fighter, index) => {
+          fighter.x =
+            fighter === replacement
+              ? base + 720
+              : index === 0
+                ? base + 500
+                : base + 1150 + index * 40;
+          fighter.y = 0;
+          fighter.vx = 0;
+          fighter.vy = 0;
+          fighter.hitStop = 10_000;
+        });
+        this.match.effects = [];
+        return true;
+      },
+      corpses: this.match.corpses.map((corpse, index) => {
+        const f = corpse.fighter;
+        return {
+          who: f.who,
+          x: f.x,
+          y: f.y,
+          action: f.action,
+          age: f.age,
+          order: corpse.order,
+          seat: corpse.order + 0.5,
+          texture: typeof this.corpseTextures[index] === 'string',
+          visible: this.corpseSprites[index]?.visible ?? false,
+          sourcePackResident: this.residentPack(f.who),
+          ...screenBox(f),
+        };
+      }),
+      fighters: this.match.fighters.map((f, index) => ({
+        index,
+        who: f.who,
+        x: f.x,
+        y: f.y,
+        action: f.action,
+        present: f.present,
+        downed: f.downed,
+        ...screenBox(f, this.pose(index)),
+      })),
+    };
   }
 
   private report() {
