@@ -1397,11 +1397,13 @@ export interface Corpse {
 }
 export const corpseSettled = (f: Fighter) => {
   if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
-  return (
-    f.action === 'koLand' &&
-    !f.branch &&
-    f.age >= animationDuration('koLand', f.who)
-  );
+  if (f.action !== 'koLand') return false;
+  const timeline = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : undefined;
+  if (timeline)
+    return (
+      f.branch === timeline && f.age === animationDuration(timeline, f.who) - 1
+    );
+  return !f.branch && f.age >= animationDuration('koLand', f.who);
 };
 export interface ScriptBox {
   x: number;
@@ -2303,8 +2305,12 @@ export class Match {
     f.held = null;
     f.copy = null;
     f.action = 'koLand';
-    f.branch = null;
-    f.age = animationDuration('koLand', f.who);
+    // ZIRO's ordinary B.R. terminal lies in his own KO DOWN3 frame, not the
+    // shared clip's standing final image.
+    f.branch = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : null;
+    f.age = f.branch
+      ? animationDuration(f.branch, f.who) - 1
+      : animationDuration('koLand', f.who);
     f.z = 0x3c;
     f.color = { ...NORMAL_COLOR };
     corpse.color = { ...NORMAL_COLOR };
