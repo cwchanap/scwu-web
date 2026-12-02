@@ -80,3 +80,13 @@ def eye_factor(a, ref):
         return float(max(ndi.sum(m, lab, range(1, n + 1)), default=0))
     e, e0 = eye(a), eye(ref)
     return (e / e0) ** 0.5 if e and e0 else None
+
+
+def lost_head(a, ref, f, score):
+    """(f, score) for a hero drawing whose head the template missed (score under 0.6): his eye sizes it when there is one.
+
+    With no eye to measure, or an eye size that makes no sense, the score stays under 0.6 so the batch median applies."""
+    eye = eye_factor(a, ref)
+    if eye is None:
+        return f, score
+    return eye, (0.6 if 0.6 < eye < 1.3 else score)

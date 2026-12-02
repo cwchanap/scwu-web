@@ -20,7 +20,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import crisp  # noqa: E402
-from b5_poses import CLIPS, POSES, canvas_x, eye_factor  # noqa: E402
+from b5_poses import CLIPS, POSES, canvas_x, lost_head  # noqa: E402
 from v4 import BASE_ACTION, Frame, Ref, feet, load, pixel, save  # noqa: E402
 
 
@@ -53,8 +53,7 @@ def main(raw, ref_dir, prev, out, ryuko_json, ryuko_png):
         a, bg = load(raw, name)
         (f, hx, _), score = refs[form][0].find(a, np.arange(0.75, 1.26, 0.01))
         if score < 0.6 and form == "hero":  # a head the template can't find: size it by its eye
-            f = eye_factor(a, hero_key) or f
-            score = 0.6 if 0.6 < f < 1.3 else score
+            f, score = lost_head(a, hero_key, f, score)
         found[name] = a, bg, f, score
     # as in b2: a pose whose head can't be matched (and has no eye to measure) takes its form's median
     median = {form: float(np.median([v[2] for k, v in found.items() if POSES[k][1] == form and v[3] >= 0.6] or [1.0]))
