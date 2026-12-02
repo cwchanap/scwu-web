@@ -12,7 +12,7 @@ import { ROSTER } from './select';
 import { brChaosBattle } from './br-chaos';
 import { finaleIndex, sourceStep } from './br-another';
 import type { Slot } from './story';
-import { RYUKO, spawn, strike } from './testing';
+import { pose, RYUKO, spawn, strike } from './testing';
 
 const RETIRE = 120;
 
@@ -54,6 +54,20 @@ const stepsToRefill = (match: Match, index: number, cap = 400) => {
     steps++;
   }
   return match.fighters[index] === before ? -1 : steps;
+};
+
+// Mutate a still-seated direct-KO fighter just before its eligible retirement
+// tick, then step once so retireSeat captures that live state.
+const retireWith = (
+  match: Match,
+  index: number,
+  mutate: (f: Fighter) => void,
+) => {
+  const before = match.fighters[index]!;
+  for (let t = 0; t < RETIRE; t++) match.step();
+  mutate(before);
+  match.step();
+  if (match.fighters[index] === before) throw new Error('seat did not retire');
 };
 
 describe('CHAOS lane refill timing (HPA-770)', () => {
@@ -196,6 +210,9 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(match.corpses).toHaveLength(1);
     expect(match.corpses[0]!.fighter).toBe(first);
     expect(match.fighters).not.toContain(first);
+    expect(first!.action).toBe('koLand');
+    expect(first!.branch).toBeNull();
+    expect(first!.age).toBe(animationDuration('koLand', first!.who));
     const { x, y } = first!;
     for (let t = 0; t < 30; t++) match.step();
     expect([first!.x, first!.y]).toEqual([x, y]);
@@ -284,21 +301,45 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(positions[50]).toBeGreaterThan(-100);
   });
 
+  it('does not freeze a newly retired corpse with a stop from before retirement', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    first!.hp = 0;
+    for (let t = 0; t < RETIRE - 2; t++) match.step();
+    (
+      match as unknown as { pauseOthers(f: Fighter, ticks: number): void }
+    ).pauseOthers(first!, 10);
+    stepsToRefill(match, 1);
+    Object.assign(first!, {
+      y: -100,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0.24,
+      moving: 'velocity',
+      action: 'koAgain',
+    });
+    match.step();
+    expect(first!.y).toBeGreaterThan(-100);
+  });
+
   it('settles a grounded scripted corpse into its final KO frame', () => {
     const match = open();
     toFight(match);
     const [, first] = match.fighters;
     first!.hp = 0;
-    stepsToRefill(match, 1);
-    Object.assign(first!, {
-      y: 0,
-      vx: 0,
-      vy: 0,
-      action: 'script',
-      age: 66,
-      held: { pose: 1, flags: 0, x: 0, y: 0, holder: first },
-      copy: 1,
-    });
+    retireWith(match, 1, (f) =>
+      Object.assign(f, {
+        y: 0,
+        vx: 0,
+        vy: 0,
+        action: 'script',
+        age: 66,
+        held: { pose: 1, flags: 0, x: 0, y: 0, holder: f },
+        copy: 1,
+      }),
+    );
     match.step();
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     expect(corpse.fighter.action).toBe('koLand');
@@ -316,16 +357,17 @@ describe('CHAOS corpses and per-hit awards', () => {
     toFight(match);
     const [, first] = match.fighters;
     first!.hp = 0;
-    stepsToRefill(match, 1);
-    Object.assign(first!, {
-      y: 10,
-      vx: 0,
-      vy: 0,
-      z: 0x50,
-      action: 'koLand',
-      branch: null,
-      age: animationDuration('koLand', first!.who),
-    });
+    retireWith(match, 1, (f) =>
+      Object.assign(f, {
+        y: 10,
+        vx: 0,
+        vy: 0,
+        z: 0x50,
+        action: 'koLand',
+        branch: null,
+        age: animationDuration('koLand', f.who),
+      }),
+    );
     match.step();
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     expect(corpse.fighter.y).toBe(0);
@@ -454,16 +496,16 @@ describe('CHAOS corpses and per-hit awards', () => {
     toFight(match);
     const [, first] = match.fighters;
     first!.hp = 0;
-    stepsToRefill(match, 1);
-    Object.assign(first!, {
-      y: 0,
-      vx: 0,
-      vy: 0,
-      action: 'script',
-      age: 66,
-      branch: 62,
-    });
-    match.step();
+    retireWith(match, 1, (f) =>
+      Object.assign(f, {
+        y: 0,
+        vx: 0,
+        vy: 0,
+        action: 'script',
+        age: 66,
+        branch: 62,
+      }),
+    );
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     expect(corpse.fighter.action).toBe('koLand');
     expect(corpse.fighter.branch).toBeNull();
@@ -475,17 +517,17 @@ describe('CHAOS corpses and per-hit awards', () => {
     toFight(match);
     const [, first] = match.fighters;
     first!.hp = 0;
-    stepsToRefill(match, 1);
     const branch = twin(first!.who, 62);
-    Object.assign(first!, {
-      y: 0,
-      vx: 0,
-      vy: 0,
-      action: 'script',
-      age: 66,
-      branch,
-    });
-    match.step();
+    retireWith(match, 1, (f) =>
+      Object.assign(f, {
+        y: 0,
+        vx: 0,
+        vy: 0,
+        action: 'script',
+        age: 66,
+        branch,
+      }),
+    );
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     expect(corpse.fighter.action).toBe('koLand');
     expect(corpse.fighter.branch).toBeNull();
@@ -583,16 +625,16 @@ describe('CHAOS corpses and per-hit awards', () => {
     const [, first] = match.fighters;
     first!.hp = 0;
     first!.color = { mode: 4, r: 0, g: 0, b: 0, fade: 30 };
-    stepsToRefill(match, 1);
-    Object.assign(first!, {
-      y: 0,
-      vx: 0,
-      vy: 0,
-      action: 'script',
-      age: 66,
-      branch: 62,
-    });
-    match.step();
+    retireWith(match, 1, (f) =>
+      Object.assign(f, {
+        y: 0,
+        vx: 0,
+        vy: 0,
+        action: 'script',
+        age: 66,
+        branch: 62,
+      }),
+    );
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
     expect(corpse.fighter.action).toBe('koLand');
     expect(corpse.fighter.color).toEqual(NORMAL_COLOR);
@@ -769,6 +811,67 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
   });
 
+  it('stacks a lethal hit’s shared award with the killer’s KO award once', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    aimPunch(match, one, victim);
+    ally.x = one.x - 900;
+    ally.hitStop = 100;
+    victim.hp = 5;
+    victim.caught = one;
+    strike(match, one, RYUKO.punch);
+    match.step();
+    match.step();
+    expect(victim.downed).toBe(true);
+    expect(one.hits).toBe(1);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      200, 20, 150, 10,
+    ]);
+  });
+
+  it('pays no hit award to a waiting native companion', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    ally.present = false;
+    award(match, one, victim);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([150, 10, 100, 0]);
+  });
+
+  it('pays nothing for summoned strikers, recipients, or victims', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    const summoned = match.summon('golf', 1)!;
+    summoned.hp = 100;
+    summoned.power = 0;
+    award(match, summoned, victim);
+    award(match, one, summoned);
+    award(match, one, victim);
+    expect([summoned.hp, summoned.power]).toEqual([100, 0]);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
+  it('pays nothing for blocked chip damage', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.x = one.x + 200;
+    victim.facing = -1;
+    one.facing = 1;
+    for (const f of match.fighters.slice(2, 5)) if (f) f.x = one.x + 900;
+    ally.x = one.x - 900;
+    ally.hitStop = 100;
+    pose(match, victim, 'idle', 12);
+    pose(match, one, 'iori', 20);
+    match.step({}, { guard: true });
+    expect(victim.hp).toBe(victim.maxHp - 3);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 8, 100, 0]);
+  });
+
   it('pays nothing for hitting an already-downed enemy', () => {
     const match = open();
     toFight(match);
@@ -896,6 +999,48 @@ describe('CHAOS corpses and per-hit awards', () => {
     });
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual(before);
     expect(victim.hp).toBe(victimHp - 10);
+  });
+
+  it('clears hit attribution when a victim returns to neutral', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim } = prepareAward(match);
+    award(match, one, victim);
+    const priv = match as unknown as {
+      reactionStrikers: WeakMap<Fighter, Fighter>;
+      chaosAwardedHits: WeakSet<Fighter>;
+      action(f: Fighter, action: 'idle'): void;
+    };
+    priv.reactionStrikers.set(victim, one);
+    priv.action(victim, 'idle');
+    expect(priv.chaosAwardedHits.has(victim)).toBe(false);
+    expect(priv.reactionStrikers.get(victim)).toBeUndefined();
+  });
+
+  it('clears hit attribution when an air reaction ends airborne', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim } = prepareAward(match);
+    victim.action = 'airHit';
+    victim.age = animationDuration('airHit', victim.who);
+    victim.y = -100;
+    victim.vy = -1;
+    victim.hitStop = 0;
+    const priv = match as unknown as {
+      reactionStrikers: WeakMap<Fighter, Fighter>;
+      chaosAwardedHits: WeakSet<Fighter>;
+      move(
+        f: Fighter,
+        input: object,
+        previous: object,
+        history: number[],
+      ): void;
+    };
+    priv.chaosAwardedHits.add(victim);
+    priv.reactionStrikers.set(victim, one);
+    priv.move(victim, {}, {}, []);
+    expect(priv.chaosAwardedHits.has(victim)).toBe(false);
+    expect(priv.reactionStrikers.get(victim)).toBeUndefined();
   });
 
   it('pays no shared hit award outside CHAOS', () => {
