@@ -4228,7 +4228,7 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.land(match.fighters[1]!.who);
     b.upd();
     const corpse = match.corpses.find((entry) => entry.fighter === first)!;
-    const textures = b.view.corpseTextures as (string | undefined)[];
+    const textures = b.view.corpseTextures as (string | null | undefined)[];
     const fallingKey = textures[0];
     const fallingImage = fighterPose(first).image;
     expect(fallingKey).toMatch(/^corpse-/);
@@ -4291,8 +4291,8 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     ).toBe(true);
     expect(match.corpses[0]!.poseDirty).toBe(false);
     expect(
-      (b.view.corpseTextures as (string | undefined)[])[0],
-    ).toBeUndefined();
+      (b.view.corpseTextures as (string | null | undefined)[])[0],
+    ).toBeNull();
   });
 
   it('places a held corpse by its holder’s facing', () => {
@@ -4300,15 +4300,19 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const match = b.begin();
     const donor = match.fighters[1]!;
     const holder = match.fighters[0]!;
-    donor.held = { pose: 0, flags: 0, x: 0, y: 0, holder };
+    donor.held = { pose: 1, flags: 0, x: 0, y: 0, holder };
     donor.facing = 1;
     donor.y = -100;
+    donor.vx = donor.vy = donor.ax = 0;
+    donor.hitStop = -1;
     match.corpses.push({
       fighter: donor,
       palette: 0,
       order: 0.5,
       color: { ...donor.color },
     });
+    const held = CHARACTERS[donor.who].held[1]!;
+    b.mine.add(`${donor.who}-${held.image}`);
     holder.facing = 1;
     b.upd();
     const sprite = (
@@ -4317,10 +4321,10 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const right = { ...sprite };
     holder.facing = -1;
     b.upd();
-    expect([sprite.x, sprite.flipX ?? sprite.flip_x]).not.toEqual([
-      right.x,
-      right.flipX ?? right.flip_x,
-    ]);
+    expect(sprite.x - right.x).toBeCloseTo(
+      (-2 * held.dx - held.width) * 1.5,
+      3,
+    );
   });
 
   it('skips already destroyed corpse sprites when clearing snapshots at shutdown', () => {
@@ -4412,7 +4416,7 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const textures = b.view.corpseTextures as (string | undefined)[];
     const sprites = b.view.corpseSprites as { visible: boolean }[];
     const shadows = b.view.corpseShadows as { visible: boolean }[];
-    expect(textures[0]).toBeUndefined();
+    expect(textures[0]).toBeNull();
     expect(sprites[0]!.visible).toBe(false);
     expect(shadows[0]!.visible).toBe(false);
   });
