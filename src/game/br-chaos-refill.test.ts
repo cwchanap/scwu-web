@@ -907,6 +907,22 @@ describe('CHAOS corpses and per-hit awards', () => {
     award(match, one, victim);
     expect([one.hp, one.power]).toEqual([100, 0]);
   });
+
+  it('keeps GON MISS native energy on the met link outside CHAOS', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    const [one, victim] = match.fighters;
+    victim.action = 'gonMiss';
+    victim.age = animationDuration('gonMiss', victim.who);
+    victim.caught = spawn(match, 1, RYUKO.dstMissile, {
+      x: victim.x,
+      y: victim.y,
+    });
+    (
+      match as unknown as { reactionStrikers: WeakMap<Fighter, Fighter> }
+    ).reactionStrikers.set(victim, one);
+    (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim);
+    expect(one.power).toBe(0);
+  });
 });
 
 describe('CHAOS refill watch resolution (HPA-770)', () => {
