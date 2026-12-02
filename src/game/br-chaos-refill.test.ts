@@ -6,7 +6,7 @@ import { animationDuration, NORMAL_COLOR } from './animations';
 import { CHARACTERS, desperationOf, twin } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
-import { Match } from './match';
+import { fighterPose, Match } from './match';
 import type { Effect, Fighter } from './match';
 import { ROSTER } from './select';
 import { brChaosBattle } from './br-chaos';
@@ -200,6 +200,25 @@ describe('CHAOS lane refill timing (HPA-770)', () => {
 });
 
 describe('CHAOS corpses and per-hit awards', () => {
+  it("settles ZIRO's retired corpse into his lying KO DOWN3 frame", () => {
+    const match = open('ryuko', 12);
+    toFight(match);
+    const ziro = match.fighters[2]!;
+    expect(ziro.who).toBe('ziro');
+    knockOut(match, match.fighters[1]!, match.fighters[0]!);
+    for (let t = 0; t < 100 && !ziro.present; t++) match.step();
+    expect(ziro.present).toBe(true);
+    knockOut(match, ziro, match.fighters[0]!);
+    stepsToRefill(match, 2);
+    for (let t = 0; t < 100 && ziro.y !== 0; t++) match.step();
+    const branch = twin('ziro', 62);
+    expect(ziro.branch).toBe(branch);
+    expect(ziro.age).toBe(animationDuration(branch, 'ziro') - 1);
+    const pose = fighterPose(ziro);
+    expect(pose.image).toBe(208);
+    expect(pose.width).toBeGreaterThan(pose.height);
+  });
+
   it('keeps the retired enemy as a frozen corpse outside the live fighter seats', () => {
     const match = open();
     toFight(match);
