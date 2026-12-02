@@ -155,7 +155,7 @@ const bodyImages = (data: BodyData) => {
   return images;
 };
 
-const bodySprites = (who: string, pack: Buffer) => {
+const bodySprites = (who: string, pack: Buffer, extraImages: number[] = []) => {
   const data: BodyData = JSON.parse(
     readFileSync(
       `src/game/generated/${who === 'ryuko' ? 'assets' : who}.json`,
@@ -166,7 +166,10 @@ const bodySprites = (who: string, pack: Buffer) => {
   const header: { images: Record<string, [number, number]> } = JSON.parse(
     pack.subarray(4, end).toString(),
   );
-  const sprites = [...bodyImages(data)].flatMap(([image, tints]) => {
+  const images = bodyImages(data);
+  for (const image of extraImages)
+    if (!images.has(image)) images.set(image, new Map([['0,0,0', [0, 0, 0]]]));
+  const sprites = [...images].flatMap(([image, tints]) => {
     const range = header.images[`${who}-${image}`];
     const metadata = data.images.find((item) => item.index === image);
     // Own-palette images can be shared effects rather than fighter identity.
@@ -1248,6 +1251,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       x: number;
       action: string;
       present: boolean;
+      downed: boolean;
       left: number;
       right: number;
     }[];
@@ -1300,6 +1304,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
             x: fighter.x,
             action: fighter.action,
             present: fighter.present,
+            downed: fighter.downed,
             left,
             right: left + (sprite?.width ?? 0),
           };
@@ -1307,14 +1312,24 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       } satisfies ChaosDebug;
     });
   const initialChaos = await readChaos();
+  // The verified incoming fighter can itself be recycled while its bounded
+  // pixel scan runs. Any settled swept corpse with a living successor proves
+  // post-refill persistence; the incoming fighter has already been verified.
   const corpseIndex =
-    initialChaos?.corpses.findIndex(
-      (corpse) =>
-        initialChaos.fighters[Math.round(corpse.seat)]?.who === delayedWho,
-    ) ?? -1;
+    initialChaos?.corpses.findIndex((corpse) => {
+      const successor = initialChaos.fighters[Math.round(corpse.seat)];
+      return (
+        corpse.action === 'koLand' &&
+        corpse.texture &&
+        corpse.visible &&
+        !corpse.sourcePackResident &&
+        successor?.present &&
+        !successor.downed
+      );
+    }) ?? -1;
   expect(
     corpseIndex,
-    `corpse whose seat now holds ${delayedWho}: ${JSON.stringify(initialChaos)}`,
+    `settled swept corpse with a living successor: ${JSON.stringify(initialChaos)}`,
   ).toBeGreaterThanOrEqual(0);
   const victimCorpse = initialChaos?.corpses[corpseIndex];
   if (!victimCorpse || !initialChaos)
@@ -1326,10 +1341,15 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   const corpseData: BodyData = JSON.parse(
     readFileSync(`src/game/generated/${victimCorpse.who}.json`, 'utf8'),
   );
-  const finalImage = corpseData.clips.down.at(-1)?.image;
+  // ZIRO settles through his exported KO-down timeline, whose flattened
+  // terminal is the lying frame; everyone else uses the shared down clip.
+  const finalImage =
+    victimCorpse.who === 'ziro'
+      ? corpseData.scripts['70']?.frames.at(-1)?.image
+      : corpseData.clips.down.at(-1)?.image;
   expect(finalImage).toBeDefined();
   const corpsePack = await loadFighterPack(request, victimCorpse.who);
-  const corpseArt = bodySprites(victimCorpse.who, corpsePack);
+  const corpseArt = bodySprites(victimCorpse.who, corpsePack, [finalImage!]);
   corpseArt.sprites = corpseArt.sprites.filter(
     (sprite) => sprite.image === finalImage,
   );
@@ -1457,7 +1477,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   const replacementState = visualChaos.fighters[sweptCorpseSeat];
   expect(
     replacementState?.present &&
-      replacementState.who === delayedWho &&
+      !replacementState.downed &&
       visible(finalReplacementBody),
     `active replacement visible in evidence frame: ${JSON.stringify(replacementState)} at ${positions.replacement}`,
   ).toBe(true);
