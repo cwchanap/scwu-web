@@ -93,11 +93,11 @@ const counterGold = async (page: Page) =>
 // facing and every production palette, rather than relying on the rival HUD.
 type BodyData = {
   start: number;
-  clips: Record<string, { image: number }[]>;
+  clips: Record<string, { image: number; dx: number; width: number }[]>;
   scripts: Record<
     string,
     {
-      frames: { image: number }[];
+      frames: { image: number; dx: number; width: number }[];
       events: {
         op: string;
         action?: number;
@@ -1231,6 +1231,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     hitStop: number;
     action: string;
     age: number;
+    facing: number;
     hp: number;
     present: boolean;
     downed: boolean;
@@ -1275,6 +1276,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   type E2EScene = {
     match: {
       cameraX: number;
+      camera: { x: number; y: number };
       effects: unknown[];
       step(...args: unknown[]): void;
       corpses: {
@@ -1374,6 +1376,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       scene.shake.x.offset = scene.shake.y.offset = 0;
       scene.shake.x.left = scene.shake.y.left = 0;
       const base = scene.match.cameraX;
+      scene.match.camera = { x: base / 1.5, y: 600 };
       corpse.fighter.x = base + 270;
       corpse.fighter.y = 0;
       corpse.fighter.vx = 0;
@@ -1426,11 +1429,13 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   );
   // ZIRO settles through his exported KO-down timeline, whose flattened
   // terminal is the lying frame; everyone else uses the shared down clip.
-  const finalImage =
+  const finalFrame =
     victimCorpse.who === 'ziro'
-      ? corpseData.scripts['70']?.frames.at(-1)?.image
-      : corpseData.clips.down.at(-1)?.image;
-  expect(finalImage).toBeDefined();
+      ? corpseData.scripts['70']?.frames.at(-1)
+      : corpseData.clips.down.at(-1);
+  expect(finalFrame).toBeDefined();
+  if (!finalFrame) throw new Error('missing exported corpse terminal frame');
+  const finalImage = finalFrame.image;
   const corpsePack = await loadFighterPack(request, victimCorpse.who);
   const corpseArt = bodySprites(victimCorpse.who, corpsePack, [finalImage!]);
   corpseArt.sprites = corpseArt.sprites.filter(
@@ -1448,8 +1453,11 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   const replacementData: BodyData = JSON.parse(
     readFileSync(`src/game/generated/${staged.replacementWho}.json`, 'utf8'),
   );
-  const replacementImage = replacementData.clips.walk[0]?.image;
-  expect(replacementImage).toBeDefined();
+  const replacementFrame = replacementData.clips.walk[0];
+  expect(replacementFrame).toBeDefined();
+  if (!replacementFrame)
+    throw new Error('missing exported replacement walk frame');
+  const replacementImage = replacementFrame.image;
   const replacementPack = await loadFighterPack(request, staged.replacementWho);
   const replacementArt = bodySprites(staged.replacementWho, replacementPack, [
     replacementImage!,
@@ -1463,6 +1471,47 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     replacementArt,
     Math.round(box.width / 2),
   );
+
+  // Fit even the widest exported poses inside the frozen camera view. The
+  // anchors use the same right-facing placement equation as the renderer;
+  // its integer truncation can only move the result slightly farther left.
+  expect(
+    await page.evaluate(
+      ({ corpseIndex, seat, corpseFrame, replacementFrame }) => {
+        const scene = (
+          globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+        ).__scwuScene;
+        if (!scene) return false;
+        const corpse = scene.match.corpses[corpseIndex];
+        const replacement = scene.match.fighters[seat];
+        if (!corpse || !replacement) return false;
+        const scale = 1.5;
+        const base = scene.match.cameraX;
+        const place = (
+          fighter: DebugFighter,
+          frame: { dx: number; width: number },
+          left: number,
+        ) => {
+          fighter.facing = 1;
+          fighter.x =
+            base + left - (frame.dx - Math.floor(frame.width / 2)) * scale;
+        };
+        place(corpse.fighter, corpseFrame, 20);
+        place(
+          replacement,
+          replacementFrame,
+          940 - replacementFrame.width * scale,
+        );
+        return true;
+      },
+      {
+        corpseIndex,
+        seat: staged.seat,
+        corpseFrame: finalFrame,
+        replacementFrame,
+      },
+    ),
+  ).toBe(true);
 
   // The frozen simulation cannot move the story camera during staging. Wait
   // until rendering catches up and both complete display bounds fit the view.
