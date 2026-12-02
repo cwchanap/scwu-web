@@ -111,6 +111,22 @@ the drawing's lowest row plus RYUKO's feet-to-position offset in the beat the dr
 the position point where today's drawing sits. The flight, roll and landing drawings need their height from the code ticket's own
 movement, which no offset of a standing pose can give.
 
+Reach and travel: the hit boxes in HPA-1359 follow the part of the drawing that strikes (hand, lantern, helmet, knee, boots) and
+need no reach effect or oversized box, so how far an attack reaches is what the drawing shows plus how far the move carries him
+forward. A strike's reach is its drawing's farthest pixel past the anchor, in game px; the target is about 100 to 125 px ahead of
+where he stood (today's punch 1 reaches about 105, the crouch punch about 125). Where the drawing falls short, the move needs
+this much forward travel:
+
+| Strike drawing | Reach | Forward travel the move needs                                        |
+| -------------- | ----- | -------------------------------------------------------------------- |
+| `jab-2`        | 88    | about 12 px: a short lunge on the thrust                             |
+| `chop-2`       | 100   | none                                                                 |
+| `ram-2`        | 106   | his whole body flies forward                                         |
+| `butt-2`       | 102   | none: the lunge is in the drawing                                    |
+| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives                 |
+| `knee-2`       | 40    | about 60 px: the step in before the knee (a knee reaches no further) |
+| `drop-2`       | 90    | his whole body flies forward                                         |
+
 ## The game's drawings
 
 `build.sh` ends with `tools/game_art.py`, which cuts the drawings the game uses into `game/` (committed, so the exporter
