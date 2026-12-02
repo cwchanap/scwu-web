@@ -1219,9 +1219,19 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     body.score,
     `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${pausedCount}`,
   ).toBeGreaterThanOrEqual(0.7);
+  type DebugFighter = {
+    who: string;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    hitStop: number;
+    action: string;
+    present: boolean;
+    downed: boolean;
+  };
   type ChaosDebug = {
     cameraX: number;
-    arrangeCorpse?: (seat: number) => boolean;
     corpses: {
       who: string;
       x: number;
@@ -1242,12 +1252,60 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       right: number;
     }[];
   };
+  type E2EScene = {
+    match: {
+      cameraX: number;
+      effects: unknown[];
+      corpses: {
+        fighter: DebugFighter;
+        order: number;
+      }[];
+      fighters: DebugFighter[];
+    };
+    corpseTextures: (string | null | undefined)[];
+    corpseSprites: { x: number; width: number; visible: boolean }[];
+    sprites: { x: number; width: number }[];
+    residentPack(who: string): boolean;
+  };
   const readChaos = async () =>
-    page.evaluate(
-      () =>
-        (globalThis as typeof globalThis & { __scwuChaos?: ChaosDebug })
-          .__scwuChaos,
-    );
+    page.evaluate(() => {
+      const scene = (
+        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+      ).__scwuScene;
+      if (!scene) return undefined;
+      const cameraX = scene.match.cameraX;
+      return {
+        cameraX,
+        corpses: scene.match.corpses.map((corpse, index) => {
+          const fighter = corpse.fighter;
+          const sprite = scene.corpseSprites[index];
+          const left = (sprite?.x ?? 0) - cameraX;
+          return {
+            who: fighter.who,
+            x: fighter.x,
+            action: fighter.action,
+            seat: corpse.order + 0.5,
+            texture: typeof scene.corpseTextures[index] === 'string',
+            visible: sprite?.visible ?? false,
+            sourcePackResident: scene.residentPack(fighter.who),
+            left,
+            right: left + (sprite?.width ?? 0),
+          };
+        }),
+        fighters: scene.match.fighters.map((fighter, index) => {
+          const sprite = scene.sprites[index];
+          const left = (sprite?.x ?? 0) - cameraX;
+          return {
+            who: fighter.who,
+            x: fighter.x,
+            action: fighter.action,
+            present: fighter.present,
+            left,
+            right: left + (sprite?.width ?? 0),
+          };
+        }),
+      } satisfies ChaosDebug;
+    });
   const initialChaos = await readChaos();
   const corpseIndex =
     initialChaos?.corpses.findIndex(
@@ -1290,15 +1348,42 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   await expect(dialog).toBeHidden();
   const corpseSeat = Math.round(victimCorpse.seat);
   expect(
-    await page.evaluate(
-      (seat) =>
-        (
-          globalThis as typeof globalThis & {
-            __scwuChaos?: ChaosDebug;
-          }
-        ).__scwuChaos?.arrangeCorpse?.(seat),
-      corpseSeat,
-    ),
+    await page.evaluate((seat) => {
+      const scene = (
+        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+      ).__scwuScene;
+      if (!scene) return false;
+      const corpseIndex = scene.match.corpses.findIndex(
+        (entry) => Math.round(entry.order + 0.5) === seat,
+      );
+      const corpse = scene.match.corpses[corpseIndex];
+      const replacement = scene.match.fighters[seat];
+      if (
+        !corpse ||
+        !scene.corpseTextures[corpseIndex] ||
+        !replacement?.present
+      )
+        return false;
+      const base = scene.match.cameraX;
+      corpse.fighter.x = base + 270;
+      corpse.fighter.y = 0;
+      corpse.fighter.vx = 0;
+      corpse.fighter.vy = 0;
+      scene.match.fighters.forEach((fighter, index) => {
+        fighter.x =
+          fighter === replacement
+            ? base + 720
+            : index === 0
+              ? base + 500
+              : base + 1150 + index * 40;
+        fighter.y = 0;
+        fighter.vx = 0;
+        fighter.vy = 0;
+        fighter.hitStop = 10_000;
+      });
+      scene.match.effects = [];
+      return true;
+    }, corpseSeat),
   ).toBe(true);
   await page.waitForTimeout(150);
   const visible = (body: { left: number; right: number }) =>
