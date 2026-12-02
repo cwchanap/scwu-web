@@ -3974,6 +3974,7 @@ export class Match {
     const end = animationDuration('gonMiss', f.who);
     if (f.action !== 'gonMiss' || f.age < end) return false;
     const striker = this.reactionStrikers.get(f) ?? this.met(f);
+    const powerStriker = this.lanes ? striker : this.met(f);
     for (const event of script(twin(f.who, GON_MISS), f.who).events) {
       if (event.t !== end) continue;
       if (event.op === 'test' && this.passes(f, f, event)) break;
@@ -3985,9 +3986,9 @@ export class Match {
       );
       if (damage && striker && !alreadyDown && !this.chaosAwardedHits.has(f))
         this.chaosHitAward(striker, f);
-      if (striker) striker.damage += damage;
+      if (powerStriker) powerStriker.damage += damage;
       addPower(f, event.selfPower);
-      if (striker) addPower(striker, event.otherPower);
+      if (powerStriker) addPower(powerStriker, event.otherPower);
     }
     if (this.koProtected(f)) {
       this.knockOut(f);
