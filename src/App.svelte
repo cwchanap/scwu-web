@@ -547,6 +547,33 @@
           </svg>
           Menu
         </button>
+        <!-- HPA-771: the polite live region stays mounted, empty, so the first
+             unlock is announced as a content change. It lives in the arena's
+             own box (not the viewport) so it can sit below the fitted
+             canvas's HUD; it is transient, never focusable, silent and never
+             blocks a control. -->
+        <div
+          class="toast-region"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {#if toast}
+            <div class="achievement-toast">
+              <img
+                src={badgeUrl(toast.id)}
+                alt=""
+                width="52"
+                height="52"
+                decoding="async"
+              />
+              <span class="toast-copy">
+                <span class="toast-kicker">Achievement unlocked</span>
+                <strong>{achievementLabel(toast.id)}</strong>
+              </span>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
   </section>
@@ -585,27 +612,6 @@
     {/each}
   </div>
 
-  <!-- HPA-771: the polite live region stays mounted, empty, so the first
-       unlock is announced as a content change. The badge inside is transient,
-       never focusable, silent and never blocks a control. -->
-  <div class="toast-region" role="status" aria-live="polite" aria-atomic="true">
-    {#if toast}
-      <div class="achievement-toast">
-        <img
-          src={badgeUrl(toast.id)}
-          alt=""
-          width="52"
-          height="52"
-          decoding="async"
-        />
-        <span class="toast-copy">
-          <span class="toast-kicker">Achievement unlocked</span>
-          <strong>{achievementLabel(toast.id)}</strong>
-        </span>
-      </div>
-    {/if}
-  </div>
-
   <Menu
     open={menuOpen}
     view={menuView}
@@ -635,24 +641,29 @@
 </main>
 
 <style>
-  /* HPA-770's reference: right of centre and below the HUD timer, so the
-     timer is never covered. The region stays mounted so its content change
-     is announced; pointer-events: none keeps the arena playable through it. */
+  /* HPA-770's reference: right of centre and below the fitted canvas's full
+     HUD. Like .pause-overlay, the region is sized to the letterboxed 4:3
+     canvas rather than the window, so the toast clears the timer on narrow
+     screens and the life bars on desktop at every aspect ratio. It stays
+     mounted so its content change is announced; pointer-events: none keeps
+     the arena playable through it. */
   .toast-region {
-    position: fixed;
-    top: 96px;
-    left: 50%;
-    right: 16px;
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(100cqw, calc(100cqh * 4 / 3));
+    height: min(100cqh, calc(100cqw * 3 / 4));
     z-index: 20;
-    display: flex;
-    justify-content: center;
     pointer-events: none;
   }
   .achievement-toast {
+    position: absolute;
+    top: 29%;
+    right: 2%;
     display: flex;
     align-items: center;
     gap: 10px;
-    max-width: min(360px, 100%);
+    max-width: min(360px, 45%);
     padding: 8px 16px 8px 8px;
     color: var(--text);
     background: var(--ink);
@@ -660,8 +671,10 @@
     box-shadow: 0 6px 22px #000a;
   }
   @media (max-width: 700px) {
-    .toast-region {
-      left: 16px;
+    .achievement-toast {
+      left: 4%;
+      right: 4%;
+      max-width: none;
     }
   }
   .achievement-toast img {
