@@ -12,7 +12,7 @@ import { ROSTER } from './select';
 import { brChaosBattle } from './br-chaos';
 import { finaleIndex, sourceStep } from './br-another';
 import type { Slot } from './story';
-import { pose, RYUKO, spawn, strike } from './testing';
+import { enter, pose, RYUKO, spawn, strike } from './testing';
 
 const RETIRE = 120;
 
@@ -575,21 +575,22 @@ describe('CHAOS corpses and per-hit awards', () => {
     ]);
   });
 
-  it('pays repeated scripted damage takes in one reaction only once', () => {
+  it('pays repeated victim-reaction damage takes in one reaction only once', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareAward(match);
-    one.caught = victim;
+    victim.action = 'hit';
+    victim.caught = one;
     const runTake = () =>
       (
         match as unknown as {
           runEvent(actor: Fighter, owner: number, event: unknown): void;
         }
-      ).runEvent(one, 0, {
+      ).runEvent(victim, 1, {
         op: 'power',
-        selfLife: 0,
+        selfLife: -10,
         selfPower: 0,
-        otherLife: -10,
+        otherLife: 0,
         otherPower: 0,
       });
     runTake();
@@ -1005,6 +1006,53 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect([one.hp, ally.hp]).toEqual([150, 150]);
     expect(one.stock).toBeGreaterThanOrEqual(1);
     expect(ally.power).toBe(10);
+  });
+
+  it('does not pay victim-reaction damage again after its scripted strike', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    one.caught = victim;
+    victim.action = 'hit';
+    victim.caught = one;
+    const runEvent = (actor: Fighter, owner: number, selfLife: number) =>
+      (
+        match as unknown as {
+          runEvent(actor: Fighter, owner: number, event: unknown): void;
+        }
+      ).runEvent(actor, owner, {
+        op: 'power',
+        selfLife,
+        selfPower: 0,
+        otherLife: selfLife ? 0 : -10,
+        otherPower: 0,
+      });
+    runEvent(one, 0, 0);
+    runEvent(victim, 1, -10);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
+  it('pays the shared award for each EN300 strike', () => {
+    const match = open('sin');
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.hp = 1000;
+    victim.x = one.x + 100;
+    victim.facing = -1;
+    one.facing = 1;
+    ally.x = one.x - 900;
+    for (const f of match.fighters.slice(2, 5)) if (f) f.x = one.x + 900;
+    // EN300's hit handler (297) reaches its three authored op 0x15 takes —
+    // 50, 80 and 100 — at ticks 184–186.
+    enter(match, one, 297, 183);
+    for (let t = 0; t < 10; t++) match.step();
+    expect(1000 - victim.hp).toBe(230);
+    expect(one.hits).toBe(3);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      250, 30, 250, 30,
+    ]);
   });
 
   it('pays simultaneous projectile boxes on one victim only once', () => {
