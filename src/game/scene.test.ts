@@ -8,7 +8,7 @@ import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
-import { fighterPose, Match } from './match';
+import { fighterPose, GROUND, Match } from './match';
 import type { Fighter } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
@@ -38,6 +38,7 @@ import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
 import { PackFile } from './packLoader';
 import { itWithArt } from './testing';
+import { placement } from './standing';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
 // holds the surfaces the pause, reset and pack paths driven here touch.
@@ -4196,11 +4197,24 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       texture: string;
       visible: boolean;
       originX?: number;
+      x: number;
+      y: number;
     }[];
     expect(sprites[0]!.visible).toBe(true);
     expect(sprites[0]!.originX).toBe(0);
     expect(sprites[0]!.texture).toMatch(/^corpse-/);
     expect(sprites[0]!.texture).not.toContain(`${retiredWho}-`);
+    const pose = fighterPose(first);
+    const placed = placement(
+      pose,
+      pose.width,
+      pose.height,
+      first.x / ART_SCALE,
+      (GROUND + first.y) / ART_SCALE,
+      first.facing === -1,
+    );
+    expect(sprites[0]!.x).toBe(placed.left * ART_SCALE);
+    expect(sprites[0]!.y).toBe(placed.top * ART_SCALE);
     expect(b.mine.has(b.keyOf(retiredWho))).toBe(false);
     const shadows = b.view.corpseShadows as { visible: boolean }[];
     expect(shadows[0]!.visible).toBe(true);
