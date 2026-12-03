@@ -1,6 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { readMe } from './auth/api';
+  import { badgeUrl } from './achievements/badges';
+  import { ACHIEVEMENTS } from './achievements/rules';
+  import type {
+    AchievementFact,
+    AchievementId,
+    AchievementUnlock,
+  } from './achievements/rules';
+  import { createAchievementToasts } from './achievements/toast';
+  import { readMe, submitAchievements } from './auth/api';
   import { ASSET_BASE } from './game/assetBase';
   import { buttonsOf, KEYS, usesButton } from './game/commands';
   import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
@@ -78,6 +86,30 @@
     : null;
   // The dialog element lives in Menu.svelte now.
   const asset = ASSET_BASE;
+  // HPA-771: each clean fact batch posts once, and its newly persisted
+  // unlocks queue behind the badge already showing. App owns only the timer
+  // and rendering; an unconfigured build's queue sends nothing at all.
+  const toasts = createAchievementToasts(profileRow, submitAchievements);
+  const TOAST_MS = 4_000;
+  let toast = $state<AchievementUnlock | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const achievementLabel = (id: AchievementId) =>
+    ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
+  function showToast() {
+    toast = toasts.queue()[0] ?? null;
+    if (!toast || toastTimer !== undefined) return;
+    toastTimer = setTimeout(() => {
+      toastTimer = undefined;
+      toasts.advance();
+      showToast();
+    }, TOAST_MS);
+  }
+  function deliverFacts(facts: AchievementFact[] | undefined) {
+    if (!facts?.length) return;
+    void toasts.dispatch(facts).then((unlocks) => {
+      if (unlocks.length) showToast();
+    });
+  }
   const touchControls: { control: Control; label: string; symbol: string }[] = [
     { control: 'left', label: 'Move left', symbol: '←' },
     { control: 'right', label: 'Move right', symbol: '→' },
@@ -273,8 +305,10 @@
       .then(({ createGame }) => {
         if (!disposed) {
           session = createGame(host, (next) => {
-            status = next;
+            const { achievementEvents, ...snapshot } = next;
+            status = snapshot;
             [fighter, opponent] = next.fighters;
+            deliverFacts(achievementEvents);
           });
           session.scene.setCheats(saved);
         }
@@ -288,6 +322,7 @@
     observer.observe(host);
     return () => {
       disposed = true;
+      clearTimeout(toastTimer);
       observer.disconnect();
       session?.game.destroy(true);
     };
@@ -550,6 +585,24 @@
     {/each}
   </div>
 
+  {#if toast}
+    <!-- HPA-771: non-modal, never focusable, no sound; one badge at a time
+         in a polite live region so the next waits for this one's timer. -->
+    <div class="achievement-toast" role="status" aria-live="polite">
+      <img
+        src={badgeUrl(toast.id)}
+        alt=""
+        width="52"
+        height="52"
+        decoding="async"
+      />
+      <span class="toast-copy">
+        <span class="toast-kicker">Achievement unlocked</span>
+        <strong>{achievementLabel(toast.id)}</strong>
+      </span>
+    </div>
+  {/if}
+
   <Menu
     open={menuOpen}
     view={menuView}
@@ -577,3 +630,47 @@
     onsummon={summonInto}
   />
 </main>
+
+<style>
+  /* Top centre, out of the Menu button's corner and the touch pad's way;
+     pointer-events: none keeps the arena playable through it. */
+  .achievement-toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(90vw, 380px);
+    padding: 8px 16px 8px 8px;
+    color: var(--text);
+    background: var(--ink);
+    border-left: 4px solid var(--gold);
+    box-shadow: 0 6px 22px #000a;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .achievement-toast img {
+    width: 52px;
+    height: 52px;
+    image-rendering: auto;
+  }
+  .toast-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .toast-kicker {
+    font: 700 11px/1.2 var(--body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .toast-copy strong {
+    font: italic 900 18px/1.15 var(--display);
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+</style>
