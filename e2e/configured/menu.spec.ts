@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { USER, json } from './stubs';
+import {
+  factBody,
+  playRemainingRounds,
+  startTrainingVsCpu,
+  watchMatchWon,
+  winRoundWithPunch,
+} from '../training';
 
 test('configured menu reads /api/me on each open', async ({ page }) => {
   const errors: string[] = [];
@@ -343,5 +350,150 @@ test('Reset all returns the cheats to their defaults (HPA-972)', async ({
         brEnPerKill: null,
       }),
     );
+  expect(errors).toEqual([]);
+});
+
+test('the menu shows signed-in achievement progress and never invents one', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let user: unknown = {
+    ...USER,
+    unlocks: [
+      { id: 'first-win', unlockedAt: '2026-12-01T00:00:00Z' },
+      { id: 'perfect', unlockedAt: '2026-12-02T00:00:00Z' },
+      { id: 'cpu-win', unlockedAt: '2026-12-03T00:00:00Z' },
+    ],
+  };
+  let meStatus = 200;
+  await page.route('**/api/me', (route) =>
+    route.fulfill(json({ user }, meStatus)),
+  );
+
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const failed = page.getByText('Couldn’t enter the arena.');
+  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(failed).toBeHidden();
+
+  await menu.click();
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
+  await expect(dialog).toBeVisible();
+  const row = dialog.getByRole('link', { name: 'Profile ↗' }).locator('..');
+  await expect(row).toContainText('Ryuko');
+  await expect(row.getByText('3 / 12 achievements')).toBeVisible();
+
+  // A failed read keeps the verified identity's count.
+  meStatus = 503;
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  await expect(row).toContainText('Ryuko');
+  await expect(row.getByText('3 / 12 achievements')).toBeVisible();
+
+  // An authoritative signed-out answer drops the count rather than showing
+  // a fake 0 / 12.
+  meStatus = 200;
+  user = null;
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  await expect(row).toContainText('Not signed in');
+  await expect(row.getByText(/\/ 12 achievements/)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a clean round posts its real facts and queues one toast per returned row', async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/me', (route) => route.fulfill(json({ user: USER })));
+  const posts: unknown[] = [];
+  await page.route('**/api/achievements', (route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill(
+      json(
+        posts.length === 1
+          ? {
+              newlyUnlocked: [
+                { id: 'first-win', unlockedAt: '2026-12-03T00:00:00Z' },
+                { id: 'perfect', unlockedAt: '2026-12-03T00:00:00Z' },
+              ],
+            }
+          : { newlyUnlocked: [] },
+      ),
+    );
+  });
+
+  const arena = await startTrainingVsCpu(page);
+  const matchWon = watchMatchWon(page);
+  const posted = page.waitForRequest('**/api/achievements');
+  await winRoundWithPunch(page);
+  const request = await posted;
+
+  // The game emitted its own round fact; nothing was injected. Zoma may
+  // have landed a hit, so perfect can be either way here.
+  expect(factBody(request).events).toMatchObject([{ type: 'round-won' }]);
+
+  // One badge per returned row, in arrival order, and none repeated. The
+  // round result and the next intro hold the arena well past both.
+  const toast = page.locator('.achievement-toast');
+  await expect(toast).toBeVisible();
+  await expect(toast.locator('strong')).toHaveText('First Blood');
+  await expect(toast.locator('img')).toHaveAttribute('src', /first-win\.png$/);
+  await page.screenshot({
+    path: test.info().outputPath('achievement-toast.png'),
+  });
+
+  await expect(toast.locator('strong')).toHaveText('Perfect', {
+    timeout: 10_000,
+  });
+  await expect(toast.locator('img')).toHaveAttribute('src', /perfect\.png$/);
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
+
+  // A damaged round is not a qualifying fact, so the journey finishes the
+  // required rounds: the real match-won reaches the server too, and the
+  // later responses (empty) queue no duplicate badge.
+  await playRemainingRounds(page, arena, () => matchWon() !== null);
+  expect(matchWon()!.events).toEqual([{ type: 'match-won', mode: 'cpu' }]);
+  expect(
+    posts
+      .flatMap((body) => (body as { events: { type: string }[] }).events)
+      .some(({ type }) => type === 'match-won'),
+  ).toBe(true);
+  await expect(toast).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a 401 achievement post shows no toast and leaves the match running', async ({
+  page,
+}) => {
+  test.setTimeout(420_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/me', (route) => route.fulfill(json({ user: USER })));
+  const posts: unknown[] = [];
+  await page.route('**/api/achievements', (route) => {
+    posts.push(route.request().postDataJSON());
+    return route.fulfill(json({ error: 'unauthorized' }, 401));
+  });
+
+  const arena = await startTrainingVsCpu(page);
+  const matchWon = watchMatchWon(page);
+  await winRoundWithPunch(page);
+  await playRemainingRounds(page, arena, () => matchWon() !== null);
+  expect(matchWon()!.events).toEqual([{ type: 'match-won', mode: 'cpu' }]);
+
+  // Every real batch reached the server and every 401 was discarded: no
+  // toast, no duplicate, and the match ran to its end.
+  await expect(page.locator('.achievement-toast')).toHaveCount(0);
+  expect(posts.length).toBeGreaterThanOrEqual(4);
   expect(errors).toEqual([]);
 });
