@@ -3128,6 +3128,7 @@ export class Match {
     const slot = this.slots[victimIndex]!;
     const award = (slot.flags >> 7) & 3;
     if (award !== 1 && award !== 2) return;
+    if (this.chaosAwardedHits.has(victim)) return;
     this.chaosAwardedHits.add(victim);
     if (defer) defer.push(slot);
     else this.payChaosHitAward(slot);
@@ -3242,17 +3243,19 @@ export class Match {
     );
   }
 
-  // Op 0x1a's stops (0x413637 self, 0x4136ae other) reach a player and
-  // every object following it (+0x28 bit 0x20000000, op 0x04 flag 0x20).
-  // Each saves the player's input word this tick (0x413676, 0x413715).
-  // Op 0x1a's stop for the others reaches every other player and the objects
-  // following each (0x4136ae–0x413774).
+  // Authored (HPA-770): hit and KO stops also hold retired corpses, whose
+  // motion is outside the recovered fighter pause.
   private pauseCorpses(ticks: number) {
     if (ticks <= 0) return;
     for (const corpse of this.corpses)
       corpse.stopPending = (corpse.stopPending ?? 0) + ticks;
   }
 
+  // Op 0x1a's stops (0x413637 self, 0x4136ae other) reach a player and
+  // every object following it (+0x28 bit 0x20000000, op 0x04 flag 0x20).
+  // Each saves the player's input word this tick (0x413676, 0x413715).
+  // Op 0x1a's stop for the others reaches every other player and the objects
+  // following each (0x4136ae–0x413774).
   private pauseOthers(f: Fighter, ticks: number) {
     this.pauseCorpses(ticks);
     for (const other of this.fighters)
@@ -3984,7 +3987,7 @@ export class Match {
     const striker = this.reactionStrikers.get(f) ?? this.met(f);
     // CHAOS credits its authored shared award to the real striker; the
     // recovered op 0x15 transfer outside it keeps the victim's met link.
-    const powerStriker = this.lanes ? striker : this.met(f);
+    const nativeStriker = this.lanes ? striker : this.met(f);
     for (const event of script(twin(f.who, GON_MISS), f.who).events) {
       if (event.t !== end) continue;
       if (event.op === 'test' && this.passes(f, f, event)) break;
@@ -3992,13 +3995,12 @@ export class Match {
       const alreadyDown = f.hp === 0 || f.downed;
       const damage = this.loseLife(
         f,
-        this.outgoingDamage(striker, f, -event.selfLife),
+        this.outgoingDamage(nativeStriker, f, -event.selfLife),
       );
-      if (damage && striker && !alreadyDown && !this.chaosAwardedHits.has(f))
-        this.chaosHitAward(striker, f);
-      if (powerStriker) powerStriker.damage += damage;
+      if (damage && striker && !alreadyDown) this.chaosHitAward(striker, f);
+      if (nativeStriker) nativeStriker.damage += damage;
       addPower(f, event.selfPower);
-      if (powerStriker) addPower(powerStriker, event.otherPower);
+      if (nativeStriker) addPower(nativeStriker, event.otherPower);
     }
     if (this.koProtected(f)) {
       this.knockOut(f);
@@ -4654,21 +4656,17 @@ export class Match {
           const striker = take
             ? (this.reactionStrikers.get(self) ?? this.met(self))
             : null;
+          const nativeStriker =
+            take && striker ? (this.lanes ? striker : this.met(self)) : null;
           const damage = this.loseLife(
             self,
             take
-              ? this.outgoingDamage(striker, self, -event.selfLife)
+              ? this.outgoingDamage(nativeStriker, self, -event.selfLife)
               : lifeAmount(self, -event.selfLife),
             floor,
             !take && guardsOne(actor),
           );
-          if (
-            damage &&
-            striker &&
-            !alreadyDown &&
-            !blocks.has(self.action) &&
-            !this.chaosAwardedHits.has(self)
-          )
+          if (damage && striker && !alreadyDown && !blocks.has(self.action))
             this.chaosHitAward(striker, self);
           if (self.hp === 0) this.knockOut(self);
         }

@@ -575,6 +575,30 @@ describe('CHAOS corpses and per-hit awards', () => {
     ]);
   });
 
+  it('pays repeated scripted damage takes in one reaction only once', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    one.caught = victim;
+    const runTake = () =>
+      (
+        match as unknown as {
+          runEvent(actor: Fighter, owner: number, event: unknown): void;
+        }
+      ).runEvent(one, 0, {
+        op: 'power',
+        selfLife: 0,
+        selfPower: 0,
+        otherLife: -10,
+        otherPower: 0,
+      });
+    runTake();
+    runTake();
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
   it('shares the award when a real throw finish lands', () => {
     const match = open();
     toFight(match);
@@ -968,6 +992,22 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(ally.power).toBe(10);
   });
 
+  it('pays simultaneous projectile boxes on one victim only once', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.x = one.x + 200;
+    victim.facing = -1;
+    for (const f of match.fighters.slice(2, 5)) if (f) f.x = one.x + 900;
+    ally.x = one.x - 900;
+    spawn(match, 0, RYUKO.dstMissile, { x: victim.x, y: victim.y });
+    spawn(match, 0, RYUKO.dstMissile, { x: victim.x, y: victim.y });
+    for (let t = 0; t < 3; t++) match.step();
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 13, 150, 10,
+    ]);
+  });
+
   it('pays a contact hit award after same-tick enemy damage', () => {
     const match = open();
     toFight(match);
@@ -1074,6 +1114,59 @@ describe('CHAOS corpses and per-hit awards', () => {
     one.stock = 0;
     award(match, one, victim);
     expect([one.hp, one.power]).toEqual([100, 0]);
+  });
+
+  it('keeps the reaction damage multiplier on the met link outside CHAOS', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerDamageMultiplier: 2,
+    });
+    const [one, victim] = match.fighters;
+    victim.action = 'hit';
+    victim.caught = spawn(match, 1, RYUKO.dstMissile, {
+      x: victim.x,
+      y: victim.y,
+    });
+    (
+      match as unknown as { reactionStrikers: WeakMap<Fighter, Fighter> }
+    ).reactionStrikers.set(victim, one);
+    const hp = victim.hp;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect(hp - victim.hp).toBe(10);
+  });
+
+  it('keeps the GON MISS damage multiplier on the met link outside CHAOS', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerDamageMultiplier: 2,
+    });
+    const [one, victim] = match.fighters;
+    victim.action = 'gonMiss';
+    victim.age = animationDuration('gonMiss', victim.who);
+    victim.caught = spawn(match, 1, RYUKO.dstMissile, {
+      x: victim.x,
+      y: victim.y,
+    });
+    (
+      match as unknown as { reactionStrikers: WeakMap<Fighter, Fighter> }
+    ).reactionStrikers.set(victim, one);
+    const hp = victim.hp;
+    (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim);
+    expect(hp - victim.hp).toBe(40);
   });
 
   it('keeps GON MISS native energy on the met link outside CHAOS', () => {

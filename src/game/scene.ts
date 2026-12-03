@@ -1675,8 +1675,8 @@ export class TrainingScene extends Phaser.Scene {
   // key no fighter sweep owns. The corpse can then outlive its pack: CHAOS
   // still streams replacements instead of keeping every defeated fighter's
   // whole image set resident. An airborne corpse keeps its pack until its
-  // landing pose has been copied too. True only when such a landing copy
-  // settled, so the caller can release the donor pack.
+  // landing pose has been copied too. True when any corpse's settled pose was
+  // applied or intentionally dropped, so the caller can release donor packs.
   private snapshotCorpses() {
     let settled = false;
     for (const [index, corpse] of this.match.corpses.entries()) {
