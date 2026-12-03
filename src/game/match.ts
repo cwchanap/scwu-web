@@ -3112,7 +3112,12 @@ export class Match {
   // receives the slot's own KO award when the enemy falls; this per-hit
   // share is additional. Cheat overrides replace only the 1P recipient's
   // amounts, exactly as they replace a kill award paid to the 1P.
-  private chaosHitAward(striker: Fighter, victim: Fighter, defer?: Slot[]) {
+  private chaosHitAward(
+    striker: Fighter,
+    victim: Fighter,
+    defer?: Slot[],
+    dedupeVictim = true,
+  ) {
     if (!this.lanes) return;
     const strikerIndex = this.fighters.indexOf(striker);
     const victimIndex = this.fighters.indexOf(victim);
@@ -3128,8 +3133,10 @@ export class Match {
     const slot = this.slots[victimIndex]!;
     const award = (slot.flags >> 7) & 3;
     if (award !== 1 && award !== 2) return;
-    if (this.chaosAwardedHits.has(victim)) return;
-    this.chaosAwardedHits.add(victim);
+    if (dedupeVictim) {
+      if (this.chaosAwardedHits.has(victim)) return;
+      this.chaosAwardedHits.add(victim);
+    }
     if (defer) defer.push(slot);
     else this.payChaosHitAward(slot);
   }
@@ -4684,8 +4691,14 @@ export class Match {
           );
           self.hits++;
           self.damage += damage;
-          if (damage && !alreadyDown && !blocks.has(other.action))
-            this.chaosHitAward(self, other);
+          if (damage && !alreadyDown && !blocks.has(other.action)) {
+            // Every attacker-side scripted take is its own strike. Mark the
+            // victim too so damage inside the reaction it causes cannot pay a
+            // second time, while later scripted takes still bypass that victim
+            // reaction dedupe as distinct strikes.
+            this.chaosAwardedHits.add(other);
+            this.chaosHitAward(self, other, undefined, false);
+          }
           if (other.hp === 0) this.knockOut(other);
         }
         addPower(self, event.selfPower);

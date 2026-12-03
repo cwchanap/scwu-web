@@ -1300,6 +1300,7 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       y: number;
       displayWidth: number;
       displayHeight: number;
+      visible: boolean;
       texture: string | { key?: string };
     }[];
     residentPack(who: string): boolean;
@@ -1377,18 +1378,44 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       if (!scene) return undefined;
       const corpseIndex = scene.match.corpses.findIndex((entry, index) => {
         const fighter = entry.fighter;
-        const replacement = scene.match.fighters[Math.round(entry.order + 0.5)];
+        const seat = Math.round(entry.order + 0.5);
+        const replacement = scene.match.fighters[seat];
+        const corpseSprite = scene.corpseSprites[index];
+        const replacementSprite = scene.sprites[seat];
+        const overlapX = (
+          sprite: { x: number; displayWidth: number } | undefined,
+        ) =>
+          sprite
+            ? Math.min(
+                sprite.x + sprite.displayWidth - scene.match.cameraX,
+                960,
+              ) - Math.max(sprite.x - scene.match.cameraX, 0)
+            : 0;
+        const overlapY = (
+          sprite: { y: number; displayHeight: number } | undefined,
+        ) =>
+          sprite
+            ? Math.min(
+                sprite.y + sprite.displayHeight - scene.match.cameraY,
+                720,
+              ) - Math.max(sprite.y - scene.match.cameraY, 0)
+            : 0;
         return (
           fighter.y === 0 &&
           fighter.vy === 0 &&
           fighter.action === 'koLand' &&
           typeof scene.corpseTextures[index] === 'string' &&
-          (scene.corpseSprites[index]?.visible ?? false) &&
+          (corpseSprite?.visible ?? false) &&
+          overlapX(corpseSprite) >= 20 &&
+          overlapY(corpseSprite) >= 20 &&
           !scene.residentPack(fighter.who) &&
           replacement?.present &&
           replacement.shown &&
           replacement.hp > 0 &&
-          !replacement.downed
+          !replacement.downed &&
+          (replacementSprite?.visible ?? false) &&
+          overlapX(replacementSprite) >= 20 &&
+          overlapY(replacementSprite) >= 20
         );
       });
       if (corpseIndex < 0) return undefined;
@@ -1424,47 +1451,11 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
       replacement: center(replacement),
     };
   };
-  // Capture through the same half-size compositor path as the replacement
-  // probe; a full-resolution page screenshot is nearest-neighbour
-  // downscaled inside bodyScore and can drop the thin body colors.
-  const evidenceCapture = await page.context().newCDPSession(page);
-  const evidenceFrames: { data: string; width: number; height: number }[] = [];
-  const onEvidenceFrame = (frame: {
-    data: string;
-    metadata: { deviceWidth: number; deviceHeight: number };
-    sessionId: number;
-  }) => {
-    evidenceFrames.push({
-      data: frame.data,
-      width: frame.metadata.deviceWidth,
-      height: frame.metadata.deviceHeight,
-    });
-    void evidenceCapture
-      .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
-      .catch(() => {});
-  };
-  evidenceCapture.on('Page.screencastFrame', onEvidenceFrame);
-  await evidenceCapture.send('Page.startScreencast', {
-    format: 'png',
-    everyNthFrame: 1,
-    maxWidth: Math.round(viewport.width / 2),
-    maxHeight: Math.round(viewport.height / 2),
-    sendLastFrame: true,
-  });
-  await expect
-    .poll(() => evidenceFrames.length, { timeout: 5_000 })
-    .toBeGreaterThan(0);
-  await evidenceCapture.send('Page.stopScreencast');
-  evidenceCapture.off('Page.screencastFrame', onEvidenceFrame);
-  await evidenceCapture.detach();
-  const visualFrame = evidenceFrames.at(-1);
-  if (!visualFrame) throw new Error('missing corpse evidence frame');
-  await testInfo.attach('post-refill-corpse-and-replacement.png', {
-    body: Buffer.from(visualFrame.data, 'base64'),
-    contentType: 'image/png',
-  });
-  await menu.click();
-  await expect(dialog).toBeVisible();
+  // Freeze first, then use one ordinary compositor screenshot as both the
+  // evidence frame and the visible baseline for the pixel comparisons below.
+  const staticFrame = await page.screenshot();
+  // The simulation itself is frozen here. Keep the menu closed so its overlay
+  // cannot hide or flatten the corpse pixels being verified.
   const visualChaos = await readChaos();
   if (!visualChaos) throw new Error('missing CHAOS debug state');
   const finalCount = await enemiesLeft(page);
@@ -1486,6 +1477,141 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
     `corpse texture after its source pack sweep: ${JSON.stringify(sweptCorpse)}`,
   ).toBe(true);
   expect(sweptCorpse.action).toBe('koLand');
+
+  // The state flags above cannot prove that either body reached the canvas.
+  // Toggle each sprite off for one static render and measure the pixels that
+  // return in its in-view intersection. Positions and the frozen simulation
+  // stay untouched; only the diagnostic visibility flag changes.
+  const canvasBox = await page.locator('.arena canvas').boundingBox();
+  if (!canvasBox) throw new Error('missing arena canvas bounds');
+  type SpriteToggle = {
+    visible: boolean;
+    setVisible(visible: boolean): unknown;
+    __e2eSetVisible?: (visible: boolean) => unknown;
+  };
+  const suppressSprite = async (
+    kind: 'corpse' | 'replacement',
+    suppress: boolean,
+  ) =>
+    page.evaluate(
+      ({ kind, suppress, corpseIndex, seat }) => {
+        const scene = (
+          globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+        ).__scwuScene;
+        if (!scene) throw new Error('missing scene');
+        const sprite = (kind === 'corpse'
+          ? scene.corpseSprites[corpseIndex]
+          : scene.sprites[seat]) as unknown as SpriteToggle | undefined;
+        if (!sprite) throw new Error(`missing ${kind} sprite`);
+        if (suppress) {
+          sprite.__e2eSetVisible ??= sprite.setVisible;
+          sprite.setVisible = function () {
+            this.visible = false;
+            return this;
+          };
+          sprite.visible = false;
+        } else {
+          if (sprite.__e2eSetVisible) {
+            sprite.setVisible = sprite.__e2eSetVisible;
+            delete sprite.__e2eSetVisible;
+          }
+          sprite.visible = true;
+        }
+      },
+      { kind, suppress, corpseIndex, seat: sweptCorpseSeat },
+    );
+  const pixelDiff = async (
+    kind: 'corpse' | 'replacement',
+    body: { left: number; right: number; top: number; bottom: number },
+  ) => {
+    await suppressSprite(kind, true);
+    await page.waitForTimeout(100);
+    const hidden = await page.screenshot();
+    await suppressSprite(kind, false);
+    await page.waitForTimeout(100);
+    return matcher.evaluate(
+      async ({ before, after, body, canvasBox, viewport }) => {
+        const load = async (data: string) => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + data;
+          await image.decode();
+          return image;
+        };
+        const shownImage = await load(before);
+        const hiddenImage = await load(after);
+        const width = shownImage.naturalWidth;
+        const height = shownImage.naturalHeight;
+        if (
+          hiddenImage.naturalWidth !== width ||
+          hiddenImage.naturalHeight !== height
+        )
+          throw new Error('pixel comparison frames differ in size');
+        const scale = width / viewport.width;
+        const left = Math.max(0, body.left);
+        const right = Math.min(960, body.right);
+        const top = Math.max(0, body.top);
+        const bottom = Math.min(720, body.bottom);
+        const x = Math.max(
+          0,
+          Math.floor((canvasBox.x + (left / 960) * canvasBox.width) * scale),
+        );
+        const y = Math.max(
+          0,
+          Math.floor((canvasBox.y + (top / 720) * canvasBox.height) * scale),
+        );
+        const x2 = Math.min(
+          width,
+          Math.ceil((canvasBox.x + (right / 960) * canvasBox.width) * scale),
+        );
+        const y2 = Math.min(
+          height,
+          Math.ceil((canvasBox.y + (bottom / 720) * canvasBox.height) * scale),
+        );
+        const w = x2 - x;
+        const h = y2 - y;
+        if (w < 10 || h < 10) return { count: 0, total: 0, w, h };
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(shownImage, 0, 0);
+        const shown = ctx.getImageData(x, y, w, h).data;
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(hiddenImage, 0, 0);
+        const hidden = ctx.getImageData(x, y, w, h).data;
+        let count = 0;
+        for (let i = 0; i < shown.length; i += 4) {
+          const delta =
+            Math.abs(shown[i] - hidden[i]) +
+            Math.abs(shown[i + 1] - hidden[i + 1]) +
+            Math.abs(shown[i + 2] - hidden[i + 2]);
+          if (delta >= 24) count++;
+        }
+        return { count, total: w * h, w, h };
+      },
+      {
+        before: staticFrame.toString('base64'),
+        after: hidden.toString('base64'),
+        body,
+        canvasBox,
+        viewport,
+      },
+    );
+  };
+  const corpsePixels = await pixelDiff('corpse', sweptCorpse);
+  expect(
+    corpsePixels.count,
+    `corpse rendered pixels in evidence bounds: ${JSON.stringify(corpsePixels)}`,
+  ).toBeGreaterThan(20);
+  const replacementPixels = await pixelDiff('replacement', replacementState!);
+  expect(
+    replacementPixels.count,
+    `replacement rendered pixels in evidence bounds: ${JSON.stringify(replacementPixels)}`,
+  ).toBeGreaterThan(20);
+  await testInfo.attach('post-refill-corpse-and-replacement.png', {
+    body: staticFrame,
+    contentType: 'image/png',
+  });
   await templates.dispose();
   await matcher.close();
   console.log(
