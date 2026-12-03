@@ -6739,10 +6739,10 @@ export class Match {
         // one contact for the authored award.
         if (!contactVictims.has(target)) this.chaosAwardedHits.delete(target);
         contactVictims.add(target);
-        if (
-          !contactAwarded.has(target) &&
-          this.chaosHitAward(f, target, contactAwards)
-        )
+        // A zero-loss contact can clear the reaction marker after this pass's
+        // award; restore it so reaction damage cannot pay that contact again.
+        if (contactAwarded.has(target)) this.chaosAwardedHits.add(target);
+        else if (this.chaosHitAward(f, target, contactAwards))
           contactAwarded.add(target);
       }
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose

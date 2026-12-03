@@ -1108,6 +1108,18 @@ describe('CHAOS corpses and per-hit awards', () => {
     });
     Object.assign(projectile, { box, responses: [1] });
     (match as unknown as { hitTest(): void }).hitTest();
+    victim.action = 'hit';
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
       150, 10, 150, 10,
     ]);
