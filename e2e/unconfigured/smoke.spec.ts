@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { startTrainingVsCpu, winRoundWithPunch } from '../training';
 
 // The one journey that must never break: the built app boots, loads its data
 // and art from the asset base, and hands the player a ready arena. Match rules
@@ -626,5 +627,30 @@ test('unconfigured menu has no profile row and makes no /api/me request', async 
   await expect(dialog.getByRole('link', { name: 'Profile ↗' })).toHaveCount(0);
   await expect(dialog.getByText('Not signed in')).toHaveCount(0);
   expect(meCalls).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('unconfigured play sends no achievement request and shows no toast', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const api: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api' || pathname.startsWith('/api/')) api.push(pathname);
+  });
+
+  const arena = await startTrainingVsCpu(page);
+  await winRoundWithPunch(page);
+  // The round winner's action means the round-won fact was drained and its
+  // dispatch attempted; the unconfigured build still sent no auth or
+  // achievement request.
+  await expect(arena.health).toContainText('Action: win', {
+    timeout: 30_000,
+  });
+  await expect(page.locator('.achievement-toast')).toHaveCount(0);
+  expect(api).toEqual([]);
   expect(errors).toEqual([]);
 });

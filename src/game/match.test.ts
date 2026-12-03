@@ -9928,4 +9928,47 @@ describe('achievement facts', () => {
     expect(match.ticks).toBe(ticks);
     expect(match.drainFacts()).toEqual([]);
   });
+
+  it('wins a clean Vs. CPU match with the short TRAINING P-HP sequence', () => {
+    // The Playwright acceptance journey (HPA-771) in miniature: TRAINING's
+    // P-HP from idle drains Zoma 100 at any range (training.test.ts:105), so
+    // pressing it whenever TRAINING is idle wins every round. The CPU is
+    // live (one input argument, as the scene steps it), so damage varies by
+    // seed; every representative seed still wins 3-0, and the match-won
+    // fact the scene emits at resultReady is the qualifying one when a
+    // round is not perfect. A press is one tick, then two released, which
+    // is the keydown/keyup edge the scene's pressed counter gives it.
+    const expected = [
+      { seed: 2, presses: 28, perfect: [true, false, false] },
+      { seed: 3, presses: 18, perfect: [false, false, true] },
+      { seed: 7, presses: 18, perfect: [true, true, true] },
+      { seed: 42, presses: 19, perfect: [false, true, false] },
+    ];
+    for (const { seed, presses, perfect } of expected) {
+      const match = new Match('cpu', true, seed, ['training', 'zoma']);
+      const facts: AchievementFact[] = [];
+      let punches = 0;
+      let release = 0;
+      for (let tick = 0; tick < 8000 && !match.resultReady; tick++) {
+        const [one] = match.fighters;
+        const press =
+          match.roundTicks > match.fightTick &&
+          one.action === 'idle' &&
+          release === 0;
+        if (press) {
+          punches++;
+          release = 2;
+        } else if (release > 0) release--;
+        match.step(press ? { punch: true } : {});
+        facts.push(...match.drainFacts());
+      }
+      expect(match.resultReady).toBe(true);
+      expect(match.matchWinner).toBe('player');
+      expect(match.wins).toEqual([3, 0]);
+      expect(punches).toBe(presses);
+      expect(facts).toEqual(
+        perfect.map((yes) => ({ type: 'round-won', perfect: yes })),
+      );
+    }
+  });
 });
