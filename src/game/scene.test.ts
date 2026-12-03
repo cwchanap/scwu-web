@@ -4972,3 +4972,578 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(counter().visible).toBe(false);
   });
 });
+
+// HPA-771: the scene drains each step's facts inside the fixed-step callback
+// and gates them once at the boundary. These drive the real update loop and
+// the real onStatus callback; no matchOver stub stands in for a battle.
+describe('achievement fact delivery (HPA-771)', () => {
+  type View = {
+    update(t: number, d: number): void;
+    begin(match: Match, paused?: boolean): void;
+    report(events?: unknown[]): void;
+    matchOver(): void;
+    openTitle(): void;
+    [key: string]: unknown;
+  };
+  const frame = (view: View, delta = 250) => view.update(0, delta);
+  const events = (statuses: GameStatus[]) =>
+    statuses.flatMap((status) => status.achievementEvents ?? []);
+  // Drives frames until `done`, or gives up after enough 250 ms frames
+  // (25 fixed ticks apiece) for a story intro and result.
+  const run = (view: View, done: () => boolean, frames = 240) => {
+    for (let i = 0; i < frames && !done(); i++) frame(view);
+  };
+  // A battle won by leaving the CPU's side downed, which the round
+  // controller reads at its result; a story's hostile seats exclude its 1P
+  // and allies, a Vs. match's fighters[1] is its only opponent.
+  const downEnemies = (match: Match) => {
+    const foes = match.battle ? match.enemiesOfOne : match.fighters.slice(1);
+    for (const f of foes) Object.assign(f, { hp: 0, downed: true });
+  };
+  // The story's battle steps in order, and the index of its last one.
+  const lastBattle = (story: Story) => {
+    const steps: number[] = [];
+    let next = story.next();
+    while (next.kind !== 'title') {
+      if (next.kind === 'battle') steps.push(story.step);
+      next = story.next();
+    }
+    story.step = steps.at(-1)!;
+    return steps.at(-1)!;
+  };
+  const battleAt = (story: Story, step: number) => {
+    story.step = step - 1;
+    const next = story.next();
+    if (next.kind !== 'battle') throw new Error('expected a battle');
+    return next.battle;
+  };
+
+  it('reports a batch once, unchanged snapshot or not, and never replays it', () => {
+    const { view, statuses } = boot();
+    const v = view as unknown as View;
+    const fact = { type: 'round-won', perfect: true };
+    v.report([fact]);
+    expect(statuses.at(-1)?.achievementEvents).toEqual([fact]);
+    const delivered = statuses.length;
+    // The ordinary snapshot is unchanged; no report follows it.
+    v.report();
+    expect(statuses).toHaveLength(delivered);
+    // A new batch still reaches App with nothing else changed.
+    v.report([fact]);
+    expect(statuses).toHaveLength(delivered + 1);
+    expect(statuses.at(-1)?.achievementEvents).toEqual([fact]);
+    // And it is not cached for the next ordinary report.
+    v.report();
+    expect(statuses).toHaveLength(delivered + 1);
+  });
+
+  it('drains each tick in the fixed step and drops a practice round', () => {
+    const { scene, view, statuses, artIn } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    // Free practice's round win is a fact at the match, no fact at the gate.
+    downEnemies(scene.match);
+    run(v, () => !!view.select || scene.match.resultReady);
+    expect(scene.match.winner).toBe('player');
+    expect(events(statuses)).toEqual([]);
+  });
+
+  it('delivers a story win’s round and battle facts from real ticks', async () => {
+    const { scene, view, statuses, artIn, completes, finishLoad } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    const story = new Story('ryuko');
+    const first = story.next();
+    if (first.kind !== 'battle') throw new Error('expected a battle');
+    view.story = story;
+    const match = Match.story('ryuko', first.battle, 0);
+    v.begin(match);
+    downEnemies(match);
+    // One frame runs several fixed ticks.
+    const before = match.roundTicks;
+    frame(v);
+    expect(match.roundTicks - before).toBeGreaterThan(1);
+    run(v, () => !!view.demoRequest || !!view.select);
+    expect(events(statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+    ]);
+    // The story runs on to its ending demo; let its pack land.
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    expect(view.select).toBeInstanceOf(StoryDemo);
+  });
+
+  it('emits the br-another enemy fact from the last stage’s downed Dora', async () => {
+    const { scene, view, statuses, artIn, completes, finishLoad } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    const story = new Story('ryuko', 'br-another');
+    const step = lastBattle(story);
+    const battle = battleAt(story, step);
+    expect(
+      battle.slots.some((slot) => slot?.player === ROSTER.indexOf('dora')),
+    ).toBe(true);
+    view.story = story;
+    const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
+    v.begin(match);
+    downEnemies(match);
+    expect(match.enemiesOfOne.some((f) => f.who === 'dora' && f.downed)).toBe(
+      true,
+    );
+    run(v, () => !!view.demoRequest || !!view.select);
+    expect(events(statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+    ]);
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    // The ending demo plays before the type-4 end, so no route fact yet.
+    expect(events(statuses).some((e) => e.type === 'route-finished')).toBe(
+      false,
+    );
+  });
+
+  it('emits and ends a boss’s br-another route at its stage-3 win', () => {
+    for (const boss of BOSSES) {
+      const { scene, view, statuses, artIn } = boot();
+      artIn();
+      scene.setMusic(false);
+      const v = view as unknown as View;
+      const story = new Story(boss, 'boss-br');
+      const step = lastBattle(story);
+      const battle = battleAt(story, step);
+      view.story = story;
+      const match = Match.story(boss, battle, 0, undefined, undefined, true);
+      v.begin(match);
+      downEnemies(match);
+      // Every boss's stage 3 seats Dora, and DoraEmon's own route seats his
+      // hostile mirror.
+      expect(match.enemiesOfOne.some((f) => f.who === 'dora')).toBe(true);
+      run(v, () => !!view.select);
+      expect(view.select, boss).toBeInstanceOf(Title);
+      expect(events(statuses), boss).toEqual([
+        { type: 'round-won', perfect: true },
+        { type: 'battle-won' },
+        { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+        { type: 'route-finished', who: boss, route: 'boss-br' },
+      ]);
+    }
+  });
+
+  it('counts a revived Dora and a time-up win, but not a standing Dora', () => {
+    // A downed Dora whose KO restored life is still downed.
+    const revived = boot();
+    revived.artIn();
+    const rv = revived.view as unknown as View;
+    const rStory = new Story('zenka', 'boss-br');
+    const rStep = lastBattle(rStory);
+    const rBattle = battleAt(rStory, rStep);
+    revived.view.story = rStory;
+    const rMatch = Match.story('zenka', rBattle, 0, undefined, undefined, true);
+    rv.begin(rMatch);
+    downEnemies(rMatch);
+    const dora = rMatch.enemiesOfOne.find((f) => f.who === 'dora')!;
+    dora.hp = 1;
+    expect(dora.downed).toBe(true);
+    run(rv, () => !!revived.view.select);
+    expect(
+      events(revived.statuses).some((e) => e.type === 'enemy-defeated'),
+    ).toBe(true);
+
+    // A time-up win on points: a standing Dora earns nothing, a downed one
+    // still does.
+    for (const standing of [true, false]) {
+      const { scene, view, statuses, artIn } = boot();
+      artIn();
+      scene.setMusic(false);
+      const v = view as unknown as View;
+      const story = new Story('zenka', 'boss-br');
+      const step = lastBattle(story);
+      const battle = battleAt(story, step);
+      view.story = story;
+      const match = Match.story(
+        'zenka',
+        { ...battle, time: 1 },
+        0,
+        undefined,
+        undefined,
+        true,
+      );
+      v.begin(match);
+      match.ticks = 100;
+      match.fighters[0].points = 100;
+      const dora = match.enemiesOfOne.find((f) => f.who === 'dora')!;
+      if (!standing) Object.assign(dora, { hp: 0, downed: true });
+      run(v, () => !!view.select);
+      expect(match.matchWinner, String(standing)).toBe('player');
+      const enemy = events(statuses).filter((e) => e.type === 'enemy-defeated');
+      expect(enemy, String(standing)).toEqual(
+        standing
+          ? []
+          : [{ type: 'enemy-defeated', who: 'dora', route: 'br-another' }],
+      );
+    }
+  });
+
+  it('keeps a lost br-another battle factless and never finishes its route', async () => {
+    const { scene, view, statuses, artIn, completes, finishLoad } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    const story = new Story('ryuko', 'br-another');
+    const step = lastBattle(story);
+    const battle = battleAt(story, step);
+    view.story = story;
+    // No Continue screen: the runner moves on to its ending demo.
+    const match = Match.story(
+      'ryuko',
+      { ...battle, flags: 0 },
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    v.begin(match);
+    Object.assign(match.fighters[0], { hp: 0, downed: true });
+    run(v, () => !!view.demoRequest || !!view.select);
+    expect(match.matchWinner).toBe('opponent');
+    expect(events(statuses)).toEqual([]);
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    const demo = view.select as StoryDemo;
+    demo.done = true;
+    stepSelect(view);
+    expect(view.select).toBeInstanceOf(Title);
+    expect(events(statuses)).toEqual([]);
+  });
+
+  it('emits route-finished once at the normal end, after the final demo', async () => {
+    const { scene, view, statuses, artIn, completes, finishLoad } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    const story = new Story('ryuko', 'br-another');
+    const step = lastBattle(story);
+    const battle = battleAt(story, step);
+    view.story = story;
+    const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
+    v.begin(match);
+    downEnemies(match);
+    run(v, () => !!view.demoRequest || !!view.select);
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    const demo = view.select as StoryDemo;
+    expect(demo.index).toBe(25);
+    demo.done = true;
+    stepSelect(view);
+    expect(view.select).toBeInstanceOf(Title);
+    expect(events(statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+      { type: 'route-finished', who: 'ryuko', route: 'br-another' },
+    ]);
+    // No later report replays it.
+    const delivered = statuses.length;
+    v.report();
+    expect(statuses).toHaveLength(delivered);
+  });
+
+  it('finishes the CHAOS route at its own type-4 end', () => {
+    const { scene, view, statuses, artIn } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    const story = new Story('ryuko', 'br-chaos', 7);
+    expect(story.next()).toEqual({ kind: 'demo', demo: 23 });
+    const next = story.next();
+    if (next.kind !== 'battle') throw new Error('expected a battle');
+    view.story = story;
+    const match = Match.story(
+      'ryuko',
+      next.battle,
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    v.begin(match);
+    // No lane refills left, and every seated native hostile downed.
+    for (const lane of (match as unknown as { lanes: { queue: unknown[] }[] })
+      .lanes)
+      lane.queue.length = 0;
+    downEnemies(match);
+    run(v, () => !!view.select);
+    expect(view.select).toBeInstanceOf(Title);
+    expect(events(statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+      { type: 'route-finished', who: 'ryuko', route: 'br-chaos' },
+    ]);
+  });
+
+  it('never finishes an abandoned route or an invalid end', async () => {
+    // A won last battle, then the title opened over its ending demo: the
+    // route is abandoned before its type-4 end.
+    const abandoned = boot();
+    abandoned.artIn();
+    abandoned.scene.setMusic(false);
+    const av = abandoned.view as unknown as View;
+    const aStory = new Story('ryuko', 'br-another');
+    const aStep = lastBattle(aStory);
+    const aBattle = battleAt(aStory, aStep);
+    abandoned.view.story = aStory;
+    const aMatch = Match.story('ryuko', aBattle, 0, undefined, undefined, true);
+    av.begin(aMatch);
+    downEnemies(aMatch);
+    run(av, () => !!abandoned.view.demoRequest || !!abandoned.view.select);
+    await vi.waitFor(() => expect(abandoned.completes).toHaveLength(1));
+    abandoned.finishLoad();
+    expect(abandoned.view.select).toBeInstanceOf(StoryDemo);
+    av.openTitle();
+    expect(abandoned.view.select).toBeInstanceOf(Title);
+    expect(
+      events(abandoned.statuses).some((e) => e.type === 'route-finished'),
+    ).toBe(false);
+
+    // A plain title (type 0, missing or out of range) is no completion.
+    const invalid = boot();
+    invalid.artIn();
+    const iv = invalid.view as unknown as View;
+    const iStory = new Story('ryuko', 'boss-br');
+    const iStep = lastBattle(iStory);
+    const iBattle = battleAt(iStory, iStep);
+    invalid.view.story = iStory;
+    const iMatch = Match.story('ryuko', iBattle, 0, undefined, undefined, true);
+    iv.begin(iMatch);
+    downEnemies(iMatch);
+    (iStory as unknown as { next: () => unknown }).next = () => ({
+      kind: 'title',
+    });
+    run(iv, () => !!invalid.view.select);
+    expect(invalid.view.select).toBeInstanceOf(Title);
+    expect(events(invalid.statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+    ]);
+  });
+
+  it('gates a cheated live battle, a summon and an earlier cheated battle', async () => {
+    // A battle begun with cheats on stays cheated after the toggle turns
+    // them off: its snapshot is frozen at begin.
+    const cheated = boot();
+    cheated.artIn();
+    cheated.scene.setMusic(false);
+    const cv = cheated.view as unknown as View;
+    cheated.scene.setCheats({ ...DEFAULT_CHEATS, enabled: true });
+    const story = new Story('ryuko');
+    const first = story.next();
+    if (first.kind !== 'battle') throw new Error('expected a battle');
+    cheated.view.story = story;
+    const match = Match.story('ryuko', first.battle, 0);
+    cv.begin(match);
+    cheated.scene.setCheats({ ...DEFAULT_CHEATS });
+    downEnemies(match);
+    run(cv, () => !!cheated.view.demoRequest || !!cheated.view.select);
+    expect(events(cheated.statuses)).toEqual([]);
+    await vi.waitFor(() => expect(cheated.completes).toHaveLength(1));
+    cheated.finishLoad();
+
+    // A summon marks the battle cheated for the rest of its run.
+    const summoned = boot();
+    summoned.artIn();
+    summoned.scene.setMusic(false);
+    const sv = summoned.view as unknown as View;
+    const sStory = new Story('ryuko');
+    const sFirst = sStory.next();
+    if (sFirst.kind !== 'battle') throw new Error('expected a battle');
+    summoned.view.story = sStory;
+    const sMatch = Match.story('ryuko', sFirst.battle, 0);
+    sv.begin(sMatch);
+    await summoned.scene.summon('golf', 1);
+    summoned.scene.setModal(false);
+    expect(sMatch.cheated).toBe(true);
+    downEnemies(sMatch);
+    run(sv, () => !!summoned.view.demoRequest || !!summoned.view.select);
+    expect(events(summoned.statuses)).toEqual([]);
+    await vi.waitFor(() => expect(summoned.completes).toHaveLength(1));
+    summoned.finishLoad();
+
+    // An earlier cheated battle suppresses a later clean one: the run's
+    // mark is sticky.
+    const earlier = boot();
+    earlier.artIn();
+    earlier.scene.setMusic(false);
+    const ev = earlier.view as unknown as View;
+    const eStory = new Story('ryuko', 'boss-br');
+    const eStep = lastBattle(eStory);
+    const eBattle = battleAt(eStory, eStep);
+    earlier.view.story = eStory;
+    const eMatch = Match.story('ryuko', eBattle, 0, undefined, undefined, true);
+    ev.begin(eMatch);
+    (earlier.view as unknown as { runCheated: boolean }).runCheated = true;
+    downEnemies(eMatch);
+    run(ev, () => !!earlier.view.select);
+    expect(events(earlier.statuses)).toEqual([]);
+  });
+
+  it('starts a clean new run after a cheated one and emits its facts', () => {
+    const { scene, view, statuses, artIn } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    scene.setCheats({ ...DEFAULT_CHEATS, enabled: true });
+    scene.reset('cpu');
+    expect(statuses.at(-1)?.cheated).toBe(true);
+    // The pending switch off starts a clean match, which resets the run's
+    // mark; its own round win is clean.
+    scene.setCheats({ ...DEFAULT_CHEATS });
+    scene.reset('cpu');
+    expect(statuses.at(-1)?.cheated).toBe(false);
+    downEnemies(scene.match);
+    run(v, () => scene.match.round !== 1);
+    expect(events(statuses).filter((e) => e.type === 'round-won')).toEqual([
+      { type: 'round-won', perfect: true },
+    ]);
+  });
+
+  it('preserves the cheat mark across a Continue retry', async () => {
+    const { scene, view, statuses, artIn, completes, finishLoad } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    const story = new Story('ryuko');
+    const first = story.next();
+    if (first.kind !== 'battle') throw new Error('expected a battle');
+    view.story = story;
+    const match = Match.story('ryuko', { ...first.battle, flags: 1 }, 0);
+    v.begin(match);
+    // A cheated start, then a loss opens the Continue screen.
+    (view as unknown as { runCheated: boolean }).runCheated = true;
+    Object.assign(match.fighters[0], { hp: 0, downed: true });
+    run(v, () => !!view.demoRequest || !!view.select);
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    const cont = view.select as Continue;
+    expect(cont).toBeInstanceOf(Continue);
+    cont.done = 'yes';
+    stepSelect(view);
+    // The retry is a fresh, clean match; the run's mark is not.
+    const retried = scene.match;
+    expect(retried).not.toBe(match);
+    expect(retried.cheats.enabled).toBe(false);
+    expect((view as unknown as { runCheated: boolean }).runCheated).toBe(true);
+    downEnemies(retried);
+    run(v, () => !!view.demoRequest || !!view.select);
+    expect(events(statuses)).toEqual([]);
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+  });
+
+  it('keeps a clean Battle 1’s facts when the next battle turns cheated', () => {
+    const { scene, view, statuses, artIn } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    // The pending switch turns on only after Battle 1 began clean.
+    const story = new Story('ryuko', 'br-another');
+    const step = lastBattle(story);
+    const battle = battleAt(story, step);
+    view.story = story;
+    const first = Match.story('ryuko', battle, 0, undefined, undefined, true);
+    v.begin(first);
+    scene.setCheats({ ...DEFAULT_CHEATS, enabled: true });
+    // No native story step is battle → battle; the runner hands the next
+    // battle over so whenReady can begin it synchronously, as a resident
+    // pack does.
+    const next = brAnotherStages('ryuko').stage1;
+    let calls = 0;
+    (story as unknown as { next: () => unknown }).next = () =>
+      calls++
+        ? { kind: 'title', completed: true }
+        : { kind: 'battle', battle: next };
+    downEnemies(first);
+    run(v, () => scene.match !== first);
+    // Battle 2 replaced Battle 1 synchronously and is cheated.
+    expect(scene.match).not.toBe(first);
+    expect(scene.match.cheats.enabled).toBe(true);
+    // Battle 1's round, battle and enemy facts each reached App once.
+    expect(events(statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+    ]);
+    // Battle 2's facts, and its end's, are suppressed.
+    downEnemies(scene.match);
+    run(v, () => !!view.select);
+    expect(events(statuses)).toEqual([
+      { type: 'round-won', perfect: true },
+      { type: 'battle-won' },
+      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+    ]);
+  });
+
+  it('emits match-won for a clean Vs. CPU run and its mode for TEAM VS', async () => {
+    // A real Vs. CPU run, the CPU's side left downed each round.
+    const cpu = boot();
+    cpu.artIn();
+    cpu.scene.setMusic(false);
+    const cv = cpu.view as unknown as View;
+    cpu.scene.setCheats({ ...DEFAULT_CHEATS });
+    cpu.scene.reset('cpu');
+    expect(cpu.scene.match.mode).toBe('cpu');
+    for (let round = 1; round <= cpu.scene.match.rounds; round++) {
+      downEnemies(cpu.scene.match);
+      run(cv, () => cpu.scene.match.round !== round || !!cpu.view.select);
+    }
+    run(cv, () => !!cpu.view.select);
+    expect(cpu.view.select).toBeInstanceOf(CharacterSelect);
+    expect(events(cpu.statuses).filter((e) => e.type === 'match-won')).toEqual([
+      { type: 'match-won', mode: 'cpu' },
+    ]);
+    expect(
+      events(cpu.statuses).filter((e) => e.type === 'round-won'),
+    ).toHaveLength(cpu.scene.match.rounds);
+
+    // TEAM VS reports its own mode; the select's teams drive the match.
+    const team = boot();
+    team.artIn();
+    team.scene.setMusic(false);
+    const tv = team.view as unknown as View;
+    (team.view as unknown as { teams: unknown }).teams = [
+      [
+        { who: 'ryuko', palette: 0 },
+        { who: 'zoma', palette: 0 },
+      ],
+      [
+        { who: 'ryuko', palette: 0 },
+        { who: 'kiki', palette: 0 },
+      ],
+    ];
+    team.scene.reset('cpu');
+    expect(team.scene.match.teams).not.toBeNull();
+    for (let round = 1; round <= team.scene.match.rounds; round++) {
+      downEnemies(team.scene.match);
+      run(
+        tv,
+        () =>
+          team.scene.match.round !== round ||
+          !!team.view.select ||
+          !!team.view.demoRequest,
+      );
+    }
+    // TEAM VS's own select opens once its demo loads.
+    await vi.waitFor(() => expect(team.completes).toHaveLength(1));
+    team.finishLoad();
+    expect(team.view.select).toBeInstanceOf(CharacterSelect);
+    expect(events(team.statuses).filter((e) => e.type === 'match-won')).toEqual(
+      [{ type: 'match-won', mode: 'team' }],
+    );
+  });
+});

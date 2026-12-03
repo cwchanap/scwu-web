@@ -70,7 +70,9 @@ export type Step =
 export type Next =
   | { kind: 'battle'; battle: Battle }
   | { kind: 'demo'; demo: number }
-  | { kind: 'title' };
+  // Authored (HPA-771): `completed` marks a type-4 normal end alone; an
+  // empty (0), missing or out-of-range step, or the run guard, is no end.
+  | { kind: 'title'; completed?: true };
 
 // Authored: DoraEmon's file has no story and the original never offers him
 // in story mode (select flag 0). His runs SHIN-Z's route (steps 0–22) with
@@ -288,6 +290,9 @@ export class Story {
         // +5 steps on.
         const jumps = [true, false, life < step.value, lost === 0];
         if (jumps[step.condition]) this.step += step.offset - 1;
+      } else if (step.type === 4) {
+        // Authored (HPA-771): the normal end alone counts as a completion.
+        return { kind: 'title', completed: true };
       } else break;
     }
     return { kind: 'title' };
