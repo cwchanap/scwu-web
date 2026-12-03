@@ -662,6 +662,21 @@ describe('CHAOS corpses and per-hit awards', () => {
     expect(ally.hp).toBe(150);
   });
 
+  it('pays the shared award for each Punch 2 strike', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    victim.x = one.x + 140;
+    victim.facing = -1;
+    one.facing = 1;
+    ally.x = one.x - 900;
+    for (const f of match.fighters.slice(2, 5)) if (f) f.x = one.x + 900;
+    strike(match, one, RYUKO.punch2);
+    for (let t = 0; t < 120; t++) match.step();
+    expect(one.hits).toBe(3);
+    expect([one.hp, ally.hp, ally.power]).toEqual([250, 250, 30]);
+  });
+
   it('settles a faded blank-terminal corpse into a normal-colour KO frame', () => {
     const match = open();
     toFight(match);
