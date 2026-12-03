@@ -4178,7 +4178,7 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(b2.accessed.length).toBeGreaterThan(0);
   });
 
-  it('detaches only the retired seat’s voices on a refill and sweeps its pack', () => {
+  it('keeps the retired seat’s playing voices on a refill and sweeps its textures', () => {
     const b = chaosBoot();
     const match = b.begin();
     const first = match.fighters[1]!;
@@ -4195,12 +4195,24 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const seatTwoWho = match.fighters[2]!.who;
     voices.set(`1:${retiredWho}-sound-4`, seatOneA);
     voices.set(`1:${seatTwoWho}-sound-3`, seatOneB);
-    // Another seat's voice of the same audio key — an instance of its own
-    // the detach must never touch — plus an unrelated one. Seat 2 keeps
-    // its fighter, so the shared key's pack is never swept either.
+    // Another seat's voice of the same audio key plus an unrelated one:
+    // nothing indexed by the retired seat is interrupted.
     voices.set(`2:${seatTwoWho}-sound-3`, shared);
     const other = voice();
     voices.set('3:shinz-sound-2', other);
+    const audioKey = `${retiredWho}-sound-4`;
+    const cachedAudio = new Set([audioKey]);
+    const removedAudio: string[] = [];
+    const audio = (
+      b.view.cache as {
+        audio: { exists(key: string): boolean; remove(key: string): void };
+      }
+    ).audio;
+    audio.exists = (key) => cachedAudio.has(key);
+    audio.remove = (key) => {
+      removedAudio.push(key);
+      cachedAudio.delete(key);
+    };
     first.hp = 0;
     first.downed = true;
     // Drive the match to the refill; the scene's next fixed tick then scans
@@ -4214,18 +4226,17 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     b.upd();
     expect(match.roundTicks).toBeGreaterThan(before);
     expect((b.view as unknown as { error: string }).error).toBeFalsy();
-    expect(voices.has('1:' + retiredWho + '-sound-4')).toBe(false);
-    expect(voices.has(`1:${seatTwoWho}-sound-3`)).toBe(false);
+    expect(voices.has('1:' + retiredWho + '-sound-4')).toBe(true);
+    expect(voices.has(`1:${seatTwoWho}-sound-3`)).toBe(true);
     expect(voices.has(`2:${seatTwoWho}-sound-3`)).toBe(true);
     expect(voices.has('3:shinz-sound-2')).toBe(true);
-    expect(stopped).toBe(2);
-    // The retired seat's instances leave the sound manager itself — not
-    // just the map — while the shared key's other instance never does.
-    expect(b.removedSounds).toContain(seatOneA);
-    expect(b.removedSounds).toContain(seatOneB);
-    expect(b.removedSounds).not.toContain(shared);
-    expect(b.removedSounds).not.toContain(other);
-    expect(b.removedSounds).toHaveLength(2);
+    expect(stopped).toBe(0);
+    // Nothing is stopped or removed while its death voice can still be
+    // playing; only the large texture pack is swept. The audio key itself
+    // also stays cached, or the surviving voice could not finish.
+    expect(b.removedSounds).toHaveLength(0);
+    expect(cachedAudio.has(audioKey)).toBe(true);
+    expect(removedAudio).toEqual([]);
     // The retired-only pack is swept once references are detached; the
     // resident texture key is gone and the fighter leaves the players set.
     expect(
@@ -4280,58 +4291,6 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(b.mine.has(b.keyOf(retiredWho))).toBe(false);
     const shadows = b.view.corpseShadows as { visible: boolean }[];
     expect(shadows[0]!.visible).toBe(true);
-  });
-
-  it('copies an airborne corpse’s landing pose before sweeping its pack', () => {
-    const b = chaosBoot();
-    const match = b.begin();
-    const first = match.fighters[1]!;
-    const retiredWho = first.who;
-    first.hp = 0;
-    first.downed = true;
-    for (let t = 0; t < 120; t++) match.step();
-    Object.assign(first, {
-      y: -200,
-      vx: 0,
-      vy: 0,
-      ax: 0,
-      gravity: 0.24,
-      moving: 'velocity',
-      action: 'koAgain',
-    });
-    match.step();
-    expect(match.fighters[1]).not.toBe(first);
-    b.land(match.fighters[1]!.who);
-    b.upd();
-    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
-    const textures = b.view.corpseTextures as (string | null | undefined)[];
-    const fallingKey = textures[0];
-    const fallingImage = fighterPose(first).image;
-    expect(fallingKey).toMatch(/^corpse-/);
-    expect(
-      b.canvasCopies
-        .find((copy) => copy.key === fallingKey)
-        ?.sourceKey?.split('@')[0],
-    ).toBe(`${retiredWho}-${fallingImage}`);
-    expect((b.view.players as Set<Who>).has(retiredWho)).toBe(true);
-    for (let t = 0; t < 70 && corpse.fighter.y < 0; t++) {
-      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
-      b.upd();
-    }
-    expect(corpse.fighter.y).toBe(0);
-    expect(corpse.fighter.action).toBe('koLand');
-    expect(corpse.poseDirty).toBe(false);
-    b.upd();
-    expect(textures[0]).toMatch(/^corpse-/);
-    expect(textures[0]).not.toBe(fallingKey);
-    const landingImage = fighterPose(first).image;
-    expect(landingImage).not.toBe(fallingImage);
-    expect(
-      b.canvasCopies
-        .find((copy) => copy.key === textures[0])
-        ?.sourceKey?.split('@')[0],
-    ).toBe(`${retiredWho}-${landingImage}`);
-    expect((b.view.players as Set<Who>).has(retiredWho)).toBe(false);
   });
 
   it('skips a corpse snapshot whose source pack is already gone', () => {

@@ -1074,7 +1074,7 @@ export class TrainingScene extends Phaser.Scene {
       ? this.cache.audio.exists(`${who}-sound-${restSounds[0].index}`)
       : true;
   }
-  private unloadPlayers(keep: Set<Who>) {
+  private unloadPlayers(keep: Set<Who>, preserveSounds = false) {
     const textures = new Set<string>();
     const sounds = new Set<string>();
     const signs = new Set(MODE_SELECT_SIGN_KEYS);
@@ -1093,8 +1093,9 @@ export class TrainingScene extends Phaser.Scene {
         )
           textures.add(key);
       }
-      for (const { index } of CHARACTERS[who].sounds)
-        if (!select.sounds.has(index)) sounds.add(`${who}-sound-${index}`);
+      if (!preserveSounds)
+        for (const { index } of CHARACTERS[who].sounds)
+          if (!select.sounds.has(index)) sounds.add(`${who}-sound-${index}`);
     }
     this.unloadTextures(textures, sounds);
   }
@@ -2123,13 +2124,12 @@ export class TrainingScene extends Phaser.Scene {
           // seating first, so the scan below never mistakes it for one.
           if (this.match.round !== round) this.resetIdle();
           // Authored (HPA-770): a CHAOS refill replaces a fighter object
-          // in place at the end of the step. Before sounds, idle and draw
-          // read the index, detach what was the retired seat's: its voice
-          // instances keyed `${i}:` alone — never the shared audio key,
-          // which other seats may still use — then install the fresh idle
-          // program and palette, sweep the retired-only packs now that
-          // every simulation/render reference is detached, and start the
-          // newly exposed lookahead head.
+          // in place at the end of the step. Its already-playing voice is
+          // not seat state: cutting it would truncate the death cry the
+          // retired fighter just started. Install the fresh idle program
+          // and palette, sweep the retired-only textures while keeping the
+          // small sound cache alive for the match, and start the newly
+          // exposed lookahead head.
           let refilled = false;
           for (let i = 0; i < this.match.fighters.length; i++) {
             const f = this.match.fighters[i]!;
@@ -2139,16 +2139,6 @@ export class TrainingScene extends Phaser.Scene {
               continue;
             }
             refilled = true;
-            for (const [id, voice] of [...this.voices])
-              if (id.startsWith(`${i}:`)) {
-                voice.stop();
-                // Off the manager too, not just the map — a dropped
-                // instance would leak in it, the next play of the key
-                // adding another. Only this seat's instance goes: the
-                // shared audio key and its other seats' instances stay.
-                this.sound.remove(voice);
-                this.voices.delete(id);
-              }
             this.installSeat(i, f);
           }
           // The sweep is the lanes' own: only a CHAOS refill retires a
@@ -2157,7 +2147,7 @@ export class TrainingScene extends Phaser.Scene {
           // what the fight still needs.
           if (refilled && this.match.battle?.chaos) {
             this.snapshotCorpses();
-            this.unloadPlayers(this.chaosPackKeep());
+            this.unloadPlayers(this.chaosPackKeep(), true);
             this.prefetchLookahead();
           }
           this.roundPalettes();
@@ -2239,7 +2229,7 @@ export class TrainingScene extends Phaser.Scene {
           .setFlip(pose.flip_x, pose.flip_y);
       });
       if (this.snapshotCorpses() && this.match.battle?.chaos)
-        this.unloadPlayers(this.chaosPackKeep());
+        this.unloadPlayers(this.chaosPackKeep(), true);
       while (this.corpseShadows.length < this.match.corpses.length)
         this.corpseShadows.push(
           this.add.ellipse(0, GROUND - 1, 94, 13, 0x171311, 0.3),
