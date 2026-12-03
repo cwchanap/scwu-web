@@ -635,30 +635,34 @@
 </main>
 
 <style>
-  /* Top centre, out of the Menu button's corner and the touch pad's way;
-     pointer-events: none keeps the arena playable through it. The region
-     itself stays mounted so its content change is announced. */
+  /* HPA-770's reference: right of centre and below the HUD timer, so the
+     timer is never covered. The region stays mounted so its content change
+     is announced; pointer-events: none keeps the arena playable through it. */
   .toast-region {
     position: fixed;
-    top: 16px;
+    top: 96px;
     left: 50%;
+    right: 16px;
     z-index: 20;
     display: flex;
     justify-content: center;
-    max-width: min(90vw, 380px);
-    transform: translateX(-50%);
     pointer-events: none;
   }
   .achievement-toast {
     display: flex;
     align-items: center;
     gap: 10px;
-    max-width: 100%;
+    max-width: min(360px, 100%);
     padding: 8px 16px 8px 8px;
     color: var(--text);
     background: var(--ink);
     border-left: 4px solid var(--gold);
     box-shadow: 0 6px 22px #000a;
+  }
+  @media (max-width: 700px) {
+    .toast-region {
+      left: 16px;
+    }
   }
   .achievement-toast img {
     width: 52px;
