@@ -550,8 +550,8 @@
         <!-- HPA-771: the polite live region stays mounted, empty, so the first
              unlock is announced as a content change. It lives in the arena's
              own fitted-canvas box: in portrait the card sits in the letterbox
-             above the canvas, elsewhere at the canvas's bottom edge, so it
-             covers neither the HUD nor the centred result lettering. It is
+             above the canvas, elsewhere in the band between the result
+             lettering and the power HUD, so it covers neither. It is
              transient, never focusable, silent and never blocks a control. -->
         <div
           class="toast-region"
@@ -642,12 +642,13 @@
 </main>
 
 <style>
-  /* HPA-770's reference: right of centre and clear of the HUD. The region is
-     sized to the letterboxed 4:3 canvas (like .pause-overlay), and the card
-     drops to the canvas's bottom edge: above the K.O./WIN lettering (26–53%
-     of the canvas) and below the timer and life bars at every aspect ratio.
-     It stays mounted so its content change is announced; pointer-events:
-     none keeps the arena playable through it. */
+  /* HPA-771 review: the card clears the result lettering (which ends ~53% of
+     the canvas) and the power HUD (stocks 90.4%, gauges 92.3%). The region is
+     sized to the letterboxed 4:3 canvas (like .pause-overlay); when the bar
+     above it is at least 60px the compact card goes there, otherwise it sits
+     in the band between the two at bottom: 12%. It stays mounted so its
+     content change is announced; pointer-events: none keeps the arena
+     playable through it. */
   .toast-region {
     position: absolute;
     inset: 0;
@@ -662,12 +663,12 @@
   .achievement-toast {
     position: absolute;
     right: 2%;
-    bottom: 4%;
+    bottom: 12%;
     display: flex;
     align-items: center;
-    gap: 10px;
-    max-width: min(360px, 45%);
-    padding: 8px 16px 8px 8px;
+    gap: 8px;
+    max-width: min(320px, 60%);
+    padding: 6px 14px 6px 6px;
     color: var(--text);
     background: var(--ink);
     border-left: 4px solid var(--gold);
@@ -681,12 +682,11 @@
       max-width: none;
     }
   }
-  /* A tall container letterboxes the canvas above and below; each condition's
-     aspect cap guarantees a bar of at least 82px, so the card fits above the
-     canvas (HPA-771 review: never over the K.O. lettering). Shorter or
-     landscape boxes keep the compact bottom-edge fallback. */
-  @container ((max-aspect-ratio: 5 / 6) and (min-height: 440px)) or
-    ((max-aspect-ratio: 1 / 1) and (min-height: 660px)) {
+  /* Each aspect cap guarantees a bar of at least 60px (card 52 + 8 gap), so
+     the card fits above the canvas instead of over the power HUD. Shorter or
+     landscape boxes keep the between-lettering-and-HUD fallback. */
+  @container ((max-aspect-ratio: 5 / 6) and (min-height: 320px)) or
+    ((max-aspect-ratio: 1 / 1) and (min-height: 480px)) {
     .achievement-toast {
       bottom: calc(100% + 8px);
       left: 4%;
@@ -696,8 +696,8 @@
     }
   }
   .achievement-toast img {
-    width: 52px;
-    height: 52px;
+    width: 40px;
+    height: 40px;
     image-rendering: auto;
   }
   .toast-copy {
@@ -706,15 +706,23 @@
     gap: 2px;
     min-width: 0;
   }
+  /* One line keeps the card 52px tall, so the fallback band never reaches up
+     into the result lettering on a short canvas; a too-narrow card ellipsizes
+     instead of growing. */
   .toast-kicker {
-    font: 700 11px/1.2 var(--body);
+    font: 700 10px/1.2 var(--body);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--gold);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .toast-copy strong {
-    font: italic 900 18px/1.15 var(--display);
+    font: italic 900 16px/1.15 var(--display);
     color: #fff;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>
