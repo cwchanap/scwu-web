@@ -1,7 +1,14 @@
+import {
+  isAchievementId,
+  type AchievementFact,
+  type AchievementUnlock,
+} from '../achievements/rules';
+
 export interface ProfileUser {
   name: string;
   avatarUrl: string | null;
   createdAt: string;
+  unlocks: AchievementUnlock[];
 }
 
 export type FetchLike = (
@@ -31,20 +38,43 @@ export interface MeResult {
   user: ProfileUser | null;
 }
 
+// Shared by /api/me and the POST result; one bad record invalidates the
+// whole list rather than silently dropping a badge.
+const parseUnlocks = (value: unknown): AchievementUnlock[] | null => {
+  if (!Array.isArray(value)) return null;
+  const unlocks: AchievementUnlock[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) return null;
+    const { id, unlockedAt } = entry as Record<string, unknown>;
+    if (!isAchievementId(id) || typeof unlockedAt !== 'string') return null;
+    const at = normalizeCreatedAt(unlockedAt);
+    if (!isValidDate(at)) return null;
+    unlocks.push({ id, unlockedAt: at });
+  }
+  return unlocks;
+};
+
 const parseMe = (body: unknown): MeResult => {
   if (typeof body !== 'object' || body === null)
     return { ok: false, user: null };
   const { user } = body as { user?: unknown };
   if (user === null) return { ok: true, user: null };
   if (typeof user !== 'object') return { ok: false, user: null };
-  const { name, avatarUrl, createdAt } = user as Record<string, unknown>;
+  const {
+    name,
+    avatarUrl,
+    createdAt,
+    unlocks: unlockRecords,
+  } = user as Record<string, unknown>;
   if (typeof name !== 'string' || typeof createdAt !== 'string')
     return { ok: false, user: null };
   const at = normalizeCreatedAt(createdAt);
   if (!isValidDate(at)) return { ok: false, user: null };
   if (avatarUrl !== null && typeof avatarUrl !== 'string')
     return { ok: false, user: null };
-  return { ok: true, user: { name, avatarUrl, createdAt: at } };
+  const unlocks = parseUnlocks(unlockRecords);
+  if (!unlocks) return { ok: false, user: null };
+  return { ok: true, user: { name, avatarUrl, createdAt: at, unlocks } };
 };
 
 const request = async (
@@ -97,5 +127,30 @@ export const signOut = async (
     return response.ok;
   } catch {
     return false;
+  }
+};
+
+// A fact batch is fire-and-forget: a 401 after expiry, a network failure or
+// a malformed answer simply yields no toast. The cookie owns the account.
+export const submitAchievements = async (
+  events: readonly AchievementFact[],
+  fetchImpl: FetchLike = browserFetch,
+): Promise<AchievementUnlock[]> => {
+  try {
+    const response = await fetchImpl('/api/achievements', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ events }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) return [];
+    const body: unknown = await response.json();
+    if (typeof body !== 'object' || body === null) return [];
+    return (
+      parseUnlocks((body as { newlyUnlocked?: unknown }).newlyUnlocked) ?? []
+    );
+  } catch {
+    return [];
   }
 };

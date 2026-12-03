@@ -5,10 +5,19 @@ import {
   SignJWT,
   type JWTVerifyGetKey,
 } from 'jose';
+import type { AchievementUnlock } from '../achievements/rules';
+import {
+  parseEvents,
+  progressOf,
+  recordFacts,
+  unlocksOf,
+} from './achievements';
 
 export interface D1PreparedStatement {
   bind(...values: unknown[]): D1PreparedStatement;
   first<T = Record<string, unknown>>(colName?: string): Promise<T | null>;
+  // The D1Result shape; INSERT ... RETURNING rows arrive here too.
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
   run(): Promise<unknown>;
 }
 
@@ -34,6 +43,7 @@ interface ProfileUser {
   name: string;
   avatarUrl: string | null;
   createdAt: string;
+  unlocks: AchievementUnlock[];
 }
 
 const SESSION_COOKIE = 'scwu_session';
@@ -78,6 +88,15 @@ export async function handle(
     }
     if (pathname === '/api/me' && request.method === 'GET') {
       return await me(request, configured);
+    }
+    if (pathname === '/api/achievements') {
+      if (request.method === 'GET') {
+        return await achievementsGet(request, configured);
+      }
+      if (request.method === 'POST') {
+        if (!isSameOrigin(request)) return json({ error: 'forbidden' }, 403);
+        return await achievementsPost(request, configured);
+      }
     }
     return json({ error: 'not found' }, 404);
   } catch (error) {
@@ -151,11 +170,7 @@ async function signInWithGoogle(
   env: Configured,
   keys: JWTVerifyGetKey,
 ): Promise<Response> {
-  const contentType = request.headers.get('content-type');
-  if (
-    contentType === null ||
-    contentType.split(';', 1)[0].trim().toLowerCase() !== 'application/json'
-  ) {
+  if (!hasJsonContentType(request)) {
     return json({ error: 'unsupported content type' }, 415);
   }
   const body = await readJson(request, MAX_BODY_BYTES);
@@ -220,7 +235,7 @@ async function signInWithGoogle(
     .setIssuedAt()
     .setExpirationTime('7d')
     .sign(sessionKey(env.SESSION_SECRET));
-  const res = json({ user: profileUser(row) });
+  const res = json({ user: await profileUser(env.DB, sub, row) });
   res.headers.set(
     'set-cookie',
     sessionCookie(session, isSecure(request), SESSION_MAX_AGE),
@@ -229,10 +244,57 @@ async function signInWithGoogle(
 }
 
 async function me(request: Request, env: Configured): Promise<Response> {
+  const session = await sessionUser(request, env);
+  return json({
+    user: session ? await profileUser(env.DB, session.sub, session.row) : null,
+  });
+}
+
+// The cookie is the sole account authority; the row check turns a session
+// whose user no longer exists into a signed-out answer.
+async function sessionUser(
+  request: Request,
+  env: Configured,
+): Promise<{ sub: string; row: UserRow } | null> {
   const sub = await sessionSub(request, env);
-  if (!sub) return json({ user: null });
+  if (!sub) return null;
   const row = await env.DB.prepare(SELECT_USER_SQL).bind(sub).first<UserRow>();
-  return json({ user: row ? profileUser(row) : null });
+  return row ? { sub, row } : null;
+}
+
+async function achievementsGet(
+  request: Request,
+  env: Configured,
+): Promise<Response> {
+  const session = await sessionUser(request, env);
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  return json(await progressOf(env.DB, session.sub));
+}
+
+async function achievementsPost(
+  request: Request,
+  env: Configured,
+): Promise<Response> {
+  const session = await sessionUser(request, env);
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  if (!hasJsonContentType(request)) {
+    return json({ error: 'unsupported content type' }, 415);
+  }
+  const body = await readJson(request, MAX_BODY_BYTES);
+  if (body === TOO_LARGE) return json({ error: 'payload too large' }, 413);
+  const events = parseEvents(body);
+  if (!events) return json({ error: 'invalid events' }, 400);
+  return json({
+    newlyUnlocked: await recordFacts(env.DB, session.sub, events),
+  });
+}
+
+function hasJsonContentType(request: Request): boolean {
+  const contentType = request.headers.get('content-type');
+  return (
+    contentType !== null &&
+    contentType.split(';', 1)[0].trim().toLowerCase() === 'application/json'
+  );
 }
 
 function signOut(request: Request): Response {
@@ -288,10 +350,15 @@ function stringClaim(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-function profileUser(row: UserRow): ProfileUser {
+async function profileUser(
+  db: D1Database,
+  sub: string,
+  row: UserRow,
+): Promise<ProfileUser> {
   return {
     name: row.display_name,
     avatarUrl: row.avatar_url,
     createdAt: row.created_at,
+    unlocks: await unlocksOf(db, sub),
   };
 }

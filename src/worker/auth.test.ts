@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   createLocalJWKSet,
   exportJWK,
@@ -17,16 +18,23 @@ import {
   type Env,
 } from './auth';
 import worker from './index';
+import { ACHIEVEMENTS } from '../achievements/rules';
+import { ROSTER } from '../instructions/fighters';
 
 const CLIENT_ID = 'test.apps.googleusercontent.com';
 const SESSION_SECRET = 'local-test-session-secret-0123456789';
 const ORIGIN = 'https://scwu-web.test';
-const MIGRATION = new URL('../../migrations/0001_users.sql', import.meta.url)
-  .pathname;
+const MIGRATIONS_DIR = new URL('../../migrations/', import.meta.url).pathname;
+const migrationFiles = (): string[] =>
+  readdirSync(MIGRATIONS_DIR)
+    .sort()
+    .map((name) => join(MIGRATIONS_DIR, name));
 
 function sqliteD1(): D1Database & { db: DatabaseSync } {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(MIGRATION, 'utf8'));
+  // D1 enables foreign keys; node:sqlite does not by default.
+  db.exec('PRAGMA foreign_keys = ON');
+  for (const file of migrationFiles()) db.exec(readFileSync(file, 'utf8'));
   const statement = (sql: string, values: unknown[]): D1PreparedStatement => {
     const stmt = db.prepare(sql);
     return {
@@ -39,6 +47,11 @@ function sqliteD1(): D1Database & { db: DatabaseSync } {
             ? row
             : (row as Record<string, unknown>)[colName]) as T,
         );
+      },
+      all<T>(): Promise<{ results: T[] }> {
+        return Promise.resolve({
+          results: stmt.all(...(values as never[])) as T[],
+        });
       },
       run(): Promise<unknown> {
         return Promise.resolve(stmt.run(...(values as never[])));
@@ -152,6 +165,13 @@ const seedSub1 = (db: DatabaseSync) => {
   db.prepare(
     "INSERT INTO users (google_sub, display_name, created_at) VALUES ('sub-1', 'Ryuko', '2026-11-06T05:53:34Z')",
   ).run();
+};
+
+const seedUser = (db: DatabaseSync, sub: string) => {
+  db.prepare('INSERT INTO users (google_sub, display_name) VALUES (?, ?)').run(
+    sub,
+    sub,
+  );
 };
 
 const meWithCookie = (env: Env, cookie: string) =>
@@ -744,6 +764,7 @@ describe('API failure handling', () => {
     const statement: D1PreparedStatement = {
       bind: () => statement,
       first: () => Promise.reject(new Error('no such table: users')),
+      all: () => Promise.reject(new Error('no such table: users')),
       run: () => Promise.reject(new Error('no such table: users')),
     };
     return { prepare: () => statement };
@@ -829,6 +850,8 @@ describe('configuration guard', () => {
     get('/api/me'),
     postJson('/api/auth/google', { credential: 'x' }),
     postJson('/api/auth/signout'),
+    get('/api/achievements'),
+    postJson('/api/achievements', { events: [] }),
     get('/api/anything'),
   ];
 
@@ -906,5 +929,407 @@ describe('worker routing', () => {
     const { env } = testEnv();
     const res = await worker.fetch(get('/no-such-page'), env);
     expect(res.status).toBe(404);
+  });
+});
+
+describe('achievements migration', () => {
+  it('applies 0002 over an existing users table with composite and foreign keys', () => {
+    const [usersFile, achievementsFile] = migrationFiles();
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON');
+    db.exec(readFileSync(usersFile, 'utf8'));
+    db.prepare(
+      "INSERT INTO users (google_sub, display_name) VALUES ('sub-1', 'Ryuko')",
+    ).run();
+    db.exec(readFileSync(achievementsFile, 'utf8'));
+
+    db.prepare(
+      "INSERT INTO achievement_unlocks (user_sub, achievement_id) VALUES ('sub-1', 'first-win')",
+    ).run();
+    db.prepare(
+      "INSERT INTO achievement_route_clears (user_sub, fighter, route) VALUES ('sub-1', 'ryuko', 'story-easy')",
+    ).run();
+    const dupUnlock = () =>
+      db
+        .prepare(
+          "INSERT INTO achievement_unlocks (user_sub, achievement_id) VALUES ('sub-1', 'first-win')",
+        )
+        .run();
+    expect(dupUnlock).toThrow();
+    const foreignUnlock = () =>
+      db
+        .prepare(
+          "INSERT INTO achievement_unlocks (user_sub, achievement_id) VALUES ('ghost', 'first-win')",
+        )
+        .run();
+    expect(foreignUnlock).toThrow();
+    const foreignClear = () =>
+      db
+        .prepare(
+          "INSERT INTO achievement_route_clears (user_sub, fighter, route) VALUES ('ghost', 'ryuko', 'story-easy')",
+        )
+        .run();
+    expect(foreignClear).toThrow();
+
+    const unlock = db
+      .prepare('SELECT unlocked_at FROM achievement_unlocks')
+      .get() as { unlocked_at: string };
+    expect(unlock.unlocked_at).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+    );
+    const users = db.prepare('SELECT COUNT(*) AS n FROM users').get() as {
+      n: number;
+    };
+    expect(users.n).toBe(1);
+  });
+});
+
+describe('achievements API', () => {
+  const cookieFor = async (sub: string) =>
+    `scwu_session=${await sessionToken(sub)}`;
+
+  const getAchievements = (env: Env, cookie: string) =>
+    handle(get('/api/achievements', { headers: { cookie } }), env, keys);
+
+  const postAchievements = (
+    env: Env,
+    cookie: string,
+    body: unknown,
+    init?: RequestInit,
+  ) =>
+    handle(
+      postJson('/api/achievements', body, {
+        ...init,
+        headers: { cookie, ...(init?.headers as Record<string, string>) },
+      }),
+      env,
+      keys,
+    );
+
+  const meWith = (env: Env, cookie: string) =>
+    handle(get('/api/me', { headers: { cookie } }), env, keys);
+
+  const idsOf = (body: { newlyUnlocked: { id: string }[] }) =>
+    body.newlyUnlocked.map(({ id }) => id);
+
+  it('includes unlocks in the sign-in and /api/me answers', async () => {
+    const { env } = testEnv();
+    const signIn = await handle(
+      postJson('/api/auth/google', { credential: await googleToken() }),
+      env,
+      keys,
+    );
+    expect(signIn.status).toBe(200);
+    expect((await signIn.json()).user.unlocks).toEqual([]);
+    const cookie = scwuSession(signIn);
+
+    const posted = await postAchievements(env, cookie, {
+      events: [{ type: 'match-won', mode: 'cpu' }],
+    });
+    expect(posted.status).toBe(200);
+    expect(await posted.json()).toEqual({
+      newlyUnlocked: [
+        { id: 'first-win', unlockedAt: expect.stringMatching(/Z$/) },
+        { id: 'cpu-win', unlockedAt: expect.stringMatching(/Z$/) },
+      ],
+    });
+
+    const body = await (await meWith(env, cookie)).json();
+    expect(idsOf({ newlyUnlocked: body.user.unlocks }).sort()).toEqual([
+      'cpu-win',
+      'first-win',
+    ]);
+  });
+
+  it('lists unlocks and route clears for the current user', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    await postAchievements(env, cookie, {
+      events: [{ type: 'route-finished', who: 'ryuko', route: 'boss-br' }],
+    });
+
+    const res = await getAchievements(env, cookie);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({
+      unlocks: expect.arrayContaining([
+        { id: 'br-another', unlockedAt: expect.any(String) },
+      ]),
+      routeClears: [{ fighter: 'ryuko', route: 'br-another' }],
+    });
+  });
+
+  it('returns only the rows inserted by the request', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    await postAchievements(env, cookie, {
+      events: [{ type: 'match-won', mode: 'cpu' }],
+    });
+    const res = await handle(
+      postJson(
+        '/api/achievements',
+        { events: [{ type: 'match-won', mode: 'team' }] },
+        {
+          headers: { cookie },
+        },
+      ),
+      env,
+      keys,
+    );
+    expect(res.status).toBe(200);
+    expect(idsOf(await res.json())).toEqual(['team-win']);
+  });
+
+  it('deduplicates one batch and an empty batch is a no-op', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    const twice = await postAchievements(env, cookie, {
+      events: [{ type: 'battle-won' }, { type: 'battle-won' }],
+    });
+    expect(idsOf(await twice.json())).toEqual(['first-win']);
+    const empty = await postAchievements(env, cookie, { events: [] });
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ newlyUnlocked: [] });
+  });
+
+  it('persists across requests and isolates accounts', async () => {
+    const { env, db } = testEnv();
+    seedUser(db, 'sub-1');
+    seedUser(db, 'sub-2');
+    const one = await cookieFor('sub-1');
+    const two = await cookieFor('sub-2');
+
+    const first = await postAchievements(env, one, {
+      events: [{ type: 'battle-won' }],
+    });
+    expect(idsOf(await first.json())).toEqual(['first-win']);
+    expect((await (await meWith(env, two)).json()).user.unlocks).toEqual([]);
+
+    const second = await postAchievements(env, two, {
+      events: [{ type: 'battle-won' }],
+    });
+    expect(idsOf(await second.json())).toEqual(['first-win']);
+    expect(
+      (await (await getAchievements(env, one)).json()).unlocks,
+    ).toHaveLength(1);
+    expect(
+      (await (await getAchievements(env, two)).json()).unlocks,
+    ).toHaveLength(1);
+  });
+
+  it('earns all twelve achievements from one batch', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    const [first, ...others] = ROSTER.slice(0, 10);
+    const events = [
+      { type: 'round-won', perfect: true },
+      { type: 'match-won', mode: 'cpu' },
+      { type: 'match-won', mode: 'team' },
+      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+      ...(
+        [
+          'story-easy',
+          'story-hard',
+          'br-zero',
+          'br-another',
+          'br-chaos',
+        ] as const
+      ).map((route) => ({ type: 'route-finished', who: first.id, route })),
+      ...others.map(({ id }) => ({
+        type: 'route-finished',
+        who: id,
+        route: 'story-easy',
+      })),
+    ];
+    const res = await postAchievements(env, cookie, { events });
+    expect(res.status).toBe(200);
+    expect(idsOf(await res.json()).sort()).toEqual(
+      ACHIEVEMENTS.map(({ id }) => id).sort(),
+    );
+    const meBody = await (await meWith(env, cookie)).json();
+    expect(meBody.user.unlocks).toHaveLength(12);
+    expect(
+      (await (await getAchievements(env, cookie)).json()).routeClears,
+    ).toHaveLength(14);
+  });
+
+  it('keeps the first unlock timestamp and reports nothing on a repeat', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    await postAchievements(env, cookie, { events: [{ type: 'battle-won' }] });
+    db.exec(
+      "UPDATE achievement_unlocks SET unlocked_at = '2020-01-02T03:04:05Z' WHERE user_sub = 'sub-1'",
+    );
+
+    const retry = await postAchievements(env, cookie, {
+      events: [{ type: 'battle-won' }],
+    });
+    expect(await retry.json()).toEqual({ newlyUnlocked: [] });
+    const meBody = await (await meWith(env, cookie)).json();
+    expect(meBody.user.unlocks).toEqual([
+      { id: 'first-win', unlockedAt: '2020-01-02T03:04:05Z' },
+    ]);
+  });
+
+  it('recomputes the aggregate once for concurrent clears and retries empty', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    await postAchievements(env, cookie, {
+      events: ROSTER.slice(0, 8).map(({ id }) => ({
+        type: 'route-finished',
+        who: id,
+        route: 'story-easy',
+      })),
+    });
+
+    const ninth = ROSTER[8].id;
+    const tenth = ROSTER[9].id;
+    const concurrent = () =>
+      Promise.all([
+        postAchievements(env, cookie, {
+          events: [{ type: 'route-finished', who: ninth, route: 'story-hard' }],
+        }).then((res) => res.json()),
+        postAchievements(env, cookie, {
+          events: [{ type: 'route-finished', who: tenth, route: 'br-zero' }],
+        }).then((res) => res.json()),
+      ]);
+
+    const [a, b] = await concurrent();
+    const earned = [...idsOf(a), ...idsOf(b)];
+    expect(earned.filter((id) => id === 'roster-10')).toHaveLength(1);
+    expect(new Set(earned)).toEqual(
+      new Set(['story-hard', 'br-zero', 'roster-10']),
+    );
+
+    const [againA, againB] = await concurrent();
+    expect([...idsOf(againA), ...idsOf(againB)]).toEqual([]);
+    expect(
+      (await (await getAchievements(env, cookie)).json()).routeClears,
+    ).toHaveLength(10);
+  });
+
+  it('rejects unsigned, expired and unknown sessions with 401', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const unsigned = await getAchievements(env, '');
+    expect(unsigned.status).toBe(401);
+    for (const cookie of [
+      await cookieFor('no-such-sub'),
+      `scwu_session=${await sessionToken('sub-1', Math.floor(Date.now() / 1000) - 60)}`,
+    ]) {
+      expect((await getAchievements(env, cookie)).status).toBe(401);
+      const posted = await postAchievements(env, cookie, { events: [] });
+      expect(posted.status).toBe(401);
+    }
+  });
+
+  it('rejects a foreign origin with 403', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const res = await postAchievements(
+      env,
+      await cookieFor('sub-1'),
+      { events: [] },
+      { headers: { origin: 'https://attacker.example' } },
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'forbidden' });
+  });
+
+  it('rejects missing and non-JSON content types with 415', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    const headerCases: Record<string, string>[] = [
+      { cookie },
+      { cookie, 'content-type': 'text/plain' },
+      { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+    ];
+    for (const headers of headerCases) {
+      const res = await handle(
+        new Request(`${ORIGIN}/api/achievements`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ events: [] }),
+        }),
+        env,
+        keys,
+      );
+      expect(res.status).toBe(415);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+    }
+    const charset = await handle(
+      new Request(`${ORIGIN}/api/achievements`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json; charset=utf-8' },
+        body: JSON.stringify({ events: [] }),
+      }),
+      env,
+      keys,
+    );
+    expect(charset.status).toBe(200);
+  });
+
+  it('rejects an oversized body with 413', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const res = await postAchievements(env, await cookieFor('sub-1'), {
+      events: [],
+      pad: 'x'.repeat(17 * 1024),
+    });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'payload too large' });
+  });
+
+  it.each([
+    ['a non-object body', null],
+    ['a missing events field', {}],
+    ['a non-array events field', { events: 'battle-won' }],
+    ['an unknown fact type', { events: [{ type: 'cheated' }] }],
+    ['an invalid mode', { events: [{ type: 'match-won', mode: 'practice' }] }],
+    [
+      'an unknown fighter',
+      {
+        events: [
+          { type: 'route-finished', who: 'nobody', route: 'story-easy' },
+        ],
+      },
+    ],
+    [
+      'an unknown route',
+      { events: [{ type: 'route-finished', who: 'ryuko', route: 'hr' }] },
+    ],
+    [
+      'a malformed perfect flag',
+      { events: [{ type: 'round-won', perfect: 1 }] },
+    ],
+    [
+      'a batch over the event bound',
+      { events: Array.from({ length: 65 }, () => ({ type: 'battle-won' })) },
+    ],
+  ])('rejects %s with 400', async (_label, body) => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const res = await postAchievements(env, await cookieFor('sub-1'), body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid events' });
+  });
+
+  it('serves the new route through the worker entry', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const res = await worker.fetch(
+      get('/api/achievements', {
+        headers: { cookie: await cookieFor('sub-1') },
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
   });
 });

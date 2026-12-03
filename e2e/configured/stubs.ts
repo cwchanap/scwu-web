@@ -4,6 +4,7 @@ export const USER = {
   name: 'Ryuko',
   avatarUrl: null,
   createdAt: '2026-11-06T05:53:34Z',
+  unlocks: [],
 };
 
 export const json = (body: unknown, status = 200) => ({

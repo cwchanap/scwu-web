@@ -3,6 +3,7 @@ import {
   readMe,
   signInGoogle,
   signOut,
+  submitAchievements,
   type FetchLike,
   type ProfileUser,
 } from './api';
@@ -11,6 +12,7 @@ const USER: ProfileUser = {
   name: 'Ryuko',
   avatarUrl: 'https://example.test/avatar.png',
   createdAt: '2026-11-06T05:53:34Z',
+  unlocks: [],
 };
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -93,6 +95,20 @@ describe('readMe', () => {
     [
       'an out-of-range createdAt',
       { user: { ...USER, createdAt: '2026-13-40T99:99:99Z' } },
+    ],
+    ['missing unlocks', { user: { ...USER, unlocks: undefined } }],
+    ['non-array unlocks', { user: { ...USER, unlocks: {} } }],
+    [
+      'an unknown unlock id',
+      { user: { ...USER, unlocks: [{ id: 'x', unlockedAt: USER.createdAt }] } },
+    ],
+    [
+      'a non-string unlock date',
+      { user: { ...USER, unlocks: [{ id: 'first-win', unlockedAt: 7 }] } },
+    ],
+    [
+      'an invalid unlock date',
+      { user: { ...USER, unlocks: [{ id: 'first-win', unlockedAt: 'soon' }] } },
     ],
   ])('fails on %s rather than reporting signed out', async (_label, body) => {
     const { fetchImpl } = stubFetch(() => jsonResponse(body));
@@ -200,5 +216,90 @@ describe('signOut', () => {
     await signOut(fetchImpl);
     expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal);
     expect(calls[0].init?.signal?.aborted).toBe(false);
+  });
+});
+
+describe('submitAchievements', () => {
+  const EVENTS = [
+    { type: 'match-won', mode: 'cpu' },
+    { type: 'round-won', perfect: true },
+  ] as const;
+
+  const UNLOCKS = [
+    { id: 'first-win', unlockedAt: '2026-11-06T05:53:34Z' },
+    { id: 'perfect', unlockedAt: '2026-11-07T05:53:34Z' },
+  ] as const;
+
+  it('POSTs the fact batch as cookie-credentialed JSON', async () => {
+    const { calls, fetchImpl } = stubFetch(() =>
+      jsonResponse({ newlyUnlocked: UNLOCKS }),
+    );
+    await submitAchievements([...EVENTS], fetchImpl);
+    expect(calls).toHaveLength(1);
+    const { input, init } = calls[0];
+    expect(input).toBe('/api/achievements');
+    expect(init?.method).toBe('POST');
+    expect(init?.credentials).toBe('same-origin');
+    expect((init?.headers as Record<string, string>)['content-type']).toBe(
+      'application/json',
+    );
+    expect(JSON.parse(init?.body as string)).toEqual({ events: EVENTS });
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+    expect(init?.signal?.aborted).toBe(false);
+  });
+
+  it('returns the newly unlocked badges, normalizing dates', async () => {
+    const { fetchImpl } = stubFetch(() =>
+      jsonResponse({
+        newlyUnlocked: [
+          { id: 'first-win', unlockedAt: '2026-11-06 05:53:34' },
+          { id: 'perfect', unlockedAt: '2026-11-07T05:53:34Z' },
+        ],
+      }),
+    );
+    expect(await submitAchievements([...EVENTS], fetchImpl)).toEqual([
+      { id: 'first-win', unlockedAt: '2026-11-06T05:53:34Z' },
+      { id: 'perfect', unlockedAt: '2026-11-07T05:53:34Z' },
+    ]);
+  });
+
+  it.each([401, 403, 413, 500])(
+    'returns no unlocks on a failed response (%i)',
+    async (status) => {
+      const { fetchImpl } = stubFetch(() =>
+        jsonResponse({ error: 'nope' }, status),
+      );
+      expect(await submitAchievements([...EVENTS], fetchImpl)).toEqual([]);
+    },
+  );
+
+  it('returns no unlocks on a network error', async () => {
+    expect(
+      await submitAchievements(
+        [...EVENTS],
+        rejectingFetch(new TypeError('fetch failed')),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['a malformed body', { newlyUnlocked: 'none' }],
+    [
+      'an unknown badge',
+      { newlyUnlocked: [{ id: 'x', unlockedAt: UNLOCKS[0].unlockedAt }] },
+    ],
+    ['a bad date', { newlyUnlocked: [{ id: 'perfect', unlockedAt: 'soon' }] }],
+    ['a JSON error body', { error: 'internal error' }],
+    ['a JSON array', []],
+  ])('returns no unlocks for %s', async (_label, body) => {
+    const { fetchImpl } = stubFetch(() => jsonResponse(body));
+    expect(await submitAchievements([...EVENTS], fetchImpl)).toEqual([]);
+  });
+
+  it('returns no unlocks for a non-JSON body', async () => {
+    const { fetchImpl } = stubFetch(
+      () => new Response('OK', { headers: { 'content-type': 'text/plain' } }),
+    );
+    expect(await submitAchievements([...EVENTS], fetchImpl)).toEqual([]);
   });
 });
