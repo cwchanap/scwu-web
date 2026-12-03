@@ -1,8 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { ACHIEVEMENTS } from '../achievements/rules';
+  import type { AchievementId } from '../achievements/rules';
+  import { badgeUrl, lockedBadgeUrl } from '../achievements/badges';
   import { readMe, signInGoogle, signOut, type ProfileUser } from '../auth/api';
-  import { identityRefresher } from '../menu';
   import { back } from '../instructions/page';
+  import { CHEATS_KEY, identityRefresher, loadCheats } from '../menu';
 
   interface GoogleIdentity {
     accounts: {
@@ -27,6 +30,17 @@
 
   const clientId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const google = () => (window as { google?: GoogleIdentity }).google;
+  const readableDate = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? value
+      : date.toLocaleDateString(undefined, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        });
+  };
 
   let me = $state<ProfileUser | null>(null);
   let loaded = $state(false);
@@ -37,6 +51,34 @@
   let gisReady = $state(false);
   let gisFailed = $state(false);
   let gisButton = $state<HTMLDivElement>();
+  // Hash-only navigation (#profile/#achievements) on /profile and
+  // /profile.html: no reload, no path change, and no extra auth read.
+  let hash = $state(location.hash);
+  $effect(() => {
+    const onHash = () => {
+      hash = location.hash;
+    };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  });
+  // A signed-out #achievements falls back to the Profile prompt; signing in
+  // reveals the view the hash already names.
+  const view = $derived(
+    me && hash === '#achievements' ? 'achievements' : 'profile',
+  );
+  // The Profile cheat banner mirrors the game tab's saved master switch.
+  let cheatMode = $state(false);
+  $effect(() => {
+    const read = () => {
+      cheatMode = loadCheats((key) => localStorage.getItem(key)).enabled;
+    };
+    read();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === CHEATS_KEY) read();
+    };
+    addEventListener('storage', onStorage);
+    return () => removeEventListener('storage', onStorage);
+  });
 
   const refresh = identityRefresher(readMe, (result) => {
     loaded = true;
@@ -137,16 +179,28 @@
 
   const since = $derived.by(() => {
     if (!me) return '';
-    const date = new Date(me.createdAt);
-    return Number.isNaN(date.getTime())
-      ? me.createdAt
-      : date.toLocaleDateString(undefined, {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-          timeZone: 'UTC',
-        });
+    return readableDate(me.createdAt);
   });
+  const earned = $derived(
+    new Map(
+      (me?.unlocks ?? []).map((unlock) => [unlock.id, unlock.unlockedAt]),
+    ),
+  );
+  const earnedCount = $derived(me?.unlocks.length ?? 0);
+  // Latest first; equal timestamps settle by achievement id.
+  const latest = $derived(
+    [...(me?.unlocks ?? [])]
+      .sort(
+        (a, b) =>
+          b.unlockedAt.localeCompare(a.unlockedAt) || a.id.localeCompare(b.id),
+      )
+      .slice(0, 3),
+  );
+  const percent = $derived(
+    me ? Math.round((earnedCount / ACHIEVEMENTS.length) * 100) : 0,
+  );
+  const labelOf = (id: AchievementId) =>
+    ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
 </script>
 
 <div class="topbar">
@@ -200,43 +254,146 @@
       {/if}
     </div>
     <nav class="pagenav" aria-label="Profile">
-      <a href="profile.html" aria-current="page">Profile</a>
+      <a href="#profile" aria-current={view === 'profile' ? 'page' : undefined}>
+        Profile
+      </a>
+      {#if me}
+        <a
+          href="#achievements"
+          aria-current={view === 'achievements' ? 'page' : undefined}
+        >
+          Achievements
+        </a>
+      {:else}
+        <span class="disabled" aria-disabled="true">Achievements</span>
+      {/if}
     </nav>
   </aside>
 
   <main>
-    <h2 class="chrome"><span>Profile</span></h2>
-    {#if me}
-      <div class="panel">
-        <dl class="rows">
-          <div class="row">
-            <dt>Name</dt>
-            <dd>{me.name}</dd>
-          </div>
-          <div class="row">
-            <dt>Signed in with</dt>
-            <dd>Google</dd>
-          </div>
-          <div class="row">
-            <dt>Playing since</dt>
-            <dd>{since}</dd>
-          </div>
-        </dl>
-      </div>
-    {:else if clientId}
-      <div class="panel">
-        <p class="empty">
-          Sign in with Google to see your name, sign-in provider and the day you
-          started playing.
+    {#if cheatMode}
+      <p class="cheat-banner" role="note">
+        Cheat mode is on. Runs begun with cheats on don’t earn achievements.
+      </p>
+    {/if}
+    <h2 class="chrome">
+      <span>{view === 'achievements' ? 'Achievements' : 'Profile'}</span>
+    </h2>
+    {#if view === 'achievements' && me}
+      <section class="achievements" aria-label="Achievements">
+        <p class="summary">
+          {earnedCount} of {ACHIEVEMENTS.length} earned
         </p>
-      </div>
+        <div
+          class="progress"
+          role="progressbar"
+          aria-label="Achievements earned"
+          aria-valuemin="0"
+          aria-valuemax={ACHIEVEMENTS.length}
+          aria-valuenow={earnedCount}
+        >
+          <span style="width: {percent}%"></span>
+        </div>
+        <ul class="badges">
+          {#each ACHIEVEMENTS as entry (entry.id)}
+            {@const at = earned.get(entry.id)}
+            <li class="badge" class:locked={!at}>
+              <img
+                src={at ? badgeUrl(entry.id) : lockedBadgeUrl}
+                alt=""
+                width="96"
+                height="96"
+              />
+              <strong>{entry.label}</strong>
+              <span>{at ? readableDate(at) : 'Locked'}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else if me}
+      <section aria-label="Profile">
+        <div class="panel">
+          <dl class="rows">
+            <div class="row">
+              <dt>Name</dt>
+              <dd>{me.name}</dd>
+            </div>
+            <div class="row">
+              <dt>Signed in with</dt>
+              <dd>Google</dd>
+            </div>
+            <div class="row">
+              <dt>Playing since</dt>
+              <dd>{since}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section class="achievements" aria-label="Achievements">
+        <h3 class="subhead">Achievements</h3>
+        <p class="summary">
+          {earnedCount} of {ACHIEVEMENTS.length} earned
+        </p>
+        <div
+          class="progress"
+          role="progressbar"
+          aria-label="Achievements earned"
+          aria-valuemin="0"
+          aria-valuemax={ACHIEVEMENTS.length}
+          aria-valuenow={earnedCount}
+        >
+          <span style="width: {percent}%"></span>
+        </div>
+        {#if latest.length}
+          <ul class="badges latest">
+            {#each latest as unlock (unlock.id)}
+              <li class="badge">
+                <img src={badgeUrl(unlock.id)} alt="" width="96" height="96" />
+                <strong>{labelOf(unlock.id)}</strong>
+                <span>{readableDate(unlock.unlockedAt)}</span>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="empty">Win a round to start earning achievements.</p>
+        {/if}
+        <a class="see-all" href="#achievements">See all achievements</a>
+      </section>
     {:else}
-      <div class="panel">
+      <section aria-label="Profile">
+        {#if clientId}
+          <div class="panel">
+            <p class="empty">
+              Sign in with Google to see your name, sign-in provider and the day
+              you started playing.
+            </p>
+          </div>
+        {:else}
+          <div class="panel">
+            <p class="empty">
+              Sign-in unavailable — this deployment has no Google sign-in
+              configured.
+            </p>
+          </div>
+        {/if}
+      </section>
+      <section class="achievements" aria-label="Achievements">
+        <h3 class="subhead">Achievements</h3>
         <p class="empty">
-          Sign-in unavailable — this deployment has no Google sign-in
-          configured.
+          {clientId
+            ? 'Sign in to start earning achievements.'
+            : 'Achievements appear here once sign-in is configured.'}
         </p>
-      </div>
+        <ul class="badges locked">
+          {#each ACHIEVEMENTS as entry (entry.id)}
+            <li class="badge locked">
+              <img src={lockedBadgeUrl} alt="" width="96" height="96" />
+              <strong>{entry.label}</strong>
+              <span>Locked</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
     {/if}
   </main>
 </div>
@@ -331,6 +488,104 @@
     border-left: 5px solid var(--gold);
     color: var(--gold);
   }
+  .pagenav .disabled {
+    display: block;
+    padding: 12px 18px;
+    font: italic 900 17px/1 var(--display);
+    color: var(--muted);
+    opacity: 0.55;
+  }
+
+  .cheat-banner {
+    margin-bottom: 18px;
+    padding: 10px 16px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--gold);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+
+  .achievements {
+    margin-top: 26px;
+  }
+  .subhead {
+    margin: 0 0 10px;
+    font: italic 900 22px/1.1 var(--display);
+    color: var(--gold);
+  }
+  .summary {
+    font-weight: 700;
+    color: var(--steel);
+  }
+  .progress {
+    height: 14px;
+    margin: 8px 0 18px;
+    background: #071733f2;
+    border: 1px solid var(--edge);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(#ffe36a, var(--gold) 50%, var(--ember));
+  }
+  .badges {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .badges.latest {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 560px;
+  }
+  .badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 10px;
+    text-align: center;
+    background: var(--ink);
+    border-top: 4px solid var(--gold);
+  }
+  .badge img {
+    width: 96px;
+    height: 96px;
+    max-width: 100%;
+    image-rendering: auto;
+  }
+  .badge strong {
+    font: italic 900 16px/1.2 var(--display);
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+  .badge span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .badge.locked {
+    border-top-color: var(--steel);
+  }
+  .badge.locked img {
+    filter: grayscale(1) brightness(0.62);
+  }
+  .badge.locked strong {
+    color: var(--muted);
+  }
+  .see-all {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 9px 18px;
+    font: 700 14px/1 var(--body);
+    color: var(--ink);
+    background: linear-gradient(#ffe36a, var(--gold) 50%, var(--ember));
+    text-decoration: none;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
 
   .rows {
     display: grid;
@@ -385,6 +640,9 @@
     .row {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
+    }
+    .badges.latest {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

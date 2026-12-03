@@ -47,6 +47,7 @@
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import { ACHIEVEMENTS } from './achievements/rules';
   import { ASSET_BASE } from './game/assetBase';
   import type { CheatOptions } from './game/cheats';
   import type { Who } from './game/characters';
@@ -546,6 +547,11 @@
                         : 'Not signed in'}
                 </span>
               </span>
+              {#if identity.user}
+                <span class="achievements">
+                  {identity.user.unlocks.length} / {ACHIEVEMENTS.length} achievements
+                </span>
+              {/if}
               <a
                 class="railbtn"
                 href="profile.html"
@@ -1004,6 +1010,10 @@
   }
   .who.dim {
     opacity: 0.6;
+  }
+  .achievements {
+    font: 600 12px/1.3 var(--body);
+    color: var(--gold);
   }
   .avatar {
     width: 24px;
