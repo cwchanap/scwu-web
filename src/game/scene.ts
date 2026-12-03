@@ -39,6 +39,7 @@ import type { Color, Pose } from './animations';
 import {
   afterimageColor,
   drawnColor,
+  corpseSettled,
   fighterPose,
   FixedClock,
   GROUND,
@@ -57,6 +58,8 @@ import type {
   PracticeOptions,
   ShakeAxis,
 } from './match';
+
+declare const __SCWU_E2E__: boolean;
 
 export interface GameStatus {
   ready: boolean;
@@ -224,6 +227,10 @@ export class TrainingScene extends Phaser.Scene {
   private sprites: Phaser.GameObjects.Image[] = [];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   private blacks: Phaser.GameObjects.Image[] = [];
+  private corpseSprites: Phaser.GameObjects.Image[] = [];
+  private corpseShadows: Phaser.GameObjects.Ellipse[] = [];
+  private corpseTextures: (string | null | undefined)[] = [];
+  private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
@@ -435,6 +442,7 @@ export class TrainingScene extends Phaser.Scene {
       this.matchWait?.();
       this.screenWait?.();
       this.musicWait?.();
+      this.clearCorpseTextures();
       window.removeEventListener('keydown', this.keydown);
       window.removeEventListener('keyup', this.keyup);
       window.removeEventListener('blur', this.blur);
@@ -1276,6 +1284,7 @@ export class TrainingScene extends Phaser.Scene {
     );
   }
   private begin(match: Match, paused = false) {
+    this.clearCorpseTextures();
     this.match = match;
     // The battle's cheat snapshot installs first (match.ts useCheats): a
     // B.R. battle's No partner reseats here, and the displayed palettes
@@ -1660,6 +1669,97 @@ export class TrainingScene extends Phaser.Scene {
           .setVisible(false),
       );
     return sprites;
+  }
+
+  // Copy each newly retired corpse's final tinted frame into a texture whose
+  // key no fighter sweep owns. The corpse can then outlive its pack: CHAOS
+  // still streams replacements instead of keeping every defeated fighter's
+  // whole image set resident. An airborne corpse keeps its pack until its
+  // landing pose has been copied too. True when any corpse's settled pose was
+  // applied or intentionally dropped, so the caller can release donor packs.
+  private snapshotCorpses() {
+    let settled = false;
+    for (const [index, corpse] of this.match.corpses.entries()) {
+      const oldKey = this.corpseTextures[index];
+      if (oldKey !== undefined && !corpse.poseDirty) continue;
+      const f = corpse.fighter;
+      const pose = fighterPose(f);
+      const dropSnapshot = () => {
+        if (oldKey && corpse.poseDirty) {
+          this.corpseSprites[index]?.setTexture('__DEFAULT');
+          this.textures.remove(oldKey);
+          delete this.corpseTextures[index];
+        }
+        if (corpse.poseDirty) {
+          corpse.poseDirty = false;
+          settled = true;
+        }
+        this.corpseTextures[index] ??= null;
+      };
+      if (isBlank(pose, f.who)) {
+        dropSnapshot();
+        continue;
+      }
+      if (!this.textures.exists(`${f.who}-${pose.image}`)) {
+        dropSnapshot();
+        continue;
+      }
+      const sourceKey = this.texture(
+        pose.image,
+        corpse.color,
+        f.who,
+        corpse.palette,
+        this.match.lampRed(f),
+      );
+      const source = this.textures.get(sourceKey).getSourceImage() as
+        HTMLImageElement | HTMLCanvasElement;
+      const key = `corpse-${this.corpseSerial++}`;
+      const canvas = this.textures.createCanvas(
+        key,
+        source.width,
+        source.height,
+      );
+      if (!canvas) continue;
+      canvas.context.drawImage(source, 0, 0);
+      canvas.refresh();
+      if (oldKey) {
+        this.corpseSprites[index]?.setTexture('__DEFAULT');
+        this.textures.remove(oldKey);
+      }
+      this.corpseTextures[index] = key;
+      if (corpse.poseDirty) {
+        corpse.poseDirty = false;
+        settled = true;
+      }
+    }
+    return settled;
+  }
+
+  // Every live or incoming pack, plus a retired pack only while its airborne
+  // corpse still needs that art for the landing-pose snapshot.
+  private chaosPackKeep() {
+    const keep = new Set<Who>([
+      ...this.match.fighters.map((f) => f.who),
+      ...this.match.lookahead,
+      ...(this.match.teams?.flat() ?? []),
+    ]);
+    for (const corpse of this.match.corpses) {
+      const f = corpse.fighter;
+      if (!corpseSettled(f) || corpse.poseDirty) keep.add(f.who);
+    }
+    return keep;
+  }
+
+  private clearCorpseTextures() {
+    this.corpseSprites.forEach((sprite) => {
+      if (!('scene' in sprite) || sprite.scene)
+        sprite.setTexture('__DEFAULT').setVisible(false);
+    });
+    for (const key of this.corpseTextures) if (key) this.textures.remove(key);
+    this.corpseTextures = [];
+    this.corpseShadows.forEach((shadow) => {
+      if (!('scene' in shadow) || shadow.scene) shadow.setVisible(false);
+    });
   }
 
   // The pooled Damage cut labels the arena bars show under cheats
@@ -2053,13 +2153,8 @@ export class TrainingScene extends Phaser.Scene {
           // lookahead and every team member whenReady preloaded — knows
           // what the fight still needs.
           if (refilled && this.match.battle?.chaos) {
-            this.unloadPlayers(
-              new Set([
-                ...this.match.fighters.map((f) => f.who),
-                ...this.match.lookahead,
-                ...(this.match.teams?.flat() ?? []),
-              ]),
-            );
+            this.snapshotCorpses();
+            this.unloadPlayers(this.chaosPackKeep());
             this.prefetchLookahead();
           }
           this.roundPalettes();
@@ -2140,6 +2235,49 @@ export class TrainingScene extends Phaser.Scene {
           )
           .setFlip(pose.flip_x, pose.flip_y);
       });
+      if (this.snapshotCorpses() && this.match.battle?.chaos)
+        this.unloadPlayers(this.chaosPackKeep());
+      while (this.corpseShadows.length < this.match.corpses.length)
+        this.corpseShadows.push(
+          this.add.ellipse(0, GROUND - 1, 94, 13, 0x171311, 0.3),
+        );
+      this.pool(this.corpseSprites, this.match.corpses.length).forEach(
+        (sprite, index) => {
+          const corpse = this.match.corpses[index];
+          const texture = corpse && this.corpseTextures[index];
+          sprite.setVisible(Boolean(corpse && texture));
+          this.corpseShadows[index]?.setVisible(Boolean(corpse && texture));
+          if (!corpse || !texture) return;
+          const f = corpse.fighter;
+          const pose = fighterPose(f);
+          const p = (pose.held ? heldPlacement : placement)(
+            pose,
+            pose.width,
+            pose.height,
+            f.x / ART_SCALE,
+            (GROUND + f.y) / ART_SCALE,
+            (pose.held ? (f.held?.holder?.facing ?? f.facing) : f.facing) ===
+              -1,
+          );
+          sprite
+            .setTexture(texture)
+            .setBlendMode(
+              corpse.color.mode === 2
+                ? Phaser.BlendModes.ADD
+                : Phaser.BlendModes.NORMAL,
+            )
+            .setAlpha(
+              corpse.color.mode === 1 ? 0.5 : 1 - corpse.color.fade / 32,
+            )
+            .setDepth(depthOf(f.z, corpse.order))
+            .setOrigin(0)
+            .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
+            .setFlip(p.flip_x, p.flip_y);
+          this.corpseShadows[index]
+            .setPosition(f.x, GROUND - 1)
+            .setAlpha(Math.max(0.1, 0.3 + f.y / 1000));
+        },
+      );
       this.growFighters(this.match.fighters.length);
       this.sprites.forEach((sprite, i) => {
         const f = this.match.fighters[i];
@@ -2279,6 +2417,7 @@ export class TrainingScene extends Phaser.Scene {
       this.drawLifeBars();
       this.frame++;
       this.updateHud?.(this.match, this.liveEnemiesRemaining);
+      this.publishE2EChaos();
       this.report();
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
@@ -2312,6 +2451,15 @@ export class TrainingScene extends Phaser.Scene {
       (!this.wanted || this.wanted === this.match)
       ? this.match.enemiesRemaining
       : undefined;
+  }
+
+  // Playwright-only scene access; production builds leave this undeclared
+  // constant guarded away.
+  private publishE2EChaos() {
+    if (typeof __SCWU_E2E__ === 'undefined' || !__SCWU_E2E__) return;
+    /* v8 ignore next 2 -- only the Playwright bundle defines this branch */
+    (globalThis as typeof globalThis & { __scwuScene?: unknown }).__scwuScene =
+      this;
   }
 
   private report() {

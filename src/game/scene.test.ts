@@ -7,7 +7,8 @@ import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
 import { ART_SCALE } from './characters';
-import { Match } from './match';
+import { animationDuration } from './animations';
+import { fighterPose, GROUND, Match } from './match';
 import type { Fighter } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
@@ -37,6 +38,7 @@ import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
 import { PackFile } from './packLoader';
 import { itWithArt } from './testing';
+import { placement } from './standing';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
 // holds the surfaces the pause, reset and pack paths driven here touch.
@@ -78,6 +80,8 @@ const boot = () => {
   const removedSounds: unknown[] = [];
   // The packs the scene queued (boot, stage, fighter and demo), in order.
   const files: PackFile[] = [];
+  // Each canvas copy's target key and tagged source texture key.
+  const canvasCopies: { key: string; sourceKey?: string }[] = [];
   let cached = false;
   // The resident texture keys a finished fighter pack leaves behind — the
   // first non-select image per fighter, what residentPack probes. A real
@@ -149,6 +153,10 @@ const boot = () => {
           o.x = args[0] as number;
           o.y = args[1] as number;
         }
+        if (method === 'setOrigin') {
+          o.originX = args[0] as number;
+          o.originY = (args[1] ?? args[0]) as number;
+        }
         return o;
       };
     return o;
@@ -181,20 +189,24 @@ const boot = () => {
     textures: {
       exists: (key: string) =>
         (cached && !key.startsWith('demo')) || resident.has(key),
-      get: () => ({
+      get: (key: string) => ({
         has: () => true,
         add: () => {},
-        getSourceImage: () => ({ width: 1, height: 1 }),
+        getSourceImage: () => ({ width: 1, height: 1, key }),
       }),
       // A one-pixel canvas with the CanvasTexture API the palette and tint
       // paths really use: getData sized to the region, putData chainable
       // into refresh, both round-tripping the pixels they are given.
-      createCanvas: (_key: string, width = 1, height = 1) => {
+      createCanvas: (key: string, width = 1, height = 1) => {
         const pixels = new Uint8ClampedArray(width * height * 4);
         const canvas = {
           width,
           height,
-          context: { drawImage: () => {}, putImageData: () => {} },
+          context: {
+            drawImage: (source: { key?: string }) =>
+              void canvasCopies.push({ key, sourceKey: source.key }),
+            putImageData: () => {},
+          },
           getData: (x: number, y: number, w: number, h: number) => ({
             data: pixels.slice(0, w * h * 4),
             width: w,
@@ -245,6 +257,7 @@ const boot = () => {
     sound,
     audio,
     files,
+    canvasCopies,
     // The real preload, against the stubs: registers the loaderror handler
     // the way a Phaser boot does and queues the boot and stage packs.
     preload: () => scene.preload(),
@@ -3448,15 +3461,17 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const b = boot();
     b.preload();
     const mine = new Set<string>();
-    const residentKeyOf = (who: Who) => {
+    const restImageKeysOf = (who: Who) => {
       const { images } = CHARACTERS[who];
       const select = selectAssets[who];
       const signs = new Set(MODE_SELECT_SIGNS[who] ?? []);
-      const rest = images.filter(
-        (image) => !select.images.has(image.index) && !signs.has(image.index),
-      );
-      return `${who}-${rest[0]!.index}`;
+      return images
+        .filter(
+          (image) => !select.images.has(image.index) && !signs.has(image.index),
+        )
+        .map((image) => `${who}-${image.index}`);
     };
+    const residentKeyOf = (who: Who) => restImageKeysOf(who)[0]!;
     const textures = b.view.textures as {
       exists: (key: string) => boolean;
       get: (key: string) => unknown;
@@ -3486,14 +3501,16 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     };
     const players = b.view.players as Set<Who>;
     const admit = (who: Who) => {
-      mine.add(residentKeyOf(who));
+      for (const key of restImageKeysOf(who)) mine.add(key);
       players.add(who);
     };
     // The pack decoded into the caches without the players-set adoption —
     // what the wire landing before the completion check runs leaves.
-    const land = (who: Who) => mine.add(residentKeyOf(who));
+    const land = (who: Who) => {
+      for (const key of restImageKeysOf(who)) mine.add(key);
+    };
     const evict = (who: Who) => {
-      mine.delete(residentKeyOf(who));
+      for (const key of restImageKeysOf(who)) mine.delete(key);
       players.delete(who);
     };
     const begin = (who: Who = 'ryuko', seed = 7) => {
@@ -4155,6 +4172,267 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     ).toBe(false);
     // …unless another seat shares it — the heads and occupants retain theirs.
     expect((b.view.players as Set<Who>).has(replacement)).toBe(true);
+  });
+
+  it('draws a retired enemy corpse from its own snapshot after sweeping the pack', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    const retiredWho = first.who;
+    first.hp = 0;
+    first.downed = true;
+    for (let t = 0; t < 200 && match.fighters[1] === first; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      b.upd();
+    }
+    expect(match.fighters[1]).not.toBe(first);
+    expect(match.corpses.map((corpse) => corpse.fighter)).toContain(first);
+    // The replacement's resident pack lets the scene's own gate step once:
+    // that settles the final frame and lets its copy release the retired pack.
+    b.land(match.fighters[1]!.who);
+    b.upd();
+    // The corpse draws from a copied corpse-N frame, not the retired
+    // fighter's pack key, so the sweep can still unload the pack.
+    const sprites = b.view.corpseSprites as {
+      texture: string;
+      visible: boolean;
+      originX?: number;
+      x: number;
+      y: number;
+    }[];
+    expect(sprites[0]!.visible).toBe(true);
+    expect(sprites[0]!.originX).toBe(0);
+    expect(sprites[0]!.texture).toMatch(/^corpse-/);
+    expect(sprites[0]!.texture).not.toContain(`${retiredWho}-`);
+    const pose = fighterPose(first);
+    const placed = placement(
+      pose,
+      pose.width,
+      pose.height,
+      first.x / ART_SCALE,
+      (GROUND + first.y) / ART_SCALE,
+      first.facing === -1,
+    );
+    expect(sprites[0]!.x).toBe(placed.left * ART_SCALE);
+    expect(sprites[0]!.y).toBe(placed.top * ART_SCALE);
+    expect(b.mine.has(b.keyOf(retiredWho))).toBe(false);
+    const shadows = b.view.corpseShadows as { visible: boolean }[];
+    expect(shadows[0]!.visible).toBe(true);
+  });
+
+  it('copies an airborne corpse’s landing pose before sweeping its pack', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    const retiredWho = first.who;
+    first.hp = 0;
+    first.downed = true;
+    for (let t = 0; t < 120; t++) match.step();
+    Object.assign(first, {
+      y: -200,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0.24,
+      moving: 'velocity',
+      action: 'koAgain',
+    });
+    match.step();
+    expect(match.fighters[1]).not.toBe(first);
+    b.land(match.fighters[1]!.who);
+    b.upd();
+    const corpse = match.corpses.find((entry) => entry.fighter === first)!;
+    const textures = b.view.corpseTextures as (string | null | undefined)[];
+    const fallingKey = textures[0];
+    const fallingImage = fighterPose(first).image;
+    expect(fallingKey).toMatch(/^corpse-/);
+    expect(
+      b.canvasCopies
+        .find((copy) => copy.key === fallingKey)
+        ?.sourceKey?.split('@')[0],
+    ).toBe(`${retiredWho}-${fallingImage}`);
+    expect((b.view.players as Set<Who>).has(retiredWho)).toBe(true);
+    for (let t = 0; t < 70 && corpse.fighter.y < 0; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      b.upd();
+    }
+    expect(corpse.fighter.y).toBe(0);
+    expect(corpse.fighter.action).toBe('koLand');
+    expect(corpse.poseDirty).toBe(false);
+    b.upd();
+    expect(textures[0]).toMatch(/^corpse-/);
+    expect(textures[0]).not.toBe(fallingKey);
+    const landingImage = fighterPose(first).image;
+    expect(landingImage).not.toBe(fallingImage);
+    expect(
+      b.canvasCopies
+        .find((copy) => copy.key === textures[0])
+        ?.sourceKey?.split('@')[0],
+    ).toBe(`${retiredWho}-${landingImage}`);
+    expect((b.view.players as Set<Who>).has(retiredWho)).toBe(false);
+  });
+
+  it('skips a corpse snapshot whose source pack is already gone', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    Object.assign(donor, {
+      hp: 0,
+      y: 0,
+      vy: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', donor.who),
+    });
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+      poseDirty: true,
+    });
+    const textures = b.view.textures as {
+      get: (key: string) => unknown;
+    };
+    const get = textures.get;
+    textures.get = (key: string) => {
+      if (!b.mine.has(key)) throw new Error(`missing ${key}`);
+      return get(key);
+    };
+    b.mine.clear();
+    expect(
+      (b.view as unknown as { snapshotCorpses(): boolean }).snapshotCorpses(),
+    ).toBe(true);
+    expect(match.corpses[0]!.poseDirty).toBe(false);
+    expect(
+      (b.view.corpseTextures as (string | null | undefined)[])[0],
+    ).toBeNull();
+  });
+
+  it('places a held corpse by its holder’s facing', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    const holder = match.fighters[0]!;
+    donor.held = { pose: 1, flags: 0, x: 0, y: 0, holder };
+    donor.facing = 1;
+    donor.y = -100;
+    donor.vx = donor.vy = donor.ax = 0;
+    donor.hitStop = -1;
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    const held = CHARACTERS[donor.who].held[1]!;
+    b.mine.add(`${donor.who}-${held.image}`);
+    holder.facing = 1;
+    b.upd();
+    const sprite = (
+      b.view.corpseSprites as { x: number; flipX?: boolean; flip_x?: boolean }[]
+    )[0]!;
+    const right = { ...sprite };
+    holder.facing = -1;
+    b.upd();
+    expect(sprite.x - right.x).toBeCloseTo(
+      (-2 * held.dx - held.width) * 1.5,
+      3,
+    );
+  });
+
+  it('skips already destroyed corpse sprites when clearing snapshots at shutdown', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    Object.assign(donor, {
+      hp: 0,
+      y: 0,
+      vy: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', donor.who),
+    });
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    b.upd();
+    const sprite = (
+      b.view.corpseSprites as {
+        scene?: unknown;
+        setTexture(key: string): unknown;
+      }[]
+    )[0]!;
+    Object.defineProperty(sprite, 'scene', { value: undefined });
+    sprite.setTexture = () => {
+      throw new Error('destroyed');
+    };
+    expect(() =>
+      (
+        b.view as unknown as { clearCorpseTextures(): void }
+      ).clearCorpseTextures(),
+    ).not.toThrow();
+    expect(b.view.corpseTextures).toEqual([]);
+  });
+
+  it('detaches pooled corpse sprites before clearing their snapshots on a restart', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    first.hp = 0;
+    first.downed = true;
+    for (let t = 0; t < 200 && match.fighters[1] === first; t++) {
+      match.fighters[0]!.hp = match.fighters[0]!.maxHp;
+      b.upd();
+    }
+    b.land(match.fighters[1]!.who);
+    b.upd();
+    const sprites = b.view.corpseSprites as {
+      texture: string;
+      visible: boolean;
+    }[];
+    expect(sprites[0]!.texture).toMatch(/^corpse-/);
+    const restart = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    for (const f of restart.fighters) b.admit(f.who);
+    (b.view.begin as (m: Match, paused?: boolean) => void)(restart, false);
+    expect(sprites[0]!.texture).toBe('__DEFAULT');
+    expect(sprites[0]!.visible).toBe(false);
+    expect(b.view.corpseTextures).toEqual([]);
+  });
+
+  it('never snapshots a corpse whose frozen display is blank', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const donor = match.fighters[1]!;
+    Object.assign(donor, {
+      who: 'sean',
+      action: 'draw',
+      age: 1000,
+      branch: 0,
+    });
+    match.corpses.push({
+      fighter: donor,
+      palette: 0,
+      order: 0.5,
+      color: { ...donor.color },
+    });
+    b.upd();
+    const textures = b.view.corpseTextures as (string | undefined)[];
+    const sprites = b.view.corpseSprites as { visible: boolean }[];
+    const shadows = b.view.corpseShadows as { visible: boolean }[];
+    expect(textures[0]).toBeNull();
+    expect(sprites[0]!.visible).toBe(false);
+    expect(shadows[0]!.visible).toBe(false);
   });
 
   it('fails the scene for a seated fighter’s pack error but never a stale prefetch', () => {

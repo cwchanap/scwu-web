@@ -1378,9 +1378,33 @@ type Pending =
       attackerStop: number;
       power: number;
       own?: number;
+      striker?: Fighter;
     }
-  | { key: ObjectKey };
+  | { key: ObjectKey; striker?: Fighter };
 type Window = Extract<SourceEvent, { op: 'window' }>;
+// Authored: a downed CHAOS occupant whose seat was recycled. The fighter
+// leaves every simulation array, but this frozen visual record keeps its
+// body drawable after its replacement enters.
+export interface Corpse {
+  fighter: Fighter;
+  palette: number;
+  order: number;
+  color: Color;
+  // Set when the corpse's landing changes the pose its snapshot must copy.
+  poseDirty?: boolean;
+  stop?: number;
+  stopPending?: number;
+}
+export const corpseSettled = (f: Fighter) => {
+  if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
+  if (f.action !== 'koLand') return false;
+  const timeline = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : undefined;
+  if (timeline)
+    return (
+      f.branch === timeline && f.age === animationDuration(timeline, f.who) - 1
+    );
+  return !f.branch && f.age >= animationDuration('koLand', f.who);
+};
 export interface ScriptBox {
   x: number;
   y: number;
@@ -1707,6 +1731,8 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
 // and whether they stand at the stage's ends instead.
 let cameraLeft = 0;
 let stageWalls = false;
+const clampStageX = (x: number) => Math.min(1845, Math.max(75, x));
+
 // In the Vs. modes (0x470058 1 or 2) a player's motion step clamps x to 50
 // and 590 source pixels from the camera (0x40fba2–0x40fca2). A story without
 // letterings bit 2 clamps it to the stage's 50 and 1230 (0x40fac3), but for
@@ -1865,6 +1891,10 @@ export class Match {
   freeze = 0;
   // PC 611's hold this tick, applied to both fighters after they move.
   private koStop = 0;
+  // Victims whose current hit already paid its shared CHAOS award, so the
+  // victim reaction's own damage cannot pay that hit a second time.
+  private chaosAwardedHits = new WeakSet<Fighter>();
+  private reactionStrikers = new WeakMap<Fighter, Fighter>();
   // This tick's op 0x03 cues: each fighter's sound table (+0x221c), or the
   // stage's (owner −1), and index.
   sounds: { owner: number; index: number }[] = [];
@@ -1922,6 +1952,9 @@ export class Match {
   // of the frozen snapshot's queues, which this Match alone consumes. The
   // battle object a Continue's YES seats again never changes.
   private lanes: LaneCursor[] | null = null;
+  // Authored: CHAOS seats recycle for the queue, but defeated enemies stay
+  // visible as frozen corpses beside the living fight.
+  corpses: Corpse[] = [];
   lost = 0;
   // VS multi's teams (0x47006c) and the member each side fights with
   // (0x4700ec, 0x4700f0).
@@ -2264,6 +2297,54 @@ export class Match {
     }
   }
 
+  private settleCorpse(corpse: Corpse) {
+    const f = corpse.fighter;
+    f.y = 0;
+    f.vx = f.vy = f.ax = f.gravity = 0;
+    f.moving = 0;
+    f.held = null;
+    f.copy = null;
+    f.action = 'koLand';
+    // ZIRO's ordinary B.R. terminal lies in his own KO DOWN3 frame, not the
+    // shared clip's standing final image.
+    f.branch = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : null;
+    f.age = f.branch
+      ? animationDuration(f.branch, f.who) - 1
+      : animationDuration('koLand', f.who);
+    f.z = 0x3c;
+    f.color = { ...NORMAL_COLOR };
+    corpse.color = { ...NORMAL_COLOR };
+    corpse.poseDirty = true;
+  }
+
+  // Corpses stay outside combat, but an airborne one still finishes its
+  // fall. Once it reaches the floor — or was already there when recycled —
+  // its copy takes the final shared KO-down frame rather than whichever
+  // falling, hit-stopped or scripted frame happened to be current.
+  private stepCorpses() {
+    for (const corpse of this.corpses) {
+      if (corpse.stopPending) {
+        corpse.stop = (corpse.stop ?? 0) + corpse.stopPending;
+        corpse.stopPending = 0;
+      }
+      if (corpse.stop) {
+        corpse.stop--;
+        continue;
+      }
+      const f = corpse.fighter;
+      if (f.y >= 0 && f.vy === 0) {
+        if (!corpseSettled(f)) this.settleCorpse(corpse);
+        continue;
+      }
+      if (f.gravity <= 0) f.gravity = 0.24;
+      f.vx += f.ax;
+      f.vy += f.gravity;
+      f.x = clampStageX(f.x + f.vx);
+      f.y += f.vy;
+      if (f.y >= 0 && f.vy > 0) this.settleCorpse(corpse);
+    }
+  }
+
   // Retire one eligible downed lane occupant and seat the lane's next
   // enemy in its place: a fresh native waiting fighter at the same compact
   // index and the seat's own spawn anchor — present and shown false, no
@@ -2286,6 +2367,16 @@ export class Match {
     // chains every later CPU, this seat's successors included, and never
     // acts again as a seat's active CPU itself.
     const root = this.cpu.shared;
+    old.z = 0x3c;
+    const corpse: Corpse = {
+      fighter: old,
+      palette: this.palettes[index]!,
+      order: index - 0.5,
+      color: { ...old.color },
+    };
+    if (old.y >= 0 && old.vy === 0 && !corpseSettled(old))
+      this.settleCorpse(corpse);
+    this.corpses.push(corpse);
     this.releaseSeat(index, old);
     const who = ROSTER[entry.player]!;
     const f = fighter(this.battle!.slots[seat - 1]!.x * 1.5, -1, who);
@@ -2903,7 +2994,6 @@ export class Match {
           ? -1
           : one.facing
       : one.facing;
-    const clampX = (x: number) => Math.min(1845, Math.max(75, x));
     // ponytail: with no present, living same-side fighter to stand past (an
     // all-ally battle, or all hostiles fallen or waiting), the far side
     // falls back to 135 past the 1P. `downed` stays out of this: it holds
@@ -2918,7 +3008,7 @@ export class Match {
         : Math.min(...far)
       : one.x;
     const f = fighter(
-      clampX(side === 1 ? one.x - dir * 135 : anchor + dir * 135),
+      clampStageX(side === 1 ? one.x - dir * 135 : anchor + dir * 135),
       side === 1 ? dir : (-dir as -1 | 1),
       who,
     );
@@ -3017,6 +3107,55 @@ export class Match {
     );
   }
 
+  // Authored: in CHAOS a hit landed by the 1P's side pays the victim's
+  // seat award to the 1P and every present native ally. The killer still
+  // receives the slot's own KO award when the enemy falls; this per-hit
+  // share is additional. Cheat overrides replace only the 1P recipient's
+  // amounts, exactly as they replace a kill award paid to the 1P.
+  private chaosHitAward(
+    striker: Fighter,
+    victim: Fighter,
+    defer?: Slot[],
+    dedupeVictim = true,
+  ): boolean {
+    if (!this.lanes) return false;
+    const strikerIndex = this.fighters.indexOf(striker);
+    const victimIndex = this.fighters.indexOf(victim);
+    if (
+      strikerIndex < 0 ||
+      victimIndex < 0 ||
+      strikerIndex >= this.nativeCount ||
+      victimIndex >= this.nativeCount ||
+      (strikerIndex !== 0 && this.hostile(0, strikerIndex)) ||
+      !this.hostile(0, victimIndex)
+    )
+      return false;
+    const slot = this.slots[victimIndex]!;
+    const award = (slot.flags >> 7) & 3;
+    if (award !== 1 && award !== 2) return false;
+    if (dedupeVictim) {
+      if (this.chaosAwardedHits.has(victim)) return false;
+      this.chaosAwardedHits.add(victim);
+    }
+    if (defer) defer.push(slot);
+    else this.payChaosHitAward(slot);
+    return true;
+  }
+
+  private payChaosHitAward(slot: Slot) {
+    const { brHpPerKill, brEnPerKill } = this.cheats;
+    for (const [i, recipient] of this.natives.entries()) {
+      if (i !== 0 && this.hostile(0, i)) continue;
+      if (!recipient.present || recipient.downed || recipient.hp === 0)
+        continue;
+      const overridden = i === 0 && this.cheats.enabled;
+      const hp = overridden && brHpPerKill !== null ? brHpPerKill : slot.life;
+      const en = overridden && brEnPerKill !== null ? brEnPerKill : slot.power;
+      if (hp > 0) this.gainLife(recipient, lifeAmount(recipient, hp));
+      if (en > 0) addPower(recipient, en);
+    }
+  }
+
   // Where the camera object (0x40af30, state 3) aims: 320 source pixels up
   // and left of the fighters' midpoint, its floor at y 920.
   private aim() {
@@ -3112,12 +3251,21 @@ export class Match {
     );
   }
 
+  // Authored (HPA-770): hit and KO stops also hold retired corpses, whose
+  // motion is outside the recovered fighter pause.
+  private pauseCorpses(ticks: number) {
+    if (ticks <= 0) return;
+    for (const corpse of this.corpses)
+      corpse.stopPending = (corpse.stopPending ?? 0) + ticks;
+  }
+
   // Op 0x1a's stops (0x413637 self, 0x4136ae other) reach a player and
   // every object following it (+0x28 bit 0x20000000, op 0x04 flag 0x20).
   // Each saves the player's input word this tick (0x413676, 0x413715).
   // Op 0x1a's stop for the others reaches every other player and the objects
   // following each (0x4136ae–0x413774).
   private pauseOthers(f: Fighter, ticks: number) {
+    this.pauseCorpses(ticks);
     for (const other of this.fighters)
       if (other !== f && other.present) this.pause(other, ticks);
   }
@@ -3409,7 +3557,11 @@ export class Match {
     f.connected = false;
     // Air reactions land straight into idle, as landing without a handler
     // clears the bits too (0x4124c3).
-    if (neutralActions.has(action)) toNeutral(f);
+    if (neutralActions.has(action)) {
+      toNeutral(f);
+      this.chaosAwardedHits.delete(f);
+      this.reactionStrikers.delete(f);
+    }
     f.branch =
       branch === undefined ? this.roll(f.who, rolls(f.who)[action]) : branch;
     if (action === 'down') {
@@ -3840,24 +3992,29 @@ export class Match {
   private gonMiss(f: Fighter) {
     const end = animationDuration('gonMiss', f.who);
     if (f.action !== 'gonMiss' || f.age < end) return false;
-    const striker = this.met(f);
+    const striker = this.reactionStrikers.get(f) ?? this.met(f);
+    // CHAOS credits its authored shared award to the real striker; the
+    // recovered op 0x15 transfer outside it keeps the victim's met link.
+    const nativeStriker = this.lanes ? striker : this.met(f);
     for (const event of script(twin(f.who, GON_MISS), f.who).events) {
       if (event.t !== end) continue;
       if (event.op === 'test' && this.passes(f, f, event)) break;
       if (event.op !== 'power') continue;
+      const alreadyDown = f.hp === 0 || f.downed;
       const damage = this.loseLife(
         f,
-        this.outgoingDamage(striker, f, -event.selfLife),
+        this.outgoingDamage(nativeStriker, f, -event.selfLife),
       );
-      if (striker) striker.damage += damage;
+      if (damage && striker && !alreadyDown) this.chaosHitAward(striker, f);
+      if (nativeStriker) nativeStriker.damage += damage;
       addPower(f, event.selfPower);
-      if (striker) addPower(striker, event.otherPower);
+      if (nativeStriker) addPower(nativeStriker, event.otherPower);
     }
     if (this.koProtected(f)) {
       this.knockOut(f);
       return true;
     }
-    this.queue(f, 'launchAway', 13, 13);
+    this.queue(f, 'launchAway', 13, 13, 0, undefined, striker ?? undefined);
     this.enterPending(f);
     if (f.hp === 0) this.knockOut(f);
     return true;
@@ -4456,9 +4613,11 @@ export class Match {
         // the victim's stop (0x413147).
         other.hitStop = 0;
         if (timeline) {
-          this.queueKey(other, timeline);
+          this.chaosAwardedHits.delete(other);
+          this.queueKey(other, timeline, self);
           break;
         }
+        this.chaosAwardedHits.delete(other);
         this.queue(
           other,
           reaction!.action,
@@ -4466,6 +4625,7 @@ export class Match {
           reaction.attackerStop ?? reaction.stop,
           0,
           own,
+          self,
         );
         break;
       }
@@ -4495,19 +4655,27 @@ export class Match {
           this.gainLife(self, lifeAmount(self, event.selfLife));
         if (event.selfLife < 0) {
           const take = actor === self && reactionTake(self);
+          const alreadyDown = self.hp === 0 || self.downed;
           const floor = take
             ? 1
             : pairedTake(actor)
               ? lifeShare(self, 1)
               : lifeAmount(self, 1);
-          this.loseLife(
+          const striker = take
+            ? (this.reactionStrikers.get(self) ?? this.met(self))
+            : null;
+          const nativeStriker =
+            take && striker ? (this.lanes ? striker : this.met(self)) : null;
+          const damage = this.loseLife(
             self,
             take
-              ? this.outgoingDamage(this.met(self), self, -event.selfLife)
+              ? this.outgoingDamage(nativeStriker, self, -event.selfLife)
               : lifeAmount(self, -event.selfLife),
             floor,
             !take && guardsOne(actor),
           );
+          if (damage && striker && !alreadyDown && !blocks.has(self.action))
+            this.chaosHitAward(striker, self);
           if (self.hp === 0) this.knockOut(self);
         }
         if (!other) {
@@ -4517,12 +4685,21 @@ export class Match {
         if (event.otherLife > 0)
           this.gainLife(other, lifeAmount(other, event.otherLife));
         if (event.otherLife < 0) {
+          const alreadyDown = other.hp === 0 || other.downed;
           const damage = this.loseLife(
             other,
             this.outgoingDamage(self, other, -event.otherLife),
           );
           self.hits++;
           self.damage += damage;
+          if (damage && !alreadyDown && !blocks.has(other.action)) {
+            // Every attacker-side scripted take is its own strike. Mark the
+            // victim too so damage inside the reaction it causes cannot pay a
+            // second time, while later scripted takes still bypass that victim
+            // reaction dedupe as distinct strikes.
+            this.chaosAwardedHits.add(other);
+            this.chaosHitAward(self, other, undefined, false);
+          }
           if (other.hp === 0) this.knockOut(other);
         }
         addPower(self, event.selfPower);
@@ -5452,8 +5629,8 @@ export class Match {
     return this.br && target.hp === 0;
   }
 
-  private queueKey(target: Fighter, key: ObjectKey) {
-    if (!this.koProtected(target)) target.pending = { key };
+  private queueKey(target: Fighter, key: ObjectKey, striker?: Fighter) {
+    if (!this.koProtected(target)) target.pending = { key, striker };
   }
 
   private queue(
@@ -5463,10 +5640,11 @@ export class Match {
     attackerStop = 0,
     power = 0,
     own?: number,
+    striker?: Fighter,
   ) {
     if (this.koProtected(target) && action !== 'down' && action !== 'koAgain')
       return;
-    target.pending = { action, stop, attackerStop, power, own };
+    target.pending = { action, stop, attackerStop, power, own, striker };
   }
 
   // Authored (HPA-858): a player-controlled DoraEmon (fighter 0) takes the
@@ -5491,6 +5669,8 @@ export class Match {
   private enterPending(f: Fighter) {
     const pending = f.pending!;
     f.pending = null;
+    if (pending.striker) this.reactionStrikers.set(f, pending.striker);
+    else this.reactionStrikers.delete(f);
     if ('key' in pending) return this.enterKey(f, pending.key);
     let { action, stop, attackerStop, power, own } = pending;
     // The lose action takes its first test that passes, after the records
@@ -5776,6 +5956,8 @@ export class Match {
     // fighter.
     if (airborne && AIR_REACTIONS[f.action]) {
       toNeutral(f);
+      this.chaosAwardedHits.delete(f);
+      this.reactionStrikers.delete(f);
       this.fall(f);
     }
     // Back in neutral once the round is decided, 0x410ff1 enters the result's
@@ -6278,6 +6460,7 @@ export class Match {
       this.inputs.forEach((input, i) => this.record(i, input));
       this.previous = this.inputs.map((input) => ({ ...input }));
       for (const f of this.fighters) if (f.present) this.pause(f, this.koStop);
+      this.pauseCorpses(this.koStop);
       // KGT 13, which round setup spawns after the players at priority 0x65
       // (0x408ce9), steps after the objects below it: it clears global 15
       // (PC 69), the round over, and holds global 14 at 10 for its first 10
@@ -6374,6 +6557,7 @@ export class Match {
     // Applied after both steps, so a double KO holds once; like op 0x1a's
     // other stop it skips a slot still waiting to enter (+0x2238, 0x4136ae).
     for (const f of this.fighters) if (f.present) this.pause(f, this.koStop);
+    this.pauseCorpses(this.koStop);
     // The HUD faces, at 0x65 after KGT 13, spawn their objects on their
     // first step (spawnFaces), and KGT 14 the transition's.
     this.stepObjects(objects.filter((e) => e.z < 0x65));
@@ -6505,6 +6689,9 @@ export class Match {
     // bits a contact sets. It queues the victim's reaction (+0x38, 0x40f541),
     // which its next step enters (enterPending), so no stop that reaction
     // adds holds this motion pass.
+    const contactAwards: Slot[] = [];
+    const contactVictims = new Set<Fighter>();
+    const contactAwarded = new Set<Fighter>();
     for (const {
       f,
       target,
@@ -6542,10 +6729,22 @@ export class Match {
         target,
         boxDamage(box, taken, blocked, f.who, target.struck),
       );
+      const alreadyDown = target.hp === 0 || target.downed;
       const loss = this.loseLife(target, strength);
       if (!blocked && strength) target.struck++;
       f.damage += loss;
       if (!blocked) f.hits++;
+      if (loss && !blocked && !alreadyDown) {
+        // A later pass is a distinct hit; simultaneous boxes in this pass are
+        // one contact for the authored award.
+        if (!contactVictims.has(target)) this.chaosAwardedHits.delete(target);
+        contactVictims.add(target);
+        // A zero-loss contact can clear the reaction marker after this pass's
+        // award; restore it so reaction damage cannot pay that contact again.
+        if (contactAwarded.has(target)) this.chaosAwardedHits.add(target);
+        else if (this.chaosHitAward(f, target, contactAwards))
+          contactAwarded.add(target);
+      }
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim
@@ -6557,8 +6756,10 @@ export class Match {
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
       else if (!(this.br && target.hp === 0)) {
-        if (timeline) this.queueKey(target, timeline);
-        else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
+        if (!loss || blocked) this.chaosAwardedHits.delete(target);
+        if (timeline) this.queueKey(target, timeline, f);
+        else
+          this.queue(target, reaction!, hitStop, attackerStop, bonus, own, f);
       }
       target.reaction = blocked
         ? target.reaction | 0xc
@@ -6596,6 +6797,7 @@ export class Match {
           }),
         );
     }
+    for (const slot of contactAwards) this.payChaosHitAward(slot);
     // 0x40f36a: a player's box meeting an object's body queues its hit
     // handler at the contact, over whatever is queued, a reaction or KO an
     // earlier player's box queued among them; only a later striker's (a
@@ -6646,6 +6848,7 @@ export class Match {
       }
     });
     this.moveObjects();
+    this.stepCorpses();
     // Op 0x02 slots 2 and 3: a script's own box queues its guard handler at
     // the contact (0x40f6f1), its hit handler after the motion pass only for
     // a striker with nothing queued (0x40fffd), so a reaction takes an

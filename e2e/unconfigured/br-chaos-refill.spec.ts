@@ -93,11 +93,11 @@ const counterGold = async (page: Page) =>
 // facing and every production palette, rather than relying on the rival HUD.
 type BodyData = {
   start: number;
-  clips: Record<string, { image: number }[]>;
+  clips: Record<string, { image: number; dx: number; width: number }[]>;
   scripts: Record<
     string,
     {
-      frames: { image: number }[];
+      frames: { image: number; dx: number; width: number }[];
       events: {
         op: string;
         action?: number;
@@ -155,7 +155,7 @@ const bodyImages = (data: BodyData) => {
   return images;
 };
 
-const bodySprites = (who: string, pack: Buffer) => {
+const bodySprites = (who: string, pack: Buffer, extraImages: number[] = []) => {
   const data: BodyData = JSON.parse(
     readFileSync(
       `src/game/generated/${who === 'ryuko' ? 'assets' : who}.json`,
@@ -166,7 +166,10 @@ const bodySprites = (who: string, pack: Buffer) => {
   const header: { images: Record<string, [number, number]> } = JSON.parse(
     pack.subarray(4, end).toString(),
   );
-  const sprites = [...bodyImages(data)].flatMap(([image, tints]) => {
+  const images = bodyImages(data);
+  for (const image of extraImages)
+    if (!images.has(image)) images.set(image, new Map([['0,0,0', [0, 0, 0]]]));
+  const sprites = [...images].flatMap(([image, tints]) => {
     const range = header.images[`${who}-${image}`];
     const metadata = data.images.find((item) => item.index === image);
     // Own-palette images can be shared effects rather than fighter identity.
@@ -682,7 +685,7 @@ test('RYUKO metadata alias keeps body art but not blank sentinels', async ({
 
 test('CHAOS refills through a held lookahead pack after a real KO', async ({
   page,
-}) => {
+}, testInfo) => {
   test.setTimeout(720_000);
   const errors: string[] = [];
   const consoleErrors: string[] = [];
@@ -1214,13 +1217,403 @@ test('CHAOS refills through a held lookahead pack after a real KO', async ({
   }
   await capture.detach();
   expect(frameCount, 'bounded real rendered frames').toBeGreaterThan(0);
-  const finalCount = await enemiesLeft(page);
-  await templates.dispose();
-  await matcher.close();
   expect(
     body.score,
-    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
+    `rendered ${delayedWho} body probe: ${JSON.stringify(body)}; absent: ${JSON.stringify(absent)}; templates: ${JSON.stringify(templateInfo)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${pausedCount}`,
   ).toBeGreaterThanOrEqual(0.7);
+  type DebugFighter = {
+    who: string;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    hitStop: number;
+    action: string;
+    age: number;
+    facing: number;
+    hp: number;
+    present: boolean;
+    downed: boolean;
+    shown: boolean;
+    branch: unknown;
+    copy: unknown;
+    held: unknown;
+    trail: unknown;
+    color: {
+      mode: number;
+      r: number;
+      g: number;
+      b: number;
+      fade: number;
+    };
+    fader: unknown;
+    variables: Record<number, number>;
+  };
+  type ChaosDebug = {
+    cameraX: number;
+    corpses: {
+      who: string;
+      x: number;
+      action: string;
+      seat: number;
+      texture: boolean;
+      visible: boolean;
+      sourcePackResident: boolean;
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }[];
+    fighters: {
+      who: string;
+      x: number;
+      action: string;
+      present: boolean;
+      downed: boolean;
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }[];
+  };
+  type E2EScene = {
+    match: {
+      cameraX: number;
+      cameraY: number;
+      step(...args: unknown[]): void;
+      corpses: {
+        fighter: DebugFighter;
+        order: number;
+      }[];
+      fighters: DebugFighter[];
+    };
+    corpseTextures: (string | null | undefined)[];
+    corpseSprites: {
+      x: number;
+      y: number;
+      displayWidth: number;
+      displayHeight: number;
+      visible: boolean;
+    }[];
+    sprites: {
+      x: number;
+      y: number;
+      displayWidth: number;
+      displayHeight: number;
+      visible: boolean;
+      texture: string | { key?: string };
+    }[];
+    residentPack(who: string): boolean;
+  };
+  const readChaos = async () =>
+    page.evaluate(() => {
+      const scene = (
+        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+      ).__scwuScene;
+      if (!scene) return undefined;
+      const cameraX = scene.match.cameraX;
+      const cameraY = scene.match.cameraY;
+      return {
+        cameraX,
+        corpses: scene.match.corpses.map((corpse, index) => {
+          const fighter = corpse.fighter;
+          const sprite = scene.corpseSprites[index];
+          const left = (sprite?.x ?? 0) - cameraX;
+          return {
+            who: fighter.who,
+            x: fighter.x,
+            action: fighter.action,
+            seat: corpse.order + 0.5,
+            texture: typeof scene.corpseTextures[index] === 'string',
+            visible: sprite?.visible ?? false,
+            sourcePackResident: scene.residentPack(fighter.who),
+            left,
+            right: left + (sprite?.displayWidth ?? 0),
+            top: (sprite?.y ?? 0) - cameraY,
+            bottom: (sprite?.y ?? 0) - cameraY + (sprite?.displayHeight ?? 0),
+          };
+        }),
+        fighters: scene.match.fighters.map((fighter, index) => {
+          const sprite = scene.sprites[index];
+          const left = (sprite?.x ?? 0) - cameraX;
+          return {
+            who: fighter.who,
+            x: fighter.x,
+            action: fighter.action,
+            present: fighter.present,
+            downed: fighter.downed,
+            left,
+            right: left + (sprite?.displayWidth ?? 0),
+            top: (sprite?.y ?? 0) - cameraY,
+            bottom: (sprite?.y ?? 0) - cameraY + (sprite?.displayHeight ?? 0),
+          };
+        }),
+      } satisfies ChaosDebug;
+    });
+  // The verified incoming fighter can itself be recycled while its bounded
+  // pixel scan runs. Resume the fight and wait for a settled swept corpse and
+  // living successor whose natural rendered bounds are already in the camera
+  // view. Freezing only stops further simulation; no position or pose is
+  // restaged, so the evidence frame cannot hide a bad corpse placement.
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+  // Keep playing naturally toward the right while scanning; the camera can
+  // then revisit either lane's corpse without the test teleporting anyone.
+  await page.keyboard.down('d');
+  let staged:
+    | {
+        corpseIndex: number;
+        seat: number;
+        corpseWho: string;
+        replacementWho: string;
+      }
+    | undefined;
+  let lastChaos: ChaosDebug | undefined;
+  const evidenceDeadline = Date.now() + 25_000;
+  while (!staged && Date.now() < evidenceDeadline) {
+    staged = await page.evaluate(() => {
+      const scene = (
+        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+      ).__scwuScene;
+      if (!scene) return undefined;
+      const corpseIndex = scene.match.corpses.findIndex((entry, index) => {
+        const fighter = entry.fighter;
+        const seat = Math.round(entry.order + 0.5);
+        const replacement = scene.match.fighters[seat];
+        const corpseSprite = scene.corpseSprites[index];
+        const replacementSprite = scene.sprites[seat];
+        const overlapX = (
+          sprite: { x: number; displayWidth: number } | undefined,
+        ) =>
+          sprite
+            ? Math.min(
+                sprite.x + sprite.displayWidth - scene.match.cameraX,
+                960,
+              ) - Math.max(sprite.x - scene.match.cameraX, 0)
+            : 0;
+        const overlapY = (
+          sprite: { y: number; displayHeight: number } | undefined,
+        ) =>
+          sprite
+            ? Math.min(
+                sprite.y + sprite.displayHeight - scene.match.cameraY,
+                720,
+              ) - Math.max(sprite.y - scene.match.cameraY, 0)
+            : 0;
+        return (
+          fighter.y === 0 &&
+          fighter.vy === 0 &&
+          fighter.action === 'koLand' &&
+          typeof scene.corpseTextures[index] === 'string' &&
+          (corpseSprite?.visible ?? false) &&
+          overlapX(corpseSprite) >= 20 &&
+          overlapY(corpseSprite) >= 20 &&
+          !scene.residentPack(fighter.who) &&
+          replacement?.present &&
+          replacement.shown &&
+          replacement.hp > 0 &&
+          !replacement.downed &&
+          (replacementSprite?.visible ?? false) &&
+          overlapX(replacementSprite) >= 20 &&
+          overlapY(replacementSprite) >= 20
+        );
+      });
+      if (corpseIndex < 0) return undefined;
+      const corpse = scene.match.corpses[corpseIndex]!;
+      const seat = Math.round(corpse.order + 0.5);
+      const replacement = scene.match.fighters[seat]!;
+      scene.match.step = () => {};
+      return {
+        corpseIndex,
+        seat,
+        corpseWho: corpse.fighter.who,
+        replacementWho: replacement.who,
+      };
+    });
+    if (!staged) {
+      lastChaos = await readChaos();
+      await page.waitForTimeout(100);
+    }
+  }
+  await page.keyboard.up('d');
+  if (!staged)
+    throw new Error(
+      `missing settled swept corpse with a living successor: ${JSON.stringify(lastChaos)}`,
+    );
+  const corpseIndex = staged.corpseIndex;
+  const center = (body: { left: number; right: number }) =>
+    (body.left + body.right) / 2;
+  const visualPositions = (debug: ChaosDebug) => {
+    const corpse = debug.corpses[corpseIndex]!;
+    const replacement = debug.fighters[Math.round(corpse.seat)]!;
+    return {
+      corpse: center(corpse),
+      replacement: center(replacement),
+    };
+  };
+  // Freeze first, then use one ordinary compositor screenshot as both the
+  // evidence frame and the visible baseline for the pixel comparisons below.
+  const staticFrame = await page.screenshot();
+  // The simulation itself is frozen here. Keep the menu closed so its overlay
+  // cannot hide or flatten the corpse pixels being verified.
+  const visualChaos = await readChaos();
+  if (!visualChaos) throw new Error('missing CHAOS debug state');
+  const finalCount = await enemiesLeft(page);
+  const positions = visualPositions(visualChaos);
+  console.log(
+    `corpse visual state: positions=${JSON.stringify(positions)}; corpse=${JSON.stringify(visualChaos.corpses[corpseIndex])}; seat=${JSON.stringify(visualChaos.fighters[Math.round(visualChaos.corpses[corpseIndex]!.seat)])}; corpses=${JSON.stringify(visualChaos.corpses)}`,
+  );
+  const sweptCorpseSeat = Math.round(visualChaos.corpses[corpseIndex]!.seat);
+  const replacementState = visualChaos.fighters[sweptCorpseSeat];
+  expect(
+    replacementState?.present && !replacementState.downed,
+    `living replacement in corpse seat: ${JSON.stringify(replacementState)}`,
+  ).toBe(true);
+  const sweptCorpse = visualChaos.corpses[corpseIndex]!;
+  expect(
+    sweptCorpse.texture &&
+      sweptCorpse.visible &&
+      !sweptCorpse.sourcePackResident,
+    `corpse texture after its source pack sweep: ${JSON.stringify(sweptCorpse)}`,
+  ).toBe(true);
+  expect(sweptCorpse.action).toBe('koLand');
+
+  // The state flags above cannot prove that either body reached the canvas.
+  // Toggle each sprite off for one static render and measure the pixels that
+  // return in its in-view intersection. Positions and the frozen simulation
+  // stay untouched; only the diagnostic visibility flag changes.
+  const canvasBox = await page.locator('.arena canvas').boundingBox();
+  if (!canvasBox) throw new Error('missing arena canvas bounds');
+  type SpriteToggle = {
+    visible: boolean;
+    setVisible(visible: boolean): unknown;
+    __e2eSetVisible?: (visible: boolean) => unknown;
+  };
+  const suppressSprite = async (
+    kind: 'corpse' | 'replacement',
+    suppress: boolean,
+  ) =>
+    page.evaluate(
+      ({ kind, suppress, corpseIndex, seat }) => {
+        const scene = (
+          globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+        ).__scwuScene;
+        if (!scene) throw new Error('missing scene');
+        const sprite = (kind === 'corpse'
+          ? scene.corpseSprites[corpseIndex]
+          : scene.sprites[seat]) as unknown as SpriteToggle | undefined;
+        if (!sprite) throw new Error(`missing ${kind} sprite`);
+        if (suppress) {
+          sprite.__e2eSetVisible ??= sprite.setVisible;
+          sprite.setVisible = function () {
+            this.visible = false;
+            return this;
+          };
+          sprite.visible = false;
+        } else {
+          if (sprite.__e2eSetVisible) {
+            sprite.setVisible = sprite.__e2eSetVisible;
+            delete sprite.__e2eSetVisible;
+          }
+          sprite.visible = true;
+        }
+      },
+      { kind, suppress, corpseIndex, seat: sweptCorpseSeat },
+    );
+  const pixelDiff = async (
+    kind: 'corpse' | 'replacement',
+    body: { left: number; right: number; top: number; bottom: number },
+  ) => {
+    await suppressSprite(kind, true);
+    await page.waitForTimeout(100);
+    const hidden = await page.screenshot();
+    await suppressSprite(kind, false);
+    await page.waitForTimeout(100);
+    return matcher.evaluate(
+      async ({ before, after, body, canvasBox, viewport }) => {
+        const load = async (data: string) => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + data;
+          await image.decode();
+          return image;
+        };
+        const shownImage = await load(before);
+        const hiddenImage = await load(after);
+        const width = shownImage.naturalWidth;
+        const height = shownImage.naturalHeight;
+        if (
+          hiddenImage.naturalWidth !== width ||
+          hiddenImage.naturalHeight !== height
+        )
+          throw new Error('pixel comparison frames differ in size');
+        const scale = width / viewport.width;
+        const left = Math.max(0, body.left);
+        const right = Math.min(960, body.right);
+        const top = Math.max(0, body.top);
+        const bottom = Math.min(720, body.bottom);
+        const x = Math.max(
+          0,
+          Math.floor((canvasBox.x + (left / 960) * canvasBox.width) * scale),
+        );
+        const y = Math.max(
+          0,
+          Math.floor((canvasBox.y + (top / 720) * canvasBox.height) * scale),
+        );
+        const x2 = Math.min(
+          width,
+          Math.ceil((canvasBox.x + (right / 960) * canvasBox.width) * scale),
+        );
+        const y2 = Math.min(
+          height,
+          Math.ceil((canvasBox.y + (bottom / 720) * canvasBox.height) * scale),
+        );
+        const w = x2 - x;
+        const h = y2 - y;
+        if (w < 10 || h < 10) return { count: 0, total: 0, w, h };
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(shownImage, 0, 0);
+        const shown = ctx.getImageData(x, y, w, h).data;
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(hiddenImage, 0, 0);
+        const hidden = ctx.getImageData(x, y, w, h).data;
+        let count = 0;
+        for (let i = 0; i < shown.length; i += 4) {
+          const delta =
+            Math.abs(shown[i] - hidden[i]) +
+            Math.abs(shown[i + 1] - hidden[i + 1]) +
+            Math.abs(shown[i + 2] - hidden[i + 2]);
+          if (delta >= 24) count++;
+        }
+        return { count, total: w * h, w, h };
+      },
+      {
+        before: staticFrame.toString('base64'),
+        after: hidden.toString('base64'),
+        body,
+        canvasBox,
+        viewport,
+      },
+    );
+  };
+  const corpsePixels = await pixelDiff('corpse', sweptCorpse);
+  expect(
+    corpsePixels.count,
+    `corpse rendered pixels in evidence bounds: ${JSON.stringify(corpsePixels)}`,
+  ).toBeGreaterThan(20);
+  const replacementPixels = await pixelDiff('replacement', replacementState!);
+  expect(
+    replacementPixels.count,
+    `replacement rendered pixels in evidence bounds: ${JSON.stringify(replacementPixels)}`,
+  ).toBeGreaterThan(20);
+  await testInfo.attach('post-refill-corpse-and-replacement.png', {
+    body: staticFrame,
+    contentType: 'image/png',
+  });
+  await templates.dispose();
+  await matcher.close();
   console.log(
     `rendered ${delayedWho}: ${JSON.stringify(body)}; frames: ${frameCount}; bytes: ${bytes}; later pair heads: ${laterPairHeads.join(', ')}; enemies: ${finalCount}`,
   );
