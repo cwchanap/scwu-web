@@ -25,6 +25,13 @@ const linkPublic = (outDir: string) => {
       }
     }
   }
+
+  // HPA-771: the profile/Menu/toast badges live in public/achievements and
+  // are read through the Vite public base, so the e2e builds need them too.
+  const badges = resolve(publicDir, 'achievements');
+  if (existsSync(badges) && !existsSync(resolve(outDir, 'achievements'))) {
+    symlinkSync(badges, resolve(outDir, 'achievements'));
+  }
 };
 
 const bundle = async (name: string, clientIdDefine: string) => {

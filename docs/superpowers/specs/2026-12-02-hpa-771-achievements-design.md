@@ -15,20 +15,20 @@ Reuse public/achievements/<id>.png and locked.png through the Vite public base, 
 
 ## Catalog and semantics
 
-| ID | Label | Qualifying fact |
-| --- | --- | --- |
-| first-win | First Blood | 1P wins a completed non-practice VS/TEAM VS match or a story battle |
-| cpu-win | CPU Slayer | 1P wins a non-team Vs. CPU match, including Menu CPU mode |
-| team-win | Team Player | 1P wins the whole TEAM VS match |
-| perfect | Perfect | 1P wins a competitive or story round without receiving positive damage |
-| story-easy | Story Clear | Successful STORY Easy ending |
-| story-hard | Hard Road | Successful STORY Hard ending |
-| br-zero | Zero Hour | Successful B.R. ZERO ending |
-| br-another | Another Way | Successful B.R. ANOTHER ending |
-| dora-down | Pocket Emptied | Win a B.R. ANOTHER battle in which native hostile DoraEmon was defeated |
-| br-chaos | Last One Standing | Successful B.R. CHAOS ending |
-| roster-10 | Regular | Clear a qualifying route with ten distinct fighters |
-| all-routes | Completionist | One fighter clears all five achievement routes |
+| ID         | Label             | Qualifying fact                                                         |
+| ---------- | ----------------- | ----------------------------------------------------------------------- |
+| first-win  | First Blood       | 1P wins a completed non-practice VS/TEAM VS match or a story battle     |
+| cpu-win    | CPU Slayer        | 1P wins a non-team Vs. CPU match, including Menu CPU mode               |
+| team-win   | Team Player       | 1P wins the whole TEAM VS match                                         |
+| perfect    | Perfect           | 1P wins a competitive or story round without receiving positive damage  |
+| story-easy | Story Clear       | Successful STORY Easy ending                                            |
+| story-hard | Hard Road         | Successful STORY Hard ending                                            |
+| br-zero    | Zero Hour         | Successful B.R. ZERO ending                                             |
+| br-another | Another Way       | Successful B.R. ANOTHER ending                                          |
+| dora-down  | Pocket Emptied    | Win a B.R. ANOTHER battle in which native hostile DoraEmon was defeated |
+| br-chaos   | Last One Standing | Successful B.R. CHAOS ending                                            |
+| roster-10  | Regular           | Clear a qualifying route with ten distinct fighters                     |
+| all-routes | Completionist     | One fighter clears all five achievement routes                          |
 
 Authored interpretations: practice is excluded; TEAM VS does not also earn CPU Slayer just because its mode is cpu. Perfect counts actual incoming HP loss (including chip), not remaining HP: healing cannot undo damage, sign routes may start below maximum HP, and story rounds have no native PERFECT lettering. Explicit self-cost is not received damage; do not change the existing PERFECT lettering.
 
