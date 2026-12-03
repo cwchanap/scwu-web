@@ -26,6 +26,8 @@ import {
 import type { Demo, SelectObject } from './select';
 import { hasModeSelect, isGeneratedRoute, routeLife, Story } from './story';
 import type { Battle, Next } from './story';
+import { canonicalRoute } from '../achievements/rules';
+import type { AchievementFact } from '../achievements/rules';
 import {
   createHud,
   depthOf,
@@ -89,6 +91,9 @@ export interface GameStatus {
   // the route and whenever the match it belongs to is not the live one:
   // a screen sits over it or a newer match is loading.
   enemiesRemaining?: number;
+  // Authored (HPA-771): this report's clean achievement facts, delivered
+  // once and never stored or replayed; absent when it carries none.
+  achievementEvents?: AchievementFact[];
 }
 export const initialStatus: GameStatus = {
   ready: false,
@@ -286,6 +291,10 @@ export class TrainingScene extends Phaser.Scene {
   private storyHeld: number[] = [];
   private storyLife = 0;
   private storyLost = 0;
+  // Authored (HPA-771): whether the last finished story battle was won —
+  // the ending demos and a Continue's retry keep it until the next battle
+  // or a new story.
+  private routeWon = false;
   // Op 0x1f's globals (0x4456b0), which every screen and the matches they
   // start share, as the engine keeps one set for the session.
   private globals = Array<number>(64).fill(0);
@@ -740,6 +749,7 @@ export class TrainingScene extends Phaser.Scene {
       const { who, done } = select;
       const cheated = this.runCheated;
       this.runCheated = false;
+      this.routeWon = false;
       this.storyHeld = [...select.background.drawn];
       this.teams = null;
       this.routeLoad = undefined;
@@ -771,6 +781,7 @@ export class TrainingScene extends Phaser.Scene {
       if (hasModeSelect(select.done[0])) return this.openModeSelect(select);
       // A story route picked starts a fresh run for its cheated mark.
       this.runCheated = false;
+      this.routeWon = false;
       this.story = new Story(select.done[0]);
       this.storyHeld = [...select.drawn];
       this.teams = null;
@@ -825,13 +836,57 @@ export class TrainingScene extends Phaser.Scene {
   // The story runner's step (0x4069b0): a battle (object type 14), a demo
   // (16) or the title (12).
   private runStory(next: Next) {
-    if (next.kind === 'title') return this.openTitle();
+    if (next.kind === 'title') {
+      if (next.completed) this.finishRoute();
+      return this.openTitle();
+    }
     if (next.kind === 'demo')
       return this.openDemo(
         next.demo,
         (demo) => new StoryDemo(next.demo, demo, randomSeed()),
       );
     this.startBattle(next.battle);
+  }
+
+  // HPA-771: the achievement facts a completed battle earns, for the scene
+  // boundary to gate. A story battle's br-another route also credits every
+  // downed native hostile DoraEmon — the ordinary lineups' and the bosses'
+  // own hostile mirror alike.
+  private completedFacts(match: Match): AchievementFact[] {
+    if (!match.resultReady || match.matchWinner !== 'player') return [];
+    if (!match.battle)
+      return [{ type: 'match-won', mode: match.teams ? 'team' : 'cpu' }];
+    const facts: AchievementFact[] = [{ type: 'battle-won' }];
+    if (
+      canonicalRoute(this.story?.route ?? null) === 'br-another' &&
+      match.enemiesOfOne.some((f) => f.who === 'dora' && f.downed)
+    )
+      facts.push({ type: 'enemy-defeated', who: 'dora', route: 'br-another' });
+    return facts;
+  }
+
+  // HPA-771: the one gate every fact passes at the scene boundary — a
+  // practice outcome earns nothing, and a run or battle that ever began
+  // with cheats (a summon included) emits none. Clean facts are reported
+  // at once; the scene never keeps them. `match` is the one that produced
+  // them, so a matchOver batch reads the completed match's own snapshot.
+  private deliver(facts: AchievementFact[], match = this.match) {
+    if (!facts.length) return;
+    if (match.mode === 'practice') return;
+    if (this.runCheated || match.cheated) return;
+    this.report(facts);
+  }
+
+  // HPA-771: a normal story end after a won battle, on the run's own sticky
+  // cheat mark, before the title opens; a loss, a Continue's NO, an Escape
+  // or an invalid end never reaches this.
+  private finishRoute() {
+    const story = this.story;
+    if (!story || !this.routeWon) return;
+    this.routeWon = false;
+    this.deliver([
+      { type: 'route-finished', who: story.who, route: story.route },
+    ]);
   }
 
   // A story battle on its stage, once its images load. The active story
@@ -855,9 +910,15 @@ export class TrainingScene extends Phaser.Scene {
   // on, unless the 1P won no more rounds than the CPUs and the step's flag
   // bit 0 opens the continue screen (0x40983b).
   private matchOver() {
-    const { battle, fighters, lost } = this.match;
-    if (!battle)
-      return this.match.teams ? this.openTeamSelect() : this.openSelect();
+    // HPA-771: the completed match and its run's mark are captured before
+    // any transition — a resident next battle can begin synchronously
+    // inside runStory and make the run cheated after this battle's facts
+    // were earned.
+    const match = this.match;
+    this.deliver(this.completedFacts(match), match);
+    const { battle, fighters, lost } = match;
+    if (!battle) return match.teams ? this.openTeamSelect() : this.openSelect();
+    this.routeWon = match.matchWinner === 'player';
     // Authored (HPA-767): the runner's jump values are native life, so the
     // 1P's ending life reads back in native units — every route choice,
     // the tightly spaced pairs included, survives a scaled maximum. With
@@ -867,7 +928,7 @@ export class TrainingScene extends Phaser.Scene {
       Math.trunc((one.hp * lifeOf(one.who)) / one.maxHp),
       lost,
     ];
-    if (this.match.matchWinner !== 'player' && battle.flags & 1)
+    if (match.matchWinner !== 'player' && battle.flags & 1)
       return this.openDemo(9, (demo) => new Continue(demo));
     this.runStory(this.story!.next(this.storyLife, this.storyLost));
   }
@@ -2115,6 +2176,10 @@ export class TrainingScene extends Phaser.Scene {
           this.match.step(
             Object.fromEntries([...controls].map((control) => [control, true])),
           );
+          // HPA-771: each tick's facts are delivered here, at once, before
+          // a screen transition, a next battle or a later tick — never
+          // accumulated for the frame's end.
+          this.deliver(this.match.drainFacts());
           // A round change reseats every fighter object at once — the
           // round's own reset, never a refill: resetIdle tracks the new
           // seating first, so the scan below never mistakes it for one.
@@ -2462,7 +2527,7 @@ export class TrainingScene extends Phaser.Scene {
       this;
   }
 
-  private report() {
+  private report(events?: AchievementFact[]) {
     const [a] = this.match.fighters;
     const b = this.match.rival ?? this.match.fighters[1] ?? a;
     // A story battle's result goes once the story moves on.
@@ -2499,11 +2564,15 @@ export class TrainingScene extends Phaser.Scene {
       // a newer match mid-load announces nothing (HPA-770).
       enemiesRemaining: this.liveEnemiesRemaining,
     };
+    // HPA-771: the events are transient — the ordinary snapshot alone is
+    // remembered, so an unchanged report never replays them and a batch
+    // still reaches App when nothing else changed.
     const serialized = JSON.stringify(status);
-    if (serialized !== this.lastStatus) {
-      this.lastStatus = serialized;
-      this.onStatus(status);
-    }
+    if (!events?.length && serialized === this.lastStatus) return;
+    this.lastStatus = serialized;
+    this.onStatus(
+      events?.length ? { ...status, achievementEvents: events } : status,
+    );
   }
 }
 
