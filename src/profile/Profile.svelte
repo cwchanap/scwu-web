@@ -263,6 +263,7 @@
           aria-current={view === 'achievements' ? 'page' : undefined}
         >
           Achievements
+          <span class="navcount">{earnedCount} / {ACHIEVEMENTS.length}</span>
         </a>
       {:else}
         <span class="disabled" aria-disabled="true">Achievements</span>
@@ -477,7 +478,10 @@
     clip-path: polygon(0 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px));
   }
   .pagenav a {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     padding: 12px 18px;
     font: italic 900 17px/1 var(--display);
     color: var(--muted);
@@ -487,6 +491,11 @@
     padding-left: 13px;
     border-left: 5px solid var(--gold);
     color: var(--gold);
+  }
+  .navcount {
+    font: 700 13px/1 var(--body);
+    color: var(--gold);
+    white-space: nowrap;
   }
   .pagenav .disabled {
     display: block;
