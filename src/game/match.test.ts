@@ -9901,13 +9901,31 @@ describe('achievement facts', () => {
     expect(mirror.enemiesOfOne.filter((f) => f.who === 'dora')).toHaveLength(1);
   });
 
-  it('clears an undrained fact at the next step’s entry', () => {
+  it('clears an undrained round fact at the next step’s entry', () => {
     const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
     match.fighters[1].hp = 1;
     match.step({ axe: true }, {});
     for (let tick = 0; tick < 3000 && !match.winner; tick++) match.step();
-    expect(match.drainFacts()).toEqual([{ type: 'round-won', perfect: true }]);
+    // The real fact is still buffered: no drain happened before the step.
+    const pending = (match as unknown as { facts: AchievementFact[] }).facts;
+    expect(pending).toEqual([{ type: 'round-won', perfect: true }]);
     match.step();
+    expect(match.drainFacts()).toEqual([]);
+  });
+
+  it('clears a seeded fact on a resultReady step’s early return', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    for (const f of match.fighters) f.action = 'win';
+    match.winner = 'player';
+    match.endingTicks = ROUND_END_TICKS;
+    expect(match.resultReady).toBe(true);
+    (match as unknown as { facts: AchievementFact[] }).facts.push({
+      type: 'battle-won',
+    });
+    const ticks = match.ticks;
+    match.step();
+    // The step returned before advancing anything, and dropped the buffer.
+    expect(match.ticks).toBe(ticks);
     expect(match.drainFacts()).toEqual([]);
   });
 });

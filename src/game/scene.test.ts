@@ -4756,6 +4756,41 @@ describe('achievement fact delivery (HPA-771)', () => {
   const run = (view: View, done: () => boolean, frames = 240) => {
     for (let i = 0; i < frames && !done(); i++) frame(view);
   };
+  // Wraps onStatus to record each batch's simulation tick, the match that
+  // delivered it and its round tick, so a test can prove when it landed.
+  const record = (scene: { match: Match }, view: View) => {
+    const deliveries: {
+      type: string;
+      tick: number;
+      roundTicks: number;
+      match: Match;
+    }[] = [];
+    const onStatus = (view as unknown as { onStatus: (s: GameStatus) => void })
+      .onStatus;
+    (view as unknown as { onStatus: (s: GameStatus) => void }).onStatus = (
+      status,
+    ) => {
+      for (const e of status.achievementEvents ?? [])
+        deliveries.push({
+          type: e.type,
+          tick: scene.match.ticks,
+          roundTicks: scene.match.roundTicks,
+          match: scene.match,
+        });
+      onStatus(status);
+    };
+    return deliveries;
+  };
+  // 250 ms frames until `done`, recording each frame's round-tick span.
+  const drive = (scene: { match: Match }, view: View, done: () => boolean) => {
+    const spans: { start: number; end: number }[] = [];
+    for (let i = 0; i < 240 && !done(); i++) {
+      const start = scene.match.roundTicks;
+      frame(view);
+      spans.push({ start, end: scene.match.roundTicks });
+    }
+    return spans;
+  };
   // A battle won by leaving the CPU's side downed, which the round
   // controller reads at its result; a story's hostile seats exclude its 1P
   // and allies, a Vs. match's fighters[1] is its only opponent.
@@ -4823,12 +4858,20 @@ describe('achievement fact delivery (HPA-771)', () => {
     view.story = story;
     const match = Match.story('ryuko', first.battle, 0);
     v.begin(match);
+    const deliveries = record(scene, v);
     downEnemies(match);
-    // One frame runs several fixed ticks.
-    const before = match.roundTicks;
-    frame(v);
-    expect(match.roundTicks - before).toBeGreaterThan(1);
-    run(v, () => !!view.demoRequest || !!view.select);
+    const spans = drive(scene, v, () => !!view.demoRequest || !!view.select);
+    const round = deliveries.find((d) => d.type === 'round-won')!;
+    const battle = deliveries.find((d) => d.type === 'battle-won')!;
+    // The round fact landed on a real simulation tick, inside a frame that
+    // ran several fixed ticks, before the battle's own batch.
+    expect(round.tick).toBeGreaterThan(0);
+    expect(round.match).toBe(match);
+    expect(round.roundTicks).toBeLessThan(battle.roundTicks);
+    const span = spans.find(
+      (s) => round.roundTicks >= s.start && round.roundTicks <= s.end,
+    )!;
+    expect(span.end - span.start).toBeGreaterThan(1);
     expect(events(statuses)).toEqual([
       { type: 'round-won', perfect: true },
       { type: 'battle-won' },
@@ -5222,29 +5265,55 @@ describe('achievement fact delivery (HPA-771)', () => {
     const first = Match.story('ryuko', battle, 0, undefined, undefined, true);
     v.begin(first);
     scene.setCheats({ ...DEFAULT_CHEATS, enabled: true });
-    // No native story step is battle → battle; the runner hands the next
-    // battle over so whenReady can begin it synchronously, as a resident
-    // pack does.
+    // No native story step is battle → battle: only the hand-off is
+    // stubbed, and it still advances the real Story to its own ending.
     const next = brAnotherStages('ryuko').stage1;
-    let calls = 0;
-    (story as unknown as { next: () => unknown }).next = () =>
-      calls++
-        ? { kind: 'title', completed: true }
-        : { kind: 'battle', battle: next };
+    const realNext = story.next.bind(story);
+    let handed = false;
+    let delegated = 0;
+    (
+      story as unknown as {
+        next: (life?: number, lost?: number) => unknown;
+      }
+    ).next = (life, lost) => {
+      if (!handed) {
+        handed = true;
+        realNext(life, lost);
+        return { kind: 'battle', battle: next };
+      }
+      delegated++;
+      return realNext(life, lost);
+    };
+    const deliveries = record(scene, v);
     downEnemies(first);
-    run(v, () => scene.match !== first);
-    // Battle 2 replaced Battle 1 synchronously and is cheated.
-    expect(scene.match).not.toBe(first);
-    expect(scene.match.cheats.enabled).toBe(true);
-    // Battle 1's round, battle and enemy facts each reached App once.
-    expect(events(statuses)).toEqual([
-      { type: 'round-won', perfect: true },
-      { type: 'battle-won' },
-      { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
+    const spans = drive(scene, v, () => scene.match !== first);
+    // Battle 1's round, battle and enemy facts each reached App once,
+    // while Battle 1 was still the delivering match.
+    const battle1 = deliveries.filter((d) => d.match === first);
+    expect(battle1.map((d) => d.type)).toEqual([
+      'round-won',
+      'battle-won',
+      'enemy-defeated',
     ]);
-    // Battle 2's facts, and its end's, are suppressed.
-    downEnemies(scene.match);
-    run(v, () => !!view.select);
+    const round = battle1[0];
+    expect(round.tick).toBeGreaterThan(0);
+    const span = spans.find(
+      (s) => round.roundTicks >= s.start && round.roundTicks <= s.end,
+    )!;
+    expect(span.end - span.start).toBeGreaterThan(1);
+    // Battle 2 replaced Battle 1 synchronously and is cheated.
+    const second = scene.match;
+    expect(second).not.toBe(first);
+    expect(second.cheats.enabled).toBe(true);
+    // Battle 2 really wins and reaches the real Story's type-4 ending.
+    downEnemies(second);
+    drive(scene, v, () => !!view.select);
+    expect(second.winner).toBe('player');
+    expect(second.matchWinner).toBe('player');
+    expect(second.resultReady).toBe(true);
+    expect(view.select).toBeInstanceOf(Title);
+    expect(delegated).toBe(1);
+    // Battle 2's facts, and its gated route-finished, are suppressed.
     expect(events(statuses)).toEqual([
       { type: 'round-won', perfect: true },
       { type: 'battle-won' },
