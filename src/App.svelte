@@ -549,9 +549,10 @@
         </button>
         <!-- HPA-771: the polite live region stays mounted, empty, so the first
              unlock is announced as a content change. It lives in the arena's
-             own box (not the viewport) so it can sit below the fitted
-             canvas's HUD; it is transient, never focusable, silent and never
-             blocks a control. -->
+             own fitted-canvas box: in portrait the card sits in the letterbox
+             above the canvas, elsewhere at the canvas's bottom edge, so it
+             covers neither the HUD nor the centred result lettering. It is
+             transient, never focusable, silent and never blocks a control. -->
         <div
           class="toast-region"
           role="status"
@@ -641,25 +642,27 @@
 </main>
 
 <style>
-  /* HPA-770's reference: right of centre and below the fitted canvas's full
-     HUD. Like .pause-overlay, the region is sized to the letterboxed 4:3
-     canvas rather than the window, so the toast clears the timer on narrow
-     screens and the life bars on desktop at every aspect ratio. It stays
-     mounted so its content change is announced; pointer-events: none keeps
-     the arena playable through it. */
+  /* HPA-770's reference: right of centre and clear of the HUD. The region is
+     sized to the letterboxed 4:3 canvas (like .pause-overlay), and the card
+     drops to the canvas's bottom edge: above the K.O./WIN lettering (26–53%
+     of the canvas) and below the timer and life bars at every aspect ratio.
+     It stays mounted so its content change is announced; pointer-events:
+     none keeps the arena playable through it. */
   .toast-region {
     position: absolute;
     inset: 0;
     margin: auto;
     width: min(100cqw, calc(100cqh * 4 / 3));
     height: min(100cqh, calc(100cqw * 3 / 4));
-    z-index: 20;
+    /* Under the arena's floating Menu button (z-10) so neither hides the
+       other when the card sits in a portrait letterbox bar. */
+    z-index: 5;
     pointer-events: none;
   }
   .achievement-toast {
     position: absolute;
-    top: 29%;
     right: 2%;
+    bottom: 4%;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -671,10 +674,25 @@
     box-shadow: 0 6px 22px #000a;
   }
   @media (max-width: 700px) {
+    /* Full width on phones so the label stays one line in a short canvas. */
     .achievement-toast {
       left: 4%;
       right: 4%;
       max-width: none;
+    }
+  }
+  /* A tall container letterboxes the canvas above and below; each condition's
+     aspect cap guarantees a bar of at least 82px, so the card fits above the
+     canvas (HPA-771 review: never over the K.O. lettering). Shorter or
+     landscape boxes keep the compact bottom-edge fallback. */
+  @container ((max-aspect-ratio: 5 / 6) and (min-height: 440px)) or
+    ((max-aspect-ratio: 1 / 1) and (min-height: 660px)) {
+    .achievement-toast {
+      bottom: calc(100% + 8px);
+      left: 4%;
+      right: 4%;
+      margin-inline: auto;
+      max-width: min(560px, 92%);
     }
   }
   .achievement-toast img {
