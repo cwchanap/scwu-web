@@ -16,8 +16,10 @@ import type {
 import type { D1Database } from './auth';
 
 // One batch arrives per game tick, but the 16 KiB body cap alone still fits
-// hundreds of tiny facts, so the array gets its own bound.
-const MAX_EVENTS = 64;
+// hundreds of tiny facts, so the array gets its own bound. D1 Free allows 50
+// queries per invocation: 1 user lookup + 32 clear inserts + 1 clear read +
+// at most 12 unlock inserts stays under it (worst case 46).
+const MAX_EVENTS = 32;
 
 interface UnlockRow {
   achievement_id: string;

@@ -1095,6 +1095,23 @@ describe('achievements API', () => {
     expect(await empty.json()).toEqual({ newlyUnlocked: [] });
   });
 
+  it('accepts the largest bounded batch and rejects one more', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    const atBound = await postAchievements(env, cookie, {
+      events: Array.from({ length: 32 }, () => ({ type: 'battle-won' })),
+    });
+    expect(atBound.status).toBe(200);
+    expect(idsOf(await atBound.json())).toEqual(['first-win']);
+
+    const overBound = await postAchievements(env, cookie, {
+      events: Array.from({ length: 33 }, () => ({ type: 'battle-won' })),
+    });
+    expect(overBound.status).toBe(400);
+    expect(await overBound.json()).toEqual({ error: 'invalid events' });
+  });
+
   it('persists across requests and isolates accounts', async () => {
     const { env, db } = testEnv();
     seedUser(db, 'sub-1');
@@ -1214,6 +1231,35 @@ describe('achievements API', () => {
     ).toHaveLength(10);
   });
 
+  it('recomputes aggregates when a duplicate clear is replayed', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    // Ten clears with the route badge already stored, but no roster-10 row:
+    // only a fresh recomputation on the duplicate clear can award it.
+    for (const { id } of ROSTER.slice(0, 10)) {
+      db.prepare(
+        "INSERT INTO achievement_route_clears (user_sub, fighter, route) VALUES ('sub-1', ?, 'story-easy')",
+      ).run(id);
+    }
+    db.exec(
+      "INSERT INTO achievement_unlocks (user_sub, achievement_id, unlocked_at) VALUES ('sub-1', 'story-easy', '2020-01-02T03:04:05Z')",
+    );
+
+    const replay = () =>
+      postAchievements(env, cookie, {
+        events: [
+          { type: 'route-finished', who: ROSTER[0].id, route: 'story-easy' },
+        ],
+      }).then((res) => res.json());
+
+    expect(idsOf(await replay())).toEqual(['roster-10']);
+    expect(await replay()).toEqual({ newlyUnlocked: [] });
+    expect(
+      (await (await getAchievements(env, cookie)).json()).routeClears,
+    ).toHaveLength(10);
+  });
+
   it('rejects unsigned, expired and unknown sessions with 401', async () => {
     const { env, db } = testEnv();
     seedSub1(db);
@@ -1246,8 +1292,18 @@ describe('achievements API', () => {
     const { env, db } = testEnv();
     seedSub1(db);
     const cookie = await cookieFor('sub-1');
+    // A string body would make the Request add text/plain itself.
+    const missing = new Request(`${ORIGIN}/api/achievements`, {
+      method: 'POST',
+      headers: { cookie },
+      body: new TextEncoder().encode('{"events":[]}'),
+    });
+    expect(missing.headers.get('content-type')).toBeNull();
+    const missingRes = await handle(missing, env, keys);
+    expect(missingRes.status).toBe(415);
+    expect(missingRes.headers.get('cache-control')).toBe('no-store');
+
     const headerCases: Record<string, string>[] = [
-      { cookie },
       { cookie, 'content-type': 'text/plain' },
       { cookie, 'content-type': 'application/x-www-form-urlencoded' },
     ];
@@ -1311,7 +1367,7 @@ describe('achievements API', () => {
     ],
     [
       'a batch over the event bound',
-      { events: Array.from({ length: 65 }, () => ({ type: 'battle-won' })) },
+      { events: Array.from({ length: 33 }, () => ({ type: 'battle-won' })) },
     ],
   ])('rejects %s with 400', async (_label, body) => {
     const { env, db } = testEnv();
