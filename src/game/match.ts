@@ -6676,6 +6676,7 @@ export class Match {
     // which its next step enters (enterPending), so no stop that reaction
     // adds holds this motion pass.
     const contactAwards: Slot[] = [];
+    const contactVictims = new Set<Fighter>();
     for (const {
       f,
       target,
@@ -6718,8 +6719,13 @@ export class Match {
       if (!blocked && strength) target.struck++;
       f.damage += loss;
       if (!blocked) f.hits++;
-      if (loss && !blocked && !alreadyDown)
+      if (loss && !blocked && !alreadyDown) {
+        // A later pass is a distinct hit; simultaneous boxes in this pass are
+        // one contact for the authored award.
+        if (!contactVictims.has(target)) this.chaosAwardedHits.delete(target);
+        contactVictims.add(target);
         this.chaosHitAward(f, target, contactAwards);
+      }
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim
