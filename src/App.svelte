@@ -585,23 +585,26 @@
     {/each}
   </div>
 
-  {#if toast}
-    <!-- HPA-771: non-modal, never focusable, no sound; one badge at a time
-         in a polite live region so the next waits for this one's timer. -->
-    <div class="achievement-toast" role="status" aria-live="polite">
-      <img
-        src={badgeUrl(toast.id)}
-        alt=""
-        width="52"
-        height="52"
-        decoding="async"
-      />
-      <span class="toast-copy">
-        <span class="toast-kicker">Achievement unlocked</span>
-        <strong>{achievementLabel(toast.id)}</strong>
-      </span>
-    </div>
-  {/if}
+  <!-- HPA-771: the polite live region stays mounted, empty, so the first
+       unlock is announced as a content change. The badge inside is transient,
+       never focusable, silent and never blocks a control. -->
+  <div class="toast-region" role="status" aria-live="polite" aria-atomic="true">
+    {#if toast}
+      <div class="achievement-toast">
+        <img
+          src={badgeUrl(toast.id)}
+          alt=""
+          width="52"
+          height="52"
+          decoding="async"
+        />
+        <span class="toast-copy">
+          <span class="toast-kicker">Achievement unlocked</span>
+          <strong>{achievementLabel(toast.id)}</strong>
+        </span>
+      </div>
+    {/if}
+  </div>
 
   <Menu
     open={menuOpen}
@@ -633,23 +636,29 @@
 
 <style>
   /* Top centre, out of the Menu button's corner and the touch pad's way;
-     pointer-events: none keeps the arena playable through it. */
-  .achievement-toast {
+     pointer-events: none keeps the arena playable through it. The region
+     itself stays mounted so its content change is announced. */
+  .toast-region {
     position: fixed;
     top: 16px;
     left: 50%;
     z-index: 20;
     display: flex;
+    justify-content: center;
+    max-width: min(90vw, 380px);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .achievement-toast {
+    display: flex;
     align-items: center;
     gap: 10px;
-    max-width: min(90vw, 380px);
+    max-width: 100%;
     padding: 8px 16px 8px 8px;
     color: var(--text);
     background: var(--ink);
     border-left: 4px solid var(--gold);
     box-shadow: 0 6px 22px #000a;
-    transform: translateX(-50%);
-    pointer-events: none;
   }
   .achievement-toast img {
     width: 52px;
