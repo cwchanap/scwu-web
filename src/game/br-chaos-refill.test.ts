@@ -1055,6 +1055,64 @@ describe('CHAOS corpses and per-hit awards', () => {
     ]);
   });
 
+  it('pays same-pass contacts once across an interleaved reaction reset', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareAward(match);
+    const box = {
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 1000,
+      kind: 4,
+      damage: 10,
+    };
+    (match as unknown as { effects: Effect[] }).effects.length = 0;
+    for (const f of match.fighters) {
+      if (!f || f === one || f === victim || f === ally) continue;
+      Object.assign(f, {
+        action: 'idle',
+        branch: null,
+        box: null,
+        boxes: [],
+        responses: [],
+        x: one.x + 900,
+      });
+    }
+    victim.x = one.x;
+    ally.x = one.x;
+    Object.assign(victim, {
+      action: 'idle',
+      branch: null,
+      box: null,
+      boxes: [],
+      responses: [],
+    });
+    Object.assign(one, {
+      action: 'script',
+      branch: 0,
+      box,
+      boxes: [],
+      responses: [1],
+    });
+    Object.assign(ally, {
+      action: 'script',
+      branch: 0,
+      box: { ...box, damage: 0 },
+      boxes: [],
+      responses: [1],
+    });
+    const projectile = spawn(match, 0, RYUKO.dstMissile, {
+      x: victim.x,
+      y: victim.y,
+    });
+    Object.assign(projectile, { box, responses: [1] });
+    (match as unknown as { hitTest(): void }).hitTest();
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
   it('pays simultaneous projectile boxes on one victim only once', () => {
     const match = open();
     toFight(match);
