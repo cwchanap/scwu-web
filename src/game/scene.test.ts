@@ -36,6 +36,7 @@ import {
 } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
+import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
 import { itWithArt } from './testing';
 import { placement } from './standing';
@@ -4756,9 +4757,15 @@ describe('achievement fact delivery (HPA-771)', () => {
   const run = (view: View, done: () => boolean, frames = 240) => {
     for (let i = 0; i < frames && !done(); i++) frame(view);
   };
-  // Wraps onStatus to record each batch's simulation tick, the match that
-  // delivered it and its round tick, so a test can prove when it landed.
-  const record = (scene: { match: Match }, view: View) => {
+  // Wraps onStatus to record each batch's tick, the match that delivered it
+  // and its round tick, so a test can prove when it landed. `tickOf`
+  // defaults to the match's own counter; a test that needs the exact fixed
+  // step passes countSteps' counter.
+  const record = (
+    scene: { match: Match },
+    view: View,
+    tickOf: () => number = () => scene.match.ticks,
+  ) => {
     const deliveries: {
       type: string;
       tick: number;
@@ -4773,13 +4780,31 @@ describe('achievement fact delivery (HPA-771)', () => {
       for (const e of status.achievementEvents ?? [])
         deliveries.push({
           type: e.type,
-          tick: scene.match.ticks,
+          tick: tickOf(),
           roundTicks: scene.match.roundTicks,
           match: scene.match,
         });
       onStatus(status);
     };
     return deliveries;
+  };
+  // Wraps the real Match.step to count fixed steps and record the step that
+  // committed the round-won fact, so a delivery can be checked against the
+  // exact tick that produced it — not merely its frame.
+  const countSteps = (match: Match) => {
+    const steps = { count: 0, roundAt: -1 };
+    const step = match.step.bind(match);
+    match.step = (...args: Parameters<Match['step']>) => {
+      steps.count++;
+      step(...args);
+      if (
+        (match as unknown as { facts: AchievementFact[] }).facts.some(
+          (f) => f.type === 'round-won',
+        )
+      )
+        steps.roundAt = steps.count;
+    };
+    return steps;
   };
   // 250 ms frames until `done`, recording each frame's round-tick span.
   const drive = (scene: { match: Match }, view: View, done: () => boolean) => {
@@ -4858,14 +4883,17 @@ describe('achievement fact delivery (HPA-771)', () => {
     view.story = story;
     const match = Match.story('ryuko', first.battle, 0);
     v.begin(match);
-    const deliveries = record(scene, v);
+    const steps = countSteps(match);
+    const deliveries = record(scene, v, () => steps.count);
     downEnemies(match);
     const spans = drive(scene, v, () => !!view.demoRequest || !!view.select);
     const round = deliveries.find((d) => d.type === 'round-won')!;
     const battle = deliveries.find((d) => d.type === 'battle-won')!;
-    // The round fact landed on a real simulation tick, inside a frame that
-    // ran several fixed ticks, before the battle's own batch.
-    expect(round.tick).toBeGreaterThan(0);
+    // The round fact reached onStatus on the very fixed step that committed
+    // it — not at end of frame or the next tick — inside a frame that ran
+    // several fixed ticks, before the battle's own batch.
+    expect(round.tick).toBe(steps.roundAt);
+    expect(steps.roundAt).toBeGreaterThan(0);
     expect(round.match).toBe(match);
     expect(round.roundTicks).toBeLessThan(battle.roundTicks);
     const span = spans.find(
@@ -5284,7 +5312,8 @@ describe('achievement fact delivery (HPA-771)', () => {
       delegated++;
       return realNext(life, lost);
     };
-    const deliveries = record(scene, v);
+    const steps = countSteps(first);
+    const deliveries = record(scene, v, () => steps.count);
     downEnemies(first);
     const spans = drive(scene, v, () => scene.match !== first);
     // Battle 1's round, battle and enemy facts each reached App once,
@@ -5296,7 +5325,8 @@ describe('achievement fact delivery (HPA-771)', () => {
       'enemy-defeated',
     ]);
     const round = battle1[0];
-    expect(round.tick).toBeGreaterThan(0);
+    expect(round.tick).toBe(steps.roundAt);
+    expect(steps.roundAt).toBeGreaterThan(0);
     const span = spans.find(
       (s) => round.roundTicks >= s.start && round.roundTicks <= s.end,
     )!;
