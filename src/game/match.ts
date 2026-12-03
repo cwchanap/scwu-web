@@ -3117,8 +3117,8 @@ export class Match {
     victim: Fighter,
     defer?: Slot[],
     dedupeVictim = true,
-  ) {
-    if (!this.lanes) return;
+  ): boolean {
+    if (!this.lanes) return false;
     const strikerIndex = this.fighters.indexOf(striker);
     const victimIndex = this.fighters.indexOf(victim);
     if (
@@ -3129,16 +3129,17 @@ export class Match {
       (strikerIndex !== 0 && this.hostile(0, strikerIndex)) ||
       !this.hostile(0, victimIndex)
     )
-      return;
+      return false;
     const slot = this.slots[victimIndex]!;
     const award = (slot.flags >> 7) & 3;
-    if (award !== 1 && award !== 2) return;
+    if (award !== 1 && award !== 2) return false;
     if (dedupeVictim) {
-      if (this.chaosAwardedHits.has(victim)) return;
+      if (this.chaosAwardedHits.has(victim)) return false;
       this.chaosAwardedHits.add(victim);
     }
     if (defer) defer.push(slot);
     else this.payChaosHitAward(slot);
+    return true;
   }
 
   private payChaosHitAward(slot: Slot) {
@@ -6690,6 +6691,7 @@ export class Match {
     // adds holds this motion pass.
     const contactAwards: Slot[] = [];
     const contactVictims = new Set<Fighter>();
+    const contactAwarded = new Set<Fighter>();
     for (const {
       f,
       target,
@@ -6737,7 +6739,11 @@ export class Match {
         // one contact for the authored award.
         if (!contactVictims.has(target)) this.chaosAwardedHits.delete(target);
         contactVictims.add(target);
-        this.chaosHitAward(f, target, contactAwards);
+        if (
+          !contactAwarded.has(target) &&
+          this.chaosHitAward(f, target, contactAwards)
+        )
+          contactAwarded.add(target);
       }
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
