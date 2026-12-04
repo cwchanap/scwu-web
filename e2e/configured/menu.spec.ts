@@ -3,9 +3,12 @@ import { USER, json } from './stubs';
 import {
   factBody,
   playRemainingRounds,
+  qualifyingFact,
+  recordToasts,
   startTrainingVsCpu,
   watchMatchWon,
   winRoundWithPunch,
+  type FactBody,
 } from '../training';
 
 test('configured menu reads /api/me on each open', async ({ page }) => {
@@ -371,67 +374,86 @@ test('the menu shows signed-in achievement progress and never invents one', asyn
   expect(errors).toEqual([]);
 });
 
-test('a clean round posts its real facts and queues one toast per returned row', async ({
+test('a qualifying POST queues one toast per returned UI row, in order', async ({
   page,
 }) => {
   test.setTimeout(600_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/api/me', (route) => route.fulfill(json({ user: USER })));
-  const posts: unknown[] = [];
+
+  // A UI-only queue fixture: the backend suites own which fact earns which
+  // row. The route returns these two rows once, and only for an eligible
+  // batch (a perfect round or a whole match), so a damaged round cannot own
+  // the toast.
+  const UI_QUEUE_FIXTURE = [
+    { id: 'first-win', unlockedAt: '2026-12-03T00:00:00Z' },
+    { id: 'perfect', unlockedAt: '2026-12-03T00:00:00Z' },
+  ];
+  const methods: string[] = [];
+  const posts: FactBody[] = [];
+  let uiResponses = 0;
+  let releaseUi!: () => void;
+  const uiFired = new Promise<void>((resolve) => (releaseUi = resolve));
   await page.route('**/api/achievements', (route) => {
-    posts.push(route.request().postDataJSON());
-    return route.fulfill(
-      json(
-        posts.length === 1
-          ? {
-              newlyUnlocked: [
-                { id: 'first-win', unlockedAt: '2026-12-03T00:00:00Z' },
-                { id: 'perfect', unlockedAt: '2026-12-03T00:00:00Z' },
-              ],
-            }
-          : { newlyUnlocked: [] },
-      ),
-    );
+    const request = route.request();
+    methods.push(request.method());
+    const body = factBody(request);
+    posts.push(body);
+    if (uiResponses === 0 && qualifyingFact(body)) {
+      uiResponses += 1;
+      releaseUi();
+      return route.fulfill(json({ newlyUnlocked: UI_QUEUE_FIXTURE }));
+    }
+    return route.fulfill(json({ newlyUnlocked: [] }));
   });
 
+  const toasts = await recordToasts(page);
   const arena = await startTrainingVsCpu(page);
   const matchWon = watchMatchWon(page);
-  const posted = page.waitForRequest('**/api/achievements');
-  await winRoundWithPunch(page);
-  const request = await posted;
-
-  // The game emitted its own round fact; nothing was injected. Zoma may
-  // have landed a hit, so perfect can be either way here.
-  expect(factBody(request).events).toMatchObject([{ type: 'round-won' }]);
-
-  // One badge per returned row, in arrival order, and none repeated. The
-  // round result and the next intro hold the arena well past both.
   const toast = page.locator('.achievement-toast');
-  await expect(toast).toBeVisible();
-  await expect(toast.locator('strong')).toHaveText('First Blood');
-  await expect(toast.locator('img')).toHaveAttribute('src', /first-win\.png$/);
+  const final = page.waitForResponse((response) => {
+    if (
+      !response.url().endsWith('/api/achievements') ||
+      response.request().method() !== 'POST'
+    )
+      return false;
+    try {
+      return factBody(response.request()).events.some(
+        ({ type }) => type === 'match-won',
+      );
+    } catch {
+      return false;
+    }
+  });
+  const firstPosted = page.waitForRequest('**/api/achievements');
+
+  const drive = (async () => {
+    await winRoundWithPunch(page);
+    // The first real batch is the round fact; a perfect one is eligible, a
+    // damaged one is not, and the route gate decides which POST owns the
+    // two-row UI fixture.
+    expect(factBody(await firstPosted).events).toMatchObject([
+      { type: 'round-won' },
+    ]);
+    await playRemainingRounds(page, arena, () => matchWon() !== null);
+    await final;
+  })();
+
+  await uiFired;
+  await expect(toast).toBeVisible({ timeout: 15_000 });
   await page.screenshot({
     path: test.info().outputPath('achievement-toast.png'),
   });
+  await drive;
 
-  await expect(toast.locator('strong')).toHaveText('Perfect', {
-    timeout: 10_000,
-  });
-  await expect(toast.locator('img')).toHaveAttribute('src', /perfect\.png$/);
-  await expect(toast).toHaveCount(0, { timeout: 10_000 });
-
-  // A damaged round is not a qualifying fact, so the journey finishes the
-  // required rounds: the real match-won reaches the server too, and the
-  // later responses (empty) queue no duplicate badge.
-  await playRemainingRounds(page, arena, () => matchWon() !== null);
+  // The region stays mounted; the queue drains after both returned rows.
+  await expect(toast).toHaveCount(0, { timeout: 15_000 });
+  expect(await toasts()).toEqual(['First Blood', 'Perfect']);
+  expect(methods.every((method) => method === 'POST')).toBe(true);
+  expect(posts.some(qualifyingFact)).toBe(true);
+  expect(uiResponses).toBe(1);
   expect(matchWon()!.events).toEqual([{ type: 'match-won', mode: 'cpu' }]);
-  expect(
-    posts
-      .flatMap((body) => (body as { events: { type: string }[] }).events)
-      .some(({ type }) => type === 'match-won'),
-  ).toBe(true);
-  await expect(toast).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -442,21 +464,128 @@ test('a 401 achievement post shows no toast and leaves the match running', async
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/api/me', (route) => route.fulfill(json({ user: USER })));
-  const posts: unknown[] = [];
+  const methods: string[] = [];
+  const posts: FactBody[] = [];
   await page.route('**/api/achievements', (route) => {
-    posts.push(route.request().postDataJSON());
+    methods.push(route.request().method());
+    posts.push(factBody(route.request()));
     return route.fulfill(json({ error: 'unauthorized' }, 401));
   });
 
+  const toasts = await recordToasts(page);
   const arena = await startTrainingVsCpu(page);
   const matchWon = watchMatchWon(page);
+  const final = page.waitForResponse((response) => {
+    if (
+      !response.url().endsWith('/api/achievements') ||
+      response.request().method() !== 'POST'
+    )
+      return false;
+    try {
+      return factBody(response.request()).events.some(
+        ({ type }) => type === 'match-won',
+      );
+    } catch {
+      return false;
+    }
+  });
+
   await winRoundWithPunch(page);
   await playRemainingRounds(page, arena, () => matchWon() !== null);
-  expect(matchWon()!.events).toEqual([{ type: 'match-won', mode: 'cpu' }]);
+  await final;
 
-  // Every real batch reached the server and every 401 was discarded: no
-  // toast, no duplicate, and the match ran to its end.
-  await expect(page.locator('.achievement-toast')).toHaveCount(0);
+  // Every real batch reached the server and every 401 was discarded. The
+  // recorder watched from before the first request through the final
+  // response, so a transient or repeated badge would be in this list.
+  await expect(page.locator('.achievement-toast')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+  expect(await toasts()).toEqual([]);
+  expect(methods.every((method) => method === 'POST')).toBe(true);
+  expect(posts.some(qualifyingFact)).toBe(true);
   expect(posts.length).toBeGreaterThanOrEqual(4);
+  expect(errors).toEqual([]);
+});
+
+test('the toast keeps a long title and its safe bands on narrow canvases', async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/me', (route) => route.fulfill(json({ user: USER })));
+  // Layout-only fixture: this test owns the card's geometry, not which fact
+  // earns a row; the qualifying-POST test above and the backend suites own
+  // eligibility.
+  await page.route('**/api/achievements', (route) =>
+    route.fulfill(
+      json({
+        newlyUnlocked: [{ id: 'br-chaos', unlockedAt: '2026-12-03T00:00:00Z' }],
+      }),
+    ),
+  );
+
+  const measure = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!element) throw new Error(`missing ${selector}`);
+        const rect = element.getBoundingClientRect();
+        return {
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          right: rect.right,
+          width: rect.width,
+          height: rect.height,
+        };
+      };
+      return {
+        canvas: box('.arena canvas'),
+        card: box('.achievement-toast'),
+      };
+    });
+  const band = (canvas: { top: number; height: number }) => ({
+    letteringEnd: canvas.top + canvas.height * 0.53,
+    hudStart: canvas.top + canvas.height * 0.904,
+  });
+  const toast = page.locator('.achievement-toast');
+
+  await page.setViewportSize({ width: 568, height: 320 });
+  const arena = await startTrainingVsCpu(page);
+  const first = page.waitForRequest('**/api/achievements');
+  await winRoundWithPunch(page);
+  await first;
+  await expect(toast).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath('achievement-toast-568x320.png'),
+  });
+  const narrow = await measure();
+  const narrowBand = band(narrow.canvas);
+  expect(
+    await toast
+      .locator('.toast-copy strong')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    'Last One Standing is not ellipsized',
+  ).toBe(true);
+  expect(narrow.card.top).toBeGreaterThanOrEqual(narrowBand.letteringEnd - 1);
+  expect(narrow.card.bottom).toBeLessThanOrEqual(narrowBand.hudStart + 1);
+
+  // A second round at 390x280 leaves a 142px canvas: the compact fallback
+  // must still fit inside the band above the power HUD.
+  await expect(arena.opponent).toHaveText('490', { timeout: 60_000 });
+  await page.setViewportSize({ width: 390, height: 280 });
+  const second = page.waitForRequest('**/api/achievements');
+  await winRoundWithPunch(page);
+  await second;
+  await expect(toast).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath('achievement-toast-390x280.png'),
+  });
+  const tiny = await measure();
+  const tinyBand = band(tiny.canvas);
+  expect(tiny.canvas.height).toBeLessThan(148);
+  expect(tiny.card.top).toBeGreaterThanOrEqual(tinyBand.letteringEnd - 1);
+  expect(tiny.card.bottom).toBeLessThanOrEqual(tinyBand.hudStart + 1);
   expect(errors).toEqual([]);
 });
