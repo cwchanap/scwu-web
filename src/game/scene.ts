@@ -40,7 +40,6 @@ import type { Color, Pose } from './animations';
 import {
   afterimageColor,
   drawnColor,
-  corpseSettled,
   fighterPose,
   FixedClock,
   GROUND,
@@ -294,6 +293,9 @@ export class TrainingScene extends Phaser.Scene {
   // The players whose images and sounds are all in, and the match whenReady
   // last loaded for.
   private players = new Set<Who>();
+  // Non-select audio dropped with retired CHAOS seats but kept while an
+  // already-started voice needs it. Swept once every such voice finishes.
+  private retiredSounds = new Set<string>();
   private wanted?: Match;
   private matchWait?: () => void;
   private screenWait?: () => void;
@@ -443,6 +445,7 @@ export class TrainingScene extends Phaser.Scene {
       this.matchWait?.();
       this.screenWait?.();
       this.musicWait?.();
+      this.sweepRetiredSounds(new Set(), true);
       this.clearCorpseTextures();
       window.removeEventListener('keydown', this.keydown);
       window.removeEventListener('keyup', this.keyup);
@@ -979,7 +982,9 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       this.loading = false;
-      this.unloadPlayers(new Set([...players, ...match.lookahead]));
+      const keep = new Set([...players, ...match.lookahead]);
+      this.sweepRetiredSounds(keep);
+      this.unloadPlayers(keep);
       this.leaveScreen();
       then();
     };
@@ -1093,9 +1098,12 @@ export class TrainingScene extends Phaser.Scene {
         )
           textures.add(key);
       }
-      if (!preserveSounds)
-        for (const { index } of CHARACTERS[who].sounds)
-          if (!select.sounds.has(index)) sounds.add(`${who}-sound-${index}`);
+      for (const { index } of CHARACTERS[who].sounds) {
+        if (select.sounds.has(index)) continue;
+        const key = `${who}-sound-${index}`;
+        if (preserveSounds) this.retiredSounds.add(key);
+        else sounds.add(key);
+      }
     }
     this.unloadTextures(textures, sounds);
   }
@@ -1108,6 +1116,27 @@ export class TrainingScene extends Phaser.Scene {
     }
     this.unloadTextures(textures);
   }
+  // Free a retired seat's audio once no surviving voice of it is playing or
+  // paused. A fighter whose pack is needed again keeps its keys; shutdown can
+  // force the sweep because nothing will resume those voices.
+  private sweepRetiredSounds(keep = this.chaosPackKeep(), force = false) {
+    if (!this.retiredSounds.size) return;
+    const busy = new Set<string>();
+    for (const [id, voice] of this.voices) {
+      const key = id.slice(id.indexOf(':') + 1);
+      if (this.retiredSounds.has(key) && (voice.isPlaying || voice.isPaused))
+        busy.add(key);
+    }
+    const sounds = new Set<string>();
+    for (const key of this.retiredSounds) {
+      const who = key.slice(0, key.indexOf('-sound-')) as Who;
+      if (!force && (busy.has(key) || keep.has(who))) continue;
+      this.retiredSounds.delete(key);
+      sounds.add(key);
+    }
+    this.unloadTextures(new Set(), sounds);
+  }
+
   private unloadTextures(textures: Set<string>, sounds?: Set<string>) {
     if (!textures.size && !sounds?.size) return;
     for (const object of this.children.list)
@@ -1676,9 +1705,8 @@ export class TrainingScene extends Phaser.Scene {
   // Copy each newly retired corpse's final tinted frame into a texture whose
   // key no fighter sweep owns. The corpse can then outlive its pack: CHAOS
   // still streams replacements instead of keeping every defeated fighter's
-  // whole image set resident. An airborne corpse keeps its pack until its
-  // landing pose has been copied too. True when any corpse's settled pose was
-  // applied or intentionally dropped, so the caller can release donor packs.
+  // whole image set resident. True when any corpse's settled pose was applied
+  // or intentionally dropped, so the caller can release donor packs.
   private snapshotCorpses() {
     let settled = false;
     for (const [index, corpse] of this.match.corpses.entries()) {
@@ -1737,8 +1765,8 @@ export class TrainingScene extends Phaser.Scene {
     return settled;
   }
 
-  // Every live or incoming pack, plus a retired pack only while its airborne
-  // corpse still needs that art for the landing-pose snapshot.
+  // Every live or incoming pack, plus a retired pack only while its final
+  // corpse pose still needs that art for the snapshot.
   private chaosPackKeep() {
     const keep = new Set<Who>([
       ...this.match.fighters.map((f) => f.who),
@@ -1747,7 +1775,7 @@ export class TrainingScene extends Phaser.Scene {
     ]);
     for (const corpse of this.match.corpses) {
       const f = corpse.fighter;
-      if (!corpseSettled(f) || corpse.poseDirty) keep.add(f.who);
+      if (corpse.poseDirty) keep.add(f.who);
     }
     return keep;
   }
@@ -2147,7 +2175,9 @@ export class TrainingScene extends Phaser.Scene {
           // what the fight still needs.
           if (refilled && this.match.battle?.chaos) {
             this.snapshotCorpses();
-            this.unloadPlayers(this.chaosPackKeep(), true);
+            const keep = this.chaosPackKeep();
+            this.unloadPlayers(keep, true);
+            this.sweepRetiredSounds(keep);
             this.prefetchLookahead();
           }
           this.roundPalettes();
@@ -2228,8 +2258,11 @@ export class TrainingScene extends Phaser.Scene {
           )
           .setFlip(pose.flip_x, pose.flip_y);
       });
-      if (this.snapshotCorpses() && this.match.battle?.chaos)
-        this.unloadPlayers(this.chaosPackKeep(), true);
+      if (this.snapshotCorpses() && this.match.battle?.chaos) {
+        const keep = this.chaosPackKeep();
+        this.unloadPlayers(keep, true);
+        this.sweepRetiredSounds(keep);
+      } else this.sweepRetiredSounds();
       while (this.corpseShadows.length < this.match.corpses.length)
         this.corpseShadows.push(
           this.add.ellipse(0, GROUND - 1, 94, 13, 0x171311, 0.3),
