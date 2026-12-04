@@ -184,7 +184,9 @@ cut from the game.
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
 - `commands`: his command table. Entries keep the donor's numbering, because the CPU table and the shortcut keys (`commands.ts`
   `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the same inert entry as the donor's
-  own entry 21 (`name "--------"`, no actions, `steps [0x2000]`). `names` renames kept entries; `steps` replaces an entry's steps
+  own entry 21 (`name "--------"`, no actions, `steps [0x2000]`), except the `swallow` entries: a removed move's entry keeps the
+  donor's motion and window but no actions, and in the stances the donor's move played it ends the scan with nothing and uses the
+  motion up, so the shorter motions inside it do nothing too (1 ULTRA SWING and 7 SWING, HPA-1356). `names` renames entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
   RING takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G (G is the P button, H the K button).
   `new` fills entries he does not keep: `{entry: fields}` over the inert entry (its `name` from `names`), with `window`, the `near`,
@@ -225,8 +227,8 @@ cut from the game.
   are dropped. The grafts add their donors' entries too (`grafts[].cpu`).
 - `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
   `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
-  `variable` (10, which RYUKO never uses) mirrors the minutes gone × `step` for the scripts' tests, 20 at his low-life line
-  (`lifeLineMark`) whatever the clock. The exporter puts a test first in each skill: at `step × minutes` (dark), jump to `empty`
+  `variable` (10, which RYUKO never uses) reads as the minutes gone × `step` in the scripts' tests, worked out at the read, 20 at his
+  low-life line (`lifeLineMark`) whatever the clock. The exporter puts a test first in each skill: at `step × minutes` (dark), jump to `empty`
   (RECHARGE, whose own `variable 10 = 0` sets the clock back to full and still). Each `strong` script (SPECIUM RAY's) gets a test
   before its one low-life jump (op 0x11): at `step × (minutes − 1)` (red), take that jump. Each `refund` script (`{action: age}`, a
   landed Chuck) gets an add of `-step` there, first in its tick, which takes a minute off a running clock. `boost` is

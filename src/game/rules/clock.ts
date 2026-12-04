@@ -4,9 +4,10 @@ import type { Effect, Fighter } from '../match';
 
 // Authored (HPA-1356): SHUWA's lamp is a three-minute clock, the first match
 // rule kept outside match.ts. The match holds each fighter's clock
-// (`Fighter.clock`) and calls in at four points: a command entering a move
-// (clockPressed), a script writing the lamp's variable (clockWrite), an
-// object setting a box (clockBoost), and the end of each tick (clockStep).
+// (`Fighter.clock`) and calls in at five points: a command entering a move
+// (clockPressed), a script reading or writing the lamp's variable (clockRead,
+// clockWrite), an object setting a box (clockBoost), and the end of each tick
+// (clockStep).
 // The HUD and the scene read it through rules/index.ts.
 //
 // The lamp starts each round full, the clock still. The first skill or super
@@ -52,14 +53,19 @@ export function lampState(
 export const redShown = (match: ClockMatch) =>
   Math.floor(match.ticks / 25) % 2 === 0;
 
-// The lamp's variable, which his scripts' tests read (export_authored): the
-// minutes gone, `step` each. Red always reads as the last minute.
-function sync(match: ClockMatch, f: Fighter, lamp: Lamp) {
+// The lamp's variable as his scripts' tests read it (export_authored): the
+// minutes gone, `step` each, red always reading as the last minute. It is
+// worked out at the read from the clock and his life as they stand, so a
+// life change earlier in the tick counts. Undefined for any other variable,
+// which the match keeps itself.
+export function clockRead(match: ClockMatch, f: Fighter, index: number) {
+  const lamp = lampOf(f.who);
+  if (lamp?.variable !== index) return undefined;
   const gone =
     lampState(match, f) === 'red'
       ? lamp.minutes - 1
       : lamp.minutes - minutesLeft(lamp, f.clock);
-  f.variables[lamp.variable] = gone * lamp.step;
+  return gone * lamp.step;
 }
 
 // After a command entered `action`: a skill that began (not turned into
@@ -79,7 +85,6 @@ export function clockPressed(f: Fighter, action: number) {
 // a landed Chuck's add of −step gives a minute back. False for any other
 // variable, which the match writes itself.
 export function clockWrite(
-  match: ClockMatch,
   f: Fighter,
   index: number,
   value: number,
@@ -94,7 +99,6 @@ export function clockWrite(
       lamp.minutes * lamp.minute,
       Math.max(0, f.clock + ticks),
     );
-  sync(match, f, lamp);
   return true;
 }
 
@@ -112,14 +116,13 @@ export function clockBoost(
   return Math.round((damage * percent) / 100);
 }
 
-// The end of a tick: a running clock moves on, the lamp's variable follows
-// it, and a red lamp beeps as each red blink begins (the sound returned).
+// The end of a tick: a running clock moves on, and a red lamp beeps as each
+// red blink begins (the sound returned).
 export function clockStep(match: ClockMatch, f: Fighter) {
   const lamp = lampOf(f.who);
   if (!lamp) return undefined;
   if (f.clock !== null)
     f.clock = Math.min(lamp.minutes * lamp.minute, f.clock + 1);
-  sync(match, f, lamp);
   return lamp.beep !== undefined &&
     f.present &&
     match.ticks % 50 === 0 &&

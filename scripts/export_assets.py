@@ -4781,11 +4781,16 @@ def export_authored(ryuko, roots):
         data["levels"].update(levels)
         graft_cpu += cpu
     # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest take entry
-    # 21's inert shape.
+    # 21's inert shape. A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance
+    # her move had, it ends the scan (commands.ts), so the shorter motions inside it do nothing too (HPA-1356).
     entries = data["commands"]["entries"]
     commands = spec["commands"]
+    stances = ("air", "near", "far", "crouch")
     for n in range(1, len(entries) + 1):
-        if n not in commands["keep"]:
+        if n in commands["swallow"]:
+            e = ryuko["commands"]["entries"][n - 1]
+            entries[n - 1] = dict(e, **dict.fromkeys(stances, 0), swallows=[k for k in stances if e[k]])
+        elif n not in commands["keep"]:
             entries[n - 1] = dict(ryuko["commands"]["entries"][20], **commands["new"].get(str(n), {}))
         entries[n - 1].update(name=commands["names"].get(str(n), entries[n - 1]["name"]),
                               steps=commands["steps"].get(str(n), entries[n - 1]["steps"]))
