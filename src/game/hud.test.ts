@@ -268,6 +268,45 @@ it("lines a lamp fighter's read-out up under its name plate, mirrored for 2P", (
   ]);
 });
 
+it('draws each pip state once, 9 × 9 in its own colours', () => {
+  const hud = hudScene();
+  // A canvas per texture, recording the colour of each pixel filled.
+  const made = new Map<
+    string,
+    { size: number[]; pixels: Map<string, string> }
+  >();
+  (hud.as as unknown as { textures: unknown }).textures = {
+    exists: (key: string) => made.has(key),
+    createCanvas: (key: string, width: number, height: number) => {
+      const pixels = new Map<string, string>();
+      const context = {
+        fillStyle: '',
+        fillRect: (x: number, y: number) =>
+          void pixels.set(`${x},${y}`, context.fillStyle),
+      };
+      made.set(key, { size: [width, height], pixels });
+      return { context, refresh: () => {} };
+    },
+  };
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('practice', false, 0, ['shuwa', 'ryuko']);
+  match.fighters[0].clock = 400;
+  update(match, undefined);
+  update(match, undefined);
+  expect([...made.keys()]).toEqual(['hud-pip-lit', 'hud-pip-dark']);
+  const lit = made.get('hud-pip-lit')!;
+  const dark = made.get('hud-pip-dark')!;
+  expect(lit.size).toEqual([9, 9]);
+  // A round lamp: its body in the chest lamp's blue, or the dark grey, and
+  // its corners left clear.
+  expect([lit.pixels.get('4,4'), dark.pixels.get('4,4')]).toEqual([
+    '#1870d8',
+    '#3c424e',
+  ]);
+  expect(lit.pixels.has('0,0')).toBe(false);
+  expect(lit.pixels.size).toBe(69);
+});
+
 it('crops the HUD life bar by the battle’s effective maximum', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
