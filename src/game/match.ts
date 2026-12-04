@@ -3405,17 +3405,18 @@ export class Match {
 
   // Authored (HPA-972, HPA-1251): the percent a loss keeps under the line —
   // under the battle snapshot's cheats every fighter keeps its native
-  // reduction (100 − scale) scaled by the Damage cut ×, floored at none and
-  // capped at all; native whole-point flooring otherwise, so only the full
-  // 100% reduces a loss to nothing. Exposed read-only for the HUD and
-  // arena displays, which show the cut as 100 − this.
+  // reduction (100 − scale) scaled by the Damage cut ×, capped by Damage
+  // cut cap; native whole-point flooring otherwise, so only the full 100%
+  // reduces a loss to nothing. Exposed read-only for the HUD and arena
+  // displays, which show the cut as 100 − this.
   lossKeptPercent(f: Fighter): number {
     const scale = CHARACTERS[f.who].scale;
     if (!this.cheats.enabled) return scale;
-    return Math.max(
-      0,
-      Math.min(100, 100 - (100 - scale) * this.cheats.damageCutMultiplier),
+    const cut = Math.min(
+      this.cheats.damageCutCap,
+      (100 - scale) * this.cheats.damageCutMultiplier,
     );
+    return Math.max(0, Math.min(100, 100 - cut));
   }
 
   // Authored (HPA-1251): on a B.R. route a downed fighter's KO stands — a
