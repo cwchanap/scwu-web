@@ -22,13 +22,40 @@ import type { D1Database } from './auth';
 const MAX_EVENTS = 32;
 
 // Migration 0002 unapplied: D1 answers the first read with "no such table".
-// handle() turns that into the operator action below instead of a generic 500;
-// reading still fails loudly, never as an empty unlock list.
+// The read boundary below raises the operator action; handle() maps it to a
+// 500. Writes keep D1's raw failure on the generic 500 path — only a read
+// proves the deployed database is missing its schema.
 export const MISSING_ACHIEVEMENTS_MIGRATION =
   'achievements storage is not migrated: apply migrations/0002_achievements.sql ' +
   '(bunx wrangler d1 migrations apply DB --remote), verify, then redeploy';
-export const isMissingAchievementsTable = (error: unknown): boolean =>
+
+const isMissingAchievementsTable = (error: unknown): boolean =>
   /no such table: achievement_/.test(String(error));
+
+export class MissingAchievementsMigration extends Error {
+  constructor(options?: ErrorOptions) {
+    super(MISSING_ACHIEVEMENTS_MIGRATION, options);
+    this.name = 'MissingAchievementsMigration';
+  }
+}
+
+// Every achievements read goes through here, so an absent table becomes the
+// explicit migration error at this boundary and nowhere else.
+async function readAchievements<T>(
+  db: D1Database,
+  query: string,
+  sub: string,
+): Promise<T[]> {
+  try {
+    const { results } = await db.prepare(query).bind(sub).all<T>();
+    return results;
+  } catch (error) {
+    if (isMissingAchievementsTable(error)) {
+      throw new MissingAchievementsMigration({ cause: error });
+    }
+    throw error;
+  }
+}
 
 interface UnlockRow {
   achievement_id: string;
@@ -74,10 +101,11 @@ export async function unlocksOf(
   db: D1Database,
   sub: string,
 ): Promise<AchievementUnlock[]> {
-  const { results } = await db
-    .prepare(SELECT_UNLOCKS_SQL)
-    .bind(sub)
-    .all<UnlockRow>();
+  const results = await readAchievements<UnlockRow>(
+    db,
+    SELECT_UNLOCKS_SQL,
+    sub,
+  );
   return results.flatMap(({ achievement_id, unlocked_at }) =>
     isAchievementId(achievement_id)
       ? [{ id: achievement_id, unlockedAt: unlocked_at }]
@@ -89,10 +117,7 @@ async function routeClearsOf(
   db: D1Database,
   sub: string,
 ): Promise<RouteClear[]> {
-  const { results } = await db
-    .prepare(SELECT_CLEARS_SQL)
-    .bind(sub)
-    .all<ClearRow>();
+  const results = await readAchievements<ClearRow>(db, SELECT_CLEARS_SQL, sub);
   return results.flatMap(({ fighter, route }) =>
     isFighter(fighter) && isAchievementRoute(route) ? [{ fighter, route }] : [],
   );

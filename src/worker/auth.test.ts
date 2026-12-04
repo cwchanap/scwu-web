@@ -780,8 +780,9 @@ describe('API failure handling', () => {
   }
 
   // 0001 applied, 0002 not: the users read works, an achievement read rejects
-  // exactly as D1 reports an absent table.
-  function unmigratedAchievementsD1(): D1Database {
+  // exactly as D1 reports an absent table. failWrites also rejects the clear
+  // insert, the first statement a route-finished POST runs.
+  function unmigratedAchievementsD1(failWrites = false): D1Database {
     const statement = (sql: string): D1PreparedStatement => ({
       bind: () => statement(sql),
       first: <T>(): Promise<T | null> =>
@@ -802,7 +803,14 @@ describe('API failure handling', () => {
               ),
             )
           : Promise.resolve({ results: [] }),
-      run: () => Promise.resolve({}),
+      run: () =>
+        failWrites
+          ? Promise.reject(
+              new Error(
+                'D1_ERROR: no such table: achievement_route_clears: SQLITE_ERROR',
+              ),
+            )
+          : Promise.resolve({}),
     });
     return { prepare: statement };
   }
@@ -860,6 +868,29 @@ describe('API failure handling', () => {
     expect(await res.json()).toEqual({
       error: MISSING_ACHIEVEMENTS_MIGRATION,
     });
+  });
+
+  it('keeps a missing-table write failure on the generic 500 path', async () => {
+    const env: Env = {
+      DB: unmigratedAchievementsD1(true),
+      GOOGLE_CLIENT_ID: CLIENT_ID,
+      SESSION_SECRET,
+    };
+    const res = await handle(
+      postJson(
+        '/api/achievements',
+        {
+          events: [
+            { type: 'route-finished', who: 'ryuko', route: 'story-easy' },
+          ],
+        },
+        { headers: { cookie: `scwu_session=${await sessionToken('sub-1')}` } },
+      ),
+      env,
+      keys,
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: 'internal error' });
   });
 
   it('keeps serving /api/me from a migrated database', async () => {

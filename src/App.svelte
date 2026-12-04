@@ -49,6 +49,7 @@
     life: [510, 490],
     seconds: Infinity,
     action: 'idle',
+    roundActive: false,
     winner: null,
     matchWinner: null,
     error: '',
@@ -508,6 +509,7 @@
               ? status.seconds
               : 'Unlimited'}
           </span>
+          <span>Round: {status.roundActive ? 'live' : 'not started'}</span>
           <span>Action: {status.action}</span>
           <!-- The canvas HUD's gold CHEAT tag, announced for assistive
                tech: set when the battle's snapshot runs under Cheat mode

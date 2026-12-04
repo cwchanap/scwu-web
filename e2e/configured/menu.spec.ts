@@ -656,15 +656,21 @@ test('the toast keeps a long title and stays off the fight on short layouts', as
   await winRoundWithPunch(page);
   await third;
   await expect(toast).toBeVisible();
-  await page.screenshot({
-    path: test.info().outputPath('achievement-toast-390x300.png'),
-  });
-  const below = await measure();
-  expect(below.canvas.height).toBeGreaterThanOrEqual(148);
-  expect(overlaps(below.card, below.canvas)).toBe(false);
-  expect(inViewport(below.card, 390, 300)).toBe(true);
+  // Assert while the 4-second card is up; the match ends on this round, so a
+  // later match-won toast is not guaranteed to fill the gap.
   await expect(toast.locator('.toast-copy strong')).toHaveText(
     'Last One Standing',
   );
+  const below = await measure();
+  // The measured side gap itself, not the canvas height, proves this size is
+  // below the old 96px cutoff (390 - 216px canvas = 87px per side).
+  const sideGap = Math.min(below.canvas.left, 390 - below.canvas.right);
+  expect(sideGap).toBeGreaterThanOrEqual(64);
+  expect(sideGap).toBeLessThan(96);
+  expect(overlaps(below.card, below.canvas)).toBe(false);
+  expect(inViewport(below.card, 390, 300)).toBe(true);
+  await page.screenshot({
+    path: test.info().outputPath('achievement-toast-390x300.png'),
+  });
   expect(errors).toEqual([]);
 });
