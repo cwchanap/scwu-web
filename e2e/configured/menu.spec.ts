@@ -451,10 +451,11 @@ test('a qualifying POST queues one toast per returned UI row, in order', async (
   await expect(toast).toHaveCount(0, { timeout: 15_000 });
   expect(await toasts.labels()).toEqual(['First Blood', 'Perfect']);
   // The card stays mounted across the queue, so labels alone cannot show a
-  // repeated display. Two rows = two 4-second intervals; a duplicate queue
-  // would stay visible for four.
+  // repeated display. Two rows = two 4-second intervals (8s); any single
+  // repeated display adds one interval and reaches 12s, so the bound stays
+  // below that.
   expect(await toasts.span()).toBeGreaterThanOrEqual(6_500);
-  expect(await toasts.span()).toBeLessThan(14_000);
+  expect(await toasts.span()).toBeLessThan(11_500);
   expect(methods.every((method) => method === 'POST')).toBe(true);
   expect(posts.some(qualifyingFact)).toBe(true);
   expect(uiResponses).toBe(1);
