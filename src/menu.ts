@@ -218,7 +218,17 @@ export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
         max: 5,
         step: 1,
         suffix: '×',
-        help: 'Scales every fighter’s low-HP damage reduction, 0–5; ×0 removes it, and it caps at 100%.',
+        help: 'Scales every fighter’s low-HP damage reduction, 0–5; ×0 removes it.',
+      },
+      {
+        field: 'damageCutCap',
+        label: 'Damage cut cap',
+        kind: 'stepper',
+        min: 0,
+        max: 100,
+        step: 1,
+        suffix: '%',
+        help: 'Caps every fighter’s low-HP damage cut, 0–100%. The default 99% preserves the native damage floor.',
       },
       {
         field: 'lowHpSupers',
