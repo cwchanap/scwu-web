@@ -5,11 +5,11 @@ import { LIFE, Match } from '../match';
 import type { Input } from '../match';
 import { playing } from '../testing';
 import { colorSwap, readout } from './index';
-import { lampState } from './clock';
+import { clockRead, lampState } from './clock';
 
 // HPA-1356: the three-minute clock (rules/clock.ts), played through the one
 // fighter with a lamp, SHUWA (art/shuwa/game/spec.json `lamp`): 3 minutes of
-// 400 ticks, the minutes gone kept in his variable 10, ten each.
+// 400 ticks, the minutes gone read in his variable 10, ten each.
 const MINUTE = 400;
 const LAMP = 10;
 
@@ -45,7 +45,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     const duelled = duel();
     const { match, f, idle } = duelled;
     idle(3 * MINUTE + 50);
-    expect([f.clock, f.variables[LAMP]]).toEqual([null, 0]);
+    expect([f.clock, clockRead(match, f, LAMP)]).toEqual([null, 0]);
     expect(readout(match, f)).toEqual(['lit', 'lit', 'lit']);
     expect(colorSwap(match, f)).toBeUndefined();
     // Basics and movement leave it still.
@@ -91,8 +91,30 @@ describe('the three-minute clock (HPA-1356)', () => {
     ] as const) {
       f.clock = clock;
       step();
-      expect([f.variables[LAMP], lampState(match, f)]).toEqual([value, state]);
+      expect([clockRead(match, f, LAMP), lampState(match, f)]).toEqual([
+        value,
+        state,
+      ]);
     }
+  });
+
+  it('reads only his lamp variable, and only for a fighter with a lamp', () => {
+    const { match, f, other } = duel();
+    expect(clockRead(match, f, LAMP + 1)).toBeUndefined();
+    expect(clockRead(match, other, LAMP)).toBeUndefined();
+  });
+
+  // A life change earlier in the tick counts at the read: practice's Low HP
+  // drops him under the line in the tick of the press, so the dark lamp
+  // reads red and RING plays.
+  it('reads red at once when Low HP drops him under the line in the tick of the press', () => {
+    const { match, f, step } = duel(900);
+    f.clock = 3 * MINUTE;
+    step();
+    expect(lampState(match, f)).toBe('dark');
+    match.practice.lowHealth = true;
+    step(ring);
+    expect([playing(f), lampState(match, f)]).toEqual([226, 'red']);
   });
 
   it('costs nothing while it runs: every press plays the skill', () => {
@@ -141,7 +163,7 @@ describe('the three-minute clock (HPA-1356)', () => {
       const { match, f } = duelled;
       f.clock = clock;
       expect(press(duelled, { ex: true })).toBe(13229);
-      expect([f.clock, f.variables[LAMP]]).toEqual([null, 0]);
+      expect([f.clock, clockRead(match, f, LAMP)]).toEqual([null, 0]);
       expect(readout(match, f)).toEqual(['lit', 'lit', 'lit']);
     }
   });
@@ -303,7 +325,10 @@ describe('the three-minute clock (HPA-1356)', () => {
     f.hp = 144;
     f.clock = 3 * MINUTE;
     duelled.step();
-    expect([lampState(match, f), f.variables[LAMP]]).toEqual(['red', 20]);
+    expect([lampState(match, f), clockRead(match, f, LAMP)]).toEqual([
+      'red',
+      20,
+    ]);
     expect(new Set(readout(match, f))).toEqual(
       new Set([colorSwap(match, f) === 'red' ? 'red' : 'lit']),
     );
