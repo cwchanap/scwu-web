@@ -27,6 +27,8 @@ export type AchievementId =
 export interface Achievement {
   id: AchievementId;
   label: string;
+  // One short earning condition per badge, shown on the Profile page.
+  criterion: string;
 }
 
 const LABELS: Record<AchievementId, string> = {
@@ -44,9 +46,24 @@ const LABELS: Record<AchievementId, string> = {
   'all-routes': 'Completionist',
 };
 
+const CRITERIA: Record<AchievementId, string> = {
+  'first-win': 'Win a non-practice VS/TEAM VS match or story battle',
+  'cpu-win': 'Win a non-team Vs. CPU match',
+  'team-win': 'Win a whole TEAM VS match',
+  perfect: 'Win a round without taking damage',
+  'story-easy': 'Clear STORY on Easy',
+  'story-hard': 'Clear STORY on Hard',
+  'br-zero': 'Clear B.R. ZERO',
+  'br-another': 'Clear B.R. ANOTHER',
+  'dora-down': 'Defeat DoraEmon in a won ANOTHER battle',
+  'br-chaos': 'Clear B.R. CHAOS',
+  'roster-10': 'Clear a qualifying route with ten distinct fighters',
+  'all-routes': 'Clear all five routes with one fighter',
+};
+
 export const ACHIEVEMENTS: readonly Achievement[] = (
   Object.keys(LABELS) as AchievementId[]
-).map((id) => ({ id, label: LABELS[id] }));
+).map((id) => ({ id, label: LABELS[id], criterion: CRITERIA[id] }));
 
 export const isAchievementId = (value: unknown): value is AchievementId =>
   typeof value === 'string' && Object.hasOwn(LABELS, value);
