@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { CHARACTERS, lifeOf, STAGES } from './characters';
+import { CHARACTERS, lifeOf, STAGES, swapsOf } from './characters';
 import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -2066,6 +2066,68 @@ describe('mode select (HPA-765)', () => {
       1,
     );
     expect(calls).toEqual(['zaku-8001']);
+  });
+
+  it("paints SHUWA's drawings in his chest lamp's colour swap (HPA-1356)", () => {
+    const { view } = boot();
+    type Canvas = {
+      putData(data: { data: Uint8ClampedArray }): Canvas;
+      getData(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+      ): {
+        data: Uint8ClampedArray;
+      };
+    };
+    const textures = view.textures as {
+      exists(key: string): boolean;
+      createCanvas(key: string, width: number, height: number): Canvas;
+    };
+    textures.exists = () => false;
+    // Each drawing a single pixel of the lamp's light blue.
+    const made = new Map<string, Canvas>();
+    const createCanvas = textures.createCanvas;
+    textures.createCanvas = (key, width, height) => {
+      const canvas = createCanvas(key, width, height).putData({
+        data: new Uint8ClampedArray([0x68, 0xc8, 0xf8, 255]),
+      });
+      made.set(key, canvas);
+      return canvas;
+    };
+    const recolored = (image: number, who: Who, swap?: string) =>
+      (
+        view.recolored as (
+          image: number,
+          who: Who,
+          palette: number,
+          swap?: string,
+        ) => string
+      ).call(view, image, who, 0, swap);
+    const pixel = (key: string) => [...made.get(key)!.getData(0, 0, 1, 1).data];
+    const swaps = swapsOf('shuwa')!;
+    const drawing = swaps.images[0];
+    expect(recolored(drawing, 'shuwa', 'red')).toBe(`shuwa-${drawing}@red`);
+    expect(pixel(`shuwa-${drawing}@red`)).toEqual([0xf8, 0x80, 0x88, 255]);
+    expect(recolored(drawing, 'shuwa', 'dark')).toBe(`shuwa-${drawing}@dark`);
+    expect(pixel(`shuwa-${drawing}@dark`)).toEqual([0x56, 0x5e, 0x6c, 255]);
+    // No swap, an image of RYUKO's he keeps, a set he lacks, or a fighter
+    // without swaps: the plain texture.
+    const hers = CHARACTERS.shuwa.images.find(
+      ({ index }) => !swaps.images.includes(index),
+    )!.index;
+    expect([
+      recolored(drawing, 'shuwa'),
+      recolored(hers, 'shuwa', 'dark'),
+      recolored(drawing, 'shuwa', 'gold'),
+      recolored(1, 'ryuko', 'dark'),
+    ]).toEqual([
+      `shuwa-${drawing}`,
+      `shuwa-${hers}`,
+      `shuwa-${drawing}`,
+      'ryuko-1',
+    ]);
   });
 
   it('omits the select demo’s closing action 13 overlay while ModeSelect draws', () => {
