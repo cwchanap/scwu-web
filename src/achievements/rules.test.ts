@@ -28,24 +28,34 @@ const clear = (fighter: FighterId, route: AchievementRoute): RouteClear => ({
 const clearsFor = (fighters: readonly FighterId[], route: AchievementRoute) =>
   fighters.map((fighter) => clear(fighter, route));
 
-const CATALOG: readonly (readonly [AchievementId, string])[] = [
-  ['first-win', 'First Blood'],
-  ['cpu-win', 'CPU Slayer'],
-  ['team-win', 'Team Player'],
-  ['perfect', 'Perfect'],
-  ['story-easy', 'Story Clear'],
-  ['story-hard', 'Hard Road'],
-  ['br-zero', 'Zero Hour'],
-  ['br-another', 'Another Way'],
-  ['dora-down', 'Pocket Emptied'],
-  ['br-chaos', 'Last One Standing'],
-  ['roster-10', 'Regular'],
-  ['all-routes', 'Completionist'],
+const CATALOG: readonly (readonly [AchievementId, string, string])[] = [
+  [
+    'first-win',
+    'First Blood',
+    'Win a non-practice VS/TEAM VS match or story battle',
+  ],
+  ['cpu-win', 'CPU Slayer', 'Win a non-team Vs. CPU match'],
+  ['team-win', 'Team Player', 'Win a whole TEAM VS match'],
+  ['perfect', 'Perfect', 'Win a round without taking damage'],
+  ['story-easy', 'Story Clear', 'Clear STORY on Easy'],
+  ['story-hard', 'Hard Road', 'Clear STORY on Hard'],
+  ['br-zero', 'Zero Hour', 'Clear B.R. ZERO'],
+  ['br-another', 'Another Way', 'Clear B.R. ANOTHER'],
+  ['dora-down', 'Pocket Emptied', 'Defeat DoraEmon in a won ANOTHER battle'],
+  ['br-chaos', 'Last One Standing', 'Clear B.R. CHAOS'],
+  [
+    'roster-10',
+    'Regular',
+    'Clear a qualifying route with ten distinct fighters',
+  ],
+  ['all-routes', 'Completionist', 'Clear all five routes with one fighter'],
 ];
 
 describe('achievement catalog', () => {
-  it('lists the twelve labels in spec order', () => {
-    expect(ACHIEVEMENTS).toEqual(CATALOG.map(([id, label]) => ({ id, label })));
+  it('lists the twelve labels and criteria in spec order', () => {
+    expect(ACHIEVEMENTS).toEqual(
+      CATALOG.map(([id, label, criterion]) => ({ id, label, criterion })),
+    );
   });
 
   it('validates ids against the catalog', () => {
@@ -60,6 +70,7 @@ describe('achievement catalog', () => {
       expect(badgeFile(id)).toBe(`${id}.png`);
       expect(existsSync(new URL(badgeFile(id), dir)), id).toBe(true);
     }
+    expect(LOCKED_BADGE).toBe('locked.png');
     expect(existsSync(new URL(LOCKED_BADGE, dir))).toBe(true);
   });
 });
@@ -330,6 +341,17 @@ describe('candidates', () => {
     expect(candidates([ending, ending], [])).toEqual(['br-zero']);
     const ten = clearsFor(FIGHTERS.slice(0, 10), 'story-easy');
     expect(candidates([], [...ten, ...ten])).toEqual(['roster-10']);
+    // A repeated clear never stands in for the missing fighter or route:
+    // nine fighters repeated stay nine, and four routes repeated stay four.
+    const nineTwice = clearsFor(FIGHTERS.slice(0, 9), 'story-easy').flatMap(
+      (entry) => [entry, entry],
+    );
+    expect(candidates([], nineTwice)).toEqual([]);
+    const fourTwice = ACHIEVEMENT_ROUTES.slice(0, 4).flatMap((route) => [
+      clear('ryuko', route),
+      clear('ryuko', route),
+    ]);
+    expect(candidates([], fourTwice)).toEqual([]);
   });
 
   it('excludes br-long and null endings', () => {

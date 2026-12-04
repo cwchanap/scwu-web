@@ -551,7 +551,7 @@ test('a 401 achievement post shows no toast and leaves the match running', async
   expect(errors).toEqual([]);
 });
 
-test('the toast keeps a long title and its safe bands on narrow canvases', async ({
+test('the toast keeps a long title and stays off the fight on short layouts', async ({
   page,
 }) => {
   test.setTimeout(600_000);
@@ -589,10 +589,23 @@ test('the toast keeps a long title and its safe bands on narrow canvases', async
         card: box('.achievement-toast'),
       };
     });
-  const band = (canvas: { top: number; height: number }) => ({
-    letteringEnd: canvas.top + canvas.height * 0.53,
-    hudStart: canvas.top + canvas.height * 0.904,
-  });
+  const overlaps = (
+    card: { top: number; bottom: number; left: number; right: number },
+    canvas: { top: number; bottom: number; left: number; right: number },
+  ) =>
+    card.left < canvas.right &&
+    card.right > canvas.left &&
+    card.top < canvas.bottom &&
+    card.bottom > canvas.top;
+  const inViewport = (
+    card: { top: number; bottom: number; left: number; right: number },
+    width: number,
+    height: number,
+  ) =>
+    card.left >= 0 &&
+    card.top >= 0 &&
+    card.right <= width &&
+    card.bottom <= height;
   const toast = page.locator('.achievement-toast');
 
   await page.setViewportSize({ width: 568, height: 320 });
@@ -605,18 +618,18 @@ test('the toast keeps a long title and its safe bands on narrow canvases', async
     path: test.info().outputPath('achievement-toast-568x320.png'),
   });
   const narrow = await measure();
-  const narrowBand = band(narrow.canvas);
   expect(
     await toast
       .locator('.toast-copy strong')
       .evaluate((element) => element.scrollWidth <= element.clientWidth),
     'Last One Standing is not ellipsized',
   ).toBe(true);
-  expect(narrow.card.top).toBeGreaterThanOrEqual(narrowBand.letteringEnd - 1);
-  expect(narrow.card.bottom).toBeLessThanOrEqual(narrowBand.hudStart + 1);
+  // The side letterbox holds the card, so none of the fight is covered.
+  expect(overlaps(narrow.card, narrow.canvas)).toBe(false);
+  expect(inViewport(narrow.card, 568, 320)).toBe(true);
 
-  // A second round at 390x280 leaves a 142px canvas: the compact fallback
-  // must still fit inside the band above the power HUD.
+  // A second round at 390x280 leaves a 142px canvas; its side letterbox is
+  // narrower, but still holds the card off the fight.
   await expect(arena.opponent).toHaveText('490', { timeout: 60_000 });
   await page.setViewportSize({ width: 390, height: 280 });
   const second = page.waitForRequest('**/api/achievements');
@@ -627,9 +640,11 @@ test('the toast keeps a long title and its safe bands on narrow canvases', async
     path: test.info().outputPath('achievement-toast-390x280.png'),
   });
   const tiny = await measure();
-  const tinyBand = band(tiny.canvas);
   expect(tiny.canvas.height).toBeLessThan(148);
-  expect(tiny.card.top).toBeGreaterThanOrEqual(tinyBand.letteringEnd - 1);
-  expect(tiny.card.bottom).toBeLessThanOrEqual(tinyBand.hudStart + 1);
+  expect(overlaps(tiny.card, tiny.canvas)).toBe(false);
+  expect(inViewport(tiny.card, 390, 280)).toBe(true);
+  await expect(toast.locator('.toast-copy strong')).toHaveText(
+    'Last One Standing',
+  );
   expect(errors).toEqual([]);
 });

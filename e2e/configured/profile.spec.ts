@@ -274,17 +274,24 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   await expect(page.locator('.badges .badge:not(.locked)')).toHaveCount(4);
   const card = (label: string) =>
     grid.filter({ has: page.getByText(label, { exact: true }) });
-  await expect(card('Perfect').locator('span')).toHaveText(
+  await expect(card('Perfect').locator('.status')).toHaveText(
     await readable(page, '2026-12-02T09:30:00Z'),
   );
   await expect(card('Perfect').locator('img')).toHaveAttribute(
     'src',
     /perfect\.png$/,
   );
-  await expect(card('Completionist').locator('span')).toHaveText('Locked');
+  await expect(card('Completionist').locator('.status')).toHaveText('Locked');
   await expect(card('Completionist').locator('img')).toHaveAttribute(
     'src',
     /locked\.png$/,
+  );
+  // Each badge names its earning condition from the shared catalog.
+  await expect(card('Completionist').locator('.criterion')).toHaveText(
+    'Clear all five routes with one fighter',
+  );
+  await expect(card('Regular').locator('.criterion')).toHaveText(
+    'Clear a qualifying route with ten distinct fighters',
   );
   await page.screenshot({
     path: test.info().outputPath('achievements-mixed.png'),
@@ -300,6 +307,57 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   await expect(page).toHaveURL(/\/profile\.html#achievements$/);
   await expect(achievements).toHaveAttribute('aria-current', 'page');
   expect(meCalls).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('See all achievements lands a narrow view on the heading', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  let meCalls = 0;
+  await page.route('**/api/me', (route) => {
+    meCalls += 1;
+    return route.fulfill(json({ user: { ...USER, unlocks: UNLOCKS } }));
+  });
+  await stubGis(page);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/profile.html');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByText('4 of 12 earned')).toBeVisible();
+  expect(meCalls).toBe(1);
+
+  await page.evaluate(() => {
+    (window as Window & { seeAllPage?: string }).seeAllPage = 'same';
+  });
+  // The link sits below the fold: a hash-only activation keeps the document
+  // (and the old scroll position) unless the new view is moved into place.
+  const seeAll = page.getByRole('link', { name: 'See all achievements' });
+  await seeAll.scrollIntoViewIfNeeded();
+  await seeAll.focus();
+  await page.keyboard.press('Enter');
+
+  await expect(page).toHaveURL(/\/profile\.html#achievements$/);
+  expect(
+    await page.evaluate(
+      () => (window as Window & { seeAllPage?: string }).seeAllPage,
+    ),
+  ).toBe('same');
+  expect(meCalls).toBe(1);
+  await expect(page.getByText('4 of 12 earned')).toBeVisible();
+  // The new view's heading is in view and focused, not above the viewport
+  // with focus on BODY.
+  const heading = page.getByRole('heading', {
+    level: 2,
+    name: 'Achievements',
+    exact: true,
+  });
+  await expect(heading).toBeFocused();
+  const box = await heading.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
   expect(errors).toEqual([]);
 });
 
@@ -334,6 +392,7 @@ test('a signed-out achievements hash shows the locked preview, Profile current',
   await expect(
     page.locator('.badges.locked .badge').filter({ hasText: 'Locked' }),
   ).toHaveCount(12);
+  await expect(page.locator('.badges.locked .criterion')).toHaveCount(12);
   await page.screenshot({
     path: test.info().outputPath('signed-out-achievements.png'),
     fullPage: true,
@@ -380,12 +439,14 @@ test('the profile cheat banner follows the saved switch and storage events', asy
   await expect(banner).toBeVisible();
   await setCheats(null, null);
   await expect(banner).toHaveCount(0);
-  // An unrelated storage key leaves the last read alone.
+  // An unrelated storage key never re-reads: store the opposite value, then
+  // announce only that key, and the banner keeps its last read.
   await setCheats({ enabled: true });
   await expect(banner).toBeVisible();
-  await page.evaluate(() =>
-    window.dispatchEvent(new StorageEvent('storage', { key: 'other.key' })),
-  );
+  await page.evaluate(() => {
+    localStorage.setItem('scwu.cheats', JSON.stringify({ enabled: false }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'other.key' }));
+  });
   await expect(banner).toBeVisible();
   expect(errors).toEqual([]);
 });
