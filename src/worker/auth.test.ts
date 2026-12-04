@@ -17,6 +17,7 @@ import {
   type D1PreparedStatement,
   type Env,
 } from './auth';
+import { MISSING_ACHIEVEMENTS_MIGRATION } from './achievements';
 import worker from './index';
 import { ACHIEVEMENTS } from '../achievements/rules';
 import { ROSTER } from '../instructions/fighters';
@@ -778,6 +779,34 @@ describe('API failure handling', () => {
     };
   }
 
+  // 0001 applied, 0002 not: the users read works, an achievement read rejects
+  // exactly as D1 reports an absent table.
+  function unmigratedAchievementsD1(): D1Database {
+    const statement = (sql: string): D1PreparedStatement => ({
+      bind: () => statement(sql),
+      first: <T>(): Promise<T | null> =>
+        Promise.resolve(
+          sql.includes('FROM users')
+            ? ({
+                display_name: 'Ryuko',
+                avatar_url: null,
+                created_at: '2026-11-06T05:53:34Z',
+              } as T)
+            : null,
+        ),
+      all: () =>
+        sql.includes('achievement_')
+          ? Promise.reject(
+              new Error(
+                'D1_ERROR: no such table: achievement_unlocks: SQLITE_ERROR',
+              ),
+            )
+          : Promise.resolve({ results: [] }),
+      run: () => Promise.resolve({}),
+    });
+    return { prepare: statement };
+  }
+
   it('returns a JSON 500 when sign-in D1 operations reject', async () => {
     const env: Env = {
       DB: rejectingD1(),
@@ -811,6 +840,40 @@ describe('API failure handling', () => {
     expect(res.status).toBe(500);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.json()).toEqual({ error: 'internal error' });
+  });
+
+  it('names the unapplied achievements migration on /api/me', async () => {
+    const env: Env = {
+      DB: unmigratedAchievementsD1(),
+      GOOGLE_CLIENT_ID: CLIENT_ID,
+      SESSION_SECRET,
+    };
+    const res = await handle(
+      get('/api/me', {
+        headers: { cookie: `scwu_session=${await sessionToken('sub-1')}` },
+      }),
+      env,
+      keys,
+    );
+    expect(res.status).toBe(500);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({
+      error: MISSING_ACHIEVEMENTS_MIGRATION,
+    });
+  });
+
+  it('keeps serving /api/me from a migrated database', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const res = await handle(
+      get('/api/me', {
+        headers: { cookie: `scwu_session=${await sessionToken('sub-1')}` },
+      }),
+      env,
+      keys,
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).user.name).toBe('Ryuko');
   });
 
   it('returns a JSON 500 when prepare() throws synchronously', async () => {

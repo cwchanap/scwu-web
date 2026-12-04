@@ -74,9 +74,15 @@ export const winRoundWithPunch = async (page: Page) => {
               ?.textContent?.trim() ?? NaN,
           );
         // A live round: both meters at the life their aria-valuemax reports,
-        // no result lettering, and the counted Vs. CPU clock. The round's
-        // first press waits for this and for idle, so it never lands on the
-        // previous round's frozen result or on the Vs. CPU intro.
+        // the counted Vs. CPU clock, and no round result announced yet. The
+        // result lettering ("KO. Player 1 wins.") lives in the arena's
+        // sr-only announcer, not in Match health, so the gate reads it there.
+        // The round's first press waits for this and for idle, so it never
+        // lands on the previous round's frozen result or on the Vs. CPU intro.
+        const announced = () =>
+          document.querySelector(
+            '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
+          )?.textContent ?? '';
         const roundLive = () => {
           const full = (label: string) => {
             const element = document.querySelector(`[aria-label="${label}"]`);
@@ -86,12 +92,11 @@ export const winRoundWithPunch = async (page: Page) => {
                 Number(element.getAttribute('aria-valuemax'))
             );
           };
-          const text = health();
           return (
             full('Player health') &&
             full('Opponent health') &&
-            /Time: \d+/.test(text) &&
-            !/(KO|Time up)\./.test(text)
+            /Time: \d+/.test(health()) &&
+            !/(KO|Time up)\./.test(announced())
           );
         };
         const action = () =>
