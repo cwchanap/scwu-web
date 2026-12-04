@@ -108,19 +108,17 @@ Press J or the Throw touch button to grab an opponent, including one holding bac
 
 SHUWA is an authored fighter: he has no original file. He plays Ryuko's moves on her timing with his own drawings, 480 life and three stocks, and five moves borrowed from other fighters. He sits at seat 42 of the select sheet, the first GATE LOCK cell after AYA, with his own portrait, name and eight colour schemes, and joins VS single (1P or 2P) and free practice from there, the Menu's fighter lists and the summon grid. He has no story and no TEAM VS card, so those refuse him. He has Ryuko's chains, jumps and dashes, Hit Up and its chase, Chuck and COUNTER HIT. His specials and supers take these motions, read toward the opponent; BARRIER and RECHARGE also have keys:
 
-- **RING**, ↓← G: Ryuko's axe throw (30), for a lamp charge.
-- **SPECIUM**, ↓→ G: her EX Fire, a crossed-arm shot, for a lamp charge. It fires once per press.
-- **RECHARGE**, ↓↓ G or E: ZOMA's reload. It refills the lamp, and he can be hit while he does.
+- **RING**, ↓← G: Ryuko's axe throw (30).
+- **SPECIUM**, ↓→ G: her EX Fire, a crossed-arm shot (30, 39 in the red minute). It fires once per press.
+- **RECHARGE**, ↓↓ G or E: ZOMA's reload. It relights the lamp, and he can be hit while he does.
 - **SHUWATCH**, →↓↘ G, also in the air: DoraEmon's Sky Rise, a rising punch that carries him up and forward.
 - **BARRIER**, ↓→ H or F: ALEX's REFLACT. A wall of light at his palms; a shot that meets it flies back at the thrower. It takes about a fifth of a second to rise.
-- **SWING**, ←↓→ H: her Daisetsuzan Oroshi without the missile volley. The toss deals 10, and he is back 98 ticks (about a second) sooner.
 - **SPECIUM RAY**, ↓→↓→ G, also in the air: her G BEAM, 100 over 20 hits, for a stock.
-- **ULTRA SWING**, →↓←→↓← G: her CGA (100), for a stock. The full motion enters it though it ends in RING's ↓← G.
 - **GIANT STEP**, ↓←↓← H: REMU's GOLD HAND turned into a stamp. He rises, a giant foot comes down about 250 arena pixels ahead, and it deals 100 (blocked as a heavy hit), for one stock.
 - **THREE MINUTES**, ↓→↓→ H: her B G (240), for three stocks.
 
-His chest lamp holds three shots. RING and SPECIUM each spend one as they fire; a press with none left plays RECHARGE instead. RECHARGE fills it again, and a landed Chuck gives one back. Every round starts full, and the HUD shows nothing for it: the lamp on his chest is the gauge.
+His chest lamp is a three-minute clock (HPA-1356). Each round starts with it full and still; the first skill or super he begins starts it, and it then runs on its own: three "minutes" of 400 ticks (4 seconds), about 12 seconds in all. While it runs every skill is free. In the last minute the lamp blinks red, a quarter second red and a quarter second blue, with a two-tone beep as each red begins; SPECIUM deals 30% more and SPECIUM RAY becomes G BEAM EVIL (120). Once it runs out the lamp is dark, and any skill or super press (RING, SPECIUM, SHUWATCH, BARRIER, SPECIUM RAY, GIANT STEP, THREE MINUTES) plays RECHARGE instead, spending no stock; punches, kicks, Hit Up and Chuck still work. RECHARGE relights it full and still, also while it runs, and a landed Chuck winds a running clock back a minute (a dark lamp lights its last minute again). Under his name plate the HUD shows the clock as three lamps, lit from the face side: the one furthest from the face goes dark first, and the last one blinks red with the chest lamp.
 
-At 144 life or less (30% of his), the lamp blinks red, a quarter second red and a quarter second blue, with a two-tone beep as each red begins. Shots spend nothing and never turn into RECHARGE, SPECIUM RAY becomes G BEAM EVIL (120), and SWING becomes her Evil DST, still without the volley. He has no Drill Punch, IORI, hidden super or EX mode: holding down through his intro changes nothing. In Vs. CPU he plays Ryuko's CPU table without the entries his new moves replaced, plus the borrowed moves' own CPU entries and one for SPECIUM.
+At 144 life or less (30% of his), the lamp stays red and never goes dark: it blinks and beeps as in the last minute, all three HUD lamps blink with it, skills never turn into RECHARGE, and SPECIUM and SPECIUM RAY take their red-minute forms. He has no Drill Punch, IORI, hidden super or EX mode: holding down through his intro changes nothing. In Vs. CPU he plays Ryuko's CPU table without the entries for moves he lacks, plus the borrowed moves' own CPU entries and one for SPECIUM.
 
-He has his own voice and sounds: a shout on each attack, a grunt when hit, a cry on a knockdown and on the KO, a line when he wins, and his own effects for RING, SPECIUM, the beams, BARRIER, SHUWATCH, RECHARGE, GIANT STEP, CHUCK and SWING. RYUKO's remaining effects (impacts, sparks) still play beside them.
+He has his own voice and sounds: a shout on each attack, a grunt when hit, a cry on a knockdown and on the KO, a line when he wins, and his own effects for RING, SPECIUM, the beams, BARRIER, SHUWATCH, RECHARGE, GIANT STEP and CHUCK. RYUKO's remaining effects (impacts, sparks) still play beside them.

@@ -1,0 +1,155 @@
+import { lampOf } from '../characters';
+import type { Lamp } from '../characters';
+import type { Effect, Fighter } from '../match';
+
+// Authored (HPA-1356): SHUWA's lamp is a three-minute clock, the first match
+// rule kept outside match.ts. The match holds each fighter's clock
+// (`Fighter.clock`) and calls in at four points: a command entering a move
+// (clockPressed), a script writing the lamp's variable (clockWrite), an
+// object setting a box (clockBoost), and the end of each tick (clockStep).
+// The HUD and the scene read it through rules/index.ts.
+//
+// The lamp starts each round full, the clock still. The first skill or super
+// he begins starts it, and it runs in real time: `minutes` minutes of
+// `minute` ticks. Skills cost nothing while it runs. The last minute is red:
+// his beams hit harder. Then it is dark, and his scripts' own test plays
+// RECHARGE for any skill or super pressed (export_authored), which stands it
+// full and still again. A landed Chuck gives a minute back. At the low-life
+// line the lamp stays red and never goes dark.
+
+// What the clock reads of the match.
+export interface ClockMatch {
+  ticks: number;
+  lifeLineMark(f: Fighter): number;
+}
+
+// The ticks since a skill started the clock, or null while it stands full and
+// still. A plain number, so a fighter copy carries its own.
+export type Clock = number | null;
+
+export type LampState = 'lit' | 'red' | 'dark';
+
+const minutesLeft = (lamp: Lamp, clock: Clock) =>
+  clock === null
+    ? lamp.minutes
+    : Math.max(0, lamp.minutes - Math.floor(clock / lamp.minute));
+
+// Lit until the last minute, red through it, dark once it runs out; red at
+// the low-life line whatever the clock reads. No lamp, no state.
+export function lampState(
+  match: ClockMatch,
+  f: Fighter,
+): LampState | undefined {
+  const lamp = lampOf(f.who);
+  if (!lamp) return undefined;
+  if (f.hp <= match.lifeLineMark(f)) return 'red';
+  const left = minutesLeft(lamp, f.clock);
+  return left > 1 ? 'lit' : left ? 'red' : 'dark';
+}
+
+// A red lamp blinks: red for the first 25 ticks of every 50 (250 ms), then
+// blue. The beep sounds as each red begins.
+export const redShown = (match: ClockMatch) =>
+  Math.floor(match.ticks / 25) % 2 === 0;
+
+// The lamp's variable, which his scripts' tests read (export_authored): the
+// minutes gone, `step` each. Red always reads as the last minute.
+function sync(match: ClockMatch, f: Fighter, lamp: Lamp) {
+  const gone =
+    lampState(match, f) === 'red'
+      ? lamp.minutes - 1
+      : lamp.minutes - minutesLeft(lamp, f.clock);
+  f.variables[lamp.variable] = gone * lamp.step;
+}
+
+// After a command entered `action`: a skill that began (not turned into
+// RECHARGE, a refused super or a busy stand) starts a still clock.
+export function clockPressed(f: Fighter, action: number) {
+  if (
+    f.clock === null &&
+    lampOf(f.who)?.skills.includes(action) &&
+    f.action === 'script' &&
+    f.branch === action
+  )
+    f.clock = 0;
+}
+
+// A script's write to the lamp's variable, which the clock takes in place of
+// the variable: RECHARGE's refill (a set to 0) stands it full and still, and
+// a landed Chuck's add of −step gives a minute back. False for any other
+// variable, which the match writes itself.
+export function clockWrite(
+  match: ClockMatch,
+  f: Fighter,
+  index: number,
+  value: number,
+  add: boolean,
+) {
+  const lamp = lampOf(f.who);
+  if (lamp?.variable !== index) return false;
+  const ticks = (value / lamp.step) * lamp.minute;
+  if (!add) f.clock = value ? ticks : null;
+  else if (f.clock !== null)
+    f.clock = Math.min(
+      lamp.minutes * lamp.minute,
+      Math.max(0, f.clock + ticks),
+    );
+  sync(match, f, lamp);
+  return true;
+}
+
+// The damage of a box an object sets: while its owner's lamp is red, the
+// shots the lamp names (`boost`: SPECIUM's) hit harder.
+export function clockBoost(
+  match: ClockMatch,
+  self: Fighter | undefined,
+  actor: Fighter | Effect,
+  damage: number,
+) {
+  if (!self || !damage || !('clip' in actor)) return damage;
+  const percent = lampOf(self.who)?.boost[String(actor.clip)];
+  if (!percent || lampState(match, self) !== 'red') return damage;
+  return Math.round((damage * percent) / 100);
+}
+
+// The end of a tick: a running clock moves on, the lamp's variable follows
+// it, and a red lamp beeps as each red blink begins (the sound returned).
+export function clockStep(match: ClockMatch, f: Fighter) {
+  const lamp = lampOf(f.who);
+  if (!lamp) return undefined;
+  if (f.clock !== null)
+    f.clock = Math.min(lamp.minutes * lamp.minute, f.clock + 1);
+  sync(match, f, lamp);
+  return lamp.beep !== undefined &&
+    f.present &&
+    match.ticks % 50 === 0 &&
+    lampState(match, f) === 'red'
+    ? lamp.beep
+    : undefined;
+}
+
+// The HUD's lamps (hud.ts), nearest his face first: one lit for each minute
+// left, the last minute's blinking red, a dark one for each minute gone. At
+// the low-life line all blink red.
+export type Pip = 'lit' | 'red' | 'dark';
+export function clockPips(match: ClockMatch, f: Fighter): Pip[] | undefined {
+  const lamp = lampOf(f.who);
+  if (!lamp) return undefined;
+  const blink: Pip = redShown(match) ? 'red' : 'lit';
+  const low = f.hp <= match.lifeLineMark(f);
+  const left = minutesLeft(lamp, f.clock);
+  return Array.from({ length: lamp.minutes }, (_, i) =>
+    low ? blink : i >= left ? 'dark' : left === 1 ? blink : 'lit',
+  );
+}
+
+// His chest lamp's swap (scene.ts): red while a red blink shows, dark once
+// the clock is out, none while lit.
+export function clockSwap(match: ClockMatch, f: Fighter) {
+  const state = lampState(match, f);
+  return state === 'dark'
+    ? 'dark'
+    : state === 'red' && redShown(match)
+      ? 'red'
+      : undefined;
+}

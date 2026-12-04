@@ -100,9 +100,12 @@ const stepTo = async (seat: Locator, step: Locator, name: string) => {
 // lit and unlit compares the two frames around the lamp: when nothing else
 // in that window changed (the drawing held), only blues swapped for reds,
 // the swap is seen. Resolves after `frames` frames, or once `until` holds:
-// four flips (red and blue in turn, twice) and a clean swap.
+// four flips (red and blue in turn, twice) and a clean swap. It looks under
+// the HUD band (the canvas's top 144 rows), whose read-out pips wear the
+// same colours.
 const BLUES = [0x68c8f8, 0x1870d8, 0x102868];
 const REDS = [0xf88088, 0xe82028, 0xa81018];
+const HUD = 144;
 type Lamp = {
   frames: number;
   blue: number;
@@ -112,7 +115,7 @@ type Lamp = {
 };
 const watchLamp = (page: Page, frames: number, until?: 'blink') =>
   page.evaluate(
-    ({ frames, until, BLUES, REDS }) =>
+    ({ frames, until, BLUES, REDS, HUD }) =>
       new Promise<Lamp>((done) => {
         const game = document.querySelector('canvas')!;
         const copy = document.createElement('canvas');
@@ -133,7 +136,7 @@ const watchLamp = (page: Page, frames: number, until?: 'blink') =>
           const { data } = context.getImageData(0, 0, copy.width, copy.height);
           let [blue, red] = [0, 0];
           let [x0, y0, x1, y1] = [copy.width, copy.height, 0, 0];
-          for (let i = 0; i < data.length; i += 4) {
+          for (let i = HUD * copy.width * 4; i < data.length; i += 4) {
             const c = color(data, i);
             if (BLUES.includes(c)) blue++;
             else if (REDS.includes(c)) red++;
@@ -184,7 +187,40 @@ const watchLamp = (page: Page, frames: number, until?: 'blink') =>
         };
         requestAnimationFrame(frame);
       }),
-    { frames, until, BLUES, REDS },
+    { frames, until, BLUES, REDS, HUD },
+  );
+
+// His HUD read-out (HPA-1356): the three pips under his 1P name plate, each
+// read at the middle of its body (game x 166, 184 and 202, y 89) as lit,
+// red or dark.
+const PIPS: Record<number, string> = {
+  [0x1870d8]: 'lit',
+  [0xe82028]: 'red',
+  [0x3c424e]: 'dark',
+};
+const pips = (page: Page) =>
+  page.evaluate(
+    (PIPS) =>
+      new Promise<string>((done) =>
+        requestAnimationFrame(() => {
+          const game = document.querySelector('canvas')!;
+          const copy = document.createElement('canvas');
+          [copy.width, copy.height] = [game.width, game.height];
+          const context = copy.getContext('2d', {
+            willReadFrequently: true,
+          })!;
+          context.drawImage(game, 0, 0);
+          done(
+            [166, 184, 202]
+              .map((x) => {
+                const [r, g, b] = context.getImageData(x, 89, 1, 1).data;
+                return PIPS[(r << 16) | (g << 8) | b] ?? 'none';
+              })
+              .join(' '),
+          );
+        }),
+      ),
+    PIPS,
   );
 
 test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
@@ -266,13 +302,55 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
       .toBeGreaterThan(shouted);
   }).toPass({ timeout: 10_000 });
 
-  // The lamp: blue at full life in every frame. Under the low-life line
-  // (144 of 480) the practice Low health hold puts him at 143, and it
-  // blinks red, the drawing's lamp blues swapped for reds and nothing
-  // else around it changed.
+  // The clock (HPA-1356): the lamp starts full and still, blue on his
+  // chest in every frame and three lit pips under his name; RECHARGE and a
+  // punch did not start it.
   await expect(health).toContainText('Action: idle', { timeout: 20_000 });
   const full = await watchLamp(page, 20);
   expect(full).toMatchObject({ blue: full.frames, red: 0 });
+  expect(await pips(page), 'a full, still lamp').toBe('lit lit lit');
+
+  // BARRIER (F) starts it. A minute is about 4 s: the pip furthest from
+  // his face goes dark first, the last one blinks red and beeps, and after
+  // three the lamp is dark on his chest and on the HUD.
+  const beeps = await heard(page, 'lamp-beep');
+  await expect(async () => {
+    await page.keyboard.press('f');
+    await expect
+      .poll(() => pips(page), { timeout: 6_000 })
+      .toBe('lit lit dark');
+  }).toPass({ timeout: 20_000 });
+  await expect
+    .poll(() => pips(page), { intervals: [50], timeout: 10_000 })
+    .toBe('red dark dark');
+  await page.screenshot({ path: test.info().outputPath('shuwa-red.png') });
+  await expect
+    .poll(() => heard(page, 'lamp-beep'), { timeout: 2_000 })
+    .toBeGreaterThan(beeps);
+  await expect
+    .poll(() => pips(page), { timeout: 10_000 })
+    .toBe('dark dark dark');
+  await expect(health).toContainText('Action: idle', { timeout: 20_000 });
+  const dark = await watchLamp(page, 20);
+  expect(dark, 'his chest lamp out').toMatchObject({ blue: 0, red: 0 });
+  await page.screenshot({ path: test.info().outputPath('shuwa-dark.png') });
+
+  // Dark, BARRIER's key plays RECHARGE instead: its line is heard, and the
+  // lamp relights full and still.
+  const recharged = await heard(page, 'voice-jp-recharge');
+  await expect(async () => {
+    await page.keyboard.press('f');
+    await expect
+      .poll(() => heard(page, 'voice-jp-recharge'), { timeout: 1_000 })
+      .toBeGreaterThan(recharged);
+  }).toPass({ timeout: 10_000 });
+  await expect.poll(() => pips(page), { timeout: 5_000 }).toBe('lit lit lit');
+
+  // Under the low-life line (144 of 480) the practice Low health hold puts
+  // him at 143: the lamp stays red, blinking on his chest, the drawing's
+  // lamp blues swapped for reds and nothing else around it changed, and
+  // all three pips blink with it.
+  const beeped = await heard(page, 'lamp-beep');
   await menu.click();
   await dialog.getByLabel('Low health').check();
   await dialog.getByRole('button', { name: '◂ Back to game' }).click();
@@ -285,11 +363,14 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
     4,
   );
   expect(low.swapped, 'only the lamp changed colour').toBe(true);
+  await expect
+    .poll(() => pips(page), { intervals: [50], timeout: 5_000 })
+    .toBe('red red red');
   // It beeped as each red began: two red phases or more went by.
   expect(
     await heard(page, 'lamp-beep'),
     'the lamp beeped',
-  ).toBeGreaterThanOrEqual(2);
+  ).toBeGreaterThanOrEqual(beeped + 2);
   await page.screenshot({ path: test.info().outputPath('shuwa-lamp.png') });
   await menu.click();
   await dialog.getByLabel('Low health').uncheck();

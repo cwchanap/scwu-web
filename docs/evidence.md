@@ -241,10 +241,10 @@ SHUWA has no source file. His data is RYUKO's export (`assets.json`, built in `m
 
 - **Stats (authored).** 480 life, three stocks, chip 20. `perStock`, `scale`, `decay`, `start` and `charge` stay RYUKO's.
 - **Command table (authored).**
-  - **Kept entries.** He keeps RYUKO's numbering, since the CPU table and the keys name entries by number. His entries are 1, 2, 4, 6, 7, 10–14 and 17–20. The rest take entry 21's inert shape (no actions, steps `[0x2000]`), so a CPU pick of one enters nothing and the touch pad shows only his keys.
-  - **Renamed entries.** 1 is ULTRA SWING (her CGA, 319), 2 THREE MINUTES (B G, 292), 4 SPECIUM RAY (G BEAM, 263/264), 6 RING (fire, 226) and 7 SWING (DST, 214/220).
-  - **Inputs.** RING ↓←G and ULTRA SWING →↓←→↓←G are the ticket's inputs, and they differ from RYUKO's data. Her fire is ↓→G (`0x3004, 0x3002, 0x2080`). Her CGA is →↓←→↓←H (ends `0x2010`). ULTRA SWING's steps are those of her MUSASHI (entry 3, which he lacks). The scan takes the first matching entry (`0x410060`), so the full ULTRA SWING input enters entry 1 although it ends in RING's ↓←G. SPECIUM RAY ↓→↓→G, THREE MINUTES ↓→↓→H and SWING ←↓→H keep her steps.
-  - **Costs (recovered).** Her own op `0x10`s give RING 0, SWING 0, SPECIUM RAY 1, ULTRA SWING 1 and THREE MINUTES 3 stocks.
+  - **Kept entries.** He keeps RYUKO's numbering, since the CPU table and the keys name entries by number. His entries are 2, 4, 6, 10–14 and 17–20 (HPA-1356 removed SWING's 7 and ULTRA SWING's 1). The rest take entry 21's inert shape (no actions, steps `[0x2000]`), so a CPU pick of one enters nothing and the touch pad shows only his keys.
+  - **Renamed entries.** 2 is THREE MINUTES (B G, 292), 4 SPECIUM RAY (G BEAM, 263/264) and 6 RING (fire, 226).
+  - **Inputs.** RING ↓←G is the ticket's input, and it differs from RYUKO's data: her fire is ↓→G (`0x3004, 0x3002, 0x2080`). SPECIUM RAY ↓→↓→G and THREE MINUTES ↓→↓→H keep her steps. With SWING and ULTRA SWING gone, →↓←→↓←G enters RING and ←↓→H enters BARRIER (↓→H), as each ends in their steps (the scan, `0x410060`, takes the first entry whose steps end the input).
+  - **Costs (recovered).** Her own op `0x10`s give RING 0, SPECIUM RAY 1 and THREE MINUTES 3 stocks.
 - **Drawings (authored).**
   - **Mapping.** `images` maps 159 donor images to 77 drawings: every image his own timeline, clips (all but `black`), held poses and idle program show. `scriptImages` gives image 10 a second id, 10010, in 180, 226, 231, 331 and 332 (her walk step there is a wind-up), so the walks keep theirs.
   - **Placement.** Each drawing sits by the README's placement rule: `dx = (w // 2 − ax) + (dx_f − dx_ref)`, `dy = (h − ay) + (dy_f − dy_ref)`; a frame drawn flipped (`flip_x`, `flip_y`) re-solves the landing for the mirrored anchor and the mirrored reference point, so either facing puts his anchor where her point stands. `ref` is the donor image's first placement in the scripts he was drawn against (`SHUWA_FIRST`), then her other scripts, clips and idle records. Boxes, flips and durations stay hers.
@@ -252,13 +252,8 @@ SHUWA has no source file. His data is RYUKO's export (`assets.json`, built in `m
   - **Effects and blanks.** `fx` redraws 308–319, 337–342 and 424–428 at the donor images' exact sizes. `blank` empties her emblem and giant robot (327–336). Her name plate (464) carries his lettering since HPA-1308.
   - **Publication.** He shows them as his own images (`shuwa/<id>.png`). Effects and blanks are `own` (no palette swap); since HPA-1308 his drawings take his colour schemes.
 - **Objects (kept).** Hit sparks, dust, the super flash and the super darkening's panel (the `black` clip, image 294) stay RYUKO's objects. His pack (`fighter-shuwa`) therefore also carries the images of hers his drawings do not replace: her objects, and the poses of the moves he lacks, which nothing of his reaches.
-- **SWING (authored).**
-  - **What is cut.** `drop` `{214: [235–238]}` removes the missile volley's frames, with their events, from every script DST's timeline reaches. 215 goes from 368 ticks to 283 (65 frames to 59), 216 from 183 to 98 and 222 from 533 to 448.
-  - **Damage.** The toss (215's op `0x14`, response 31, at age 185) still deals its 10. Her missiles' 22 are gone (her DST deals 32).
-  - **Measured timing.** SWING enters 214 at tick 2 and 215 at 7, tosses at 192 and is back in idle at 290: 288 ticks. Her DST tosses at 192 too, her missiles strike at 294, and she is idle at 388. So he recovers 98 ticks after the toss against her 196. The cut takes 85 timeline ticks; the missiles' contact stop takes the other 13 (her 215 runs 381 match ticks for 368).
-  - **At 153 life or less.** SWING plays her Evil DST (221 into 222) with the same cut: 10 damage, back in idle at 455 against her 553.
 - **No EX mode (authored).** Her intros (30–34, 36) jump to Chage Character (37) through an op `0x16` while down is held. 37 sets variable 0 to 10, which is her EX mode. `cutInputs` `[37]` removes those input checks from his scripts, and the export refuses if his timeline still reaches 37. `EX_MODE` has no entry for him.
-- **Low-life forms (recovered, line scaled by HPA-1305).** Her op `0x11`s compare life with 153 absolute (30% of her 510). Since HPA-1305 the export scales them to his life (`scale_life`: 144 of 480, also 30%). At or below that, SPECIUM RAY plays G BEAM EVIL (278 on the ground, 280 in the air) for 120. `SUPER_GATES` carries the same G BEAM gates at 144 for the cheats' Low HP line.
+- **Low-life forms (recovered, line scaled by HPA-1305).** Her op `0x11`s compare life with 153 absolute (30% of her 510). Since HPA-1305 the export scales them to his life (`scale_life`: 144 of 480, also 30%). At or below that, SPECIUM RAY plays G BEAM EVIL (278 on the ground, 280 in the air) for 120; since HPA-1356 it also does in the clock's red minute (below). `SUPER_GATES` carries the same G BEAM gates at 144 for the cheats' Low HP line.
 - **Engine tables (authored, following RYUKO's).**
   - **Following RYUKO's.** `BOUNCE_DOWN` (HISA Down lands into 147), the KO round-over value 99, HISA Down's −500 knock-back, `BACK_DASH` 14, and her CPU table and controls.
   - **His keys.** `KEYS` keeps the RYUKO keys whose entries he has.
@@ -287,6 +282,7 @@ Authored throughout: SHUWA has no source file. Each new move is a donor fighter'
   - **Engine.** `match.ts`'s add keeps the lamp between 0 and 30. At or below `lifeLineMark` (144), `lampHolds` passes the empty test and positive adds are skipped, so shots are free. Variables reset with each round's new fighters.
   - **Blink.** `lampRed` is on for 25 ticks and off for 25 while low. The scene then draws his drawings (`lamp.images`, not the donor effects) with the lamp's three blues (68c8f8, 1870d8, 102868) swapped for reds (f88088, e82028, a81018). Those blues appear only in the chest lamp.
   - **HUD.** None, per the ticket.
+  - **Since HPA-1356.** The charges, `lampHolds`, `lampRed` and `lamp.images` are gone: the lamp is a clock (below).
 - **Drawings.** New drawings for the grafted moves (`sw-293`, `sw-321`, `sw-125`, `b-235`, `b-236`, `rc-117`, `rc-261`–`rc-263` and `giant-foot`) come from the HPA-1304 art. `game_art.py` places a donor pose against that donor's own frames, scaled by idle height to RYUKO's (`donor_offset`). `sw-328` moved by 1 px because the median now includes the new poses.
 
 ## SHUWA on the select screen (HPA-1308, 2026-11-28)
@@ -311,10 +307,22 @@ Authored: no recovered data changes. His 24 clips (`art/shuwa/game/sound/`, the 
 
 - **Whole sounds (`spec.sounds`).** A donor sound maps to a clip wherever it is cued: her voices (1, 2, 6 to 12, 14 to 16), the flash that opens her supers (22), THREE MINUTES' beam (13) and the grafts' (SHUWATCH, BARRIER, RECHARGE and GIANT STEP's, at their donors' number plus 11000 to 14000). Her voices were told from her effects by the cue each one sits on (a move's first tick, a hit reaction's, the KO's) and by spectrogram (harmonic stripes). 4 and 5 are MUSASHI's, which his table never reaches. The rest of her effects (impacts, sparks, the beam hum) stay hers.
 - **Cues (`spec.cues`).** Her 20 (a beam), 26, 37, 39 and 41 are shared by moves that need different clips, so a cue retargets the sound event at one tick of one script (or the win clip's frame 1), by tick. Clips with no donor sound of their own (`voice-shuwa` on RING and SPECIUM) are added at the tick the shot leaves. The exporter refuses a cue whose script, tick or sound is not there.
-- **Lamp (`lamp.beep`).** `Match.step` pushes his beep when the low-life blink turns red (`ticks % 50 === 0` while `lampLow`), so it plays once per blink. RYUKO has no lamp, so nothing plays for her.
+- **Lamp (`lamp.beep`).** His beep plays when the low-life blink turns red, once per blink (since HPA-1356 also in the clock's red minute: `clockStep`, below). RYUKO has no lamp, so nothing plays for her.
 - **Select.** RYUKO's select programs (66 and 67) cue no sound, so there is no select voice to fill.
 - **Unmapped sounds.** Each keeps its donor's file in his table, since a sound his export lacked would stop every sound (`scene.ts`).
 - **Upload.** The WAVs and the exporter changed the fingerprint: `bun run upload:r2` after the merge.
+
+## SHUWA's three-minute clock (HPA-1356, 2026-12-04)
+
+Authored throughout. The clock is the first rule outside `match.ts`: `src/game/rules/clock.ts`, with `rules/index.ts` as the scene's and HUD's door to it (`colorSwap`, `readout`). `match.ts` only calls it: on a variable write, a box's damage, an entered command and the end of each tick.
+
+- **Data (`spec.lamp`, exported as `lamp`).** Variable 10, a step of 10, 3 minutes of 400 ticks (4 s each, 1,200 ticks in all), the skills (226 RING, 231 SPECIUM, 11278/11280 SHUWATCH, 12261 BARRIER, 263/264 SPECIUM RAY, 14347 GIANT STEP, 292 THREE MINUTES) and `boost` `{233: 130}` (SPECIUM's shot, 30% more in the red minute). `swaps.colors` holds the lamp's three blues (68c8f8, 1870d8, 102868) and their reds (f88088, e82028, a81018) and darks (565e6c, 3c424e, 20242c); `swaps.images` lists his drawings, which alone carry those blues.
+- **Exporter.** Each skill's script starts with a test of variable 10: at 30 (out) it jumps to RECHARGE (13229). Each of SPECIUM RAY's three scripts (263, 264, 265) gets a second test before its one low-life jump (op `0x11`): at 20 (the red minute) it takes that jump's target, the strong form (280, 278, 279). The Chuck's landed throw (197) keeps its add of −10 at age 0. The shot adds and the 30 cap are gone; the export refuses a lamp naming a script it lacks.
+- **State.** `Fighter.clock` is `null` (full and still) or the ticks gone. `clockPressed` starts it when a command enters one of the skills (so RECHARGE, a refused super's 251 and the busy stand 225 do not). `clockStep` runs it each tick up to 1,200. RECHARGE's own `variable 10 = 0` sets it back to `null`; the Chuck's `add −10` takes 400 off a running clock. `clockWrite` takes every write to variable 10 and mirrors the clock back as the minutes gone × 10, so the exported tests read it; at or below the low-life line (144) the mirror holds at 20, so the lamp is red and never out.
+- **Red minute.** Red for 25 ticks, blue for 25 (`redShown`), and the beep each time red begins (`ticks % 50 === 0`). In the box event `clockBoost` scales an object's damage by `boost` for its clip: SPECIUM's 30 becomes 39.
+- **Colour swap.** `scene.ts` asks `colorSwap` for each fighter and paints `swaps.images` with that set's colours (`red`, `dark`, or none), as a texture keyed by the swap.
+- **HUD.** `readout` gives a lamp fighter three pips (`lit`, `red`, `dark`); `hud.ts` draws them 9 × 9 game pixels, 3 apart and 3 under the name plate, from its face-side edge (mirrored for 2P). Fighters without a lamp get none.
+- **SWING and ULTRA SWING removed.** Entries 1 and 7, their KEYS (`changeAttack`, `dst`), their CPU entries (the CPU table keeps only entries for commands he has), the `drop` cut, two sounds (10, 11) and their clips (`voice-throw`, `spin-whoosh`), and the images only they showed.
 
 ## Strict battle-scoped no-revive (HPA-1251, 2026-11-22)
 

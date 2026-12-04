@@ -76,6 +76,9 @@ const hudScene = () => {
       setAlpha: () => s,
       setBlendMode: () => s,
       setFlipX: () => s,
+      // A name plate's drawn size (hud.ts places the read-out by it).
+      displayWidth: 0,
+      displayHeight: 0,
     };
     return s;
   };
@@ -84,8 +87,10 @@ const hudScene = () => {
   const texts: ReturnType<typeof sprite>[] = [];
   const scene = {
     add: {
-      image: () => {
+      image: (x = 0, y = 0) => {
         const s = sprite();
+        s.x = x;
+        s.y = y;
         images.push(s);
         return s;
       },
@@ -102,6 +107,8 @@ const hudScene = () => {
         return s;
       },
     },
+    // The read-out's pips draw their textures once (hud.ts pipTexture).
+    textures: { exists: () => true },
   };
   return {
     as: scene as unknown as Phaser.Scene,
@@ -118,6 +125,10 @@ const hudScene = () => {
     tag: () => texts[0],
     cuts: () => [texts[1], texts[2]],
     counter: () => texts[3],
+    // The name plates (12th/13th image), and every image made so far: the
+    // read-out's pips come after the rest, as a fighter first needs them.
+    names: () => [images[11], images[12]],
+    images: () => [...images],
   };
 };
 
@@ -212,6 +223,49 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   // Off the route it goes away again.
   update(native, native.enemiesRemaining);
   expect(hud.counter().visible).toBe(false);
+});
+
+// Authored (HPA-1356): SHUWA's clock lamps sit in the read-out slot, 3 game
+// pixels under his name plate, 9 × 9 each and 3 apart, from the plate's
+// face-side edge: rightward for 1P, leftward for 2P. A fighter without a
+// lamp shows none.
+it("lines a lamp fighter's read-out up under its name plate, mirrored for 2P", () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  // SHUWA's plate: 91 × 20 at 0.7 of the 1.5× art scale.
+  for (const plate of hud.names())
+    Object.assign(plate, { displayWidth: 91 * 1.05, displayHeight: 20 * 1.05 });
+  const built = hud.images().length;
+  const match = new Match('practice', false, 0, ['shuwa', 'shuwa']);
+  match.fighters[0].clock = 400;
+  update(match, undefined);
+  const pips = () =>
+    hud
+      .images()
+      .slice(built)
+      .map((pip) => [pip.texture, +pip.x.toFixed(2), pip.y, pip.visible]);
+  const [left, right, top] = [106 * 1.5, 474 * 1.5 + 91 * 1.05, 55 * 1.5];
+  expect(pips()).toEqual([
+    // 1P, a minute gone: the lamp furthest from his face is dark.
+    ['hud-pip-lit', left, top, true],
+    ['hud-pip-lit', left + 18, top, true],
+    ['hud-pip-dark', left + 36, top, true],
+    // 2P, full and still.
+    ['hud-pip-lit', +(right - 13.5).toFixed(2), top, true],
+    ['hud-pip-lit', +(right - 31.5).toFixed(2), top, true],
+    ['hud-pip-lit', +(right - 49.5).toFixed(2), top, true],
+  ]);
+  expect(hud.images()[built].depth).toBe(screenDepth(0x19));
+  // RYUKO has no lamp: her side's pips hide.
+  update(new Match('practice', false, 0, ['ryuko', 'shuwa']), undefined);
+  expect(pips().map(([, , , visible]) => visible)).toEqual([
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+  ]);
 });
 
 it('crops the HUD life bar by the battle’s effective maximum', () => {

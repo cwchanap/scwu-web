@@ -174,20 +174,31 @@ export type FighterData = typeof ryuko & {
   aliases: Record<string, number>;
   counters: Record<string, [number, number, number][]>;
   neutralTests: Record<string, GlobalTest[]>;
-  // Authored (HPA-1305): SHUWA's chest lamp (export_authored).
+  // Authored (HPA-1356): SHUWA's chest lamp, a three-minute clock, and the
+  // colour swaps it shows on his drawings (export_authored).
   lamp?: Lamp;
+  swaps?: Swaps;
 };
-// SHUWA's lamp: shots spend `step` from `variable` up to `step * charges`
-// (empty), RECHARGE sets it back to 0, and at low life his drawings in
-// `images` blink each `colors` pair's first colour as its second.
+// SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
+// minutes gone kept as `step` each in his variable `variable` for his
+// scripts' tests; the actions that start it (`skills`); the objects whose
+// boxes hit harder while it is red, by percent (`boost`); and the beep as it
+// turns red (HPA-1307).
 export type Lamp = {
   variable: number;
   step: number;
-  charges: number;
-  colors: [number, number][];
-  images: number[];
-  // The sound of his beep as the lamp turns red (HPA-1307).
+  minutes: number;
+  minute: number;
+  skills: number[];
+  boost: Record<string, number>;
   beep?: number;
+};
+// A fighter's colour swaps by name (scene.ts): each pair's first colour drawn
+// as its second, on the drawings in `images`. A rule picks which shows
+// (rules/index.ts).
+export type Swaps = {
+  images: number[];
+  colors: Record<string, [number, number][]>;
 };
 // An op 0x1f test of a global.
 export type GlobalTest = {
@@ -313,9 +324,12 @@ export const countersOf = (
 ): Record<string, [number, number, number][]> =>
   (CHARACTERS[who] as { counters?: Record<string, [number, number, number][]> })
     .counters ?? {};
-// SHUWA's lamp (HPA-1305); no other fighter has one.
+// SHUWA's lamp (HPA-1356); no other fighter has one.
 export const lampOf = (who: Who): Lamp | undefined =>
   (CHARACTERS[who] as { lamp?: Lamp } | undefined)?.lamp;
+// A fighter's colour swaps (HPA-1356): SHUWA's chest lamp.
+export const swapsOf = (who: Who): Swaps | undefined =>
+  (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;
 // Each neutral action's tests of a global before its first display, which
 // entering it takes (export_fighter).
 export const neutralTestsOf = (
