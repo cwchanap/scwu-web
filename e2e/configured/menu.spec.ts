@@ -486,7 +486,12 @@ test('a qualifying POST queues one toast per returned UI row, in order', async (
 
   // The region stays mounted; the queue drains after both returned rows.
   await expect(toast).toHaveCount(0, { timeout: 15_000 });
-  expect(await toasts()).toEqual(['First Blood', 'Perfect']);
+  expect(await toasts.labels()).toEqual(['First Blood', 'Perfect']);
+  // The card stays mounted across the queue, so labels alone cannot show a
+  // repeated display. Two rows = two 4-second intervals; a duplicate queue
+  // would stay visible for four.
+  expect(await toasts.span()).toBeGreaterThanOrEqual(6_500);
+  expect(await toasts.span()).toBeLessThan(14_000);
   expect(methods.every((method) => method === 'POST')).toBe(true);
   expect(posts.some(qualifyingFact)).toBe(true);
   expect(uiResponses).toBe(1);
@@ -537,7 +542,8 @@ test('a 401 achievement post shows no toast and leaves the match running', async
   await expect(page.locator('.achievement-toast')).toHaveCount(0, {
     timeout: 15_000,
   });
-  expect(await toasts()).toEqual([]);
+  expect(await toasts.labels()).toEqual([]);
+  expect(await toasts.span()).toBe(0);
   expect(methods.every((method) => method === 'POST')).toBe(true);
   expect(posts.some(qualifyingFact)).toBe(true);
   expect(posts.length).toBeGreaterThanOrEqual(4);
