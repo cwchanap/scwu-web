@@ -144,7 +144,7 @@ can read them without the raw drawings or the game's files):
 - `game/ui/`: his select portrait, select-sheet face tile, HUD face, name lettering and colour schemes (HPA-1306, made by
   `tools/ui.py`; see `ui/README.md`).
 - `game/spec.json`: his stats, command table, which drawing stands in for each donor image, the images he shows as
-  nothing, the frames SWING drops, his chest lamp and the moves grafted from other fighters. The exporter (`export_authored` in `scripts/export_assets.py`) builds
+  nothing, his chest lamp's clock and colour swaps, and the moves grafted from other fighters. The exporter (`export_authored` in `scripts/export_assets.py`) builds
   `generated/shuwa.json` and the `fighter-shuwa` pack from it and the donor's own export.
 
 Nothing here is cut from the game: the anchors are numbers about his drawings, and the donor's offsets only decided them.
@@ -172,7 +172,7 @@ cut from the game.
 | `ui/tile.png`      | His 24 x 60 face, painted over cell 42 of the select sheets                                                     |
 | `ui/hud-face.png`  | The HUD face (donor images 2000 to 2002 show it)                                                                |
 | `ui/palettes.json` | His eight colour schemes                                                                                        |
-| `sound/<clip>`     | His 33 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
+| `sound/<clip>`     | His 31 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
 | `spec.json`        | Stats, command table, which drawing stands in for each donor image (below)                                      |
 
 `tools/game_art.py` and `tools/game_fx.py` make the PNGs and `anchors.json` from the raw drawings; `spec.json` is written by hand.
@@ -186,8 +186,7 @@ cut from the game.
   `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the same inert entry as the donor's
   own entry 21 (`name "--------"`, no actions, `steps [0x2000]`). `names` renames kept entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
-  RING and ULTRA SWING take the ticket's inputs: the donor's axe entry is down, forward, P and her CGA ends in K, his are down, back, G and
-  forward, down, back, forward, down, back, G (G is the P button, H the K button).
+  RING takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G (G is the P button, H the K button).
   `new` fills entries he does not keep: `{entry: fields}` over the inert entry (its `name` from `names`), with `window`, the `near`,
   `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 8 SHUWATCH, 9 SPECIUM, 15 BARRIER and 16 RECHARGE; their
   actions are the donor's (231, her EX Fire) or a graft's (11278, 12261, 13229, 14347, below). The shortcut keys of those entries
@@ -205,12 +204,11 @@ cut from the game.
 - `blank`: donor image ids he shows as nothing (a transparent PNG of the donor image's size): her giant robot (329 to 336), her emblem (327, 328)
   (his lettering replaces her name plate, 464, through `ui.name`).
 - `drop`: `{action: [image ids]}`. From every script the closure of that action reaches (the fighter's own timeline, not objects), remove the
-  frames that show those images together with the events on them (SWING is her Daisetsuzan without the missile volley after the toss).
-  The scripts must still end and the throw must still deal its damage.
+  frames that show those images together with the events on them. The scripts must still end. He drops nothing since SWING went (HPA-1356).
 - `cutInputs`: donor actions his input checks may not jump to. The exporter removes every op 0x16 (`input` event) of his scripts
   that jumps to one, and refuses if his own timeline still reaches one. Her intros (30 to 34, 36) jump to Chage Character (37)
   while down is held, which sets variable 0 to 10, her EX mode; he has none, so 37 is cut. Her EX Fire (231, his SPECIUM)
-  enters its forward-held charge (its check at age 18 into 237 and 238); one lamp charge is one shot, so both are cut.
+  enters its forward-held charge (its check at age 18 into 237 and 238); SPECIUM is one shot a press, so both are cut.
 - `ui`: his select and HUD art. `portrait` replaces the donor's 419 and `name` her 464 (the select programs' face and
   lettering; the exporter refuses if they show any other image). `tile` is painted over cell 42 of the CHAR SELECT sheets
   (`select/13.png`, `select/30.png`). `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
@@ -223,16 +221,20 @@ cut from the game.
   Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
   only in EX mode; SPECIUM gives it RING's 31.
-- `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for the commands `new` fills are
-  dropped. The grafts add their donors' entries too (`grafts[].cpu`).
-- `lamp`: his chest lamp, kept in player variable `variable` (10, which RYUKO never uses): 0 is full, each shot adds `step`, and
-  `charges` shots empty it. The exporter puts, first in each `shots` script (`{action: age}`), a test that jumps to `empty`
-  (RECHARGE) when the lamp is at `step × charges`, and an add of `step` at the age the shot fires. Each `refund` script gets an add of
-  `-step` (a landed Chuck), first in its tick, so no jump of that tick skips it. The engine keeps the lamp between full and empty and,
-  at his low-life line (`lifeLineMark`), passes the test and skips the adds, so shots are free. `colors` (`{from: to}`, hex RGB) are
-  the lamp's blues and the reds they blink to; the export lists his own drawings (not the donor's effects) as `lamp.images`, the
-  images the scene recolours.
-  `beep` is a clip under `sound/`: the engine plays it each time the low-life blink turns red (every 50 ticks while `lampLow`).
+- `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
+  are dropped. The grafts add their donors' entries too (`grafts[].cpu`).
+- `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
+  `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
+  `variable` (10, which RYUKO never uses) mirrors the minutes gone × `step` for the scripts' tests, 20 at his low-life line
+  (`lifeLineMark`) whatever the clock. The exporter puts a test first in each skill: at `step × minutes` (dark), jump to `empty`
+  (RECHARGE, whose own `variable 10 = 0` sets the clock back to full and still). Each `strong` script (SPECIUM RAY's) gets a test
+  before its one low-life jump (op 0x11): at `step × (minutes − 1)` (red), take that jump. Each `refund` script (`{action: age}`, a
+  landed Chuck) gets an add of `-step` there, first in its tick, which takes a minute off a running clock. `boost` is
+  `{object clip: percent}`, the damage of that object's boxes while the lamp is red (SPECIUM's shot, 130).
+  `beep` is a clip under `sound/`: the engine plays it each time the red blink begins (every 50 ticks while red).
+- `swaps`: `{set: {from: to}}` (hex RGB), the colour sets the scene paints over his drawings: `red` (the blink) and `dark` (out),
+  each from the lamp's three blues. The export lists his own drawings (not the donor's effects) as `swaps.images`, the images the
+  scene recolours; `rules/index.ts` picks the set each frame (`colorSwap`).
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his

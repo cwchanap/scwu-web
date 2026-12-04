@@ -38,7 +38,6 @@ import {
   superGateOf,
   twinOf,
   lifeOf,
-  lampOf,
   neutralTestsOf,
   perStockOf,
   responseEffectsOf,
@@ -87,6 +86,8 @@ import {
   storyFightTick,
   WIN_TICK,
 } from './hud';
+import { clockBoost, clockPressed, clockStep, clockWrite } from './rules/clock';
+import type { Clock } from './rules/clock';
 import { ROSTER, takePalette } from './select';
 import { StandingVM } from './standing';
 import {
@@ -1313,6 +1314,8 @@ export interface Fighter {
   // (MASA's, 3-TIMES's and ZENKA's 13, darkening).
   // Zoma's 0 counts his bombs, ten each, and 6 marks DRAGON.
   variables: Record<number, number>;
+  // Authored (HPA-1356): SHUWA's three-minute clock (rules/clock.ts).
+  clock: Clock;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -1721,6 +1724,7 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   slideBase: 0,
   face: -1,
   variables: {},
+  clock: null,
   locals: {},
   stopped: 0,
   transfer: 0,
@@ -3372,19 +3376,6 @@ export class Match {
     return this.lineScaledMark(f, lifeOf(f.who), 100);
   }
 
-  // Authored (HPA-1305): SHUWA's lamp is low on the low-life line, where
-  // SPECIUM RAY turns to its stronger form: shots spend nothing and an empty
-  // lamp never forces RECHARGE.
-  lampLow(f: Fighter): boolean {
-    return !!lampOf(f.who) && f.hp <= this.lifeLineMark(f);
-  }
-
-  // Whether a low lamp shows red this tick (scene.ts): it blinks, 25 ticks
-  // (250 ms) red then 25 blue.
-  lampRed(f: Fighter): boolean {
-    return this.lampLow(f) && Math.floor(this.ticks / 25) % 2 === 0;
-  }
-
   // Authored (HPA-972): `value` native HP scaled by the Low HP line over
   // the native share it replaces (`lineOver`: 100 for the percent line, 30
   // for a 30% gate). The percent keeps full precision through the
@@ -4281,17 +4272,6 @@ export class Match {
     return true;
   }
 
-  // Authored (HPA-1305): at low life SHUWA's empty lamp (his shots' first
-  // test, export_authored) no longer turns a shot into RECHARGE.
-  private lampHolds(
-    self: Fighter,
-    { selector }: Extract<SourceEvent, { op: 'test' }>,
-  ) {
-    // A stage's or the HUD's objects run with no player.
-    const lamp = self && lampOf(self.who);
-    return !!lamp && selector === (0x40 | lamp.variable) && this.lampLow(self);
-  }
-
   // Op 0x1f's checks (0x4137a4) of the actor's own variables (below selector
   // 0x40), player variables (0x40 up), globals (0x80 up) and global 6 (the
   // freeze), which `pre` sets or adds to first (0x4138df): == (1), > (2) or
@@ -4427,7 +4407,8 @@ export class Match {
                 y: event.y,
                 w: event.w,
                 h: event.h,
-                damage: event.damage,
+                // Authored (HPA-1356): SPECIUM's in SHUWA's red minute.
+                damage: clockBoost(this, self, actor, event.damage),
                 kind: event.kind,
               }
             : null;
@@ -4501,7 +4482,6 @@ export class Match {
         if (event.resume && !('clip' in actor)) break;
         if (
           ('clip' in actor || actor.action === 'script') &&
-          !this.lampHolds(self, event) &&
           this.passes(self, actor, event)
         ) {
           if (event.resume && 'clip' in actor)
@@ -4713,28 +4693,16 @@ export class Match {
       case 'trail':
         actor.trail = startTrail(event);
         break;
+      // Authored (HPA-1356): SHUWA's clock takes the writes to his lamp's.
       case 'variable':
-        self.variables[event.index] = event.value;
+        if (!clockWrite(this, self, event.index, event.value, false))
+          self.variables[event.index] = event.value;
         break;
-      case 'add': {
-        const lamp = lampOf(self.who);
-        if (lamp?.variable !== event.index) {
+      case 'add':
+        if (!clockWrite(this, self, event.index, event.value, true))
           self.variables[event.index] =
             (self.variables[event.index] ?? 0) + event.value;
-          break;
-        }
-        // Authored (HPA-1305): the lamp stays between full (0) and empty,
-        // and a shot at low life spends nothing.
-        if (event.value > 0 && this.lampLow(self)) break;
-        self.variables[event.index] = Math.max(
-          0,
-          Math.min(
-            lamp.step * lamp.charges,
-            (self.variables[event.index] ?? 0) + event.value,
-          ),
-        );
         break;
-      }
       case 'local':
         this.setLocal(actor, event.index, event);
         break;
@@ -5593,6 +5561,7 @@ export class Match {
       return false;
     if (!ok(LEVELS[f.who][index], index)) return false;
     this.enterSource(f, index);
+    clockPressed(f, index);
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
     return true;
@@ -6488,14 +6457,11 @@ export class Match {
     }
     if (!this.winner && !this.picking) {
       this.ticks++;
-      // Authored (HPA-1307): SHUWA's lamp beeps as it turns red, so once per
-      // blink (`lampRed` is on for the first 25 ticks of every 50).
-      if (this.ticks % 50 === 0)
-        this.fighters.forEach((f, owner) => {
-          const beep = lampOf(f.who)?.beep;
-          if (beep !== undefined && f.present && this.lampLow(f))
-            this.sounds.push({ owner, index: beep });
-        });
+      // Authored (HPA-1356): SHUWA's clock runs, and beeps as it blinks red.
+      this.fighters.forEach((f, owner) => {
+        const beep = clockStep(this, f);
+        if (beep !== undefined) this.sounds.push({ owner, index: beep });
+      });
       // Authored (HPA-972): round 1's first active tick grants 1P its
       // starting EN — one stock under the cap and no stored power — after
       // the intro's phase 0 has returned, which no-intro practice reaches
