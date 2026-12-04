@@ -95,6 +95,7 @@
         { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 0, "op": "motion", "vx": 500 },
+        { "t": 0, "op": "spawn", "action": 395 },
         { "t": 10, "op": "sound", "index": 12 },
         { "t": 12, "op": "motion" },
         { "t": 15, "op": "sound", "index": 38 },
@@ -246,7 +247,7 @@
       ]
     },
     "183": {
-      "name": "DIVING CHOP, forward jump",
+      "name": "DIVING CHOP, from an air dash",
       "end": "hold",
       "frames": [
         { "draw": "dive-1", "ticks": 13, "body": ["air"] },
@@ -284,7 +285,7 @@
       ]
     },
     "184": {
-      "name": "DIVING CHOP, back jump",
+      "name": "DIVING CHOP, from a double jump",
       "end": "hold",
       "frames": [
         { "draw": "dive-1", "ticks": 13, "body": ["air"] },
@@ -564,7 +565,7 @@
       ]
     },
     "192": {
-      "name": "FLYING KICK, forward jump",
+      "name": "FLYING KICK, from an air dash",
       "end": "hold",
       "frames": [
         { "draw": "ak-85", "ticks": 10, "body": ["air"] },
@@ -604,7 +605,7 @@
       ]
     },
     "193": {
-      "name": "FLYING KICK, back jump",
+      "name": "FLYING KICK, from a double jump",
       "end": "hold",
       "frames": [
         { "draw": "ak-85", "ticks": 10, "body": ["air"] },
