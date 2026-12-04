@@ -28,15 +28,23 @@ because his 182 px idle is the cast's closest to her 178. The guides come from y
 ## Clean-up
 
 ```sh
-python3 -I art/toppa/tools/toppa.py key     # out/raw/key-*.png and spiral-*.png -> out/key/ (game size)
+python3 -I art/toppa/tools/toppa.py key                    # the committed refs/ -> sprites/ (rebuilds the accepted art)
+python3 -I art/toppa/tools/toppa.py key out/raw out/key    # new drawings, before any is accepted
 ```
 
-Needs python3 with numpy, scipy and pillow. `tools/toppa.py` calls SHUWA's `crisp.sprite` with her own ramps (`RAMPS`: the
-ticket's colour table, plus her black top, gloves, white cuffs and eye whites, and amber eyes), her own small-detail ramps
-(eye glints, irises, pupils, lens glints) and her iris ramp. Every channel is a multiple of 8. Then two rules of hers:
+Needs python3 with numpy, scipy and pillow. The default rebuilds the committed sprites from the committed drawings, so the
+accepted art never needs drawing again: `refs/key.png` and `refs/spiral.png` (the pick) become `sprites/idle.png` and
+`sprites/spiral.png`, and candidates (`key-*`, `spiral-*`) keep their names. It stops with a message when the folder holds no
+such drawing, and when a sprite lacks either lens tone.
+
+`tools/toppa.py` calls SHUWA's `crisp.sprite` with her own ramps (`RAMPS`: the ticket's colour table, plus her black top, gloves,
+white cuffs and eye whites, and amber eyes), her own small-detail ramps (eye glints, irises, pupils, lens glints) and her iris
+ramp. Every channel is a multiple of 8. Then her rules:
 
 - Goggle lenses: the two lens colours (`78d8f0`, `2890c0`) stay only on the goggles (blobs in the top third of the figure, on
   the hat). Anywhere else they become the nearest jacket tone. The game turns exactly those two colours red while SPIRAL ON runs.
+- Both lens tones on every drawing: the model draws the glass flat, so a lens (its pieces either side of the glint, joined) with
+  under a fifth of its pixels in the shadow tone gets the shadow tone on its lower rows, like every other material's cel shadow.
 - Hand drill: the model tends to paint the drill on her cord gold, as on the design sheet. A hat-yellow blob below her face
   that the black top surrounds takes the steel ramp.
 

@@ -1,7 +1,10 @@
 """TOPPA's clean-up into the cast's pixel style: her ramps for SHUWA's crisp step (art/shuwa/tools/crisp.py), the goggle
-lens rule and the drill colour, and the step 1 build (the key drawing variants as game-size sprites).
+lens rules and the drill colour, and the step 1 build (the key drawing and its SPIRAL pose reference as game-size sprites).
 
-usage: python3 -I tools/toppa.py key [RAW_DIR [OUT_DIR]]   # out/raw/key-*.png and spiral-*.png -> out/key/<name>.png (1x)
+usage: python3 -I tools/toppa.py key [IN_DIR [OUT_DIR]]
+  Default: the committed refs/ -> sprites/, so the accepted art rebuilds without drawing again. refs/key.png and
+  refs/spiral.png (the pick) become sprites/idle.png and sprites/spiral.png; key-*.png and spiral-*.png (candidates) keep
+  their names. New drawings: tools/toppa.py key out/raw out/key.
 """
 import sys
 from pathlib import Path
@@ -63,7 +66,8 @@ def is_col(spr, cols):
 
 def fix(spr, ramps):
     """Lens colours only on the goggles (blobs on the hat, the top third of the figure); anywhere else they become the
-    nearest jacket tone. The hand drill is steel: a yellow blob below the face and away from the jacket edge (the pendant,
+    nearest jacket tone. Each lens has both tones, like every material: where the model drew the glass flat, its lower part
+    takes the shadow tone. The hand drill is steel: a yellow blob below the face that the black top surrounds (the pendant,
     which the model tends to paint gold from the design sheet) takes the steel ramp."""
     spr = spr.copy()
     a = spr[..., 3] > 0
@@ -78,6 +82,7 @@ def fix(spr, ramps):
             for y, x in zip(*np.nonzero(reg)):
                 c = spr[y, x, :3].astype(int)
                 spr[y, x, :3] = min(jac[:2], key=lambda j: ((j - c) ** 2).sum())
+    shade_lenses(spr, lens)
     # the drill pendant: hat-yellow pixels enclosed by the black top
     hat = tones(ramps, "hat")
     ink = is_col(spr, tones(ramps, "ink"))
@@ -92,19 +97,50 @@ def fix(spr, ramps):
     return spr
 
 
+def shade_lenses(spr, lens, flat=0.2, cut=0.6):
+    """A lens (its pieces either side of the glint, joined) with under `flat` of its pixels in the shadow tone gets the
+    shadow tone on its rows below `cut` of its height."""
+    light, shadow = lens
+    on = is_col(spr, lens)
+    lab_, n = ndi.label(ndi.binary_dilation(on, np.ones((3, 3)), iterations=2))
+    for i in range(1, n + 1):
+        reg = (lab_ == i) & on
+        ys = np.nonzero(reg.any(1))[0]
+        if not len(ys) or is_col(spr, [shadow])[reg].sum() >= flat * reg.sum():
+            continue
+        low = np.zeros_like(reg)
+        low[ys[0] + int(np.ceil((ys[-1] - ys[0] + 1) * cut)):] = True
+        spr[reg & low & is_col(spr, [light]), :3] = shadow
+
+
+def check(spr, name, ramps):
+    """Both lens tones on every drawing: the game turns exactly those two colours red while SPIRAL ON runs."""
+    missing = ["#%02x%02x%02x" % tuple(c) for c in tones(ramps, "lens")[:2] if not is_col(spr, [c]).any()]
+    if missing:
+        sys.exit(f"{name}: no goggle lens pixels in {', '.join(missing)}; the lenses must show both tones")
+
+
 def load(path):
     return np.asarray(Image.open(path).convert("RGB"))
 
 
-def key(raw_dir=HERE.parent / "out" / "raw", out=HERE.parent / "out" / "key"):
-    out = Path(out)
+PICK = {"key": "idle", "spiral": "spiral"}  # the picked key drawing and SPIRAL pose reference -> their sprite names
+
+
+def key(src=HERE.parent / "refs", out=HERE.parent / "sprites"):
+    src, out = Path(src), Path(out)
+    todo = [p for p in sorted(src.glob("*.png")) if p.stem in PICK or p.stem.startswith(("key-", "spiral-"))]
+    if not todo:
+        sys.exit(f"no key drawings in {src}: expected key.png and spiral.png (the pick) or key-*.png and spiral-*.png")
     out.mkdir(parents=True, exist_ok=True)
-    for p in sorted(Path(raw_dir).glob("*.png")):
-        if not p.stem.startswith(("key-", "spiral-")):
-            continue
-        spr, s, _ = pixel(load(p), spiral=p.stem.startswith("spiral-"))
-        Image.fromarray(spr).save(out / p.name)
-        print(p.stem, spr.shape[1], "x", spr.shape[0], "scale %.4f" % s, "specks %.0f" % crisp.specks(spr))
+    for p in todo:
+        spiral = p.stem.startswith("spiral")
+        spr, s, _ = pixel(load(p), spiral=spiral)
+        check(spr, p.name, dict(RAMPS, **SHADES) if spiral else RAMPS)
+        name = PICK.get(p.stem, p.stem)
+        Image.fromarray(spr).save(out / f"{name}.png")
+        print(f"{p.name} -> {out / name}.png", spr.shape[1], "x", spr.shape[0], "scale %.4f" % s,
+              "specks %.0f" % crisp.specks(spr))
 
 
 if __name__ == "__main__":
