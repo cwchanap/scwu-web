@@ -404,19 +404,31 @@ describe('low-life line and damage cut (HPA-972)', () => {
     );
   });
 
-  it('scales the reduction by Damage cut ×, from none to all of it', () => {
+  it('scales the reduction by Damage cut ×, capped at 99% by default', () => {
     // ×0 keeps every point whole at the line.
     expect(punched(152, { damageCutMultiplier: 0 })).toBe(142);
-    // ×2.5 on Ryuko's native 40% reaches the full 100%: no damage at all,
-    // flooring included.
-    expect(punched(152, { damageCutMultiplier: 2.5 })).toBe(152);
-    expect(punched(10, { damageCutMultiplier: 2.5 })).toBe(10);
+    // ×2.5 on Ryuko's native 40% reaches the default 99% cap: the kept
+    // 1% truncates to no whole point, so the native floor takes one.
+    expect(punched(152, { damageCutMultiplier: 2.5 })).toBe(151);
+    expect(punched(10, { damageCutMultiplier: 2.5 })).toBe(9);
     // ×1 stays the native 60%.
     expect(punched(152, { damageCutMultiplier: 1 })).toBe(146);
     // The enemy seat takes the same scale, through none and the cap.
     expect(punchedAt(1, 152, { damageCutMultiplier: 0 })).toBe(142);
-    expect(punchedAt(1, 152, { damageCutMultiplier: 5 })).toBe(152);
-    expect(punchedAt(1, 10, { damageCutMultiplier: 5 })).toBe(10);
+    expect(punchedAt(1, 152, { damageCutMultiplier: 5 })).toBe(151);
+    expect(punchedAt(1, 10, { damageCutMultiplier: 5 })).toBe(9);
+  });
+
+  it('lets the Damage cut cap tune or restore the full reduction', () => {
+    // A 20% cap holds Ryuko's native 40% cut to 20%: 8 of 10 kept.
+    expect(punched(152, { damageCutCap: 20 })).toBe(144);
+    // 0% removes the cut even under a high multiplier; 100% restores the
+    // full cut, whose zero kept share bypasses the whole-point floor.
+    expect(punched(152, { damageCutMultiplier: 5, damageCutCap: 0 })).toBe(142);
+    expect(punched(152, { damageCutMultiplier: 5, damageCutCap: 100 })).toBe(
+      152,
+    );
+    expect(punched(10, { damageCutMultiplier: 5, damageCutCap: 100 })).toBe(10);
   });
 
   it('cuts CHUNG’s and ALPHA’s native reductions by the same rule', () => {
@@ -434,18 +446,22 @@ describe('low-life line and damage cut (HPA-972)', () => {
       ticks(match, 2);
       return one.hp;
     };
-    // CHUNG takes 65%: ×1 keeps 6 of 10, ×2 keeps 3, ×5 keeps none.
+    // CHUNG takes 65%: ×1 keeps 6 of 10, ×2 keeps 3, ×5 hits the 99%
+    // cap and loses the floor's one point.
     expect(struck('chung', 152)).toBe(146);
     expect(struck('chung', 152, { damageCutMultiplier: 2 })).toBe(149);
-    expect(struck('chung', 152, { damageCutMultiplier: 5 })).toBe(152);
-    // ALPHA takes 45% at its own 150 line: ×1 keeps 4 of 10, ×2 caps at
-    // the whole 100% and leaves her untouched.
+    expect(struck('chung', 152, { damageCutMultiplier: 5 })).toBe(151);
+    // ALPHA takes 45% at its own 150 line: ×1 keeps 4 of 10, ×2 hits the
+    // 99% cap and loses one; a 100% cap leaves her untouched.
     expect(struck('alpha', 150)).toBe(146);
-    expect(struck('alpha', 150, { damageCutMultiplier: 2 })).toBe(150);
+    expect(struck('alpha', 150, { damageCutMultiplier: 2 })).toBe(149);
+    expect(
+      struck('alpha', 150, { damageCutMultiplier: 2, damageCutCap: 100 }),
+    ).toBe(150);
     // A mid cut keeps the native floor: ALPHA at ×1.5 keeps 17.5%, so 1.
     expect(struck('alpha', 150, { damageCutMultiplier: 1.5 })).toBe(149);
     // The enemy seat reads its own scale the same way: CHUNG keeps 6 of
-    // 10 at ×1, ALPHA's ×2 cap leaves her untouched there too.
+    // 10 at ×1, ALPHA's ×2 capped cut takes one there too.
     const struckAt = (
       who: Who,
       hp: number,
@@ -461,7 +477,7 @@ describe('low-life line and damage cut (HPA-972)', () => {
       return victim.hp;
     };
     expect(struckAt('chung', 152)).toBe(146);
-    expect(struckAt('alpha', 150, { damageCutMultiplier: 2 })).toBe(150);
+    expect(struckAt('alpha', 150, { damageCutMultiplier: 2 })).toBe(149);
   });
 
   it('moves a boss seat by its own maximum and native cut', () => {
@@ -821,9 +837,9 @@ describe('low-HP super gates (HPA-972)', () => {
     expect(cheated.idleLifeLine()).toBe(60);
     expect(cheated.idleVM(ally).lifeLine).toBe(60);
     expect(cheated.lifeLineMark(ally)).toBe(576);
-    // The snapshot's ×3 cut keeps SOU nothing of a loss (100 − 35 × 3,
-    // clamped); the pending defaults would keep his native 50%.
-    expect(cheated.lossKeptPercent(ally)).toBe(0);
+    // The snapshot's ×3 cut reaches the default 99% cap and keeps SOU 1%
+    // of a loss; the pending defaults would keep his native 50%.
+    expect(cheated.lossKeptPercent(ally)).toBe(1);
 
     // A summon into a native battle keeps native Low HP even though its
     // HP follows the pending values alone — the pending ×2 cut and 60%
