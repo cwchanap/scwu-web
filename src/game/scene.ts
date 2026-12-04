@@ -70,6 +70,9 @@ export interface GameStatus {
   life: [number, number];
   seconds: number;
   action: string;
+  // Authored (HPA-771): the round's fight phase is live — FIGHT shown (or no
+  // intro), no result yet. App exposes it in the sr-only Match health region.
+  roundActive: boolean;
   winner: Match['winner'];
   matchWinner: Match['winner'];
   error: string;
@@ -102,6 +105,7 @@ export const initialStatus: GameStatus = {
   life: [LIFE, LIFE],
   seconds: Infinity,
   action: 'idle',
+  roundActive: false,
   winner: null,
   matchWinner: null,
   error: '',
@@ -2578,6 +2582,7 @@ export class TrainingScene extends Phaser.Scene {
         a.action === 'script'
           ? `action ${a.branch}`
           : a.action.replace(/([A-Z])/g, ' $1'),
+      roundActive: this.match.roundActive,
       winner: this.match.winner,
       matchWinner: over ? this.match.matchWinner : null,
       error: this.error,
