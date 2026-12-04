@@ -646,5 +646,25 @@ test('the toast keeps a long title and stays off the fight on short layouts', as
   await expect(toast.locator('.toast-copy strong')).toHaveText(
     'Last One Standing',
   );
+
+  // 390x300 leaves about 87px a side, below the old 96px side cutoff. The
+  // narrowed side card still fits off the fight instead of falling back to
+  // the full-width band across it.
+  await expect(arena.opponent).toHaveText('490', { timeout: 60_000 });
+  await page.setViewportSize({ width: 390, height: 300 });
+  const third = page.waitForRequest('**/api/achievements');
+  await winRoundWithPunch(page);
+  await third;
+  await expect(toast).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath('achievement-toast-390x300.png'),
+  });
+  const below = await measure();
+  expect(below.canvas.height).toBeGreaterThanOrEqual(148);
+  expect(overlaps(below.card, below.canvas)).toBe(false);
+  expect(inViewport(below.card, 390, 300)).toBe(true);
+  await expect(toast.locator('.toast-copy strong')).toHaveText(
+    'Last One Standing',
+  );
   expect(errors).toEqual([]);
 });

@@ -21,6 +21,15 @@ import type { D1Database } from './auth';
 // at most 12 unlock inserts stays under it (worst case 46).
 const MAX_EVENTS = 32;
 
+// Migration 0002 unapplied: D1 answers the first read with "no such table".
+// handle() turns that into the operator action below instead of a generic 500;
+// reading still fails loudly, never as an empty unlock list.
+export const MISSING_ACHIEVEMENTS_MIGRATION =
+  'achievements storage is not migrated: apply migrations/0002_achievements.sql ' +
+  '(bunx wrangler d1 migrations apply DB --remote), verify, then redeploy';
+export const isMissingAchievementsTable = (error: unknown): boolean =>
+  /no such table: achievement_/.test(String(error));
+
 interface UnlockRow {
   achievement_id: string;
   unlocked_at: string;

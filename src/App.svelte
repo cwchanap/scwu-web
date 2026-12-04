@@ -96,8 +96,8 @@
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   // Where the card can sit off the fight: inside the band above the power
   // HUD, in the top letterbox ring (>= the card's 52px plus its 8px gap), or
-  // on a short canvas that fills most of the width (568x320, 390x280), in a
-  // side letterbox strip wide enough to hold it.
+  // on a short canvas that fills most of the width (568x320, 390x280, 390x300),
+  // in a side letterbox strip at least 64px wide (the card narrows with it).
   let toastPlacement = $state<'band' | 'letterbox' | 'side'>('band');
   let toastRing = $state(0);
   function syncToastPlacement() {
@@ -107,7 +107,7 @@
     const canvasHeight = Math.min(height, (width * 3) / 4);
     toastRing = (width - canvasWidth) / 2;
     toastPlacement =
-      toastRing >= 96 && canvasWidth <= 480
+      toastRing >= 64 && canvasWidth <= 480
         ? 'side'
         : (height - canvasHeight) / 2 >= 60
           ? 'letterbox'
@@ -585,6 +585,7 @@
           class="toast-region"
           class:letterbox={toastPlacement === 'letterbox'}
           class:side={toastPlacement === 'side'}
+          class:compact={toastPlacement === 'side' && toastRing < 96}
           style={`--toast-ring: ${toastRing}px`}
           role="status"
           aria-live="polite"
@@ -790,9 +791,9 @@
       font-size: 13px;
     }
   }
-  /* A short canvas that fills most of the width leaves a wide side ring;
-     a vertical card there covers none of the fight (568x320, 390x280). The
-     ring width comes from the measured stage box. */
+  /* A short canvas that fills most of the width leaves a side ring of 64px or
+     more; a vertical card there covers none of the fight (568x320, 390x280,
+     390x300). The card narrows with the measured ring. */
   .toast-region.side .achievement-toast {
     top: 50%;
     right: calc(100% + 10px);
@@ -823,6 +824,20 @@
     font-size: 14px;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+  /* The narrowest side rings (390x300 leaves 87px; the cutoff is 64px) hold
+     the standard 32px badge and 14px type too tightly, splitting the label
+     mid-word. Shrink both so whole words fit the narrower card. */
+  .toast-region.side.compact .achievement-toast {
+    gap: 3px;
+    padding: 4px;
+  }
+  .toast-region.side.compact .achievement-toast img {
+    width: 24px;
+    height: 24px;
+  }
+  .toast-region.side.compact .toast-copy strong {
+    font-size: 12px;
   }
   /* The measured top ring (>= the card's 52px + 8px gap) fits the card above
      the canvas; it needs no band clipping there. */
