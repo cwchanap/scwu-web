@@ -63,6 +63,9 @@ export interface CommandEntry {
   steps: number[];
   // Each step's u16 (+0x3e), exported where a step is typed.
   params?: number[];
+  // Authored (HPA-1356): a removed move's entry, which enters nothing in
+  // these stances but still ends the scan (export_authored's `swallow`).
+  swallows?: readonly Stance[];
 }
 // Each player's entries (player +0x4da2: Ryuko's 23, Zoma's 25, Kiki's 20,
 // Chung's 22, Amiro's 20, ANMC P's 21, Giant's 18, G Suneo's 20, Yo's 23,
@@ -1098,6 +1101,14 @@ export function scan(
           : fighter.near
             ? 'near'
             : 'far';
+    // Authored (HPA-1356): SHUWA's SWING (←↓→H) and ULTRA SWING (→↓←→↓←G)
+    // do nothing, rather than BARRIER's ↓→H or RING's ↓←G inside them. The
+    // motion is used up: the ticks before this one keep only the buttons
+    // held now, so neither it nor its press enters anything later.
+    if (stance && entry.swallows?.includes(stance)) {
+      history.fill(now & 0x3f0, 0, history.length - 1);
+      return null;
+    }
     if (stance && entry[stance]) return { entry: index + 1, stance };
   }
   return null;

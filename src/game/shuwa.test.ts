@@ -102,25 +102,35 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   it("keeps RYUKO's numbering with his entries; the rest are inert", () => {
     const names = entriesOf('shuwa').map(({ name }) => name);
     expect(names.slice(0, 9)).toEqual([
-      '--------',
+      'ULTRA SWING',
       'THREE MINUTES',
       'GIANT STEP',
       'SPECIUM RAY',
       '--------',
       'RING',
-      '--------',
+      'SWING',
       'SHUWATCH',
       'SPECIUM',
     ]);
     expect(names.slice(14, 16)).toEqual(['BARRIER', 'RECHARGE']);
-    // HPA-1356 took out SWING (7) and ULTRA SWING (1), RYUKO's grabs.
-    for (const entry of [1, 5, 7, 22])
+    for (const entry of [5, 22])
       expect(entriesOf('shuwa')[entry - 1]).toMatchObject({
         air: 0,
         near: 0,
         far: 0,
         crouch: 0,
         steps: [0x2000],
+      });
+    // HPA-1356 took out ULTRA SWING (1) and SWING (7), RYUKO's grabs: their
+    // entries keep the motions, enter nothing and swallow them where her
+    // grabs played.
+    for (const entry of [1, 7])
+      expect(entriesOf('shuwa')[entry - 1]).toMatchObject({
+        air: 0,
+        near: 0,
+        far: 0,
+        crouch: 0,
+        swallows: ['near', 'far'],
       });
     // His keys: Ryuko's where his moves keep her numbers, BARRIER on F (her
     // IORI key) and RECHARGE on E (her EX key).
@@ -258,20 +268,38 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   });
 
   // HPA-1356 took out SWING (←↓→H) and ULTRA SWING (→↓←→↓←G), RYUKO's
-  // grabs: their motions now end in BARRIER's ↓→H and RING's ↓←G, and
-  // RYUKO's DST and CGA keys do nothing.
+  // grabs: their full motions do nothing, near or far, though they end in
+  // BARRIER's ↓→H and RING's ↓←G, which still play on their own. RYUKO keeps
+  // her DST on that motion, and her DST and CGA keys do nothing for him.
+  // The third presses H once he stands again: used up, the held H plays no
+  // kick on the next tick either.
   it.each([
-    ['b d f f+K', 'BARRIER', 12261],
-    ['f d b f d b b+P', 'RING', 226],
-  ] as const)('never grabs: %s plays %s', (text, _name, action) => {
-    for (const side of [0, 1]) {
-      const { path } = run('shuwa', motion(text, side), {
-        side,
-        gap: 130,
-        ticks: 30,
-      });
-      expect(firstMove(path)).toBe(action);
-    }
+    ['b d f f+K', 'd f f+K', 'BARRIER', 12261],
+    ['f d b f d b b+P', 'd b b+P', 'RING', 226],
+    ['b d f n n n n f+K', 'd f f+K', 'BARRIER', 12261],
+  ] as const)(
+    'does nothing for %s, yet %s still plays %s',
+    (removed, inner, _name, action) => {
+      for (const side of [0, 1])
+        for (const gap of [130, 400]) {
+          const at = { side, gap, ticks: 60 };
+          expect(firstMove(run('shuwa', motion(removed, side), at).path)).toBe(
+            undefined,
+          );
+          expect(firstMove(run('shuwa', motion(inner, side), at).path)).toBe(
+            action,
+          );
+        }
+    },
+  );
+
+  it("leaves RYUKO's DST on ←↓→H; his DST and CGA keys do nothing", () => {
+    for (const side of [0, 1])
+      expect(
+        firstMove(
+          run('ryuko', motion('b d f f+K', side), { side, ticks: 30 }).path,
+        ),
+      ).toBe(214);
     for (const key of ['dst', 'changeAttack'] as const)
       expect(
         run('shuwa', (t) => ({ [key]: t === 2 }), { ticks: 30 }).path,

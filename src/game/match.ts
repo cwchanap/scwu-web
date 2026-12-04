@@ -86,7 +86,13 @@ import {
   storyFightTick,
   WIN_TICK,
 } from './hud';
-import { clockBoost, clockPressed, clockStep, clockWrite } from './rules/clock';
+import {
+  clockBoost,
+  clockPressed,
+  clockRead,
+  clockStep,
+  clockWrite,
+} from './rules/clock';
 import type { Clock } from './rules/clock';
 import { ROSTER, takePalette } from './select';
 import { StandingVM } from './standing';
@@ -4309,7 +4315,10 @@ export class Match {
           ? this.freeze
           : selector >= 0x80
             ? (this.globals[selector & 0x3f] ?? 0)
-            : (self.variables[selector & 0x3f] ?? 0);
+            : // Authored (HPA-1356): SHUWA's lamp reads as his clock stands.
+              (clockRead(this, self, selector & 0x3f) ??
+              self.variables[selector & 0x3f] ??
+              0);
     return compare === 1
       ? variable === value
       : compare === 2
@@ -4695,11 +4704,11 @@ export class Match {
         break;
       // Authored (HPA-1356): SHUWA's clock takes the writes to his lamp's.
       case 'variable':
-        if (!clockWrite(this, self, event.index, event.value, false))
+        if (!clockWrite(self, event.index, event.value, false))
           self.variables[event.index] = event.value;
         break;
       case 'add':
-        if (!clockWrite(this, self, event.index, event.value, true))
+        if (!clockWrite(self, event.index, event.value, true))
           self.variables[event.index] =
             (self.variables[event.index] ?? 0) + event.value;
         break;
