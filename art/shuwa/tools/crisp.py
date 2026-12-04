@@ -89,8 +89,8 @@ def majority(cls, valid, n, size=3):
     return np.where(valid, one.argmax(0), cls)
 
 
-def merge_small(cls, ok, mat, names, n, max_px=3, rounds=3):
-    keep = np.array([names[m] in KEEP_SMALL for m in mat])
+def merge_small(cls, ok, mat, names, n, max_px=3, rounds=3, keep_small=KEEP_SMALL):
+    keep = np.array([names[m] in keep_small for m in mat])
     for _ in range(rounds):
         changed = False
         for i in range(n):
@@ -135,10 +135,11 @@ def zhang_suen(m):
 
 
 def sprite(rgb, bg, height=None, ramps=RAMPS, line_thr=0.34, src_h=None, scale=None, keep=None,
-           folds="shadow", corners=False, face=True):
+           folds="shadow", corners=False, face=True, keep_small=KEEP_SMALL, iris="navy"):
     """rgb: HxWx3 crop holding one figure on a flat background.
     Returns (RGBA uint8, scale, (x0, y0)) where (x0, y0) is the crop corner in `rgb` coordinates.
-    keep: optional bool mask (same size as rgb) of figure pixels to keep; default the largest blobs."""
+    keep: optional bool mask (same size as rgb) of figure pixels to keep; default the largest blobs.
+    Another fighter passes its own ramps, the ramp names whose 1 to 3 px regions are kept (keep_small) and its iris ramp."""
     fills, mat, line_col, shade, names = palette(ramps)
     n = len(fills)
     mask = figure_mask(rgb, bg)
@@ -164,7 +165,7 @@ def sprite(rgb, bg, height=None, ramps=RAMPS, line_thr=0.34, src_h=None, scale=N
     lcov = down(lines)
     small = votes.argmax(0)
     ok = alpha.copy()
-    small = merge_small(small, ok, mat, names, n)
+    small = merge_small(small, ok, mat, names, n, keep_small=keep_small)
     # Lines: thinned to 1 px.
     ln = zhang_suen((lcov > line_thr) & alpha)
     pa = np.pad(alpha, 1)
@@ -204,12 +205,12 @@ def sprite(rgb, bg, height=None, ramps=RAMPS, line_thr=0.34, src_h=None, scale=N
     # Silhouette: darker shade of the fill it closes.
     rgbo[edge] = line_col[small[edge]]
     if face:
-        face_details(rgbo, alpha & ~edge, rgb, mask, cls, mat, fills, names, down)
+        face_details(rgbo, alpha & ~edge, rgb, mask, cls, mat, fills, names, down, iris)
     out = np.dstack([rgbo, (alpha * 255).astype(np.uint8)])
     return out, scale, (int(x0), int(y0))
 
 
-def face_details(rgbo, inside, rgb, mask, cls, mat, fills, names, down):
+def face_details(rgbo, inside, rgb, mask, cls, mat, fills, names, down, iris="navy"):
     """Keep the face readable at sprite size, like the cast's hand-placed faces.
 
     The vote downscale drops anything under half a pixel, so a thin mouth, nose mark or brow
@@ -233,7 +234,7 @@ def face_details(rgbo, inside, rgb, mask, cls, mat, fills, names, down):
     cov = down(marks)
     rgbo[inside & (cov >= 0.2)] = SKIN_LINE
     # Eyes: iris and highlight.
-    for name, thr in (("navy", 0.28), ("white", 0.3)):
+    for name, thr in ((iris, 0.28), ("white", 0.3)):
         if name not in names:
             continue
         mi = names.index(name)

@@ -1,0 +1,16 @@
+# One row per TOPPA drawing, read by art/shuwa/draw.sh (DIR=art/toppa bash art/shuwa/draw.sh <batch|pose>...).
+# pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
+# batch: key (step 1, the key drawing and its SPIRAL pose reference).
+# guide: out/posrefs/<guide>.png, CHUNG's sprite for the same pose at her drawing size, sent after the refs (- draws from the
+#   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
+# form: the refs sent first, joined by +: refs/<name>.png, in order (concept is her November design sheet, ../../shuwa/refs/base SHUWA's key drawing,
+#   key-a to key-c the key drawing variants).
+# size: the canvas the API draws on.
+#pose        batch guide      form           size
+# Step 1: three key drawing variants for the owner to pick from, and each one in the SPIRAL pose reference (shades and cape).
+key-a        key   chung-113  concept+../../shuwa/refs/base  1024x1536
+key-b        key   chung-113  concept+../../shuwa/refs/base  1024x1536
+key-c        key   chung-113  concept+../../shuwa/refs/base  1024x1536
+spiral-a     spiral -         key-a+concept  1024x1536
+spiral-b     spiral -         key-b+concept  1024x1536
+spiral-c     spiral -         key-c+concept  1024x1536
