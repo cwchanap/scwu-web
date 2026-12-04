@@ -292,17 +292,21 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
 
 How the ten are written, for the next move of his (ULTRA SLASH, the giant form):
 
-- Tick 0 opens the cancel window (`window` mode 1, levels 30 to 50: his skills, once a hit has connected) and sets variable 2
-  (attacking); the strike's end clears both.
+- Tick 0 opens the cancel window (`window` mode 1, levels 30 to 50: his skills, once a hit has connected; the chain ends close
+  it with an empty `window`) and sets variable 2 (attacking), which the strike's end clears.
 - Each attack hits once: on the strike tick, `responses` (the victim's reaction standing, crouching, in the air, and guarding
-  in each) and a `box` (op 0x18: centre and half sizes as above, from his body out to the tip of the striking part; `kind` 1
-  arms the cancel on contact, 2 arms it again; `damage`), and an empty `box` when the strike ends.
+  in each) and a `box` (op 0x18: centre and half sizes as above, from his body out to the tip of the striking part; `kind` bit 1
+  arms the cancel on contact, bit 2 lets him strike again after an earlier hit, and the chain ends use 0, as RYUKO's do, so
+  they cancel into nothing; `damage`), and an empty `box` when the strike ends.
 - The chains are the cast's: punch 1 and kick 1 jump on contact (`handler` slots 2 hit and 3 guard) to 179 and 187, whose
   `command` events take a press into punch 2 or kick 2 (180, 188), and those into punch 3 or kick 3 (181, 189). G and H cross.
 - `motion` `vx` is in hundredths of a source px a tick, its `flags` as op 0x01 (bits 1 to 4 keep vx, vy, ax, ay). A step in
   runs until an empty `motion` stops it.
 - The chain ends knock down: FLYING RAM with response 77 (launched down), DROP KICK with 17 (launched away); blocked, they push
-  back hard (25 to 27).
+  back hard (25 to 27). On a hit FLYING RAM's `handler` (slot 2) enters `181+100`, which drops him out of the flight where it
+  struck, so he does not fly on over the opponent he knocked down.
+- The steps and flights puff RYUKO's dust (`spawn` 395), as her punch 2, punch 3 and kick 2 did. Kick 3's spark at each of its
+  eight hits (380) went with those hits.
 - Sound indexes are the ones each attack played before, so his voice and hit sounds stay (`sounds` in `spec.json`).
 - An air attack has three keys, as RYUKO's: from a jump (182, 191), an air dash (183, 192) and a double jump (184, 193). The first tests variable 1, which the air dash and the double jump set, and jumps to the others, which keep their own fall.
 
@@ -310,7 +314,7 @@ How the ten are written, for the next move of his (ULTRA SLASH, the giant form):
 | ---------- | -------------------- | -------------- | ------------- | ------ | ------------------------ |
 | 178 (179)  | LANTERN JAB (G)      | 27             | 8 to 16       | 10     | hit; 179 takes the chain |
 | 180        | ULTRA CHOP           | 45             | 15 to 25      | 15     | heavy hit                |
-| 181        | FLYING RAM           | 70             | 18 to 44      | 35     | knocked down             |
+| 181 (+100) | FLYING RAM           | 70             | 18 to 44      | 35     | knocked down; +100 lands |
 | 185        | HELMET BUTT (down G) | 49             | 15 to 25      | 30     | heavy hit                |
 | 182 to 184 | DIVING CHOP (air G)  | 47, then falls | 13 to 28      | 15     | air hit                  |
 | 186 (187)  | BOOT (H)             | 27             | 7 to 12       | 8      | hit; 187 takes the chain |

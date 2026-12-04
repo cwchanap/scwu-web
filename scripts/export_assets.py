@@ -4803,7 +4803,8 @@ def own_moves(spec, anchors, images):
         # attacks do, and its last events may come on that frame.
         hold = move.get("end") == "hold"
         if hold != (frames[-1]["duration"] == 0) or any(f["duration"] <= 0 for f in frames[:-1]):
-            sys.exit(f"SHUWA's move {key} has a 0-tick frame that is not its held last; refusing to export.")
+            sys.exit(f"SHUWA's move {key} must end on a 0-tick frame if and only if it holds (end: hold), with no "
+                     "other 0-tick frame; refusing to export.")
         events = []
         for e in move["events"]:
             shape = MOVE_EVENTS.get(e["op"])
