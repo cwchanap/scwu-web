@@ -120,27 +120,32 @@ export const qualifyingFact = (body: FactBody) =>
       type === 'match-won' || (type === 'round-won' && perfect === true),
   );
 
-// Record every mounted toast label from before the first fact request. The
-// observer treats an absent-to-present card as a new badge (so a repeated or
-// transient appearance cannot hide between two expects), and a changed label
-// on a still-mounted card as the next queued badge.
+// Record every toast display occurrence from before the first fact request.
+// The card stays mounted as the queue advances, so a run of identical labels
+// has no DOM change to observe: the recorder keeps the first/last display
+// timestamps too, and the test asserts the queue drains after exactly the
+// two 4-second intervals rather than trusting the collapsed label list.
 export const recordToasts = async (page: Page) => {
   await page.addInitScript(() => {
-    const log: string[] = [];
+    const state = { labels: [] as string[], first: 0, empty: 0 };
     (
-      window as unknown as { __achievementToasts?: string[] }
-    ).__achievementToasts = log;
+      window as unknown as { __achievementToasts?: typeof state }
+    ).__achievementToasts = state;
     let shown = false;
     const read = () => {
       const toast = document.querySelector('.achievement-toast');
       const label = toast?.querySelector('strong')?.textContent?.trim();
       if (toast && label) {
         if (!shown) {
-          log.push(label);
+          state.labels.push(label);
           shown = true;
-        } else if (log.at(-1) !== label) log.push(label);
-      } else {
+          if (!state.first) state.first = Date.now();
+        } else if (state.labels.at(-1) !== label) {
+          state.labels.push(label);
+        }
+      } else if (shown) {
         shown = false;
+        if (state.first && !state.empty) state.empty = Date.now();
       }
     };
     const observe = () => {
@@ -154,12 +159,25 @@ export const recordToasts = async (page: Page) => {
     if (document.documentElement) observe();
     else addEventListener('DOMContentLoaded', observe);
   });
-  return () =>
-    page.evaluate(
-      () =>
-        (window as unknown as { __achievementToasts?: string[] })
-          .__achievementToasts ?? [],
-    );
+  return {
+    labels: () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { __achievementToasts?: { labels: string[] } })
+            .__achievementToasts?.labels ?? [],
+      ),
+    span: () =>
+      page.evaluate(() => {
+        const state = (
+          window as unknown as {
+            __achievementToasts?: { first: number; empty: number };
+          }
+        ).__achievementToasts;
+        return state && state.first && state.empty
+          ? state.empty - state.first
+          : 0;
+      }),
+  };
 };
 
 // The scene reports match-won only when the whole required run is won; the
