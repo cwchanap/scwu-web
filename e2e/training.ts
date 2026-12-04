@@ -111,6 +111,57 @@ export interface FactBody {
 export const factBody = (request: { postDataJSON: () => unknown }): FactBody =>
   request.postDataJSON() as FactBody;
 
+// A fact batch the server may earn from: a perfect round or a whole match.
+// The UI tests still own only rendering, but the fixture they return must be
+// attached to a request that is actually eligible.
+export const qualifyingFact = (body: FactBody) =>
+  body.events.some(
+    ({ type, perfect }) =>
+      type === 'match-won' || (type === 'round-won' && perfect === true),
+  );
+
+// Record every mounted toast label from before the first fact request. The
+// observer treats an absent-to-present card as a new badge (so a repeated or
+// transient appearance cannot hide between two expects), and a changed label
+// on a still-mounted card as the next queued badge.
+export const recordToasts = async (page: Page) => {
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    (
+      window as unknown as { __achievementToasts?: string[] }
+    ).__achievementToasts = log;
+    let shown = false;
+    const read = () => {
+      const toast = document.querySelector('.achievement-toast');
+      const label = toast?.querySelector('strong')?.textContent?.trim();
+      if (toast && label) {
+        if (!shown) {
+          log.push(label);
+          shown = true;
+        } else if (log.at(-1) !== label) log.push(label);
+      } else {
+        shown = false;
+      }
+    };
+    const observe = () => {
+      new MutationObserver(read).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+      read();
+    };
+    if (document.documentElement) observe();
+    else addEventListener('DOMContentLoaded', observe);
+  });
+  return () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __achievementToasts?: string[] })
+          .__achievementToasts ?? [],
+    );
+};
+
 // The scene reports match-won only when the whole required run is won; the
 // request body carries it, so a listener can end the round loop without
 // assuming how many rounds the CPU's damage left.

@@ -214,6 +214,7 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   const achievements = nav.getByRole('link', { name: 'Achievements' });
   await expect(profile).toHaveAttribute('aria-current', 'page');
   await expect(achievements).not.toHaveAttribute('aria-current', 'page');
+  await expect(achievements).toContainText('4 / 12');
   await expect(
     page.getByRole('heading', { name: 'Profile', exact: true }),
   ).toBeVisible();
@@ -321,6 +322,7 @@ test('a signed-out achievements hash shows the locked preview, Profile current',
   const disabled = nav.locator('.disabled');
   await expect(disabled).toHaveText('Achievements');
   await expect(disabled).toHaveAttribute('aria-disabled', 'true');
+  await expect(disabled).not.toContainText('/ 12');
   await expect(
     page.getByText('Sign in to start earning achievements.'),
   ).toBeVisible();
