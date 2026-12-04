@@ -3653,6 +3653,34 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     return who;
   };
 
+  it('keeps retired audio for an in-flight summon and clears it on adoption', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const key = `${who}-sound-4`;
+    const retired = b.view.retiredSounds as Set<string>;
+    retired.add(key);
+    const cachedAudio = new Set([key]);
+    const removedAudio: string[] = [];
+    const audio = (
+      b.view.cache as {
+        audio: { exists(key: string): boolean; remove(key: string): void };
+      }
+    ).audio;
+    audio.exists = (audioKey) => cachedAudio.has(audioKey);
+    audio.remove = (audioKey) => {
+      removedAudio.push(audioKey);
+      cachedAudio.delete(audioKey);
+    };
+    const pending = b.scene.summon(who, 1);
+    b.upd();
+    expect(removedAudio).not.toContain(key);
+    b.land(who);
+    b.finishFile(`fighter-${who}`);
+    await expect(pending).resolves.toBeUndefined();
+    expect(retired.has(key)).toBe(false);
+  });
+
   it('seats a different uncached summon before an unrelated head finishes', async () => {
     const b = chaosBoot();
     const match = b.begin();
@@ -4297,6 +4325,90 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     ).toBe(false);
     // …unless another seat shares it — the heads and occupants retain theirs.
     expect((b.view.players as Set<Who>).has(replacement)).toBe(true);
+  });
+
+  it('keeps a retired sound while its voice is paused', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const key = `${who}-sound-4`;
+    (b.view.retiredSounds as Set<string>).add(key);
+    const voice = { isPlaying: false, isPaused: true, stop: () => {} };
+    (
+      b.view.voices as Map<
+        string,
+        { isPlaying: boolean; isPaused: boolean; stop: () => void }
+      >
+    ).set(`1:${key}`, voice);
+    const removedAudio: string[] = [];
+    (b.view.cache as { audio: { remove(key: string): void } }).audio.remove = (
+      audioKey,
+    ) => removedAudio.push(audioKey);
+    b.upd();
+    expect(removedAudio).not.toContain(key);
+    voice.isPaused = false;
+    b.upd();
+    expect(removedAudio).toContain(key);
+  });
+
+  it('force-cleans a busy retired sound on the shutdown sweep', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = unrelated(match);
+    const key = `${who}-sound-4`;
+    (b.view.retiredSounds as Set<string>).add(key);
+    (
+      b.view.voices as Map<
+        string,
+        { isPlaying: boolean; isPaused: boolean; stop: () => void }
+      >
+    ).set(`1:${key}`, { isPlaying: true, isPaused: false, stop: () => {} });
+    const removedAudio: string[] = [];
+    (b.view.cache as { audio: { remove(key: string): void } }).audio.remove = (
+      audioKey,
+    ) => removedAudio.push(audioKey);
+    b.upd();
+    expect(removedAudio).not.toContain(key);
+    (
+      b.view as unknown as {
+        sweepRetiredSounds(keep: Set<Who>, force: boolean): void;
+      }
+    ).sweepRetiredSounds(new Set(), true);
+    expect(removedAudio).toContain(key);
+  });
+
+  it('whenReady keeps needed retired sounds and sweeps unneeded ones', () => {
+    const b = chaosBoot();
+    const preview = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    const neededWho = preview.lookahead[0]!;
+    b.admit(neededWho);
+    const match = b.openWhenReady();
+    expect(match.lookahead[0]).toBe(neededWho);
+    const unneededWho = unrelated(match);
+    const neededKey = `${neededWho}-sound-4`;
+    const unneededKey = `${unneededWho}-sound-4`;
+    const retired = b.view.retiredSounds as Set<string>;
+    retired.add(neededKey);
+    retired.add(unneededKey);
+    const removedAudio: string[] = [];
+    (b.view.cache as { audio: { remove(key: string): void } }).audio.remove = (
+      audioKey,
+    ) => removedAudio.push(audioKey);
+    b.mine.add(`${match.stage}-${STAGES[match.stage].images[0]!.index}`);
+    for (const who of new Set(match.fighters.map((f) => f.who))) {
+      b.land(who);
+      b.finishFile(`fighter-${who}`);
+    }
+    b.finishFile(`stage-${match.stage}`);
+    expect(removedAudio).not.toContain(neededKey);
+    expect(removedAudio).toContain(unneededKey);
   });
 
   it('draws a retired enemy corpse from its own snapshot after sweeping the pack', () => {
