@@ -7,6 +7,9 @@
 #   bash art/shuwa/draw.sh p1-33 k1-72   # single poses; batches and poses can be mixed
 # Needs OPENAI_API_KEY in the environment; the key is never printed. Writes out/raw/<pose>.png beside this script.
 # IMAGE_MODEL overrides the model (default gpt-image-2.6-sunburst).
+# DIR=art/toppa draws another fighter's poses with this same script: its poses.txt, prompts/, refs/ and tools/posref.py
+# (and tools/donor_data.py) are used, and its drawings land in its own out/raw/. A form may name several refs joined by +
+# (concept+shuwa sends refs/concept.png and refs/shuwa.png as images 1 and 2; the guide, if any, follows them).
 # ENGINE=codex draws each pose with the codex agent instead of the API (no key needed, codex is signed in): the same prompt,
 # key drawing and guide go to `codex exec --model gpt-6-luna -c model_reasoning_effort=xhigh`, which makes the image with its
 # own image tool and saves it as out/raw/<pose>.png; its log is out/raw/<pose>.codex.log. Three poses run at once.
@@ -15,7 +18,7 @@ set -uo pipefail
 abs() { case $1 in /*) echo "$1" ;; *) echo "$PWD/$1" ;; esac; }
 A=$(abs "${ASSETS:-$(dirname "$0")/../../public/assets}")
 G=$(abs "${GENERATED:-$(dirname "$0")/../../src/game/generated}")
-cd "$(dirname "$0")"
+cd "${DIR:-$(dirname "$0")}" || exit 1
 ENGINE=${ENGINE:-api}
 if [ "$ENGINE" = codex ]; then
   command -v codex > /dev/null || { echo "codex is not on PATH"; exit 1; }
@@ -47,8 +50,10 @@ done
 # One pose through the codex agent: the references are attached in the order the prompt names them (image 1, image 2).
 draw_codex() {
   local k=$1 guide=$2 form=$3 size=$4 out="$PWD/$OUT/$1.png" new="$PWD/$OUT/new/$1.png" log="$OUT/$1.codex.log" got
-  local imgs=(-i "refs/$form.png") order="image 1 is SHUWA's key drawing"
-  [ "$guide" = - ] || { imgs+=(-i "out/posrefs/$guide.png"); order="$order, image 2 is the pose and size guide"; }
+  local imgs=() order="" f n=0
+  for f in ${form//+/ }; do imgs+=(-i "refs/$f.png"); n=$((n + 1)); order="$order${order:+, }image $n is refs/$f.png"; done
+  [ $n -gt 1 ] || order="image 1 is the fighter's key drawing"
+  [ "$guide" = - ] || { imgs+=(-i "out/posrefs/$guide.png"); order="$order, image $((n + 1)) is the pose and size guide"; }
   # codex saves into out/raw/new/, a folder the UI scripts' portrait-*.png and face-*.png globs of out/raw do not reach, so a drawing
   # already accepted is replaced only by a valid one and a rejected one is never built from
   mkdir -p "${new%/*}"
@@ -70,7 +75,8 @@ draw() {
   local k guide form size tmp status
   read -r k _ guide form size < <(awk -v k="$1" '$1 == k' poses.txt)
   if [ "$ENGINE" = codex ]; then draw_codex "$k" "$guide" "$form" "$size"; return; fi
-  local imgs=(-F "image[]=@refs/$form.png")
+  local imgs=() f
+  for f in ${form//+/ }; do imgs+=(-F "image[]=@refs/$f.png"); done
   [ "$guide" = - ] || imgs+=(-F "image[]=@out/posrefs/$guide.png")
   tmp=$(mktemp)
   # The key reaches curl as config on stdin (printf is a builtin), so it is never in any process's arguments.
