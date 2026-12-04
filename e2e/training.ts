@@ -62,7 +62,11 @@ export const startTrainingVsCpu = async (
 export const winRoundWithPunch = async (page: Page) => {
   const result = await page.evaluate(
     () =>
-      new Promise<{ player: number; opponent: number }>((resolve) => {
+      new Promise<{
+        player: number;
+        opponent: number;
+        firstPressRoundActive?: boolean;
+      }>((resolve) => {
         const start = Date.now();
         const health = () =>
           document.querySelector('[aria-label="Match health"]')?.textContent ??
@@ -73,16 +77,25 @@ export const winRoundWithPunch = async (page: Page) => {
               .querySelector(`[aria-label="${label}"]`)
               ?.textContent?.trim() ?? NaN,
           );
-        // A live round: both meters at the life their aria-valuemax reports,
-        // the counted Vs. CPU clock, and no round result announced yet. The
-        // result lettering ("KO. Player 1 wins.") lives in the arena's
-        // sr-only announcer, not in Match health, so the gate reads it there.
-        // The round's first press waits for this and for idle, so it never
-        // lands on the previous round's frozen result or on the Vs. CPU intro.
-        const announced = () =>
-          document.querySelector(
+        // App's sr-only Match health region reports "Round: live" only from
+        // the fight phase (Match.roundActive), so an idle intro that already
+        // shows full meters and a numeric Time cannot arm the first press.
+        const roundActive = () => /\bRound: live\b/.test(health());
+        // The winner announcement must exist (not just be missing from the
+        // gate); a selector regression then fails the journey loudly.
+        const announced = () => {
+          const region = document.querySelector(
             '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
-          )?.textContent ?? '';
+          );
+          if (!region)
+            throw new Error('the round-result announcement region is missing');
+          return region.textContent ?? '';
+        };
+        // A live round: both meters at the life their aria-valuemax reports,
+        // the counted Vs. CPU clock, the fight phase (Round: live), and no
+        // round result announced yet. The round's first press waits for this
+        // and for idle, so it never lands on the previous round's frozen
+        // result or on the Vs. CPU intro.
         const roundLive = () => {
           const full = (label: string) => {
             const element = document.querySelector(`[aria-label="${label}"]`);
@@ -93,12 +106,25 @@ export const winRoundWithPunch = async (page: Page) => {
             );
           };
           return (
+            roundActive() &&
             full('Player health') &&
             full('Opponent health') &&
             /Time: \d+/.test(health()) &&
             !/(KO|Time up)\./.test(announced())
           );
         };
+        // Record the live phase at the first G keydown the loop dispatches;
+        // the caller asserts it was already live.
+        let firstPressRoundActive: boolean | undefined;
+        window.addEventListener(
+          'keydown',
+          (event) => {
+            if (event.code !== 'KeyG' || firstPressRoundActive !== undefined)
+              return;
+            firstPressRoundActive = roundActive();
+          },
+          true,
+        );
         const action = () =>
           /Action:\s*([^\n]*)/
             .exec(
@@ -119,7 +145,7 @@ export const winRoundWithPunch = async (page: Page) => {
           const player = meter('Player health');
           const opponent = meter('Opponent health');
           if (opponent === 0 || player === 0 || Date.now() - start > 120_000) {
-            resolve({ player, opponent });
+            resolve({ player, opponent, firstPressRoundActive });
             return;
           }
           if (action() === 'idle' && (pressed || roundLive())) {
@@ -131,6 +157,12 @@ export const winRoundWithPunch = async (page: Page) => {
         tick();
       }),
   );
+  if (result.firstPressRoundActive !== true)
+    throw new Error(
+      `TRAINING’s first P-HP press landed before the round was live (${String(
+        result.firstPressRoundActive,
+      )})`,
+    );
   if (result.opponent !== 0)
     throw new Error(
       `TRAINING’s P-HP did not empty Zoma (player ${result.player}, opponent ${result.opponent})`,

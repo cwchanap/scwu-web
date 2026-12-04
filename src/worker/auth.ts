@@ -8,7 +8,7 @@ import {
 import type { AchievementUnlock } from '../achievements/rules';
 import {
   MISSING_ACHIEVEMENTS_MIGRATION,
-  isMissingAchievementsTable,
+  MissingAchievementsMigration,
   parseEvents,
   progressOf,
   recordFacts,
@@ -102,11 +102,8 @@ export async function handle(
     }
     return json({ error: 'not found' }, 404);
   } catch (error) {
-    if (isMissingAchievementsTable(error)) {
-      console.error(
-        'Achievements migration missing: apply migrations/0002_achievements.sql',
-        error,
-      );
+    if (error instanceof MissingAchievementsMigration) {
+      console.error('Achievements migration missing:', error.cause);
       return json({ error: MISSING_ACHIEVEMENTS_MIGRATION }, 500);
     }
     console.error('Unhandled auth error:', error);

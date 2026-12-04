@@ -2221,6 +2221,17 @@ export class Match {
     return this.battle ? storyFightTick(this.battle.letterings) : FIGHT_TICK;
   }
 
+  // Authored (HPA-771): the fight phase is live — phase 1 has begun (no
+  // intro, or FIGHT's tick has passed) and no result is in. The scene's
+  // sr-only Match health region exposes it, so a check can hold its first
+  // press until commands are actually read, not merely until the fighters
+  // stand idle.
+  get roundActive() {
+    return (
+      this.winner === null && (!this.calls || this.roundTicks > this.fightTick)
+    );
+  }
+
   // The fighters hostile to the 1P, by seat — never the 1P itself.
   // Authored (HPA-972): only the natives — a summon never decides whether
   // the native hostiles are beaten. Authored (HPA-771): exposed read-only,

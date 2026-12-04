@@ -46,6 +46,22 @@ const both = (vs: number) => [
 // Op 0x01 velocity, 16.16 scaled by floor(65536 / 100), per tick.
 const speed = (raw: number) => (raw * 655) / 65536;
 
+describe('round-active signal (authored, HPA-771)', () => {
+  it('turns live only once the fight phase begins, and off with a result', () => {
+    const match = vsMatch();
+    expect(match.roundActive).toBe(false);
+    while (match.roundTicks < match.fightTick) match.step();
+    // FIGHT's own tick is still phase 0; phase 1 reads from the next tick.
+    expect(match.roundActive).toBe(false);
+    match.step();
+    expect(match.roundActive).toBe(true);
+    match.winner = 'player';
+    expect(match.roundActive).toBe(false);
+    // A no-intro practice match reads commands from its first step.
+    expect(new Match('practice').roundActive).toBe(true);
+  });
+});
+
 describe("Ryuko's VS 開始時 (30)", () => {
   it('vanishes and dashes back as player 2 charges past and backs off, then walks in Round 1', () => {
     const match = vsMatch();
