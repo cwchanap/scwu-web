@@ -66,7 +66,7 @@ export const winRoundWithPunch = async (page: Page) => {
         player: number;
         opponent: number;
         firstPressRoundActive?: boolean;
-      }>((resolve) => {
+      }>((resolve, reject) => {
         const start = Date.now();
         const health = () =>
           document.querySelector('[aria-label="Match health"]')?.textContent ??
@@ -81,22 +81,19 @@ export const winRoundWithPunch = async (page: Page) => {
         // the fight phase (Match.roundActive), so an idle intro that already
         // shows full meters and a numeric Time cannot arm the first press.
         const roundActive = () => /\bRound: live\b/.test(health());
-        // The winner announcement must exist (not just be missing from the
-        // gate); a selector regression then fails the journey loudly.
-        const announced = () => {
-          const region = document.querySelector(
+        // The winner announcement must exist and be empty. A missing region
+        // rejects the evaluate in tick(), so the journey names the regression
+        // instead of waiting out its timeout.
+        const winnerRegion = () =>
+          document.querySelector(
             '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
           );
-          if (!region)
-            throw new Error('the round-result announcement region is missing');
-          return region.textContent ?? '';
-        };
         // A live round: both meters at the life their aria-valuemax reports,
-        // the counted Vs. CPU clock, the fight phase (Round: live), and no
-        // round result announced yet. The round's first press waits for this
+        // the counted Vs. CPU clock, the fight phase (Round: live), and an
+        // empty result announcement. The round's first press waits for this
         // and for idle, so it never lands on the previous round's frozen
         // result or on the Vs. CPU intro.
-        const roundLive = () => {
+        const roundLive = (region: Element) => {
           const full = (label: string) => {
             const element = document.querySelector(`[aria-label="${label}"]`);
             return (
@@ -110,7 +107,7 @@ export const winRoundWithPunch = async (page: Page) => {
             full('Player health') &&
             full('Opponent health') &&
             /Time: \d+/.test(health()) &&
-            !/(KO|Time up)\./.test(announced())
+            (region.textContent ?? '').trim() === ''
           );
         };
         // Record the live phase at the first G keydown the loop dispatches;
@@ -142,13 +139,20 @@ export const winRoundWithPunch = async (page: Page) => {
         };
         let pressed = false;
         const tick = () => {
+          const region = winnerRegion();
+          if (!region) {
+            reject(
+              new Error('the round-result announcement region is missing'),
+            );
+            return;
+          }
           const player = meter('Player health');
           const opponent = meter('Opponent health');
           if (opponent === 0 || player === 0 || Date.now() - start > 120_000) {
             resolve({ player, opponent, firstPressRoundActive });
             return;
           }
-          if (action() === 'idle' && (pressed || roundLive())) {
+          if (action() === 'idle' && (pressed || roundLive(region))) {
             press();
             pressed = true;
           }
