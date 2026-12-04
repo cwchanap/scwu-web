@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, lampOf, lifeOf } from './characters';
+import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { exMode, fighterPose, LIFE, Match } from './match';
@@ -8,8 +8,9 @@ import type { Fighter, Input } from './match';
 import { bytesOf, parsePack } from './packs';
 import { itWithArt, named, objects, playing, pose, RYUKO } from './testing';
 
-// SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings,
-// his command table and SWING without the missile volley. `who` on side
+// SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings
+// and his command table. His lamp's clock has its own tests
+// (rules/clock.test.ts). `who` on side
 // `side` (0 on the left facing right, 1 on the right facing left), `gap`
 // from a standing RYUKO, with three stocks.
 function duel(who: Who, side = 0, gap = 130) {
@@ -36,26 +37,23 @@ const OWN = new Set(
     .map(({ index }) => index),
 );
 // Runs `input` for `ticks` from `hp` life: when each action began, the ticks
-// RYUKO lost life on and how much, the stocks left, how many DST missiles
-// flew and, for SHUWA, any image he showed that is not his own (0 and 8191
-// show nothing).
+// RYUKO lost life on and how much, the stocks left and, for SHUWA, any image
+// he showed that is not his own (0 and 8191 show nothing).
 function run(
   who: Who,
   input: (t: number) => Input,
   { side = 0, gap = 130, ticks = 1500, hp = 0 } = {},
 ) {
-  const { match, f, other, step } = duel(who, side, gap);
+  const { f, other, step } = duel(who, side, gap);
   if (hp) f.hp = hp;
   const path: [number, unknown][] = [];
   const struck: number[] = [];
   const foreign = new Set<number>();
-  let missiles = 0;
   for (let t = 0; t < ticks; t++) {
     const before = other.hp;
     step(input(t));
     if (path.at(-1)?.[1] !== playing(f)) path.push([t, playing(f)]);
     if (other.hp !== before) struck.push(t);
-    missiles += objects(match, RYUKO.dstMissile, side).length;
     const { image } = fighterPose(f);
     if (who === 'shuwa' && image && image !== 8191 && !OWN.has(image))
       foreign.add(image);
@@ -66,7 +64,6 @@ function run(
     damage: LIFE - other.hp,
     stock: f.stock,
     hits: f.hits,
-    missiles,
     foreign: [...foreign],
   };
 }
@@ -105,18 +102,19 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   it("keeps RYUKO's numbering with his entries; the rest are inert", () => {
     const names = entriesOf('shuwa').map(({ name }) => name);
     expect(names.slice(0, 9)).toEqual([
-      'ULTRA SWING',
+      '--------',
       'THREE MINUTES',
       'GIANT STEP',
       'SPECIUM RAY',
       '--------',
       'RING',
-      'SWING',
+      '--------',
       'SHUWATCH',
       'SPECIUM',
     ]);
     expect(names.slice(14, 16)).toEqual(['BARRIER', 'RECHARGE']);
-    for (const entry of [5, 22])
+    // HPA-1356 took out SWING (7) and ULTRA SWING (1), RYUKO's grabs.
+    for (const entry of [1, 5, 7, 22])
       expect(entriesOf('shuwa')[entry - 1]).toMatchObject({
         air: 0,
         near: 0,
@@ -129,11 +127,9 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     expect(KEYS.shuwa).toEqual([
       ['getterBeam', 4],
       ['musashi', 3],
-      ['changeAttack', 1],
       ['megaBeam', 2],
       ['drill', 8],
       ['iori', 15],
-      ['dst', 7],
       ['axe', 6],
       ['ex', 16],
       ['dash', 13],
@@ -198,12 +194,11 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   });
 
   // Each special by its key, on RYUKO's timeline: RING is her axe (226),
-  // SPECIUM RAY her G BEAM (264), ULTRA SWING her CGA (319) and THREE
-  // MINUTES her B G (292), with her damage and stock costs (0, 1, 1, 3).
+  // SPECIUM RAY her G BEAM (264) and THREE MINUTES her B G (292), with her
+  // damage and stock costs (0, 1, 3).
   it.each([
     ['axe', 'RING', [226], 30, 3],
     ['getterBeam', 'SPECIUM RAY', [264], 100, 2],
-    ['changeAttack', 'ULTRA SWING', [319, 320, 'land'], 100, 2],
     ['megaBeam', 'THREE MINUTES', [292, 294], 240, 0],
   ] as const)(
     '%s plays %s on her frames, hitting RYUKO from three stocks',
@@ -216,49 +211,10 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     },
   );
 
-  it("throws with SWING for less than RYUKO's DST: no missile volley", () => {
-    const input = (t: number) => ({ dst: t === 2 });
-    const swing = run('shuwa', input);
-    const dst = run('ryuko', input);
-    // Both toss RYUKO (214 into 215) for the toss's 10 (response 31) at
-    // 215's age 185, tick 192. SWING drops 215's volley frames (368 ticks to
-    // 283) and with them the missiles' hit, whose 13-tick stop holds her:
-    // the whole move runs 288 ticks (entered at tick 2, idle at 290), back
-    // 98 ticks after the toss against her 196. Costs nothing.
-    expect(swing).toEqual({
-      path: [
-        [0, 'idle'],
-        [2, RYUKO.dst],
-        [7, RYUKO.dstHit],
-        [290, 'idle'],
-      ],
-      struck: [192],
-      damage: 10,
-      stock: 3,
-      // The catch and the toss.
-      hits: 2,
-      missiles: 0,
-      foreign: [],
-    });
-    expect(dst).toMatchObject({
-      path: [
-        [0, 'idle'],
-        [2, RYUKO.dst],
-        [7, RYUKO.dstHit],
-        [388, 'idle'],
-      ],
-      struck: [192, 294],
-      damage: 32,
-    });
-    expect(dst.missiles).toBeGreaterThan(0);
-    expect(swing.damage).toBeLessThan(dst.damage);
-  });
-
-  // Her low-life forms, which his scripts keep (op 0x11, PCs of 264 and
-  // 214), their mark moved from her 153 of 510 to his 144 of 480: 30%.
+  // Her low-life form, which his script keeps (op 0x11, PC of 264), its
+  // mark moved from her 153 of 510 to his 144 of 480: 30%.
   it.each([
     ['getterBeam', 'SPECIUM RAY', 'G BEAM EVIL', 200, 264, [278], 120],
-    ['dst', 'SWING', 'Evil DST', 130, 214, [221, 222], 10],
   ] as const)(
     '%s turns %s into her %s at 144 life or less, his drawings throughout',
     (key, _name, _form, gap, normal, path, damage) => {
@@ -275,15 +231,13 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     },
   );
 
-  // The ticket's inputs pressed in full from idle, facing either way: ULTRA
-  // SWING's ends in RING's ↓←G, and SPECIUM RAY's and THREE MINUTES' end in
-  // a bare G or K, but the scan takes the first entry that matches.
+  // The ticket's inputs pressed in full from idle, facing either way:
+  // SPECIUM RAY's and THREE MINUTES' end in a bare G or K, but the scan
+  // takes the first entry that matches.
   it.each([
-    ['f d b f d b b+P', 'ULTRA SWING', 200, 319],
     ['d b b+P', 'RING', 200, 226],
     ['d f d f f+P', 'SPECIUM RAY', 200, 264],
     ['d f d f f+K', 'THREE MINUTES', 200, 292],
-    ['b d f f+K', 'SWING', 130, 214],
     // HPA-1305's: SPECIUM is her EX Fire (231), the others grafted
     // (export_authored graft: DoraEmon's 278, ALEX's 261, ZOMA's 229, REMU's
     // 347 at 11000, 12000, 13000 and 14000 on).
@@ -301,6 +255,27 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       });
       expect(firstMove(path)).toBe(action);
     }
+  });
+
+  // HPA-1356 took out SWING (←↓→H) and ULTRA SWING (→↓←→↓←G), RYUKO's
+  // grabs: their motions now end in BARRIER's ↓→H and RING's ↓←G, and
+  // RYUKO's DST and CGA keys do nothing.
+  it.each([
+    ['b d f f+K', 'BARRIER', 12261],
+    ['f d b f d b b+P', 'RING', 226],
+  ] as const)('never grabs: %s plays %s', (text, _name, action) => {
+    for (const side of [0, 1]) {
+      const { path } = run('shuwa', motion(text, side), {
+        side,
+        gap: 130,
+        ticks: 30,
+      });
+      expect(firstMove(path)).toBe(action);
+    }
+    for (const key of ['dst', 'changeAttack'] as const)
+      expect(
+        run('shuwa', (t) => ({ [key]: t === 2 }), { ticks: 30 }).path,
+      ).toEqual([[0, 'idle']]);
   });
 
   // His keys for the new moves: DRILL's for SHUWATCH, MUSASHI's for GIANT
@@ -424,8 +399,12 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 
   it('plays Vs. CPU rounds from his CPU table, never a move he lacks', () => {
     // RYUKO's moves his new entries replaced: MUSASHI (GIANT STEP), DRILL
-    // (SHUWATCH), IORI and CPU IORI (BARRIER) and EX (RECHARGE).
+    // (SHUWATCH), IORI and CPU IORI (BARRIER) and EX (RECHARGE); and the
+    // grabs he lost (HPA-1356), DST (214, 220 far) and CGA (319).
     const lacks = [
+      RYUKO.dst,
+      220,
+      RYUKO.changeAttack,
       RYUKO.musashi,
       RYUKO.blackRush,
       RYUKO.drill,
@@ -435,7 +414,8 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       RYUKO.cpuIori,
     ];
     const moves = new Set<unknown>();
-    for (const seed of [1, 4]) {
+    // Seeds whose rounds reach RING's and SPECIUM's far ranges (400 to 700).
+    for (const seed of [5, 8]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       for (let t = 0; t < 8000 && !match.resultReady; t++) {
@@ -446,177 +426,19 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     }
     expect([...moves]).toEqual(
       expect.arrayContaining([
-        RYUKO.dst,
         RYUKO.axeThrow,
-        RYUKO.changeAttack,
         RYUKO.hitUp,
         // HPA-1305's SPECIUM, SHUWATCH, BARRIER and GIANT STEP.
         RYUKO.exFire,
         11278,
         12261,
         14347,
+        // RECHARGE, which he has no CPU entry for: a press that found his
+        // lamp dark (HPA-1356).
+        13229,
       ]),
     );
     expect(lacks.filter((action) => moves.has(action))).toEqual([]);
-  });
-});
-
-// HPA-1305: his chest lamp is variable 10 (spec.json lamp), 0 full and 30
-// empty: SPECIUM (231) and RING (226) each add a charge's 10 on firing, an
-// empty lamp's shot plays RECHARGE (ZOMA's reload, 13229) instead, which
-// sets it back to 0, and a landed Chuck (197) gives one back. At his 30%
-// line (144 of 480) shots are free and never recharge.
-describe("SHUWA's lamp (HPA-1305)", () => {
-  const LAMP = 10;
-  // Presses `input` at each tick of `at` from `lamp`, `hp` life: the first
-  // timeline each press entered and the lamp once it played out.
-  function presses(
-    at: number[],
-    input: Input,
-    { lamp = 0, hp = 0, gap = 300 } = {},
-  ) {
-    const { f, step } = duel('shuwa', 0, gap);
-    if (hp) f.hp = hp;
-    f.variables[LAMP] = lamp;
-    const entered: unknown[] = [];
-    const lamps: number[] = [];
-    for (let t = 0; t <= at.at(-1)! + 95; t++) {
-      if (at.includes(t - 1)) entered.push(playing(f));
-      if (at.includes(t - 95)) lamps.push(f.variables[LAMP] ?? 0);
-      step(at.includes(t) ? input : {});
-    }
-    return { entered, lamps };
-  }
-  const ring = { axe: true };
-
-  it('spends a charge per RING; the fourth press plays RECHARGE, a refill', () => {
-    expect(presses([2, 100, 200, 300, 400], ring)).toEqual({
-      entered: [226, 226, 226, 13229, 226],
-      lamps: [10, 20, 30, 0, 10],
-    });
-  });
-
-  it('spends one on SPECIUM too, and its fourth press recharges', () => {
-    const specium = motion('d f f+P');
-    const { f, step } = duel('shuwa', 0, 300);
-    const entered: unknown[] = [];
-    for (let press = 0; press < 4; press++) {
-      for (let t = 0; t < 120; t++) {
-        step(specium(t));
-        if (t === 7) entered.push(playing(f));
-      }
-      if (press < 3) expect(f.variables[LAMP]).toBe(10 * (press + 1));
-    }
-    expect(entered).toEqual([231, 231, 231, 13229]);
-    expect(f.variables[LAMP]).toBe(0);
-  });
-
-  it('recharges from E or ↓↓G at any time, open while he does', () => {
-    expect(presses([2], { ex: true }, { lamp: 10 })).toEqual({
-      entered: [13229],
-      lamps: [0],
-    });
-  });
-
-  it('can be hit out of RECHARGE before the refill', () => {
-    const { f, step } = duel('shuwa', 0, 80);
-    f.variables[LAMP] = 30;
-    const path: unknown[] = [];
-    for (let t = 0; t < 120; t++) {
-      step({ ex: t === 2 }, { punch: t === 20 });
-      if (path.at(-1) !== playing(f)) path.push(playing(f));
-    }
-    expect(path).toEqual(['idle', 13229, 'hit', 'idle']);
-    expect([lifeOf('shuwa') - f.hp, f.variables[LAMP]]).toEqual([10, 30]);
-  });
-
-  // Both spawn their shot into RYUKO's axe slot (6, busy 225). A press
-  // while one flies plays the stand and costs nothing, but a motion still
-  // in its 40-tick window fires once the shot is gone, as RYUKO's own fire
-  // does.
-  it('keeps one RING or SPECIUM out at a time', () => {
-    const specium = motion('d f f+P');
-    const late = (t: number) => specium(t - 48);
-    for (const [first, second, path, lamp] of [
-      [specium, (t: number) => ({ axe: t === 50 }), [231, 225], 10],
-      [specium, late, [231, 225], 10],
-      [(t: number) => ({ axe: t === 2 }), late, [226, 225, 231], 20],
-    ] as const) {
-      const { f, step } = duel('shuwa', 0, 900);
-      const seen = new Set<unknown>();
-      for (let t = 0; t < 120; t++) {
-        step({ ...first(t), ...second(t) });
-        seen.add(playing(f));
-      }
-      expect([...seen].filter((a) => typeof a === 'number')).toEqual(path);
-      expect(f.variables[LAMP]).toBe(lamp);
-    }
-  });
-
-  it('gives a charge back for a landed Chuck, never past full', () => {
-    for (const [lamp, after] of [
-      [20, 10],
-      [0, 0],
-    ]) {
-      const { f, other, step } = duel('shuwa', 0, 80);
-      f.variables[LAMP] = lamp;
-      for (let t = 0; t < 250; t++) step({ throw: t === 0 });
-      expect([f.variables[LAMP], LIFE - other.hp]).toEqual([after, 30]);
-    }
-  });
-
-  it('shoots free at 30% life or less: no charge spent, no RECHARGE', () => {
-    expect(presses([2, 100, 200, 300], ring, { hp: 144 })).toEqual({
-      entered: [226, 226, 226, 226],
-      lamps: [0, 0, 0, 0],
-    });
-    // An empty lamp at the line still shoots; one life above it recharges.
-    expect(presses([2], ring, { hp: 144, lamp: 30 }).entered).toEqual([226]);
-    expect(presses([2], ring, { hp: 145, lamp: 30 }).entered).toEqual([13229]);
-  });
-
-  it('blinks red at 30% life or less, on his drawings only', () => {
-    const { match, f } = duel('shuwa');
-    const lamp = lampOf('shuwa');
-    expect(lamp).toMatchObject({
-      variable: LAMP,
-      step: 10,
-      charges: 3,
-      colors: [
-        [0x68c8f8, 0xf88088],
-        [0x1870d8, 0xe82028],
-        [0x102868, 0xa81018],
-      ],
-    });
-    // His drawings and the grafted moves', not RYUKO's effects he shows.
-    expect(lamp!.images).toEqual(
-      expect.arrayContaining([1, 467, 11293, 12235, 13117]),
-    );
-    expect(lamp!.images).not.toContain(308);
-    f.hp = 145;
-    expect([match.lampLow(f), match.lampRed(f)]).toEqual([false, false]);
-    f.hp = 144;
-    const red: boolean[] = [];
-    for (let t = 0; t < 100; t++) {
-      red.push(match.lampRed(f));
-      match.step();
-    }
-    expect(match.lampLow(f)).toBe(true);
-    // 25 ticks (250 ms) red, then 25 blue.
-    expect(red.filter(Boolean)).toHaveLength(50);
-    expect(red.slice(1).filter((on, t) => on !== red[t])).toHaveLength(3);
-    expect(lampOf('ryuko')).toBeUndefined();
-  });
-
-  it('starts every round full', () => {
-    const match = new Match('cpu', true, 1, ['shuwa', 'ryuko']);
-    while (match.roundTicks <= match.fightTick) match.step();
-    match.fighters[0].variables[LAMP] = 30;
-    match.fighters[1].hp = 0;
-    for (let t = 0; t < 5000 && match.round === 1; t++) match.step();
-    // Each round seats new fighters (nextRound), their variables empty.
-    expect(match.round).toBe(2);
-    expect(match.fighters[0]).toMatchObject({ who: 'shuwa', variables: {} });
   });
 });
 
@@ -719,21 +541,9 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     [
       'THREE MINUTES',
       at(2, { megaBeam: true }),
-      { gap: 200, ticks: 900 },
+      // Before its clock's red minute, which beeps.
+      { gap: 200, ticks: 790 },
       ['transform', 'voice-jp-three-minutes', 'three-minutes-beam'],
-    ],
-    [
-      'ULTRA SWING',
-      at(2, { changeAttack: true }),
-      { gap: 200, ticks: 900 },
-      [
-        'transform',
-        'spin-whoosh',
-        'voice-light',
-        'transform',
-        'voice-super',
-        'transform',
-      ],
     ],
     [
       'GIANT STEP',
@@ -752,12 +562,6 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       at(2, { ex: true }),
       { ticks: 120 },
       ['voice-jp-recharge', 'recharge-hum'],
-    ],
-    [
-      'SWING',
-      at(2, { dst: true }),
-      { ticks: 300 },
-      ['voice-throw', 'spin-whoosh'],
     ],
     [
       'CHUCK',

@@ -4757,8 +4757,8 @@ def graft(g, life, anchors, host_keys):
 def export_authored(ryuko, roots):
     """SHUWA's shuwa.json and his images under public/assets/shuwa/: RYUKO's export (`ryuko`, as main() writes it)
     with spec.json's stats, command table, drawings, effects, blanks, drops and cut input checks, the moves grafted from
-    other fighters and his lamp. `roots` are the actions her own timeline plays besides her moves (main()'s queue without
-    the moves and hit effects)."""
+    other fighters, his lamp's clock and his colour swaps. `roots` are the actions her own timeline plays besides her
+    moves (main()'s queue without the moves and hit effects)."""
     spec = json.loads((SHUWA / "spec.json").read_text(encoding="utf8"))
     anchors = json.loads((SHUWA / "anchors.json").read_text(encoding="utf8"))
     data = json.loads(json.dumps(ryuko))
@@ -4790,10 +4790,11 @@ def export_authored(ryuko, roots):
         entries[n - 1].update(name=commands["names"].get(str(n), entries[n - 1]["name"]),
                               steps=commands["steps"].get(str(n), entries[n - 1]["steps"]))
     moves = {e[k] for e in entries for k in ("air", "near", "far", "crouch") if e[k]} | {174}
-    # His CPU: RYUKO's table without the entries for the commands whose numbers he gives new moves, then the new
-    # moves' own entries (spec.json's and the grafted fighters').
-    new = {int(n) for n in commands["new"]}
-    data["cpu"] = [c for c in data["cpu"] if not any(t["command"] in new for t in c["steps"])] + spec["cpu"] + graft_cpu
+    # His CPU: RYUKO's table without the entries that press a command whose move of hers he lacks (one he gives a new
+    # move, or one he does not keep), then the new moves' own entries (spec.json's and the grafted fighters').
+    kept = set(commands["keep"])
+    data["cpu"] = [c for c in data["cpu"] if all(not t["command"] or t["command"] in kept for t in c["steps"])] \
+        + spec["cpu"] + graft_cpu
     if missing := sorted(m for m in moves if str(m) not in scripts):
         sys.exit(f"SHUWA's moves {missing} are not RYUKO's scripts; refusing to export.")
     # The input checks (op 0x16) that jump to actions he lacks: her intro's down-held jump to Chage Character (37),
@@ -4899,28 +4900,43 @@ def export_authored(ryuko, roots):
                        **({} if i in schemed else {"own": True})) for i, c in files.items()]
     data["images"] = sorted([i for i in ryuko["images"] if i["index"] not in files] + own_images + list(graft_images.values()),
                             key=lambda i: i["index"])
-    # The lamp (HPA-1305): each shot spends a charge as it leaves, a press with none left plays RECHARGE instead,
-    # and a landed Chuck gives one back. Charges count up in steps of `step` in his variable `variable` (ZOMA's bomb
-    # counter, whose reload he grafts, counts the same way), so full is 0 and empty is step * charges; the match
-    # resets variables each round. Below the low-life line the match lets shots spend nothing (match.ts `lampLow`).
+    # The lamp (HPA-1356) is a three-minute clock that the match runs (src/game/rules/clock.ts). It keeps the minutes
+    # gone, `step` each, in his variable `variable`: 0 full, step * (minutes - 1) red (the last minute, and always at
+    # low life), step * minutes dark. A skill or super pressed on a dark lamp plays RECHARGE (`empty`, ZOMA's reload,
+    # which sets it back to 0) instead; the first one begun on a full lamp starts the clock. While the lamp is red,
+    # the beams' low-life op 0x11s (`strong`) jump to their stronger forms, and `boost`'s shots hit harder (percent,
+    # applied by the match). A landed Chuck (`refund`) gives a minute back.
     lamp = spec["lamp"]
-    var, step, empty = lamp["variable"], lamp["step"], lamp["step"] * lamp["charges"]
+    var, step, minutes = lamp["variable"], lamp["step"], lamp["minutes"]
 
     def insert(key, event):  # first in its tick, so no jump of that tick skips it (the Chuck's 197 tests at 0)
         events = scripts[key]["events"]
         at = next((i for i, e in enumerate(events) if e["t"] >= event["t"]), len(events))
         scripts[key]["events"] = events[:at] + [event] + events[at:]
 
-    for key, t in lamp["shots"].items():
-        scripts[key]["events"].insert(0, dict(op="test", selector=0x40 | var, compare=1, value=empty, action=lamp["empty"],
-                                              offset=0, t=0))
-        insert(key, dict(op="add", index=var, value=step, t=t))
+    def lamp_test(value, action, offset, t):
+        return dict(op="test", selector=0x40 | var, compare=1, value=value, action=action, offset=offset, t=t)
+
+    if missing := sorted(k for k in [*lamp["skills"], *lamp["strong"], *lamp["boost"], *lamp["refund"]] if k not in scripts):
+        sys.exit(f"SHUWA's lamp names {missing}, which he lacks; refusing to export.")
+    for key in lamp["skills"]:  # before a super pays its stock
+        scripts[key]["events"].insert(0, lamp_test(step * minutes, lamp["empty"], 0, 0))
+    for key in lamp["strong"]:
+        events = scripts[key]["events"]
+        lows = [i for i, e in enumerate(events) if e["op"] == "life" and e["below"]]
+        if len(lows) != 1:
+            sys.exit(f"SHUWA's lamp finds {len(lows)} low-life checks in {key}, not one; refusing to export.")
+        low = events[lows[0]]
+        events.insert(lows[0], lamp_test(step * (minutes - 1), low["target"], low["offset"], low["t"]))
     for key, t in lamp["refund"].items():
         insert(key, dict(op="add", index=var, value=-step, t=t))
-    # His drawings carry the lamp on his chest; at low life scene.ts blinks its blues (`colors`) red on them.
-    data["lamp"] = dict(variable=var, step=step, charges=lamp["charges"],
-                        colors=[[int(a, 16), int(b, 16)] for a, b in lamp["colors"].items()],
-                        images=sorted(set(drawings) | set(grafted)))
+    data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
+                        skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
+    # His drawings carry the lamp on his chest, which scene.ts recolours by the swap the clock picks (red as it blinks
+    # red, dark once it runs out): each named swap's colour pairs, on every drawing of his.
+    data["swaps"] = dict(images=sorted(set(drawings) | set(grafted)),
+                         colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
+                                 for name, pairs in spec["swaps"].items()})
     data["levels"].update(spec["levels"])
     # His eight colour schemes (ui/palettes.json, HPA-1306): each colour his drawings and portrait use, in all eight.
     # Her rows stay for the images of hers he still shows (her objects); his win where a colour is in both.
@@ -4931,7 +4947,7 @@ def export_authored(ryuko, roots):
     # to his clip in sound/, which every cue of that number then plays. A number he shares with moves that keep it is
     # a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip, "clip:<name>"), in place of
     # the sound it names or on top of the tick's own. His own sounds are numbered from OWN_SOUNDS; the lamp's beep, which
-    # match.ts cues on each red blink, comes last.
+    # the clock cues on each red blink (rules/clock.ts), comes last.
     if unknown := sorted(int(n) for n in spec["sounds"] if int(n) not in {s["index"] for s in data["sounds"]}):
         sys.exit(f"SHUWA's sounds name {unknown}, which no sound of his has; refusing to export.")
     for sound in data["sounds"]:

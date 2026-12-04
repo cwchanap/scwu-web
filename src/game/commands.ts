@@ -880,18 +880,16 @@ export const KEYS: Record<Who, [Control, number][]> = {
     ['drill', 6],
     ['dash', 4],
   ],
-  // SHUWA's (HPA-1305): Ryuko's keys where his moves keep her numbers —
-  // SPECIUM RAY (4), GIANT STEP (3), ULTRA SWING (1), THREE MINUTES (2),
-  // SHUWATCH (8), SWING (7), RING (6) — with BARRIER (15) on her IORI key (F)
-  // and RECHARGE (16) on her EX key (E). SPECIUM (9) has no key.
+  // SHUWA's (HPA-1305, HPA-1356): Ryuko's keys where his moves keep her
+  // numbers — SPECIUM RAY (4), GIANT STEP (3), THREE MINUTES (2), SHUWATCH
+  // (8), RING (6) — with BARRIER (15) on her IORI key (F) and RECHARGE (16)
+  // on her EX key (E). SPECIUM (9) has no key.
   shuwa: [
     ['getterBeam', 4],
     ['musashi', 3],
-    ['changeAttack', 1],
     ['megaBeam', 2],
     ['drill', 8],
     ['iori', 15],
-    ['dst', 7],
     ['axe', 6],
     ['ex', 16],
     ['dash', 13],

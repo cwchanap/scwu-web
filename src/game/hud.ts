@@ -3,6 +3,8 @@ import { perStockOf } from './characters';
 import type { Who } from './characters';
 import { LIFE, ROUNDS_TO_WIN } from './match';
 import type { Match } from './match';
+import { readout } from './rules';
+import type { Pip } from './rules';
 import ui from './generated/ui.json';
 
 // A KGT lettering: displays (image, ticks, top-left dx/dy in the 640 × 480
@@ -323,6 +325,51 @@ const STOCK_OFFSETS = [
 export const stockTexture = (stock: number): string =>
   stock < 7 ? `ui-${17 + stock}` : `en-${stock}`;
 
+// Authored (HPA-1356): a read-out pip (rules/index.ts), drawn here in code: 9
+// × 9 game pixels, a round lamp with an outline (a), a light upper left (b),
+// its body (c), a glint (d) and a shade (e), in each state's colours. Lit and
+// red are SHUWA's chest lamp's blues and reds.
+const PIP = [
+  '..aaaaa..',
+  '.abbccca.',
+  'abdbcccca',
+  'abbccccca',
+  'accccccca',
+  'accccccea',
+  'accccceea',
+  '.aceeeea.',
+  '..aaaaa..',
+];
+const PIP_COLORS: Record<Pip, Record<string, string>> = {
+  lit: { a: '#102868', b: '#68c8f8', c: '#1870d8', d: '#ffffff', e: '#1058b0' },
+  red: { a: '#a81018', b: '#f88088', c: '#e82028', d: '#ffffff', e: '#c01820' },
+  dark: {
+    a: '#20242c',
+    b: '#565e6c',
+    c: '#3c424e',
+    d: '#6c7684',
+    e: '#30353f',
+  },
+};
+// Pips stand 3 game pixels apart, 3 under the name plate.
+const PIP_SIZE = PIP.length;
+const PIP_STEP = PIP_SIZE + 3;
+const PIP_GAP = 3;
+const pipTexture = (scene: Phaser.Scene, state: Pip) => {
+  const key = `hud-pip-${state}`;
+  if (scene.textures.exists(key)) return key;
+  const canvas = scene.textures.createCanvas(key, PIP_SIZE, PIP_SIZE)!;
+  PIP.forEach((row, y) =>
+    [...row].forEach((tone, x) => {
+      if (tone === '.') return;
+      canvas.context.fillStyle = PIP_COLORS[state][tone];
+      canvas.context.fillRect(x, y, 1, 1);
+    }),
+  );
+  canvas.refresh();
+  return key;
+};
+
 // The draw walks the 128 priority lists lowest first (0x404df1), stage,
 // HUD, viewport and world objects alike. Within one go the players by slot,
 // then objects by slot (0x406570): round setup makes the stage objects
@@ -396,6 +443,29 @@ export function createHud(
       .setScale(scale * 0.7)
       .setDepth(screenDepth(0x19)),
   );
+  // Authored (HPA-1356): the read-out slot under each name plate, its pips
+  // made as a fighter first needs them: from the plate's face-side edge,
+  // nearest the face first (rightward for 1P, leftward for 2P).
+  const pips: Phaser.GameObjects.Image[][] = [[], []];
+  const showReadout = (index: number, shown: Pip[]) => {
+    const plate = names[index];
+    const top = plate.y + plate.displayHeight + PIP_GAP * scale;
+    pips[index].forEach((pip, i) => pip.setVisible(i < shown.length));
+    shown.forEach((state, i) => {
+      const x = index
+        ? plate.x + plate.displayWidth - (PIP_SIZE + PIP_STEP * i) * scale
+        : plate.x + PIP_STEP * i * scale;
+      (pips[index][i] ??= scene.add
+        .image(0, 0, '__DEFAULT')
+        .setScrollFactor(0)
+        .setOrigin(0)
+        .setScale(scale)
+        .setDepth(screenDepth(0x19)))
+        .setTexture(pipTexture(scene, state))
+        .setPosition(x, top)
+        .setVisible(true);
+    });
+  };
   // Type 13 (0x409d82) lines up a mark per round to win from the KGT 76/77
   // headers: 1P from (240, 40) stepping −35, 2P from (370, 40) stepping 35.
   // Each shows KGT 56 (112: image 30) until that round is won, when state 1
@@ -526,6 +596,7 @@ export function createHud(
           cuts[index],
         ])
           part.setVisible(false);
+        showReadout(index, []);
         return;
       }
       const bar = healthCrop(f.hp, index === 1, f.maxHp);
@@ -576,6 +647,7 @@ export function createHud(
       const name = NAMES[f.who];
       names[index].setVisible(name !== null);
       if (name !== null) names[index].setTexture(`${f.who}-${name}`);
+      showReadout(index, readout(match, f) ?? []);
     });
     const dim = [0, -5, -10, -15, -20, -15, -10, -5][
       Math.floor(match.ticks / 10) % 8

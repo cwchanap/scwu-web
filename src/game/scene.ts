@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ASSET_BASE as BASE } from './assetBase';
-import { ART_SCALE, CHARACTERS, lampOf, lifeOf, STAGES } from './characters';
+import { ART_SCALE, CHARACTERS, lifeOf, STAGES, swapsOf } from './characters';
 import type { Container, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -34,6 +34,7 @@ import {
   screenDepth,
 } from './hud';
 import { heldPlacement, placement } from './standing';
+import { colorSwap } from './rules';
 import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
 import {
@@ -1709,7 +1710,7 @@ export class TrainingScene extends Phaser.Scene {
         corpse.color,
         f.who,
         corpse.palette,
-        this.match.lampRed(f),
+        colorSwap(this.match, f),
       );
       const source = this.textures.get(sourceKey).getSourceImage() as
         HTMLImageElement | HTMLCanvasElement;
@@ -1786,17 +1787,17 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   // A player's objects draw with its palette (0x40ccf2), but for images with
-  // their own; each recoloured image is drawn once and cached. SHUWA's lamp
-  // lights on top of his scheme (HPA-1308): its reds are the giant's stripe
-  // colours, which some schemes recolour, so the blink comes after.
+  // their own; each recoloured image is drawn once and cached. A colour swap
+  // (SHUWA's chest lamp, HPA-1356) comes on top of his scheme (HPA-1308): its
+  // reds are the giant's stripe colours, which some schemes recolour.
   private recolored(
     image: number,
     who: Container,
     palette: number,
-    lamp = false,
+    swap?: string,
   ) {
     const key = this.paletted(image, who, palette);
-    return lamp ? this.lampLit(key, image, who as Who) : key;
+    return swap ? this.swapped(key, image, who as Who, swap) : key;
   }
 
   private paletted(image: number, who: Container, palette: number) {
@@ -1833,14 +1834,16 @@ export class TrainingScene extends Phaser.Scene {
     return recolored;
   }
 
-  // Authored (HPA-1305): SHUWA's lamp lit red, his drawing (in its scheme)
-  // with each of the lamp's blues swapped for its red (`${key}@lamp`).
-  private lampLit(key: string, image: number, who: Who) {
-    const lamp = lampOf(who);
-    if (!lamp?.images.includes(image)) return key;
-    const lit = `${key}@lamp`;
+  // Authored (HPA-1356): a fighter's drawing (in its scheme) under one of its
+  // spec's colour swaps, each pair's first colour drawn as its second
+  // (`${key}@${swap}`): SHUWA's chest lamp red or dark.
+  private swapped(key: string, image: number, who: Who, swap: string) {
+    const swaps = swapsOf(who);
+    const pairs = swaps?.colors[swap];
+    if (!pairs || !swaps.images.includes(image)) return key;
+    const lit = `${key}@${swap}`;
     if (this.textures.exists(lit)) return lit;
-    const colors = new Map(lamp.colors);
+    const colors = new Map(pairs);
     const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
     const canvas = this.textures.createCanvas(
       lit,
@@ -1870,9 +1873,9 @@ export class TrainingScene extends Phaser.Scene {
     color: Color,
     who: Container,
     palette: number,
-    lamp = false,
+    swap?: string,
   ) {
-    return this.tint(this.recolored(image, who, palette, lamp), color);
+    return this.tint(this.recolored(image, who, palette, swap), color);
   }
 
   // 0x404e2d draws each bar after every object, in source pixels from the
@@ -2027,12 +2030,12 @@ export class TrainingScene extends Phaser.Scene {
     color: Color,
     who: Container,
     palette = 0,
-    lamp = false,
+    swap?: string,
   ) {
     if (isBlank(pose, who)) return sprite.setVisible(false);
     return sprite
       .setVisible(true)
-      .setTexture(this.texture(pose.image, color, who, palette, lamp))
+      .setTexture(this.texture(pose.image, color, who, palette, swap))
       .setBlendMode(
         color.mode === 2 ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL,
       )
@@ -2304,15 +2307,14 @@ export class TrainingScene extends Phaser.Scene {
           (GROUND + f.y) / ART_SCALE,
           (pose.held ? holder : f).facing === -1,
         );
-        // SHUWA's lamp blinks red at low life.
-        const lamp = this.match.lampRed(f);
+        // SHUWA's chest lamp shows his clock (HPA-1356).
         this.paint(
           sprite,
           pose,
           this.faded(f, i),
           f.who,
           this.palettes[i],
-          lamp,
+          colorSwap(this.match, f),
         )
           .setDepth(depthOf(f.z, i))
           .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
