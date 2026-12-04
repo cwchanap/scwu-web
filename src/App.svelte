@@ -93,6 +93,16 @@
   const TOAST_MS = 4_000;
   let toast = $state<AchievementUnlock | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  // The top letterbox ring can hold the card only when it is at least the
+  // card's 52px plus its 8px gap; measure the actual ring instead of guessing
+  // from aspect thresholds (390x560 leaves a 133.75px ring).
+  let toastLetterbox = $state(false);
+  function syncToastPlacement() {
+    if (!host) return;
+    const { clientWidth: width, clientHeight: height } = host;
+    const canvas = Math.min(height, (width * 3) / 4);
+    toastLetterbox = (height - canvas) / 2 >= 60;
+  }
   const achievementLabel = (id: AchievementId) =>
     ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
   function showToast() {
@@ -318,8 +328,12 @@
       });
     // The touch pad or a viewport change can resize the arena without a
     // window resize; keep the letterbox in step.
-    const observer = new ResizeObserver(() => session?.game.scale.refresh());
+    const observer = new ResizeObserver(() => {
+      session?.game.scale.refresh();
+      syncToastPlacement();
+    });
     observer.observe(host);
+    syncToastPlacement();
     return () => {
       disposed = true;
       clearTimeout(toastTimer);
@@ -555,6 +569,7 @@
              transient, never focusable, silent and never blocks a control. -->
         <div
           class="toast-region"
+          class:letterbox={toastLetterbox}
           role="status"
           aria-live="polite"
           aria-atomic="true"
@@ -644,9 +659,9 @@
 <style>
   /* HPA-771 review: the card clears the result lettering (which ends ~53% of
      the canvas) and the power HUD (stocks 90.4%, gauges 92.3%). The region is
-     sized to the letterboxed 4:3 canvas (like .pause-overlay); when the bar
-     above it is at least 60px the compact card goes there, otherwise it sits
-     in the band between the two at bottom: 12%. It stays mounted so its
+     sized to the letterboxed 4:3 canvas (like .pause-overlay). The card keeps
+     to the band above the HUD; when the actual top ring is at least the card's
+     52px plus its 8px gap it goes there instead. It stays mounted so its
      content change is announced; pointer-events: none keeps the arena
      playable through it. */
   .toast-region {
@@ -655,6 +670,9 @@
     margin: auto;
     width: min(100cqw, calc(100cqh * 4 / 3));
     height: min(100cqh, calc(100cqw * 3 / 4));
+    /* The fitted canvas size is what the card's 100cqh and compact queries
+       measure. */
+    container-type: size;
     /* Under the arena's floating Menu button (z-10) so neither hides the
        other when the card sits in a portrait letterbox bar. */
     z-index: 5;
@@ -663,7 +681,13 @@
   .achievement-toast {
     position: absolute;
     right: 2%;
-    bottom: 12%;
+    /* Above the power HUD's 90.4% stocks and 92.3% gauges. */
+    bottom: 10%;
+    /* The band between the result lettering (ends ~53%) and the HUD is 37%
+       of a short canvas; a taller card clips there rather than reaching the
+       lettering. */
+    max-height: 37%;
+    overflow: hidden;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -680,19 +704,6 @@
       left: 4%;
       right: 4%;
       max-width: none;
-    }
-  }
-  /* Each aspect cap guarantees a bar of at least 60px (card 52 + 8 gap), so
-     the card fits above the canvas instead of over the power HUD. Shorter or
-     landscape boxes keep the between-lettering-and-HUD fallback. */
-  @container ((max-aspect-ratio: 5 / 6) and (min-height: 320px)) or
-    ((max-aspect-ratio: 1 / 1) and (min-height: 480px)) {
-    .achievement-toast {
-      bottom: calc(100% + 8px);
-      left: 4%;
-      right: 4%;
-      margin-inline: auto;
-      max-width: min(560px, 92%);
     }
   }
   .achievement-toast img {
@@ -724,5 +735,53 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Narrow canvases: a smaller badge and horizontal padding leave room for
+     long achievement names (e.g. "Last One Standing" at 568x320). */
+  @container (max-width: 480px) {
+    .achievement-toast {
+      gap: 6px;
+      max-width: 94%;
+      padding: 4px 8px 4px 4px;
+    }
+    .achievement-toast img {
+      width: 28px;
+      height: 28px;
+    }
+    .toast-kicker {
+      font-size: 9px;
+    }
+    .toast-copy strong {
+      font-size: 14px;
+    }
+  }
+  /* A fitted canvas under 148px cannot hold the 52px card in the remaining
+     band; the compact card keeps it below the result lettering. */
+  @container (max-height: 147px) {
+    .achievement-toast {
+      gap: 6px;
+      padding: 3px 8px 3px 3px;
+    }
+    .achievement-toast img {
+      width: 28px;
+      height: 28px;
+    }
+    .toast-kicker {
+      font-size: 8px;
+    }
+    .toast-copy strong {
+      font-size: 13px;
+    }
+  }
+  /* The measured top ring (>= the card's 52px + 8px gap) fits the card above
+     the canvas; it needs no band clipping there. */
+  .toast-region.letterbox .achievement-toast {
+    bottom: calc(100% + 8px);
+    left: 4%;
+    right: 4%;
+    margin-inline: auto;
+    max-width: min(560px, 92%);
+    max-height: none;
+    overflow: visible;
   }
 </style>
