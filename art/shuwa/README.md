@@ -47,7 +47,7 @@ sprites in `public/assets` (`ASSETS=<dir>` points elsewhere). Steps, each buildi
 | ------- | ---------------------------------------- | -------------------------------------------------------------------------- |
 | round 7 | `round7/` (kept, built by `tools/v4.py`) | idle, walk, transform, SPECIUM                                             |
 | b1      | `tools/b1.py`                            | jump, land, crouch, guards, hits, knockdown, get-up, KO, time over, dashes |
-| b2      | `tools/b2.py`, `tools/b2_poses.py`       | punches and kicks, crouch and air attacks, Hit Up, Chuck                   |
+| b2      | `tools/b2.py`, `tools/b2_poses.py`       | kick 1, air kick, crouch kick, Hit Up, Chuck                               |
 | b3      | `tools/b3.py`, `tools/b3_poses.py`       | RING, SHUWATCH, BARRIER, SWING, RECHARGE                                   |
 | b4      | `tools/b4.py`, `tools/fx.py`             | effect layers, SPECIUM RAY, THREE MINUTES, GIANT STEP, ULTRA SWING         |
 | b5      | `tools/b5.py`, `tools/b5_poses.py`       | his own basic attacks, three drawings each (below)                         |
@@ -73,10 +73,12 @@ How a drawing becomes a sprite:
 
 ## His own basic attacks (b5, HPA-1358)
 
-Until now his punches and kicks were RYUKO's moves with his body drawn into RYUKO's poses. b5 is seven attacks of his own,
+His punches and kicks used to be RYUKO's moves with his body drawn into RYUKO's poses. b5 is seven attacks of his own,
 drawn from a description of the move (no guide, no RYUKO frame), three drawings each. The second drawing of each is the strike.
-The game does not use them yet: today's drawings stay where they are, and the code ticket (HPA-1359) swaps them in with timing
-and hits of their own.
+The game plays them from `game/moves.json` with timing and hits of their own (HPA-1359, "His own moves" below), and the 23
+batch 2 drawings they replaced are gone. Two of those batch 2 poses stay, because the game shows them elsewhere: `p1-33` when
+he is held, and `p3-10` as the wind-up of RING and SPECIUM. `b2_poses.MEDIAN` keeps batch 2's median head scale at what its
+35 drawings gave, so a rebuild cuts the drawings left at the same size.
 
 | Attack (replaces)          | Form   | Drawings (wind-up, strike, recover)              | Holds, ms   |
 | -------------------------- | ------ | ------------------------------------------------ | ----------- |
@@ -89,14 +91,14 @@ and hits of their own.
 | DROP KICK (kick 3)         | hero   | `drop-1`, `drop-2` flight, `drop-3` on his back  | 180 340 180 |
 
 `tools/b5_poses.py` is the table (RYUKO beat each replaces, form, canvas, anchor) and the preview clips; the preview page lists
-them under "New attacks". The holds add up to each attack's length in HPA-1359. `drop-3` ends on his back, so the code
-ticket follows it with his existing get-up drawing (`getup-69`) or a kip-up of its own.
+them under "New attacks". The holds are each attack's frames in `moves.json`. `drop-3` ends on his back, and DROP KICK follows
+it with his existing get-up drawing (`getup-69`).
 
 Two passes were drawn of every attack and the better one kept, judged at game scale on head size against the key drawing,
 reach of the strike, and whether the pose reads as the move: `jab-*` v1, `chop-*` v2, `ram-*` v1, `butt-1` and `butt-2` v2,
 `dive-*` v1, `knee-*` v2, `drop-*` v2. Both passes of `butt-3` came out as standing guards, so it was drawn twice more with a
 low-crouch prompt and the lower one kept (175 px tall at game scale, against 165 for `butt-1` and 173 for the crouch punch's
-recovery `cp-93`). That moved the worker-form median scale from 0.98 to 0.97, and `butt-1`, whose head the template can't
+recovery `cp-93`, retired since). That moved the worker-form median scale from 0.98 to 0.97, and `butt-1`, whose head the template can't
 match, grew from 163 to 165 px with it. The raws are not in git (the prompts are, so a pass can be redrawn); the 21 kept ones are in the
 project files at `shuwa/hpa-1358/raw/`. Copy them into `out/raw/` before a rebuild: `game_art.py` stops without writing anything
 when a committed drawing has no raw, so a build that lacks them cannot drop their anchors.
@@ -114,21 +116,24 @@ the drawing's lowest row plus RYUKO's feet-to-position offset in the beat the dr
 the position point where today's drawing sits. The flight, roll and landing drawings need their height from the code ticket's own
 movement, which no offset of a standing pose can give.
 
-Reach and travel: the hit boxes in HPA-1359 follow the part of the drawing that strikes (hand, lantern, helmet, knee, boots) and
-need no reach effect or oversized box, so how far an attack reaches is what the drawing shows plus how far the move carries him
-forward. A strike's reach is its drawing's farthest pixel past the anchor, in game px; the target is about 100 to 125 px ahead of
+Reach and travel: the hit boxes in `moves.json` follow the part of the drawing that strikes (hand, lantern, helmet, knee, boots),
+from his body out to its tip, and need no reach effect or oversized box, so how far an attack reaches is what the drawing shows
+plus how far the move carries him forward. A strike's reach is its drawing's farthest pixel past the anchor, in game px; the target is about 100 to 125 px ahead of
 where he stood (today's punch 1 reaches about 105, the crouch punch about 125). Where the drawing falls short, the move needs
 this much forward travel:
 
-| Strike drawing | Reach | Forward travel the move needs                                        |
-| -------------- | ----- | -------------------------------------------------------------------- |
-| `jab-2`        | 88    | about 12 px: a short lunge on the thrust                             |
-| `chop-2`       | 100   | none                                                                 |
-| `ram-2`        | 106   | his whole body flies forward                                         |
-| `butt-2`       | 102   | none: the lunge is in the drawing                                    |
-| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives                 |
-| `knee-2`       | 40    | about 60 px: the step in before the knee (a knee reaches no further) |
-| `drop-2`       | 90    | his whole body flies forward                                         |
+| Strike drawing | Reach | Forward travel the move needs                                        | In `moves.json`                         |
+| -------------- | ----- | -------------------------------------------------------------------- | --------------------------------------- |
+| `jab-2`        | 88    | about 12 px: a short lunge on the thrust                             | 12 px on the thrust                     |
+| `chop-2`       | 100   | none                                                                 | 60 px step in on the wind-up (below)    |
+| `ram-2`        | 106   | his whole body flies forward                                         | flies about 240 px, 45 px off the floor |
+| `butt-2`       | 102   | none: the lunge is in the drawing                                    | none                                    |
+| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives                 | the jump's own travel                   |
+| `knee-2`       | 40    | about 60 px: the step in before the knee (a knee reaches no further) | 60 px step in                           |
+| `drop-2`       | 90    | his whole body flies forward                                         | flies about 220 px, 55 px off the floor |
+
+ULTRA CHOP steps in too, though its drawing reaches far enough: LANTERN JAB pushes a victim about 55 px back, and without the
+step the chop missed after a jab at the jab's longer ranges, so the punch chain broke apart. RYUKO's punch 2 steps in the same way.
 
 ## The game's drawings
 
@@ -174,6 +179,7 @@ cut from the game.
 | `ui/palettes.json` | His eight colour schemes                                                                                        |
 | `sound/<clip>`     | His 31 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
 | `spec.json`        | Stats, command table, which drawing stands in for each donor image (below)                                      |
+| `moves.json`       | His own moves: frames, timing, hits and movement written for him (below)                                        |
 
 `tools/game_art.py` and `tools/game_fx.py` make the PNGs and `anchors.json` from the raw drawings; `spec.json` is written by hand.
 
@@ -199,7 +205,7 @@ cut from the game.
   His drawings and portrait take his colour schemes; effects, blanks, the HUD face and the name are `own: true` (so no palette
   swap touches them).
 - `scriptImages`: `{script key: {donor image id: drawing}}`. The donor shows one image in two roles (image 10 is her walk step and the
-  wind-up of three moves); in the listed scripts (and the scripts they reach) the frames show a new image id (10000 + the donor id, one per
+  wind-up of RING and SPECIUM); in the listed scripts (and the scripts they reach) the frames show a new image id (10000 + the donor id, one per
   drawing) that maps to the drawing instead.
 - `fx`: donor image ids he redraws; the file is `fx/<id>.png` and it has the donor image's exact size (the exporter checks), so the
   donor's frame offsets and boxes stay true. Exported as `shuwa/<id>.png`, `own: true`.
@@ -207,6 +213,7 @@ cut from the game.
   (his lettering replaces her name plate, 464, through `ui.name`).
 - `drop`: `{action: [image ids]}`. From every script the closure of that action reaches (the fighter's own timeline, not objects), remove the
   frames that show those images together with the events on them. The scripts must still end. He drops nothing since SWING went (HPA-1356).
+- `moves`: `moves.json`, his own moves (HPA-1359, "His own moves" below).
 - `cutInputs`: donor actions his input checks may not jump to. The exporter removes every op 0x16 (`input` event) of his scripts
   that jumps to one, and refuses if his own timeline still reaches one. Her intros (30 to 34, 36) jump to Chage Character (37)
   while down is held, which sets variable 0 to 10, her EX mode; he has none, so 37 is cut. Her EX Fire (231, his SPECIUM)
@@ -265,6 +272,53 @@ roots), the exporter follows every script the move reaches (its next script, jum
 
 Grafted scripts may not use op 0x07's held poses (the exporter refuses them), and their life thresholds are scaled like his own.
 
+#### His own moves
+
+`moves.json` holds moves written for him rather than taken from a donor (HPA-1359: his ten basic attacks). The exporter makes
+each one a script under its key, in place of the donor's script with that key, so the donor's command table, chains, cancels
+and CPU reach it as they reached hers. Nothing in it is the donor's: frames, timing, hits and movement are his.
+
+- `bodies`: named lists of body boxes, `[x, y, w, h, kind, taken]` as op 0x19 gives them: centre and half sizes in source px
+  from his position point (x forward, y down), kind 3 pushes and can be hit, kind 2 can only be hit, `taken` the percent of
+  damage he takes.
+- `moves`: `{script key: move}`. A move has a `name` (for people), `frames` and `events`; `end: "hold"` marks one that holds its
+  last frame until a landing ends it (the air attacks, whose last frame has 0 ticks).
+  - A frame: `draw` (a drawing in `anchors.json`, placed by its anchor), `ticks` (10 ms each), `body` (names from `bodies`,
+    and boxes of its own: the striking limb is a kind 2 box) and `at`, `[x, y]` that moves the anchor off his position point
+    (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor).
+  - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
+    in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test). A field
+    left out is 0. Events on one tick run in the order written.
+
+How the ten are written, for the next move of his (ULTRA SLASH, the giant form):
+
+- Tick 0 opens the cancel window (`window` mode 1, levels 30 to 50: his skills, once a hit has connected) and sets variable 2
+  (attacking); the strike's end clears both.
+- Each attack hits once: on the strike tick, `responses` (the victim's reaction standing, crouching, in the air, and guarding
+  in each) and a `box` (op 0x18: centre and half sizes as above, from his body out to the tip of the striking part; `kind` 1
+  arms the cancel on contact, 2 arms it again; `damage`), and an empty `box` when the strike ends.
+- The chains are the cast's: punch 1 and kick 1 jump on contact (`handler` slots 2 hit and 3 guard) to 179 and 187, whose
+  `command` events take a press into punch 2 or kick 2 (180, 188), and those into punch 3 or kick 3 (181, 189). G and H cross.
+- `motion` `vx` is in hundredths of a source px a tick, its `flags` as op 0x01 (bits 1 to 4 keep vx, vy, ax, ay). A step in
+  runs until an empty `motion` stops it.
+- The chain ends knock down: FLYING RAM with response 77 (launched down), DROP KICK with 17 (launched away); blocked, they push
+  back hard (25 to 27).
+- Sound indexes are the ones each attack played before, so his voice and hit sounds stay (`sounds` in `spec.json`).
+- An air attack has three keys, as RYUKO's: from a jump (182, 191), an air dash (183, 192) and a double jump (184, 193). The first tests variable 1, which the air dash and the double jump set, and jumps to the others, which keep their own fall.
+
+| Key        | Attack               | Ticks          | Strike, ticks | Damage | On a hit                 |
+| ---------- | -------------------- | -------------- | ------------- | ------ | ------------------------ |
+| 178 (179)  | LANTERN JAB (G)      | 27             | 8 to 16       | 10     | hit; 179 takes the chain |
+| 180        | ULTRA CHOP           | 45             | 15 to 25      | 15     | heavy hit                |
+| 181        | FLYING RAM           | 70             | 18 to 44      | 35     | knocked down             |
+| 185        | HELMET BUTT (down G) | 49             | 15 to 25      | 30     | heavy hit                |
+| 182 to 184 | DIVING CHOP (air G)  | 47, then falls | 13 to 28      | 15     | air hit                  |
+| 186 (187)  | BOOT (H)             | 27             | 7 to 12       | 8      | hit; 187 takes the chain |
+| 188        | KNEE LIFT            | 46             | 14 to 24      | 20     | heavy hit                |
+| 189        | DROP KICK            | 70             | 15 to 37      | 30     | knocked away             |
+| 194        | SWEEP (down H)       | 53             | 18 to 28      | 30     | swept off his feet       |
+| 191 to 193 | FLYING KICK (air H)  | 54, then falls | 15 to 39      | 12     | air hit                  |
+
 #### Placing a drawing
 
 A donor frame carries `dx, dy, width, height`; the engine's position point sits at `(width // 2 - dx, height - dy)` inside the image.
@@ -303,4 +357,6 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every graft patch matches an event, every `host` target is his, no graft action or image clashes with his or another graft's;
 - every fighter-shown image of every script those actions reach maps to a drawing, is blanked or kept (list the exceptions);
 - every `images`/`scriptImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor image's size;
+- every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
+  tick inside its move, and every action a move jumps to, enters or spawns is his;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

@@ -8,8 +8,8 @@ import type { Fighter, Input } from './match';
 import { bytesOf, parsePack } from './packs';
 import { itWithArt, named, objects, playing, pose, RYUKO } from './testing';
 
-// SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings
-// and his command table. His lamp's clock has its own tests
+// SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings,
+// his command table and his own basic attacks (moves.json). His lamp's clock has its own tests
 // (rules/clock.test.ts). `who` on side
 // `side` (0 on the left facing right, 1 on the right facing left), `gap`
 // from a standing RYUKO, with three stocks.
@@ -36,24 +36,28 @@ const OWN = new Set(
     .filter((i) => i.filename.startsWith('shuwa/'))
     .map(({ index }) => index),
 );
-// Runs `input` for `ticks` from `hp` life: when each action began, the ticks
-// RYUKO lost life on and how much, the stocks left and, for SHUWA, any image
+// Runs `input` for `ticks` from `hp` life, RYUKO pressing `theirs`: when each
+// action began, the ticks RYUKO lost life on and how much, the stocks left,
+// the hits and touches (hit or blocked) he landed and, for SHUWA, any image
 // he showed that is not his own (0 and 8191 show nothing).
 function run(
   who: Who,
   input: (t: number) => Input,
-  { side = 0, gap = 130, ticks = 1500, hp = 0 } = {},
+  { side = 0, gap = 130, ticks = 1500, hp = 0, theirs = {} as Input } = {},
 ) {
   const { f, other, step } = duel(who, side, gap);
   if (hp) f.hp = hp;
   const path: [number, unknown][] = [];
   const struck: number[] = [];
   const foreign = new Set<number>();
+  let contacts = 0;
   for (let t = 0; t < ticks; t++) {
     const before = other.hp;
-    step(input(t));
+    const paused = f.hitStop;
+    step(input(t), theirs);
     if (path.at(-1)?.[1] !== playing(f)) path.push([t, playing(f)]);
     if (other.hp !== before) struck.push(t);
+    if (f.hitStop && !paused) contacts++;
     const { image } = fighterPose(f);
     if (who === 'shuwa' && image && image !== 8191 && !OWN.has(image))
       foreign.add(image);
@@ -64,6 +68,7 @@ function run(
     damage: LIFE - other.hp,
     stock: f.stock,
     hits: f.hits,
+    contacts,
     foreign: [...foreign],
   };
 }
@@ -146,36 +151,196 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     ]);
   });
 
-  it.each([0, 1])(
-    "plays the P and K chains on hit with RYUKO's timing (side %i)",
-    (side) => {
-      const punches = (t: number) => ({ punch: [0, 10, 50].includes(t) });
-      expect(run('shuwa', punches, { side, ticks: 200 })).toMatchObject({
-        path: [
-          [0, RYUKO.punch],
-          [8, RYUKO.punchHit],
-          [26, RYUKO.punch2],
-          [57, RYUKO.punch3],
-          [69, '181+11'],
-          [79, '181+18'],
-          [151, 'idle'],
-        ],
-        damage: 10 + 5 + 35,
-        hits: 3,
-      });
-      const kicks = (t: number) => ({ kick: [0, 10, 50].includes(t) });
-      const kick = run('shuwa', kicks, { side, ticks: 300 });
-      expect(kick).toEqual(run('ryuko', kicks, { side, ticks: 300 }));
-      expect(kick.path.map(([, action]) => action)).toEqual([
-        RYUKO.kick,
-        RYUKO.kickHit,
-        RYUKO.kick2,
-        RYUKO.kick3,
-        'idle',
-      ]);
-      expect(kick.damage).toBe(60);
+  // HPA-1359: his ten basic attacks are moves of his own (moves.json), each
+  // one hit for the ticket's damage, from idle facing either way. A whiff
+  // plays the ticket's length (10 ms ticks); the hit lands within the
+  // drawing's reach plus the move's travel (the jab's 88 px and its 12 px
+  // lunge, the helmet's 102, the sweep's boot; the boot's 148) and RYUKO's
+  // half width, about 35 px, and not 15 px past it.
+  const crouching = (button: 'punch' | 'kick') => (t: number) => ({
+    crouch: t < 3,
+    [button]: t === 2,
+  });
+  it.each([
+    ['LANTERN JAB', (t: number) => ({ punch: t === 0 }), 0, 178, 27, 10, 200],
+    ['BOOT', (t: number) => ({ kick: t === 0 }), 0, 186, 27, 8, 270],
+    ['HELMET BUTT', crouching('punch'), 2, 185, 49, 30, 200],
+    ['SWEEP', crouching('kick'), 2, 194, 53, 30, 200],
+  ] as const)(
+    'plays %s from idle: its length, one hit for its damage, its reach',
+    (_name, input, start, action, length, damage, reach) => {
+      for (const side of [0, 1]) {
+        const whiff = run('shuwa', input, { side, gap: 400, ticks: 100 });
+        expect(whiff.path).toContainEqual([start, action]);
+        expect(whiff.path).toContainEqual([start + length, 'idle']);
+        expect(whiff.struck).toEqual([]);
+        const hit = run('shuwa', input, { side, gap: reach, ticks: 100 });
+        expect(hit).toMatchObject({ damage, hits: 1, contacts: 1 });
+        expect(hit.struck).toHaveLength(1);
+        expect(hit.foreign).toEqual([]);
+        const beyond = run('shuwa', input, {
+          side,
+          gap: reach + 15,
+          ticks: 100,
+        });
+        expect(beyond.damage).toBe(0);
+      }
     },
   );
+
+  // In the air, as he falls past a standing RYUKO (pressed 26 ticks after
+  // the jump): one hit each, then the held last frame until the landing.
+  it.each([
+    ['DIVING CHOP', 'punch', 182, 15],
+    ['FLYING KICK', 'kick', 191, 12],
+  ] as const)('plays %s in the air for %s', (_name, button, action, damage) => {
+    const input = (t: number) => ({ jump: t === 0, [button]: t === 26 });
+    for (const side of [0, 1]) {
+      const air = run('shuwa', input, { side, ticks: 120 });
+      expect(air.path.map(([, a]) => a)).toEqual([
+        'takeoff',
+        'jump',
+        action,
+        'land',
+        'idle',
+      ]);
+      expect(air).toMatchObject({ damage, hits: 1, foreign: [] });
+    }
+  });
+
+  // The chains stay the cast's: a press while a standing punch or kick hits
+  // or is blocked takes the next step, up to three, and G and H cross. His
+  // steps take their own time: punch 2 at 27, punch 3 at 67 (FLYING RAM,
+  // which on a hit drops out of its flight where it struck, 181+100),
+  // kick 2 at 26, kick 3 at 65 (DROP KICK).
+  it.each([0, 1])(
+    'chains his own punches and kicks three steps on a hit (side %i)',
+    (side) => {
+      const presses =
+        (button: 'punch' | 'kick', more = button) =>
+        (t: number) =>
+          t === 0 ? { [button]: true } : { [more]: [10, 50].includes(t) };
+      expect(
+        run('shuwa', presses('punch'), { side, ticks: 200 }),
+      ).toMatchObject({
+        path: [
+          [0, RYUKO.punch],
+          [9, RYUKO.punchHit],
+          [27, RYUKO.punch2],
+          [67, RYUKO.punch3],
+          [98, '181+100'],
+          [137, 'idle'],
+        ],
+        damage: 10 + 15 + 35,
+        hits: 3,
+        foreign: [],
+      });
+      expect(run('shuwa', presses('kick'), { side, ticks: 200 })).toMatchObject(
+        {
+          path: [
+            [0, RYUKO.kick],
+            [8, RYUKO.kickHit],
+            [26, RYUKO.kick2],
+            [65, RYUKO.kick3],
+            [148, 'idle'],
+          ],
+          damage: 8 + 20 + 30,
+          hits: 3,
+          foreign: [],
+        },
+      );
+      const crossed = run('shuwa', presses('kick', 'punch'), { side });
+      expect(crossed.path.slice(0, 4).map(([, action]) => action)).toEqual([
+        RYUKO.kick,
+        RYUKO.kickHit,
+        RYUKO.punch2,
+        RYUKO.punch3,
+      ]);
+    },
+  );
+
+  it.each([0, 1])(
+    'chains them on a block too, each step touching once (side %i)',
+    (side) => {
+      const guard = { guard: true };
+      for (const button of ['punch', 'kick'] as const) {
+        const blocked = run(
+          'shuwa',
+          (t) => ({ [button]: [0, 10, 50].includes(t) }),
+          { side, ticks: 200, theirs: guard },
+        );
+        const steps =
+          button === 'punch'
+            ? [RYUKO.punch, RYUKO.punchHit, RYUKO.punch2, RYUKO.punch3]
+            : [RYUKO.kick, RYUKO.kickHit, RYUKO.kick2, RYUKO.kick3];
+        expect(blocked.path.map(([, action]) => action)).toEqual([
+          ...steps,
+          'idle',
+        ]);
+        expect(blocked).toMatchObject({ damage: 0, hits: 0, contacts: 3 });
+      }
+    },
+  );
+
+  // As RYUKO's: a connected punch or kick cancels into a skill once its
+  // contact pause ends; a whiff takes it only when the attack is over.
+  it.each([
+    ['punch', 'axe', 226],
+    ['kick', 'drill', 11278],
+  ] as const)(
+    'cancels a connected %s into his %s (%i)',
+    (button, key, skill) => {
+      const input = (t: number) => ({ [button]: t === 0, [key]: t === 12 });
+      for (const side of [0, 1]) {
+        const hit = run('shuwa', input, { side, ticks: 60 });
+        const at = hit.path.find(([, action]) => action === skill)?.[0];
+        expect(at).toBeLessThan(27);
+        const whiff = run('shuwa', input, { side, gap: 400, ticks: 60 });
+        expect(whiff.path).toContainEqual([27, skill]);
+      }
+    },
+  );
+
+  it('keeps none of the drawings his old punches and kicks showed', () => {
+    const gone = [
+      'p1-32',
+      'p1-34',
+      'p3-35',
+      'p3-36',
+      'p3-39',
+      'p4-38',
+      'p4-41',
+      'p4-42',
+      'ap-54',
+      'ap-55',
+      'ap-56',
+      'cp-90',
+      'cp-92',
+      'cp-93',
+      'k3-75',
+      'k3-76',
+      'k3-77',
+      'k3-78',
+      'k4-79',
+      'k4-80',
+      'k4-81',
+      'k4-82',
+      'k4-83',
+    ];
+    const game = 'art/shuwa/game';
+    const anchors = JSON.parse(readFileSync(`${game}/anchors.json`, 'utf8'));
+    const spec = readFileSync(`${game}/spec.json`, 'utf8');
+    const drawings = readdirSync(`${game}/drawings`);
+    for (const name of gone) {
+      expect(anchors).not.toHaveProperty(name);
+      expect(drawings).not.toContain(`${name}.png`);
+      expect(spec).not.toContain(`"${name}"`);
+    }
+    // His held pose and the wind-up of RING and SPECIUM stay.
+    expect(drawings).toEqual(
+      expect.arrayContaining(['p1-33.png', 'p3-10.png']),
+    );
+  });
 
   it('launches with Hit Up for 15 and chases on up held', () => {
     const chase = run('shuwa', (t) => ({ hitUp: t === 0, jump: t >= 2 }), {

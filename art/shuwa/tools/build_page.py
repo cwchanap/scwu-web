@@ -18,9 +18,7 @@ LABELS = {"idle": "Idle", "walk": "Walk", "henshin": "Transform", "specium": "SP
           "airGuard": "Air guard", "hit": "Hit", "airHit": "Air hit", "launchAway": "Knocked away",
           "knockdown": "Knockdown", "getUp": "Get up", "launchUp": "Launched up", "ko": "KO",
           "timeOver": "Time over", "dashForward": "Dash forward", "dashBack": "Dash back", "turn": "Turn",
-          "punch1": "Punch 1 (G)", "punch2": "Punch 2", "punch3": "Punch 3", "punch4": "Punch 4",
-          "kick1": "Kick 1 (H)", "kick2": "Kick 2", "kick3": "Kick 3", "kick4": "Kick 4",
-          "crouchPunch": "Crouch punch", "crouchKick": "Crouch kick", "airPunch": "Air punch", "airKick": "Air kick",
+          "kick1": "Kick 1 (H)", "kick2": "Kick 1, on contact", "crouchKick": "Crouch kick", "airKick": "Air kick",
           "hitUp": "Hit Up (K)", "chuck": "Chuck: grab (J)", "chuckThrow": "Chuck: throw",
           "ring": "RING (\u2193\u2190G)", "shuwatch": "SHUWATCH (\u2192\u2193\u2198G)", "barrier": "BARRIER (F)",
           "swing": "SWING (\u2190\u2193\u2192H)", "recharge": "RECHARGE (\u2193\u2193G)",
@@ -29,11 +27,10 @@ LABELS = {"idle": "Idle", "walk": "Walk", "henshin": "Transform", "specium": "SP
           "lanternJab": "Punch 1: LANTERN JAB (G)", "ultraChop": "Punch 2: ULTRA CHOP", "flyingRam": "Punch 3: FLYING RAM",
           "helmetButt": "Crouch punch: HELMET BUTT", "divingChop": "Air punch: DIVING CHOP", "kneeLift": "Kick 2: KNEE LIFT",
           "dropKick": "Kick 3: DROP KICK"}
-ATTACKS = {"punch1", "punch2", "punch3", "punch4", "kick1", "kick2", "kick3", "kick4", "crouchPunch", "crouchKick",
-           "airPunch", "airKick", "hitUp", "chuck", "chuckThrow"}
+ATTACKS = {"kick1", "kick2", "crouchKick", "airKick", "hitUp", "chuck", "chuckThrow"}
 SPECIALS = {"ring", "shuwatch", "barrier", "swing", "recharge"}
 SUPERS = {"specRay", "threeMinutes", "giantStep", "ultraSwing"}
-# his own basic attacks (HPA-1358): three drawings each, not in the game yet
+# his own basic attacks (HPA-1358): three drawings each, played in the game from game/moves.json (HPA-1359)
 NEW_ATTACKS = {"lanternJab", "ultraChop", "flyingRam", "helmetButt", "divingChop", "kneeLift", "dropKick"}
 
 

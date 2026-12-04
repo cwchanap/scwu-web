@@ -5036,7 +5036,7 @@ export const GUIDES_DATA = {
     art: FACES.shuwa,
     nameplate: 'shuwa/464.png',
     role: 'New fighter with 480 life',
-    tag: 'A new fighter with 480 life, still on RYUKO’s timing and boxes for his normals, chains and throw, with moves borrowed from DoraEmon, ALEX, ZOMA and REMU. His chest lamp is a three-minute clock that every skill hangs on.',
+    tag: 'A new fighter with 480 life and basic attacks of his own, still on RYUKO’s throw, with moves borrowed from DoraEmon, ALEX, ZOMA and REMU. His chest lamp is a three-minute clock that every skill hangs on.',
     ex: false,
     sections: [
       {
@@ -5073,14 +5073,14 @@ export const GUIDES_DATA = {
             name: 'Punch chain',
             input:
               '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
-            desc: 'Tap again when a standing punch hits or is blocked, up to three.',
+            desc: 'LANTERN JAB, ULTRA CHOP, then FLYING RAM, which flies at them and knocks them down. Tap again when a standing punch hits or is blocked, up to three.',
             cost: 0,
           },
           {
             name: 'Kick chain',
             input:
               '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
-            desc: 'Tap again when a standing kick hits or is blocked, up to three.',
+            desc: 'BOOT, KNEE LIFT, then DROP KICK, which flies at them and knocks them away. Tap again when a standing kick hits or is blocked, up to three.',
             cost: 0,
           },
           {

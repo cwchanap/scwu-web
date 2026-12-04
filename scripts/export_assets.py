@@ -4754,6 +4754,68 @@ def graft(g, life, anchors, host_keys):
     return out, drawings, shown, sounds, levels, cpu
 
 
+# His own moves' drawings that no donor image shows take image numbers from here up (HPA-1359), clear of the donor's
+# (under 10000), the script swaps' (10000 + the donor's) and the grafts' (11000 to 14999).
+OWN_IMAGES = 20000
+# The events a move of his own may write (moves.json): each op's fields as decode_event gives them, with the value a
+# move that leaves the field out gets.
+MOVE_EVENTS = {
+    "window": dict(mode=0, type=0, min=0, max=0, action=0),
+    "variable": dict(index=0, value=0),
+    "handler": dict(slot=0, action=0, offset=0),
+    "sound": dict(index=0),
+    "responses": dict(ids=[0] * 6),
+    "box": dict(slot=0, x=0, y=0, w=0, h=0, kind=0, damage=0),
+    "motion": dict(ax=0, vx=0, vy=0, ay=0, flags=0),
+    "power": dict(selfLife=0, selfPower=0, otherLife=0, otherPower=0),
+    "spawn": dict(flags=0, action=0, offset=0, x=0, y=0, slot=0, z=0, busy=0, busyOffset=0),
+    "screen": dict(fader=None, x=None, y=None),
+    "command": dict(action=0, offset=0, window=0, steps=[]),
+    "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
+}
+BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
+
+
+def own_moves(spec, anchors, images):
+    """His own moves (moves.json; art/shuwa/README.md, "His own moves"): each a script written for him, in place of the
+    donor's script under the same key or under a key of its own. Its frames show his drawings, each placed by its
+    anchor (`at` moves the anchor off his position point: x forward, y down, source px) with the body boxes it names;
+    its events are its own, in the export's shape. `images` {drawing: image} are the numbers his drawings already
+    show under; a drawing no donor image shows takes the next number from OWN_IMAGES.
+    Returns (scripts, {image: drawing} for the new numbers)."""
+    ids, new, out = dict(images), {}, {}
+    for key, move in spec["moves"].items():
+        frames, t = [], 0
+        for f in move["frames"]:
+            d = f["draw"]
+            if d not in anchors:
+                sys.exit(f"SHUWA's move {key} shows {d}, which has no anchor; refusing to export.")
+            if d not in ids:
+                ids[d] = OWN_IMAGES + len(new)
+                new[ids[d]] = d
+            (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
+            body = [b for name in f["body"] for b in (spec["bodies"][name] if isinstance(name, str) else [name])]
+            frames.append(dict(pc=0, image=ids[d], packed_image=ids[d], duration=f["ticks"], dx=w // 2 - ax + x,
+                               dy=h - ay + y, flip_x=False, flip_y=False, ignore_facing=False, extra_bytes="",
+                               width=w, height=h, t=t, body=[dict(zip(BODY_FIELDS, b)) for b in body]))
+            t += f["ticks"]
+        # A move that holds its last frame (until a landing ends it) ends on a 0-tick frame, as the donor's air
+        # attacks do, and its last events may come on that frame.
+        hold = move.get("end") == "hold"
+        if hold != (frames[-1]["duration"] == 0) or any(f["duration"] <= 0 for f in frames[:-1]):
+            sys.exit(f"SHUWA's move {key} has a 0-tick frame that is not its held last; refusing to export.")
+        events = []
+        for e in move["events"]:
+            shape = MOVE_EVENTS.get(e["op"])
+            if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
+                sys.exit(f"SHUWA's move {key} has an event the exporter cannot take: {e}; refusing to export.")
+            events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
+        # sorted by tick, keeping the written order within one (a tick's tests first, responses before a box)
+        out[key] = dict(loop=-1, end="hold" if hold else "end", next=None, frames=frames,
+                        events=sorted(events, key=lambda e: e["t"]))
+    return out, new
+
+
 def export_authored(ryuko, roots):
     """SHUWA's shuwa.json and his images under public/assets/shuwa/: RYUKO's export (`ryuko`, as main() writes it)
     with spec.json's stats, command table, drawings, effects, blanks, drops and cut input checks, the moves grafted from
@@ -4780,6 +4842,18 @@ def export_authored(ryuko, roots):
         data["sounds"] += sounds
         data["levels"].update(levels)
         graft_cpu += cpu
+    # His own moves (HPA-1359, moves.json): scripts written for him, in place of hers under the same keys, so her
+    # command table, chains and CPU reach them. A drawing an image of hers or a graft's already shows keeps that number.
+    shows = {}
+    for m, d in sorted([(int(m), d) for m, d in spec["images"].items()] + list(grafted.items())):
+        shows.setdefault(d, m)
+    written, move_images = own_moves(json.loads((SHUWA / spec["moves"]).read_text(encoding="utf8")), anchors, shows)
+    scripts.update(written)
+    targets = set(scripts) | set(data["neutral"])
+    if lost := sorted({f"{key} {e['op']} {script_key(e['action'], e['offset'])}" for key, s in written.items()
+                       for e in s["events"] if e["op"] in ("handler", "command", "test", "spawn") and e["action"]
+                       and script_key(e["action"], e["offset"]) not in targets}):
+        sys.exit(f"SHUWA's moves reach {lost}, which he lacks; refusing to export.")
     # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest take entry
     # 21's inert shape. A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance
     # her move had, it ends the scan (commands.ts), so the shorter motions inside it do nothing too (HPA-1356).
@@ -4831,6 +4905,7 @@ def export_authored(ryuko, roots):
             swaps.setdefault(k, {}).update({int(m): d for m, d in images.items()})
     for (m, d) in {(m, d) for images in swaps.values() for m, d in images.items()}:
         drawings[10000 + m] = d
+    drawings.update(move_images)
 
     sizes = {i["index"]: (i["width"], i["height"]) for i in ryuko["images"]}
 
@@ -4838,7 +4913,7 @@ def export_authored(ryuko, roots):
         placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[donor], refs[donor])
 
     for key, s in scripts.items():
-        if key in grafted_keys:  # placed against their own donors (graft)
+        if key in grafted_keys or key in written:  # placed against their own donors (graft), or by his anchors
             continue
         for f in s["frames"]:
             donor = f["image"]

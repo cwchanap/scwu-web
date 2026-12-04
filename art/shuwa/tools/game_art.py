@@ -31,7 +31,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
 import game_fx  # noqa: E402
 import posref  # noqa: E402
-from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES as B2  # noqa: E402
+from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, MEDIAN as B2_MEDIAN, POSES as B2  # noqa: E402
 from b3_poses import POSES as B3  # noqa: E402
 from b5_poses import POSES as B5, canvas_x, lost_head  # noqa: E402
 from v4 import BASE_ACTION, Ref, feet, load, pixel  # noqa: E402
@@ -143,6 +143,7 @@ def main(raw, refs_dir, round7, data, assets, out):
         for form in ("base", "hero"):
             fs = [v[2] for k, v in found.items() if rows[k]["batch"] == batch and rows[k]["form"] == form and v[3] >= 0.6]
             median[batch, form] = float(np.median(fs or [1.0]))
+    median.update({("b2", form): v for form, v in B2_MEDIAN.items()})  # fixed since batch 2 lost drawings (b2_poses)
 
     sprites, anchors = {}, {}
     for name, (a, bg, f, score, head_x) in found.items():

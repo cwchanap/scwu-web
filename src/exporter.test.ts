@@ -623,6 +623,25 @@ const spec = json<{
 const anchors = json<
   Record<string, { anchor: [number, number]; size: [number, number] }>
 >(`${ART}/anchors.json`);
+// His own moves (HPA-1359): the drawings their frames show, in order.
+const moves = json<{
+  moves: Record<
+    string,
+    { frames: { draw: string; ticks: number; at?: [number, number] }[] }
+  >;
+}>(`${ART}/moves.json`);
+const moveDrawings = [
+  ...new Set(
+    Object.values(moves.moves).flatMap(({ frames }) =>
+      frames.map(({ draw }) => draw),
+    ),
+  ),
+];
+const shownByHers = new Set([
+  ...Object.values(spec.images),
+  ...spec.grafts.flatMap(({ images }) => Object.values(images)),
+]);
+const ownDrawings = moveDrawings.filter((d) => !shownByHers.has(d));
 const ryuko = json<Export>('src/game/generated/assets.json');
 const shuwa = json<Export>('src/game/generated/shuwa.json');
 const pngSize = (path: string) => {
@@ -714,6 +733,8 @@ describe("SHUWA's authored export", () => {
       ...spec.grafts.flatMap(({ base, images }) =>
         Object.keys(images).map((image) => base + Number(image)),
       ),
+      // His own moves' drawings that no image of hers shows, from 20000 up.
+      ...ownDrawings.map((_, i) => 20000 + i),
     ]);
     expect([...shown].filter((image) => !mapped.has(image))).toEqual([]);
     const his = new Set(
@@ -744,6 +765,7 @@ describe("SHUWA's authored export", () => {
       ...Object.values(spec.images),
       ...Object.values(spec.scriptImages).flatMap(Object.values),
       ...spec.grafts.flatMap(({ images }) => Object.values(images)),
+      ...moveDrawings,
     ]);
     for (const name of drawings) {
       const path = `${ART}/drawings/${name}.png`;
@@ -906,8 +928,11 @@ describe("SHUWA's authored export", () => {
     expect(flipped).toBeGreaterThan(0);
     const held = ryuko.held.filter((f) => drawing(f.image));
     expect(held).toHaveLength(13);
+    // Images his frames do not place: 422, which she only shows held, and
+    // p1-33 (33), which only her punch 1 frames show since his own punches
+    // (HPA-1359) show his own drawings.
     expect(held.map((f) => f.image).filter((i) => !donor.has(i))).toEqual([
-      422,
+      422, 33,
     ]);
     ryuko.held.forEach((f, i) => {
       if (!drawing(f.image)) return;
@@ -919,7 +944,12 @@ describe("SHUWA's authored export", () => {
       const [wd, hd] = size.get(her.image)!;
       expect(him.image).toBe(her.image);
       expect([him.width, him.height]).toEqual([w, h]);
-      const point = donor.get(her.image) ?? [Math.floor(wd / 2), hd];
+      // The point his frames put the anchor on, else the one her own frames
+      // give the image (the exporter takes her first), else its bottom centre.
+      const ref = refs.get(her.image)?.[0].split(',').map(Number);
+      const point: readonly [number, number] =
+        donor.get(her.image) ??
+        (ref ? [ref[0], ref[1]] : [Math.floor(wd / 2), hd]);
       for (const holderLeft of [false, true])
         for (const flip_x of [false, true])
           for (const flip_y of [false, true]) {
@@ -940,6 +970,45 @@ describe("SHUWA's authored export", () => {
             );
           }
     });
+  });
+
+  // His own moves (HPA-1359) place each drawing by its anchor, moved by the
+  // frame's `at` (x forward, y down), whichever way he faces.
+  it('stands his own moves on their anchors, facing either way', () => {
+    let checked = 0;
+    for (const [key, move] of Object.entries(moves.moves)) {
+      const his = shuwa.scripts[key].frames as (Placed & {
+        width: number;
+        height: number;
+      })[];
+      expect(
+        his.map(({ duration }) => duration),
+        key,
+      ).toEqual(move.frames.map(({ ticks }) => ticks));
+      move.frames.forEach(({ draw, at = [0, 0] }, i) => {
+        const {
+          anchor: [ax, ay],
+          size: [w, h],
+        } = anchors[draw];
+        expect([his[i].width, his[i].height], `${key} ${draw}`).toEqual([w, h]);
+        for (const facingLeft of [false, true]) {
+          const { left, top, flip_x } = placement(
+            his[i],
+            w,
+            h,
+            100,
+            50,
+            facingLeft,
+          );
+          expect(
+            [flip_x ? left + w - ax : left + ax, top + ay],
+            `${key} ${draw} ${facingLeft}`,
+          ).toEqual([100 + (facingLeft ? -at[0] : at[0]), 50 + at[1]]);
+          checked++;
+        }
+      });
+    }
+    expect(checked).toBeGreaterThan(100);
   });
 
   itWithArt('cuts nothing under art/ from the game', () => {

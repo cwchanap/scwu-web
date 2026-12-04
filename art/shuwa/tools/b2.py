@@ -1,4 +1,4 @@
-"""Batch 2 builder: SHUWA's normals (punch and kick chains, crouch and air attacks, Chuck, Hit Up).
+"""Batch 2 builder: SHUWA's normals on RYUKO's timing (boot, flying kick, sweep, Chuck, Hit Up).
 
 usage: python3 -I tools/b2.py RAW_DIR REFS_DIR PREV_OUT OUT_DIR RYUKO_JSON RYUKO_PNG_DIR
 RAW_DIR holds the batch 2 drawings (<pose>.png, see b2_poses.POSES); REFS_DIR the key drawings (base.png, hero.png).
@@ -23,22 +23,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import crisp  # noqa: E402
 import fx  # noqa: E402
 import posref  # noqa: E402
-from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, POSES  # noqa: E402
+from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, MEDIAN, POSES  # noqa: E402
 from v4 import BASE_ACTION, Frame, Ref, feet, load, pixel, save  # noqa: E402
 
 # RYUKO image -> SHUWA sprite (b2 pose, or b1 key sprite "b1:<pose>", or the idle stance "idle")
 MAP = {
     31: "idle", 24: "b1:crouch-24", 12: "b1:jump-12", 13: "b1:jump-13", 14: "b1:jump-14", 15: "b1:jump-16", 16: "b1:jump-16",
     84: "b1:crouch-25", 89: "b1:crouch-25", 94: "b1:crouch-25", 112: "b1:crouch-25", 43: "b1:jump-12",
-    32: "p1-32", 33: "p1-33", 34: "p1-34", 74: "p1-32",
-    10: "p3-10", 35: "p3-35", 36: "p3-36", 37: "p3-35", 39: "p3-39",  # the chop flurry pumps one arm in and out
-    38: "p4-38", 40: "p4-38", 41: "p4-41", 42: "p4-42",
-    # air punch: RYUKO's 54 is the wind-up spin and 55 the blow he holds, so the chop is the held pose
-    53: "ap-54", 54: "ap-55", 55: "ap-56", 56: "ap-56",
-    90: "cp-90", 91: "cp-92", 92: "cp-92", 93: "cp-93",
     71: "k1-71", 72: "k1-72", 73: "k1-71",
-    75: "k3-75", 76: "k3-76", 77: "k3-77", 78: "k3-78",
-    79: "k4-79", 80: "k4-80", 81: "k4-81", 82: "k4-82", 83: "k4-83",
     85: "ak-85", 86: "ak-86", 87: "ak-87", 88: "ak-88",
     95: "ck-95", 96: "ck-96", 97: "ck-97", 98: "ck-98", 99: "ck-99",
     103: "ch-103", 104: "ch-104", 105: "ch-105", 106: "ch-105",
@@ -47,15 +39,17 @@ MAP = {
 }
 # RYUKO image each b1 sprite was drawn from (for its offset)
 B1_SRC = {"crouch-24": 24, "jump-12": 12, "jump-13": 13, "jump-14": 14, "jump-16": 16}
+# His punches, knee lift and drop kick are his own moves now (HPA-1359: game/moves.json, drawn in b5), so their
+# batch 2 drawings and clips are gone. p1-33 and p3-10 stay: the game shows them when he is held and as the wind-up of
+# RING and SPECIUM.
 CLIPS = {  # clip key -> RYUKO script
-    "punch1": "178", "punch2": "179", "punch3": "180", "punch4": "181", "airPunch": "182", "crouchPunch": "185",
-    "kick1": "186", "kick2": "187", "kick3": "188", "kick4": "189", "airKick": "191", "crouchKick": "194",
+    "kick1": "186", "kick2": "187", "airKick": "191", "crouchKick": "194",
     "chuck": "196", "chuckThrow": "197", "hitUp": "200",
 }
 HOLD = 300  # ms for a script's final frame of length 0 (held until landing in the game)
 # RYUKO images whose drill, sweep, gun or tank tread reach well past SHUWA's fist or foot. Their frames get a sweep of
 # light (fx.swoosh) from his limb out to RYUKO's front edge, so the strike reaches where the move's hit lands.
-STRIKES = {36, 41, 72, 82, 83, 97, 98, 99}
+STRIKES = {72, 97, 98, 99}
 
 
 def main(raw, ref_dir, prev, out, ryuko_json, ryuko_png):
@@ -93,8 +87,7 @@ def main(raw, ref_dir, prev, out, ryuko_json, ryuko_png):
         found[name] = a, bg, f, score, hx + refs[form][0].tpl.shape[1] * f / 2  # and the head's centre
     # The model draws a whole batch at about one size (hero heads came out ~0.93 of the master's), so a pose whose
     # head can't be matched (spins, back view, arms over the head) takes its form's median instead of 1.0.
-    median = {form: float(np.median([v[2] for k, v in found.items() if POSES[k][1] == form and v[3] >= 0.6] or [1.0]))
-              for form in refs}
+    median = MEDIAN
     for name, (a, bg, f, score, head_x) in found.items():
         n, form, how = POSES[name][:3]
         s0 = refs[form][1] * (BASE_ACTION if form == "base" else 1)
