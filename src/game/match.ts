@@ -1402,6 +1402,24 @@ export const corpseSettled = (f: Fighter) => {
     );
   return !f.branch && f.age >= animationDuration('koLand', f.who);
 };
+// Live completion for a KO whose seat may recycle. A branched KO down is not
+// its canonical corpse pose yet: ZIRO's first timeline branches into the rest
+// of his DOWN2/DOWN3 presentation, so only the current branch's full motionless
+// pass completes it.
+const deathPresentationSettled = (f: Fighter) => {
+  if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
+  if (f.action === 'koLand') {
+    if (!f.branch) return f.age >= animationDuration('koLand', f.who);
+    return settled(f) && f.age >= animationDuration(f.branch, f.who);
+  }
+  return (
+    f.action === 'script' &&
+    f.hp === 0 &&
+    !!f.branch &&
+    settled(f) &&
+    f.age >= animationDuration(f.branch, f.who)
+  );
+};
 export interface ScriptBox {
   x: number;
   y: number;
@@ -2287,20 +2305,10 @@ export class Match {
         if (f.hitStop !== 0) continue;
         // The seat never recycles mid-flight: the ordinary KO first finishes
         // its launch, landing and lying animation, as it does in B.R. ANOTHER.
-        // A scripted terminal must also complete its timeline's first full
-        // pass: loop and held-frame KOs have no later end, so that pass is
-        // their explicit completion point.
-        if (
-          !corpseSettled(f) &&
-          !(
-            f.action === 'script' &&
-            f.hp === 0 &&
-            f.branch &&
-            settled(f) &&
-            f.age >= animationDuration(f.branch, f.who)
-          )
-        )
-          continue;
+        // A branched or scripted terminal must also complete its timeline's
+        // first full pass: loop and held-frame KOs have no later end, so that
+        // pass is their explicit completion point.
+        if (!deathPresentationSettled(f)) continue;
         this.retireSeat(lane, seat);
         break;
       }
