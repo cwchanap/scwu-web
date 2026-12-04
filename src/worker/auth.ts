@@ -350,6 +350,8 @@ function stringClaim(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
+// Both /api/me and sign-in read the unlocks here, so migration 0002 must be
+// applied before this Worker deploys (README, release gate).
 async function profileUser(
   db: D1Database,
   sub: string,

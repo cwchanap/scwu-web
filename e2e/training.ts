@@ -64,12 +64,36 @@ export const winRoundWithPunch = async (page: Page) => {
     () =>
       new Promise<{ player: number; opponent: number }>((resolve) => {
         const start = Date.now();
+        const health = () =>
+          document.querySelector('[aria-label="Match health"]')?.textContent ??
+          '';
         const meter = (label: string) =>
           Number(
             document
               .querySelector(`[aria-label="${label}"]`)
               ?.textContent?.trim() ?? NaN,
           );
+        // A live round: both meters at the life their aria-valuemax reports,
+        // no result lettering, and the counted Vs. CPU clock. The round's
+        // first press waits for this and for idle, so it never lands on the
+        // previous round's frozen result or on the Vs. CPU intro.
+        const roundLive = () => {
+          const full = (label: string) => {
+            const element = document.querySelector(`[aria-label="${label}"]`);
+            return (
+              !!element &&
+              Number(element.textContent?.trim()) ===
+                Number(element.getAttribute('aria-valuemax'))
+            );
+          };
+          const text = health();
+          return (
+            full('Player health') &&
+            full('Opponent health') &&
+            /Time: \d+/.test(text) &&
+            !/(KO|Time up)\./.test(text)
+          );
+        };
         const action = () =>
           /Action:\s*([^\n]*)/
             .exec(
@@ -85,6 +109,7 @@ export const winRoundWithPunch = async (page: Page) => {
             new KeyboardEvent('keyup', { key: 'g', code: 'KeyG' }),
           );
         };
+        let pressed = false;
         const tick = () => {
           const player = meter('Player health');
           const opponent = meter('Opponent health');
@@ -92,7 +117,10 @@ export const winRoundWithPunch = async (page: Page) => {
             resolve({ player, opponent });
             return;
           }
-          if (action() === 'idle') press();
+          if (action() === 'idle' && (pressed || roundLive())) {
+            press();
+            pressed = true;
+          }
           setTimeout(tick, 25);
         };
         tick();
