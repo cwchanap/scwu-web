@@ -68,7 +68,7 @@ const settledKo = (f: Fighter) =>
     moving: 0,
     action: 'koLand' as const,
     branch: null,
-    age: 60,
+    age: animationDuration('koLand', f.who),
     hitStop: 0,
   });
 
@@ -216,6 +216,54 @@ describe('CHAOS deaths and kill rewards', () => {
     expect(steps).toBe(animationDuration(branch, 'alpha') - 10);
   });
 
+  it('lets ZIRO finish his branched KO down before retiring', () => {
+    const match = openWithPairLeader('ziro');
+    toFight(match);
+    const [one, first] = match.fighters;
+    knockOut(match, first!, one!);
+    let steps = 0;
+    let branched = false;
+    let down3LastFrame = false;
+    while (match.fighters[1] === first && steps < 900) {
+      branched ||= first!.branch === '70+15' || first!.branch === '70+16';
+      down3LastFrame ||= first!.branch === 73 && first!.age === 59;
+      one!.hp = one!.maxHp;
+      match.step();
+      steps++;
+    }
+    expect(match.fighters[1]).not.toBe(first);
+    expect(branched).toBe(true);
+    expect(down3LastFrame).toBe(true);
+  });
+
+  it('still retires ZIRO when deferred past his initial KO down branch', () => {
+    const match = openWithPairLeader('ziro');
+    toFight(match);
+    const [one, first] = match.fighters;
+    for (const f of match.fighters.slice(2)) f!.hitStop = -1;
+    first!.hp = 0;
+    first!.downed = true;
+    first!.hitStop = -1;
+    for (let t = 0; t < RETIRE; t++) {
+      one!.hp = one!.maxHp;
+      match.step();
+    }
+    Object.assign(first!, {
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: 73,
+      age: 0,
+      hitStop: 0,
+    });
+    const steps = stepsToRefill(match, 1, 250);
+    expect(steps).toBe(animationDuration(73, 'ziro'));
+  });
+
   it('keeps the fully settled enemy visible as an unmoving corpse', () => {
     const match = open();
     toFight(match);
@@ -242,7 +290,7 @@ describe('CHAOS deaths and kill rewards', () => {
     for (let t = 0; t < 100 && !ziro.present; t++) match.step();
     expect(ziro.present).toBe(true);
     knockOut(match, ziro, match.fighters[0]!);
-    expect(stepsToRefill(match, 2)).toBeGreaterThan(0);
+    expect(stepsToRefill(match, 2, 900)).toBeGreaterThan(0);
     const branch = twin('ziro', 62);
     expect(ziro.branch).toBe(branch);
     expect(ziro.age).toBe(animationDuration(branch, 'ziro') - 1);

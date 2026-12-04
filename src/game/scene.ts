@@ -296,6 +296,12 @@ export class TrainingScene extends Phaser.Scene {
   // Non-select audio dropped with retired CHAOS seats but kept while an
   // already-started voice needs it. Swept once every such voice finishes.
   private retiredSounds = new Set<string>();
+  private adoptPlayer(who: Who) {
+    this.players.add(who);
+    const prefix = `${who}-sound-`;
+    for (const key of this.retiredSounds)
+      if (key.startsWith(prefix)) this.retiredSounds.delete(key);
+  }
   private wanted?: Match;
   private matchWait?: () => void;
   private screenWait?: () => void;
@@ -345,7 +351,7 @@ export class TrainingScene extends Phaser.Scene {
           (fighter) => key === `fighter-${fighter}`,
         );
         if (!who || !this.residentPack(who)) return;
-        this.players.add(who);
+        this.adoptPlayer(who);
         const needed = (match: Match) =>
           match.fighters.some((f) => f.who === who) ||
           match.lookahead.includes(who) ||
@@ -961,7 +967,7 @@ export class TrainingScene extends Phaser.Scene {
       ...(match.teams?.flat() ?? []),
     ]);
     for (const who of players)
-      if (this.residentPack(who)) this.players.add(who);
+      if (this.residentPack(who)) this.adoptPlayer(who);
     const missing = [...players].filter((who) => !this.players.has(who));
     const start = () => {
       // A pack this load waited on can have failed under another owner's
@@ -970,7 +976,7 @@ export class TrainingScene extends Phaser.Scene {
       // COMPLETE). Seat only what actually landed; a pack that did not
       // fails the scene instead of starting the match without the art.
       for (const who of missing)
-        if (this.residentPack(who)) this.players.add(who);
+        if (this.residentPack(who)) this.adoptPlayer(who);
       if (this.wanted !== match) return;
       this.matchWait = undefined;
       const lost = missing.find((who) => !this.players.has(who));
@@ -1379,7 +1385,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const who of this.match.lookahead) {
       if (this.players.has(who)) continue;
       if (this.residentPack(who)) {
-        this.players.add(who);
+        this.adoptPlayer(who);
         continue;
       }
       heads.push(who);
@@ -1407,7 +1413,7 @@ export class TrainingScene extends Phaser.Scene {
       this.load.once(Phaser.Loader.Events.COMPLETE, () => {
         if (this.seatLoad === armed) this.seatLoad = undefined;
         for (const who of armed.whos)
-          if (this.residentPack(who)) this.players.add(who);
+          if (this.residentPack(who)) this.adoptPlayer(who);
       });
     }
     for (const who of whos) batch.whos.add(who);
@@ -1426,7 +1432,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const f of this.match.fighters) {
       if (this.players.has(f.who)) continue;
       if (this.residentPack(f.who)) {
-        this.players.add(f.who);
+        this.adoptPlayer(f.who);
         continue;
       }
       missing.push(f.who);
@@ -1532,7 +1538,7 @@ export class TrainingScene extends Phaser.Scene {
       // second summon of the same fighter re-downloads a resident pack.
       // (A failed pack decodes nothing — it stays unowned and a fresh
       // summon loads it again.) Nothing spawns here either way.
-      if (this.residentPack(request.who)) this.players.add(request.who);
+      if (this.residentPack(request.who)) this.adoptPlayer(request.who);
       request.reject(
         new Error('The match moved on before the fighter loaded.'),
       );
@@ -1553,7 +1559,7 @@ export class TrainingScene extends Phaser.Scene {
     const index = this.match.fighters.indexOf(f);
     // The fighter's art is here (loaded or resident), so it stays unloadable
     // with the match's own players.
-    this.players.add(request.who);
+    this.adoptPlayer(request.who);
     this.installSeat(index, f);
     // A summon marks the run cheated at once, snapshot enabled or not.
     this.runCheated ||= this.match.cheated;
@@ -1771,6 +1777,7 @@ export class TrainingScene extends Phaser.Scene {
     const keep = new Set<Who>([
       ...this.match.fighters.map((f) => f.who),
       ...this.match.lookahead,
+      ...this.summonLoads.keys(),
       ...(this.match.teams?.flat() ?? []),
     ]);
     for (const corpse of this.match.corpses) {
@@ -2155,9 +2162,8 @@ export class TrainingScene extends Phaser.Scene {
           // in place at the end of the step. Its already-playing voice is
           // not seat state: cutting it would truncate the death cry the
           // retired fighter just started. Install the fresh idle program
-          // and palette, sweep the retired-only textures while keeping the
-          // small sound cache alive for the match, and start the newly
-          // exposed lookahead head.
+          // and palette, sweep retired-only textures and any sound no voice
+          // still needs, and start the newly exposed lookahead head.
           let refilled = false;
           for (let i = 0; i < this.match.fighters.length; i++) {
             const f = this.match.fighters[i]!;
