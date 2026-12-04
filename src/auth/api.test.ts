@@ -172,6 +172,18 @@ describe('signInGoogle', () => {
     expect(await signInGoogle('id-token', fetchImpl)).toEqual(USER);
   });
 
+  it('normalizes SQLite-dated unlocks in the signed-in user', async () => {
+    const user = {
+      ...USER,
+      unlocks: [{ id: 'first-win', unlockedAt: '2026-11-06 05:53:34' }],
+    };
+    const { fetchImpl } = stubFetch(() => jsonResponse({ user }));
+    expect(await signInGoogle('id-token', fetchImpl)).toEqual({
+      ...user,
+      unlocks: [{ id: 'first-win', unlockedAt: '2026-11-06T05:53:34Z' }],
+    });
+  });
+
   it.each([400, 401, 415, 500])(
     'returns null when the exchange fails (%i)',
     async (status) => {

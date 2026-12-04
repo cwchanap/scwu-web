@@ -31,6 +31,7 @@
 
   let host: HTMLDivElement;
   let session: ReturnType<typeof createGame> | undefined;
+  let disposed = false;
   let practice = $state<PracticeOptions>({
     partner: 'stand',
     maxStock: false,
@@ -93,15 +94,24 @@
   const TOAST_MS = 4_000;
   let toast = $state<AchievementUnlock | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  // The top letterbox ring can hold the card only when it is at least the
-  // card's 52px plus its 8px gap; measure the actual ring instead of guessing
-  // from aspect thresholds (390x560 leaves a 133.75px ring).
-  let toastLetterbox = $state(false);
+  // Where the card can sit off the fight: inside the band above the power
+  // HUD, in the top letterbox ring (>= the card's 52px plus its 8px gap), or
+  // on a short canvas that fills most of the width (568x320, 390x280), in a
+  // side letterbox strip wide enough to hold it.
+  let toastPlacement = $state<'band' | 'letterbox' | 'side'>('band');
+  let toastRing = $state(0);
   function syncToastPlacement() {
     if (!host) return;
     const { clientWidth: width, clientHeight: height } = host;
-    const canvas = Math.min(height, (width * 3) / 4);
-    toastLetterbox = (height - canvas) / 2 >= 60;
+    const canvasWidth = Math.min(width, (height * 4) / 3);
+    const canvasHeight = Math.min(height, (width * 3) / 4);
+    toastRing = (width - canvasWidth) / 2;
+    toastPlacement =
+      toastRing >= 96 && canvasWidth <= 480
+        ? 'side'
+        : (height - canvasHeight) / 2 >= 60
+          ? 'letterbox'
+          : 'band';
   }
   const achievementLabel = (id: AchievementId) =>
     ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
@@ -117,6 +127,11 @@
   function deliverFacts(facts: AchievementFact[] | undefined) {
     if (!facts?.length) return;
     void toasts.dispatch(facts).then((unlocks) => {
+      // The POST already persisted; an unmounted App only drops its queue.
+      if (disposed) {
+        toasts.clear();
+        return;
+      }
       if (unlocks.length) showToast();
     });
   }
@@ -310,7 +325,6 @@
     // the moment it exists; the initial title is not a played match.
     const saved = loadCheats((key) => localStorage.getItem(key));
     cheats = saved;
-    let disposed = false;
     import('./game/scene')
       .then(({ createGame }) => {
         if (!disposed) {
@@ -563,13 +577,15 @@
         </button>
         <!-- HPA-771: the polite live region stays mounted, empty, so the first
              unlock is announced as a content change. It lives in the arena's
-             own fitted-canvas box: in portrait the card sits in the letterbox
-             above the canvas, elsewhere in the band between the result
-             lettering and the power HUD, so it covers neither. It is
+             own fitted-canvas box: in a portrait or short-and-narrow layout the
+             card sits in the letterbox, elsewhere in the band between the
+             result lettering and the power HUD, so it covers neither. It is
              transient, never focusable, silent and never blocks a control. -->
         <div
           class="toast-region"
-          class:letterbox={toastLetterbox}
+          class:letterbox={toastPlacement === 'letterbox'}
+          class:side={toastPlacement === 'side'}
+          style={`--toast-ring: ${toastRing}px`}
           role="status"
           aria-live="polite"
           aria-atomic="true"
@@ -661,9 +677,10 @@
      the canvas) and the power HUD (stocks 90.4%, gauges 92.3%). The region is
      sized to the letterboxed 4:3 canvas (like .pause-overlay). The card keeps
      to the band above the HUD; when the actual top ring is at least the card's
-     52px plus its 8px gap it goes there instead. It stays mounted so its
-     content change is announced; pointer-events: none keeps the arena
-     playable through it. */
+     52px plus its 8px gap it goes there instead, and a short canvas that fills
+     most of the width puts it in a side ring so no part of the fight is
+     covered. It stays mounted so its content change is announced;
+     pointer-events: none keeps the arena playable through it. */
   .toast-region {
     position: absolute;
     inset: 0;
@@ -772,6 +789,40 @@
     .toast-copy strong {
       font-size: 13px;
     }
+  }
+  /* A short canvas that fills most of the width leaves a wide side ring;
+     a vertical card there covers none of the fight (568x320, 390x280). The
+     ring width comes from the measured stage box. */
+  .toast-region.side .achievement-toast {
+    top: 50%;
+    right: calc(100% + 10px);
+    bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: min(160px, calc(var(--toast-ring) - 16px));
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    padding: 6px;
+  }
+  .toast-region.side .achievement-toast img {
+    width: 32px;
+    height: 32px;
+  }
+  /* The column has no room for the kicker; the label still names the badge. */
+  .toast-region.side .toast-kicker {
+    display: none;
+  }
+  .toast-region.side .toast-copy {
+    width: 100%;
+  }
+  .toast-region.side .toast-copy strong {
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   /* The measured top ring (>= the card's 52px + 8px gap) fits the card above
      the canvas; it needs no band clipping there. */

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { ACHIEVEMENTS } from '../achievements/rules';
   import type { AchievementId } from '../achievements/rules';
   import { badgeUrl, lockedBadgeUrl } from '../achievements/badges';
@@ -54,9 +54,17 @@
   // Hash-only navigation (#profile/#achievements) on /profile and
   // /profile.html: no reload, no path change, and no extra auth read.
   let hash = $state(location.hash);
+  let heading = $state<HTMLElement>();
   $effect(() => {
     const onHash = () => {
       hash = location.hash;
+      // A hash change keeps the document (and its scroll position), so a
+      // mid-page link would leave the new view's heading off screen with
+      // focus on BODY. Move to and focus the heading once it has updated.
+      void tick().then(() => {
+        heading?.scrollIntoView();
+        heading?.focus({ preventScroll: true });
+      });
     };
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
@@ -277,23 +285,25 @@
         Cheat mode is on. Runs begun with cheats on don’t earn achievements.
       </p>
     {/if}
-    <h2 class="chrome">
+    <h2 class="chrome" bind:this={heading} tabindex="-1">
       <span>{view === 'achievements' ? 'Achievements' : 'Profile'}</span>
     </h2>
     {#if view === 'achievements' && me}
       <section class="achievements" aria-label="Achievements">
-        <p class="summary">
-          {earnedCount} of {ACHIEVEMENTS.length} earned
-        </p>
-        <div
-          class="progress"
-          role="progressbar"
-          aria-label="Achievements earned"
-          aria-valuemin="0"
-          aria-valuemax={ACHIEVEMENTS.length}
-          aria-valuenow={earnedCount}
-        >
-          <span style="width: {percent}%"></span>
+        <div class="progress-panel">
+          <p class="summary">
+            {earnedCount} of {ACHIEVEMENTS.length} earned
+          </p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Achievements earned"
+            aria-valuemin="0"
+            aria-valuemax={ACHIEVEMENTS.length}
+            aria-valuenow={earnedCount}
+          >
+            <span style="width: {percent}%"></span>
+          </div>
         </div>
         <ul class="badges">
           {#each ACHIEVEMENTS as entry (entry.id)}
@@ -306,7 +316,8 @@
                 height="96"
               />
               <strong>{entry.label}</strong>
-              <span>{at ? readableDate(at) : 'Locked'}</span>
+              <span class="criterion">{entry.criterion}</span>
+              <span class="status">{at ? readableDate(at) : 'Locked'}</span>
             </li>
           {/each}
         </ul>
@@ -332,18 +343,20 @@
       </section>
       <section class="achievements" aria-label="Achievements">
         <h3 class="subhead">Achievements</h3>
-        <p class="summary">
-          {earnedCount} of {ACHIEVEMENTS.length} earned
-        </p>
-        <div
-          class="progress"
-          role="progressbar"
-          aria-label="Achievements earned"
-          aria-valuemin="0"
-          aria-valuemax={ACHIEVEMENTS.length}
-          aria-valuenow={earnedCount}
-        >
-          <span style="width: {percent}%"></span>
+        <div class="progress-panel">
+          <p class="summary">
+            {earnedCount} of {ACHIEVEMENTS.length} earned
+          </p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Achievements earned"
+            aria-valuemin="0"
+            aria-valuemax={ACHIEVEMENTS.length}
+            aria-valuenow={earnedCount}
+          >
+            <span style="width: {percent}%"></span>
+          </div>
         </div>
         {#if latest.length}
           <ul class="badges latest">
@@ -390,7 +403,8 @@
             <li class="badge locked">
               <img src={lockedBadgeUrl} alt="" width="96" height="96" />
               <strong>{entry.label}</strong>
-              <span>Locked</span>
+              <span class="criterion">{entry.criterion}</span>
+              <span class="status">Locked</span>
             </li>
           {/each}
         </ul>
@@ -400,6 +414,11 @@
 </div>
 
 <style>
+  /* The hash change moves focus here, so it needs a visible ring. */
+  h2:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+  }
   .shell {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
@@ -522,13 +541,20 @@
     font: italic 900 22px/1.1 var(--display);
     color: var(--gold);
   }
+  /* The count's steel text needs the dark panel the profile rows already
+     use; on the cyan backdrop it is unreadable. */
+  .progress-panel {
+    padding: 12px 16px 2px;
+    border-left: 5px solid var(--steel);
+    background: #071733f2;
+  }
   .summary {
     font-weight: 700;
     color: var(--steel);
   }
   .progress {
     height: 14px;
-    margin: 8px 0 18px;
+    margin: 8px 0 12px;
     background: #071733f2;
     border: 1px solid var(--edge);
     clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
@@ -575,6 +601,12 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--muted);
+  }
+  .badge .criterion {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #d7e3f1;
   }
   .badge.locked {
     border-top-color: var(--steel);
