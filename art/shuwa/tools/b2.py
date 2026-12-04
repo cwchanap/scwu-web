@@ -1,4 +1,6 @@
-"""Batch 2 builder: SHUWA's normals on RYUKO's timing (boot, flying kick, sweep, Chuck, Hit Up).
+"""Batch 2 builder: SHUWA's normals drawn into RYUKO's poses (boot, flying kick, sweep, Chuck, Hit Up).
+
+The preview clips play RYUKO's scripts; the game plays the boot, flying kick and sweep from game/moves.json (HPA-1359).
 
 usage: python3 -I tools/b2.py RAW_DIR REFS_DIR PREV_OUT OUT_DIR RYUKO_JSON RYUKO_PNG_DIR
 RAW_DIR holds the batch 2 drawings (<pose>.png, see b2_poses.POSES); REFS_DIR the key drawings (base.png, hero.png).
