@@ -3619,6 +3619,36 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     expect(retired.has(key)).toBe(false);
   });
 
+  it('whenReady keeps retired audio for an in-flight summon load', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const summoned = unrelated(match);
+    const opponent = ROSTER.find(
+      (candidate) =>
+        candidate &&
+        candidate !== summoned &&
+        !match.lookahead.includes(candidate) &&
+        !match.fighters.some((f) => f.who === candidate),
+    );
+    if (!opponent) throw new Error('expected a second unrelated fighter');
+    const key = `${summoned}-sound-4`;
+    (b.view.retiredSounds as Set<string>).add(key);
+    const removedAudio: string[] = [];
+    (b.view.cache as { audio: { remove(key: string): void } }).audio.remove = (
+      audioKey,
+    ) => removedAudio.push(audioKey);
+    const pending = b.scene.summon(summoned, 1);
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const next = b.startVs(['ryuko', opponent]);
+    b.land(opponent);
+    b.finishFile(`fighter-${opponent}`);
+    expect(b.scene.match).toBe(next);
+    expect(removedAudio).not.toContain(key);
+    b.land(summoned);
+    b.finishFile(`fighter-${summoned}`);
+    await expect(pending).rejects.toThrow('moved on');
+  });
+
   it('seats a different uncached summon before an unrelated head finishes', async () => {
     const b = chaosBoot();
     const match = b.begin();

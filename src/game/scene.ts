@@ -987,7 +987,11 @@ export class TrainingScene extends Phaser.Scene {
         return;
       }
       this.loading = false;
-      const keep = new Set([...players, ...match.lookahead]);
+      const keep = new Set([
+        ...players,
+        ...match.lookahead,
+        ...this.summonLoads.keys(),
+      ]);
       this.sweepRetiredSounds(keep);
       this.unloadPlayers(keep);
       this.leaveScreen();
