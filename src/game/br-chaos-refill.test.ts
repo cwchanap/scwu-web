@@ -12,7 +12,7 @@ import { ROSTER } from './select';
 import { brChaosBattle } from './br-chaos';
 import { finaleIndex, sourceStep } from './br-another';
 import type { Slot } from './story';
-import { RYUKO, strike } from './testing';
+import { RYUKO, spawn, strike } from './testing';
 
 const RETIRE = 120;
 
@@ -72,6 +72,12 @@ const settledKo = (f: Fighter) =>
     hitStop: 0,
   });
 
+const openWithPairLeader = (who: Who) => {
+  const battle = structuredClone(brChaosBattle('ryuko', 7));
+  battle.slots[0]!.player = ROSTER.indexOf(who);
+  return Match.story('ryuko', battle, 0, undefined, undefined, true);
+};
+
 describe('CHAOS lane refill timing (HPA-770)', () => {
   it('retires a fully settled downed occupant exactly 120 ticks after first downed, not 119', () => {
     const match = open();
@@ -112,7 +118,7 @@ describe('CHAOS lane refill timing (HPA-770)', () => {
       steps++;
     }
     expect(match.fighters[1]).not.toBe(before);
-    expect(steps).toBeGreaterThan(2);
+    expect(steps).toBe(8);
   });
 
   it('never refills when a native hit downs the 1P on a fully eligible tick', () => {
@@ -157,17 +163,57 @@ describe('CHAOS deaths and kill rewards', () => {
     let steps = 0;
     let airborne = false;
     let completed = false;
+    const koDuration = animationDuration('koLand', first!.who);
     while (match.fighters[1] === first && steps < 500) {
       airborne ||= first!.y < 0;
-      completed ||= first!.action === 'koLand' && first!.age >= 59;
+      completed ||= first!.action === 'koLand' && first!.age >= koDuration - 1;
       match.step();
       steps++;
     }
     expect(match.fighters[1]).not.toBe(first);
     expect(airborne).toBe(true);
     expect(completed).toBe(true);
-    expect(steps).toBeGreaterThan(RETIRE);
+    expect(steps).toBe(253);
     expect(first!.y).toBe(0);
+    expect(first!.age).toBe(koDuration);
+  });
+
+  it('waits for a scripted KO loop to complete its first full pass', () => {
+    const match = openWithPairLeader('alpha');
+    toFight(match);
+    const [one, first] = match.fighters;
+    for (const f of match.fighters.slice(2)) f!.hitStop = -1;
+    first!.hp = 0;
+    first!.downed = true;
+    first!.hitStop = -1;
+    for (let t = 0; t < RETIRE; t++) {
+      one!.hp = one!.maxHp;
+      match.step();
+    }
+    const branch = twin('alpha', 62);
+    Object.assign(first!, {
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'script',
+      branch,
+      age: 10,
+      hitStop: 0,
+    });
+    one!.hp = one!.maxHp;
+    match.step();
+    expect(match.fighters[1]).toBe(first);
+    let steps = 1;
+    while (match.fighters[1] === first && steps < 100) {
+      one!.hp = one!.maxHp;
+      match.step();
+      steps++;
+    }
+    expect(match.fighters[1]).not.toBe(first);
+    expect(steps).toBe(animationDuration(branch, 'alpha') - 10);
   });
 
   it('keeps the fully settled enemy visible as an unmoving corpse', () => {
@@ -238,12 +284,76 @@ describe('CHAOS deaths and kill rewards', () => {
   });
 });
 
+describe('non-CHAOS native reaction damage', () => {
+  it('keeps the reaction damage multiplier on the met link', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerDamageMultiplier: 2,
+    });
+    const [, victim] = match.fighters;
+    victim!.action = 'hit';
+    victim!.caught = spawn(match, 1, RYUKO.dstMissile, {
+      x: victim!.x,
+      y: victim!.y,
+    });
+    const hp = victim!.hp;
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: unknown): void;
+      }
+    ).runEvent(victim!, 1, {
+      op: 'power',
+      selfLife: -10,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+    });
+    expect(hp - victim!.hp).toBe(10);
+  });
+
+  it('keeps the GON MISS damage multiplier on the met link', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerDamageMultiplier: 2,
+    });
+    const [, victim] = match.fighters;
+    victim!.action = 'gonMiss';
+    victim!.age = animationDuration('gonMiss', victim!.who);
+    victim!.caught = spawn(match, 1, RYUKO.dstMissile, {
+      x: victim!.x,
+      y: victim!.y,
+    });
+    const hp = victim!.hp;
+    (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim!);
+    expect(hp - victim!.hp).toBe(40);
+  });
+
+  it('keeps GON MISS native energy on the met link', () => {
+    const match = new Match('cpu', false, 0, ['ryuko', 'zoma']);
+    const [one, victim] = match.fighters;
+    victim!.action = 'gonMiss';
+    victim!.age = animationDuration('gonMiss', victim!.who);
+    victim!.caught = spawn(match, 1, RYUKO.dstMissile, {
+      x: victim!.x,
+      y: victim!.y,
+    });
+    (match as unknown as { gonMiss(f: Fighter): boolean }).gonMiss(victim!);
+    expect(one!.power).toBe(0);
+    expect(victim!.power).toBe(16);
+    expect(victim!.damage).toBeGreaterThan(0);
+  });
+});
+
 describe('CHAOS refill watch resolution (HPA-770)', () => {
   it('a replacement after the older enemy watches the other seat below its occupant’s mark', () => {
     const match = open();
     toFight(match);
     const [, first, second] = match.fighters;
-    first!.hp = 0;
+    settledKo(first!);
     stepsToRefill(match, 1);
     const replacement = match.fighters[1]!;
     expect(replacement.present).toBe(false);
@@ -272,7 +382,7 @@ describe('CHAOS refill watch resolution (HPA-770)', () => {
     match.fighters[3]!.hp = desperationOf(match.fighters[3]!.who) - 1;
     for (let t = 0; t < 10 && !bossSecond.present; t++) match.step();
     expect(bossSecond.present).toBe(true);
-    bossSecond.hp = 0;
+    settledKo(bossSecond);
     const steps = stepsToRefill(match, 4);
     expect(steps).toBe(RETIRE + 1);
     const replacement = match.fighters[4]!;
@@ -331,8 +441,8 @@ describe('CHAOS refill watch resolution (HPA-770)', () => {
     const [, first, second] = match.fighters;
     first!.hp = desperationOf(first!.who) - 1;
     match.step();
-    first!.hp = 0;
-    second!.hp = 0;
+    settledKo(first!);
+    settledKo(second!);
     // The first refill seats a successor watching seat 2's downed enemy.
     stepsToRefill(match, 1);
     const successor = match.fighters[1]!;
@@ -574,9 +684,8 @@ describe('CHAOS refill installation (HPA-770)', () => {
     victim.hitStop = -1;
     victim.held = { pose: 1, flags: 0x10, x: 10, y: 0 };
     victim.bare = true;
-    // The holder falls without a KO stop — the direct zero-life path.
-    first!.hp = 0;
-    first!.downed = true;
+    // The holder falls into its finished lying pose.
+    settledKo(first!);
     stepsToRefill(match, 1);
     expect(victim.caught).toBeNull();
     expect(victim.hitStop).toBe(0);
@@ -669,8 +778,7 @@ describe('CHAOS refill installation (HPA-770)', () => {
     match.step();
     expect(victim.caught).toBe(one);
     // Retiring the original holder still releases the held victim.
-    first!.hp = 0;
-    first!.downed = true;
+    settledKo(first!);
     expect(stepsToRefill(match, 1)).toBeGreaterThan(0);
     expect(victim.hitStop).toBe(0);
     expect(victim.held).toBeNull();

@@ -4106,8 +4106,20 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const match = b.begin();
     const first = match.fighters[1]!;
     const replacement = pairQueue(match)[0]!;
-    first.hp = 0;
-    first.downed = true;
+    Object.assign(first, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first.who),
+      hitStop: 0,
+    });
     // Drive the match itself to the refill; the scene has not updated yet,
     // so its clock starts clean.
     for (let t = 0; t < 400 && match.fighters[1] === first; t++) {
@@ -4151,8 +4163,20 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const b2 = chaosBoot();
     const match2 = b2.begin();
     const first2 = match2.fighters[1]!;
-    first2.hp = 0;
-    first2.downed = true;
+    Object.assign(first2, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first2.who),
+      hitStop: 0,
+    });
     for (let t = 0; t < 400 && match2.roundTicks < refilledAt - 1; t++) {
       match2.fighters[0]!.hp = match2.fighters[0]!.maxHp;
       match2.step({});
@@ -4186,9 +4210,19 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const replacement = pairQueue(match)[0]!;
     // Admit the replacement ahead, so the refill itself is not gated.
     b.admit(replacement);
-    const voices = b.view.voices as Map<string, { stop: () => void }>;
+    const voices = b.view.voices as Map<
+      string,
+      { stop: () => void; isPlaying: boolean; isPaused: boolean }
+    >;
     let stopped = 0;
-    const voice = () => ({ stop: () => stopped++ });
+    const voice = () => ({
+      stop: () => stopped++,
+      isPlaying: true,
+      isPaused: false,
+    });
+    const removedByKey: string[] = [];
+    (b.view.sound as { removeByKey(key: string): void }).removeByKey = (key) =>
+      removedByKey.push(key);
     const seatOneA = voice();
     const seatOneB = voice();
     const shared = voice();
@@ -4213,8 +4247,20 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
       removedAudio.push(key);
       cachedAudio.delete(key);
     };
-    first.hp = 0;
-    first.downed = true;
+    Object.assign(first, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first.who),
+      hitStop: 0,
+    });
     // Drive the match to the refill; the scene's next fixed tick then scans
     // the swapped seat.
     for (let t = 0; t < 400 && match.fighters[1] === first; t++) {
@@ -4236,7 +4282,13 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     // also stays cached, or the surviving voice could not finish.
     expect(b.removedSounds).toHaveLength(0);
     expect(cachedAudio.has(audioKey)).toBe(true);
-    expect(removedAudio).toEqual([]);
+    expect(removedAudio).not.toContain(audioKey);
+    seatOneA.isPlaying = false;
+    b.upd();
+    expect(removedByKey).toContain(audioKey);
+    expect(removedAudio).toContain(audioKey);
+    expect(cachedAudio.has(audioKey)).toBe(false);
+    expect(voices.has('1:' + retiredWho + '-sound-4')).toBe(false);
     // The retired-only pack is swept once references are detached; the
     // resident texture key is gone and the fighter leaves the players set.
     expect(
@@ -4252,8 +4304,20 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const match = b.begin();
     const first = match.fighters[1]!;
     const retiredWho = first.who;
-    first.hp = 0;
-    first.downed = true;
+    Object.assign(first, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first.who),
+      hitStop: 0,
+    });
     for (let t = 0; t < 200 && match.fighters[1] === first; t++) {
       match.fighters[0]!.hp = match.fighters[0]!.maxHp;
       b.upd();
@@ -4403,8 +4467,20 @@ describe('CHAOS scene refill loading (HPA-770)', () => {
     const b = chaosBoot();
     const match = b.begin();
     const first = match.fighters[1]!;
-    first.hp = 0;
-    first.downed = true;
+    Object.assign(first, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first.who),
+      hitStop: 0,
+    });
     for (let t = 0; t < 200 && match.fighters[1] === first; t++) {
       match.fighters[0]!.hp = match.fighters[0]!.maxHp;
       b.upd();

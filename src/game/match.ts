@@ -2261,8 +2261,9 @@ export class Match {
   // when its seats' occupants are first seen downed, then — while the
   // fight is still live, never into a result — retires at most one
   // eligible downed occupant per lane: present, downed for
-  // CHAOS_RETIRE_TICKS complete simulation ticks, no longer stopped, with
-  // another enemy waiting off-stage. A lane with a successor still waiting
+  // CHAOS_RETIRE_TICKS complete simulation ticks, no longer stopped, its
+  // death presentation settled, with another enemy waiting off-stage. A lane
+  // with a successor still waiting
   // to enter defers: the watched predecessor's seat is never overwritten
   // out from under it. The 1P checks stand between the round-over read and
   // the final hit test of run(): a fresh lethal contact this very tick
@@ -2296,10 +2297,18 @@ export class Match {
         if (f.hitStop !== 0) continue;
         // The seat never recycles mid-flight: the ordinary KO first finishes
         // its launch, landing and lying animation, as it does in B.R. ANOTHER.
-        // A scripted terminal settles when its own timeline has no motion left.
+        // A scripted terminal must also complete its timeline's first full
+        // pass: loop and held-frame KOs have no later end, so that pass is
+        // their explicit completion point.
         if (
           !corpseSettled(f) &&
-          !(f.action === 'script' && f.hp === 0 && f.branch && settled(f))
+          !(
+            f.action === 'script' &&
+            f.hp === 0 &&
+            f.branch &&
+            settled(f) &&
+            f.age >= animationDuration(f.branch, f.who)
+          )
         )
           continue;
         this.retireSeat(lane, seat);
