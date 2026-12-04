@@ -146,6 +146,20 @@ describe('the three-minute clock (HPA-1356)', () => {
     }
   });
 
+  it('plays RECHARGE for an air skill once dark, which landing ends before the refill', () => {
+    for (const input of [{ drill: true }, { getterBeam: true }]) {
+      const { f, step } = duel(600);
+      f.clock = 3 * MINUTE;
+      const path: unknown[] = [];
+      for (let t = 0; t < 200; t++) {
+        step(t < 2 ? { jump: true } : t === 25 ? input : {});
+        if (path.at(-1) !== playing(f)) path.push(playing(f));
+      }
+      expect(path).toContain(13229);
+      expect([f.y, playing(f), f.clock]).toEqual([0, 'idle', 3 * MINUTE]);
+    }
+  });
+
   it('can be hit out of RECHARGE before the refill', () => {
     const { f, step } = duel(80);
     f.clock = 3 * MINUTE;

@@ -5100,7 +5100,7 @@ export const GUIDES_DATA = {
           {
             name: 'Three-minute clock',
             input: '3 lamps',
-            desc: 'Each round starts with his lamp full and the clock still; his first skill or super starts it. It runs three “minutes” of about 4 seconds, whatever he does, and the three lamps under his name go dark one a minute. While it runs every skill is free. In the last minute the lamp blinks red and his beams hit harder. Once dark, any skill or super press plays RECHARGE instead; basic attacks, Hit Up and Chuck still work. At 30% life or less the lamp stays red and never goes dark.',
+            desc: 'Each round starts with his lamp full and the clock still; his first skill or super starts it. It runs three “minutes” of about 4 seconds, whatever he does, and the three lamps under his name go dark one a minute: only time uses the lamp up, not his skills (supers still take their stocks). In the last minute the lamp blinks red and his beams hit harder. Once dark, any skill or super press plays RECHARGE instead; basic attacks, Hit Up and Chuck still work. At 30% life or less the lamp stays red and never goes dark.',
             cost: 0,
           },
           {
