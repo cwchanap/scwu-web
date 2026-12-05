@@ -13,6 +13,7 @@ game is HPA-1269's work.
 | `../game/ui/palettes.json` |         | Her eight colour schemes: each colour her art uses, in all eight                   |
 | `schemes/key-<n>.png`      | 96×178  | Schemes 2 to 8 on her key drawing (`../sprites/idle.png`)                          |
 | `schemes/spiral-<n>.png`   | 122×178 | Schemes 2 to 8 on her SPIRAL pose (`../sprites/spiral.png`)                        |
+| `schemes/portrait-<n>.png` | 230×450 | Schemes 2 to 8 on her portrait (`../game/ui/portrait.png`)                         |
 
 All of it is made by `../tools/ui.py` (python3 with numpy, scipy and pillow), on her sprites' clean-up (`../tools/toppa.py`) and
 the select-art code she shares with SHUWA (`art/shuwa/tools/select_art.py`: the lettering, a scheme applied to a drawing, and
@@ -40,15 +41,16 @@ flat cel illustration on the key drawing's flat blue. The three poses, all with 
 
 The first take of C also showed the drill hanging on her chest beside the one in her fist; its pose now says the fist holds the
 drill from her cord, and the second take is the one here. The model drew her at the cast's proportions this time (SHUWA's came
-out about 5 heads tall). Being chunky, she is wider than the cast's portraits (RYUKO's is 195×447); C is the narrowest.
+out about 5 heads tall).
 
 Cleanup: `toppa.pixel` at 450 px high, the same pixel step as her sprites (her ramps, lens and drill rules), with two changes:
 
 - `PIECE_RAMPS`: her black top's two tones are `303038` and `181820` here, not her sprites' `383840` and `202028`. The model
   paints the top at about `2c2c34` and `1c1c24`, right between the sprites' two, so at portrait size the top came out mottled.
-- The goggle rule's distances grow with her head (`toppa.pixel`'s `reach`): her head is 40% of her sprites' height, a third of a
-  portrait's and about 70% of a face close-up's. With the sprites' 6.5 px, the thicker goggle frames of a portrait kept the
-  lenses too far from her hard hat, and the lenses lost their colours.
+- The goggle rule's distances grow with her head (`toppa.pixel`'s `reach=None`), measured on each drawing: her hard hat's top to
+  her chin over the same on her key sprite (58 px). With her sprites' distances the thicker goggle frames and the wider gap
+  between the lenses of a portrait or close-up kept the far lens off her goggles, and it came out in jacket blue.
+  `toppa.check` now also stops if a portrait or face drawing shows only one lens (`pair`).
 
 ## Face tile and HUD face
 
@@ -59,11 +61,11 @@ below. The faces: A a wide open grin with her fang, B a cocky smirk with one bro
 Cleanup: `select_art.face_pieces`, which pixels the drawing twice, framed from the face it finds (her skin, and her amber irises
 split into two eyes):
 
-- Tile: her skin, brow to neck, 38 px tall (SHUWA's 50: her face is broader for its height, so at 38 it just fills the tile's
-  width); cut 24×60 around her near eye with the eyes halfway down, on the drawings' blue (40,88,152). The goggles' lower rims
-  and the hard hat's brim sit at the top, her chin near the bottom.
-- HUD: 1.6× the tile's scale (SHUWA's 1.25), so her eyes fill the strip's height like the cast's; cut 70×21 across both eyes with
-  the brows above, see-through outside her head.
+- Tile: her skin, brow to neck, 46 px tall (SHUWA's 50: her face is broader for its height), so her face is about as big in the
+  grid as the cast's close-ups, a little wider than the tile; cut 24×60 around her near eye with the eyes halfway down, on the
+  drawings' blue (40,88,152). The goggles' lower halves sit at the top, her chin near the bottom.
+- HUD: 1.32× the tile's scale (SHUWA's 1.25), so her eyes fill the strip's height like the cast's; cut 70×21 across both eyes
+  with the brows above, see-through outside her head.
 
 `FRAME` in `ui.py` holds her framing, and `FRAMES` moves it for one drawing if a redraw needs it.
 
@@ -81,24 +83,31 @@ clean-up can paint (her sprites' ramps, the SPIRAL look's red and the portrait's
 to 8, and `schemes` names them. Scheme 1 is her own colours. The portrait, tile and HUD face use only those colours, so the table
 recolours them too; the tile adds only its background.
 
-| Scheme           | Jacket   | Shorts   | Hair  |
-| ---------------- | -------- | -------- | ----- |
-| 1. Crew blue     | blue     | grey     | navy  |
-| 2. Safety orange | orange   | navy     | navy  |
-| 3. Forest        | green    | khaki    | brown |
-| 4. Night shift   | charcoal | slate    | black |
-| 5. Desert        | tan      | brown    | navy  |
-| 6. Sakura        | pink     | lavender | plum  |
-| 7. Teal          | teal     | sand     | navy  |
-| 8. Violet        | violet   | charcoal | navy  |
+A scheme recolours her jacket and her hair, together (`SCHEMES` in `ui.py`): one hue for all six of their colours (light,
+shadow and line of each), with their saturation and lightness scaled alike, so her hair is always a darker shade of her jacket.
+Their blues sit 8 to 32 apart and the drawings mix them: on most sprites part of her hair came out in jacket colours and the
+jacket's folds in hair colours. Moved together, each mixed pixel stays next to its neighbours' colour in every scheme.
 
-A scheme recolours whole ramps (light, shadow, line; `SCHEMES` in `ui.py`). Everything else is the same in all eight, and
-`ui.py` stops if a scheme changes any of it:
+| Scheme           | Jacket and hair     |
+| ---------------- | ------------------- |
+| 1. Crew blue     | blue, navy hair     |
+| 2. Safety orange | orange, auburn hair |
+| 3. Forest        | green               |
+| 4. Night shift   | charcoal, black     |
+| 5. Desert        | khaki               |
+| 6. Sakura        | pink, magenta hair  |
+| 7. Teal          | teal                |
+| 8. Violet        | violet              |
+
+Everything else is the same in all eight, and `ui.py` stops if a scheme changes skin or the lenses:
 
 - Her skin and her two goggle lens colours (`78d8f0`, `2890c0`), which the game turns red while SPIRAL ON runs. No other colour
   becomes a lens colour in any scheme either, so nothing else would turn red.
+- The greys: her shorts, gloves and steel (wrench, hand drill, headlamp, goggle frames). They mix like the blues: her goggle
+  frames and glove cuffs came out partly in the shorts' greys (`9898a0` is 8 from steel's `9898a8`, `404048` 8 from the glove's
+  `484850`) and the shorts' shading partly in glove and steel greys, so a shorts colour would patch all of them.
 - Her hard hat. Her amber irises sit close to its yellow, so most of her sprites' iris pixels came out in the hat's two yellows
   (and a few hat edge pixels in amber): a hat colour would recolour her eyes too. The hat's yellow also paints her sleeve
   stripes and pocket buttons.
 - Her boots. Their browns are also her holes, dirt and fire column effects (`../fx/`), which must stay earth whatever she wears.
-- Steel (wrench, drill, headlamp, goggle frames), gloves, the black top, white cuffs and the red shades and cape.
+- The black top, white cuffs and the red shades and cape.
