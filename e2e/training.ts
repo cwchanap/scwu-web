@@ -113,15 +113,15 @@ export const winRoundWithPunch = async (page: Page) => {
         // Record the live phase at the first G keydown the loop dispatches;
         // the caller asserts it was already live.
         let firstPressRoundActive: boolean | undefined;
-        window.addEventListener(
-          'keydown',
-          (event) => {
-            if (event.code !== 'KeyG' || firstPressRoundActive !== undefined)
-              return;
-            firstPressRoundActive = roundActive();
-          },
-          true,
-        );
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (event.code !== 'KeyG' || firstPressRoundActive !== undefined)
+            return;
+          firstPressRoundActive = roundActive();
+          window.removeEventListener('keydown', onKeyDown, true);
+        };
+        const stopListening = () =>
+          window.removeEventListener('keydown', onKeyDown, true);
+        window.addEventListener('keydown', onKeyDown, true);
         const action = () =>
           /Action:\s*([^\n]*)/
             .exec(
@@ -141,6 +141,7 @@ export const winRoundWithPunch = async (page: Page) => {
         const tick = () => {
           const region = winnerRegion();
           if (!region) {
+            stopListening();
             reject(
               new Error('the round-result announcement region is missing'),
             );
@@ -149,6 +150,7 @@ export const winRoundWithPunch = async (page: Page) => {
           const player = meter('Player health');
           const opponent = meter('Opponent health');
           if (opponent === 0 || player === 0 || Date.now() - start > 120_000) {
+            stopListening();
             resolve({ player, opponent, firstPressRoundActive });
             return;
           }

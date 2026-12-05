@@ -172,12 +172,15 @@ export async function recordFacts(
       statements.push(insertUnlock.bind(sub, id));
     }
   }
-  statements.push(
-    db.prepare(INSERT_ROSTER_UNLOCK_SQL).bind(sub, sub, 10),
-    db
-      .prepare(INSERT_ALL_ROUTES_UNLOCK_SQL)
-      .bind(sub, sub, ACHIEVEMENT_ROUTES.length),
-  );
+  if (firstUnlock > 0) {
+    statements.push(
+      db.prepare(INSERT_ROSTER_UNLOCK_SQL).bind(sub, sub, 10),
+      db
+        .prepare(INSERT_ALL_ROUTES_UNLOCK_SQL)
+        .bind(sub, sub, ACHIEVEMENT_ROUTES.length),
+    );
+  }
+  if (statements.length === 0) return [];
 
   const batch = await db.batch<UnlockRow>(statements);
   return batch
