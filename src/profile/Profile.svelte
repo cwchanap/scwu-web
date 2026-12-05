@@ -199,7 +199,8 @@
     [...(me?.unlocks ?? [])]
       .sort(
         (a, b) =>
-          b.unlockedAt.localeCompare(a.unlockedAt) || a.id.localeCompare(b.id),
+          Date.parse(b.unlockedAt) - Date.parse(a.unlockedAt) ||
+          a.id.localeCompare(b.id),
       )
       .slice(0, 3),
   );
