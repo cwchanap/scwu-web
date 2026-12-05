@@ -128,7 +128,7 @@ this much forward travel:
 | `chop-2`       | 100   | none                                                                 | 60 px step in on the wind-up (below)    |
 | `ram-2`        | 106   | his whole body flies forward                                         | flies about 240 px, 45 px off the floor |
 | `butt-2`       | 102   | none: the lunge is in the drawing                                    | none                                    |
-| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives                 | the jump's own travel                   |
+| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives                 | 30 px while it strikes, plus the jump's |
 | `knee-2`       | 40    | about 60 px: the step in before the knee (a knee reaches no further) | 60 px step in                           |
 | `drop-2`       | 90    | his whole body flies forward                                         | flies about 220 px, 55 px off the floor |
 
@@ -300,8 +300,10 @@ How the ten are written, for the next move of his (ULTRA SLASH, the giant form):
   they cancel into nothing; `damage`), and an empty `box` when the strike ends.
 - The chains are the cast's: punch 1 and kick 1 jump on contact (`handler` slots 2 hit and 3 guard) to 179 and 187, whose
   `command` events take a press into punch 2 or kick 2 (180, 188), and those into punch 3 or kick 3 (181, 189). G and H cross.
-- `motion` `vx` is in hundredths of a source px a tick, its `flags` as op 0x01 (bits 1 to 4 keep vx, vy, ax, ay). A step in
-  runs until an empty `motion` stops it.
+- `motion` `vx` is in hundredths of a source px a tick, its `flags` as op 0x01 (bit 0 adds to the current value, bits 1 to 4
+  keep vx, vy, ax, ay). A step in runs until an empty `motion` stops it. DIVING CHOP adds 200 to the jump's vx while it
+  strikes (flags 29: add, keep vy, ax and ay) and takes it off again, so it falls 30 px forward from any jump, a straight-up
+  one too, and keeps the jump's own arc and travel.
 - The chain ends knock down: FLYING RAM with response 77 (launched down), DROP KICK with 17 (launched away); blocked, they push
   back hard (25 to 27). On a hit FLYING RAM's `handler` (slot 2) enters `181+100`, which drops him out of the flight where it
   struck, so he does not fly on over the opponent he knocked down.

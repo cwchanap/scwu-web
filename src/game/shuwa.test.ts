@@ -208,6 +208,40 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     }
   });
 
+  // DIVING CHOP brings its own forward fall (the art ticket's reach table:
+  // dive-2 reaches 72 source px and the dive adds about 30): from a neutral
+  // jump, which has no travel of its own, it carries him 30 source px (45 web
+  // px) forward while it strikes and lands when a plain jump does, so it
+  // reaches RYUKO 200 web px away, which it could not without the lunge.
+  it.each([0, 1])(
+    'gives DIVING CHOP its forward fall from a neutral jump (side %i)',
+    (side) => {
+      const fall = (button?: 'punch') => {
+        const { f, step } = duel('shuwa', side, 600);
+        const x = f.x;
+        let landed = 0;
+        for (let t = 0; t < 120 && !landed; t++) {
+          step({ jump: t === 0, ...(button && { [button]: t === 26 }) });
+          if (playing(f) === 'land') landed = t;
+        }
+        return { travel: ((f.x - x) * f.facing) / 1.5, landed };
+      };
+      const jump = fall();
+      const dive = fall('punch');
+      expect(jump.travel).toBeCloseTo(0, 6);
+      expect(dive.travel).toBeCloseTo(30, 1);
+      expect(dive.landed).toBe(jump.landed);
+      const reach = (gap: number) =>
+        run('shuwa', (t) => ({ jump: t === 0, punch: t === 26 }), {
+          side,
+          gap,
+          ticks: 120,
+        }).damage;
+      expect(reach(200)).toBe(15);
+      expect(reach(215)).toBe(0);
+    },
+  );
+
   // The chains stay the cast's: a press while a standing punch or kick hits
   // or is blocked takes the next step, up to three, and G and H cross. His
   // steps take their own time: punch 2 at 27, punch 3 at 67 (FLYING RAM,
