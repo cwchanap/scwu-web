@@ -1,6 +1,6 @@
 """Build one batch of DELTA's drawings into game-size sprites.
 
-usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body (step 2)
+usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body, attacks or skills (steps 2 to 4)
   RAW_DIR (default out/raw) holds the batch's drawings (poses.txt); whichever of them are there are built, so one redrawn
   pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json. Nothing is written
   if a drawing lacks a crystal tone. The drawings are not committed (about 2 MB each).
@@ -27,8 +27,9 @@ import delta  # noqa: E402
 from v4 import Ref, feet  # noqa: E402
 
 ROOT = HERE.parent
-# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, tumbling, the long dash stride), not the soles
-LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash"}
+# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, diving, tumbling, the long dash strides), not
+# the soles
+LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash", "crash-3", "crash-4", "crash-5", "flash-2", "payback-2"}
 SURE = 0.6  # a head match below this score is unsure
 
 

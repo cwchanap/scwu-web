@@ -65,4 +65,52 @@ ATTACKS = {
     "chuck": (False, [("pry-1", 10, 0, 0), ("pry-2", 12, 0, 0), ("pry-3", 20, 0, 0), ("idle", 10, 0, 0)]),
 }
 
-CLIPS = {"body": BODY, "attacks": ATTACKS}
+# His skills and supers (step 4), on the whole game screen with RYUKO standing in as the opponent 300 px ahead. The timing
+# is the design's where it names one (JOIN blocked: open 0.6 s; LANCE WALL: 0.2 s to raise, 0.15 s to drop; the catch's
+# 0.3 s freeze; VOLTEKKA's plates open 1.0 s; FLASHBACK's 0.4 s; PAYBACK's 0.4 s flash and 0.8 s open on a miss; BLASTER
+# VOLTEKKA rises 1.2 s and lands open 0.8 s), else a first guess. A move that crosses the screen is a few frames at growing
+# dx. OFF is a dx past the screen's edge: he is gone (CRASH INTRUDE's lanes, step 5, show where he comes back).
+# The effects (spark, disc, beams, rays, ring, aura, lane lines, trail) are step 5's.
+OFF = 900
+SKILLS = {
+    "lungeSplitJoin": (False, [("lunge-1", 10, 0, 0), ("lunge-2", 16, 40, 0), ("split-1", 8, 40, 0), ("split-2", 14, 50, 0),
+                               ("shears-1", 8, 50, 0), ("shears-2", 8, 60, 0), ("shears-3", 16, 80, 0), ("idle", 12, 80, 0)]),
+    "joinBlocked": (False, [("shears-1", 8, 0, 0), ("shears-2", 8, 10, 0), ("stuck", 60, 20, 0), ("idle", 10, 20, 0)]),
+    # BACK steps past the opponent and stabs behind him without turning round; ROUND spins and strikes on both sides
+    "passBackRound": (False, [("pass-1", 8, 0, 0), ("pass-2", 14, 40, 0), ("back-1", 5, 200, 0), ("back-1", 5, 300, 0),
+                              ("back-2", 16, 360, 0), ("back-3", 8, 360, 0), ("round-1", 8, 360, 0),
+                              ("round-2", 8, 360, 0), ("round-3", 16, 360, 0), ("idle", 12, 360, 0)]),
+    # he leaps off the top; pass 1 at head height, pass 2 along the floor, then a dive at where the opponent stood
+    "crashIntrude": (False, [("crash-1", 12, 0, 0), ("crash-2", 6, 0, -40), ("crash-2", 6, 0, -200), ("crash-2", 50, OFF, 0)]
+                     + [("crash-3", 3, x, -70) for x in (-250, -50, 150, 350, 550)] + [("crash-3", 50, OFF, 0)]
+                     + [("crash-3", 3, x, 0) for x in (-250, -50, 150, 350, 550)] + [("crash-3", 50, OFF, 0)]
+                     + [("crash-4", 6, 240, -260), ("crash-5", 8, 290, -120), ("crash-6", 8, 310, 0),
+                        ("crash-6", 8, 330, 0), ("crash-7", 50, 340, 0), ("idle", 12, 340, 0)]),
+    # LANCE WALL: the lance spins level, slanted, upright (wall-2/3/4); walking behind it adds wall-5, the other slant
+    "lanceWall": (True, [("wall-1", 20, 0, 0)] + [(w, 4, 0, 0) for w in ("wall-2", "wall-3", "wall-4")] * 5
+                  + [("wall-1", 15, 0, 0), ("idle", 20, 0, 0)]),
+    "lanceWallWalk": (True, [(w, 4, 0, 0) for w in ("wall-2", "wall-3", "wall-4", "wall-5")]),
+    "riposte": (False, [("riposte-1", 30, 0, 0), ("riposte-2", 8, 0, 0), ("riposte-3", 16, 30, 0), ("idle", 12, 30, 0)]),
+    # FULL RECALL cuts every shot: the half in his left hand
+    "cut": (False, [("cut-1", 6, 0, 0), ("cut-2", 12, 0, 0), ("idle", 8, 0, 0)]),
+    # the crack at 30% life: the clutch (body set), the ring closes (step 5), it bursts
+    "crack": (False, [("idle", 10, 0, 0), ("clutch-1", 20, 0, 0), ("clutch-2", 80, 0, 0), ("burst", 40, 0, 0),
+                      ("idle", 15, 0, 0)]),
+    "voltekka": (False, [("volt-1", 15, 0, 0), ("volt-2", 100, 0, 0), ("volt-3", 60, 0, 0), ("volt-4", 30, 0, 0),
+                         ("idle", 10, 0, 0)]),
+    # one dashing cut per lit shard, here all three: he cuts his way through the opponent and stops behind them
+    "flashback": (False, [("flash-1", 40, 0, 0)]
+                  + [f for x in (110, 200, 290) for f in (("flash-2", 5, x, 0), ("flash-3", 12, x + 40, 0))]
+                  + [("flash-4", 30, 380, 0), ("idle", 12, 380, 0)]),
+    "fullRecall": (False, [("recall-1", 20, 0, 0), ("recall-2", 60, 0, 0), ("idle", 12, 0, 0)]),
+    # PAYBACK crosses the whole screen lance first; a hit ends in the follow-through, a miss in the skid, open 0.8 s
+    "payback": (False, [("payback-1", 40, 0, 0)] + [("payback-2", 4, x, 0) for x in (60, 200, 340)]
+                + [("payback-3", 25, 400, 0), ("idle", 12, 400, 0)]),
+    "paybackMiss": (False, [("payback-1", 40, 0, 0)] + [("payback-2", 4, x, 0) for x in (60, 200, 340, 420)]
+                    + [("payback-4", 80, 440, 0), ("idle", 12, 440, 0)]),
+    # BLASTER only: he rises 1.2 s, bursts open and fires (the rays are step 5's), lands open 0.8 s
+    "blasterVoltekka": (False, [("bv-1", 40, 0, -30), ("bv-2", 80, 0, -80), ("bv-3", 30, 0, -80), ("bv-4", 100, 0, -80),
+                                ("bv-1", 10, 0, -40), ("bv-5", 80, 0, 0), ("idle", 12, 0, 0)]),
+}
+
+CLIPS = {"body": BODY, "attacks": ATTACKS, "skills": SKILLS}
