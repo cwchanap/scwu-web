@@ -1,6 +1,6 @@
 # One row per TOPPA drawing, read by art/shuwa/draw.sh (DIR=art/toppa bash art/shuwa/draw.sh <batch|pose>...).
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
-# batch: key (step 1, the key drawing and its SPIRAL pose reference), body (step 2, the body set).
+# batch: key (step 1, the key drawing and its SPIRAL pose reference), body (step 2, the body set), attacks (step 3, basic attacks).
 # guide: out/posrefs/<guide>.png, CHUNG's sprite for the same pose at her drawing size, sent after the refs (- draws from the
 #   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
 # form: the refs sent first, joined by +: refs/<name>.png, in order (concept is her November design sheet, ../../shuwa/refs/base SHUWA's key drawing,
@@ -36,3 +36,27 @@ timeover     body  chung-294  key            1024x1536
 dash         body  -          key            1536x1024
 dash-back    body  -          key            1024x1536
 win          body  -          spiral         1024x1536
+# Step 3: her own basic attacks, all drawn from a description (nothing borrowed from CHUNG). A wind-up that matches a body drawing
+# reuses it: crouch for ANKLE DRILL, SLIDE TACKLE and HARD HAT, jump-3 for BOOT BOUNCE. Strikes that reach far are landscape.
+tap-1        attacks -    key            1024x1536
+tap-2        attacks -    key            1536x1024
+backhand-1   attacks -    key            1024x1536
+backhand-2   attacks -    key            1536x1024
+drill-1      attacks -    key            1024x1536
+drill-2      attacks -    key            1536x1024
+shin-1       attacks -    key            1024x1536
+shin-2       attacks -    key            1536x1024
+stomp-1      attacks -    key            1024x1536
+stomp-2      attacks -    key            1024x1536
+spin-1       attacks -    key            1024x1536
+spin-2       attacks -    key            1536x1024
+spin-3       attacks -    key            1536x1024
+ankle        attacks -    key            1536x1024
+slide        attacks -    key            1536x1024
+overhead-1   attacks -    key            1024x1536
+overhead-2   attacks -    key            1536x1024
+bounce       attacks -    key            1024x1536
+hardhat      attacks -    key            1024x1536
+screw-1      attacks -    key            1536x1024
+screw-2      attacks -    key            1024x1536
+screw-3      attacks -    key            1024x1536
