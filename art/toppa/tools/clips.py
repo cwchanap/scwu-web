@@ -1,7 +1,9 @@
 """TOPPA's clips for the preview page, by batch: clip -> (loop, [(drawing, 10 ms ticks, dx, dy)]).
 
 dx, dy move a frame from its anchor (screen px, +x toward the opponent, +y down), as CHUNG's shakes and hops do. Timing is
-CHUNG's for the same clip or move (his scripts named beside each attack); the game's own timing is the code tickets' work.
+CHUNG's for the same clip or move (his scripts named beside each attack); the skills and supers have no CHUNG move, so
+their timing is a first guess. The game's own timing is the code tickets' work. A drawing named "-" is a blank frame (she is
+under the floor).
 """
 
 BODY = {
@@ -54,4 +56,37 @@ ATTACKS = {
     "chuck": (False, [("screw-1", 12, 0, 0), ("screw-2", 12, 0, 0), ("screw-3", 30, 0, 0), ("crouch", 10, 0, 0)]),  # 221
 }
 
-CLIPS = {"body": BODY, "attacks": ATTACKS}
+# Her skills and supers, played on a stage. Where she goes under the floor the preview cuts her at the floor line; the holes,
+# the stuck bit, the giant drill and the dynamite are step 5's effects.
+SKILLS = {
+    "bore": (False, [("bore-1", 12, 0, 0), ("bore-2", 6, 0, 0), ("bore-2", 6, 1, 0), ("bore-2", 6, 0, 0), ("bore-2", 6, 1, 0),
+                     ("bore-2", 6, 0, 0), ("bore-3", 20, -16, 0), ("idle", 10, -16, 0)]),
+    "moleRun": (False, [("mole-dive", 10, 0, -30), ("mole-dive", 8, 0, 70), ("-", 30, 0, 0),
+                        ("mole-up", 6, 40, 120), ("mole-up", 10, 40, -10), ("mole-up", 6, 40, 120), ("-", 25, 0, 0),
+                        ("mole-up", 6, 80, 120), ("mole-up", 10, 80, -10), ("mole-up", 6, 80, 120), ("-", 25, 0, 0),
+                        ("mole-pop", 8, 120, 60), ("mole-pop", 25, 120, -60), ("fall", 20, 120, -20), ("crouch", 8, 120, 0),
+                        ("idle", 10, 120, 0)]),
+    "moleBlocked": (False, [("mole-dive", 10, 0, -30), ("mole-dive", 8, 0, 70), ("-", 30, 0, 0),
+                            ("mole-up", 6, 120, 120), ("mole-wedged", 50, 120, 40), ("mole-wedged", 6, 122, 40),
+                            ("mole-wedged", 6, 118, 40), ("mole-wedged", 20, 120, 40), ("mole-up", 6, 120, 120),
+                            ("-", 20, 0, 0)]),
+    "moleNoHole": (False, [("mole-tap", 20, 0, 0), ("mole-tap", 8, 0, -2), ("mole-tap", 20, 0, 0), ("mole-tap", 8, 0, -2),
+                           ("mole-tap", 15, 0, 0), ("idle", 15, 0, 0)]),
+    "drillPackBlast": (False, [("jab-1", 10, 0, 0), ("jab-2", 18, 16, 0), ("idle", 10, 16, 0),
+                               ("pack-1", 10, 16, 0), ("pack-2", 14, 16, 0), ("idle", 10, 16, 0),
+                               ("blast-1", 12, 16, 0), ("blast-2", 40, 16, 0), ("idle", 10, 16, 0)]),
+    "digDigToppa": (False, [("dig-1", 8, 8, 0), ("dig-2", 14, 16, 0), ("butt-1", 8, 24, 0), ("butt-2", 14, 40, 0),
+                            ("toppa-1", 12, 40, -40), ("toppa-2", 6, 48, 0), ("toppa-2", 6, 49, 0), ("toppa-2", 6, 48, 0),
+                            ("toppa-2", 6, 49, 0), ("toppa-3", 40, 40, 0), ("idle", 10, 40, 0)]),
+    "digBlocked": (False, [("toppa-1", 12, 0, -40), ("toppa-2", 10, 8, 0), ("tug", 10, 0, 0), ("tug", 6, -2, 0),
+                           ("tug", 10, 0, 0), ("tug", 6, -2, 0), ("tug", 20, 0, 0), ("idle", 10, -8, 0)]),
+    "gigaDrill": (False, [("giga-1", 25, 0, 0), ("giga-2", 15, 0, 0), ("giga-2", 15, 1, 0), ("giga-2", 15, 0, 0),
+                          ("giga-3", 6, 20, 0), ("giga-4", 6, 40, 0), ("giga-3", 6, 60, 0), ("giga-4", 6, 80, 0),
+                          ("giga-3", 6, 100, 0), ("giga-4", 6, 120, 0), ("idle", 20, 120, 0)]),
+    "fireInTheHole": (False, [("fire-1", 40, 0, 0), ("fire-2", 25, 0, 0), ("fire-3", 10, 0, 0), ("fire-4", 80, 0, 0),
+                              ("idle", 10, 0, 0)]),
+    "fireLob": (False, [("fire-1", 30, 0, 0), ("lob", 25, 0, 0), ("idle", 15, 0, 0)]),
+    "spiralOn": (False, [("spiral-on-1", 35, 0, 0), ("spiral-on-2", 25, 0, 0), ("spiral-on-3", 80, 0, 0)]),
+}
+
+CLIPS = {"body": BODY, "attacks": ATTACKS, "skills": SKILLS}
