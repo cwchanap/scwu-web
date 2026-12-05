@@ -14,10 +14,8 @@
 key0         key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
 key          key   ryuko-3    ../out/raw/key0+../../shuwa/refs/base  1024x1536
 # Step 6 (5 Dec, the owner: the armour, helmet and lance show only when he attacks, defends or uses a skill): his plain
-# idle, three choices drawn from the key drawing with the armour and lance taken off (prompts/plain-*.txt).
-plain-a      plain0 -          key            1024x1536
+# idle, drawn from the key drawing with the armour and lance taken off. The owner picked B (fists up) of three.
 plain-b      plain0 -          key            1024x1536
-plain-c      plain0 -          key            1024x1536
 # Step 2: the body set, plain since step 6 (form plain: edits of refs/plain.png, the picked plain idle) but the guards. The
 # idles are made from the key drawings by code (tools/delta.py key, tools/build.py), so they have no row. The guards, get-up,
 # KO, time over, dashes, head clutch and win are drawn from a description: RYUKO's guards hold no weapon and she has no

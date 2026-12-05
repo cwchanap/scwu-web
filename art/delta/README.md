@@ -250,9 +250,9 @@ The owner, 5 Dec 2026: the armour, helmet and lance show only while he attacks, 
   shoulder plates). The step 2 drawings of the plain poses are kept as their `armed-` twins (batch `armed`, `prompts/armed-*`;
   not the clutch, which only comes before BLASTER) and are his body set then. BLASTER has no guard.
 
-The plain idle was drawn three ways as edits of the key drawing with the armour and lance taken off (batch `plain0`,
-`prompts/plain-*.txt`): A calm, B fists up, C a hand on the crystal. B is `refs/plain.png` until the owner picks: his fists
-are where his hands hold the lance, so the armour comes on without his hands jumping. `tools/delta.py key` pixels it at the
+The plain idle was drawn three ways as edits of the key drawing with the armour and lance taken off (batch `plain0`): A
+calm, B fists up, C a hand on the crystal. The owner picked **B, fists up** (5 Dec), `refs/plain.png` (`prompts/plain-b.txt`):
+his fists are where his hands hold the lance, so the armour comes on without his hands jumping. A and C were removed. `tools/delta.py key` pixels it at the
 key drawing's scale (213 px to the top of his hair). The 21 plain drawings are edits of `refs/plain.png` (form `plain`):
 guided by RYUKO where step 2 was, described where it was not, with the same rules minus the armour (no helmet, plates,
 gauntlets, shin guards or lance; the cord crystal the only green). `tools/build.py` sizes a plain drawing against the plain
