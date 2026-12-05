@@ -135,14 +135,15 @@ def zhang_suen(m):
 
 
 def sprite(rgb, bg, height=None, ramps=RAMPS, line_thr=0.34, src_h=None, scale=None, keep=None,
-           folds="shadow", corners=False, face=True, keep_small=KEEP_SMALL, iris="navy"):
+           folds="shadow", corners=False, face=True, keep_small=KEEP_SMALL, iris="navy", bg_thr=40):
     """rgb: HxWx3 crop holding one figure on a flat background.
     Returns (RGBA uint8, scale, (x0, y0)) where (x0, y0) is the crop corner in `rgb` coordinates.
     keep: optional bool mask (same size as rgb) of figure pixels to keep; default the largest blobs.
-    Another fighter passes its own ramps, the ramp names whose 1 to 3 px regions are kept (keep_small) and its iris ramp."""
+    Another fighter passes its own ramps, the ramp names whose 1 to 3 px regions are kept (keep_small), its iris ramp and
+    how far a colour must be from the background to be figure (bg_thr: lower for a fighter drawn in the background's hue)."""
     fills, mat, line_col, shade, names = palette(ramps)
     n = len(fills)
-    mask = figure_mask(rgb, bg)
+    mask = figure_mask(rgb, bg, thr=bg_thr)
     if keep is not None:
         mask &= keep
     ys, xs = np.nonzero(mask)

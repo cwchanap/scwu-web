@@ -174,7 +174,9 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
             for k, v in sorted(old.items())]
     (out / "anchors.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")  # one drawing a line, as Prettier keeps it
 
-    clips = {k: dict(loop=loop, frames=[dict(image=i, ms=t * 10, dx=dx, dy=dy) for i, t, dx, dy in fr])
+    clips = {k: dict(loop=loop, frames=[dict(image=f[0], ms=f[1] * 10, dx=f[2], dy=f[3],
+                                            fx=[dict(image=e[0], x=e[1], y=e[2], layer=e[3]) for e in f[4]] if len(f) > 4 else [])
+                                       for f in fr])
              for k, (loop, fr) in CLIPS[batch].items()}
     (ROOT / "out").mkdir(exist_ok=True)
     (ROOT / "out" / f"{batch}-clips.json").write_text(json.dumps(clips, indent=1))
