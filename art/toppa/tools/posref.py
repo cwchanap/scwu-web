@@ -24,7 +24,7 @@ def corner(frame, canvas, s=SCALE):
     dx, dy, w, h = frame
     cx, cy = POINT[canvas]
     x0, y0 = round(cx - (w // 2 - dx) * s), round(cy - (h - dy) * s)
-    return min(x0, int(canvas.split("x")[0]) - MARGIN - round(w * s)), y0
+    return max(MARGIN, min(x0, int(canvas.split("x")[0]) - MARGIN - round(w * s))), y0
 
 
 def main(sprites, donor, n, form, canvas):

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TOPPA animation preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* VOICE work: a review bench for sprite animation, dense and exact
+   IDEA the game's own training screen: her blue drawing ground, the stage behind, fighters side by side on one floor
+   PICTURE every clip playing at game size, CHUNG | TOPPA | SHUWA on one floor line; then her drawings as a contact sheet
+   COLOUR one fixed game world: deep blue #183c70 ground, drawing blue #28589c, hard-hat yellow #f8c820 accent, white ink
+   TYPE Archivo 800 titles + Archivo 500
+   LAYOUT modest title and controls in one band; cards in a wrapping grid; contact sheet below; one column on a phone */
+      :root {
+        color-scheme: dark;
+        --bg: #183c70;
+        --card: #10294f;
+        --blue: #28589c;
+        --ink: #f4f6fb;
+        --dim: #b8c4dc;
+        --hat: #f8c820;
+        --line: #2e5a96;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      body {
+        font:
+          16px/1.5 Archivo,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      .band {
+        padding: clamp(20px, 3vw, 40px) max(4vw, 16px);
+      }
+      header.band {
+        padding-bottom: 12px;
+      }
+      h1 {
+        font-weight: 800;
+        font-size: clamp(32px, 4vw, 48px);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-weight: 800;
+        font-size: 24px;
+        line-height: 1.1;
+        margin: 0 0 6px;
+      }
+      p {
+        margin: 0 0 10px;
+        max-width: 70ch;
+        color: var(--dim);
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        align-items: center;
+        margin-top: 14px;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .seg span {
+        padding: 0 10px;
+        align-self: center;
+        color: var(--dim);
+        font-size: 14px;
+      }
+      .seg button {
+        font: inherit;
+        font-size: 15px;
+        color: var(--ink);
+        background: transparent;
+        border: 0;
+        border-left: 1px solid var(--line);
+        min-height: 44px;
+        min-width: 48px;
+        padding: 0 12px;
+        cursor: pointer;
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--hat);
+        color: #1c1300;
+      }
+      .seg button:focus-visible {
+        outline: 3px solid var(--hat);
+        outline-offset: -3px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(
+          auto-fill,
+          minmax(min(100%, var(--cw)), 1fr)
+        );
+        gap: 14px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: 10px;
+        padding: 10px 12px 12px;
+        overflow-x: auto;
+      }
+      .card h3 {
+        margin: 0 0 6px;
+        font-size: 17px;
+        font-weight: 800;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .card h3 small {
+        font-weight: 500;
+        color: var(--dim);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      .view {
+        display: inline-block;
+      }
+      .who {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        font-size: 13px;
+        color: var(--dim);
+        text-align: center;
+        margin-top: 4px;
+      }
+      .who b {
+        color: var(--hat);
+        font-weight: 800;
+      }
+      .sheet {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: flex-end;
+      }
+      .tile {
+        background: var(--blue);
+        border-radius: 8px;
+        padding: 8px 8px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .tile div {
+        font-size: 13px;
+        margin-top: 4px;
+        white-space: nowrap;
+      }
+      .tile div span {
+        color: #dde6f6;
+      }
+      footer.band {
+        color: var(--dim);
+        font-size: 14px;
+      }
+      @media (max-width: 600px) {
+        .seg button {
+          min-width: 44px;
+          padding: 0 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="band">
+      <h1>TOPPA, step 2: her body set</h1>
+      <p id="sum">
+        Each clip plays at game size on one floor, CHUNG on the left, TOPPA in
+        the middle, SHUWA on the right, with CHUNG's timing for hers. Where
+        CHUNG or SHUWA have no such clip, their place is empty.
+      </p>
+      <div class="bar" role="group" aria-label="Playback">
+        <div class="seg" id="zoom">
+          <span>Zoom</span><button type="button" data-v="1">1×</button
+          ><button type="button" data-v="2" aria-pressed="true">2×</button
+          ><button type="button" data-v="3">3×</button>
+        </div>
+        <div class="seg" id="speed">
+          <span>Speed</span
+          ><button type="button" data-v="1" aria-pressed="true">1×</button
+          ><button type="button" data-v="0.5">½×</button
+          ><button type="button" data-v="0.25">¼×</button>
+        </div>
+        <div class="seg" id="back">
+          <span>Behind</span
+          ><button type="button" data-v="blue" aria-pressed="true">Blue</button
+          ><button type="button" data-v="stage">Stage</button>
+        </div>
+        <div class="seg" id="play">
+          <button type="button" id="pause" aria-pressed="false">Pause</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="band" style="padding-top: 8px">
+        <div class="grid" id="clips"></div>
+      </section>
+      <section class="band">
+        <h2>Every drawing</h2>
+        <p>
+          Her game-size drawings as committed in
+          <code>art/toppa/sprites/</code>, with the point that stands on her
+          position (yellow). Idle 2 and 3 are the key drawing with the chest
+          folded one and two rows.
+        </p>
+        <div class="sheet" id="sheet"></div>
+      </section>
+    </main>
+    <footer class="band">
+      Built by <code>art/toppa/tools/preview.py</code>. CHUNG's and SHUWA's
+      sprites come from the game's export, so this page is never committed.
+    </footer>
+    <script>
+      {
+        const DATA = /*DATA*/ null;
+        const W = 510,
+          H = 270,
+          FLOOR = 250,
+          XS = [88, 255, 422],
+          WHO = ['chung', 'toppa', 'shuwa'];
+        const imgs = {};
+        for (const [k, src] of Object.entries(DATA.images)) {
+          const i = new Image();
+          i.src = src;
+          imgs[k] = i;
+        }
+        const stage = new Image();
+        stage.src = DATA.stage;
+        const st = { zoom: 2, speed: 1, back: 'blue', paused: false, t: 0 };
+        const esc = (s) =>
+          String(s).replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+              })[c],
+          );
+        const total = (fr) => fr.reduce((a, f) => a + f.ms, 0);
+        const box = document.getElementById('clips');
+        box.innerHTML = DATA.rows
+          .map(
+            (r, i) =>
+              `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas><div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div></div></div>`,
+          )
+          .join('');
+        const cans = DATA.rows.map((r, i) => document.getElementById('c' + i));
+        function frameAt(fr, loop, t) {
+          const len = total(fr),
+            gap = loop ? 0 : 500;
+          let u = t % (len + gap);
+          if (u >= len) return fr[fr.length - 1];
+          for (const f of fr) {
+            if (u < f.ms) return f;
+            u -= f.ms;
+          }
+          return fr[fr.length - 1];
+        }
+        function size() {
+          document
+            .querySelector('.grid')
+            .style.setProperty('--cw', W * st.zoom + 24 + 'px');
+          for (const c of cans) {
+            c.width = W * st.zoom;
+            c.height = H * st.zoom;
+          }
+        }
+        function draw() {
+          DATA.rows.forEach((r, i) => {
+            const g = cans[i].getContext('2d'),
+              z = st.zoom;
+            g.imageSmoothingEnabled = false;
+            g.setTransform(z, 0, 0, z, 0, 0);
+            if (st.back === 'stage' && stage.complete)
+              g.drawImage(
+                stage,
+                0,
+                0,
+                stage.width,
+                stage.height,
+                0,
+                -150,
+                640,
+                (480 * 640) / stage.width,
+              );
+            else {
+              g.fillStyle = '#28589c';
+              g.fillRect(0, 0, W, H);
+            }
+            g.fillStyle = 'rgba(0,0,0,.25)';
+            g.fillRect(0, FLOOR, W, H - FLOOR);
+            WHO.forEach((w, k) => {
+              const fr = r[w];
+              if (!fr) return;
+              const f = frameAt(fr, r.loop, st.t),
+                im = imgs[f.img];
+              if (!im || !im.complete) return;
+              if (f.flip) {
+                g.save();
+                g.translate(XS[k] * 2, 0);
+                g.scale(-1, 1);
+              }
+              g.drawImage(
+                im,
+                Math.round(XS[k] - f.ax),
+                Math.round(FLOOR - f.ay),
+              );
+              if (f.flip) g.restore();
+            });
+          });
+        }
+        let last = performance.now();
+        function tick(now) {
+          if (!st.paused) st.t += (now - last) * st.speed;
+          last = now;
+          draw();
+          requestAnimationFrame(tick);
+        }
+        function seg(id, key, conv) {
+          const el = document.getElementById(id);
+          el.addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-v]');
+            if (!b) return;
+            st[key] = conv(b.dataset.v);
+            for (const x of el.querySelectorAll('button'))
+              x.setAttribute('aria-pressed', String(x === b));
+            if (key === 'zoom') {
+              size();
+              sheet();
+            }
+          });
+        }
+        seg('zoom', 'zoom', Number);
+        seg('speed', 'speed', Number);
+        seg('back', 'back', String);
+        document.getElementById('pause').addEventListener('click', (e) => {
+          st.paused = !st.paused;
+          e.currentTarget.setAttribute('aria-pressed', String(st.paused));
+          e.currentTarget.textContent = st.paused ? 'Play' : 'Pause';
+        });
+        function sheet() {
+          const el = document.getElementById('sheet');
+          el.innerHTML = DATA.sheet
+            .map(
+              (s, i) =>
+                `<div class="tile"><canvas id="s${i}"></canvas><div>${esc(s.name)} <span>${s.w}×${s.h}</span></div></div>`,
+            )
+            .join('');
+          DATA.sheet.forEach((s, i) => {
+            const c = document.getElementById('s' + i),
+              z = st.zoom,
+              im = imgs[s.img];
+            c.width = s.w * z;
+            c.height = s.h * z;
+            const paint = () => {
+              const g = c.getContext('2d');
+              g.imageSmoothingEnabled = false;
+              g.drawImage(im, 0, 0, s.w * z, s.h * z);
+              g.fillStyle = '#f8c820';
+              g.fillRect((s.ax - 1) * z, (s.ay - 1) * z, 3 * z, 2 * z);
+            };
+            im.complete
+              ? paint()
+              : im.addEventListener('load', paint, { once: true });
+          });
+        }
+        size();
+        sheet();
+        requestAnimationFrame(tick);
+      }
+    </script>
+  </body>
+</html>
