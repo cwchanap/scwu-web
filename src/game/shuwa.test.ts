@@ -826,6 +826,51 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     expect(LIFE - match.fighters[1].hp).toBe(60);
   });
 
+  it("holds still through a super's freeze, hers or his, striking no one", () => {
+    // RYUKO's G BEAM as the ring nears her, then his own SPECIUM RAY: the
+    // freeze (global 6, 75 ticks) holds the ring where it was, as it holds
+    // the cast's shots. Drifting on, it cut her super off and struck her
+    // while his freeze held her still.
+    const getterBeamAt = (at: number) => (t: number) => ({
+      getterBeam: t === at,
+    });
+    const none = () => ({});
+    for (const [mine, theirs] of [
+      [(t: number): Input => ({ axe: t === 2 }), getterBeamAt(70)],
+      [(t: number): Input => ({ axe: t === 2, ...getterBeamAt(75)(t) }), none],
+    ]) {
+      const { match, f, other } = duel('shuwa', 0, 500);
+      other.stock = 3;
+      const held: number[] = [];
+      for (let t = 0; t < 160; t++) {
+        const life = [f.hp, other.hp];
+        match.step(mine(t), theirs(t));
+        if (!match.freeze) continue;
+        held.push(objects(match, 227, 0)[0].x);
+        expect([f.hp, other.hp]).toEqual(life);
+      }
+      expect(held.length).toBeGreaterThan(60);
+      expect(new Set(held).size).toBe(1);
+      // It flies on afterwards.
+      expect(objects(match, 227, 0)[0].x).toBeGreaterThan(held[0]);
+    }
+  });
+
+  it("breaks an opponent's shot and flies on", () => {
+    // Its bodies are RYUKO's axe's, which her axe's own box meets: her axe
+    // breaks into its impact (230), and the ring, which has no box there,
+    // flies on unbroken.
+    const { match } = duel('shuwa', 0, 700);
+    let broke = -1;
+    for (let t = 0; t < 70; t++) {
+      match.step({ axe: t === 2 }, { axe: t === 2 });
+      if (broke < 0 && objects(match, 230, 1).length) broke = t;
+    }
+    expect(broke).toBeGreaterThan(0);
+    expect(objects(match, 227, 0)).toHaveLength(1);
+    expect(objects(match, 227, 1)).toHaveLength(0);
+  });
+
   it('plays from ↓←G in a VS single match', () => {
     // 2P stands still, 340 px away where the round seats them.
     const match = new Match('cpu', true, 0, ['shuwa', 'ryuko'], 'court', true);

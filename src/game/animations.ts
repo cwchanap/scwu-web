@@ -278,6 +278,9 @@ export interface Script {
   // A final op 0x0a's target and its record offset.
   next: number | null;
   offset?: number;
+  // Authored (HPA-1360): an authored object that holds through a super's
+  // freeze (rules/freeze.ts).
+  freeze?: 'hold';
 }
 const scripts = Object.fromEntries(
   [
