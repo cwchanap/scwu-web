@@ -3,7 +3,7 @@ and SHUWA's same clip or move, every skill and super on a stage with CHUNG stand
 contact sheet, with every effect (step 5) on a sheet of its own.
 
 usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
-Reads her sprites/ and anchors.json, out/<batch>-clips.json of every batch built so far (tools/build.py), and CHUNG's and
+Reads only committed files of hers (sprites/, fx/, each with anchors.json, and the clips in tools/clips.py), and CHUNG's and
 SHUWA's clips, scripts and sprites from your checkout's src/game/generated and public/assets (GENERATED and ASSETS point
 elsewhere). The page holds their sprites, so it stays in out/ and is never committed.
 """
@@ -15,6 +15,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
 from build_page import uri_png, uri_stage  # noqa: E402
+
+sys.path.insert(0, str(HERE))
+from clips import CLIPS  # noqa: E402
 
 ROOT = HERE.parent
 REPO = ROOT.parent.parent
@@ -83,28 +86,25 @@ def main(page=ROOT / "out" / "preview.html"):
     images.update({f"fx/{k}": uri_png(ROOT / "fx" / f"{k}.png") for k in fxa})
     exports = {who: json.loads((GEN / f"{who}.json").read_text()) for who in CAST}
     groups, order = [], []
+    foe = [dict(f, flip=not f["flip"]) for f in cast_clip("chung", exports["chung"], "idle", images)]
     for batch, title in GROUPS.items():
-        path = ROOT / "out" / f"{batch}-clips.json"
-        if not path.exists():
-            continue
         rows = []
-        foe = [dict(f, flip=not f["flip"]) for f in cast_clip("chung", exports["chung"], "idle", images)]
-        for name, clip in json.loads(path.read_text()).items():
-            toppa = [dict(img=None, ax=0, ay=0, ms=f["ms"]) if f["image"] == "-" else  # a blank frame: under the floor
-                     dict(img=f"toppa/{f['image']}", ax=anchors[f["image"]]["anchor"][0] - f["dx"],
-                          ay=anchors[f["image"]]["anchor"][1] - f["dy"], ms=min(f["ms"], LONGEST)) for f in clip["frames"]]
-            for t, f in zip(toppa, clip["frames"]):
-                t["fx"] = [dict(img=f"fx/{e['image']}", ax=fxa[e["image"]]["anchor"][0] - e["x"],
-                                ay=fxa[e["image"]]["anchor"][1] - e["y"], front=e["layer"] == "front")
-                           for e in f.get("fx", [])]  # an effect name missing from fx/ stops here (KeyError)
-            row = dict(name=name, label=LABELS.get(name, name), loop=clip["loop"], toppa=toppa, solo=batch in SOLO)
+        for name, (loop, frames) in CLIPS[batch].items():
+            # each frame (drawing, 10 ms ticks, dx, dy[, effects]); a drawing or effect missing from sprites/ or fx/ stops here
+            toppa = [dict(img=None, ax=0, ay=0, ms=t * 10) if img == "-" else  # a blank frame: under the floor
+                     dict(img=f"toppa/{img}", ax=anchors[img]["anchor"][0] - dx, ay=anchors[img]["anchor"][1] - dy,
+                          ms=min(t * 10, LONGEST)) for img, t, dx, dy, *_ in frames]
+            for t, f in zip(toppa, frames):
+                t["fx"] = [dict(img=f"fx/{e}", ax=fxa[e]["anchor"][0] - x, ay=fxa[e]["anchor"][1] - y, front=layer == "front")
+                           for e, x, y, layer in (f[4] if len(f) > 4 else [])]
+            row = dict(name=name, label=LABELS.get(name, name), loop=loop, toppa=toppa, solo=batch in SOLO)
             if batch in SOLO:
                 row["foe"] = foe
             else:
                 for who in CAST:
                     row[who] = cast_clip(who, exports[who], name, images)
             rows.append(row)
-            order += [f["image"] for f in clip["frames"] if f["image"] != "-"]
+            order += [f[0] for f in frames if f[0] != "-"]
         groups.append(dict(title=title, rows=rows, view=VIEWS["solo" if batch in SOLO else "cast"]))
     order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order her clips first show them
     sheet = [dict(name=k, img=f"toppa/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],
