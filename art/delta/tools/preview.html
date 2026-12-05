@@ -203,8 +203,8 @@
         or SHUWA has no such clip, their place is empty. His skills and supers
         have no twin in the cast: they play on the stage, on the whole game
         screen, with RYUKO standing in as his opponent. Their timing follows the
-        design where it names a time and is a first guess elsewhere; their
-        effects come in step 5.
+        design where it names a time and is a first guess elsewhere, and their
+        effects play where they go.
       </p>
       <div class="bar" role="group" aria-label="Playback">
         <div class="seg" id="zoom">
@@ -346,7 +346,7 @@
                 if (e.front === front && im && im.complete)
                   g.drawImage(
                     im,
-                    Math.round(xs[0] - e.ax),
+                    Math.round(xs[who.indexOf('delta')] - e.ax),
                     Math.round(FLOOR - e.ay),
                   );
               }

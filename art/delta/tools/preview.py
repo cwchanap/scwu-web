@@ -2,7 +2,7 @@
 same clip (for an attack, their own move on the same button), and every drawing on a contact sheet.
 
 usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
-Reads only committed files of his (sprites/ with anchors.json, and the clips in tools/clips.py), and RYUKO's and SHUWA's
+Reads only committed files of his (sprites/ and fx/, each with anchors.json, and the clips in tools/clips.py), and RYUKO's and SHUWA's
 clips, scripts and sprites from your checkout's src/game/generated and public/assets (GENERATED and ASSETS point
 elsewhere). The page holds their sprites, so it stays in out/ and is never committed.
 """
@@ -27,7 +27,7 @@ CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED
 SCRIPTS = {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
            "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196"}
 GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3): RYUKO and SHUWA play their own move on the button",
-          "skills": "Skills and supers (step 4), on the stage with RYUKO standing in as his opponent"}
+          "skills": "Skills and supers (step 4) with their effects (step 5), on the stage with RYUKO standing in as his opponent"}
 SOLO = {"skills"}  # his own moves with no cast twin: played on the whole game screen, RYUKO standing in as the opponent
 # a card: canvas size, the floor line, who stands where (x), where the stage's floor goes (its floor is 400 px down). His
 # skills get the whole game screen (640 x 480 game px): CRASH INTRUDE, FLASHBACK and PAYBACK cross it.
@@ -48,9 +48,10 @@ LABELS = {
     "lungeSplitJoin": "LUNGE · SPLIT · JOIN", "joinBlocked": "JOIN blocked: stuck, open 0.6 s",
     "passBackRound": "PASS · BACK · ROUND", "crashIntrude": "CRASH INTRUDE: head height, floor, dive",
     "lanceWall": "LANCE WALL: raise, spin, drop", "lanceWallWalk": "LANCE WALL: walking behind it",
-    "riposte": "RIPOSTE: the catch's answer", "cut": "Shot cut (FULL RECALL)", "crack": "The crack at 30% life",
+    "riposte": "RIPOSTE: the catch's answer", "cut": "Shot cut (FULL RECALL)", "crack": "The crack at 30% life, into BLASTER; RYUKO dazed",
     "voltekka": "VOLTEKKA", "flashback": "FLASHBACK: three lit shards", "fullRecall": "FULL RECALL",
     "payback": "PAYBACK: hit", "paybackMiss": "PAYBACK: miss, open 0.8 s", "blasterVoltekka": "BLASTER VOLTEKKA",
+    "blasterAura": "BLASTER aura (the game adds the tint and lit vents)",
 }
 
 
@@ -74,6 +75,8 @@ def cast_clip(who, export, name, images):
 def main(page=ROOT / "out" / "preview.html"):
     anchors = json.loads((ROOT / "sprites" / "anchors.json").read_text())
     images = {f"delta/{k}": uri_png(ROOT / "sprites" / f"{k}.png") for k in anchors}
+    fxa = json.loads((ROOT / "fx" / "anchors.json").read_text())
+    images.update({f"fx/{k}": uri_png(ROOT / "fx" / f"{k}.png") for k in fxa})
     exports = {who: json.loads((GEN / f"{name}.json").read_text()) for who, name in CAST.items()}
     groups, order = [], []
     foe = [dict(f, flip=not f["flip"]) for f in cast_clip("ryuko", exports["ryuko"], "idle", images)]
@@ -82,9 +85,12 @@ def main(page=ROOT / "out" / "preview.html"):
             continue
         rows = []
         for name, (loop, frames) in CLIPS[batch].items():
-            # each frame (drawing, 10 ms ticks, dx, dy); a drawing missing from sprites/ stops here
+            # each frame (drawing, 10 ms ticks, dx, dy[, effects]); a drawing or effect missing from sprites/ or fx/ stops here
             delta = [dict(img=f"delta/{img}", ax=anchors[img]["anchor"][0] - dx, ay=anchors[img]["anchor"][1] - dy,
-                          ms=min(t * 10, LONGEST)) for img, t, dx, dy in frames]
+                          ms=min(t * 10, LONGEST),
+                          fx=[dict(img=f"fx/{e}", ax=fxa[e]["anchor"][0] - x, ay=fxa[e]["anchor"][1] - y, front=layer == "front")
+                              for e, x, y, layer in (rest[0] if rest else [])])
+                     for img, t, dx, dy, *rest in frames]
             row = dict(name=name, label=LABELS.get(name, name), loop=loop, delta=delta, solo=batch in SOLO)
             if batch in SOLO:
                 row["foe"] = foe
@@ -97,7 +103,9 @@ def main(page=ROOT / "out" / "preview.html"):
     order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order his clips first show them
     sheet = [dict(name=k, img=f"delta/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],
                   ay=anchors[k]["anchor"][1]) for k in order]
-    data = dict(groups=groups, sheet=sheet, fxsheet=[], images=images, stage=uri_stage(ASSETS / "stages/gi/0.png"))
+    fxsheet = [dict(name=k, img=f"fx/{k}", w=v["size"][0], h=v["size"][1], ax=v["anchor"][0], ay=v["anchor"][1])
+               for k, v in fxa.items()]
+    data = dict(groups=groups, sheet=sheet, fxsheet=fxsheet, images=images, stage=uri_stage(ASSETS / "stages/gi/0.png"))
     tpl = (HERE / "preview.html").read_text()
     page = Path(page)
     page.parent.mkdir(parents=True, exist_ok=True)

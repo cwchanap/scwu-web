@@ -36,7 +36,8 @@ python3 -I art/delta/tools/delta.py key       # the committed refs/key.png -> sp
 python3 -I art/delta/tools/delta.py blaster   # sprites/idle.png -> check/blaster-idle.png, the BLASTER check
 python3 -I art/delta/tools/build.py body      # out/raw/ (the body batch) -> sprites/ and sprites/anchors.json
 python3 -I art/delta/tools/build.py attacks   # and the same for the attacks (step 3) and skills (step 4)
-python3 -I art/delta/tools/preview.py         # sprites/ -> out/preview.html, every clip beside RYUKO and SHUWA
+python3 -I art/delta/tools/fx.py              # -> fx/*.png and fx/anchors.json, the effects (step 5)
+python3 -I art/delta/tools/preview.py         # sprites/ and fx/ -> out/preview.html, every clip with its effects
 ```
 
 Needs python3 with numpy, scipy and pillow. `delta.py key` rebuilds the key drawing's sprite from the committed drawing, so
@@ -196,3 +197,34 @@ whole game screen (640 x 480) on stage `gi`, RYUKO standing in as the opponent 3
 where it names a time (JOIN blocked open 0.6 s, LANCE WALL's 0.2 s raise and 0.15 s drop, the catch's 0.3 s freeze,
 VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.8 s, BLASTER VOLTEKKA's 1.2 s rise and
 0.8 s landing); the rest is a first guess, and the game's timing is HPA-1009's and HPA-1010's.
+
+## Step 5: the effects
+
+49 sprites in `fx/`, drawn in code by `tools/fx.py` (no image model), as TOPPA's are: flat colours, hard pixel edges, 1 px
+coloured outlines, no glow or gradient (a soft band is a checkerboard of one flat colour), every channel a multiple of 8. The
+same code makes the same pixels every time, so nothing is drawn by hand and nothing is cut from the game. His effects are one
+green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WALL disc uses the lance's own white and red.
+`fx/anchors.json` gives each one's anchor, the point the game places:
+
+| Effect                | Sprites                                          | Anchor                                 | Notes                                                                                                                   |
+| --------------------- | ------------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Slash arcs            | `arc-long-1` to `-3`, `arc-short-1` to `-3`      | the swing's centre                     | Radius 150 (the whole lance's reach) and 80 (a half). A front sweep from high to low: the swing, thinning, breaking up  |
+| SPLIT's crossed pair  | `arc-cross-1` to `-3`                            | where the two cross                    | Two short arcs crossing in an X, both bowed toward the opponent                                                         |
+| JOIN spark            | `spark-join-1` to `-3`                           | its middle                             | Eight points, shrinking and flying apart                                                                                |
+| Catch spark           | `spark-catch-1` to `-3`                          | its middle                             | A hard white and green four-point cross where a caught move stops on the lance                                          |
+| Cut mark              | `cut-1`, `cut-2`                                 | its middle                             | The thin green slash over a shot as it is cut (the game splits the shot's own drawing)                                  |
+| LANCE WALL disc       | `disc-1` to `-4`                                 | the middle, his hand                   | Loops: the blades' trails round the rim, the rings' trails, a sparse screen across the disc. The lance is his drawing's |
+| Lane line             | `lane-level`, `lane-dive`                        | left end / lower end, on the line      | Green dashes with a soft band. The level piece is 32 px and tiles across the screen; the dive's is 70 degrees, 380 px   |
+| VOLTEKKA beam         | `beam-start-1/2`, `beam-mid-1/2`, `beam-end-1/2` | the flare's middle / left end, on line | The start is 64 px with its flare 30 px in, so the first middle piece goes 34 px after it; middles tile every 32 px     |
+| BLASTER VOLTEKKA rays | `rays-1`, `rays-2`                               | his middle                             | A beam every 30 degrees but straight down, from 44 px out to 380 px; two frames flicker                                 |
+| Crack ring and burst  | `ring-1` to `-4`, `burst-1` to `-3`              | the middle, his body                   | The ring closes from 150 to 50 px over 0.8 s; the burst flashes, reaches 220 px each way, breaks up                     |
+| BLASTER aura          | `aura-1` to `-4`                                 | bottom middle, his feet                | Green flame round him, open at his feet and in the middle, drawn behind him; loops                                      |
+| Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars on a flat ring; loops                                                                                 |
+| PAYBACK trail         | `trail-1` to `-3`                                | right end, his back                    | A white and green wedge of speed lines 220 to 250 px long behind him                                                    |
+
+Each clip in `tools/clips.py` lists the effects a frame shows, where they go from where he starts the move, and whether they
+are drawn behind the fighters or in front; the preview plays them in place. The slash arcs, JOIN spark and crossed pair also
+play on the attacks that use them (Overhead slam, Low cut, High cut, Small JOIN, Scissor). The crack's clip goes on into
+BLASTER, the aura behind him and the daze stars over RYUKO; a looping card shows the aura round his idle. The placements are
+a guide for the code tickets, not their timing. FULL RECALL's white crystals and glow, BLASTER's tint and lit vents and
+ECHO's green afterimage are the game's colour swaps, so the preview does not show them.
