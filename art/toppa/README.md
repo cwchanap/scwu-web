@@ -98,11 +98,11 @@ drawn from these two. A and B were removed (they are in git history, PR #55).
 
 ```sh
 OPENAI_API_KEY=sk-placeholder DIR=art/toppa bash art/shuwa/draw.sh body   # draw (Scwu cloud environment)
-python3 -I art/toppa/tools/body.py                                        # out/raw -> sprites/ + anchors.json
+python3 -I art/toppa/tools/build.py body                                  # out/raw -> sprites/ + anchors.json
 python3 -I art/toppa/tools/preview.py                                     # out/preview.html
 ```
 
-`tools/body.py` builds whichever body drawings `out/raw/` holds (a redrawn pose rebuilds alone, pixel for pixel the same as in a
+`tools/build.py body` builds whichever body drawings `out/raw/` holds (a redrawn pose rebuilds alone, pixel for pixel the same as in a
 full build) and writes each one's game-size PNG to `sprites/` and its anchor to `sprites/anchors.json`: the point that stands on
 her position, the middle of her soles, or the bottom centre of the sprite for `tumble`, `fly`, `down` and `ko`. The drawings
 themselves are not committed (about 2 MB each). On top of `tools/toppa.py`'s clean-up:
@@ -117,4 +117,40 @@ themselves are not committed (about 2 MB each). On top of `tools/toppa.py`'s cle
 
 `tools/preview.py` builds the preview page: every clip at game size between CHUNG's and SHUWA's same clip (from the game's export),
 with zoom, speed and a stage behind, and every drawing on a contact sheet with its anchor. It holds their sprites, so it stays in
-`out/` and is never committed. The clips in `tools/body.py` are for the preview: the game's own timing is the code tickets' work.
+`out/` and is never committed. The clips in `tools/clips.py` are for the preview: the game's own timing is the code tickets' work.
+
+## Step 3: basic attacks
+
+22 drawings (`poses.txt`, batch `attacks`), all her own moves, described in the prompt (nothing drawn over CHUNG's). Each prompt
+fills `prompts/_attack.txt`, which adds to the body brief: the tool or boot at full reach on the strike, hands one size and
+limbs one length however far she reaches, and the hand drill silver. A wind-up that matches a body drawing reuses it.
+
+| Attack       | Hers            | Drawings                                                                      |
+| ------------ | --------------- | ----------------------------------------------------------------------------- |
+| Punch 1      | Wrench tap      | `tap-1` (wrench cocked by her shoulder), `tap-2` (tapped out at full reach)   |
+| Punch 2      | Wrench backhand | `backhand-1` (wrench across to her hip), `backhand-2` (swung out high, flat)  |
+| Punch 3      | Hand drill jab  | `drill-1` (drill by her hip), `drill-2` (jabbed out, spin lines on the bit)   |
+| Kick 1       | Shin kick       | `shin-1` (knee up), `shin-2` (boot out at shin height)                        |
+| Kick 2       | Toe stomp       | `stomp-1` (boot raised high), `stomp-2` (stamped down)                        |
+| Kick 3       | TOP SPIN        | `spin-1` (drill planted), `spin-2` (first kick, low), `spin-3` (second, high) |
+| Crouch punch | Ankle drill     | `crouch`, `ankle` (drill at ankle height, spin lines)                         |
+| Crouch kick  | Slide tackle    | `crouch`, `slide`                                                             |
+| Air punch    | Wrench overhead | `overhead-1` (raised in both hands), `overhead-2` (swung down)                |
+| Air kick     | BOOT BOUNCE     | `jump-3`, `bounce` (both boots stamped down)                                  |
+| Hit Up       | HARD HAT        | `crouch`, `hardhat` (rising, hard hat first)                                  |
+| Chuck        | SCREW-IN        | `screw-1` (grab), `screw-2` (twist), `screw-3` (drive down)                   |
+
+```sh
+OPENAI_API_KEY=sk-placeholder DIR=art/toppa bash art/shuwa/draw.sh attacks
+python3 -I art/toppa/tools/build.py attacks
+python3 -I art/toppa/tools/preview.py
+```
+
+The hand drill: her design sheet, and so the key drawing, painted the drill on her cord gold, and the model copied that gold into
+every drill she held. The ticket's drill is steel (`d8d8e0`, `9898a8`), so the pendant on `refs/key.png` and `refs/spiral.png`
+was recoloured silver (its gold pixels turned grey at the same lightness), and the drill poses were drawn again from it.
+`sprites/idle.png` and `spiral.png` changed only on the pendant. The lens sizing now starts from the key drawing's scale instead
+of the batch's median, so a drawing's size no longer depends on the others built with it; that moved eleven body drawings by 1 to
+3 px. The slide tackle, TOP SPIN's kicks and the lying poses anchor on the bottom centre of the
+sprite; every other attack on the middle of her soles. The preview plays each attack beside CHUNG's and SHUWA's own move on the
+same button (CHUNG's P, K, crouch, air, Hit Up and Chuck commands and their chain steps), on CHUNG's timing.

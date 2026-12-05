@@ -1,10 +1,10 @@
 """Build TOPPA's preview page (one self-contained HTML file): every clip played at game size beside CHUNG's and SHUWA's
-same clip, and every drawing on a contact sheet.
+same clip or move, and every drawing on a contact sheet.
 
 usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
-Reads her sprites/ and anchors.json, out/body-clips.json (tools/body.py), and CHUNG's and SHUWA's clips and sprites from
-your checkout's src/game/generated and public/assets (GENERATED and ASSETS point elsewhere). The page holds their sprites,
-so it stays in out/ and is never committed.
+Reads her sprites/ and anchors.json, out/<batch>-clips.json of every batch built so far (tools/build.py), and CHUNG's and
+SHUWA's clips, scripts and sprites from your checkout's src/game/generated and public/assets (GENERATED and ASSETS point
+elsewhere). The page holds their sprites, so it stays in out/ and is never committed.
 """
 import json
 import os
@@ -20,6 +20,17 @@ REPO = ROOT.parent.parent
 GEN = Path(os.environ.get("GENERATED", REPO / "src/game/generated"))
 ASSETS = Path(os.environ.get("ASSETS", REPO / "public/assets"))
 CAST = ["chung", "shuwa"]
+# A move the cast plays from a script, not a clip: clip name -> the fighter's script (CHUNG's P, K, Chuck, Hit Up and dash
+# commands and their chain steps; SHUWA's are RYUKO's, whose actions he plays).
+SCRIPTS = {
+    "chung": {"punch1": "181", "punch2": "183", "punch3": "184", "kick1": "192", "kick2": "194", "kick3": "195",
+              "crouchPunch": "204", "crouchKick": "206", "airPunch": "208", "airKick": "211", "hitUp": "215",
+              "chuck": "221", "dashForward": "13", "dashBack": "14"},
+    "shuwa": {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
+              "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200",
+              "chuck": "196"},
+}
+GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3)"}
 LONGEST = 1500  # ms: a held frame (a jump's fall, a lying pose) shows this long before the clip starts again
 LABELS = {
     "idle": "Idle", "walk": "Walk", "backwalk": "Walk back", "jump": "Jump", "fall": "Fall", "land": "Land",
@@ -27,11 +38,17 @@ LABELS = {
     "hitHeavy": "Hit, heavy", "airHit": "Air hit", "launchAway": "Knocked away", "knockdown": "Knockdown",
     "getUp": "Get up", "launchUp": "Launched up", "ko": "KO", "timeOver": "Time over", "dashForward": "Dash forward",
     "dashBack": "Dash back", "turn": "Turn", "win": "Win",
+    "punch1": "Punch 1: wrench tap", "punch2": "Punch 2: wrench backhand", "punch3": "Punch 3: hand drill jab",
+    "kick1": "Kick 1: shin kick", "kick2": "Kick 2: toe stomp", "kick3": "Kick 3: TOP SPIN",
+    "crouchPunch": "Crouch punch: ankle drill", "crouchKick": "Crouch kick: slide tackle",
+    "airPunch": "Air punch: wrench overhead", "airKick": "Air kick: BOOT BOUNCE", "hitUp": "Hit Up: HARD HAT",
+    "chuck": "Chuck: SCREW-IN",
 }
 
 
 def cast_clip(who, export, name, images):
-    clip = export["clips"].get(name)
+    key = SCRIPTS[who].get(name)
+    clip = export["scripts"].get(key) if key else export["clips"].get(name)
     if clip is None:
         return None
     frames = []
@@ -49,21 +66,27 @@ def cast_clip(who, export, name, images):
 
 def main(page=ROOT / "out" / "preview.html"):
     anchors = json.loads((ROOT / "sprites" / "anchors.json").read_text())
-    clips = json.loads((ROOT / "out" / "body-clips.json").read_text())
     images = {f"toppa/{k}": uri_png(ROOT / "sprites" / f"{k}.png") for k in anchors}
     exports = {who: json.loads((GEN / f"{who}.json").read_text()) for who in CAST}
-    rows = []
-    for name, clip in clips.items():
-        toppa = [dict(img=f"toppa/{f['image']}", ax=anchors[f["image"]]["anchor"][0] - f["dx"],
-                      ay=anchors[f["image"]]["anchor"][1] - f["dy"], ms=min(f["ms"], LONGEST)) for f in clip["frames"]]
-        row = dict(name=name, label=LABELS.get(name, name), loop=clip["loop"], toppa=toppa)
-        for who in CAST:
-            row[who] = cast_clip(who, exports[who], name, images)
-        rows.append(row)
-    order = list(dict.fromkeys([f["image"] for c in clips.values() for f in c["frames"]] + list(anchors)))
+    groups, order = [], []
+    for batch, title in GROUPS.items():
+        path = ROOT / "out" / f"{batch}-clips.json"
+        if not path.exists():
+            continue
+        rows = []
+        for name, clip in json.loads(path.read_text()).items():
+            toppa = [dict(img=f"toppa/{f['image']}", ax=anchors[f["image"]]["anchor"][0] - f["dx"],
+                          ay=anchors[f["image"]]["anchor"][1] - f["dy"], ms=min(f["ms"], LONGEST)) for f in clip["frames"]]
+            row = dict(name=name, label=LABELS.get(name, name), loop=clip["loop"], toppa=toppa)
+            for who in CAST:
+                row[who] = cast_clip(who, exports[who], name, images)
+            rows.append(row)
+            order += [f["image"] for f in clip["frames"]]
+        groups.append(dict(title=title, rows=rows))
+    order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order her clips first show them
     sheet = [dict(name=k, img=f"toppa/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],
-                  ay=anchors[k]["anchor"][1]) for k in order]  # in the order her clips first show them
-    data = dict(rows=rows, sheet=sheet, images=images, stage=uri_stage(ASSETS / "stages/gi/0.png"))
+                  ay=anchors[k]["anchor"][1]) for k in order]
+    data = dict(groups=groups, sheet=sheet, images=images, stage=uri_stage(ASSETS / "stages/gi/0.png"))
     tpl = (HERE / "preview.html").read_text()
     page = Path(page)
     page.parent.mkdir(parents=True, exist_ok=True)

@@ -1,15 +1,15 @@
-"""Step 2 build: TOPPA's body set as game-size sprites, and the clips the preview page plays.
+"""Build one batch of TOPPA's drawings into game-size sprites, and the clips the preview page plays.
 
-usage: python3 -I tools/body.py [RAW_DIR [OUT_DIR]]
-  RAW_DIR (default out/raw) holds the body batch's drawings (poses.txt, batch body); whichever of them are there are built,
-  so one redrawn pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json;
-  out/body-clips.json gets the clips for tools/preview.py. The drawings are not committed (about 2 MB each).
+usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body (step 2) or attacks (step 3)
+  RAW_DIR (default out/raw) holds the batch's drawings (poses.txt); whichever of them are there are built, so one redrawn
+  pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json; out/<batch>-clips.json
+  gets the batch's clips (tools/clips.py) for tools/preview.py. The drawings are not committed (about 2 MB each).
 
 Every drawing is pixelled at the key drawing's scale (sprites/idle.png is 178 px tall), corrected by the size of her head
 where the head template finds it (upright poses). A drawing whose head it can't find (lying, flying, curled) is sized by
-her goggle lenses instead, which show on every drawing: pixelled once at the batch median, then again at the scale that
-gives its lenses the key drawing's lens area. Idle is made from the key drawing by code (A B C B: the chest folds one and two rows), and the walk drawings
-carry the key drawing's head, pixel for pixel, as the cast's do. Timing follows CHUNG's clips (10 ms ticks).
+her goggle lenses instead, which show on every drawing: pixelled once at the key drawing's scale, then again at the scale
+that gives its lenses the key drawing's lens area. The body batch also makes idle from the key drawing by code (A B C B: the
+chest folds one and two rows), and its walk drawings carry the key drawing's head, pixel for pixel, as the cast's do.
 """
 import json
 import sys
@@ -23,13 +23,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
 import toppa  # noqa: E402
+from clips import CLIPS  # noqa: E402
 from v4 import Ref, feet, match_offset  # noqa: E402
 
 ROOT = HERE.parent
 SKIN = toppa.RAMPS["skin"][0]
-# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, tumbling), not the soles
-LYING = {"tumble", "fly", "down", "ko"}
-WALK = ["walk-1", "walk-2", "walk-3", "walk-4", "walk-5"]
+# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, tumbling, sliding), not the soles
+LYING = {"tumble", "fly", "down", "ko", "slide", "spin-2", "spin-3"}
+WALK = ["walk-1", "walk-2", "walk-3", "walk-4", "walk-5"]  # they carry the idle head
 
 
 def bottom(spr):
@@ -102,13 +103,15 @@ def fold(spr, n, at=0.58):
     return out
 
 
-def main(raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
+def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     raw, out = Path(raw), Path(out)
-    poses = [ln.split()[0] for ln in (ROOT / "poses.txt").read_text().splitlines()
-             if ln.strip() and not ln.startswith("#") and ln.split()[1] == "body"]
+    if batch not in CLIPS:
+        sys.exit(f"usage: build.py BATCH [RAW_DIR [OUT_DIR]], BATCH one of {', '.join(CLIPS)}")
+    rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    poses = [r[0] for r in rows if r[1] == batch]
     poses = [p for p in poses if (raw / f"{p}.png").exists()]
     if not poses:
-        sys.exit(f"no body drawings in {raw}: expected the body batch of poses.txt (walk-1.png, jump-1.png, ...)")
+        sys.exit(f"no {batch} drawings in {raw}: expected the {batch} batch of poses.txt")
     out.mkdir(parents=True, exist_ok=True)
 
     key = toppa.load(ROOT / "refs" / "key.png")
@@ -120,21 +123,21 @@ def main(raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         r = Ref(toppa.load(ROOT / "refs" / "spiral.png"), np.array(toppa.BG)) if p == "win" else ref
         (f, _, _), score = r.find(a, np.arange(0.75, 1.26, 0.01))
         found[p] = (a, float(f), float(score))
-    good = [f for p, (_, f, sc) in found.items() if sc >= 0.6]
-    median = float(np.median(good)) if good else 1.0
 
     spr, report, bad, head_x = {}, {}, [], {}
     idle = np.asarray(Image.open(ROOT / "sprites" / "idle.png").convert("RGBA"))
-    spr["idle"] = idle
-    spr["idle-2"], spr["idle-3"] = fold(idle, 1), fold(idle, 2)
+    if batch == "body":
+        spr["idle"] = idle
+        spr["idle-2"], spr["idle-3"] = fold(idle, 1), fold(idle, 2)
     lens0 = toppa.lens_area(idle)
     for p, (a, f, score) in found.items():
-        use = f if score >= 0.6 else median
+        use = f if score >= 0.6 else 1.0
         s, _, _ = toppa.pixel(a, scale=s_key / use, spiral=p == "win")
         report[p] = dict(head=round(f, 3), score=round(score, 3))
         if score < 0.6 and toppa.lens_area(s):
             # no head found: size her by her goggle lenses against the key drawing's, and pixel her again at that size
-            use = round(use * (toppa.lens_area(s) / lens0) ** 0.5, 3)
+            # (the first pass is at the key drawing's own scale, so a drawing's size never depends on the others built with it)
+            use = round((toppa.lens_area(s) / lens0) ** 0.5, 3)
             s, _, _ = toppa.pixel(a, scale=s_key / use, spiral=p == "win")
             report[p]["lens"] = True
         report[p]["used"] = round(use, 3)
@@ -161,9 +164,9 @@ def main(raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     (out / "anchors.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")  # one drawing a line, as Prettier keeps it
 
     clips = {k: dict(loop=loop, frames=[dict(image=i, ms=t * 10, dx=dx, dy=dy) for i, t, dx, dy in fr])
-             for k, (loop, fr) in CLIPS.items()}
+             for k, (loop, fr) in CLIPS[batch].items()}
     (ROOT / "out").mkdir(exist_ok=True)
-    (ROOT / "out" / "body-clips.json").write_text(json.dumps(clips, indent=1))
+    (ROOT / "out" / f"{batch}-clips.json").write_text(json.dumps(clips, indent=1))
     for name, r in report.items():
         s = spr[name]
         print(f"{name:13s} {s.shape[1]:3d}x{s.shape[0]:3d}  specks {toppa.crisp.specks(s):5.1f}  {r}")
@@ -171,37 +174,5 @@ def main(raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         sys.exit(f"no goggle lens pixels in both tones on: {' '.join(bad)} (redraw them)")
 
 
-# Her clips for the preview: (loop, [(drawing, 10 ms ticks, dx, dy)]), CHUNG's timing. dx, dy move a frame from its anchor
-# (screen px, +x toward the opponent, +y down), as his clips' shakes and hops do. Dashes take SHUWA's.
-CLIPS = {
-    "idle": (True, [("idle", 15, 0, 0), ("idle-2", 10, 0, 0), ("idle-3", 15, 0, 0), ("idle-2", 8, 0, 0)]),
-    "walk": (True, [("walk-1", 8, 0, 0), ("walk-2", 6, 0, 0), ("walk-3", 12, 0, 0), ("walk-4", 8, 0, 0),
-                    ("walk-5", 6, 0, 0), ("walk-3", 12, 0, 0)]),
-    "backwalk": (True, [("walk-1", 8, 0, 0), ("walk-2", 6, 0, 0), ("walk-3", 12, 0, 0), ("walk-4", 8, 0, 0),
-                        ("walk-5", 6, 0, 0), ("walk-3", 12, 0, 0)]),
-    "jump": (False, [("jump-1", 8, 0, 0), ("jump-2", 10, 0, -10), ("jump-3", 25, 0, -50), ("fall", 40, 0, -10)]),
-    "fall": (True, [("fall", 100, 0, 0)]),
-    "land": (False, [("crouch", 5, 0, 0), ("jump-1", 3, 0, 0)]),
-    "crouch": (True, [("crouch", 35, 0, 0)]),
-    "guard": (True, [("guard", 28, 0, 0)]),
-    "crouchGuard": (True, [("crouch-guard", 28, 0, 0)]),
-    "airGuard": (True, [("air-guard", 23, 0, -40)]),
-    "hit": (False, [("hit", 5, 0, 0), ("hit", 20, 0, 0), ("hit", 5, 0, 0)]),
-    "hitHeavy": (False, [("hit", 3, 0, 0), ("hit", 3, -10, 0), ("hit", 3, 0, 0), ("hit", 10, 0, 0), ("hit", 15, 0, 0)]),
-    "airHit": (False, [("air-hit", 5, 0, 0), ("air-hit", 20, 0, 0)]),
-    "launchAway": (False, [("air-hit", 2, 0, -20), ("air-hit", 2, -10, -20), ("air-hit", 2, 0, -20),
-                           ("tumble", 25, 0, -35), ("fly", 60, 0, -35)]),
-    "knockdown": (False, [("tumble", 10, 0, 0), ("down", 50, 0, 0)]),
-    "getUp": (False, [("down", 10, 0, 0), ("getup", 10, 0, 0), ("jump-1", 10, 0, 0)]),
-    "launchUp": (False, [("air-hit", 25, 0, -10), ("tumble", 30, 0, -40), ("fly", 10, 0, -55), ("tumble", 40, 0, -40)]),
-    "ko": (False, [("air-hit", 5, 0, -20), ("air-hit", 5, 0, -20), ("air-hit", 2, -10, -20), ("air-hit", 2, 0, -20),
-                   ("tumble", 25, 0, -35), ("fly", 30, 0, -35), ("tumble", 10, 0, 0), ("ko", 150, 0, 0)]),
-    "timeOver": (False, [("crouch", 8, 0, 0), ("timeover", 150, 0, 0)]),
-    "dashForward": (False, [("jump-1", 3, 0, 0), ("dash", 30, 0, -12), ("jump-1", 10, 0, 0)]),
-    "dashBack": (False, [("jump-1", 3, 0, 0), ("dash-back", 20, 0, -12), ("jump-1", 10, 0, 0)]),
-    "turn": (False, [("idle", 10, 0, 0)]),
-    "win": (False, [("idle", 20, 0, 0), ("win", 150, 0, 0)]),
-}
-
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])

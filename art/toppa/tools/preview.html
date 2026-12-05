@@ -106,6 +106,9 @@
         outline: 3px solid var(--hat);
         outline-offset: -3px;
       }
+      #clips h2 {
+        margin-top: 18px;
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(
@@ -190,11 +193,12 @@
   </head>
   <body>
     <header class="band">
-      <h1>TOPPA, step 2: her body set</h1>
+      <h1>TOPPA in motion</h1>
       <p id="sum">
         Each clip plays at game size on one floor, CHUNG on the left, TOPPA in
-        the middle, SHUWA on the right, with CHUNG's timing for hers. Where
-        CHUNG or SHUWA have no such clip, their place is empty.
+        the middle, SHUWA on the right, with CHUNG's timing for hers. Her
+        attacks are her own, so beside them CHUNG and SHUWA play their own move
+        on the same button. Where they have no such clip, their place is empty.
       </p>
       <div class="bar" role="group" aria-label="Playback">
         <div class="seg" id="zoom">
@@ -219,9 +223,7 @@
       </div>
     </header>
     <main>
-      <section class="band" style="padding-top: 8px">
-        <div class="grid" id="clips"></div>
-      </section>
+      <section class="band" style="padding-top: 8px" id="clips"></section>
       <section class="band">
         <h2>Every drawing</h2>
         <p>
@@ -268,13 +270,17 @@
           );
         const total = (fr) => fr.reduce((a, f) => a + f.ms, 0);
         const box = document.getElementById('clips');
-        box.innerHTML = DATA.rows
+        const ROWS = DATA.groups.flatMap((g) => g.rows);
+        let n = 0;
+        const card = (r, i) =>
+          `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas><div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div></div></div>`;
+        box.innerHTML = DATA.groups
           .map(
-            (r, i) =>
-              `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas><div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div></div></div>`,
+            (g) =>
+              `<h2>${esc(g.title)}</h2><div class="grid">${g.rows.map((r) => card(r, n++)).join('')}</div>`,
           )
           .join('');
-        const cans = DATA.rows.map((r, i) => document.getElementById('c' + i));
+        const cans = ROWS.map((r, i) => document.getElementById('c' + i));
         function frameAt(fr, loop, t) {
           const len = total(fr),
             gap = loop ? 0 : 500;
@@ -287,16 +293,15 @@
           return fr[fr.length - 1];
         }
         function size() {
-          document
-            .querySelector('.grid')
-            .style.setProperty('--cw', W * st.zoom + 24 + 'px');
+          for (const el of document.querySelectorAll('.grid'))
+            el.style.setProperty('--cw', W * st.zoom + 24 + 'px');
           for (const c of cans) {
             c.width = W * st.zoom;
             c.height = H * st.zoom;
           }
         }
         function draw() {
-          DATA.rows.forEach((r, i) => {
+          ROWS.forEach((r, i) => {
             const g = cans[i].getContext('2d'),
               z = st.zoom;
             g.imageSmoothingEnabled = false;
