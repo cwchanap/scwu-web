@@ -1,6 +1,7 @@
 // HPA-771: achievement persistence for the Worker. HTTP guards stay in
 // auth.ts; this module owns the SQL and the bounded event-body validation.
 import {
+  ACHIEVEMENT_ROUTES,
   candidates,
   canonicalRoute,
   isAchievementId,
@@ -13,12 +14,12 @@ import type {
   AchievementUnlock,
   RouteClear,
 } from '../achievements/rules';
-import type { D1Database } from './auth';
+import type { D1Database, D1PreparedStatement } from './auth';
 
 // One batch arrives per game tick, but the 16 KiB body cap alone still fits
 // hundreds of tiny facts, so the array gets its own bound. D1 Free allows 50
-// queries per invocation: 1 user lookup + 32 clear inserts + 1 clear read +
-// at most 12 unlock inserts stays under it (worst case 46).
+// queries per invocation: 1 user lookup + 32 clear inserts + at most 12
+// unlock inserts stays under it (worst case 45).
 const MAX_EVENTS = 32;
 
 // Migration 0002 unapplied: D1 answers the first read with "no such table".
@@ -76,10 +77,27 @@ const SELECT_CLEARS_SQL =
 const INSERT_CLEAR_SQL =
   'INSERT INTO achievement_route_clears (user_sub, fighter, route) VALUES (?, ?, ?) ' +
   'ON CONFLICT (user_sub, fighter, route) DO NOTHING';
-const INSERT_UNLOCK_SQL =
-  'INSERT INTO achievement_unlocks (user_sub, achievement_id) VALUES (?, ?) ' +
+const UNLOCK_WRITE_SQL =
   'ON CONFLICT (user_sub, achievement_id) DO NOTHING ' +
   'RETURNING achievement_id, unlocked_at';
+const INSERT_UNLOCK_SQL =
+  'INSERT INTO achievement_unlocks (user_sub, achievement_id) VALUES (?, ?) ' +
+  UNLOCK_WRITE_SQL;
+// The aggregate INSERTs run after the batch's clear inserts and read the
+// clear table inside the same transaction, preserving the recompute behavior
+// without a separate read that a failed write could strand.
+const INSERT_ROSTER_UNLOCK_SQL =
+  'INSERT INTO achievement_unlocks (user_sub, achievement_id) ' +
+  "SELECT ?, 'roster-10' " +
+  'WHERE (SELECT COUNT(DISTINCT fighter) FROM achievement_route_clears ' +
+  'WHERE user_sub = ?) >= ? ' +
+  UNLOCK_WRITE_SQL;
+const INSERT_ALL_ROUTES_UNLOCK_SQL =
+  'INSERT INTO achievement_unlocks (user_sub, achievement_id) ' +
+  "SELECT ?, 'all-routes' " +
+  'WHERE EXISTS (SELECT 1 FROM achievement_route_clears ' +
+  'WHERE user_sub = ? GROUP BY fighter HAVING COUNT(DISTINCT route) >= ?) ' +
+  UNLOCK_WRITE_SQL;
 
 // A batch is valid only when every fact is; one bad event rejects it whole.
 export function parseEvents(body: unknown): AchievementFact[] | null {
@@ -136,28 +154,39 @@ export async function recordFacts(
   sub: string,
   facts: readonly AchievementFact[],
 ): Promise<AchievementUnlock[]> {
+  const insertClear = db.prepare(INSERT_CLEAR_SQL);
+  const insertUnlock = db.prepare(INSERT_UNLOCK_SQL);
+  const statements: D1PreparedStatement[] = [];
   for (const fact of facts) {
     if (fact.type !== 'route-finished') continue;
     const route = canonicalRoute(fact.route);
-    if (route) {
-      await db.prepare(INSERT_CLEAR_SQL).bind(sub, fact.who, route).run();
-    }
+    if (route) statements.push(insertClear.bind(sub, fact.who, route));
   }
 
-  // Read after the inserts: repeated facts and aggregates are evaluated
-  // against every clear the account has, not just this batch.
-  const clears = await routeClearsOf(db, sub);
-  const newlyUnlocked: AchievementUnlock[] = [];
-  for (const id of candidates(facts, clears)) {
-    const { results } = await db
-      .prepare(INSERT_UNLOCK_SQL)
-      .bind(sub, id)
-      .all<UnlockRow>();
-    // Only the row this request inserted, so concurrent batches each return
-    // an unlock to one response and the stored timestamp never changes.
-    for (const { unlocked_at } of results) {
-      newlyUnlocked.push({ id, unlockedAt: unlocked_at });
+  // Facts earn their own badges without a read. The two clear aggregates are
+  // INSERT SELECTs in the same atomic batch, so a failed batch commits neither
+  // a clear nor the unlocks derived from it.
+  const firstUnlock = statements.length;
+  for (const id of candidates(facts, [])) {
+    if (id !== 'roster-10' && id !== 'all-routes') {
+      statements.push(insertUnlock.bind(sub, id));
     }
   }
-  return newlyUnlocked;
+  statements.push(
+    db.prepare(INSERT_ROSTER_UNLOCK_SQL).bind(sub, sub, 10),
+    db
+      .prepare(INSERT_ALL_ROUTES_UNLOCK_SQL)
+      .bind(sub, sub, ACHIEVEMENT_ROUTES.length),
+  );
+
+  const batch = await db.batch<UnlockRow>(statements);
+  return batch
+    .slice(firstUnlock)
+    .flatMap(({ results }) =>
+      results.flatMap(({ achievement_id, unlocked_at }) =>
+        isAchievementId(achievement_id)
+          ? [{ id: achievement_id, unlockedAt: unlocked_at }]
+          : [],
+      ),
+    );
 }

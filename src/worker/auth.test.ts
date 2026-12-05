@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { DatabaseSync } from 'node:sqlite';
+import { constants, DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -36,12 +36,15 @@ function sqliteD1(): D1Database & { db: DatabaseSync } {
   // D1 enables foreign keys; node:sqlite does not by default.
   db.exec('PRAGMA foreign_keys = ON');
   for (const file of migrationFiles()) db.exec(readFileSync(file, 'utf8'));
+  const boundStatements = new WeakMap<
+    D1PreparedStatement,
+    { sql: string; values: unknown[] }
+  >();
   const statement = (sql: string, values: unknown[]): D1PreparedStatement => {
-    const stmt = db.prepare(sql);
-    return {
+    const prepared: D1PreparedStatement = {
       bind: (...next: unknown[]) => statement(sql, next),
       first<T>(colName?: string): Promise<T | null> {
-        const row = stmt.get(...(values as never[]));
+        const row = db.prepare(sql).get(...(values as never[]));
         if (row === undefined || row === null) return Promise.resolve(null);
         return Promise.resolve(
           (colName === undefined
@@ -51,18 +54,45 @@ function sqliteD1(): D1Database & { db: DatabaseSync } {
       },
       all<T>(): Promise<{ results: T[] }> {
         return Promise.resolve({
-          results: stmt.all(...(values as never[])) as T[],
+          results: db.prepare(sql).all(...(values as never[])) as T[],
         });
       },
       run(): Promise<unknown> {
-        return Promise.resolve(stmt.run(...(values as never[])));
+        return Promise.resolve(db.prepare(sql).run(...(values as never[])));
       },
     };
+    // D1 prepares without executing; lazy compilation keeps local permission
+    // and missing-table failures inside the batch transaction, as D1 does.
+    boundStatements.set(prepared, { sql, values });
+    return prepared;
   };
   return {
     db,
     prepare(query: string) {
       return statement(query, []);
+    },
+    batch<T>(statements: D1PreparedStatement[]) {
+      db.exec('BEGIN');
+      try {
+        const results = statements.map((prepared) => {
+          const bound = boundStatements.get(prepared);
+          if (!bound) {
+            throw new Error(
+              'batch statement was not prepared by this database',
+            );
+          }
+          return {
+            results: db
+              .prepare(bound.sql)
+              .all(...(bound.values as never[])) as T[],
+          };
+        });
+        db.exec('COMMIT');
+        return Promise.resolve(results);
+      } catch (error) {
+        db.exec('ROLLBACK');
+        return Promise.reject(error);
+      }
     },
   };
 }
@@ -768,7 +798,10 @@ describe('API failure handling', () => {
       all: () => Promise.reject(new Error('no such table: users')),
       run: () => Promise.reject(new Error('no such table: users')),
     };
-    return { prepare: () => statement };
+    return {
+      prepare: () => statement,
+      batch: () => Promise.reject(new Error('no such table: users')),
+    };
   }
 
   function throwingD1(): D1Database {
@@ -776,13 +809,18 @@ describe('API failure handling', () => {
       prepare() {
         throw new Error('d1 binding exploded');
       },
+      batch() {
+        throw new Error('d1 binding exploded');
+      },
     };
   }
 
-  // 0001 applied, 0002 not: the users read works, an achievement read rejects
-  // exactly as D1 reports an absent table. failWrites also rejects the clear
-  // insert, the first statement a route-finished POST runs.
-  function unmigratedAchievementsD1(failWrites = false): D1Database {
+  // 0001 applied, 0002 not: the users read works, while achievement reads
+  // and writes reject exactly as D1 reports an absent table.
+  function unmigratedAchievementsD1(): D1Database {
+    const missingWrite = new Error(
+      'D1_ERROR: no such table: achievement_route_clears: SQLITE_ERROR',
+    );
     const statement = (sql: string): D1PreparedStatement => ({
       bind: () => statement(sql),
       first: <T>(): Promise<T | null> =>
@@ -804,15 +842,14 @@ describe('API failure handling', () => {
             )
           : Promise.resolve({ results: [] }),
       run: () =>
-        failWrites
-          ? Promise.reject(
-              new Error(
-                'D1_ERROR: no such table: achievement_route_clears: SQLITE_ERROR',
-              ),
-            )
+        sql.includes('achievement_')
+          ? Promise.reject(missingWrite)
           : Promise.resolve({}),
     });
-    return { prepare: statement };
+    return {
+      prepare: statement,
+      batch: () => Promise.reject(missingWrite),
+    };
   }
 
   it('returns a JSON 500 when sign-in D1 operations reject', async () => {
@@ -872,7 +909,7 @@ describe('API failure handling', () => {
 
   it('keeps a missing-table write failure on the generic 500 path', async () => {
     const env: Env = {
-      DB: unmigratedAchievementsD1(true),
+      DB: unmigratedAchievementsD1(),
       GOOGLE_CLIENT_ID: CLIENT_ID,
       SESSION_SECRET,
     };
@@ -1352,6 +1389,29 @@ describe('achievements API', () => {
     expect(
       (await (await getAchievements(env, cookie)).json()).routeClears,
     ).toHaveLength(10);
+  });
+
+  it('rolls back a route clear when its unlock write fails', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    db.setAuthorizer((action, table) =>
+      action === constants.SQLITE_INSERT && table === 'achievement_unlocks'
+        ? constants.SQLITE_DENY
+        : constants.SQLITE_OK,
+    );
+
+    const res = await postAchievements(env, cookie, {
+      events: [{ type: 'route-finished', who: 'ryuko', route: 'story-easy' }],
+    });
+
+    expect(res.status).toBe(500);
+    expect(
+      db.prepare('SELECT fighter, route FROM achievement_route_clears').all(),
+    ).toEqual([]);
+    expect(
+      db.prepare('SELECT achievement_id FROM achievement_unlocks').all(),
+    ).toEqual([]);
   });
 
   it('rejects unsigned, expired and unknown sessions with 401', async () => {
