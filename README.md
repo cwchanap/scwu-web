@@ -23,7 +23,7 @@ bun run preview  # serve the production build
 bun run e2e      # Playwright suites; the web server builds dedicated dist-e2e-* bundles (run assets first)
 ```
 
-`bun run assets` skips the export while its script, the handoff and the DOM-named art paths are unchanged and its output is intact; a half-finished or modified export re-runs. `bun install` installs Husky's pre-commit hook, which checks formatting, lint and types and runs the unit tests without the asset export or asset-dependent tests; run `bun run validate` for the full export-backed gate.
+`bun run assets` skips the export while its script, the handoff and the DOM-named art paths are unchanged and its output is intact; a half-finished or modified export re-runs. `bun install` installs Husky's pre-commit hook. It always checks formatting and lint; when `src/game/generated/` and `src/game/__fixtures__/` are present it also type-checks and runs the unit tests with asset-dependent tests skipped, and otherwise prints why those data-dependent checks skip. CI fetches the bundle and enforces them; run `bun run validate` for the full export-backed gate.
 
 ## Deploy to Cloudflare
 
