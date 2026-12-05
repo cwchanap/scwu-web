@@ -28,8 +28,8 @@ export const createAchievementToasts = (
   let pending: AchievementUnlock[] = [];
   return {
     async dispatch(facts) {
-      // A disabled build or confirmed signed-out session makes no achievement
-      // request, and an empty batch has nothing to earn.
+      // A disabled build makes no achievement request, and an empty batch has
+      // nothing to earn. The credentialed POST owns signed-in state.
       if (!enabled() || facts.length === 0) return [];
       let unlocks: readonly AchievementUnlock[];
       try {
