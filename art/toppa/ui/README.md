@@ -78,15 +78,16 @@ split into two eyes):
 
 Drawn in code, no image model, with SHUWA's lettering (`select_art.lettering`): the cast's nameplate style, squared capitals 16 px
 tall with 4 px upright strokes and 2 px bars, white (255,255,255) faces, a 1 px clear inset (the dark edge, wherever the plate is
-shown) and a 1 px light grey (199,206,209) outline, 4 px from letter to letter. T, O and P were added to its letters in the
-same strokes, after the cast's own (TTRO's plate has T and O, PAC-HELO's P).
+shown) and a 1 px light grey (199,206,209) outline, 4 px from letter to letter. T, O and P were added to its letters in
+SHUWA's strokes.
 
 ## Colour schemes
 
 `palettes.json` is the table the exporter's palettes need, the same shape as SHUWA's: `colors` maps each of the 40 colours her
 clean-up can paint (her sprites' ramps, the SPIRAL look's red and the portrait's blacks, as `rrggbb`) to its colour in schemes 1
-to 8, and `schemes` names them. Scheme 1 is her own colours. The portrait, tile and HUD face use only those colours, so the table
-recolours them too; the tile adds only its background.
+to 8, and `schemes` names them. Scheme 1 is her own colours. In game only the portrait (419) takes the schemes, like the cast's:
+the tile is baked into the grid sheet and the HUD face is drawn without a palette, so both always show scheme 1. Her hair
+moves with the schemes, so in Safety orange she fights with orange hair beside a navy-haired HUD face.
 
 A scheme recolours her jacket and her hair, together (`SCHEMES` in `ui.py`): one hue for all six of their colours (light,
 shadow and line of each), with their saturation and lightness scaled alike, so her hair is always a darker shade of her jacket.
