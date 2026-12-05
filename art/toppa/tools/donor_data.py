@@ -2,7 +2,8 @@
 
 usage: python3 -I tools/donor_data.py GENERATED_DIR OUT_DIR
 Her pose and size guide is CHUNG (his 182 px idle is the cast's closest to her 178). Writes chung.json: "frames" maps each
-of his images to its offset and size (dx, dy, w, h) where it first appears (scripts, then clips), "idle" his idle frame.
+of his images to its offset and size (dx, dy, w, h) where it first appears (clips, then scripts: a body pose's guide stands
+where his body clip puts it), "idle" his idle frame.
 """
 import json
 import sys
@@ -16,7 +17,7 @@ def main(gen, out):
     out.mkdir(parents=True, exist_ok=True)
     for who in DONORS:
         export = json.loads((gen / f"{who}.json").read_text())
-        order = list(export["scripts"].values()) + [c if isinstance(c, dict) else {"frames": c} for c in export["clips"].values()]
+        order = [c if isinstance(c, dict) else {"frames": c} for c in export["clips"].values()] + list(export["scripts"].values())
         frames = {}
         for s in order:
             for f in s["frames"]:

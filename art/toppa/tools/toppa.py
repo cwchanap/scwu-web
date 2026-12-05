@@ -65,10 +65,10 @@ def is_col(spr, cols):
 
 
 def fix(spr, ramps):
-    """Lens colours only on the goggles (blobs on the hat, the top third of the figure); anywhere else they become the
-    nearest jacket tone. Each lens has both tones, like every material: where the model drew the glass flat, its lower part
-    takes the shadow tone. The hand drill is steel: a yellow blob below the face that the black top surrounds (the pendant,
-    which the model tends to paint gold from the design sheet) takes the steel ramp."""
+    """Lens colours only on the goggles (see goggles(), whichever way up she is); anywhere else
+    they become the nearest jacket tone. Each lens has both tones, like every material: where the model drew the glass
+    flat, its lower part takes the shadow tone. The hand drill is steel: a yellow blob below the face that the black top
+    surrounds (the pendant, which the model tends to paint gold from the design sheet) takes the steel ramp."""
     spr = spr.copy()
     a = spr[..., 3] > 0
     ys = np.nonzero(a.any(1))[0]
@@ -76,9 +76,10 @@ def fix(spr, ramps):
     lens = tones(ramps, "lens")[:2]
     lab_, n = ndi.label(is_col(spr, lens))
     jac = tones(ramps, "jacket")
+    on = goggles(lab_, n, hard_hat(spr, ramps))
     for i in range(1, n + 1):
         reg = lab_ == i
-        if ndi.center_of_mass(reg)[0] - top > h * 0.34:
+        if i not in on:
             for y, x in zip(*np.nonzero(reg)):
                 c = spr[y, x, :3].astype(int)
                 spr[y, x, :3] = min(jac[:2], key=lambda j: ((j - c) ** 2).sum())
@@ -95,6 +96,37 @@ def fix(spr, ramps):
             for j, c in enumerate(hat):
                 spr[reg & (spr[..., :3] == c).all(-1), :3] = steel[j]
     return spr
+
+
+def hard_hat(spr, ramps):
+    """Her hard hat: the blobs of hat colour at least a quarter the size of the biggest (the band and goggles may split it;
+    the sleeve stripes and pocket buttons are far smaller)."""
+    m = is_col(spr, tones(ramps, "hat"))
+    lab_, n = ndi.label(m, np.ones((3, 3)))
+    if not n:
+        return m
+    sizes = ndi.sum(m, lab_, range(1, n + 1))
+    return np.isin(lab_, 1 + np.nonzero(sizes >= sizes.max() / 4)[0])
+
+
+def goggles(lab_, n, hat, touch=6.5, chain=10):
+    """Labels of the lens blobs that make her goggles: those within `touch` px of the hard hat, then any within `chain` px
+    of one already taken (the far lens, past the hat's edge, and the pieces either side of a glint)."""
+    dist = ndi.distance_transform_edt(~hat) if hat.any() else np.full(hat.shape, np.inf)
+    on = {i for i in range(1, n + 1) if dist[lab_ == i].min() <= touch}
+    while True:
+        if not on:
+            return on
+        d = ndi.distance_transform_edt(~np.isin(lab_, list(on)))
+        more = {i for i in range(1, n + 1) if i not in on and d[lab_ == i].min() <= chain}
+        if not more:
+            return on
+        on |= more
+
+
+def lens_area(spr):
+    """Goggle lens pixels: her size check where the head template can't find her head (both lenses show on every drawing)."""
+    return int(is_col(spr, tones(RAMPS, "lens")[:2]).sum())
 
 
 def shade_lenses(spr, lens, flat=0.2, cut=0.6):
