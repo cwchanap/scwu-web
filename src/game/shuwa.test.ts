@@ -13,13 +13,13 @@ import { itWithArt, named, objects, playing, pose, RYUKO } from './testing';
 // his command table and his own basic attacks (moves.json). His lamp's clock has its own tests
 // (rules/clock.test.ts). `who` on side
 // `side` (0 on the left facing right, 1 on the right facing left), `gap`
-// from a standing RYUKO, with three stocks.
-function duel(who: Who, side = 0, gap = 130) {
+// from a standing `opponent` (RYUKO), with three stocks.
+function duel(who: Who, side = 0, gap = 130, opponent: Who = 'ryuko') {
   const match = new Match(
     'practice',
     false,
     3,
-    side ? ['ryuko', who] : [who, 'ryuko'],
+    side ? [opponent, who] : [who, opponent],
   );
   const f = match.fighters[side];
   const other = match.fighters[1 - side];
@@ -677,19 +677,21 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 // of the screen out. The ring has a slot of its own (1), so one is out at a
 // time and SPECIUM's (6) stays free.
 describe('ULTRA SLASH (HPA-1360)', () => {
-  // SHUWA presses `mine` with RYUKO `gap` away pressing `theirs`: the ring's
-  // x each tick it is out, the ticks RYUKO lost life (a guard's chip too),
-  // her x on each, what she played, the most rings out at once, the ticks
-  // SHUWA stood stopped and the first tick he stood idle again.
+  // SHUWA presses `mine` with `opponent` (RYUKO) `gap` away pressing
+  // `theirs`: the ring's x each tick it is out, the ticks the opponent lost
+  // life (a guard's chip too), their x on each, what they played, the most
+  // rings out at once, the ticks SHUWA stood stopped and the first tick he
+  // stood idle again.
   function slash(
     theirs: (t: number) => Input = () => ({}),
     {
       gap = 250,
       ticks = 300,
       mine = (t: number): Input => ({ axe: t === 2 }),
+      opponent = 'ryuko' as Who,
     } = {},
   ) {
-    const { match, f, other } = duel('shuwa', 0, gap);
+    const { match, f, other } = duel('shuwa', 0, gap, opponent);
     const ring: number[] = [];
     const struck: number[] = [];
     const at: number[] = [];
@@ -925,6 +927,32 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       expect([life[0] - f.hp, life[1] - other.hp]).toEqual(lost);
     }
   });
+
+  it.each([
+    ["ALEX's REFLACT", 'alex', 261, 267],
+    ["an opposing SHUWA's BARRIER", 'shuwa', 12261, 12267],
+  ] as const)(
+    'is caught by %s, but flies on and grinds the catcher',
+    (_, who, raise, caught) => {
+      // Pinned (HPA-1360 review): a reflector raised 400 away as the ring
+      // nears meets its body and plays its catch, whose return shot breaks on
+      // the ring as any shot does and never reaches him. The ring flies on as
+      // if nothing had caught it and grinds the catcher: 7 (20% more against
+      // the catch's attacking pose) and four of 6.
+      const reflect = (t: number): Input => ({ iori: t === 30 });
+      const plain = slash(() => ({}), { gap: 400, opponent: who });
+      const { match, f, path, ring, struck } = slash(reflect, {
+        gap: 400,
+        opponent: who,
+      });
+      expect(path).toEqual(['idle', raise, caught, 'hitRapid', 'idle']);
+      expect(f.hp).toBe(480);
+      expect(ring).toEqual(plain.ring);
+      expect(struck).toEqual(plain.struck);
+      expect(struck).toHaveLength(5);
+      expect(lifeOf(who) - match.fighters[1].hp).toBe(31);
+    },
+  );
 
   it("breaks an opponent's shot and flies on", () => {
     // Its bodies are RYUKO's axe's, which her axe's own box meets: her axe
