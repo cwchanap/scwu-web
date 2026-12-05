@@ -14,9 +14,10 @@ BODY = {
     "fall": (True, [("fall", 100, 0, 0)]),
     "land": (False, [("crouch", 5, 0, 0), ("jump-1", 3, 0, 0)]),
     "crouch": (True, [("crouch", 35, 0, 0)]),
-    "guard": (True, [("guard", 28, 0, 0)]),
-    "crouchGuard": (True, [("crouch-guard", 28, 0, 0)]),
-    "airGuard": (True, [("air-guard", 23, 0, -40)]),
+    # guarding is defending: the armour flashes on for it and off after it (set_flash(), below)
+    "guard": (True, [("guard", 60, 0, 0), ("idle", 30, 0, 0)]),
+    "crouchGuard": (True, [("crouch-guard", 60, 0, 0), ("crouch", 30, 0, 0)]),
+    "airGuard": (True, [("air-guard", 50, 0, -40), ("fall", 30, 0, -40)]),
     "hit": (False, [("hit", 5, 0, 0), ("hit", 20, 0, 0), ("hit", 5, 0, 0)]),
     "hitHeavy": (False, [("hit", 3, 0, 0), ("hit", 3, -10, 0), ("hit", 3, 0, 0), ("hit", 10, 0, 0), ("hit", 15, 0, 0)]),
     "airHit": (False, [("air-hit", 5, 0, 0), ("air-hit", 20, 0, 0)]),
@@ -31,9 +32,10 @@ BODY = {
     "dashForward": (False, [("crouch", 3, 0, 0), ("dash", 30, 0, 0), ("crouch", 10, 0, 0)]),
     "airDash": (False, [("jump-3", 5, 0, -60), ("air-dash", 30, 0, -60), ("fall", 25, 0, -40)]),
     "turn": (False, [("idle", 10, 0, 0)]),
-    # the BLASTER phase change at 30% life: he clutches his helmet (HPA-1010 adds the tint, aura and lit vents)
+    # the BLASTER phase change at 30% life: he clutches his head, and the armour comes on for good (HPA-1010 adds the
+    # tint, aura and lit vents)
     "blasterClutch": (False, [("idle", 10, 0, 0), ("clutch-1", 25, 0, 0), ("clutch-2", 60, 0, 0), ("clutch-1", 15, 0, 0),
-                              ("idle", 10, 0, 0)]),
+                              ("armed-idle", 30, 0, 0)]),
     "win": (False, [("idle", 20, 0, 0), ("win", 150, 0, 0)]),
 }
 
@@ -147,7 +149,7 @@ SKILLS = {
     "crack": (False, [("idle", 10, 0, 0), ("clutch-1", 20, 0, 0)]
               + over("clutch-2", 80, 0, 0, 20, lambda i: fx(f"ring-{i + 1}", 10, -110))
               + over("burst", 40, 0, 0, 10, lambda i: fx(f"burst-{min(i + 1, 3)}", 0, -110) if i < 3 else [])
-              + over("idle", 120, 0, 0, 10, lambda i: fx(f"aura-{i % 4 + 1}", 0, 0, "back")
+              + over("armed-idle", 120, 0, 0, 10, lambda i: fx(f"aura-{i % 4 + 1}", 0, 0, "back")
                      + fx(f"daze-{i % 4 + 1}", 300, -215))),
     "voltekka": (False, [("volt-1", 15, 0, 0), ("volt-2", 100, 0, 0)]
                  + over("volt-3", 60, 0, 0, 5, lambda i: beam(30, -125, i % 2 + 1))
@@ -174,8 +176,72 @@ SKILLS = {
                         + over("bv-4", 100, 0, -80, 10, lambda i: fx(f"rays-{i % 2 + 1}", 0, -195, "back"))
                         + [("bv-1", 10, 0, -40)]
                         + over("bv-5", 80, 0, 0, 10, lambda i: fx(f"aura-{i % 4 + 1}", 0, 0, "back"))
-                        + [("idle", 12, 0, 0)]),
-    "blasterAura": (True, [("idle", 8, 0, 0, fx(f"aura-{k}", 0, 0, "back")) for k in (1, 2, 3, 4)]),
+                        + [("armed-idle", 12, 0, 0)]),
+    "blasterAura": (True, [("armed-idle", 8, 0, 0, fx(f"aura-{k}", 0, 0, "back")) for k in (1, 2, 3, 4)]),
 }
 
-CLIPS = {"body": BODY, "attacks": ATTACKS, "skills": SKILLS}
+# --- the armour (step 6) --------------------------------------------------------------------------------------------------
+# 5 Dec, the owner: his armour, helmet and lance show only while he attacks, defends or uses a skill. His body set is the
+# plain boy; the step 2 drawings in the armour are kept as their armed- twins. Every attack and skill is drawn in the
+# armour, so a body drawing in one is its armed- twin, the move opens with the set flash on his chest crystal (fx set-1, 2,
+# 3, SET ticks each) and ends on the plain drawing with the flash played backwards as the armour goes. The guards flash
+# the same way. From the crack at 30% life on (BLASTER) the armour stays on: the BLASTER moves keep armed-idle with no
+# flash, and ARMED is his body set then (no guards: BLASTER cannot guard).
+TWIN = {"idle", "idle-2", "idle-3", "walk-1", "walk-2", "walk-3", "jump-1", "jump-2", "jump-3", "fall", "crouch", "hit",
+        "air-hit", "tumble", "fly", "down", "getup", "ko", "timeover", "dash", "air-dash", "win"}  # have an armed- twin
+SET = 3
+CHEST = (2, -87)  # his chest crystal from his anchor, standing (crouched: about 17 px lower)
+
+
+def set_flash(back=False, y=CHEST[1]):
+    """The set flash's frames (effect, ticks, x, y from his position): closing (the armour comes) or back (it goes)."""
+    return [(f"set-{k}", SET, CHEST[0], y) for k in ((3, 2, 1) if back else (1, 2, 3))]
+
+
+def overlay(frames, t0, seq):
+    """frames with seq's effects shown one after another from tick t0, each at the position of the frame it falls on;
+    a frame an effect starts or ends inside is split there."""
+    marks, t = [], t0
+    for name, n, x, y in seq:
+        marks.append((t, t + n, name, x, y))
+        t += n
+    out, now = [], 0
+    for img, ticks, dx, dy, *rest in frames:
+        own = rest[0] if rest else []
+        cuts = sorted({now, now + ticks} | {m for a, b, *_ in marks for m in (a, b) if now < m < now + ticks})
+        for a, b in zip(cuts, cuts[1:]):
+            extra = [(name, dx + x, dy + y, "front") for s, e, name, x, y in marks if s <= a < e]
+            out.append((img, b - a, dx, dy, own + extra) if own or extra else (img, b - a, dx, dy))
+        now += ticks
+    return out
+
+
+def armed(frames, flash=True):
+    """A move in the armour: body drawings swapped for their armed- twins and, with flash, the set flash over its first
+    frames and, after its last, the plain drawing (the last one's, else the idle) with the flash backwards."""
+    out = [("armed-" + f[0] if f[0] in TWIN else f[0], *f[1:]) for f in frames]
+    if not flash:
+        return out
+    last = frames[-1]
+    end = sum(f[1] for f in frames)
+    out = overlay(out + [(last[0] if last[0] in TWIN else "idle", 12, last[2], last[3])], 0, set_flash())
+    return overlay(out, end, set_flash(back=True))
+
+
+for clip, y in (("guard", CHEST[1]), ("crouchGuard", CHEST[1] + 17), ("airGuard", CHEST[1] + 14)):
+    loop, frames = BODY[clip]
+    BODY[clip] = (loop, overlay(overlay(frames, 0, set_flash(y=y)), frames[0][1], set_flash(back=True, y=y)))
+loop, frames = BODY["blasterClutch"]
+BODY["blasterClutch"] = (loop, overlay(frames, sum(f[1] for f in frames[:-1]), set_flash()))
+for clip, (loop, frames) in ATTACKS.items():
+    ATTACKS[clip] = (loop, armed(frames))
+for clip, (loop, frames) in SKILLS.items():
+    if clip == "crack":  # plain until the burst, where the armour comes on for good
+        i = next(k for k, f in enumerate(frames) if f[0] == "burst")
+        SKILLS[clip] = (loop, overlay(frames, sum(f[1] for f in frames[:i]), set_flash()))
+    else:  # the BLASTER moves and LANCE WALL's walk (held from LANCE WALL) keep the armour on: no flash
+        SKILLS[clip] = (loop, armed(frames, flash=clip not in ("blasterVoltekka", "blasterAura", "lanceWallWalk")))
+NO_GUARD = ("guard", "crouchGuard", "airGuard", "blasterClutch")
+ARMED = {clip: (loop, armed(frames, flash=False)) for clip, (loop, frames) in BODY.items() if clip not in NO_GUARD}
+
+CLIPS = {"body": BODY, "attacks": ATTACKS, "skills": SKILLS, "armed": ARMED}
