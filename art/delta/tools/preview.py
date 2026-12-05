@@ -26,9 +26,13 @@ CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED
 # A move the cast plays from a script, not a clip: clip name -> RYUKO's script for the same button (SHUWA plays hers)
 SCRIPTS = {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
            "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196"}
-GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3): RYUKO and SHUWA play their own move on the button"}
-# a card: canvas size, the floor line, who stands where (x), where the stage's floor goes (its floor is 400 px down)
-VIEW = dict(w=510, h=420, floor=400, stage_y=0, who=["ryuko", "delta", "shuwa"], xs=[88, 255, 422])
+GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3): RYUKO and SHUWA play their own move on the button",
+          "skills": "Skills and supers (step 4), on the stage with RYUKO standing in as his opponent"}
+SOLO = {"skills"}  # his own moves with no cast twin: played on the whole game screen, RYUKO standing in as the opponent
+# a card: canvas size, the floor line, who stands where (x), where the stage's floor goes (its floor is 400 px down). His
+# skills get the whole game screen (640 x 480 game px): CRASH INTRUDE, FLASHBACK and PAYBACK cross it.
+VIEWS = {"cast": dict(w=510, h=420, floor=400, stage_y=0, who=["ryuko", "delta", "shuwa"], xs=[88, 255, 422]),
+         "solo": dict(w=640, h=480, floor=424, stage_y=24, who=["delta", "foe"], xs=[120, 420])}
 LONGEST = 1500  # ms: a held frame (a jump's fall, a lying pose) shows this long before the clip starts again
 LABELS = {
     "idle": "Idle", "walk": "Walk", "backwalk": "Walk back", "jump": "Jump", "fall": "Fall", "land": "Land",
@@ -41,6 +45,12 @@ LABELS = {
     "crouchPunch": "Crouch punch: Butt-end jab", "crouchKick": "Crouch kick: Low sweep",
     "airPunch": "Air punch: Downward thrust", "airKick": "Air kick: Scissor", "hitUp": "Hit Up: VAULT",
     "chuck": "Chuck: PRY (the game draws the opponent)",
+    "lungeSplitJoin": "LUNGE · SPLIT · JOIN", "joinBlocked": "JOIN blocked: stuck, open 0.6 s",
+    "passBackRound": "PASS · BACK · ROUND", "crashIntrude": "CRASH INTRUDE: head height, floor, dive",
+    "lanceWall": "LANCE WALL: raise, spin, drop", "lanceWallWalk": "LANCE WALL: walking behind it",
+    "riposte": "RIPOSTE: the catch's answer", "cut": "Shot cut (FULL RECALL)", "crack": "The crack at 30% life",
+    "voltekka": "VOLTEKKA", "flashback": "FLASHBACK: three lit shards", "fullRecall": "FULL RECALL",
+    "payback": "PAYBACK: hit", "paybackMiss": "PAYBACK: miss, open 0.8 s", "blasterVoltekka": "BLASTER VOLTEKKA",
 }
 
 
@@ -66,18 +76,24 @@ def main(page=ROOT / "out" / "preview.html"):
     images = {f"delta/{k}": uri_png(ROOT / "sprites" / f"{k}.png") for k in anchors}
     exports = {who: json.loads((GEN / f"{name}.json").read_text()) for who, name in CAST.items()}
     groups, order = [], []
+    foe = [dict(f, flip=not f["flip"]) for f in cast_clip("ryuko", exports["ryuko"], "idle", images)]
     for batch, title in GROUPS.items():
+        if batch not in CLIPS:  # a step not drawn yet
+            continue
         rows = []
         for name, (loop, frames) in CLIPS[batch].items():
             # each frame (drawing, 10 ms ticks, dx, dy); a drawing missing from sprites/ stops here
             delta = [dict(img=f"delta/{img}", ax=anchors[img]["anchor"][0] - dx, ay=anchors[img]["anchor"][1] - dy,
                           ms=min(t * 10, LONGEST)) for img, t, dx, dy in frames]
-            row = dict(name=name, label=LABELS.get(name, name), loop=loop, delta=delta, solo=False)
-            for who in CAST:
-                row[who] = cast_clip(who, exports[who], name, images)
+            row = dict(name=name, label=LABELS.get(name, name), loop=loop, delta=delta, solo=batch in SOLO)
+            if batch in SOLO:
+                row["foe"] = foe
+            else:
+                for who in CAST:
+                    row[who] = cast_clip(who, exports[who], name, images)
             rows.append(row)
             order += [f[0] for f in frames]
-        groups.append(dict(title=title, rows=rows, view=VIEW))
+        groups.append(dict(title=title, rows=rows, view=VIEWS["solo" if batch in SOLO else "cast"]))
     order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order his clips first show them
     sheet = [dict(name=k, img=f"delta/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],
                   ay=anchors[k]["anchor"][1]) for k in order]
