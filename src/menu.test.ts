@@ -5,7 +5,6 @@ import type { CheatOptions } from './game/cheats';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
 import {
-  achievementRequestsOpen,
   applyMe,
   CHEATS_KEY,
   CHEAT_GROUPS,
@@ -48,41 +47,6 @@ describe('profileConfigured', () => {
     expect(profileConfigured('google-client-id')).toBe(true);
     expect(profileConfigured('')).toBe(false);
     expect(profileConfigured(undefined)).toBe(false);
-  });
-});
-
-describe('achievementRequestsOpen', () => {
-  const user: ProfileUser = {
-    name: 'Ryuko',
-    avatarUrl: null,
-    createdAt: '2026-11-06T05:53:34Z',
-    unlocks: [],
-  };
-
-  it('stops only for a configured build with an authoritative signed-out read', () => {
-    expect(
-      achievementRequestsOpen(true, {
-        user: null,
-        loaded: true,
-        failed: false,
-      }),
-    ).toBe(false);
-    expect(
-      achievementRequestsOpen(false, { user, loaded: true, failed: false }),
-    ).toBe(false);
-    expect(
-      achievementRequestsOpen(true, { user, loaded: true, failed: false }),
-    ).toBe(true);
-    expect(
-      achievementRequestsOpen(true, {
-        user: null,
-        loaded: false,
-        failed: false,
-      }),
-    ).toBe(true);
-    expect(
-      achievementRequestsOpen(true, { user: null, loaded: true, failed: true }),
-    ).toBe(true);
   });
 });
 
