@@ -1,6 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { readMe } from './auth/api';
+  import { badgeUrl } from './achievements/badges';
+  import { ACHIEVEMENTS } from './achievements/rules';
+  import type {
+    AchievementFact,
+    AchievementId,
+    AchievementUnlock,
+  } from './achievements/rules';
+  import { createAchievementToasts } from './achievements/toast';
+  import { readMe, submitAchievements } from './auth/api';
   import { ASSET_BASE } from './game/assetBase';
   import { buttonsOf, KEYS, usesButton } from './game/commands';
   import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
@@ -23,6 +31,7 @@
 
   let host: HTMLDivElement;
   let session: ReturnType<typeof createGame> | undefined;
+  let disposed = false;
   let practice = $state<PracticeOptions>({
     partner: 'stand',
     maxStock: false,
@@ -40,6 +49,7 @@
     life: [510, 490],
     seconds: Infinity,
     action: 'idle',
+    roundActive: false,
     winner: null,
     matchWinner: null,
     error: '',
@@ -78,6 +88,54 @@
     : null;
   // The dialog element lives in Menu.svelte now.
   const asset = ASSET_BASE;
+  // HPA-771: each clean fact batch posts once, and its newly persisted
+  // unlocks queue behind the badge already showing. App owns only the timer
+  // and rendering; an unconfigured build's queue sends nothing at all.
+  const toasts = createAchievementToasts(profileRow, submitAchievements);
+  const TOAST_MS = 4_000;
+  let toast = $state<AchievementUnlock | null>(null);
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  // Where the card can sit off the fight: inside the band above the power
+  // HUD, in the top letterbox ring (>= the card's 52px plus its 8px gap), or
+  // on a short canvas that fills most of the width (568x320, 390x280, 390x300),
+  // in a side letterbox strip at least 64px wide (the card narrows with it).
+  let toastPlacement = $state<'band' | 'letterbox' | 'side'>('band');
+  let toastRing = $state(0);
+  function syncToastPlacement() {
+    if (!host) return;
+    const { clientWidth: width, clientHeight: height } = host;
+    const canvasWidth = Math.min(width, (height * 4) / 3);
+    const canvasHeight = Math.min(height, (width * 3) / 4);
+    toastRing = (width - canvasWidth) / 2;
+    toastPlacement =
+      toastRing >= 64 && canvasWidth <= 480
+        ? 'side'
+        : (height - canvasHeight) / 2 >= 60
+          ? 'letterbox'
+          : 'band';
+  }
+  const achievementLabel = (id: AchievementId) =>
+    ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
+  function showToast() {
+    toast = toasts.queue()[0] ?? null;
+    if (!toast || toastTimer !== undefined) return;
+    toastTimer = setTimeout(() => {
+      toastTimer = undefined;
+      toasts.advance();
+      showToast();
+    }, TOAST_MS);
+  }
+  function deliverFacts(facts: AchievementFact[] | undefined) {
+    if (!facts?.length) return;
+    void toasts.dispatch(facts).then((unlocks) => {
+      // The POST already persisted; an unmounted App only drops its queue.
+      if (disposed) {
+        toasts.clear();
+        return;
+      }
+      if (unlocks.length) showToast();
+    });
+  }
   const touchControls: { control: Control; label: string; symbol: string }[] = [
     { control: 'left', label: 'Move left', symbol: '←' },
     { control: 'right', label: 'Move right', symbol: '→' },
@@ -268,13 +326,14 @@
     // the moment it exists; the initial title is not a played match.
     const saved = loadCheats((key) => localStorage.getItem(key));
     cheats = saved;
-    let disposed = false;
     import('./game/scene')
       .then(({ createGame }) => {
         if (!disposed) {
           session = createGame(host, (next) => {
-            status = next;
+            const { achievementEvents, ...snapshot } = next;
+            status = snapshot;
             [fighter, opponent] = next.fighters;
+            deliverFacts(achievementEvents);
           });
           session.scene.setCheats(saved);
         }
@@ -284,10 +343,15 @@
       });
     // The touch pad or a viewport change can resize the arena without a
     // window resize; keep the letterbox in step.
-    const observer = new ResizeObserver(() => session?.game.scale.refresh());
+    const observer = new ResizeObserver(() => {
+      session?.game.scale.refresh();
+      syncToastPlacement();
+    });
     observer.observe(host);
+    syncToastPlacement();
     return () => {
       disposed = true;
+      clearTimeout(toastTimer);
       observer.disconnect();
       session?.game.destroy(true);
     };
@@ -445,6 +509,13 @@
               ? status.seconds
               : 'Unlimited'}
           </span>
+          <span>
+            Round: {status.winner
+              ? 'over'
+              : status.roundActive
+                ? 'live'
+                : 'not started'}
+          </span>
           <span>Action: {status.action}</span>
           <!-- The canvas HUD's gold CHEAT tag, announced for assistive
                tech: set when the battle's snapshot runs under Cheat mode
@@ -512,6 +583,38 @@
           </svg>
           Menu
         </button>
+        <!-- HPA-771: the polite live region stays mounted, empty, so the first
+             unlock is announced as a content change. It lives in the arena's
+             own fitted-canvas box: in a portrait or short-and-narrow layout the
+             card sits in the letterbox, elsewhere in the band between the
+             result lettering and the power HUD, so it covers neither. It is
+             transient, never focusable, silent and never blocks a control. -->
+        <div
+          class="toast-region"
+          class:letterbox={toastPlacement === 'letterbox'}
+          class:side={toastPlacement === 'side'}
+          class:compact={toastPlacement === 'side' && toastRing < 96}
+          style={`--toast-ring: ${toastRing}px`}
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {#if toast}
+            <div class="achievement-toast">
+              <img
+                src={badgeUrl(toast.id)}
+                alt=""
+                width="52"
+                height="52"
+                decoding="async"
+              />
+              <span class="toast-copy">
+                <span class="toast-kicker">Achievement unlocked</span>
+                <strong>{achievementLabel(toast.id)}</strong>
+              </span>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
   </section>
@@ -577,3 +680,182 @@
     onsummon={summonInto}
   />
 </main>
+
+<style>
+  /* HPA-771 review: the card clears the result lettering (which ends ~53% of
+     the canvas) and the power HUD (stocks 90.4%, gauges 92.3%). The region is
+     sized to the letterboxed 4:3 canvas (like .pause-overlay). The card keeps
+     to the band above the HUD; when the actual top ring is at least the card's
+     52px plus its 8px gap it goes there instead, and a short canvas that fills
+     most of the width puts it in a side ring so no part of the fight is
+     covered. It stays mounted so its content change is announced;
+     pointer-events: none keeps the arena playable through it. */
+  .toast-region {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(100cqw, calc(100cqh * 4 / 3));
+    height: min(100cqh, calc(100cqw * 3 / 4));
+    /* The fitted canvas size is what the card's 100cqh and compact queries
+       measure. */
+    container-type: size;
+    /* Under the arena's floating Menu button (z-10) so neither hides the
+       other when the card sits in a portrait letterbox bar. */
+    z-index: 5;
+    pointer-events: none;
+  }
+  .achievement-toast {
+    position: absolute;
+    right: 2%;
+    /* Above the power HUD's 90.4% stocks and 92.3% gauges. */
+    bottom: 10%;
+    /* The band between the result lettering (ends ~53%) and the HUD is 37%
+       of a short canvas; a taller card clips there rather than reaching the
+       lettering. */
+    max-height: 37%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(320px, 60%);
+    padding: 6px 14px 6px 6px;
+    color: var(--text);
+    background: var(--ink);
+    border-left: 4px solid var(--gold);
+    box-shadow: 0 6px 22px #000a;
+  }
+  @media (max-width: 700px) {
+    /* Full width on phones so the label stays one line in a short canvas. */
+    .achievement-toast {
+      left: 4%;
+      right: 4%;
+      max-width: none;
+    }
+  }
+  .achievement-toast img {
+    width: 40px;
+    height: 40px;
+    image-rendering: auto;
+  }
+  .toast-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  /* One line keeps the card 52px tall, so the fallback band never reaches up
+     into the result lettering on a short canvas; a too-narrow card ellipsizes
+     instead of growing. */
+  .toast-kicker {
+    font: 700 10px/1.2 var(--body);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast-copy strong {
+    font: italic 900 16px/1.15 var(--display);
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Narrow canvases: a smaller badge and horizontal padding leave room for
+     long achievement names (e.g. "Last One Standing" at 568x320). */
+  @container (max-width: 480px) {
+    .achievement-toast {
+      gap: 6px;
+      max-width: 94%;
+      padding: 4px 8px 4px 4px;
+    }
+    .achievement-toast img {
+      width: 28px;
+      height: 28px;
+    }
+    .toast-kicker {
+      font-size: 9px;
+    }
+    .toast-copy strong {
+      font-size: 14px;
+    }
+  }
+  /* A fitted canvas under 148px cannot hold the 52px card in the remaining
+     band; the compact card keeps it below the result lettering. */
+  @container (max-height: 147px) {
+    .achievement-toast {
+      gap: 6px;
+      padding: 3px 8px 3px 3px;
+    }
+    .achievement-toast img {
+      width: 28px;
+      height: 28px;
+    }
+    .toast-kicker {
+      font-size: 8px;
+    }
+    .toast-copy strong {
+      font-size: 13px;
+    }
+  }
+  /* A short canvas that fills most of the width leaves a side ring of 64px or
+     more; a vertical card there covers none of the fight (568x320, 390x280,
+     390x300). The card narrows with the measured ring. */
+  .toast-region.side .achievement-toast {
+    top: 50%;
+    right: calc(100% + 10px);
+    bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: min(160px, calc(var(--toast-ring) - 16px));
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    padding: 6px;
+  }
+  .toast-region.side .achievement-toast img {
+    width: 32px;
+    height: 32px;
+  }
+  /* The column has no room for the kicker; the label still names the badge. */
+  .toast-region.side .toast-kicker {
+    display: none;
+  }
+  .toast-region.side .toast-copy {
+    width: 100%;
+  }
+  .toast-region.side .toast-copy strong {
+    font-size: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* The narrowest side rings (390x300 leaves 87px; the cutoff is 64px) hold
+     the standard 32px badge and 14px type too tightly, splitting the label
+     mid-word. Shrink both so whole words fit the narrower card. */
+  .toast-region.side.compact .achievement-toast {
+    gap: 3px;
+    padding: 4px;
+  }
+  .toast-region.side.compact .achievement-toast img {
+    width: 24px;
+    height: 24px;
+  }
+  .toast-region.side.compact .toast-copy strong {
+    font-size: 12px;
+  }
+  /* The measured top ring (>= the card's 52px + 8px gap) fits the card above
+     the canvas; it needs no band clipping there. */
+  .toast-region.letterbox .achievement-toast {
+    bottom: calc(100% + 8px);
+    left: 4%;
+    right: 4%;
+    margin-inline: auto;
+    max-width: min(560px, 92%);
+    max-height: none;
+    overflow: visible;
+  }
+</style>

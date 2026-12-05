@@ -458,7 +458,7 @@ describe('Story on the br-chaos route', () => {
       kind: 'battle',
       battle: brChaosBattle('ryuko', 7),
     });
-    expect(story.next()).toEqual({ kind: 'title' });
+    expect(story.next()).toEqual({ kind: 'title', completed: true });
   });
 
   it('retries the identical immutable lineup — the same battle object', () => {

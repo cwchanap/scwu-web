@@ -95,6 +95,7 @@ import {
 } from './rules/clock';
 import type { Clock } from './rules/clock';
 import { ROSTER, takePalette } from './select';
+import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
 import {
   STAGE_ONE_POOL,
@@ -1919,6 +1920,14 @@ export class Match {
   // This tick's op 0x03 cues: each fighter's sound table (+0x221c), or the
   // stage's (owner −1), and index.
   sounds: { owner: number; index: number }[] = [];
+  // Authored (HPA-771): the achievement facts this tick produced, cleared
+  // at the next step's entry and drained by the scene at once. The scene
+  // alone decides whether a fact qualifies (practice, cheats).
+  private facts: AchievementFact[] = [];
+  // Authored (HPA-771): whether the active 1P seat has lost actual life
+  // this round — the PERFECT fact's own record, kept apart from the HP the
+  // lettering reads, so a heal after damage cannot make a round perfect.
+  private tookDamage = false;
   // The latest op 0x0e shake per axis; the renderer steps it (stepShake), and
   // a new object restarts it.
   quake: { x: Quake | null; y: Quake | null } = { x: null, y: null };
@@ -2233,11 +2242,27 @@ export class Match {
     return this.battle ? storyFightTick(this.battle.letterings) : FIGHT_TICK;
   }
 
-  // The fighters hostile to the 1P, by seat. Authored (HPA-972): only the
-  // natives — a summon never decides whether the native hostiles are beaten.
-  private get enemiesOfOne() {
+  // Authored (HPA-771): the fight phase is live — phase 1 has begun (no
+  // intro, or FIGHT's tick has passed) and no result is in. The scene's
+  // sr-only Match health region exposes it, so a check can hold its first
+  // press until commands are actually read, not merely until the fighters
+  // stand idle.
+  get roundActive() {
+    return (
+      this.winner === null && (!this.calls || this.roundTicks > this.fightTick)
+    );
+  }
+
+  // The fighters hostile to the 1P, by seat — never the 1P itself.
+  // Authored (HPA-972): only the natives — a summon never decides whether
+  // the native hostiles are beaten. Authored (HPA-771): exposed read-only,
+  // so the scene's br-another defeated-enemy fact reads the same native
+  // hostility the brawl does.
+  get enemiesOfOne() {
     const [one] = this.natives;
-    return one ? this.natives.filter((_, i) => one.enemies & (1 << i)) : [];
+    return one
+      ? this.natives.filter((_, i) => i > 0 && one.enemies & (1 << i))
+      : [];
   }
 
   // Authored: all hostile seats count.
@@ -2813,6 +2838,8 @@ export class Match {
     this.round++;
     this.ticks = 0;
     this.winner = null;
+    // Authored (HPA-771): a new round's 1P seat starts undamaged.
+    this.tookDamage = false;
     this.picking = null;
     this.endingTicks = 0;
     this.roundTicks = 0;
@@ -3262,18 +3289,38 @@ export class Match {
   // reaches 1). Authored (HPA-972, HPA-1251): under the battle snapshot's
   // cheats every fighter's reduction follows the Low HP line and the
   // Damage cut × over its native scale; the master off stays native.
-  private loseLife(f: Fighter, loss: number, floor = 1, guardOne = false) {
+  // Authored (HPA-771): every incoming take on the active 1P seat latches
+  // the round's damage mark from the actual HP change; only the power
+  // handler's non-take self-cost passes `incoming` false.
+  private loseLife(
+    f: Fighter,
+    loss: number,
+    floor = 1,
+    guardOne = false,
+    incoming = true,
+  ) {
+    const before = f.hp;
     if (loss && f.hp <= this.lifeLineMark(f)) {
       const kept = this.lossKeptPercent(f);
       loss = kept === 0 ? 0 : Math.max(floor, Math.trunc((loss * kept) / 100));
     }
     if (guardOne) loss = Math.min(loss, Math.max(0, f.hp - 1));
     f.hp = Math.max(0, f.hp - loss);
+    if (incoming && f === this.fighters[0] && f.hp < before)
+      this.tookDamage = true;
     if (loss) [f.lost, f.lostDelay] = f.hp ? [f.lost + loss, 20] : [0, 0];
     // A loss that leaves no life drops the player to priority 0x3c
     // (0x40e8cd), behind the other.
     if (f.hp === 0) f.z = 0x3c;
     return loss;
+  }
+
+  // HPA-771: the scene drains a step's facts at once; the next step's entry
+  // clears whatever a caller left.
+  drainFacts() {
+    const facts = this.facts;
+    this.facts = [];
+    return facts;
   }
 
   // Authored (HPA-972, HPA-1251): the Low HP line moves SIN's and SOU's
@@ -4578,6 +4625,9 @@ export class Match {
               : lifeAmount(self, -event.selfLife),
             floor,
             !take && guardsOne(actor),
+            // Authored (HPA-771): only a reaction's take is incoming; the
+            // explicit self-cost never marks the 1P's perfect round.
+            take,
           );
           if (self.hp === 0) this.knockOut(self);
         }
@@ -5987,6 +6037,10 @@ export class Match {
     // snapshot must be in place before the battle runs, so a late first
     // call cannot seat or reset anyone mid-battle.
     this.cheatsInstalled = true;
+    // Authored (HPA-771): each step starts with an empty facts buffer, even
+    // one that returns on a finished result — the scene drained the last
+    // tick's at once.
+    this.facts = [];
     if (this.resultReady) return;
     this.sounds = [];
     if (this.enemyTicks && !--this.enemyTicks) this.enemy = -1;
@@ -6489,6 +6543,11 @@ export class Match {
       this.picking = null;
       if (this.winner !== 'opponent') this.wins[0]++;
       if (this.winner !== 'player') this.wins[1]++;
+      // Authored (HPA-771): the 1P's round win is a fact, committed before
+      // any reseat; perfect is the round's own damage mark, not the HP the
+      // lettering reads.
+      if (this.winner === 'player')
+        this.facts.push({ type: 'round-won', perfect: !this.tookDamage });
       this.hold(0x65, resultLife(this));
     } else if (this.picking) {
       if (this.battle) this.picking.winner = this.storyResult();

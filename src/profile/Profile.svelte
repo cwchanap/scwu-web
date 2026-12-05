@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { ACHIEVEMENTS } from '../achievements/rules';
+  import type { AchievementId } from '../achievements/rules';
+  import { badgeUrl, lockedBadgeUrl } from '../achievements/badges';
   import { readMe, signInGoogle, signOut, type ProfileUser } from '../auth/api';
-  import { identityRefresher } from '../menu';
   import { back } from '../instructions/page';
+  import { CHEATS_KEY, identityRefresher, loadCheats } from '../menu';
 
   interface GoogleIdentity {
     accounts: {
@@ -27,6 +30,17 @@
 
   const clientId: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const google = () => (window as { google?: GoogleIdentity }).google;
+  const readableDate = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? value
+      : date.toLocaleDateString(undefined, {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        });
+  };
 
   let me = $state<ProfileUser | null>(null);
   let loaded = $state(false);
@@ -37,6 +51,42 @@
   let gisReady = $state(false);
   let gisFailed = $state(false);
   let gisButton = $state<HTMLDivElement>();
+  // Hash-only navigation (#profile/#achievements) on /profile and
+  // /profile.html: no reload, no path change, and no extra auth read.
+  let hash = $state(location.hash);
+  let heading = $state<HTMLElement>();
+  $effect(() => {
+    const onHash = () => {
+      hash = location.hash;
+      // A hash change keeps the document (and its scroll position), so a
+      // mid-page link would leave the new view's heading off screen with
+      // focus on BODY. Move to and focus the heading once it has updated.
+      void tick().then(() => {
+        heading?.scrollIntoView();
+        heading?.focus({ preventScroll: true });
+      });
+    };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  });
+  // A signed-out #achievements falls back to the Profile prompt; signing in
+  // reveals the view the hash already names.
+  const view = $derived(
+    me && hash === '#achievements' ? 'achievements' : 'profile',
+  );
+  // The Profile cheat banner mirrors the game tab's saved master switch.
+  let cheatMode = $state(false);
+  $effect(() => {
+    const read = () => {
+      cheatMode = loadCheats((key) => localStorage.getItem(key)).enabled;
+    };
+    read();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === CHEATS_KEY) read();
+    };
+    addEventListener('storage', onStorage);
+    return () => removeEventListener('storage', onStorage);
+  });
 
   const refresh = identityRefresher(readMe, (result) => {
     loaded = true;
@@ -137,16 +187,30 @@
 
   const since = $derived.by(() => {
     if (!me) return '';
-    const date = new Date(me.createdAt);
-    return Number.isNaN(date.getTime())
-      ? me.createdAt
-      : date.toLocaleDateString(undefined, {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-          timeZone: 'UTC',
-        });
+    return readableDate(me.createdAt);
   });
+  const earned = $derived(
+    new Map(
+      (me?.unlocks ?? []).map((unlock) => [unlock.id, unlock.unlockedAt]),
+    ),
+  );
+  const earnedCount = $derived(me?.unlocks.length ?? 0);
+  // Latest first; equal timestamps settle by achievement id.
+  const latest = $derived(
+    [...(me?.unlocks ?? [])]
+      .sort(
+        (a, b) =>
+          b.unlockedAt.localeCompare(a.unlockedAt) || a.id.localeCompare(b.id),
+      )
+      .slice(0, 3),
+  );
+  const percent = $derived(
+    me ? Math.round((earnedCount / ACHIEVEMENTS.length) * 100) : 0,
+  );
+  const labelOf = (id: AchievementId) =>
+    ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
+  const criterionOf = (id: AchievementId) =>
+    ACHIEVEMENTS.find((entry) => entry.id === id)?.criterion ?? '';
 </script>
 
 <div class="topbar">
@@ -171,6 +235,9 @@
         </div>
       {/if}
       <p class="who">{me ? me.name : 'Not signed in'}</p>
+      {#if me}
+        <p class="provider">Signed in with Google</p>
+      {/if}
       {#if !clientId}
         <p class="unavailable">Sign-in unavailable</p>
       {:else if me}
@@ -200,48 +267,174 @@
       {/if}
     </div>
     <nav class="pagenav" aria-label="Profile">
-      <a href="profile.html" aria-current="page">Profile</a>
+      <a href="#profile" aria-current={view === 'profile' ? 'page' : undefined}>
+        Profile
+      </a>
+      {#if me}
+        <a
+          href="#achievements"
+          aria-current={view === 'achievements' ? 'page' : undefined}
+        >
+          Achievements
+          <span class="navcount">{earnedCount} / {ACHIEVEMENTS.length}</span>
+        </a>
+      {:else}
+        <span class="disabled" aria-disabled="true">Achievements</span>
+      {/if}
     </nav>
   </aside>
 
   <main>
-    <h2 class="chrome"><span>Profile</span></h2>
-    {#if me}
-      <div class="panel">
-        <dl class="rows">
-          <div class="row">
-            <dt>Name</dt>
-            <dd>{me.name}</dd>
+    {#if cheatMode}
+      <p class="cheat-banner" role="note">
+        Cheat mode is on. Runs begun with cheats on don’t earn achievements.
+      </p>
+    {/if}
+    <h2 class="chrome" bind:this={heading} tabindex="-1">
+      <span>{view === 'achievements' ? 'Achievements' : 'Profile'}</span>
+      {#if view === 'achievements' && me}
+        <small>{earnedCount} of {ACHIEVEMENTS.length} unlocked</small>
+      {/if}
+    </h2>
+    {#if view === 'achievements' && me}
+      <section class="achievements" aria-label="Achievements">
+        <div class="progress-panel">
+          <p class="summary">
+            {earnedCount} of {ACHIEVEMENTS.length} earned
+          </p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Achievements earned"
+            aria-valuemin="0"
+            aria-valuemax={ACHIEVEMENTS.length}
+            aria-valuenow={earnedCount}
+          >
+            <span style="width: {percent}%"></span>
           </div>
-          <div class="row">
-            <dt>Signed in with</dt>
-            <dd>Google</dd>
+        </div>
+        <ul class="badges">
+          {#each ACHIEVEMENTS as entry (entry.id)}
+            {@const at = earned.get(entry.id)}
+            <li class="badge" class:locked={!at}>
+              <img
+                src={at ? badgeUrl(entry.id) : lockedBadgeUrl}
+                alt=""
+                width="96"
+                height="96"
+              />
+              <strong>{entry.label}</strong>
+              <span class="criterion">{entry.criterion}</span>
+              <span class="status">{at ? readableDate(at) : 'Locked'}</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {:else if me}
+      <section aria-label="Profile">
+        <div class="panel">
+          <dl class="rows">
+            <div class="row">
+              <dt>Name</dt>
+              <dd>{me.name}</dd>
+            </div>
+            <div class="row">
+              <dt>Signed in with</dt>
+              <dd>Google</dd>
+            </div>
+            <div class="row">
+              <dt>Playing since</dt>
+              <dd>{since}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+      <section class="achievements" aria-label="Achievements">
+        <h3 class="subhead">Achievements</h3>
+        <div class="progress-panel">
+          <p class="summary">
+            {earnedCount} of {ACHIEVEMENTS.length} earned
+          </p>
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Achievements earned"
+            aria-valuemin="0"
+            aria-valuemax={ACHIEVEMENTS.length}
+            aria-valuenow={earnedCount}
+          >
+            <span style="width: {percent}%"></span>
           </div>
-          <div class="row">
-            <dt>Playing since</dt>
-            <dd>{since}</dd>
-          </div>
-        </dl>
-      </div>
-    {:else if clientId}
-      <div class="panel">
-        <p class="empty">
-          Sign in with Google to see your name, sign-in provider and the day you
-          started playing.
-        </p>
-      </div>
+        </div>
+        {#if latest.length}
+          <ul class="badges latest">
+            {#each latest as unlock (unlock.id)}
+              <li class="badge">
+                <img src={badgeUrl(unlock.id)} alt="" width="96" height="96" />
+                <div class="meta">
+                  <strong>{labelOf(unlock.id)}</strong>
+                  <span class="criterion">{criterionOf(unlock.id)}</span>
+                  <span class="status">
+                    {readableDate(unlock.unlockedAt)}
+                  </span>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="empty">Win a round to start earning achievements.</p>
+        {/if}
+        <a class="see-all" href="#achievements">See all achievements</a>
+      </section>
     {:else}
-      <div class="panel">
+      <section aria-label="Profile">
+        {#if clientId}
+          <div class="panel">
+            <p class="empty">
+              Sign in with Google to see your name, sign-in provider and the day
+              you started playing.
+            </p>
+          </div>
+        {:else}
+          <div class="panel">
+            <p class="empty">
+              Sign-in unavailable — this deployment has no Google sign-in
+              configured.
+            </p>
+          </div>
+        {/if}
+      </section>
+      <section class="achievements" aria-label="Achievements">
+        <h3 class="subhead">
+          Achievements
+          {#if clientId}<small>sign in to earn</small>{/if}
+        </h3>
         <p class="empty">
-          Sign-in unavailable — this deployment has no Google sign-in
-          configured.
+          {clientId
+            ? 'Sign in to start earning achievements.'
+            : 'Achievements appear here once sign-in is configured.'}
         </p>
-      </div>
+        <ul class="badges locked">
+          {#each ACHIEVEMENTS as entry (entry.id)}
+            <li class="badge locked">
+              <img src={lockedBadgeUrl} alt="" width="96" height="96" />
+              <strong>{entry.label}</strong>
+              <span class="criterion">{entry.criterion}</span>
+              <span class="status">Locked</span>
+            </li>
+          {/each}
+        </ul>
+      </section>
     {/if}
   </main>
 </div>
 
 <style>
+  /* The hash change moves focus here, so it needs a visible ring. */
+  h2:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 4px;
+  }
   .shell {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
@@ -284,6 +477,12 @@
     color: #fff;
     overflow-wrap: anywhere;
   }
+  .provider {
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
   .unavailable {
     margin-top: 16px;
     font-size: 14px;
@@ -320,7 +519,10 @@
     clip-path: polygon(0 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px));
   }
   .pagenav a {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     padding: 12px 18px;
     font: italic 900 17px/1 var(--display);
     color: var(--muted);
@@ -330,6 +532,151 @@
     padding-left: 13px;
     border-left: 5px solid var(--gold);
     color: var(--gold);
+  }
+  .navcount {
+    font: 700 13px/1 var(--body);
+    color: var(--gold);
+    white-space: nowrap;
+  }
+  .pagenav .disabled {
+    display: block;
+    padding: 12px 18px;
+    font: italic 900 17px/1 var(--display);
+    color: var(--muted);
+    opacity: 0.55;
+  }
+
+  .cheat-banner {
+    margin-bottom: 18px;
+    padding: 10px 16px;
+    font-weight: 700;
+    color: var(--ink);
+    background: var(--gold);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  }
+
+  .achievements {
+    margin-top: 26px;
+  }
+  .subhead {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 10px;
+    font: italic 900 22px/1.1 var(--display);
+    color: var(--gold);
+  }
+  .subhead small {
+    margin-left: auto;
+    padding: 4px 10px;
+    font: 600 14px/1 var(--body);
+    color: var(--muted);
+    background: var(--ink);
+    white-space: nowrap;
+  }
+  /* The count's steel text needs the dark panel the profile rows already
+     use; on the cyan backdrop it is unreadable. */
+  .progress-panel {
+    padding: 12px 16px 2px;
+    border-left: 5px solid var(--steel);
+    background: #071733f2;
+  }
+  .summary {
+    font-weight: 700;
+    color: var(--steel);
+  }
+  .progress {
+    height: 14px;
+    margin: 8px 0 12px;
+    background: #071733f2;
+    border: 1px solid var(--edge);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(#ffe36a, var(--gold) 50%, var(--ember));
+  }
+  .badges {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The mockup keeps a 4+4+4 grid; auto-fill gave 5 tracks on desktop. */
+  @media (min-width: 900px) {
+    .badges {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  .badges.latest {
+    /* Two-up when the content column cannot fit three readable cards (the
+       900px shell leaves 40px for text at three tracks); three-up above. */
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  .badges.latest .badge {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+  .badges.latest .meta {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 10px;
+    text-align: center;
+    background: var(--ink);
+    border-top: 4px solid var(--gold);
+  }
+  .badge img {
+    width: 96px;
+    height: 96px;
+    max-width: 100%;
+    image-rendering: auto;
+  }
+  .badge strong {
+    font: italic 900 16px/1.2 var(--display);
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+  .badge span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .badge .criterion {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #d7e3f1;
+  }
+  .badge.locked {
+    border-top-color: var(--steel);
+  }
+  .badge.locked img {
+    filter: grayscale(1) brightness(0.62);
+  }
+  .badge.locked strong {
+    color: var(--muted);
+  }
+  .see-all {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 9px 18px;
+    font: 700 14px/1 var(--body);
+    color: var(--ink);
+    background: linear-gradient(#ffe36a, var(--gold) 50%, var(--ember));
+    text-decoration: none;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   }
 
   .rows {
@@ -385,6 +732,9 @@
     .row {
       grid-template-columns: minmax(0, 1fr);
       gap: 2px;
+    }
+    .badges.latest {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

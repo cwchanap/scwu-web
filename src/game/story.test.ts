@@ -74,7 +74,9 @@ describe('story runner', () => {
   it('ends at the title and retries a battle', () => {
     const story = new Story('ryuko');
     story.step = 60;
-    expect(story.next()).toEqual({ kind: 'title' });
+    // Step 61 is the route's type-4 end, which alone marks a completion
+    // (HPA-771).
+    expect(story.next()).toEqual({ kind: 'title', completed: true });
     story.step = 5;
     expect(story.retry()).toMatchObject({ kind: 'battle' });
     expect(at(story)).toBe(5);
@@ -208,7 +210,7 @@ describe('story runner', () => {
       kind: 'battle',
       battle: brLongBattle('ryuko'),
     });
-    expect(long.next()).toEqual({ kind: 'title' });
+    expect(long.next()).toEqual({ kind: 'title', completed: true });
     // The bosses' generated B.R. ANOTHER route caches its steps by route
     // (HPA-858), its first battle behind ANOTHER's opening screen.
     const boss = new Story('shinz', 'boss-br');
@@ -218,6 +220,48 @@ describe('story runner', () => {
       kind: 'battle',
       battle: bossBrAnotherStages('shinz').stage1,
     });
+  });
+
+  it('marks only the type-4 end as a completed run', () => {
+    // Demo 25 at step 60, then step 61's type-4 end.
+    const story = new Story('ryuko');
+    story.step = 59;
+    expect(story.next()).toEqual({ kind: 'demo', demo: 25 });
+    expect(story.next()).toEqual({ kind: 'title', completed: true });
+    // The run bound and an empty story end without completion (HPA-771).
+    story.step = 99;
+    expect(story.next()).toEqual({ kind: 'title' });
+    expect(new Story('training').next()).toEqual({ kind: 'title' });
+  });
+
+  it('completes every achievement route at its type-4 end', () => {
+    // The four sign routes and the generated B.R. CHAOS; boss-br shares
+    // br-another's end (canonicalized in the scene).
+    const routes: [Who, SignRoute | 'br-chaos' | 'boss-br'][] = [
+      ['ryuko', 'story-easy'],
+      ['ryuko', 'story-hard'],
+      ['ryuko', 'br-zero'],
+      ['ryuko', 'br-another'],
+      ['ryuko', 'br-chaos'],
+      ['shinz', 'boss-br'],
+    ];
+    for (const [who, route] of routes) {
+      const generated = route === 'br-chaos' || route === 'boss-br';
+      const story = new Story(
+        who,
+        generated ? route : null,
+        route === 'br-chaos' ? 7 : undefined,
+      );
+      let next: Next = generated
+        ? story.next()
+        : story.startOnRoute(route as SignRoute);
+      for (let steps = 0; steps < 200 && next.kind !== 'title'; steps++)
+        next = story.next();
+      expect(next, `${who} ${route}`).toEqual({
+        kind: 'title',
+        completed: true,
+      });
+    }
   });
 
   it('rejects a one-sign battle as the mode select', () => {
@@ -1492,6 +1536,7 @@ describe('B.R. LONG route', () => {
       expect(story.retry(), `retry ${who}`).toEqual(next);
       expect(story.next(lifeOf(who), 0), `win ${who}`).toEqual({
         kind: 'title',
+        completed: true,
       });
     }
   });

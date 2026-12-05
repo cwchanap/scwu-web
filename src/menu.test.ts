@@ -56,6 +56,7 @@ describe('applyMe', () => {
     name: 'Ryuko',
     avatarUrl: null,
     createdAt: '2026-11-06T05:53:34Z',
+    unlocks: [],
   };
 
   it('loads the verified identity', () => {
@@ -157,6 +158,7 @@ describe('identityRefresher', () => {
     name: 'Ryuko',
     avatarUrl: null,
     createdAt: '2026-11-06T05:53:34Z',
+    unlocks: [],
   };
   const deferred = <T>() => {
     let resolve!: (value: T) => void;

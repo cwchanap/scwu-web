@@ -14,6 +14,7 @@ import {
   stepShake,
 } from './match';
 import type { Effect, Fighter, Input } from './match';
+import type { AchievementFact } from '../achievements/rules';
 import type { DummyBehavior } from './dummy';
 import { CpuVM } from './cpu';
 import type { CpuEntry } from './cpu';
@@ -26,6 +27,7 @@ import {
   bossBrAnotherStages,
 } from './br-another';
 import { scenarioOf } from './story';
+import { ROSTER } from './select';
 import type { Battle, Slot } from './story';
 import {
   animationDuration,
@@ -9652,5 +9654,321 @@ describe('stage objects', () => {
     expect(layer).toMatchObject({ clip: 17, age: 51 });
     match.step();
     expect(layer).toMatchObject({ clip: 17, age: 0 });
+  });
+});
+
+// HPA-771: the authoritative facts the scene drains each tick. Each test
+// drives the real damage funnels and the round controller; the scene's own
+// gate (practice, cheats) lives in scene.test.ts.
+describe('achievement facts', () => {
+  // Steps to the round's result, draining like the scene does after each
+  // step, and returns every fact the match produced on the way.
+  const factsToWinner = (
+    match: Match,
+    input: Input = {},
+    opponent: Input = {},
+  ) => {
+    const facts: AchievementFact[] = [];
+    for (let tick = 0; tick < 3000 && !match.winner; tick++) {
+      match.step(input, opponent);
+      facts.push(...match.drainFacts());
+    }
+    return facts;
+  };
+  // The opponent falls with no further contact: the controller reads its
+  // empty life and commits the 1P's win through the real result path.
+  const finish = (match: Match) => {
+    const [, two] = match.fighters;
+    two.hp = 0;
+    two.downed = true;
+    return factsToWinner(match);
+  };
+  // A Vs. match's fight phase, after its intro and lettering.
+  const fight = (match: Match) => {
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+  };
+
+  it('emits the 1P’s perfect round-won from full or reduced initial life', () => {
+    for (const life of [undefined, 120]) {
+      const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+      const [one, two] = match.fighters;
+      if (life !== undefined) one.hp = life;
+      two.hp = 1;
+      match.step({ axe: true }, {});
+      expect(factsToWinner(match)).toEqual([
+        { type: 'round-won', perfect: true },
+      ]);
+    }
+  });
+
+  it('keeps a round imperfect after a heal to full life', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    const [one, two] = match.fighters;
+    one.x = 300;
+    two.x = 500;
+    two.facing = -1;
+    strike(match, two, RYUKO.punch);
+    match.step({}, {});
+    match.step({}, {});
+    expect(one.hp).toBe(LIFE - 10);
+    // The HP the lettering reads is back to full; the round's own record
+    // still holds the hit.
+    one.hp = one.maxHp;
+    expect(finish(match)).toEqual([{ type: 'round-won', perfect: false }]);
+  });
+
+  it('counts a chip through a guard but not a zero-loss block', () => {
+    const chip = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    const [one, two] = chip.fighters;
+    one.x = 300;
+    two.x = 500;
+    two.facing = -1;
+    pose(chip, two, 'iori', 20);
+    chip.step({ guard: true }, {});
+    chip.step({ guard: true }, {});
+    expect(one.hp).toBe(LIFE - 3);
+    expect(finish(chip)).toEqual([{ type: 'round-won', perfect: false }]);
+
+    // Punch 1's kind 3 box chips nothing, so the actual HP never moved.
+    const block = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    const [blocker, puncher] = block.fighters;
+    blocker.x = 300;
+    puncher.x = 500;
+    puncher.facing = -1;
+    strike(block, puncher, RYUKO.punch);
+    block.step({ guard: true }, {});
+    block.step({ guard: true }, {});
+    expect(blocker.hp).toBe(LIFE);
+    expect(finish(block)).toEqual([{ type: 'round-won', perfect: true }]);
+  });
+
+  it('ignores the 1P’s explicit self-cost (an op 0x15 take outside a reaction)', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    const [one] = match.fighters;
+    // As the actor's own script runs it (TRAINING's P, SWW's Roll Crash).
+    (
+      match as unknown as {
+        runEvent(actor: Fighter, owner: number, event: object): boolean;
+      }
+    ).runEvent(one, 0, {
+      op: 'power',
+      selfLife: -100,
+      selfPower: 0,
+      otherLife: 0,
+      otherPower: 0,
+      t: 0,
+    });
+    expect(one.hp).toBe(LIFE - 100);
+    expect(finish(match)).toEqual([{ type: 'round-won', perfect: true }]);
+  });
+
+  it('counts a throw, a drain and GON MISS’s take against the 1P', () => {
+    const thrown = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    const [victim, thrower] = thrown.fighters;
+    victim.x = 300;
+    thrower.x = 400;
+    thrower.facing = -1;
+    for (let tick = 0; tick < 200; tick++) thrown.step({}, { throw: true });
+    expect(victim.hp).toBe(LIFE - 30);
+    expect(finish(thrown)).toEqual([{ type: 'round-won', perfect: false }]);
+
+    // LIZARD's 282 drains the met player for 79 at t 272 (self +10).
+    const drain = new Match('practice', false, 0, ['ryuko', 'lizard']);
+    const [drained, lizard] = drain.fighters;
+    drained.x = 300;
+    lizard.x = 460;
+    lizard.facing = -1;
+    enter(drain, lizard, 282, 271);
+    drain.step({}, {});
+    expect(drained.hp).toBe(LIFE - 79);
+    expect(finish(drain)).toEqual([{ type: 'round-won', perfect: false }]);
+
+    const miss = new Match('practice', false, 0, ['ryuko', 'chung']);
+    const [floating] = miss.fighters;
+    floating.y = -200;
+    (miss as unknown as { queue(f: Fighter, a: 'gonMiss'): void }).queue(
+      floating,
+      'gonMiss',
+    );
+    for (let tick = 0; tick < 3000 && floating.action !== 'launchAway'; tick++)
+      miss.step({}, {});
+    expect(floating.hp).toBe(LIFE - 40);
+    expect(finish(miss)).toEqual([{ type: 'round-won', perfect: false }]);
+  });
+
+  it('emits no round-won on a loss or a draw', () => {
+    const lost = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    lost.fighters[0].hp = 0;
+    expect(factsToWinner(lost)).toEqual([]);
+    expect(lost.winner).toBe('opponent');
+
+    const draw = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    for (const f of draw.fighters) f.hp = 0;
+    expect(factsToWinner(draw)).toEqual([]);
+    expect(draw.winner).toBe('draw');
+  });
+
+  it('resets the damage mark when the next round seats the 1P', () => {
+    const match = new Match('cpu', true, 0, ['ryuko', 'ryuko']);
+    fight(match);
+    const [, target] = match.fighters;
+    target.hp = 1;
+    match.step({ axe: true }, {});
+    expect(factsToWinner(match)).toEqual([
+      { type: 'round-won', perfect: true },
+    ]);
+    for (let tick = 0; tick < 3000 && match.round === 1; tick++)
+      match.step({}, {});
+    fight(match);
+    // Round 2: the 1P takes a hit before winning.
+    const [one, next] = match.fighters;
+    one.x = 300;
+    next.x = 500;
+    next.facing = -1;
+    strike(match, next, RYUKO.punch);
+    match.step({}, {});
+    match.step({}, {});
+    expect(one.hp).toBeLessThan(LIFE);
+    expect(finish(match)).toEqual([{ type: 'round-won', perfect: false }]);
+  });
+
+  it('follows the active TEAM VS 1P seat across a lost round', () => {
+    const match = Match.team(
+      [
+        ['ryuko', 'zoma'],
+        ['ryuko', 'kiki'],
+      ],
+      'court',
+      0,
+    );
+    fight(match);
+    // The first 1P seat takes a hit, then loses the round.
+    const [one, two] = match.fighters;
+    one.x = 300;
+    two.x = 500;
+    two.facing = -1;
+    strike(match, two, RYUKO.punch);
+    match.step({}, {});
+    match.step({}, {});
+    expect(one.hp).toBeLessThan(LIFE);
+    one.hp = 0;
+    one.downed = true;
+    let first: Match['winner'] = null;
+    for (let tick = 0; tick < 3000 && match.round === 1; tick++) {
+      match.step({}, {});
+      if (match.winner) first = match.winner;
+    }
+    expect(first).toBe('opponent');
+    expect(match.members).toEqual([1, 0]);
+    expect(match.fighters.map((f) => f.who)).toEqual(['zoma', 'ryuko']);
+    fight(match);
+    // The new 1P seat's own clean round is perfect: the old seat's damage
+    // was never its own.
+    const [, enemy] = match.fighters;
+    enemy.hp = 0;
+    enemy.downed = true;
+    expect(factsToWinner(match)).toEqual([
+      { type: 'round-won', perfect: true },
+    ]);
+  });
+
+  it('counts only native hostile Doras — never the 1P or an ally', () => {
+    // Two Dora seats behind the 1P: the first hostile, the second its ally.
+    const base = scenarioOf('ryuko')[0] as Battle;
+    const seat = base.slots[0]!;
+    const match = Match.story('ryuko', {
+      ...base,
+      slots: [
+        { ...seat, player: ROSTER.indexOf('dora'), flags: 0, enemies: 3 },
+        { ...seat, player: ROSTER.indexOf('dora'), flags: 0x201, enemies: 2 },
+      ],
+    });
+    expect(match.enemiesOfOne).toEqual([match.fighters[1]]);
+    expect(match.fighters[1].who).toBe('dora');
+    expect(match.fighters[2].who).toBe('dora');
+
+    // DoraEmon's own boss route seats his hostile mirror on stage 3, while
+    // the 1P is Dora himself.
+    const mirror = Match.story(
+      'dora',
+      bossBrAnotherStages('dora').stage3,
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    expect(mirror.fighters[0].who).toBe('dora');
+    expect(mirror.enemiesOfOne.filter((f) => f.who === 'dora')).toHaveLength(1);
+  });
+
+  it('clears an undrained round fact at the next step’s entry', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    match.fighters[1].hp = 1;
+    match.step({ axe: true }, {});
+    for (let tick = 0; tick < 3000 && !match.winner; tick++) match.step();
+    // The real fact is still buffered: no drain happened before the step.
+    const pending = (match as unknown as { facts: AchievementFact[] }).facts;
+    expect(pending).toEqual([{ type: 'round-won', perfect: true }]);
+    match.step();
+    expect(match.drainFacts()).toEqual([]);
+  });
+
+  it('clears a seeded fact on a resultReady step’s early return', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    for (const f of match.fighters) f.action = 'win';
+    match.winner = 'player';
+    match.endingTicks = ROUND_END_TICKS;
+    expect(match.resultReady).toBe(true);
+    (match as unknown as { facts: AchievementFact[] }).facts.push({
+      type: 'battle-won',
+    });
+    const ticks = match.ticks;
+    match.step();
+    // The step returned before advancing anything, and dropped the buffer.
+    expect(match.ticks).toBe(ticks);
+    expect(match.drainFacts()).toEqual([]);
+  });
+
+  it('wins a clean Vs. CPU match with the short TRAINING P-HP sequence', () => {
+    // The Playwright acceptance journey (HPA-771) in miniature: TRAINING's
+    // P-HP from idle drains Zoma 100 at any range (training.test.ts:105), so
+    // pressing it whenever TRAINING is idle wins every round. The CPU is
+    // live (one input argument, as the scene steps it), so damage varies by
+    // seed; every representative seed still wins 3-0, and the match-won
+    // fact the scene emits at resultReady is the qualifying one when a
+    // round is not perfect. A press is one tick, then two released, which
+    // is the keydown/keyup edge the scene's pressed counter gives it.
+    const expected = [
+      { seed: 2, presses: 28, perfect: [true, false, false] },
+      { seed: 3, presses: 18, perfect: [false, false, true] },
+      { seed: 7, presses: 18, perfect: [true, true, true] },
+      { seed: 42, presses: 19, perfect: [false, true, false] },
+    ];
+    for (const { seed, presses, perfect } of expected) {
+      const match = new Match('cpu', true, seed, ['training', 'zoma']);
+      const facts: AchievementFact[] = [];
+      let punches = 0;
+      let release = 0;
+      for (let tick = 0; tick < 8000 && !match.resultReady; tick++) {
+        const [one] = match.fighters;
+        const press =
+          match.roundTicks > match.fightTick &&
+          one.action === 'idle' &&
+          release === 0;
+        if (press) {
+          punches++;
+          release = 2;
+        } else if (release > 0) release--;
+        match.step(press ? { punch: true } : {});
+        facts.push(...match.drainFacts());
+      }
+      expect(match.resultReady).toBe(true);
+      expect(match.matchWinner).toBe('player');
+      expect(match.wins).toEqual([3, 0]);
+      expect(punches).toBe(presses);
+      expect(facts).toEqual(
+        perfect.map((yes) => ({ type: 'round-won', perfect: yes })),
+      );
+    }
   });
 });
