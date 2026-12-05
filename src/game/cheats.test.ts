@@ -20,7 +20,7 @@ describe('cheat options (HPA-767, HPA-972)', () => {
       enemyStocksMultiplier: 1,
       lowHpLine: 30,
       damageCutMultiplier: 1,
-      damageCutCap: 99,
+      damageCutCap: 99.9,
       lowHpSupers: false,
       brNoPartner: false,
       brHpPerKill: null,
@@ -41,7 +41,7 @@ describe('cheat options (HPA-767, HPA-972)', () => {
     expect(DEFAULT_CHEATS.playerDamageMultiplier).toBe(1);
     expect(DEFAULT_CHEATS.lowHpLine).toBe(30);
     expect(DEFAULT_CHEATS.damageCutMultiplier).toBe(1);
-    expect(DEFAULT_CHEATS.damageCutCap).toBe(99);
+    expect(DEFAULT_CHEATS.damageCutCap).toBe(99.9);
     expect(DEFAULT_CHEATS.lowHpSupers).toBe(false);
     expect(DEFAULT_CHEATS.brNoPartner).toBe(false);
     expect(DEFAULT_CHEATS.brHpPerKill).toBeNull();
@@ -119,7 +119,7 @@ describe('cheat options (HPA-767, HPA-972)', () => {
       enemyStocksMultiplier: 5,
       lowHpLine: 100,
       damageCutMultiplier: 5,
-      damageCutCap: 100,
+      damageCutCap: 99.9,
     });
     expect(
       readCheats(
@@ -142,7 +142,7 @@ describe('cheat options (HPA-767, HPA-972)', () => {
     });
   });
 
-  it('rounds the whole-step fields to their step', () => {
+  it('rounds the stepped fields to their step', () => {
     const read = (raw: string) => readCheats(raw);
     expect(read('{"playerMaxEn":240}').playerMaxEn).toBe(200);
     expect(read('{"playerMaxEn":260}').playerMaxEn).toBe(300);
@@ -151,8 +151,8 @@ describe('cheat options (HPA-767, HPA-972)', () => {
     expect(read('{"enemyStocksMultiplier":2.6}').enemyStocksMultiplier).toBe(3);
     expect(read('{"lowHpLine":29.4}').lowHpLine).toBe(29);
     expect(read('{"lowHpLine":29.6}').lowHpLine).toBe(30);
-    expect(read('{"damageCutCap":98.4}').damageCutCap).toBe(98);
-    expect(read('{"damageCutCap":98.6}').damageCutCap).toBe(99);
+    expect(read('{"damageCutCap":98.44}').damageCutCap).toBe(98.4);
+    expect(read('{"damageCutCap":98.46}').damageCutCap).toBe(98.5);
   });
 
   it('keeps the per-kill B.R. awards blank (null) for the source Game', () => {
@@ -299,7 +299,7 @@ describe('changedCheats (HPA-972)', () => {
         enemyStocksMultiplier: 2,
         lowHpLine: 0,
         damageCutMultiplier: 0,
-        damageCutCap: 100,
+        damageCutCap: 99.8,
         lowHpSupers: true,
         brNoPartner: true,
         brHpPerKill: 1000,

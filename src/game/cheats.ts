@@ -30,8 +30,8 @@ export interface CheatOptions {
   lowHpLine: number;
   // Scales every fighter's native low-life damage reduction, ×0–×5 (HPA-972).
   damageCutMultiplier: number;
-  // The highest low-life damage cut allowed, whole percent 0–100; the
-  // default 99 keeps the native whole-point floor in force.
+  // The highest low-life damage cut allowed, percent 0–99.9 in tenths;
+  // the 99.9 maximum keeps the native whole-point floor in force.
   damageCutCap: number;
   // Lets 1P pass the verified low-HP super gates at any HP (HPA-972).
   lowHpSupers: boolean;
@@ -56,7 +56,7 @@ export const DEFAULT_CHEATS: CheatOptions = {
   enemyStocksMultiplier: 1,
   lowHpLine: 30,
   damageCutMultiplier: 1,
-  damageCutCap: 99,
+  damageCutCap: 99.9,
   lowHpSupers: false,
   brNoPartner: false,
   brHpPerKill: null,
@@ -141,9 +141,10 @@ export function normalizeCheats(value: unknown): CheatOptions {
       5,
       DEFAULT_CHEATS.damageCutMultiplier,
     ),
-    damageCutCap: Math.round(
-      bounded(raw.damageCutCap, 0, 100, DEFAULT_CHEATS.damageCutCap),
-    ),
+    damageCutCap:
+      Math.round(
+        bounded(raw.damageCutCap, 0, 99.9, DEFAULT_CHEATS.damageCutCap) * 10,
+      ) / 10,
     lowHpSupers: flagOf(raw.lowHpSupers, DEFAULT_CHEATS.lowHpSupers),
     brNoPartner: flagOf(raw.brNoPartner, DEFAULT_CHEATS.brNoPartner),
     brHpPerKill: nullableBounded(raw.brHpPerKill, 0, 1000),
