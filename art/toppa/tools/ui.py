@@ -8,10 +8,11 @@ art/toppa/ui/schemes/. It runs on SHUWA's shared select-art code (art/shuwa/tool
 
 - name: the "TOPPA" lettering in the cast's nameplate style, 20 px high (game/ui/name.png).
 - schemes: the seven alternate colour schemes: game/ui/palettes.json (each of her colours to its colour in all eight) and
-  each scheme on her key drawing and SPIRAL pose, ui/schemes/{key,spiral}-<n>.png.
+  each scheme on her key drawing, SPIRAL pose and portrait, ui/schemes/{key,spiral,portrait}-<n>.png.
 - variants: each drawn portrait and face cleaned up like her sprites (toppa.pixel), into out/ui/ (not committed).
   FRAMES holds a face drawing's tile and HUD framing where the default needs moving.
 """
+import colorsys
 import json
 import sys
 from pathlib import Path
@@ -32,26 +33,27 @@ OUT = ART / "out"
 
 # --- Colour schemes -------------------------------------------------------------------------------------------
 # Every colour her clean-up paints (toppa.RAMPS, the SPIRAL look's red and PIECE_RAMPS' blacks), so the table covers her
-# sprites, portrait, face tile and HUD face. A scheme recolours whole ramps (light, shadow, line): her jacket, her
-# shorts and, in some, her hair. Everything else stays in all eight:
+# sprites, portrait, face tile and HUD face. A scheme moves her jacket and her hair, together: their two blues sit 8 to 32
+# apart and the drawings mix them (on most sprites part of her hair came out in jacket colours and the jacket's folds in
+# hair colours, on some most of it), so a scheme gives all six of their colours one hue and scales their saturation and
+# lightness alike, which keeps each mixed pixel next to its neighbours' colour. Everything else stays in all eight:
 # - skin and the two goggle lens colours, which the game turns red while SPIRAL ON runs (the ticket's rule),
+# - the greys: her shorts, gloves and steel (wrench, hand drill, headlamp, goggle frames) mix the same way (the frames
+#   and glove cuffs came out partly in shorts greys, the shorts' shading in glove and steel greys),
 # - the hard hat: her amber irises sit close to its yellow, so most of her sprites' iris pixels came out in the hat's
 #   two yellows (and a few hat edge pixels in amber); a hat colour would recolour her eyes too,
 # - boots: their browns are also her holes, dirt and rubble effects (fx/), which must stay earth whatever she wears,
-# - steel (wrench, hand drill, headlamp, goggle frames), gloves, black top, white cuffs and the red shades and cape.
-CHANGES = ("jacket", "shorts", "hair")
-SCHEMES = [  # scheme 1 is her own colours; each later scheme lists the ramps it changes (light, shadow, line)
-    ("Crew blue", {}),
-    ("Safety orange", {"jacket": ["f88028", "c05010", "602008"], "shorts": ["505888", "383868", "181838"]}),
-    ("Forest", {"jacket": ["50a840", "307828", "183810"], "shorts": ["b8a070", "887848", "483820"],
-                "hair": ["583828", "382018", "201008"]}),
-    ("Night shift", {"jacket": ["585868", "383848", "181820"], "shorts": ["586078", "384058", "182030"],
-                     "hair": ["484858", "303040", "101020"]}),
-    ("Desert", {"jacket": ["d8b878", "a88848", "584020"], "shorts": ["786048", "584030", "302010"]}),
-    ("Sakura", {"jacket": ["f888b8", "c85088", "682040"], "shorts": ["a8a0b8", "787088", "403850"],
-                "hair": ["503060", "302040", "181028"]}),
-    ("Teal", {"jacket": ["30b8b0", "108080", "083838"], "shorts": ["c8b890", "988860", "504828"]}),
-    ("Violet", {"jacket": ["8058c8", "583890", "281850"], "shorts": ["585860", "404048", "202028"]}),
+# - the black top, white cuffs and the red shades and cape.
+FAMILY = ("jacket", "hair")
+SCHEMES = [  # name, then the family's hue (degrees) and its saturation and lightness factors; scheme 1 is her own colours
+    ("Crew blue", None, 1, 1),
+    ("Safety orange", 25, 1.7, 1.05),
+    ("Forest", 115, 0.9, 0.95),
+    ("Night shift", 230, 0.12, 0.85),
+    ("Desert", 38, 0.75, 1.15),
+    ("Sakura", 335, 1.3, 1.25),
+    ("Teal", 178, 1.0, 0.95),
+    ("Violet", 268, 1.0, 1.0),
 ]
 LENS = ["78d8f0", "2890c0"]
 
@@ -61,17 +63,24 @@ def hexes(ramp):
     return ["%02x%02x%02x" % c for c in [*tones, line]]
 
 
+def shift(c, hue, sat, light):
+    """rrggbb c with the scheme's hue, its saturation and lightness scaled, on the cast's multiples of 8."""
+    if hue is None:
+        return c
+    _, lt, st = colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    rgb = colorsys.hls_to_rgb(hue / 360, min(1, lt * light), min(1, st * sat))
+    return "".join("%02x" % min(248, round(v * 255 / 8) * 8) for v in rgb)
+
+
 def scheme_table():
     ramps = dict(toppa.RAMPS, **toppa.SHADES)
     rows = {}
     for ramp in [*ramps.values(), *PIECE_RAMPS.values()]:
         for c in hexes(ramp):
             rows.setdefault(c, [c] * len(SCHEMES))
-    for n, (_, change) in enumerate(SCHEMES):
-        for name, colours in change.items():
-            assert name in CHANGES, f"{name} is not a ramp a scheme may change"
-            for old, new in zip(hexes(ramps[name]), colours, strict=True):
-                rows[old][n] = new
+    for name in FAMILY:
+        for c in hexes(ramps[name]):
+            rows[c] = [shift(c, *scheme) for _, *scheme in SCHEMES]
     for c in ["%02x%02x%02x" % t for t in toppa.RAMPS["skin"][0]] + LENS:
         assert len(set(rows[c])) == 1, f"{c} must stay the same in every scheme"
     for old, row in rows.items():
@@ -85,12 +94,12 @@ def schemes():
     rows = scheme_table()
     (UI / "schemes").mkdir(parents=True, exist_ok=True)
     GAME.mkdir(parents=True, exist_ok=True)
-    table = {"schemes": [name for name, _ in SCHEMES], "colors": rows}
+    table = {"schemes": [name for name, *_ in SCHEMES], "colors": rows}
     (GAME / "palettes.json").write_text(json.dumps(table, indent=2) + "\n")
+    previews = {"key": ART / "sprites/idle.png", "spiral": ART / "sprites/spiral.png", "portrait": GAME / "portrait.png"}
     for n in range(1, len(SCHEMES)):
-        for form in ("idle", "spiral"):
-            out = UI / f"schemes/{'key' if form == 'idle' else form}-{n + 1}.png"
-            recolour(ART / f"sprites/{form}.png", rows, n).save(out, optimize=True)
+        for name, src in previews.items():
+            recolour(src, rows, n).save(UI / f"schemes/{name}-{n + 1}.png", optimize=True)
     print(f"{len(rows)} colours x {len(SCHEMES)} schemes -> game/ui/palettes.json, ui/schemes/")
 
 
@@ -104,20 +113,18 @@ def name():
 # --- Portrait, face tile and HUD face ---------------------------------------------------------------------------
 # Each drawing goes through her sprites' clean-up (toppa.pixel: her ramps, lens and drill rules). The portrait is
 # pixelled at the cast's height; a face drawing twice, for the tile and for the HUD (select_art.face_pieces). Her head
-# is bigger here than on her sprites, so the goggle rule's distances grow with it: her head (hard hat to chin) is 40%
-# of her sprites' height, a third of a portrait's and about 70% of a face close-up's.
+# is bigger here than on her sprites, so the goggle rule's distances grow with it, measured on each drawing
+# (toppa.pixel's reach=None), and both lenses must come out as lenses (toppa.check's pair).
 # Her sprites' ramps with a black top split nearer the drawings' own two blacks: the model paints the top at about
 # 2c2c34 and 1c1c24, right between her sprites' 383840 and 202028, so at these sizes the top came out mottled.
 PIECE_RAMPS = {**toppa.RAMPS, "ink": (toppa.hx("303038", "181820"), toppa.hx("101018")[0])}
 PORTRAIT_H = 450
-SPRITE_HEAD = 0.4 * toppa.HEIGHT
-PORTRAIT_HEAD, FACE_HEAD = 1 / 3, 0.7
 TILE_BG = (40, 88, 152)  # the drawings' background, snapped to the cast's multiples of 8, like SHUWA's tile
-# Her face framing (select_art.DEFAULT_FRAME's keys): her face is broader than SHUWA's for its height, so brow to neck
-# is 38 px of the tile, not his 50; then the face just fills the tile's width, the brim and goggle rims sit at the top,
-# the eyes halfway down and the chin near the bottom. The HUD is 1.6 times the tile's scale (his 1.25), so her eyes
-# fill the strip's height like the cast's. FRAMES moves it for one drawing.
-FRAME = dict(face=38, hud=1.6)
+# Her face framing (select_art.DEFAULT_FRAME's keys): her skin, brow to neck, is 46 px of the tile (SHUWA's 50; hers is
+# broader for its height), so her face is about as big in the grid as the cast's close-ups: a little wider than the
+# tile, the goggles' lower halves at the top, the eyes halfway down and the chin near the bottom. The HUD is 1.32 times
+# the tile's scale (his 1.25), so her eyes fill the strip's height like the cast's. FRAMES moves it for one drawing.
+FRAME = dict(face=46, hud=1.32)
 FRAMES = {}
 
 
@@ -125,25 +132,23 @@ def raw(name):
     return np.asarray(Image.open(OUT / f"raw/{name}.png").convert("RGB"))
 
 
-def pixel(rgb, height, head):
-    """rgb pixelled at `height`, where her head is `head` of the figure's height."""
-    spr, _, _ = toppa.pixel(rgb, height=height, reach=height * head / SPRITE_HEAD, ramps=PIECE_RAMPS)
+def pixel(rgb, height, name):
+    """rgb pixelled at `height`, checked for both goggle lenses."""
+    spr, _, _ = toppa.pixel(rgb, height=height, reach=None, ramps=PIECE_RAMPS)
+    toppa.check(spr, f"{name} at {height} px", PIECE_RAMPS, pair=True)
     return spr
 
 
 def face_pieces(name):
     """Her face tile and HUD face from one head close-up: her skin, and her amber irises split into two eyes."""
-    def face(rgb, height):
-        return pixel(rgb, height, FACE_HEAD)
-    return cut_face(raw(name), face, toppa.RAMPS["skin"][0], toppa.RAMPS["amber"][0], TILE_BG,
-                    {**FRAME, **FRAMES.get(name, {})})
+    return cut_face(raw(name), lambda rgb, height: pixel(rgb, height, name), toppa.RAMPS["skin"][0],
+                    toppa.RAMPS["amber"][0], TILE_BG, {**FRAME, **FRAMES.get(name, {})})
 
 
 def variants():
     (OUT / "ui").mkdir(parents=True, exist_ok=True)
     for f in sorted((OUT / "raw").glob("portrait-*.png")):
-        spr = pixel(raw(f.stem), PORTRAIT_H, PORTRAIT_HEAD)
-        toppa.check(spr, f.name, toppa.RAMPS)
+        spr = pixel(raw(f.stem), PORTRAIT_H, f.stem)
         Image.fromarray(spr, "RGBA").save(OUT / f"ui/{f.stem}.png")
         print(f"out/ui/{f.stem}.png", spr.shape[1::-1])
     for f in sorted((OUT / "raw").glob("face-*.png")):
