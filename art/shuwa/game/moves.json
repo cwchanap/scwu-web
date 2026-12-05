@@ -238,8 +238,10 @@
           "kind": 1,
           "damage": 15
         },
+        { "t": 13, "op": "motion", "vx": 200, "flags": 29 },
         { "t": 28, "op": "variable", "index": 2 },
         { "t": 28, "op": "box" },
+        { "t": 28, "op": "motion", "vx": -200, "flags": 29 },
         { "t": 47, "op": "variable", "index": 1 },
         { "t": 47, "op": "window", "mode": 2, "max": 250 },
         { "t": 47, "op": "handler", "slot": 1, "action": 9 },
@@ -262,7 +264,7 @@
       "events": [
         { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 50 },
         { "t": 0, "op": "handler", "slot": 1, "action": 9 },
-        { "t": 0, "op": "motion", "vx": 200, "ay": 45, "flags": 14 },
+        { "t": 0, "op": "motion", "ay": 45, "flags": 14 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 0, "op": "power", "selfPower": 5 },
         { "t": 9, "op": "sound", "index": 37 },
@@ -277,8 +279,10 @@
           "kind": 1,
           "damage": 15
         },
+        { "t": 13, "op": "motion", "vx": 200, "flags": 29 },
         { "t": 28, "op": "variable", "index": 2 },
         { "t": 28, "op": "box" },
+        { "t": 28, "op": "motion", "vx": -200, "flags": 29 },
         { "t": 47, "op": "window", "mode": 2, "max": 250 },
         { "t": 47, "op": "handler", "slot": 1, "action": 9 },
         { "t": 47, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
@@ -314,8 +318,10 @@
           "kind": 1,
           "damage": 15
         },
+        { "t": 13, "op": "motion", "vx": 200, "flags": 29 },
         { "t": 28, "op": "variable", "index": 2 },
         { "t": 28, "op": "box" },
+        { "t": 28, "op": "motion", "vx": -200, "flags": 29 },
         { "t": 47, "op": "window", "mode": 2, "max": 250 },
         { "t": 47, "op": "handler", "slot": 1, "action": 9 },
         { "t": 47, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
