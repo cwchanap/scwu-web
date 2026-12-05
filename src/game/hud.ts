@@ -623,7 +623,7 @@ export function createHud(
         glows[index].setVisible(f.hp <= mark);
         cuts[index]
           .setVisible(true)
-          .setText(`Damage cut: up to ${100 - match.lossKeptPercent(f)}%`);
+          .setText(`Damage cut: ${match.lossCutPercent(f)}%`);
       }
       const crop = gaugeCrop(f.power, perStockOf(f.who));
       gauges[index]

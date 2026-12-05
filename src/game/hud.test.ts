@@ -382,7 +382,7 @@ it('hides the fixed glow under cheats and marks the real line (10%–60%)', () =
   expect(hud.marks().map((mark) => mark.visible)).toEqual([true, true]);
   // Full HP stays above the line: no highlight yet.
   expect(hud.glows().map((glow) => glow.visible)).toEqual([false, false]);
-  expect(hud.cuts()[0].text).toBe('Damage cut: up to 40%');
+  expect(hud.cuts()[0].text).toBe('Damage cut: 40%');
   // At the line the 1P side lights up; the rival at full HP stays dark.
   one.hp = 306;
   update(match, match.enemiesRemaining);
@@ -447,7 +447,7 @@ it('keeps the low-HP highlight independent of a 0× Damage cut', () => {
   update(match, match.enemiesRemaining);
   expect(hud.glows()[0].visible).toBe(true);
   expect(hud.cuts()[0].visible).toBe(true);
-  expect(hud.cuts()[0].text).toBe('Damage cut: up to 0%');
+  expect(hud.cuts()[0].text).toBe('Damage cut: 0%');
 });
 
 it('shows each side its own Damage cut', () => {
@@ -458,9 +458,18 @@ it('shows each side its own Damage cut', () => {
   update(match, match.enemiesRemaining);
   // Ryuko keeps 60% of a loss, ALPHA her native 45%: at the 100% line
   // both sides light up with their own number.
-  expect(hud.cuts()[0].text).toBe('Damage cut: up to 40%');
-  expect(hud.cuts()[1].text).toBe('Damage cut: up to 55%');
+  expect(hud.cuts()[0].text).toBe('Damage cut: 40%');
+  expect(hud.cuts()[1].text).toBe('Damage cut: 55%');
   expect(hud.glows().map((glow) => glow.visible)).toEqual([true, true]);
+});
+
+it('rounds a fractional Damage cut label to tenths', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('cpu', true);
+  match.useCheats({ ...DEFAULT_CHEATS, enabled: true, damageCutCap: 14.4 });
+  update(match, match.enemiesRemaining);
+  expect(hud.cuts()[0].text).toBe('Damage cut: 14.4%');
 });
 
 it('draws the stock count from the source 0–6 digits and the authored 7–10 art', () => {
