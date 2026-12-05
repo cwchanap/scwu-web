@@ -59,6 +59,14 @@ export const resetModeOf = (value: string, mode: Mode): Mode | null =>
 export const profileConfigured = (clientId: string | undefined): boolean =>
   !!clientId;
 
+// Until the first authoritative answer the cookie may still be live; after a
+// confirmed signed-out answer a fact POST can only 401, so it is suppressed.
+export const achievementRequestsOpen = (
+  configured: boolean,
+  identity: MenuIdentity,
+): boolean =>
+  configured && !(identity.loaded && !identity.failed && !identity.user);
+
 export interface MenuIdentity {
   user: ProfileUser | null;
   loaded: boolean;

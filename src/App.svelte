@@ -19,6 +19,7 @@
   import type { GameStatus, createGame } from './game/scene';
   import Menu from './Menu.svelte';
   import {
+    achievementRequestsOpen,
     applyMe,
     identityRefresher,
     loadCheats,
@@ -91,7 +92,10 @@
   // HPA-771: each clean fact batch posts once, and its newly persisted
   // unlocks queue behind the badge already showing. App owns only the timer
   // and rendering; an unconfigured build's queue sends nothing at all.
-  const toasts = createAchievementToasts(profileRow, submitAchievements);
+  const toasts = createAchievementToasts(
+    () => achievementRequestsOpen(profileRow, identity),
+    submitAchievements,
+  );
   const TOAST_MS = 4_000;
   let toast = $state<AchievementUnlock | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;

@@ -38,7 +38,6 @@
           year: 'numeric',
           month: 'long',
           day: 'numeric',
-          timeZone: 'UTC',
         });
   };
 
@@ -382,7 +381,9 @@
             {/each}
           </ul>
         {:else}
-          <p class="empty">Win a round to start earning achievements.</p>
+          <p class="empty">
+            Win a match or story battle to earn your first achievement.
+          </p>
         {/if}
         <a class="see-all" href="#achievements">See all achievements</a>
       </section>

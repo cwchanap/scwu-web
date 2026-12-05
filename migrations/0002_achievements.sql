@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS achievement_unlocks (
   achievement_id TEXT NOT NULL,
   unlocked_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
   PRIMARY KEY (user_sub, achievement_id),
-  FOREIGN KEY (user_sub) REFERENCES users (google_sub)
+  FOREIGN KEY (user_sub) REFERENCES users (google_sub) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS achievement_route_clears (
@@ -11,5 +11,5 @@ CREATE TABLE IF NOT EXISTS achievement_route_clears (
   fighter TEXT NOT NULL,
   route TEXT NOT NULL,
   PRIMARY KEY (user_sub, fighter, route),
-  FOREIGN KEY (user_sub) REFERENCES users (google_sub)
+  FOREIGN KEY (user_sub) REFERENCES users (google_sub) ON DELETE CASCADE
 );

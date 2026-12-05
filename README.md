@@ -54,14 +54,14 @@ One-time setup:
 
 5. In the Cloudflare dashboard, create a Worker named `scwu-web` from this repo. Keep the default build command (`bun run build`) and deploy command (`npx wrangler deploy`), and add the build variable `VITE_ASSET_BASE` set to the bucket's public URL.
 
-**Release gate: apply the migration before the deploy.** `wrangler deploy` publishes the Worker; it never applies D1 migrations. This Worker reads `achievement_unlocks` on `/api/me` and on every Google sign-in (`profileUser`), so a Worker deployed against a database without `migrations/0002_achievements.sql` answers both routes with 500. Before merging a change that ships this Worker, apply and verify the migration on production (the merge triggers the deploy):
+**Release gate: apply the migration before the deploy.** `wrangler deploy` publishes the Worker; it never applies D1 migrations. Without `migrations/0002_achievements.sql`, sign-in and `/api/me` stay up with empty unlocks but the achievement routes answer a generic 500 and no progress can be read or written. Before merging a change that ships this Worker, apply and verify the migration on production (the merge triggers the deploy):
 
 ```sh
 bunx wrangler d1 migrations apply DB --remote
 bunx wrangler d1 execute DB --remote --command "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('achievement_unlocks', 'achievement_route_clears')"
 ```
 
-Both table names must come back before the deploy. If the Worker is already live against an unmigrated database, roll it back (Workers & Pages → `scwu-web` → Deployments → Roll back) while `/api/me` and sign-in 500, then apply and verify the migration and redeploy. Do not drop the new tables when rolling back: they are additive, the previous Worker ignores them, and dropping them later would discard earned progress. Preview has no `DB` binding; give an isolated Preview database both migrations before binding it.
+Both table names must come back before the deploy. If the Worker is already live against an unmigrated database, apply and verify the migration, then redeploy; until then its server log names the missing schema while clients see only empty identity unlocks or a generic achievement-route 500. Do not drop the new tables when rolling back any deploy: they are additive, the previous Worker ignores them, and dropping them later would discard earned progress. Preview has no `DB` binding; give an isolated Preview database both migrations before binding it.
 
 Whenever `scripts/export_assets.py` or the committed art it reads changes, push to a pull request or to main: CI's `assets` job exports and uploads the new fingerprint's bundle before the other jobs fetch it, and the Workers build waits for it (see CI). CI does not run for a branch without a pull request, so for that branch's Worker Preview run `bun run assets && bun run upload:r2` locally. That works from any branch, and an upload from a branch never changes what main or another branch fetches.
 
