@@ -429,6 +429,10 @@ describe('low-life line and damage cut (HPA-972)', () => {
       152,
     );
     expect(punched(10, { damageCutMultiplier: 5, damageCutCap: 100 })).toBe(10);
+    // The enemy seat skips the whole-point floor at the full cap too.
+    expect(
+      punchedAt(1, 152, { damageCutMultiplier: 5, damageCutCap: 100 }),
+    ).toBe(152);
   });
 
   it('cuts CHUNG’s and ALPHA’s native reductions by the same rule', () => {
@@ -838,7 +842,7 @@ describe('low-HP super gates (HPA-972)', () => {
     expect(cheated.idleVM(ally).lifeLine).toBe(60);
     expect(cheated.lifeLineMark(ally)).toBe(576);
     // The snapshot's ×3 cut reaches the default 99% cap and keeps SOU 1%
-    // of a loss; the pending defaults would keep his native 50%.
+    // of a loss; the pending defaults would keep his native 65%.
     expect(cheated.lossKeptPercent(ally)).toBe(1);
 
     // A summon into a native battle keeps native Low HP even though its

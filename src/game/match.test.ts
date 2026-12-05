@@ -1102,6 +1102,7 @@ describe('strict B.R. no-revive (authored, HPA-1251)', () => {
       enabled: true,
       lowHpLine: 1,
       damageCutMultiplier: 3,
+      damageCutCap: 100,
     });
     for (const [i, vm] of br.cpus.entries()) if (i) vm!.input = () => ({});
     while (br.roundTicks <= br.fightTick) br.step();

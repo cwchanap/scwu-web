@@ -228,7 +228,7 @@ export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
         max: 100,
         step: 1,
         suffix: '%',
-        help: 'Caps every fighter’s low-HP damage cut, 0–100%. The default 99% preserves the native damage floor.',
+        help: 'Caps every fighter’s low-HP damage cut, 0–100%. The default 99% preserves the native damage floor; 100% can make low-HP fighters immune, so untimed battles may never end.',
       },
       {
         field: 'lowHpSupers',
