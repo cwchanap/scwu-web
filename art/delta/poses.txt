@@ -1,18 +1,41 @@
 # One row per DELTA drawing, read by art/shuwa/draw.sh (DIR=art/delta bash art/shuwa/draw.sh <batch|pose>...).
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
-# batch: key0 (step 1, first drawings of the key variants), key (step 1, the key variants the owner picks from).
+# batch: key0 and key (step 1, the key drawing in two passes), body (step 2, the body set).
 # guide: out/posrefs/<guide>.png, RYUKO's sprite for the same pose at his drawing size, sent after the refs (- draws from the
 #   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
 # form: the refs sent first, joined by +: refs/<name>.png, in order (concept is his approved design sheet of 4 Dec,
-#   ../../shuwa/refs/base SHUWA's key drawing).
+#   ../../shuwa/refs/base SHUWA's key drawing, key his key drawing). The body set is drawn from key alone.
 # size: the canvas the API draws on.
 #pose        batch guide      form                          size
-# Step 1: the key drawing, three variants for the owner to pick from. Each is drawn twice: first from the brief
-# (key-a0 to key-c0, prompts/_key.txt with the pose filled in), then that first drawing is redrawn with a bigger head and
-# face in the cast's proportions (key-a to key-c, prompts/_bigger.txt): the model draws him a head too small from the brief.
-key-a0       key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
-key-b0       key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
-key-c0       key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
-key-a        key   ryuko-3    ../out/raw/key-a0+../../shuwa/refs/base  1024x1536
-key-b        key   ryuko-3    ../out/raw/key-b0+../../shuwa/refs/base  1024x1536
-key-c        key   ryuko-3    ../out/raw/key-c0+../../shuwa/refs/base  1024x1536
+# Step 1: the key drawing (the owner picked B of three variants, the low guard). It is drawn twice: first from the brief
+# (key0, prompts/_key.txt with the pose filled in), then that drawing is redrawn with a bigger head and face in the cast's
+# proportions (key, prompts/_bigger.txt): from the brief alone the model draws his head too small.
+key0         key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
+key          key   ryuko-3    ../out/raw/key0+../../shuwa/refs/base  1024x1536
+# Step 2: the body set. Idle is made from the key drawing by code (tools/build.py), so it has no row. The guards, get-up,
+# KO, time over, dashes, head clutch and win are drawn from a description: RYUKO's guards hold no weapon and she has no
+# such drawings that fit him.
+walk-1       body  ryuko-9    key            1024x1536
+walk-2       body  ryuko-10   key            1024x1536
+walk-3       body  ryuko-11   key            1024x1536
+jump-1       body  ryuko-12   key            1024x1536
+jump-2       body  ryuko-13   key            1024x1536
+jump-3       body  ryuko-14   key            1024x1536
+fall         body  ryuko-16   key            1024x1536
+crouch       body  ryuko-25   key            1024x1536
+guard        body  -          key            1024x1536
+crouch-guard body  -          key            1024x1536
+air-guard    body  -          key            1024x1536
+hit          body  ryuko-47   key            1024x1536
+air-hit      body  ryuko-52   key            1024x1536
+tumble       body  ryuko-60   key            1024x1536
+fly          body  ryuko-61   key            1536x1024
+down         body  ryuko-63   key            1536x1024
+getup        body  -          key            1024x1536
+ko           body  -          key            1536x1024
+timeover     body  -          key            1024x1536
+dash         body  -          key            1536x1024
+air-dash     body  -          key            1536x1024
+clutch-1     body  -          key            1024x1536
+clutch-2     body  -          key            1024x1536
+win          body  -          key            1024x1536
