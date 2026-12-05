@@ -48,7 +48,7 @@ sprites in `public/assets` (`ASSETS=<dir>` points elsewhere). Steps, each buildi
 | round 7 | `round7/` (kept, built by `tools/v4.py`) | idle, walk, transform, SPECIUM                                             |
 | b1      | `tools/b1.py`                            | jump, land, crouch, guards, hits, knockdown, get-up, KO, time over, dashes |
 | b2      | `tools/b2.py`, `tools/b2_poses.py`       | kick 1, air kick, crouch kick, Hit Up, Chuck                               |
-| b3      | `tools/b3.py`, `tools/b3_poses.py`       | RING, SHUWATCH, BARRIER, SWING, RECHARGE                                   |
+| b3      | `tools/b3.py`, `tools/b3_poses.py`       | RING (ULTRA SLASH's throw), SHUWATCH, BARRIER, SWING, RECHARGE             |
 | b4      | `tools/b4.py`, `tools/fx.py`             | effect layers, SPECIUM RAY, THREE MINUTES, GIANT STEP, ULTRA SWING         |
 | b5      | `tools/b5.py`, `tools/b5_poses.py`       | his own basic attacks, three drawings each (below)                         |
 
@@ -77,7 +77,7 @@ His punches and kicks used to be RYUKO's moves with his body drawn into RYUKO's 
 drawn from a description of the move (no guide, no RYUKO frame), three drawings each. The second drawing of each is the strike.
 The game plays them from `game/moves.json` with timing and hits of their own (HPA-1359, "His own moves" below), and the 23
 batch 2 drawings they replaced are gone. Two of those batch 2 poses stay, because the game shows them elsewhere: `p1-33` when
-he is held, and `p3-10` as the wind-up of RING and SPECIUM. `b2_poses.MEDIAN` keeps batch 2's median head scale at what its
+he is held, and `p3-10` as the wind-up of ULTRA SLASH and SPECIUM. `b2_poses.MEDIAN` keeps batch 2's median head scale at what its
 35 drawings gave, so a rebuild cuts the drawings left at the same size.
 
 | Attack (replaces)          | Form   | Drawings (wind-up, strike, recover)              | Holds, ms   |
@@ -194,10 +194,11 @@ cut from the game.
   donor's motion and window but no actions, and in the stances the donor's move played it ends the scan with nothing and uses the
   motion up, so the shorter motions inside it do nothing too (1 ULTRA SWING and 7 SWING, HPA-1356). `names` renames entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
-  RING takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G (G is the P button, H the K button).
   `new` fills entries he does not keep: `{entry: fields}` over the inert entry (its `name` from `names`), with `window`, the `near`,
-  `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 8 SHUWATCH, 9 SPECIUM, 15 BARRIER and 16 RECHARGE; their
-  actions are the donor's (231, her EX Fire) or a graft's (11278, 12261, 13229, 14347, below). The shortcut keys of those entries
+  `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 6 ULTRA SLASH, 8 SHUWATCH, 9 SPECIUM, 15 BARRIER and
+  16 RECHARGE; their actions are his own (226, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278, 12261,
+  13229, 14347, below). ULTRA SLASH takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G
+  (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
   (`commands.ts` `KEYS.shuwa`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
 - `images`: donor image id -> drawing name. Every image a fighter-owned script, clip, held or idle record shows must be here (or in
   `blank`, `fx`, or `scriptImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
@@ -205,7 +206,7 @@ cut from the game.
   His drawings and portrait take his colour schemes; effects, blanks, the HUD face and the name are `own: true` (so no palette
   swap touches them).
 - `scriptImages`: `{script key: {donor image id: drawing}}`. The donor shows one image in two roles (image 10 is her walk step and the
-  wind-up of RING and SPECIUM); in the listed scripts (and the scripts they reach) the frames show a new image id (10000 + the donor id, one per
+  wind-up of SPECIUM and of her EX-mode G BEAM, 331 and 332); in the listed scripts (and the scripts they reach) the frames show a new image id (10000 + the donor id, one per
   drawing) that maps to the drawing instead.
 - `fx`: donor image ids he redraws; the file is `fx/<id>.png` and it has the donor image's exact size (the exporter checks), so the
   donor's frame offsets and boxes stay true. Exported as `shuwa/<id>.png`, `own: true`.
@@ -229,9 +230,10 @@ cut from the game.
   that sound at that tick plays the clip instead (the exporter refuses a tick with no such event); without it the clip is added there.
   Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
-  only in EX mode; SPECIUM gives it RING's 31.
+  only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
-  are dropped. The grafts add their donors' entries too (`grafts[].cpu`).
+  are dropped. His are ULTRA SLASH (from 200 to 450 px: throw it, wait 40 ticks, then walk forward 90 behind it) and SPECIUM
+  (400 to 700 px). The grafts add their donors' entries too (`grafts[].cpu`).
 - `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
   `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
   `variable` (10, which RYUKO never uses) reads as the minutes gone × `step` in the scripts' tests, worked out at the read, 20 at his
@@ -274,7 +276,8 @@ Grafted scripts may not use op 0x07's held poses (the exporter refuses them), an
 
 #### His own moves
 
-`moves.json` holds moves written for him rather than taken from a donor (HPA-1359: his ten basic attacks). The exporter makes
+`moves.json` holds moves written for him rather than taken from a donor (HPA-1359: his ten basic attacks; HPA-1360: ULTRA SLASH
+and its ring). The exporter makes
 each one a script under its key, in place of the donor's script with that key, so the donor's command table, chains, cancels
 and CPU reach it as they reached hers. Nothing in it is the donor's: frames, timing, hits and movement are his.
 
@@ -282,15 +285,18 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
   from his position point (x forward, y down), kind 3 pushes and can be hit, kind 2 can only be hit, `taken` the percent of
   damage he takes.
 - `moves`: `{script key: move}`. A move has a `name` (for people), `frames` and `events`; `end: "hold"` marks one that holds its
-  last frame until a landing ends it (the air attacks, whose last frame has 0 ticks).
+  last frame until a landing ends it (the air attacks, whose last frame has 0 ticks), and `freeze: "hold"` an object that holds
+  still through a super's freeze, as the cast's shots do (`src/game/rules/freeze.ts`; ULTRA SLASH's ring).
   - A frame: `draw` (a drawing in `anchors.json`, placed by its anchor), `ticks` (10 ms each), `body` (names from `bodies`,
     and boxes of its own: the striking limb is a kind 2 box) and `at`, `[x, y]` that moves the anchor off his position point
-    (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor).
+    (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor). An object's frame (the ring)
+    shows an effect image instead: `image` (one of the donor's images, the ring's 424 to 428, which `fx` redraws) with the
+    donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
     in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test). A field
     left out is 0. Events on one tick run in the order written.
 
-How the ten are written, for the next move of his (ULTRA SLASH, the giant form):
+How the ten are written, for the next moves of his (ULTRA SLASH below, the giant form):
 
 - Tick 0 opens the cancel window (`window` mode 1, levels 30 to 50: his skills, once a hit has connected; the chain ends close
   it with an empty `window`) and sets variable 2 (attacking), which the strike's end clears.
@@ -324,6 +330,28 @@ How the ten are written, for the next move of his (ULTRA SLASH, the giant form):
 | 189        | DROP KICK            | 70             | 15 to 37      | 30     | knocked away             |
 | 194        | SWEEP (down H)       | 53             | 18 to 28      | 30     | swept off his feet       |
 | 191 to 193 | FLYING KICK (air H)  | 54, then falls | 15 to 39      | 12     | air hit                  |
+
+ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds what it meets:
+
+- 226 is the throw, 55 ticks, on the wind-up `p3-10` and RYUKO's throw poses as he draws them. At tick 0 it spawns into slot 1
+  with `busy` 225: while his ring lives there, a press plays 225 (a stand) instead, so one ring is out at a time. SPECIUM uses
+  slot 6, so it fires while the ring is out. At tick 16 it spawns 227 into slot 1, 6 px behind and 102 px up (chest height), with
+  RYUKO's fire sound 41 (the cues play `ring-spin` and `voice-jp-ring` there).
+- 227 is the ring in flight: 14 turns of the four ring images (3 ticks each), then an 8-tick fade, 176 ticks in all. `motion`
+  vx 200 (about 3 web px a tick) makes it the slowest shot in the cast and slower than his walk (230), so he can walk in behind
+  it; it fades about two thirds of the screen out. Its `box` (kind 4, chip on guard) deals 6 and empties at 168.
+- On a hit or a guard (`handler` slots 2 and 3) the ring enters `227+100` and grinds as it drifts on (the branch keeps its vx): the box re-arms (kind 6, bit 2)
+  every 12 ticks, so it lands four more hits, five in all (30), then fades. Each hit is `hitRapid` (20) or `airHitRapid` (21);
+  guarded, each is `timeStopGuard`, `crouchTimeStopGuard` or `airTimeStopGuard` (78, 79, 80), which hold the guard in place
+  with no push and no hit stop, so a guarding opponent must guard all five and is held where they stand. ANMC in EX mode
+  is the exception: his own `crouchTimeStopGuard` slides (`EX_SLIDES`, -650 from age 9), so a crouching guard is pushed
+  about 329 px over the five. Not `blockStop` (28, 29) or `airBlock` (24): their `stop self 10 other 10` pauses every
+  other fighter, so each guarded hit froze SHUWA 10 ticks too. A jump clears its chest-height box.
+- Its body boxes (`ring` in `bodies`) are RYUKO's axe's, kind 2 at y 2003 and 5003 as her data gives them, which only
+  objects meet: an opponent's shot that meets the ring breaks. It has no box at y 2003 (her axe's slot 1), so nothing
+  breaks it: it flies on through every shot. A reflector (an opposing SHUWA's BARRIER, ALEX's REFLACT) plays its catch,
+  but the ring flies on and grinds it.
+- Both its moves say `freeze: "hold"`: through a super's freeze it holds still with no box, then flies or grinds on.
 
 #### Placing a drawing
 

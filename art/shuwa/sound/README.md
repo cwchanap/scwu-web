@@ -51,7 +51,7 @@ their first take.
 | `voice-jp-giant-step.wav`    | GIANT STEP's shout       | ジャイアントステップ "Giant Step" | `[firmly] ジャイアントステップ！`          | 1.26 s |
 | `voice-jp-three-minutes.wav` | THREE MINUTES' shout     | 三分だ "Three minutes"            | `[shouting] [dramatically] 三分だ！`       | 1.14 s |
 | `voice-jp-counter-hit.wav`   | The Hit Up counter (174) | 甘い "Too soft"                   | `[shouting] [cocky] 甘いっ！`              | 0.86 s |
-| `voice-jp-ring.wav`          | RING's throw             | いけっ "Go!"                      | `[shouting] [intense] いけーっ！`          | 1.12 s |
+| `voice-jp-ring.wav`          | ULTRA SLASH's throw      | いけっ "Go!"                      | `[shouting] [intense] いけーっ！`          | 1.12 s |
 | `voice-jp-recharge.wav`      | RECHARGE                 | はぁぁぁぁぁ a power-up cry       | `[shouting] [intense] はぁぁぁぁぁっ！`    | 1.46 s |
 | `voice-jp-shuwatch.wav`      | SHUWATCH's take-off      | とぉーうっ a hero's jump cry      | `[shouting] [intense] とぉーうっ！`        | 0.95 s |
 | `voice-jp-barrier.wav`       | BARRIER deflecting a hit | させないっ "I won't allow it"     | `[shouting] [fiercely] させないっ！`       | 0.97 s |
@@ -71,7 +71,7 @@ takes per prompt, one kept. Lengths below are after the silence is trimmed, so t
 | ------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------ | ----------------- |
 | `specium-shot.wav`       | SPECIUM's shot                      | Short energy beam shot, bright electric zap with a quick rising whine and a crackling tail (1 s)   | 0.64 s | -14.5 / -1.0      |
 | `specium-ray.wav`        | SPECIUM RAY                         | Long sustained energy beam, deep humming roar rising in pitch with steady electric crackle (2.5 s) | 2.20 s | -15.0 / -2.6      |
-| `ring-spin.wav`          | RING's saw ring in flight           | See below (1 s)                                                                                    | 1.00 s | -15.0 / -1.7      |
+| `ring-spin.wav`          | ULTRA SLASH's saw ring in flight    | See below (1 s)                                                                                    | 1.00 s | -15.0 / -1.7      |
 | `barrier-rise.wav`       | BARRIER going up                    | Wall of energy rising from the ground, shimmering upward sweep over a low hum (1.2 s)              | 1.20 s | -15.0 / -3.0      |
 | `barrier-reflect.wav`    | BARRIER deflecting a hit            | Short bright metallic ping, a hit deflected off an energy shield (0.5 s)                           | 0.44 s | -15.0 / -2.7      |
 | `shuwatch-takeoff.wav`   | SHUWATCH taking off                 | Fast take-off whoosh, air rushing upward as something launches into the sky (1 s)                  | 1.00 s | -15.2 / -1.0      |
@@ -142,7 +142,7 @@ RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.
 | `recharge-hum`           | 13009                                               | RECHARGE                                              |
 | `giant-fall`             | 14051                                               | GIANT STEP's dive                                     |
 | `giant-stomp`            | 14062                                               | GIANT STEP's landing                                  |
-| `ring-spin`              | `cues`: replaces 41 at 226 tick 16                  | RING's throw                                          |
+| `ring-spin`              | `cues`: replaces 41 at 226 tick 16                  | ULTRA SLASH's throw                                   |
 | `specium-shot`           | `cues`: replaces 26 at 231 tick 18                  | SPECIUM's shot                                        |
 | `specium-ray`            | `cues`: replaces 20 at 263, 264, 265, 278, 279, 280 | SPECIUM RAY's beam                                    |
 | `chuck-whoosh`           | `cues`: replaces 37 at 197 and 198 tick 5           | CHUCK's throw                                         |
@@ -153,7 +153,7 @@ RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.
 | `voice-jp-barrier`       | 12021                                               | BARRIER deflecting a hit (script 12267)               |
 | `voice-jp-three-minutes` | `cues`: replaces 7 at 292 tick 90                   | THREE MINUTES' shout, as the beam opens               |
 | `voice-jp-chuck`         | `cues`: replaces 10 at 197 and 198 tick 0           | CHUCK's grab                                          |
-| `voice-jp-ring`          | `cues`: adds it at 226 tick 16                      | RING's throw                                          |
+| `voice-jp-ring`          | `cues`: adds it at 226 tick 16                      | ULTRA SLASH's throw                                   |
 | `voice-jp-recharge`      | `cues`: adds it at 13229 tick 0                     | RECHARGE (the hum follows at tick 13)                 |
 | `voice-jp-counter-hit`   | `cues`: adds it at 174 tick 0                       | The Hit Up counter, after the sparkle (`transform`)   |
 

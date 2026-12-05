@@ -94,6 +94,7 @@ import {
   clockWrite,
 } from './rules/clock';
 import type { Clock } from './rules/clock';
+import { freezeHold } from './rules/freeze';
 import { ROSTER, takePalette } from './select';
 import { StandingVM } from './standing';
 import {
@@ -1499,6 +1500,9 @@ export interface Effect {
   onClash?: ObjectKey;
   // The handler a contact queued (+0x38), which the next step enters.
   pending?: ObjectKey;
+  // Authored (HPA-1360): what holding through a super's freeze took off it
+  // (rules/freeze.ts), given back when the freeze ends.
+  held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
@@ -6171,6 +6175,9 @@ export class Match {
   }
 
   private stepObject(e: Effect) {
+    // Authored (HPA-1360): an authored shot holds through a super's freeze
+    // (rules/freeze.ts), a handler it queued kept until the freeze ends.
+    if (freezeHold(this, e)) return;
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
     // 0x412c00–0x412c4c), every handler (0x40e510): Z-MEGA's *Fire ball 01

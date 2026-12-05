@@ -885,7 +885,7 @@ export const KEYS: Record<Who, [Control, number][]> = {
   ],
   // SHUWA's (HPA-1305, HPA-1356): Ryuko's keys where his moves keep her
   // numbers — SPECIUM RAY (4), GIANT STEP (3), THREE MINUTES (2), SHUWATCH
-  // (8), RING (6) — with BARRIER (15) on her IORI key (F) and RECHARGE (16)
+  // (8), ULTRA SLASH (6) — with BARRIER (15) on her IORI key (F) and RECHARGE (16)
   // on her EX key (E). SPECIUM (9) has no key.
   shuwa: [
     ['getterBeam', 4],
@@ -1102,9 +1102,9 @@ export function scan(
             ? 'near'
             : 'far';
     // Authored (HPA-1356): SHUWA's SWING (←↓→H) and ULTRA SWING (→↓←→↓←G)
-    // do nothing, rather than BARRIER's ↓→H or RING's ↓←G inside them. The
-    // motion is used up: the ticks before this one keep only the buttons
-    // held now, so neither it nor its press enters anything later.
+    // do nothing, rather than BARRIER's ↓→H or ULTRA SLASH's ↓←G inside
+    // them. The motion is used up: the ticks before this one keep only the
+    // buttons held now, so neither it nor its press enters anything later.
     if (stance && entry.swallows?.includes(stance)) {
       history.fill(now & 0x3f0, 0, history.length - 1);
       return null;
