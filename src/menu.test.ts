@@ -278,8 +278,12 @@ describe('cheat groups (HPA-972)', () => {
         .enemyStocksMultiplier,
     ).toBe(2);
     expect(stepCheat(DEFAULT_CHEATS, 'lowHpLine', -1).lowHpLine).toBe(20);
-    expect(stepCheat(DEFAULT_CHEATS, 'damageCutCap', 1).damageCutCap).toBe(100);
-    expect(stepCheat(DEFAULT_CHEATS, 'damageCutCap', -1).damageCutCap).toBe(98);
+    expect(stepCheat(DEFAULT_CHEATS, 'damageCutCap', 1).damageCutCap).toBe(
+      99.9,
+    );
+    expect(stepCheat(DEFAULT_CHEATS, 'damageCutCap', -1).damageCutCap).toBe(
+      99.8,
+    );
     // Switch rows only toggle, whichever way the arrows push.
     expect(stepCheat(DEFAULT_CHEATS, 'unlimitedEn', 1).unlimitedEn).toBe(true);
     expect(stepCheat(DEFAULT_CHEATS, 'unlimitedEn', -1).unlimitedEn).toBe(true);

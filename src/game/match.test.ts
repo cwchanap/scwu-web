@@ -1101,27 +1101,30 @@ describe('strict B.R. no-revive (authored, HPA-1251)', () => {
       ...DEFAULT_CHEATS,
       enabled: true,
       lowHpLine: 1,
-      damageCutMultiplier: 3,
-      damageCutCap: 100,
     });
     for (const [i, vm] of br.cpus.entries()) if (i) vm!.input = () => ({});
     while (br.roundTicks <= br.fightTick) br.step();
     const ryuko = br.fighters.find((f) => f.who === 'ryuko')!;
-    const victim = br.fighters.find((f) => f.who === 'erus')!;
+    const victim = br.fighters[0];
+    const erus = br.fighters.find((f) => f.who === 'erus')!;
     victim.x = ryuko.x + 200;
-    // Two missiles over the idle body in the same tick. The first (ERUS at
-    // 22, above the 1% line's 4) takes its full 22 and KOs; the second sees
-    // 0 HP, and the ×3 cut keeps nothing of it — it must leave the queued
-    // KO alone rather than raise a 0-HP zombie into a reaction.
+    // A missile over the idle body and ERUS's zero-damage object meet in
+    // the same tick. The missile (ZENKA at 22, above the 1% line's 4) takes
+    // its full 22 and KOs; the object's contact takes nothing — it must
+    // leave the queued KO alone rather than raise a 0-HP zombie into a
+    // reaction.
     victim.hp = 22;
     spawn(br, br.fighters.indexOf(ryuko), RYUKO.dstMissile, {
       x: victim.x,
       y: victim.y,
     });
-    spawn(br, br.fighters.indexOf(ryuko), RYUKO.dstMissile, {
+    spawn(br, br.fighters.indexOf(erus), 243, {
       x: victim.x,
       y: victim.y,
     });
+    br.step();
+    expect([erus.hits, erus.damage]).toEqual([1, 0]);
+    expect(victim.pending).toMatchObject({ action: 'down' });
     for (let t = 0; t < 600; t++) br.step();
     expect([victim.hp, victim.downed]).toEqual([0, true]);
     expect(playing(victim)).toBe('koLand');
