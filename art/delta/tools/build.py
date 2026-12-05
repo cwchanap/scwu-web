@@ -1,15 +1,17 @@
 """Build one batch of DELTA's drawings into game-size sprites.
 
-usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body, attacks or skills (steps 2 to 4)
+usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body, attacks, skills or armed (steps 2 to 4, 6)
   RAW_DIR (default out/raw) holds the batch's drawings (poses.txt); whichever of them are there are built, so one redrawn
   pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json. Nothing is written
   if a drawing lacks a crystal tone. The drawings are not committed (about 2 MB each).
 
-Every drawing is pixelled at the key drawing's scale (sprites/idle.png is 214 px tall), corrected by the size of his head
-where the head template finds it (upright poses). Where it is unsure (lying, flying, curled, bowed, his face behind his
+Every drawing is pixelled at the key drawing's scale (sprites/armed-idle.png is 214 px tall), corrected by the size of his
+head where the head template finds it (upright poses). A drawing whose form (poses.txt) is plain is the boy without the
+armour: its head template, size guesses and pixel step are the plain idle's (refs/plain.png, sprites/idle.png; no vents). Where it is unsure (lying, flying, curled, bowed, his face behind his
 hands), the drawing is pixelled once at the key drawing's scale and sized by the middle of three guesses: the head match, his
 cosplay white's area (helmet, plates, gauntlets, shin guards, sneakers, lance blades) and his whole figure's area against the
-key drawing's. The body batch also makes idle from the key drawing by code (A B C B: the chest folds one and two rows). The
+key drawing's. The body and armed batches also make the idle's breathing (idle-2, idle-3 and armed-idle-2, armed-idle-3)
+from the idle sprites by code (A B C B: the chest folds one and two rows). The
 walk drawings keep their own heads: they are edits of the key drawing, so the head barely changes, and the lance crosses
 under his chin, where a pasted head would cut it.
 """
@@ -29,7 +31,9 @@ from v4 import Ref, feet  # noqa: E402
 ROOT = HERE.parent
 # drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, diving, tumbling, the long dash strides), not
 # the soles
+# (and their armed- twins)
 LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash", "crash-3", "crash-4", "crash-5", "flash-2", "payback-2"}
+IDLE = {"body": "idle", "armed": "armed-idle"}  # the batches that make an idle's breathing, and its sprite (tools/delta.py)
 SURE = 0.6  # a head match below this score is unsure
 
 
@@ -64,37 +68,42 @@ def crystals(spr):
 def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     raw, out = Path(raw), Path(out)
     rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
-    batches = list(dict.fromkeys(r[1] for r in rows if not r[1].startswith("key")))  # key0, key: tools/delta.py key
+    # key0, key, plain0 (the key drawings and the plain idle's choices): tools/delta.py key
+    batches = list(dict.fromkeys(r[1] for r in rows if not r[1].startswith(("key", "plain"))))
     if batch not in batches:
         sys.exit(f"usage: build.py BATCH [RAW_DIR [OUT_DIR]], BATCH one of {', '.join(batches)}")
     poses = [r[0] for r in rows if r[1] == batch and (raw / f"{r[0]}.png").exists()]
+    plain = {r[0] for r in rows if r[3].split("+")[0] == "plain"}
     if not poses:
         sys.exit(f"no {batch} drawings in {raw}: expected the {batch} batch of poses.txt")
     out.mkdir(parents=True, exist_ok=True)
 
-    key = delta.load(ROOT / "refs" / "key.png")
-    _, s_key, _ = delta.pixel(key)
-    ref = Ref(key, np.array(delta.BG))
-    idle = np.asarray(Image.open(ROOT / "sprites" / "idle.png").convert("RGBA"))
-    mass0, white0 = mass(idle), white(idle)
+    _, s_key, _ = delta.pixel(delta.load(ROOT / "refs" / "key.png"))
+    look = {}  # armour (False: plain) -> his head template and idle sprite, his figure's and cosplay white's areas on it
+    for armour, ref, idle in ((True, "key", "armed-idle"), (False, "plain", "idle")):
+        im = np.asarray(Image.open(ROOT / "sprites" / f"{idle}.png").convert("RGBA"))
+        look[armour] = Ref(delta.load(ROOT / "refs" / f"{ref}.png"), np.array(delta.BG)), im, mass(im), white(im)
 
     spr, report = {}, {}
-    if batch == "body":
-        spr["idle"] = idle
-        spr["idle-2"], spr["idle-3"] = fold(idle, 1), fold(idle, 2)
+    if batch in IDLE:
+        idle = look[batch == "armed"][1]
+        spr[IDLE[batch]] = idle
+        spr[IDLE[batch] + "-2"], spr[IDLE[batch] + "-3"] = fold(idle, 1), fold(idle, 2)
     for p in poses:
+        armour = p not in plain
+        ref, _, mass0, white0 = look[armour]
         a = delta.load(raw / f"{p}.png")
         (f, _, _), score = ref.find(a, np.arange(0.75, 1.26, 0.01))
         f, score = float(f), float(score)
         use = f if score >= SURE else 1.0
-        s, _, _ = delta.pixel(a, scale=s_key / use)
+        s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
         report[p] = dict(head=round(f, 3), score=round(score, 3))
         if score < SURE:
             # the head template is unsure: size him by the middle of three guesses, each against the key drawing's sprite
             # (so a drawing's size never depends on the others built with it): the head match, the area of his cosplay
             # white and the area of his whole figure
             use = round(float(np.median([f, (white(s) / white0) ** 0.5, (mass(s) / mass0) ** 0.5])), 3)
-            s, _, _ = delta.pixel(a, scale=s_key / use)
+            s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
             report[p]["median"] = True
         report[p]["used"] = round(use, 3)
         report[p]["vents"] = int(delta.is_col(s, delta.tones("vent")[:2]).sum())
@@ -108,9 +117,9 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
 
     anchors = {}
     for name, s in spr.items():
-        if name != "idle":  # idle is the key drawing's sprite (tools/delta.py key)
+        if name not in IDLE.values():  # the idles are the key drawings' sprites (tools/delta.py key)
             Image.fromarray(s).save(out / f"{name}.png", optimize=True)
-        ax, ay = bottom(s) if name in LYING else feet(s)
+        ax, ay = bottom(s) if name.removeprefix("armed-") in LYING else feet(s)
         anchors[name] = dict(anchor=[int(ax), int(ay)], size=[int(s.shape[1]), int(s.shape[0])])
     old = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
     old.update(anchors)

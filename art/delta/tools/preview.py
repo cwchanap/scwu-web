@@ -26,8 +26,12 @@ CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED
 # A move the cast plays from a script, not a clip: clip name -> RYUKO's script for the same button (SHUWA plays hers)
 SCRIPTS = {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
            "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196"}
-GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3): RYUKO and SHUWA play their own move on the button",
-          "skills": "Skills and supers (step 4) with their effects (step 5), on the stage with RYUKO standing in as his opponent"}
+GROUPS = {"body": "Body set (step 2; plain since step 6: the armour flashes on only to guard)",
+          "attacks": "Basic attacks (step 3): RYUKO and SHUWA play their own move on the button; his armour flashes on for "
+                     "each and off after it",
+          "skills": "Skills and supers (step 4) with their effects (step 5), on the stage with RYUKO standing in as his "
+                    "opponent; the armour flashes on for each, and stays on from the crack (BLASTER)",
+          "armed": "BLASTER body set (step 6): the armour stays on after the crack, so these are the step 2 drawings"}
 SOLO = {"skills"}  # his own moves with no cast twin: played on the whole game screen, RYUKO standing in as the opponent
 # a card: canvas size, the floor line, who stands where (x), where the stage's floor goes (its floor is 400 px down). His
 # skills get the whole game screen (640 x 480 game px): CRASH INTRUDE, FLASHBACK and PAYBACK cross it.
@@ -39,7 +43,7 @@ LABELS = {
     "crouch": "Crouch", "guard": "Guard", "crouchGuard": "Crouch guard", "airGuard": "Air guard", "hit": "Hit",
     "hitHeavy": "Hit, heavy", "airHit": "Air hit", "launchAway": "Knocked away", "knockdown": "Knockdown",
     "getUp": "Get up", "launchUp": "Launched up", "ko": "KO", "timeOver": "Time over", "dashForward": "Dash",
-    "airDash": "Air dash", "turn": "Turn", "blasterClutch": "BLASTER: the clutch at 30% life", "win": "Win",
+    "airDash": "Air dash", "turn": "Turn", "blasterClutch": "BLASTER: the clutch at 30% life, the armour comes on for good", "win": "Win",
     "punch1": "Punch 1: Thrust", "punch2": "Punch 2: Other tip", "punch3": "Punch 3: Overhead slam",
     "kick1": "Kick 1: Low cut", "kick2": "Kick 2: High cut", "kick3": "Kick 3: Small JOIN",
     "crouchPunch": "Crouch punch: Butt-end jab", "crouchKick": "Crouch kick: Low sweep",
