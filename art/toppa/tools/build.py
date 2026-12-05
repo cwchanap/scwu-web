@@ -6,9 +6,9 @@ usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body (step
   gets the batch's clips (tools/clips.py) for tools/preview.py. The drawings are not committed (about 2 MB each).
 
 Every drawing is pixelled at the key drawing's scale (sprites/idle.png is 178 px tall), corrected by the size of her head
-where the head template finds it (upright poses). A drawing whose head it can't find (lying, flying, curled) is sized by
-her goggle lenses instead, which show on every drawing: pixelled once at the key drawing's scale, then again at the scale
-that gives its lenses the key drawing's lens area. The body batch also makes idle from the key drawing by code (A B C B: the
+where the head template finds it (upright poses). Where it is unsure (lying, flying, curled, bowed), the drawing is pixelled
+once at the key drawing's scale and sized by the middle of three guesses: the head match, her goggle lens area and her whole
+figure's area against the key drawing's. Each alone fails on some poses (lenses seen edge-on, a hat seen from above). The body batch also makes idle from the key drawing by code (A B C B: the
 chest folds one and two rows), and its walk drawings carry the key drawing's head, pixel for pixel, as the cast's do.
 """
 import json
@@ -29,7 +29,7 @@ from v4 import Ref, feet, match_offset  # noqa: E402
 ROOT = HERE.parent
 SKIN = toppa.RAMPS["skin"][0]
 # drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, tumbling, sliding), not the soles
-LYING = {"tumble", "fly", "down", "ko", "slide", "spin-2", "spin-3"}
+LYING = {"tumble", "fly", "down", "ko", "slide", "spin-2", "spin-3", "mole-dive"}
 WALK = ["walk-1", "walk-2", "walk-3", "walk-4", "walk-5"]  # they carry the idle head
 
 
@@ -103,12 +103,20 @@ def fold(spr, n, at=0.58):
     return out
 
 
+def mass(spr):
+    """Her figure's area in pixels: pose changes it far less than it changes her lenses."""
+    return int((spr[..., 3] > 0).sum())
+
+
 def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     raw, out = Path(raw), Path(out)
     if batch not in CLIPS:
         sys.exit(f"usage: build.py BATCH [RAW_DIR [OUT_DIR]], BATCH one of {', '.join(CLIPS)}")
     rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
     poses = [r[0] for r in rows if r[1] == batch]
+    # drawn from refs/spiral.png: she wears the red shades (and, drawn from it alone, the cape)
+    shades = {r[0] for r in rows if "spiral" in r[3].split("+")}
+    cape = {r[0] for r in rows if r[3] == "spiral"}
     poses = [p for p in poses if (raw / f"{p}.png").exists()]
     if not poses:
         sys.exit(f"no {batch} drawings in {raw}: expected the {batch} batch of poses.txt")
@@ -120,7 +128,7 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     found = {}
     for p in poses:
         a = toppa.load(raw / f"{p}.png")
-        r = Ref(toppa.load(ROOT / "refs" / "spiral.png"), np.array(toppa.BG)) if p == "win" else ref
+        r = Ref(toppa.load(ROOT / "refs" / "spiral.png"), np.array(toppa.BG)) if p in shades else ref
         (f, _, _), score = r.find(a, np.arange(0.75, 1.26, 0.01))
         found[p] = (a, float(f), float(score))
 
@@ -129,24 +137,27 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     if batch == "body":
         spr["idle"] = idle
         spr["idle-2"], spr["idle-3"] = fold(idle, 1), fold(idle, 2)
-    lens0 = toppa.lens_area(idle)
+    lens0, mass0 = toppa.lens_area(idle), mass(idle)
+    mass_cape = mass(np.asarray(Image.open(ROOT / "sprites" / "spiral.png").convert("RGBA")))
     for p, (a, f, score) in found.items():
         use = f if score >= 0.6 else 1.0
-        s, _, _ = toppa.pixel(a, scale=s_key / use, spiral=p == "win")
+        s, _, _ = toppa.pixel(a, scale=s_key / use, spiral=p in shades)
         report[p] = dict(head=round(f, 3), score=round(score, 3))
-        if score < 0.6 and toppa.lens_area(s):
-            # no head found: size her by her goggle lenses against the key drawing's, and pixel her again at that size
-            # (the first pass is at the key drawing's own scale, so a drawing's size never depends on the others built with it)
-            use = round((toppa.lens_area(s) / lens0) ** 0.5, 3)
-            s, _, _ = toppa.pixel(a, scale=s_key / use, spiral=p == "win")
-            report[p]["lens"] = True
+        if score < 0.6:
+            # the head template is unsure: size her by the middle of three guesses, each against the key drawing pixelled at
+            # its own scale (so a drawing's size never depends on the others built with it): the head match, the area of her
+            # goggle lenses and the area of her whole figure (against the SPIRAL pose's for a drawing in the cape)
+            m0 = mass_cape if p in cape else mass0
+            use = round(float(np.median([f, (toppa.lens_area(s) / lens0) ** 0.5, (mass(s) / m0) ** 0.5])), 3)
+            s, _, _ = toppa.pixel(a, scale=s_key / use, spiral=p in shades)
+            report[p]["median"] = True
         report[p]["used"] = round(use, 3)
         if p in WALK:
             s, off, head_x[p] = pin_head(idle, s)
             report[p]["head_moved"] = [int(v) for v in off]
         spr[p] = s
     for name, s in spr.items():
-        ramps = dict(toppa.RAMPS, **toppa.SHADES) if name == "win" else toppa.RAMPS
+        ramps = dict(toppa.RAMPS, **toppa.SHADES) if name in shades else toppa.RAMPS
         if not all(toppa.is_col(s, [c]).any() for c in toppa.tones(ramps, "lens")[:2]):
             bad.append(name)
 
