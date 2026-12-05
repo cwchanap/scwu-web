@@ -6175,6 +6175,9 @@ export class Match {
   }
 
   private stepObject(e: Effect) {
+    // Authored (HPA-1360): an authored shot holds through a super's freeze
+    // (rules/freeze.ts), a handler it queued kept until the freeze ends.
+    if (freezeHold(this, e)) return;
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
     // 0x412c00–0x412c4c), every handler (0x40e510): Z-MEGA's *Fire ball 01
@@ -6195,9 +6198,6 @@ export class Match {
       this.branchTo(e, key);
       return;
     }
-    // Authored (HPA-1360): an authored shot holds through a super's freeze
-    // (rules/freeze.ts).
-    if (freezeHold(this, e)) return;
     // A stopped object skips its script step (0x412390), for good at -1.
     if (e.hitStop) {
       if (e.hitStop > 0) e.hitStop--;

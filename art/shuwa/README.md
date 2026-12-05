@@ -343,9 +343,10 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
 - On a hit or a guard (`handler` slots 2 and 3) the ring enters `227+100` and grinds as it drifts on (the branch keeps its vx): the box re-arms (kind 6, bit 2)
   every 12 ticks, so it lands four more hits, five in all (30), then fades. Each hit is `hitRapid` (20) or `airHitRapid` (21);
   guarded, each is `timeStopGuard`, `crouchTimeStopGuard` or `airTimeStopGuard` (78, 79, 80), which hold the guard in place
-  with no push and no hit stop, so a guarding opponent must guard all five and is held where they stand. Not `blockStop`
-  (28, 29) or `airBlock` (24): their `stop self 10 other 10` pauses every other fighter, so each guarded hit froze SHUWA
-  10 ticks too. A jump clears its chest-height box.
+  with no push and no hit stop, so a guarding opponent must guard all five and is held where they stand. ANMC in EX mode
+  is the exception: his own `crouchTimeStopGuard` slides (`EX_SLIDES`, -650 from age 9), so a crouching guard is pushed
+  about 329 px over the five. Not `blockStop` (28, 29) or `airBlock` (24): their `stop self 10 other 10` pauses every
+  other fighter, so each guarded hit froze SHUWA 10 ticks too. A jump clears its chest-height box.
 - Its body boxes (`ring` in `bodies`) are RYUKO's axe's, kind 2 at y 2003 and 5003 as her data gives them, which only
   objects meet: an opponent's shot that meets the ring breaks. It has no box at y 2003 (her axe's slot 1), so nothing
   breaks it: it flies on through every shot. A reflector (an opposing SHUWA's BARRIER, ALEX's REFLACT) plays its catch,
