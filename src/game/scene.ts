@@ -1930,7 +1930,7 @@ export class TrainingScene extends Phaser.Scene {
         }
         const [tx, ty] = screen(x, y - 12);
         labels.push({
-          text: `Damage cut: up to ${100 - this.match.lossKeptPercent(f)}%`,
+          text: `Damage cut: ${this.match.lossCutPercent(f)}%`,
           x: tx,
           y: ty,
         });

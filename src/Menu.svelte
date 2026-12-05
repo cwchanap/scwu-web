@@ -798,7 +798,7 @@
                             aria-label={row.label}
                             min={row.min}
                             max={row.max}
-                            step={row.step}
+                            step={row.inputStep ?? row.step}
                             value={cheats[row.field]}
                             disabled={!cheats.enabled}
                             onchange={(event) => {
