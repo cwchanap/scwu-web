@@ -50,13 +50,26 @@ KEEP_SMALL = {"white", "ink", "amber", "lens"}  # eye glints, irises, pupils, le
 
 
 def pixel(rgb, height=HEIGHT, scale=None, spiral=False, reach=1.0, ramps=None):
-    """reach scales the goggle rule's distances (goggles()) for a drawing whose head is bigger than her sprites' (the
-    select portrait and face close-ups), where the goggle frames between lens and hat are thicker; ramps replaces her
-    sprites' ramps (tools/ui.py's PIECE_RAMPS)."""
+    """reach scales the goggle rule's distances (goggles()); None measures it, for an upright drawing whose head is bigger
+    than her sprites' (the select portrait and face close-ups, where the frames and the gap between the lenses grow with
+    it): her head's height (head()) over KEY_HEAD. ramps replaces her sprites' ramps (tools/ui.py's PIECE_RAMPS)."""
     ramps = ramps or (dict(RAMPS, **SHADES) if spiral else RAMPS)
     spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=ramps, keep_small=KEEP_SMALL, iris="amber",
                                   bg_thr=BG_THR)
+    if reach is None:
+        reach = head(spr, ramps) / KEY_HEAD
     return fix(spr, ramps, reach), s, corner
+
+
+KEY_HEAD = 58  # her head on sprites/idle.png (head()), the size the goggle rule's distances are set for
+
+
+def head(spr, ramps):
+    """Her head's height in an upright drawing: the top of her hard hat to the bottom of her face (the biggest skin blob)."""
+    skin = is_col(spr, tones(ramps, "skin")[:2])
+    lab_, n = ndi.label(skin)
+    face = lab_ == 1 + np.argmax(ndi.sum(skin, lab_, range(1, n + 1)))
+    return np.nonzero(face.any(1))[0][-1] - np.nonzero(hard_hat(spr, ramps).any(1))[0][0]
 
 
 def tones(ramps, name):
@@ -152,11 +165,24 @@ def shade_lenses(spr, lens, flat=0.2, cut=0.6):
         spr[reg & low & is_col(spr, [light]), :3] = shadow
 
 
-def check(spr, name, ramps):
-    """Both lens tones on every drawing: the game turns exactly those two colours red while SPIRAL ON runs."""
+def check(spr, name, ramps, pair=False):
+    """Both lens tones on every drawing: the game turns exactly those two colours red while SPIRAL ON runs. pair: both
+    lenses too, for an upright head-and-shoulders drawing (the select portrait and face close-ups), where neither hides."""
     missing = ["#%02x%02x%02x" % tuple(c) for c in tones(ramps, "lens")[:2] if not is_col(spr, [c]).any()]
     if missing:
         sys.exit(f"{name}: no goggle lens pixels in {', '.join(missing)}; the lenses must show both tones")
+    if pair and lenses(spr, ramps) < 2:
+        sys.exit(f"{name}: one goggle lens; the other came out in another colour (see goggles())")
+
+
+def lenses(spr, ramps):
+    """How many lenses: lens pixels joined across a glint (gaps up to 2 px at her sprites' head size), counting blobs at
+    least a quarter the size of the biggest (specks left on the frames are not a lens)."""
+    on = is_col(spr, tones(ramps, "lens")[:2])
+    grow = max(1, round(head(spr, ramps) / KEY_HEAD))
+    lab_, n = ndi.label(ndi.binary_dilation(on, np.ones((3, 3)), iterations=grow))
+    sizes = ndi.sum(on, lab_, range(1, n + 1))
+    return int((sizes >= sizes.max() / 4).sum()) if n else 0
 
 
 def load(path):
