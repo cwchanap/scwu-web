@@ -1186,11 +1186,13 @@ describe('cheats (HPA-767)', () => {
       },
       0,
     );
-    match.useCheats(cheats({ enabled: true, enemyHpMultiplier: 2 }));
+    match.useCheats(
+      cheats({ enabled: true, enemyHpMultiplier: 2, damageCutCap: 14.4 }),
+    );
     while (!match.lifeBars.length) match.step();
     const bar = match.lifeBars[0];
-    // The seat's ×2 bar: the native 30% line reads 120 of 400, and ZAKU
-    // keeps 55% of a loss there.
+    // The seat's ×2 bar: the native 30% line reads 120 of 400, and the
+    // 14.4% cap exercises a fractional label there.
     bar.hp = 120;
     view.match = match;
     (view.drawLifeBars as () => void)();
@@ -1210,7 +1212,7 @@ describe('cheats (HPA-767)', () => {
     ).toBeLessThanOrEqual(2);
     const cut = texts[0]!;
     expect(cut.visible).toBe(true);
-    expect(cut.text).toBe('Damage cut: 45%');
+    expect(cut.text).toBe('Damage cut: 14.4%');
     // The whole label sits inside the canvas, its right and bottom edges
     // included (the label's origin is its top-left corner).
     expect(cut.x).toBeGreaterThanOrEqual(0);
@@ -1223,7 +1225,7 @@ describe('cheats (HPA-767)', () => {
     (view.drawLifeBars as () => void)();
     expect(drawn.some((r) => r.color === 0xff3020)).toBe(false);
     expect(drawn.some((r) => r.color === 0xffd24a)).toBe(true);
-    expect(texts[0]!.text).toBe('Damage cut: 45%');
+    expect(texts[0]!.text).toBe('Damage cut: 14.4%');
     // A bar far past the canvas still clamps its whole label inside
     // [0,960] × [0,720]; its gold tick follows the bar off-canvas rather
     // than lying at the edge.
@@ -1346,14 +1348,12 @@ describe('cheats (HPA-767)', () => {
     expect(texts[0]!.visible).toBe(true);
     // A late summon joins with its own bar: the pool grows one label for
     // it, and it reads the same Match-derived cut.
-    const summon = match.summon('zoma', 1)!;
+    match.summon('zoma', 1);
     (view.drawLifeBars as () => void)();
     expect(match.lifeBars.length).toBe(2);
     expect(texts).toHaveLength(2);
     expect(texts[1]!.visible).toBe(true);
-    expect(texts[1]!.text).toBe(
-      `Damage cut: ${100 - match.lossKeptPercent(summon)}%`,
-    );
+    expect(texts[1]!.text).toBe('Damage cut: 0%');
     // And the pool never shrinks: a later draw only hides spare labels —
     // with the bars option off the summon's is the one bar left, and its
     // label takes the first pool slot, rewritten from the same Match
@@ -1364,9 +1364,7 @@ describe('cheats (HPA-767)', () => {
     expect(texts).toHaveLength(2);
     expect(texts.filter((t) => t.visible)).toHaveLength(1);
     expect(texts[0]!.visible).toBe(true);
-    expect(texts[0]!.text).toBe(
-      `Damage cut: ${100 - match.lossKeptPercent(summon)}%`,
-    );
+    expect(texts[0]!.text).toBe('Damage cut: 0%');
   });
 
   it('shows a rival in both renderers the same line and cut', () => {

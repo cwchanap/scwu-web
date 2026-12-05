@@ -463,6 +463,15 @@ it('shows each side its own Damage cut', () => {
   expect(hud.glows().map((glow) => glow.visible)).toEqual([true, true]);
 });
 
+it('rounds a fractional Damage cut label to tenths', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('cpu', true);
+  match.useCheats({ ...DEFAULT_CHEATS, enabled: true, damageCutCap: 14.4 });
+  update(match, match.enemiesRemaining);
+  expect(hud.cuts()[0].text).toBe('Damage cut: 14.4%');
+});
+
 it('draws the stock count from the source 0–6 digits and the authored 7–10 art', () => {
   for (const index of [17, 18, 19, 20, 21, 22, 23])
     expect(ui.images.some((image) => image.index === index)).toBe(true);

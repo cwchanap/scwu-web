@@ -3265,7 +3265,7 @@ export class Match {
   private loseLife(f: Fighter, loss: number, floor = 1, guardOne = false) {
     if (loss && f.hp <= this.lifeLineMark(f)) {
       const kept = this.lossKeptPercent(f);
-      loss = kept === 0 ? 0 : Math.max(floor, Math.trunc((loss * kept) / 100));
+      loss = Math.max(floor, Math.trunc((loss * Math.round(kept * 10)) / 1000));
     }
     if (guardOne) loss = Math.min(loss, Math.max(0, f.hp - 1));
     f.hp = Math.max(0, f.hp - loss);
@@ -3333,17 +3333,27 @@ export class Match {
 
   // Authored (HPA-972, HPA-1251): the percent a loss keeps under the line —
   // under the battle snapshot's cheats every fighter keeps its native
-  // reduction (100 − scale) scaled by the Damage cut ×, floored at none and
-  // capped at all; native whole-point flooring otherwise, so only the full
-  // 100% reduces a loss to nothing. Exposed read-only for the HUD and
-  // arena displays, which show the cut as 100 − this.
+  // reduction (100 − scale) scaled by the Damage cut ×, capped by Damage
+  // cut cap. The cap's 99.9 maximum always leaves a positive share, so hit
+  // damage keeps its whole-point floor. Exposed read-only for damage and
+  // `lossCutPercent`'s HUD and arena displays.
   lossKeptPercent(f: Fighter): number {
     const scale = CHARACTERS[f.who].scale;
     if (!this.cheats.enabled) return scale;
-    return Math.max(
-      0,
-      Math.min(100, 100 - (100 - scale) * this.cheats.damageCutMultiplier),
+    const cut = Math.min(
+      this.cheats.damageCutCap,
+      (100 - scale) * this.cheats.damageCutMultiplier,
     );
+    // Decimal percent arithmetic must not turn the 0.1% kept at the 99.9%
+    // cap into a lower floating-point residue before whole-HP truncation.
+    const kept = Math.round((100 - cut) * 10) / 10;
+    return Math.max(0, Math.min(100, kept));
+  }
+
+  // The effective cut shown by the HUD and arena labels, rounded back to
+  // the cap's tenth-of-a-percent precision.
+  lossCutPercent(f: Fighter): number {
+    return Math.round((100 - this.lossKeptPercent(f)) * 10) / 10;
   }
 
   // Authored (HPA-1251): on a B.R. route a downed fighter's KO stands — a
@@ -6608,8 +6618,8 @@ export class Match {
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim
       // sets its reaction, so DST's two missiles stop it once — outside a
       // B.R. route (authored, HPA-1251): there a KO'd fighter's KO stands,
-      // and a later box whose loss the cut takes to nothing must not queue
-      // a reaction over the pending KO and raise a 0-HP zombie. A KO'd
+      // and a later zero-loss box must not queue a reaction over the
+      // pending KO and raise a 0-HP zombie. A KO'd
       // victim KOs again, scoring again, but a box without damage takes
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);

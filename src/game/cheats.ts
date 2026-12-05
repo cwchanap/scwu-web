@@ -25,11 +25,14 @@ export interface CheatOptions {
   partnerHpMultiplier: number;
   // Hostiles' stock cap multiplier, whole ×1–×5 up to 10 stocks (HPA-972).
   enemyStocksMultiplier: number;
-  // 1P's low-life line, whole percent 0–100 of the effective maximum;
-  // the native line is 30 (HPA-972).
+  // Every fighter's low-life line, whole percent 0–100 of the effective
+  // maximum; the native line is 30 (HPA-972).
   lowHpLine: number;
-  // Scales 1P's native low-life damage reduction, ×0–×5 (HPA-972).
+  // Scales every fighter's native low-life damage reduction, ×0–×5 (HPA-972).
   damageCutMultiplier: number;
+  // The highest low-life damage cut allowed, percent 0–99.9 in tenths;
+  // the 99.9 maximum keeps the native whole-point floor in force.
+  damageCutCap: number;
   // Lets 1P pass the verified low-HP super gates at any HP (HPA-972).
   lowHpSupers: boolean;
   // Omits a B.R. battle's native ally when the snapshot installs (HPA-972).
@@ -53,6 +56,7 @@ export const DEFAULT_CHEATS: CheatOptions = {
   enemyStocksMultiplier: 1,
   lowHpLine: 30,
   damageCutMultiplier: 1,
+  damageCutCap: 99.9,
   lowHpSupers: false,
   brNoPartner: false,
   brHpPerKill: null,
@@ -137,6 +141,10 @@ export function normalizeCheats(value: unknown): CheatOptions {
       5,
       DEFAULT_CHEATS.damageCutMultiplier,
     ),
+    damageCutCap:
+      Math.round(
+        bounded(raw.damageCutCap, 0, 99.9, DEFAULT_CHEATS.damageCutCap) * 10,
+      ) / 10,
     lowHpSupers: flagOf(raw.lowHpSupers, DEFAULT_CHEATS.lowHpSupers),
     brNoPartner: flagOf(raw.brNoPartner, DEFAULT_CHEATS.brNoPartner),
     brHpPerKill: nullableBounded(raw.brHpPerKill, 0, 1000),

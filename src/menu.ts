@@ -138,10 +138,11 @@ export const PARTNER_LABELS: Record<DummyBehavior, string> = {
   cpu: 'CPU partner',
 };
 
-// A parameter row of the Cheats tab: switches toggle, steppers step by
-// `step` within [min, max], and the two nullable B.R. awards are typed
-// number inputs (blank = Game). `digits` marks Max EN, whose value shows
-// the game's own stock-digit art.
+// A parameter row of the Cheats tab: switches toggle, stepper buttons step
+// by `step` within [min, max] while their typed input uses `inputStep` (or
+// `step` when absent), and the two nullable B.R. awards are typed number
+// inputs (blank = Game). `digits` marks Max EN, whose value shows the
+// game's own stock-digit art.
 export interface CheatRow {
   field: Exclude<keyof CheatOptions, 'enabled'>;
   label: string;
@@ -149,6 +150,7 @@ export interface CheatRow {
   min?: number;
   max?: number;
   step?: number;
+  inputStep?: number;
   suffix?: string;
   digits?: boolean;
   help: string;
@@ -218,7 +220,18 @@ export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
         max: 5,
         step: 1,
         suffix: '×',
-        help: 'Scales every fighter’s low-HP damage reduction, 0–5; ×0 removes it, and it caps at 100%.',
+        help: 'Scales every fighter’s low-HP damage reduction, 0–5; ×0 removes it.',
+      },
+      {
+        field: 'damageCutCap',
+        label: 'Damage cut cap',
+        kind: 'stepper',
+        min: 0,
+        max: 99.9,
+        step: 1,
+        inputStep: 0.1,
+        suffix: '%',
+        help: 'Caps every fighter’s low-HP damage cut, 0–99.9%. The arrows step 1%; typed values round to 0.1%. Even the maximum keeps the 1-HP hit damage floor.',
       },
       {
         field: 'lowHpSupers',
