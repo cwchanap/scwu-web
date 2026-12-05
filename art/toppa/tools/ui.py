@@ -2,9 +2,9 @@
 art/toppa/ui/schemes/. It runs on SHUWA's shared select-art code (art/shuwa/tools/select_art.py) and her own clean-up
 (tools/toppa.py).
 
-    python3 -I art/toppa/tools/ui.py name schemes      # drawn in code, no drawings needed
     python3 -I art/toppa/tools/ui.py variants          # out/raw/{portrait,face}-<v>.png -> out/ui/ (needs draw.sh ui)
     python3 -I art/toppa/tools/ui.py pick a b          # portrait a and face b -> game/ui/portrait.png, tile.png, hud-face.png
+    python3 -I art/toppa/tools/ui.py name schemes      # drawn in code (schemes after pick: it previews game/ui/portrait.png)
 
 - name: the "TOPPA" lettering in the cast's nameplate style, 20 px high (game/ui/name.png).
 - schemes: the seven alternate colour schemes: game/ui/palettes.json (each of her colours to its colour in all eight) and
