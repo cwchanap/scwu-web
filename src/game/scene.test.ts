@@ -1210,7 +1210,7 @@ describe('cheats (HPA-767)', () => {
     ).toBeLessThanOrEqual(2);
     const cut = texts[0]!;
     expect(cut.visible).toBe(true);
-    expect(cut.text).toBe('Damage cut: 45%');
+    expect(cut.text).toBe('Damage cut: up to 45%');
     // The whole label sits inside the canvas, its right and bottom edges
     // included (the label's origin is its top-left corner).
     expect(cut.x).toBeGreaterThanOrEqual(0);
@@ -1223,7 +1223,7 @@ describe('cheats (HPA-767)', () => {
     (view.drawLifeBars as () => void)();
     expect(drawn.some((r) => r.color === 0xff3020)).toBe(false);
     expect(drawn.some((r) => r.color === 0xffd24a)).toBe(true);
-    expect(texts[0]!.text).toBe('Damage cut: 45%');
+    expect(texts[0]!.text).toBe('Damage cut: up to 45%');
     // A bar far past the canvas still clamps its whole label inside
     // [0,960] × [0,720]; its gold tick follows the bar off-canvas rather
     // than lying at the edge.
@@ -1322,7 +1322,7 @@ describe('cheats (HPA-767)', () => {
     expect(match.lifeBars.length).toBe(1);
     expect(texts).toHaveLength(1);
     expect(texts[0]!.visible).toBe(true);
-    expect(texts[0]!.text).toBe('Damage cut: 0%');
+    expect(texts[0]!.text).toBe('Damage cut: up to 0%');
     const wash = drawn.find((r) => r.color === 0xff3020)!;
     expect(wash).toBeDefined();
     expect(wash.alpha).toBe(0.4);
@@ -1352,7 +1352,7 @@ describe('cheats (HPA-767)', () => {
     expect(texts).toHaveLength(2);
     expect(texts[1]!.visible).toBe(true);
     expect(texts[1]!.text).toBe(
-      `Damage cut: ${100 - match.lossKeptPercent(summon)}%`,
+      `Damage cut: up to ${100 - match.lossKeptPercent(summon)}%`,
     );
     // And the pool never shrinks: a later draw only hides spare labels —
     // with the bars option off the summon's is the one bar left, and its
@@ -1365,7 +1365,7 @@ describe('cheats (HPA-767)', () => {
     expect(texts.filter((t) => t.visible)).toHaveLength(1);
     expect(texts[0]!.visible).toBe(true);
     expect(texts[0]!.text).toBe(
-      `Damage cut: ${100 - match.lossKeptPercent(summon)}%`,
+      `Damage cut: up to ${100 - match.lossKeptPercent(summon)}%`,
     );
   });
 
@@ -1504,7 +1504,7 @@ describe('cheats (HPA-767)', () => {
     const rivalLabel = arena[0]!;
     expect(match.lifeBars.map((f) => f.who)).toEqual(['alpha']);
     expect(rivalLabel.visible).toBe(true);
-    expect(rivalLabel.text).toBe('Damage cut: 55%');
+    expect(rivalLabel.text).toBe('Damage cut: up to 55%');
     expect(hud.cuts()[1].text).toBe(rivalLabel.text);
     expect(hud.glows()[1].visible).toBe(false);
     expect(drawn.some((r) => r.color === 0xff3020)).toBe(false);
@@ -1517,7 +1517,7 @@ describe('cheats (HPA-767)', () => {
     expect(drawn.some((r) => r.color === 0xff3020)).toBe(true);
     expect(hud.cuts()[1].text).toBe(rivalLabel.text);
     // 1P's strip reads its own, different cut.
-    expect(hud.cuts()[0].text).toBe('Damage cut: 40%');
+    expect(hud.cuts()[0].text).toBe('Damage cut: up to 40%');
   });
 
   it('leaves the arena bars native with cheats off', () => {
