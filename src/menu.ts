@@ -225,10 +225,10 @@ export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
         label: 'Damage cut cap',
         kind: 'stepper',
         min: 0,
-        max: 100,
-        step: 1,
+        max: 99.9,
+        step: 0.1,
         suffix: '%',
-        help: 'Caps every fighter’s low-HP damage cut, 0–100%. The default 99% preserves the native damage floor; 100% can make low-HP fighters immune, so untimed battles may never end.',
+        help: 'Caps every fighter’s low-HP damage cut, 0–99.9% in 0.1 steps. Even the maximum keeps the 1-HP hit damage floor.',
       },
       {
         field: 'lowHpSupers',

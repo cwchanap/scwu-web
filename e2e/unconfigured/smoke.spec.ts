@@ -121,7 +121,7 @@ test('boots into a ready arena', async ({ page }) => {
         enemyStocksMultiplier: 1,
         lowHpLine: 30,
         damageCutMultiplier: 1,
-        damageCutCap: 99,
+        damageCutCap: 99.9,
         lowHpSupers: false,
         brNoPartner: false,
         brHpPerKill: null,
