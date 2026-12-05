@@ -200,6 +200,13 @@ const gridColumns = (page: import('@playwright/test').Page) =>
       (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length,
     );
 
+const latestColumns = (page: import('@playwright/test').Page) =>
+  page
+    .locator('ul.badges.latest')
+    .evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length,
+    );
+
 test('profile and achievements stay hash-only with mixed progress and dates', async ({
   page,
 }) => {
@@ -330,6 +337,40 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   await expect(page).toHaveURL(/\/profile\.html#achievements$/);
   await expect(achievements).toHaveAttribute('aria-current', 'page');
   expect(meCalls).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('at 900px the latest cards drop to two columns and keep text inside', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/me', (route) =>
+    route.fulfill(json({ user: { ...USER, unlocks: UNLOCKS } })),
+  );
+  await stubGis(page);
+
+  await page.setViewportSize({ width: 900, height: 720 });
+  await page.goto('/profile.html');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+  // Three 168px cards would leave 40px for text here, and a long month
+  // (e.g. "September") then spills past the card edge. Two columns keep the
+  // text inside each card even though the page itself never scrolls.
+  const latest = page.locator('.badges.latest .badge');
+  await expect(latest).toHaveCount(3);
+  expect(await latestColumns(page)).toBe(2);
+  const spill = await latest.evaluateAll((cards) =>
+    cards.map((card) => {
+      const meta = card.querySelector('.meta')!;
+      return (
+        meta.getBoundingClientRect().left +
+        meta.scrollWidth -
+        card.getBoundingClientRect().right
+      );
+    }),
+  );
+  expect(spill.filter((over) => over > 0)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
