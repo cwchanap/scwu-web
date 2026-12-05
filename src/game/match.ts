@@ -94,6 +94,7 @@ import {
   clockWrite,
 } from './rules/clock';
 import type { Clock } from './rules/clock';
+import { freezeHold } from './rules/freeze';
 import { ROSTER, takePalette } from './select';
 import { StandingVM } from './standing';
 import {
@@ -1499,6 +1500,9 @@ export interface Effect {
   onClash?: ObjectKey;
   // The handler a contact queued (+0x38), which the next step enters.
   pending?: ObjectKey;
+  // Authored (HPA-1360): what holding through a super's freeze took off it
+  // (rules/freeze.ts), given back when the freeze ends.
+  held?: { box: ScriptBox | null; boxes: (ScriptBox | null)[]; vx: number };
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
@@ -6181,6 +6185,9 @@ export class Match {
       this.branchTo(e, key);
       return;
     }
+    // Authored (HPA-1360): an authored shot holds through a super's freeze
+    // (rules/freeze.ts).
+    if (freezeHold(this, e)) return;
     // A stopped object skips its script step (0x412390), for good at -1.
     if (e.hitStop) {
       if (e.hitStop > 0) e.hitStop--;
