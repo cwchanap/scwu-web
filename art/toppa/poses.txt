@@ -1,12 +1,38 @@
 # One row per TOPPA drawing, read by art/shuwa/draw.sh (DIR=art/toppa bash art/shuwa/draw.sh <batch|pose>...).
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
-# batch: key (step 1, the key drawing and its SPIRAL pose reference).
+# batch: key (step 1, the key drawing and its SPIRAL pose reference), body (step 2, the body set).
 # guide: out/posrefs/<guide>.png, CHUNG's sprite for the same pose at her drawing size, sent after the refs (- draws from the
 #   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
 # form: the refs sent first, joined by +: refs/<name>.png, in order (concept is her November design sheet, ../../shuwa/refs/base SHUWA's key drawing,
-#   key her key drawing, spiral the same in her SPIRAL ON look).
+#   key her key drawing, spiral the same in her SPIRAL ON look). The body set is drawn from key alone (spiral for the win pose).
 # size: the canvas the API draws on.
 #pose        batch guide      form           size
 # Step 1: the key drawing (the owner picked C of three variants, the fist pump) and its SPIRAL pose reference (shades and cape).
 key          key   chung-113  concept+../../shuwa/refs/base  1024x1536
 spiral       key   -          key+concept    1024x1536
+# Step 2: the body set. Idle is made from the key drawing by code (tools/body.py), so it has no row. The guards, get-up, KO, dashes
+# and win are drawn from a description: CHUNG's guards and win are comic or costume poses, and he has no get-up, KO or dash drawing.
+walk-1       body  chung-117  key            1024x1536
+walk-2       body  chung-118  key            1024x1536
+walk-3       body  chung-119  key            1024x1536
+walk-4       body  chung-120  key            1024x1536
+walk-5       body  chung-121  key            1024x1536
+jump-1       body  chung-122  key            1024x1536
+jump-2       body  chung-123  key            1024x1536
+jump-3       body  chung-124  key            1024x1536
+fall         body  -          key            1024x1536
+crouch       body  chung-125  key            1024x1536
+guard        body  -          key            1024x1536
+crouch-guard body  -          key            1024x1536
+air-guard    body  -          key            1024x1536
+hit          body  chung-201  key            1024x1536
+air-hit      body  chung-202  key            1024x1536
+tumble       body  chung-207  key            1024x1536
+fly          body  chung-205  key            1536x1024
+down         body  chung-208  key            1536x1024
+getup        body  -          key            1024x1536
+ko           body  -          key            1536x1024
+timeover     body  chung-294  key            1024x1536
+dash         body  -          key            1536x1024
+dash-back    body  -          key            1024x1536
+win          body  -          spiral         1024x1536

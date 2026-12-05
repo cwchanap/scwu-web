@@ -10,7 +10,7 @@ The work goes in five steps (the ticket's): 1 the key drawing, 2 the body set, 3
 ## Make the drawings
 
 ```sh
-DIR=art/toppa bash art/shuwa/draw.sh key        # a whole batch
+DIR=art/toppa bash art/shuwa/draw.sh body       # a whole batch (key, body)
 DIR=art/toppa bash art/shuwa/draw.sh spiral     # or single poses
 ```
 
@@ -41,8 +41,9 @@ such drawing, and when a sprite lacks either lens tone.
 white cuffs and eye whites, and amber eyes), her own small-detail ramps (eye glints, irises, pupils, lens glints) and her iris
 ramp. Every channel is a multiple of 8. Then her rules:
 
-- Goggle lenses: the two lens colours (`78d8f0`, `2890c0`) stay only on the goggles (blobs in the top third of the figure, on
-  the hat). Anywhere else they become the nearest jacket tone. The game turns exactly those two colours red while SPIRAL ON runs.
+- Goggle lenses: the two lens colours (`78d8f0`, `2890c0`) stay only on the goggles: the lens blobs within 6 px of the hard hat,
+  and any within 10 px of one of those (the far lens, past the hat's edge), whichever way up she is. Anywhere else they become
+  the nearest jacket tone. The game turns exactly those two colours red while SPIRAL ON runs.
 - Both lens tones on every drawing: the model draws the glass flat, so a lens (its pieces either side of the glint, joined) with
   under a fifth of its pixels in the shadow tone gets the shadow tone on its lower rows, like every other material's cel shadow.
 - Hand drill: the model tends to paint the drill on her cord gold, as on the design sheet. A hat-yellow blob below her face
@@ -67,3 +68,53 @@ smudge on all three and a gold drill). The owner picked **C** (5 Dec). Its promp
 `refs/key.png` and its sprite `sprites/idle.png` (96 x 178). `prompts/spiral.txt` redraws it with the red pointed shades and the
 cape, the reference for her SPIRAL ON and win poses: `refs/spiral.png`, sprite `sprites/spiral.png`. Every later drawing is
 drawn from these two. A and B were removed (they are in git history, PR #55).
+
+## Step 2: the body set
+
+24 drawings (`poses.txt`, batch `body`), plus two idle frames made by code. Every drawing is an edit of her key drawing
+(`refs/key.png`); the win pose is an edit of `refs/spiral.png`, so it wears the shades and the cape. Each prompt fills the
+`{POSE}` of a shared brief:
+
+- `prompts/_body.txt` when CHUNG's sprite for the same state guides the pose (image 2, at her drawing size): walk, jump, crouch,
+  the hits, tumble, fly, down and time over. It says to take only the pose from him, keep her three-quarter face where his is in
+  profile (his walk), keep her chunky proportions, the wrench in her right hand and both lenses showing.
+- `prompts/_body-edit.txt` when the pose is described instead: fall, the three guards, get-up, KO and the two dashes. CHUNG's
+  guards are a comic pose and he has no get-up, KO or dash drawing.
+- `prompts/_win.txt` for the win pose.
+
+| Clip          | Drawings                                                     | Timing                     |
+| ------------- | ------------------------------------------------------------ | -------------------------- |
+| Idle          | `idle` (the key drawing), `idle-2`, `idle-3`: A B C B        | CHUNG's idle               |
+| Walk          | `walk-1` to `walk-5` (CHUNG 117 to 121)                      | CHUNG's walk, `walk-3` x 2 |
+| Jump, fall    | `jump-1` (take-off), `jump-2` (rise), `jump-3` (top), `fall` | CHUNG's jump               |
+| Land, crouch  | `crouch`, `jump-1`                                           | CHUNG's                    |
+| Guards        | `guard`, `crouch-guard`, `air-guard`                         | held                       |
+| Hits          | `hit` (standing), `air-hit`                                  | CHUNG's, with his shakes   |
+| Knocked away  | `air-hit`, `tumble`, `fly`; knockdown `tumble`, `down`       | CHUNG's                    |
+| Get up        | `down`, `getup`, `jump-1`                                    | CHUNG's                    |
+| KO, time over | `ko` (out cold on her back), `timeover` (sat down, worn out) | held                       |
+| Dashes        | `dash` (a low leap forward), `dash-back` (a hop back)        | SHUWA's                    |
+| Win           | `win`: pointing at the sky, shades and cape                  | held                       |
+
+```sh
+OPENAI_API_KEY=sk-placeholder DIR=art/toppa bash art/shuwa/draw.sh body   # draw (Scwu cloud environment)
+python3 -I art/toppa/tools/body.py                                        # out/raw -> sprites/ + anchors.json
+python3 -I art/toppa/tools/preview.py                                     # out/preview.html
+```
+
+`tools/body.py` builds whichever body drawings `out/raw/` holds (a redrawn pose rebuilds alone, pixel for pixel the same as in a
+full build) and writes each one's game-size PNG to `sprites/` and its anchor to `sprites/anchors.json`: the point that stands on
+her position, the middle of her soles, or the bottom centre of the sprite for `tumble`, `fly`, `down` and `ko`. The drawings
+themselves are not committed (about 2 MB each). On top of `tools/toppa.py`'s clean-up:
+
+- One size: every drawing is pixelled at the key drawing's scale, corrected by the size of her head where the head template finds
+  it. Where it can't (lying, flying, curled up, her face behind her arms), her goggle lenses size her instead: they show on every
+  drawing, so the drawing is pixelled again at the scale that gives them the key drawing's lens area.
+- Idle is the key drawing breathing: `idle-2` and `idle-3` fold one and two rows out of her chest, so everything above moves down
+  and the head stays the same pixels, as the cast's idles do.
+- The walk carries the key drawing's head, pixel for pixel, laid where the model drew hers (matched on colours), and its anchor
+  sits under that head, so the head walks steadily over the legs.
+
+`tools/preview.py` builds the preview page: every clip at game size between CHUNG's and SHUWA's same clip (from the game's export),
+with zoom, speed and a stage behind, and every drawing on a contact sheet with its anchor. It holds their sprites, so it stays in
+`out/` and is never committed. The clips in `tools/body.py` are for the preview: the game's own timing is the code tickets' work.
