@@ -1,0 +1,123 @@
+"""Build one batch of DELTA's drawings into game-size sprites.
+
+usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body, attacks or skills (steps 2 to 4)
+  RAW_DIR (default out/raw) holds the batch's drawings (poses.txt); whichever of them are there are built, so one redrawn
+  pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json. Nothing is written
+  if a drawing lacks a crystal tone. The drawings are not committed (about 2 MB each).
+
+Every drawing is pixelled at the key drawing's scale (sprites/idle.png is 214 px tall), corrected by the size of his head
+where the head template finds it (upright poses). Where it is unsure (lying, flying, curled, bowed, his face behind his
+hands), the drawing is pixelled once at the key drawing's scale and sized by the middle of three guesses: the head match, his
+cosplay white's area (helmet, plates, gauntlets, shin guards, sneakers, lance blades) and his whole figure's area against the
+key drawing's. The body batch also makes idle from the key drawing by code (A B C B: the chest folds one and two rows). The
+walk drawings keep their own heads: they are edits of the key drawing, so the head barely changes, and the lance crosses
+under his chin, where a pasted head would cut it.
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
+import delta  # noqa: E402
+from v4 import Ref, feet  # noqa: E402
+
+ROOT = HERE.parent
+# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, diving, tumbling, the long dash strides), not
+# the soles
+LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash", "crash-3", "crash-4", "crash-5", "flash-2", "payback-2"}
+SURE = 0.6  # a head match below this score is unsure
+
+
+def bottom(spr):
+    ys, xs = np.nonzero(spr[..., 3] > 0)
+    return (xs.min() + xs.max()) // 2, ys.max() + 1
+
+
+def fold(spr, n, at=0.58):
+    """Breathing: the rows above `at` of the height move down n px; the n rows just above it are folded away."""
+    r = int(spr.shape[0] * at)
+    out = spr.copy()
+    out[n: r + 1] = spr[: r + 1 - n]
+    out[:n] = 0
+    return out
+
+
+def mass(spr):
+    """His figure's area in pixels."""
+    return int((spr[..., 3] > 0).sum())
+
+
+def white(spr):
+    """His cosplay white's area in pixels: the costume pieces keep their size whatever the pose."""
+    return int(delta.is_col(spr, delta.tones("white")[:2]).sum())
+
+
+def crystals(spr):
+    return all(delta.is_col(spr, [c]).any() for c in delta.tones("crystal")[:2])
+
+
+def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
+    raw, out = Path(raw), Path(out)
+    rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    batches = list(dict.fromkeys(r[1] for r in rows if not r[1].startswith("key")))  # key0, key: tools/delta.py key
+    if batch not in batches:
+        sys.exit(f"usage: build.py BATCH [RAW_DIR [OUT_DIR]], BATCH one of {', '.join(batches)}")
+    poses = [r[0] for r in rows if r[1] == batch and (raw / f"{r[0]}.png").exists()]
+    if not poses:
+        sys.exit(f"no {batch} drawings in {raw}: expected the {batch} batch of poses.txt")
+    out.mkdir(parents=True, exist_ok=True)
+
+    key = delta.load(ROOT / "refs" / "key.png")
+    _, s_key, _ = delta.pixel(key)
+    ref = Ref(key, np.array(delta.BG))
+    idle = np.asarray(Image.open(ROOT / "sprites" / "idle.png").convert("RGBA"))
+    mass0, white0 = mass(idle), white(idle)
+
+    spr, report = {}, {}
+    if batch == "body":
+        spr["idle"] = idle
+        spr["idle-2"], spr["idle-3"] = fold(idle, 1), fold(idle, 2)
+    for p in poses:
+        a = delta.load(raw / f"{p}.png")
+        (f, _, _), score = ref.find(a, np.arange(0.75, 1.26, 0.01))
+        f, score = float(f), float(score)
+        use = f if score >= SURE else 1.0
+        s, _, _ = delta.pixel(a, scale=s_key / use)
+        report[p] = dict(head=round(f, 3), score=round(score, 3))
+        if score < SURE:
+            # the head template is unsure: size him by the middle of three guesses, each against the key drawing's sprite
+            # (so a drawing's size never depends on the others built with it): the head match, the area of his cosplay
+            # white and the area of his whole figure
+            use = round(float(np.median([f, (white(s) / white0) ** 0.5, (mass(s) / mass0) ** 0.5])), 3)
+            s, _, _ = delta.pixel(a, scale=s_key / use)
+            report[p]["median"] = True
+        report[p]["used"] = round(use, 3)
+        report[p]["vents"] = int(delta.is_col(s, delta.tones("vent")[:2]).sum())
+        spr[p] = s
+    bad = [name for name, s in spr.items() if not crystals(s)]
+    for name, r in report.items():
+        s = spr[name]
+        print(f"{name:13s} {s.shape[1]:3d}x{s.shape[0]:3d}  specks {delta.crisp.specks(s):5.1f}  {r}")
+    if bad:  # before anything is written, so a rejected redraw leaves the accepted sprites as they are
+        sys.exit(f"a crystal tone is missing on: {' '.join(bad)} (both crystals show on every drawing; redraw them)")
+
+    anchors = {}
+    for name, s in spr.items():
+        if name != "idle":  # idle is the key drawing's sprite (tools/delta.py key)
+            Image.fromarray(s).save(out / f"{name}.png", optimize=True)
+        ax, ay = bottom(s) if name in LYING else feet(s)
+        anchors[name] = dict(anchor=[int(ax), int(ay)], size=[int(s.shape[1]), int(s.shape[0])])
+    old = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
+    old.update(anchors)
+    rows = [f'  "{k}": {{ "anchor": [{v["anchor"][0]}, {v["anchor"][1]}], "size": [{v["size"][0]}, {v["size"][1]}] }}'
+            for k, v in sorted(old.items())]
+    (out / "anchors.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")  # one drawing a line, as Prettier keeps it
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

@@ -1,0 +1,127 @@
+# One row per DELTA drawing, read by art/shuwa/draw.sh (DIR=art/delta bash art/shuwa/draw.sh <batch|pose>...).
+# pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
+# batch: key0 and key (step 1, the key drawing in two passes), body (step 2, the body set), attacks (step 3), skills
+#   (step 4).
+# guide: out/posrefs/<guide>.png, RYUKO's sprite for the same pose at his drawing size, sent after the refs (- draws from the
+#   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
+# form: the refs sent first, joined by +: refs/<name>.png, in order (concept is his approved design sheet of 4 Dec,
+#   ../../shuwa/refs/base SHUWA's key drawing, key his key drawing). The body set is drawn from key alone.
+# size: the canvas the API draws on.
+#pose        batch guide      form                          size
+# Step 1: the key drawing (the owner picked B of three variants, the low guard). It is drawn twice: first from the brief
+# (key0, prompts/_key.txt with the pose filled in), then that drawing is redrawn with a bigger head and face in the cast's
+# proportions (key, prompts/_bigger.txt): from the brief alone the model draws his head too small.
+key0         key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
+key          key   ryuko-3    ../out/raw/key0+../../shuwa/refs/base  1024x1536
+# Step 2: the body set. Idle is made from the key drawing by code (tools/build.py), so it has no row. The guards, get-up,
+# KO, time over, dashes, head clutch and win are drawn from a description: RYUKO's guards hold no weapon and she has no
+# such drawings that fit him.
+walk-1       body  ryuko-9    key            1024x1536
+walk-2       body  ryuko-10   key            1024x1536
+walk-3       body  ryuko-11   key            1024x1536
+jump-1       body  ryuko-12   key            1024x1536
+jump-2       body  ryuko-13   key            1024x1536
+jump-3       body  ryuko-14   key            1024x1536
+fall         body  ryuko-16   key            1024x1536
+crouch       body  ryuko-25   key            1024x1536
+guard        body  -          key            1024x1536
+crouch-guard body  -          key            1024x1536
+air-guard    body  -          key            1024x1536
+hit          body  ryuko-47   key            1024x1536
+air-hit      body  ryuko-52   key            1024x1536
+tumble       body  ryuko-60   key            1024x1536
+fly          body  ryuko-61   key            1536x1024
+down         body  ryuko-63   key            1536x1024
+getup        body  -          key            1024x1536
+ko           body  -          key            1536x1024
+timeover     body  -          key            1024x1536
+dash         body  -          key            1536x1024
+air-dash     body  -          key            1536x1024
+clutch-1     body  -          key            1024x1536
+clutch-2     body  -          key            1024x1536
+win          body  -          key            1024x1536
+# Step 3: the basic attacks. All drawn from a description (RYUKO fights bare-handed): punches with the whole lance
+# (prompts/_attack.txt), kicks with the lance split in two (prompts/_split.txt). The crouch is the crouch jab's
+# wind-up, so it has no drawing of its own. jab also sends the crouch's drawing as image 2, to hold the lance's length;
+# thrust-2 and tip-2 send their own first drawing, the fix pass of step 4 (README).
+thrust-1     attacks -          key            1024x1536
+thrust-2     attacks -          key+../out/raw/thrust-2 1536x1024
+tip-1        attacks -          key            1024x1536
+tip-2        attacks -          key+../out/raw/tip-2 1536x1024
+slam-1       attacks -          key            1024x1536
+slam-2       attacks -          key            1536x1024
+lowcut-1     attacks -          key            1024x1536
+lowcut-2     attacks -          key            1024x1536
+highcut-1    attacks -          key            1024x1536
+highcut-2    attacks -          key            1024x1536
+join-1       attacks -          key            1024x1536
+join-2       attacks -          key            1536x1024
+jab          attacks -          key+../out/raw/crouch 1536x1024
+sweep-1      attacks -          key            1024x1536
+sweep-2      attacks -          key            1536x1024
+airthrust-1  attacks -          key            1024x1536
+airthrust-2  attacks -          key            1024x1536
+scissor-1    attacks -          key            1024x1536
+scissor-2    attacks -          key            1024x1536
+vault-1      attacks -          key            1024x1536
+vault-2      attacks -          key            1024x1536
+vault-3      attacks -          key            1024x1536
+pry-1        attacks -          key            1536x1024
+pry-2        attacks -          key            1024x1536
+pry-3        attacks -          key            1536x1024
+# Step 4: the skills and supers. All drawn from a description, with the lance rules of step 3. The burst follows the two
+# clutch drawings of step 2. ECHO needs no drawing, and no drawing shows an effect (step 5). The rows with form
+# key+../out/raw/<pose> are the fix pass (README): redrawn once from their own first drawing, its lance too long.
+lunge-1      skills  -          key            1024x1536
+lunge-2      skills  -          key+../out/raw/lunge-2 1536x1024
+split-1      skills  -          key            1024x1536
+split-2      skills  -          key            1024x1536
+shears-1     skills  -          key            1024x1536
+shears-2     skills  -          key            1024x1536
+shears-3     skills  -          key            1024x1536
+stuck        skills  -          key            1024x1536
+pass-1       skills  -          key            1024x1536
+pass-2       skills  -          key+../out/raw/pass-2 1536x1024
+back-1       skills  -          key            1024x1536
+back-2       skills  -          key            1536x1024
+back-3       skills  -          key            1024x1536
+round-1      skills  -          key+../out/raw/round-1 1536x1024
+round-2      skills  -          key            1024x1536
+round-3      skills  -          key+../out/raw/round-3 1536x1024
+crash-1      skills  -          key            1024x1536
+crash-2      skills  -          key            1024x1536
+crash-3      skills  -          key            1536x1024
+crash-4      skills  -          key            1024x1536
+crash-5      skills  -          key            1024x1536
+crash-6      skills  -          key            1536x1024
+crash-7      skills  -          key            1024x1536
+wall-1       skills  -          key            1024x1536
+wall-2       skills  -          key            1024x1536
+wall-3       skills  -          key            1024x1536
+wall-4       skills  -          key            1024x1536
+wall-5       skills  -          key            1024x1536
+riposte-1    skills  -          key            1024x1536
+riposte-2    skills  -          key            1024x1536
+riposte-3    skills  -          key+../out/raw/riposte-3 1536x1024
+cut-1        skills  -          key            1024x1536
+cut-2        skills  -          key            1024x1536
+burst        skills  -          key            1024x1536
+volt-1       skills  -          key            1024x1536
+volt-2       skills  -          key            1024x1536
+volt-3       skills  -          key            1024x1536
+volt-4       skills  -          key            1024x1536
+flash-1      skills  -          key            1024x1536
+flash-2      skills  -          key            1536x1024
+flash-3      skills  -          key+../out/raw/flash-3 1536x1024
+flash-4      skills  -          key            1024x1536
+recall-1     skills  -          key            1024x1536
+recall-2     skills  -          key            1024x1536
+payback-1    skills  -          key            1024x1536
+payback-2    skills  -          key+../out/raw/payback-2 1536x1024
+payback-3    skills  -          key+../out/raw/payback-3 1536x1024
+payback-4    skills  -          key            1024x1536
+bv-1         skills  -          key            1024x1536
+bv-2         skills  -          key            1024x1536
+bv-3         skills  -          key            1024x1536
+bv-4         skills  -          key            1024x1536
+bv-5         skills  -          key            1024x1536
