@@ -24,7 +24,7 @@ test('failed sign-out keeps the identity and offers a retry', async ({
   await page.goto('/profile.html');
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.getByText('Ryuko').first()).toBeVisible();
-  await expect(page.getByText('Signed in with')).toBeVisible();
+  await expect(page.getByText('Signed in with', { exact: true })).toBeVisible();
 
   networkDown = true;
   await page.getByRole('button', { name: 'Sign out' }).click();
@@ -193,6 +193,13 @@ const readable = (page: import('@playwright/test').Page, iso: string) =>
     iso,
   );
 
+const gridColumns = (page: import('@playwright/test').Page) =>
+  page
+    .locator('ul.badges:not(.latest)')
+    .evaluate(
+      (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length,
+    );
+
 test('profile and achievements stay hash-only with mixed progress and dates', async ({
   page,
 }) => {
@@ -218,28 +225,42 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   await expect(
     page.getByRole('heading', { name: 'Profile', exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('Signed in with')).toBeVisible();
+  await expect(page.getByText('Signed in with', { exact: true })).toBeVisible();
+  await expect(page.locator('.card .who')).toHaveText('Ryuko');
+  await expect(page.locator('.card .provider')).toHaveText(
+    'Signed in with Google',
+  );
   await expect(page.getByText('4 of 12 earned')).toBeVisible();
   const bar = page.getByRole('progressbar', { name: 'Achievements earned' });
   await expect(bar).toHaveAttribute('aria-valuenow', '4');
   await expect(bar).toHaveAttribute('aria-valuemax', '12');
   await expect(bar.locator('span')).toHaveAttribute('style', /width: 33%/);
 
-  // Latest three, newest first; equal dates settle by achievement id.
+  // Latest three, newest first; equal dates settle by achievement id. Each
+  // mini-card runs the badge left of its name/criterion/date column.
   const latest = page.locator('.badges.latest .badge');
   await expect(latest).toHaveCount(3);
+  await expect(latest.nth(0)).toHaveCSS('flex-direction', 'row');
+  await expect(latest.nth(0).locator('.criterion')).toHaveText(
+    'Win a round without taking damage',
+  );
+  const badge = await latest.nth(0).locator('img').boundingBox();
+  const meta = await latest.nth(0).locator('.meta').boundingBox();
+  expect(badge).not.toBeNull();
+  expect(meta).not.toBeNull();
+  expect(badge!.x + badge!.width).toBeLessThanOrEqual(meta!.x + 1);
   await expect(latest.locator('strong')).toHaveText([
     'Perfect',
     'CPU Slayer',
     'First Blood',
   ]);
-  await expect(latest.nth(0).locator('span')).toHaveText(
+  await expect(latest.nth(0).locator('.status')).toHaveText(
     await readable(page, '2026-12-02T09:30:00Z'),
   );
-  await expect(latest.nth(1).locator('span')).toHaveText(
+  await expect(latest.nth(1).locator('.status')).toHaveText(
     await readable(page, '2026-12-01T09:30:00Z'),
   );
-  await expect(latest.nth(2).locator('span')).toHaveText(
+  await expect(latest.nth(2).locator('.status')).toHaveText(
     await readable(page, '2026-12-01T09:30:00Z'),
   );
   await expect(
@@ -261,13 +282,15 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   expect(meCalls).toBe(1);
   await expect(achievements).toHaveAttribute('aria-current', 'page');
   await expect(profile).not.toHaveAttribute('aria-current', 'page');
-  await expect(
-    page.getByRole('heading', { name: 'Achievements', exact: true }),
-  ).toBeVisible();
+  // The count tag joins the heading, after this test was written.
+  const subpageHeading = page.getByRole('heading', { name: /Achievements/ });
+  await expect(subpageHeading).toBeVisible();
+  await expect(subpageHeading).toContainText('4 of 12 unlocked');
   await expect(page.getByText('4 of 12 earned')).toBeVisible();
 
-  // The full twelve: four earned with readable UTC dates, eight locked and
-  // dimmed with the locked badge.
+  // The full twelve in the mockup's 4+4+4 desktop grid: four earned with
+  // readable UTC dates, eight locked and dimmed with the locked badge.
+  await expect.poll(() => gridColumns(page)).toBe(4);
   const grid = page.locator('.badges .badge');
   await expect(grid).toHaveCount(12);
   await expect(page.locator('.badges .badge.locked')).toHaveCount(8);
@@ -350,14 +373,15 @@ test('See all achievements lands a narrow view on the heading', async ({
   // with focus on BODY.
   const heading = page.getByRole('heading', {
     level: 2,
-    name: 'Achievements',
-    exact: true,
+    name: /Achievements/,
   });
   await expect(heading).toBeFocused();
   const box = await heading.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+  // Narrow keeps its two columns.
+  expect(await gridColumns(page)).toBe(2);
   expect(errors).toEqual([]);
 });
 
@@ -384,6 +408,9 @@ test('a signed-out achievements hash shows the locked preview, Profile current',
   await expect(
     page.getByText('Sign in to start earning achievements.'),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Achievements/ }),
+  ).toContainText('sign in to earn');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   await expect(page.locator('.badges.locked .badge')).toHaveCount(12);
   await expect(
