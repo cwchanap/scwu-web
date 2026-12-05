@@ -35,6 +35,7 @@ because her 203 px idle is the cast's closest to his 200 (to the top of his hair
 python3 -I art/delta/tools/delta.py key       # the committed refs/key.png -> sprites/idle.png (the key drawing)
 python3 -I art/delta/tools/delta.py blaster   # sprites/idle.png -> check/blaster-idle.png, the BLASTER check
 python3 -I art/delta/tools/build.py body      # out/raw/ (the body batch) -> sprites/ and sprites/anchors.json
+python3 -I art/delta/tools/build.py attacks   # and the same for the attacks (step 3) and skills (step 4)
 python3 -I art/delta/tools/preview.py         # sprites/ -> out/preview.html, every clip beside RYUKO and SHUWA
 ```
 
@@ -144,15 +145,54 @@ PRY draws only him: the game draws the opponent. Counter Hit shows `tip-2`.
 The lance's length is the hard part: drawn freely, the model makes the whole lance longer in a long strike and each half
 shorter than half. Every attack prompt now gives a measure the model can see in its own drawing: the lance is as long as he
 is tall standing (from beside his rear foot to his eyes in the key drawing), each half about one and a half times his arm.
-Seventeen first drawings were redrawn with it and eleven of those a second time; the three longest strikes (`thrust-2`,
-`tip-2`, `jab`) were drawn a fourth time with his wind-up drawing as image 2 (`form` in `poses.txt`), to hold the lance's
-length. Measured on the sprites
-against the key drawing's 217 px, the whole lance is within about 15% everywhere but `thrust-2` (about 30% long) and `tip-2`
-(about 17% long); the halves come out about 80 to 90% of half. Those strikes still put the front tip about 150 px from his
-body, as the ticket asks.
+Seventeen first drawings were redrawn with it and eleven of those a second time; `jab` was drawn a fourth time with the
+crouch as image 2 (`form` in `poses.txt`). `thrust-2` and `tip-2` still came out about 30% and 17% long, so in step 4 they
+were redrawn once more with the fix pass (below, under step 4) and are now within 8%. Measured on the sprites against the key
+drawing's 217 px, the whole lance is within about 15% everywhere; the halves come out about 80 to 90% of half. The strikes
+put the front tip about 150 px from his body, as the ticket asks.
 
 `tools/build.py attacks` builds them as it builds the body set. The anchor is the middle of a drawing's lowest rows, so on
 `airthrust-2` and the scissor it is the blade tips under his feet, and on `vault-2` and `vault-3` the planted blade;
 `tools/clips.py` moves those frames so his feet stay at the jump's top and the planted blade stays on one spot. The attack
 timing is a first guess: the whole lance slower than RYUKO's punches, the halves faster than her kicks. The preview plays
 each beside RYUKO's and SHUWA's own move on the same button.
+
+## Step 4: the skills and supers
+
+53 drawings (batch `skills`), each an edit of the key drawing described in words, with step 3's lance rules (whole lance:
+`prompts/_attack.txt`, split: `prompts/_split.txt`). No drawing shows an effect: the sparks, the spinning disc, the beams
+and rays, the crack's ring, the aura and CRASH INTRUDE's lane lines are step 5's sprites.
+
+| Move                 | Drawings                                                                                        |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| LUNGE · SPLIT · JOIN | `lunge-1`, `lunge-2`; `split-1` snapped in two, `split-2` the cross cut; `shears-1`..`shears-3` |
+| JOIN blocked         | `stuck`: the halves jammed together, open 0.6 s                                                 |
+| PASS · BACK · ROUND  | `pass-1`, `pass-2`; `back-1` slipping past, `back-2` the stab behind, `back-3`; `round-1`..`3`  |
+| CRASH INTRUDE        | `crash-1` crouch, `crash-2` leap, `crash-3` flying flat, `crash-4`/`5` the dive, `crash-6`/`7`  |
+| LANCE WALL           | `wall-1` raise; `wall-2` level, `wall-3` slanted, `wall-4` upright; `wall-5` walking, slanted   |
+| RIPOSTE              | `riposte-1` the catch, one eye shut; `riposte-2` turning; `riposte-3` the far end thrust        |
+| Shot cut             | `cut-1`, `cut-2`: one half flicked down                                                         |
+| The crack (30% life) | the clutch (step 2), then `burst`: plates open, a shout                                         |
+| VOLTEKKA             | `volt-1` brace, `volt-2` plates open, `volt-3` firing, `volt-4` plates closing                  |
+| FLASHBACK            | `flash-1` low start, `flash-2` dash, `flash-3` the dashing cut, `flash-4` the stop              |
+| FULL RECALL          | `recall-1` planting the lance, eyes shut; `recall-2` the memory back                            |
+| PAYBACK              | `payback-1` wind-up, `payback-2` dash, `payback-3` hit, `payback-4` the miss, holding his head  |
+| BLASTER VOLTEKKA     | `bv-1` rising, `bv-2` curled, `bv-3`/`4` burst open in the air, `bv-5` landing hard             |
+
+No drawings for ECHO (the game draws an afterimage of him), FULL RECALL's look (the crystals go white) or BLASTER (tint, aura
+and lit vents), as the ticket says. The open shoulder plates (VOLTEKKA, the crack, BLASTER VOLTEKKA) are drawn hinged up
+like hatches with a dark opening inside.
+
+The fix pass: ten long strikes came out with the whole lance 25 to 55% longer than his height, as in step 3 (`lunge-2`,
+`pass-2`, `round-1`, `round-3`, `riposte-3`, `flash-3`, `payback-2`, `payback-3`, and step 3's `thrust-2` and `tip-2`). Each
+was redrawn once from its own first drawing, sent as image 2 (`form` `key+../out/raw/<pose>` in `poses.txt`), with a `FIX:`
+line in its prompt that says how much too long the lance is and asks for it as long as he is tall, keeping his pose. That
+worked where every earlier measure did not: all ten are now within about 10% of the key drawing's lance. To redraw one of
+them from nothing, draw it with form `key` and the `FIX:` line left out, then once more as it is.
+
+`tools/build.py skills` builds them. The flying, diving and dashing drawings (`crash-3`, `crash-4`, `crash-5`, `flash-2`,
+`payback-2`) are anchored at the bottom-centre of the whole sprite, like the lying ones. The preview plays each move on the
+whole game screen (640 x 480) on stage `gi`, RYUKO standing in as the opponent 300 px ahead. Its timing follows the design
+where it names a time (JOIN blocked open 0.6 s, LANCE WALL's 0.2 s raise and 0.15 s drop, the catch's 0.3 s freeze,
+VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.8 s, BLASTER VOLTEKKA's 1.2 s rise and
+0.8 s landing); the rest is a first guess, and the game's timing is HPA-1009's and HPA-1010's.
