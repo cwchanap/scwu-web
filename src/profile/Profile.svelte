@@ -209,6 +209,8 @@
   );
   const labelOf = (id: AchievementId) =>
     ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
+  const criterionOf = (id: AchievementId) =>
+    ACHIEVEMENTS.find((entry) => entry.id === id)?.criterion ?? '';
 </script>
 
 <div class="topbar">
@@ -233,6 +235,9 @@
         </div>
       {/if}
       <p class="who">{me ? me.name : 'Not signed in'}</p>
+      {#if me}
+        <p class="provider">Signed in with Google</p>
+      {/if}
       {#if !clientId}
         <p class="unavailable">Sign-in unavailable</p>
       {:else if me}
@@ -287,6 +292,9 @@
     {/if}
     <h2 class="chrome" bind:this={heading} tabindex="-1">
       <span>{view === 'achievements' ? 'Achievements' : 'Profile'}</span>
+      {#if view === 'achievements' && me}
+        <small>{earnedCount} of {ACHIEVEMENTS.length} unlocked</small>
+      {/if}
     </h2>
     {#if view === 'achievements' && me}
       <section class="achievements" aria-label="Achievements">
@@ -363,8 +371,13 @@
             {#each latest as unlock (unlock.id)}
               <li class="badge">
                 <img src={badgeUrl(unlock.id)} alt="" width="96" height="96" />
-                <strong>{labelOf(unlock.id)}</strong>
-                <span>{readableDate(unlock.unlockedAt)}</span>
+                <div class="meta">
+                  <strong>{labelOf(unlock.id)}</strong>
+                  <span class="criterion">{criterionOf(unlock.id)}</span>
+                  <span class="status">
+                    {readableDate(unlock.unlockedAt)}
+                  </span>
+                </div>
               </li>
             {/each}
           </ul>
@@ -392,7 +405,10 @@
         {/if}
       </section>
       <section class="achievements" aria-label="Achievements">
-        <h3 class="subhead">Achievements</h3>
+        <h3 class="subhead">
+          Achievements
+          {#if clientId}<small>sign in to earn</small>{/if}
+        </h3>
         <p class="empty">
           {clientId
             ? 'Sign in to start earning achievements.'
@@ -460,6 +476,12 @@
     font: italic 900 22px/1.15 var(--display);
     color: #fff;
     overflow-wrap: anywhere;
+  }
+  .provider {
+    margin-top: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
   }
   .unavailable {
     margin-top: 16px;
@@ -537,9 +559,20 @@
     margin-top: 26px;
   }
   .subhead {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     margin: 0 0 10px;
     font: italic 900 22px/1.1 var(--display);
     color: var(--gold);
+  }
+  .subhead small {
+    margin-left: auto;
+    padding: 4px 10px;
+    font: 600 14px/1 var(--body);
+    color: var(--muted);
+    background: var(--ink);
+    white-space: nowrap;
   }
   /* The count's steel text needs the dark panel the profile rows already
      use; on the cyan backdrop it is unreadable. */
@@ -572,9 +605,25 @@
     padding: 0;
     list-style: none;
   }
+  /* The mockup keeps a 4+4+4 grid; auto-fill gave 5 tracks on desktop. */
+  @media (min-width: 900px) {
+    .badges {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
   .badges.latest {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: 560px;
+  }
+  .badges.latest .badge {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+  .badges.latest .meta {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
   }
   .badge {
     display: flex;
