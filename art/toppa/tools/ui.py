@@ -118,7 +118,9 @@ def name():
 # Her sprites' ramps with a black top split nearer the drawings' own two blacks: the model paints the top at about
 # 2c2c34 and 1c1c24, right between her sprites' 383840 and 202028, so at these sizes the top came out mottled.
 PIECE_RAMPS = {**toppa.RAMPS, "ink": (toppa.hx("303038", "181820"), toppa.hx("101018")[0])}
-PORTRAIT_H = 450
+# The cast's select portraits (FACES in src/instructions/moves.ts) are 219x453 at the median, and the space beside the
+# grid is tight, so hers fits inside 220x450: pixelled at 450 high, or lower until it is no wider than 220.
+PORTRAIT_W, PORTRAIT_H = 220, 450
 TILE_BG = (40, 88, 152)  # the drawings' background, snapped to the cast's multiples of 8, like SHUWA's tile
 # Her face framing (select_art.DEFAULT_FRAME's keys): her skin, brow to neck, is 46 px of the tile (SHUWA's 50; hers is
 # broader for its height), so her face is about as big in the grid as the cast's close-ups: a little wider than the
@@ -145,10 +147,18 @@ def face_pieces(name):
                     toppa.RAMPS["amber"][0], TILE_BG, {**FRAME, **FRAMES.get(name, {})})
 
 
+def portrait(rgb, name):
+    """The portrait drawing pixelled at PORTRAIT_H high, or lower until it fits PORTRAIT_W."""
+    height = PORTRAIT_H
+    while (spr := pixel(rgb, height, name)).shape[1] > PORTRAIT_W:
+        height = height * PORTRAIT_W // spr.shape[1]
+    return spr
+
+
 def variants():
     (OUT / "ui").mkdir(parents=True, exist_ok=True)
     for f in sorted((OUT / "raw").glob("portrait-*.png")):
-        spr = pixel(raw(f.stem), PORTRAIT_H, f.stem)
+        spr = portrait(raw(f.stem), f.stem)
         Image.fromarray(spr, "RGBA").save(OUT / f"ui/{f.stem}.png")
         print(f"out/ui/{f.stem}.png", spr.shape[1::-1])
     for f in sorted((OUT / "raw").glob("face-*.png")):

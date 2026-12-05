@@ -6,14 +6,14 @@ game is HPA-1269's work.
 
 | File                       | Size    | What it is                                                                         |
 | -------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| `../game/ui/portrait.png`  | 230×450 | Select portrait, beside the grid while her cell is hovered, and her guide's hero   |
+| `../game/ui/portrait.png`  | 220×366 | Select portrait, beside the grid while her cell is hovered, and her guide's hero   |
 | `../game/ui/tile.png`      | 24×60   | Grid face tile, filled edge to edge (her cell, seat 43; the Menu and summon grids) |
 | `../game/ui/hud-face.png`  | 70×21   | HUD face beside her life bar, see-through outside her head                         |
 | `../game/ui/name.png`      | 84×20   | "TOPPA" name lettering                                                             |
 | `../game/ui/palettes.json` |         | Her eight colour schemes: each colour her art uses, in all eight                   |
 | `schemes/key-<n>.png`      | 96×178  | Schemes 2 to 8 on her key drawing (`../sprites/idle.png`)                          |
 | `schemes/spiral-<n>.png`   | 122×178 | Schemes 2 to 8 on her SPIRAL pose (`../sprites/spiral.png`)                        |
-| `schemes/portrait-<n>.png` | 230×450 | Schemes 2 to 8 on her portrait (`../game/ui/portrait.png`)                         |
+| `schemes/portrait-<n>.png` | 220×366 | Schemes 2 to 8 on her portrait (`../game/ui/portrait.png`)                         |
 
 All of it is made by `../tools/ui.py` (python3 with numpy, scipy and pillow), on her sprites' clean-up (`../tools/toppa.py`) and
 the select-art code she shares with SHUWA (`art/shuwa/tools/select_art.py`: the lettering, a scheme applied to a drawing, and
@@ -22,28 +22,33 @@ the tile and HUD cut from a head close-up):
 ```sh
 OPENAI_API_KEY=sk-placeholder DIR=art/toppa bash art/shuwa/draw.sh ui   # the drawings, into out/raw/ (not committed)
 python3 -I art/toppa/tools/ui.py variants     # every drawing cleaned up, into out/ui/ (not committed)
-python3 -I art/toppa/tools/ui.py pick c a     # the picked portrait and face, into game/ui/
+python3 -I art/toppa/tools/ui.py pick a a     # the picked portrait and face, into game/ui/
 python3 -I art/toppa/tools/ui.py name schemes # the lettering and the colour schemes, drawn in code
 ```
 
 ## Portrait
 
-Drawn as `portrait-c` of three takes (`../prompts/portrait-{a,b,c}.txt`, each filling the pose into `../prompts/_portrait.txt`),
+Drawn as `portrait-a`, the owner's pick of three takes (`../prompts/portrait-{a,b,c}.txt`, each filling the pose into `../prompts/_portrait.txt`),
 one image edit each with her key drawing (`../refs/key.png`) as image 1, model `gpt-image-2.6-sunburst`, 1024×1536. The brief keeps
 her design and asks for a full-body select portrait facing right, about 2.5 to 3 heads tall "exactly as chunky as image 1", as a
 flat cel illustration on the key drawing's flat blue. The three poses, all with the hand drill raised and a big grin:
 
-| Take | Pose                                                                       | Size    |
+| Take | Pose                                                                       | Fitted  |
 | ---- | -------------------------------------------------------------------------- | ------- |
-| A    | The drill held high over her hard hat, the wrench resting on her shoulder  | 270×450 |
-| B    | Leaning in, the drill thrust out at chin height, the wrench raised behind  | 293×450 |
-| C    | The wrench planted on her hip, her front fist pumped up gripping the drill | 230×450 |
+| A    | The drill held high over her hard hat, the wrench resting on her shoulder  | 220×366 |
+| B    | Leaning in, the drill thrust out at chin height, the wrench raised behind  | 219×337 |
+| C    | The wrench planted on her hip, her front fist pumped up gripping the drill | 220×430 |
 
 The first take of C also showed the drill hanging on her chest beside the one in her fist; its pose now says the fist holds the
 drill from her cord, and the second take is the one here. The model drew her at the cast's proportions this time (SHUWA's came
 out about 5 heads tall).
 
-Cleanup: `toppa.pixel` at 450 px high, the same pixel step as her sprites (her ramps, lens and drill rules), with two changes:
+Size: the cast's select portraits are 219×453 at the median (`FACES` in `src/instructions/moves.ts`) and the room beside the
+grid is tight, so hers fits inside 220×450 (`PORTRAIT_W`, `PORTRAIT_H` in `ui.py`): pixelled at 450 px high, or lower until it is
+no wider than 220. A's raised drill and shouldered wrench make it 270 wide at 450, so it is 366 high: she stands shorter than
+the cast beside the grid, her head about as big as theirs.
+
+Cleanup: `toppa.pixel` at that height, the same pixel step as her sprites (her ramps, lens and drill rules), with two changes:
 
 - `PIECE_RAMPS`: her black top's two tones are `303038` and `181820` here, not her sprites' `383840` and `202028`. The model
   paints the top at about `2c2c34` and `1c1c24`, right between the sprites' two, so at portrait size the top came out mottled.
