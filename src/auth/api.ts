@@ -38,15 +38,16 @@ export interface MeResult {
   user: ProfileUser | null;
 }
 
-// Shared by /api/me and the POST result; one bad record invalidates the
-// whole list rather than silently dropping a badge.
+// Shared by /api/me and the POST result. A newer badge id is skipped so an
+// older bundle keeps its session; a malformed record still fails the list.
 const parseUnlocks = (value: unknown): AchievementUnlock[] | null => {
   if (!Array.isArray(value)) return null;
   const unlocks: AchievementUnlock[] = [];
   for (const entry of value) {
     if (typeof entry !== 'object' || entry === null) return null;
     const { id, unlockedAt } = entry as Record<string, unknown>;
-    if (!isAchievementId(id) || typeof unlockedAt !== 'string') return null;
+    if (typeof id !== 'string' || typeof unlockedAt !== 'string') return null;
+    if (!isAchievementId(id)) continue;
     const at = normalizeCreatedAt(unlockedAt);
     if (!isValidDate(at)) return null;
     unlocks.push({ id, unlockedAt: at });

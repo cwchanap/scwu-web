@@ -18,14 +18,26 @@ const deferred = <T>() => {
 describe('createAchievementToasts', () => {
   it('sends nothing for an empty batch or an unconfigured build', async () => {
     const submit = vi.fn(async () => [row('first-win')]);
-    const unconfigured = createAchievementToasts(false, submit);
+    const unconfigured = createAchievementToasts(() => false, submit);
     expect(await unconfigured.dispatch([fact])).toEqual([]);
     expect(unconfigured.queue()).toEqual([]);
 
-    const configured = createAchievementToasts(true, submit);
+    const configured = createAchievementToasts(() => true, submit);
     expect(await configured.dispatch([])).toEqual([]);
     expect(configured.queue()).toEqual([]);
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('re-reads the enabled predicate on every dispatch', async () => {
+    let enabled = false;
+    const submit = vi.fn(async () => [row('first-win')]);
+    const toasts = createAchievementToasts(() => enabled, submit);
+    expect(await toasts.dispatch([fact])).toEqual([]);
+    expect(submit).not.toHaveBeenCalled();
+
+    enabled = true;
+    expect(await toasts.dispatch([fact])).toEqual([row('first-win')]);
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 
   it('discards a failed response and keeps earlier unlocks', async () => {
@@ -34,7 +46,7 @@ describe('createAchievementToasts', () => {
       .mockResolvedValueOnce([row('first-win')])
       .mockResolvedValueOnce([])
       .mockRejectedValueOnce(new Error('offline'));
-    const toasts = createAchievementToasts(true, submit);
+    const toasts = createAchievementToasts(() => true, submit);
     await toasts.dispatch([fact]);
     expect(await toasts.dispatch([fact])).toEqual([]);
     expect(await toasts.dispatch([fact])).toEqual([]);
@@ -48,7 +60,7 @@ describe('createAchievementToasts', () => {
       .fn<() => Promise<readonly AchievementUnlock[]>>()
       .mockReturnValueOnce(first.promise)
       .mockReturnValueOnce(second.promise);
-    const toasts = createAchievementToasts(true, submit);
+    const toasts = createAchievementToasts(() => true, submit);
     const one = toasts.dispatch([fact]);
     const two = toasts.dispatch([fact]);
     expect(submit).toHaveBeenCalledTimes(2);
@@ -63,11 +75,10 @@ describe('createAchievementToasts', () => {
   });
 
   it('queues a response’s badges in FIFO order and advances one at a time', async () => {
-    const toasts = createAchievementToasts(true, async () => [
-      row('perfect'),
-      row('cpu-win'),
-      row('first-win'),
-    ]);
+    const toasts = createAchievementToasts(
+      () => true,
+      async () => [row('perfect'), row('cpu-win'), row('first-win')],
+    );
     expect(await toasts.dispatch([fact])).toEqual([
       row('perfect'),
       row('cpu-win'),
@@ -86,10 +97,10 @@ describe('createAchievementToasts', () => {
   });
 
   it('clears every pending badge', async () => {
-    const toasts = createAchievementToasts(true, async () => [
-      row('first-win'),
-      row('perfect'),
-    ]);
+    const toasts = createAchievementToasts(
+      () => true,
+      async () => [row('first-win'), row('perfect')],
+    );
     await toasts.dispatch([fact]);
     toasts.clear();
     expect(toasts.queue()).toEqual([]);

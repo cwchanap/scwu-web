@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { constants, DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -887,7 +887,23 @@ describe('API failure handling', () => {
     expect(await res.json()).toEqual({ error: 'internal error' });
   });
 
-  it('names the unapplied achievements migration on /api/me', async () => {
+  it('keeps sign-in available with empty unlocks when the achievements migration is missing', async () => {
+    const env: Env = {
+      DB: unmigratedAchievementsD1(),
+      GOOGLE_CLIENT_ID: CLIENT_ID,
+      SESSION_SECRET,
+    };
+    const res = await handle(
+      postJson('/api/auth/google', { credential: await googleToken() }),
+      env,
+      keys,
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).user.unlocks).toEqual([]);
+    expect(res.headers.get('set-cookie')).toContain('scwu_session=');
+  });
+
+  it('serves /api/me with empty unlocks when the achievements migration is missing', async () => {
     const env: Env = {
       DB: unmigratedAchievementsD1(),
       GOOGLE_CLIENT_ID: CLIENT_ID,
@@ -900,11 +916,37 @@ describe('API failure handling', () => {
       env,
       keys,
     );
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(await res.json()).toEqual({
-      error: MISSING_ACHIEVEMENTS_MIGRATION,
-    });
+    expect((await res.json()).user.unlocks).toEqual([]);
+  });
+
+  it('logs the missing migration and answers achievement reads with a generic 500', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const env: Env = {
+        DB: unmigratedAchievementsD1(),
+        GOOGLE_CLIENT_ID: CLIENT_ID,
+        SESSION_SECRET,
+      };
+      const res = await handle(
+        get('/api/achievements', {
+          headers: { cookie: `scwu_session=${await sessionToken('sub-1')}` },
+        }),
+        env,
+        keys,
+      );
+      expect(res.status).toBe(500);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(await res.json()).toEqual({ error: 'internal error' });
+      expect(error).toHaveBeenCalledWith(
+        'Achievements migration missing:',
+        MISSING_ACHIEVEMENTS_MIGRATION,
+        expect.any(Error),
+      );
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('keeps a missing-table write failure on the generic 500 path', async () => {
@@ -1112,6 +1154,27 @@ describe('achievements migration', () => {
       n: number;
     };
     expect(users.n).toBe(1);
+  });
+
+  it('deletes achievement rows with their user', () => {
+    const { db } = testEnv();
+    seedSub1(db);
+    db.prepare(
+      "INSERT INTO achievement_unlocks (user_sub, achievement_id) VALUES ('sub-1', 'first-win')",
+    ).run();
+    db.prepare(
+      "INSERT INTO achievement_route_clears (user_sub, fighter, route) VALUES ('sub-1', 'ryuko', 'story-easy')",
+    ).run();
+
+    expect(() =>
+      db.prepare("DELETE FROM users WHERE google_sub = 'sub-1'").run(),
+    ).not.toThrow();
+    expect(
+      db.prepare('SELECT achievement_id FROM achievement_unlocks').all(),
+    ).toEqual([]);
+    expect(
+      db.prepare('SELECT fighter FROM achievement_route_clears').all(),
+    ).toEqual([]);
   });
 });
 
