@@ -117,3 +117,42 @@ when a sprite lacks either crystal tone. It only reports the vents: a turned bod
 clutch have no RYUKO clip, so theirs is a first guess. The game's own timing is the code tickets' work.
 `tools/preview.py` plays them at game size, RYUKO | DELTA | SHUWA on one floor, with every sprite on a contact sheet. The page
 holds the cast's sprites, so it stays in `out/` and is never committed.
+
+## Step 3: the basic attacks
+
+25 drawings (batch `attacks`), each an edit of the key drawing described in words (RYUKO fights bare-handed, so no sprite of
+hers fits a lance move). The punches use the whole lance (`prompts/_attack.txt`), the kicks the lance split in two at its
+middle ring, one half in each hand (`prompts/_split.txt`). `prompts/<pose>.txt` are those with the pose filled in.
+
+| Button       | His             | Drawings                                                                    |
+| ------------ | --------------- | --------------------------------------------------------------------------- |
+| Punch 1      | Thrust          | `thrust-1` wind-up, `thrust-2` strike                                       |
+| Punch 2      | Other tip       | `tip-1`, `tip-2`: the rear end driven forward, the lance not turned round   |
+| Punch 3      | Overhead slam   | `slam-1` raised, `slam-2` brought down flat                                 |
+| Kick 1       | Low cut         | `lowcut-1` the lance pulled apart, `lowcut-2` the cut                       |
+| Kick 2       | High cut        | `highcut-1`, `highcut-2`                                                    |
+| Kick 3       | Small JOIN      | `join-1` the halves apart, `join-2` shut into one lance                     |
+| Crouch punch | Butt-end jab    | the crouch (step 2) as wind-up, `jab`                                       |
+| Crouch kick  | Low sweep       | `sweep-1`, `sweep-2`                                                        |
+| Air punch    | Downward thrust | `airthrust-1`, `airthrust-2` (the lance straight down under him)            |
+| Air kick     | Scissor         | `scissor-1` the halves in a V, `scissor-2` crossed in an X                  |
+| Hit Up       | VAULT           | `vault-1` planted, `vault-2` swinging up, `vault-3` feet first over the top |
+| Chuck        | PRY             | `pry-1` hooked under, `pry-2` levered up, `pry-3` over and down behind him  |
+
+PRY draws only him: the game draws the opponent. Counter Hit shows `tip-2`.
+
+The lance's length is the hard part: drawn freely, the model makes the whole lance longer in a long strike and each half
+shorter than half. Every attack prompt now gives a measure the model can see in its own drawing: the lance is as long as he
+is tall standing (from beside his rear foot to his eyes in the key drawing), each half about one and a half times his arm.
+Seventeen first drawings were redrawn with it and eleven of those a second time; the three longest strikes (`thrust-2`,
+`tip-2`, `jab`) were drawn a fourth time with his wind-up drawing as image 2 (`form` in `poses.txt`), to hold the lance's
+length. Measured on the sprites
+against the key drawing's 217 px, the whole lance is within about 15% everywhere but `thrust-2` (about 30% long) and `tip-2`
+(about 17% long); the halves come out about 80 to 90% of half. Those strikes still put the front tip about 150 px from his
+body, as the ticket asks.
+
+`tools/build.py attacks` builds them as it builds the body set. The anchor is the middle of a drawing's lowest rows, so on
+`airthrust-2` and the scissor it is the blade tips under his feet, and on `vault-2` and `vault-3` the planted blade;
+`tools/clips.py` moves those frames so his feet stay at the jump's top and the planted blade stays on one spot. The attack
+timing is a first guess: the whole lance slower than RYUKO's punches, the halves faster than her kicks. The preview plays
+each beside RYUKO's and SHUWA's own move on the same button.
