@@ -94,7 +94,7 @@ import {
   clockWrite,
 } from './rules/clock';
 import type { Clock } from './rules/clock';
-import { freezeHold } from './rules/freeze';
+import { freezeCatch, freezeHold } from './rules/freeze';
 import { ROSTER, takePalette } from './select';
 import { StandingVM } from './standing';
 import {
@@ -6525,6 +6525,9 @@ export class Match {
   // setting his variable 15 to 100, and in a Br. intro Ryuko and REAR, among
   // others, push apart from tick 250.
   private hitTest() {
+    // Authored (HPA-1360): an authored shot that stepped before this tick's
+    // freeze started holds through the passes too (rules/freeze.ts).
+    for (const e of this.effects) freezeCatch(this, e);
     this.clashBoxes();
     // The hit test meets the fighters and objects where last tick's motion
     // left them. Contacts are collected before any applies, so same-tick
