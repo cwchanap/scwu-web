@@ -5,6 +5,7 @@ import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { exMode, fighterPose, LIFE, Match } from './match';
 import type { Fighter, Input } from './match';
+import { script } from './animations';
 import { bytesOf, parsePack } from './packs';
 import { itWithArt, named, objects, playing, pose, RYUKO } from './testing';
 
@@ -112,7 +113,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       'GIANT STEP',
       'SPECIUM RAY',
       '--------',
-      'RING',
+      'ULTRA SLASH',
       'SWING',
       'SHUWATCH',
       'SPECIUM',
@@ -370,7 +371,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       expect(drawings).not.toContain(`${name}.png`);
       expect(spec).not.toContain(`"${name}"`);
     }
-    // His held pose and the wind-up of RING and SPECIUM stay.
+    // His held pose and the wind-up of ULTRA SLASH and SPECIUM stay.
     expect(drawings).toEqual(
       expect.arrayContaining(['p1-33.png', 'p3-10.png']),
     );
@@ -402,11 +403,10 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     });
   });
 
-  // Each special by its key, on RYUKO's timeline: RING is her axe (226),
-  // SPECIUM RAY her G BEAM (264) and THREE MINUTES her B G (292), with her
-  // damage and stock costs (0, 1, 3).
+  // Each super by its key, on RYUKO's timeline: SPECIUM RAY is her G BEAM
+  // (264) and THREE MINUTES her B G (292), with her damage and stock costs
+  // (1, 3). ULTRA SLASH (226) is his own (HPA-1360, below).
   it.each([
-    ['axe', 'RING', [226], 30, 3],
     ['getterBeam', 'SPECIUM RAY', [264], 100, 2],
     ['megaBeam', 'THREE MINUTES', [292, 294], 240, 0],
   ] as const)(
@@ -444,7 +444,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   // SPECIUM RAY's and THREE MINUTES' end in a bare G or K, but the scan
   // takes the first entry that matches.
   it.each([
-    ['d b b+P', 'RING', 200, 226],
+    ['d b b+P', 'ULTRA SLASH', 200, 226],
     ['d f d f f+P', 'SPECIUM RAY', 200, 264],
     ['d f d f f+K', 'THREE MINUTES', 200, 292],
     // HPA-1305's: SPECIUM is her EX Fire (231), the others grafted
@@ -468,13 +468,13 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 
   // HPA-1356 took out SWING (←↓→H) and ULTRA SWING (→↓←→↓←G), RYUKO's
   // grabs: their full motions do nothing, near or far, though they end in
-  // BARRIER's ↓→H and RING's ↓←G, which still play on their own. RYUKO keeps
+  // BARRIER's ↓→H and ULTRA SLASH's ↓←G, which still play on their own. RYUKO keeps
   // her DST on that motion, and her DST and CGA keys do nothing for him.
   // The third presses H once he stands again: used up, the held H plays no
   // kick on the next tick either.
   it.each([
     ['b d f f+K', 'd f f+K', 'BARRIER', 12261],
-    ['f d b f d b b+P', 'd b b+P', 'RING', 226],
+    ['f d b f d b b+P', 'd b b+P', 'ULTRA SLASH', 226],
     ['b d f n n n n f+K', 'd f f+K', 'BARRIER', 12261],
   ] as const)(
     'does nothing for %s, yet %s still plays %s',
@@ -559,7 +559,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     ]);
   });
 
-  it("sends RYUKO's RING back with BARRIER (ALEX's REFLACT 261)", () => {
+  it("sends RYUKO's Spinning Axe back with BARRIER (ALEX's REFLACT 261)", () => {
     // Her axe (227) thrown from 300 away meets the wall at tick 25: he turns
     // it (12267) into his own shot (12269), which knocks her down.
     const { match, f, other } = duel('shuwa', 0, 300);
@@ -641,8 +641,9 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       RYUKO.cpuIori,
     ];
     const moves = new Set<unknown>();
-    // Seeds whose rounds reach RING's and SPECIUM's far ranges (400 to 700).
-    for (const seed of [5, 8]) {
+    // Seeds whose rounds reach every move of his table: ULTRA SLASH from
+    // mid range (200 to 450), SPECIUM from far (400 to 700).
+    for (const seed of [5, 17]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       for (let t = 0; t < 8000 && !match.resultReady; t++) {
@@ -666,6 +667,200 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       ]),
     );
     expect(lacks.filter((action) => moves.has(action))).toEqual([]);
+  });
+});
+
+// HPA-1360: ULTRA SLASH (↓←G) is his own move (moves.json 226, 227 and
+// 227+100), in place of RING, RYUKO's Spinning Axe. It sends a saw ring that
+// drifts at chest height, slower than any shot of the cast; whatever it meets
+// takes five hits of 6, each to be guarded, and a miss fades about two thirds
+// of the screen out. The ring has a slot of its own (1), so one is out at a
+// time and SPECIUM's (6) stays free.
+describe('ULTRA SLASH (HPA-1360)', () => {
+  // SHUWA presses `mine` with RYUKO `gap` away pressing `theirs`: the ring's
+  // x each tick it is out, the ticks RYUKO lost life (a guard's chip too),
+  // her x on each, what she played, and the most rings out at once.
+  function slash(
+    theirs: (t: number) => Input = () => ({}),
+    {
+      gap = 250,
+      ticks = 300,
+      mine = (t: number): Input => ({ axe: t === 2 }),
+    } = {},
+  ) {
+    const { match, f, other } = duel('shuwa', 0, gap);
+    const ring: number[] = [];
+    const struck: number[] = [];
+    const at: number[] = [];
+    const path: unknown[] = [];
+    let rings = 0;
+    for (let t = 0; t < ticks; t++) {
+      const hp = other.hp;
+      match.step(mine(t), theirs(t));
+      const out = objects(match, 227, 0);
+      rings = Math.max(rings, out.length);
+      if (out.length) ring.push(out[0].x);
+      if (other.hp !== hp) {
+        struck.push(t);
+        at.push(other.x);
+      }
+      if (path.at(-1) !== playing(other)) path.push(playing(other));
+    }
+    return { match, f, ring, struck, at, path, rings };
+  }
+
+  it('drifts slower than any shot of the cast, under a quarter of her axe', () => {
+    // 200 a tick in the source's hundredths: 2 px, 3 on the web stage.
+    const { ring } = slash(() => ({}), { gap: 900 });
+    for (let t = 1; t < ring.length - 1; t++)
+      expect(ring[t] - ring[t - 1]).toBeCloseTo(2.998, 3);
+    // Their op 0x01 speeds: RYUKO's Spinning Axe, then Z-MEGA's Fire BALL,
+    // RARIO's HADO, SAKUYA's FIRE, ZOMA's sun ball, Giant's base ball,
+    // SAKUYA's LOW FIRE and OGI's FIRE K, a shell that bounces along.
+    const speed = (who: Who, key: number) =>
+      script(key, who).events.find((e) => e.op === 'motion' && e.vx)!;
+    expect(speed('shuwa', 227)).toMatchObject({ vx: 200 });
+    expect(speed('ryuko', 227)).toMatchObject({ vx: 900 });
+    for (const [who, key] of [
+      ['zmega', 202],
+      ['rario', 164],
+      ['sakuya', 261],
+      ['zoma', 272],
+      ['giant', 249],
+      ['sakuya', 269],
+      ['ogi', 235],
+    ] as const)
+      expect(
+        (speed(who, key) as { vx: number }).vx,
+        `${who} ${key}`,
+      ).toBeGreaterThan(200);
+  });
+
+  it('grinds five hits of 6 into a standing RYUKO, 30 in all', () => {
+    for (const gap of [150, 250, 450]) {
+      const { struck, match } = slash(() => ({}), { gap });
+      expect(struck, `${gap}`).toHaveLength(5);
+      // Its first hit, then one a turn of the ring (12 ticks).
+      expect(struck.slice(2).map((t, i) => t - struck[i + 1])).toEqual([
+        12, 12, 12,
+      ]);
+      expect(LIFE - match.fighters[1].hp).toBe(30);
+      expect(objects(match, 227, 0)).toEqual([]);
+    }
+  });
+
+  it('holds a guarding RYUKO in place: every hit guarded, for chip only', () => {
+    for (const crouch of [false, true]) {
+      const { struck, at, path, match } = slash(() => ({
+        guard: true,
+        crouch,
+      }));
+      // Chip: 20% of 6 a hit, each guarded in place.
+      expect(struck).toHaveLength(5);
+      expect(LIFE - match.fighters[1].hp).toBe(5);
+      expect(new Set(at).size).toBe(1);
+      // She guards the five in one guard stop (159, crouching 161).
+      expect(path).toEqual(
+        crouch
+          ? ['crouchGuard', 'crouchBlockStop', 'crouchGuard']
+          : ['guard', 'blockStop', 'guard'],
+      );
+    }
+  });
+
+  it('is cleared by a jump over it', () => {
+    // RYUKO 350 away jumps forward as it comes: it passes under her.
+    const toward = (t: number): Input => ({
+      jump: t === 20,
+      left: t >= 20 && t < 23,
+    });
+    const { struck, path, ring } = slash(toward, { gap: 350 });
+    expect(path).toEqual(expect.arrayContaining(['jump', 'land']));
+    expect(struck).toEqual([]);
+    // It flew on to its end.
+    expect(ring.length).toBeGreaterThan(170);
+  });
+
+  it('fades about two thirds of the screen out when it meets nothing', () => {
+    const { f, ring, rings } = slash(() => ({}), { gap: 900 });
+    expect(rings).toBe(1);
+    // About 1.8 s; its centre (63 px ahead of its point) ends about 640 of
+    // the screen's 960 px ahead of him.
+    expect(ring.length).toBe(177);
+    const reach = (ring.at(-1)! + 63 * 1.5 - f.x) / 960;
+    expect(reach).toBeGreaterThan(0.62);
+    expect(reach).toBeLessThan(0.7);
+  });
+
+  it('keeps one ring out: a second press stands (225) and throws nothing', () => {
+    const twice = (t: number): Input => ({ axe: t === 2 || t === 80 });
+    expect(slash(() => ({}), { gap: 900, mine: twice }).rings).toBe(1);
+    const { path } = run('shuwa', twice, { gap: 900, ticks: 120 });
+    expect(path.map(([, action]) => action)).toEqual([
+      'idle',
+      226,
+      'idle',
+      225,
+      'idle',
+    ]);
+  });
+
+  it('lets SPECIUM fire through its ring while it is out', () => {
+    // ULTRA SLASH, then SPECIUM (↓→G) as he stands again, RYUKO 500 away:
+    // his shot flies through his ring and strikes first (30), then the ring
+    // grinds her (30).
+    const specium = motion('d f f+P');
+    const mine = (t: number): Input => ({ axe: t === 2, ...specium(t - 58) });
+    const { struck, path, match } = slash(() => ({}), { gap: 500, mine });
+    const his = run('shuwa', mine, { gap: 500, ticks: 300 }).path;
+    expect(his.map(([, action]) => action)).toEqual([
+      'idle',
+      226,
+      'idle',
+      'crouchEnter',
+      231,
+      'idle',
+    ]);
+    expect(path).toEqual(['idle', 'hitHeavy', 'hitRapid', 'idle']);
+    expect(struck).toHaveLength(6);
+    expect(LIFE - match.fighters[1].hp).toBe(60);
+  });
+
+  it('plays from ↓←G in a VS single match', () => {
+    // 2P stands still, 340 px away where the round seats them.
+    const match = new Match('cpu', true, 0, ['shuwa', 'ryuko'], 'court', true);
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+    const [f, other] = match.fighters;
+    const input = motion('d b b+P');
+    const seen = new Set<unknown>();
+    for (let t = 0; t < 300; t++) {
+      match.step(input(t), {});
+      seen.add(playing(f));
+    }
+    expect(seen.has(226)).toBe(true);
+    expect(LIFE - other.hp).toBe(30);
+  });
+
+  it('is thrown by a CPU SHUWA from mid range, who walks in behind the ring', () => {
+    const match = new Match('cpu', false, 17, ['ryuko', 'shuwa']);
+    const [ryuko, shuwa] = match.fighters;
+    const ranges: number[] = [];
+    let behind = 0;
+    for (let t = 0; t < 8000 && !match.resultReady; t++) {
+      const was = playing(shuwa);
+      match.step({});
+      if (playing(shuwa) === 226 && was !== 226)
+        ranges.push(Math.abs(shuwa.x - ryuko.x) / 1.5);
+      const [ring] = objects(match, 227, 1);
+      // He walks toward RYUKO (left) with his ring between them.
+      if (ring && shuwa.action === 'walk' && ring.x < shuwa.x) behind++;
+    }
+    expect(ranges.length).toBeGreaterThan(3);
+    for (const range of ranges) {
+      expect(range).toBeGreaterThanOrEqual(200);
+      expect(range).toBeLessThanOrEqual(450);
+    }
+    expect(behind).toBeGreaterThan(100);
   });
 });
 
@@ -752,7 +947,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   });
 
   it.each([
-    ['RING', at(2, { axe: true }), {}, ['ring-spin', 'voice-jp-ring']],
+    ['ULTRA SLASH', at(2, { axe: true }), {}, ['ring-spin', 'voice-jp-ring']],
     [
       'SPECIUM',
       motion('d f f+P'),

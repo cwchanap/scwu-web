@@ -39,6 +39,8 @@ function press(
   return entered;
 }
 const ring = { axe: true };
+// ULTRA SLASH's ring flies about 190 ticks; a press waits it out.
+const RING_OUT = 200;
 
 describe('the three-minute clock (HPA-1356)', () => {
   it('stands full and still from the round start until a skill', () => {
@@ -106,7 +108,7 @@ describe('the three-minute clock (HPA-1356)', () => {
 
   // A life change earlier in the tick counts at the read: practice's Low HP
   // drops him under the line in the tick of the press, so the dark lamp
-  // reads red and RING plays.
+  // reads red and ULTRA SLASH plays.
   it('reads red at once when Low HP drops him under the line in the tick of the press', () => {
     const { match, f, step } = duel(900);
     f.clock = 3 * MINUTE;
@@ -119,13 +121,13 @@ describe('the three-minute clock (HPA-1356)', () => {
 
   it('costs nothing while it runs: every press plays the skill', () => {
     const duelled = duel(900);
-    const entered = [0, 1, 2, 3, 4].map(() => press(duelled, ring, 150));
-    expect(entered).toEqual([226, 226, 226, 226, 226]);
+    const entered = [0, 1, 2, 3].map(() => press(duelled, ring, RING_OUT));
+    expect(entered).toEqual([226, 226, 226, 226]);
     expect(duelled.f.clock).toBeLessThan(3 * MINUTE);
   });
 
   it.each([
-    ['RING', ring, 226],
+    ['ULTRA SLASH', ring, 226],
     ['SPECIUM RAY', { getterBeam: true }, 264],
     ['THREE MINUTES', { megaBeam: true }, 292],
     ['GIANT STEP', { musashi: true }, 14347],
@@ -196,7 +198,7 @@ describe('the three-minute clock (HPA-1356)', () => {
 
   it("is not started by a press that doesn't begin a skill", () => {
     // RECHARGE itself, a super without the stock (SPECIUM RAY's 251), and a
-    // second shot while the first still flies (the stand, 225).
+    // second ULTRA SLASH while the first ring still flies (the stand, 225).
     const recharge = duel();
     press(recharge, { ex: true });
     expect(recharge.f.clock).toBeNull();
@@ -205,9 +207,8 @@ describe('the three-minute clock (HPA-1356)', () => {
     expect(press(broke, { getterBeam: true }, 0)).toBe(251);
     expect(broke.f.clock).toBeNull();
     const busy = duel(900);
-    const motion = [{ crouch: true }, { right: true }, { right: true }];
     for (let t = 0; t < 10 || playing(busy.f) !== 'idle'; t++)
-      busy.step(t < 6 ? motion[t >> 1] : { punch: t === 6 });
+      busy.step(t === 0 ? ring : {});
     busy.f.clock = null;
     expect(press(busy, ring, 0)).toBe(225);
     expect(busy.f.clock).toBeNull();
@@ -333,7 +334,7 @@ describe('the three-minute clock (HPA-1356)', () => {
       new Set([colorSwap(match, f) === 'red' ? 'red' : 'lit']),
     );
     // Every skill plays, and SPECIUM RAY takes its stronger form.
-    expect([0, 1, 2].map(() => press(duelled, ring, 150))).toEqual([
+    expect([0, 1, 2].map(() => press(duelled, ring, RING_OUT))).toEqual([
       226, 226, 226,
     ]);
     expect(press(duel(200), { getterBeam: true }, 0)).toBe(264);

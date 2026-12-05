@@ -5104,9 +5104,9 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
-            name: 'RING',
+            name: 'ULTRA SLASH',
             input: '<span class="motion">↓←</span><kbd>G</kbd>',
-            desc: 'A spinning saw ring. One RING or SPECIUM out at a time.',
+            desc: 'A slow saw ring at chest height. It grinds five small hits into whatever it meets, each one to be guarded, and fades after about two thirds of the screen. Walk in behind it or fire SPECIUM through it; jump over it to dodge. One ring out at a time.',
             cost: 0,
           },
           {

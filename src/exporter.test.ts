@@ -623,17 +623,20 @@ const spec = json<{
 const anchors = json<
   Record<string, { anchor: [number, number]; size: [number, number] }>
 >(`${ART}/anchors.json`);
-// His own moves (HPA-1359): the drawings their frames show, in order.
+// His own moves (HPA-1359): the drawings their frames show, in order. An
+// object's frame (ULTRA SLASH's ring, HPA-1360) shows one of RYUKO's images
+// at the export's own offsets instead.
+type MoveFrame = { ticks: number } & (
+  | { draw: string; at?: [number, number] }
+  | { image: number; dx: number; dy: number }
+);
 const moves = json<{
-  moves: Record<
-    string,
-    { frames: { draw: string; ticks: number; at?: [number, number] }[] }
-  >;
+  moves: Record<string, { frames: MoveFrame[] }>;
 }>(`${ART}/moves.json`);
 const moveDrawings = [
   ...new Set(
     Object.values(moves.moves).flatMap(({ frames }) =>
-      frames.map(({ draw }) => draw),
+      frames.flatMap((frame) => ('draw' in frame ? [frame.draw] : [])),
     ),
   ),
 ];
@@ -985,7 +988,21 @@ describe("SHUWA's authored export", () => {
         his.map(({ duration }) => duration),
         key,
       ).toEqual(move.frames.map(({ ticks }) => ticks));
-      move.frames.forEach(({ draw, at = [0, 0] }, i) => {
+      move.frames.forEach((frame, i) => {
+        if (!('draw' in frame)) {
+          const { width, height } = ryuko.images.find(
+            ({ index }) => index === frame.image,
+          )!;
+          expect(his[i], `${key} ${frame.image}`).toMatchObject({
+            image: frame.image,
+            dx: frame.dx,
+            dy: frame.dy,
+            width,
+            height,
+          });
+          return;
+        }
+        const { draw, at = [0, 0] } = frame;
         const {
           anchor: [ax, ay],
           size: [w, h],

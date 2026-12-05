@@ -4776,28 +4776,37 @@ MOVE_EVENTS = {
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
 
-def own_moves(spec, anchors, images):
+def own_moves(spec, anchors, images, sizes):
     """His own moves (moves.json; art/shuwa/README.md, "His own moves"): each a script written for him, in place of the
     donor's script under the same key or under a key of its own. Its frames show his drawings, each placed by its
     anchor (`at` moves the anchor off his position point: x forward, y down, source px) with the body boxes it names;
     its events are its own, in the export's shape. `images` {drawing: image} are the numbers his drawings already
-    show under; a drawing no donor image shows takes the next number from OWN_IMAGES.
+    show under; a drawing no donor image shows takes the next number from OWN_IMAGES. An object's frame (ULTRA SLASH's
+    ring, HPA-1360) shows `image`, one of the donor's image numbers (his `fx` redraws keep their size, `sizes`), placed
+    by the export's own `dx`, `dy` instead.
     Returns (scripts, {image: drawing} for the new numbers)."""
     ids, new, out = dict(images), {}, {}
     for key, move in spec["moves"].items():
         frames, t = [], 0
         for f in move["frames"]:
-            d = f["draw"]
-            if d not in anchors:
-                sys.exit(f"SHUWA's move {key} shows {d}, which has no anchor; refusing to export.")
-            if d not in ids:
-                ids[d] = OWN_IMAGES + len(new)
-                new[ids[d]] = d
-            (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
             body = [b for name in f["body"] for b in (spec["bodies"][name] if isinstance(name, str) else [name])]
-            frames.append(dict(pc=0, image=ids[d], packed_image=ids[d], duration=f["ticks"], dx=w // 2 - ax + x,
-                               dy=h - ay + y, flip_x=False, flip_y=False, ignore_facing=False, extra_bytes="",
-                               width=w, height=h, t=t, body=[dict(zip(BODY_FIELDS, b)) for b in body]))
+            if "image" in f:
+                if f["image"] not in sizes or "draw" in f or "at" in f:
+                    sys.exit(f"SHUWA's move {key} shows image {f['image']}, which is not one of RYUKO's images or "
+                             "also names a drawing; refusing to export.")
+                image, (w, h), dx, dy = f["image"], sizes[f["image"]], f["dx"], f["dy"]
+            else:
+                d = f["draw"]
+                if d not in anchors:
+                    sys.exit(f"SHUWA's move {key} shows {d}, which has no anchor; refusing to export.")
+                if d not in ids:
+                    ids[d] = OWN_IMAGES + len(new)
+                    new[ids[d]] = d
+                (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
+                image, dx, dy = ids[d], w // 2 - ax + x, h - ay + y
+            frames.append(dict(pc=0, image=image, packed_image=image, duration=f["ticks"], dx=dx, dy=dy, flip_x=False,
+                               flip_y=False, ignore_facing=False, extra_bytes="", width=w, height=h, t=t,
+                               body=[dict(zip(BODY_FIELDS, b)) for b in body]))
             t += f["ticks"]
         # A move that holds its last frame (until a landing ends it) ends on a 0-tick frame, as the donor's air
         # attacks do, and its last events may come on that frame.
@@ -4848,7 +4857,9 @@ def export_authored(ryuko, roots):
     shows = {}
     for m, d in sorted([(int(m), d) for m, d in spec["images"].items()] + list(grafted.items())):
         shows.setdefault(d, m)
-    written, move_images = own_moves(json.loads((SHUWA / spec["moves"]).read_text(encoding="utf8")), anchors, shows)
+    sizes = {i["index"]: (i["width"], i["height"]) for i in ryuko["images"]}
+    written, move_images = own_moves(json.loads((SHUWA / spec["moves"]).read_text(encoding="utf8")), anchors, shows,
+                                     sizes)
     scripts.update(written)
     targets = set(scripts) | set(data["neutral"])
     if lost := sorted({f"{key} {e['op']} {script_key(e['action'], e['offset'])}" for key, s in written.items()
@@ -4908,7 +4919,6 @@ def export_authored(ryuko, roots):
         drawings[10000 + m] = d
     drawings.update(move_images)
 
-    sizes = {i["index"]: (i["width"], i["height"]) for i in ryuko["images"]}
 
     def place(f, donor, image):
         placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[donor], refs[donor])
