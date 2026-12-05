@@ -430,11 +430,36 @@ def trails():
     return out
 
 
+# --- the armour's set flash ------------------------------------------------------------------------------------------------
+
+def sets():
+    """The armour, helmet and lance appear (and go) in a green crystal flash: a tall crystal outline round his whole body,
+    longer above his chest than below, closes on his chest crystal in three frames (set-1, 2, 3), with glints at its
+    points and a last glint on the crystal; played backwards it opens and the armour goes. Anchor: his chest crystal, 87
+    px above his feet in the idles."""
+    out = {}
+    for f, (hw, up, down, g) in enumerate(((78, 150, 96, 10), (56, 106, 68, 8), (32, 60, 38, 6)), 1):
+        c = canvas(2 * hw + 30, up + down + 30)
+        cx, cy = hw + 15, up + 15
+        _, _, dx, dy = grid(c, cx, cy)
+        reach = np.where(dy < 0, up, down)
+        m = (np.abs(dx) / hw + np.abs(dy) / reach <= 1) & (np.abs(dx) / (hw - 6) + np.abs(dy) / (reach - 9) > 1)
+        put(c, m, GREEN[1])
+        put(c, m & (np.abs(dx) / (hw - 3) + np.abs(dy) / (reach - 4.5) > 1), GREEN[0])
+        put(c, edge(m), GREEN[3])
+        for x, y in ((0, -up), (hw, 0), (0, down), (-hw, 0)):
+            star(c, cx + x, cy + y, g, 4, 0, sharp=8)
+        if f == 3:
+            star(c, cx, cy, 12, 4, 45, sharp=8)
+        out[f"set-{f}"] = trim(c, (cx, cy))
+    return out
+
+
 def main(out=ROOT / "fx"):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     every = {}
-    for make in (arcs, sparks, cutmarks, discs, lanes, beams, rays, crack, auras, dazes, trails):
+    for make in (arcs, sparks, cutmarks, discs, lanes, beams, rays, crack, auras, dazes, trails, sets):
         every.update(make())
     anchors = {}
     for name, (c, a) in sorted(every.items()):

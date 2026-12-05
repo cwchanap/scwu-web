@@ -6,10 +6,13 @@ game-size sprites in the cast's style. It runs on SHUWA's pipeline (`art/shuwa/`
 
 DELTA is one boy in a homemade Blade-style cosplay (look approved 4 Dec 2026): a grey subject suit, an open-face white helmet
 with long swept side blades and a low centre fin, white shoulder plates with dark vents, gauntlets, shin guards, and a
-two-ended lance that comes apart in two. `refs/concept.png` is the approved concept sheet.
+two-ended lance that comes apart in two. `refs/concept.png` is the approved concept sheet. He wears the armour, helmet and
+lance only while he attacks, guards or uses a skill (the owner, 5 Dec 2026); the rest of the time he is the plain boy in the
+suit, and from the crack at 30% life (BLASTER) the armour stays on.
 
 The work goes in five steps (the ticket's): 1 the key drawing, 2 the body set, 3 the basic attacks, 4 the skills and supers,
-5 the effects. Each step is a batch in `poses.txt` and is pushed to the draft PR when it is done.
+5 the effects; step 6 made the body set plain. Each step is a batch in `poses.txt` and is pushed to the draft PR when it is
+done.
 
 ## Make the drawings
 
@@ -32,17 +35,17 @@ because her 203 px idle is the cast's closest to his 200 (to the top of his hair
 ## Clean-up
 
 ```sh
-python3 -I art/delta/tools/delta.py key       # the committed refs/key.png -> sprites/idle.png (the key drawing)
-python3 -I art/delta/tools/delta.py blaster   # sprites/idle.png -> check/blaster-idle.png, the BLASTER check
+python3 -I art/delta/tools/delta.py key       # refs/key.png -> sprites/armed-idle.png, refs/plain.png -> sprites/idle.png
+python3 -I art/delta/tools/delta.py blaster   # sprites/armed-idle.png -> check/blaster-armed-idle.png, the BLASTER check
 python3 -I art/delta/tools/build.py body      # out/raw/ (the body batch) -> sprites/ and sprites/anchors.json
-python3 -I art/delta/tools/build.py attacks   # and the same for the attacks (step 3) and skills (step 4)
+python3 -I art/delta/tools/build.py attacks   # and the same for the attacks (step 3), skills (step 4) and armed (step 6)
 python3 -I art/delta/tools/fx.py              # -> fx/*.png and fx/anchors.json, the effects (step 5)
 python3 -I art/delta/tools/preview.py         # sprites/ and fx/ -> out/preview.html, every clip with its effects
 ```
 
-Needs python3 with numpy, scipy and pillow. `delta.py key` rebuilds the key drawing's sprite from the committed drawing, so
-it never needs drawing again; it stops with a message, and writes nothing, when the sprite lacks either crystal tone or the
-vents. The other batches' drawings are not committed (about 2 MB each): `build.py` builds whichever drawings of its batch are
+Needs python3 with numpy, scipy and pillow. `delta.py key` rebuilds the two idles' sprites from the committed drawings, so
+they never need drawing again; it stops with a message, and writes nothing, when a sprite lacks either crystal tone or (in
+the armour) the vents. The other batches' drawings are not committed (about 2 MB each): `build.py` builds whichever drawings of its batch are
 in `out/raw/`, so one redrawn pose rebuilds alone, and the accepted sprites are what is kept.
 
 `tools/delta.py` calls SHUWA's `crisp.sprite` with his own ramps (`RAMPS`: the ticket's colour table, plus steel-blue eyes and
@@ -60,7 +63,11 @@ black lashes), his small-detail ramps (eye glints, irises, pupils, the crystals)
   vent's shadow and the rows between its light.
 - Crystals: the two crystal colours (`38e068`, `18a048`) are for the brow and cord crystals only; the game swaps exactly those
   two to dark while he cannot catch a move and to white in FULL RECALL. A crystal drawn flat gets the shadow tone on its lower
-  rows (or the light tone on its upper rows), so both tones show on every drawing.
+  rows (or the light tone on its upper rows), so both tones show on every drawing. The plain drawings have no helmet, so
+  only the cord crystal, and no vents: none of their blobs becomes one.
+- Plain suit and hair (`two_tone()`): on the plain drawings the suit and hair are big areas, drawn in two cel tones that sit
+  about halfway between their ramp's two, so the pixel step mottled them and turned most of them dark. Each pixel near one
+  of those ramps takes its light or shadow tone by its lightness, split where the drawing's own two tones part (Otsu).
 
 ## Step 1: the key drawing
 
@@ -84,7 +91,7 @@ The first drawings are not committed, and A and C went once B was picked. `promp
 
 ### The BLASTER check
 
-`check/blaster-idle.png` shows him as the game will make BLASTER from the drawing alone (no drawing of its own): the
+`check/blaster-armed-idle.png` shows his armoured stance as the game will make BLASTER from the drawing alone (no drawing of its own): the
 vents swapped to green light (`VENT_LIT`), the game's colour tint (`TINT`, offsets on each 5-bit channel as op 0x23's colour
 in `scene.ts` `tint()`) and a two-band stand-in for the aura effect; once with both crystals lit and once with both dark
 (`CRYSTAL_DARK`), on a light and a dark background. The tint strength and the swap colours are the code tickets' to set; the
@@ -92,6 +99,8 @@ check uses `TINT = (-5, 4, -5)`. With it, dark crystals read clearly through the
 brighter than the green round them.
 
 ## Step 2: the body set
+
+Since step 6 these drawings (but the guards) are the `armed-` twins of the plain body set, his body set in BLASTER.
 
 24 drawings (batch `body`), each an edit of the key drawing (image 1) in a pose: walk 1 to 3, jump 1 to 3, fall, crouch,
 guard, crouch guard, air guard, hit, air hit, tumble, fly, down, get up, KO, time over, dash, air dash, clutch 1 and 2 (the
@@ -200,7 +209,7 @@ VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.
 
 ## Step 5: the effects
 
-49 sprites in `fx/`, drawn in code by `tools/fx.py` (no image model), as TOPPA's are: flat colours, hard pixel edges, 1 px
+52 sprites in `fx/` (49 in step 5, the set flash in step 6), drawn in code by `tools/fx.py` (no image model), as TOPPA's are: flat colours, hard pixel edges, 1 px
 coloured outlines, no glow or gradient (a soft band is a checkerboard of one flat colour), every channel a multiple of 8. The
 same code makes the same pixels every time, so nothing is drawn by hand and nothing is cut from the game. His effects are one
 green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WALL disc uses the lance's own white and red.
@@ -221,6 +230,7 @@ green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WAL
 | BLASTER aura          | `aura-1` to `-4`                                 | bottom middle, his feet                | Green flame round him, open at his feet and in the middle, drawn behind him; loops                                      |
 | Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars on a flat ring; loops                                                                                 |
 | PAYBACK trail         | `trail-1` to `-3`                                | right end, his back                    | A white and green wedge of speed lines 220 to 250 px long behind him                                                    |
+| Set flash (step 6)    | `set-1` to `-3`                                  | his chest crystal, 87 px up            | A crystal outline round his body closing on his chest crystal as the armour comes; played backwards as it goes          |
 
 Each clip in `tools/clips.py` lists the effects a frame shows, where they go from where he starts the move, and whether they
 are drawn behind the fighters or in front; the preview plays them in place. The slash arcs, JOIN spark and crossed pair also
@@ -228,3 +238,29 @@ play on the attacks that use them (Overhead slam, Low cut, High cut, Small JOIN,
 BLASTER, the aura behind him and the daze stars over RYUKO; a looping card shows the aura round his idle. The placements are
 a guide for the code tickets, not their timing. FULL RECALL's white crystals and glow, BLASTER's tint and lit vents and
 ECHO's green afterimage are the game's colour swaps, so the preview does not show them.
+
+## Step 6: the armour only when he fights
+
+The owner, 5 Dec 2026: the armour, helmet and lance show only while he attacks, defends or uses a skill. So:
+
+- Armoured: every attack, skill and super (steps 3 and 4, unchanged), the three guards and the catch.
+- Plain: idle, walk, jump, fall, crouch, dash, air dash, hit, air hit, tumble, fly, down, get up, KO, time over, win and the
+  clutch at 30% life. 21 drawings redrawn, and the idle.
+- BLASTER: from the crack on, the armour stays on (a reading, not the owner's words: the vents that light up are on his
+  shoulder plates). The step 2 drawings of the plain poses are kept as their `armed-` twins (batch `armed`, `prompts/armed-*`;
+  not the clutch, which only comes before BLASTER) and are his body set then. BLASTER has no guard.
+
+The plain idle was drawn three ways as edits of the key drawing with the armour and lance taken off (batch `plain0`,
+`prompts/plain-*.txt`): A calm, B fists up, C a hand on the crystal. B is `refs/plain.png` until the owner picks: his fists
+are where his hands hold the lance, so the armour comes on without his hands jumping. `tools/delta.py key` pixels it at the
+key drawing's scale (213 px to the top of his hair). The 21 plain drawings are edits of `refs/plain.png` (form `plain`):
+guided by RYUKO where step 2 was, described where it was not, with the same rules minus the armour (no helmet, plates,
+gauntlets, shin guards or lance; the cord crystal the only green). `tools/build.py` sizes a plain drawing against the plain
+idle (its head template, figure and white areas) and pixels it without vents and with `two_tone()`. Their heights against
+the idle match the armoured set's against the key sprite.
+
+The armour comes and goes in the set flash (`fx/set-1` to `-3`): in `tools/clips.py` every attack and skill swaps its body
+drawings for their `armed-` twins, shows the flash over its first frames (3 ticks a frame) and ends on the plain drawing with
+the flash played backwards; the guards do the same, and the crack's burst brings the armour on for good. When the flash
+plays (whether a chain or a cancel keeps the armour on between moves) is the code tickets' to set. The preview's last group
+plays the BLASTER body set.

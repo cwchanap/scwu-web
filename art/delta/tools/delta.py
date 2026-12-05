@@ -2,10 +2,12 @@
 crystal rules, the step 1 build (the key drawing as a game-size sprite) and the BLASTER check.
 
 usage: python3 -I tools/delta.py key [IN_DIR [OUT_DIR]]
-  Default: the committed refs/ -> sprites/, so the accepted art rebuilds without drawing again. refs/key.png (the pick)
-  becomes sprites/idle.png; key-*.png (candidates) keep their names. New drawings: tools/delta.py key out/raw out/key.
+  Default: the committed refs/ -> sprites/, so the accepted art rebuilds without drawing again. refs/key.png (the pick, in
+  the armour) becomes sprites/armed-idle.png and refs/plain.png (his plain idle, no armour or lance, pixelled at the key
+  drawing's scale) sprites/idle.png; key-*.png (candidates) keep their names. New drawings: tools/delta.py key out/raw
+  out/key.
 usage: python3 -I tools/delta.py blaster [SPRITES_DIR [OUT_DIR]]
-  The BLASTER check (default sprites/ -> check/): each key sprite as the game will show it at 30% life or less, made from
+  The BLASTER check (default sprites/ -> check/): his armoured stance as the game will show it at 30% life or less, made from
   the sprite alone: the vents swapped to green light, the game's colour tint and the aura, with both crystals lit and with
   both dark, on a light and a dark background. A check for the owner, not a sprite for the game.
 """
@@ -58,10 +60,45 @@ TINT = (-5, 4, -5)  # BLASTER's colour tint: offsets on each 5-bit channel, as t
 AURA = hx("58f088", "18a048")  # the aura in the check: two flat bands round his silhouette
 
 
-def pixel(rgb, height=HEIGHT, scale=None):
+def otsu(v, bins=256):
+    """The threshold that best splits the values v in two (Otsu)."""
+    h, e = np.histogram(v, bins)
+    mid = (e[:-1] + e[1:]) / 2
+    w = np.cumsum(h)
+    m = np.cumsum(h * mid)
+    var = (m[-1] * w - m * w[-1]) ** 2 / np.maximum(w * (w[-1] - w), 1)
+    return mid[var[:-1].argmax()]
+
+
+def two_tone(rgb, ramps=("suit", "hair"), near=16, floor=0.7):
+    """The plain boy's suit and hair are big areas, drawn in two cel tones that sit about halfway between their ramp's two
+    tones, so the pixel step mottles them and turns most of them dark. Each pixel nearest one of these ramps' tones (within
+    `near`, Lab, and no darker than `floor` of its shadow tone's lightness: not the ink lines) takes the ramp's light or
+    shadow tone by its lightness, split where the drawing's own two tones part (otsu())."""
+    L = crisp.lab(rgb)
+    ref = [crisp.lab(np.array([[c]], np.uint8))[0, 0] for r in ramps for c in tones(r)[:2]]
+    d = np.stack([np.linalg.norm(L - c, axis=-1) for c in ref])
+    best, ok = d.argmin(0), d.min(0) < near
+    out = rgb.copy()
+    for i, r in enumerate(ramps):
+        m = ok & (best // 2 == i) & (L[..., 0] >= floor * ref[2 * i + 1][0])
+        if m.sum() < 100:
+            continue
+        cut = otsu(L[..., 0][m])
+        light, shadow = tones(r)[:2]
+        out[m & (L[..., 0] >= cut)] = light
+        out[m & (L[..., 0] < cut)] = shadow
+    return out
+
+
+def pixel(rgb, height=HEIGHT, scale=None, armour=True):
+    """armour=False: a plain drawing (no helmet, plates or lance): his suit and hair keep their two tones (two_tone()) and
+    no blob is a vent."""
+    if not armour:
+        rgb = two_tone(rgb)
     spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye",
                                   bg_thr=BG_THR)
-    return fix(spr), s, corner
+    return fix(spr, armour), s, corner
 
 
 def tones(name):
@@ -76,10 +113,11 @@ def is_col(spr, cols):
     return m & (spr[..., 3] > 0)
 
 
-def fix(spr):
-    """Vent colours only on the shoulder vents, both crystal tones on each crystal (see vents() and shade())."""
+def fix(spr, armour=True):
+    """Vent colours only on the shoulder vents (none on a plain drawing), both crystal tones on each crystal (see vents()
+    and shade())."""
     spr = spr.copy()
-    vents(spr)
+    vents(spr, most=400 if armour else 0)
     shade(spr, tones("crystal")[:2])
     return spr
 
@@ -142,10 +180,10 @@ def shade(spr, pair, flat=0.2, cut=0.6):
             spr[reg & ~rows & is_col(spr, [shadow]), :3] = light
 
 
-def check(spr, name):
-    """Both crystal tones and the vents on every drawing: the game swaps exactly those colours."""
+def check(spr, name, armour=True):
+    """Both crystal tones on every drawing and the vents on every armoured one: the game swaps exactly those colours."""
     missing = ["crystal #%02x%02x%02x" % tuple(c) for c in tones("crystal")[:2] if not is_col(spr, [c]).any()]
-    if not is_col(spr, tones("vent")[:2]).any():
+    if armour and not is_col(spr, tones("vent")[:2]).any():
         missing.append("the shoulder vents")
     if missing:
         sys.exit(f"{name}: no pixels of {', '.join(missing)}; the crystals and vents must show on every drawing")
@@ -155,7 +193,9 @@ def load(path):
     return np.asarray(Image.open(path).convert("RGB"))
 
 
-PICK = {"key": "idle"}  # the picked key drawing -> its sprite name
+# the picked key drawings -> their sprite names: the low guard in the armour (his attacks, skills and BLASTER) and the plain
+# boy (his idle: since 5 Dec the armour, helmet and lance show only while he attacks, defends or uses a skill)
+PICK = {"key": "armed-idle", "plain": "idle"}
 
 
 def key(src=HERE.parent / "refs", out=HERE.parent / "sprites"):
@@ -163,10 +203,14 @@ def key(src=HERE.parent / "refs", out=HERE.parent / "sprites"):
     todo = [p for p in sorted(src.glob("*.png")) if p.stem in PICK or p.stem.startswith("key-")]
     if not todo:
         sys.exit(f"no key drawings in {src}: expected key.png (the pick) or key-*.png")
+    scale = pixel(load(src / "key.png"))[1] if (src / "key.png").exists() else None
     done = []
     for p in todo:
-        spr, s, _ = pixel(load(p))
-        check(spr, p.name)
+        plain = p.stem == "plain"
+        if plain and scale is None:
+            sys.exit(f"{p}: the plain idle is pixelled at the key drawing's scale, and {src} has no key.png")
+        spr, s, _ = pixel(load(p), scale=scale if plain else None, armour=not plain)
+        check(spr, p.name, armour=not plain)
         done.append((p, spr, s))
     out.mkdir(parents=True, exist_ok=True)
     for p, spr, s in done:
@@ -208,7 +252,7 @@ def aura(spr, pad=6):
 def blaster(src=HERE.parent / "sprites", out=HERE.parent / "check", zoom=2):
     """One sheet per key sprite: normal, BLASTER with the crystals lit, BLASTER with them dark; on light and dark."""
     src, out = Path(src), Path(out)
-    todo = [p for p in sorted(src.glob("*.png")) if p.stem == "idle" or p.stem.startswith("key-")]
+    todo = [p for p in sorted(src.glob("*.png")) if p.stem == "armed-idle" or p.stem.startswith("key-")]
     if not todo:
         sys.exit(f"no key sprites in {src}")
     out.mkdir(parents=True, exist_ok=True)
