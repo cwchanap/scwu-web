@@ -46,7 +46,6 @@ ramp and her own background cut (`BG_THR`). Every channel is a multiple of 8. Th
   the jacket went with the background. Her cut is 14 (the background's own noise is 12 at most). It restored the jacket on
   `dash`, `jab-2`, `dig-2`, `bore-1`, `jump-2`, `screw-2` and `backhand-1`; five other drawings moved by up to 5 px, and the rest
   changed only in a few edge pixels.
-
 - Goggle lenses: the two lens colours (`78d8f0`, `2890c0`) stay only on the goggles: the lens blobs within 6 px of the hard hat,
   and any within 10 px of one of those (the far lens, past the hat's edge), whichever way up she is. Anywhere else they become
   the nearest jacket tone. The game turns exactly those two colours red while SPIRAL ON runs.
@@ -196,26 +195,31 @@ than the key drawing's) and moved eleven other body and attack drawings by 1 to 
 `-3`, like `win`) are pixelled with the shades' colours and matched on the SPIRAL pose's head.
 
 `mole-dive` anchors on the bottom centre of the sprite (the drill's tip), every other skill drawing on the middle of her soles.
-The preview plays each skill on the stage with CHUNG standing in as her opponent, and cuts her at the floor line where she goes
-under it, until step 5 adds the holes. The skills have no CHUNG move, so their timing in `tools/clips.py` is a first guess.
+The preview plays each skill on the stage with CHUNG standing in as her opponent, and cuts her just below the floor line where
+she goes under it, behind the hole's near lip (step 5). The skills have no CHUNG move, so their timing in `tools/clips.py` is a
+first guess.
+
+`giga-3` was drawn twice: the first had pale lenses that the clean-up read as white, leaving 5 lens pixels, so her red SPIRAL
+lenses would have vanished in the charge. Its prompt now names the lens colours, and `tools/build.py` stops on any drawing whose
+lenses cover under 40% of the key drawing's (the least of the rest is 61%).
 
 ## Step 5: effects
 
-53 sprites in `fx/`, drawn in code by `tools/fx.py` (no image model): flat colours, hard pixel edges, 1 px coloured outlines, no
+47 sprites in `fx/`, drawn in code by `tools/fx.py` (no image model): flat colours, hard pixel edges, 1 px coloured outlines, no
 glow or gradient, every channel a multiple of 8. The same code makes the same pixels every time, so nothing is drawn by hand
 and nothing is cut from the game. `fx/anchors.json` gives each one's anchor, the point the game places:
 
-| Effect      | Sprites                                       | Anchor                      | Notes                                                                                                                                                                                                                    |
-| ----------- | --------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Hole        | `hole-back-1` to `-4`, `hole-front-1` to `-4` | the middle of the hole      | Back: the dark inside and far lip. Front: the near lip, drawn over a fighter in the hole. Opens 1 to 4, closes 4 to 1. Light lip, dark inside, so it reads on any floor                                                  |
-| Dirt        | `dirt-1` to `-3`                              | bottom middle               | Thrown up as a hole opens or she comes up                                                                                                                                                                                |
-| Dust puff   | `puff-1` to `-3`                              | bottom middle               | Where she will come up                                                                                                                                                                                                   |
-| Stuck bit   | `bit-1` to `-3`, `bit-deep-1` to `-3`         | the end in the opponent     | Spinning; `bit-deep` after PACK                                                                                                                                                                                          |
-| Drill       | `drill-N-a` to `-c`, `drill-N-up-a` to `-c`   | the middle of the grip      | N = 1 (her height, 176 px across), 2 (352) and 3 (GIGA DRILL BREAK, 480: screen height). Each size drawn at its size, never scaled. Pointing right and pointing up (raised), three spin frames, the hazard collar on all |
-| Dynamite    | `dynamite-1` to `-3`                          | the middle of the stick     | The fuse's sparks change                                                                                                                                                                                                 |
-| Blast       | `boom-1` to `-4`                              | its middle                  | BLAST's small blast: flash, fireball, breaking up, smoke                                                                                                                                                                 |
-| Column      | `column-1` to `-4`                            | bottom middle, in the hole  | FIRE IN THE HOLE's fire and dirt out of a hole: rising, full, flickering, breaking up                                                                                                                                    |
-| SPIRAL aura | `aura-1` to `-4`                              | bottom middle, her position | Green flame round a fighter her size, open in the middle, drawn behind her; loops                                                                                                                                        |
+| Effect      | Sprites                                       | Anchor                      | Notes                                                                                                                                                                                                                                                                          |
+| ----------- | --------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hole        | `hole-back-1` to `-4`, `hole-front-1` to `-4` | the middle of the hole      | Back: the dark inside and far lip. Front: the near lip, drawn over a fighter in the hole. Opens 1 to 4, closes 4 to 1. Light lip, dark inside, so it reads on any floor                                                                                                        |
+| Dirt        | `dirt-1` to `-3`                              | bottom middle               | Thrown up as a hole opens or she comes up                                                                                                                                                                                                                                      |
+| Dust puff   | `puff-1` to `-3`                              | bottom middle               | Where she will come up                                                                                                                                                                                                                                                         |
+| Stuck bit   | `bit-1` to `-3`, `bit-deep-1` to `-3`         | the end in the opponent     | Spinning; `bit-deep` after PACK                                                                                                                                                                                                                                                |
+| Drill       | `drill-N-a` to `-c`, `drill-1-up-a` to `-c`   | the middle of the grip      | N = 1 (her height, 176 px across), 2 (352) and 3 (GIGA DRILL BREAK, 480: screen height). Each size drawn at its size, never scaled. Three spin frames, the hazard collar on all. Her own size also points up, raised before the charge (the bigger two would leave the screen) |
+| Dynamite    | `dynamite-1` to `-3`                          | the middle of the stick     | The fuse's sparks change                                                                                                                                                                                                                                                       |
+| Blast       | `boom-1` to `-4`                              | its middle                  | BLAST's small blast: flash, fireball, breaking up, smoke                                                                                                                                                                                                                       |
+| Column      | `column-1` to `-4`                            | bottom middle, in the hole  | FIRE IN THE HOLE's fire and dirt out of a hole: rising, full, flickering, breaking up                                                                                                                                                                                          |
+| SPIRAL aura | `aura-1` to `-4`                              | bottom middle, her position | Green flame round a fighter her size, open in the middle, drawn behind her; loops                                                                                                                                                                                              |
 
 ```sh
 python3 -I art/toppa/tools/fx.py          # -> fx/*.png, fx/anchors.json
