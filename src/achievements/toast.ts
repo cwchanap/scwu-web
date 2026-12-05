@@ -22,15 +22,15 @@ export interface AchievementToasts {
 // serialization: each one appends its own rows in arrival order, and the
 // server's unique inserts already hand an unlock to exactly one response.
 export const createAchievementToasts = (
-  configured: boolean,
+  enabled: () => boolean,
   submit: SubmitFacts,
 ): AchievementToasts => {
   let pending: AchievementUnlock[] = [];
   return {
     async dispatch(facts) {
-      // An unconfigured build makes no achievement request, and an empty
-      // batch has nothing to earn.
-      if (!configured || facts.length === 0) return [];
+      // A disabled build or confirmed signed-out session makes no achievement
+      // request, and an empty batch has nothing to earn.
+      if (!enabled() || facts.length === 0) return [];
       let unlocks: readonly AchievementUnlock[];
       try {
         unlocks = await submit(facts);

@@ -188,7 +188,6 @@ const readable = (page: import('@playwright/test').Page, iso: string) =>
         year: 'numeric',
         month: 'long',
         day: 'numeric',
-        timeZone: 'UTC',
       }),
     iso,
   );
@@ -206,6 +205,45 @@ const latestColumns = (page: import('@playwright/test').Page) =>
     .evaluate(
       (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length,
     );
+
+test.describe('local dates and empty achievement copy', () => {
+  test.use({ locale: 'en-US', timezoneId: 'America/New_York' });
+
+  test('formats earned dates in the viewer’s local day', async ({ page }) => {
+    await page.route('**/api/me', (route) =>
+      route.fulfill(
+        json({
+          user: {
+            ...USER,
+            unlocks: [{ id: 'first-win', unlockedAt: '2026-12-02T02:30:00Z' }],
+          },
+        }),
+      ),
+    );
+    await stubGis(page);
+
+    await page.goto('/profile.html');
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.locator('.badges.latest .status')).toHaveText(
+      'December 1, 2026',
+    );
+  });
+
+  test('names a match or story battle in the zero-progress empty state', async ({
+    page,
+  }) => {
+    await page.route('**/api/me', (route) =>
+      route.fulfill(json({ user: USER })),
+    );
+    await stubGis(page);
+
+    await page.goto('/profile.html');
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(page.locator('p.empty').first()).toHaveText(
+      'Win a match or story battle to earn your first achievement.',
+    );
+  });
+});
 
 test('profile and achievements stay hash-only with mixed progress and dates', async ({
   page,
@@ -296,7 +334,7 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   await expect(page.getByText('4 of 12 earned')).toBeVisible();
 
   // The full twelve in the mockup's 4+4+4 desktop grid: four earned with
-  // readable UTC dates, eight locked and dimmed with the locked badge.
+  // readable local dates, eight locked and dimmed with the locked badge.
   await expect.poll(() => gridColumns(page)).toBe(4);
   const grid = page.locator('.badges .badge');
   await expect(grid).toHaveCount(12);

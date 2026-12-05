@@ -99,10 +99,6 @@ describe('readMe', () => {
     ['missing unlocks', { user: { ...USER, unlocks: undefined } }],
     ['non-array unlocks', { user: { ...USER, unlocks: {} } }],
     [
-      'an unknown unlock id',
-      { user: { ...USER, unlocks: [{ id: 'x', unlockedAt: USER.createdAt }] } },
-    ],
-    [
       'a non-string unlock date',
       { user: { ...USER, unlocks: [{ id: 'first-win', unlockedAt: 7 }] } },
     ],
@@ -113,6 +109,24 @@ describe('readMe', () => {
   ])('fails on %s rather than reporting signed out', async (_label, body) => {
     const { fetchImpl } = stubFetch(() => jsonResponse(body));
     expect(await readMe(fetchImpl)).toEqual({ ok: false, user: null });
+  });
+
+  it('skips unlock ids this bundle does not know', async () => {
+    const user = {
+      ...USER,
+      unlocks: [
+        { id: 'future-badge', unlockedAt: USER.createdAt },
+        { id: 'first-win', unlockedAt: USER.createdAt },
+      ],
+    };
+    const { fetchImpl } = stubFetch(() => jsonResponse({ user }));
+    expect(await readMe(fetchImpl)).toEqual({
+      ok: true,
+      user: {
+        ...USER,
+        unlocks: [{ id: 'first-win', unlockedAt: USER.createdAt }],
+      },
+    });
   });
 
   it.each([
@@ -275,6 +289,20 @@ describe('submitAchievements', () => {
     ]);
   });
 
+  it('skips unknown newly unlocked ids this bundle does not know', async () => {
+    const { fetchImpl } = stubFetch(() =>
+      jsonResponse({
+        newlyUnlocked: [
+          { id: 'future-badge', unlockedAt: UNLOCKS[0].unlockedAt },
+          UNLOCKS[0],
+        ],
+      }),
+    );
+    expect(await submitAchievements([...EVENTS], fetchImpl)).toEqual([
+      UNLOCKS[0],
+    ]);
+  });
+
   it.each([401, 403, 413, 500])(
     'returns no unlocks on a failed response (%i)',
     async (status) => {
@@ -296,10 +324,6 @@ describe('submitAchievements', () => {
 
   it.each([
     ['a malformed body', { newlyUnlocked: 'none' }],
-    [
-      'an unknown badge',
-      { newlyUnlocked: [{ id: 'x', unlockedAt: UNLOCKS[0].unlockedAt }] },
-    ],
     ['a bad date', { newlyUnlocked: [{ id: 'perfect', unlockedAt: 'soon' }] }],
     ['a JSON error body', { error: 'internal error' }],
     ['a JSON array', []],

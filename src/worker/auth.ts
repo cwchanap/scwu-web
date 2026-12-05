@@ -7,7 +7,6 @@ import {
 } from 'jose';
 import type { AchievementUnlock } from '../achievements/rules';
 import {
-  MISSING_ACHIEVEMENTS_MIGRATION,
   MissingAchievementsMigration,
   parseEvents,
   progressOf,
@@ -106,8 +105,12 @@ export async function handle(
     return json({ error: 'not found' }, 404);
   } catch (error) {
     if (error instanceof MissingAchievementsMigration) {
-      console.error('Achievements migration missing:', error.cause);
-      return json({ error: MISSING_ACHIEVEMENTS_MIGRATION }, 500);
+      console.error(
+        'Achievements migration missing:',
+        error.message,
+        error.cause,
+      );
+      return json({ error: 'internal error' }, 500);
     }
     console.error('Unhandled auth error:', error);
     return json({ error: 'internal error' }, 500);
@@ -359,17 +362,29 @@ function stringClaim(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-// Both /api/me and sign-in read the unlocks here, so migration 0002 must be
-// applied before this Worker deploys (README, release gate).
+// Identity does not depend on the achievements schema; the achievements
+// endpoints still fail closed while 0002 is missing.
 async function profileUser(
   db: D1Database,
   sub: string,
   row: UserRow,
 ): Promise<ProfileUser> {
+  let unlocks: AchievementUnlock[];
+  try {
+    unlocks = await unlocksOf(db, sub);
+  } catch (error) {
+    if (!(error instanceof MissingAchievementsMigration)) throw error;
+    console.error(
+      'Achievements migration missing:',
+      error.message,
+      error.cause,
+    );
+    unlocks = [];
+  }
   return {
     name: row.display_name,
     avatarUrl: row.avatar_url,
     createdAt: row.created_at,
-    unlocks: await unlocksOf(db, sub),
+    unlocks,
   };
 }
