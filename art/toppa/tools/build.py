@@ -1,9 +1,9 @@
-"""Build one batch of TOPPA's drawings into game-size sprites, and the clips the preview page plays.
+"""Build one batch of TOPPA's drawings into game-size sprites.
 
 usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body (step 2), attacks (step 3) or skills (step 4)
   RAW_DIR (default out/raw) holds the batch's drawings (poses.txt); whichever of them are there are built, so one redrawn
-  pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json; out/<batch>-clips.json
-  gets the batch's clips (tools/clips.py) for tools/preview.py. The drawings are not committed (about 2 MB each).
+  pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json. Nothing is written
+  if a drawing fails the lens check. The drawings are not committed (about 2 MB each).
 
 Every drawing is pixelled at the key drawing's scale (sprites/idle.png is 178 px tall), corrected by the size of her head
 where the head template finds it (upright poses). Where it is unsure (lying, flying, curled, bowed), the drawing is pixelled
@@ -23,7 +23,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
 import toppa  # noqa: E402
-from clips import CLIPS  # noqa: E402
 from v4 import Ref, feet, match_offset  # noqa: E402
 
 ROOT = HERE.parent
@@ -111,9 +110,10 @@ def mass(spr):
 
 def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     raw, out = Path(raw), Path(out)
-    if batch not in CLIPS:
-        sys.exit(f"usage: build.py BATCH [RAW_DIR [OUT_DIR]], BATCH one of {', '.join(CLIPS)}")
     rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    batches = list(dict.fromkeys(r[1] for r in rows if r[1] != "key"))  # key: tools/toppa.py key
+    if batch not in batches:
+        sys.exit(f"usage: build.py BATCH [RAW_DIR [OUT_DIR]], BATCH one of {', '.join(batches)}")
     poses = [r[0] for r in rows if r[1] == batch]
     # drawn from refs/spiral.png: she wears the red shades (and, drawn from it alone, the cape)
     shades = {r[0] for r in rows if "spiral" in r[3].split("+")}
@@ -162,6 +162,11 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         # the red lenses of her SPIRAL form must show on every drawing: both lens tones, and lenses that read as lenses
         if not all(toppa.is_col(s, [c]).any() for c in toppa.tones(ramps, "lens")[:2]) or toppa.lens_area(s) < MIN_LENS * lens0:
             bad.append(name)
+    for name, r in report.items():
+        s = spr[name]
+        print(f"{name:13s} {s.shape[1]:3d}x{s.shape[0]:3d}  specks {toppa.crisp.specks(s):5.1f}  {r}")
+    if bad:  # before anything is written, so a rejected redraw leaves the accepted sprites as they are
+        sys.exit(f"goggle lenses missing a tone or under {MIN_LENS:.0%} of the key drawing's on: {' '.join(bad)} (redraw them)")
 
     anchors = {}
     for name, s in spr.items():
@@ -175,18 +180,6 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     rows = [f'  "{k}": {{ "anchor": [{v["anchor"][0]}, {v["anchor"][1]}], "size": [{v["size"][0]}, {v["size"][1]}] }}'
             for k, v in sorted(old.items())]
     (out / "anchors.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")  # one drawing a line, as Prettier keeps it
-
-    clips = {k: dict(loop=loop, frames=[dict(image=f[0], ms=f[1] * 10, dx=f[2], dy=f[3],
-                                            fx=[dict(image=e[0], x=e[1], y=e[2], layer=e[3]) for e in f[4]] if len(f) > 4 else [])
-                                       for f in fr])
-             for k, (loop, fr) in CLIPS[batch].items()}
-    (ROOT / "out").mkdir(exist_ok=True)
-    (ROOT / "out" / f"{batch}-clips.json").write_text(json.dumps(clips, indent=1))
-    for name, r in report.items():
-        s = spr[name]
-        print(f"{name:13s} {s.shape[1]:3d}x{s.shape[0]:3d}  specks {toppa.crisp.specks(s):5.1f}  {r}")
-    if bad:
-        sys.exit(f"goggle lenses missing a tone or under {MIN_LENS:.0%} of the key drawing's on: {' '.join(bad)} (redraw them)")
 
 
 if __name__ == "__main__":

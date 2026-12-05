@@ -124,7 +124,9 @@ themselves are not committed (about 2 MB each). On top of `tools/toppa.py`'s cle
 
 `tools/preview.py` builds the preview page: every clip at game size between CHUNG's and SHUWA's same clip (from the game's export),
 with zoom, speed and a stage behind, and every drawing on a contact sheet with its anchor. It holds their sprites, so it stays in
-`out/` and is never committed. The clips in `tools/clips.py` are for the preview: the game's own timing is the code tickets' work.
+`out/` and is never committed. It reads only committed files of hers (`sprites/`, `fx/` and the clips in `tools/clips.py`), so a
+clean checkout with the game's export plays every animation without any drawing in `out/raw/`. The clips are for the preview: the
+game's own timing is the code tickets' work.
 
 ## Step 3: basic attacks
 
@@ -201,7 +203,8 @@ first guess.
 
 `giga-3` was drawn twice: the first had pale lenses that the clean-up read as white, leaving 5 lens pixels, so her red SPIRAL
 lenses would have vanished in the charge. Its prompt now names the lens colours, and `tools/build.py` stops on any drawing whose
-lenses cover under 40% of the key drawing's (the least of the rest is 61%).
+lenses cover under 40% of the key drawing's (the least of the rest is 61%), before it writes anything, so a rejected redraw
+leaves the accepted sprites as they are.
 
 ## Step 5: effects
 
@@ -223,8 +226,7 @@ and nothing is cut from the game. `fx/anchors.json` gives each one's anchor, the
 
 ```sh
 python3 -I art/toppa/tools/fx.py          # -> fx/*.png, fx/anchors.json
-python3 -I art/toppa/tools/build.py skills # the skill clips with their effects
-python3 -I art/toppa/tools/preview.py
+python3 -I art/toppa/tools/preview.py     # the skills with their effects (tools/clips.py)
 ```
 
 The preview plays each skill and super on the whole game screen (640 x 480 game px) with its effects where they go: holes and
