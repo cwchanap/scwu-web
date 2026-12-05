@@ -226,6 +226,9 @@ const pips = (page: Page) =>
 test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   page,
 }) => {
+  // Two matches and network-loaded art leave little of the suite's 90 s
+  // under CI's parallel workers.
+  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
