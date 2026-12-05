@@ -1,10 +1,10 @@
-"""Build DELTA's preview page (one self-contained HTML file): every clip played at game size beside RYUKO's and SHUWA's same
-clip, and every drawing on a contact sheet.
+"""Build DELTA's preview page (one self-contained HTML file): every clip played at game size beside RYUKO's and SHUWA's
+same clip (for an attack, their own move on the same button), and every drawing on a contact sheet.
 
 usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
 Reads only committed files of his (sprites/ with anchors.json, and the clips in tools/clips.py), and RYUKO's and SHUWA's
-clips and sprites from your checkout's src/game/generated and public/assets (GENERATED and ASSETS point elsewhere). The page
-holds their sprites, so it stays in out/ and is never committed.
+clips, scripts and sprites from your checkout's src/game/generated and public/assets (GENERATED and ASSETS point
+elsewhere). The page holds their sprites, so it stays in out/ and is never committed.
 """
 import json
 import os
@@ -23,9 +23,12 @@ REPO = ROOT.parent.parent
 GEN = Path(os.environ.get("GENERATED", REPO / "src/game/generated"))
 ASSETS = Path(os.environ.get("ASSETS", REPO / "public/assets"))
 CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED (RYUKO's is assets.json)
-GROUPS = {"body": "Body set (step 2)"}
+# A move the cast plays from a script, not a clip: clip name -> RYUKO's script for the same button (SHUWA plays hers)
+SCRIPTS = {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
+           "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196"}
+GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3): RYUKO and SHUWA play their own move on the button"}
 # a card: canvas size, the floor line, who stands where (x), where the stage's floor goes (its floor is 400 px down)
-VIEW = dict(w=510, h=330, floor=310, stage_y=-90, who=["ryuko", "delta", "shuwa"], xs=[88, 255, 422])
+VIEW = dict(w=510, h=420, floor=400, stage_y=0, who=["ryuko", "delta", "shuwa"], xs=[88, 255, 422])
 LONGEST = 1500  # ms: a held frame (a jump's fall, a lying pose) shows this long before the clip starts again
 LABELS = {
     "idle": "Idle", "walk": "Walk", "backwalk": "Walk back", "jump": "Jump", "fall": "Fall", "land": "Land",
@@ -33,11 +36,16 @@ LABELS = {
     "hitHeavy": "Hit, heavy", "airHit": "Air hit", "launchAway": "Knocked away", "knockdown": "Knockdown",
     "getUp": "Get up", "launchUp": "Launched up", "ko": "KO", "timeOver": "Time over", "dashForward": "Dash",
     "airDash": "Air dash", "turn": "Turn", "blasterClutch": "BLASTER: the clutch at 30% life", "win": "Win",
+    "punch1": "Punch 1: Thrust", "punch2": "Punch 2: Other tip", "punch3": "Punch 3: Overhead slam",
+    "kick1": "Kick 1: Low cut", "kick2": "Kick 2: High cut", "kick3": "Kick 3: Small JOIN",
+    "crouchPunch": "Crouch punch: Butt-end jab", "crouchKick": "Crouch kick: Low sweep",
+    "airPunch": "Air punch: Downward thrust", "airKick": "Air kick: Scissor", "hitUp": "Hit Up: VAULT",
+    "chuck": "Chuck: PRY (the game draws the opponent)",
 }
 
 
 def cast_clip(who, export, name, images):
-    clip = export["clips"].get(name)
+    clip = export["scripts"].get(SCRIPTS[name]) if name in SCRIPTS else export["clips"].get(name)
     if clip is None:
         return None
     frames = []
