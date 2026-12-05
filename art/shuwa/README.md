@@ -342,11 +342,14 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
   it; it fades about two thirds of the screen out. Its `box` (kind 4, chip on guard) deals 6 and empties at 168.
 - On a hit or a guard (`handler` slots 2 and 3) the ring enters `227+100` and grinds as it drifts on (the branch keeps its vx): the box re-arms (kind 6, bit 2)
   every 12 ticks, so it lands four more hits, five in all (30), then fades. Each hit is `hitRapid` (20) or `airHitRapid` (21);
-  guarded, each is `blockStop` or `crouchBlockStop` (28, 29), which hold the guard in place with no push, so a guarding
-  opponent must guard all five and is held where they stand. A jump clears its chest-height box.
+  guarded, each is `timeStopGuard`, `crouchTimeStopGuard` or `airTimeStopGuard` (78, 79, 80), which hold the guard in place
+  with no push and no hit stop, so a guarding opponent must guard all five and is held where they stand. Not `blockStop`
+  (28, 29) or `airBlock` (24): their `stop self 10 other 10` pauses every other fighter, so each guarded hit froze SHUWA
+  10 ticks too. A jump clears its chest-height box.
 - Its body boxes (`ring` in `bodies`) are RYUKO's axe's, kind 2 at y 2003 and 5003 as her data gives them, which only
-  objects meet: an opponent's shot that meets the ring breaks, and an opposing SHUWA's BARRIER still catches it. It has no
-  box at y 2003 (her axe's slot 1), so nothing breaks it: it flies on through every shot.
+  objects meet: an opponent's shot that meets the ring breaks. It has no box at y 2003 (her axe's slot 1), so nothing
+  breaks it: it flies on through every shot. A reflector (an opposing SHUWA's BARRIER, ALEX's REFLACT) plays its catch,
+  but the ring flies on and grinds it.
 - Both its moves say `freeze: "hold"`: through a super's freeze it holds still with no box, then flies or grinds on.
 
 #### Placing a drawing

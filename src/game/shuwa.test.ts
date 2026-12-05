@@ -679,7 +679,8 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 describe('ULTRA SLASH (HPA-1360)', () => {
   // SHUWA presses `mine` with RYUKO `gap` away pressing `theirs`: the ring's
   // x each tick it is out, the ticks RYUKO lost life (a guard's chip too),
-  // her x on each, what she played, and the most rings out at once.
+  // her x on each, what she played, the most rings out at once, the ticks
+  // SHUWA stood stopped and the first tick he stood idle again.
   function slash(
     theirs: (t: number) => Input = () => ({}),
     {
@@ -693,10 +694,12 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     const struck: number[] = [];
     const at: number[] = [];
     const path: unknown[] = [];
-    let rings = 0;
+    let [rings, stopped, free] = [0, 0, -1];
     for (let t = 0; t < ticks; t++) {
       const hp = other.hp;
       match.step(mine(t), theirs(t));
+      if (f.hitStop) stopped++;
+      if (free < 0 && t > 2 && playing(f) === 'idle') free = t;
       const out = objects(match, 227, 0);
       rings = Math.max(rings, out.length);
       if (out.length) ring.push(out[0].x);
@@ -706,7 +709,7 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       }
       if (path.at(-1) !== playing(other)) path.push(playing(other));
     }
-    return { match, f, ring, struck, at, path, rings };
+    return { match, f, ring, struck, at, path, rings, stopped, free };
   }
 
   it('drifts slower than any shot of the cast, under a quarter of her axe', () => {
@@ -750,8 +753,9 @@ describe('ULTRA SLASH (HPA-1360)', () => {
   });
 
   it('holds a guarding RYUKO in place: every hit guarded, for chip only', () => {
+    const hit = slash();
     for (const crouch of [false, true]) {
-      const { struck, at, path, match } = slash(() => ({
+      const { struck, at, path, match, stopped, free } = slash(() => ({
         guard: true,
         crouch,
       }));
@@ -759,12 +763,16 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       expect(struck).toHaveLength(5);
       expect(LIFE - match.fighters[1].hp).toBe(5);
       expect(new Set(at).size).toBe(1);
-      // She guards the five in one guard stop (159, crouching 161).
+      // She guards the five in one time-stop guard (168, crouching 170),
+      // which stops no one: a block stop (159, 161) stopped SHUWA 10 ticks
+      // a hit, wherever he was, so he could not walk in behind the ring.
       expect(path).toEqual(
         crouch
-          ? ['crouchGuard', 'crouchBlockStop', 'crouchGuard']
-          : ['guard', 'blockStop', 'guard'],
+          ? ['crouchGuard', 'crouchTimeStopGuard', 'crouchGuard']
+          : ['guard', 'timeStopGuard', 'guard'],
       );
+      expect(stopped).toBe(0);
+      expect(free).toBe(hit.free);
     }
   });
 
@@ -853,6 +861,24 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       expect(new Set(held).size).toBe(1);
       // It flies on afterwards.
       expect(objects(match, 227, 0)[0].x).toBeGreaterThan(held[0]);
+    }
+  });
+
+  it("stops RYUKO's G BEAM once her freeze ends, and grinds her", () => {
+    // Pinned (HPA-1360 review): beams are shots to the ring too.
+    // Unopposed the beam lands all 20 hits (100); against the ring it lands
+    // four, ends on it, and the ring grinds her in her super, 7 (20% more
+    // against an attacking pose) and four of 6.
+    for (const [ring, lost] of [
+      [true, [20, 31]],
+      [false, [100, 0]],
+    ] as const) {
+      const { match, f, other } = duel('shuwa', 0, 500);
+      other.stock = 3;
+      const life = [f.hp, other.hp];
+      for (let t = 0; t < 400; t++)
+        match.step({ axe: ring && t === 2 }, { getterBeam: t === 70 });
+      expect([life[0] - f.hp, life[1] - other.hp]).toEqual(lost);
     }
   });
 
