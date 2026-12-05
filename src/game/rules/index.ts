@@ -4,8 +4,9 @@ import type { ClockMatch, Pip } from './clock';
 
 // Authored (HPA-1356): the match rules kept outside match.ts, as the screen
 // reads them. Each rule module is plain functions over state the match holds
-// (rules/clock.ts: SHUWA's three-minute clock), and these name, for any
-// fighter, what its rules show: a later rule adds its own case here.
+// (rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
+// shots holding through a super's freeze), and these name, for any fighter,
+// what its rules show: a later rule adds its own case here.
 
 export type { Pip };
 

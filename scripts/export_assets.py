@@ -4783,7 +4783,7 @@ def own_moves(spec, anchors, images, sizes):
     its events are its own, in the export's shape. `images` {drawing: image} are the numbers his drawings already
     show under; a drawing no donor image shows takes the next number from OWN_IMAGES. An object's frame (ULTRA SLASH's
     ring, HPA-1360) shows `image`, one of the donor's image numbers (his `fx` redraws keep their size, `sizes`), placed
-    by the export's own `dx`, `dy` instead.
+    by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a super's freeze.
     Returns (scripts, {image: drawing} for the new numbers)."""
     ids, new, out = dict(images), {}, {}
     for key, move in spec["moves"].items():
@@ -4791,9 +4791,9 @@ def own_moves(spec, anchors, images, sizes):
         for f in move["frames"]:
             body = [b for name in f["body"] for b in (spec["bodies"][name] if isinstance(name, str) else [name])]
             if "image" in f:
-                if f["image"] not in sizes or "draw" in f or "at" in f:
-                    sys.exit(f"SHUWA's move {key} shows image {f['image']}, which is not one of RYUKO's images or "
-                             "also names a drawing; refusing to export.")
+                if f["image"] not in sizes or "draw" in f or "at" in f or not {"dx", "dy"} <= set(f):
+                    sys.exit(f"SHUWA's move {key} shows image {f['image']}, which is not one of RYUKO's images, "
+                             "also names a drawing or lacks its dx and dy; refusing to export.")
                 image, (w, h), dx, dy = f["image"], sizes[f["image"]], f["dx"], f["dy"]
             else:
                 d = f["draw"]
@@ -4820,9 +4820,12 @@ def own_moves(spec, anchors, images, sizes):
             if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
                 sys.exit(f"SHUWA's move {key} has an event the exporter cannot take: {e}; refusing to export.")
             events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
+        # An object that holds through a super's freeze (rules/freeze.ts), as the cast's shots do.
+        if move.get("freeze", "hold") != "hold":
+            sys.exit(f"SHUWA's move {key} has freeze {move['freeze']!r}; only \"hold\" is known; refusing to export.")
         # sorted by tick, keeping the written order within one (a tick's tests first, responses before a box)
         out[key] = dict(loop=-1, end="hold" if hold else "end", next=None, frames=frames,
-                        events=sorted(events, key=lambda e: e["t"]))
+                        events=sorted(events, key=lambda e: e["t"]), **({"freeze": "hold"} if "freeze" in move else {}))
     return out, new
 
 

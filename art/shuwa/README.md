@@ -285,7 +285,8 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
   from his position point (x forward, y down), kind 3 pushes and can be hit, kind 2 can only be hit, `taken` the percent of
   damage he takes.
 - `moves`: `{script key: move}`. A move has a `name` (for people), `frames` and `events`; `end: "hold"` marks one that holds its
-  last frame until a landing ends it (the air attacks, whose last frame has 0 ticks).
+  last frame until a landing ends it (the air attacks, whose last frame has 0 ticks), and `freeze: "hold"` an object that holds
+  still through a super's freeze, as the cast's shots do (`src/game/rules/freeze.ts`; ULTRA SLASH's ring).
   - A frame: `draw` (a drawing in `anchors.json`, placed by its anchor), `ticks` (10 ms each), `body` (names from `bodies`,
     and boxes of its own: the striking limb is a kind 2 box) and `at`, `[x, y]` that moves the anchor off his position point
     (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor). An object's frame (the ring)
@@ -344,7 +345,9 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
   guarded, each is `blockStop` or `crouchBlockStop` (28, 29), which hold the guard in place with no push, so a guarding
   opponent must guard all five and is held where they stand. A jump clears its chest-height box.
 - Its body boxes (`ring` in `bodies`) are RYUKO's axe's, kind 2 at y 2003 and 5003 as her data gives them, which only
-  objects meet: an opponent's shot that meets the ring breaks and the ring goes on, and an opposing SHUWA's BARRIER still catches it.
+  objects meet: an opponent's shot that meets the ring breaks, and an opposing SHUWA's BARRIER still catches it. It has no
+  box at y 2003 (her axe's slot 1), so nothing breaks it: it flies on through every shot.
+- Both its moves say `freeze: "hold"`: through a super's freeze it holds still with no box, then flies or grinds on.
 
 #### Placing a drawing
 

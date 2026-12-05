@@ -728,6 +728,7 @@
     },
     "227": {
       "name": "ULTRA SLASH, the saw ring in flight",
+      "freeze": "hold",
       "frames": [
         { "image": 424, "ticks": 3, "dx": 63, "dy": 28, "body": ["ring"] },
         { "image": 425, "ticks": 3, "dx": 67, "dy": 49, "body": ["ring"] },
@@ -807,6 +808,7 @@
     },
     "227+100": {
       "name": "ULTRA SLASH, the ring grinding on a hit or guard",
+      "freeze": "hold",
       "frames": [
         { "image": 424, "ticks": 3, "dx": 63, "dy": 28, "body": ["ring"] },
         { "image": 425, "ticks": 3, "dx": 67, "dy": 49, "body": ["ring"] },
