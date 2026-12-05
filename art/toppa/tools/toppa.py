@@ -43,12 +43,16 @@ RAMPS = {
     "amber": (hx("e8a028", "a86010"), hx("603008")[0]),
 }
 SHADES = {"red": (hx("e82030", "a81020"), hx("600818")[0])}  # the red shades and cape: SPIRAL ON and win poses only
+# Her jacket's shadow is within 24 of the background's blue on every channel (the model often draws it closer), so her
+# figure is whatever differs from the background by more than its own noise (12 at most), not SHUWA's 40.
+BG_THR = 14
 KEEP_SMALL = {"white", "ink", "amber", "lens"}  # eye glints, irises, pupils, lens glints
 
 
 def pixel(rgb, height=HEIGHT, scale=None, spiral=False):
     ramps = dict(RAMPS, **SHADES) if spiral else RAMPS
-    spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=ramps, keep_small=KEEP_SMALL, iris="amber")
+    spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=ramps, keep_small=KEEP_SMALL, iris="amber",
+                                  bg_thr=BG_THR)
     return fix(spr, ramps), s, corner
 
 

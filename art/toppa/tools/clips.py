@@ -56,37 +56,108 @@ ATTACKS = {
     "chuck": (False, [("screw-1", 12, 0, 0), ("screw-2", 12, 0, 0), ("screw-3", 30, 0, 0), ("crouch", 10, 0, 0)]),  # 221
 }
 
-# Her skills and supers, played on a stage. Where she goes under the floor the preview cuts her at the floor line; the holes,
-# the stuck bit, the giant drill and the dynamite are step 5's effects.
+# Her skills and supers, played on a stage with step 5's effects in place. A frame may carry a fifth item: the effects it
+# shows, each (effect, x, y, layer): x, y from where she starts the move, on the floor (+x toward the opponent, -y up), and
+# layer back (behind the fighters) or front. Where she goes under the floor the preview cuts her just below the floor line,
+# under the hole's near lip.
+FOE = 150  # where the opponent stands, from her start
+BIT = (118, -77)  # where DRILL's bit goes in: the tip of the drill in jab-2
+
+
+def hole(x, f=4):
+    return [(f"hole-back-{f}", x, 0, "back"), (f"hole-front-{f}", x, 0, "front")]
+
+
+def fx(name, x, y=0, layer="front"):
+    return [(name, x, y, layer)]
+
+
+def pop(x, holes):
+    """A dust puff where she will come up, then her drill first, dirt flying (MOLE RUN's first two pops)."""
+    return [("-", 12, 0, 0, holes + fx("puff-1", x)), ("-", 10, 0, 0, holes + fx("puff-2", x)),
+            ("-", 6, 0, 0, holes + fx("puff-3", x)), ("mole-up", 6, x, 120, holes + fx("dirt-1", x)),
+            ("mole-up", 10, x, -10, holes + fx("dirt-2", x)), ("mole-up", 6, x, 120, holes + fx("dirt-3", x))]
+
+
+def dive(holes, x=0):
+    return [("mole-dive", 10, x, -30, holes), ("mole-dive", 8, x, 70, holes + fx("dirt-1", x)),
+            ("-", 15, 0, 0, holes + fx("dirt-2", x))]
+
+
+def giga(n):
+    """GIGA DRILL with n stocks: the drill raised (always her own size: the bigger ones would leave the screen), then she
+    charges behind the drill of that size, spinning. The two big drills sit on the floor, not at her fists."""
+    raise_ = [("giga-1", 8, 0, 0, fx(f"drill-1-up-{f}", 1, -190, "back")) for f in "abc"]
+    raise_ += [("giga-2", 8, 0, 0, fx(f"drill-1-up-{f}", 0, -182, "back")) for f in "abcabc"]
+    charge = []  # the drill in front: it goes through the opponent
+    for i, dx in enumerate(range(0, 36, 6)):
+        y = {1: -88, 2: -180, 3: -184}[n]
+        charge.append(("giga-3" if i % 2 == 0 else "giga-4", 6, dx, 0, fx(f"drill-{n}-{'abc'[i % 3]}", dx + 117, y)))
+    return False, raise_ + charge + [("idle", 20, 30, 0)]
+
+
+def dynamite(f, x, y, extra=()):
+    return list(extra) + fx(f"dynamite-{f}", x, y, "back")
+
+
+A, B = 0, 120  # MOLE RUN's holes: the one she dives into, the one she comes up from
+HOLES = hole(A) + hole(B)
+FIRE = hole(48) + hole(FOE)  # FIRE IN THE HOLE: the hole in front of her and the planted opponent's
 SKILLS = {
-    "bore": (False, [("bore-1", 12, 0, 0), ("bore-2", 6, 0, 0), ("bore-2", 6, 1, 0), ("bore-2", 6, 0, 0), ("bore-2", 6, 1, 0),
-                     ("bore-2", 6, 0, 0), ("bore-3", 20, -16, 0), ("idle", 10, -16, 0)]),
-    "moleRun": (False, [("mole-dive", 10, 0, -30), ("mole-dive", 8, 0, 70), ("-", 30, 0, 0),
-                        ("mole-up", 6, 40, 120), ("mole-up", 10, 40, -10), ("mole-up", 6, 40, 120), ("-", 25, 0, 0),
-                        ("mole-up", 6, 80, 120), ("mole-up", 10, 80, -10), ("mole-up", 6, 80, 120), ("-", 25, 0, 0),
-                        ("mole-pop", 8, 120, 60), ("mole-pop", 25, 120, -60), ("fall", 20, 120, -20), ("crouch", 8, 120, 0),
-                        ("idle", 10, 120, 0)]),
-    "moleBlocked": (False, [("mole-dive", 10, 0, -30), ("mole-dive", 8, 0, 70), ("-", 30, 0, 0),
-                            ("mole-up", 6, 120, 120), ("mole-wedged", 50, 120, 40), ("mole-wedged", 6, 122, 40),
-                            ("mole-wedged", 6, 118, 40), ("mole-wedged", 20, 120, 40), ("mole-up", 6, 120, 120),
-                            ("-", 20, 0, 0)]),
-    "moleNoHole": (False, [("mole-tap", 20, 0, 0), ("mole-tap", 8, 0, -2), ("mole-tap", 20, 0, 0), ("mole-tap", 8, 0, -2),
-                           ("mole-tap", 15, 0, 0), ("idle", 15, 0, 0)]),
-    "drillPackBlast": (False, [("jab-1", 10, 0, 0), ("jab-2", 18, 16, 0), ("idle", 10, 16, 0),
-                               ("pack-1", 10, 16, 0), ("pack-2", 14, 16, 0), ("idle", 10, 16, 0),
-                               ("blast-1", 12, 16, 0), ("blast-2", 40, 16, 0), ("idle", 10, 16, 0)]),
+    "bore": (False, [("bore-1", 12, 0, 0), ("bore-2", 6, 0, 0, hole(8, 1) + fx("puff-1", 8)),
+                     ("bore-2", 6, 1, 0, hole(8, 2) + fx("dirt-1", 8)), ("bore-2", 6, 0, 0, hole(8, 3) + fx("dirt-2", 8)),
+                     ("bore-2", 6, 1, 0, hole(8, 4) + fx("dirt-3", 8)), ("bore-3", 20, -50, 0, hole(8)),
+                     ("idle", 30, -50, 0, hole(8))]),
+    "moleRun": (False, dive(HOLES) + pop(B, HOLES) + pop(B, HOLES) + [
+        ("-", 12, 0, 0, HOLES + fx("puff-1", B)), ("-", 10, 0, 0, HOLES + fx("puff-2", B)),
+        ("mole-pop", 8, B, 60, HOLES + fx("dirt-1", B)), ("mole-pop", 25, B, -60, HOLES + fx("dirt-2", B)),
+        ("fall", 20, B - 40, -20, HOLES + fx("dirt-3", B)), ("crouch", 8, B - 70, 0, HOLES), ("idle", 20, B - 70, 0, HOLES)]),
+    "moleBlocked": (False, dive(HOLES) + [
+        ("-", 12, 0, 0, HOLES + fx("puff-1", B)), ("-", 10, 0, 0, HOLES + fx("puff-2", B)),
+        ("mole-up", 6, B, 120, HOLES + fx("dirt-1", B)), ("mole-wedged", 50, B, 40, HOLES),
+        ("mole-wedged", 6, B + 2, 40, HOLES), ("mole-wedged", 6, B - 2, 40, HOLES), ("mole-wedged", 20, B, 40, HOLES),
+        ("mole-up", 6, B, 120, HOLES), ("-", 20, 0, 0, HOLES)]),
+    "moleNoHole": (False, [("mole-tap", 20, 0, 0), ("mole-tap", 8, 0, -2, fx("puff-1", 34)), ("mole-tap", 20, 0, 0),
+                           ("mole-tap", 8, 0, -2, fx("puff-1", 34)), ("mole-tap", 15, 0, 0), ("idle", 15, 0, 0)]),
+    "drillPackBlast": (False, [("jab-1", 10, 0, 0)]
+                       + [("jab-2", 6, 16, 0, fx(f"bit-{f}", *BIT)) for f in "123"]
+                       + [("idle", 5, 16, 0, fx(f"bit-{f}", *BIT)) for f in "12"]
+                       + [("pack-1", 5, 16, 0, fx(f"bit-{f}", *BIT)) for f in "31"]
+                       + [("pack-2", 7, 16, 0, fx(f"bit-deep-{f}", *BIT)) for f in "12"]
+                       + [("idle", 5, 16, 0, fx(f"bit-deep-{f}", *BIT)) for f in "31"]
+                       + [("blast-1", 6, 16, 0, fx(f"bit-deep-{f}", *BIT)) for f in "23"]
+                       + [("blast-2", t, 16, 0, fx(f"boom-{f}", BIT[0] - 6, BIT[1])) for f, t in zip("1234", (5, 6, 8, 10))]
+                       + [("blast-2", 15, 16, 0), ("idle", 10, 16, 0)]),
     "digDigToppa": (False, [("dig-1", 8, 8, 0), ("dig-2", 14, 16, 0), ("butt-1", 8, 24, 0), ("butt-2", 14, 40, 0),
-                            ("toppa-1", 12, 40, -40), ("toppa-2", 6, 48, 0), ("toppa-2", 6, 49, 0), ("toppa-2", 6, 48, 0),
-                            ("toppa-2", 6, 49, 0), ("toppa-3", 40, 40, 0), ("idle", 10, 40, 0)]),
-    "digBlocked": (False, [("toppa-1", 12, 0, -40), ("toppa-2", 10, 8, 0), ("tug", 10, 0, 0), ("tug", 6, -2, 0),
-                           ("tug", 10, 0, 0), ("tug", 6, -2, 0), ("tug", 20, 0, 0), ("idle", 10, -8, 0)]),
-    "gigaDrill": (False, [("giga-1", 25, 0, 0), ("giga-2", 15, 0, 0), ("giga-2", 15, 1, 0), ("giga-2", 15, 0, 0),
-                          ("giga-3", 6, 20, 0), ("giga-4", 6, 40, 0), ("giga-3", 6, 60, 0), ("giga-4", 6, 80, 0),
-                          ("giga-3", 6, 100, 0), ("giga-4", 6, 120, 0), ("idle", 20, 120, 0)]),
-    "fireInTheHole": (False, [("fire-1", 40, 0, 0), ("fire-2", 25, 0, 0), ("fire-3", 10, 0, 0), ("fire-4", 80, 0, 0),
-                              ("idle", 10, 0, 0)]),
-    "fireLob": (False, [("fire-1", 30, 0, 0), ("lob", 25, 0, 0), ("idle", 15, 0, 0)]),
-    "spiralOn": (False, [("spiral-on-1", 35, 0, 0), ("spiral-on-2", 25, 0, 0), ("spiral-on-3", 80, 0, 0)]),
+                            ("toppa-1", 12, 40, -40)]
+                    + [("toppa-2", 6, 48 + i % 2, 0, hole(FOE, f) + fx(d, FOE)) for i, (f, d) in
+                       enumerate(zip("1234", ("puff-2", "dirt-1", "dirt-2", "dirt-3")))]
+                    + [("toppa-3", 40, 40, 0, hole(FOE)), ("idle", 10, 40, 0, hole(FOE))]),
+    "digBlocked": (False, [("toppa-1", 12, 0, -40), ("toppa-2", 10, 8, 0, fx("puff-1", 66)), ("tug", 10, 0, 0),
+                           ("tug", 6, -2, 0, fx("puff-1", 57)), ("tug", 10, 0, 0), ("tug", 6, -2, 0, fx("puff-2", 57)),
+                           ("tug", 20, 0, 0), ("idle", 10, -8, 0)]),
+    "gigaDrill1": giga(1),
+    "gigaDrill2": giga(2),
+    "gigaDrill3": giga(3),
+    "fireInTheHole": (False, [("fire-1", 10, 0, 0, dynamite(f, 35, -112, FIRE)) for f in "1231"]
+                      + [("fire-2", 8, 0, 0, dynamite(f, 69, -70, FIRE)) for f in "231"]
+                      + [("fire-3", 5, 0, 0, dynamite("2", 58, -48, FIRE)), ("fire-3", 5, 0, 0, dynamite("3", 50, -12, FIRE)),
+                         ("fire-4", 40, 0, 0, FIRE)]
+                      + [("fire-4", t, 0, 0, FIRE + fx(f"column-{f}", 48) + fx(f"column-{f}", FOE))
+                         for f, t in zip("123234", (6, 8, 8, 8, 8, 8))]
+                      + [("fire-4", 5, 0, 0, hole(48, f) + hole(FOE, f)) for f in "321"] + [("idle", 20, 0, 0)]),
+    "fireLob": (False, [("fire-1", 10, 0, 0, dynamite(f, 35, -112)) for f in "123"]
+                + [(d, 6, 0, 0, dynamite(f, x, y)) for d, f, x, y in (("lob", "1", 60, -111), ("lob", "2", 80, -135),
+                                                                     ("lob", "3", 100, -140), ("idle", "1", 120, -125),
+                                                                     ("idle", "2", 135, -95), ("idle", "3", 146, -50))]
+                + [("idle", t, 0, 0, fx(f"boom-{f}", 150, -24)) for f, t in zip("1234", (5, 6, 8, 10))]
+                + [("idle", 15, 0, 0)]),
+    "spiralOn": (False, [("spiral-on-1", 35, 0, 0)]
+                 + [("spiral-on-2", 6, 0, 0, fx(f"aura-{f}", 0, 0, "back")) for f in "1234"]
+                 + [("spiral-on-3", 8, 0, 0, fx(f"aura-{f}", 0, 0, "back")) for f in "1234123412"]),
+    "spiralForm": (True, [(d, t, 0, 0, fx(f"aura-{f}", 0, 0, "back")) for d, t, f in
+                          (("idle", 8, "1"), ("idle", 7, "2"), ("idle-2", 5, "3"), ("idle-2", 5, "4"), ("idle-3", 8, "1"),
+                           ("idle-3", 7, "2"), ("idle-2", 4, "3"), ("idle-2", 4, "4"))]),
 }
 
 CLIPS = {"body": BODY, "attacks": ATTACKS, "skills": SKILLS}

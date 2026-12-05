@@ -154,7 +154,7 @@
         margin-top: 4px;
       }
       .who.solo {
-        grid-template-columns: 300fr 180fr 30fr; /* centred under x 150 and 390 of 510 */
+        grid-template-columns: 275fr 150fr 215fr; /* centred under x 200 and 350 of 640 */
       }
       .who b {
         color: var(--hat);
@@ -202,10 +202,9 @@
         the middle, SHUWA on the right, with CHUNG's timing for hers. Her
         attacks are her own, so beside them CHUNG and SHUWA play their own move
         on the same button. Where they have no such clip, their place is empty.
-        Her skills and supers have no twin in the cast: they play on the stage
-        with CHUNG standing in as her opponent, and she is cut at the floor line
-        where she goes under it. The holes, the giant drill, the dynamite and
-        the other effects come in step 5.
+        Her skills and supers have no twin in the cast: they play on the stage,
+        on the whole game screen, with CHUNG standing in as her opponent and her
+        effects in place. Their timing is a first guess.
       </p>
       <div class="bar" role="group" aria-label="Playback">
         <div class="seg" id="zoom">
@@ -241,6 +240,15 @@
         </p>
         <div class="sheet" id="sheet"></div>
       </section>
+      <section class="band">
+        <h2>Every effect</h2>
+        <p>
+          Her effects as committed in <code>art/toppa/fx/</code>, drawn by
+          <code>art/toppa/tools/fx.py</code>, with the point the game places
+          (yellow).
+        </p>
+        <div class="sheet" id="fxsheet"></div>
+      </section>
     </main>
     <footer class="band">
       Built by <code>art/toppa/tools/preview.py</code>. CHUNG's and SHUWA's
@@ -249,14 +257,6 @@
     <script>
       {
         const DATA = /*DATA*/ null;
-        const W = 510,
-          H = 270,
-          FLOOR = 250,
-          XS = [88, 255, 422],
-          WHO = ['chung', 'toppa', 'shuwa'],
-          // her skills: TOPPA left of centre, CHUNG standing in as the opponent, facing her
-          SOLO_XS = [150, 390],
-          SOLO_WHO = ['toppa', 'foe'];
         const imgs = {};
         for (const [k, src] of Object.entries(DATA.images)) {
           const i = new Image();
@@ -280,14 +280,17 @@
           );
         const total = (fr) => fr.reduce((a, f) => a + f.ms, 0);
         const box = document.getElementById('clips');
-        const ROWS = DATA.groups.flatMap((g) => g.rows);
+        // each card's view (canvas size, floor, who stands where) is its group's
+        const ROWS = DATA.groups.flatMap((g) =>
+          g.rows.map((r) => ({ ...r, view: g.view })),
+        );
         let n = 0;
         const card = (r, i) =>
-          `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas>${r.solo ? `<div class="who solo"><b>TOPPA</b><span>CHUNG, standing in</span></div>` : `<div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div>`}</div></div>`;
+          `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas>${r.solo ? `<div class="who solo"><b>TOPPA</b><span>CHUNG</span></div>` : `<div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div>`}</div></div>`;
         box.innerHTML = DATA.groups
           .map(
             (g) =>
-              `<h2>${esc(g.title)}</h2><div class="grid">${g.rows.map((r) => card(r, n++)).join('')}</div>`,
+              `<h2>${esc(g.title)}</h2><div class="grid" data-w="${g.view.w}">${g.rows.map((r) => card(r, n++)).join('')}</div>`,
           )
           .join('');
         const cans = ROWS.map((r, i) => document.getElementById('c' + i));
@@ -304,16 +307,17 @@
         }
         function size() {
           for (const el of document.querySelectorAll('.grid'))
-            el.style.setProperty('--cw', W * st.zoom + 24 + 'px');
-          for (const c of cans) {
-            c.width = W * st.zoom;
-            c.height = H * st.zoom;
-          }
+            el.style.setProperty('--cw', el.dataset.w * st.zoom + 24 + 'px');
+          ROWS.forEach((r, i) => {
+            cans[i].width = r.view.w * st.zoom;
+            cans[i].height = r.view.h * st.zoom;
+          });
         }
         function draw() {
           ROWS.forEach((r, i) => {
             const g = cans[i].getContext('2d'),
-              z = st.zoom;
+              z = st.zoom,
+              { w: W, h: H, floor: FLOOR, xs, who } = r.view;
             g.imageSmoothingEnabled = false;
             g.setTransform(z, 0, 0, z, 0, 0);
             if ((st.back === 'stage' || r.solo) && stage.complete)
@@ -324,7 +328,7 @@
                 stage.width,
                 stage.height,
                 0,
-                -150,
+                r.view.stage_y,
                 640,
                 (480 * 640) / stage.width,
               );
@@ -334,13 +338,25 @@
             }
             g.fillStyle = 'rgba(0,0,0,.25)';
             g.fillRect(0, FLOOR, W, H - FLOOR);
-            const who = r.solo ? SOLO_WHO : WHO,
-              xs = r.solo ? SOLO_XS : XS;
+            // her effects sit where she started the move: behind the fighters, then in front
+            const mine = frameAt(r.toppa, r.loop, st.t);
+            const layer = (front) => {
+              for (const e of mine.fx || []) {
+                const im = imgs[e.img];
+                if (e.front === front && im && im.complete)
+                  g.drawImage(
+                    im,
+                    Math.round(xs[0] - e.ax),
+                    Math.round(FLOOR - e.ay),
+                  );
+              }
+            };
+            layer(false);
             g.save();
-            if (r.solo) {
-              // she goes under the floor in her skills: cut her at the floor line
+            if (r.view.cut !== null) {
+              // she goes under the floor in her skills: cut the fighters just below the floor line, under a hole's near lip
               g.beginPath();
-              g.rect(0, 0, W, FLOOR);
+              g.rect(0, 0, W, FLOOR + r.view.cut);
               g.clip();
             }
             who.forEach((w, k) => {
@@ -362,6 +378,7 @@
               if (f.flip) g.restore();
             });
             g.restore();
+            layer(true);
           });
         }
         let last = performance.now();
@@ -394,15 +411,19 @@
           e.currentTarget.textContent = st.paused ? 'Play' : 'Pause';
         });
         function sheet() {
-          const el = document.getElementById('sheet');
-          el.innerHTML = DATA.sheet
+          fill('sheet', DATA.sheet, 's');
+          fill('fxsheet', DATA.fxsheet, 'x');
+        }
+        function fill(id, list, pre) {
+          const el = document.getElementById(id);
+          el.innerHTML = list
             .map(
               (s, i) =>
-                `<div class="tile"><canvas id="s${i}"></canvas><div>${esc(s.name)} <span>${s.w}×${s.h}</span></div></div>`,
+                `<div class="tile"><canvas id="${pre}${i}"></canvas><div>${esc(s.name)} <span>${s.w}×${s.h}</span></div></div>`,
             )
             .join('');
-          DATA.sheet.forEach((s, i) => {
-            const c = document.getElementById('s' + i),
+          list.forEach((s, i) => {
+            const c = document.getElementById(pre + i),
               z = st.zoom,
               im = imgs[s.img];
             c.width = s.w * z;
