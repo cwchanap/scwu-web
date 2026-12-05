@@ -33,6 +33,7 @@ LABEL = hx("f8f0d8"), hx("c8c0a8")
 FUSE = hx("584838")
 AURA = hx("88f870"), hx("30c040"), hx("107830")
 
+
 def canvas(w, h):
     return np.zeros((h, w, 4), np.uint8)
 
@@ -99,15 +100,17 @@ def drill(d, length, phase):
 
 
 def drills():
-    """Three sizes: her own height, twice it, and screen height (GIGA DRILL BREAK, 480 game px), each pointing right and
-    pointing up (raised overhead), three spin frames each. Each size is drawn at its own size, never scaled."""
+    """Three sizes: her own height, twice it, and screen height (GIGA DRILL BREAK, 480 game px), three spin frames each,
+    pointing right. Each size is drawn at its own size, never scaled. Her own size also points up, raised overhead before
+    the charge (the bigger two would leave the screen raised)."""
     out = {}
     for n, (d, length) in {1: (176, 200), 2: (352, 400), 3: (480, 560)}.items():
         for f, phase in zip("abc", (0, 1 / 3, 2 / 3)):
             c, a = drill(d, length, phase)
             out[f"drill-{n}-{f}"] = (c, a)
-            up = np.rot90(c).copy()  # pointing up: the grip at the bottom
-            out[f"drill-{n}-up-{f}"] = (up, (a[1], c.shape[1] - 1 - a[0]))
+            if n == 1:
+                up = np.rot90(c).copy()  # pointing up: the grip at the bottom
+                out[f"drill-{n}-up-{f}"] = (up, (a[1], c.shape[1] - 1 - a[0]))
     return out
 
 
@@ -284,7 +287,7 @@ def burst(c, cx, cy, radius, spikes, seed, layers=(1.0, 0.7, 0.42, 0.2), cols=(F
     outer = d <= radius * jag
     if holes:
         outer &= ~gaps(h, w, int(60 * holes), radius * 0.12, radius * 0.28, seed + 1)
-    for k, (s, col) in enumerate(zip(layers, cols)):
+    for s, col in zip(layers, cols):
         put(c, outer & (d <= radius * s * jag), col)
     put(c, edge(outer), FIRE[4])
     return outer

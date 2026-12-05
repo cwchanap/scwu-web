@@ -30,7 +30,7 @@
   "getup": { "anchor": [59, 143], "size": [119, 143] },
   "giga-1": { "anchor": [46, 197], "size": [93, 197] },
   "giga-2": { "anchor": [67, 190], "size": [135, 190] },
-  "giga-3": { "anchor": [15, 167], "size": [149, 167] },
+  "giga-3": { "anchor": [14, 161], "size": [145, 161] },
   "giga-4": { "anchor": [15, 154], "size": [150, 154] },
   "guard": { "anchor": [46, 166], "size": [93, 166] },
   "hardhat": { "anchor": [25, 172], "size": [127, 172] },

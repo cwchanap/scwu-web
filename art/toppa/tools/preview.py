@@ -79,7 +79,7 @@ def cast_clip(who, export, name, images):
 def main(page=ROOT / "out" / "preview.html"):
     anchors = json.loads((ROOT / "sprites" / "anchors.json").read_text())
     images = {f"toppa/{k}": uri_png(ROOT / "sprites" / f"{k}.png") for k in anchors}
-    fxa = json.loads((ROOT / "fx" / "anchors.json").read_text()) if (ROOT / "fx" / "anchors.json").exists() else {}
+    fxa = json.loads((ROOT / "fx" / "anchors.json").read_text())
     images.update({f"fx/{k}": uri_png(ROOT / "fx" / f"{k}.png") for k in fxa})
     exports = {who: json.loads((GEN / f"{who}.json").read_text()) for who in CAST}
     groups, order = [], []
@@ -96,7 +96,7 @@ def main(page=ROOT / "out" / "preview.html"):
             for t, f in zip(toppa, clip["frames"]):
                 t["fx"] = [dict(img=f"fx/{e['image']}", ax=fxa[e["image"]]["anchor"][0] - e["x"],
                                 ay=fxa[e["image"]]["anchor"][1] - e["y"], front=e["layer"] == "front")
-                           for e in f.get("fx", []) if e["image"] in fxa]
+                           for e in f.get("fx", [])]  # an effect name missing from fx/ stops here (KeyError)
             row = dict(name=name, label=LABELS.get(name, name), loop=clip["loop"], toppa=toppa, solo=batch in SOLO)
             if batch in SOLO:
                 row["foe"] = foe

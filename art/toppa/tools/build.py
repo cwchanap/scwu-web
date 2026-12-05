@@ -1,6 +1,6 @@
 """Build one batch of TOPPA's drawings into game-size sprites, and the clips the preview page plays.
 
-usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body (step 2) or attacks (step 3)
+usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body (step 2), attacks (step 3) or skills (step 4)
   RAW_DIR (default out/raw) holds the batch's drawings (poses.txt); whichever of them are there are built, so one redrawn
   pose rebuilds alone. OUT_DIR (default sprites/) gets one PNG per drawing and its entry in anchors.json; out/<batch>-clips.json
   gets the batch's clips (tools/clips.py) for tools/preview.py. The drawings are not committed (about 2 MB each).
@@ -31,6 +31,7 @@ SKIN = toppa.RAMPS["skin"][0]
 # drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, tumbling, sliding), not the soles
 LYING = {"tumble", "fly", "down", "ko", "slide", "spin-2", "spin-3", "mole-dive"}
 WALK = ["walk-1", "walk-2", "walk-3", "walk-4", "walk-5"]  # they carry the idle head
+MIN_LENS = 0.4  # her goggle lenses must cover at least this much of the key drawing's (the least of the accepted art is 0.6)
 
 
 def bottom(spr):
@@ -125,11 +126,11 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     key = toppa.load(ROOT / "refs" / "key.png")
     _, s_key, _ = toppa.pixel(key)
     ref = Ref(key, np.array(toppa.BG))
+    ref_spiral = Ref(toppa.load(ROOT / "refs" / "spiral.png"), np.array(toppa.BG))
     found = {}
     for p in poses:
         a = toppa.load(raw / f"{p}.png")
-        r = Ref(toppa.load(ROOT / "refs" / "spiral.png"), np.array(toppa.BG)) if p in shades else ref
-        (f, _, _), score = r.find(a, np.arange(0.75, 1.26, 0.01))
+        (f, _, _), score = (ref_spiral if p in shades else ref).find(a, np.arange(0.75, 1.26, 0.01))
         found[p] = (a, float(f), float(score))
 
     spr, report, bad, head_x = {}, {}, [], {}
@@ -158,7 +159,8 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         spr[p] = s
     for name, s in spr.items():
         ramps = dict(toppa.RAMPS, **toppa.SHADES) if name in shades else toppa.RAMPS
-        if not all(toppa.is_col(s, [c]).any() for c in toppa.tones(ramps, "lens")[:2]):
+        # the red lenses of her SPIRAL form must show on every drawing: both lens tones, and lenses that read as lenses
+        if not all(toppa.is_col(s, [c]).any() for c in toppa.tones(ramps, "lens")[:2]) or toppa.lens_area(s) < MIN_LENS * lens0:
             bad.append(name)
 
     anchors = {}
@@ -184,7 +186,7 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         s = spr[name]
         print(f"{name:13s} {s.shape[1]:3d}x{s.shape[0]:3d}  specks {toppa.crisp.specks(s):5.1f}  {r}")
     if bad:
-        sys.exit(f"no goggle lens pixels in both tones on: {' '.join(bad)} (redraw them)")
+        sys.exit(f"goggle lenses missing a tone or under {MIN_LENS:.0%} of the key drawing's on: {' '.join(bad)} (redraw them)")
 
 
 if __name__ == "__main__":
