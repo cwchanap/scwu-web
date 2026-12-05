@@ -1,6 +1,6 @@
 # One row per DELTA drawing, read by art/shuwa/draw.sh (DIR=art/delta bash art/shuwa/draw.sh <batch|pose>...).
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
-# batch: key0 and key (step 1, the key drawing in two passes), body (step 2, the body set).
+# batch: key0 and key (step 1, the key drawing in two passes), body (step 2, the body set), attacks (step 3).
 # guide: out/posrefs/<guide>.png, RYUKO's sprite for the same pose at his drawing size, sent after the refs (- draws from the
 #   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
 # form: the refs sent first, joined by +: refs/<name>.png, in order (concept is his approved design sheet of 4 Dec,
@@ -39,3 +39,32 @@ air-dash     body  -          key            1536x1024
 clutch-1     body  -          key            1024x1536
 clutch-2     body  -          key            1024x1536
 win          body  -          key            1024x1536
+# Step 3: the basic attacks. All drawn from a description (RYUKO fights bare-handed): punches with the whole lance
+# (prompts/_attack.txt), kicks with the lance split in two (prompts/_split.txt). The crouch is the crouch jab's
+# wind-up, so it has no drawing of its own. thrust-2, tip-2 and jab also send their wind-up's drawing as image 2, to hold
+# the lance's length.
+thrust-1     attacks -          key            1024x1536
+thrust-2     attacks -          key+../out/raw/thrust-1 1536x1024
+tip-1        attacks -          key            1024x1536
+tip-2        attacks -          key+../out/raw/tip-1 1536x1024
+slam-1       attacks -          key            1024x1536
+slam-2       attacks -          key            1536x1024
+lowcut-1     attacks -          key            1024x1536
+lowcut-2     attacks -          key            1024x1536
+highcut-1    attacks -          key            1024x1536
+highcut-2    attacks -          key            1024x1536
+join-1       attacks -          key            1024x1536
+join-2       attacks -          key            1536x1024
+jab          attacks -          key+../out/raw/crouch 1536x1024
+sweep-1      attacks -          key            1024x1536
+sweep-2      attacks -          key            1536x1024
+airthrust-1  attacks -          key            1024x1536
+airthrust-2  attacks -          key            1024x1536
+scissor-1    attacks -          key            1024x1536
+scissor-2    attacks -          key            1024x1536
+vault-1      attacks -          key            1024x1536
+vault-2      attacks -          key            1024x1536
+vault-3      attacks -          key            1024x1536
+pry-1        attacks -          key            1536x1024
+pry-2        attacks -          key            1024x1536
+pry-3        attacks -          key            1536x1024
