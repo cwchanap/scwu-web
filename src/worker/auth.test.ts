@@ -1289,6 +1289,47 @@ describe('achievements API', () => {
     expect(await empty.json()).toEqual({ newlyUnlocked: [] });
   });
 
+  it('does not write a batch when no fact earns progress', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    if (!env.DB) throw new Error('missing test DB');
+    const batch = vi.spyOn(env.DB, 'batch');
+
+    for (const body of [
+      { events: [] },
+      {
+        events: [
+          { type: 'round-won', perfect: false },
+          { type: 'route-finished', who: 'ryuko', route: null },
+        ],
+      },
+    ]) {
+      const res = await postAchievements(env, cookie, body);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ newlyUnlocked: [] });
+    }
+    expect(batch).not.toHaveBeenCalled();
+  });
+
+  it('skips aggregate recomputation without a qualifying route clear', async () => {
+    const { env, db } = testEnv();
+    seedSub1(db);
+    const cookie = await cookieFor('sub-1');
+    if (!env.DB) throw new Error('missing test DB');
+    const prepare = vi.spyOn(env.DB, 'prepare');
+
+    const res = await postAchievements(env, cookie, {
+      events: [{ type: 'match-won', mode: 'cpu' }],
+    });
+
+    expect(res.status).toBe(200);
+    expect(idsOf(await res.json())).toEqual(['first-win', 'cpu-win']);
+    const queries = prepare.mock.calls.map(([query]) => query);
+    expect(queries.some((query) => query.includes("'roster-10'"))).toBe(false);
+    expect(queries.some((query) => query.includes("'all-routes'"))).toBe(false);
+  });
+
   it('accepts the largest bounded batch and rejects one more', async () => {
     const { env, db } = testEnv();
     seedSub1(db);

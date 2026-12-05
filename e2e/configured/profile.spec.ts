@@ -175,9 +175,9 @@ test('a delayed read cannot overwrite a newer sign-in', async ({ page }) => {
 // hash-only Achievements view. The reference mockup's copy differs in a few
 // places; the plan pins the hierarchy and data, which this asserts.
 const UNLOCKS = [
-  { id: 'perfect', unlockedAt: '2026-12-02T09:30:00Z' },
-  { id: 'first-win', unlockedAt: '2026-12-01T09:30:00Z' },
-  { id: 'cpu-win', unlockedAt: '2026-12-01T09:30:00Z' },
+  { id: 'perfect', unlockedAt: '2026-12-02T09:30:00+01:00' },
+  { id: 'first-win', unlockedAt: '2026-12-02T08:45:00Z' },
+  { id: 'cpu-win', unlockedAt: '2026-12-02T08:45:00Z' },
   { id: 'br-another', unlockedAt: '2026-11-30T09:30:00Z' },
 ];
 
@@ -281,13 +281,13 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   await expect(bar).toHaveAttribute('aria-valuemax', '12');
   await expect(bar.locator('span')).toHaveAttribute('style', /width: 33%/);
 
-  // Latest three, newest first; equal dates settle by achievement id. Each
-  // mini-card runs the badge left of its name/criterion/date column.
+  // Latest three, newest first; equal instants settle by achievement id.
+  // The mixed offset makes string ordering disagree with time ordering.
   const latest = page.locator('.badges.latest .badge');
   await expect(latest).toHaveCount(3);
   await expect(latest.nth(0)).toHaveCSS('flex-direction', 'row');
   await expect(latest.nth(0).locator('.criterion')).toHaveText(
-    'Win a round without taking damage',
+    'Win a non-team Vs. CPU match',
   );
   const badge = await latest.nth(0).locator('img').boundingBox();
   const meta = await latest.nth(0).locator('.meta').boundingBox();
@@ -295,18 +295,18 @@ test('profile and achievements stay hash-only with mixed progress and dates', as
   expect(meta).not.toBeNull();
   expect(badge!.x + badge!.width).toBeLessThanOrEqual(meta!.x + 1);
   await expect(latest.locator('strong')).toHaveText([
-    'Perfect',
     'CPU Slayer',
     'First Blood',
+    'Perfect',
   ]);
   await expect(latest.nth(0).locator('.status')).toHaveText(
-    await readable(page, '2026-12-02T09:30:00Z'),
+    await readable(page, '2026-12-02T08:45:00Z'),
   );
   await expect(latest.nth(1).locator('.status')).toHaveText(
-    await readable(page, '2026-12-01T09:30:00Z'),
+    await readable(page, '2026-12-02T08:45:00Z'),
   );
   await expect(latest.nth(2).locator('.status')).toHaveText(
-    await readable(page, '2026-12-01T09:30:00Z'),
+    await readable(page, '2026-12-02T09:30:00+01:00'),
   );
   await expect(
     page.getByRole('link', { name: 'See all achievements' }),
