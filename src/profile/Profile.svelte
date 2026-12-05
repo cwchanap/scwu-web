@@ -612,7 +612,9 @@
     }
   }
   .badges.latest {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Two-up when the content column cannot fit three readable cards (the
+       900px shell leaves 40px for text at three tracks); three-up above. */
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   }
   .badges.latest .badge {
     flex-direction: row;
