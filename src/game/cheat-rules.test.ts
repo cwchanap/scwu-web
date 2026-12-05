@@ -439,6 +439,20 @@ describe('low-life line and damage cut (HPA-972)', () => {
     ).toBe(151);
   });
 
+  it('truncates fractional-cap damage in tenths without floating-point drift', () => {
+    const match = new Match();
+    match.useCheats(cheats({ enabled: true, damageCutCap: 14.4 }));
+    const [target] = match.fighters;
+    target.hp = 152;
+    const loseLife = (
+      match as unknown as {
+        loseLife(target: Fighter, loss: number): number;
+      }
+    ).loseLife;
+    // A 14.4% cut keeps 85.6%: 321 of 375, not 320.999... truncated to 320.
+    expect(loseLife.call(match, target, 375)).toBe(321);
+  });
+
   it('cuts CHUNG’s and ALPHA’s native reductions by the same rule', () => {
     const struck = (
       who: Who,
