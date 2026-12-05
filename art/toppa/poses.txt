@@ -1,7 +1,7 @@
 # One row per TOPPA drawing, read by art/shuwa/draw.sh (DIR=art/toppa bash art/shuwa/draw.sh <batch|pose>...).
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
 # batch: key (step 1, the key drawing and its SPIRAL pose reference), body (step 2, the body set), attacks (step 3, basic attacks),
-#   skills (step 4, skills and supers).
+#   skills (step 4, skills and supers), ui (HPA-1263, the select portrait and face tile variants).
 # guide: out/posrefs/<guide>.png, CHUNG's sprite for the same pose at her drawing size, sent after the refs (- draws from the
 #   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
 # form: the refs sent first, joined by +: refs/<name>.png, in order (concept is her November design sheet, ../../shuwa/refs/base SHUWA's key drawing,
@@ -97,3 +97,11 @@ lob          skills  -    key            1024x1536
 spiral-on-1  skills  -    key+spiral     1024x1536
 spiral-on-2  skills  -    spiral         1536x1024
 spiral-on-3  skills  -    spiral         1024x1536
+# ui: her select portrait and face tile variants (HPA-1263), drawn from the key drawing alone; tools/ui.py makes game/ui/ from them.
+#   Each prompt fills prompts/_portrait.txt or prompts/_face.txt.
+portrait-a   ui      -    key            1024x1536
+portrait-b   ui      -    key            1024x1536
+portrait-c   ui      -    key            1024x1536
+face-a       ui      -    key            1024x1536
+face-b       ui      -    key            1024x1536
+face-c       ui      -    key            1024x1536

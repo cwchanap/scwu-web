@@ -49,11 +49,14 @@ BG_THR = 14
 KEEP_SMALL = {"white", "ink", "amber", "lens"}  # eye glints, irises, pupils, lens glints
 
 
-def pixel(rgb, height=HEIGHT, scale=None, spiral=False):
-    ramps = dict(RAMPS, **SHADES) if spiral else RAMPS
+def pixel(rgb, height=HEIGHT, scale=None, spiral=False, reach=1.0, ramps=None):
+    """reach scales the goggle rule's distances (goggles()) for a drawing whose head is bigger than her sprites' (the
+    select portrait and face close-ups), where the goggle frames between lens and hat are thicker; ramps replaces her
+    sprites' ramps (tools/ui.py's PIECE_RAMPS)."""
+    ramps = ramps or (dict(RAMPS, **SHADES) if spiral else RAMPS)
     spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=ramps, keep_small=KEEP_SMALL, iris="amber",
                                   bg_thr=BG_THR)
-    return fix(spr, ramps), s, corner
+    return fix(spr, ramps, reach), s, corner
 
 
 def tones(ramps, name):
@@ -68,7 +71,7 @@ def is_col(spr, cols):
     return m & (spr[..., 3] > 0)
 
 
-def fix(spr, ramps):
+def fix(spr, ramps, reach=1.0):
     """Lens colours only on the goggles (see goggles(), whichever way up she is); anywhere else
     they become the nearest jacket tone. Each lens has both tones, like every material: where the model drew the glass
     flat, its lower part takes the shadow tone. The hand drill is steel: a yellow blob below the face that the black top
@@ -80,7 +83,7 @@ def fix(spr, ramps):
     lens = tones(ramps, "lens")[:2]
     lab_, n = ndi.label(is_col(spr, lens))
     jac = tones(ramps, "jacket")
-    on = goggles(lab_, n, hard_hat(spr, ramps))
+    on = goggles(lab_, n, hard_hat(spr, ramps), touch=6.5 * reach, chain=10 * reach)
     for i in range(1, n + 1):
         reg = lab_ == i
         if i not in on:

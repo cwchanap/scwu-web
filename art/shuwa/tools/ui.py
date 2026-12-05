@@ -17,55 +17,16 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy import ndimage as ndi
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import crisp  # noqa: E402
+from select_art import face_pieces as cut_face, lettering, recolour  # noqa: E402
 ART = HERE.parent
 UI = ART / "ui"
 GAME = ART / "game/ui"  # what the exporter reads, so inside the assets fingerprint
 OUT = ART / "out"
 BG = (40, 88, 156)  # the drawings' flat background (refs/base.png)
-
-# --- Name lettering -------------------------------------------------------------------------------------------
-# Squared capitals, 16 px tall with 4 px upright strokes and 2 px bars, like the cast's plates. Each letter then gets a 1 px clear inset
-# (the dark edge, wherever it is shown) and a 1 px light grey outline around that, so the plate is 20 px high.
-GLYPHS = {
-    "S": [".###########.", "#############", "####.....####", "####.....####", "####.........", "####.........",
-          "#####........", "#############", "#############", "........#####", ".........####", ".........####",
-          "####.....####", "####.....####", "#############", ".###########."],
-    "H": ["####.....####"] * 7 + ["#############"] * 2 + ["####.....####"] * 7,
-    "U": ["####.....####"] * 13 + ["#####...#####", "#############", ".###########."],
-    "W": ["####...........####"] * 8 + ["####...#####...####"] * 6 + ["###################", ".#################."],
-    "A": [".###########.", "#############"] + ["####.....####"] * 5 + ["#############"] * 2 + ["####.....####"] * 7,
-}
-FACE, EDGE = (255, 255, 255), (199, 206, 209)  # the cast's plate colours
-SPACING = 4  # letter to letter: inset, outline, outline, inset
-
-
-def lettering(word="SHUWA"):
-    w = 2 + sum(len(GLYPHS[c][0]) for c in word) + SPACING * (len(word) - 1) + 2
-    face = np.zeros((20, w), bool)
-    x = 2
-    for c in word:
-        g = np.array([[ch == "#" for ch in row] for row in GLYPHS[c]])
-        face[2:18, x:x + g.shape[1]] |= g
-        x += g.shape[1] + SPACING
-
-    def grow(m, diagonal):
-        p = np.pad(m, 1)
-        out = m | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-        if diagonal:
-            out |= p[:-2, :-2] | p[:-2, 2:] | p[2:, :-2] | p[2:, 2:]
-        return out
-
-    inset = grow(face, False)  # 4-neighbours: the letters' corners stay cut
-    edge = grow(inset, True) & ~inset
-    out = np.zeros((20, w, 4), np.uint8)
-    out[face] = (*FACE, 255)
-    out[edge] = (*EDGE, 255)
-    return Image.fromarray(out, "RGBA")
 
 
 # --- Colour schemes -------------------------------------------------------------------------------------------
@@ -116,18 +77,6 @@ def scheme_table():
     return rows
 
 
-def recolour(path, rows, n):
-    a = np.asarray(Image.open(path).convert("RGBA")).copy()
-    key = (a[..., 0].astype(np.int64) << 16) | (a[..., 1].astype(np.int64) << 8) | a[..., 2]
-    out = a.copy()
-    for old, row in rows.items():
-        new = int(row[n], 16)
-        hit = key == int(old, 16)
-        out[hit, 0], out[hit, 1], out[hit, 2] = new >> 16, (new >> 8) & 255, new & 255
-    out[a[..., 3] == 0] = 0
-    return Image.fromarray(out, "RGBA")
-
-
 def schemes():
     rows = scheme_table()
     (UI / "schemes").mkdir(parents=True, exist_ok=True)
@@ -140,7 +89,7 @@ def schemes():
 
 
 def name():
-    im = lettering()
+    im = lettering("SHUWA")
     im.save(GAME / "name.png", optimize=True)
     print("game/ui/name.png", im.size)
 
@@ -152,12 +101,8 @@ def name():
 # 144), and the two speckle his gloves and boots.
 PIECE_RAMPS = {**crisp.RAMPS, "silver": ([(232, 232, 240), (184, 184, 200)], (64, 64, 88))}
 PORTRAIT_H = 450
-TILE, HUD = (24, 60), (70, 21)
 TILE_BG = (40, 88, 152)  # the drawings' background, snapped to the cast's multiples of 8
-# Per face drawing: the skin's height in the tile (brow to neck), the tile's centre as a share of the face's
-# width (0 = the face's left edge), the eye line's share of the tile's height, and the HUD's scale against the
-# tile's (the cast's HUD eyes are about 12 px tall). Set by eye per drawing; a drawing not listed takes DEFAULT.
-DEFAULT = dict(face=50, left=0.42, eyes=0.5, hud=1.25)
+# Per face drawing, its tile and HUD framing (select_art.DEFAULT_FRAME's keys), set by eye where a drawing needs it.
 FRAMES = {}
 
 
@@ -165,54 +110,11 @@ def raw(name):
     return np.asarray(Image.open(OUT / f"raw/{name}.png").convert("RGB"))
 
 
-def skin_and_eyes(rgba):
-    """Bounding box of the skin (his face under the brim, down to the neck) and the centres of his two irises."""
-    rgb, a = rgba[..., :3].astype(int), rgba[..., 3] > 0
-    tones = crisp.RAMPS["skin"][0]
-    skin = a & np.any([np.all(rgb == t, -1) for t in tones], 0)
-    lab_, n = ndi.label(skin)
-    big = np.argmax(ndi.sum(skin, lab_, range(1, n + 1))) + 1
-    ys, xs = np.nonzero(lab_ == big)
-    box = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
-    navy = a & np.any([np.all(rgb == t, -1) for t in crisp.RAMPS["navy"][0]], 0)
-    navy[: box[1]] = navy[box[3]:] = False
-    navy[:, : box[0]] = navy[:, box[2]:] = False
-    # The irises: navy pixels on the face, split into two eyes at the widest gap between their columns.
-    ys, xs = np.nonzero(navy)
-    if len(np.unique(xs)) < 2:
-        raise SystemExit("no two irises found on the face: redraw it (FRAMES only moves the crop)")
-    order = np.sort(np.unique(xs))
-    cut = order[np.argmax(np.diff(order))]
-    eyes = [(ys[side].mean(), xs[side].mean()) for side in (xs <= cut, xs > cut)]
-    return box, eyes
-
-
 def face_pieces(name):
-    f = {**DEFAULT, **FRAMES.get(name, {})}
-    rgb = raw(name)
-    # A first pass at a fixed scale finds the face, then each piece is drawn at its own scale.
-    probe, _, _ = crisp.sprite(rgb, BG, height=240, ramps=PIECE_RAMPS)
-    (x0, y0, x1, y1), eyes = skin_and_eyes(probe)
-    pieces = {}
-    tile = f["face"] / (y1 - y0)
-    for piece, scale in (("tile", tile), ("hud", tile * f["hud"])):
-        spr, _, _ = crisp.sprite(rgb, BG, height=round(probe.shape[0] * scale), ramps=PIECE_RAMPS)
-        k = spr.shape[0] / probe.shape[0]
-        if piece == "tile":
-            w, h = TILE
-            left = round((x0 + (x1 - x0) * f["left"]) * k - w / 2)
-            top = round(sum(e[0] for e in eyes) / 2 * k - h * f["eyes"])
-            canvas = Image.fromarray(spr, "RGBA")
-        else:
-            w, h = HUD
-            left = round(sum(e[1] for e in eyes) / 2 * k - w / 2)
-            top = round(sum(e[0] for e in eyes) / 2 * k - h * 0.6)
-            canvas = Image.fromarray(spr, "RGBA")
-        cut = canvas.crop((left, top, left + w, top + h))
-        if piece == "tile":  # on the blue after the cut, so a window past the drawing's edge is blue too
-            cut = Image.alpha_composite(Image.new("RGBA", TILE, (*TILE_BG, 255)), cut)
-        pieces[piece] = cut
-    return pieces
+    """His face tile and HUD face from one head close-up: his skin, and his navy irises split into two eyes."""
+    def pixel(rgb, height):
+        return crisp.sprite(rgb, BG, height=height, ramps=PIECE_RAMPS)[0]
+    return cut_face(raw(name), pixel, crisp.RAMPS["skin"][0], crisp.RAMPS["navy"][0], TILE_BG, FRAMES.get(name))
 
 
 def variants():

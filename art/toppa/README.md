@@ -234,3 +234,8 @@ dirt on the floor, the bit in the opponent, the dynamite in her fist and down th
 two big drills on the floor, the biggest screen high) and the aura behind her, plus a looping card of the aura round her idle.
 The effect placements in `tools/clips.py` are a guide for the code tickets, not their timing. Her red goggle lenses in SPIRAL
 form are the game's colour swap, so the preview does not show them.
+
+## Select and HUD art
+
+Her select portrait, face tile, HUD face, name lettering and colour schemes (HPA-1263) are in `game/ui/`, made by `tools/ui.py`
+from the `ui` batch of `poses.txt`. `ui/README.md` has how each piece was drawn and cleaned up, and the schemes.

@@ -13,7 +13,8 @@ HPA-1308 the game's files live in `../game/ui/`, inside the assets fingerprint; 
 | `schemes/base-<n>.png`     | 144×208 | Schemes 2 to 8 on his base key drawing (`../round7/key-master-base.png`)         |
 | `schemes/giant-<n>.png`    | 161×205 | Schemes 2 to 8 on his giant key drawing (`../round7/key-master-powered.png`)     |
 
-All of it is made by `../tools/ui.py` (python3 with numpy, scipy and pillow):
+All of it is made by `../tools/ui.py` (python3 with numpy, scipy and pillow). The lettering, a scheme applied to a drawing and the
+tile and HUD cut from a head close-up are in `../tools/select_art.py`, which TOPPA's `ui.py` uses too:
 
 ```sh
 bash art/shuwa/draw.sh ui                  # the drawings, into out/raw/ (OpenAI Images API, as for his sprites)
