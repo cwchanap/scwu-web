@@ -11,7 +11,7 @@ The work goes in five steps (the ticket's): 1 the key drawing, 2 the body set, 3
 
 ```sh
 DIR=art/toppa bash art/shuwa/draw.sh key        # a whole batch
-DIR=art/toppa bash art/shuwa/draw.sh spiral-a   # or single poses
+DIR=art/toppa bash art/shuwa/draw.sh spiral     # or single poses
 ```
 
 `DIR` makes `draw.sh` read this folder's `poses.txt`, `prompts/<pose>.txt` and `refs/`, run this folder's `tools/donor_data.py`
@@ -52,7 +52,7 @@ The red shades and cape ramp (`SHADES`) is used only for the SPIRAL ON and win p
 
 ## Step 1: the key drawing
 
-`prompts/_key.txt` is the brief the three variants share (`prompts/key-*.txt` fill in its pose); image 1 is her November design
+`prompts/_key.txt` is the brief the three variants shared (each variant's prompt filled in its pose); image 1 is her November design
 sheet (`refs/concept.png`), image 2 SHUWA's key drawing for how the cast's art is drawn (flat cel illustration, thin coloured
 outlines, long oval three-quarter face, flat blue background), image 3 CHUNG's idle as her size guide.
 
@@ -63,7 +63,7 @@ outlines, long oval three-quarter face, flat blue background), image 3 CHUNG's i
 | C       | The design sheet's stance: front fist pumped up, the wrench low by her hip  |
 
 Two passes of each were drawn and the first pass kept for all three (the second had the same poses, with the sheet's cheek
-smudge on all three and a gold drill). `spiral-*` is each variant with the red pointed shades and the cape, the reference for
-her SPIRAL ON and win poses. The kept drawings are `refs/key-*.png` and `refs/spiral-*.png`; their game-size sprites (178 px
-tall) are `sprites/`. Once the owner picks, the pick becomes `refs/key.png` and `refs/spiral.png` (and `sprites/idle.png`,
-`sprites/spiral.png`) and the others go.
+smudge on all three and a gold drill). The owner picked **C** (5 Dec). Its prompt is `prompts/key.txt`, its drawing
+`refs/key.png` and its sprite `sprites/idle.png` (96 x 178). `prompts/spiral.txt` redraws it with the red pointed shades and the
+cape, the reference for her SPIRAL ON and win poses: `refs/spiral.png`, sprite `sprites/spiral.png`. Every later drawing is
+drawn from these two. A and B were removed (they are in git history, PR #55).
