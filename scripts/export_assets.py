@@ -4922,7 +4922,6 @@ def export_authored(ryuko, roots):
         drawings[10000 + m] = d
     drawings.update(move_images)
 
-
     def place(f, donor, image):
         placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[donor], refs[donor])
 

@@ -10,8 +10,9 @@ import type { Effect } from '../match';
 // super's user, cutting the super off, or the other side, unable to guard.
 //
 // match.ts asks at each object step. While the freeze runs the object skips
-// its step and keeps still with no box; once it ends, its boxes and speed come
-// back and it steps on from where it held. Its bodies stay, as the axe's do.
+// its step and keeps still with no box; once it ends, its boxes and motion
+// (velocity, acceleration and gravity) come back and it steps on from where it
+// held. Its bodies stay, as the axe's do.
 
 // What the rule reads of the match: global 6.
 export interface FreezeMatch {
@@ -23,8 +24,9 @@ export function freezeHold(match: FreezeMatch, e: Effect): boolean {
   if (!exported(e.clip, e.who) || script(e.clip, e.who).freeze !== 'hold')
     return false;
   if (match.freeze > 0) {
-    e.held ??= { box: e.box, boxes: e.boxes, vx: e.vx };
-    Object.assign(e, { box: null, boxes: [], vx: 0 });
+    const { box, boxes, vx, vy, ax, gravity } = e;
+    e.held ??= { box, boxes, vx, vy, ax, gravity };
+    Object.assign(e, { box: null, boxes: [], vx: 0, vy: 0, ax: 0, gravity: 0 });
     return true;
   }
   if (e.held) {
