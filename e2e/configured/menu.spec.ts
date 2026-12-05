@@ -411,6 +411,36 @@ test('the menu shows signed-in achievement progress and never invents one', asyn
   expect(errors).toEqual([]);
 });
 
+test('a stale signed-out menu identity does not suppress achievement posts', async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/me', (route) => route.fulfill(json({ user: null })));
+  await page.route('**/api/achievements', (route) =>
+    route.fulfill(json({ error: 'unauthorized' }, 401)),
+  );
+
+  // startTrainingVsCpu opens Menu while this answer is signed out, caching
+  // that identity. The credentialed POST itself is the session check, so
+  // that snapshot cannot suppress a fact batch after the cookie changes.
+  await startTrainingVsCpu(page);
+
+  const posts: FactBody[] = [];
+  page.on('request', (request) => {
+    if (
+      request.url().endsWith('/api/achievements') &&
+      request.method() === 'POST'
+    )
+      posts.push(factBody(request));
+  });
+  await winRoundWithPunch(page);
+  await expect.poll(() => posts.length, { timeout: 5_000 }).toBe(1);
+  expect(posts[0]?.events).toMatchObject([{ type: 'round-won' }]);
+  expect(errors).toEqual([]);
+});
+
 test('a qualifying POST queues one toast per returned UI row, in order', async ({
   page,
 }) => {
