@@ -12,7 +12,10 @@ import type { Effect } from '../match';
 // match.ts asks at each object step. While the freeze runs the object skips
 // its step and keeps still with no box; once it ends, its boxes and motion
 // (velocity, acceleration and gravity) come back and it steps on from where it
-// held. Its bodies stay, as the axe's do.
+// held. Its bodies stay, as the axe's do. A freeze can start after the object
+// has stepped, when the super's user steps later in the pass (a fighter whose
+// hit lifted its priority above the object's), so match.ts asks again before
+// the contact and motion passes (freezeCatch).
 
 // What the rule reads of the match: global 6.
 export interface FreezeMatch {
@@ -21,12 +24,9 @@ export interface FreezeMatch {
 
 // Whether the object holds this step.
 export function freezeHold(match: FreezeMatch, e: Effect): boolean {
-  if (!exported(e.clip, e.who) || script(e.clip, e.who).freeze !== 'hold')
-    return false;
+  if (!holds(e)) return false;
   if (match.freeze > 0) {
-    const { box, boxes, vx, vy, ax, gravity } = e;
-    e.held ??= { box, boxes, vx, vy, ax, gravity };
-    Object.assign(e, { box: null, boxes: [], vx: 0, vy: 0, ax: 0, gravity: 0 });
+    hold(e);
     return true;
   }
   if (e.held) {
@@ -34,4 +34,20 @@ export function freezeHold(match: FreezeMatch, e: Effect): boolean {
     e.held = undefined;
   }
   return false;
+}
+
+// Before the contact and motion passes: holds an object that stepped before
+// the freeze started this tick.
+export function freezeCatch(match: FreezeMatch, e: Effect) {
+  if (match.freeze > 0 && holds(e)) hold(e);
+}
+
+function holds(e: Effect) {
+  return exported(e.clip, e.who) && script(e.clip, e.who).freeze === 'hold';
+}
+
+function hold(e: Effect) {
+  const { box, boxes, vx, vy, ax, gravity } = e;
+  e.held ??= { box, boxes, vx, vy, ax, gravity };
+  Object.assign(e, { box: null, boxes: [], vx: 0, vy: 0, ax: 0, gravity: 0 });
 }

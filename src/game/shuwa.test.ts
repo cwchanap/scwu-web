@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
-import { exMode, fighterPose, LIFE, Match } from './match';
+import { exMode, FIGHTER_Z, fighterPose, LIFE, Match } from './match';
 import type { Fighter, Input } from './match';
 import { script } from './animations';
 import { bytesOf, parsePack } from './packs';
@@ -863,6 +863,28 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       // It flies on afterwards.
       expect(objects(match, 227, 0)[0].x).toBeGreaterThan(held[0]);
     }
+  });
+
+  it('holds from the tick a later-stepping super starts the freeze', () => {
+    // A hit leaves the striker above the fighters' priority and its victim
+    // below (hitTest's meet), so the ring, at FIGHTER_Z, steps before RYUKO
+    // and her G BEAM starts the freeze after its step: it holds through that
+    // tick's contact and motion passes all the same.
+    const { match, f, other } = duel('shuwa', 0, 500);
+    other.stock = 3;
+    const ring = () => objects(match, 227, 0)[0];
+    let started = -1;
+    for (let t = 0; t < 100; t++) {
+      [f.z, other.z] = [FIGHTER_Z - 1, FIGHTER_Z + 1];
+      const before = [ring()?.x, f.hp, other.hp];
+      match.step({ axe: t === 2 }, { getterBeam: t === 70 });
+      if (started < 0 && match.freeze) {
+        started = t;
+        expect(ring().z).toBeLessThan(other.z);
+        expect([ring().x, f.hp, other.hp]).toEqual(before);
+      }
+    }
+    expect(started).toBe(70);
   });
 
   it('keeps a grind it queued until the freeze ends', () => {
