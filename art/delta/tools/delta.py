@@ -1,0 +1,235 @@
+"""DELTA's clean-up into the cast's pixel style: his ramps for SHUWA's crisp step (art/shuwa/tools/crisp.py), the vent and
+crystal rules, the step 1 build (the key drawing as a game-size sprite) and the BLASTER check.
+
+usage: python3 -I tools/delta.py key [IN_DIR [OUT_DIR]]
+  Default: the committed refs/ -> sprites/, so the accepted art rebuilds without drawing again. refs/key.png (the pick)
+  becomes sprites/idle.png; key-*.png (candidates) keep their names. New drawings: tools/delta.py key out/raw out/key.
+usage: python3 -I tools/delta.py blaster [SPRITES_DIR [OUT_DIR]]
+  The BLASTER check (default sprites/ -> check/): each key sprite as the game will show it at 30% life or less, made from
+  the sprite alone: the vents swapped to green light, the game's colour tint and the aura, with both crystals lit and with
+  both dark, on a light and a dark background. A check for the owner, not a sprite for the game.
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
+import crisp  # noqa: E402
+
+BG = (40, 88, 156)
+HEIGHT = 214  # his idle, game px, top of the helmet to his feet (200 to the top of his hair; RYUKO 203)
+
+
+def hx(*c):
+    return [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in c]
+
+
+# name: (tones light to dark, line colour); every channel a multiple of 8. The ticket's table, plus the parts it leaves to
+# the drawing (steel-blue eyes, black lashes and pupils). "white" is the cosplay white (helmet, plates, gauntlets, shin
+# guards, lance blades, the tag, the sneakers) and serves the eye whites and glints too. "vent" is for the shoulder vents
+# only (the game swaps it to green light in BLASTER), "crystal" for the brow and cord crystals only (the game swaps it to
+# dark while he cannot catch a move and to white in FULL RECALL).
+RAMPS = {
+    "skin": (hx("f8d8c0", "e89080"), hx("a85040")[0]),
+    "hair": (hx("386068", "203840"), hx("101820")[0]),
+    "red": (hx("c82030", "801828"), hx("381020")[0]),
+    "suit": (hx("8088a0", "505870"), hx("283048")[0]),
+    "vent": (hx("303848", "202838"), hx("181828")[0]),
+    "white": (hx("f0e8e8", "c0b8c0"), hx("686070")[0]),
+    "shaft": (hx("404858", "283040"), hx("181828")[0]),
+    "crystal": (hx("38e068", "18a048"), hx("086830")[0]),
+    "eye": (hx("5880b0", "304878"), hx("182840")[0]),
+    "ink": (hx("181820"), hx("080810")[0]),
+}
+# The suit's shadow is 44 from the background's blue on its closest channel and the model may draw it closer, so his
+# figure is whatever differs from the background by more than its own noise (12 at most), not SHUWA's 40.
+BG_THR = 20
+KEEP_SMALL = {"white", "ink", "eye", "crystal"}  # eye glints, irises, pupils, the crystals
+DARK = ("hair", "shaft", "suit", "ink")  # where a stray vent pixel goes back to
+
+# The game's looks, made from these drawings (the code tickets do them; here only for the BLASTER check).
+VENT_LIT = hx("78f8a0", "38e068")  # BLASTER: the vents' two colours become green light
+CRYSTAL_DARK = hx("404848", "283030")  # he cannot catch a move: the crystals' two colours go dark
+TINT = (-5, 4, -5)  # BLASTER's colour tint: offsets on each 5-bit channel, as the game's op 0x23 colour (scene.ts tint())
+AURA = hx("58f088", "18a048")  # the aura in the check: two flat bands round his silhouette
+
+
+def pixel(rgb, height=HEIGHT, scale=None):
+    spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye",
+                                  bg_thr=BG_THR)
+    return fix(spr), s, corner
+
+
+def tones(name):
+    t, ln = RAMPS[name]
+    return [np.array(c) for c in t] + [np.array(ln)]
+
+
+def is_col(spr, cols):
+    m = np.zeros(spr.shape[:2], bool)
+    for c in cols:
+        m |= (spr[..., :3] == c).all(-1)
+    return m & (spr[..., 3] > 0)
+
+
+def fix(spr):
+    """Vent colours only on the shoulder vents, both crystal tones on each crystal (see vents() and shade())."""
+    spr = spr.copy()
+    vents(spr)
+    shade(spr, tones("crystal")[:2])
+    return spr
+
+
+def vents(spr, plate=0.45, most=400):
+    """A dark grey-blue blob (vent or shaft tones, or the suit's shadow and line) of at most `most` px, mostly closed in by
+    the cosplay white and in the upper half of the figure, is a shoulder vent: it takes the vent tones (the lighter tone of
+    its drawing becomes the vent's light, the darker its shadow). The model draws the slats in the suit's shadow as often as
+    in the shaft's dark. The pixel step loses the slats, so they are drawn back (slats()). Vent tones anywhere else go back to the dark material round them (hair, shaft, suit or ink; the
+    shaft where there is none), tone for tone."""
+    a = spr[..., 3] > 0
+    ys = np.nonzero(a.any(1))[0]
+    mid = ys[0] + (ys[-1] - ys[0]) // 2
+    vent, shaft, suit = tones("vent")[:2], tones("shaft")[:2], tones("suit")[1:]
+    to_vent = list(zip(vent + shaft + suit, [0, 1, 0, 1, 0, 1]))  # each dark colour -> the vent tone it becomes
+    white = is_col(spr, tones("white"))
+    lab_, n = ndi.label(is_col(spr, vent + shaft + suit), np.ones((3, 3)))
+    for i in range(1, n + 1):
+        reg = lab_ == i
+        ring = ndi.binary_dilation(reg, np.ones((3, 3))) & ~reg
+        on = reg.sum() <= most and (white & ring).sum() / ring.sum() >= plate and ndi.center_of_mass(reg)[0] < mid
+        if on:
+            for c, j in to_vent:
+                spr[reg & (spr[..., :3] == c).all(-1), :3] = vent[j]
+            slats(spr, reg, vent)
+            continue
+        near = [m for m in DARK if (is_col(spr, tones(m)) & ring).any()]
+        m = max(near, key=lambda m: (is_col(spr, tones(m)) & ring).sum()) if near else "shaft"
+        t = tones(m)
+        for j in range(2):
+            spr[reg & (spr[..., :3] == vent[j]).all(-1), :3] = t[min(j, len(RAMPS[m][0]) - 1)]
+
+
+def slats(spr, reg, vent):
+    """The vent's slats: inside its rim, every other row in the vent's shadow and the rows between in its light."""
+    inner = ndi.binary_erosion(reg)
+    ys = np.nonzero(inner.any(1))[0]
+    if not len(ys):
+        return
+    for y in ys:
+        spr[y, inner[y], :3] = vent[1] if (y - ys[0]) % 2 else vent[0]
+
+
+def shade(spr, pair, flat=0.2, cut=0.6):
+    """A crystal (its pieces either side of the glint, joined) with under `flat` of its pixels in the shadow tone gets the
+    shadow tone on its rows below `cut` of its height; one with no light tone gets the light tone above that."""
+    light, shadow = pair
+    on = is_col(spr, pair)
+    lab_, n = ndi.label(ndi.binary_dilation(on, np.ones((3, 3)), iterations=2))
+    for i in range(1, n + 1):
+        reg = (lab_ == i) & on
+        ys = np.nonzero(reg.any(1))[0]
+        if not len(ys):
+            continue
+        rows = np.zeros_like(reg)
+        rows[ys[0] + int(np.ceil((ys[-1] - ys[0] + 1) * cut)):] = True
+        if is_col(spr, [shadow])[reg].sum() < flat * reg.sum():
+            spr[reg & rows & is_col(spr, [light]), :3] = shadow
+        if not is_col(spr, [light])[reg].any():
+            spr[reg & ~rows & is_col(spr, [shadow]), :3] = light
+
+
+def check(spr, name):
+    """Both crystal tones and the vents on every drawing: the game swaps exactly those colours."""
+    missing = ["crystal #%02x%02x%02x" % tuple(c) for c in tones("crystal")[:2] if not is_col(spr, [c]).any()]
+    if not is_col(spr, tones("vent")[:2]).any():
+        missing.append("the shoulder vents")
+    if missing:
+        sys.exit(f"{name}: no pixels of {', '.join(missing)}; the crystals and vents must show on every drawing")
+
+
+def load(path):
+    return np.asarray(Image.open(path).convert("RGB"))
+
+
+PICK = {"key": "idle"}  # the picked key drawing -> its sprite name
+
+
+def key(src=HERE.parent / "refs", out=HERE.parent / "sprites"):
+    src, out = Path(src), Path(out)
+    todo = [p for p in sorted(src.glob("*.png")) if p.stem in PICK or p.stem.startswith("key-")]
+    if not todo:
+        sys.exit(f"no key drawings in {src}: expected key.png (the pick) or key-*.png")
+    done = []
+    for p in todo:
+        spr, s, _ = pixel(load(p))
+        check(spr, p.name)
+        done.append((p, spr, s))
+    out.mkdir(parents=True, exist_ok=True)
+    for p, spr, s in done:
+        name = PICK.get(p.stem, p.stem)
+        Image.fromarray(spr).save(out / f"{name}.png")
+        print(f"{p.name} -> {out / name}.png", spr.shape[1], "x", spr.shape[0], "scale %.4f" % s,
+              "specks %.0f" % crisp.specks(spr))
+
+
+def swap(spr, src, dst):
+    spr = spr.copy()
+    for a, b in zip(src, dst):
+        spr[is_col(spr, [np.array(a)]), :3] = b
+    return spr
+
+
+def tint(spr, by=TINT):
+    """The game's colour tint (scene.ts tint()): each 5-bit channel moves by an offset, clamped."""
+    c = spr[..., :3].astype(int) >> 3
+    c = np.clip(c + np.array(by), 0, 31)
+    out = spr.copy()
+    out[..., :3] = (c << 3) | (c >> 2)
+    return out
+
+
+def aura(spr, pad=6):
+    """A flat two-band aura round his silhouette, the stand-in for the BLASTER aura effect (step 5 draws the real one)."""
+    a = np.pad(spr[..., 3] > 0, pad)
+    out = np.zeros(a.shape + (4,), np.uint8)
+    inner = ndi.binary_dilation(a, iterations=2) & ~a
+    outer = ndi.binary_dilation(a, iterations=4) & ~a & ~inner
+    out[inner] = AURA[0] + (255,)
+    out[outer] = AURA[1] + (255,)
+    body = np.pad(spr, ((pad, pad), (pad, pad), (0, 0)))
+    out[a] = body[a]
+    return out
+
+
+def blaster(src=HERE.parent / "sprites", out=HERE.parent / "check", zoom=2):
+    """One sheet per key sprite: normal, BLASTER with the crystals lit, BLASTER with them dark; on light and dark."""
+    src, out = Path(src), Path(out)
+    todo = [p for p in sorted(src.glob("*.png")) if p.stem == "idle" or p.stem.startswith("key-")]
+    if not todo:
+        sys.exit(f"no key sprites in {src}")
+    out.mkdir(parents=True, exist_ok=True)
+    vent, crystal = RAMPS["vent"][0], RAMPS["crystal"][0]
+    for p in todo:
+        spr = np.asarray(Image.open(p).convert("RGBA"))
+        lit = swap(spr, vent, VENT_LIT)
+        looks = [np.pad(spr, ((6, 6), (6, 6), (0, 0))), aura(tint(lit)), aura(tint(swap(lit, crystal, CRYSTAL_DARK)))]
+        h, w = max(x.shape[0] for x in looks), sum(x.shape[1] for x in looks) + 16 * 4
+        sheet = Image.new("RGB", (w, 2 * h + 16 * 3))
+        for row, bg in enumerate([(224, 216, 200), (24, 32, 40)]):
+            sheet.paste(bg, (0, 16 + row * (h + 16), w, 16 + row * (h + 16) + h))
+            x = 16
+            for look in looks:
+                im = Image.fromarray(look)
+                sheet.paste(im, (x, 16 + row * (h + 16) + h - look.shape[0]), im)
+                x += look.shape[1] + 16
+        sheet = sheet.resize((sheet.width * zoom, sheet.height * zoom), Image.NEAREST)
+        sheet.save(out / f"blaster-{p.stem}.png")
+        print(f"{p.name} -> {out}/blaster-{p.stem}.png")
+
+
+if __name__ == "__main__":
+    {"key": key, "blaster": blaster}[sys.argv[1]](*sys.argv[2:])

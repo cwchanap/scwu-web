@@ -1,0 +1,18 @@
+# One row per DELTA drawing, read by art/shuwa/draw.sh (DIR=art/delta bash art/shuwa/draw.sh <batch|pose>...).
+# pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
+# batch: key0 (step 1, first drawings of the key variants), key (step 1, the key variants the owner picks from).
+# guide: out/posrefs/<guide>.png, RYUKO's sprite for the same pose at his drawing size, sent after the refs (- draws from the
+#   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
+# form: the refs sent first, joined by +: refs/<name>.png, in order (concept is his approved design sheet of 4 Dec,
+#   ../../shuwa/refs/base SHUWA's key drawing).
+# size: the canvas the API draws on.
+#pose        batch guide      form                          size
+# Step 1: the key drawing, three variants for the owner to pick from. Each is drawn twice: first from the brief
+# (key-a0 to key-c0, prompts/_key.txt with the pose filled in), then that first drawing is redrawn with a bigger head and
+# face in the cast's proportions (key-a to key-c, prompts/_bigger.txt): the model draws him a head too small from the brief.
+key-a0       key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
+key-b0       key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
+key-c0       key0  ryuko-3    concept+../../shuwa/refs/base  1024x1536
+key-a        key   ryuko-3    ../out/raw/key-a0+../../shuwa/refs/base  1024x1536
+key-b        key   ryuko-3    ../out/raw/key-b0+../../shuwa/refs/base  1024x1536
+key-c        key   ryuko-3    ../out/raw/key-c0+../../shuwa/refs/base  1024x1536
