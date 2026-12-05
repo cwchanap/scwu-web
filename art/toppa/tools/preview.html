@@ -153,6 +153,9 @@
         text-align: center;
         margin-top: 4px;
       }
+      .who.solo {
+        grid-template-columns: 300fr 180fr 30fr; /* centred under x 150 and 390 of 510 */
+      }
       .who b {
         color: var(--hat);
         font-weight: 800;
@@ -199,6 +202,10 @@
         the middle, SHUWA on the right, with CHUNG's timing for hers. Her
         attacks are her own, so beside them CHUNG and SHUWA play their own move
         on the same button. Where they have no such clip, their place is empty.
+        Her skills and supers have no twin in the cast: they play on the stage
+        with CHUNG standing in as her opponent, and she is cut at the floor line
+        where she goes under it. The holes, the giant drill, the dynamite and
+        the other effects come in step 5.
       </p>
       <div class="bar" role="group" aria-label="Playback">
         <div class="seg" id="zoom">
@@ -246,7 +253,10 @@
           H = 270,
           FLOOR = 250,
           XS = [88, 255, 422],
-          WHO = ['chung', 'toppa', 'shuwa'];
+          WHO = ['chung', 'toppa', 'shuwa'],
+          // her skills: TOPPA left of centre, CHUNG standing in as the opponent, facing her
+          SOLO_XS = [150, 390],
+          SOLO_WHO = ['toppa', 'foe'];
         const imgs = {};
         for (const [k, src] of Object.entries(DATA.images)) {
           const i = new Image();
@@ -273,7 +283,7 @@
         const ROWS = DATA.groups.flatMap((g) => g.rows);
         let n = 0;
         const card = (r, i) =>
-          `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas><div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div></div></div>`;
+          `<div class="card"><h3>${esc(r.label)}<small>${r.toppa.length} frames, ${(total(r.toppa) / 1000).toFixed(2)} s${r.loop ? ', loops' : ''}</small></h3><div class="view"><canvas id="c${i}"></canvas>${r.solo ? `<div class="who solo"><b>TOPPA</b><span>CHUNG, standing in</span></div>` : `<div class="who"><span>${r.chung ? 'CHUNG' : 'CHUNG: none'}</span><b>TOPPA</b><span>${r.shuwa ? 'SHUWA' : 'SHUWA: none'}</span></div>`}</div></div>`;
         box.innerHTML = DATA.groups
           .map(
             (g) =>
@@ -306,7 +316,7 @@
               z = st.zoom;
             g.imageSmoothingEnabled = false;
             g.setTransform(z, 0, 0, z, 0, 0);
-            if (st.back === 'stage' && stage.complete)
+            if ((st.back === 'stage' || r.solo) && stage.complete)
               g.drawImage(
                 stage,
                 0,
@@ -324,7 +334,16 @@
             }
             g.fillStyle = 'rgba(0,0,0,.25)';
             g.fillRect(0, FLOOR, W, H - FLOOR);
-            WHO.forEach((w, k) => {
+            const who = r.solo ? SOLO_WHO : WHO,
+              xs = r.solo ? SOLO_XS : XS;
+            g.save();
+            if (r.solo) {
+              // she goes under the floor in her skills: cut her at the floor line
+              g.beginPath();
+              g.rect(0, 0, W, FLOOR);
+              g.clip();
+            }
+            who.forEach((w, k) => {
               const fr = r[w];
               if (!fr) return;
               const f = frameAt(fr, r.loop, st.t),
@@ -332,16 +351,17 @@
               if (!im || !im.complete) return;
               if (f.flip) {
                 g.save();
-                g.translate(XS[k] * 2, 0);
+                g.translate(xs[k] * 2, 0);
                 g.scale(-1, 1);
               }
               g.drawImage(
                 im,
-                Math.round(XS[k] - f.ax),
+                Math.round(xs[k] - f.ax),
                 Math.round(FLOOR - f.ay),
               );
               if (f.flip) g.restore();
             });
+            g.restore();
           });
         }
         let last = performance.now();

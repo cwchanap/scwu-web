@@ -108,8 +108,10 @@ her position, the middle of her soles, or the bottom centre of the sprite for `t
 themselves are not committed (about 2 MB each). On top of `tools/toppa.py`'s clean-up:
 
 - One size: every drawing is pixelled at the key drawing's scale, corrected by the size of her head where the head template finds
-  it. Where it can't (lying, flying, curled up, her face behind her arms), her goggle lenses size her instead: they show on every
-  drawing, so the drawing is pixelled again at the scale that gives them the key drawing's lens area.
+  it. Where it is unsure (lying, flying, curled up, bowed, her face behind her arms), the drawing is pixelled once at the key
+  drawing's scale and then again at the middle of three guesses against the key drawing: the head match, the area of her goggle
+  lenses and the area of her whole figure (the SPIRAL pose's for a drawing in the cape). Each guess alone fails on some poses: the
+  lenses seen edge-on in a dive, a hard hat seen from above in a bow. A drawing's size never depends on the others built with it.
 - Idle is the key drawing breathing: `idle-2` and `idle-3` fold one and two rows out of her chest, so everything above moves down
   and the head stays the same pixels, as the cast's idles do.
 - The walk carries the key drawing's head, pixel for pixel, laid where the model drew hers (matched on colours), and its anchor
@@ -149,8 +151,44 @@ python3 -I art/toppa/tools/preview.py
 The hand drill: her design sheet, and so the key drawing, painted the drill on her cord gold, and the model copied that gold into
 every drill she held. The ticket's drill is steel (`d8d8e0`, `9898a8`), so the pendant on `refs/key.png` and `refs/spiral.png`
 was recoloured silver (its gold pixels turned grey at the same lightness), and the drill poses were drawn again from it.
-`sprites/idle.png` and `spiral.png` changed only on the pendant. The lens sizing now starts from the key drawing's scale instead
-of the batch's median, so a drawing's size no longer depends on the others built with it; that moved eleven body drawings by 1 to
-3 px. The slide tackle, TOP SPIN's kicks and the lying poses anchor on the bottom centre of the
+`sprites/idle.png` and `spiral.png` changed only on the pendant. The slide tackle, TOP SPIN's kicks and the lying poses anchor on the bottom centre of the
 sprite; every other attack on the middle of her soles. The preview plays each attack beside CHUNG's and SHUWA's own move on the
 same button (CHUNG's P, K, crouch, air, Hit Up and Chuck commands and their chain steps), on CHUNG's timing.
+
+## Step 4: skills and supers
+
+34 drawings (`poses.txt`, batch `skills`), all described in the prompt and filled into `prompts/_attack.txt`, except SPIRAL ON:
+its shades come from `refs/spiral.png` as a second image (`spiral-on-1`), and its cape and pose are edits of `refs/spiral.png`
+through `prompts/_win.txt`. The holes, the stuck bit, the giant drill and the dynamite are step 5's effects, so where the game
+puts one in her hands, the prompt says her hands hold nothing.
+
+| Move             | Drawings                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| BORE             | `bore-1` (drill pointed down), `bore-2` (boring, spin lines), `bore-3` (a step back from the hole)              |
+| MOLE RUN         | `mole-dive`, `mole-up` (drill first), `mole-pop` (the third pop), `mole-wedged` (blocked), `mole-tap` (no hole) |
+| DRILL            | `jab-1`, `jab-2` (two hands on the drill, spin lines)                                                           |
+| PACK             | `pack-1`, `pack-2` (the wrench hammered forward)                                                                |
+| BLAST            | `blast-1` (back turned), `blast-2` (the snap)                                                                   |
+| DIG              | `dig-1`, `dig-2` (a low jab at the shins)                                                                       |
+| DIG              | `butt-1`, `butt-2` (a hard hat headbutt)                                                                        |
+| TOPPA!           | `toppa-1` (leap), `toppa-2` (bore the floor, spin lines), `toppa-3` (the shout)                                 |
+| DIG blocked      | `tug` (the drill stuck in the floor)                                                                            |
+| GIGA DRILL       | `giga-1` (raise), `giga-2` (it grows), `giga-3` and `giga-4` (the charge, two steps)                            |
+| FIRE IN THE HOLE | `fire-1` (light), `fire-2` (over the hole), `fire-3` (drop), `fire-4` (fingers in her ears), `lob` (no hole)    |
+| SPIRAL ON        | `spiral-on-1` (the shades), `spiral-on-2` (the cape), `spiral-on-3` (the pose)                                  |
+
+```sh
+OPENAI_API_KEY=sk-placeholder DIR=art/toppa bash art/shuwa/draw.sh skills
+python3 -I art/toppa/tools/build.py skills
+python3 -I art/toppa/tools/preview.py
+```
+
+The size check changed in this step. Until step 3, a drawing the head template was unsure of was sized by her goggle lens area
+alone, which made `butt-1` 17% too big (her hard hat tipped back shows less of the lenses) and `mole-wedged` 11% too small. It is
+now the middle of three guesses (see step 2), which also put right `fly` and `down` (13% too small: their hard hats were smaller
+than the key drawing's) and moved eleven other body and attack drawings by 1 to 5%. Drawings in the red shades (`spiral-on-1` to
+`-3`, like `win`) are pixelled with the shades' colours and matched on the SPIRAL pose's head.
+
+`mole-dive` anchors on the bottom centre of the sprite (the drill's tip), every other skill drawing on the middle of her soles.
+The preview plays each skill on the stage with CHUNG standing in as her opponent, and cuts her at the floor line where she goes
+under it, until step 5 adds the holes. The skills have no CHUNG move, so their timing in `tools/clips.py` is a first guess.

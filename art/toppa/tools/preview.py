@@ -1,5 +1,6 @@
-"""Build TOPPA's preview page (one self-contained HTML file): every clip played at game size beside CHUNG's and SHUWA's
-same clip or move, and every drawing on a contact sheet.
+"""Build TOPPA's preview page (one self-contained HTML file): every body clip and attack played at game size beside CHUNG's
+and SHUWA's same clip or move, every skill and super on a stage with CHUNG standing in as her opponent, and every drawing on a
+contact sheet.
 
 usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
 Reads her sprites/ and anchors.json, out/<batch>-clips.json of every batch built so far (tools/build.py), and CHUNG's and
@@ -30,7 +31,8 @@ SCRIPTS = {
               "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200",
               "chuck": "196"},
 }
-GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3)"}
+GROUPS = {"body": "Body set (step 2)", "attacks": "Basic attacks (step 3)", "skills": "Skills and supers (step 4)"}
+SOLO = {"skills"}  # her own moves with no cast twin: played on the stage, CHUNG standing in as the opponent
 LONGEST = 1500  # ms: a held frame (a jump's fall, a lying pose) shows this long before the clip starts again
 LABELS = {
     "idle": "Idle", "walk": "Walk", "backwalk": "Walk back", "jump": "Jump", "fall": "Fall", "land": "Land",
@@ -43,6 +45,10 @@ LABELS = {
     "crouchPunch": "Crouch punch: ankle drill", "crouchKick": "Crouch kick: slide tackle",
     "airPunch": "Air punch: wrench overhead", "airKick": "Air kick: BOOT BOUNCE", "hitUp": "Hit Up: HARD HAT",
     "chuck": "Chuck: SCREW-IN",
+    "bore": "BORE", "moleRun": "MOLE RUN", "moleBlocked": "MOLE RUN, blocked", "moleNoHole": "MOLE RUN, no hole",
+    "drillPackBlast": "DRILL \u00b7 PACK \u00b7 BLAST", "digDigToppa": "DIG \u00b7 DIG \u00b7 TOPPA!",
+    "digBlocked": "DIG \u00b7 DIG \u00b7 TOPPA!, blocked", "gigaDrill": "GIGA DRILL", "fireInTheHole": "FIRE IN THE HOLE",
+    "fireLob": "FIRE IN THE HOLE, no hole", "spiralOn": "SPIRAL ON",
 }
 
 
@@ -74,14 +80,19 @@ def main(page=ROOT / "out" / "preview.html"):
         if not path.exists():
             continue
         rows = []
+        foe = [dict(f, flip=not f["flip"]) for f in cast_clip("chung", exports["chung"], "idle", images)]
         for name, clip in json.loads(path.read_text()).items():
-            toppa = [dict(img=f"toppa/{f['image']}", ax=anchors[f["image"]]["anchor"][0] - f["dx"],
+            toppa = [dict(img=None, ax=0, ay=0, ms=f["ms"]) if f["image"] == "-" else  # a blank frame: under the floor
+                     dict(img=f"toppa/{f['image']}", ax=anchors[f["image"]]["anchor"][0] - f["dx"],
                           ay=anchors[f["image"]]["anchor"][1] - f["dy"], ms=min(f["ms"], LONGEST)) for f in clip["frames"]]
-            row = dict(name=name, label=LABELS.get(name, name), loop=clip["loop"], toppa=toppa)
-            for who in CAST:
-                row[who] = cast_clip(who, exports[who], name, images)
+            row = dict(name=name, label=LABELS.get(name, name), loop=clip["loop"], toppa=toppa, solo=batch in SOLO)
+            if batch in SOLO:
+                row["foe"] = foe
+            else:
+                for who in CAST:
+                    row[who] = cast_clip(who, exports[who], name, images)
             rows.append(row)
-            order += [f["image"] for f in clip["frames"]]
+            order += [f["image"] for f in clip["frames"] if f["image"] != "-"]
         groups.append(dict(title=title, rows=rows))
     order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order her clips first show them
     sheet = [dict(name=k, img=f"toppa/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],

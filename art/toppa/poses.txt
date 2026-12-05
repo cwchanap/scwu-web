@@ -1,6 +1,7 @@
 # One row per TOPPA drawing, read by art/shuwa/draw.sh (DIR=art/toppa bash art/shuwa/draw.sh <batch|pose>...).
 # pose: prompts/<pose>.txt is its prompt, out/raw/<pose>.png its drawing.
-# batch: key (step 1, the key drawing and its SPIRAL pose reference), body (step 2, the body set), attacks (step 3, basic attacks).
+# batch: key (step 1, the key drawing and its SPIRAL pose reference), body (step 2, the body set), attacks (step 3, basic attacks),
+#   skills (step 4, skills and supers).
 # guide: out/posrefs/<guide>.png, CHUNG's sprite for the same pose at her drawing size, sent after the refs (- draws from the
 #   prompt and refs alone). draw.sh makes it with tools/posref.py from the game's sprites; it is never committed.
 # form: the refs sent first, joined by +: refs/<name>.png, in order (concept is her November design sheet, ../../shuwa/refs/base SHUWA's key drawing,
@@ -60,3 +61,39 @@ hardhat      attacks -    key            1024x1536
 screw-1      attacks -    key            1536x1024
 screw-2      attacks -    key            1024x1536
 screw-3      attacks -    key            1024x1536
+# Step 4: her skills and supers, all drawn from a description. The giant drill, the dynamite, the holes and the stuck bit
+# are step 5's effects, so her hands are empty where the game puts them. SPIRAL ON's cape and pose come from refs/spiral.
+bore-1       skills  -    key            1024x1536
+bore-2       skills  -    key            1024x1536
+bore-3       skills  -    key            1024x1536
+mole-dive    skills  -    key            1536x1024
+mole-up      skills  -    key            1024x1536
+mole-pop     skills  -    key            1024x1536
+mole-wedged  skills  -    key            1024x1536
+mole-tap     skills  -    key            1024x1536
+jab-1        skills  -    key            1024x1536
+jab-2        skills  -    key            1536x1024
+pack-1       skills  -    key            1024x1536
+pack-2       skills  -    key            1536x1024
+blast-1      skills  -    key            1024x1536
+blast-2      skills  -    key            1024x1536
+dig-1        skills  -    key            1536x1024
+dig-2        skills  -    key            1536x1024
+butt-1       skills  -    key            1024x1536
+butt-2       skills  -    key            1536x1024
+toppa-1      skills  -    key            1024x1536
+toppa-2      skills  -    key            1024x1536
+toppa-3      skills  -    key            1024x1536
+tug          skills  -    key            1536x1024
+giga-1       skills  -    key            1024x1536
+giga-2       skills  -    key            1024x1536
+giga-3       skills  -    key            1536x1024
+giga-4       skills  -    key            1536x1024
+fire-1       skills  -    key            1024x1536
+fire-2       skills  -    key            1024x1536
+fire-3       skills  -    key            1024x1536
+fire-4       skills  -    key            1024x1536
+lob          skills  -    key            1024x1536
+spiral-on-1  skills  -    key+spiral     1024x1536
+spiral-on-2  skills  -    spiral         1536x1024
+spiral-on-3  skills  -    spiral         1024x1536
