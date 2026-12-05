@@ -743,9 +743,10 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     for (const gap of [150, 250, 450]) {
       const { struck, match } = slash(() => ({}), { gap });
       expect(struck, `${gap}`).toHaveLength(5);
-      // Its first hit, then one a turn of the ring (12 ticks).
-      expect(struck.slice(2).map((t, i) => t - struck[i + 1])).toEqual([
-        12, 12, 12,
+      // Its first hit, then one a turn of the ring: the grind strikes at its
+      // ages 12, 24, 36 and 48, and its age 0 is the tick after contact.
+      expect(struck.slice(1).map((t, i) => t - struck[i])).toEqual([
+        13, 12, 12, 12,
       ]);
       expect(LIFE - match.fighters[1].hp).toBe(30);
       expect(objects(match, 227, 0)).toEqual([]);
@@ -862,6 +863,27 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       // It flies on afterwards.
       expect(objects(match, 227, 0)[0].x).toBeGreaterThan(held[0]);
     }
+  });
+
+  it('keeps a grind it queued until the freeze ends', () => {
+    // A freeze that starts as the ring strikes: the grind it queued waits
+    // with it, rather than entering and drifting on for a tick.
+    const { match, other } = duel('shuwa', 0, 250);
+    const ring = () => objects(match, 227, 0)[0];
+    for (let t = 0; t < 100 && ring()?.pending === undefined; t++)
+      match.step({ axe: t === 2 }, {});
+    expect(ring().pending).toBeDefined();
+    const x = ring().x;
+    match.freeze = 20;
+    while (match.freeze) {
+      match.step({}, {});
+      expect([ring().x, ring().pending]).toEqual([x, expect.anything()]);
+    }
+    match.step({}, {});
+    expect(ring().pending).toBeUndefined();
+    expect(ring().x).toBeGreaterThan(x);
+    for (let t = 0; t < 150; t++) match.step({}, {});
+    expect(LIFE - other.hp).toBe(30);
   });
 
   it("stops RYUKO's G BEAM once her freeze ends, and grinds her", () => {
