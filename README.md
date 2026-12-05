@@ -17,13 +17,13 @@ The browser needs no Python, Windows runtime, original executable or backend.
 bun run assets   # export art/JSON/fixtures (needed once before test/check)
 bun run test     # Vitest (not `bun test`, which runs Bun's own runner)
 bun run check    # svelte-check + tsc
-bun run validate # assets, format, ESLint, types, Vitest (the pre-commit hook runs this)
+bun run validate # assets, format, ESLint, types, Vitest
 bun run build    # assets, types, production build
 bun run preview  # serve the production build
 bun run e2e      # Playwright suites; the web server builds dedicated dist-e2e-* bundles (run assets first)
 ```
 
-`bun run assets` skips the export while its script, the handoff and the DOM-named art paths are unchanged and its output is intact; a half-finished or modified export re-runs. `bun install` installs Husky's pre-commit hook.
+`bun run assets` skips the export while its script, the handoff and the DOM-named art paths are unchanged and its output is intact; a half-finished or modified export re-runs. `bun install` installs Husky's pre-commit hook, which checks formatting, lint and types and runs the unit tests without the asset export or asset-dependent tests; run `bun run validate` for the full export-backed gate.
 
 ## Deploy to Cloudflare
 
