@@ -1,0 +1,85 @@
+"""Build DELTA's preview page (one self-contained HTML file): every clip played at game size beside RYUKO's and SHUWA's same
+clip, and every drawing on a contact sheet.
+
+usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
+Reads only committed files of his (sprites/ with anchors.json, and the clips in tools/clips.py), and RYUKO's and SHUWA's
+clips and sprites from your checkout's src/game/generated and public/assets (GENERATED and ASSETS point elsewhere). The page
+holds their sprites, so it stays in out/ and is never committed.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
+from build_page import uri_png, uri_stage  # noqa: E402
+
+sys.path.insert(0, str(HERE))
+from clips import CLIPS  # noqa: E402
+
+ROOT = HERE.parent
+REPO = ROOT.parent.parent
+GEN = Path(os.environ.get("GENERATED", REPO / "src/game/generated"))
+ASSETS = Path(os.environ.get("ASSETS", REPO / "public/assets"))
+CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED (RYUKO's is assets.json)
+GROUPS = {"body": "Body set (step 2)"}
+# a card: canvas size, the floor line, who stands where (x), where the stage's floor goes (its floor is 400 px down)
+VIEW = dict(w=510, h=330, floor=310, stage_y=-90, who=["ryuko", "delta", "shuwa"], xs=[88, 255, 422])
+LONGEST = 1500  # ms: a held frame (a jump's fall, a lying pose) shows this long before the clip starts again
+LABELS = {
+    "idle": "Idle", "walk": "Walk", "backwalk": "Walk back", "jump": "Jump", "fall": "Fall", "land": "Land",
+    "crouch": "Crouch", "guard": "Guard", "crouchGuard": "Crouch guard", "airGuard": "Air guard", "hit": "Hit",
+    "hitHeavy": "Hit, heavy", "airHit": "Air hit", "launchAway": "Knocked away", "knockdown": "Knockdown",
+    "getUp": "Get up", "launchUp": "Launched up", "ko": "KO", "timeOver": "Time over", "dashForward": "Dash",
+    "airDash": "Air dash", "turn": "Turn", "blasterClutch": "BLASTER: the clutch at 30% life", "win": "Win",
+}
+
+
+def cast_clip(who, export, name, images):
+    clip = export["clips"].get(name)
+    if clip is None:
+        return None
+    frames = []
+    for f in clip if isinstance(clip, list) else clip["frames"]:
+        png = ASSETS / who / f"{f['image']}.png"
+        if not png.exists():  # a blank frame (no image)
+            continue
+        key = f"{who}/{f['image']}"
+        images.setdefault(key, uri_png(png))
+        ms = f["duration"] * 10 or LONGEST
+        frames.append(dict(img=key, ax=f["width"] // 2 - f["dx"], ay=f["height"] - f["dy"], ms=min(ms, LONGEST),
+                           flip=bool(f.get("flip_x"))))
+    return frames or None
+
+
+def main(page=ROOT / "out" / "preview.html"):
+    anchors = json.loads((ROOT / "sprites" / "anchors.json").read_text())
+    images = {f"delta/{k}": uri_png(ROOT / "sprites" / f"{k}.png") for k in anchors}
+    exports = {who: json.loads((GEN / f"{name}.json").read_text()) for who, name in CAST.items()}
+    groups, order = [], []
+    for batch, title in GROUPS.items():
+        rows = []
+        for name, (loop, frames) in CLIPS[batch].items():
+            # each frame (drawing, 10 ms ticks, dx, dy); a drawing missing from sprites/ stops here
+            delta = [dict(img=f"delta/{img}", ax=anchors[img]["anchor"][0] - dx, ay=anchors[img]["anchor"][1] - dy,
+                          ms=min(t * 10, LONGEST)) for img, t, dx, dy in frames]
+            row = dict(name=name, label=LABELS.get(name, name), loop=loop, delta=delta, solo=False)
+            for who in CAST:
+                row[who] = cast_clip(who, exports[who], name, images)
+            rows.append(row)
+            order += [f[0] for f in frames]
+        groups.append(dict(title=title, rows=rows, view=VIEW))
+    order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order his clips first show them
+    sheet = [dict(name=k, img=f"delta/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],
+                  ay=anchors[k]["anchor"][1]) for k in order]
+    data = dict(groups=groups, sheet=sheet, fxsheet=[], images=images, stage=uri_stage(ASSETS / "stages/gi/0.png"))
+    tpl = (HERE / "preview.html").read_text()
+    page = Path(page)
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(tpl.replace("/*DATA*/ null", json.dumps(data)))
+    print(page, round(page.stat().st_size / 1024), "KB")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:2])

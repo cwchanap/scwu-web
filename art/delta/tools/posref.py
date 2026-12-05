@@ -1,7 +1,7 @@
 """Make a pose guide (out/posrefs/<donor>-<n>.png): a donor sprite scaled to DELTA's drawing size on the drawing canvas.
 
 usage: python3 -I tools/posref.py SPRITE_DIR DONOR N FORM CANVAS   (draw.sh runs it with DIR=art/delta)
-SPRITE_DIR holds the donor's exported sprites (public/assets/<donor>); CANVAS is 1024x1536. FORM is not used: he has one
+SPRITE_DIR holds the donor's exported sprites (public/assets/<donor>); CANVAS is 1024x1536 or 1536x1024. FORM is not used: he has one
 body. Guides are cut from the game's sprites, so they stay in out/ and are never committed.
 The donor's offsets come from out/data/<donor>.json (tools/donor_data.py). Her position point lands on POINT, where he
 stands on his drawing canvas, at SCALE drawing px per game px, so a guide shows the donor at the game size she has beside him.
@@ -13,8 +13,8 @@ from pathlib import Path
 from PIL import Image
 
 BG = (40, 88, 156)
-SCALE = 5.0  # his drawings: drawing px per game px (his 214 px idle, helmet included, is about 1070 px tall on the canvas)
-POINT = {"1024x1536": (512, 1440)}
+SCALE = 4.8  # his drawings: drawing px per game px (his key drawing is 214 px, helmet included, over 1021 px of canvas)
+POINT = {"1024x1536": (512, 1440), "1536x1024": (768, 960)}
 MARGIN = 8
 OUT = Path(__file__).parent.parent / "out"
 
