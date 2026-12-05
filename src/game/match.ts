@@ -1502,7 +1502,7 @@ export interface Effect {
   pending?: ObjectKey;
   // Authored (HPA-1360): what holding through a super's freeze took off it
   // (rules/freeze.ts), given back when the freeze ends.
-  held?: { box: ScriptBox | null; boxes: (ScriptBox | null)[]; vx: number };
+  held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
