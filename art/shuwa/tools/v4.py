@@ -76,8 +76,8 @@ class Ref:
         return best[1], best[0]
 
 
-def pixel(a, bg, scale, keep=None):
-    spr, _, (x0, y0) = crisp.sprite(a, bg, scale=scale, keep=keep)
+def pixel(a, bg, scale, keep=None, line_scale=None):
+    spr, _, (x0, y0) = crisp.sprite(a, bg, scale=scale, keep=keep, line_scale=line_scale)
     return spr, (x0, y0)
 
 
