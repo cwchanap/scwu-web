@@ -221,13 +221,18 @@ def overlay(frames, t0, seq):
 
 def armed(frames, flash=True):
     """A move in the armour: body drawings swapped for their armed- twins and, with flash, the set flash over its first
-    frames and, after its last, the plain drawing (the last one's, else the idle) with the flash backwards."""
+    frames and, after its last, the plain drawing (the last one's, else the idle) with the flash backwards. A move's own
+    return to the idle stays plain: the armour goes as he comes back to the idle, never on armed-idle, whose low guard
+    stands 15 px lower than the plain idle (review of 6 Dec)."""
+    last, tail = frames[-1], 0
+    if flash:
+        while len(frames) > 1 and frames[-1][0] == "idle":
+            last, tail, frames = frames[-1], tail + frames[-1][1], frames[:-1]
     out = [("armed-" + f[0] if f[0] in TWIN else f[0], *f[1:]) for f in frames]
     if not flash:
         return out
-    last = frames[-1]
     end = sum(f[1] for f in frames)
-    out = overlay(out + [(last[0] if last[0] in TWIN else "idle", 12, last[2], last[3])], 0, set_flash())
+    out = overlay(out + [(last[0] if last[0] in TWIN else "idle", 12 + tail, last[2], last[3])], 0, set_flash())
     return overlay(out, end, set_flash(back=True))
 
 

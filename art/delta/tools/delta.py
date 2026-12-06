@@ -60,22 +60,25 @@ TINT = (-5, 4, -5)  # BLASTER's colour tint: offsets on each 5-bit channel, as t
 AURA = hx("58f088", "18a048")  # the aura in the check: two flat bands round his silhouette
 
 
-# two_tone(): the share of his suit and of his hair in their light tone, the same in every drawing (the plain idle's), and
-# how far (raw px) a drawing's lightness is smoothed before it is split, so a cel shadow stays one shape.
-SHARE = {"suit": 0.65, "hair": 0.58}
+# two_tone(): the share of his suit, hair and skin in their light tone, the same in every drawing (the plain idle's; the
+# skin's is the median sprite's), and how far (raw px) a drawing's lightness is smoothed before it is split, so a cel
+# shadow stays one shape.
+SHARE = {"suit": 0.65, "hair": 0.58, "skin": 0.8}
 SMOOTH = 4
-# The colours the model draws his suit and hair in (the taller key drawings of 6 Dec): the hair a deep blue teal about as
-# near the suit's shadow tone as the hair's light tone, so two_tone() also matches each ramp's drawn colours.
-DRAWN = {"suit": [(96, 96, 128), (64, 64, 96)], "hair": [(36, 81, 107), (20, 50, 66)]}
+# The colours the model draws his suit, hair and skin in (the taller key drawings of 6 Dec): the hair a deep blue teal
+# about as near the suit's shadow tone as the hair's light tone, the skin a warm peach about halfway between the skin's two
+# tones (on airthrust-1 the pixel step made nine tenths of it shadow), so two_tone() also matches each ramp's drawn colours.
+DRAWN = {"suit": [(96, 96, 128), (64, 64, 96)], "hair": [(36, 81, 107), (20, 50, 66)], "skin": [(252, 190, 160)]}
 
 
-def two_tone(rgb, ramps=("suit", "hair"), rivals=(), near=16, floor=0.7):
-    """His suit and hair are big areas that the model draws in two cel tones about halfway between their ramp's two tones,
-    and lighter or darker from drawing to drawing, so the pixel step mottles them and turns many of them dark. Each pixel
-    nearest one of these ramps' tones or DRAWN colours (within `near`, Lab; not nearer a rival's: the lance shaft's or the vents' tones on an
-    armoured drawing; and no darker than `floor` of its shadow tone's lightness: not the ink lines) takes the ramp's light
-    or shadow tone: the lightest SHARE of them (by lightness smoothed over SMOOTH px) light, the rest shadow. So the suit
-    and hair keep one balance in every drawing, plain or armoured, and do not change shade when the armour comes on."""
+def two_tone(rgb, ramps=("suit", "hair", "skin"), rivals=(), near=16, floor=0.7):
+    """His suit, hair and skin are big areas that the model draws in two cel tones about halfway between their ramp's two
+    tones, and lighter or darker from drawing to drawing, so the pixel step mottles them and turns many of them dark. Each
+    pixel nearest one of these ramps' tones or DRAWN colours (within `near`, Lab; not nearer a rival's: the irises', and the
+    lance shaft's or the vents' on an armoured drawing; and no darker than `floor` of its shadow tone's lightness: not the
+    ink lines) takes the ramp's light or shadow tone: the lightest SHARE of them (by lightness smoothed over SMOOTH px)
+    light, the rest shadow. So they keep one balance in every drawing, plain or armoured, and do not change shade when the
+    armour comes on."""
     L = crisp.lab(rgb)
     lab = lambda c: crisp.lab(np.array([[c]], np.uint8))[0, 0]
     ref = [(i, lab(c)) for i, r in enumerate(ramps + rivals) for c in [*tones(r)[:2], *DRAWN.get(r, [])]]
@@ -99,7 +102,8 @@ def pixel(rgb, height=HEIGHT, scale=None, armour=True):
     no blob is a vent. On an armoured drawing the vents are found on the drawing as drawn: two_tone() can turn a vent
     drawn in the suit's shadow into suit and join it to the suit round it."""
     kw = dict(ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye", bg_thr=BG_THR)
-    spr, s, corner = crisp.sprite(two_tone(rgb, rivals=("shaft", "vent") if armour else ()), BG, height=height,
+    # the irises are a rival everywhere: the hair's drawn blue teal is near their shadow, and two_tone() made them hair
+    spr, s, corner = crisp.sprite(two_tone(rgb, rivals=("eye", "shaft", "vent") if armour else ("eye",)), BG, height=height,
                                   scale=scale, **kw)
     spr = fix(spr, armour)
     if armour:

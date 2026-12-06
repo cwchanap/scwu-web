@@ -65,14 +65,16 @@ black lashes), his small-detail ramps (eye glints, irises, pupils, the crystals)
   two to dark while he cannot catch a move and to white in FULL RECALL. A crystal drawn flat gets the shadow tone on its lower
   rows (or the light tone on its upper rows), so both tones show on every drawing. The plain drawings have no helmet, so
   only the cord crystal, and no vents: none of their blobs becomes one.
-- Suit and hair (`two_tone()`, every drawing): the suit and hair are big areas that the model draws in two cel tones about
-  halfway between their ramp's two, and lighter or darker from drawing to drawing, so the pixel step mottled them (the
-  armoured suit came out 20% to 71% light, the hair near black). Each pixel nearest one of those ramps (not the shaft's or
-  the vents' tones) takes its light or shadow tone: the lightest share of them light, by their lightness smoothed over 4 px
-  so a cel shadow stays one shape. The shares are the plain idle's, 65% of the suit and 58% of the hair, so the suit keeps
-  one shade in every drawing and when the armour comes on (review of 6 Dec). The taller drawings draw his hair a deep blue
-  teal about as near the suit's shadow tone as the hair's light tone, so each ramp also matches the colours the model draws
-  it in (`DRAWN`); without that, half his hair took the suit's shadow.
+- Suit, hair and skin (`two_tone()`, every drawing): the suit and hair are big areas that the model draws in two cel tones
+  about halfway between their ramp's two, and lighter or darker from drawing to drawing, so the pixel step mottled them (the
+  armoured suit came out 20% to 71% light, the hair near black). Each pixel nearest one of those ramps (not the irises', the
+  shaft's or the vents' tones) takes its light or shadow tone: the lightest share of them light, by their lightness smoothed
+  over 4 px so a cel shadow stays one shape. The shares are the plain idle's, 65% of the suit and 58% of the hair, so the
+  suit keeps one shade in every drawing and when the armour comes on (review of 6 Dec). The taller drawings draw his hair a
+  deep blue teal about as near the suit's shadow tone as the hair's light tone, so each ramp also matches the colours the
+  model draws it in (`DRAWN`); without that, half his hair took the suit's shadow. The irises are a rival on every drawing,
+  or that blue teal pulled them into the hair (second review). The skin too (80% light, the median sprite's): drawn a warm
+  peach about halfway between its two tones, it came out nine tenths shadow on `airthrust-1`.
 
 ## Step 1: the key drawing
 
@@ -269,7 +271,9 @@ the idle match the armoured set's against the key sprite.
 
 The armour comes and goes in the set flash (`fx/set-1` to `-3`): in `tools/clips.py` every attack and skill swaps its body
 drawings for their `armed-` twins, shows the flash over its first frames (3 ticks a frame) and ends on the plain drawing with
-the flash played backwards; the guards do the same, and the crack's burst brings the armour on for good. When the flash
+the flash played backwards. A move's own return to the idle stays plain, so the armour goes as he comes back to the idle:
+`armed-idle` (the low guard of the key drawing) stands 15 px lower than the plain idle, and ending on it made his head
+pop up after every move (second review). The guards do the same, and the crack's burst brings the armour on for good. When the flash
 plays (whether a chain or a cancel keeps the armour on between moves) is the code tickets' to set. The preview's last group
 plays the BLASTER body set.
 
@@ -299,5 +303,18 @@ An independent review of the draft PR (6 Dec) found eight things. All are fixed 
 7. The armour blinks off between two chained moves: a note on the code tickets (HPA-1008, HPA-1009), which decide when the
    set flash plays.
 8. The crack ring and daze stars were too thin: the ring is a 14 px band, the stars 16 to 28 px (Step 5).
+
+A second review (6 Dec) checked those fixes on the new sprites and found four more, fixed too:
+
+- The irises had turned hair teal: `two_tone()` took them for hair. The eye ramp is now a rival on every drawing.
+- `airthrust-1`'s face came out nine tenths skin shadow, though the drawing is evenly lit: the skin joins `two_tone()`.
+- Every move ended on `armed-idle`, whose low guard stands 15 px lower than the plain idle, so his head popped up after each
+  move. A move's own return to the idle now stays plain (Step 6); `armed-idle` shows only in BLASTER, where his face rises 9
+  to 13 px as he starts walking, within the cast's range (-8 to +16).
+- The crouch kick (129 px) out-reached the crouch punch (114): `jab` was redrawn from itself to jab further and reaches
+  184 px.
+
+Left as they are: the armoured face is about a tenth wider than the plain one (both within the cast's range; a fix means
+redrawing a key drawing and its batch), and `crash-3` (flying flat) shows few vent pixels.
 
 Specks (blobs of one colour of 4 px or less, per 1000 px) are now 39 to 89, median 65; the cast's are 5 to 52.
