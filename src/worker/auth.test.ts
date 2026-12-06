@@ -949,27 +949,39 @@ describe('API failure handling', () => {
     }
   });
 
-  it('keeps a missing-table write failure on the generic 500 path', async () => {
-    const env: Env = {
-      DB: unmigratedAchievementsD1(),
-      GOOGLE_CLIENT_ID: CLIENT_ID,
-      SESSION_SECRET,
-    };
-    const res = await handle(
-      postJson(
-        '/api/achievements',
-        {
-          events: [
-            { type: 'route-finished', who: 'ryuko', route: 'story-easy' },
-          ],
-        },
-        { headers: { cookie: `scwu_session=${await sessionToken('sub-1')}` } },
-      ),
-      env,
-      keys,
-    );
-    expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: 'internal error' });
+  it('logs the migration hint and keeps write failures on the generic 500 path', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const env: Env = {
+        DB: unmigratedAchievementsD1(),
+        GOOGLE_CLIENT_ID: CLIENT_ID,
+        SESSION_SECRET,
+      };
+      const res = await handle(
+        postJson(
+          '/api/achievements',
+          {
+            events: [
+              { type: 'route-finished', who: 'ryuko', route: 'story-easy' },
+            ],
+          },
+          {
+            headers: { cookie: `scwu_session=${await sessionToken('sub-1')}` },
+          },
+        ),
+        env,
+        keys,
+      );
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({ error: 'internal error' });
+      expect(error).toHaveBeenCalledWith(
+        'Achievements migration missing:',
+        MISSING_ACHIEVEMENTS_MIGRATION,
+        expect.any(Error),
+      );
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it('keeps serving /api/me from a migrated database', async () => {
