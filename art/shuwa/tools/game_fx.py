@@ -1,4 +1,4 @@
-"""SHUWA's effect images for the game, drawn in code: the saw ring, his beam, its muzzle bloom and the wide beams.
+"""SHUWA's effect images for the game, drawn in code: the saw ring, his beam and its muzzle bloom.
 
 Each function returns an RGBA array with hard edges, in the cast's blue and white ramps (tools/crisp.py RAMPS). The
 game keeps the donor's script, so an effect image takes the exact size of the donor image it stands in for and its
@@ -56,27 +56,6 @@ def beam(w, h, core=0.5, mid=0.75, seed=0, taper=60, stripes=0):
         band = (tone == 3) & ((y // stripes) % 2 == 0)
         tone[band] = 4
     # rows 1 px thick lines at the very edge keep the outline when the profile is thin
-    return _paint(h, w, tone)
-
-
-def cone(w, h, seed=0):
-    """A cone with its vertex at the left edge widening to the right: white core, blue flame edges."""
-    y, x = np.mgrid[0:h, 0:w]
-    cy = (h - 1) / 2
-    half = (h / 2 - 2) * (0.03 + 0.97 * x / max(w - 1, 1))
-    half = half * (1 + _wobble(w, 0.06, seed, 6.0)[None, :])
-    d = np.abs(y - cy) / np.maximum(half, 1e-3)
-    tone = _bands(np.where(half > 1, d, 9), 1.0, 0.45, 0.72)
-    return _paint(h, w, tone)
-
-
-def band(w, h, seed=0):
-    """A band across the whole width: broad white core, blue flame fringes top and bottom."""
-    y, x = np.mgrid[0:h, 0:w]
-    cy = (h - 1) / 2
-    d = np.abs(y - cy) / (h / 2)
-    edge = 0.97 + _wobble(w, 0.03, seed, 5.0)[None, :]
-    tone = _bands(d, np.broadcast_to(edge, (h, w)), 0.55, 0.8)
     return _paint(h, w, tone)
 
 
