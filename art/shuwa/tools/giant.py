@@ -14,8 +14,9 @@ he grows and shrinks on (p-fistup, round 7's drawing).
 Size: the head match against the hero key drawing, as every hero drawing; a head the template misses is sized by its eye
 (b5_poses.lost_head). rc-117 keeps the head scale it has in the game (FIXED), so the giant stance is that drawing at exactly
 GIANT times. Anchor: the point on the floor under him. Its x is the canvas column he is drawn on (posref.POINT: where the
-key drawing stands, which the model keeps him over), so his body stays put from pose to pose and only the legs move; its y
-is the row under his lowest pixel, the foot he stands on.
+key drawing stands, which the model keeps him over), the column ULTRA CHOP's drawings are placed by today, so he stands in
+one place from pose to pose; the walk steps lean his body back and forward over the foot he stands on (his head swings
+about 70 px between them). Its y is the row under his lowest pixel, the foot he stands on.
 """
 import json
 import shutil
@@ -29,14 +30,13 @@ sys.path.insert(0, str(Path(__file__).parent))
 import crisp  # noqa: E402
 from b5_poses import lost_head  # noqa: E402
 from posref import POINT  # noqa: E402
-from v4 import BLUE, Frame, Ref, feet, load, pixel, save  # noqa: E402
+from v4 import BLUE, SPRITE_H_P, Frame, Ref, feet, load, pixel, save  # noqa: E402
 
 # Times his hero size: as big as he can stand under the HUD. The floor is at source y 424 and the HUD (bars, faces, names,
 # his lamp pips) ends at about y 67, and it draws over the fighters, so 357 px are free; his hero stance (rc-117, 219 px)
 # fits up to 1.63 times. At 1.6 the giant stance is 259 x 350 and his fin stops just under the HUD. (HPA-1355 asked for
 # about 1.8, from a sketch that drew the fighters 20% small for its screen: at 1.8 his fin and helmet go behind the bars.)
 GIANT = 1.6
-HERO_H = 205.0  # the hero key drawing's height in game px (game_art.py)
 COLUMN = POINT["hero", "1024x1536"][0]
 # giant drawing -> the drawing it is cut from
 POSES = {
@@ -52,7 +52,7 @@ POSES = {
 }
 # A head scale that is not matched here: rc-117's head does not match, and the game cuts it at batch 3's hero median.
 FIXED = {"rc-117": 0.94}
-# Preview clips: key -> [(drawing, hold in ms)]. Only for checking the poses by eye: HPA-1357 times the moves.
+# Preview clips: key -> [(drawing, hold in ms)]. Only for checking the poses by eye: HPA-1357 times the moves. LOOPS play on.
 CLIPS = {
     "giantStance": [("giant-stance", 600)],
     "giantWalk": [("giant-walk-1", 300), ("giant-stance", 160), ("giant-walk-2", 300), ("giant-stance", 160)],
@@ -60,6 +60,7 @@ CLIPS = {
     "giantChop": [("giant-chop-1", 200), ("giant-chop-2", 240), ("giant-chop-3", 180)],
     "giantGrow": [("giant-grow", 600)],
 }
+LOOPS = {"giantStance", "giantWalk", "giantGrow"}
 LAMP = {*BLUE, crisp.RAMPS["blue"][1]}  # the chest lamp's three blues, which the game recolours (spec.json swaps)
 
 
@@ -68,15 +69,18 @@ def build(raw, refs_dir):
     raw, refs_dir = Path(raw), Path(refs_dir)
     key, bg = load(refs_dir, "hero")
     ref = Ref(key, bg)
-    base = HERO_H / ref.fig_h
+    base = SPRITE_H_P / ref.fig_h  # a hero drawing's scale, as game_art.py's
     sprites, anchors, report = {}, {}, {}
+    if missing := [src for src in POSES.values() if not (raw / f"{src}.png").exists()]:
+        sys.exit(f"no raw drawing in {raw} for {', '.join(missing)}: the giant is cut from them (README, His giant form)")
     for name, src in POSES.items():
         a, bg = load(raw, src)
-        (f, _, _), score = ref.find(a, np.arange(0.75, 1.26, 0.01))
         if src in FIXED:
             f, score = FIXED[src], 1.0
-        elif score < 0.6:
-            f, score = lost_head(a, key, f, score)
+        else:
+            (f, _, _), score = ref.find(a, np.arange(0.75, 1.26, 0.01))
+            if score < 0.6:
+                f, score = lost_head(a, key, f, score)
         if score < 0.6:
             sys.exit(f"{src}: neither his head nor his eye sizes it; give it a scale in FIXED")
         s = base * GIANT / f
@@ -98,7 +102,7 @@ def main(raw, refs_dir, prev, out):
     spr, anchor, report = build(raw, refs_dir)
     for clip, beats in CLIPS.items():
         meta[clip] = save(clip, [Frame(ms).add(np.ascontiguousarray(spr[n]), *anchor[n]) for n, ms in beats], out,
-                          len(beats) == 1)
+                          clip in LOOPS)
     (out / "frames.json").write_text(json.dumps(meta, indent=1, default=int))
     (out / "report-giant.json").write_text(json.dumps(report, indent=1))
     for n, s in spr.items():
