@@ -320,6 +320,23 @@ const r = (view: { [key: string]: unknown }) =>
   });
 const stepSelect = (view: { [key: string]: unknown }) =>
   (view.stepSelect as (input: object) => void)({});
+// One keydown/keyup through the scene's own listeners, and the tick's
+// controls they produce.
+const keys = (view: { [key: string]: unknown }) => ({
+  down: (code: string, target: object = {}, repeat = false) => {
+    let prevented = false;
+    (view.keydown as (e: unknown) => void)({
+      code,
+      repeat,
+      target,
+      preventDefault: () => void (prevented = true),
+    });
+    return prevented;
+  },
+  up: (code: string) => (view.keyup as (e: unknown) => void)({ code }),
+});
+const controls = (view: { [key: string]: unknown }) =>
+  [...(view.controls as () => Set<string>)()].sort();
 
 it('keeps the pause a match was under when the menu changes the fighter', () => {
   const { scene, artIn } = boot();
@@ -447,6 +464,89 @@ it('still pauses on Escape during a match', () => {
     preventDefault: () => {},
   });
   expect(scene.paused).toBe(true);
+});
+
+// HPA-1219 baseline pins: the input extraction and local VS must keep these.
+it('queues two quick taps as two fresh edges, a low tick apart', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { view } = boot();
+  const key = keys(view);
+  // Both presses land before a tick: the counted queue must not merge them
+  // into one hold.
+  key.down('KeyG');
+  key.up('KeyG');
+  key.down('KeyG');
+  key.up('KeyG');
+  expect(controls(view)).toEqual(['punch']);
+  // The second press waits for a tick with the bit low (lastNow).
+  expect(controls(view)).toEqual([]);
+  expect(controls(view)).toEqual(['punch']);
+  expect(controls(view)).toEqual([]);
+});
+
+it('ignores game keys in editable fields and on a focused button', () => {
+  class Element {}
+  class Button {}
+  vi.stubGlobal('HTMLElement', Element);
+  vi.stubGlobal('HTMLButtonElement', Button);
+  const { view } = boot();
+  const key = keys(view);
+  for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
+    const field = Object.assign(new Element(), { tagName });
+    expect(key.down('KeyG', field)).toBe(false);
+    expect(controls(view)).toEqual([]);
+  }
+  // A focused button keeps its keys (Enter included) for its own
+  // activation; the scene neither prevents nor queues them.
+  const button = Object.assign(new Button(), { tagName: 'BUTTON' });
+  expect(key.down('KeyG', button)).toBe(false);
+  expect(controls(view)).toEqual([]);
+  // Outside those targets a bound key is prevented and queued.
+  expect(key.down('KeyG')).toBe(true);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('drops queued presses and held keys at the pause and menu boundaries', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view } = boot();
+  const key = keys(view);
+  key.down('KeyG');
+  scene.togglePause();
+  expect(controls(view)).toEqual([]);
+  scene.togglePause();
+  // The press queued before the pause is gone, not delivered on resume.
+  expect(controls(view)).toEqual([]);
+  // A key pressed while the Menu is up is not a press, and closing drops
+  // it too: it needs a fresh keydown.
+  scene.setModal(true);
+  key.down('KeyD');
+  scene.setModal(false);
+  expect(controls(view)).toEqual([]);
+  key.up('KeyD');
+  key.down('KeyG');
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('starts the title’s VS pick in free practice until an Opponent choice asks for Vs. CPU', () => {
+  const { scene, view, artIn } = boot();
+  artIn();
+  view.select = new Title();
+  (view.select as Title).done = 'vs';
+  stepSelect(view);
+  const select = view.select as CharacterSelect;
+  expect(select).toBeInstanceOf(CharacterSelect);
+  select.done = ['kiki', 'zoma'];
+  stepSelect(view);
+  // The title's VS inherits the live mode (initially practice): its pair
+  // is a free-practice match, not a CPU one (HPA-1219 baseline).
+  expect(view.select).toBeNull();
+  expect(scene.match.mode).toBe('practice');
+  expect(scene.match.vs).toBe(false);
+  // The Menu's Vs. CPU choice is the explicit CPU entry.
+  scene.reset('cpu');
+  expect(scene.match.mode).toBe('cpu');
 });
 
 it('starts the pair a select picked after Escape left a story, not the battle it left', () => {
