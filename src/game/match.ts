@@ -225,6 +225,12 @@ const reactionSlides: Partial<
   // Unclamped: the beam hit stops at its 25th moving tick, then drifts back in.
   hitRapid: slide(0, -150, 10), // 83, PC 954
 };
+// The fighter whose reactions `who` plays: an authored fighter's donor
+// (authored.ts), else itself. The tables below keyed by the fighter taking a
+// hit (the guard slides, launch speeds, reaction power and KO shapes) are
+// looked up by it, so an authored fighter follows its donor's. EX_MODE is
+// not: an authored fighter has no EX mode (its donor's entry jumps are cut).
+const styleOf = (who: Who): Who => authoredOf(who)?.donor ?? who;
 // KAY's and ASTROMAN's HISO stop hold 33 ticks (116, 112; PCs 1559, 1499)
 // to Ryuko's 36; GIGI's heavy and rapid crouching guards slide at raw −320
 // unslowed (160, PC 2251) and −250 (169, PC 2382).
@@ -429,7 +435,8 @@ const OWN_REACTION_POWER: Partial<
   dora: { launchDown: [5, 0] },
 };
 const reactionPower = (f: Fighter): [number, number] =>
-  OWN_REACTION_POWER[f.who]?.[f.action] ?? REACTION_POWER[f.action] ?? [0, 0];
+  OWN_REACTION_POWER[styleOf(f.who)]?.[f.action] ??
+  REACTION_POWER[f.action] ?? [0, 0];
 // DoraEmon's Br. intro's op 0x01 runs, as [ticks, raw vy, gravity] from the
 // clip's start: after 開始時 BR's 50-tick display (PC 365), Round 1 (34)
 // rises at −50 for 27 ticks (PC 381) after its first 100, stops (PC 393)
@@ -463,11 +470,8 @@ const doraFall = (age: number) => {
 const LOSE = 59;
 // Ryuko's and LIZARD's HISA Down Down lands into Chuck DOWN DOWN (147, PC
 // 1664); every other player's into their Down normal (Zoma's 146, PC 1585),
-// which lies 30 ticks less. An authored fighter plays its donor's reactions,
-// so it follows its donor's style (authored.ts).
+// which lies 30 ticks less.
 const BOUNCE_DOWN: readonly Who[] = ['ryuko', 'lizard'];
-const bouncesDown = (who: Who) =>
-  BOUNCE_DOWN.includes(authoredOf(who)?.donor ?? who);
 // The KOs that launch straight up and sink without sliding (moveKO).
 const STRAIGHT_KO: readonly Who[] = ['rario', 'training'];
 // Ryuko's knockdown, 'DOWN normal', and its get-up, 'Down Get up': Z-MEGA's
@@ -813,7 +817,7 @@ const LAUNCH_VX: Partial<Record<Who, Partial<Record<Action, number>>>> = {
 // ZAKU's and PAC-HELO's 13, which their Black (75, 75, 54, 59, 55, 55) tests
 // (PCs 664, 669; 573, 578; 602, 607; 816, 821; 463, 468; 471, 476) and
 // clears (PCs 670, 579, 608, 822, 469, 477) as Ryuko's does 14 (PCs
-// 428–434).
+// 428–434). An authored fighter's Black is its donor's (styleOf).
 const darkening = (who: Who) =>
   who === 'masa' ||
   who === 'times' ||
@@ -983,8 +987,9 @@ export const EX_MODE: Partial<Record<Who, number>> = {
   ziro: 100,
   yinan: 100,
 };
-// Zoma, Kiki and Yo have none, whatever their variable 0 holds, nor SHUWA,
-// whose export cuts Ryuko's intro jump to Chage Character (37, cutInputs).
+// Zoma, Kiki and Yo have none, whatever their variable 0 holds, nor has an
+// authored fighter, so this stays keyed by `who` and not styleOf: SHUWA's
+// export cuts Ryuko's intro jump to Chage Character (37, cutInputs).
 export const exMode = (f: Fighter) => {
   const ex = EX_MODE[f.who];
   return ex !== undefined && f.variables[0] === ex;
@@ -3892,7 +3897,7 @@ export class Match {
       this.koStop += 40;
     }
     if (f.age === launch) {
-      const straight = STRAIGHT_KO.includes(f.who);
+      const straight = STRAIGHT_KO.includes(styleOf(f.who));
       f.vx = straight ? 0 : -f.facing * 500 * SOURCE_VELOCITY_SCALE;
       f.vy = (straight ? -1820 : -1520) * SOURCE_VELOCITY_SCALE;
       f.gravity = 90 * SOURCE_ACCELERATION_SCALE;
@@ -4013,7 +4018,7 @@ export class Match {
     if (motion.drift && f.age < motion.tick)
       f.moving = f.facing * motion.drift * SOURCE_VELOCITY_SCALE;
     if (f.age === motion.tick) {
-      const vx = LAUNCH_VX[f.who]?.[f.action] ?? motion.vx;
+      const vx = LAUNCH_VX[styleOf(f.who)]?.[f.action] ?? motion.vx;
       f.vx = f.facing * vx * SOURCE_VELOCITY_SCALE;
       f.vy = motion.vy * SOURCE_VELOCITY_SCALE;
       f.gravity = motion.gravity * SOURCE_ACCELERATION_SCALE;
@@ -4027,9 +4032,10 @@ export class Match {
   }
 
   private slideReaction(f: Fighter) {
+    const style = styleOf(f.who);
     const slide =
-      (clipEx(f) && EX_SLIDES[f.who]?.[f.action]) ||
-      (OWN_SLIDES[f.who]?.[f.action] ?? reactionSlides[f.action]);
+      (clipEx(f) && EX_SLIDES[style]?.[f.action]) ||
+      (OWN_SLIDES[style]?.[f.action] ?? reactionSlides[f.action]);
     if (slide) {
       if (
         f.age >=
@@ -4056,11 +4062,12 @@ export class Match {
   // entered, a landing's too: the landing step enters them before the motion
   // pass (0x412564).
   private slideDown(f: Fighter) {
+    const style = styleOf(f.who);
     const ticks =
       f.action === 'knockdown' || f.action === 'bounceDown'
         ? 10
-        : f.action === 'koLand' && !f.branch && !STRAIGHT_KO.includes(f.who)
-          ? f.who === 'amiro'
+        : f.action === 'koLand' && !f.branch && !STRAIGHT_KO.includes(style)
+          ? style === 'amiro'
             ? 12
             : 10
           : 0;
@@ -5142,7 +5149,7 @@ export class Match {
     if (launch) {
       this.action(
         f,
-        f.action === 'slamBounce' && !bouncesDown(f.who)
+        f.action === 'slamBounce' && !BOUNCE_DOWN.includes(styleOf(f.who))
           ? 'knockdown'
           : launch.land,
       );
@@ -6095,7 +6102,7 @@ export class Match {
     // 428–433); once it isn't, PC 434 sets it to 0 and the panel shows five
     // ticks at 50% (PC 436).
     for (const { black, variables, who } of this.fighters) {
-      const index = darkening(who);
+      const index = darkening(styleOf(who));
       if (black.left > 1) black.left--;
       else if (variables[index] === 100)
         Object.assign(black, { shown: 'opaque', left: 1 });

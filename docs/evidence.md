@@ -255,8 +255,8 @@ SHUWA has no source file. His data is RYUKO's export (`assets.json`, built in `m
 - **No EX mode (authored).** Her intros (30–34, 36) jump to Chage Character (37) through an op `0x16` while down is held. 37 sets variable 0 to 10, which is her EX mode. `cutInputs` `[37]` removes those input checks from his scripts, and the export refuses if his timeline still reaches 37. `EX_MODE` has no entry for him.
 - **Low-life forms (recovered, line scaled by HPA-1305).** Her op `0x11`s compare life with 153 absolute (30% of her 510). Since HPA-1305 the export scales them to his life (`scale_life`: 144 of 480, also 30%). At or below that, SPECIUM RAY plays G BEAM EVIL (278 on the ground, 280 in the air) for 120; since HPA-1356 it also does in the clock's red minute (below). `SUPER_GATES` carries the same G BEAM gates at 144 for the cheats' Low HP line.
 - **Engine tables (authored, following RYUKO's).**
-  - **Following RYUKO's.** `BOUNCE_DOWN` (HISA Down lands into 147), the KO round-over value 99, HISA Down's −500 knock-back, `BACK_DASH` 14, and her CPU table and controls.
-  - **His keys.** `KEYS` keeps the RYUKO keys whose entries he has.
+  - **Following RYUKO's.** His reactions are hers, so `match.ts` looks up every table it keys by the fighter taking a hit (`LAUNCH_VX`, `OWN_SLIDES`, `EX_SLIDES`, `OWN_REACTION_POWER`, `STRAIGHT_KO`, `BOUNCE_DOWN`, and the KO slide and Black variable) as that fighter's donor (`styleOf`): for RYUKO, `BOUNCE_DOWN` (HISA Down lands into 147) and the defaults of the rest (HISA Down's −500 knock-back). Also the KO round-over value 99, and her CPU table and controls. `EX_MODE` is not looked up so: an authored fighter has no EX mode.
+  - **His keys.** `game.keys` in his spec keeps the RYUKO keys whose entries he has, and `game.backDash` is 14, RYUKO's back dash entry.
   - **Left empty.** No story scenario (he is no story fighter), result scripts, aliases, counters or neutral tests. HPA-1308 adds his HUD name plate and select programs.
 - **Fingerprint and publication (authored).**
   - **Fingerprint.** `art/shuwa/game` is in the fingerprint as one of the `art/*/game` folders (`scripts/fingerprint.sh`, HPA-1225).

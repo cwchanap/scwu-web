@@ -15,7 +15,7 @@
   import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
   import type { CheatOptions } from './game/cheats';
   import type { Control, Mode, PracticeOptions } from './game/match';
-  import type { Stage, Who } from './game/characters';
+  import type { Original, Stage, Who } from './game/characters';
   import { DUMMY_BEHAVIORS } from './game/dummy';
   import type { GameStatus, createGame } from './game/scene';
   import Menu from './Menu.svelte';
@@ -151,146 +151,150 @@
     { control: 'ex', label: 'EX mode', symbol: 'E' },
   ];
   // The others' moves take Ryuko's keys (commands.ts). An authored fighter's
-  // labels are its spec's (authored.ts).
-  const fighterLabels: Partial<Record<Who, Partial<Record<Control, string>>>> =
-    {
-      zoma: {
-        iori: 'Dragon 2',
-        ex: 'G Beam',
-      },
-      kiki: {
-        iori: 'Tatumaki',
-      },
-      chung: {
-        iori: 'Orochi',
-      },
-      amiro: {
-        iori: 'Coment Chuck',
-      },
-      anmc: {
-        iori: 'Twis Att',
-      },
-      giant: {
-        iori: 'H Punch',
-      },
-      suneo: {
-        iori: 'G Driver',
-      },
-      yo: {
-        iori: 'Zombi Walk',
-      },
-      sin: {
-        iori: 'Run Chuck',
-      },
-      lizard: {
-        iori: 'Jump Att',
-      },
-      kay: {
-        iori: 'Counter',
-      },
-      dido: {
-        iori: 'RAiden',
-      },
-      sakuya: {
-        iori: 'Iori',
-      },
-      alex: {
-        iori: 'Reflect',
-      },
-      sou: {
-        iori: 'Iori',
-      },
-      hiso: {
-        iori: 'Bannaku',
-      },
-      erus: {
-        iori: 'Coin',
-      },
-      feng: {
-        iori: 'Iori',
-      },
-      sean: {
-        iori: 'Whip K',
-      },
-      gon: {
-        iori: 'Drill',
-      },
-      kate: {
-        iori: 'Dash Att',
-      },
-      remu: {
-        iori: 'Jet',
-      },
-      rear: {
-        iori: 'Down Att',
-      },
-      gigi: {
-        iori: 'Dive',
-        ex: 'Change',
-      },
-      sww: {
-        iori: 'Chain',
-        ex: 'Chan',
-      },
-      ogi: {
-        iori: 'Rose',
-      },
-      ziro: {
-        iori: 'Telepot',
-        ex: 'Type',
-      },
-      masa: {
-        iori: '3 Hit',
-      },
-      times: {
-        iori: 'Dash P',
-      },
-      zenka: {
-        iori: 'New Move',
-      },
-      zmega: {
-        iori: 'Giga',
-        ex: 'Shin Z',
-      },
-      alpha: {
-        iori: 'NC',
-      },
-      shinz: {
-        iori: 'Giga',
-        ex: 'Gaisa',
-      },
-      ttro: {
-        iori: 'Dash K',
-      },
-      astroman: {
-        iori: 'Ass Gun',
-      },
-      yinan: {
-        iori: 'Doge',
-        ex: 'Type',
-      },
-      aya: {
-        iori: 'SHO',
-        ex: 'TE K',
-      },
-      dora: {
-        punch: 'HP',
-        kick: 'LK',
-        throw: 'Chuck',
-        ex: 'EN',
-        iori: 'Charge',
-      },
-      rario: {
-        iori: 'Tatumaki',
-      },
-      training: {
-        punch: 'Drain',
-        kick: 'Refill',
-        throw: 'Self KO',
-      },
-    };
-  const labelOf = (control: Control, label: string) =>
-    (fighterLabels[fighter] ?? authoredOf(fighter)?.labels)?.[control] || label;
+  // labels are its spec's (authored.ts), so none is named here.
+  const fighterLabels: Partial<
+    Record<Original, Partial<Record<Control, string>>>
+  > = {
+    zoma: {
+      iori: 'Dragon 2',
+      ex: 'G Beam',
+    },
+    kiki: {
+      iori: 'Tatumaki',
+    },
+    chung: {
+      iori: 'Orochi',
+    },
+    amiro: {
+      iori: 'Coment Chuck',
+    },
+    anmc: {
+      iori: 'Twis Att',
+    },
+    giant: {
+      iori: 'H Punch',
+    },
+    suneo: {
+      iori: 'G Driver',
+    },
+    yo: {
+      iori: 'Zombi Walk',
+    },
+    sin: {
+      iori: 'Run Chuck',
+    },
+    lizard: {
+      iori: 'Jump Att',
+    },
+    kay: {
+      iori: 'Counter',
+    },
+    dido: {
+      iori: 'RAiden',
+    },
+    sakuya: {
+      iori: 'Iori',
+    },
+    alex: {
+      iori: 'Reflect',
+    },
+    sou: {
+      iori: 'Iori',
+    },
+    hiso: {
+      iori: 'Bannaku',
+    },
+    erus: {
+      iori: 'Coin',
+    },
+    feng: {
+      iori: 'Iori',
+    },
+    sean: {
+      iori: 'Whip K',
+    },
+    gon: {
+      iori: 'Drill',
+    },
+    kate: {
+      iori: 'Dash Att',
+    },
+    remu: {
+      iori: 'Jet',
+    },
+    rear: {
+      iori: 'Down Att',
+    },
+    gigi: {
+      iori: 'Dive',
+      ex: 'Change',
+    },
+    sww: {
+      iori: 'Chain',
+      ex: 'Chan',
+    },
+    ogi: {
+      iori: 'Rose',
+    },
+    ziro: {
+      iori: 'Telepot',
+      ex: 'Type',
+    },
+    masa: {
+      iori: '3 Hit',
+    },
+    times: {
+      iori: 'Dash P',
+    },
+    zenka: {
+      iori: 'New Move',
+    },
+    zmega: {
+      iori: 'Giga',
+      ex: 'Shin Z',
+    },
+    alpha: {
+      iori: 'NC',
+    },
+    shinz: {
+      iori: 'Giga',
+      ex: 'Gaisa',
+    },
+    ttro: {
+      iori: 'Dash K',
+    },
+    astroman: {
+      iori: 'Ass Gun',
+    },
+    yinan: {
+      iori: 'Doge',
+      ex: 'Type',
+    },
+    aya: {
+      iori: 'SHO',
+      ex: 'TE K',
+    },
+    dora: {
+      punch: 'HP',
+      kick: 'LK',
+      throw: 'Chuck',
+      ex: 'EN',
+      iori: 'Charge',
+    },
+    rario: {
+      iori: 'Tatumaki',
+    },
+    training: {
+      punch: 'Drain',
+      kick: 'Refill',
+      throw: 'Self KO',
+    },
+  };
+  const labelOf = (control: Control, label: string) => {
+    const labels =
+      authoredOf(fighter)?.labels ?? fighterLabels[fighter as Original];
+    return labels?.[control] || label;
+  };
   // A move key the fighter has no command or button for has no button, nor
   // a button no command with an action takes.
   const moveKeys = new Set(

@@ -485,9 +485,9 @@ describe('exporter fingerprint', () => {
   });
 
   it("refuses an authored fighter's spec that lacks a game setting, naming it", () => {
-    // authored.game_settings needs no handoff either (standard library
-    // only), so this runs on CI too. Each setting of a committed spec's
-    // `game` block is dropped in turn.
+    // authored.game_settings, the one check of the settings, needs no
+    // handoff either (standard library only), so this runs on CI too. Each
+    // setting of a committed spec's `game` block is dropped in turn.
     const game = JSON.parse(
       readFileSync('art/shuwa/game/spec.json', 'utf8'),
     ).game;
@@ -508,7 +508,9 @@ describe('exporter fingerprint', () => {
           '    all=authored.game_settings("NEWBIE", dict(spec, game=game), 7),',
           '    none=refusal(None),',
           '    unknown=refusal(dict(game, speed=1)),',
-          '    invalid=refusal(dict(game, modes=["solo"])),',
+          '    invalid=refusal(dict(game, backDash="14")),',
+          '    team=refusal(dict(game, modes=["single", "team"])),',
+          '    story=refusal(dict(game, modes=["story"])),',
           '    **{k: refusal({n: v for n, v in game.items() if n != k}) for k in game})))',
         ].join('\n'),
       ),
@@ -520,16 +522,18 @@ describe('exporter fingerprint', () => {
       nameImage: 7,
       ...game,
     });
-    expect(Object.keys(game).sort()).toEqual(
-      ['backDash', 'keys', 'labels', 'lowLifeSupers', 'modes'].sort(),
-    );
     for (const setting of Object.keys(game))
       expect(refused[setting], setting).toBe(
         `NEWBIE's spec lacks game.${setting}; refusing to export.`,
       );
     expect(refused.none).toContain('has no game block');
     expect(refused.unknown).toContain("['speed']");
-    expect(refused.invalid).toContain('game.modes');
+    expect(refused.invalid).toContain('game.backDash');
+    // Only VS single opens an authored seat yet: TEAM VS needs a card and a
+    // tile, story mode a scenario, which the export does not make.
+    for (const mode of [refused.team, refused.story])
+      expect(mode).toContain('TEAM VS needs a card and a tile');
+    expect(refused.story).toContain('story mode a scenario');
   });
 
   it('grafts from a registered donor as from its generated file', () => {

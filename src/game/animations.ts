@@ -1,6 +1,5 @@
 import { CHARACTERS, STAGES, twin } from './characters';
 import type { Container, Who } from './characters';
-import data from './generated/assets.json';
 import ui from './generated/ui.json';
 import type { Frame } from './standing';
 
@@ -56,7 +55,11 @@ export type Pose = Frame & {
   events?: (PoseEvent | Extract<SourceEvent, { op: 'power' }>)[];
 };
 // JSON infers each event's op as a string; the export writes only Pose's.
-const clips = data.clips as unknown as Record<keyof typeof data.clips, Pose[]>;
+const ryuko = CHARACTERS.ryuko;
+const clips = ryuko.clips as unknown as Record<
+  keyof typeof ryuko.clips,
+  Pose[]
+>;
 const fighterClips = Object.fromEntries(
   Object.entries(CHARACTERS).map(([who, { clips }]) => [who, clips]),
 ) as unknown as Record<Who, Record<string, Pose[]>>;
@@ -292,9 +295,9 @@ const scripts = Object.fromEntries(
 // A source action, or "action+offset" for an op 0x20 branch entering mid-action.
 export type ObjectKey = number | `${number}+${number}`;
 // The victim action selected by each op 0x17 response id.
-export const RESPONSES: readonly number[] = data.responses;
+export const RESPONSES: readonly number[] = ryuko.responses;
 // The hit-effect action each response spawns at contact (0 = none).
-export const RESPONSE_EFFECTS: readonly number[] = data.response_effects;
+export const RESPONSE_EFFECTS: readonly number[] = ryuko.response_effects;
 export const exported = (index: ObjectKey, who: Container) =>
   index in scripts[who];
 export function script(index: ObjectKey, who: Container = 'ryuko') {

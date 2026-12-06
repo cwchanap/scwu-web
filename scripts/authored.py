@@ -31,16 +31,14 @@ GRID_ROWS = (0, 68, 137, 206, 275, 344)
 # The seats an authored fighter may take: the grid's GATE LOCK cells, the KGT's blank templates B3 to B5 (select.ts
 # ROSTER). Every other seat is the cast's.
 GATE_LOCK = (42, 43, 44)
-# The select screens a seat may open in (select.ts selectable): VS single, story and TEAM VS.
-SEAT_MODES = ("single", "story", "team")
 
 
 def game_settings(who, spec, name_image):
     """What the game's code reads of an authored fighter, as one entry of generated/authored.json: the spec's `game`
     block (the spec's contract, "The game's spec"), every setting of it required, with the spec's `name`,
     `donor` and `seat` and the lettering image the export derives from the donor's select programs. A spec without the
-    block, or lacking or misspelling a setting in it, is refused naming the setting. src/game/authored.ts reads the
-    file and checks it again."""
+    block, or lacking or misspelling a setting in it, is refused naming the setting. This is the one check of the
+    settings: src/game/authored.ts reads the file as it is."""
     game = spec.get("game")
     if not isinstance(game, dict):
         sys.exit(f"{who}'s spec has no game block; refusing to export.")
@@ -49,7 +47,7 @@ def game_settings(who, spec, name_image):
             isinstance(k, list) and len(k) == 2 and isinstance(k[0], str) and isinstance(k[1], int) for k in v),
         backDash=lambda v: isinstance(v, int),
         labels=lambda v: isinstance(v, dict) and all(isinstance(k, str) and isinstance(t, str) for k, t in v.items()),
-        modes=lambda v: isinstance(v, list) and bool(v) and set(v) <= set(SEAT_MODES),
+        modes=lambda v: isinstance(v, list),
         lowLifeSupers=lambda v: isinstance(v, list) and all(isinstance(k, str) for k in v),
     )
     for setting, valid in checks.items():
@@ -59,6 +57,13 @@ def game_settings(who, spec, name_image):
             sys.exit(f"{who}'s game.{setting} is {game[setting]!r}, which is not a valid setting; refusing to export.")
     if unknown := sorted(set(game) - set(checks)):
         sys.exit(f"{who}'s game block has {unknown}, which the exporter does not know; refusing to export.")
+    # The screens its seat opens in (select.ts selectable). TEAM VS needs a card of the fighter's and a tile on its
+    # grid (export_authored cuts the donor's card, paint_tiles paints no TEAM VS cell), and story mode a scenario
+    # (it has none), so only VS single can open an authored seat yet.
+    if game["modes"] != ["single"]:
+        sys.exit(f"{who}'s game.modes is {game['modes']!r}, but only ['single'] (VS single) can open an authored seat "
+                 "yet: TEAM VS needs a card and a tile of the fighter's, story mode a scenario, which the export does "
+                 "not make; refusing to export.")
     return dict(name=spec["name"], seat=spec["seat"], donor=spec["donor"], nameImage=name_image,
                 **{setting: game[setting] for setting in checks})
 
@@ -67,7 +72,7 @@ def paint_tiles(grid, width):
     """Authored (HPA-1308): each authored fighter's face tile (spec.json `ui.tile`, 24 x 60) over its seat's cell
     (spec.json `seat`) on a CHAR SELECT grid (VS single's and story's), upright in the cell's body with the tile on the
     cell's bounding box, so the sheared cell windows it as the cast's cells window theirs. TEAM VS's grid keeps the
-    GATE LOCK, since TEAM VS keeps an authored seat shut (select.ts selectable)."""
+    GATE LOCK: it needs a tile of its own for each fighter, and game_settings refuses a spec that opens its seat there."""
     taken = {}
     for _, folder in fighters():
         spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
