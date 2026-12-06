@@ -151,8 +151,15 @@ test('summons an enemy and a partner, then the fight resumes', async ({
   await expect(dialog).toBeHidden();
   await expect(page.locator('.arena canvas')).toBeFocused();
   await expect(page.getByRole('button', { name: 'Resume match' })).toBeHidden();
+  // The opponent, Ryuko and SHUWA now all fight 1P, so a hit or a knockdown
+  // can hold 1P past a short window (CI saw get up, launch, knockdown, get
+  // up and a heavy hit in 5 s). Keep the direction held and give the walk
+  // the time a few knockdowns take, as br-chaos-refill.spec.ts waits out
+  // CPU hits: the walk still proves the fight plays on under real input.
   await page.keyboard.down('d');
-  await expect(health).toContainText(/Action: (back)?walk/);
+  await expect(health).toContainText(/Action: (back)?walk/, {
+    timeout: 25_000,
+  });
   await page.keyboard.up('d');
 
   // A reload keeps the saved cheats but not the session's Enemy HP
