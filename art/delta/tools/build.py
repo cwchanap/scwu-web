@@ -98,11 +98,13 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         use = f if score >= SURE else 1.0
         s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
         report[p] = dict(head=round(f, 3), score=round(score, 3))
-        if score < SURE:
-            # the head template is unsure: size him by the middle of three guesses, each against the key drawing's sprite
-            # (so a drawing's size never depends on the others built with it): the head match, the area of his cosplay
-            # white and the area of his whole figure
-            use = round(float(np.median([f, (white(s) / white0) ** 0.5, (mass(s) / mass0) ** 0.5])), 3)
+        area = [use * (white(s) / white0) ** 0.5, use * (mass(s) / mass0) ** 0.5]
+        if score < SURE or min(area) / f > 1.15 or max(area) / f < 0.87:
+            # the head template is unsure, or sure but both areas say he came out over 15% bigger or smaller than the idle
+            # (bv-4, arms flung wide): size him by the middle of three guesses, each against the key drawing's sprite (so a
+            # drawing's size never depends on the others built with it): the head match, the area of his cosplay white
+            # and the area of his whole figure
+            use = round(float(np.median([f, *area])), 3)
             s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
             report[p]["median"] = True
         report[p]["used"] = round(use, 3)
