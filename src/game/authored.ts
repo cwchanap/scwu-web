@@ -46,7 +46,9 @@ export interface AuthoredSettings {
 export const AUTHORED_SETTINGS = light as Record<Authored, AuthoredSettings>;
 
 export const authoredOf = (who: string): AuthoredSettings | undefined =>
-  (AUTHORED_SETTINGS as Partial<Record<string, AuthoredSettings>>)[who];
+  Object.hasOwn(AUTHORED_SETTINGS, who)
+    ? AUTHORED_SETTINGS[who as Authored]
+    : undefined;
 
 // One thing of each authored fighter's, by its key, to merge with the
 // originals' own table.

@@ -44,8 +44,8 @@ def game_settings(who, spec, name_image):
         sys.exit(f"{who}'s spec has no game block; refusing to export.")
     checks = dict(
         keys=lambda v: isinstance(v, list) and all(
-            isinstance(k, list) and len(k) == 2 and isinstance(k[0], str) and isinstance(k[1], int) for k in v),
-        backDash=lambda v: isinstance(v, int),
+            isinstance(k, list) and len(k) == 2 and isinstance(k[0], str) and type(k[1]) is int for k in v),
+        backDash=lambda v: type(v) is int,  # not a bool, which is an int in Python
         labels=lambda v: isinstance(v, dict) and all(isinstance(k, str) and isinstance(t, str) for k, t in v.items()),
         modes=lambda v: isinstance(v, list),
         lowLifeSupers=lambda v: isinstance(v, list) and all(isinstance(k, str) for k in v),

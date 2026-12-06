@@ -66,7 +66,7 @@ import rario from './generated/rario.json';
 import training from './generated/training.json';
 import shuwa from './generated/shuwa.json';
 import stages from './generated/stages.json';
-import { fromAuthored } from './authored';
+import { AUTHORED_SETTINGS } from './authored';
 
 // The roster, the one list of fighters: every fighter's export, imported
 // once, which commands.ts, cpu.ts and animations.ts read their tables from. The
@@ -422,13 +422,22 @@ const ORIGINAL_SUPER_GATES: Partial<
 // (export_authored scale_life).
 export const SUPER_GATES: Partial<Record<Who, Record<string, SuperGate>>> = {
   ...ORIGINAL_SUPER_GATES,
-  ...fromAuthored((settings, who) =>
-    Object.fromEntries(
-      settings.lowLifeSupers.map((key) => [
-        key,
-        { below: true, value: desperationOf(who) },
+  // Only a fighter on the roster with marks gets an entry, as the originals
+  // do; one exported before its roster line fails authored.test.ts, not here.
+  ...Object.fromEntries(
+    Object.entries(AUTHORED_SETTINGS)
+      .filter(
+        ([who, { lowLifeSupers }]) => who in CHARACTERS && lowLifeSupers.length,
+      )
+      .map(([who, { lowLifeSupers }]) => [
+        who,
+        Object.fromEntries(
+          lowLifeSupers.map((key) => [
+            key,
+            { below: true, value: desperationOf(who as Who) },
+          ]),
+        ),
       ]),
-    ),
   ),
 };
 export const superGateOf = (who: Who, key: string): SuperGate | undefined =>
