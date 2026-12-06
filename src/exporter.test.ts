@@ -484,6 +484,32 @@ describe('exporter fingerprint', () => {
     }
   });
 
+  it('grafts from a registered donor as from its generated file', () => {
+    // A registered donor's export is the exporter's own dict, whose levels
+    // have int keys; its generated file has string keys. A graft with no
+    // level of its own takes the donor's either way (art/shuwa/README.md,
+    // "Grafts"). Standard library only, so this runs on CI too.
+    const out = JSON.parse(
+      python(
+        [
+          'import json, pathlib, sys, tempfile',
+          'sys.path.insert(0, "scripts")',
+          'import authored',
+          'donor = dict(life=510, levels={226: 3}, cpu=[], sounds=[], images=[], clips={},',
+          '             scripts={"226": dict(frames=[], events=[], end="end", next=None)})',
+          'g = dict(move="TEST", donor="lender", base=9000, actions=[226], images={})',
+          'with tempfile.TemporaryDirectory() as tmp:',
+          '    (pathlib.Path(tmp) / "lender.json").write_text(json.dumps(donor))',
+          '    authored.GENERATED = pathlib.Path(tmp)',
+          '    on_file = authored.graft(g, 480, {}, set(), "NEWBIE", {})',
+          'registered = authored.graft(g, 480, {}, set(), "NEWBIE", {"lender": (donor, [], {})})',
+          'print(json.dumps(dict(same=on_file == registered, levels=registered[4])))',
+        ].join('\n'),
+      ),
+    );
+    expect(out).toEqual({ same: true, levels: { '9226': 3 } });
+  });
+
   it('names no authored fighter or donor on the authored path', () => {
     // An authored fighter is a folder and a spec (art/README.md): no script
     // names one, and the authored code assumes no donor.
