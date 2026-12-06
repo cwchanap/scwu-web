@@ -154,7 +154,7 @@ test('summons an enemy and a partner, then the fight resumes', async ({
   // The opponent, Ryuko and SHUWA now all fight 1P, so a hit or a knockdown
   // can hold 1P past a short window (CI saw get up, launch, knockdown, get
   // up and a heavy hit in 5 s). Keep the direction held and give the walk
-  // the time a few knockdowns take, as br-chaos-refill.spec.ts waits out
+  // the time a few knockdowns take, as the CHAOS tests wait out
   // CPU hits: the walk still proves the fight plays on under real input.
   await page.keyboard.down('d');
   await expect(health).toContainText(/Action: (back)?walk/, {
