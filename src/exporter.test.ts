@@ -567,7 +567,7 @@ describe('exporter fingerprint', () => {
     expect(out).toEqual({ same: true, levels: { '9226': 3 } });
   });
 
-  it('exports a giant form only with a lamp, whose clock it lasts, and its scripts', () => {
+  it('exports a giant form only whole: with a lamp, its scripts and blows that reach', () => {
     // authored.form_data (HPA-1357, art/shuwa/README.md's `form`): the
     // standard library only, so this runs on CI too.
     const form = {
@@ -579,7 +579,18 @@ describe('exporter fingerprint', () => {
       kick: 2,
       shrink: 1,
     };
-    const probe = (spec: object, scripts = { '1': {}, '2': {} }) =>
+    // A script with a box with a width, which a blow needs (rules/giant.ts's
+    // reach), and one whose box only clears.
+    const boxed = {
+      events: [
+        { op: 'box', w: 95 },
+        { op: 'box', w: 0 },
+      ],
+    };
+    const probe = (
+      spec: object,
+      scripts: object = { '1': boxed, '2': boxed },
+    ) =>
       spawnSync(
         'python3',
         [
@@ -602,9 +613,49 @@ describe('exporter fingerprint', () => {
     const lampless = probe({ form });
     expect(lampless.status).not.toBe(0);
     expect(lampless.stderr).toContain("NEWBIE's form needs a lamp");
-    const lacking = probe({ form, lamp: {} }, { '1': {} } as never);
+    const lacking = probe({ form, lamp: {} }, { '1': boxed } as never);
     expect(lacking.status).not.toBe(0);
     expect(lacking.stderr).toContain('which it lacks');
+    // A refusal names what is wrong; a form with a field missing is not a
+    // KeyError.
+    const lost = probe({ form: { ...form, kick: undefined }, lamp: {} });
+    expect(lost.status).not.toBe(0);
+    expect(lost.stderr).toContain("form lacks ['kick']");
+    expect(lost.stderr).not.toContain('KeyError');
+    // The steps are two scripts each, which the runtime takes in turn.
+    for (const [field, steps] of [
+      ['walk', [1]],
+      ['back', 1],
+    ] as const) {
+      const odd = probe({ form: { ...form, [field]: steps }, lamp: {} });
+      expect(odd.status, field).not.toBe(0);
+      expect(odd.stderr, field).toContain(
+        `form ['${field}'] need two scripts each`,
+      );
+    }
+    // A blow with no box with a width has no reach for the CPU giant to swing at.
+    const blows = {
+      '1': boxed,
+      '2': boxed,
+      '3': { events: [{ op: 'box', w: 0 }] },
+      '4': { events: [{ op: 'sound' }] },
+    };
+    for (const [field, blow] of [
+      ['punch', 3],
+      ['kick', 4],
+    ] as const) {
+      const blind = probe(
+        { form: { ...form, [field]: blow }, lamp: {} },
+        blows,
+      );
+      expect(blind.status, field).not.toBe(0);
+      expect(blind.stderr, field).toContain(
+        `form ['${field}'] need a box with a width`,
+      );
+    }
+    // A step needs none: only the blows swing.
+    const walking = probe({ form: { ...form, walk: [3, 4] }, lamp: {} }, blows);
+    expect(walking.status).toBe(0);
   });
 
   it("refuses a move that reaches a script the fighter lacks, a stock event's target too", () => {
@@ -748,6 +799,7 @@ const spec = json<{
   fx: number[];
   drop: Record<string, number[]>;
   cutInputs: number[];
+  form: Record<string, number | number[]>;
   ui: {
     portrait: string;
     name: string;
@@ -847,6 +899,8 @@ describe("SHUWA's authored export", () => {
       ...shuwa.jumps,
       ...shuwa.walks,
       shuwa.fall,
+      // The giant's scripts, which only the runtime enters (spec.json `form`).
+      ...Object.values(spec.form).flat(),
     ]);
     const shown = new Set([
       ...[...own].flatMap((key) =>

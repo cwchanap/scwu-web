@@ -366,12 +366,16 @@ describe('the giant form (HPA-1357)', () => {
     it('spares a giant the hold of the move whose hit joined him to its fighter', () => {
       const { f, other } = giant();
       // Held by no one: a hold with no hit before it takes no one.
-      expect(formSpares(other, f)).toBe(false);
+      expect(formSpares(other)).toBe(false);
       other.caught = f;
-      expect(formSpares(other, f)).toBe(true);
+      expect(formSpares(other)).toBe(true);
+      // An object it holds is no one's, though a giant stands on the stage.
+      other.caught = { clip: 234 } as Effect;
+      expect(formSpares(other)).toBe(false);
       // In his own body he is held as any fighter is.
+      other.caught = f;
       f.form = null;
-      expect(formSpares(other, f)).toBe(false);
+      expect(formSpares(other)).toBe(false);
     });
 
     it('whiffs a grab only', () => {

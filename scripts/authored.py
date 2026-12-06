@@ -403,6 +403,9 @@ def missing_targets(scripts, targets):
     return sorted({f"{key} {to}" for key, s in scripts.items() for to, _ in script_edges(s) if to not in targets})
 
 
+FORM_FIELDS = ("grow", "stance", "walk", "back", "punch", "kick", "shrink")
+
+
 def form_keys(form):
     """The scripts a giant form plays (spec.json `form`), which only the runtime enters once `grow` has run."""
     return [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
@@ -412,15 +415,24 @@ def form_data(who, spec, scripts):
     """A giant form (HPA-1357, spec.json `form`): the scripts the match plays while the fighter is in its second body
     (src/game/rules/giant.ts). `grow` is the move that enters it (the form starts as its timeline runs out), then
     `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H play) and `shrink`
-    (what plays as the form ends on its clock or the round's end). Passed through as written, once each is one of the
-    fighter's scripts. The form lasts one clock of the fighter's lamp, so a form needs a `lamp`. None without a form."""
+    (what plays as the form ends on its clock or the round's end). Passed through as written, once it is whole: every
+    field, `walk` and `back` of two scripts, each script one of the fighter's, and a box with a width in `punch` and in
+    `kick` (the reach a CPU giant swings at). The form lasts one clock of the fighter's lamp, so a form needs a `lamp`.
+    None without a form."""
     form = spec.get("form")
     if not form:
         return None
     if "lamp" not in spec:
         sys.exit(f"{who}'s form needs a lamp, whose clock it lasts; refusing to export.")
+    if missing := [k for k in FORM_FIELDS if k not in form]:
+        sys.exit(f"{who}'s form lacks {missing}; refusing to export.")
+    if steps := [k for k in ("walk", "back") if not isinstance(form[k], list) or len(form[k]) != 2]:
+        sys.exit(f"{who}'s form {steps} need two scripts each; refusing to export.")
     if missing := sorted(k for k in form_keys(form) if str(k) not in scripts):
         sys.exit(f"{who}'s form names {missing}, which it lacks; refusing to export.")
+    if blind := [k for k in ("punch", "kick")
+                 if not any(e["op"] == "box" and e.get("w") for e in scripts[str(form[k])]["events"])]:
+        sys.exit(f"{who}'s form {blind} need a box with a width; refusing to export.")
     return form
 
 
@@ -497,7 +509,7 @@ def export_authored(fighter, folder, donors):
     cut_inputs = set(spec.get("cutInputs", []))
     for script in scripts.values():
         script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
-    form = spec.get("form")  # whose scripts only the runtime enters, so no command or jump reaches them
+    form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
@@ -654,8 +666,8 @@ def export_authored(fighter, folder, donors):
             insert(key, dict(op="add", index=var, value=-step, t=t))
         data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
                             skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
-    # A giant form (HPA-1357, spec.json `form`): see form_data.
-    if form := form_data(who, spec, scripts):
+    # A giant form (HPA-1357, spec.json `form`), checked whole by form_data above.
+    if form:
         data["form"] = form
     # Colour swaps (spec.json `swaps`, a lamp's colours): scene.ts recolours the fighter's drawings by the swap the
     # clock picks (red as it blinks red, dark once it runs out): each named swap's colour pairs, on every drawing of its.

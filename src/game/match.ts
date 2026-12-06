@@ -4562,7 +4562,7 @@ export class Match {
           break;
         }
         // Authored (HPA-1357): a giant is never held (rules/giant.ts).
-        if (other && formSpares(self, other)) return this.whiffHold(actor);
+        if (formSpares(self)) return this.whiffHold(actor);
         this.seize(self, event.flags);
         if (self.caught && 'clip' in self.caught) {
           this.placeHeld(self, self.caught, event);
@@ -4603,7 +4603,7 @@ export class Match {
           break;
         }
         // Authored (HPA-1357): a giant is never held (rules/giant.ts).
-        if (other && formSpares(self, other)) return this.whiffHold(actor);
+        if (formSpares(self)) return this.whiffHold(actor);
         this.seize(self, event.flags);
         if (self.caught && 'clip' in self.caught) {
           this.placeHeld(self, self.caught, event);
@@ -5831,18 +5831,26 @@ export class Match {
     if (striker) addPower(striker, attackerPower + power);
   }
 
-  // Authored (HPA-1357): a giant takes no reaction, so the striker's stop and
-  // power, which entering one gives it (enterPending), come at the hit.
+  // Authored (HPA-1357): a giant takes no reaction, so what entering one gives
+  // (enterPending) comes at the hit: the striker's stop and both fighters'
+  // power, from the victim's own timeline when its response names an exported
+  // one (a strike's too: RARIO's mushrooms, YINAN's PAtt), else the reaction's.
+  // His reactions are RYUKO's, so no copy (which gives no bonus) plays.
   private formStruck(
     target: Fighter,
     reaction: Action | undefined,
+    own: number | undefined,
     attackerStop: number,
     bonus: number,
   ) {
     this.pauseOthers(target, attackerStop);
+    const [victimPower, attackerPower] =
+      own !== undefined && exported(own, target.who)
+        ? ownPower(own, target.who)
+        : reactionPower(target.who, reaction!);
+    addPower(target, victimPower);
     const striker = this.met(target);
-    if (striker && reaction)
-      addPower(striker, reactionPower(target.who, reaction)[1] + bonus);
+    if (striker) addPower(striker, attackerPower + bonus);
   }
 
   // DoraEmon's authored Br. intro clip, stepped the same wherever it plays:
@@ -6758,7 +6766,7 @@ export class Match {
         continue;
       }
       const body = source === f;
-      if (damaging) target.hitStop = source.hitStop = 0;
+      if (damaging) source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it
       // lands, so he takes it as himself (rules/giant.ts).
       formHit(target, source);
@@ -6771,6 +6779,8 @@ export class Match {
       // Authored (HPA-1357): a giant that stands takes the damage and the
       // hit's spark, and no reaction: no stop, count, reeling or turn.
       const stands = formHolds(target) && target.hp > 0;
+      // He takes no reaction, so his own stop (his blow's) stays.
+      if (damaging && !stands) target.hitStop = 0;
       if (!blocked && strength && !stands) target.struck++;
       f.damage += loss;
       if (!blocked) f.hits++;
@@ -6784,7 +6794,8 @@ export class Match {
       // victim KOs again, scoring again, but a box without damage takes
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
-      else if (stands) this.formStruck(target, reaction, attackerStop, bonus);
+      else if (stands)
+        this.formStruck(target, reaction, own, attackerStop, bonus);
       else if (!(this.br && target.hp === 0)) {
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);

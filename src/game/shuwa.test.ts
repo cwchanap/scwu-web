@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, formOf, lifeOf } from './characters';
+import { CHARACTERS, formOf, lifeOf, perStockOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { exMode, FIGHTER_Z, fighterPose, LIFE, Match } from './match';
@@ -1725,6 +1725,61 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(f.hitStop).toBe(0);
       expect(other.power + other.stock * 100).toBeGreaterThan(power);
     });
+
+    it("keeps his own blow's stop when a shot hits him in it", () => {
+      // His chop hits at tick 22 and stops him 13 ticks. RYUKO's axe, thrown
+      // at tick 6 from 250 away, reaches him at tick 25, inside it. He takes
+      // no reaction, so the hit does not clear his stop: the chop runs out 13
+      // ticks late, as it does when nothing hits him. (The chop deals 72, not
+      // 60, to a RYUKO who is throwing: her body takes 120% then.)
+      const duelled = grown(250);
+      const { path, lost } = play(
+        duelled,
+        (t) => ({ punch: t === 0 }),
+        100,
+        (t) => ({ axe: t === 6 }),
+      );
+      expect(lost).toEqual([
+        [22, 72],
+        [25, 36],
+      ]);
+      expect(path.slice(0, 2)).toEqual([
+        [0, form.punch],
+        [62 + 13, form.stance],
+      ]);
+    });
+
+    // RYUKO's box (damage 1) naming `response` meets him from in front, the
+    // meters of both at nothing before it: the power his and hers are worth
+    // three ticks later, which the worker's reaction credits as it is entered
+    // (enterPending) and the giant, who takes none, at the hit.
+    function powered(giant: boolean, response: number) {
+      const { match, f, other, step } = giant
+        ? grown(130)
+        : duel('shuwa', 0, 130);
+      enter(match, other, RYUKO.hitUp, 0);
+      Object.assign(f, { stock: 0, power: 0 });
+      Object.assign(other, {
+        stock: 0,
+        power: 0,
+        box: { x: 0, y: -50, w: 300, h: 100, damage: 1, kind: 4 },
+        responses: Array(8).fill(response),
+      });
+      for (let t = 0; t < 3; t++) step();
+      return [f, other].map((p) => p.stock * perStockOf(p.who) + p.power);
+    }
+    it.each([
+      ['a basic hit', 1, [3, 2]],
+      ['an air hit, whose own timeline it reads', 2, [3, 2]],
+      ['a heavy hit', 3, [5, 3]],
+      ["RARIO's 1UP, a strike played from his own timeline", 67, [100, 0]],
+    ])(
+      "credits his meter and the striker's as the worker's, for %s",
+      (_name, response, gain) => {
+        expect(powered(false, response)).toEqual(gain);
+        expect(powered(true, response)).toEqual(gain);
+      },
+    );
 
     it('takes a shot too, without flinching', () => {
       const duelled = grown(500);
