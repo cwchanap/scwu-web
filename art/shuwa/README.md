@@ -195,8 +195,9 @@ at game size with his worker stance beside him; the holds there are for looking 
 THREE MINUTES (↓→↓→H, script 292) no longer fires RYUKO's beam. It is the grow: he raises his fist (`p-fistup`, 30 ticks) and
 stands up as the giant (`giant-grow`, 45 ticks), the opponent held through it and the screen flashing and shaking. It spends three
 stocks (with fewer, `stock` jumps to 251, the refused super, as before). As its 75 ticks run out the form starts: the lamp is lit
-in full and the clock starts again, so he stays a giant for one clock (3 × 400 ticks) with the lamp's reds and its dark. His body
-boxes are the `giant` body in `moves.json`, the worker's `stand` 1.6 times over, so he is hit as the giant he looks.
+in full (red under the low-life line, as always) and the clock starts again, so he stays a giant for one clock (3 × 400 ticks)
+with the lamp's reds and its dark. His body boxes are the `giant` body in `moves.json`, the worker's `stand` 1.6 times over, so
+he is hit as the giant he looks.
 
 The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts and numbers are his data, `spec.json`'s `form`
 (passed through the export to `shuwa.json`, which refuses a key he has no script for):
@@ -219,10 +220,10 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
   to 57 from his feet) to 175, past the arm's tip at 161 on `giant-chop-2` (anchor 134 of 295), and from the floor, 10 below his
   feet, up to 330, about his head (the pose is 307 tall, his stance 350). It does not reach behind him or above his head.
 - A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (the
-  striker's stop and power stay as for any hit). Nothing holds him: a grab whiffs, as its response is a hold, and so does a hold
-  that a hit's handler makes (RYUKO's air drill, Z-MEGA's and SHIN-Z's throws): only the hit's own damage lands and he stands on,
-  and the thrower's move ends at the hold as a whiffed throw's does (on foot it runs out into neutral, in the air it falls), so
-  the throw never plays and the damage it would have done never lands.
+  striker's stop and power stay as for any hit). Nothing holds him: a grab whiffs (its response a hold, or ZENKA's Clothes
+  off), a super's too, and so does a hold that a hit's handler makes (RYUKO's air drill, Z-MEGA's and SHIN-Z's throws): only the
+  hit's own damage lands and he stands on, and the thrower's move ends at the hold as a whiffed throw's does (on foot it runs out
+  into neutral, in the air it falls), so the throw never plays and the damage it would have done never lands.
   A super that hits him ends the form that tick, so he takes it as the worker: a super is every script entered by a command of
   level 40 or more (his skills are 31), and the fighter keeps that mark through the script's jumps, so the EX-mode and IORI-stage
   variants that the super jumps to at its first tick count, as do the objects it throws (the command marks him before the move's

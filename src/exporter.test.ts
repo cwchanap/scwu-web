@@ -607,6 +607,40 @@ describe('exporter fingerprint', () => {
     expect(lacking.stderr).toContain('which it lacks');
   });
 
+  it("refuses a move that reaches a script the fighter lacks, a stock event's target too", () => {
+    // authored.missing_targets: the standard library only, so this runs on
+    // CI too. A stock event keeps its destination in `target` (0 for none),
+    // where a handler, command, test and spawn keep theirs in `action`.
+    const event = (op: string, destination: object) => ({
+      op,
+      offset: 0,
+      t: 0,
+      ...destination,
+    });
+    const moves = {
+      '1': {
+        end: 'end',
+        events: [
+          event('handler', { action: 2 }),
+          event('stock', { target: 3, offset: 4 }),
+          event('stock', { target: 0 }),
+          event('stock', { target: 2 }),
+          event('window', { action: 9 }),
+        ],
+      },
+    };
+    const lost = python(
+      [
+        'import json, sys',
+        'sys.path.insert(0, "scripts")',
+        'import authored',
+        `moves = json.loads(${JSON.stringify(JSON.stringify(moves))})`,
+        'print(json.dumps(authored.missing_targets(moves, {"1", "2"})))',
+      ].join('\n'),
+    );
+    expect(JSON.parse(lost)).toEqual(['1 3+4']);
+  });
+
   it('names no authored fighter or donor on the authored path', () => {
     // An authored fighter is a folder and a spec (art/README.md): no script
     // names one, and the authored code assumes no donor.

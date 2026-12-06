@@ -397,6 +397,17 @@ def own_moves(spec, anchors, images, sizes, who, donor):
     return out, new
 
 
+def missing_targets(scripts, targets):
+    """What the scripts enter that `targets` lacks, as "key script": every edge script_edges follows (a handler's,
+    command's, test's or spawn's action, a spawn's busy action and a stock event's target)."""
+    return sorted({f"{key} {to}" for key, s in scripts.items() for to, _ in script_edges(s) if to not in targets})
+
+
+def form_keys(form):
+    """The scripts a giant form plays (spec.json `form`), which only the runtime enters once `grow` has run."""
+    return [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
+
+
 def form_data(who, spec, scripts):
     """A giant form (HPA-1357, spec.json `form`): the scripts the match plays while the fighter is in its second body
     (src/game/rules/giant.ts). `grow` is the move that enters it (the form starts as its timeline runs out), then
@@ -408,8 +419,7 @@ def form_data(who, spec, scripts):
         return None
     if "lamp" not in spec:
         sys.exit(f"{who}'s form needs a lamp, whose clock it lasts; refusing to export.")
-    keys = [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
-    if missing := sorted(k for k in keys if str(k) not in scripts):
+    if missing := sorted(k for k in form_keys(form) if str(k) not in scripts):
         sys.exit(f"{who}'s form names {missing}, which it lacks; refusing to export.")
     return form
 
@@ -458,10 +468,7 @@ def export_authored(fighter, folder, donors):
     written, move_images = own_moves(json.loads((folder / spec["moves"]).read_text(encoding="utf8")), anchors, shows,
                                      sizes, who, donor) if "moves" in spec else ({}, {})
     scripts.update(written)
-    targets = set(scripts) | set(data["neutral"])
-    if lost := sorted({f"{key} {e['op']} {script_key(e['action'], e['offset'])}" for key, s in written.items()
-                       for e in s["events"] if e["op"] in ("handler", "command", "test", "spawn") and e["action"]
-                       and script_key(e["action"], e["offset"]) not in targets}):
+    if lost := missing_targets(written, set(scripts) | set(data["neutral"])):
         sys.exit(f"{who}'s moves reach {lost}, which it lacks; refusing to export.")
     # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest are inert
     # (INERT_COMMAND). A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance the
@@ -490,7 +497,8 @@ def export_authored(fighter, folder, donors):
     cut_inputs = set(spec.get("cutInputs", []))
     for script in scripts.values():
         script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
-    own = fighter_scripts(scripts, [*roots, *moves])
+    form = spec.get("form")  # whose scripts only the runtime enters, so no command or jump reaches them
+    own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
