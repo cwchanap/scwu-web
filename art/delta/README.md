@@ -122,6 +122,8 @@ him, as RYUKO does.
 head of the key drawing is matched in the drawing (SHUWA's `v4.Ref`), and the drawing is pixelled at the key scale divided by
 that factor. Where the match is unsure (score under 0.6: lying, tumbling, eyes shut, hands over his face), the factor is the
 middle of three guesses: the head match, his cosplay white's area and his whole figure's area against the key sprite's.
+So is it when the match is sure but both areas say he came out over 15% bigger or smaller than the idle (since 6 Dec;
+only `bv-4`, arms flung wide, came out about a fifth too big).
 Idle is the key sprite breathing (A B C B: the chest above 58% of the height drops one row, then two), as the cast's idles
 are one drawing nudged. The walk keeps its own heads (they are edits of the key drawing, so the head barely moves, and the
 lance crosses under his chin, where a pasted head would cut it).
