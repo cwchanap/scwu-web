@@ -15,8 +15,8 @@ Size: the head match against the hero key drawing, as every hero drawing; a head
 (b5_poses.lost_head). rc-117 keeps the head scale it has in the game (FIXED), so the giant stance is that drawing at exactly
 GIANT times. Anchor: the point on the floor under him. Its x is the canvas column he is drawn on (posref.POINT: where the
 key drawing stands, which the model keeps him over), the column ULTRA CHOP's drawings are placed by today, so he stands in
-one place from pose to pose; the walk steps lean his body back and forward over the foot he stands on (his head swings
-about 70 px between them). Its y is the row under his lowest pixel, the foot he stands on.
+one place from pose to pose. A pose on one foot (PLANT) is placed instead so that foot stands where the stance has it: the
+planted foot stays still and his body shifts over it. Its y is the row under his lowest pixel, the foot he stands on.
 """
 import json
 import shutil
@@ -36,6 +36,8 @@ from v4 import BLUE, SPRITE_H_P, Frame, Ref, feet, load, pixel, save  # noqa: E4
 # his lamp pips) ends at about y 67, and it draws over the fighters, so 357 px are free; his hero stance (rc-117, 219 px)
 # fits up to 1.63 times. At 1.6 the giant stance is 259 x 350 and his fin stops just under the HUD. (HPA-1355 asked for
 # about 1.8, from a sketch that drew the fighters 20% small for its screen: at 1.8 his fin and helmet go behind the bars.)
+# The grow pose (giant-grow, 393 px) reaches y 31, so its raised fist, about 36 px, is drawn behind the bars: fine for a
+# pose he passes through while he grows.
 GIANT = 1.6
 COLUMN = POINT["hero", "1024x1536"][0]
 # giant drawing -> the drawing it is cut from
@@ -50,6 +52,8 @@ POSES = {
     "giant-chop-3": "chop-3",
     "giant-grow": "p-fistup",
 }
+# A pose on one foot -> that foot ("back" or "front"), which stands where the stance has it so it does not slide.
+PLANT = {"giant-walk-1": "back", "giant-walk-2": "front", "giant-stomp-1": "back"}
 # A head scale that is not matched here: rc-117's head does not match, and the game cuts it at batch 3's hero median.
 FIXED = {"rc-117": 0.94}
 # Preview clips: key -> [(drawing, hold in ms)]. Only for checking the poses by eye: HPA-1357 times the moves. LOOPS play on.
@@ -62,6 +66,14 @@ CLIPS = {
 }
 LOOPS = {"giantStance", "giantWalk", "giantGrow"}
 LAMP = {*BLUE, crisp.RAMPS["blue"][1]}  # the chest lamp's three blues, which the game recolours (spec.json swaps)
+
+
+def soles(spr, x):
+    """The middle of each sole on the floor (the lowest 3 rows), back to front, in px from column x."""
+    al = spr[..., 3] > 0
+    bot = np.nonzero(al.any(1))[0].max()
+    cols = np.nonzero(al[bot - 2:bot + 1].any(0))[0]
+    return [(r[0] + r[-1]) / 2 - x for r in np.split(cols, np.nonzero(np.diff(cols) > 2)[0] + 1)]
 
 
 def build(raw, refs_dir):
@@ -88,8 +100,13 @@ def build(raw, refs_dir):
         sprites[name] = spr
         anchors[name] = [round((COLUMN - x0) * s), int(feet(spr)[1])]
         lamp = sum(int(np.all(spr[..., :3] == c, -1)[spr[..., 3] > 0].sum()) for c in LAMP)
-        report[name] = dict(source=src, head=round(float(f), 3), size=f"{spr.shape[1]}x{spr.shape[0]}",
-                            anchor=anchors[name], lamp_px=lamp)
+        report[name] = dict(source=src, head=round(float(f), 3), size=f"{spr.shape[1]}x{spr.shape[0]}", lamp_px=lamp)
+    back, front = soles(sprites["giant-stance"], anchors["giant-stance"][0])
+    for name, foot in PLANT.items():
+        (sole,) = soles(sprites[name], 0)  # one foot on the floor
+        anchors[name][0] = round(sole - (back if foot == "back" else front))
+    for name, r in report.items():  # where his feet stand, for HPA-1357's boxes and steps
+        r.update(anchor=anchors[name], soles=[round(v) for v in soles(sprites[name], anchors[name][0])])
     return sprites, anchors, report
 
 
