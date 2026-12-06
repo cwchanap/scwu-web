@@ -23,7 +23,7 @@ sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
 import crisp  # noqa: E402
 
 BG = (40, 88, 156)
-HEIGHT = 214  # his idle, game px, top of the helmet to his feet (200 to the top of his hair; RYUKO 203)
+HEIGHT = 214  # his armoured idle, game px, helmet top to feet (the plain idle is 215 to his hair top; RYUKO 203)
 
 
 def hx(*c):
@@ -60,45 +60,54 @@ TINT = (-5, 4, -5)  # BLASTER's colour tint: offsets on each 5-bit channel, as t
 AURA = hx("58f088", "18a048")  # the aura in the check: two flat bands round his silhouette
 
 
-def otsu(v, bins=256):
-    """The threshold that best splits the values v in two (Otsu)."""
-    h, e = np.histogram(v, bins)
-    mid = (e[:-1] + e[1:]) / 2
-    w = np.cumsum(h)
-    m = np.cumsum(h * mid)
-    var = (m[-1] * w - m * w[-1]) ** 2 / np.maximum(w * (w[-1] - w), 1)
-    return mid[var[:-1].argmax()]
+# two_tone(): the share of his suit and of his hair in their light tone, the same in every drawing (the plain idle's), and
+# how far (raw px) a drawing's lightness is smoothed before it is split, so a cel shadow stays one shape.
+SHARE = {"suit": 0.65, "hair": 0.58}
+SMOOTH = 4
+# The colours the model draws his suit and hair in (the taller key drawings of 6 Dec): the hair a deep blue teal about as
+# near the suit's shadow tone as the hair's light tone, so two_tone() also matches each ramp's drawn colours.
+DRAWN = {"suit": [(96, 96, 128), (64, 64, 96)], "hair": [(36, 81, 107), (20, 50, 66)]}
 
 
-def two_tone(rgb, ramps=("suit", "hair"), near=16, floor=0.7):
-    """The plain boy's suit and hair are big areas, drawn in two cel tones that sit about halfway between their ramp's two
-    tones, so the pixel step mottles them and turns most of them dark. Each pixel nearest one of these ramps' tones (within
-    `near`, Lab, and no darker than `floor` of its shadow tone's lightness: not the ink lines) takes the ramp's light or
-    shadow tone by its lightness, split where the drawing's own two tones part (otsu())."""
+def two_tone(rgb, ramps=("suit", "hair"), rivals=(), near=16, floor=0.7):
+    """His suit and hair are big areas that the model draws in two cel tones about halfway between their ramp's two tones,
+    and lighter or darker from drawing to drawing, so the pixel step mottles them and turns many of them dark. Each pixel
+    nearest one of these ramps' tones or DRAWN colours (within `near`, Lab; not nearer a rival's: the lance shaft's or the vents' tones on an
+    armoured drawing; and no darker than `floor` of its shadow tone's lightness: not the ink lines) takes the ramp's light
+    or shadow tone: the lightest SHARE of them (by lightness smoothed over SMOOTH px) light, the rest shadow. So the suit
+    and hair keep one balance in every drawing, plain or armoured, and do not change shade when the armour comes on."""
     L = crisp.lab(rgb)
-    ref = [crisp.lab(np.array([[c]], np.uint8))[0, 0] for r in ramps for c in tones(r)[:2]]
-    d = np.stack([np.linalg.norm(L - c, axis=-1) for c in ref])
-    best, ok = d.argmin(0), d.min(0) < near
+    lab = lambda c: crisp.lab(np.array([[c]], np.uint8))[0, 0]
+    ref = [(i, lab(c)) for i, r in enumerate(ramps + rivals) for c in [*tones(r)[:2], *DRAWN.get(r, [])]]
+    d = np.stack([np.linalg.norm(L - c, axis=-1) for _, c in ref])
+    best, ok = np.array([i for i, _ in ref])[d.argmin(0)], d.min(0) < near
+    lit = ndi.gaussian_filter(L[..., 0], SMOOTH)
     out = rgb.copy()
     for i, r in enumerate(ramps):
-        m = ok & (best // 2 == i) & (L[..., 0] >= floor * ref[2 * i + 1][0])
+        m = ok & (best == i) & (L[..., 0] >= floor * lab(tones(r)[1])[0])
         if m.sum() < 100:
             continue
-        cut = otsu(L[..., 0][m])
+        cut = np.quantile(lit[m], 1 - SHARE[r])
         light, shadow = tones(r)[:2]
-        out[m & (L[..., 0] >= cut)] = light
-        out[m & (L[..., 0] < cut)] = shadow
+        out[m & (lit >= cut)] = light
+        out[m & (lit < cut)] = shadow
     return out
 
 
 def pixel(rgb, height=HEIGHT, scale=None, armour=True):
-    """armour=False: a plain drawing (no helmet, plates or lance): his suit and hair keep their two tones (two_tone()) and
-    no blob is a vent."""
-    if not armour:
-        rgb = two_tone(rgb)
-    spr, s, corner = crisp.sprite(rgb, BG, height=height, scale=scale, ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye",
-                                  bg_thr=BG_THR)
-    return fix(spr, armour), s, corner
+    """Suit and hair to two steady tones first (two_tone()). armour=False: a plain drawing (no helmet, plates or lance):
+    no blob is a vent. On an armoured drawing the vents are found on the drawing as drawn: two_tone() can turn a vent
+    drawn in the suit's shadow into suit and join it to the suit round it."""
+    kw = dict(ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye", bg_thr=BG_THR)
+    spr, s, corner = crisp.sprite(two_tone(rgb, rivals=("shaft", "vent") if armour else ()), BG, height=height,
+                                  scale=scale, **kw)
+    spr = fix(spr, armour)
+    if armour:
+        drawn = fix(crisp.sprite(rgb, BG, scale=s, **kw)[0])
+        if drawn.shape == spr.shape:
+            v = is_col(drawn, tones("vent")[:2])
+            spr[v] = drawn[v]
+    return spr, s, corner
 
 
 def tones(name):
