@@ -23,17 +23,17 @@ All actionable backlog tickets have no priority. HPA-1219 is unblocked and unloc
 
 Add one `src/game/input.ts`: typed `BINDINGS` data (extend the existing keyMap table into two player records with keyboard codes, standard pad button indexes and default pad slots), pure `samplePad(gamepad | null)` and `InputStream` (extract the existing counted-press / lastNow / isHeld algorithm, keyed by physical source). Use existing Control names (jump/crouch/hitUp/iori/ex). Keep all mapping lookup in input.ts, so HPA-1220 can change the data there without rewriting scene logic. No binding setter, persistence, assignment UI, custom pad-slot manager, input singleton or App-owned controller in this ticket. No new dependencies.
 
-| Action | 1P key | 2P key | Standard pad |
-| --- | --- | --- | --- |
-| left/right | A/D | left/right arrows | D-pad 14/15 or axis 0 |
-| jump/crouch | W/S | up/down arrows | D-pad 12/13 or axis 1 |
-| punch | G | comma | X (2) |
-| kick | H | period | A (0) |
-| throw | J | slash | B (1) |
-| hitUp | K | semicolon | Y (3) |
-| iori | F | L | RB (5) |
-| ex | E | quote | LB (4) |
-| dash | left Shift | right Shift | RT (7) |
+| Action      | 1P key     | 2P key            | Standard pad          |
+| ----------- | ---------- | ----------------- | --------------------- |
+| left/right  | A/D        | left/right arrows | D-pad 14/15 or axis 0 |
+| jump/crouch | W/S        | up/down arrows    | D-pad 12/13 or axis 1 |
+| punch       | G          | comma             | X (2)                 |
+| kick        | H          | period            | A (0)                 |
+| throw       | J          | slash             | B (1)                 |
+| hitUp       | K          | semicolon         | Y (3)                 |
+| iori        | F          | L                 | RB (5)                |
+| ex          | E          | quote             | LB (4)                |
+| dash        | left Shift | right Shift       | RT (7)                |
 
 Use KeyboardEvent.code (Comma, Period, Slash, Semicolon, KeyL, Quote, ShiftRight). Stick threshold absolute 0.5, d-pad OR stick; RT uses standard pressed state. Start (9) toggles existing menu; View (8) uses Escape semantics. Esc, Enter, P, R, Ctrl+Backquote remain fixed keyboard commands. Keep the Linear standard-only requirement (`mapping === 'standard'`); ignore other mappings rather than invent a raw browser layout. Use native `Gamepad.index` / sparse `getGamepads()` slots: index 0 is Pad 1, index 1 is Pad 2. Do not compact, promote, or reassign indexes on unplug; missing slots and indexes beyond 1 are neutral/ignored. Until joined, a lone Pad 2 participates in the solo merge. VS single is the explicit exception: a fresh attack from Pad 2 is the join gesture even if Pad 1 is absent (as it can also be 1P keyboard + 2P pad). No automatic join on connection; no device-count heuristic.
 
@@ -61,4 +61,4 @@ Recovered: VS single is originally human vs human, without CPU (existing docs/ev
 
 ## Verification strategy
 
-Deterministic Vitest with fake pad snapshots; test the source merge/edge queues, selection join/late join, pause/load neutralization, CPU routing and achievements. Playwright injects a controllable standard Gamepad snapshot via addInitScript before app loads; browser goes through real game screens and real keyboard/touch events. No game test hook, no physical controller acceptance required. Use existing health/action/round status plus joined status and screenshots for actual arena/cursor movement; verify idle 2P doesn't act and active 2P does. HPA-1219's attached screenshots and HTML are the *future* Controls tab mockup, not this screen, so validate binding labels against the ticket, not that UI. Run existing keyboard-driven smoke, mode-select, menu and summon browser specs immediately after extracting input/adding solo gamepad, before local VS; then full validation/e2e after the local VS checkpoint. Both checkpoints are commits in this same PR, not separate PRs. Keep a desktop Chromium browser MCP acceptance run with focused screenshot visual check: joined select (both original cursors, no banner) and Menu (Vs. 2P label, existing layout). Compare to the equivalent baseline select/Menu; existing e2e covers unchanged screens. Evidence in PR description, not committed. No new assets or backend work.
+Deterministic Vitest with fake pad snapshots; test the source merge/edge queues, selection join/late join, pause/load neutralization, CPU routing and achievements. Playwright injects a controllable standard Gamepad snapshot via addInitScript before app loads; browser goes through real game screens and real keyboard/touch events. No game test hook, no physical controller acceptance required. Use existing health/action/round status plus joined status and screenshots for actual arena/cursor movement; verify idle 2P doesn't act and active 2P does. HPA-1219's attached screenshots and HTML are the _future_ Controls tab mockup, not this screen, so validate binding labels against the ticket, not that UI. Run existing keyboard-driven smoke, mode-select, menu and summon browser specs immediately after extracting input/adding solo gamepad, before local VS; then full validation/e2e after the local VS checkpoint. Both checkpoints are commits in this same PR, not separate PRs. Keep a desktop Chromium browser MCP acceptance run with focused screenshot visual check: joined select (both original cursors, no banner) and Menu (Vs. 2P label, existing layout). Compare to the equivalent baseline select/Menu; existing e2e covers unchanged screens. Evidence in PR description, not committed. No new assets or backend work.
