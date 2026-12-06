@@ -7,7 +7,9 @@ import { createHash } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
+  cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -19,7 +21,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { STAGES } from './game/characters';
 import { bytesOf, parsePack } from './game/packs';
@@ -29,13 +31,7 @@ import {
   type Frame as Placed,
 } from './game/standing';
 import { inflateSync } from 'node:zlib';
-import {
-  artFiles,
-  exporterSha,
-  itWithArt,
-  shuwaArt,
-  signArt,
-} from './game/testing';
+import { exporterSha, itWithArt } from './game/testing';
 import manifest from './game/generated/assets-version.json';
 
 const python = (expression: string) =>
@@ -43,38 +39,65 @@ const python = (expression: string) =>
     encoding: 'utf8',
   }).trim();
 
-// The files a fingerprint copy of the checkout carries: the exporter, the
-// shell build, the committed art it reads (the EN digits, DoraEmon's
-// nameplate, SHUWA's tree and the signs' lettering), the sources dom_art()
-// scans and the handoff parsers the script imports.
-const fingerprintFiles = () => [
-  'scripts/export_assets.py',
-  'scripts/fingerprint.sh',
-  'art/hud/en-700.png',
-  'art/hud/en-800.png',
-  'art/hud/en-900.png',
-  'art/hud/en-1000.png',
-  'art/dora/name.png',
-  ...shuwaArt(),
-  ...signArt(),
-  'src/App.svelte',
-  'src/Menu.svelte',
-  'src/instructions/Instructions.svelte',
-  'src/instructions/moves.ts',
-  'src/instructions/page.ts',
-  'src/profile/Profile.svelte',
-  'src/profile/main.ts',
-  'scwu-web-handoff/research/tools/scwu_images.py',
-  'scwu-web-handoff/research/tools/scwu_animation.py',
-];
+// A fingerprint copy of the checkout: the exporter's scripts, all of art/
+// (its game/ folders and the authoring files beside them, which are no
+// input), the sources dom_art() scans and the handoff parsers the script
+// imports.
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const copyFingerprintTree = (root: string) => {
-  for (const name of fingerprintFiles()) {
+  for (const dir of ['scripts', 'art'])
+    cpSync(join(repoRoot, dir), join(root, dir), { recursive: true });
+  for (const name of [
+    'src/App.svelte',
+    'src/Menu.svelte',
+    'src/instructions/Instructions.svelte',
+    'src/instructions/moves.ts',
+    'src/instructions/page.ts',
+    'src/profile/Profile.svelte',
+    'src/profile/main.ts',
+    'scwu-web-handoff/research/tools/scwu_images.py',
+    'scwu-web-handoff/research/tools/scwu_animation.py',
+  ]) {
     const target = join(root, name);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(join(repoRoot, name), target);
   }
 };
+
+// The rule the fingerprint states, worked out here on its own: one sha256
+// over the exporter's code (scripts/*.py), then every file under an
+// art/<name>/game/ folder, dotfiles and symlinks aside, each list sorted by
+// the path's bytes (the shell's LC_ALL=C; JavaScript's default sort compares
+// UTF-16 units, where U+10000's surrogate lead sorts before U+E000).
+const byBytes = (a: string, b: string) =>
+  Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+const isFile = (root: string, name: string) =>
+  !basename(name).startsWith('.') && lstatSync(join(root, name)).isFile();
+const ruleSha = (root: string) => {
+  const code = readdirSync(join(root, 'scripts'))
+    .filter((name) => name.endsWith('.py'))
+    .map((name) => `scripts/${name}`)
+    .filter((name) => isFile(root, name))
+    .sort(byBytes);
+  const art = readdirSync(join(root, 'art'))
+    .filter(
+      (name) =>
+        !name.startsWith('.') && existsSync(join(root, 'art', name, 'game')),
+    )
+    .flatMap((name) =>
+      readdirSync(join(root, 'art', name, 'game'), {
+        recursive: true,
+        encoding: 'utf8',
+      }).map((file) => `art/${name}/game/${file}`),
+    )
+    .filter((name) => isFile(root, name))
+    .sort(byBytes);
+  const hash = createHash('sha256');
+  for (const name of [...code, ...art])
+    hash.update(readFileSync(join(root, name)));
+  return hash.digest('hex');
+};
+
 // Every consumer's fingerprint of the copied tree: python's inputs() and
 // exporter(), the TypeScript exporterSha, and scripts/fingerprint.sh on each
 // of its two branches — the shasum branch forced by a PATH holding the
@@ -91,10 +114,8 @@ const shellRun = (script: string, root: string, env?: NodeJS.ProcessEnv) => {
   return run.stdout.trim();
 };
 const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
-  // python and the sed/grep extraction are the harness's own machinery and
-  // a launcher host's python may itself shell out to ambient-PATH commands:
-  // both always run on the ambient environment. The PATH restriction is
-  // only for the shell hash invocations whose tool resolution is under test.
+  // python runs on the ambient environment: only the shell hash invocations,
+  // whose tool resolution is under test, get the restricted PATH.
   const [inputs, exporter] = execFileSync(
     'python3',
     [
@@ -165,16 +186,19 @@ const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
     natural,
     shasumBranch,
     primary,
+    rule: ruleSha(root),
   };
 };
-// The fingerprint's one value, whichever consumer computed it — and the
-// channels that must move together without ever agreeing with exporter()
-// (inputs() adds the handoff's names, sizes and times).
+// The fingerprint's one value, whichever consumer computed it, and the rule's
+// own working; inputs() adds the handoff's names, sizes and times, so it moves
+// with them but never equals them.
 const expectAgreement = (d: ReturnType<typeof digests>) => {
+  expect(d.exporter, 'python exporter()').toMatch(/^[0-9a-f]{64}$/);
   expect(d.ts, 'TS exporterSha').toBe(d.exporter);
   expect(d.natural, 'fingerprint.sh natural branch').toBe(d.exporter);
   expect(d.primary, 'fingerprint.sh sha256sum branch').toBe(d.exporter);
   expect(d.shasumBranch, 'fingerprint.sh shasum branch').toBe(d.exporter);
+  expect(d.rule, 'the rule worked out in the test').toBe(d.exporter);
 };
 
 // The literal paths Menu.svelte names — the same broadened scan dom_art() runs
@@ -218,303 +242,191 @@ const bootPack = () =>
   );
 
 describe('exporter fingerprint', () => {
-  itWithArt('agrees between python, fingerprint.sh and testing.ts', () => {
+  itWithArt('is one value for python, testing.ts and fingerprint.sh', () => {
     const want = exporterSha();
-    const pythonValue = python(
-      'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.exporter())',
-    );
-    expect(pythonValue).toBe(want);
+    expect(want).toMatch(/^[0-9a-f]{64}$/);
+    expect(
+      python(
+        'import sys; sys.path.insert(0, "scripts"); import export_assets; print(export_assets.exporter())',
+      ),
+    ).toBe(want);
     const shell = spawnSync('bash', ['scripts/fingerprint.sh'], {
       encoding: 'utf8',
     });
     expect(shell.status).toBe(0);
     expect(shell.stdout.trim()).toBe(want);
-    // No longer the old script-plus-name-PNG fingerprint: the authored EN art
-    // is inside, so editing any of those files invalidates every consumer.
-    const legacy = createHash('sha256');
-    for (const name of ['scripts/export_assets.py', 'art/dora/name.png'])
-      legacy.update(readFileSync(new URL(`../${name}`, import.meta.url)));
-    expect(legacy.digest('hex')).not.toBe(want);
-  });
-
-  itWithArt('moves when an authored PNG is edited, in an isolated copy', () => {
-    // The art-edit invalidation experiment: edit a copy of the checkout, not
-    // the real art. export_assets.py needs the handoff parsers at import and
-    // dom_art()'s scanned sources for inputs(), so the copy carries exactly
-    // those; the fingerprints read nothing else.
-    const realEn700 = readFileSync(
-      new URL('../art/hud/en-700.png', import.meta.url),
-    );
-    const root = mkdtempSync(join(tmpdir(), 'exporter-art-edit-'));
-    try {
-      copyFingerprintTree(root);
-      const before = digests(root);
-      // The copy is faithful: every consumer matches the real checkout's.
-      expect(before.exporter).toBe(exporterSha());
-      expectAgreement(before);
-
-      // Edit the authored PNG in the copy only.
-      const victim = join(root, 'art/hud/en-700.png');
-      writeFileSync(
-        victim,
-        Buffer.concat([readFileSync(victim), Buffer.from('art-edit')]),
-      );
-
-      const after = digests(root);
-      expect(after.exporter, 'python exporter()').not.toBe(before.exporter);
-      expect(after.inputs, 'python inputs()').not.toBe(before.inputs);
-      expectAgreement(after);
-
-      // The real art was only ever read.
-      expect(
-        readFileSync(new URL('../art/hud/en-700.png', import.meta.url)),
-      ).toEqual(realEn700);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    expect(ruleSha(repoRoot)).toBe(want);
   });
 
   itWithArt(
-    'every consumer agrees across sign mutations with an apostrophe path and sibling-relative Python wrapper',
+    'covers the exporter code and every art/*/game folder, and nothing else, in an isolated copy',
     () => {
-      // The signs' experiment (HPA-770): one copied tree carrying distinct
-      // nested contents and the hostile names the enumeration must survive
-      // — a space, a hash, deep nesting — then CHAOS's and LONG's letterings
-      // mutated in turn. Python inputs()/exporter(), the TypeScript
-      // exporterSha, both build.sh branches and CI's want pipeline must read
-      // the same bytes in the same order before and after each change, so a
-      // lettering redraw — or a future sign joining the tree — invalidates
-      // the Cloudflare builds' check with no per-file consumer edit.
-      const root = mkdtempSync(join(tmpdir(), 'exporter-signs-'));
-      // A host whose python3 is a launcher relying on ambient-PATH commands
-      // (a version manager's shim, say): it invokes dirname, which the
-      // restricted hash PATH does not carry. python and the extraction must
-      // stay on the ambient PATH; only the shell hash invocations are
-      // restricted.
-      const launcherBin = join(root, 'launcher-bin');
-      mkdirSync(launcherBin, { recursive: true });
-      // Model a host wrapper that locates its interpreter alongside $0.
-      // Symlinking this wrapper elsewhere makes that sibling lookup fail.
-      const hostBin = join(root, "O'Connor host");
-      mkdirSync(hostBin, { recursive: true });
-      const hostPython = join(hostBin, 'python3');
-      const systemPython = shellRun('command -v python3', root);
-      writeFileSync(
-        hostPython,
-        '#!/bin/sh\ndir=$(dirname "$0")\nprintf "%s\\n" "$0" >> "$dir/calls"\nexec "$dir/python-real" "$@"\n',
-      );
-      writeFileSync(
-        join(hostBin, 'python-real'),
-        '#!/bin/sh\nexec "$EXPORTER_TEST_SYSTEM_PYTHON" "$@"\n',
-      );
-      chmodSync(hostPython, 0o755);
-      chmodSync(join(hostBin, 'python-real'), 0o755);
-      const realPython = join(root, "O'Connor", 'python3');
-      mkdirSync(dirname(realPython), { recursive: true });
-      writeFileSync(
-        realPython,
-        '#!/bin/sh\nexec "$EXPORTER_TEST_HOST_PYTHON" "$@"\n',
-      );
-      chmodSync(realPython, 0o755);
-      const brokenLink = join(dirname(realPython), 'symlink-python3');
-      symlinkSync(hostPython, brokenLink);
-      writeFileSync(
-        join(launcherBin, 'python3'),
-        '#!/bin/sh\ndirname /x >/dev/null 2>&1 || exit 1\nexec "$EXPORTER_TEST_PYTHON" "$@"\n',
-      );
-      chmodSync(join(launcherBin, 'python3'), 0o755);
-      const realPath = process.env.PATH;
-      const previousPython = process.env.EXPORTER_TEST_PYTHON;
-      const previousHostPython = process.env.EXPORTER_TEST_HOST_PYTHON;
-      const previousSystemPython = process.env.EXPORTER_TEST_SYSTEM_PYTHON;
-      process.env.PATH = `${launcherBin}:${realPath}`;
-      process.env.EXPORTER_TEST_PYTHON = realPython;
-      process.env.EXPORTER_TEST_HOST_PYTHON = hostPython;
-      process.env.EXPORTER_TEST_SYSTEM_PYTHON = systemPython;
+      // Edit a copy of the checkout, never the real tree. Each change must
+      // move every consumer together (or none), and the rule's own working
+      // must agree; then it is undone and the value comes back.
+      const root = mkdtempSync(join(tmpdir(), 'exporter-fingerprint-'));
       try {
-        expect(
-          execFileSync(hostPython, ['--version'], { encoding: 'utf8' }),
-        ).toMatch(/^Python 3\./);
-        const linked = spawnSync(brokenLink, ['--version'], {
-          encoding: 'utf8',
-        });
-        expect(linked.status, 'symlinked sibling-relative wrapper').not.toBe(0);
-        expect(linked.stderr).toContain('python-real');
-        expect(
-          execFileSync(realPython, ['--version'], { encoding: 'utf8' }),
-        ).toMatch(/^Python 3\./);
-        expect(
-          execFileSync('python3', ['-c', 'print("launcher-ok")'], {
-            encoding: 'utf8',
-          }).trim(),
-        ).toBe('launcher-ok');
         copyFingerprintTree(root);
-        for (const [name, bytes] of [
-          ['art/signs/nested/deep/extra.png', 'nested'],
-          ['art/signs/space name.png', 'space'],
-          ['art/signs/hash#name.png', 'hash'],
-          ['art/signs/edge-\u{e000}.png', 'private-use'],
-          ['art/signs/edge-\u{10000}.png', 'astral'],
-          ['art/shuwa/game/edge-\u{e000}.png', 'shuwa-private-use'],
-          ['art/shuwa/game/edge-\u{10000}.png', 'shuwa-astral'],
-        ] as const) {
-          mkdirSync(dirname(join(root, name)), { recursive: true });
-          writeFileSync(join(root, name), bytes);
-        }
-
         const before = digests(root);
+        // The copy is faithful: every consumer matches the real checkout's.
+        expect(before.exporter).toBe(exporterSha());
         expectAgreement(before);
-        // The launcher really does rely on ambient commands: under the
-        // restricted hash PATH it cannot even start.
-        const restricted = spawnSync(
-          join(launcherBin, 'python3'),
-          ['--version'],
-          {
-            encoding: 'utf8',
-            env: { ...process.env, PATH: join(root, 'shim') },
-          },
+
+        const path = (name: string) => join(root, name);
+        const edit = (name: string) => {
+          const original = readFileSync(path(name));
+          writeFileSync(
+            path(name),
+            Buffer.concat([original, Buffer.from('\n# edit\n')]),
+          );
+          return () => writeFileSync(path(name), original);
+        };
+        const add = (name: string, remove = name) => {
+          mkdirSync(dirname(path(name)), { recursive: true });
+          writeFileSync(path(name), name);
+          return () => rmSync(path(remove), { recursive: true, force: true });
+        };
+        const check = (label: string, moves: boolean, undo: () => void) => {
+          const after = digests(root);
+          expectAgreement(after);
+          if (moves) {
+            expect(after.exporter, `${label} exporter()`).not.toBe(
+              before.exporter,
+            );
+            expect(after.inputs, `${label} inputs()`).not.toBe(before.inputs);
+          } else expect(after.exporter, label).toBe(before.exporter);
+          undo();
+          expect(exporterSha(root), `${label} undone`).toBe(before.exporter);
+        };
+
+        // The committed art the exporter reads, and its code.
+        for (const name of [
+          'art/hud/game/en-700.png',
+          'art/dora/game/name.png',
+          'art/signs/game/br-chaos.png',
+          'art/signs/game/br-long.png',
+          'art/shuwa/game/spec.json',
+          'scripts/export_assets.py',
+          'scripts/authored.py',
+        ])
+          check(name, true, edit(name));
+        // A new authored fighter's folder, a future authored stage's and a
+        // new exporter file join with no list edited.
+        check(
+          'a new fighter folder',
+          true,
+          add('art/newbie/game/spec.json', 'art/newbie'),
         );
-        expect(
-          restricted.status,
-          'launcher under the restricted PATH',
-        ).not.toBe(0);
+        check(
+          'a new stage folder',
+          true,
+          add('art/stages/game/0.png', 'art/stages'),
+        );
+        check('a new exporter file', true, add('scripts/extra.py'));
+        // Hostile names in a game folder: a space, a hash, an apostrophe,
+        // deep nesting, and the code points whose order differs between
+        // UTF-8 bytes and UTF-16 units.
+        const hostile = [
+          'art/signs/game/space name.png',
+          'art/signs/game/hash#name.png',
+          "art/signs/game/O'Connor.png",
+          'art/signs/game/nested/deep/extra.png',
+          'art/signs/game/edge-\u{e000}.png',
+          'art/signs/game/edge-\u{10000}.png',
+          'art/shuwa/game/edge-\u{e000}.png',
+          'art/shuwa/game/edge-\u{10000}.png',
+        ].map((name) => add(name));
+        check('hostile names', true, () => hostile.forEach((undo) => undo()));
+        rmSync(path('art/signs/game/nested'), { recursive: true });
         // A shasum-only host, simulated: the shell hash invocations see the
-        // shim dir without sha256sum, so detection falls back to the
-        // test-only shim for the primary branch and the CI assignment —
-        // while python (through the launcher) and the extraction stay on
-        // the ambient PATH. Agreement holds.
+        // shim dir without sha256sum. Agreement holds, on the same value.
         const shasumOnly = digests(root, { PATH: join(root, 'shim') });
         expectAgreement(shasumOnly);
-        expect(shasumOnly.exporter, 'simulated host digest').toBe(
-          before.exporter,
+        expect(shasumOnly.exporter).toBe(before.exporter);
+
+        // What the exporter does not read: authoring files beside game/,
+        // a folder with no game/, other scripts, dotfiles and symlinks.
+        for (const name of [
+          'art/shuwa/README.md',
+          'art/hud/README.md',
+          'scripts/build.sh',
+        ])
+          check(name, false, edit(name));
+        check(
+          'an art folder with no game/',
+          false,
+          add('art/newbie/README.md', 'art/newbie'),
         );
-
-        // Both committed letterings are inputs — present, never the only
-        // ones, however many signs the tree grows to.
-        for (const sign of ['art/signs/br-chaos.png', 'art/signs/br-long.png'])
-          expect(signArt(), sign).toContain(sign);
-
-        for (const sign of [
-          'art/signs/br-chaos.png',
-          'art/signs/br-long.png',
-        ]) {
-          const victim = join(root, sign);
-          const original = readFileSync(victim);
-          writeFileSync(victim, Buffer.concat([original, Buffer.from('e')]));
-          const after = digests(root);
-          expect(after.exporter, `${sign} exporter()`).not.toBe(
-            before.exporter,
-          );
-          expect(after.inputs, `${sign} inputs()`).not.toBe(before.inputs);
-          expectAgreement(after);
-          writeFileSync(victim, original);
-          expect(digests(root).exporter, `${sign} restored`).toBe(
-            before.exporter,
-          );
-        }
-
-        // A dotfile — even nested — is no input: nothing moves.
-        writeFileSync(join(root, 'art/signs/.DS_Store'), 'x');
-        writeFileSync(join(root, 'art/signs/nested/.hidden.png'), 'x');
-        // A symlink is excluded consistently by Python, TS, build.sh and CI.
+        check(
+          'authoring art beside game/',
+          false,
+          add('art/shuwa/tools/x.png'),
+        );
+        check('a dotfile', false, add('art/signs/game/.DS_Store'));
+        check(
+          'a nested dotfile',
+          false,
+          add('art/shuwa/game/nested/.hidden.png', 'art/shuwa/game/nested'),
+        );
         symlinkSync(
-          join(root, 'art/signs/br-chaos.png'),
-          join(root, 'art/signs/linked.png'),
+          path('art/signs/game/br-chaos.png'),
+          path('art/signs/game/linked.png'),
         );
-        const dotted = digests(root);
-        expect(dotted.exporter, 'dotfile and symlink exporter()').toBe(
-          before.exporter,
+        check('a symlink', false, () =>
+          rmSync(path('art/signs/game/linked.png')),
         );
-        expectAgreement(dotted);
-        expect(artFiles(root, 'art/signs')).not.toContain(
-          'art/signs/linked.png',
-        );
-        const hostCalls = readFileSync(join(hostBin, 'calls'), 'utf8')
-          .trim()
-          .split('\n');
-        expect(hostCalls.length).toBeGreaterThan(2);
-        expect(new Set(hostCalls)).toEqual(new Set([hostPython]));
       } finally {
-        process.env.PATH = realPath;
-        if (previousPython === undefined)
-          delete process.env.EXPORTER_TEST_PYTHON;
-        else process.env.EXPORTER_TEST_PYTHON = previousPython;
-        if (previousHostPython === undefined)
-          delete process.env.EXPORTER_TEST_HOST_PYTHON;
-        else process.env.EXPORTER_TEST_HOST_PYTHON = previousHostPython;
-        if (previousSystemPython === undefined)
-          delete process.env.EXPORTER_TEST_SYSTEM_PYTHON;
-        else process.env.EXPORTER_TEST_SYSTEM_PYTHON = previousSystemPython;
         rmSync(root, { recursive: true, force: true });
       }
     },
   );
 
-  it('enumerates a fixture tree recursively and sorted, dotfiles excluded (TS)', () => {
-    // The TypeScript consumer's own enumeration against a synthetic tree:
-    // the same recursive, sorted, dotfile-free listing the python and shell
-    // copies prove above.
-    const root = mkdtempSync(join(tmpdir(), 'art-files-'));
-    try {
-      for (const name of [
-        'art/signs/b.png',
-        'art/signs/a.png',
-        'art/signs/nested/c.png',
-        'art/signs/nested/deep/d.png',
-      ]) {
-        mkdirSync(dirname(join(root, name)), { recursive: true });
-        writeFileSync(join(root, name), 'x');
-      }
-      writeFileSync(join(root, 'art/signs/.DS_Store'), 'x');
-      mkdirSync(join(root, 'art/signs/nested/.dotdir'), { recursive: true });
-      writeFileSync(join(root, 'art/signs/nested/.dotdir/e.png'), 'x');
-      writeFileSync(join(root, 'art/signs/nested/.hidden.png'), 'x');
-      // Dotfiles drop out wherever they sit; a file inside a dot-directory
-      // is no dotfile itself — the shell's `! -name '.*'` and python's
-      // name test both keep it, as the SHUWA precedent always has.
-      expect(artFiles(root, 'art/signs')).toEqual([
-        'art/signs/a.png',
-        'art/signs/b.png',
-        'art/signs/nested/.dotdir/e.png',
-        'art/signs/nested/c.png',
-        'art/signs/nested/deep/d.png',
-      ]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it('fingerprint.sh, fetch-generated.sh and build.sh share the one NUL-safe art pipeline', () => {
-    const fp = readFileSync(
-      new URL('../scripts/fingerprint.sh', import.meta.url),
-      'utf8',
-    );
-    const build = readFileSync(
-      new URL('../scripts/build.sh', import.meta.url),
-      'utf8',
-    );
-    const fetch = readFileSync(
-      new URL('../scripts/fetch-generated.sh', import.meta.url),
-      'utf8',
-    );
-    expect(fetch).toContain('fingerprint.sh');
-    expect(build).toContain('fetch-generated.sh');
-    // NUL-safe end to end: print0 enumeration, byte-order NUL sort, no
-    // unquoted expansion of the file list anywhere.
+  it('is worked out in fingerprint.sh alone, which every consumer runs', () => {
+    const read = (name: string) =>
+      readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+    const fp = read('scripts/fingerprint.sh');
+    // One rule: the exporter's code and every art/*/game folder, NUL-safe
+    // end to end (print0 enumeration, byte-order NUL sort, no unquoted
+    // expansion of the file list), naming no file, fighter or sign.
+    expect(fp).toContain("-name '*.py'");
+    expect(fp).toContain('art/*/game');
     expect(fp).toContain('-print0');
     expect(fp).toContain('sort -z');
     expect(fp).not.toContain('$(find');
-    // The sign tree is in the one shared list, after SHUWA's, with no
-    // per-file hardcoding of either lettering.
-    expect(fp).toContain('art/signs');
-    expect(fp.indexOf('art/shuwa/game')).toBeLessThan(fp.indexOf('art/signs'));
-    expect(fp).not.toContain('br-chaos.png');
-    expect(fp).not.toContain('br-long.png');
+    for (const name of ['shuwa', 'toppa', 'br-chaos', 'br-long', 'en-700'])
+      expect(fp.toLowerCase(), name).not.toContain(name);
     // Both hash branches cat the same files array.
     const branches = [
       ...fp.matchAll(/cat "\$\{files\[@\]\}" \| (sha256sum|shasum -a 256)/g),
     ].map((m) => m[1]);
     expect(branches).toEqual(['sha256sum', 'shasum -a 256']);
+    // Every consumer runs it rather than repeating the list.
+    expect(read('scripts/export_assets.py')).toContain(
+      'scripts/fingerprint.sh',
+    );
+    expect(read('src/game/testing.ts')).toContain('scripts/fingerprint.sh');
+    for (const name of [
+      'scripts/fetch-generated.sh',
+      'scripts/ensure-bundle.sh',
+      'scripts/upload_r2.sh',
+    ])
+      expect(read(name), name).toContain('fingerprint.sh');
+    expect(read('scripts/build.sh')).toContain('fetch-generated.sh');
+  });
+
+  it('names no authored fighter or donor on the authored path', () => {
+    // An authored fighter is a folder and a spec (art/README.md): no script
+    // names one, and the authored code assumes no donor.
+    for (const name of readdirSync('scripts')) {
+      if (!statSync(`scripts/${name}`).isFile()) continue;
+      const text = readFileSync(`scripts/${name}`, 'utf8').toLowerCase();
+      for (const fighter of ['shuwa', 'toppa'])
+        expect(text, `${name} names ${fighter}`).not.toContain(fighter);
+    }
+    for (const name of ['scripts/authored.py', 'scripts/export_io.py'])
+      expect(readFileSync(name, 'utf8').toLowerCase(), name).not.toContain(
+        'ryuko',
+      );
   });
 });
 
@@ -552,7 +464,7 @@ describe('DOM art publication', () => {
       ] as const) {
         expect(boot.images[`en-${stocks}`], `en-${stocks}`).toBeDefined();
         expect([...bytesOf(boot, boot.images[`en-${stocks}`]!)]).toEqual([
-          ...new Uint8Array(readFileSync(`art/hud/${art}.png`)),
+          ...new Uint8Array(readFileSync(`art/hud/game/${art}.png`)),
         ]);
       }
     },
@@ -1041,10 +953,14 @@ describe("SHUWA's authored export", () => {
         art.set(sha(`art/${name}`), `art/${name}`);
         sizes.add(statSync(`art/${name}`).size);
       }
-    // The exporter's own copies of the art: his images, the EN digits and
+    // The exporter's own copies of the art: every authored fighter's images
+    // (a folder with game/spec.json, art/README.md), the EN digits and
     // DoraEmon's name plate.
+    const authored = readdirSync('art').filter((name) =>
+      existsSync(`art/${name}/game/spec.json`),
+    );
     const copies = (path: string) =>
-      path.startsWith('shuwa/') ||
+      authored.some((name) => path.startsWith(`${name}/`)) ||
       [
         'en/7.png',
         'en/8.png',
@@ -1434,18 +1350,18 @@ describe("B.R. CHAOS's authored sign (HPA-770)", () => {
   );
 
   itWithArt(
-    'refuses to compose when art/signs/br-chaos.png is a symlink and invalidates up_to_date if 8007.png is missing',
+    'refuses to compose when art/signs/game/br-chaos.png is a symlink and invalidates up_to_date if 8007.png is missing',
     () => {
       const root = mkdtempSync(join(tmpdir(), 'chaos-sign-symlink-'));
       try {
-        mkdirSync(join(root, 'art/signs'), { recursive: true });
+        mkdirSync(join(root, 'art/signs/game'), { recursive: true });
         writeFileSync(
-          join(root, 'art/signs/real.png'),
-          readFileSync('art/signs/br-chaos.png'),
+          join(root, 'art/signs/game/real.png'),
+          readFileSync('art/signs/game/br-chaos.png'),
         );
         symlinkSync(
-          join(root, 'art/signs/real.png'),
-          join(root, 'art/signs/br-chaos.png'),
+          join(root, 'art/signs/game/real.png'),
+          join(root, 'art/signs/game/br-chaos.png'),
         );
         const symlinkOut = python(
           'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +
@@ -1625,14 +1541,14 @@ describe("B.R. LONG's authored sign (HPA-1251)", () => {
     () => {
       const root = mkdtempSync(join(tmpdir(), 'long-sign-symlink-'));
       try {
-        mkdirSync(join(root, 'art/signs'), { recursive: true });
+        mkdirSync(join(root, 'art/signs/game'), { recursive: true });
         writeFileSync(
-          join(root, 'art/signs/real.png'),
-          readFileSync('art/signs/br-long.png'),
+          join(root, 'art/signs/game/real.png'),
+          readFileSync('art/signs/game/br-long.png'),
         );
         symlinkSync(
-          join(root, 'art/signs/real.png'),
-          join(root, 'art/signs/br-long.png'),
+          join(root, 'art/signs/game/real.png'),
+          join(root, 'art/signs/game/br-long.png'),
         );
         const symlinkOut = python(
           'import sys; from pathlib import Path; sys.path.insert(0, "scripts"); import export_assets as ex\n' +

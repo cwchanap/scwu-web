@@ -149,8 +149,8 @@ can read them without the raw drawings or the game's files):
 - `game/ui/`: his select portrait, select-sheet face tile, HUD face, name lettering and colour schemes (HPA-1306, made by
   `tools/ui.py`; see `ui/README.md`).
 - `game/spec.json`: his stats, command table, which drawing stands in for each donor image, the images he shows as
-  nothing, his chest lamp's clock and colour swaps, and the moves grafted from other fighters. The exporter (`export_authored` in `scripts/export_assets.py`) builds
-  `generated/shuwa.json` and the `fighter-shuwa` pack from it and the donor's own export.
+  nothing, his chest lamp's clock and colour swaps, and the moves grafted from other fighters. The exporter (`export_authored` in `scripts/authored.py`, which builds every
+  folder with a `game/spec.json`, `art/README.md`) builds `generated/shuwa.json` and the `fighter-shuwa` pack from it and the donor's own export.
 
 Nothing here is cut from the game: the anchors are numbers about his drawings, and the donor's offsets only decided them.
 Run `bun run format` after, since `game/*.json` follow the repo's prettier layout. The contract the exporter reads
@@ -163,7 +163,9 @@ draw.sh runs it for every guide it needs.
 
 ## The game's spec
 
-What `scripts/export_assets.py` reads to build SHUWA, a fighter with no original file (an authored fighter). Everything
+What `scripts/authored.py` reads to build SHUWA, a fighter with no original file (an authored fighter). Any folder
+`art/<key>/game/` with a `spec.json` is built the same way, from the keys below (`art/README.md`); the optional ones it
+leaves out are left out of its fighter. Everything
 here is his own and committed; the donor's data is read from the game's files at export time. Nothing under `art/` may be
 cut from the game.
 
@@ -174,7 +176,7 @@ cut from the game.
 | `fx/<id>.png`      | His effects, one per donor image they replace, the donor image's exact size (palette PNGs)                      |
 | `ui/portrait.png`  | His select portrait (donor image 419) and guide hero                                                            |
 | `ui/name.png`      | His name lettering (donor image 464): select screen, HUD, Menu and guide                                        |
-| `ui/tile.png`      | His 24 x 60 face, painted over cell 42 of the select sheets                                                     |
+| `ui/tile.png`      | His 24 x 60 face, painted over his seat's cell (42) of the select sheets                                        |
 | `ui/hud-face.png`  | The HUD face (donor images 2000 to 2002 show it)                                                                |
 | `ui/palettes.json` | His eight colour schemes                                                                                        |
 | `sound/<clip>`     | His 31 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
@@ -185,12 +187,17 @@ cut from the game.
 
 ### `spec.json`
 
-- `donor`: `ryuko`. The donor's own export (`assets.json`'s data, built in `main()`) supplies every script, clip, box,
-  response, CPU and held table, the sounds, the idle program and the palettes. His data is that export with the changes below.
+- `donor`: `ryuko`, one of the donors `main()` registers (`donors`). The donor's own export (for RYUKO `assets.json`'s data,
+  built in `main()`) supplies every script, clip, box, response, CPU and held table, the sounds, the idle program, the
+  palettes and the twins. His data is that export with the changes below.
+- `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2). The exporter paints `ui.tile`
+  there; `select.ts` still names the seat itself (HPA-1226 moves it to the spec).
+- `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
+  drawings were drawn against (`tools/donor_data.py`'s order).
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
 - `commands`: his command table. Entries keep the donor's numbering, because the CPU table and the shortcut keys (`commands.ts`
-  `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the same inert entry as the donor's
-  own entry 21 (`name "--------"`, no actions, `steps [0x2000]`), except the `swallow` entries: a removed move's entry keeps the
+  `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the inert entry
+  (`INERT_COMMAND`: `name "--------"`, window 10, no actions, `steps [0x2000]`, RYUKO's own entry 21), except the `swallow` entries: a removed move's entry keeps the
   donor's motion and window but no actions, and in the stances the donor's move played it ends the scan with nothing and uses the
   motion up, so the shorter motions inside it do nothing too (1 ULTRA SWING and 7 SWING, HPA-1356). `names` renames entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
@@ -220,7 +227,7 @@ cut from the game.
   while down is held, which sets variable 0 to 10, her EX mode; he has none, so 37 is cut. Her EX Fire (231, his SPECIUM)
   enters its forward-held charge (its check at age 18 into 237 and 238); SPECIUM is one shot a press, so both are cut.
 - `ui`: his select and HUD art. `portrait` replaces the donor's 419 and `name` her 464 (the select programs' face and
-  lettering; the exporter refuses if they show any other image). `tile` is painted over cell 42 of the CHAR SELECT sheets
+  lettering, found from the donor's select programs; the exporter refuses if they show any other image). `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
   (`select/13.png`, `select/30.png`). `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
 - `sounds`: `{donor sound index: clip}`, a clip under `sound/` that the export publishes as `sounds/shuwa-<index>.wav` in
@@ -357,7 +364,7 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
 
 A donor frame carries `dx, dy, width, height`; the engine's position point sits at `(width // 2 - dx, height - dy)` inside the image.
 Let `ref(m)` be donor image `m`'s own first placement (`dx_ref, dy_ref`, taken in `tools/donor_data.py frames()` order: the scripts he
-follows, the other scripts, the clips). A frame of his that shows drawing `d` in place of donor image `m`, where the donor's frame has `dx_f, dy_f`, gets
+follows (`placedFirst`), the other scripts, the clips). A frame of his that shows drawing `d` in place of donor image `m`, where the donor's frame has `dx_f, dy_f`, gets
 
     dx = (w_d // 2 - ax_d) + (dx_f - dx_ref(m))
     dy = (h_d - ay_d)      + (dy_f - dy_ref(m))
@@ -386,7 +393,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 
 #### What the exporter checks
 
-- every action in `commands` (and Counter Hit, action 174) exists in the donor's scripts;
+- every action in `commands` exists in the donor's scripts;
 - nothing of his reaches a `cutInputs` action once its checks are cut;
 - every graft patch matches an event, every `host` target is his, no graft action or image clashes with his or another graft's;
 - every fighter-shown image of every script those actions reach maps to a drawing, is blanked or kept (list the exceptions);
