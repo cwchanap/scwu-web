@@ -15,8 +15,10 @@ from export_io import GENERATED, PUBLIC, ROOT, rgba_png, s16, u16, write_if_chan
 
 
 def fighters():
-    """Every authored fighter: (key, folder) for each art/<key>/game/ that holds a spec.json, in key order."""
-    return [(spec.parent.parent.name, spec.parent) for spec in sorted((ROOT / "art").glob("*/game/spec.json"))]
+    """Every authored fighter: (key, folder) for each art/<key>/game/ that holds a spec.json, in key order. A dot-folder
+    is no fighter, as it is no part of the fingerprint (scripts/fingerprint.sh)."""
+    return [(spec.parent.parent.name, spec.parent) for spec in sorted((ROOT / "art").glob("*/game/spec.json"))
+            if not spec.parent.parent.name.startswith(".")]
 
 
 # CHAR SELECT's grids (select images 13 and 30, 206 x 417; measured): the left edge of each of the 8 columns' cells
