@@ -65,10 +65,12 @@ export const superPressed = (f: Fighter, key: number) => {
 export const formHolds = (f: Fighter) => f.form !== null;
 
 // Whether the holder's hold (ops 0x07 and 0x14, which take the player its last
-// contact joined it to, `caught`) would take a giant, whom none holds: the
-// match ends the holder's move there, as a throw that finds nothing ends.
-export const formSpares = (holder: Fighter, f: Fighter) =>
-  f.form !== null && holder.caught === f;
+// contact joined it to, `caught`: an object it holds is no one's) would take a
+// giant, whom none holds: the match ends the holder's move there, as a throw
+// that finds nothing ends. It reads the holder's own `caught`, whoever else
+// stands on the stage.
+export const formSpares = ({ caught }: Fighter) =>
+  caught !== null && !('clip' in caught) && caught.form !== null;
 
 export const formEnd = (f: Fighter) => {
   f.form = null;

@@ -200,7 +200,7 @@ with the lamp's reds and its dark. His body boxes are the `giant` body in `moves
 he is hit as the giant he looks.
 
 The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts and numbers are his data, `spec.json`'s `form`
-(passed through the export to `shuwa.json`, which refuses a key he has no script for):
+(passed through the export to `shuwa.json`, which refuses a form that lacks a field, has not two scripts in `walk` or `back`, names a script he lacks, or has a blow with no box with a width):
 
 | Key         | Script           | Ticks   | What it does                                                                          |
 | ----------- | ---------------- | ------- | ------------------------------------------------------------------------------------- |
@@ -219,11 +219,14 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
 - The chop's box (`x` 80, `y` -160, half sizes 95 and 170) sweeps the space in front of him: from inside his body (which spans -61
   to 57 from his feet) to 175, past the arm's tip at 161 on `giant-chop-2` (anchor 134 of 295), and from the floor, 10 below his
   feet, up to 330, about his head (the pose is 307 tall, his stance 350). It does not reach behind him or above his head.
-- A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (the
-  striker's stop and power stay as for any hit). Nothing holds him: a grab whiffs (its response a hold, or ZENKA's Clothes
-  off), a super's too, and so does a hold that a hit's handler makes (RYUKO's air drill, Z-MEGA's and SHIN-Z's throws): only the
-  hit's own damage lands and he stands on, and the thrower's move ends at the hold as a whiffed throw's does (on foot it runs out
-  into neutral, in the air it falls), so the throw never plays and the damage it would have done never lands.
+- A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (nor does it
+  clear the stop of his own blow, if a shot hits him in it); the striker's stop and both fighters' power are those of the reaction
+  the hit would have queued, or of the victim's own timeline where the response plays one (RARIO's 1UP gives him its 100 power),
+  but no life a timeline gives or takes: RARIO's mushrooms take only their box's 1. Nothing holds him: a grab whiffs (its response
+  a hold, or ZENKA's Clothes off), a super's too, and so does a hold that a hit's handler makes (RYUKO's air drill, Z-MEGA's and
+  SHIN-Z's throws): only the hit's own damage lands and he stands on, and the thrower's move ends at the hold as a whiffed throw's
+  does (on foot it runs out into neutral, in the air it falls), so the throw never plays and the damage it would have done never
+  lands.
   A super that hits him ends the form that tick, so he takes it as the worker: a super is every script entered by a command of
   level 40 or more (his skills are 31), and the fighter keeps that mark through the script's jumps, so the EX-mode and IORI-stage
   variants that the super jumps to at its first tick count, as do the objects it throws (the command marks him before the move's
@@ -369,7 +372,9 @@ cut from the game.
   starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
   play) and `shrink` (what plays as the form ends on the clock or the round). The form lasts one clock, the fighter's `lamp`'s, so
   a `form` needs a `lamp`: the exporter refuses one without, as no other clock would end it (DELTA's second body, HPA-1010, is
-  meant to reuse this switch). It passes the block into `shuwa.json` once each key is one of his scripts, and the match reads it through `formOf`.
+  meant to reuse this switch). It passes the block into `shuwa.json` once it is whole, and the match reads it through `formOf`: every key
+  present, `walk` and `back` of two scripts each, each key one of his scripts, and a box with a width in `punch` and in `kick` (the reach
+  a CPU giant swings at); the exporter refuses a form that is not.
 - `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
   `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
   `variable` (10, which RYUKO never uses) reads as the minutes gone × `step` in the scripts' tests, worked out at the read, 20 at his
@@ -541,5 +546,6 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every `images`/`scriptImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor image's size;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
-- a `form` has a `lamp` and a script for each of its keys;
+- a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
+  `punch` and `kick`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).
