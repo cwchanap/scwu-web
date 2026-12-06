@@ -25,15 +25,17 @@ sheets at its `seat`. No script or list names it, so adding the folder is all it
 `art/shuwa/README.md`, "The game's spec", is the contract: every key `spec.json` takes and what the exporter checks.
 `donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`, RYUKO today); a new donor is
 one entry there, giving its export, the actions its own timeline plays besides its moves (the roots the authored
-fighter's shown-image and `cutInputs` checks walk from) and its twins.
+fighter's shown-image and `cutInputs` checks walk from) and its twins. The roots must hold its guard reactions (RYUKO's
+149 to 170): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is one of the grid's
+GATE LOCK cells (42 to 44), each for one fighter.
 
 The game side (the fighter's keys, label, select seat and so on) is not read from the spec yet.
 
 ## The fingerprint
 
 The R2 bundle the deploy fetches is named by the exporter fingerprint: one sha256 over the exporter's code
-(`scripts/*.py`), then every file under any `art/*/game/` folder, each list sorted by path bytes, dotfiles and symlinks
-left out. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
+(`scripts/*.py`), then every file under any `art/*/game/` folder, each list sorted by path bytes, dotfiles, files in a
+dot-folder and symlinks left out. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
 `exporterSha` in `src/game/testing.ts` run it. So a new exporter file or a new `game/` folder joins with no list to edit,
 and a doc beside `game/` never moves it (no new bundle, no upload). A change under any `game/` folder moves it, even for
 a folder the exporter does not build yet (TOPPA's, until it has a `spec.json`).

@@ -4595,8 +4595,8 @@ def main():
     write_json(GENERATED / "assets.json", ryuko)
     counts = {key: export_fighter(p, tables["responses"], key, **fighter) for key, fighter in FIGHTERS.items()}
     # The donors an authored fighter (art/<key>/game, authored.py) may take its body from: {key: (export, roots, twins)},
-    # `roots` the actions its own timeline plays besides its moves, `twins` its victim actions paired with hers (hers
-    # with themselves).
+    # `roots` the actions its own timeline plays besides its moves (they hold her guard reactions, 149 to 170, whose
+    # `command` events reach her Counter Hit), `twins` its victim actions paired with hers (hers with themselves).
     donors = {"ryuko": (ryuko, roots, {str(r): r for r, _ in ZOMA_TWINS.values()})}
     for key, folder in authored.fighters():
         counts[key] = authored.export_authored(key, folder, donors)
