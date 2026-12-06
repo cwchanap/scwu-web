@@ -9,7 +9,6 @@ Effects are soft-light layers drawn in code (fx.py), like round 7's SPECIUM beam
 - recharge: the chest lamp glows brighter with each arm pump, sparks rise, and it flashes full at the end.
 Supers reuse the drawn poses; their timings follow the donor moves loosely (an authored preview, not the game):
 - specRay (RYUKO's Getter Beam, 264): crouch, charge 450 ms, a thick screen-long beam held 2.7 s;
-- threeMinutes (RYUKO's Mega Getter Beam, 292 + 294): charge, he flies off the top, a beam falls from the sky ahead;
 - giantStep (REMU's GOLD HAND): he jumps off the top and a giant foot stamps the spot ahead;
 - ultraSwing (RYUKO's Getter Change Attack): SWING's grab with twice the spin, then a beam after the toss.
 """
@@ -69,12 +68,6 @@ def wall(h, phase, w=48):
     half = (w / 2 - 2) * taper * (1 + 0.12 * np.sin(y / 6 + phase * 1.9))
     v = np.clip(1 - np.abs(x - cx) / np.maximum(half, 0.5), 0, 1) ** 0.45 * (0.8 + 0.2 * np.sin(y / 4 - phase * 2.3))
     return fx._rgba(v * (taper > 0.05), fx.PALE, fx.BLUE)
-
-
-def sky_beam(length, thick, phase):
-    """fx.beam turned to fall from the top: origin at the top centre, rounded tip at the bottom."""
-    b, _ = fx.beam(length, thick=thick, phase=phase)
-    return np.ascontiguousarray(np.rot90(b, k=-1))
 
 
 def main(prev, out, raw4):
@@ -172,11 +165,11 @@ def main(prev, out, raw4):
     hx, hy = front(X)
     flare = fx.glow(26, inner=fx.PALE, outer=fx.BLUE, rays=4, seed=3)
 
-    def charge(ms_list, radii, rays=0):
+    def charge(ms_list, radii):
         out_ = []
         for ms, r in zip(ms_list, radii):
             f = Frame(ms).add(C, Cax, Cay)
-            out_.append(glow_at(f, fx.glow(r, inner=fx.PALE, outer=fx.BLUE, rays=rays, seed=r), clx - Cax, cly - Cay))
+            out_.append(glow_at(f, fx.glow(r, inner=fx.PALE, outer=fx.BLUE, seed=r), clx - Cax, cly - Cay))
         return out_
 
     def beam_frames(length, thick, hold_ms, grow=(0.2, 0.45, 0.7, 1.0), step=80, fade=(0.6, 0.27)):
@@ -208,20 +201,6 @@ def main(prev, out, raw4):
     frames += [Frame(150).add(X, Xax, Xay), pose("crouch-24", 150)[0], Frame(300).add(P, Pax, Pay)]
     meta["specRay"] = save("specRay", frames, out, False)
 
-    # ---------------- THREE MINUTES: up and away, then a beam falls from the sky ahead ----------------
-    frames = [pose("crouch-24", 100)[0]] + charge((150,) * 5, (14, 26, 38, 50, 62), rays=4)
-    f, s, ax, ay = pose("p-fistup", 300)
-    frames += [f, Frame(60).add(fx.flash(s), ax, ay)] + leave_up() + [Frame(600).add(EMPTY, 0, 0)]
-    bx, top = 260, 760  # impact point ahead of where he stood; the beam starts well above the stage
-    for i, (k, th) in enumerate([(0.35, 40), (0.7, 80), (1.0, 120)] + [(1.0, 120)] * 20 + [(1.0, 60), (1.0, 24)]):
-        b = sky_beam(int(top * k), th, i)
-        fr_ = Frame(50 if i < 3 or i > 22 else 80).add(b, b.shape[1] // 2 - bx, top)
-        if k == 1.0 and th > 30:
-            glow_at(fr_, fx.glow(70 if i % 2 else 60, inner=fx.WARM, outer=fx.AMBER, rays=6, seed=i), bx, -10)
-        frames.append(fr_)
-    frames += [Frame(500).add(EMPTY, 0, 0)] + drop_in()
-    meta["threeMinutes"] = save("threeMinutes", frames, out, False)
-
     # ---------------- GIANT STEP: he jumps off the top, a giant foot stamps ahead ----------------
     a, bg = load(raw4, "giant-foot")
     F, _ = pixel(a, bg, 330 / a.shape[0])  # the leg fills the canvas height; about 330 px in the game
@@ -247,7 +226,7 @@ def main(prev, out, raw4):
     meta["ultraSwing"] = save("ultraSwing", frames, out, False)
 
     (out / "frames.json").write_text(json.dumps(meta, indent=1, default=int))
-    for k in ("ring", "barrier", "recharge", "specRay", "threeMinutes", "giantStep", "ultraSwing"):
+    for k in ("ring", "barrier", "recharge", "specRay", "giantStep", "ultraSwing"):
         if k in meta:
             m = meta[k]
             print(f"{k:13s} {m['width']}x{m['height']} anchor {m['anchor']} frames {len(m['frames'])} "
