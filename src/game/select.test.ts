@@ -517,8 +517,8 @@ describe('story select (object type 10, story mode)', () => {
       ['shinz', 'shinz'],
       0,
     ]);
-    // Bit 0 locks out the blank templates and SHUWA, whose story waits for
-    // TOPPA; DoraEmon (45) is let in (authored).
+    // Bit 0 locks out the blank templates and SHUWA, who has no story
+    // scenario; DoraEmon (45) is let in (authored).
     const locked = ROSTER.flatMap((_, i) => (selectable(i, 1) ? [] : [i]));
     expect(locked).toEqual([42, 43, 44, 47, 48, 49]);
   });
