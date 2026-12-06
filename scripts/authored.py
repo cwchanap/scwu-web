@@ -1,9 +1,10 @@
 """Authored fighters: the fighters drawn for the web port, which no original file holds (art/README.md).
 
 Each folder art/<key>/game/ that holds a spec.json is one. The exporter builds it from its donor's export (spec.json
-`donor`, one of export_assets.py's DONORS) with the folder's own drawings, effects, stats, moves, select and HUD art,
-colour schemes and sounds; export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get its face tile at its
-seat. No script names an authored fighter: adding a folder with a spec adds the fighter. Standard library only.
+`donor`, one of the `donors` export_assets.py's main() registers) with the folder's own drawings, effects, stats, moves,
+select and HUD art, colour schemes and sounds; export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get
+its face tile at its seat. No script names an authored fighter: adding a folder with a spec adds the fighter. Standard
+library only.
 """
 import json
 import struct
@@ -337,16 +338,16 @@ def own_moves(spec, anchors, images, sizes, who, donor):
 
 def export_authored(fighter, folder, donors):
     """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
-    under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json `donor`, one of `donors`) with
-    the spec's stats, command table, drawings, effects, blanks, drops and cut input checks, its own moves, the moves
-    grafted from other fighters, its select and HUD art, colour schemes and sounds, and a lamp's clock and colour swaps
-    when it has one. Returns how many images are its own."""
+    under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
+    `donor`, one of `donors`) with the spec's stats, command table, drawings, effects, blanks, drops and cut input
+    checks, its own moves, the moves grafted from other fighters, its select and HUD art, colour schemes and sounds,
+    and a lamp's clock and colour swaps when it has one. Returns how many images are its own."""
     spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
     anchors = json.loads((folder / "anchors.json").read_text(encoding="utf8"))
     who = spec["name"]
     if spec["donor"] not in donors:
-        sys.exit(f"{who}'s donor {spec['donor']} is not a donor the export offers (export_assets.py, DONORS); "
-                 "refusing to export.")
+        sys.exit(f"{who}'s donor {spec['donor']} is not a donor the export offers (`donors` in export_assets.py's "
+                 "main()); refusing to export.")
     donor, (source, roots, twins) = spec["donor"].upper(), donors[spec["donor"]]
     data = json.loads(json.dumps(source))
     scripts, clips = data["scripts"], data["clips"]
@@ -438,18 +439,18 @@ def export_authored(fighter, folder, donors):
         drawings[10000 + m] = d
     drawings.update(move_images)
 
-    def place(f, donor, image):
-        placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[donor], refs[donor])
+    def place(f, m, image):
+        placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[m], refs[m])
 
     for key, s in scripts.items():
         if key in grafted_keys or key in written:  # placed against their own donors (graft), or by its anchors
             continue
         for f in s["frames"]:
-            donor = f["image"]
-            if donor in swaps.get(key, {}):
-                f.update(image=10000 + donor, packed_image=10000 + donor)
+            m = f["image"]
+            if m in swaps.get(key, {}):
+                f.update(image=10000 + m, packed_image=10000 + m)
             if f["image"] in drawings:
-                place(f, donor, f["image"])
+                place(f, m, f["image"])
     for f in [f for frames in clips.values() for f in frames]:
         if f["image"] in drawings:
             place(f, f["image"], f["image"])

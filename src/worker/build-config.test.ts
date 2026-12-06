@@ -1,12 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createReadStream, readFileSync } from 'node:fs';
-import {
-  mkdtempSync,
-  mkdirSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { spawn } from 'node:child_process';
@@ -74,19 +68,17 @@ describe('build client ID guard', () => {
 
 // The Workers Builds fetch (scripts/build.sh under WORKERS_CI): a local server
 // stands in for R2 and holds one bundle, bundles/<fingerprint>/generated.tar.gz,
-// and stub bun/bunx skip the rest of the build. The sandbox symlinks art/ and
-// scripts/ so fingerprint.sh cats this checkout's exporter and committed art.
+// and stub bun/bunx skip the rest of the build. The build runs in the sandbox
+// with no art/ or scripts/ of its own: fingerprint.sh reads the checkout it
+// sits in, wherever it is run from.
 describe('Workers Builds bundle fetch', () => {
   const sandbox = () => {
-    const root = resolve('.');
     const dir = mkdtempSync(join(tmpdir(), 'scwu-workers-'));
     mkdirSync(join(dir, 'bin'));
     writeFileSync(join(dir, 'bin/bun'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     writeFileSync(join(dir, 'bin/bunx'), '#!/bin/sh\nexit 0\n', {
       mode: 0o755,
     });
-    symlinkSync(join(root, 'art'), join(dir, 'art'));
-    symlinkSync(join(root, 'scripts'), join(dir, 'scripts'));
     writeFileSync(
       join(dir, 'wrangler.jsonc'),
       '{ "vars": { "GOOGLE_CLIENT_ID": "client" }, "previews": { "vars": { "GOOGLE_CLIENT_ID": "client" } } }',

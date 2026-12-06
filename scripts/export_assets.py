@@ -5180,7 +5180,7 @@ def export_packs():
 def exporter():
     """The exporter fingerprint, which names this export's bundle in R2 (upload_r2.sh): scripts/fingerprint.sh, the one
     place it is worked out, over the exporter's code (scripts/*.py) and every committed file under art/*/game/."""
-    return subprocess.run(["bash", str(ROOT / "scripts/fingerprint.sh")], check=True, capture_output=True,
+    return subprocess.run(["bash", str(ROOT / "scripts/fingerprint.sh")], check=True, stdout=subprocess.PIPE,
                           text=True).stdout.strip()
 
 

@@ -7,13 +7,15 @@
 # It is one sha256 over the exporter's code (scripts/*.py), then every
 # committed file under a game/ folder of art/ (art/<name>/game/: what the
 # exporter reads, as art/README.md says), dotfiles and symlinks aside. Each
-# list is NUL-enumerated and LC_ALL=C byte-sorted by path. A new exporter file
-# or a new art/<name>/game/ folder joins with no edit here. It reads the
-# checkout it sits in, wherever it is run from.
+# list is NUL-enumerated and LC_ALL=C byte-sorted by path. The hash takes the
+# paths (each ended by a NUL), then the files' bytes in the same order, so a
+# renamed file or folder moves it too: a folder's name is an authored
+# fighter's key. A new exporter file or a new art/<name>/game/ folder joins
+# with no edit here. It reads the checkout it sits in, wherever it is run from.
 set -euo pipefail
 here=${BASH_SOURCE[0]%/*}
 if [ "$here" = "${BASH_SOURCE[0]}" ]; then here=.; fi
-cd "$here/.."
+cd "$here/.." >/dev/null
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < <(find scripts -maxdepth 1 -type f -name '*.py' -print0 | LC_ALL=C sort -z)
 games=()
@@ -25,8 +27,11 @@ if [ ${#games[@]} -eq 0 ]; then
   exit 1
 fi
 while IFS= read -r -d '' file; do files+=("$file"); done < <(find "${games[@]}" -type f ! -name '.*' -print0 | LC_ALL=C sort -z)
-if command -v sha256sum >/dev/null 2>&1; then
-  cat "${files[@]}" | sha256sum
+{
+  printf '%s\0' "${files[@]}"
+  cat "${files[@]}"
+} | if command -v sha256sum >/dev/null 2>&1; then
+  sha256sum
 else
-  cat "${files[@]}" | shasum -a 256
+  shasum -a 256
 fi | awk '{print $1}'
