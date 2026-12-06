@@ -3384,17 +3384,23 @@ export class Match {
 
   // Authored (HPA-972, HPA-1251): the percent a loss keeps under the line —
   // under the battle snapshot's cheats every fighter keeps its native
-  // reduction (100 − scale) scaled by the Damage cut ×, capped by Damage
-  // cut cap. The cap's 99.9 maximum always leaves a positive share, so hit
+  // reduction (100 − scale) scaled by its side's Damage cut ×, capped by
+  // that side's Damage cut cap. 1P and every fighter not hostile to it —
+  // a B.R. partner included — read the player values, hostiles the enemy
+  // values. The cap's 99.9 maximum always leaves a positive share, so hit
   // damage keeps its whole-point floor. Exposed read-only for damage and
   // `lossCutPercent`'s HUD and arena displays.
   lossKeptPercent(f: Fighter): number {
     const scale = CHARACTERS[f.who].scale;
     if (!this.cheats.enabled) return scale;
-    const cut = Math.min(
-      this.cheats.damageCutCap,
-      (100 - scale) * this.cheats.damageCutMultiplier,
-    );
+    const playerSide = !this.hostile(0, this.fighters.indexOf(f));
+    const cap = playerSide
+      ? this.cheats.playerDamageCutCap
+      : this.cheats.enemyDamageCutCap;
+    const multiplier = playerSide
+      ? this.cheats.playerDamageCutMultiplier
+      : this.cheats.enemyDamageCutMultiplier;
+    const cut = Math.min(cap, (100 - scale) * multiplier);
     // Decimal percent arithmetic must not turn the 0.1% kept at the 99.9%
     // cap into a lower floating-point residue before whole-HP truncation.
     const kept = Math.round((100 - cut) * 10) / 10;

@@ -112,7 +112,8 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     'HP ×',
     'Enemy HP ×',
     'Damage ×',
-    'Damage cut cap',
+    'Player damage cut cap',
+    'Enemy damage cut cap',
     'Max EN',
     'Unlimited EN',
   ]) {
@@ -127,7 +128,8 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     'HP ×',
     'Enemy HP ×',
     'Damage ×',
-    'Damage cut cap',
+    'Player damage cut cap',
+    'Enemy damage cut cap',
     'Max EN',
     'Unlimited EN',
   ]) {
@@ -149,8 +151,10 @@ test('cheats settings live in the menu, persist and leave identity alone', async
         partnerHpMultiplier: 1,
         enemyStocksMultiplier: 1,
         lowHpLine: 30,
-        damageCutMultiplier: 1,
-        damageCutCap: 99.9,
+        playerDamageCutMultiplier: 1,
+        playerDamageCutCap: 99.9,
+        enemyDamageCutMultiplier: 1,
+        enemyDamageCutCap: 99.9,
         lowHpSupers: false,
         brNoPartner: false,
         brHpPerKill: null,
@@ -183,8 +187,10 @@ test('cheats settings live in the menu, persist and leave identity alone', async
         partnerHpMultiplier: 1,
         enemyStocksMultiplier: 1,
         lowHpLine: 30,
-        damageCutMultiplier: 1,
-        damageCutCap: 99.9,
+        playerDamageCutMultiplier: 1,
+        playerDamageCutCap: 99.9,
+        enemyDamageCutMultiplier: 1,
+        enemyDamageCutCap: 99.9,
         lowHpSupers: false,
         brNoPartner: false,
         brHpPerKill: null,
@@ -197,11 +203,15 @@ test('cheats settings live in the menu, persist and leave identity alone', async
 
   // The fractional cap normalizes typed tenths, steps whole percent with
   // its arrow buttons, clamps at 99.9 and persists a non-default tenth.
-  const damageCutCap = dialog.getByLabel('Damage cut cap', { exact: true });
+  const damageCutCap = dialog.getByLabel('Player damage cut cap', {
+    exact: true,
+  });
   await damageCutCap.fill('14.44');
   await damageCutCap.blur();
   await expect(damageCutCap).toHaveValue('14.4');
-  await dialog.getByRole('button', { name: 'Decrease Damage cut cap' }).click();
+  await dialog
+    .getByRole('button', { name: 'Decrease Player damage cut cap' })
+    .click();
   await expect(damageCutCap).toHaveValue('13.4');
   await damageCutCap.fill('100');
   await damageCutCap.blur();
@@ -213,7 +223,8 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     .poll(() =>
       page.evaluate(
         () =>
-          JSON.parse(localStorage.getItem('scwu.cheats') ?? '{}').damageCutCap,
+          JSON.parse(localStorage.getItem('scwu.cheats') ?? '{}')
+            .playerDamageCutCap,
       ),
     )
     .toBe(14.4);
@@ -281,7 +292,7 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     '2',
   );
   await expect(
-    dialog.getByLabel('Damage cut cap', { exact: true }),
+    dialog.getByLabel('Player damage cut cap', { exact: true }),
   ).toHaveValue('14.4');
   await expect(row).toContainText('Ryuko');
   await expect.poll(() => meCalls).toBe(3);
@@ -315,7 +326,9 @@ test('Reset all returns the cheats to their defaults (HPA-972)', async ({
   const enemyHp = dialog.getByLabel('Enemy HP ×', { exact: true });
   await enemyHp.fill('150');
   await enemyHp.blur();
-  const damageCutCap = dialog.getByLabel('Damage cut cap', { exact: true });
+  const damageCutCap = dialog.getByLabel('Player damage cut cap', {
+    exact: true,
+  });
   await damageCutCap.fill('14.44');
   await damageCutCap.blur();
   // The out-of-range entry clamped to its bound counts as changed too.
@@ -345,8 +358,10 @@ test('Reset all returns the cheats to their defaults (HPA-972)', async ({
         partnerHpMultiplier: 1,
         enemyStocksMultiplier: 1,
         lowHpLine: 30,
-        damageCutMultiplier: 1,
-        damageCutCap: 99.9,
+        playerDamageCutMultiplier: 1,
+        playerDamageCutCap: 99.9,
+        enemyDamageCutMultiplier: 1,
+        enemyDamageCutCap: 99.9,
         lowHpSupers: false,
         brNoPartner: false,
         brHpPerKill: null,

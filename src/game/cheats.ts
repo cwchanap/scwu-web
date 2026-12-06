@@ -28,11 +28,18 @@ export interface CheatOptions {
   // Every fighter's low-life line, whole percent 0–100 of the effective
   // maximum; the native line is 30 (HPA-972).
   lowHpLine: number;
-  // Scales every fighter's native low-life damage reduction, ×0–×5 (HPA-972).
-  damageCutMultiplier: number;
-  // The highest low-life damage cut allowed, percent 0–99.9 in tenths;
-  // the 99.9 maximum keeps the native whole-point floor in force.
-  damageCutCap: number;
+  // Scales the native low-life damage reduction of 1P and player-side
+  // partners, ×0–×5 (HPA-972).
+  playerDamageCutMultiplier: number;
+  // The highest low-life damage cut allowed for 1P and player-side
+  // partners, percent 0–99.9 in tenths; the 99.9 maximum keeps the native
+  // whole-point floor in force.
+  playerDamageCutCap: number;
+  // Scales hostiles' native low-life damage reduction, ×0–×5.
+  enemyDamageCutMultiplier: number;
+  // The highest low-life damage cut allowed for hostiles, percent 0–99.9
+  // in tenths; the 99.9 maximum keeps the native whole-point floor in force.
+  enemyDamageCutCap: number;
   // Lets 1P pass the verified low-HP super gates at any HP (HPA-972).
   lowHpSupers: boolean;
   // Omits a B.R. battle's native ally when the snapshot installs (HPA-972).
@@ -55,8 +62,10 @@ export const DEFAULT_CHEATS: CheatOptions = {
   partnerHpMultiplier: 1,
   enemyStocksMultiplier: 1,
   lowHpLine: 30,
-  damageCutMultiplier: 1,
-  damageCutCap: 99.9,
+  playerDamageCutMultiplier: 1,
+  playerDamageCutCap: 99.9,
+  enemyDamageCutMultiplier: 1,
+  enemyDamageCutCap: 99.9,
   lowHpSupers: false,
   brNoPartner: false,
   brHpPerKill: null,
@@ -135,15 +144,35 @@ export function normalizeCheats(value: unknown): CheatOptions {
     lowHpLine: Math.round(
       bounded(raw.lowHpLine, 0, 100, DEFAULT_CHEATS.lowHpLine),
     ),
-    damageCutMultiplier: bounded(
-      raw.damageCutMultiplier,
+    playerDamageCutMultiplier: bounded(
+      raw.playerDamageCutMultiplier,
       0,
       5,
-      DEFAULT_CHEATS.damageCutMultiplier,
+      DEFAULT_CHEATS.playerDamageCutMultiplier,
     ),
-    damageCutCap:
+    playerDamageCutCap:
       Math.round(
-        bounded(raw.damageCutCap, 0, 99.9, DEFAULT_CHEATS.damageCutCap) * 10,
+        bounded(
+          raw.playerDamageCutCap,
+          0,
+          99.9,
+          DEFAULT_CHEATS.playerDamageCutCap,
+        ) * 10,
+      ) / 10,
+    enemyDamageCutMultiplier: bounded(
+      raw.enemyDamageCutMultiplier,
+      0,
+      5,
+      DEFAULT_CHEATS.enemyDamageCutMultiplier,
+    ),
+    enemyDamageCutCap:
+      Math.round(
+        bounded(
+          raw.enemyDamageCutCap,
+          0,
+          99.9,
+          DEFAULT_CHEATS.enemyDamageCutCap,
+        ) * 10,
       ) / 10,
     lowHpSupers: flagOf(raw.lowHpSupers, DEFAULT_CHEATS.lowHpSupers),
     brNoPartner: flagOf(raw.brNoPartner, DEFAULT_CHEATS.brNoPartner),

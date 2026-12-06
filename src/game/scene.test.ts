@@ -1188,7 +1188,7 @@ describe('cheats (HPA-767)', () => {
       0,
     );
     match.useCheats(
-      cheats({ enabled: true, enemyHpMultiplier: 2, damageCutCap: 14.4 }),
+      cheats({ enabled: true, enemyHpMultiplier: 2, enemyDamageCutCap: 14.4 }),
     );
     while (!match.lifeBars.length) match.step();
     const bar = match.lifeBars[0];
@@ -1314,7 +1314,12 @@ describe('cheats (HPA-767)', () => {
     view.add = { graphics: () => graphics, image: () => anySprite, text };
     const match = new Match('cpu', true);
     match.useCheats(
-      cheats({ enabled: true, lowHpLine: 100, damageCutMultiplier: 0 }),
+      cheats({
+        enabled: true,
+        lowHpLine: 100,
+        playerDamageCutMultiplier: 0,
+        enemyDamageCutMultiplier: 0,
+      }),
     );
     match.practice = { ...match.practice, enemyBars: true };
     view.match = match;

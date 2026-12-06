@@ -440,7 +440,7 @@ it('keeps the low-HP highlight independent of a 0× Damage cut', () => {
   match.useCheats({
     ...DEFAULT_CHEATS,
     enabled: true,
-    damageCutMultiplier: 0,
+    playerDamageCutMultiplier: 0,
     lowHpLine: 60,
   });
   match.fighters[0].hp = 100;
@@ -454,12 +454,17 @@ it('shows each side its own Damage cut', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
   const match = new Match('practice', false, 0, ['ryuko', 'alpha']);
-  match.useCheats({ ...DEFAULT_CHEATS, enabled: true, lowHpLine: 100 });
+  match.useCheats({
+    ...DEFAULT_CHEATS,
+    enabled: true,
+    lowHpLine: 100,
+    playerDamageCutCap: 20,
+    enemyDamageCutCap: 30,
+  });
   update(match, match.enemiesRemaining);
-  // Ryuko keeps 60% of a loss, ALPHA her native 45%: at the 100% line
-  // both sides light up with their own number.
-  expect(hud.cuts()[0].text).toBe('Damage cut: 40%');
-  expect(hud.cuts()[1].text).toBe('Damage cut: 55%');
+  // At the 100% line both sides light up with their own side's cap.
+  expect(hud.cuts()[0].text).toBe('Damage cut: 20%');
+  expect(hud.cuts()[1].text).toBe('Damage cut: 30%');
   expect(hud.glows().map((glow) => glow.visible)).toEqual([true, true]);
 });
 
@@ -467,7 +472,11 @@ it('rounds a fractional Damage cut label to tenths', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
   const match = new Match('cpu', true);
-  match.useCheats({ ...DEFAULT_CHEATS, enabled: true, damageCutCap: 14.4 });
+  match.useCheats({
+    ...DEFAULT_CHEATS,
+    enabled: true,
+    playerDamageCutCap: 14.4,
+  });
   update(match, match.enemiesRemaining);
   expect(hud.cuts()[0].text).toBe('Damage cut: 14.4%');
 });
