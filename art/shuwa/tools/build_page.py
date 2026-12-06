@@ -2,8 +2,9 @@
 
 usage: python3 -I tools/build_page.py OUT_DIR ASSETS_DIR PAGE_HTML
 
-OUT_DIR holds frames.json and the clip frames (the batch 4 build). ASSETS_DIR is the game's public/assets:
-the page's two stages are the middle of the Greek and GI backgrounds, and RYUKO, SOU and KATE stand beside him.
+OUT_DIR holds frames.json and the clip frames (the giant build, out/giant). ASSETS_DIR is the game's public/assets:
+the page's two stages are the middle of the Greek and GI backgrounds, and RYUKO, SOU and KATE stand beside him, or his own
+worker stance (round7/key-master-base.png), which stands beside the giant.
 """
 import base64
 import io
@@ -26,12 +27,16 @@ LABELS = {"idle": "Idle", "walk": "Walk", "henshin": "Transform", "specium": "SP
           "giantStep": "GIANT STEP (\u2193\u2190\u2193\u2190H)", "ultraSwing": "ULTRA SWING (\u2192\u2193\u2190\u2192\u2193\u2190G)",
           "lanternJab": "Punch 1: LANTERN JAB (G)", "ultraChop": "Punch 2: ULTRA CHOP", "flyingRam": "Punch 3: FLYING RAM",
           "helmetButt": "Crouch punch: HELMET BUTT", "divingChop": "Air punch: DIVING CHOP", "kneeLift": "Kick 2: KNEE LIFT",
-          "dropKick": "Kick 3: DROP KICK"}
+          "dropKick": "Kick 3: DROP KICK",
+          "giantStance": "Giant stance", "giantWalk": "Giant walk (a step on each leg)", "giantStomp": "Giant stomp",
+          "giantChop": "Giant chop", "giantGrow": "Giant grows and shrinks"}
 ATTACKS = {"kick1", "kick2", "crouchKick", "airKick", "hitUp", "chuck", "chuckThrow"}
 SPECIALS = {"ring", "shuwatch", "barrier", "swing", "recharge"}
 SUPERS = {"specRay", "threeMinutes", "giantStep", "ultraSwing"}
 # his own basic attacks (HPA-1358): three drawings each, played in the game from game/moves.json (HPA-1359)
 NEW_ATTACKS = {"lanternJab", "ultraChop", "flyingRam", "helmetButt", "divingChop", "kneeLift", "dropKick"}
+# his giant form (HPA-1355, tools/giant.py), shown beside his worker stance
+GIANT = {"giantStance", "giantWalk", "giantStomp", "giantChop", "giantGrow"}
 
 
 def uri_png(path):
@@ -42,7 +47,7 @@ def load_set(out_dir):
     out_dir = Path(out_dir)
     meta = json.loads((out_dir / "frames.json").read_text())
     return {k: dict(
-        label=LABELS.get(k, k), group="New attacks" if k in NEW_ATTACKS else "Supers" if k in SUPERS else "Specials" if k in SPECIALS else "Attacks" if k in ATTACKS else "Body", w=m["width"], h=m["height"], ax=m["anchor"][0], ay=m["anchor"][1],
+        label=LABELS.get(k, k), group="Giant" if k in GIANT else "New attacks" if k in NEW_ATTACKS else "Supers" if k in SUPERS else "Specials" if k in SPECIALS else "Attacks" if k in ATTACKS else "Body", w=m["width"], h=m["height"], ax=m["anchor"][0], ay=m["anchor"][1],
         dur=m["durations"], loop=m["loop"], frames=[uri_png(out_dir / f) for f in m["frames"]],
         keys=m.get("keys"),
     ) for k, m in meta.items()}
@@ -59,7 +64,8 @@ def main(out_dir, assets, page):
     data = dict(
         anims=load_set(out_dir),
         stages=dict(temple=uri_stage(assets / "stages/greek/0.png"), city=uri_stage(assets / "stages/gi/0.png")),
-        cast=dict(ryuko=uri_png(assets / "ryuko/1.png"), sou=uri_png(assets / "sou/115.png"), kate=uri_png(assets / "kate/115.png")),
+        cast=dict(ryuko=uri_png(assets / "ryuko/1.png"), sou=uri_png(assets / "sou/115.png"), kate=uri_png(assets / "kate/115.png"),
+                  shuwa=uri_png(Path(__file__).parent.parent / "round7/key-master-base.png")),  # his worker stance
     )
     tpl = Path(__file__).with_name("page.html").read_text()
     Path(page).write_text(tpl.replace("/*DATA*/ null", json.dumps(data)))
