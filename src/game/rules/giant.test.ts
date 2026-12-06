@@ -3,6 +3,7 @@ import { animationDuration } from '../animations';
 import { formOf } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input } from '../match';
+import { playing } from '../testing';
 import {
   formBrain,
   formEnd,
@@ -11,7 +12,7 @@ import {
   formStep,
   formWhiffs,
   isSuper,
-  superSpawn,
+  superPressed,
 } from './giant';
 
 // HPA-1357: the giant form (rules/giant.ts), played through the one fighter
@@ -78,17 +79,78 @@ describe('the giant form (HPA-1357)', () => {
       expect(isSuper('ryuko', 254)).toBe(false);
     });
 
-    it('is inherited by the objects a super spawns', () => {
+    it('is marked on the fighter by the command that enters one, whatever it jumps to', () => {
       const { f } = duel();
-      f.branch = 264;
-      expect(superSpawn(f)).toBe(true);
-      f.branch = 226;
-      expect(superSpawn(f)).toBe(false);
-      // An object takes its spawner's, whatever the owner plays by then.
-      expect(superSpawn({ who: 'shuwa', super: true })).toBe(true);
-      expect(superSpawn({ who: 'shuwa' })).toBe(false);
-      f.branch = null;
-      expect(superSpawn(f)).toBe(false);
+      // A command into a super marks him; into a skill or a basic attack, not.
+      superPressed(f, 264);
+      expect(f.super).toBe(true);
+      superPressed(f, 226);
+      expect(f.super).toBe(false);
+      superPressed(f, 292);
+      expect(f.super).toBe(true);
+      superPressed(f, 178);
+      expect(f.super).toBe(false);
+      // A fighter starts unmarked.
+      expect(duel().f.super).toBe(false);
+    });
+  });
+
+  describe('the mark of a super, played by RYUKO', () => {
+    // RYUKO (1P) pressing G BEAM (264), or its EX mode's variant (331, which
+    // has no level of its own: 264 jumps there as it starts), at SHUWA. The
+    // objects each throws (some spawned by another of them).
+    const BEAM = [267, 269, 271, 273];
+    const EX_BEAM = [242, 243, 244, 336, 396, 398];
+    function beam(ex: boolean) {
+      const match = new Match('practice', false, 3, ['ryuko', 'shuwa']);
+      const [ryuko] = match.fighters;
+      ryuko.stock = 3;
+      if (ex) ryuko.variables[0] = 10;
+      const log: [number, unknown, boolean][] = [];
+      const shots = new Map<unknown, boolean | undefined>();
+      for (let t = 0; t < 400; t++) {
+        match.step({ getterBeam: t === 0 }, {});
+        if (
+          log.at(-1)?.[1] !== playing(ryuko) ||
+          log.at(-1)?.[2] !== ryuko.super
+        )
+          log.push([t, playing(ryuko), ryuko.super]);
+        for (const e of match.effects)
+          if (e.owner === 0 && (ex ? EX_BEAM : BEAM).includes(Number(e.clip)))
+            shots.set(e.clip, e.super);
+      }
+      return { log, shots };
+    }
+
+    it.each([
+      ['G BEAM', false, 264],
+      ["its EX mode's variant", true, 331],
+    ])('lasts through %s, whatever level its script has', (_name, ex, key) => {
+      const { log, shots } = beam(ex);
+      // The command marks him; the jump to a script of no level keeps it; it
+      // is gone as he leaves `script` for neutral.
+      expect(isSuper('ryuko', key)).toBe(key === 264);
+      const at = log.findIndex(([, played]) => played === key);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(log[at][2]).toBe(true);
+      expect(log.at(-1)).toEqual([expect.any(Number), 'idle', false]);
+      expect(log.slice(at, -1).every(([, , marked]) => marked)).toBe(true);
+      // Its objects, and theirs, are a super's.
+      expect([...shots.keys()].sort()).toEqual(ex ? EX_BEAM : BEAM);
+      expect([...shots.values()].every(Boolean)).toBe(true);
+    });
+
+    it("is made by no skill: RYUKO's axe and its shot are no super", () => {
+      const match = new Match('practice', false, 3, ['ryuko', 'shuwa']);
+      const [ryuko] = match.fighters;
+      const shots = new Set<boolean | undefined>();
+      for (let t = 0; t < 120; t++) {
+        match.step({ axe: t === 0 }, {});
+        expect(ryuko.super, `${t}`).toBe(false);
+        for (const e of match.effects)
+          if (e.owner === 0 && e.clip === 227) shots.add(e.super);
+      }
+      expect([...shots]).toEqual([false]);
     });
   });
 
@@ -103,6 +165,24 @@ describe('the giant form (HPA-1357)', () => {
       f.age = grow;
       expect(formStep(match, f, { punch: true })).toBe(form.stance);
       expect([f.form, f.clock]).toEqual([0, 0]);
+    });
+
+    it('takes the mark of the super that grew him: his blows are no super', () => {
+      const { match, f } = duel();
+      Object.assign(f, { action: 'script', branch: form.grow, super: true });
+      f.age = animationDuration(form.grow, 'shuwa');
+      expect(formStep(match, f, {})).toBe(form.stance);
+      expect(f.super).toBe(false);
+    });
+
+    it('never stands as the giant when the round is decided as the grow runs out', () => {
+      const { match, f } = duel();
+      Object.assign(f, { action: 'script', branch: form.grow, clock: 700 });
+      f.age = animationDuration(form.grow, 'shuwa');
+      (match as { winner: unknown }).winner = 'player';
+      expect(formStep(match, f, {})).toBe(form.shrink);
+      // No form, and the lamp not relit: the clock stands as it was.
+      expect([f.form, f.clock]).toEqual([null, 700]);
     });
 
     it('is taken by no other script of his', () => {
@@ -214,6 +294,17 @@ describe('the giant form (HPA-1357)', () => {
       expect(f.form).toBeNull();
     });
 
+    it('ends, plays on as himself, when he is out of a script', () => {
+      // Whatever put him in a reaction (a hold, a throw), the form must not
+      // read a script he has none of.
+      for (const action of ['drillDown', 'launchAway', 'superHeld'] as const) {
+        const { match, f } = giant();
+        Object.assign(f, { action, branch: null, age: 3 });
+        expect(formStep(match, f, { punch: true })).toBeUndefined();
+        expect([action, f.form]).toEqual([action, null]);
+      }
+    });
+
     it('ends on a KO at once', () => {
       const { f } = giant();
       expect(formHolds(f)).toBe(true);
@@ -223,29 +314,28 @@ describe('the giant form (HPA-1357)', () => {
   });
 
   describe('hits', () => {
-    const bySuper = (f: Fighter, striker: Fighter, branch: number) => {
-      striker.branch = branch;
-      formHit(f, striker, striker);
+    const bySuper = (f: Fighter, striker: Fighter, marked: boolean) => {
+      striker.super = marked;
+      formHit(f, striker);
       return f.form;
     };
 
     it("ends on a super's hit, by body or by an object, and no other", () => {
       const { f, other } = giant();
-      expect(bySuper(f, other, 178)).toBe(0);
-      expect(bySuper(f, other, 254)).toBe(0);
-      expect(bySuper(f, other, 292)).toBeNull();
+      expect(bySuper(f, other, false)).toBe(0);
+      expect(bySuper(f, other, true)).toBeNull();
       f.form = 1;
-      const shot = { clip: 294, super: true } as Effect;
-      formHit(f, other, shot);
+      formHit(f, { clip: 294, super: true } as Effect);
       expect(f.form).toBeNull();
       f.form = 1;
-      formHit(f, other, { clip: 234 } as Effect);
+      formHit(f, { clip: 234 } as Effect);
+      formHit(f, { clip: 234, super: false } as Effect);
       expect(f.form).toBe(1);
     });
 
     it('leaves a fighter in his own body alone', () => {
       const { f, other } = duel();
-      expect(bySuper(f, other, 292)).toBeNull();
+      expect(bySuper(f, other, true)).toBeNull();
     });
 
     it('whiffs a grab only', () => {
@@ -275,12 +365,17 @@ describe('the giant form (HPA-1357)', () => {
 
     it('stomps one lying on the floor, closing to its own reach first', () => {
       const { f, other } = giant();
-      other.action = 'knockdown';
-      // The stomp's box ends 134 source pixels out.
-      other.x = f.x + 134 * 1.5 + 1;
-      expect(formBrain(f, {})).toEqual({ right: true });
-      other.x = f.x + 134 * 1.5;
-      expect(formBrain(f, {})).toEqual({ kick: true });
+      // The stomp's box ends 134 source pixels out; the chop's does not
+      // reach one on the floor, whichever way it lies.
+      for (const action of ['knockdown', 'bounceDown'] as const) {
+        other.action = action;
+        other.x = f.x + 134 * 1.5 + 1;
+        expect(formBrain(f, {}), action).toEqual({ right: true });
+        other.x = f.x + 134 * 1.5;
+        expect(formBrain(f, {}), action).toEqual({ kick: true });
+      }
+      other.action = 'getUp';
+      expect(formBrain(f, {})).toEqual({ punch: true });
     });
 
     it('leaves his keys alone out of the form, and does nothing with no target', () => {

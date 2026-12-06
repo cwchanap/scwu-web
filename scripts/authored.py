@@ -397,6 +397,23 @@ def own_moves(spec, anchors, images, sizes, who, donor):
     return out, new
 
 
+def form_data(who, spec, scripts):
+    """A giant form (HPA-1357, spec.json `form`): the scripts the match plays while the fighter is in its second body
+    (src/game/rules/giant.ts). `grow` is the move that enters it (the form starts as its timeline runs out), then
+    `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H play) and `shrink`
+    (what plays as the form ends on its clock or the round's end). Passed through as written, once each is one of the
+    fighter's scripts. The form lasts one clock of the fighter's lamp, so a form needs a `lamp`. None without a form."""
+    form = spec.get("form")
+    if not form:
+        return None
+    if "lamp" not in spec:
+        sys.exit(f"{who}'s form needs a lamp, whose clock it lasts; refusing to export.")
+    keys = [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
+    if missing := sorted(k for k in keys if str(k) not in scripts):
+        sys.exit(f"{who}'s form names {missing}, which it lacks; refusing to export.")
+    return form
+
+
 def export_authored(fighter, folder, donors):
     """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
     under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
@@ -629,16 +646,8 @@ def export_authored(fighter, folder, donors):
             insert(key, dict(op="add", index=var, value=-step, t=t))
         data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
                             skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
-    # A giant form (HPA-1357, spec.json `form`): the scripts the match plays while the fighter is in its second body
-    # (src/game/rules/giant.ts). `grow` is the move that enters it (the form starts as its timeline runs out), then
-    # `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H play) and `shrink`
-    # (what plays as the form ends on its clock or the round's end). Passed through as written, once each is one of the
-    # fighter's scripts.
-    form = spec.get("form")
-    if form:
-        keys = [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
-        if missing := sorted(k for k in keys if str(k) not in scripts):
-            sys.exit(f"{who}'s form names {missing}, which it lacks; refusing to export.")
+    # A giant form (HPA-1357, spec.json `form`): see form_data.
+    if form := form_data(who, spec, scripts):
         data["form"] = form
     # Colour swaps (spec.json `swaps`, a lamp's colours): scene.ts recolours the fighter's drawings by the swap the
     # clock picks (red as it blinks red, dark once it runs out): each named swap's colour pairs, on every drawing of its.

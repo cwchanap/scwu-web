@@ -1,7 +1,7 @@
 import { animationDuration, script } from '../animations';
-import type { ObjectKey } from '../animations';
+import type { Action, ObjectKey } from '../animations';
 import { ART_SCALE, CHARACTERS, formOf } from '../characters';
-import type { Container, Who } from '../characters';
+import type { Who } from '../characters';
 import type { Effect, Fighter, Input } from '../match';
 import { clockOut } from './clock';
 
@@ -10,20 +10,22 @@ import { clockOut } from './clock';
 // stage and fights until his clock runs out. Which scripts are the form's
 // (its stance, steps, blows and shrink) is the fighter's data (`form`, the
 // spec's contract in art/shuwa/README.md); the match holds the state
-// (`Fighter.form`) and calls in at six points: a fighter's step
-// (formStep, and formBrain for a CPU), a hit meeting him (formHit, formHolds,
-// formWhiffs), his guard (formHolds), a KO (formEnd) and an object spawning
-// (superSpawn, so a super's shot is known for one).
+// (`Fighter.form`) and calls in at a few points: a fighter's step (formStep,
+// and formBrain for a CPU), a hit meeting him (formHit, formHolds, formWhiffs),
+// his guard and a hold (formHolds), a KO (formEnd) and a command (superPressed,
+// which marks the fighter whose move is a super, `Fighter.super`).
 //
-// The form starts as its `grow` move runs out: the lamp relights in full and
-// the clock starts again, and he lasts one full clock. Each step of a form is
+// The form starts as its `grow` move runs out (unless the round is decided by
+// then, when he shrinks at once): the lamp relights in full and the clock
+// starts again, and he lasts one full clock. Each step of a form is
 // a script of the fighter's; the form picks the next from the keys held when
 // one runs out, a swing at once from a walk, and nothing else answers: no
 // jump, dash, crouch, guard or skill. He takes a hit's damage with no reaction
-// (and none holds him: a grab whiffs), until a super hits him, which ends the
-// form on the spot so he takes it in his own body. The form ends the same way
-// on a KO; on its clock running out or the round being decided, a `shrink`
-// script plays.
+// (and none holds him: a grab whiffs, and so does a hold a hit's handler
+// makes), until a super hits him, which ends the form on the spot so he takes
+// it in his own body. The form ends the same way on a KO, or if he is ever out
+// of a script (the safety net, so no state can stop the match's step); on its
+// clock running out or the round being decided, a `shrink` script plays.
 
 // What the form reads of the match: whether the round has been decided.
 export interface FormMatch {
@@ -47,17 +49,15 @@ export function isSuper(who: Who, key: ObjectKey | null | undefined) {
   return level !== undefined && level >= SUPER_FROM && level < SUPER_BELOW;
 }
 
-// Whether the objects a spawner makes belong to a super: a fighter's when his
-// script is one, an object's when its own spawner was.
-export function superSpawn(parent: {
-  who?: Container;
-  branch?: ObjectKey | null;
-  super?: boolean;
-}) {
-  return 'branch' in parent
-    ? isSuper(parent.who as Who, parent.branch)
-    : Boolean(parent.super);
-}
+// A command enters a script (action `key`): a super's marks the fighter
+// (`Fighter.super`), and any other clears it. Many supers jump at once to a
+// script with no level of its own (the EX mode's and the IORI stage's
+// variants), so the mark is made at the command and kept through every
+// branch, jump and handler of the move; the match clears it as he leaves
+// `script`, and the objects he spawns take it (`Effect.super`).
+export const superPressed = (f: Fighter, key: number) => {
+  f.super = isSuper(f.who, key);
+};
 
 export const formHolds = (f: Fighter) => f.form !== null;
 
@@ -67,16 +67,8 @@ export const formEnd = (f: Fighter) => {
 
 // A hit's contact: a super's, by his body or by one of its objects, ends the
 // form before the hit lands.
-export function formHit(
-  f: Fighter,
-  striker: Fighter,
-  source: Fighter | Effect,
-) {
-  if (
-    f.form !== null &&
-    ('clip' in source ? source.super : isSuper(striker.who, striker.branch))
-  )
-    formEnd(f);
+export function formHit(f: Fighter, source: Fighter | Effect) {
+  if (f.form !== null && source.super) formEnd(f);
 }
 
 // Whether a reaction is a hold, which a giant is never in.
@@ -85,8 +77,11 @@ export const formWhiffs = (f: Fighter, reaction: string | undefined) =>
 
 // A fighter's step, before his scripts run: the script of the form to enter,
 // or undefined to let the one he plays go on. A fighter whose grow has run
-// out takes the form; one in it ends it on the clock or the round's end, or
-// picks his next script as one runs out.
+// out takes the form (or, with the round already decided, shrinks without
+// ever standing as the giant); one in it ends it on the clock or the round's
+// end, or picks his next script as one runs out. Out of a script he has no
+// form: a reaction that reached him anyway ends it, never reads a script he
+// has none of.
 export function formStep(
   match: FormMatch,
   f: Fighter,
@@ -101,9 +96,14 @@ export function formStep(
       f.age < animationDuration(form.grow, f.who)
     )
       return undefined;
-    [f.form, f.clock] = [0, 0];
+    if (match.winner) return form.shrink;
+    [f.form, f.clock, f.super] = [0, 0, false];
     f.facing = f.toward;
     return form.stance;
+  }
+  if (f.action !== 'script') {
+    formEnd(f);
+    return undefined;
   }
   if (clockOut(f) || match.winner) {
     formEnd(f);
@@ -127,6 +127,9 @@ export function formStep(
   return (direction === f.facing ? form.walk : form.back)[f.form];
 }
 
+// The actions of a fighter on the floor, whom only the stomp reaches.
+const LYING: Action[] = ['knockdown', 'bounceDown'];
+
 // How far a script's first box reaches from his feet, in canvas pixels.
 const reach = (who: Who, key: number) => {
   const box = script(key, who).events.find((e) => e.op === 'box' && e.w);
@@ -143,7 +146,7 @@ export function formBrain(f: Fighter, input: Input): Input {
   const { target } = f;
   if (!form || f.form === null) return input;
   if (!target) return {};
-  const lying = target.action === 'knockdown';
+  const lying = LYING.includes(target.action);
   if (Math.abs(target.x - f.x) > reach(f.who, lying ? form.kick : form.punch))
     return target.x > f.x ? { right: true } : { left: true };
   return lying ? { kick: true } : { punch: true };
