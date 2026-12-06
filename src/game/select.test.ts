@@ -68,6 +68,7 @@ describe('character select (object type 10, VS single)', () => {
     expect(ROSTER[42]).toBe('shuwa');
     expect(ROSTER[47]).toBe('training');
     expect(selectable(42, 2, true)).toBe(false);
+    expect(selectable(42, 1)).toBe(false);
   });
 
   it('opens on CHAR SELECT with both cursors on Ryuko, each side showing her select face', () => {

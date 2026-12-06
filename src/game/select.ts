@@ -5,7 +5,6 @@
 // SELECT, TEAM VS, the story's, CONTINUE), the KGT cursors and each hovered
 // player's select face, run from their raw records.
 import { authoredOf, seatAuthored } from './authored';
-import type { SeatMode } from './authored';
 import { ART_SCALE, CHARACTERS } from './characters';
 import type { Original, Who } from './characters';
 import { NORMAL_COLOR } from './animations';
@@ -98,16 +97,14 @@ export const ROSTER: readonly (Who | null)[] = seatAuthored(ORIGINAL_SEATS);
 // (0x4079a0); SHIN-Z's has only bit 0 (story), DoraEmon's and the blanks'
 // none. Story mode asks for bit 0 (0x407c5c). Authored: nothing writes
 // those flags (0x4452cc), so the original never offers DoraEmon; the port
-// lets his cell (45) through for both. An authored fighter's seat opens in
-// the screens its spec names (`game.modes`: VS single, story mode, TEAM
-// VS): SHUWA's (42, HPA-1308) is VS single alone, since TEAM VS has no card
-// of his (her 465/466), and story mode, the only way into B.R., waits for
-// TOPPA.
-const opensFor = (index: number, bit: number, team: boolean) => {
-  const modes: readonly SeatMode[] =
-    authoredOf(ROSTER[index] ?? '')?.modes ?? [];
-  return modes.includes(team ? 'team' : bit === 1 ? 'story' : 'single');
-};
+// lets his cell (45) through for both. An authored fighter's seat (SHUWA's
+// 42, HPA-1308) opens for VS single alone (`game.modes`): TEAM VS has no
+// card of his (her 465/466), and story mode, the only way into B.R., waits
+// for TOPPA.
+const opensFor = (index: number, bit: number, team: boolean) =>
+  bit === 2 &&
+  !team &&
+  Boolean(authoredOf(ROSTER[index] ?? '')?.modes.includes('single'));
 export const selectable = (index: number, bit = 2, team = false) =>
   index >= 0 &&
   index < 50 &&

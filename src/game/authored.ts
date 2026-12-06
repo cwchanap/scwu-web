@@ -2,7 +2,8 @@
 // has no original file besides its data (commands.ts keys, hud.ts lettering,
 // select.ts seat ...), kept in the fighter's own spec (art/<key>/game/spec.json
 // `game`, art/README.md) and written by the exporter to generated/authored.json
-// (authored.py game_settings), the one file read here. It is small, and
+// (authored.py game_settings, which checks every setting and names the one a
+// spec lacks), the one file read here, as it is. It is small, and
 // vite.config.ts keeps it out of the data chunk, so the Menu and the
 // instructions page read it (src/instructions/fighters.ts) without any
 // fighter's data: this module imports no code at runtime, and must stay so.
@@ -10,10 +11,10 @@ import type { Authored, Original } from './characters';
 import type { Control } from './match';
 import light from './generated/authored.json';
 
-// The select screens a seat opens in (select.ts selectable): VS single (the
-// select's bit 2), story mode (bit 1) and TEAM VS.
-export const SEAT_MODES = ['single', 'story', 'team'] as const;
-export type SeatMode = (typeof SEAT_MODES)[number];
+// The select screens a seat opens in (select.ts selectable): VS single only,
+// since TEAM VS needs a card and a tile of the fighter's and story mode a
+// scenario, which the export does not make (game_settings).
+export type SeatMode = 'single';
 
 export interface AuthoredSettings {
   // Its name as the Menu and the guide show it.
@@ -22,7 +23,8 @@ export interface AuthoredSettings {
   seat: number;
   modes: SeatMode[];
   // The original fighter its body is built on. It plays that fighter's
-  // reactions, so it follows that fighter's shared styles (match.ts).
+  // reactions, so match.ts looks its shared styles up as this fighter's
+  // (styleOf): guard slides, launch speeds, reaction power and KO shapes.
   donor: Original;
   // The image of its name lettering, which the exporter finds in the donor's
   // select programs (the HUD, the Menu and the guide show it).
@@ -39,60 +41,12 @@ export interface AuthoredSettings {
   lowLifeSupers: string[];
 }
 
-const isStrings = (value: unknown) =>
-  Array.isArray(value) && value.every((one) => typeof one === 'string');
-const VALID: Record<keyof AuthoredSettings, (value: unknown) => boolean> = {
-  name: (value) => typeof value === 'string' && value !== '',
-  seat: Number.isInteger,
-  modes: (value) =>
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((mode) => SEAT_MODES.includes(mode)),
-  donor: (value) => typeof value === 'string',
-  nameImage: Number.isInteger,
-  keys: (value) =>
-    Array.isArray(value) &&
-    value.every(
-      (key) =>
-        Array.isArray(key) &&
-        key.length === 2 &&
-        typeof key[0] === 'string' &&
-        Number.isInteger(key[1]),
-    ),
-  backDash: Number.isInteger,
-  labels: (value) =>
-    typeof value === 'object' &&
-    value !== null &&
-    Object.values(value).every((label) => typeof label === 'string'),
-  lowLifeSupers: isStrings,
-};
-// One entry of authored.json, checked: every setting must be there and well
-// formed, or the error names the fighter and the setting.
-export function settingsOf(who: string, entry: unknown): AuthoredSettings {
-  const given = (entry ?? {}) as Record<string, unknown>;
-  for (const [setting, valid] of Object.entries(VALID)) {
-    if (!(setting in given))
-      throw new Error(
-        `Authored fighter ${who} lacks the setting ${setting} (art/${who}/game/spec.json, then bun run assets)`,
-      );
-    if (!valid(given[setting]))
-      throw new Error(
-        `Authored fighter ${who}'s setting ${setting} is not valid: ${JSON.stringify(given[setting])}`,
-      );
-  }
-  return given as unknown as AuthoredSettings;
-}
-
 // Every authored fighter's settings. A fighter missing here, or here without
 // a roster line (characters.ts AUTHORED), fails authored.test.ts.
-export const AUTHORED_SETTINGS = Object.fromEntries(
-  Object.entries(light).map(([who, entry]) => [who, settingsOf(who, entry)]),
-) as Record<Authored, AuthoredSettings>;
+export const AUTHORED_SETTINGS = light as Record<Authored, AuthoredSettings>;
 
 export const authoredOf = (who: string): AuthoredSettings | undefined =>
-  Object.hasOwn(AUTHORED_SETTINGS, who)
-    ? AUTHORED_SETTINGS[who as Authored]
-    : undefined;
+  (AUTHORED_SETTINGS as Partial<Record<string, AuthoredSettings>>)[who];
 
 // One thing of each authored fighter's, by its key, to merge with the
 // originals' own table.
@@ -107,13 +61,12 @@ export const fromAuthored = <T>(
   ) as Record<Authored, T>;
 
 // The originals' seats (null where none sits) with each authored fighter in
-// its own.
-export function seatAuthored(
+// its own (a GATE LOCK cell the exporter checked free).
+export const seatAuthored = (
   seats: readonly (Original | null)[],
-): (Original | Authored | null)[] {
+): (Original | Authored | null)[] => {
   const out: (Original | Authored | null)[] = [...seats];
   for (const [who, { seat }] of Object.entries(AUTHORED_SETTINGS))
-    if (out[seat] === null) out[seat] = who as Authored;
-    else throw new Error(`Authored fighter ${who}'s seat ${seat} is not free`);
+    out[seat] = who as Authored;
   return out;
-}
+};
