@@ -86,6 +86,8 @@ export const ACHIEVEMENT_ROUTES = Object.keys(
   ROUTE_ACHIEVEMENT,
 ) as readonly AchievementRoute[];
 
+export const ROSTER_CLEAR_GOAL = 10;
+
 export const isAchievementRoute = (value: unknown): value is AchievementRoute =>
   typeof value === 'string' && Object.hasOwn(ROUTE_ACHIEVEMENT, value);
 
@@ -198,7 +200,7 @@ export function candidates(
     }
   }
 
-  if (routes.size >= 10) earned.add('roster-10');
+  if (routes.size >= ROSTER_CLEAR_GOAL) earned.add('roster-10');
   if (
     [...routes.values()].some((set) => set.size === ACHIEVEMENT_ROUTES.length)
   )

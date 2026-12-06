@@ -8,6 +8,7 @@ import {
   isAchievementRoute,
   isFighter,
   parseFact,
+  ROSTER_CLEAR_GOAL,
 } from '../achievements/rules';
 import type {
   AchievementFact,
@@ -24,8 +25,8 @@ const MAX_EVENTS = 32;
 
 // Migration 0002 unapplied: D1 answers the first read with "no such table".
 // The read boundary below raises the operator action; handle() maps it to a
-// 500. Writes keep D1's raw failure on the generic 500 path — only a read
-// proves the deployed database is missing its schema.
+// 500. Writes keep D1's raw failure on the generic 500 path, with the same
+// operator hint logged where the batch fails.
 export const MISSING_ACHIEVEMENTS_MIGRATION =
   'achievements storage is not migrated: apply migrations/0002_achievements.sql ' +
   '(bunx wrangler d1 migrations apply DB --remote), verify, then redeploy';
@@ -174,7 +175,7 @@ export async function recordFacts(
   }
   if (firstUnlock > 0) {
     statements.push(
-      db.prepare(INSERT_ROSTER_UNLOCK_SQL).bind(sub, sub, 10),
+      db.prepare(INSERT_ROSTER_UNLOCK_SQL).bind(sub, sub, ROSTER_CLEAR_GOAL),
       db
         .prepare(INSERT_ALL_ROUTES_UNLOCK_SQL)
         .bind(sub, sub, ACHIEVEMENT_ROUTES.length),
@@ -182,7 +183,19 @@ export async function recordFacts(
   }
   if (statements.length === 0) return [];
 
-  const batch = await db.batch<UnlockRow>(statements);
+  let batch: { results: UnlockRow[] }[];
+  try {
+    batch = await db.batch<UnlockRow>(statements);
+  } catch (error) {
+    if (isMissingAchievementsTable(error)) {
+      console.error(
+        'Achievements migration missing:',
+        MISSING_ACHIEVEMENTS_MIGRATION,
+        error,
+      );
+    }
+    throw error;
+  }
   return batch
     .slice(firstUnlock)
     .flatMap(({ results }) =>
