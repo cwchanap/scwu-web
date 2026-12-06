@@ -18,6 +18,7 @@ import {
   skippedBy,
   yowaiKey,
 } from './animations';
+import { authoredOf } from './authored';
 import type {
   Action,
   AnimatedAction,
@@ -462,8 +463,11 @@ const doraFall = (age: number) => {
 const LOSE = 59;
 // Ryuko's and LIZARD's HISA Down Down lands into Chuck DOWN DOWN (147, PC
 // 1664); every other player's into their Down normal (Zoma's 146, PC 1585),
-// which lies 30 ticks less. SHUWA plays Ryuko's.
-const BOUNCE_DOWN: readonly Who[] = ['ryuko', 'lizard', 'shuwa'];
+// which lies 30 ticks less. An authored fighter plays its donor's reactions,
+// so it follows its donor's style (authored.ts).
+const BOUNCE_DOWN: readonly Who[] = ['ryuko', 'lizard'];
+const bouncesDown = (who: Who) =>
+  BOUNCE_DOWN.includes(authoredOf(who)?.donor ?? who);
 // The KOs that launch straight up and sink without sliding (moveKO).
 const STRAIGHT_KO: readonly Who[] = ['rario', 'training'];
 // Ryuko's knockdown, 'DOWN normal', and its get-up, 'Down Get up': Z-MEGA's
@@ -5138,7 +5142,7 @@ export class Match {
     if (launch) {
       this.action(
         f,
-        f.action === 'slamBounce' && !BOUNCE_DOWN.includes(f.who)
+        f.action === 'slamBounce' && !bouncesDown(f.who)
           ? 'knockdown'
           : launch.land,
       );

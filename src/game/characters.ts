@@ -16,9 +16,9 @@
 // ASURA's (38 ASURA.PLAYER), TTRO's (39 TTRO.PLAYER), ASTROMAN's (40
 // ASTROMAN.PLAYER), YINAN's (41 YINAN.PLAYER), AYA's (42 AYA.PLAYER),
 // DoraEmon's (46 B6.PLAYER), RARIO's (47 RARIO.PLAYER) and TRAINING's (48
-// TRAINING.PLAYER); SHUWA's, an authored fighter with no file of his own
-// (RYUKO's export with his drawings, export_authored); and each stage's
-// objects, images and track.
+// TRAINING.PLAYER); each authored fighter's, which has no file of its own
+// (a donor's export with its own drawings, export_authored); and each
+// stage's objects, images and track.
 import ryuko from './generated/assets.json';
 import zoma from './generated/zoma.json';
 import kiki from './generated/kiki.json';
@@ -66,55 +66,15 @@ import rario from './generated/rario.json';
 import training from './generated/training.json';
 import shuwa from './generated/shuwa.json';
 import stages from './generated/stages.json';
+import { fromAuthored } from './authored';
 
-export type Who =
-  | 'ryuko'
-  | 'zoma'
-  | 'kiki'
-  | 'chung'
-  | 'amiro'
-  | 'anmc'
-  | 'giant'
-  | 'suneo'
-  | 'yo'
-  | 'sin'
-  | 'lizard'
-  | 'kay'
-  | 'dido'
-  | 'sakuya'
-  | 'alex'
-  | 'sou'
-  | 'hiso'
-  | 'erus'
-  | 'feng'
-  | 'sean'
-  | 'gon'
-  | 'kate'
-  | 'remu'
-  | 'rear'
-  | 'gigi'
-  | 'sww'
-  | 'ogi'
-  | 'ziro'
-  | 'masa'
-  | 'times'
-  | 'zenka'
-  | 'zmega'
-  | 'alpha'
-  | 'shinz'
-  | 'zaku'
-  | 'pachelo'
-  | 'golf'
-  | 'asura'
-  | 'ttro'
-  | 'astroman'
-  | 'yinan'
-  | 'aya'
-  | 'dora'
-  | 'rario'
-  | 'training'
-  | 'shuwa';
-export const CHARACTERS = {
+// The roster, the one list of fighters: every fighter's export, imported
+// once, which commands.ts, cpu.ts and animations.ts read their tables from. The
+// originals' own tables stay in their modules, recovered fact by fact;
+// an authored fighter (art/<key>/game/spec.json, art/README.md) keeps its
+// settings in its spec instead (authored.ts), so a new one is its folder, its
+// import and its key in AUTHORED, its tests and its guide page.
+export const ORIGINALS = {
   ryuko,
   zoma,
   kiki,
@@ -160,8 +120,14 @@ export const CHARACTERS = {
   dora,
   rario,
   training,
+};
+export const AUTHORED = {
   shuwa,
 };
+export type Original = keyof typeof ORIGINALS;
+export type Authored = keyof typeof AUTHORED;
+export type Who = Original | Authored;
+export const CHARACTERS = { ...ORIGINALS, ...AUTHORED };
 // Each other fighter's export: Ryuko's keys, and the twins pairing its victim
 // actions with hers (export_fighter). The export declares it for each file
 // (*.d.json.ts), since inferring every fighter's JSON took most of the type
@@ -250,70 +216,24 @@ export const responseEffectsOf = (who: Who): readonly number[] =>
 // theirs through their Ryuko twins' rules. Giant's UNCOUNTER reactions (126,
 // 127) also follow DOWN's and J Att's.
 const twins = Object.fromEntries(
-  (
-    [
-      'zoma',
-      'kiki',
-      'chung',
-      'amiro',
-      'anmc',
-      'giant',
-      'suneo',
-      'yo',
-      'sin',
-      'lizard',
-      'kay',
-      'dido',
-      'sakuya',
-      'alex',
-      'sou',
-      'hiso',
-      'erus',
-      'feng',
-      'sean',
-      'gon',
-      'kate',
-      'remu',
-      'rear',
-      'gigi',
-      'sww',
-      'ogi',
-      'ziro',
-      'masa',
-      'times',
-      'zenka',
-      'zmega',
-      'alpha',
-      'shinz',
-      'zaku',
-      'pachelo',
-      'golf',
-      'asura',
-      'ttro',
-      'astroman',
-      'yinan',
-      'aya',
-      'dora',
-      'rario',
-      'training',
-      'shuwa',
-    ] as const
-  ).map((who) => {
-    const own = new Map(
-      Object.entries(CHARACTERS[who].twins).map(([r, z]) => [Number(r), z]),
-    );
-    const aliases: Record<string, number> = CHARACTERS[who].aliases;
-    return [
-      who,
-      {
-        own,
-        ryuko: new Map([
-          ...[...own].map(([r, z]) => [z, r] as const),
-          ...Object.entries(aliases).map(([z, r]) => [Number(z), r] as const),
-        ]),
-      },
-    ];
-  }),
+  (Object.keys(CHARACTERS) as Who[])
+    .filter((who): who is Exclude<Who, 'ryuko'> => who !== 'ryuko')
+    .map((who) => {
+      const own = new Map(
+        Object.entries(CHARACTERS[who].twins).map(([r, z]) => [Number(r), z]),
+      );
+      const aliases: Record<string, number> = CHARACTERS[who].aliases;
+      return [
+        who,
+        {
+          own,
+          ryuko: new Map([
+            ...[...own].map(([r, z]) => [z, r] as const),
+            ...Object.entries(aliases).map(([z, r]) => [Number(z), r] as const),
+          ]),
+        },
+      ];
+    }),
 );
 // The op 0x1f records on variables 2 and 4 that open Giant's and ERUS's
 // reactions, and on global 10 ZAKU's and PAC-HELO's, in order: [variable, or
@@ -379,7 +299,9 @@ export interface SuperGate {
   readonly below: boolean;
   readonly value: number;
 }
-export const SUPER_GATES: Partial<Record<Who, Record<string, SuperGate>>> = {
+const ORIGINAL_SUPER_GATES: Partial<
+  Record<Original, Record<string, SuperGate>>
+> = {
   // G BEAM EVIL (278/280) at 153 or less (Supers); the hidden super throws
   // the axe (226) at 153 or more, and its cancel bails to NO SUPER (251)
   // at 150 or more (Supers).
@@ -389,13 +311,6 @@ export const SUPER_GATES: Partial<Record<Who, Record<string, SuperGate>>> = {
     '265': { below: true, value: 153 },
     '254+9': { below: false, value: 150 },
     '286': { below: false, value: 153 },
-  },
-  // SHUWA's SPECIUM RAY is her G BEAM, its mark moved to his 30% of 480
-  // (export_authored scale_life).
-  shuwa: {
-    '263': { below: true, value: 144 },
-    '264': { below: true, value: 144 },
-    '265': { below: true, value: 144 },
   },
   // Shin Spark (279) turns into BOMB at 147 or more (Zoma's supers).
   zoma: { '279': { below: false, value: 147 } },
@@ -500,6 +415,21 @@ export const SUPER_GATES: Partial<Record<Who, Record<string, SuperGate>>> = {
     '373': { below: true, value: 144 },
     '438': { below: false, value: 144 },
   },
+};
+// An authored fighter's gates are its spec's `game.lowLifeSupers` (authored.ts):
+// each such script's op 0x11 jumps into the desperation form at its
+// desperation mark, the donor's moved to the fighter's own 30% of its life
+// (export_authored scale_life).
+export const SUPER_GATES: Partial<Record<Who, Record<string, SuperGate>>> = {
+  ...ORIGINAL_SUPER_GATES,
+  ...fromAuthored((settings, who) =>
+    Object.fromEntries(
+      settings.lowLifeSupers.map((key) => [
+        key,
+        { below: true, value: desperationOf(who) },
+      ]),
+    ),
+  ),
 };
 export const superGateOf = (who: Who, key: string): SuperGate | undefined =>
   SUPER_GATES[who]?.[key];

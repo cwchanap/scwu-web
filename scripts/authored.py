@@ -3,8 +3,10 @@
 Each folder art/<key>/game/ that holds a spec.json is one. The exporter builds it from its donor's export (spec.json
 `donor`, one of the `donors` export_assets.py's main() registers) with the folder's own drawings, effects, stats, moves,
 select and HUD art, colour schemes and sounds; export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get
-its face tile at its seat. No script names an authored fighter: adding a folder with a spec adds the fighter. Standard
-library only.
+its face tile at its seat. The settings the game's code reads of it (spec.json `game`: command keys, back dash, button
+labels, the modes its seat opens in, its low-life supers) go, with what the export derives, to generated/authored.json
+(game_settings). No script names an authored fighter: adding a folder with a spec adds the fighter. Standard library
+only.
 """
 import json
 import struct
@@ -29,6 +31,36 @@ GRID_ROWS = (0, 68, 137, 206, 275, 344)
 # The seats an authored fighter may take: the grid's GATE LOCK cells, the KGT's blank templates B3 to B5 (select.ts
 # ROSTER). Every other seat is the cast's.
 GATE_LOCK = (42, 43, 44)
+# The select screens a seat may open in (select.ts selectable): VS single, story and TEAM VS.
+SEAT_MODES = ("single", "story", "team")
+
+
+def game_settings(who, spec, name_image):
+    """What the game's code reads of an authored fighter, as one entry of generated/authored.json: the spec's `game`
+    block (the spec's contract, "The game's spec"), every setting of it required, with the spec's `name`,
+    `donor` and `seat` and the lettering image the export derives from the donor's select programs. A spec without the
+    block, or lacking or misspelling a setting in it, is refused naming the setting. src/game/authored.ts reads the
+    file and checks it again."""
+    game = spec.get("game")
+    if not isinstance(game, dict):
+        sys.exit(f"{who}'s spec has no game block; refusing to export.")
+    checks = dict(
+        keys=lambda v: isinstance(v, list) and all(
+            isinstance(k, list) and len(k) == 2 and isinstance(k[0], str) and isinstance(k[1], int) for k in v),
+        backDash=lambda v: isinstance(v, int),
+        labels=lambda v: isinstance(v, dict) and all(isinstance(k, str) and isinstance(t, str) for k, t in v.items()),
+        modes=lambda v: isinstance(v, list) and bool(v) and set(v) <= set(SEAT_MODES),
+        lowLifeSupers=lambda v: isinstance(v, list) and all(isinstance(k, str) for k in v),
+    )
+    for setting, valid in checks.items():
+        if setting not in game:
+            sys.exit(f"{who}'s spec lacks game.{setting}; refusing to export.")
+        if not valid(game[setting]):
+            sys.exit(f"{who}'s game.{setting} is {game[setting]!r}, which is not a valid setting; refusing to export.")
+    if unknown := sorted(set(game) - set(checks)):
+        sys.exit(f"{who}'s game block has {unknown}, which the exporter does not know; refusing to export.")
+    return dict(name=spec["name"], seat=spec["seat"], donor=spec["donor"], nameImage=name_image,
+                **{setting: game[setting] for setting in checks})
 
 
 def paint_tiles(grid, width):
@@ -362,7 +394,8 @@ def export_authored(fighter, folder, donors):
     under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
     `donor`, one of `donors`) with the spec's stats, command table, drawings, effects, blanks, drops and cut input
     checks, its own moves, the moves grafted from other fighters, its select and HUD art, colour schemes and sounds,
-    and a lamp's clock and colour swaps when it has one. Returns how many images are its own."""
+    and a lamp's clock and colour swaps when it has one. Returns how many images are its own and its entry of
+    generated/authored.json (game_settings)."""
     spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
     anchors = json.loads((folder / "anchors.json").read_text(encoding="utf8"))
     who = spec["name"]
@@ -523,6 +556,16 @@ def export_authored(fighter, folder, donors):
         sys.exit(f"{donor}'s select programs show {portraits} and {names}, not one portrait and one name; "
                  "refusing to export.")
     (portrait,), (name,) = portraits, names
+    light = game_settings(who, spec, name)
+    # Its keys and back dash name command entries it has, and each low-life super's script holds the one op 0x11 jump into
+    # it at its desperation mark (30% of its life, as scale_life moved the donor's).
+    if bad := sorted(({n for _, n in light["keys"]} | {light["backDash"]}) - set(range(1, len(entries) + 1))):
+        sys.exit(f"{who}'s game.keys and game.backDash name command entries {bad}, which it lacks; refusing to export.")
+    for key in light["lowLifeSupers"]:
+        lows = [e for e in scripts.get(key, {"events": []})["events"] if e["op"] == "life" and e["value"] > 1]
+        if [(e["below"], e["value"]) for e in lows] != [(True, life * 30 // 100)]:
+            sys.exit(f"{who}'s game.lowLifeSupers names {key}, which lacks its one op 0x11 jump at its life mark "
+                     f"{life * 30 // 100}; refusing to export.")
     if clash := sorted({portrait, name} & set(files)):
         sys.exit(f"{who}'s spec maps {clash}, its select portrait and name; refusing to export.")
     files[portrait] = (folder / spec["ui"]["portrait"]).read_bytes()
@@ -646,4 +689,11 @@ def export_authored(fighter, folder, donors):
     write_json(GENERATED / f"{fighter}.json", data)
     write_if_changed(GENERATED / f"{fighter}.d.json.ts",
                      b"declare const data: import('../characters').FighterData;\nexport default data;\n")
-    return len(files)
+    return len(files), light
+
+
+def write_game_settings(light):
+    """generated/authored.json: each authored fighter's entry (game_settings) by key. It is small, and no data chunk
+    holds it (vite.config.ts), so the Menu and the instructions page can read it without the fighters' data."""
+    write_json(GENERATED / "authored.json", light)
+    write_if_changed(GENERATED / "authored.d.json.ts", b"declare const data: Record<string, unknown>;\nexport default data;\n")

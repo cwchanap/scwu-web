@@ -4,53 +4,9 @@
 // appears in CPU IORI's command). Left and right count from the opponent's
 // side, and 0x40e6c2 flips the tick's word when that changes; Ryuko's
 // +0x7cb6 lacks bit 8, so neither check below mirrors.
-import type { Who } from './characters';
-import data from './generated/assets.json';
-import zoma from './generated/zoma.json';
-import kiki from './generated/kiki.json';
-import chung from './generated/chung.json';
-import amiro from './generated/amiro.json';
-import anmc from './generated/anmc.json';
-import giant from './generated/giant.json';
-import suneo from './generated/suneo.json';
-import yo from './generated/yo.json';
-import sin from './generated/sin.json';
-import lizard from './generated/lizard.json';
-import kay from './generated/kay.json';
-import dido from './generated/dido.json';
-import sakuya from './generated/sakuya.json';
-import alex from './generated/alex.json';
-import sou from './generated/sou.json';
-import hiso from './generated/hiso.json';
-import erus from './generated/erus.json';
-import feng from './generated/feng.json';
-import sean from './generated/sean.json';
-import gon from './generated/gon.json';
-import kate from './generated/kate.json';
-import remu from './generated/remu.json';
-import rear from './generated/rear.json';
-import gigi from './generated/gigi.json';
-import sww from './generated/sww.json';
-import ogi from './generated/ogi.json';
-import ziro from './generated/ziro.json';
-import masa from './generated/masa.json';
-import times from './generated/times.json';
-import zenka from './generated/zenka.json';
-import zmega from './generated/zmega.json';
-import alpha from './generated/alpha.json';
-import shinz from './generated/shinz.json';
-import zaku from './generated/zaku.json';
-import pachelo from './generated/pachelo.json';
-import golf from './generated/golf.json';
-import asura from './generated/asura.json';
-import ttro from './generated/ttro.json';
-import astroman from './generated/astroman.json';
-import yinan from './generated/yinan.json';
-import aya from './generated/aya.json';
-import dora from './generated/dora.json';
-import rario from './generated/rario.json';
-import training from './generated/training.json';
-import shuwa from './generated/shuwa.json';
+import { fromAuthored } from './authored';
+import { CHARACTERS } from './characters';
+import type { Original, Who } from './characters';
 import type { Control, Input } from './match';
 
 export interface CommandEntry {
@@ -102,73 +58,30 @@ const DORA_WINDOWS = [
   13, // Dash F
   13,
 ];
-const TABLES: Record<Who, { entries: readonly CommandEntry[]; near: number }> =
-  {
-    ryuko: data.commands,
-    zoma: zoma.commands,
-    kiki: kiki.commands,
-    chung: chung.commands,
-    amiro: amiro.commands,
-    anmc: anmc.commands,
-    giant: giant.commands,
-    suneo: suneo.commands,
-    yo: yo.commands,
-    sin: sin.commands,
-    lizard: lizard.commands,
-    kay: kay.commands,
-    dido: dido.commands,
-    sakuya: sakuya.commands,
-    alex: alex.commands,
-    sou: sou.commands,
-    hiso: hiso.commands,
-    erus: erus.commands,
-    feng: feng.commands,
-    sean: sean.commands,
-    gon: gon.commands,
-    kate: kate.commands,
-    remu: remu.commands,
-    rear: rear.commands,
-    gigi: gigi.commands,
-    sww: sww.commands,
-    ogi: ogi.commands,
-    ziro: ziro.commands,
-    masa: masa.commands,
-    times: times.commands,
-    zenka: zenka.commands,
-    zmega: zmega.commands,
-    alpha: alpha.commands,
-    shinz: shinz.commands,
-    zaku: zaku.commands,
-    pachelo: pachelo.commands,
-    golf: golf.commands,
-    asura: asura.commands,
-    ttro: ttro.commands,
-    astroman: astroman.commands,
-    yinan: yinan.commands,
-    aya: aya.commands,
-    dora: {
-      ...dora.commands,
-      entries: dora.commands.entries.map((entry, i) => {
-        const e =
-          DORA_WINDOWS[i] === undefined
-            ? entry
-            : { ...entry, window: DORA_WINDOWS[i] };
-        // Authored: SP1 6LP's step takes the HP pair, so →G keeps the
-        // dashing punch (the LP pair has no key), and K's grounded HK
-        // presses take SP3 Hitup's launch — Hit Up on K, as on every
-        // fighter.
-        if (i === 33) return { ...e, steps: [0x2182] };
-        if (i === 35) return { ...e, near: 231, far: 231, crouch: 231 };
-        return e;
-      }),
-    },
-    rario: rario.commands,
-    training: training.commands,
-    // SHUWA's: RYUKO's, but the entries he lacks are inert (export_authored).
-    shuwa: shuwa.commands,
-  };
-export const entriesOf = (who: Who) => TABLES[who].entries;
-export const nearOf = (who: Who) => TABLES[who].near;
+const DORA = {
+  ...CHARACTERS.dora.commands,
+  entries: CHARACTERS.dora.commands.entries.map((entry, i) => {
+    const e =
+      DORA_WINDOWS[i] === undefined
+        ? entry
+        : { ...entry, window: DORA_WINDOWS[i] };
+    // Authored: SP1 6LP's step takes the HP pair, so →G keeps the
+    // dashing punch (the LP pair has no key), and K's grounded HK
+    // presses take SP3 Hitup's launch — Hit Up on K, as on every
+    // fighter.
+    if (i === 33) return { ...e, steps: [0x2182] };
+    if (i === 35) return { ...e, near: 231, far: 231, crouch: 231 };
+    return e;
+  }),
+};
+// Each fighter's command table, from its export: the originals' as the game
+// file gave them, an authored fighter's as its export builds them.
+const tableOf = (
+  who: Who,
+): { entries: readonly CommandEntry[]; near: number } =>
+  who === 'dora' ? DORA : CHARACTERS[who].commands;
+export const entriesOf = (who: Who) => tableOf(who).entries;
+export const nearOf = (who: Who) => tableOf(who).near;
 export const ENTRIES = entriesOf('ryuko');
 export const NEAR = nearOf('ryuko');
 export const DOWN = 8;
@@ -262,7 +175,7 @@ const RYUKO_KEYS: [Control, number][] = [
 // Zoma's moves take Ryuko's keys: SPAKE (3), DST (1), EN300 (4) and his
 // 'コマンド 1', Shin Spark (2), on 1-4, DRAGON (6), dragon 2 p (9), BOMB
 // (11), FIRE (10) and g beam (5), then DASH F (15) and DASH B (16).
-export const KEYS: Record<Who, [Control, number][]> = {
+const ORIGINAL_KEYS: Record<Original, [Control, number][]> = {
   ryuko: RYUKO_KEYS,
   zoma: [
     ['getterBeam', 3],
@@ -883,22 +796,13 @@ export const KEYS: Record<Who, [Control, number][]> = {
     ['drill', 6],
     ['dash', 4],
   ],
-  // SHUWA's (HPA-1305, HPA-1356): Ryuko's keys where his moves keep her
-  // numbers — SPECIUM RAY (4), GIANT STEP (3), THREE MINUTES (2), SHUWATCH
-  // (8), ULTRA SLASH (6) — with BARRIER (15) on her IORI key (F) and RECHARGE (16)
-  // on her EX key (E). SPECIUM (9) has no key.
-  shuwa: [
-    ['getterBeam', 4],
-    ['musashi', 3],
-    ['megaBeam', 2],
-    ['drill', 8],
-    ['iori', 15],
-    ['axe', 6],
-    ['ex', 16],
-    ['dash', 13],
-  ],
 };
-export const BACK_DASH: Record<Who, number> = {
+// An authored fighter's keys are its spec's (`game.keys`, authored.ts).
+export const KEYS: Record<Who, [Control, number][]> = {
+  ...ORIGINAL_KEYS,
+  ...fromAuthored((settings) => settings.keys),
+};
+const ORIGINAL_BACK_DASH: Record<Original, number> = {
   ryuko: 14,
   zoma: 16,
   kiki: 12,
@@ -944,7 +848,11 @@ export const BACK_DASH: Record<Who, number> = {
   dora: 29,
   rario: 12,
   training: 5,
-  shuwa: 14,
+};
+// An authored fighter's is its spec's (`game.backDash`).
+export const BACK_DASH: Record<Who, number> = {
+  ...ORIGINAL_BACK_DASH,
+  ...fromAuthored((settings) => settings.backDash),
 };
 // Long enough for the longest window (PAC-HELO's elertic, 100) and the tick
 // before it.

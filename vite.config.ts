@@ -59,9 +59,11 @@ export default defineConfig({
             // chunks.
             // assets-version.json is tiny, but assetBase.ts reads it on the
             // Instructions page too: in a data chunk it would pull ~12 MiB in.
+            // Nor does authored.json (the authored fighters' names, seats
+            // and keys, authored.ts) belong in one: the Menu reads it too.
             {
               name: 'data',
-              test: /game\/generated\/(?!assets-version\.json).*\.json/,
+              test: /game\/generated\/(?!assets-version\.json|authored\.json).*\.json/,
               maxSize: 15 * 1024 * 1024,
             },
           ],
