@@ -13,8 +13,8 @@ from pathlib import Path
 from PIL import Image
 
 BG = (40, 88, 156)
-SCALE = 4.8  # his drawings: drawing px per game px (his key drawing is 214 px, helmet included, over 1021 px of canvas)
-POINT = {"1024x1536": (512, 1440), "1536x1024": (768, 960)}
+SCALE = 6.5  # his drawings: drawing px per game px (his key drawing is 214 px, helmet included, over 1389 px of canvas)
+POINT = {"1024x1536": (512, 1476), "1536x1024": (768, 960)}  # his key drawing's feet are at y 1476
 MARGIN = 8
 OUT = Path(__file__).parent.parent / "out"
 
