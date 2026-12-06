@@ -1802,6 +1802,34 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       },
     );
 
+    // ZENKA's En300 is a super whose grab names no hold but Clothes off
+    // (response 46), which a victim plays from its own timeline: SHUWA as he
+    // is takes the box's 1 at tick 407, is stripped from 408 and loses
+    // Clothes off's 260 at 958 (PC 1265); the giant is never struck, and keeps
+    // his form.
+    it("whiffs ZENKA's En300, which strips him as he is", () => {
+      const strip = (giant: boolean) => {
+        const duelled = giant
+          ? grown(200, { opponent: 'zenka' })
+          : duel('shuwa', 0, 200, 'zenka');
+        const { f, other, step } = duelled;
+        other.stock = 3;
+        const path = new Set<unknown>();
+        for (let t = 0; t < 1100; t++) {
+          step({}, { changeAttack: t === 0 });
+          path.add(playing(f));
+        }
+        return { f, other, path: [...path] };
+      };
+      const small = strip(false);
+      expect(small.path, 'the grab connects').toContain(101);
+      expect(small.f.hp).toBe(480 - 261);
+      const big = strip(true);
+      expect(big.other.stock, 'En300 was played').toBe(0);
+      expect(big.path).not.toContain(101);
+      expect([big.f.hp, big.f.form !== null]).toEqual([480, true]);
+    });
+
     it('whiffs his own Chuck: the throw recovery plays out', () => {
       const big = grab('shuwa', true);
       expect(big.path).toContain(RYUKO.grab);
@@ -1981,7 +2009,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       const { match, f, step } = duelled;
       let ticks = 0;
       const lamps = new Set<string | undefined>();
-      while (f.form !== null) {
+      while (f.form !== null && ticks < CLOCK + 100) {
         step();
         ticks++;
         if (f.form !== null) lamps.add(lampState(match, f));
@@ -2006,7 +2034,9 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     it('is as small after it: a worker who flinches and walks', () => {
       const duelled = grown(130);
       const { f } = duelled;
-      while (f.form !== null) duelled.step({}, {});
+      for (let t = 0; f.form !== null && t < CLOCK + 100; t++)
+        duelled.step({}, {});
+      expect(f.form).toBeNull();
       for (let t = 0; t < SHRINK + 5; t++)
         duelled.step({}, { punch: t === 20 });
       expect(f.hp).toBeLessThan(480);
@@ -2020,7 +2050,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       const { match, f, step } = duelled;
       expect(lampState(match, f)).toBe('red');
       let ticks = 0;
-      while (f.form !== null) {
+      while (f.form !== null && ticks < CLOCK + 100) {
         step();
         ticks++;
       }
@@ -2228,7 +2258,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       const { match, f, step } = duelled;
       const seen: [number, string[] | undefined, string | undefined][] = [];
       let last = '';
-      for (let t = 0; f.form !== null; t++) {
+      for (let t = 0; f.form !== null && t < CLOCK + 100; t++) {
         step();
         const pips = readout(match, f) ?? [];
         const swap = colorSwap(match, f);
@@ -2237,6 +2267,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         if (now !== last) seen.push([f.clock!, pips, swap]);
         last = now;
       }
+      expect(f.form).toBeNull();
       expect(
         seen.map(([clock, pips]) => [
           clock,
