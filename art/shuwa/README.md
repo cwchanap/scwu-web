@@ -7,7 +7,7 @@ drawings into game-size sprite clips and a preview page.
 ## Make the drawings
 
 ```sh
-bash art/shuwa/draw.sh b2            # a whole batch: b1 body, b2 attacks, b3 specials, b4 supers, b5 his own basic attacks
+bash art/shuwa/draw.sh b2            # a whole batch: b1 body, b2 attacks, b3 specials, b4 supers, b5 his own basic attacks, giant
 bash art/shuwa/draw.sh p1-33 k1-72   # or single poses
 ```
 
@@ -51,8 +51,9 @@ sprites in `public/assets` (`ASSETS=<dir>` points elsewhere). Steps, each buildi
 | b3      | `tools/b3.py`, `tools/b3_poses.py`       | RING (ULTRA SLASH's throw), SHUWATCH, BARRIER, SWING, RECHARGE             |
 | b4      | `tools/b4.py`, `tools/fx.py`             | effect layers, SPECIUM RAY, THREE MINUTES, GIANT STEP, ULTRA SWING         |
 | b5      | `tools/b5.py`, `tools/b5_poses.py`       | his own basic attacks, three drawings each (below)                         |
+| giant   | `tools/giant.py`                         | his giant form for THREE MINUTES, nine drawings (below)                    |
 
-`out/b5/` then holds every clip (`frames.json` plus the frames) and `out/shuwa-animations.html` is the preview page.
+`out/giant/` then holds every clip (`frames.json` plus the frames) and `out/shuwa-animations.html` is the preview page.
 
 How a drawing becomes a sprite:
 
@@ -135,13 +136,55 @@ this much forward travel:
 ULTRA CHOP steps in too, though its drawing reaches far enough: LANTERN JAB pushes a victim about 55 px back, and without the
 step the chop missed after a jab at the jab's longer ranges, so the punch chain broke apart. RYUKO's punch 2 steps in the same way.
 
+## His giant form (HPA-1355)
+
+THREE MINUTES makes him a giant who fights on the stage until his clock runs out (HPA-1357 puts him in the game). The giant
+is the hero he already is, only bigger: nine drawings at `GIANT` (1.6) times his hero size, each cut from a full-size drawing
+at that scale by `tools/giant.py` (the same `crisp.py` step as every drawing), never an enlarged game drawing, so his pixels and
+his 1 px outline are the cast's size. They take the shared palette's colours and keep the chest lamp's three blues, which the
+game recolours when the lamp blinks red.
+
+| Drawing                | Cut from                   | Pose                                                  |
+| ---------------------- | -------------------------- | ----------------------------------------------------- |
+| `giant-stance`         | `rc-117`                   | his hero stance                                       |
+| `giant-walk-1`         | `giant-walk-1` (new)       | a heavy step: on his back leg, the front leg lifted   |
+| `giant-walk-2`         | `giant-walk-2` (new)       | the other step: on his front leg, the back leg lifted |
+| `giant-stomp-1`        | `giant-stomp-1` (new)      | the stomp's lift: front knee up, arms out for balance |
+| `giant-stomp-2`        | `giant-stomp-2` (new)      | the stomp's impact: a wide, low stance                |
+| `giant-chop-1` to `-3` | `chop-1` to `chop-3`       | ULTRA CHOP's wind-up, strike and follow-through       |
+| `giant-grow`           | `p-fistup` (round 7's raw) | the fist-up pose he grows and shrinks on              |
+
+Size: as big as he can stand under the HUD. The floor is at source y 424 and the HUD (bars, faces, names, his lamp pips) ends
+at about y 67 and draws over the fighters, which leaves 357 px; his hero stance (219 px) fits up to 1.63 times, and at 1.6 the
+giant stance is 259 x 350 with his fin just under the HUD. The ticket asked for about 1.8 from a sketch that drew the fighters
+20% small for its screen; at 1.8 his fin and the top of his helmet go behind the life bars. The fist-up pose (393 px) reaches
+past the HUD's edge as he grows, as any raised fist would. Each drawing is sized by his head against the hero key drawing,
+as every hero drawing is, or by his eye where the head template misses (`b5_poses.lost_head`); `rc-117` keeps the head
+scale the game cuts it at (batch 3's median, `giant.FIXED`), so the giant stance is that drawing at exactly 1.6 times.
+
+Anchor: the point on the floor under him. Its x is the canvas column he is drawn on (`posref.POINT`, where his key drawing
+stands and the model keeps him), so from pose to pose his body stays put and only his legs and arms move. ULTRA CHOP's drawings are placed by
+that column today too (b5), and on the stance and the fist-up pose it is within 3 px of the middle of his feet. Its y is the row
+under his lowest pixel, the foot he stands on.
+
+The four new poses were drawn twice and one pass of each kept, judged at game size on head size, on whether the two walk
+steps stand on different legs, and on keeping his three-quarter facing: `giant-walk-*` the second walk pass (the first came
+back with the same leg forward in both steps, and the prompts now name the leg by its side of the picture), `giant-stomp-*`
+the second pass. The raws are not in git; the kept ones are in the project files in `shuwa/hpa-1355/raw/giant-sources.tar`, with `rc-117`
+and `p-fistup` (round 7's drawing), and the ULTRA CHOP raws are in `shuwa/hpa-1358/raw/`.
+
+`python3 -I tools/game_art.py --giant out/raw refs game` cuts only the giant into `game/` from those nine source drawings,
+keeping every other drawing as committed (a full `build.sh` needs every raw). `game_art.py` leaves a drawing file alone when
+its pixels and palette are unchanged, so either run rewrites only what changed. The preview page's Giant group plays them
+at game size with his worker stance beside him; the holds there are for looking only, HPA-1357 times the moves.
+
 ## The game's drawings
 
 `build.sh` ends with `tools/game_art.py`, which cuts the drawings the game uses into `game/` (committed, so the exporter
 can read them without the raw drawings or the game's files):
 
 - `game/drawings/<name>.png`: one cropped 8-bit palette PNG per drawing, all on one palette (colour 0 is clear), cut the
-  same way as the preview sprites (same head match and scale). `game/anchors.json` gives each one's anchor, the pixel the
+  same way as the preview sprites (same head match and scale), the giant's nine included (`giant.py`). `game/anchors.json` gives each one's anchor, the pixel the
   game puts on the fighter's position: the donor's position point as it lands on the drawing (the guide's point for
   x on a guided pose, his feet plus the donor's feet-to-position offset for y).
 - `game/fx/<donor image>.png`: his effects (saw ring, beam, muzzle bloom, the two wide beams of THREE MINUTES), drawn in

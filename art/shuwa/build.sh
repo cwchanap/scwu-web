@@ -2,7 +2,8 @@
 # Build SHUWA's sprite clips and the preview page from the drawings in out/raw (see draw.sh).
 #   bash art/shuwa/build.sh
 # Each batch builds on the one before: round7/ (idle, walk, transform, SPECIUM) -> b1 body -> b2 attacks
-# -> b3 specials -> b4 effects and supers -> b5 his own basic attacks. The last build, out/b5/, holds every clip (frames.json and frames);
+# -> b3 specials -> b4 effects and supers -> b5 his own basic attacks -> giant, his giant form. The last build, out/giant/, holds every
+# clip (frames.json and frames);
 # the page is out/shuwa-animations.html, and game/ gets the drawings the game uses. Needs python3 with numpy, scipy, pillow and opencv-python,
 # and the game's export: its sprites (public/assets; ASSETS overrides the path) and the donors' move scripts
 # (src/game/generated; GENERATED overrides it), which tools/donor_data.py copies into out/data/.
@@ -18,6 +19,7 @@ python3 -I tools/b2.py out/raw refs out/b1 out/b2 out/data/ryuko.json "$A/ryuko"
 python3 -I tools/b3.py out/raw refs out/b2 out/b3 out/data/donors.json out/data/ryuko.json "$A"
 python3 -I tools/b4.py out/b3 out/b4 out/raw
 python3 -I tools/b5.py out/raw refs out/b4 out/b5 out/data/ryuko.json "$A/ryuko"
-python3 -I tools/build_page.py out/b5 "$A" out/shuwa-animations.html
+python3 -I tools/giant.py out/raw refs out/b5 out/giant
+python3 -I tools/build_page.py out/giant "$A" out/shuwa-animations.html
 # The game's drawings, effects and anchors (committed in game/; the exporter reads them): same raw drawings, no clips.
 python3 -I tools/game_art.py out/raw refs round7 out/data "$A" game
