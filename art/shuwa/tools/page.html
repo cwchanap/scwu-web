@@ -313,8 +313,9 @@
       second one the strike), played at their intended lengths: they stand in
       for RYUKO's, which stay under Attacks until the game uses the new ones.
       Pick moves from the More list by group: Body, Attacks, New attacks,
-      Specials and Supers. Idle, walk, transform and SPECIUM are the approved
-      round 7.
+      Specials, Supers and Giant. The Giant group is his THREE MINUTES form at
+      game size, with his worker stance beside him to check the size by eye.
+      Idle, walk, transform and SPECIUM are the approved round 7.
     </p>
   </header>
 
@@ -363,6 +364,7 @@
         <button type="button" id="c-ryuko" data-cast="ryuko">RYUKO</button>
         <button type="button" id="c-sou" data-cast="sou">SOU</button>
         <button type="button" id="c-kate" data-cast="kate">KATE</button>
+        <button type="button" id="c-shuwa" data-cast="shuwa">SHUWA</button>
         <button type="button" id="c-none" data-cast="none">Nobody</button>
       </div>
     </div>
@@ -708,9 +710,14 @@
     }
     function clipMode(k) {
       const a = anims[k];
+      // The giant stands left of centre, beside his worker stance (Beside: SHUWA); other clips get the Beside choice back.
+      const giant = a.group === 'Giant';
+      S.cast = giant ? 'shuwa' : S.picked;
       MODES.clip = {
         repeat: true,
-        steps: [{ anim: k, loops: a.loop ? 3 : 1, hold: 900, x: 260 }],
+        steps: [
+          { anim: k, loops: a.loop ? 3 : 1, hold: 900, x: giant ? 220 : 260 },
+        ],
       };
       clipSel.value = k;
       return 'clip';
@@ -731,6 +738,7 @@
       speed: 1,
       stage: 'temple',
       cast: 'ryuko',
+      picked: 'ryuko', // the last Beside button clicked
     };
 
     const cur = () => MODES[S.mode].steps[S.step];
@@ -747,6 +755,7 @@
     }
     function setMode(m) {
       S.mode = m;
+      if (m !== 'clip') S.cast = S.picked; // clipMode chooses for a clip
       startStep(0);
       syncButtons();
       draw();
@@ -894,7 +903,7 @@
     });
     document.querySelectorAll('[data-cast]').forEach((b) =>
       b.addEventListener('click', () => {
-        S.cast = b.dataset.cast;
+        S.cast = S.picked = b.dataset.cast;
         syncButtons();
         draw();
       }),
@@ -918,6 +927,7 @@
         c.innerHTML = `<img src="${src}" width="${a.w}" height="${a.h}" alt=""><span>${i + 1} · ${a.dur[i]} ms</span>`;
         c.addEventListener('click', () => {
           const mode = MAIN.includes(k) ? k : clipMode(k);
+          if (mode !== 'clip') S.cast = S.picked;
           S.mode = mode;
           startStep(0);
           S.frame = i;

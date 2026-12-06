@@ -1,6 +1,7 @@
 """SHUWA's game drawings: one shared-palette PNG per drawing and its anchor (art/shuwa/game/).
 
 usage: python3 -I tools/game_art.py RAW_DIR REFS_DIR ROUND7_DIR DATA_DIR ASSETS_DIR OUT_DIR
+       python3 -I tools/game_art.py --giant RAW_DIR REFS_DIR OUT_DIR   (only the giant drawings, see giant_only)
 RAW_DIR holds every drawing (draw.sh output, with the hand-drawn and fixed ones laid over the first pass), REFS_DIR the
 key drawings, ROUND7_DIR the committed round 7 build (idle, walk and the powered key sprites), DATA_DIR out/data
 (tools/donor_data.py: each donor's frame offsets and idle size) and ASSETS_DIR the game's exported sprites (the donors'
@@ -19,6 +20,7 @@ the donor's own position point lands on the drawing.
 - A special drawn for another donor's move (b3_poses: DoraEmon's SHUWATCH, ALEX's BARRIER) takes that donor's offset
   and guide point, scaled from its idle height to RYUKO's as b3.py does; RECHARGE's free poses (ZOMA sits in a tank)
   take none, so their anchor is their feet. GIANT STEP's foot is cut 330 px tall (as b4.py does) and anchored on its sole.
+- The giant form's nine drawings (HPA-1355) are cut by giant.py at giant.GIANT times his hero size, anchored on the floor under him.
 Drawings share one palette (index 0 is transparent): the cast's two-tone ramps leave 31 opaque colours in all.
 """
 import json
@@ -30,6 +32,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import game_fx  # noqa: E402
+import giant  # noqa: E402
 import posref  # noqa: E402
 from b2_poses import HEAD_ANCHORED, HEAD_TO_ANCHOR, MEDIAN as B2_MEDIAN, POSES as B2  # noqa: E402
 from b3_poses import POSES as B3  # noqa: E402
@@ -97,6 +100,50 @@ def save_indexed(rgba, path):
     im = Image.fromarray(idx.reshape(rgba.shape[:2]), "P")
     im.putpalette([0, 0, 0] * bool(clear.any()) + [v for c in cols for v in c])
     im.save(path, **({"transparency": 0} if clear.any() else {}), optimize=True)
+
+
+def write(sprites, anchors, out):
+    """OUT_DIR/drawings/<name>.png for every sprite, all on one palette (index 0 is clear), and OUT_DIR/anchors.json.
+
+    A drawing whose file already holds the same pixels on the same palette is left as it is, so a rebuild changes only
+    the files whose drawing changed."""
+    colours = sorted({tuple(int(v) for v in c) for s in sprites.values() for c in s[s[..., 3] > 0][:, :3]})
+    for s in sprites.values():
+        assert set(np.unique(s[..., 3])) <= {0, 255}, "drawings must have hard edges"
+    pal = {c: i + 1 for i, c in enumerate(colours)}
+    flat = [0, 0, 0] + [v for c in colours for v in c]
+    (out / "drawings").mkdir(parents=True, exist_ok=True)
+    for name, s in sorted(sprites.items()):
+        idx = np.zeros(s.shape[:2], np.uint8)
+        ys, xs = np.nonzero(s[..., 3] > 0)
+        idx[ys, xs] = [pal[tuple(int(v) for v in c)] for c in s[ys, xs, :3]]
+        path = out / "drawings" / f"{name}.png"
+        if path.exists():
+            with Image.open(path) as old:
+                pal_old = old.getpalette() if old.mode == "P" else None
+                if (pal_old is not None and pal_old[: len(flat)] == flat and not any(pal_old[len(flat):])
+                        and old.info.get("transparency") == 0 and np.array_equal(np.asarray(old), idx)):
+                    continue
+        im = Image.fromarray(idx, "P")
+        im.putpalette(flat)
+        im.save(path, transparency=0, optimize=True)
+    table = {n: dict(anchor=anchors[n], size=[sprites[n].shape[1], sprites[n].shape[0]]) for n in sorted(sprites)}
+    lines = [f'  "{n}": {{ "anchor": [{v["anchor"][0]}, {v["anchor"][1]}], "size": [{v["size"][0]}, {v["size"][1]}] }}'
+             for n, v in table.items()]  # the layout prettier gives the file
+    (out / "anchors.json").write_text("{\n" + ",\n".join(lines) + "\n}\n")
+    print(f"{len(sprites)} drawings, {len(colours)} colours")
+
+
+def giant_only(raw, refs_dir, out):
+    """Cut only the giant drawings (giant.py) into OUT_DIR and keep every other drawing as it is committed: a rebuild of the
+    giant that needs only the drawings it is cut from, not every raw drawing."""
+    raw, refs_dir, out = map(Path, (raw, refs_dir, out))
+    committed = json.loads((out / "anchors.json").read_text())
+    keep = [n for n in committed if n not in giant.POSES]
+    sprites = {n: np.asarray(Image.open(out / "drawings" / f"{n}.png").convert("RGBA")) for n in keep}
+    anchors = {n: committed[n]["anchor"] for n in keep}
+    giant_sprites, giant_anchors, _ = giant.build(raw, refs_dir)
+    write({**sprites, **giant_sprites}, {**anchors, **giant_anchors}, out)
 
 
 def main(raw, refs_dir, round7, data, assets, out):
@@ -196,30 +243,16 @@ def main(raw, refs_dir, round7, data, assets, out):
     sprites["spin-l"], anchors["spin-l"] = np.ascontiguousarray(np.rot90(up, 1)), [uay, uw - 1 - uax]
     sprites["spin-r"], anchors["spin-r"] = np.ascontiguousarray(np.rot90(up, -1)), [uh - 1 - uay, uax]
 
+    # The giant form (HPA-1355): his hero drawings cut again at giant size, and the giant's own poses.
+    giant_sprites, giant_anchors, _ = giant.build(raw, refs_dir)
+    sprites.update(giant_sprites)
+    anchors.update(giant_anchors)
+
     # A drawing whose raw is missing is skipped above, which would drop its anchor and leave a stale PNG on another palette.
     committed = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
     if lost := sorted(set(committed) - set(sprites)):
         sys.exit(f"no raw drawing in {raw} for {', '.join(lost)}: nothing written (delete the entry in {out}/anchors.json to drop one)")
-
-    # one palette for all of them
-    colours =sorted({tuple(int(v) for v in c) for s in sprites.values() for c in s[s[..., 3] > 0][:, :3]})
-    for s in sprites.values():
-        assert set(np.unique(s[..., 3])) <= {0, 255}, "drawings must have hard edges"
-    pal = {c: i + 1 for i, c in enumerate(colours)}
-    flat = [0, 0, 0] + [v for c in colours for v in c]
-    (out / "drawings").mkdir(parents=True, exist_ok=True)
-    for name, s in sorted(sprites.items()):
-        idx = np.zeros(s.shape[:2], np.uint8)
-        ys, xs = np.nonzero(s[..., 3] > 0)
-        idx[ys, xs] = [pal[tuple(int(v) for v in c)] for c in s[ys, xs, :3]]
-        im = Image.fromarray(idx, "P")
-        im.putpalette(flat)
-        im.save(out / "drawings" / f"{name}.png", transparency=0, optimize=True)
-    table = {n: dict(anchor=anchors[n], size=[sprites[n].shape[1], sprites[n].shape[0]]) for n in sorted(sprites)}
-    lines = [f'  "{n}": {{ "anchor": [{v["anchor"][0]}, {v["anchor"][1]}], "size": [{v["size"][0]}, {v["size"][1]}] }}'
-             for n, v in table.items()]  # the layout prettier gives the file
-    (out / "anchors.json").write_text("{\n" + ",\n".join(lines) + "\n}\n")
-    print(f"{len(sprites)} drawings, {len(colours)} colours")
+    write(sprites, anchors, out)
 
     (out / "fx").mkdir(exist_ok=True)
     for n, (shape, kw) in FX.items():
@@ -229,4 +262,7 @@ def main(raw, refs_dir, round7, data, assets, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:7])
+    if sys.argv[1:2] == ["--giant"]:
+        giant_only(*sys.argv[2:5])
+    else:
+        main(*sys.argv[1:7])
