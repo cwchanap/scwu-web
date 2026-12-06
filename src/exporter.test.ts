@@ -71,11 +71,11 @@ const copyFingerprintTree = (root: string) => {
   }
 };
 
-// The rule the fingerprint states, worked out here on its own: one sha256
-// over the paths (each ended by a NUL) and then the bytes of the exporter's
-// code (scripts/*.py) and every file under an art/<name>/game/ folder,
-// dotfiles, files in a dot-folder and symlinks aside, each list sorted by the
-// path's bytes (the shell's LC_ALL=C; JavaScript's default sort compares
+// The rule the fingerprint states, worked out here on its own: the
+// exporter's code (scripts/*.py) and every file under an art/<name>/game/
+// folder, dotfiles, files in a dot-folder and symlinks aside, each list sorted
+// by the path's bytes; one "<sha256>  <path>" line a file (sha256sum's), and
+// the sha256 of those lines (the shell's LC_ALL=C; JavaScript's default sort compares
 // UTF-16 units, where U+10000's surrogate lead sorts before U+E000).
 const byBytes = (a: string, b: string) =>
   Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
@@ -101,11 +101,13 @@ const ruleSha = (root: string) => {
     )
     .filter((name) => isFile(root, name))
     .sort(byBytes);
-  const hash = createHash('sha256');
-  for (const name of [...code, ...art]) hash.update(`${name}\0`, 'utf8');
-  for (const name of [...code, ...art])
-    hash.update(readFileSync(join(root, name)));
-  return hash.digest('hex');
+  const sha = (bytes: Buffer | string) =>
+    createHash('sha256').update(bytes).digest('hex');
+  return sha(
+    [...code, ...art]
+      .map((name) => `${sha(readFileSync(join(root, name)))}  ${name}\n`)
+      .join(''),
+  );
 };
 
 // Every consumer's fingerprint of the copied tree: python's inputs() and
@@ -335,6 +337,21 @@ describe('exporter fingerprint', () => {
         add('art/stages/game/0.png', 'art/stages'),
       );
       check('a new exporter file', true, add('scripts/extra.py'));
+      // Bytes moved from one file to the next, both paths unchanged.
+      const shift = (from: string, to: string) => {
+        const [a, b] = [readFileSync(path(from)), readFileSync(path(to))];
+        writeFileSync(path(from), a.subarray(0, -1));
+        writeFileSync(path(to), Buffer.concat([a.subarray(-1), b]));
+        return () => {
+          writeFileSync(path(from), a);
+          writeFileSync(path(to), b);
+        };
+      };
+      check(
+        'a byte moved across a file boundary',
+        true,
+        shift('art/signs/game/br-chaos.png', 'art/signs/game/br-long.png'),
+      );
       // A renamed folder or file, same bytes: a folder's name is an
       // authored fighter's key, so it changes the export.
       const rename = (from: string, to: string) => {
@@ -383,6 +400,7 @@ describe('exporter fingerprint', () => {
       );
       check('authoring art beside game/', false, add('art/shuwa/tools/x.png'));
       check('a dotfile', false, add('art/signs/game/.DS_Store'));
+      check('a hidden exporter file', false, add('scripts/.scratch.py'));
       check(
         'a nested dotfile',
         false,
@@ -420,11 +438,12 @@ describe('exporter fingerprint', () => {
     expect(fp).not.toContain('$(find');
     for (const name of ['shuwa', 'toppa', 'br-chaos', 'br-long', 'en-700'])
       expect(fp.toLowerCase(), name).not.toContain(name);
-    // One stream, the paths then the files' bytes, feeds either hash.
-    expect(fp).toContain(`printf '%s\\0' "\${files[@]}"`);
-    expect(fp).toContain('cat "${files[@]}"');
-    expect(fp).toMatch(/\} \| if command -v sha256sum/);
-    expect(fp).toMatch(/then\s+sha256sum\s+else\s+shasum -a 256\s+fi/);
+    // One digest line a file, then the digest of those lines, from either
+    // hash tool.
+    expect(fp).toContain('digest "${files[@]}" | digest |');
+    expect(fp).toMatch(
+      /then\s+digest\(\) \{ sha256sum "\$@"; \}\s+else\s+digest\(\) \{ shasum -a 256 "\$@"; \}\s+fi/,
+    );
     // Every consumer runs it rather than repeating the list.
     expect(read('scripts/export_assets.py')).toContain(
       'scripts/fingerprint.sh',
@@ -437,6 +456,32 @@ describe('exporter fingerprint', () => {
     ])
       expect(read(name), name).toContain('fingerprint.sh');
     expect(read('scripts/build.sh')).toContain('fetch-generated.sh');
+  });
+
+  it('builds every art/<key>/game/spec.json, and no dot-folder', () => {
+    // authored.fighters() needs no handoff (export_io and the standard
+    // library), so this runs on CI too.
+    const root = mkdtempSync(join(tmpdir(), 'exporter-fighters-'));
+    try {
+      copyFingerprintTree(root);
+      for (const key of ['newbie', '.draft']) {
+        mkdirSync(join(root, 'art', key, 'game'), { recursive: true });
+        writeFileSync(join(root, 'art', key, 'game', 'spec.json'), '{}');
+      }
+      expect(
+        execFileSync(
+          'python3',
+          [
+            '-B',
+            '-c',
+            'import sys; sys.path.insert(0, "scripts"); import authored; print(" ".join(k for k, _ in authored.fighters()))',
+          ],
+          { encoding: 'utf8', cwd: root },
+        ).trim(),
+      ).toBe('newbie shuwa');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('names no authored fighter or donor on the authored path', () => {

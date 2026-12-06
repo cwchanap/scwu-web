@@ -4494,6 +4494,10 @@ def main():
     digest = hashlib.sha256(data).hexdigest()
     if digest != "eebe0b11418c9576da84541a155d99ab6897c6bf3ababa0980b3ec2f5cd54640":
         sys.exit("Ryuko source hash differs from the verified handoff; refusing to export.")
+    # An authored fighter's key names its generated/<key>.json, pack and images, so it may not be a native fighter's
+    # (RYUKO's export is assets.json). Checked before anything is written.
+    if clash := [key for key, _ in authored.fighters() if key in FIGHTERS or key in ("ryuko", "assets")]:
+        sys.exit(f"art/{clash[0]}/game is an authored fighter named like a native one; rename the folder.")
     c = Container(data)
     p = Program(c)
     for folder in (PUBLIC / "ryuko", GENERATED, FIXTURES):
