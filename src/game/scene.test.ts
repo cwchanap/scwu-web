@@ -497,8 +497,8 @@ it('ignores game keys in editable fields and on a focused button', () => {
     expect(key.down('KeyG', field)).toBe(false);
     expect(controls(view)).toEqual([]);
   }
-  // A focused button keeps its keys (Enter included) for its own
-  // activation; the scene neither prevents nor queues them.
+  // A focused button keeps its keys for its own activation; the scene
+  // neither prevents nor queues them.
   const button = Object.assign(new Button(), { tagName: 'BUTTON' });
   expect(key.down('KeyG', button)).toBe(false);
   expect(controls(view)).toEqual([]);
@@ -507,20 +507,48 @@ it('ignores game keys in editable fields and on a focused button', () => {
   expect(controls(view)).toEqual(['punch']);
 });
 
+it('leaves Enter to a focused button on the mode select', () => {
+  class Element {}
+  class Button {}
+  vi.stubGlobal('HTMLElement', Element);
+  vi.stubGlobal('HTMLButtonElement', Button);
+  const { view } = boot();
+  const key = keys(view);
+  const background = new CharacterSelect([[0, 0]], true);
+  background.done = ['ryuko', 'ryuko'];
+  view.select = new ModeSelect(background);
+  // Enter has its own guard there: a focused DOM button keeps it for its
+  // own activation, so the scene neither prevents it nor queues punch.
+  const button = Object.assign(new Button(), { tagName: 'BUTTON' });
+  expect(key.down('Enter', button)).toBe(false);
+  expect(controls(view)).toEqual([]);
+  // On the canvas the same key is the mode select's confirm (punch).
+  expect(key.down('Enter')).toBe(true);
+  expect(controls(view)).toEqual(['punch']);
+});
+
 it('drops queued presses and held keys at the pause and menu boundaries', () => {
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('HTMLButtonElement', class {});
   const { scene, view } = boot();
   const key = keys(view);
+  // A press queued before the pause is dropped by the pause itself.
   key.down('KeyG');
   scene.togglePause();
   expect(controls(view)).toEqual([]);
+  // A key pressed while paused is not a press, and resuming drops it too:
+  // it needs a fresh keydown.
+  key.down('KeyH');
   scene.togglePause();
-  // The press queued before the pause is gone, not delivered on resume.
+  expect(controls(view)).toEqual([]);
+  key.up('KeyH');
+  // A queued tap is dropped when the Menu opens, before any close.
+  key.down('KeyJ');
+  key.up('KeyJ');
+  scene.setModal(true);
   expect(controls(view)).toEqual([]);
   // A key pressed while the Menu is up is not a press, and closing drops
-  // it too: it needs a fresh keydown.
-  scene.setModal(true);
+  // it too.
   key.down('KeyD');
   scene.setModal(false);
   expect(controls(view)).toEqual([]);
