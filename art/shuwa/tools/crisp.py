@@ -135,12 +135,14 @@ def zhang_suen(m):
 
 
 def sprite(rgb, bg, height=None, ramps=RAMPS, line_thr=0.34, src_h=None, scale=None, keep=None,
-           folds="shadow", corners=False, face=True, keep_small=KEEP_SMALL, iris="navy", bg_thr=40):
+           folds="shadow", corners=False, face=True, keep_small=KEEP_SMALL, iris="navy", bg_thr=40, line_scale=None):
     """rgb: HxWx3 crop holding one figure on a flat background.
     Returns (RGBA uint8, scale, (x0, y0)) where (x0, y0) is the crop corner in `rgb` coordinates.
     keep: optional bool mask (same size as rgb) of figure pixels to keep; default the largest blobs.
     Another fighter passes its own ramps, the ramp names whose 1 to 3 px regions are kept (keep_small), its iris ramp and
-    how far a colour must be from the background to be figure (bg_thr: lower for a fighter drawn in the background's hue)."""
+    how far a colour must be from the background to be figure (bg_thr: lower for a fighter drawn in the background's hue).
+    line_scale: the scale whose line width counts as a drawn line (default scale). A drawing cut bigger than its fighter's
+    usual size (the giant) passes the usual scale, so his outline still turns into coloured line, not black fill."""
     fills, mat, line_col, shade, names = palette(ramps)
     n = len(fills)
     mask = figure_mask(rgb, bg, thr=bg_thr)
@@ -150,7 +152,7 @@ def sprite(rgb, bg, height=None, ramps=RAMPS, line_thr=0.34, src_h=None, scale=N
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     rgb, mask = rgb[y0:y1, x0:x1], mask[y0:y1, x0:x1]
     scale = scale or height / float(src_h or (y1 - y0))
-    r = max(2, int(np.ceil(0.75 / scale)))
+    r = max(2, int(np.ceil(0.75 / (line_scale or scale))))
     lines = thin_lines(rgb, mask, r)
     clean = paint_over(rgb, mask & ~lines, mask & lines)
     d = ((lab(clean)[..., None, :] - lab(fills)[None, None]) ** 2).sum(-1)
