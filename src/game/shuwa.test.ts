@@ -1812,29 +1812,107 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     // the hit's handler (ops 0x07 and 0x14): RYUKO's air drill (208, into its
     // spin) and the throws of Z-MEGA (245) and SHIN-Z (219), entered as they
     // are (a super's command would end his form with its first hit, and he
-    // would be held as the worker). Not a grab, but it held him.
-    it.each([
-      ['ryuko', RYUKO.airDrill, 22, -300],
-      ['zmega', 245, 0, 0],
-      ['shinz', 219, 0, 0],
-    ] as [Who, number, number, number][])(
-      "is not held by %s's hit handler: he takes its damage and stands on",
-      (opponent, key, age, y) => {
-        const duelled = grown(150, { opponent });
-        const { match, f, other, step } = duelled;
-        Object.assign(other, { y, vy: 0, gravity: 0, stock: 3 });
-        enter(match, other, key, age);
-        const held = new Set<unknown>();
-        const path = new Set<unknown>();
-        for (let t = 0; t < 200; t++) {
-          step();
-          held.add(f.action === 'superHeld' || f.held !== null);
-          path.add(playing(f));
-        }
-        expect(held).toEqual(new Set([false]));
-        expect([...path].every((action) => STEPS.has(action))).toBe(true);
+    // would be held as the worker). Not a grab, but it held him, and went on
+    // to the damage of its throw. Each plays out `played` on the worker and
+    // takes `thrown` from him; on the giant only the hit lands (`hit`, the
+    // box's damage at the 120% he takes) and the move ends in the hold.
+    const HANDLERS = [
+      {
+        name: "RYUKO's air drill",
+        opponent: 'ryuko',
+        key: RYUKO.airDrill,
+        age: 22,
+        y: -300,
+        hit: 24,
+        thrown: 30,
+        throws: [208, '209+12', '209+42', '210+12', '211+12', 212, 'idle'],
+        // Airborne, he falls and lands.
+        ends: [208, '209+12', 'jump', 'land', 'idle'],
+      },
+      {
+        name: "Z-MEGA's throw",
+        opponent: 'zmega',
+        key: 245,
+        age: 0,
+        y: 0,
+        hit: 1,
+        thrown: 41,
+        throws: [245, 246, 247, 'idle'],
+        ends: [245, 'idle'],
+      },
+      {
+        name: "SHIN-Z's throw",
+        opponent: 'shinz',
+        key: 219,
+        age: 0,
+        y: 0,
+        hit: 1,
+        thrown: 46,
+        throws: [219, 220, 221, 'idle'],
+        ends: [219, 'idle'],
+      },
+    ] as {
+      name: string;
+      opponent: Who;
+      key: number;
+      age: number;
+      y: number;
+      hit: number;
+      thrown: number;
+      throws: unknown[];
+      ends: unknown[];
+    }[];
+    // `opponent` plays `key` from `age` against SHUWA, 150 away, a giant or as
+    // he is: whether he was ever held, what he lost and when, and what the
+    // opponent and he played, in turn.
+    function handled(
+      { opponent, key, age, y }: (typeof HANDLERS)[number],
+      giant: boolean,
+    ) {
+      const duelled = giant
+        ? grown(150, { opponent })
+        : duel('shuwa', 0, 150, opponent);
+      const { match, f, other, step } = duelled;
+      Object.assign(other, { y, vy: 0, gravity: 0, stock: 3 });
+      enter(match, other, key, age);
+      const lost: number[] = [];
+      const played: unknown[] = [];
+      const stood = new Set<unknown>();
+      let held = false;
+      for (let t = 0; t < 400; t++) {
+        const hp = f.hp;
+        step();
+        if (f.hp !== hp) lost.push(hp - f.hp);
+        if (played.at(-1) !== playing(other)) played.push(playing(other));
+        stood.add(playing(f));
+        held ||= f.action === 'superHeld' || f.held !== null;
+      }
+      return { f, other, lost, played, stood, held };
+    }
+
+    it.each(HANDLERS)(
+      "is not held by $name: only the hit's damage lands, and its move ends",
+      (row) => {
+        const { f, other, lost, played, stood, held } = handled(row, true);
+        expect(held).toBe(false);
+        expect([...stood].every((action) => STEPS.has(action))).toBe(true);
         expect(f.form).not.toBeNull();
-        expect(f.hp).toBeLessThan(480);
+        // The hit's own, and none of the throw's: its holds never took him,
+        // and its move ended where its hold would have.
+        expect(lost).toEqual([row.hit]);
+        expect(played).toEqual(row.ends);
+        // It is on its feet in neutral, as a move that ran out.
+        expect([other.action, other.y]).toEqual(['idle', 0]);
+      },
+    );
+
+    it.each(HANDLERS)(
+      'still throws SHUWA as he is with $name, for the same damage',
+      (row) => {
+        const { lost, played, held } = handled(row, false);
+        expect(held).toBe(true);
+        expect(played).toEqual(row.throws);
+        expect(lost.reduce((sum, hp) => sum + hp, 0)).toBe(row.thrown);
       },
     );
   });
@@ -1888,13 +1966,8 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       const giants = grown(150, { opponent: 'shuwa' });
       expect(giants.f.super).toBe(false);
       const { f: a, other: b } = giants;
-      Object.assign(b, {
-        action: 'script',
-        branch: form.stance,
-        age: 1,
-        form: 0,
-        clock: 0,
-      });
+      enter(giants.match, b, form.stance, 1);
+      Object.assign(b, { form: 0, clock: 0 });
       const { lost } = play(giants, (t) => ({ punch: t === 0 }), 100);
       // 60 at the 120% he takes.
       expect(lost).toEqual([[22, 72]]);
