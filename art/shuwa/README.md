@@ -220,10 +220,13 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
   feet, up to 330, about his head (the pose is 307 tall, his stance 350). It does not reach behind him or above his head.
 - A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (the
   striker's stop and power stay as for any hit). Nothing holds him: a grab whiffs, as its response is a hold, and so does a hold
-  that a hit's handler makes (RYUKO's air drill, Z-MEGA's and SHIN-Z's throws: the hit's damage lands and he stands on).
+  that a hit's handler makes (RYUKO's air drill, Z-MEGA's and SHIN-Z's throws): only the hit's own damage lands and he stands on,
+  and the thrower's move ends at the hold as a whiffed throw's does (on foot it runs out into neutral, in the air it falls), so
+  the throw never plays and the damage it would have done never lands.
   A super that hits him ends the form that tick, so he takes it as the worker: a super is every script entered by a command of
   level 40 or more (his skills are 31), and the fighter keeps that mark through the script's jumps, so the EX-mode and IORI-stage
-  variants that the super jumps to at its first tick count, as do the objects it throws. A KO ends the form before he falls (as
+  variants that the super jumps to at its first tick count, as do the objects it throws (the command marks him before the move's
+  first tick runs, so those of the first tick too). A KO ends the form before he falls (as
   the worker), the clock running out plays `shrink` with the lamp dark, and the round being decided plays it before the win pose
   (a round decided as the grow runs out sends him from the grow to the shrink, never standing as the giant). Under the low-life
   line the lamp reads red and never dark, but the form is measured from the clock's ticks (`clockOut`), so it still ends one clock

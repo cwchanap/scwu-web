@@ -12,8 +12,9 @@ import { clockOut } from './clock';
 // spec's contract in art/shuwa/README.md); the match holds the state
 // (`Fighter.form`) and calls in at a few points: a fighter's step (formStep,
 // and formBrain for a CPU), a hit meeting him (formHit, formHolds, formWhiffs),
-// his guard and a hold (formHolds), a KO (formEnd) and a command (superPressed,
-// which marks the fighter whose move is a super, `Fighter.super`).
+// his guard (formHolds), a hold (formSpares), a KO (formEnd) and a command
+// (superPressed, which marks the fighter whose move is a super,
+// `Fighter.super`).
 //
 // The form starts as its `grow` move runs out (unless the round is decided by
 // then, when he shrinks at once): the lamp relights in full and the clock
@@ -21,9 +22,10 @@ import { clockOut } from './clock';
 // a script of the fighter's; the form picks the next from the keys held when
 // one runs out, a swing at once from a walk, and nothing else answers: no
 // jump, dash, crouch, guard or skill. He takes a hit's damage with no reaction
-// (and none holds him: a grab whiffs, and so does a hold a hit's handler
-// makes), until a super hits him, which ends the form on the spot so he takes
-// it in his own body. The form ends the same way on a KO, or if he is ever out
+// (and none holds him: a grab whiffs, and a hold a hit's handler makes ends
+// the holder's move as a whiffed throw does, so its throw and the damage it
+// would have done never come), until a super hits him, which ends the form on
+// the spot so he takes it in his own body. The form ends the same way on a KO, or if he is ever out
 // of a script (the safety net, so no state can stop the match's step); on its
 // clock running out or the round being decided, a `shrink` script plays.
 
@@ -52,14 +54,21 @@ export function isSuper(who: Who, key: ObjectKey | null | undefined) {
 // A command enters a script (action `key`): a super's marks the fighter
 // (`Fighter.super`), and any other clears it. Many supers jump at once to a
 // script with no level of its own (the EX mode's and the IORI stage's
-// variants), so the mark is made at the command and kept through every
-// branch, jump and handler of the move; the match clears it as he leaves
-// `script`, and the objects he spawns take it (`Effect.super`).
+// variants), so the mark is made at the command, before the move's first tick
+// runs, and kept through every branch, jump and handler of the move; the match
+// clears it as he leaves `script`, and the objects he spawns take it
+// (`Effect.super`).
 export const superPressed = (f: Fighter, key: number) => {
   f.super = isSuper(f.who, key);
 };
 
 export const formHolds = (f: Fighter) => f.form !== null;
+
+// Whether the holder's hold (ops 0x07 and 0x14, which take the player its last
+// contact joined it to, `caught`) would take a giant, whom none holds: the
+// match ends the holder's move there, as a throw that finds nothing ends.
+export const formSpares = (holder: Fighter, f: Fighter) =>
+  f.form !== null && holder.caught === f;
 
 export const formEnd = (f: Fighter) => {
   f.form = null;
