@@ -6,7 +6,8 @@
 #
 # It is one sha256 over the exporter's code (scripts/*.py), then every
 # committed file under a game/ folder of art/ (art/<name>/game/: what the
-# exporter reads, as art/README.md says), dotfiles and symlinks aside. Each
+# exporter reads, as art/README.md says), dotfiles, files in a dot-folder and
+# symlinks aside. Each
 # list is NUL-enumerated and LC_ALL=C byte-sorted by path. The hash takes the
 # paths (each ended by a NUL), then the files' bytes in the same order, so a
 # renamed file or folder moves it too: a folder's name is an authored
@@ -26,7 +27,7 @@ if [ ${#games[@]} -eq 0 ]; then
   echo "fingerprint.sh: no art/*/game folder" >&2
   exit 1
 fi
-while IFS= read -r -d '' file; do files+=("$file"); done < <(find "${games[@]}" -type f ! -name '.*' -print0 | LC_ALL=C sort -z)
+while IFS= read -r -d '' file; do files+=("$file"); done < <(find "${games[@]}" -type f ! -path '*/.*' -print0 | LC_ALL=C sort -z)
 {
   printf '%s\0' "${files[@]}"
   cat "${files[@]}"
