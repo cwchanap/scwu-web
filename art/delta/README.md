@@ -114,7 +114,10 @@ size in both.
 `check/blaster-armed-idle.png` shows his armoured stance as the game will make BLASTER from the drawing alone (no drawing of its own): the
 vents swapped to green light (`VENT_LIT`), the game's colour tint (`TINT`, offsets on each 5-bit channel as op 0x23's colour
 in `scene.ts` `tint()`) and a two-band stand-in for the aura effect; once with both crystals lit and once with both dark
-(`CRYSTAL_DARK`), on a light and a dark background. The tint strength and the swap colours are the code tickets' to set; the
+(`CRYSTAL_DARK`), on a light and a dark background. Every swap matches the drawing's own colours, never an earlier swap's
+result (`swap()` in `delta.py`), because the vents' lit shadow `38e068` is the crystals' light colour: swapping the crystals
+after lighting the vents darkened a quarter of the vent pixels. So the lit vents are the same in both crystal states. The
+game's swaps (HPA-1010) must work the same way. The tint strength and the swap colours are the code tickets' to set; the
 check uses `TINT = (-5, 4, -5)`. With it, dark crystals read clearly through the tint, and lit crystals read only by being
 brighter than the green round them.
 

@@ -255,10 +255,12 @@ def key(src=HERE.parent / "refs", out=HERE.parent / "sprites"):
 
 
 def swap(spr, src, dst):
-    spr = spr.copy()
-    for a, b in zip(src, dst):
-        spr[is_col(spr, [np.array(a)]), :3] = b
-    return spr
+    """Each src colour becomes its dst colour, all matched on the sprite as given, so one swap never feeds another (the
+    vents' lit shadow is the crystals' light colour). The game must swap the same way."""
+    out = spr.copy()
+    for a, b in [(is_col(spr, [np.array(a)]), b) for a, b in zip(src, dst)]:
+        out[a, :3] = b
+    return out
 
 
 def tint(spr, by=TINT):
@@ -294,7 +296,8 @@ def blaster(src=HERE.parent / "sprites", out=HERE.parent / "check", zoom=2):
     for p in todo:
         spr = np.asarray(Image.open(p).convert("RGBA"))
         lit = swap(spr, vent, VENT_LIT)
-        looks = [np.pad(spr, ((6, 6), (6, 6), (0, 0))), aura(tint(lit)), aura(tint(swap(lit, crystal, CRYSTAL_DARK)))]
+        dark = swap(spr, vent + crystal, VENT_LIT + CRYSTAL_DARK)  # both from the drawing: the lit vents stay lit
+        looks = [np.pad(spr, ((6, 6), (6, 6), (0, 0))), aura(tint(lit)), aura(tint(dark))]
         h, w = max(x.shape[0] for x in looks), sum(x.shape[1] for x in looks) + 16 * 4
         sheet = Image.new("RGB", (w, 2 * h + 16 * 3))
         for row, bg in enumerate([(224, 216, 200), (24, 32, 40)]):
