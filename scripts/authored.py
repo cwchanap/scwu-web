@@ -24,6 +24,9 @@ def fighters():
 # starts 7 px lower, as the pair's slope runs on.
 GRID_COLUMNS = (0, 25, 52, 77, 104, 129, 157, 182)
 GRID_ROWS = (0, 68, 137, 206, 275, 344)
+# The seats an authored fighter may take: the grid's GATE LOCK cells, the KGT's blank templates B3 to B5 (select.ts
+# ROSTER). Every other seat is the cast's.
+GATE_LOCK = (42, 43, 44)
 
 
 def paint_tiles(grid, width):
@@ -31,9 +34,15 @@ def paint_tiles(grid, width):
     (spec.json `seat`) on a CHAR SELECT grid (VS single's and story's), upright in the cell's body with the tile on the
     cell's bounding box, so the sheared cell windows it as the cast's cells window theirs. TEAM VS's grid keeps the
     GATE LOCK, since TEAM VS keeps an authored seat shut (select.ts selectable)."""
+    taken = {}
     for _, folder in fighters():
         spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
-        paint_cell(grid, width, spec["seat"], png_rgba((folder / spec["ui"]["tile"]).read_bytes()))
+        seat = spec["seat"]
+        if seat not in GATE_LOCK or seat in taken:
+            sys.exit(f"{spec['name']}'s seat {seat} is not a free GATE LOCK seat {GATE_LOCK} (taken: {taken}); "
+                     "refusing to export.")
+        taken[seat] = spec["name"]
+        paint_cell(grid, width, seat, png_rgba((folder / spec["ui"]["tile"]).read_bytes()))
 
 
 def paint_cell(grid, width, seat, tile):
