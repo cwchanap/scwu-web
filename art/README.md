@@ -1,0 +1,38 @@
+# Committed art
+
+Everything under `art/` is drawn or recorded for this port; nothing here may be cut from the game (the exporter test
+compares hashes with `public/assets`). Each folder holds one subject: its tools, prompts and notes, and a `game/` folder
+with the files the exporter reads.
+
+## What the exporter reads
+
+Only `game/` folders. `scripts/export_assets.py` (and `scripts/authored.py`, `scripts/export_io.py` beside it) read:
+
+- `hud/game/en-<stocks>00.png`: the EN read-outs for 7 to 10 stocks (`hud/README.md`).
+- `dora/game/name.png`: DoraEmon's name lettering (`dora/README.md`).
+- `signs/game/br-chaos.png`, `br-long.png`: the B.R. CHAOS and B.R. LONG signs.
+- `<fighter>/game/spec.json`, with the files it names: an authored fighter (below).
+
+Drafts, raw drawings, previews, docs and tools stay outside `game/`.
+
+## An authored fighter is a folder
+
+A folder with `game/spec.json` is an authored fighter: a fighter with no original file, built from a donor fighter's
+export and its own art. The exporter finds every one (`authored.fighters()`, sorted by folder name) and builds
+`generated/<folder>.json`, its `fighter-<folder>` pack, its `sounds/<folder>-<n>.wav` and its face on the CHAR SELECT
+sheets at its `seat`. No script or list names it, so adding the folder is all it takes.
+
+`art/shuwa/README.md`, "The game's spec", is the contract: every key `spec.json` takes and what the exporter checks.
+`donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`, RYUKO today); a new donor is
+one entry there, giving its export, the roots it flattens and its twins.
+
+The game side (the fighter's keys, label, select seat and so on) is not read from the spec yet.
+
+## The fingerprint
+
+The R2 bundle the deploy fetches is named by the exporter fingerprint: one sha256 over the exporter's code
+(`scripts/*.py`), then every file under any `art/*/game/` folder, each list sorted by path bytes, dotfiles and symlinks
+left out. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
+`exporterSha` in `src/game/testing.ts` run it. So a new exporter file or a new `game/` folder joins with no list to edit,
+and a doc beside `game/` never moves it (no new bundle, no upload). A change under any `game/` folder moves it, even for
+a folder the exporter does not build yet (TOPPA's, until it has a `spec.json`).
