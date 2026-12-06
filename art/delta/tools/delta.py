@@ -23,35 +23,37 @@ sys.path.insert(0, str(HERE.parent.parent / "shuwa" / "tools"))
 import crisp  # noqa: E402
 
 BG = (40, 88, 156)
-HEIGHT = 214  # his armoured idle, game px, helmet top to feet (the plain idle is 215 to his hair top; RYUKO 203)
+HEIGHT = 214  # his armoured idle, game px, helmet top to feet (the plain idle, at its scale, is 220 to his ponytail; RYUKO 203)
 
 
 def hx(*c):
     return [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in c]
 
 
-# name: (tones light to dark, line colour); every channel a multiple of 8. The ticket's table, plus the parts it leaves to
-# the drawing (steel-blue eyes, black lashes and pupils). "white" is the cosplay white (helmet, plates, gauntlets, shin
-# guards, lance blades, the tag, the sneakers) and serves the eye whites and glints too. "vent" is for the shoulder vents
-# only (the game swaps it to green light in BLASTER), "crystal" for the brow and cord crystals only (the game swaps it to
-# dark while he cannot catch a move and to white in FULL RECALL).
+# name: (tones light to dark, line colour); every channel a multiple of 8. His look of 6 Dec (look A, the escaped subject).
+# "black" is his hair, bodysuit, trousers and boots: the model draws hair and bodysuit in the same two colours, so they
+# are one material, kept apart by their outlines (as TOPPA's jacket and hair are one family). "white" is the cosplay white
+# (helmet, plates, gauntlets, shin guards, armoured boots, lance shaft) and his lab coat, whose deep folds take its third
+# tone, the white streak in his hair, the tag, and the eye whites and glints. "steel" is his wrist cuffs and chains, the
+# ponytail's ring and the lance's blades. "vent" is for the shoulder vents only (the game swaps it to green light in
+# BLASTER), "crystal" for the brow and cord crystals only (the game swaps it to dark while he cannot catch a move and to
+# white in FULL RECALL). "eye" is his amber irises.
 RAMPS = {
     "skin": (hx("f8d8c0", "e89080"), hx("a85040")[0]),
-    "hair": (hx("386068", "203840"), hx("101820")[0]),
     "red": (hx("c82030", "801828"), hx("381020")[0]),
-    "suit": (hx("8088a0", "505870"), hx("283048")[0]),
-    "vent": (hx("303848", "202838"), hx("181828")[0]),
-    "white": (hx("f0e8e8", "c0b8c0"), hx("686070")[0]),
-    "shaft": (hx("404858", "283040"), hx("181828")[0]),
+    "black": (hx("484050", "302838"), hx("100810")[0]),
+    "vent": (hx("606078", "383850"), hx("182030")[0]),
+    "white": (hx("f0e8e8", "c0b8c0", "9890a0"), hx("585068")[0]),
+    "steel": (hx("b0b8c8", "808898"), hx("404858")[0]),
     "crystal": (hx("38e068", "18a048"), hx("086830")[0]),
-    "eye": (hx("5880b0", "304878"), hx("182840")[0]),
+    "eye": (hx("d8a038", "986018"), hx("482808")[0]),
     "ink": (hx("181820"), hx("080810")[0]),
 }
-# The suit's shadow is 44 from the background's blue on its closest channel and the model may draw it closer, so his
+# Some of his colours (the old look's suit shadow was 44) sit near the background's blue on their closest channel, so his
 # figure is whatever differs from the background by more than its own noise (12 at most), not SHUWA's 40.
 BG_THR = 20
-KEEP_SMALL = {"white", "ink", "eye", "crystal"}  # eye glints, irises, pupils, the crystals
-DARK = ("hair", "shaft", "suit", "ink")  # where a stray vent pixel goes back to
+KEEP_SMALL = {"white", "ink", "eye", "crystal", "steel"}  # eye glints, irises, pupils, the crystals, chain links
+DARK = ("black", "ink")  # where a stray vent pixel goes back to
 
 # The game's looks, made from these drawings (the code tickets do them; here only for the BLASTER check).
 VENT_LIT = hx("78f8a0", "38e068")  # BLASTER: the vents' two colours become green light
@@ -60,23 +62,25 @@ TINT = (-5, 4, -5)  # BLASTER's colour tint: offsets on each 5-bit channel, as t
 AURA = hx("58f088", "18a048")  # the aura in the check: two flat bands round his silhouette
 
 
-# two_tone(): the share of his suit, hair and skin in their light tone, the same in every drawing (the plain idle's; the
-# skin's is the median sprite's), and how far (raw px) a drawing's lightness is smoothed before it is split, so a cel
-# shadow stays one shape.
-SHARE = {"suit": 0.65, "hair": 0.58, "skin": 0.8}
+# two_tone(): the share of his black and skin in their light tone, the same in every drawing (the plain idle's balance;
+# the skin's is the median sprite's), how far (raw px) a drawing's lightness is smoothed before it is split, so a cel shadow
+# stays one shape, and the lightest a pixel must be (against the shadow tone's) not to be an ink line: the black's shadow
+# is drawn nearly as dark as the lines.
+SHARE = {"black": 0.5, "skin": 0.8}
+FLOOR = {"black": 0.45}
 SMOOTH = 4
-# The colours the model draws his suit, hair and skin in (the taller key drawings of 6 Dec): the hair a deep blue teal
-# about as near the suit's shadow tone as the hair's light tone, the skin a warm peach about halfway between the skin's two
-# tones (on airthrust-1 the pixel step made nine tenths of it shadow), so two_tone() also matches each ramp's drawn colours.
-DRAWN = {"suit": [(96, 96, 128), (64, 64, 96)], "hair": [(36, 81, 107), (20, 50, 66)], "skin": [(252, 190, 160)]}
+# The colours the model draws his black and skin in (the key drawings of 6 Dec): the black in a plum-tinted 383040 and
+# 201820 and a blue 383848 on his trousers, the skin a warm peach about halfway between the skin's two tones (on the old
+# look's airthrust-1 the pixel step made nine tenths of it shadow), so two_tone() also matches each ramp's drawn colours.
+DRAWN = {"black": [(56, 48, 64), (32, 24, 32), (56, 56, 72)], "skin": [(248, 200, 184)]}
 
 
-def two_tone(rgb, ramps=("suit", "hair", "skin"), rivals=(), near=16, floor=0.7):
-    """His suit, hair and skin are big areas that the model draws in two cel tones about halfway between their ramp's two
+def two_tone(rgb, ramps=("black", "skin"), rivals=(), near=16, floor=0.7):
+    """His black (hair and clothes) and skin are big areas that the model draws in two cel tones about halfway between their ramp's two
     tones, and lighter or darker from drawing to drawing, so the pixel step mottles them and turns many of them dark. Each
-    pixel nearest one of these ramps' tones or DRAWN colours (within `near`, Lab; not nearer a rival's: the irises', and the
-    lance shaft's or the vents' on an armoured drawing; and no darker than `floor` of its shadow tone's lightness: not the
-    ink lines) takes the ramp's light or shadow tone: the lightest SHARE of them (by lightness smoothed over SMOOTH px)
+    pixel nearest one of these ramps' tones or DRAWN colours (within `near`, Lab; not nearer a rival's: the irises', the
+    steel's, and the vents' on an armoured drawing; and no darker than FLOOR (else `floor`) of its shadow tone's lightness:
+    not the ink lines) takes the ramp's light or shadow tone: the lightest SHARE of them (by lightness smoothed over SMOOTH px)
     light, the rest shadow. So they keep one balance in every drawing, plain or armoured, and do not change shade when the
     armour comes on."""
     L = crisp.lab(rgb)
@@ -87,7 +91,7 @@ def two_tone(rgb, ramps=("suit", "hair", "skin"), rivals=(), near=16, floor=0.7)
     lit = ndi.gaussian_filter(L[..., 0], SMOOTH)
     out = rgb.copy()
     for i, r in enumerate(ramps):
-        m = ok & (best == i) & (L[..., 0] >= floor * lab(tones(r)[1])[0])
+        m = ok & (best == i) & (L[..., 0] >= FLOOR.get(r, floor) * lab(tones(r)[1])[0])
         if m.sum() < 100:
             continue
         cut = np.quantile(lit[m], 1 - SHARE[r])
@@ -98,13 +102,13 @@ def two_tone(rgb, ramps=("suit", "hair", "skin"), rivals=(), near=16, floor=0.7)
 
 
 def pixel(rgb, height=HEIGHT, scale=None, armour=True):
-    """Suit and hair to two steady tones first (two_tone()). armour=False: a plain drawing (no helmet, plates or lance):
-    no blob is a vent. On an armoured drawing the vents are found on the drawing as drawn: two_tone() can turn a vent
-    drawn in the suit's shadow into suit and join it to the suit round it."""
+    """His black and skin to two steady tones first (two_tone()). armour=False: a plain drawing (no helmet, plates or
+    lance): no blob is a vent. On an armoured drawing the vents are found on the drawing as drawn: two_tone() can turn a
+    vent drawn in the black's shadow into black and join it to the black round it."""
     kw = dict(ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye", bg_thr=BG_THR)
-    # the irises are a rival everywhere: the hair's drawn blue teal is near their shadow, and two_tone() made them hair
-    spr, s, corner = crisp.sprite(two_tone(rgb, rivals=("eye", "shaft", "vent") if armour else ("eye",)), BG, height=height,
-                                  scale=scale, **kw)
+    # the irises and the steel are rivals everywhere, so two_tone() never takes them for hair or skin
+    rivals = ("eye", "steel", "vent") if armour else ("eye", "steel")
+    spr, s, corner = crisp.sprite(two_tone(rgb, rivals=rivals), BG, height=height, scale=scale, **kw)
     spr = fix(spr, armour)
     if armour:
         drawn = fix(crisp.sprite(rgb, BG, scale=s, **kw)[0])
@@ -135,33 +139,50 @@ def fix(spr, armour=True):
     return spr
 
 
-def vents(spr, plate=0.45, most=400):
-    """A dark grey-blue blob (vent or shaft tones, or the suit's shadow and line) of at most `most` px, mostly closed in by
-    the cosplay white and in the upper half of the figure, is a shoulder vent: it takes the vent tones (the lighter tone of
-    its drawing becomes the vent's light, the darker its shadow). The model draws the slats in the suit's shadow as often as
-    in the shaft's dark. The pixel step loses the slats, so they are drawn back (slats()). Vent tones anywhere else go back to the dark material round them (hair, shaft, suit or ink; the
-    shaft where there is none), tone for tone."""
+def vents(spr, plate=0.45, most=400, least=6):
+    """A dark blob (vent tones, or the black's shadow and line) of `least` to `most` px, mostly closed in by the cosplay
+    white, in the upper half of the figure and below his chin, is a shoulder vent: it takes the vent tones (the lighter tone
+    of its drawing becomes the vent's light, the darker its shadow). The chin keeps the helmet's dark seams and the gaps
+    round his neck out, `least` the specks between the coat's folds. The pixel step loses the slats, so they are drawn back
+    (slats()). Vent tones anywhere else go back to the dark material round them (black or ink; black where there is none),
+    tone for tone."""
     a = spr[..., 3] > 0
     ys = np.nonzero(a.any(1))[0]
     mid = ys[0] + (ys[-1] - ys[0]) // 2
-    vent, shaft, suit = tones("vent")[:2], tones("shaft")[:2], tones("suit")[1:]
-    to_vent = list(zip(vent + shaft + suit, [0, 1, 0, 1, 0, 1]))  # each dark colour -> the vent tone it becomes
+    chin = chin_row(spr, mid)
+    vent, suit = tones("vent")[:2], tones("black")[1:]
+    to_vent = list(zip(vent + suit, [0, 1, 0, 1]))  # each dark colour -> the vent tone it becomes
     white = is_col(spr, tones("white"))
-    lab_, n = ndi.label(is_col(spr, vent + shaft + suit), np.ones((3, 3)))
+    lab_, n = ndi.label(is_col(spr, vent + suit), np.ones((3, 3)))
     for i in range(1, n + 1):
         reg = lab_ == i
         ring = ndi.binary_dilation(reg, np.ones((3, 3))) & ~reg
-        on = reg.sum() <= most and (white & ring).sum() / ring.sum() >= plate and ndi.center_of_mass(reg)[0] < mid
+        y = ndi.center_of_mass(reg)[0]
+        on = least <= reg.sum() <= most and (white & ring).sum() / ring.sum() >= plate and chin < y < mid
         if on:
             for c, j in to_vent:
                 spr[reg & (spr[..., :3] == c).all(-1), :3] = vent[j]
             slats(spr, reg, vent)
             continue
         near = [m for m in DARK if (is_col(spr, tones(m)) & ring).any()]
-        m = max(near, key=lambda m: (is_col(spr, tones(m)) & ring).sum()) if near else "shaft"
+        m = max(near, key=lambda m: (is_col(spr, tones(m)) & ring).sum()) if near else "black"
         t = tones(m)
         for j in range(2):
             spr[reg & (spr[..., :3] == vent[j]).all(-1), :3] = t[min(j, len(RAMPS[m][0]) - 1)]
+
+
+def chin_row(spr, mid):
+    """The lowest row of his face: the biggest piece of skin above `mid` (0 if none)."""
+    lab_, n = ndi.label(is_col(spr, tones("skin")[:2]))
+    if not n:
+        return 0
+    sizes = ndi.sum(lab_ > 0, lab_, range(1, n + 1))
+    tops = ndi.minimum(np.arange(spr.shape[0])[:, None].repeat(spr.shape[1], 1), lab_, range(1, n + 1))
+    up = [i for i in range(n) if tops[i] < mid]
+    if not up:
+        return 0
+    face = lab_ == 1 + max(up, key=lambda i: sizes[i])
+    return int(np.nonzero(face.any(1))[0][-1])
 
 
 def slats(spr, reg, vent):

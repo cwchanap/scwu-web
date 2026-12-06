@@ -6,11 +6,13 @@ usage: python3 -I tools/build.py BATCH [RAW_DIR [OUT_DIR]]     BATCH: body, atta
   if a drawing lacks a crystal tone. The drawings are not committed (about 2 MB each).
 
 Every drawing is pixelled at the key drawing's scale (sprites/armed-idle.png is 214 px tall), corrected by the size of his
-head where the head template finds it (upright poses). A drawing whose form (poses.txt) is plain is the boy without the
-armour: its head template, size guesses and pixel step are the plain idle's (refs/plain.png, sprites/idle.png; no vents). Where it is unsure (lying, flying, curled, bowed, his face behind his
-hands), the drawing is pixelled once at the key drawing's scale and sized by the middle of three guesses: the head match, his
-cosplay white's area (helmet, plates, gauntlets, shin guards, sneakers, lance blades) and his whole figure's area against the
-key drawing's. The body and armed batches also make the idle's breathing (idle-2, idle-3 and armed-idle-2, armed-idle-3)
+head where the head template finds it (upright poses, landscape strikes). A drawing whose form (poses.txt) is plain is the
+boy without the armour: its head template, size guesses and pixel step are the plain idle's (refs/plain.png,
+sprites/idle.png; no vents). A sure head match alone sizes the drawing: his lab coat flares out in a strike, so the areas
+below came out 20% too big there and shrank about sixty drawings when they had a say. Where the head is unsure (lying,
+flying, curled, bowed, his face behind his hands), the drawing is pixelled once at the key drawing's scale and sized by the
+middle of three guesses: the head match, his white's area (coat, helmet, plates, gauntlets, boots, lance) and his whole
+figure's area against the idle's. The body and armed batches also make the idle's breathing (idle-2, idle-3 and armed-idle-2, armed-idle-3)
 from the idle sprites by code (A B C B: the chest folds one and two rows). The
 walk drawings keep their own heads: they are edits of the key drawing, so the head barely changes, and the lance crosses
 under his chin, where a pasted head would cut it.
@@ -34,7 +36,10 @@ ROOT = HERE.parent
 # (and their armed- twins)
 LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash", "crash-3", "crash-4", "crash-5", "flash-2", "payback-2"}
 IDLE = {"body": "idle", "armed": "armed-idle"}  # the batches that make an idle's breathing, and its sprite (tools/delta.py)
-SURE = 0.6  # a head match below this score is unsure
+# head factors set by eye where every guess failed (6 Dec: PRY's lever and BURNING VOLTEKKA's roar; checked against his
+# eye-to-chin, 24 px on the idles)
+SIZE = {"pry-2": 0.63, "bv-3": 0.59, "bv-4": 0.8}
+SURE = 0.4  # a head match below this score is unsure (checked on 6 Dec against his eye-to-chin on every sprite)
 
 
 def bottom(spr):
@@ -57,7 +62,7 @@ def mass(spr):
 
 
 def white(spr):
-    """His cosplay white's area in pixels: the costume pieces keep their size whatever the pose."""
+    """His white's area in pixels (lab coat and cosplay pieces)."""
     return int(delta.is_col(spr, delta.tones("white")[:2]).sum())
 
 
@@ -79,7 +84,7 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
     out.mkdir(parents=True, exist_ok=True)
 
     _, s_key, _ = delta.pixel(delta.load(ROOT / "refs" / "key.png"))
-    look = {}  # armour (False: plain) -> his head template and idle sprite, his figure's and cosplay white's areas on it
+    look = {}  # armour (False: plain) -> his head template and idle sprite, his figure's and white's areas on it
     for armour, ref, idle in ((True, "key", "armed-idle"), (False, "plain", "idle")):
         im = np.asarray(Image.open(ROOT / "sprites" / f"{idle}.png").convert("RGBA"))
         look[armour] = Ref(delta.load(ROOT / "refs" / f"{ref}.png"), np.array(delta.BG)), im, mass(im), white(im)
@@ -93,17 +98,21 @@ def main(batch, raw=ROOT / "out" / "raw", out=ROOT / "sprites"):
         armour = p not in plain
         ref, _, mass0, white0 = look[armour]
         a = delta.load(raw / f"{p}.png")
-        (f, _, _), score = ref.find(a, np.arange(0.75, 1.26, 0.01))
+        (f, _, _), score = ref.find(a, np.arange(0.5, 1.26, 0.01))
         f, score = float(f), float(score)
         use = f if score >= SURE else 1.0
         s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
         report[p] = dict(head=round(f, 3), score=round(score, 3))
         area = [use * (white(s) / white0) ** 0.5, use * (mass(s) / mass0) ** 0.5]
-        if score < SURE or min(area) / f > 1.15 or max(area) / f < 0.87:
-            # the head template is unsure, or sure but both areas say he came out over 15% bigger or smaller than the idle
-            # (bv-4, arms flung wide): size him by the middle of three guesses, each against the key drawing's sprite (so a
-            # drawing's size never depends on the others built with it): the head match, the area of his cosplay white
-            # and the area of his whole figure
+        if p in SIZE:
+            use = SIZE[p]
+            s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
+            report[p]["set"] = True
+        elif score < SURE or not 0.7 < area[1] / f < 1.35:
+            # the head template is unsure, or its match makes his figure over a third bigger (or 30% smaller) than the
+            # idle's (the plain hits and clutch, where his hair fooled it; a strike's flaring coat makes it up to a third
+            # bigger): size him by the middle of three guesses, each against the idle's sprite (so a drawing's size never
+            # depends on the others built with it): the head match, the area of his white and the area of his figure
             use = round(float(np.median([f, *area])), 3)
             s, _, _ = delta.pixel(a, scale=s_key / use, armour=armour)
             report[p]["median"] = True
