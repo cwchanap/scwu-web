@@ -2,6 +2,22 @@
   "name": "SHUWA",
   "donor": "ryuko",
   "seat": 42,
+  "game": {
+    "modes": ["single"],
+    "keys": [
+      ["getterBeam", 4],
+      ["musashi", 3],
+      ["megaBeam", 2],
+      ["drill", 8],
+      ["iori", 15],
+      ["axe", 6],
+      ["ex", 16],
+      ["dash", 13]
+    ],
+    "backDash": 14,
+    "labels": { "iori": "Barrier", "ex": "Recharge" },
+    "lowLifeSupers": ["263", "264", "265"]
+  },
   "placedFirst": [
     "178",
     "179",

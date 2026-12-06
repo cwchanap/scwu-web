@@ -1,60 +1,65 @@
-import type { Who } from '../game/characters';
+import { fromAuthored, seatAuthored } from '../game/authored';
+import type { Original, Who } from '../game/characters';
 
-// Roster order matches `Who`/`CHARACTERS`. This list is the single source of
-// fighter display names: the instructions nav and guide sections, and both
-// pickers (fighter and opponent) in the settings modal.
-export const ROSTER: readonly { id: Who; name: string }[] = [
-  { id: 'ryuko', name: 'Ryuko' },
-  { id: 'zoma', name: 'Zoma' },
-  { id: 'kiki', name: 'Kiki' },
-  { id: 'chung', name: 'Chung' },
-  { id: 'amiro', name: 'Amiro' },
-  { id: 'anmc', name: 'ANMC P' },
-  { id: 'giant', name: 'Giant' },
-  { id: 'suneo', name: 'G Suneo' },
-  { id: 'yo', name: 'Yo' },
-  { id: 'sin', name: 'SIN' },
-  { id: 'lizard', name: 'LIZARD' },
-  { id: 'kay', name: 'KAY' },
-  { id: 'dido', name: 'DIDO' },
-  { id: 'sakuya', name: 'SAKUYA' },
-  { id: 'alex', name: 'ALEX' },
-  { id: 'sou', name: 'SOU' },
-  { id: 'hiso', name: 'HISO' },
-  { id: 'erus', name: 'ERUS' },
-  { id: 'feng', name: 'OS FENG' },
-  { id: 'sean', name: 'SEAN' },
-  { id: 'gon', name: 'GON' },
-  { id: 'kate', name: 'KATE' },
-  { id: 'remu', name: 'REMU' },
-  { id: 'rear', name: 'REAR' },
-  { id: 'gigi', name: 'GIGI' },
-  { id: 'sww', name: 'SWW' },
-  { id: 'ogi', name: 'OGI' },
-  { id: 'ziro', name: 'ZIRO' },
-  { id: 'masa', name: 'MASA' },
-  { id: 'times', name: '3-TIMES' },
-  { id: 'zenka', name: 'ZENKA' },
-  { id: 'zmega', name: 'Z-MEGA' },
-  { id: 'alpha', name: 'ALPHA' },
-  { id: 'shinz', name: 'SHIN-Z' },
-  { id: 'zaku', name: 'ZAKU' },
-  { id: 'pachelo', name: 'PAC-HELO' },
-  { id: 'golf', name: 'GOLF' },
-  { id: 'asura', name: 'ASURA' },
-  { id: 'ttro', name: 'TTRO' },
-  { id: 'astroman', name: 'ASTROMAN' },
-  { id: 'yinan', name: 'YINAN' },
-  { id: 'aya', name: 'AYA' },
-  { id: 'shuwa', name: 'SHUWA' },
-  { id: 'dora', name: 'DoraEmon' },
-  { id: 'rario', name: 'RARIO' },
-  { id: 'training', name: 'TRAINING' },
-];
+// Each fighter's display name: the single source of fighter display names,
+// for the instructions nav and guide sections, and both pickers (fighter and
+// opponent) in the settings modal. An authored fighter's is its spec's.
+const ORIGINAL_NAMES: Record<Original, string> = {
+  ryuko: 'Ryuko',
+  zoma: 'Zoma',
+  kiki: 'Kiki',
+  chung: 'Chung',
+  amiro: 'Amiro',
+  anmc: 'ANMC P',
+  giant: 'Giant',
+  suneo: 'G Suneo',
+  yo: 'Yo',
+  sin: 'SIN',
+  lizard: 'LIZARD',
+  kay: 'KAY',
+  dido: 'DIDO',
+  sakuya: 'SAKUYA',
+  alex: 'ALEX',
+  sou: 'SOU',
+  hiso: 'HISO',
+  erus: 'ERUS',
+  feng: 'OS FENG',
+  sean: 'SEAN',
+  gon: 'GON',
+  kate: 'KATE',
+  remu: 'REMU',
+  rear: 'REAR',
+  gigi: 'GIGI',
+  sww: 'SWW',
+  ogi: 'OGI',
+  ziro: 'ZIRO',
+  masa: 'MASA',
+  times: '3-TIMES',
+  zenka: 'ZENKA',
+  zmega: 'Z-MEGA',
+  alpha: 'ALPHA',
+  shinz: 'SHIN-Z',
+  zaku: 'ZAKU',
+  pachelo: 'PAC-HELO',
+  golf: 'GOLF',
+  asura: 'ASURA',
+  ttro: 'TTRO',
+  astroman: 'ASTROMAN',
+  yinan: 'YINAN',
+  aya: 'AYA',
+  dora: 'DoraEmon',
+  rario: 'RARIO',
+  training: 'TRAINING',
+};
+const NAMES: Record<Who, string> = {
+  ...ORIGINAL_NAMES,
+  ...fromAuthored((settings) => settings.name),
+};
 
 // Grid order of the select screen (src/game/select.ts ROSTER); null = GATE
-// LOCK. The Menu's face tiles and summon grid read it with XS/YS.
-export const GRID: readonly (Who | null)[] = [
+// LOCK. The Menu's face tiles and summon grid read it with XS/YS. Each
+// authored fighter sits in the seat its spec names.
+const ORIGINAL_GRID: readonly (Original | null)[] = [
   'ryuko',
   'zoma',
   'kiki',
@@ -97,13 +102,19 @@ export const GRID: readonly (Who | null)[] = [
   'astroman',
   'yinan',
   'aya',
-  'shuwa',
+  null,
   null,
   null,
   'dora',
   'rario',
   'training',
 ];
+export const GRID: readonly (Who | null)[] = seatAuthored(ORIGINAL_GRID);
+
+// Roster order is the grid's: the Menu cycles through it.
+export const ROSTER: readonly { id: Who; name: string }[] = GRID.flatMap(
+  (id) => (id === null ? [] : [{ id, name: NAMES[id] }]),
+);
 
 // Tile origins in the 206 x 417 sheet (1x source pixels), measured from the
 // sheet itself: columns step 26 (7 x 26 + 24 = 206), rows start at 0, 68,
@@ -116,7 +127,7 @@ export const YS: readonly number[] = [0, 68, 137, 206, 275, 344];
 // empty (the display name as text) for the two whose file has none. Mirrors
 // GUIDES_DATA's nameplate field — the drift test in fighters.test.ts keeps
 // the two identical.
-export const NAMEPLATES: Record<Who, string> = {
+const ORIGINAL_NAMEPLATES: Record<Original, string> = {
   ryuko: 'ryuko/464.png',
   zoma: 'zoma/340.png',
   kiki: 'kiki/217.png',
@@ -159,8 +170,12 @@ export const NAMEPLATES: Record<Who, string> = {
   astroman: '',
   yinan: 'yinan/349.png',
   aya: 'aya/349.png',
-  shuwa: 'shuwa/464.png',
   dora: 'dora/247.png',
   rario: 'rario/235.png',
   training: '',
+};
+// An authored fighter's is the lettering its spec's export found.
+export const NAMEPLATES: Record<Who, string> = {
+  ...ORIGINAL_NAMEPLATES,
+  ...fromAuthored((settings, who) => `${who}/${settings.nameImage}.png`),
 };

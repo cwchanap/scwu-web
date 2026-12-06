@@ -4,8 +4,10 @@
 // 0x4084f0): their demos (T2 — T1's intro is skipped (authored) — CHAR
 // SELECT, TEAM VS, the story's, CONTINUE), the KGT cursors and each hovered
 // player's select face, run from their raw records.
+import { authoredOf, seatAuthored } from './authored';
+import type { SeatMode } from './authored';
 import { ART_SCALE, CHARACTERS } from './characters';
-import type { Who } from './characters';
+import type { Original, Who } from './characters';
 import { NORMAL_COLOR } from './animations';
 import type { Color } from './animations';
 import type { Input } from './match';
@@ -36,9 +38,10 @@ const s8 = (r: number[], i: number) => (r[i] << 24) >> 24;
 
 export const LAYOUT = ui.select;
 // The players in file order (the KGT's 50 names): 43 B3–45 B5, 49 CPU-ZENKA
-// and 50 CPU-ALPHA hold blank templates. Authored: SHUWA (HPA-1308) takes
-// 43 B3's seat (42), the first GATE LOCK cell; 43 and 44 stay GATE LOCK.
-export const ROSTER: readonly (Who | null)[] = [
+// and 50 CPU-ALPHA hold blank templates. Authored: an authored fighter
+// (HPA-1308) takes the seat its spec names, one of the GATE LOCK cells 42 to
+// 44, which stay null here.
+const ORIGINAL_SEATS: readonly (Original | null)[] = [
   'ryuko',
   'zoma',
   'kiki',
@@ -81,7 +84,7 @@ export const ROSTER: readonly (Who | null)[] = [
   'astroman',
   'yinan',
   'aya',
-  'shuwa',
+  null,
   null,
   null,
   'dora',
@@ -90,19 +93,27 @@ export const ROSTER: readonly (Who | null)[] = [
   null,
   null,
 ];
+export const ROSTER: readonly (Who | null)[] = seatAuthored(ORIGINAL_SEATS);
 // A cell VS single lets a cursor rest on: a named player whose flag has bit 1
 // (0x4079a0); SHIN-Z's has only bit 0 (story), DoraEmon's and the blanks'
 // none. Story mode asks for bit 0 (0x407c5c). Authored: nothing writes
 // those flags (0x4452cc), so the original never offers DoraEmon; the port
-// lets his cell (45) through for both. SHUWA's (42, HPA-1308) opens for VS
-// single alone: TEAM VS has no card of his (her 465/466), and story mode,
-// the only way into B.R., waits for TOPPA.
+// lets his cell (45) through for both. An authored fighter's seat opens in
+// the screens its spec names (`game.modes`: VS single, story mode, TEAM
+// VS): SHUWA's (42, HPA-1308) is VS single alone, since TEAM VS has no card
+// of his (her 465/466), and story mode, the only way into B.R., waits for
+// TOPPA.
+const opensFor = (index: number, bit: number, team: boolean) => {
+  const modes: readonly SeatMode[] =
+    authoredOf(ROSTER[index] ?? '')?.modes ?? [];
+  return modes.includes(team ? 'team' : bit === 1 ? 'story' : 'single');
+};
 export const selectable = (index: number, bit = 2, team = false) =>
   index >= 0 &&
   index < 50 &&
   LAYOUT.named[index] &&
   (index === 45 ||
-    (index === 42 && bit === 2 && !team) ||
+    opensFor(index, bit, team) ||
     (LAYOUT.flags[index] & bit) !== 0) &&
   ROSTER[index] !== null;
 

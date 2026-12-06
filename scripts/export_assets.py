@@ -4602,8 +4602,10 @@ def main():
     # `roots` the actions its own timeline plays besides its moves (they hold her guard reactions, 149 to 170, whose
     # `command` events reach her Counter Hit), `twins` its victim actions paired with hers (hers with themselves).
     donors = {"ryuko": (ryuko, roots, {str(r): r for r, _ in ZOMA_TWINS.values()})}
+    light = {}
     for key, folder in authored.fighters():
-        counts[key] = authored.export_authored(key, folder, donors)
+        counts[key], light[key] = authored.export_authored(key, folder, donors)
+    authored.write_game_settings(light)
     demo_name = export_ui()
     export_text()
     for key, (name, sha256) in DEMOS.items():
