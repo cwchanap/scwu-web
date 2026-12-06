@@ -31,12 +31,14 @@ import delta  # noqa: E402
 from v4 import Ref, feet  # noqa: E402
 
 ROOT = HERE.parent
-# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, diving, tumbling, the long dash strides), not
+# drawings whose anchor is the bottom-centre of the whole sprite (lying, flying, diving, tumbling, the long dash strides,
+# BLASTER VOLTEKKA floating with the lance tip lowest), not
 # the soles
 # (and their armed- twins)
-LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash", "crash-3", "crash-4", "crash-5", "flash-2", "payback-2"}
+LYING = {"tumble", "fly", "down", "ko", "dash", "air-dash", "crash-3", "crash-4", "crash-5", "flash-2", "payback-2",
+         "bv-1", "bv-2"}
 IDLE = {"body": "idle", "armed": "armed-idle"}  # the batches that make an idle's breathing, and its sprite (tools/delta.py)
-# head factors set by eye where every guess failed (6 Dec: PRY's lever and BURNING VOLTEKKA's roar; checked against his
+# head factors set by eye where every guess failed (6 Dec: PRY's lever and BLASTER VOLTEKKA's roar; checked against his
 # eye-to-chin, 24 px on the idles)
 SIZE = {"pry-2": 0.63, "bv-3": 0.59, "bv-4": 0.8}
 SURE = 0.4  # a head match below this score is unsure (checked on 6 Dec against his eye-to-chin on every sprite)

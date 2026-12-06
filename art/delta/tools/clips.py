@@ -194,6 +194,7 @@ TWIN = {"idle", "idle-2", "idle-3", "walk-1", "walk-2", "walk-3", "jump-1", "jum
         "air-hit", "tumble", "fly", "down", "getup", "ko", "timeover", "dash", "air-dash", "win"}  # have an armed- twin
 SET = 3
 CHEST = (2, -114)  # his chest crystal from his anchor, standing (armed-idle -112, idle -116)
+CROUCHED = -90  # crouched (armed-crouch; the crouch -83, sweep-1 -102)
 
 
 def set_flash(back=False, y=CHEST[1]):
@@ -219,9 +220,10 @@ def overlay(frames, t0, seq):
     return out
 
 
-def armed(frames, flash=True):
+def armed(frames, flash=True, y=CHEST[1]):
     """A move in the armour: body drawings swapped for their armed- twins and, with flash, the set flash over its first
-    frames and, after its last, the plain drawing (the last one's, else the idle) with the flash backwards. A move's own
+    frames and, after its last, the plain drawing (the last one's, else the idle) with the flash backwards, at height y
+    (his chest crystal on those drawings). A move's own
     return to the idle stays plain: the armour goes as he comes back to the idle, never on armed-idle, whose guard
     stood 15 px lower than the old plain idle (review of 6 Dec)."""
     last, tail = frames[-1], 0
@@ -232,8 +234,8 @@ def armed(frames, flash=True):
     if not flash:
         return out
     end = sum(f[1] for f in frames)
-    out = overlay(out + [(last[0] if last[0] in TWIN else "idle", 12 + tail, last[2], last[3])], 0, set_flash())
-    return overlay(out, end, set_flash(back=True))
+    out = overlay(out + [(last[0] if last[0] in TWIN else "idle", 12 + tail, last[2], last[3])], 0, set_flash(y=y))
+    return overlay(out, end, set_flash(back=True, y=y))
 
 
 for clip, y in (("guard", -125), ("crouchGuard", -79), ("airGuard", -89)):  # the crystal on each guard drawing
@@ -242,7 +244,7 @@ for clip, y in (("guard", -125), ("crouchGuard", -79), ("airGuard", -89)):  # th
 loop, frames = BODY["blasterClutch"]
 BODY["blasterClutch"] = (loop, overlay(frames, sum(f[1] for f in frames[:-1]), set_flash()))
 for clip, (loop, frames) in ATTACKS.items():
-    ATTACKS[clip] = (loop, armed(frames))
+    ATTACKS[clip] = (loop, armed(frames, y=CROUCHED if clip in ("crouchPunch", "crouchKick") else CHEST[1]))
 for clip, (loop, frames) in SKILLS.items():
     if clip == "crack":  # plain until the burst, where the armour comes on for good
         i = next(k for k, f in enumerate(frames) if f[0] == "burst")

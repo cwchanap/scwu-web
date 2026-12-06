@@ -435,11 +435,11 @@ def trails():
 
 def sets():
     """The armour, helmet and lance appear (and go) in a green crystal flash: a tall crystal outline round his whole body,
-    longer above his chest than below, closes on his chest crystal in three frames (set-1, 2, 3), with glints at its
-    points and a last glint on the crystal; played backwards it opens and the armour goes. Anchor: his chest crystal, 87
-    px above his feet in the idles."""
+    from just above his helmet to just below his feet, closes on his chest crystal in three frames (set-1, 2, 3), with
+    glints at its points and a last glint on the crystal; played backwards it opens and the armour goes. Anchor: his chest
+    crystal, 114 px above his feet in the idles (CHEST in tools/clips.py)."""
     out = {}
-    for f, (hw, up, down, g) in enumerate(((78, 150, 96, 10), (56, 106, 68, 8), (32, 60, 38, 6)), 1):
+    for f, (hw, up, down, g) in enumerate(((78, 123, 123, 10), (56, 87, 87, 8), (32, 49, 49, 6)), 1):
         c = canvas(2 * hw + 30, up + down + 30)
         cx, cy = hw + 15, up + 15
         _, _, dx, dy = grid(c, cx, cy)
