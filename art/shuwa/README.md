@@ -250,22 +250,26 @@ cut from the game.
 - `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2), one of the GATE LOCK cells 42 to 44. The exporter paints `ui.tile` there, and `select.ts` and the Menu seat him there from `authored.json` (below).
 - `game`: what the game's code reads of him, every setting required (the exporter refuses a spec that lacks one, naming it,
   and one it does not know). They go to `generated/authored.json` with his `name`, `seat` and `donor` and the lettering image
-  the exporter finds in the donor's select programs (`nameImage`: RYUKO's 464), which `src/game/authored.ts` validates again.
+  the exporter finds in the donor's select programs (`nameImage`: RYUKO's 464). The exporter is the one check of them:
+  `src/game/authored.ts` reads the file as it is.
   - `keys`: `[[control, command entry]]`, the port's command keys in the order one is taken when several are pressed together
     (`KEYS` in `commands.ts`), each writing its entry's steps. His are the donor's keys for the same numbers, BARRIER (15) on
     F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) has none. The exporter checks every entry exists.
   - `backDash`: the command entry of his back dash (DASH B), taken for the dash key while back is held (`BACK_DASH`).
   - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
     Recharge).
-  - `modes`: the select screens his seat opens in, from `single` (VS single), `story` and `team` (TEAM VS). His is `single`
-    alone: TEAM VS has no card of his (the exporter cuts the donor's) and its grid keeps his cell GATE LOCK, and story mode,
-    the only way into B.R., has no scenario for him (`scenario` is empty). A mode he opens in needs that work first.
+  - `modes`: the select screens his seat opens in. The exporter takes `["single"]` (VS single) alone, and refuses `team`
+    and `story`: TEAM VS needs a card of his (the exporter cuts the donor's) and a tile on its grid (which keeps his cell
+    GATE LOCK), and story mode, the only way into B.R., needs a scenario (his `scenario` is empty). Another mode waits
+    for that work.
   - `lowLifeSupers`: the scripts of his supers whose op 0x11 jumps into the desperation form at his desperation mark, 30% of
     his life (`desperationOf`, 144 of 480), where the Low HP line and the cheats' at-any-HP bypass act on them
     (`SUPER_GATES`). His are SPECIUM RAY's three (263, 264, 265). The exporter checks each holds that one jump at that mark.
-  - Not set here, because the exporter knows it: the lettering image (`nameImage`, from the donor's select programs) and the
-    shared styles he follows. His reactions are the donor's, so `match.ts` takes his donor's style (RYUKO's, for the
-    knockdown after a bounce) from the `donor` key.
+  - Not set here, because the exporter or the game knows it: the lettering image (`nameImage`, from the donor's select
+    programs) and the styles he follows. His reactions are the donor's, so `match.ts` looks up the tables it keys by the
+    fighter taking a hit (guard slides, launch speeds, reaction power, KO shapes, the bounce after HISA Down) as his
+    `donor` (`styleOf`; RYUKO's, for the bounce). It does not look EX mode up so: an authored fighter has none, so a
+    donor's entry jumps into EX mode must be cut (`cutInputs`, as his Chage Character 37 is).
 - `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
   drawings were drawn against (`tools/donor_data.py`'s order).
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
