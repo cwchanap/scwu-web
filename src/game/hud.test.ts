@@ -200,8 +200,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   expect(hud.counter().x).toBe(480);
   expect(hud.counter().y).toBe(108);
   expect(hud.counter().y).toBeGreaterThan(hud.tag().y);
-  // An actual KO drops the count; the queued enemies still to come
-  // keep it nonzero while all their seated fellows stand or lie.
+  // An actual KO drops the count. Waiting enemies are still counted.
   const one = chaos.fighters[0]!;
   const first = chaos.fighters[1]!;
   first.hp = 0;
@@ -212,11 +211,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   chaos.step();
   update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 33');
-  // Every queue spent and every seated hostile down: zero shows.
-  for (const lane of (chaos as unknown as { lanes: { queue: unknown[] }[] })
-    .lanes)
-    lane.queue.length = 0;
-  for (const f of chaos.fighters.slice(1)) f.downed = true;
+  for (const f of chaos.enemiesOfOne) f.downed = true;
   update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 0');
