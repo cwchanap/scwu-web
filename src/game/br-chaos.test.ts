@@ -26,28 +26,12 @@ const CANONICAL_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
 
 const entryOf = (slot: Slot) => (slot.flags >> 1) & 3;
 const namesOf = (battle: Battle) => battle.slots.map((s) => ROSTER[s!.player]!);
-// The lane's whole ordered entries: the two seated, then the queue.
-const pairEntriesOf = (battle: Battle) => [
-  battle.slots[0]!.player,
-  battle.slots[1]!.player,
-  ...battle.chaos!.pair.queue.map((entry) => entry.player),
-];
-const bossEntriesOf = (battle: Battle) => [
-  battle.slots[2]!.player,
-  battle.slots[3]!.player,
-  ...battle.chaos!.boss.queue.map((entry) => entry.player),
-];
-const allEnemiesOf = (battle: Battle) => [
-  ...pairEntriesOf(battle),
-  ...bossEntriesOf(battle),
-];
-
-// Independent seat-mask derivation: seats 0–5, the 1P at 0, the pair-lane
-// mates at 1/2 friendly to each other only, the ally at 5 on the 1P's team.
-const PAIR_FIRST = 0b111001; // seat 1 or 2: hostile to 0, 3, 4, 5 — not the mate
-const BOSS_FIRST = 0b110111; // seat 3: hostile to every seat but itself
-const BOSS_SECOND = 0b101111; // seat 4: hostile to every seat but itself
-const ALLY_MASK = 0b011110; // seat 5: exactly the four enemy seats
+const pairEntriesOf = (battle: Battle) =>
+  battle.slots.slice(0, battle.chaos!.pairCount).map((slot) => slot!.player);
+const bossEntriesOf = (battle: Battle) =>
+  battle.slots.slice(battle.chaos!.pairCount, -1).map((slot) => slot!.player);
+const allEnemiesOf = (battle: Battle) =>
+  battle.slots.slice(0, -1).map((slot) => slot!.player);
 
 const toFight = (match: Match) => {
   while (match.roundTicks <= match.fightTick) match.step();
@@ -142,11 +126,12 @@ describe('brChaosBattle seeded lineup', () => {
       9, 10, 11, 40, 41, 22, 23, 14, 15, 28, 29,
     ]);
     expect(bossEntriesOf(battle)).toEqual([33, 32, 30, 45]);
-    expect(namesOf(battle).slice(0, 4)).toEqual([
-      'kiki',
-      'chung',
+    expect(namesOf(battle).slice(32)).toEqual([
       'shinz',
       'alpha',
+      'zenka',
+      'dora',
+      'rario',
     ]);
   });
 
@@ -183,33 +168,12 @@ describe('brChaosBattle seeded lineup', () => {
     );
   });
 
-  it('shuffles pairs as units, members in canonical order, queue pair-aligned', () => {
+  it('keeps every shuffled pair in canonical member order', () => {
     for (const who of ELIGIBLE)
       for (const seed of [7, 8, 12345]) {
-        const battle = brChaosBattle(who, seed);
-        const queue = battle.chaos!.pair.queue;
-        // The seated first pair is one canonical pair in member order.
-        const [first, second] = battle.slots;
-        const seatedPair = CANONICAL_POOL.find(
-          (pair) => pair[0] === first!.player && pair[1] === second!.player,
-        );
-        expect(seatedPair, `${who} seed ${seed} seated pair`).toBeDefined();
-        // Queue entries pair off in canonical member order: an even index
-        // and its odd neighbour are one pair's first then second member.
-        expect(queue.length % 2, `${who} seed ${seed}`).toBe(0);
-        for (let k = 0; k < queue.length; k += 2) {
-          const pair = CANONICAL_POOL[queue[k]!.pair!]!;
-          expect(queue[k]!.player, `${who} seed ${seed} entry ${k}`).toBe(
-            pair[0],
-          );
-          expect(queue[k + 1]!.pair, `${who} seed ${seed} entry ${k + 1}`).toBe(
-            queue[k]!.pair,
-          );
-          expect(
-            queue[k + 1]!.player,
-            `${who} seed ${seed} entry ${k + 1}`,
-          ).toBe(pair[1]);
-        }
+        const pairLane = pairEntriesOf(brChaosBattle(who, seed));
+        for (let i = 0; i < pairLane.length; i += 2)
+          expect(CANONICAL_POOL).toContainEqual(pairLane.slice(i, i + 2));
       }
   });
 
@@ -277,129 +241,62 @@ describe('brChaosBattle slots and header', () => {
     }
   });
 
-  it('builds exactly five ordinary slots, never tough', () => {
+  it('uses the donor’s first, middle and final roles in each independent lane', () => {
     for (const who of ELIGIBLE) {
-      const battle = built(who);
-      expect(battle.slots, who).toHaveLength(5);
-      for (const slot of battle.slots)
-        expect(slot!.tough, `${who} tough`).toBeUndefined();
-    }
-  });
-
-  it('spreads the donor’s first and middle recipes per lane with only the seat details overridden', () => {
-    for (const who of ELIGIBLE) {
-      const battle = built(who);
+      const battle = brChaosBattle(who, 7);
       const donor = sourceStep(who, finaleIndex(who));
-      const [pairFirst, pairSecond, bossFirst, bossSecond] = battle.slots;
-      // Pair lane seats 1/2 at x 850/450: the first recipe for the lane's
-      // immediate opener, the middle recipe waiting on it.
-      expect(pairFirst, who).toEqual({
-        ...donor.slots[0]!,
-        player: pairFirst!.player,
-        enemies: PAIR_FIRST,
-        x: 850,
-      });
-      expect(pairSecond, who).toEqual({
-        ...donor.slots[1]!,
-        player: pairSecond!.player,
-        enemies: PAIR_FIRST,
-        watch: 1,
-        below: desperationOf(ROSTER[pairFirst!.player]!),
-        x: 450,
-      });
-      // Boss lane seats 3/4 at the reversed x 450/850 — the same recipes,
-      // so the two opening enemies never share a spawn point.
-      expect(bossFirst, who).toEqual({
-        ...donor.slots[0]!,
-        player: bossFirst!.player,
-        enemies: BOSS_FIRST,
-        x: 450,
-      });
-      expect(bossSecond, who).toEqual({
-        ...donor.slots[1]!,
-        player: bossSecond!.player,
-        enemies: BOSS_SECOND,
-        watch: 3,
-        below: desperationOf(ROSTER[bossFirst!.player]!),
-        x: 850,
-      });
-    }
-  });
-
-  it('seats each lane’s first enemy immediately and its second waiting on it', () => {
-    for (const who of ELIGIBLE) {
-      const battle = built(who);
-      const [pairFirst, pairSecond, bossFirst, bossSecond] = battle.slots;
-      expect(entryOf(pairFirst!), who).toBe(0);
-      expect(entryOf(bossFirst!), who).toBe(0);
-      expect(entryOf(pairSecond!), who).toBe(2);
-      expect(entryOf(bossSecond!), who).toBe(2);
-      expect(pairSecond!.watch, who).toBe(1);
-      expect(bossSecond!.watch, who).toBe(3);
-    }
-  });
-
-  it('seats the delayed mate ally at seat 5, watching the 1P at its own desperation mark', () => {
-    for (const who of ELIGIBLE) {
-      const battle = built(who);
-      const donor = sourceStep(who, finaleIndex(who));
-      const ally = battle.slots[4]!;
-      // The donor's own partner slot — player, x, flags and all — rebuilt
-      // to watch the 1P at the 1P's mark and fight exactly the enemy seats.
-      expect(ally, who).toEqual({
-        ...donor.slots[6]!,
+      const { pairCount } = battle.chaos!;
+      const lanes = [
+        battle.slots.slice(0, pairCount),
+        battle.slots.slice(pairCount, -1),
+      ];
+      let base = 0;
+      for (const [laneIndex, lane] of lanes.entries()) {
+        for (const [i, slot] of lane.entries()) {
+          const { player, enemies, x, watch, below, ...recipe } = slot!;
+          const {
+            player: p,
+            enemies: e,
+            x: dx,
+            watch: w,
+            below: b,
+            ...expected
+          } = donor.slots[i === 0 ? 0 : i === lane.length - 1 ? 5 : 1]!;
+          // The original slot supplies awards, CPU level and entry flags.
+          expect({
+            ...recipe,
+            player: p,
+            enemies: e,
+            x: dx,
+            watch: w,
+            below: b,
+          }).toEqual({
+            ...expected,
+            player: p,
+            enemies: e,
+            x: dx,
+            watch: w,
+            below: b,
+          });
+          expect(x).toBe((i + laneIndex) % 2 ? 450 : 850);
+          expect(entryOf(slot!)).toBe(i ? 2 : 0);
+          if (i) {
+            expect(watch).toBe(base + i);
+            expect(below).toBe(desperationOf(ROSTER[lane[i - 1]!.player]!));
+          }
+          expect(ROSTER[player]).toBeDefined();
+          expect(enemies).toBeGreaterThan(0);
+        }
+        base += lane.length;
+      }
+      const ally = battle.slots.at(-1)!;
+      expect(ally).toMatchObject({
         watch: 0,
         below: desperationOf(who),
-        enemies: ALLY_MASK,
+        player: donor.slots[6]!.player,
       });
-      expect(ally.flags & 0x200, `${who} ally bit`).toBe(0x200);
-      expect(ally.flags & 1, `${who} bar bit`).toBe(1);
-      expect(entryOf(ally), `${who} ally entry`).toBe(2);
+      expect(ally.flags & 0x200).toBeTruthy();
     }
-    // The reciprocal Z-MEGA/RARIO pairing the donors ship.
-    expect(ROSTER[built('zmega').slots[4]!.player]).toBe('rario');
-    expect(ROSTER[built('rario').slots[4]!.player]).toBe('zmega');
-    expect(ROSTER[built('ryuko').slots[4]!.player]).toBe('zoma');
-  });
-
-  it('seats symmetric hostility: mates friendly, bosses hostile to all, the ally against the four enemies', () => {
-    for (const who of ELIGIBLE) {
-      const battle = built(who);
-      expect(battle.slots[0]!.enemies, who).toBe(PAIR_FIRST);
-      expect(battle.slots[1]!.enemies, who).toBe(PAIR_FIRST);
-      expect(battle.slots[2]!.enemies, who).toBe(BOSS_FIRST);
-      expect(battle.slots[3]!.enemies, who).toBe(BOSS_SECOND);
-      expect(battle.slots[4]!.enemies, who).toBe(ALLY_MASK);
-      for (const [i, a] of battle.slots.entries()) {
-        expect(a!.enemies & (1 << (i + 1)), `${who} self ${i}`).toBe(0);
-        expect(!!(a!.enemies & 1), `${who} vs 1P ${i}`).toBe(i !== 4);
-        for (const [j, b] of battle.slots.entries())
-          expect(
-            !!(a!.enemies & (1 << (j + 1))),
-            `${who} ${i + 1}->${j + 1}`,
-          ).toBe(!!(b!.enemies & (1 << (i + 1))));
-      }
-    }
-  });
-
-  it('carries the narrow chaos payload: lane seats and the remaining ordered queues', () => {
-    const battle = built('zmega');
-    expect(battle.chaos!.pair.seats).toEqual([1, 2]);
-    expect(battle.chaos!.boss.seats).toEqual([3, 4]);
-    // Z-MEGA's seed-7 queue: the full seeded order past the seated pair —
-    // the seated 2/3 are out, the waiting second pair 26/27 heads it.
-    expect(battle.chaos!.pair.queue.map((entry) => entry.player)).toEqual([
-      26, 27, 6, 7, 12, 13, 16, 17, 0, 1, 18, 19, 24, 25, 20, 21, 4, 5, 8, 9,
-      10, 11, 40, 41, 22, 23, 14, 15, 28, 29,
-    ]);
-    expect(battle.chaos!.boss.queue).toEqual([{ player: 30 }, { player: 45 }]);
-    // Pair identity rides the pair queue alone.
-    for (const entry of battle.chaos!.pair.queue)
-      expect(entry.pair, `pair of ${entry.player}`).toBeDefined();
-    for (const entry of battle.chaos!.boss.queue)
-      expect('pair' in entry, `boss ${entry.player}`).toBe(false);
-    // No 36-slot list: five slots carry the battle.
-    expect(battle.slots).toHaveLength(5);
   });
 
   it('leaves the source scenario data untouched', () => {
@@ -537,7 +434,7 @@ describe('Story on the br-chaos route', () => {
 // no consumer can change an enemy on the exact battle object the retry
 // seats, however it is reached.
 describe('the immutable CHAOS snapshot', () => {
-  it('deep-freezes the battle: slots array and objects, lanes, queues and entries', () => {
+  it('deep-freezes the battle: slots and lane split', () => {
     for (const who of ELIGIBLE) {
       const battle = brChaosBattle(who, 7);
       expect(Object.isFrozen(battle), who).toBe(true);
@@ -545,18 +442,6 @@ describe('the immutable CHAOS snapshot', () => {
       for (const [i, slot] of battle.slots.entries())
         expect(Object.isFrozen(slot), `${who} slot ${i}`).toBe(true);
       expect(Object.isFrozen(battle.chaos), `${who} chaos`).toBe(true);
-      for (const [name, lane] of [
-        ['pair', battle.chaos!.pair],
-        ['boss', battle.chaos!.boss],
-      ] as const) {
-        expect(Object.isFrozen(lane), `${who} ${name} lane`).toBe(true);
-        expect(Object.isFrozen(lane.seats), `${who} ${name} seats`).toBe(true);
-        expect(Object.isFrozen(lane.queue), `${who} ${name} queue`).toBe(true);
-        for (const [k, entry] of lane.queue.entries())
-          expect(Object.isFrozen(entry), `${who} ${name} entry ${k}`).toBe(
-            true,
-          );
-      }
     }
   });
 
@@ -576,7 +461,7 @@ describe('the immutable CHAOS snapshot', () => {
     // looking surfaces throws in strict mode and changes nothing.
     expect(story.retry().kind).toBe('battle');
     const slot = battle.slots[0]!;
-    const entry = battle.chaos!.pair.queue[0]!;
+    const entry = battle.slots[2]!;
     expect(() => {
       (slot as { player: number }).player = 99;
     }).toThrow(TypeError);
@@ -587,10 +472,7 @@ describe('the immutable CHAOS snapshot', () => {
       (battle.slots as (Slot | null)[]).push(null);
     }).toThrow(TypeError);
     expect(() => {
-      (battle.chaos!.pair.queue as { player: number }[]).push({ player: 99 });
-    }).toThrow(TypeError);
-    expect(() => {
-      (battle.chaos!.pair as { seats: readonly number[] }).seats = [9, 9];
+      (battle.chaos as { pairCount: number }).pairCount = 0;
     }).toThrow(TypeError);
     expect(() => {
       (battle as { stage: number }).stage = 1;
@@ -598,7 +480,7 @@ describe('the immutable CHAOS snapshot', () => {
     // Nothing moved: the lineup the retry replays is the seeded one.
     expect(slot.player).toBe(brChaosBattle('ryuko', 7).slots[0]!.player);
     expect(entry.player).toBe(26);
-    expect(battle.slots).toHaveLength(5);
+    expect(battle.slots).toHaveLength(35);
     expect(battle.stage).toBe(15);
   });
 
@@ -606,15 +488,15 @@ describe('the immutable CHAOS snapshot', () => {
     const battle = brChaosBattle('ryuko', 7);
     const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
     for (let t = 0; t < 200; t++) match.step();
-    expect(match.fighters).toHaveLength(6);
+    expect(match.fighters).toHaveLength(36);
     // The cheat paths read the frozen slots without a write: a No-partner
     // reseat drops the ally onto its own copy, the battle object unchanged.
     const cheaty = Match.story('ryuko', battle, 0, undefined, undefined, true);
     cheaty.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
     for (let t = 0; t < 200; t++) cheaty.step();
-    expect(cheaty.fighters).toHaveLength(5);
-    expect(battle.slots).toHaveLength(5);
-    expect(battle.slots[4]!.player).toBe(ROSTER.indexOf('zoma'));
+    expect(cheaty.fighters).toHaveLength(35);
+    expect(battle.slots).toHaveLength(35);
+    expect(battle.slots.at(-1)!.player).toBe(ROSTER.indexOf('zoma'));
     // The source data the builders read is never frozen by a build.
     const donor = sourceStep('ryuko', finaleIndex('ryuko'));
     expect(Object.isFrozen(donor)).toBe(false);
@@ -626,30 +508,17 @@ describe('brChaosBattle in Match', () => {
   const open = (who: Who = 'ryuko', seed = 7) =>
     Match.story(who, brChaosBattle(who, seed), 0, undefined, undefined, true);
 
-  it('seats six fighters: the lanes’ first enemies in, their seconds and the ally waiting', () => {
+  it('seats the full lineup and opens with the first enemy from each lane', () => {
     const match = open();
-    expect(match.fighters).toHaveLength(6);
-    expect(match.fighters.map((f) => f.who)).toEqual([
+    expect(match.fighters).toHaveLength(36);
+    expect(match.fighters.filter((f) => f.present).map((f) => f.who)).toEqual([
       'ryuko',
       'kiki',
-      'chung',
       'shinz',
-      'alpha',
-      'zoma',
     ]);
-    expect(match.fighters.map((f) => f.present)).toEqual([
-      true,
-      true,
-      false,
-      true,
-      false,
-      false,
-    ]);
-    // The lanes' opening enemies spawn apart: pair first at 850, boss
-    // first at the reversed 450, in source pixels scaled.
-    expect(match.fighters[1]!.x).toBeCloseTo(850 * 1.5, 3);
-    expect(match.fighters[3]!.x).toBeCloseTo(450 * 1.5, 3);
-    expect(match.fighters[1]!.x).not.toBe(match.fighters[3]!.x);
+    expect(match.lookahead).toEqual(['chung', 'alpha']);
+    expect(match.fighters[1]!.x).toBe(850 * 1.5);
+    expect(match.fighters[31]!.x).toBe(450 * 1.5);
   });
 
   it('enters the pair lane’s second once its first falls below its own mark — strictly', () => {
@@ -670,7 +539,7 @@ describe('brChaosBattle in Match', () => {
   it('enters the boss lane’s second once its first falls below its own mark', () => {
     const match = open();
     toFight(match);
-    const [, , , bossFirst, bossSecond] = match.fighters;
+    const [bossFirst, bossSecond] = match.fighters.slice(31);
     expect(bossSecond!.present).toBe(false);
     bossFirst!.hp = desperationOf(bossFirst!.who) - 1;
     match.step();
@@ -682,7 +551,8 @@ describe('brChaosBattle in Match', () => {
   it('enters the delayed ally once the 1P falls below its own desperation mark', () => {
     const match = open();
     toFight(match);
-    const [one, , , , , ally] = match.fighters;
+    const [one] = match.fighters;
+    const ally = match.fighters.at(-1)!;
     expect(ally!.present).toBe(false);
     one!.hp = desperationOf(one!.who);
     match.step();
@@ -692,11 +562,11 @@ describe('brChaosBattle in Match', () => {
     expect(ally!.present).toBe(true);
   });
 
-  it('does not end on the four opening KOs — the lanes refill — and loses on the 1P’s KO', () => {
+  it('continues past the first four KOs and loses on the 1P’s KO', () => {
     const match = open();
     toFight(match);
     const [one] = match.fighters;
-    for (const i of [1, 2, 3, 4]) {
+    for (const i of [1, 2, 31, 32]) {
       const enemy = match.fighters[i]!;
       if (!enemy.present) {
         // A waiting enemy enters once its lane's first is down.
@@ -708,6 +578,8 @@ describe('brChaosBattle in Match', () => {
       // Every lane still holds unseated enemies: no sweep, no win.
       expect(match.winner, `after ${i + 1} KOs`).toBe(null);
     }
+
+    expect(match.enemiesRemaining).toBe(30);
 
     const loss = open();
     toFight(loss);

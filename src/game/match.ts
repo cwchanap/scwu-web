@@ -110,41 +110,14 @@ import { freezeCatch, freezeHold } from './rules/freeze';
 import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
-import {
-  STAGE_ONE_POOL,
-  STAGE_TWO_PAIRS,
-  finaleIndex,
-  sourceStep,
-} from './br-another';
 import ui from './generated/ui.json';
-import type { Battle, ChaosEntry, Slot } from './story';
+import type { Battle, Slot } from './story';
 const toughSeat = (slot: Slot | null | undefined) =>
   Boolean(slot?.tough && !(slot.flags & 0x200));
-// Authored (HPA-770): a downed CHAOS lane occupant retires after this many
-// complete simulation ticks from first observed downed — past the native
-// 40-tick KO hold, so a bounded KO presentation plays out without waiting
-// on an indefinitely held KO animation.
-export const CHAOS_RETIRE_TICKS = 120;
-// One CHAOS lane's runtime cursor (HPA-770): the mutable copy of the frozen
-// snapshot's queue a Match alone consumes, the story seat its most recently
-// assigned entry holds, and the tick each seat's occupant was first seen
-// downed (reset on replacement).
-interface LaneCursor {
-  seats: readonly [number, number];
-  queue: ChaosEntry[];
-  latest: number;
-  firstDown: Partial<Record<number, number>>;
-}
-// The canonical pair a roster seat belongs to, as the queue entries carry
-// it — the pair units in exact stage-pool order, no re-sort.
-const CHAOS_POOL: readonly (readonly number[])[] = [
-  ...STAGE_ONE_POOL,
-  ...STAGE_TWO_PAIRS,
-];
-const chaosPairOf = (player: number) => {
-  const pair = CHAOS_POOL.findIndex((members) => members.includes(player));
-  return pair < 0 ? undefined : pair;
-};
+// JS shifts wrap at 32 seats. Number represents the wider CHAOS masks
+// exactly, including sign extension for the native default mask (-1).
+const seatBit = (mask: number, i: number) =>
+  i < 32 ? (mask >>> i) & 1 : (Math.floor(mask / 2 ** 32) >>> (i - 32)) & 1;
 const EMPTY_COMMANDS: ReadonlySet<number> = new Set();
 const blockedCpuCommands = (who: Who, br: boolean) =>
   br
@@ -1418,28 +1391,15 @@ type Pending =
     }
   | { key: ObjectKey };
 type Window = Extract<SourceEvent, { op: 'window' }>;
-// Authored: a downed CHAOS occupant whose seat was recycled. The fighter
-// leaves every simulation array, but this frozen visual record keeps its
-// body drawable after its replacement enters.
+// A settled CHAOS fighter keeps its seat while the scene retains its final art.
 export interface Corpse {
   fighter: Fighter;
   palette: number;
   order: number;
   color: Color;
-  // Set when the corpse's final pose still has to be copied.
   poseDirty?: boolean;
 }
-export const corpseSettled = (f: Fighter) => {
-  if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
-  if (f.action !== 'koLand') return false;
-  const timeline = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : undefined;
-  if (timeline)
-    return (
-      f.branch === timeline && f.age === animationDuration(timeline, f.who) - 1
-    );
-  return !f.branch && f.age >= animationDuration('koLand', f.who);
-};
-// Live completion for a KO whose seat may recycle. A branched KO down is not
+// Check when a CHAOS KO can use a frozen pose. A branched KO down is not
 // its canonical corpse pose yet: ZIRO's first timeline branches into the rest
 // of his DOWN2/DOWN3 presentation, so only the current branch's full motionless
 // pass completes it.
@@ -2015,12 +1975,6 @@ export class Match {
   private results: number[] = [];
   private readonly initialHeld: number[];
   private summonPalettes: number[] = [];
-  // Authored (HPA-770): the CHAOS lanes' runtime cursors — mutable copies
-  // of the frozen snapshot's queues, which this Match alone consumes. The
-  // battle object a Continue's YES seats again never changes.
-  private lanes: LaneCursor[] | null = null;
-  // Authored: CHAOS seats recycle for the queue, but defeated enemies stay
-  // visible as frozen corpses beside the living fight.
   corpses: Corpse[] = [];
   lost = 0;
   // VS multi's teams (0x47006c) and the member each side fights with
@@ -2100,16 +2054,6 @@ export class Match {
     if (battle) {
       this.seat(battle, seed);
       while (this.held.length < battle.slots.length + 1) this.held.push(-1);
-      // Each lane's cursor copies what it consumes: the queue array and
-      // the first-down book-keeping are this Match's own; the entries
-      // themselves stay frozen in the snapshot, never mutated.
-      if (battle.chaos)
-        this.lanes = [battle.chaos.pair, battle.chaos.boss].map((lane) => ({
-          seats: lane.seats,
-          queue: [...lane.queue],
-          latest: lane.seats[1],
-          firstDown: {},
-        }));
     }
     this.initialHeld = [...this.held];
     this.fighters = battle
@@ -2230,12 +2174,12 @@ export class Match {
     // Masks by seat, as fighter indices.
     const bits = (mask: number) =>
       this.seats.reduce(
-        (bits, seat, i) => bits | (((mask >> seat) & 1) << i),
+        (bits, seat, i) => bits + seatBit(mask, seat) * 2 ** i,
         0,
       );
     const allies = this.slots.reduce(
       (mask, slot, i) =>
-        slot && slot.flags & 0x200 ? mask | (1 << this.seats[i]) : mask,
+        slot && slot.flags & 0x200 ? mask + 2 ** this.seats[i] : mask,
       0,
     );
     this.waits = this.slots.map(() => null);
@@ -2254,7 +2198,7 @@ export class Match {
         f.maxStock = 5;
         f.enGainMultiplier = 2;
       }
-      f.enemies = bits(slot ? slot.enemies : ~1 & ~allies);
+      f.enemies = bits(slot ? slot.enemies : -2 - allies);
       const entry = slot ? (slot.flags >> 1) & 3 : 0;
       if (entry === 2) {
         Object.assign(f, { present: false, shown: false });
@@ -2296,10 +2240,7 @@ export class Match {
   // so the scene's br-another defeated-enemy fact reads the same native
   // hostility the brawl does.
   get enemiesOfOne() {
-    const [one] = this.natives;
-    return one
-      ? this.natives.filter((_, i) => i > 0 && one.enemies & (1 << i))
-      : [];
+    return this.natives.filter((_, i) => this.hostile(0, i));
   }
 
   // Authored: all hostile seats count.
@@ -2309,81 +2250,58 @@ export class Match {
     return enemies.length > 1 ? enemies : null;
   }
 
-  // Authored (HPA-770): the brawl is beaten once every existing native
-  // hostile is downed and — on the CHAOS route — no lane entry waits
-  // off-stage. A double sweep with enemies still to come is not the win.
   private get brawlBeaten() {
-    const queued = this.lanes?.some((lane) => lane.queue.length > 0) ?? false;
-    return !queued && this.enemiesOfOne.every((f) => f.downed);
+    return this.enemiesOfOne.every((f) => f.downed);
   }
 
-  // Authored (HPA-770): the CHAOS route's remaining enemies — the lanes'
-  // unseated queue entries plus the seated native hostiles still standing
-  // (a waiting successor counts; a downed one does not, even risen).
-  // Constant across a refill: the retired downed fighter leaves the count
-  // as its fresh replacement joins it. Undefined off the route.
   get enemiesRemaining(): number | undefined {
-    if (!this.lanes) return undefined;
-    const queued = this.lanes.reduce((n, lane) => n + lane.queue.length, 0);
-    return queued + this.enemiesOfOne.filter((f) => !f.downed).length;
+    if (!this.battle?.chaos) return undefined;
+    return this.enemiesOfOne.filter((f) => !f.downed).length;
   }
 
-  // Authored (HPA-770): the next unseated enemy of each nonempty lane, for
-  // the scene's bounded lookahead prefetch — never more than the two lane
-  // heads, and nothing once a lane is exhausted.
+  // CHAOS loads its opening fighters and delayed partner before battle.
+  get packFighters(): Fighter[] {
+    if (!this.battle?.chaos) return this.fighters;
+    return this.fighters.filter(
+      (f, i) => f.present || this.waits[i]?.watch === 0,
+    );
+  }
+
   get lookahead(): Who[] {
-    return (this.lanes ?? [])
-      .filter((lane) => lane.queue.length > 0)
-      .map((lane) => ROSTER[lane.queue[0]!.player]!);
+    const chaos = this.battle?.chaos;
+    if (!chaos) return [];
+    const heads: Who[] = [];
+    const pair = this.waits.findIndex(
+      (slot, i) => slot && i <= chaos.pairCount,
+    );
+    const boss = this.waits.findIndex(
+      (slot, i) => slot && i > chaos.pairCount && slot.watch !== 0,
+    );
+    if (pair !== -1) heads.push(this.fighters[pair].who);
+    if (boss !== -1) heads.push(this.fighters[boss].who);
+    return heads;
   }
 
-  // Authored (HPA-770): the lanes' end-of-step sweep. Each lane records
-  // when its seats' occupants are first seen downed, then — while the
-  // fight is still live, never into a result — retires at most one
-  // eligible downed occupant per lane: present, downed for
-  // CHAOS_RETIRE_TICKS complete simulation ticks, no longer stopped, its
-  // death presentation settled, with another enemy waiting off-stage. A lane
-  // with a successor still waiting
-  // to enter defers: the watched predecessor's seat is never overwritten
-  // out from under it. The 1P checks stand between the round-over read and
-  // the final hit test of run(): a fresh lethal contact this very tick
-  // leaves hp and downed low while both result flags are still null, and
-  // no refill may seat into that loss.
-  private refillChaos() {
-    const lanes = this.lanes;
-    if (!lanes) return;
-    const [one] = this.fighters;
-    const active = !this.winner && !this.picking && one.hp > 0 && !one.downed;
-    for (const lane of lanes) {
-      for (const seat of lane.seats) {
-        const f = this.bySeat(seat);
-        if (f?.present && f.downed && lane.firstDown[seat] === undefined)
-          lane.firstDown[seat] = this.roundTicks;
-      }
-      if (!active || !lane.queue.length) continue;
-      if (
-        lane.seats.some((seat) => {
-          const f = this.bySeat(seat);
-          return f !== undefined && !f.present;
-        })
-      )
+  private settleChaosCorpses() {
+    if (!this.battle?.chaos) return;
+    for (const [i, f] of this.fighters.entries()) {
+      if (!f.present || !f.downed || f.hitStop !== 0 || !this.hostile(0, i))
         continue;
-      for (const seat of lane.seats) {
-        const f = this.bySeat(seat);
-        if (!f?.present || !f.downed) continue;
-        const first = lane.firstDown[seat];
-        if (first === undefined || this.roundTicks - first < CHAOS_RETIRE_TICKS)
-          continue;
-        if (f.hitStop !== 0) continue;
-        // The seat never recycles mid-flight: the ordinary KO first finishes
-        // its launch, landing and lying animation, as it does in B.R. ANOTHER.
-        // A branched or scripted terminal must also complete its timeline's
-        // first full pass: loop and held-frame KOs have no later end, so that
-        // pass is their explicit completion point.
-        if (!deathPresentationSettled(f)) continue;
-        this.retireSeat(lane, seat);
-        break;
-      }
+      if (!deathPresentationSettled(f)) continue;
+      const corpse = {
+        fighter: f,
+        palette: Math.max(0, this.held[this.seats[i]] ?? -1),
+        order: i - 0.5,
+        color: { ...NORMAL_COLOR },
+        poseDirty: true,
+      };
+      this.settleCorpse(corpse);
+      this.corpses.push(corpse);
+      this.clearDefeatedSeat(i, f);
+      // The fighter stays seated. Its frozen body has its own display.
+      f.present = false;
+      f.shown = false;
+      f.trail = null;
     }
   }
 
@@ -2407,110 +2325,8 @@ export class Match {
     corpse.poseDirty = true;
   }
 
-  // Retire one eligible downed lane occupant and seat the lane's next
-  // enemy in its place: a fresh native waiting fighter at the same compact
-  // index and the seat's own spawn anchor — present and shown false, no
-  // opening, effects, trail or sounds. The fresh slot reuses the donor's
-  // ordinary waiting recipes: the middle one, or the final one's role when
-  // the lane's last logical entrant seats. Its watch follows the most
-  // recently assigned predecessor — that seat with the predecessor's own
-  // desperation mark while it stands in the lane's other seat, or the
-  // absent seat −1 with the retired predecessor's positive mark when the
-  // newest enemy itself fell first, so the native zero-life gate passes on
-  // the next arrival pass. The runtime mask is the retired seat's own —
-  // summon bits included — with only the pair lane's mutual bit recomputed
-  // from logical pair identity, symmetrically.
-  private retireSeat(lane: LaneCursor, seat: number) {
-    const index = this.seats.indexOf(seat);
-    const old = this.fighters[index]!;
-    const entry = lane.queue.shift()!;
-    delete lane.firstDown[seat];
-    // Capture the shared RNG root before any index-1 CPU replacement: it
-    // chains every later CPU, this seat's successors included, and never
-    // acts again as a seat's active CPU itself.
-    const root = this.cpu.shared;
-    old.z = 0x3c;
-    const corpse: Corpse = {
-      fighter: old,
-      palette: this.palettes[index]!,
-      order: index - 0.5,
-      color: { ...old.color },
-    };
-    this.settleCorpse(corpse);
-    this.corpses.push(corpse);
-    this.releaseSeat(index, old);
-    const who = ROSTER[entry.player]!;
-    const f = fighter(this.battle!.slots[seat - 1]!.x * 1.5, -1, who);
-    f.present = false;
-    f.shown = false;
-    f.enemies = old.enemies;
-    if (entry.pair !== undefined) {
-      const otherSeat = lane.seats[0] === seat ? lane.seats[1] : lane.seats[0];
-      const j = this.seats.indexOf(otherSeat);
-      const mate = this.fighters[j];
-      const mates =
-        mate !== undefined &&
-        chaosPairOf(ROSTER.indexOf(mate.who)) === entry.pair;
-      if (mates) {
-        f.enemies &= ~(1 << j);
-        if (mate) mate.enemies &= ~(1 << index);
-      } else {
-        f.enemies |= 1 << j;
-        if (mate) mate.enemies |= 1 << index;
-      }
-    }
-    const donor = sourceStep(
-      this.characters[0],
-      finaleIndex(this.characters[0]),
-    );
-    const recipe = lane.queue.length ? donor.slots[1]! : donor.slots[5]!;
-    let watch: number;
-    let below: number;
-    if (lane.latest !== seat) {
-      const predecessor = this.bySeat(lane.latest)!;
-      watch = lane.latest;
-      below = desperationOf(predecessor.who);
-    } else {
-      watch = -1;
-      below = desperationOf(old.who);
-    }
-    const slot: Slot = {
-      ...recipe,
-      player: entry.player,
-      enemies: this.seats.reduce(
-        (bits, s, j) => bits | (((f.enemies >> j) & 1) << s),
-        0,
-      ),
-      watch,
-      below,
-      x: this.battle!.slots[seat - 1]!.x,
-    };
-    const vm = new CpuVM(
-      CPU_TABLES[who],
-      Math.max(0, Math.min(100, slot.level)),
-      this.seed,
-      CPU_CONTROLS[who],
-      blockedCpuCommands(who, this.br),
-    );
-    vm.shared = root;
-    this.installSeat(index, f, slot, slot, seat, vm);
-    lane.latest = seat;
-    if (this.cheats.enabled) this.cheatSeat(f, index);
-  }
-
-  // Authored (HPA-770): the retired seat's teardown before its index is
-  // recycled — the KO awards and stop long paid, this removes what would
-  // otherwise alias onto the newcomer or strand a survivor: actor-owned
-  // effects live or freeing (an actor-owned KGT effect among them, never
-  // the global kgt stand-ins), this tick's actor-owned sound cues, a HUD
-  // rival index naming the seat, and every caught/target/struckBy object
-  // reference to the retired fighter or its effects. A living, non-downed
-  // victim still held by the retired holder — superHeld or posed, stopped
-  // for good at hitStop −1 — is released first: caught, stop, pose and
-  // bare cleared, a pending hold of the same hold discarded (never an
-  // unrelated KO), back to idle. Other holders' victims and unrelated
-  // effects and sounds are untouched.
-  private releaseSeat(index: number, old: Fighter) {
+  // Release actor references and effects before the frozen body's pack can go.
+  private clearDefeatedSeat(index: number, old: Fighter) {
     const removed = new Set<Effect>();
     for (const e of this.effects) if (e.owner === index) removed.add(e);
     for (const e of this.freeing) if (e.owner === index) removed.add(e);
@@ -2550,9 +2366,7 @@ export class Match {
     this.action(f, 'idle', true);
   }
 
-  // Authored (HPA-770): a victim frozen at hitStop −1 by a downed holder
-  // whose seat is never replaced (a lane's last entrant, an ally or a summon)
-  // still returns to neutral on its holder's fall.
+  // A downed holder cannot keep its victim frozen at hitStop −1.
   private releaseDownedHolds() {
     for (const f of this.fighters) {
       const holder = f.held?.holder;
@@ -2571,10 +2385,7 @@ export class Match {
     }
   }
 
-  // Authored (HPA-770): one write per aligned per-index array, shared by
-  // the summon path (an append, which is a write at the length) and the
-  // CHAOS refill (a replacement in place). A fresh index never carries the
-  // last occupant's input, history, CPU or slot state.
+  // Append the summon's aligned fighter, CPU and input state.
   private installSeat(
     index: number,
     f: Fighter,
@@ -2660,16 +2471,18 @@ export class Match {
 
   // A waiting slot's step retries its set-up (0x411e7e): it enters once its
   // watched seat's life is below the mark, an empty seat's being 0.
-  private arrive(f: Fighter, i: number) {
-    const slot = this.waits[i]!;
+  private arrive(f: Fighter, i: number, ready?: (who: Who) => boolean) {
+    const slot = this.waits[i];
+    if (!slot) return;
     // Authored (HPA-767): the watched seat's mark (below) scales with the
     // watched fighter's maximum; a seat no one holds keeps life 0, so a
     // positive mark enters at once and a zero one never (the source's
     // 0 >= below).
     const watched = this.bySeat(slot.watch);
-    const watchedHp = watched?.hp ?? 0;
+    const watchedHp =
+      this.battle?.chaos && watched?.downed ? 0 : (watched?.hp ?? 0);
     const below = watched ? lifeMark(watched, slot.below) : slot.below;
-    if (watchedHp >= below) return;
+    if (watchedHp >= below || (ready && !ready(f.who))) return;
     this.waits[i] = null;
     f.present = true;
     this.takeSeat(i);
@@ -3023,8 +2836,19 @@ export class Match {
     f.hp = f.maxHp;
   }
 
+  get canSummon() {
+    // Keep the summon allowance CHAOS had with four enemy seats.
+    const hasPartner = Boolean(
+      (this.slots[this.nativeCount - 1]?.flags ?? 0) & 0x200,
+    );
+    const limit = this.battle?.chaos
+      ? this.nativeCount + MAX_FIGHTERS - 5 - Number(hasPartner)
+      : MAX_FIGHTERS;
+    return this.fighters.length < limit;
+  }
+
   // Authored (HPA-972): appends one CPU fighter beyond the native seats for
-  // the rest of this battle, or returns null at MAX_FIGHTERS. `side` 1
+  // the rest of this battle, up to the battle's summon limit. `side` 1
   // joins the 1P's side (behind the 1P, facing toward the enemies), −1 the
   // enemies' (past the farthest present, living same-side fighter).
   // `pendingCheats` combines with the battle's snapshot through
@@ -3038,16 +2862,14 @@ export class Match {
     side: -1 | 1,
     pendingCheats: CheatOptions = DEFAULT_CHEATS,
   ): Fighter | null {
-    if (this.fighters.length >= MAX_FIGHTERS) return null;
+    if (!this.canSummon) return null;
     const index = this.fighters.length;
     const [one] = this.fighters;
     // Each fighter's side: a native by its hostility to the 1P, an earlier
     // summon by its own mask's 1P bit (the natives' masks toward summons
     // move as the sides demand, so they cannot re-derive a side).
     const onOneSide = (i: number) =>
-      i < this.nativeCount
-        ? !this.hostile(0, i)
-        : (this.fighters[i]!.enemies & 1) === 0;
+      i < this.nativeCount ? !this.hostile(0, i) : !this.hostile(i, 0);
     const sameSide = (i: number) => onOneSide(i) === (side === 1);
     const target = this.nearest(one);
     const dir: -1 | 1 = target
@@ -3090,24 +2912,18 @@ export class Match {
       CPU_CONTROLS[who],
       blockedCpuCommands(who, this.br),
     );
-    // Authored (HPA-770): chain to the shared root itself, not whatever VM
-    // seat 1 currently holds — a CHAOS refill may have replaced it, and
-    // the root alone carries the one sequence every CPU shares.
+    // Chain to the root that carries the sequence every CPU shares.
     if (this.cpus[1]) vm.shared = this.cpus[1].shared;
     this.installSeat(index, f, null, null, seat, vm);
     // Hostility by side, both directions: the summon strikes the natives
     // across its side, and each native's mask gains or loses its bit.
     f.enemies = this.fighters
       .slice(0, index)
-      .reduce<number>(
-        (mask, _, i) => (sameSide(i) ? mask : mask | (1 << i)),
-        0,
-      );
+      .reduce<number>((mask, _, i) => (sameSide(i) ? mask : mask + 2 ** i), 0);
     this.fighters.forEach((n, i) => {
       if (i === index) return;
-      n.enemies = sameSide(i)
-        ? n.enemies & ~(1 << index)
-        : n.enemies | (1 << index);
+      n.enemies +=
+        (Number(!sameSide(i)) - seatBit(n.enemies, index)) * 2 ** index;
     });
     if (this.battle) {
       const taken = [...this.held, ...this.summonPalettes];
@@ -3289,7 +3105,9 @@ export class Match {
   // 0x411f0c, 0x412218); the KGT's and stage's objects, at 0, hold no box.
   private hostile(owner: number, other: number) {
     return (
-      owner !== other && Boolean((this.fighters[owner]?.enemies >> other) & 1)
+      other >= 0 &&
+      owner !== other &&
+      Boolean(seatBit(this.fighters[owner]?.enemies ?? 0, other))
     );
   }
 
@@ -6112,6 +5930,7 @@ export class Match {
   // enters it as it moves, a queued reaction or handler too; one the tick's
   // end starts (CHUCK HIT run out) is entered then.
   private enter(f: Fighter, index: number) {
+    if (this.battle?.chaos && !f.present) return;
     const pose = fighterPose(f);
     if (pose === f.entered) return;
     // A reaction that rolled its op 0x20 draws the branch, but first ran the
@@ -6151,7 +5970,7 @@ export class Match {
     for (const event of events) this.runEvent(f, index, event);
   }
 
-  step(player: Input = {}, opponent?: Input) {
+  step(player: Input = {}, opponent?: Input, ready?: (who: Who) => boolean) {
     // Authored (HPA-767): the first tick seals cheat installation — the
     // snapshot must be in place before the battle runs, so a late first
     // call cannot seat or reset anyone mid-battle.
@@ -6205,7 +6024,7 @@ export class Match {
         Object.assign(black, { shown: 'half', left: 5 });
       } else Object.assign(black, { shown: 'none', left: 1 });
     }
-    this.run(player, opponent);
+    this.run(player, opponent, ready);
     this.fighters.forEach((f, index) => this.enter(f, index));
     // The tick ends counting the faders down (0x404d97); each draw then
     // writes a running one over the colour of its player's objects (kinds 0,
@@ -6232,10 +6051,7 @@ export class Match {
       this.endingTicks >= this.roundEnd + NEXT_ROUND_TICKS
     )
       this.nextRound();
-    // Authored (HPA-770): the CHAOS lanes refill at the very end of the
-    // step, after every contact, KO and reward of the tick — never mid-hit
-    // pass or into a result already being picked.
-    this.refillChaos();
+    this.settleChaosCorpses();
     this.releaseDownedHolds();
   }
 
@@ -6415,7 +6231,7 @@ export class Match {
       if (this.runEvent(e, e.owner, next)) break;
   }
 
-  private run(player: Input, opponent?: Input) {
+  private run(player: Input, opponent?: Input, ready?: (who: Who) => boolean) {
     // The camera object runs with the scripts, before motion (0x40ffc0), so
     // the walls use the positions from the end of the last tick. In the Vs.
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
@@ -6480,7 +6296,7 @@ export class Match {
         const f = this.fighters[i];
         this.stepObjects(below[k]);
         if (!f.present) {
-          this.arrive(f, i);
+          this.arrive(f, i, ready);
           continue;
         }
         // The step enters a queued action whatever the phase (0x412327):
@@ -6598,7 +6414,7 @@ export class Match {
       const f = this.fighters[i];
       this.stepObjects(below[k]);
       if (!f.present) {
-        this.arrive(f, i);
+        this.arrive(f, i, ready);
         continue;
       }
       this.move(f, inputs[i], this.previous[i], this.history[i]);
