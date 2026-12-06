@@ -33,9 +33,10 @@ The game side (the fighter's keys, label, select seat and so on) is not read fro
 
 ## The fingerprint
 
-The R2 bundle the deploy fetches is named by the exporter fingerprint: one sha256 over the exporter's code
-(`scripts/*.py`), then every file under any `art/*/game/` folder, each list sorted by path bytes, dotfiles, files in a
-dot-folder and symlinks left out. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
+The R2 bundle the deploy fetches is named by the exporter fingerprint. It covers the exporter's code (`scripts/*.py`)
+and every file under any `art/*/game/` folder, each list sorted by path bytes, dotfiles, files in a dot-folder and
+symlinks left out: one `<sha256>  <path>` line a file, and the sha256 of those lines, so a renamed file or folder moves
+it too. A dot-folder is no fighter either. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
 `exporterSha` in `src/game/testing.ts` run it. So a new exporter file or a new `game/` folder joins with no list to edit,
 and a doc beside `game/` never moves it (no new bundle, no upload). A change under any `game/` folder moves it, even for
 a folder the exporter does not build yet (TOPPA's, until it has a `spec.json`).
