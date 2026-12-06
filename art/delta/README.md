@@ -12,7 +12,7 @@ suit, and from the crack at 30% life (BLASTER) the armour stays on.
 
 The work goes in five steps (the ticket's): 1 the key drawing, 2 the body set, 3 the basic attacks, 4 the skills and supers,
 5 the effects; step 6 made the body set plain. Each step is a batch in `poses.txt` and is pushed to the draft PR when it is
-done.
+done. After the review of 6 Dec every drawing was redrawn from taller key drawings (see the last section).
 
 ## Make the drawings
 
@@ -29,7 +29,7 @@ A pose's `form` names the refs sent first, joined by `+`, each `refs/<name>.png`
 `../../shuwa/refs/base`, SHUWA's key drawing). Its `guide`, if any, is RYUKO's sprite for the same pose at his drawing size
 (`tools/posref.py`: 4.8 drawing px per game px, the key drawing's own scale, her feet at (512, 1440) on a portrait canvas
 and (768, 960) on a landscape one). RYUKO is his pose and size guide
-because her 203 px idle is the cast's closest to his 200 (to the top of his hair). The guides come from your checkout's
+because her 203 px idle is near his 215 (to the top of his hair). The guides come from your checkout's
 `public/assets` and `src/game/generated` (`ASSETS` and `GENERATED` point elsewhere), stay in `out/` and are never committed.
 
 ## Clean-up
@@ -65,14 +65,20 @@ black lashes), his small-detail ramps (eye glints, irises, pupils, the crystals)
   two to dark while he cannot catch a move and to white in FULL RECALL. A crystal drawn flat gets the shadow tone on its lower
   rows (or the light tone on its upper rows), so both tones show on every drawing. The plain drawings have no helmet, so
   only the cord crystal, and no vents: none of their blobs becomes one.
-- Plain suit and hair (`two_tone()`): on the plain drawings the suit and hair are big areas, drawn in two cel tones that sit
-  about halfway between their ramp's two, so the pixel step mottled them and turned most of them dark. Each pixel near one
-  of those ramps takes its light or shadow tone by its lightness, split where the drawing's own two tones part (Otsu).
+- Suit and hair (`two_tone()`, every drawing): the suit and hair are big areas that the model draws in two cel tones about
+  halfway between their ramp's two, and lighter or darker from drawing to drawing, so the pixel step mottled them (the
+  armoured suit came out 20% to 71% light, the hair near black). Each pixel nearest one of those ramps (not the shaft's or
+  the vents' tones) takes its light or shadow tone: the lightest share of them light, by their lightness smoothed over 4 px
+  so a cel shadow stays one shape. The shares are the plain idle's, 65% of the suit and 58% of the hair, so the suit keeps
+  one shade in every drawing and when the armour comes on (review of 6 Dec). The taller drawings draw his hair a deep blue
+  teal about as near the suit's shadow tone as the hair's light tone, so each ramp also matches the colours the model draws
+  it in (`DRAWN`); without that, half his hair took the suit's shadow.
 
 ## Step 1: the key drawing
 
-The owner picked B, the low guard (5 Dec 2026): `refs/key.png` is its drawing and `sprites/idle.png` (185 x 214) its sprite.
-Every later drawing is an edit of it. The three variants were each drawn in two passes:
+The owner picked B, the low guard (5 Dec 2026). After the review of 6 Dec it was redrawn a little taller (the last
+section): `refs/key.png` is that drawing and `sprites/armed-idle.png` (162 x 214) its sprite. Every later drawing is an edit
+of it. The three variants were each drawn in two passes:
 
 1. `key-a0` to `key-c0` (batch `key0`): from the brief, `prompts/_key.txt` with the pose filled in. Image 1 is the approved
    concept sheet, image 2 SHUWA's key drawing for how the cast's art is drawn, image 3 RYUKO's idle as his size guide. Drawn
@@ -173,21 +179,21 @@ each beside RYUKO's and SHUWA's own move on the same button.
 `prompts/_attack.txt`, split: `prompts/_split.txt`). No drawing shows an effect: the sparks, the spinning disc, the beams
 and rays, the crack's ring, the aura and CRASH INTRUDE's lane lines are step 5's sprites.
 
-| Move                 | Drawings                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| LUNGE · SPLIT · JOIN | `lunge-1`, `lunge-2`; `split-1` snapped in two, `split-2` the cross cut; `shears-1`..`shears-3` |
-| JOIN blocked         | `stuck`: the halves jammed together, open 0.6 s                                                 |
-| PASS · BACK · ROUND  | `pass-1`, `pass-2`; `back-1` slipping past, `back-2` the stab behind, `back-3`; `round-1`..`3`  |
-| CRASH INTRUDE        | `crash-1` crouch, `crash-2` leap, `crash-3` flying flat, `crash-4`/`5` the dive, `crash-6`/`7`  |
-| LANCE WALL           | `wall-1` raise; `wall-2` level, `wall-3` slanted, `wall-4` upright; `wall-5` walking, slanted   |
-| RIPOSTE              | `riposte-1` the catch, one eye shut; `riposte-2` turning; `riposte-3` the far end thrust        |
-| Shot cut             | `cut-1`, `cut-2`: one half flicked down                                                         |
-| The crack (30% life) | the clutch (step 2), then `burst`: plates open, a shout                                         |
-| VOLTEKKA             | `volt-1` brace, `volt-2` plates open, `volt-3` firing, `volt-4` plates closing                  |
-| FLASHBACK            | `flash-1` low start, `flash-2` dash, `flash-3` the dashing cut, `flash-4` the stop              |
-| FULL RECALL          | `recall-1` planting the lance, eyes shut; `recall-2` the memory back                            |
-| PAYBACK              | `payback-1` wind-up, `payback-2` dash, `payback-3` hit, `payback-4` the miss, holding his head  |
-| BLASTER VOLTEKKA     | `bv-1` rising, `bv-2` curled, `bv-3`/`4` burst open in the air, `bv-5` landing hard             |
+| Move                 | Drawings                                                                                                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LUNGE · SPLIT · JOIN | `lunge-1`, `lunge-2`; `split-1` snapped in two, `split-2` the cross cut; `shears-1`..`shears-3`                                                                        |
+| JOIN blocked         | `stuck`: the halves jammed together, open 0.6 s                                                                                                                        |
+| PASS · BACK · ROUND  | `pass-1`, `pass-2`; `back-1` slipping past, `back-2` the stab behind, `back-3`; `round-1`..`3`; the clip plays `round-2` mirrored for a beat so he faces away mid-spin |
+| CRASH INTRUDE        | `crash-1` crouch, `crash-2` leap, `crash-3` flying flat, `crash-4`/`5` the dive, `crash-6`/`7`                                                                         |
+| LANCE WALL           | `wall-1` raise; `wall-2` level, `wall-3` slanted, `wall-4` upright; `wall-5` walking, slanted                                                                          |
+| RIPOSTE              | `riposte-1` the catch, one eye shut; `riposte-2` turning; `riposte-3` the far end thrust                                                                               |
+| Shot cut             | `cut-1`, `cut-2`: one half flicked down                                                                                                                                |
+| The crack (30% life) | the clutch (step 2), then `burst`: plates open, a shout                                                                                                                |
+| VOLTEKKA             | `volt-1` brace, `volt-2` plates open, `volt-3` firing, `volt-4` plates closing                                                                                         |
+| FLASHBACK            | `flash-1` low start, `flash-2` dash, `flash-3` the dashing cut, `flash-4` the stop                                                                                     |
+| FULL RECALL          | `recall-1` planting the lance, eyes shut; `recall-2` the memory back                                                                                                   |
+| PAYBACK              | `payback-1` wind-up, `payback-2` dash, `payback-3` hit, `payback-4` the miss, holding his head                                                                         |
+| BLASTER VOLTEKKA     | `bv-1` rising, `bv-2` curled, `bv-3`/`4` burst open in the air, `bv-5` landing hard                                                                                    |
 
 No drawings for ECHO (the game draws an afterimage of him), FULL RECALL's look (the crystals go white) or BLASTER (tint, aura
 and lit vents), as the ticket says. The open shoulder plates (VOLTEKKA, the crack, BLASTER VOLTEKKA) are drawn hinged up
@@ -226,9 +232,9 @@ green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WAL
 | Lane line             | `lane-level`, `lane-dive`                        | left end / lower end, on the line      | Green dashes with a soft band. The level piece is 32 px and tiles across the screen; the dive's is 70 degrees, 380 px   |
 | VOLTEKKA beam         | `beam-start-1/2`, `beam-mid-1/2`, `beam-end-1/2` | the flare's middle / left end, on line | The start is 64 px with its flare 30 px in, so the first middle piece goes 34 px after it; middles tile every 32 px     |
 | BLASTER VOLTEKKA rays | `rays-1`, `rays-2`                               | his middle                             | A beam every 30 degrees but straight down, from 44 px out to 380 px; two frames flicker                                 |
-| Crack ring and burst  | `ring-1` to `-4`, `burst-1` to `-3`              | the middle, his body                   | The ring closes from 150 to 50 px over 0.8 s; the burst flashes, reaches 220 px each way, breaks up                     |
+| Crack ring and burst  | `ring-1` to `-4`, `burst-1` to `-3`              | the middle, his body                   | The ring (a 14 px band) closes from 150 to 50 px over 0.8 s; the burst flashes, reaches 220 px each way, breaks up      |
 | BLASTER aura          | `aura-1` to `-4`                                 | bottom middle, his feet                | Green flame round him, open at his feet and in the middle, drawn behind him; loops                                      |
-| Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars on a flat ring; loops                                                                                 |
+| Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars (16 to 28 px) on a flat ring 88 px across; loops                                                      |
 | PAYBACK trail         | `trail-1` to `-3`                                | right end, his back                    | A white and green wedge of speed lines 220 to 250 px long behind him                                                    |
 | Set flash (step 6)    | `set-1` to `-3`                                  | his chest crystal, 87 px up            | A crystal outline round his body closing on his chest crystal as the armour comes; played backwards as it goes          |
 
@@ -253,10 +259,10 @@ The owner, 5 Dec 2026: the armour, helmet and lance show only while he attacks, 
 The plain idle was drawn three ways as edits of the key drawing with the armour and lance taken off (batch `plain0`): A
 calm, B fists up, C a hand on the crystal. The owner picked **B, fists up** (5 Dec), `refs/plain.png` (`prompts/plain-b.txt`):
 his fists are where his hands hold the lance, so the armour comes on without his hands jumping. A and C were removed. `tools/delta.py key` pixels it at the
-key drawing's scale (213 px to the top of his hair). The 21 plain drawings are edits of `refs/plain.png` (form `plain`):
+key drawing's scale (215 px to the top of his hair). The 21 plain drawings are edits of `refs/plain.png` (form `plain`):
 guided by RYUKO where step 2 was, described where it was not, with the same rules minus the armour (no helmet, plates,
 gauntlets, shin guards or lance; the cord crystal the only green). `tools/build.py` sizes a plain drawing against the plain
-idle (its head template, figure and white areas) and pixels it without vents and with `two_tone()`. Their heights against
+idle (its head template, figure and white areas) and pixels it without vents. Their heights against
 the idle match the armoured set's against the key sprite.
 
 The armour comes and goes in the set flash (`fx/set-1` to `-3`): in `tools/clips.py` every attack and skill swaps its body
@@ -264,3 +270,32 @@ drawings for their `armed-` twins, shows the flash over its first frames (3 tick
 the flash played backwards; the guards do the same, and the crack's burst brings the armour on for good. When the flash
 plays (whether a chain or a cancel keeps the armour on between moves) is the code tickets' to set. The preview's last group
 plays the BLASTER body set.
+
+## Review of 6 Dec 2026
+
+An independent review of the draft PR (6 Dec) found eight things. All are fixed here:
+
+1. Proportions: he came out about 1.9 heads tall, the cast 2.5 to 2.9. Our own prompts did it: step 1 asked for his chin
+   at about 45% of his height, the plain idle for him "exactly as chunky". Both key drawings were redrawn a little taller
+   from themselves (batch `tall`, `prompts/key-tall.txt` and `prompts/plain-tall.txt`: a little less chibi, the face
+   exactly as big, the figure about 15% taller; asking for more gave about five heads and a small face). The owner picked
+   this pair (A) of two, they are now `refs/key.png` and `refs/plain.png`, and every drawing was redrawn from them, the
+   prompts saying about 2.8 heads. Both idles keep their height (214 and 215 px): his head is smaller, his legs and torso
+   longer.
+2. The armoured suit mottled and his hair went near black under the helmet: `two_tone()` now runs on every drawing (see
+   Clean-up).
+3. The halves reached about as far as the whole lance. The kick prompts keep his front arm bent (`REACH:`), and the
+   drawings whose lance came out long, or whose half reached too far, had the fix pass (`FIX:`, redrawn once from their own
+   first drawing; the crouch sweep's prompt asked for full reach and was changed, and it was drawn once more). The whole
+   lance is now 0.9 to 1.1 of his height in every level strike, its tip 141 to 176 px in front of his anchor; a half's tip
+   is 90 to 129 px (low cut 90, high cut 99, SPLIT 92, SHEARS 109, the crouch sweep 129).
+4. The walk stood 22 to 35 px taller than the idle. The armoured walks now stand 215 to 217 px against the 214 px idle. The
+   plain walks first came out 18 to 36 px low (the new knee line, guided by RYUKO's walk) and were redrawn from themselves
+   standing taller: 216 against 215.
+5. ROUND did not read as a spin: its middle drawing plays mirrored for a beat (`~round-2`).
+6. VOLTEKKA's open plates read grey: the prompts describe them white with the red trim and dark vents inside (`PLATES:`).
+7. The armour blinks off between two chained moves: a note on the code tickets (HPA-1008, HPA-1009), which decide when the
+   set flash plays.
+8. The crack ring and daze stars were too thin: the ring is a 14 px band, the stars 16 to 28 px (Step 5).
+
+Specks (blobs of one colour of 4 px or less, per 1000 px) are now 39 to 89, median 65; the cast's are 5 to 52.
