@@ -6,10 +6,13 @@ import { buttonsOf, CONTROLS } from './commands';
 import light from './generated/authored.json';
 import { ROSTER } from './select';
 
-// Every authored fighter's folder: art/<key>/game/spec.json (art/README.md).
+// Every authored fighter's folder: art/<key>/game/spec.json (art/README.md),
+// skipping dot-folders as the exporter's fighters() and the fingerprint do.
 const specs = Object.fromEntries(
   readdirSync('art')
-    .filter((key) => existsSync(`art/${key}/game/spec.json`))
+    .filter(
+      (key) => !key.startsWith('.') && existsSync(`art/${key}/game/spec.json`),
+    )
     .map((key) => [
       key,
       JSON.parse(readFileSync(`art/${key}/game/spec.json`, 'utf8')) as {
