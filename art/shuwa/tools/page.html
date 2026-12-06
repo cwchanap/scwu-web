@@ -710,9 +710,9 @@
     }
     function clipMode(k) {
       const a = anims[k];
-      // The giant stands left of centre, beside his worker stance (Beside: SHUWA).
+      // The giant stands left of centre, beside his worker stance (Beside: SHUWA); other clips get the Beside choice back.
       const giant = a.group === 'Giant';
-      if (giant) S.cast = 'shuwa';
+      S.cast = giant ? 'shuwa' : S.picked;
       MODES.clip = {
         repeat: true,
         steps: [
@@ -738,6 +738,7 @@
       speed: 1,
       stage: 'temple',
       cast: 'ryuko',
+      picked: 'ryuko', // the last Beside button clicked
     };
 
     const cur = () => MODES[S.mode].steps[S.step];
@@ -754,6 +755,7 @@
     }
     function setMode(m) {
       S.mode = m;
+      if (m !== 'clip') S.cast = S.picked; // clipMode chooses for a clip
       startStep(0);
       syncButtons();
       draw();
@@ -901,7 +903,7 @@
     });
     document.querySelectorAll('[data-cast]').forEach((b) =>
       b.addEventListener('click', () => {
-        S.cast = b.dataset.cast;
+        S.cast = S.picked = b.dataset.cast;
         syncButtons();
         draw();
       }),
@@ -925,6 +927,7 @@
         c.innerHTML = `<img src="${src}" width="${a.w}" height="${a.h}" alt=""><span>${i + 1} · ${a.dur[i]} ms</span>`;
         c.addEventListener('click', () => {
           const mode = MAIN.includes(k) ? k : clipMode(k);
+          if (mode !== 'clip') S.cast = S.picked;
           S.mode = mode;
           startStep(0);
           S.frame = i;

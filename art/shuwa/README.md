@@ -168,14 +168,21 @@ stands and the model keeps him), so he stands in one place from pose to pose. UL
 today too (b5), and on the stance and the fist-up pose it is within 3 px of the middle of his feet. A pose on one foot
 (`giant.PLANT`: both walk steps and the stomp's lift) is placed instead so that foot stands where the stance has it, so the
 planted foot does not slide and his body shifts over it: on the column the stomp's back foot slid 45 px forward and back.
-His head then moves about 50 px back on `giant-walk-1` and the lift, and about 80 px forward on `giant-walk-2`, which
-HPA-1357's walk speed and timing should check. Its y is the row under his lowest pixel, the foot he stands on. The build's
-`report-giant.json` gives each pose's soles in px from the anchor, for HPA-1357's boxes.
+The walk steps are drawn upright over his wide stance, so on the planted foot his head stays within 8 px of the stance's
+(and dips 22 px); on the stomp's lift it moves about 50 px back, his weight going onto the back foot. Its y is the row under
+his lowest pixel, the foot he stands on. The build's `report-giant.json` gives each pose's soles in px from the anchor, for
+HPA-1357's boxes.
 
-The four new poses were drawn twice and one pass of each kept, judged at game size on head size, on whether the two walk steps
-stand on different legs, and on keeping his three-quarter facing: `giant-walk-*` the second walk pass (the first came back
-with the same leg forward in both steps, and the prompts now name the leg by its side of the picture), `giant-stomp-*` the
-second pass. The raws are not in git; the kept ones are in the project files in `shuwa/hpa-1355/raw/giant-sources.tar`, with
+Outline: `crisp.py` treats an ink line as drawn line by its width at the output scale, so at giant size the raw's outline
+would count as solid ink and ring him in black. `giant.py` passes his hero scale as `line_scale`, so the giant's outline is
+coloured like every hero drawing (10 to 19% of its edge is ink, as on `rc-117`).
+
+The four new poses were drawn in passes and one of each kept, judged at game size on head size, on whether the two walk
+steps stand on different legs, and on keeping his three-quarter facing. `giant-walk-*` is the third walk pass: the first came
+back with the same leg forward in both steps, so the prompts name the leg by its side of the picture; the second leaned his
+body back and forward, so his head swayed about 70 px between steps, and the prompts now keep him upright over his wide
+stance and change only the lifted leg. Both steps keep the right-hand leg in front, so the walk is a heavy march (lift the
+front foot, then the back one) rather than legs passing, as meant for a slow giant. `giant-stomp-*` is the second pass. The raws are not in git; the kept ones are in the project files in `shuwa/hpa-1355/raw/giant-sources.tar`, with
 `rc-117` and `p-fistup` (round 7's drawing), and the ULTRA CHOP raws are in `shuwa/hpa-1358/raw/`.
 
 `python3 -I tools/game_art.py --giant out/raw refs game` cuts only the giant into `game/` from those nine source drawings,

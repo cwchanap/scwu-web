@@ -96,7 +96,7 @@ def build(raw, refs_dir):
         if score < 0.6:
             sys.exit(f"{src}: neither his head nor his eye sizes it; give it a scale in FIXED")
         s = base * GIANT / f
-        spr, (x0, _) = pixel(a, bg, s)
+        spr, (x0, _) = pixel(a, bg, s, line_scale=base / f)  # his hero drawings' line width: a coloured outline
         sprites[name] = spr
         anchors[name] = [round((COLUMN - x0) * s), int(feet(spr)[1])]
         lamp = sum(int(np.all(spr[..., :3] == c, -1)[spr[..., 3] > 0].sum()) for c in LAMP)
