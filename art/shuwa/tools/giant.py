@@ -39,7 +39,6 @@ from v4 import BLUE, SPRITE_H_P, Frame, Ref, feet, load, pixel, save  # noqa: E4
 # The grow pose (giant-grow, 393 px) reaches y 31, so its raised fist, about 36 px, is drawn behind the bars: fine for a
 # pose he passes through while he grows.
 GIANT = 1.6
-COLUMN = POINT["hero", "1024x1536"][0]
 # giant drawing -> the drawing it is cut from
 POSES = {
     "giant-stance": "rc-117",
@@ -72,7 +71,7 @@ def soles(spr, x):
     """The middle of each sole on the floor (the lowest 3 rows), back to front, in px from column x."""
     al = spr[..., 3] > 0
     bot = np.nonzero(al.any(1))[0].max()
-    cols = np.nonzero(al[bot - 2:bot + 1].any(0))[0]
+    cols = np.nonzero(al[max(0, bot - 2):bot + 1].any(0))[0]
     return [(r[0] + r[-1]) / 2 - x for r in np.split(cols, np.nonzero(np.diff(cols) > 2)[0] + 1)]
 
 
@@ -98,13 +97,19 @@ def build(raw, refs_dir):
         s = base * GIANT / f
         spr, (x0, _) = pixel(a, bg, s, line_scale=base / f)  # his hero drawings' line width: a coloured outline
         sprites[name] = spr
-        anchors[name] = [round((COLUMN - x0) * s), int(feet(spr)[1])]
+        column = POINT["hero", f"{a.shape[1]}x{a.shape[0]}"][0]  # the canvas column of his key drawing, for this canvas
+        anchors[name] = [round((column - x0) * s), int(feet(spr)[1])]
         lamp = sum(int(np.all(spr[..., :3] == c, -1)[spr[..., 3] > 0].sum()) for c in LAMP)
         report[name] = dict(source=src, head=round(float(f), 3), size=f"{spr.shape[1]}x{spr.shape[0]}", lamp_px=lamp)
-    back, front = soles(sprites["giant-stance"], anchors["giant-stance"][0])
+    stance = soles(sprites["giant-stance"], anchors["giant-stance"][0])
+    if len(stance) != 2:
+        sys.exit(f"giant-stance: {len(stance)} soles on the floor, not 2; PLANT needs both")
+    stance = dict(back=stance[0], front=stance[1])
     for name, foot in PLANT.items():
-        (sole,) = soles(sprites[name], 0)  # one foot on the floor
-        anchors[name][0] = round(sole - (back if foot == "back" else front))
+        sole = soles(sprites[name], 0)
+        if len(sole) != 1:
+            sys.exit(f"{name}: {len(sole)} soles on the floor, not 1; check the drawing or take it out of PLANT")
+        anchors[name][0] = round(sole[0] - stance[foot])  # a typo in PLANT is a KeyError
     for name, r in report.items():  # where his feet stand, for HPA-1357's boxes and steps
         r.update(anchor=anchors[name], soles=[round(v) for v in soles(sprites[name], anchors[name][0])])
     return sprites, anchors, report

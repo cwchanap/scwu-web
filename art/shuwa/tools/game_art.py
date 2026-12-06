@@ -119,9 +119,11 @@ def write(sprites, anchors, out):
         idx[ys, xs] = [pal[tuple(int(v) for v in c)] for c in s[ys, xs, :3]]
         path = out / "drawings" / f"{name}.png"
         if path.exists():
-            old = Image.open(path)
-            if old.getpalette()[: len(flat)] == flat and np.array_equal(np.asarray(old), idx):
-                continue
+            with Image.open(path) as old:
+                pal_old = old.getpalette() if old.mode == "P" else None
+                if (pal_old is not None and pal_old[: len(flat)] == flat and not any(pal_old[len(flat):])
+                        and old.info.get("transparency") == 0 and np.array_equal(np.asarray(old), idx)):
+                    continue
         im = Image.fromarray(idx, "P")
         im.putpalette(flat)
         im.save(path, transparency=0, optimize=True)
@@ -260,7 +262,7 @@ def main(raw, refs_dir, round7, data, assets, out):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--giant":
+    if sys.argv[1:2] == ["--giant"]:
         giant_only(*sys.argv[2:5])
     else:
         main(*sys.argv[1:7])
