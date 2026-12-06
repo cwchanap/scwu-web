@@ -189,8 +189,12 @@ def graft(g, life, anchors, host_keys, who, donors):
     patches, cut jumps, host actions and variables applied, its drawings placed against the donor's own images, and its
     levels and CPU entries. Returns (scripts, drawings {image: drawing}, donor images, sounds, levels, cpu). A donor
     in `donors` is read from there (its file may be named otherwise), any other from generated/<key>.json."""
-    donor = donors[g["donor"]][0] if g["donor"] in donors else \
-        json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
+    if g["donor"] in donors:
+        # The registry holds the export before JSON writes it, with int keys where its file has strings (`levels`):
+        # read it as its file reads.
+        donor = json.loads(json.dumps(donors[g["donor"]][0]))
+    else:
+        donor = json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
     base, roots = g["base"], [str(r) for r in g["actions"]]
     host = {int(a): b for a, b in g.get("host", {}).items()}
     cut = set(g.get("cut", []))
