@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
+import { fromAuthored } from './authored';
 import { perStockOf } from './characters';
-import type { Who } from './characters';
+import type { Original, Who } from './characters';
 import { LIFE, ROUNDS_TO_WIN } from './match';
 import type { Match } from './match';
 import { readout } from './rules';
@@ -251,7 +252,7 @@ export const faceImage = (face: number, who?: Who) => {
 // 705), DoraEmon's 83 his authored 247 and RARIO's 58 235 (PC 546).
 // TRAINING has no *NAME, and his VS NAME (33) shows 235, a blank image (PC
 // 356), so he shows none.
-const NAMES: Record<Who, number | null> = {
+const ORIGINAL_NAMES: Record<Original, number | null> = {
   ryuko: 464,
   zoma: 340,
   kiki: 217,
@@ -297,8 +298,12 @@ const NAMES: Record<Who, number | null> = {
   dora: 247,
   rario: 235,
   training: null,
-  // SHUWA (authored, HPA-1308): his lettering takes her *NAME's image.
-  shuwa: 464,
+};
+// An authored fighter's lettering takes its donor's *NAME image (the export
+// finds it in the donor's select programs, authored.ts nameImage).
+const NAMES: Record<Who, number | null> = {
+  ...ORIGINAL_NAMES,
+  ...fromAuthored((settings) => settings.nameImage),
 };
 
 // The stock count picks its digits from the word at 0x445202 + stock × 2

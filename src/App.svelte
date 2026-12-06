@@ -10,6 +10,7 @@
   import { createAchievementToasts } from './achievements/toast';
   import { readMe, submitAchievements } from './auth/api';
   import { ASSET_BASE } from './game/assetBase';
+  import { authoredOf } from './game/authored';
   import { buttonsOf, KEYS, usesButton } from './game/commands';
   import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
   import type { CheatOptions } from './game/cheats';
@@ -149,7 +150,8 @@
     { control: 'iori', label: 'IORI', symbol: 'F' },
     { control: 'ex', label: 'EX mode', symbol: 'E' },
   ];
-  // The others' moves take Ryuko's keys (commands.ts).
+  // The others' moves take Ryuko's keys (commands.ts). An authored fighter's
+  // labels are its spec's (authored.ts).
   const fighterLabels: Partial<Record<Who, Partial<Record<Control, string>>>> =
     {
       zoma: {
@@ -281,10 +283,6 @@
       rario: {
         iori: 'Tatumaki',
       },
-      shuwa: {
-        iori: 'Barrier',
-        ex: 'Recharge',
-      },
       training: {
         punch: 'Drain',
         kick: 'Refill',
@@ -292,7 +290,7 @@
       },
     };
   const labelOf = (control: Control, label: string) =>
-    fighterLabels[fighter]?.[control] || label;
+    (fighterLabels[fighter] ?? authoredOf(fighter)?.labels)?.[control] || label;
   // A move key the fighter has no command or button for has no button, nor
   // a button no command with an action takes.
   const moveKeys = new Set(

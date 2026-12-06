@@ -203,7 +203,7 @@ can read them without the raw drawings or the game's files):
   code by `tools/game_fx.py` at the size of the donor image each one replaces.
 - `game/ui/`: his select portrait, select-sheet face tile, HUD face, name lettering and colour schemes (HPA-1306, made by
   `tools/ui.py`; see `ui/README.md`).
-- `game/spec.json`: his stats, command table, which drawing stands in for each donor image, the images he shows as
+- `game/spec.json`: his stats, command table, the settings the game's code reads (`game`: keys, back dash, labels, select modes, low-life supers), which drawing stands in for each donor image, the images he shows as
   nothing, his chest lamp's clock and colour swaps, and the moves grafted from other fighters. The exporter (`export_authored` in `scripts/authored.py`, which builds every
   folder with a `game/spec.json`, `art/README.md`) builds `generated/shuwa.json` and the `fighter-shuwa` pack from it and the donor's own export.
 
@@ -220,7 +220,7 @@ draw.sh runs it for every guide it needs.
 
 What `scripts/authored.py` reads to build SHUWA, a fighter with no original file (an authored fighter). Any folder
 `art/<key>/game/` with a `spec.json` is built the same way, from the keys below (`art/README.md`). A spec must have
-`name`, `donor`, `seat`, `stats`, `commands.keep`, `images` and `ui` (`portrait`, `name`, `tile`, `hudFace`,
+`name`, `donor`, `seat`, `game`, `stats`, `commands.keep`, `images` and `ui` (`portrait`, `name`, `tile`, `hudFace`,
 `hudFaceImages`, `palettes`), with `anchors.json` beside it; every other key may be left out, and its fighter then has none
 of that. Everything
 here is his own and committed; the donor's data is read from the game's files at export time. Nothing under `art/` may be
@@ -247,8 +247,25 @@ cut from the game.
 - `donor`: `ryuko`, one of the donors `main()` registers (`donors`). The donor's own export (for RYUKO `assets.json`'s data,
   built in `main()`) supplies every script, clip, box, response, CPU and held table, the sounds, the idle program, the
   palettes and the twins. His data is that export with the changes below.
-- `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2). The exporter paints `ui.tile`
-  there; `select.ts` still names the seat itself (HPA-1226 moves it to the spec).
+- `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2), one of the GATE LOCK cells 42 to 44. The exporter paints `ui.tile` there, and `select.ts` and the Menu seat him there from `authored.json` (below).
+- `game`: what the game's code reads of him, every setting required (the exporter refuses a spec that lacks one, naming it,
+  and one it does not know). They go to `generated/authored.json` with his `name`, `seat` and `donor` and the lettering image
+  the exporter finds in the donor's select programs (`nameImage`: RYUKO's 464), which `src/game/authored.ts` validates again.
+  - `keys`: `[[control, command entry]]`, the port's command keys in the order one is taken when several are pressed together
+    (`KEYS` in `commands.ts`), each writing its entry's steps. His are the donor's keys for the same numbers, BARRIER (15) on
+    F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) has none. The exporter checks every entry exists.
+  - `backDash`: the command entry of his back dash (DASH B), taken for the dash key while back is held (`BACK_DASH`).
+  - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
+    Recharge).
+  - `modes`: the select screens his seat opens in, from `single` (VS single), `story` and `team` (TEAM VS). His is `single`
+    alone: TEAM VS has no card of his (the exporter cuts the donor's) and its grid keeps his cell GATE LOCK, and story mode,
+    the only way into B.R., has no scenario for him (`scenario` is empty). A mode he opens in needs that work first.
+  - `lowLifeSupers`: the scripts of his supers whose op 0x11 jumps into the desperation form at his desperation mark, 30% of
+    his life (`desperationOf`, 144 of 480), where the Low HP line and the cheats' at-any-HP bypass act on them
+    (`SUPER_GATES`). His are SPECIUM RAY's three (263, 264, 265). The exporter checks each holds that one jump at that mark.
+  - Not set here, because the exporter knows it: the lettering image (`nameImage`, from the donor's select programs) and the
+    shared styles he follows. His reactions are the donor's, so `match.ts` takes his donor's style (RYUKO's, for the
+    knockdown after a bounce) from the `donor` key.
 - `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
   drawings were drawn against (`tools/donor_data.py`'s order).
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
@@ -263,7 +280,7 @@ cut from the game.
   16 RECHARGE; their actions are his own (226, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278, 12261,
   13229, 14347, below). ULTRA SLASH takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G
   (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
-  (`commands.ts` `KEYS.shuwa`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
+  (`game.keys`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
 - `images`: donor image id -> drawing name. Every image a fighter-owned script, clip, held or idle record shows must be here (or in
   `blank`, `fx`, or `scriptImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
   An image he shows is exported as his own: `filename shuwa/<id>.png` (the drawing's bytes), the drawing's width and height.

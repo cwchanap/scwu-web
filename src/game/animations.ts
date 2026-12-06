@@ -917,53 +917,11 @@ const YOWAI_ANIMATIONS: Partial<
     ];
   }),
 );
-const TWIN_ANIMATIONS = {
-  zoma: twinAnimations('zoma'),
-  kiki: twinAnimations('kiki'),
-  chung: twinAnimations('chung'),
-  amiro: twinAnimations('amiro'),
-  anmc: twinAnimations('anmc'),
-  giant: twinAnimations('giant'),
-  suneo: twinAnimations('suneo'),
-  yo: twinAnimations('yo'),
-  sin: twinAnimations('sin'),
-  lizard: twinAnimations('lizard'),
-  kay: twinAnimations('kay'),
-  dido: twinAnimations('dido'),
-  sakuya: twinAnimations('sakuya'),
-  alex: twinAnimations('alex'),
-  sou: twinAnimations('sou'),
-  hiso: twinAnimations('hiso'),
-  erus: twinAnimations('erus'),
-  feng: twinAnimations('feng'),
-  sean: twinAnimations('sean'),
-  gon: twinAnimations('gon'),
-  kate: twinAnimations('kate'),
-  remu: twinAnimations('remu'),
-  rear: twinAnimations('rear'),
-  gigi: twinAnimations('gigi'),
-  sww: twinAnimations('sww'),
-  ogi: twinAnimations('ogi'),
-  ziro: twinAnimations('ziro'),
-  masa: twinAnimations('masa'),
-  times: twinAnimations('times'),
-  zenka: twinAnimations('zenka'),
-  zmega: twinAnimations('zmega'),
-  alpha: twinAnimations('alpha'),
-  shinz: twinAnimations('shinz'),
-  zaku: twinAnimations('zaku'),
-  pachelo: twinAnimations('pachelo'),
-  golf: twinAnimations('golf'),
-  asura: twinAnimations('asura'),
-  ttro: twinAnimations('ttro'),
-  astroman: twinAnimations('astroman'),
-  yinan: twinAnimations('yinan'),
-  aya: twinAnimations('aya'),
-  dora: twinAnimations('dora'),
-  rario: twinAnimations('rario'),
-  training: twinAnimations('training'),
-  shuwa: twinAnimations('shuwa'),
-};
+const TWIN_ANIMATIONS = Object.fromEntries(
+  (Object.keys(CHARACTERS) as Who[])
+    .filter((who): who is Exclude<Who, 'ryuko'> => who !== 'ryuko')
+    .map((who) => [who, twinAnimations(who)]),
+) as Record<Exclude<Who, 'ryuko'>, ReturnType<typeof twinAnimations>>;
 // ANMC P's guards jump to their EX forms while variable 0 is 100 (op 0x1f,
 // PCs 1970, 2015, ...): the same records showing his other costume.
 // 'time stop sit EX' (195) also spawns 365, from its frame's events, and

@@ -1,54 +1,9 @@
 // Port of the engine's CPU (routine 0x411270, control type 1 at 0x4112f9),
 // driven by the character's CPU table. It only produces input, so the CPU plays
 // through the same rules as the player.
+import { CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { CONTROLS } from './commands';
-import data from './generated/assets.json';
-import zoma from './generated/zoma.json';
-import kiki from './generated/kiki.json';
-import chung from './generated/chung.json';
-import amiro from './generated/amiro.json';
-import anmc from './generated/anmc.json';
-import giant from './generated/giant.json';
-import suneo from './generated/suneo.json';
-import yo from './generated/yo.json';
-import sin from './generated/sin.json';
-import lizard from './generated/lizard.json';
-import kay from './generated/kay.json';
-import dido from './generated/dido.json';
-import sakuya from './generated/sakuya.json';
-import alex from './generated/alex.json';
-import sou from './generated/sou.json';
-import hiso from './generated/hiso.json';
-import erus from './generated/erus.json';
-import feng from './generated/feng.json';
-import sean from './generated/sean.json';
-import gon from './generated/gon.json';
-import kate from './generated/kate.json';
-import remu from './generated/remu.json';
-import rear from './generated/rear.json';
-import gigi from './generated/gigi.json';
-import sww from './generated/sww.json';
-import ogi from './generated/ogi.json';
-import ziro from './generated/ziro.json';
-import masa from './generated/masa.json';
-import times from './generated/times.json';
-import zenka from './generated/zenka.json';
-import zmega from './generated/zmega.json';
-import alpha from './generated/alpha.json';
-import shinz from './generated/shinz.json';
-import zaku from './generated/zaku.json';
-import pachelo from './generated/pachelo.json';
-import golf from './generated/golf.json';
-import asura from './generated/asura.json';
-import ttro from './generated/ttro.json';
-import astroman from './generated/astroman.json';
-import yinan from './generated/yinan.json';
-import aya from './generated/aya.json';
-import dora from './generated/dora.json';
-import rario from './generated/rario.json';
-import training from './generated/training.json';
-import shuwa from './generated/shuwa.json';
 import type { Control, Fighter, Input } from './match';
 import { rand } from './standing';
 
@@ -72,113 +27,23 @@ export interface CpuEntry {
 // GIGI's 42, SWW's 48, OGI's 48, ZIRO's 57, MASA's 38, 3-TIMES's 28,
 // ZENKA's 47, Z-MEGA's 41, ALPHA's 45, SHIN-Z's 39, ZAKU's 22, PAC-HELO's 24,
 // GOLF's 22, ASURA's 26, TTRO's 36, ASTROMAN's 38, YINAN's 42, AYA's 43,
-// DoraEmon's 57, RARIO's 27, TRAINING's 27; SHUWA's is Ryuko's less the
-// entries for the commands his new moves renumber, plus theirs (export_authored).
-export const RYUKO_CPU: readonly CpuEntry[] = data.cpu;
-export const CPU_TABLES: Record<Who, readonly CpuEntry[]> = {
-  ryuko: RYUKO_CPU,
-  zoma: zoma.cpu,
-  kiki: kiki.cpu,
-  chung: chung.cpu,
-  amiro: amiro.cpu,
-  anmc: anmc.cpu,
-  giant: giant.cpu,
-  suneo: suneo.cpu,
-  yo: yo.cpu,
-  sin: sin.cpu,
-  lizard: lizard.cpu,
-  kay: kay.cpu,
-  dido: dido.cpu,
-  sakuya: sakuya.cpu,
-  alex: alex.cpu,
-  sou: sou.cpu,
-  hiso: hiso.cpu,
-  erus: erus.cpu,
-  feng: feng.cpu,
-  sean: sean.cpu,
-  gon: gon.cpu,
-  kate: kate.cpu,
-  remu: remu.cpu,
-  rear: rear.cpu,
-  gigi: gigi.cpu,
-  sww: sww.cpu,
-  ogi: ogi.cpu,
-  ziro: ziro.cpu,
-  masa: masa.cpu,
-  times: times.cpu,
-  zenka: zenka.cpu,
-  zmega: zmega.cpu,
-  alpha: alpha.cpu,
-  shinz: shinz.cpu,
-  zaku: zaku.cpu,
-  pachelo: pachelo.cpu,
-  golf: golf.cpu,
-  asura: asura.cpu,
-  ttro: ttro.cpu,
-  astroman: astroman.cpu,
-  yinan: yinan.cpu,
-  aya: aya.cpu,
-  dora: dora.cpu,
-  rario: rario.cpu,
-  training: training.cpu,
-  shuwa: shuwa.cpu,
-};
+// DoraEmon's 57, RARIO's 27, TRAINING's 27; an authored fighter's is its
+// donor's less the entries for the commands its new moves renumber, plus
+// theirs (export_authored).
+export const RYUKO_CPU: readonly CpuEntry[] = CHARACTERS.ryuko.cpu;
+export const CPU_TABLES: Record<Who, readonly CpuEntry[]> = Object.fromEntries(
+  Object.entries(CHARACTERS).map(([who, { cpu }]) => [who, cpu]),
+) as Record<Who, CpuEntry[]>;
 // Ryuko's CPU presses the port's keys for its commands (authored); the
 // others', with no keys for their CPU commands (Zoma's dashes, entries 22-24,
 // Kiki's K' 18-20, Chung's cpu jump 21, Amiro's cpu mornign 20, ANMC P's cpu
 // dash and cpu DJ 19-20 and G Suneo's ----cpu----- (HH Start, 345) and cpu
 // dash 19-20), write every command into their history as the engine does
-// (0x4115e3).
-export const CPU_CONTROLS: Record<Who, Record<number, [Control, string?]>> = {
-  ryuko: CONTROLS,
-  zoma: {},
-  kiki: {},
-  chung: {},
-  amiro: {},
-  anmc: {},
-  giant: {},
-  suneo: {},
-  yo: {},
-  sin: {},
-  lizard: {},
-  kay: {},
-  dido: {},
-  sakuya: {},
-  alex: {},
-  sou: {},
-  hiso: {},
-  erus: {},
-  feng: {},
-  sean: {},
-  gon: {},
-  kate: {},
-  remu: {},
-  rear: {},
-  gigi: {},
-  sww: {},
-  ogi: {},
-  ziro: {},
-  masa: {},
-  times: {},
-  zenka: {},
-  zmega: {},
-  alpha: {},
-  shinz: {},
-  zaku: {},
-  pachelo: {},
-  golf: {},
-  asura: {},
-  ttro: {},
-  astroman: {},
-  yinan: {},
-  aya: {},
-  dora: {},
-  rario: {},
-  training: {},
-  // SHUWA's moves no longer sit on Ryuko's keys (HPA-1305: F is BARRIER, E
-  // RECHARGE), so his CPU writes its commands as the engine does.
-  shuwa: {},
-};
+// (0x4115e3). So does an authored fighter's, whose moves no longer sit on
+// Ryuko's keys (its own keys, authored.ts).
+export const CPU_CONTROLS = Object.fromEntries(
+  Object.keys(CHARACTERS).map((who) => [who, who === 'ryuko' ? CONTROLS : {}]),
+) as Record<Who, Record<number, [Control, string?]>>;
 // Authored: VS single has no CPU. Story mode sets each CPU's level (+0xdf61,
 // 0x40ea34) from its slot in the battle step its 1P's scenario has reached
 // (PLAYER +0x7cc9, 0x406a0b): Ryuko's first eight fights run 30 to 100.

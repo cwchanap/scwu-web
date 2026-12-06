@@ -484,6 +484,54 @@ describe('exporter fingerprint', () => {
     }
   });
 
+  it("refuses an authored fighter's spec that lacks a game setting, naming it", () => {
+    // authored.game_settings needs no handoff either (standard library
+    // only), so this runs on CI too. Each setting of a committed spec's
+    // `game` block is dropped in turn.
+    const game = JSON.parse(
+      readFileSync('art/shuwa/game/spec.json', 'utf8'),
+    ).game;
+    const refused = JSON.parse(
+      python(
+        [
+          'import json, sys',
+          'sys.path.insert(0, "scripts")',
+          'import authored',
+          `game = json.loads(${JSON.stringify(JSON.stringify(game))})`,
+          'spec = dict(name="NEWBIE", seat=43, donor="lender")',
+          'def refusal(block):',
+          '    try:',
+          '        authored.game_settings("NEWBIE", dict(spec, game=block), 7)',
+          '    except SystemExit as exit:',
+          '        return str(exit)',
+          'print(json.dumps(dict(',
+          '    all=authored.game_settings("NEWBIE", dict(spec, game=game), 7),',
+          '    none=refusal(None),',
+          '    unknown=refusal(dict(game, speed=1)),',
+          '    invalid=refusal(dict(game, modes=["solo"])),',
+          '    **{k: refusal({n: v for n, v in game.items() if n != k}) for k in game})))',
+        ].join('\n'),
+      ),
+    );
+    expect(refused.all).toEqual({
+      name: 'NEWBIE',
+      seat: 43,
+      donor: 'lender',
+      nameImage: 7,
+      ...game,
+    });
+    expect(Object.keys(game).sort()).toEqual(
+      ['backDash', 'keys', 'labels', 'lowLifeSupers', 'modes'].sort(),
+    );
+    for (const setting of Object.keys(game))
+      expect(refused[setting], setting).toBe(
+        `NEWBIE's spec lacks game.${setting}; refusing to export.`,
+      );
+    expect(refused.none).toContain('has no game block');
+    expect(refused.unknown).toContain("['speed']");
+    expect(refused.invalid).toContain('game.modes');
+  });
+
   it('grafts from a registered donor as from its generated file', () => {
     // A registered donor's export is the exporter's own dict, whose levels
     // have int keys; its generated file has string keys. A graft with no

@@ -29,7 +29,12 @@ fighter's shown-image and `cutInputs` checks walk from) and its twins. The roots
 149 to 170): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is one of the grid's
 GATE LOCK cells (42 to 44), each for one fighter.
 
-The game side (the fighter's keys, label, select seat and so on) is not read from the spec yet.
+The game side is in the spec too: its `game` block (command keys, back dash, button labels, the select screens its seat
+opens in, its low-life supers) travels in the export. The exporter checks it, refuses a spec that lacks a setting (naming
+it), adds what it derives (the name image its lettering replaces, the donor the fighter follows for shared styles, the
+seat) and writes each fighter's entry to `generated/authored.json`, which `src/game/authored.ts` validates. What else a
+new fighter needs is its roster line in `src/game/characters.ts`, its tests and its guide page (`AGENTS.md`, "Adding an
+authored fighter").
 
 ## The fingerprint
 

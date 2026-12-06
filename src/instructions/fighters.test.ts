@@ -183,7 +183,9 @@ describe('instructions page', () => {
     }
   });
 
-  it('imports nothing from the game or Phaser at runtime, but ASSET_BASE', () => {
+  // authored.ts reads only generated/authored.json (authored.test.ts), so the
+  // authored fighters' names and seats come with no fighter data.
+  it("imports nothing from the game or Phaser at runtime, but ASSET_BASE and the authored fighters' settings", () => {
     const sources = readdirSync(here).filter(
       (name) => /\.(ts|svelte)$/.test(name) && name !== 'fighters.test.ts',
     );
@@ -191,7 +193,9 @@ describe('instructions page', () => {
       expect(
         stripTypeImports(readFileSync(here + name, 'utf8')),
         name,
-      ).not.toMatch(/from '(?![^']*game\/assetBase')[^']*(game\/|\bphaser\b)/);
+      ).not.toMatch(
+        /from '(?![^']*game\/(?:assetBase|authored)')[^']*(game\/|\bphaser\b)/,
+      );
     }
     expect(readFileSync(here + '../../instructions.html', 'utf8')).toContain(
       'src/instructions/main.ts',
