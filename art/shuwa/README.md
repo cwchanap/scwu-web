@@ -262,7 +262,8 @@ The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are sca
 
 #### Grafts
 
-A graft copies one move from another fighter's export (`src/game/generated/<donor>.json`) into his. From its `actions` (the move's
+A graft copies one move from another fighter's export (`src/game/generated/<donor>.json`, or a body donor's export as the exporter
+holds it, so RYUKO, written as `assets.json`, can be one) into his. From its `actions` (the move's
 roots), the exporter follows every script the move reaches (its next script, jumps, calls, handlers and the objects it spawns, as
 `script_edges` lists them) and renumbers each by
 `base` + the donor's number, together with the images, sound indexes and variables they use, so nothing clashes with RYUKO's tables

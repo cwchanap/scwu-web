@@ -17,7 +17,7 @@
 set -euo pipefail
 here=${BASH_SOURCE[0]%/*}
 if [ "$here" = "${BASH_SOURCE[0]}" ]; then here=.; fi
-cd "$here/.." >/dev/null
+CDPATH='' cd -- "$here/.."
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < <(find scripts -maxdepth 1 -type f -name '*.py' ! -name '.*' -print0 | LC_ALL=C sort -z)
 games=()
