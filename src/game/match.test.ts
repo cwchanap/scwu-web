@@ -3867,6 +3867,7 @@ describe('recovered victim responses', () => {
     // normal (Zoma's 146, PC 1585), theirs into Chuck DOWN DOWN (147, PC
     // 1664), 30 ticks longer; both slide at raw −200 for 10 (PCs 1985, 2001),
     // from the landing step, which enters them before the motion pass.
+    // SHUWA, an authored fighter, plays his donor RYUKO's (styleOf).
     const slam = (who: Who) => {
       const match = new Match('practice', false, 0, ['ryuko', who]);
       const [f, victim] = match.fighters;
@@ -3890,8 +3891,14 @@ describe('recovered victim responses', () => {
       return [action, ticks, moves];
     };
     const slide = [...Array<number>(10).fill(3), 0];
-    expect([slam('zoma'), slam('ryuko'), slam('lizard')]).toEqual([
+    expect([
+      slam('zoma'),
+      slam('ryuko'),
+      slam('lizard'),
+      slam('shuwa'),
+    ]).toEqual([
       ['knockdown', 60, slide],
+      ['bounceDown', 90, slide],
       ['bounceDown', 90, slide],
       ['bounceDown', 90, slide],
     ]);
