@@ -49,7 +49,7 @@ sprites in `public/assets` (`ASSETS=<dir>` points elsewhere). Steps, each buildi
 | b1      | `tools/b1.py`                            | jump, land, crouch, guards, hits, knockdown, get-up, KO, time over, dashes |
 | b2      | `tools/b2.py`, `tools/b2_poses.py`       | kick 1, air kick, crouch kick, Hit Up, Chuck                               |
 | b3      | `tools/b3.py`, `tools/b3_poses.py`       | RING (ULTRA SLASH's throw), SHUWATCH, BARRIER, SWING, RECHARGE             |
-| b4      | `tools/b4.py`, `tools/fx.py`             | effect layers, SPECIUM RAY, THREE MINUTES, GIANT STEP, ULTRA SWING         |
+| b4      | `tools/b4.py`, `tools/fx.py`             | effect layers, SPECIUM RAY, GIANT STEP, ULTRA SWING                        |
 | b5      | `tools/b5.py`, `tools/b5_poses.py`       | his own basic attacks, three drawings each (below)                         |
 | giant   | `tools/giant.py`                         | his giant form for THREE MINUTES, nine drawings (below)                    |
 
@@ -136,9 +136,9 @@ this much forward travel:
 ULTRA CHOP steps in too, though its drawing reaches far enough: LANTERN JAB pushes a victim about 55 px back, and without the
 step the chop missed after a jab at the jab's longer ranges, so the punch chain broke apart. RYUKO's punch 2 steps in the same way.
 
-## His giant form (HPA-1355)
+## His giant form (HPA-1355, HPA-1357)
 
-THREE MINUTES makes him a giant who fights on the stage until his clock runs out (HPA-1357 puts him in the game). The giant
+THREE MINUTES makes him a giant who fights on the stage for one clock (HPA-1357, "In the game" below). The giant
 is the hero he already is, only bigger: nine drawings at `GIANT` times his hero size, each cut from a full-size drawing
 at that scale by `tools/giant.py` (the same `crisp.py` step as every drawing), never an enlarged game drawing, so his pixels and
 his 1 px outline are the cast's size. They take the shared palette's colours and keep the chest lamp's three blues, which the
@@ -188,7 +188,42 @@ front foot, then the back one) rather than legs passing, as meant for a slow gia
 `python3 -I tools/game_art.py --giant out/raw refs game` cuts only the giant into `game/` from those nine source drawings,
 keeping every other drawing as committed (a full `build.sh` needs every raw). `game_art.py` leaves a drawing file alone when
 its pixels and palette are unchanged, so either run rewrites only what changed. The preview page's Giant group plays them
-at game size with his worker stance beside him; the holds there are for looking only, HPA-1357 times the moves.
+at game size with his worker stance beside him; the holds there are for looking only, the game's timings are `moves.json`'s.
+
+### In the game (HPA-1357)
+
+THREE MINUTES (↓→↓→H, script 292) no longer fires RYUKO's beam. It is the grow: he raises his fist (`p-fistup`, 30 ticks) and
+stands up as the giant (`giant-grow`, 45 ticks), the opponent held through it and the screen flashing and shaking. It spends three
+stocks (with fewer, `stock` jumps to 251, the refused super, as before). As its 75 ticks run out the form starts: the lamp is lit
+in full and the clock starts again, so he stays a giant for one clock (3 × 400 ticks) with the lamp's reds and its dark. His body
+boxes are the `giant` body in `moves.json`, the worker's `stand` 1.6 times over, so he is hit as the giant he looks.
+
+The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts and numbers are his data, `spec.json`'s `form`
+(passed through the export to `shuwa.json`, which refuses a key he has no script for):
+
+| Key         | Script           | Ticks   | What it does                                                                     |
+| ----------- | ---------------- | ------- | -------------------------------------------------------------------------------- |
+| `grow`      | 292              | 75      | the grow above                                                                   |
+| `stance`    | 15001            | 1       | stands; the form picks the next script as each one runs out                      |
+| `walk`      | 15002, 15003     | 30 each | a step forward on each leg in turn: 20 ticks at 1.5 source px (2.25 px), 10 held |
+| `back`      | 15004, 15005     | 30 each | a step back, 20 ticks at 1.1 source px                                           |
+| `punch` (G) | 15006, the chop  | 62      | hits at tick 22: a tall box, 60 damage, knocks the foe away                      |
+| `kick` (H)  | 15007, the stomp | 74      | hits at tick 26: a box at his feet, 80 damage, slams the foe down                |
+| `shrink`    | 15008            | 30      | `giant-grow` for 16 ticks, then `p-fistup` for 14, as he shrinks                 |
+
+- Each step ends with a small screen shake and GIANT STEP's landing sound (`14062`); the stomp's shake is stronger. The
+  `responses` of the chop (17, 17, 18) and the stomp (77) are the cast's own; blocked, both push back (25 to 27) and chip (kind 4).
+- The stomp is the one blow that hits a lying fighter: its box reaches the hurt box of one on the floor (y 53 to 64 below the
+  floor), which the chop's does not.
+- A hit he takes loses life but plays no reaction and gives him no stop of his own (the striker's stop and power stay as for any
+  hit). A grab whiffs, as its response is a hold. A super that hits him ends the form that tick, so he takes it as the worker.
+  A KO ends it before he falls (as the worker), the clock running out plays `shrink` with the lamp dark, and the round being
+  decided plays it before the win pose. Under the low-life line the lamp reads red and never dark, but the form is measured from
+  the clock's ticks (`clockOut`), so it still ends one clock after it started.
+- A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES like any other super and, as a giant, walks at his target
+  and swings (the stomp at one lying down, the chop otherwise). The table's own keys are not used inside the form.
+- Worth: RYUKO's beam did 240 to a standing fighter from three stocks. The giant's chop does 60 (four of them make 240) and the
+  stomp 80 (three), over a clock, with him open to every hit that is not a super.
 
 ## The game's drawings
 
@@ -199,7 +234,7 @@ can read them without the raw drawings or the game's files):
   same way as the preview sprites (same head match and scale), the giant's nine included (`giant.py`). `game/anchors.json` gives each one's anchor, the pixel the
   game puts on the fighter's position: the donor's position point as it lands on the drawing (the guide's point for
   x on a guided pose, his feet plus the donor's feet-to-position offset for y).
-- `game/fx/<donor image>.png`: his effects (saw ring, beam, muzzle bloom, the two wide beams of THREE MINUTES), drawn in
+- `game/fx/<donor image>.png`: his effects (saw ring, beam, muzzle bloom), drawn in
   code by `tools/game_fx.py` at the size of the donor image each one replaces.
 - `game/ui/`: his select portrait, select-sheet face tile, HUD face, name lettering and colour schemes (HPA-1306, made by
   `tools/ui.py`; see `ui/README.md`).
@@ -286,17 +321,15 @@ cut from the game.
   (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
   (`game.keys`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
 - `images`: donor image id -> drawing name. Every image a fighter-owned script, clip, held or idle record shows must be here (or in
-  `blank`, `fx`, or `scriptImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
+  `fx` or `scriptImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
   An image he shows is exported as his own: `filename shuwa/<id>.png` (the drawing's bytes), the drawing's width and height.
-  His drawings and portrait take his colour schemes; effects, blanks, the HUD face and the name are `own: true` (so no palette
+  His drawings and portrait take his colour schemes; effects, the HUD face and the name are `own: true` (so no palette
   swap touches them).
 - `scriptImages`: `{script key: {donor image id: drawing}}`. The donor shows one image in two roles (image 10 is her walk step and the
   wind-up of SPECIUM and of her EX-mode G BEAM, 331 and 332); in the listed scripts (and the scripts they reach) the frames show a new image id (10000 + the donor id, one per
   drawing) that maps to the drawing instead.
 - `fx`: donor image ids he redraws; the file is `fx/<id>.png` and it has the donor image's exact size (the exporter checks), so the
   donor's frame offsets and boxes stay true. Exported as `shuwa/<id>.png`, `own: true`.
-- `blank`: donor image ids he shows as nothing (a transparent PNG of the donor image's size): her giant robot (329 to 336), her emblem (327, 328)
-  (his lettering replaces her name plate, 464, through `ui.name`).
 - `drop`: `{action: [image ids]}`. From every script the closure of that action reaches (the fighter's own timeline, not objects), remove the
   frames that show those images together with the events on them. The scripts must still end. He drops nothing since SWING went (HPA-1356).
 - `moves`: `moves.json`, his own moves (HPA-1359, "His own moves" below).
@@ -319,6 +352,10 @@ cut from the game.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
   are dropped. His are ULTRA SLASH (from 200 to 450 px: throw it, wait 40 ticks, then walk forward 90 behind it) and SPECIUM
   (400 to 700 px). The grafts add their donors' entries too (`grafts[].cpu`).
+- `form`: his giant form (HPA-1357, "In the game" above; `src/game/rules/giant.ts`): `grow`, the script that enters it (the form
+  starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
+  play) and `shrink` (what plays as the form ends on the clock or the round). The export passes the block into `shuwa.json` once
+  each key is one of his scripts, and the match reads it through `formOf`.
 - `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
   `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
   `variable` (10, which RYUKO never uses) reads as the minutes gone × `step` in the scripts' tests, worked out at the read, 20 at his
@@ -363,7 +400,7 @@ Grafted scripts may not use op 0x07's held poses (the exporter refuses them), an
 #### His own moves
 
 `moves.json` holds moves written for him rather than taken from a donor (HPA-1359: his ten basic attacks; HPA-1360: ULTRA SLASH
-and its ring). The exporter makes
+and its ring; HPA-1357: THREE MINUTES' grow and the giant's moves). The exporter makes
 each one a script under its key, in place of the donor's script with that key, so the donor's command table, chains, cancels
 and CPU reach it as they reached hers. Nothing in it is the donor's: frames, timing, hits and movement are his.
 
@@ -379,10 +416,10 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     shows an effect image instead: `image` (one of the donor's images, the ring's 424 to 428, which `fx` redraws) with the
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
-    in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test). A field
+    in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock, freeze, stop). A field
     left out is 0. Events on one tick run in the order written.
 
-How the ten are written, for the next moves of his (ULTRA SLASH below, the giant form):
+How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 
 - Tick 0 opens the cancel window (`window` mode 1, levels 30 to 50: his skills, once a hit has connected; the chain ends close
   it with an empty `window`) and sets variable 2 (attacking), which the strike's end clears.
@@ -439,6 +476,17 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
   but the ring flies on and grinds it.
 - Both its moves say `freeze: "hold"`: through a super's freeze it holds still with no box, then flies or grinds on.
 
+The giant's moves (HPA-1357: 292, the grow, and 15001 to 15008) use three more events, the donor's own ops:
+
+- `stock` (op 0x10): with `min` stocks or fewer it jumps to `target` (+ `offset`), else it adds `add` stocks. 292 spends three
+  (`min` 2, `add` -3) and refuses to 251, the refused super.
+- `freeze` (the donor's global 6, the super freeze) adds `add` ticks to it, and `stop` (op 0x1a) holds `self` and `other` fighters
+  that many ticks. 292 freezes 10 ticks, then 65 more from tick 5, and holds the opponent as long, as every super does.
+- A step is a `motion` at tick 0 (`vx` 150 forward, -110 back) that a `motion` stop ends at tick 20, with the landing sound and
+  the small `screen` shake there; 10 more ticks hold the stance. The chop and the stomp hit once, as the basic attacks do, with
+  a `box` of `kind` 4 (chip on a guard, no cancel) at the strike tick and an empty one eight ticks on.
+- No cancel window opens in the form's moves (292 closes it with an empty `window`): the form picks each next script itself.
+
 #### Placing a drawing
 
 A donor frame carries `dx, dy, width, height`; the engine's position point sits at `(width // 2 - dx, height - dy)` inside the image.
@@ -475,7 +523,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every action in `commands` exists in the donor's scripts;
 - nothing of his reaches a `cutInputs` action once its checks are cut;
 - every graft patch matches an event, every `host` target is his, no graft action or image clashes with his or another graft's;
-- every fighter-shown image of every script those actions reach maps to a drawing, is blanked or kept (list the exceptions);
+- every fighter-shown image of every script those actions reach maps to a drawing, is an effect or kept (list the exceptions);
 - every `images`/`scriptImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor image's size;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;

@@ -67,21 +67,20 @@ have no line: HPA-1356 removed them.
 Made with `eleven_text_to_sound_v3`, `loop` off, `prompt_influence` 0.5 (the length asked is in the prompt column), two
 takes per prompt, one kept. Lengths below are after the silence is trimmed, so they run a little short of what was asked.
 
-| Clip                     | Used for                            | Prompt (length asked)                                                                              | Length | RMS / peak (dBFS) |
-| ------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------ | ----------------- |
-| `specium-shot.wav`       | SPECIUM's shot                      | Short energy beam shot, bright electric zap with a quick rising whine and a crackling tail (1 s)   | 0.64 s | -14.5 / -1.0      |
-| `specium-ray.wav`        | SPECIUM RAY                         | Long sustained energy beam, deep humming roar rising in pitch with steady electric crackle (2.5 s) | 2.20 s | -15.0 / -2.6      |
-| `ring-spin.wav`          | ULTRA SLASH's saw ring in flight    | See below (1 s)                                                                                    | 1.00 s | -15.0 / -1.7      |
-| `barrier-rise.wav`       | BARRIER going up                    | Wall of energy rising from the ground, shimmering upward sweep over a low hum (1.2 s)              | 1.20 s | -15.0 / -3.0      |
-| `barrier-reflect.wav`    | BARRIER deflecting a hit            | Short bright metallic ping, a hit deflected off an energy shield (0.5 s)                           | 0.44 s | -15.0 / -2.7      |
-| `shuwatch-takeoff.wav`   | SHUWATCH taking off                 | Fast take-off whoosh, air rushing upward as something launches into the sky (1 s)                  | 1.00 s | -15.2 / -1.0      |
-| `transform.wav`          | Changing into the giant             | Shimmering sparkle sweep, glittering chimes rising with a soft energy swell (1.5 s)                | 1.07 s | -16.0 / -1.1      |
-| `giant-fall.wav`         | GIANT STEP's dive                   | Falling whistle, descending pitch, something dropping from a great height (1 s)                    | 1.00 s | -15.0 / -1.9      |
-| `giant-stomp.wav`        | GIANT STEP's landing                | Giant stomp, deep heavy boom with a low rumble and scattering gravel (1.5 s)                       | 1.05 s | -13.9 / -1.0      |
-| `three-minutes-beam.wav` | THREE MINUTES                       | Long powerful beam, loud roaring energy stream with electric crackle and deep sub bass (3 s)       | 2.52 s | -14.0 / -2.6      |
-| `recharge-hum.wav`       | RECHARGE's charge-up                | Rising electric recharge hum, power building up in pitch, steady and smooth (1 s)                  | 0.98 s | -15.0 / -1.7      |
-| `lamp-beep.wav`          | Chest lamp, one short two-tone beep | See below (0.5 s)                                                                                  | 0.34 s | -15.0 / -9.5      |
-| `chuck-whoosh.wav`       | CHUCK's lift and throw              | Lift and throw whoosh, quick air swish of a heavy body swung forward (0.7 s)                       | 0.37 s | -16.6 / -1.0      |
+| Clip                   | Used for                            | Prompt (length asked)                                                                              | Length | RMS / peak (dBFS) |
+| ---------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------ | ----------------- |
+| `specium-shot.wav`     | SPECIUM's shot                      | Short energy beam shot, bright electric zap with a quick rising whine and a crackling tail (1 s)   | 0.64 s | -14.5 / -1.0      |
+| `specium-ray.wav`      | SPECIUM RAY                         | Long sustained energy beam, deep humming roar rising in pitch with steady electric crackle (2.5 s) | 2.20 s | -15.0 / -2.6      |
+| `ring-spin.wav`        | ULTRA SLASH's saw ring in flight    | See below (1 s)                                                                                    | 1.00 s | -15.0 / -1.7      |
+| `barrier-rise.wav`     | BARRIER going up                    | Wall of energy rising from the ground, shimmering upward sweep over a low hum (1.2 s)              | 1.20 s | -15.0 / -3.0      |
+| `barrier-reflect.wav`  | BARRIER deflecting a hit            | Short bright metallic ping, a hit deflected off an energy shield (0.5 s)                           | 0.44 s | -15.0 / -2.7      |
+| `shuwatch-takeoff.wav` | SHUWATCH taking off                 | Fast take-off whoosh, air rushing upward as something launches into the sky (1 s)                  | 1.00 s | -15.2 / -1.0      |
+| `transform.wav`        | Changing into the giant             | Shimmering sparkle sweep, glittering chimes rising with a soft energy swell (1.5 s)                | 1.07 s | -16.0 / -1.1      |
+| `giant-fall.wav`       | GIANT STEP's dive                   | Falling whistle, descending pitch, something dropping from a great height (1 s)                    | 1.00 s | -15.0 / -1.9      |
+| `giant-stomp.wav`      | GIANT STEP's landing                | Giant stomp, deep heavy boom with a low rumble and scattering gravel (1.5 s)                       | 1.05 s | -13.9 / -1.0      |
+| `recharge-hum.wav`     | RECHARGE's charge-up                | Rising electric recharge hum, power building up in pitch, steady and smooth (1 s)                  | 0.98 s | -15.0 / -1.7      |
+| `lamp-beep.wav`        | Chest lamp, one short two-tone beep | See below (0.5 s)                                                                                  | 0.34 s | -15.0 / -9.5      |
+| `chuck-whoosh.wav`     | CHUCK's lift and throw              | Lift and throw whoosh, quick air swish of a heavy body swung forward (0.7 s)                       | 0.37 s | -16.6 / -1.0      |
 
 Two prompts had to be redone, because the first takes did not do what the name says (checked by pitch and envelope):
 
@@ -135,13 +134,12 @@ RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.
 | `voice-shuwa`            | `cues`: adds it at 231 tick 18                      | SPECIUM's "Shuwa!"                                    |
 | `voice-win`              | `cues`: the win clip, frame 1 (was 39)              | His win                                               |
 | `transform`              | 22, 14056                                           | The sparkle opening every super, GIANT STEP's change  |
-| `three-minutes-beam`     | 13                                                  | THREE MINUTES' beam                                   |
 | `shuwatch-takeoff`       | 11021                                               | SHUWATCH's take-off                                   |
 | `barrier-rise`           | 12038                                               | BARRIER going up                                      |
 | `barrier-reflect`        | 12041                                               | BARRIER deflecting                                    |
 | `recharge-hum`           | 13009                                               | RECHARGE                                              |
 | `giant-fall`             | 14051                                               | GIANT STEP's dive                                     |
-| `giant-stomp`            | 14062                                               | GIANT STEP's landing                                  |
+| `giant-stomp`            | 14062                                               | GIANT STEP's landing, the giant's steps and stomp     |
 | `ring-spin`              | `cues`: replaces 41 at 226 tick 16                  | ULTRA SLASH's throw                                   |
 | `specium-shot`           | `cues`: replaces 26 at 231 tick 18                  | SPECIUM's shot                                        |
 | `specium-ray`            | `cues`: replaces 20 at 263, 264, 265, 278, 279, 280 | SPECIUM RAY's beam                                    |
@@ -151,7 +149,7 @@ RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.
 | `voice-jp-giant-step`    | 14014                                               | GIANT STEP's shout                                    |
 | `voice-jp-shuwatch`      | 11008                                               | SHUWATCH's take-off                                   |
 | `voice-jp-barrier`       | 12021                                               | BARRIER deflecting a hit (script 12267)               |
-| `voice-jp-three-minutes` | `cues`: replaces 7 at 292 tick 90                   | THREE MINUTES' shout, as the beam opens               |
+| `voice-jp-three-minutes` | `cues`: replaces 7 at 292 tick 10                   | THREE MINUTES' shout, as the giant grows              |
 | `voice-jp-chuck`         | `cues`: replaces 10 at 197 and 198 tick 0           | CHUCK's grab                                          |
 | `voice-jp-ring`          | `cues`: adds it at 226 tick 16                      | ULTRA SLASH's throw                                   |
 | `voice-jp-recharge`      | `cues`: adds it at 13229 tick 0                     | RECHARGE (the hum follows at tick 13)                 |
@@ -169,8 +167,8 @@ His own voice is on every move he shares with RYUKO. RYUKO's MUSASHI cries (4 an
   its line by a cue at one tick, not by the sound.
 - **A refused super grunts `voice-hit`.** RYUKO's 1 plays when a super is pressed with no stock; it only sounds like a hit
   because there is one voice for pain.
-- **Layered, not replaced.** The beams still play the donor's hum (`ryuko-32`) and spark sounds beside `specium-ray` and
-  `three-minutes-beam`; I could not tell which one is the beam's own, so they stack. RYUKO's other effects (impacts, the
+- **Layered, not replaced.** SPECIUM RAY still plays the donor's hum (`ryuko-32`) and spark sounds beside `specium-ray`;
+  I could not tell which one is the beam's own, so they stack. RYUKO's other effects (impacts, the
   stomps) play unchanged beside his clips.
 - **No select voice.** RYUKO's select programs (66 and 67) cue no sound, so there is nothing to fill on the select screen.
 
