@@ -337,6 +337,9 @@ MOVE_EVENTS = {
     "screen": dict(fader=None, x=None, y=None),
     "command": dict(action=0, offset=0, window=0, steps=[]),
     "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
+    "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False),
+    "freeze": dict(add=0),
+    "stop": dict(self=0, other=0),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -629,6 +632,17 @@ def export_authored(fighter, folder, donors):
             insert(key, dict(op="add", index=var, value=-step, t=t))
         data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
                             skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
+    # A giant form (HPA-1357, spec.json `form`): the scripts the match plays while the fighter is in its second body
+    # (src/game/rules/giant.ts). `grow` is the move that enters it (the form starts as its timeline runs out), then
+    # `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H play) and `shrink`
+    # (what plays as the form ends on its clock or the round's end). Passed through as written, once each is one of the
+    # fighter's scripts.
+    form = spec.get("form")
+    if form:
+        keys = [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
+        if missing := sorted(k for k in keys if str(k) not in scripts):
+            sys.exit(f"{who}'s form names {missing}, which it lacks; refusing to export.")
+        data["form"] = form
     # Colour swaps (spec.json `swaps`, a lamp's colours): scene.ts recolours the fighter's drawings by the swap the
     # clock picks (red as it blinks red, dark once it runs out): each named swap's colour pairs, on every drawing of its.
     if "swaps" in spec:
