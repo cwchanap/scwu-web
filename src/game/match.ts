@@ -819,7 +819,7 @@ const LAUNCH_VX: Partial<Record<Original, Partial<Record<Action, number>>>> = {
 // (PCs 664, 669; 573, 578; 602, 607; 816, 821; 463, 468; 471, 476) and
 // clears (PCs 670, 579, 608, 822, 469, 477) as Ryuko's does 14 (PCs
 // 428–434). An authored fighter's Black is its donor's (styleOf).
-const darkening = (who: Who) =>
+const darkening = (who: Original) =>
   who === 'masa' ||
   who === 'times' ||
   who === 'zenka' ||

@@ -509,6 +509,8 @@ describe('exporter fingerprint', () => {
           '    none=refusal(None),',
           '    unknown=refusal(dict(game, speed=1)),',
           '    invalid=refusal(dict(game, backDash="14")),',
+          '    flag=refusal(dict(game, backDash=True)),',
+          '    flagKey=refusal(dict(game, keys=[["dash", True]])),',
           '    team=refusal(dict(game, modes=["single", "team"])),',
           '    story=refusal(dict(game, modes=["story"])),',
           '    **{k: refusal({n: v for n, v in game.items() if n != k}) for k in game})))',
@@ -529,6 +531,9 @@ describe('exporter fingerprint', () => {
     expect(refused.none).toContain('has no game block');
     expect(refused.unknown).toContain("['speed']");
     expect(refused.invalid).toContain('game.backDash');
+    // A JSON true is a Python int too, but no entry number.
+    expect(refused.flag).toContain('game.backDash');
+    expect(refused.flagKey).toContain('game.keys');
     // Only VS single opens an authored seat yet: TEAM VS needs a card and a
     // tile, story mode a scenario, which the export does not make.
     for (const mode of [refused.team, refused.story])
