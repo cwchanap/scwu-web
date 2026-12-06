@@ -119,7 +119,9 @@ SHUWA is an authored fighter: he has no original file. He has basic attacks of h
 - **BARRIER**, ↓→ H or F: ALEX's REFLACT. A wall of light at his palms; a shot that meets it flies back at the thrower. It takes about a fifth of a second to rise.
 - **SPECIUM RAY**, ↓→↓→ G, also in the air: her G BEAM, 100 over 20 hits, for a stock.
 - **GIANT STEP**, ↓←↓← H: REMU's GOLD HAND turned into a stamp. He rises, a giant foot comes down about 250 arena pixels ahead, and it deals 100 (blocked as a heavy hit), for one stock.
-- **THREE MINUTES**, ↓→↓→ H: her B G (240), for three stocks.
+- **THREE MINUTES**, ↓→↓→ H: he raises a fist and grows into a giant about 1.6 times his height, for three stocks (HPA-1357). The opponent is held through the 0.75 second grow. The giant stands for one clock (3 × 400 ticks, about 12 seconds), with the lamp lit in full as it starts, and fights as below.
+
+As the giant he walks slowly, a step on each leg with a small screen shake, and cannot jump, dash, crouch, guard or use a skill or a super. G is a chop (60, 0.62 seconds, a wide blow that knocks the opponent away) and H a stomp (80, 0.74 seconds, slams them down at his feet; it is the one blow that also hits a fighter lying on the floor). Both can be blocked, and chip a guard. Hits cost him life but never make him flinch, and a grab whiffs. A super that hits him ends the form at once, so he takes it as the worker. A KO ends it too, and he falls as the worker. When the clock runs out he shrinks, the lamp dark, and the end of a round shrinks him before the result pose. At 144 life or less (30% of his) the lamp stays red, yet the form still ends one clock after it started. In Vs. CPU he uses it from three stocks with the lamp lit, then walks at the opponent and chops, or stomps one lying down. A standing opponent takes the old beam's 240 from four chops or three stomps.
 
 Ryuko's grabs are gone: ←↓→ H and →↓←→↓← G do nothing for him, standing near or far, though they end in BARRIER's and ULTRA SLASH's inputs.
 
