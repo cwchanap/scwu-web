@@ -7,35 +7,19 @@ Original containers and executables never enter the public directory.
 import colorsys
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import struct
+import subprocess
 import sys
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1]
-RESEARCH = ROOT / "scwu-web-handoff/research"
-sys.path.insert(0, str(RESEARCH / "tools"))
 sys.dont_write_bytecode = True
+from export_io import FIXTURES, GENERATED, PUBLIC, RESEARCH, ROOT, rgba_png, s8, s16, u16, write_if_changed, write_json
+sys.path.insert(0, str(RESEARCH / "tools"))
 from scwu_images import Container, indexed_png
 from scwu_animation import Program, StandingVM, display_record
-
-PUBLIC = ROOT / "public/assets"
-GENERATED = ROOT / "src/game/generated"
-FIXTURES = ROOT / "src/game/__fixtures__"
-
-
-def s8(record, offset):
-    return struct.unpack_from("<b", record, offset)[0]
-
-
-def s16(record, offset):
-    return struct.unpack_from("<h", record, offset)[0]
-
-
-def u16(record, offset):
-    return struct.unpack_from("<H", record, offset)[0]
+import authored
 
 
 # The op 0x1f globals (0x4456b0) the match keeps beside 3 and 6 (0x80 up).
@@ -831,14 +815,6 @@ def export_images(c, folder, image_ids, exclude=(), keep=()):
     return images
 
 
-def rgba_png(width, height, rgba):
-    def chunk(kind, value):
-        return struct.pack(">I", len(value)) + kind + value + struct.pack(">I", zlib.crc32(kind + value))
-    rows = b"".join(b"\0" + rgba[y * width * 4:(y + 1) * width * 4] for y in range(height))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-
-
 def image_rgba(c, index):
     """An image as RGBA, black transparent as indexed_png's tRNS draws it."""
     pixels, palette, _ = c.pixels_and_palette(index)
@@ -940,40 +916,40 @@ def sign_board(frame, shift, lettering, name, lettering_shift=None):
 
 def chaos_sign(c, used):
     """B.R. CHAOS's authored sign (HPA-770): ZAKU's blank frame 8004 hue-shifted to the violet of
-    HPA-765's mockup, HPA-1034's lettering (art/signs/br-chaos.png) composited centred over it.
+    HPA-765's mockup, HPA-1034's lettering (art/signs/game/br-chaos.png) composited centred over it.
     Returns the composite as (png, width, height). The board is pinned ZAKU's image 8007, so the
     native source art must not use it: `used` is the export's image indexes, and a collision
     fails the export rather than overwrite native art."""
     if 8007 in used or c.images[8007].width or c.images[8007].height:
         sys.exit("ZAKU's native source art uses image 8007; refusing to export over it.")
-    sign_path = ROOT / "art/signs/br-chaos.png"
+    sign_path = ROOT / "art/signs/game/br-chaos.png"
     if sign_path.is_symlink():
-        sys.exit("art/signs/br-chaos.png is a symbolic link; refusing to export.")
+        sys.exit("art/signs/game/br-chaos.png is a symbolic link; refusing to export.")
     width, height = c.images[8004].width, c.images[8004].height
     frame = (width, height, image_rgba(c, 8004))
     lettering = decode_rgba_png(sign_path.read_bytes())
     # The violet of HPA-765's CHAOS mockup: the pink hue band shifted -63 degrees.
-    board = sign_board(frame, -63, lettering, "art/signs/br-chaos.png")
+    board = sign_board(frame, -63, lettering, "art/signs/game/br-chaos.png")
     return rgba_png(width, height, board), width, height
 
 
 def long_sign(c, used):
     """B.R. LONG's authored sign (HPA-1251): PAC-HELO's blank frame 8004 recoloured green,
-    HPA-1034's lettering (art/signs/br-long.png) recoloured with it and composited centred.
+    HPA-1034's lettering (art/signs/game/br-long.png) recoloured with it and composited centred.
     Returns the composite as (png, width, height). The board is pinned PAC-HELO's image 8007,
     so the native source art must not use it: `used` is the export's image indexes, and a
     collision fails the export rather than overwrite native art."""
     if 8007 in used or c.images[8007].width or c.images[8007].height:
         sys.exit("PAC-HELO's native source art uses image 8007; refusing to export over it.")
-    sign_path = ROOT / "art/signs/br-long.png"
+    sign_path = ROOT / "art/signs/game/br-long.png"
     if sign_path.is_symlink():
-        sys.exit("art/signs/br-long.png is a symbolic link; refusing to export.")
+        sys.exit("art/signs/game/br-long.png is a symbolic link; refusing to export.")
     width, height = c.images[8004].width, c.images[8004].height
     frame = (width, height, image_rgba(c, 8004))
     lettering = decode_rgba_png(sign_path.read_bytes())
     # The mockup's yellow green: the frame's cyan hue band shifted -74 degrees. The
     # lettering is drawn in the pink signs' colours, so it takes +136 to the same green.
-    board = sign_board(frame, -74, lettering, "art/signs/br-long.png", 136)
+    board = sign_board(frame, -74, lettering, "art/signs/game/br-long.png", 136)
     return rgba_png(width, height, board), width, height
 
 
@@ -1002,56 +978,6 @@ def paint_dora_cell(grid, width, face):
             grid[at:at + 4] = bytes(colour)
 
 
-# Authored (HPA-1308): SHUWA's seat is 42, the first GATE LOCK cell. CHAR SELECT's grids (VS single's and story's)
-# get his face tile (art/shuwa/game/ui/tile.png) upright in the cell's body, the tile's 24 x 60 on the cell's bounding
-# box from (52, 344), so the sheared cell windows it as the cast's cells window theirs. TEAM VS's grid keeps his
-# GATE LOCK, since TEAM VS keeps his seat shut (select.ts selectable).
-def paint_shuwa_cell(grid, width, tile):
-    x0, y0 = 52, 344
-    for x in range(24):
-        # The cell's body is the column's opaque run through its middle; the bars above and below are not it.
-        top = bottom = y0 + 30
-        while grid[((top - 1) * width + x0 + x) * 4 + 3]:
-            top -= 1
-        while grid[((bottom + 1) * width + x0 + x) * 4 + 3]:
-            bottom += 1
-        for y in range(max(top, y0), min(bottom, y0 + 59) + 1):
-            at = (y * width + x0 + x) * 4
-            r, g, b, _ = grid[at:at + 4]
-            if r + g + b >= 120:
-                grid[at:at + 4] = tile[((y - y0) * 24 + x) * 4:((y - y0) * 24 + x) * 4 + 4]
-
-
-def png_rgba(content):
-    """An 8-bit RGBA, non-interlaced PNG's pixels (the committed art's, as ui.py saves them)."""
-    width, height = png_size(content)
-    if content[24:29] != bytes((8, 6, 0, 0, 0)):
-        sys.exit("A committed PNG is not 8-bit RGBA; refusing to export.")
-    data, at = b"", 8
-    while at < len(content):
-        size = struct.unpack(">I", content[at:at + 4])[0]
-        if content[at + 4:at + 8] == b"IDAT":
-            data += content[at + 8:at + 8 + size]
-        at += size + 12
-    raw, stride, out, prev = zlib.decompress(data), width * 4, bytearray(), bytearray(width * 4)
-    for y in range(height):
-        kind, row = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a, b, c = row[i - 4] if i >= 4 else 0, prev[i], prev[i - 4] if i >= 4 else 0
-            if kind == 1:
-                row[i] = (row[i] + a) & 255
-            elif kind == 2:
-                row[i] = (row[i] + b) & 255
-            elif kind == 3:
-                row[i] = (row[i] + (a + b) // 2) & 255
-            elif kind == 4:
-                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        out += row
-        prev = row
-    return out
-
-
 def export_palettes(c, image_ids):
     """The player's eight palettes (+0x11c, 0x420 bytes apart), which its objects draw with by the
     palette the select chose (0x40ccf2), as each palette's 0xRRGGBB for every colour the images without
@@ -1070,16 +996,6 @@ def export_palettes(c, image_ids):
         if row[0] and rows.setdefault(row[0], row) != row:
             sys.exit(f"Palette 0's {row[0]:06x} stands for two colours; refusing to export.")
     return list(rows.values())
-
-
-def write_if_changed(path, content):
-    # Avoid restarting a running Vite match when checks regenerate identical assets.
-    if not path.exists() or path.read_bytes() != content:
-        path.write_bytes(content)
-
-
-def write_json(path, value):
-    write_if_changed(path, (json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf8"))
 
 
 def write_pack(path, images, sounds):
@@ -4534,7 +4450,7 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
                 at = 4 * (y * source_face.height // height * source_face.width + x * source_face.width // width)
                 portrait.extend(face[at:at + 4])
         write_if_changed(PUBLIC / "dora/140.png", rgba_png(width, height, portrait))
-        nameplate = (ROOT / "art/dora/name.png").read_bytes()
+        nameplate = (ROOT / "art/dora/game/name.png").read_bytes()
         name_width, name_height = struct.unpack_from(">II", nameplate, 16)
         write_if_changed(PUBLIC / "dora/247.png", nameplate)
         for image in images:
@@ -4568,529 +4484,6 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
     write_if_changed(GENERATED / f"{key}.d.json.ts",
                      b"declare const data: import('../characters').FighterData;\nexport default data;\n")
     return len(images)
-
-
-# SHUWA (HPA-1304), the authored fighter: no original file, so his data is
-# RYUKO's export with his own drawings, effects and stats (art/shuwa/game;
-# art/shuwa/README.md, "The game's spec", is the contract).
-SHUWA = ROOT / "art/shuwa/game"
-# His own sound numbers (HPA-1307 follow-up: spec.json's cues and the lamp's beep), clear of hers (1 to 47) and the
-# grafts' (their donor's number plus 11000 to 14000).
-OWN_SOUNDS = 20000
-# The scripts his drawings were placed against first (art/shuwa/tools/
-# donor_data.py's RYUKO): a donor image's reference placement is its first
-# frame in these, then in her other scripts, then in her clips.
-SHUWA_FIRST = ["178", "179", "180", "181", "182", "185", "186", "187", "188", "189", "191", "194", "196", "197", "200",
-               "202"]
-
-
-def script_key(action, offset=0):
-    return f"{action}+{offset}" if offset else str(action)
-
-
-def script_edges(script):
-    """The actions a flattened script enters, as flatten_queue follows them: (key, spawned). A spawn makes an object;
-    a jump, branch, call, handler or busy action stays with the script's owner."""
-    out = [(script_key(script["next"], script.get("offset", 0)), False)] if script["end"] == "jump" else []
-    for e in script["events"]:
-        if e["op"] == "spawn":
-            out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
-            out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
-        elif e["op"] in ("handler", "random", "input", "test", "command") and e["action"]:
-            out.append((script_key(e["action"], e["offset"]), False))
-        elif e["op"] == "call":
-            out.append((str(e["action"]), False))
-        elif e["op"] in ("stock", "life") and e["target"]:
-            out.append((script_key(e["target"], e["offset"]), False))
-    return out
-
-
-def fighter_scripts(scripts, roots):
-    """The exported scripts the fighter's own timeline plays from the roots: every edge but a spawn."""
-    seen, todo = set(), [str(root) for root in roots]
-    while todo:
-        key = todo.pop()
-        if key in scripts and key not in seen:
-            seen.add(key)
-            todo += [target for target, spawned in script_edges(scripts[key]) if not spawned]
-    return seen
-
-
-def drop_frames(script, images):
-    """The script without the frames that show these images, and the events in their ticks; later ticks move up."""
-    cut, spans, frames = 0, [], []
-    for f in script["frames"]:
-        if f["image"] in images:
-            spans.append((f["t"], f["t"] + f["duration"]))
-            cut += f["duration"]
-        else:
-            frames.append(dict(f, t=f["t"] - cut))
-    if not spans:
-        return script
-
-    def moved(t):
-        return t - sum(end - start for start, end in spans if end <= t)
-
-    events = [dict(e, t=moved(e["t"])) for e in script["events"] if not any(start <= e["t"] < end for start, end in spans)]
-    if not frames or script["loop"] >= 0:
-        sys.exit("SHUWA's drop leaves a script without frames or cuts a loop; refusing to export.")
-    return dict(script, frames=frames, events=events)
-
-
-def png_size(content):
-    return struct.unpack(">II", content[16:24])
-
-
-def placed(f, anchor, size, donor_size, ref):
-    """Frame f showing a drawing (`anchor`, `size` from anchors.json) in place of a donor image of `donor_size` whose
-    reference placement is `ref` (art/shuwa/README.md, "Placing a drawing"). An unflipped frame puts his anchor where
-    the donor's reference point (w_d // 2 - rx, h_d - ry from the image's corner) stands. A frame the game draws flipped
-    mirrors the image about its own centre, and the point on it, so each flipped axis re-solves the same landing for the
-    mirrored anchor and mirrored reference."""
-    (ax, ay), (w, h), (wd, hd), (rx, ry) = anchor, size, donor_size, ref
-    dx = f["dx"] + rx + ax + wd % 2 - (w - w // 2) if f.get("flip_x") else w // 2 - ax + f["dx"] - rx
-    dy = f["dy"] + ry + ay - hd if f.get("flip_y") else h - ay + f["dy"] - ry
-    f.update(dx=dx, dy=dy, width=w, height=h)
-
-
-def scale_life(script, life, donor_life):
-    """Op 0x11's thresholds (native HP of the fighter's own bar) moved from the donor's life to his: RYUKO's 153 of
-    510 (30%) is his 144 of 480. The sentinels 0 and 1 stay."""
-    for e in script["events"]:
-        if e["op"] == "life" and e["value"] > 1:
-            e["value"] = e["value"] * life // donor_life
-
-
-def graft(g, life, anchors, host_keys):
-    """One move grafted from another fighter (spec.json `grafts`, art/shuwa/README.md, "Grafts"): the donor's scripts
-    from its roots, renumbered into his tables (actions, images and sounds at `base` + the donor's number), with its
-    patches, cut jumps, host actions and variables applied, its drawings placed against the donor's own images, and its
-    levels and CPU entries. Returns (scripts, drawings {image: drawing}, donor images, sounds, levels, cpu)."""
-    donor = json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
-    base, roots = g["base"], [str(r) for r in g["actions"]]
-    host = {int(a): b for a, b in g.get("host", {}).items()}
-    cut = set(g.get("cut", []))
-    variables = {int(a): b for a, b in g.get("variables", {}).items()}
-    images = {int(m): d for m, d in g["images"].items()}
-    src = json.loads(json.dumps(donor["scripts"]))
-    for p in g.get("patch", []):
-        events = src[p["script"]]["events"]
-        match = {k: v for k, v in p.items() if k not in ("script", "set", "drop")}
-        hits = [i for i, e in enumerate(events) if all(e.get(k) == v for k, v in match.items())]
-        if not hits:
-            sys.exit(f"SHUWA's {g['move']} patch {p} matches no event of {g['donor']}'s script; refusing to export.")
-        for i in hits:
-            events[i] = None if p.get("drop") else dict(events[i], **p["set"])
-        src[p["script"]]["events"] = [e for e in events if e]
-
-    def action(a):
-        return host.get(a, base + a) if a else 0
-
-    def cut_away(e):
-        return any(e.get(k) in cut for k in ("action", "busy", "target") if e.get(k))
-
-    for s in src.values():
-        s["events"] = [e for e in s["events"] if not cut_away(e)]
-    keys, todo = [], list(roots)
-    while todo:
-        key = todo.pop(0)
-        if key in keys:
-            continue
-        if key not in src:
-            sys.exit(f"SHUWA's {g['move']} reaches {g['donor']}'s {key}, which is not exported; refusing to export.")
-        keys.append(key)
-        for target, _ in script_edges(src[key]):
-            a, _, o = target.partition("+")
-            if int(a) not in host:
-                todo.append(target)
-            elif script_key(host[int(a)], int(o or 0)) not in host_keys:
-                sys.exit(f"SHUWA's {g['move']} host action for {g['donor']}'s {target} is not his; refusing to export.")
-    # The donor's reference placements: first in the grafted scripts, then its other scripts, then its clips.
-    refs = {}
-    for s in [donor["scripts"][k] for k in keys] + list(donor["scripts"].values()) + list(donor["clips"].values()):
-        for f in s["frames"] if isinstance(s, dict) else s:
-            refs.setdefault(f["image"], (f["dx"], f["dy"]))
-    sizes = {i["index"]: i for i in donor["images"]}
-    out, drawings, shown, sounds = {}, {}, {}, {}
-    for key in keys:
-        s = src[key]
-        a, _, o = key.partition("+")
-        if s["end"] == "jump":
-            s["next"] = action(s["next"])
-        for e in s["events"]:
-            for k in ("action", "busy", "target"):
-                if e.get(k):
-                    e[k] = action(e[k])
-            if e["op"] in ("variable", "add") and e["index"] in variables:
-                e["index"] = variables[e["index"]]
-            if e["op"] == "test" and 0x40 <= e["selector"] < 0x80 and e["selector"] & 0x3F in variables:
-                e["selector"] = 0x40 | variables[e["selector"] & 0x3F]
-            if e["op"] == "sound":
-                sounds[base + e["index"]] = e["index"]
-                e["index"] += base
-            if e["op"] == "hold":
-                sys.exit(f"SHUWA's {g['move']} holds a pose from {g['donor']}'s table; refusing to export.")
-        scale_life(s, life, donor["life"])
-        for f in s["frames"]:
-            m = f["image"]
-            if m in (0, 8191):
-                continue
-            f.update(image=base + m, packed_image=base + m)
-            if m in images:
-                d = images[m]
-                placed(f, anchors[d]["anchor"], anchors[d]["size"], (sizes[m]["width"], sizes[m]["height"]), refs[m])
-                drawings[base + m] = d
-            else:
-                shown[base + m] = dict(sizes[m], index=base + m, own=True)
-        out[script_key(action(int(a)), int(o or 0))] = s
-    levels = {str(action(int(r))): g.get("level", donor["levels"].get(r)) for r in roots}
-    if None in levels.values():
-        sys.exit(f"SHUWA's {g['move']} roots {roots} need a level; refusing to export.")
-    entry = {int(a): b for a, b in g.get("cpu", {}).items()}
-    cpu = [dict(c, steps=[dict(t, command=entry.get(t["command"], 0)) for t in c["steps"]]) for c in donor["cpu"]
-           if any(t["command"] in entry for t in c["steps"]) and all(not t["command"] or t["command"] in entry for t in c["steps"])]
-    by_index = {x["index"]: x for x in donor["sounds"]}
-    sounds = [dict(by_index[n], index=i) for i, n in sorted(sounds.items())]
-    return out, drawings, shown, sounds, levels, cpu
-
-
-# His own moves' drawings that no donor image shows take image numbers from here up (HPA-1359), clear of the donor's
-# (under 10000), the script swaps' (10000 + the donor's) and the grafts' (11000 to 14999).
-OWN_IMAGES = 20000
-# The events a move of his own may write (moves.json): each op's fields as decode_event gives them, with the value a
-# move that leaves the field out gets.
-MOVE_EVENTS = {
-    "window": dict(mode=0, type=0, min=0, max=0, action=0),
-    "variable": dict(index=0, value=0),
-    "handler": dict(slot=0, action=0, offset=0),
-    "sound": dict(index=0),
-    "responses": dict(ids=[0] * 6),
-    "box": dict(slot=0, x=0, y=0, w=0, h=0, kind=0, damage=0),
-    "motion": dict(ax=0, vx=0, vy=0, ay=0, flags=0),
-    "power": dict(selfLife=0, selfPower=0, otherLife=0, otherPower=0),
-    "spawn": dict(flags=0, action=0, offset=0, x=0, y=0, slot=0, z=0, busy=0, busyOffset=0),
-    "screen": dict(fader=None, x=None, y=None),
-    "command": dict(action=0, offset=0, window=0, steps=[]),
-    "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
-}
-BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
-
-
-def own_moves(spec, anchors, images, sizes):
-    """His own moves (moves.json; art/shuwa/README.md, "His own moves"): each a script written for him, in place of the
-    donor's script under the same key or under a key of its own. Its frames show his drawings, each placed by its
-    anchor (`at` moves the anchor off his position point: x forward, y down, source px) with the body boxes it names;
-    its events are its own, in the export's shape. `images` {drawing: image} are the numbers his drawings already
-    show under; a drawing no donor image shows takes the next number from OWN_IMAGES. An object's frame (ULTRA SLASH's
-    ring, HPA-1360) shows `image`, one of the donor's image numbers (his `fx` redraws keep their size, `sizes`), placed
-    by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a super's freeze.
-    Returns (scripts, {image: drawing} for the new numbers)."""
-    ids, new, out = dict(images), {}, {}
-    for key, move in spec["moves"].items():
-        frames, t = [], 0
-        for f in move["frames"]:
-            body = [b for name in f["body"] for b in (spec["bodies"][name] if isinstance(name, str) else [name])]
-            if "image" in f:
-                if f["image"] not in sizes or "draw" in f or "at" in f or not {"dx", "dy"} <= set(f):
-                    sys.exit(f"SHUWA's move {key} shows image {f['image']}, which is not one of RYUKO's images, "
-                             "also names a drawing or lacks its dx and dy; refusing to export.")
-                image, (w, h), dx, dy = f["image"], sizes[f["image"]], f["dx"], f["dy"]
-            else:
-                d = f["draw"]
-                if d not in anchors:
-                    sys.exit(f"SHUWA's move {key} shows {d}, which has no anchor; refusing to export.")
-                if d not in ids:
-                    ids[d] = OWN_IMAGES + len(new)
-                    new[ids[d]] = d
-                (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
-                image, dx, dy = ids[d], w // 2 - ax + x, h - ay + y
-            frames.append(dict(pc=0, image=image, packed_image=image, duration=f["ticks"], dx=dx, dy=dy, flip_x=False,
-                               flip_y=False, ignore_facing=False, extra_bytes="", width=w, height=h, t=t,
-                               body=[dict(zip(BODY_FIELDS, b)) for b in body]))
-            t += f["ticks"]
-        # A move that holds its last frame (until a landing ends it) ends on a 0-tick frame, as the donor's air
-        # attacks do, and its last events may come on that frame.
-        hold = move.get("end") == "hold"
-        if hold != (frames[-1]["duration"] == 0) or any(f["duration"] <= 0 for f in frames[:-1]):
-            sys.exit(f"SHUWA's move {key} must end on a 0-tick frame if and only if it holds (end: hold), with no "
-                     "other 0-tick frame; refusing to export.")
-        events = []
-        for e in move["events"]:
-            shape = MOVE_EVENTS.get(e["op"])
-            if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
-                sys.exit(f"SHUWA's move {key} has an event the exporter cannot take: {e}; refusing to export.")
-            events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
-        # An object that holds through a super's freeze (rules/freeze.ts), as the cast's shots do.
-        if move.get("freeze", "hold") != "hold":
-            sys.exit(f"SHUWA's move {key} has freeze {move['freeze']!r}; only \"hold\" is known; refusing to export.")
-        # sorted by tick, keeping the written order within one (a tick's tests first, responses before a box)
-        out[key] = dict(loop=-1, end="hold" if hold else "end", next=None, frames=frames,
-                        events=sorted(events, key=lambda e: e["t"]), **({"freeze": "hold"} if "freeze" in move else {}))
-    return out, new
-
-
-def export_authored(ryuko, roots):
-    """SHUWA's shuwa.json and his images under public/assets/shuwa/: RYUKO's export (`ryuko`, as main() writes it)
-    with spec.json's stats, command table, drawings, effects, blanks, drops and cut input checks, the moves grafted from
-    other fighters, his lamp's clock and his colour swaps. `roots` are the actions her own timeline plays besides her
-    moves (main()'s queue without the moves and hit effects)."""
-    spec = json.loads((SHUWA / "spec.json").read_text(encoding="utf8"))
-    anchors = json.loads((SHUWA / "anchors.json").read_text(encoding="utf8"))
-    data = json.loads(json.dumps(ryuko))
-    scripts, clips = data["scripts"], data["clips"]
-    life = spec["stats"]["life"]
-    for s in scripts.values():
-        scale_life(s, life, ryuko["life"])
-    # The moves grafted from other fighters, added to her scripts before the command table names them.
-    grafted, grafted_keys, graft_images, graft_cpu = {}, set(), {}, []
-    for g in spec["grafts"]:
-        # A host action is one of her scripts or one of the engine's own states (her landing, 9, is a clip).
-        moved, drawn, shown, sounds, levels, cpu = graft(g, life, anchors, set(scripts) | set(data["neutral"]))
-        if clash := sorted(set(moved) & set(scripts)) + sorted({x["index"] for x in sounds} & {x["index"] for x in data["sounds"]}):
-            sys.exit(f"SHUWA's {g['move']} numbers {clash} are taken; refusing to export.")
-        scripts.update(moved)
-        grafted_keys.update(moved)
-        grafted.update(drawn)
-        graft_images.update(shown)
-        data["sounds"] += sounds
-        data["levels"].update(levels)
-        graft_cpu += cpu
-    # His own moves (HPA-1359, moves.json): scripts written for him, in place of hers under the same keys, so her
-    # command table, chains and CPU reach them. A drawing an image of hers or a graft's already shows keeps that number.
-    shows = {}
-    for m, d in sorted([(int(m), d) for m, d in spec["images"].items()] + list(grafted.items())):
-        shows.setdefault(d, m)
-    sizes = {i["index"]: (i["width"], i["height"]) for i in ryuko["images"]}
-    written, move_images = own_moves(json.loads((SHUWA / spec["moves"]).read_text(encoding="utf8")), anchors, shows,
-                                     sizes)
-    scripts.update(written)
-    targets = set(scripts) | set(data["neutral"])
-    if lost := sorted({f"{key} {e['op']} {script_key(e['action'], e['offset'])}" for key, s in written.items()
-                       for e in s["events"] if e["op"] in ("handler", "command", "test", "spawn") and e["action"]
-                       and script_key(e["action"], e["offset"]) not in targets}):
-        sys.exit(f"SHUWA's moves reach {lost}, which he lacks; refusing to export.")
-    # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest take entry
-    # 21's inert shape. A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance
-    # her move had, it ends the scan (commands.ts), so the shorter motions inside it do nothing too (HPA-1356).
-    entries = data["commands"]["entries"]
-    commands = spec["commands"]
-    stances = ("air", "near", "far", "crouch")
-    for n in range(1, len(entries) + 1):
-        if n in commands["swallow"]:
-            e = ryuko["commands"]["entries"][n - 1]
-            entries[n - 1] = dict(e, **dict.fromkeys(stances, 0), swallows=[k for k in stances if e[k]])
-        elif n not in commands["keep"]:
-            entries[n - 1] = dict(ryuko["commands"]["entries"][20], **commands["new"].get(str(n), {}))
-        entries[n - 1].update(name=commands["names"].get(str(n), entries[n - 1]["name"]),
-                              steps=commands["steps"].get(str(n), entries[n - 1]["steps"]))
-    moves = {e[k] for e in entries for k in ("air", "near", "far", "crouch") if e[k]} | {174}
-    # His CPU: RYUKO's table without the entries that press a command whose move of hers he lacks (one he gives a new
-    # move, or one he does not keep), then the new moves' own entries (spec.json's and the grafted fighters').
-    kept = set(commands["keep"])
-    data["cpu"] = [c for c in data["cpu"] if all(not t["command"] or t["command"] in kept for t in c["steps"])] \
-        + spec["cpu"] + graft_cpu
-    if missing := sorted(m for m in moves if str(m) not in scripts):
-        sys.exit(f"SHUWA's moves {missing} are not RYUKO's scripts; refusing to export.")
-    # The input checks (op 0x16) that jump to actions he lacks: her intro's down-held jump to Chage Character (37),
-    # which sets variable 0 to 10, her EX mode.
-    cut_inputs = set(spec["cutInputs"])
-    for script in scripts.values():
-        script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
-    own = fighter_scripts(scripts, [*roots, *moves])
-    if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
-        sys.exit(f"SHUWA still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
-    for action, images in spec["drop"].items():
-        for key in fighter_scripts(scripts, [action]):
-            scripts[key] = drop_frames(scripts[key], set(images))
-    # Each donor image's reference placement (art/shuwa/README.md, "Placing a drawing"), from her unchanged export.
-    refs = {}
-    for s in [ryuko["scripts"][k] for k in SHUWA_FIRST] + list(ryuko["scripts"].values()) + list(ryuko["clips"].values()):
-        for f in s["frames"] if isinstance(s, dict) else s:
-            refs.setdefault(f["image"], (f["dx"], f["dy"]))
-    idle = [bytearray(r) for r in data["idle"]["records"]]
-    for r in idle:
-        if r[0] == 0x0c:
-            refs.setdefault(u16(r, 3) & 8191, (s16(r, 5), s16(r, 7)))
-    drawings = {int(m): d for m, d in spec["images"].items()}
-    if clash := sorted(set(grafted) & set(drawings)):
-        sys.exit(f"SHUWA's grafted images {clash} are numbers of hers; refusing to export.")
-    swaps = {}
-    for key, images in spec["scriptImages"].items():
-        for k in fighter_scripts(scripts, [key]):
-            swaps.setdefault(k, {}).update({int(m): d for m, d in images.items()})
-    for (m, d) in {(m, d) for images in swaps.values() for m, d in images.items()}:
-        drawings[10000 + m] = d
-    drawings.update(move_images)
-
-    def place(f, donor, image):
-        placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[donor], refs[donor])
-
-    for key, s in scripts.items():
-        if key in grafted_keys or key in written:  # placed against their own donors (graft), or by his anchors
-            continue
-        for f in s["frames"]:
-            donor = f["image"]
-            if donor in swaps.get(key, {}):
-                f.update(image=10000 + donor, packed_image=10000 + donor)
-            if f["image"] in drawings:
-                place(f, donor, f["image"])
-    for f in [f for frames in clips.values() for f in frames]:
-        if f["image"] in drawings:
-            place(f, f["image"], f["image"])
-    # Held poses (op 0x07) draw from the image's corner (heldPlacement), so they keep her corner offsets, moved by
-    # the drawing's anchor against the donor's: her reference point, (w//2 - rx, h - ry), where she shows the image
-    # in her own frames, else the image's bottom centre.
-    for f in data["held"]:
-        if (image := f["image"]) in drawings:
-            (ax, ay), (w, h) = anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"]
-            (wd, hd), (rx, ry) = sizes[image], refs.get(image, (0, 0))
-            f.update(dx=f["dx"] + wd // 2 - rx - ax, dy=f["dy"] + hd - ry - ay, width=w, height=h)
-    for r in idle:
-        if r[0] == 0x0c and (u16(r, 3) & 8191) in drawings:
-            f = dict(image=u16(r, 3) & 8191, dx=s16(r, 5), dy=s16(r, 7))
-            place(f, f["image"], f["image"])
-            struct.pack_into("<hh", r, 5, f["dx"], f["dy"])
-    data["idle"]["records"] = [list(r) for r in idle]
-    # His files: the drawings, his effects (the donor image's size, so her offsets and boxes stay true), the blanks
-    # and the HUD face.
-    files = {}
-    for image, d in drawings.items():
-        files[image] = (SHUWA / f"drawings/{d}.png").read_bytes()
-        if png_size(files[image]) != tuple(anchors[d]["size"]):
-            sys.exit(f"SHUWA's drawing {d} is not the size anchors.json gives; refusing to export.")
-    for image in spec["fx"]:
-        files[image] = (SHUWA / f"fx/{image}.png").read_bytes()
-        if png_size(files[image]) != sizes[image]:
-            sys.exit(f"SHUWA's fx/{image}.png is not RYUKO's image {image}'s size; refusing to export.")
-    for image in spec["blank"]:
-        w, h = sizes[image]
-        files[image] = rgba_png(w, h, bytes(w * h * 4))
-    for image in spec["ui"]["hudFaceImages"]:
-        files[image] = (SHUWA / spec["ui"]["hudFace"]).read_bytes()
-    for image, d in grafted.items():
-        files[image] = (SHUWA / f"drawings/{d}.png").read_bytes()
-    # The select screen (HPA-1308): her select face's portrait (419) and her *NAME's lettering (464, which the HUD shows
-    # too) are his.
-    if clash := sorted({419, 464} & set(files)):
-        sys.exit(f"SHUWA's spec maps {clash}, his select portrait and name; refusing to export.")
-    files[419] = (SHUWA / spec["ui"]["portrait"]).read_bytes()
-    files[464] = (SHUWA / spec["ui"]["name"]).read_bytes()
-    # Every image his own timeline, clips, held poses and idle program show is his (images 0 and 8191 are the
-    # source's blank displays). The black clip is the super darkening's panel (image 294), an object of hers.
-    shown = {f["image"] for k in own for f in scripts[k]["frames"]}
-    shown |= {f["image"] for name, frames in clips.items() if name != "black" for f in frames}
-    shown |= {h["image"] for h in data["held"]}
-    shown |= {u16(r, 3) & 8191 for r in idle if r[0] == 0x0c}
-    if unmapped := sorted(shown - set(files) - set(graft_images) - {0, 8191}):
-        sys.exit(f"SHUWA shows RYUKO's images {unmapped}, which spec.json does not map; refusing to export.")
-    (PUBLIC / "shuwa").mkdir(exist_ok=True)
-    for image, content in files.items():
-        write_if_changed(PUBLIC / f"shuwa/{image}.png", content)
-    # His drawings and portrait take his colour schemes (palettes below); his effects, blanks, HUD face and lettering
-    # keep their own colours.
-    schemed = set(drawings) | set(grafted) | {419}
-    own_images = [dict(index=i, width=png_size(c)[0], height=png_size(c)[1], filename=f"shuwa/{i}.png",
-                       **({} if i in schemed else {"own": True})) for i, c in files.items()]
-    data["images"] = sorted([i for i in ryuko["images"] if i["index"] not in files] + own_images + list(graft_images.values()),
-                            key=lambda i: i["index"])
-    # The lamp (HPA-1356) is a three-minute clock that the match runs (src/game/rules/clock.ts). It keeps the minutes
-    # gone, `step` each, in his variable `variable`: 0 full, step * (minutes - 1) red (the last minute, and always at
-    # low life), step * minutes dark. A skill or super pressed on a dark lamp plays RECHARGE (`empty`, ZOMA's reload,
-    # which sets it back to 0) instead; the first one begun on a full lamp starts the clock. While the lamp is red,
-    # the beams' low-life op 0x11s (`strong`) jump to their stronger forms, and `boost`'s shots hit harder (percent,
-    # applied by the match). A landed Chuck (`refund`) gives a minute back.
-    lamp = spec["lamp"]
-    var, step, minutes = lamp["variable"], lamp["step"], lamp["minutes"]
-
-    def insert(key, event):  # first in its tick, so no jump of that tick skips it (the Chuck's 197 tests at 0)
-        events = scripts[key]["events"]
-        at = next((i for i, e in enumerate(events) if e["t"] >= event["t"]), len(events))
-        scripts[key]["events"] = events[:at] + [event] + events[at:]
-
-    def lamp_test(value, action, offset, t):
-        return dict(op="test", selector=0x40 | var, compare=1, value=value, action=action, offset=offset, t=t)
-
-    if missing := sorted(k for k in [*lamp["skills"], *lamp["strong"], *lamp["boost"], *lamp["refund"]] if k not in scripts):
-        sys.exit(f"SHUWA's lamp names {missing}, which he lacks; refusing to export.")
-    for key in lamp["skills"]:  # before a super pays its stock
-        scripts[key]["events"].insert(0, lamp_test(step * minutes, lamp["empty"], 0, 0))
-    for key in lamp["strong"]:
-        events = scripts[key]["events"]
-        lows = [i for i, e in enumerate(events) if e["op"] == "life" and e["below"]]
-        if len(lows) != 1:
-            sys.exit(f"SHUWA's lamp finds {len(lows)} low-life checks in {key}, not one; refusing to export.")
-        low = events[lows[0]]
-        events.insert(lows[0], lamp_test(step * (minutes - 1), low["target"], low["offset"], low["t"]))
-    for key, t in lamp["refund"].items():
-        insert(key, dict(op="add", index=var, value=-step, t=t))
-    data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
-                        skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
-    # His drawings carry the lamp on his chest, which scene.ts recolours by the swap the clock picks (red as it blinks
-    # red, dark once it runs out): each named swap's colour pairs, on every drawing of his.
-    data["swaps"] = dict(images=sorted(set(drawings) | set(grafted)),
-                         colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
-                                 for name, pairs in spec["swaps"].items()})
-    data["levels"].update(spec["levels"])
-    # His eight colour schemes (ui/palettes.json, HPA-1306): each colour his drawings and portrait use, in all eight.
-    # Her rows stay for the images of hers he still shows (her objects); his win where a colour is in both.
-    table = json.loads((SHUWA / spec["ui"]["palettes"]).read_text(encoding="utf8"))["colors"]
-    rows = [[int(c, 16) for c in row] for row in table.values()]
-    data["palettes"] = [r for r in ryuko["palettes"] if r[0] not in {row[0] for row in rows}] + rows
-    # His voice and sounds (HPA-1307): spec.json's `sounds` maps one of her sound numbers (or a graft's renumbered one)
-    # to his clip in sound/, which every cue of that number then plays. A number he shares with moves that keep it is
-    # a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip, "clip:<name>"), in place of
-    # the sound it names or on top of the tick's own. His own sounds are numbered from OWN_SOUNDS; the lamp's beep, which
-    # the clock cues on each red blink (rules/clock.ts), comes last.
-    if unknown := sorted(int(n) for n in spec["sounds"] if int(n) not in {s["index"] for s in data["sounds"]}):
-        sys.exit(f"SHUWA's sounds name {unknown}, which no sound of his has; refusing to export.")
-    for sound in data["sounds"]:
-        if clip := spec["sounds"].get(str(sound["index"])):
-            sound["filename"] = f"sounds/shuwa-{sound['index']}.wav"
-            write_if_changed(PUBLIC / sound["filename"], (SHUWA / "sound" / clip).read_bytes())
-    his_sounds = {}
-
-    def his_sound(clip):
-        if clip not in his_sounds:
-            index = his_sounds[clip] = OWN_SOUNDS + len(his_sounds)
-            data["sounds"].append({"index": index, "filename": f"sounds/shuwa-{index}.wav"})
-            write_if_changed(PUBLIC / f"sounds/shuwa-{index}.wav", (SHUWA / "sound" / clip).read_bytes())
-        return his_sounds[clip]
-
-    for cue in spec["cues"]:
-        index, old = his_sound(cue["clip"]), cue.get("replace")
-        for target, t in cue["at"].items():
-            frames = clips.get(target[5:]) if target.startswith("clip:") else None
-            if target not in scripts and not (frames and t < len(frames)):
-                sys.exit(f"SHUWA's cue {cue['clip']} names {target} at {t}, which he lacks; refusing to export.")
-            events = scripts[target]["events"] if frames is None else frames[t].setdefault("events", [])
-            same = [e for e in events if e["op"] == "sound" and e["index"] == old and (frames or e["t"] == t)]
-            if old is not None and not same:
-                sys.exit(f"SHUWA's cue {cue['clip']} finds no sound {old} at {target} {t}; refusing to export.")
-            if old is not None:
-                for e in same:
-                    e["index"] = index
-            elif frames is not None:
-                events.append(dict(op="sound", index=index))
-            else:
-                events.insert(next((i for i, e in enumerate(events) if e["t"] > t), len(events)),
-                              dict(op="sound", index=index, t=t))
-    data["lamp"]["beep"] = his_sound(spec["lamp"]["beep"])
-    # His select programs (seat 42, select.ts): her select face (67, the portrait sliding in) and *NAME (66). Her
-    # TEAM VS card (68, images 465 and 466, which her face jumps to at global 3 = 100) is not his: TEAM VS keeps his
-    # seat shut, and the jump is zeroed so nothing reaches it.
-    select = {k: [list(r) for r in v] for k, v in ryuko["select"]["actions"].items() if k != "68"}
-    for r in select["67"]:
-        if r[0] == 0x1f and r[1:3] == [68, 0]:
-            r[1] = 0
-    if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {419, 464}:
-        sys.exit(f"SHUWA's select programs show her images {sorted(shown)}; refusing to export.")
-    # No story (an empty scenario): his story and B.R. seats wait for TOPPA.
-    data.update(spec["stats"], select=dict(ryuko["select"], actions=select), scenario=[], resultScripts={}, aliases={},
-                counters={}, neutralTests={}, twins={str(r): r for r, _ in ZOMA_TWINS.values()})
-    write_json(GENERATED / "shuwa.json", data)
-    write_if_changed(GENERATED / "shuwa.d.json.ts",
-                     b"declare const data: import('../characters').FighterData;\nexport default data;\n")
-    return len(files)
 
 
 def main():
@@ -5184,7 +4577,8 @@ def main():
                               *sorted({tables["responses"][i] for i in OWN_TIMELINES}),
                               # 開始時, which a VS round plays from the start.
                               tables["start"], *tables["jumps"], *tables["walks"], tables["fall"]]]
-    # What her own timeline plays besides her moves, from which SHUWA's shown images follow (export_authored).
+    # What her own timeline plays besides her moves, from which the shown images of an authored fighter on her body
+    # follow (authored.py).
     roots = [i for i, _ in queue if i not in moves and i not in tables["response_effects"]]
     # The object her HUD face spawns (70 + 26, PC 708), which the match makes in the Vs. modes.
     queue.append(tuple(tables["faceHelper"]))
@@ -5200,7 +4594,12 @@ def main():
         **tables, scripts=scripts, select=select, palettes=export_palettes(c, image_ids), neutral={i: name for name, i in neutral.items()}, levels=levels, idle=dict(start=idle.start, end=idle.end, records=[list(r) for r in p.records[:idle.end]]))
     write_json(GENERATED / "assets.json", ryuko)
     counts = {key: export_fighter(p, tables["responses"], key, **fighter) for key, fighter in FIGHTERS.items()}
-    counts["shuwa"] = export_authored(ryuko, roots)
+    # The donors an authored fighter (art/<key>/game, authored.py) may take its body from: {key: (export, roots, twins)},
+    # `roots` the actions its own timeline plays besides its moves, `twins` its victim actions paired with hers (hers
+    # with themselves).
+    donors = {"ryuko": (ryuko, roots, {str(r): r for r, _ in ZOMA_TWINS.values()})}
+    for key, folder in authored.fighters():
+        counts[key] = authored.export_authored(key, folder, donors)
     demo_name = export_ui()
     export_text()
     for key, (name, sha256) in DEMOS.items():
@@ -5218,7 +4617,8 @@ def main():
     timeline = json.loads((RESEARCH / "ryuko-idle/timeline.json").read_text(encoding="utf8"))
     write_json(FIXTURES / "handoff-timeline.json", timeline)
     export_packs()
-    print(f"Exported {len(images)} Ryuko, {counts['zoma']} Zoma, {counts['kiki']} Kiki, {counts['chung']} Chung, {counts['amiro']} Amiro, {counts['anmc']} ANMC P, {counts['giant']} Giant, {counts['suneo']} G Suneo, {counts['yo']} Yo, {counts['sin']} SIN, {counts['lizard']} LIZARD, {counts['kay']} KAY, {counts['dido']} DIDO, {counts['sakuya']} SAKUYA, {counts['alex']} ALEX, {counts['sou']} SOU, {counts['hiso']} HISO, {counts['erus']} ERUS, {counts['feng']} OS FENG, {counts['sean']} SEAN, {counts['gon']} GON, {counts['kate']} KATE, {counts['remu']} REMU, {counts['rear']} REAR, {counts['gigi']} GIGI, {counts['sww']} SWW, {counts['ogi']} OGI, {counts['ziro']} ZIRO, {counts['masa']} MASA, {counts['times']} 3-TIMES, {counts['zenka']} ZENKA, {counts['zmega']} Z-MEGA, {counts['alpha']} ALPHA, {counts['shinz']} SHIN-Z, {counts['zaku']} ZAKU, {counts['pachelo']} PAC-HELO, {counts['golf']} GOLF, {counts['asura']} ASURA, {counts['ttro']} TTRO, {counts['astroman']} ASTROMAN, {counts['yinan']} YINAN, {counts['aya']} AYA, {counts['dora']} DoraEmon, {counts['rario']} RARIO, {counts['training']} TRAINING and {counts['shuwa']} SHUWA images, "
+    print(f"Exported {len(images)} Ryuko, {counts['zoma']} Zoma, {counts['kiki']} Kiki, {counts['chung']} Chung, {counts['amiro']} Amiro, {counts['anmc']} ANMC P, {counts['giant']} Giant, {counts['suneo']} G Suneo, {counts['yo']} Yo, {counts['sin']} SIN, {counts['lizard']} LIZARD, {counts['kay']} KAY, {counts['dido']} DIDO, {counts['sakuya']} SAKUYA, {counts['alex']} ALEX, {counts['sou']} SOU, {counts['hiso']} HISO, {counts['erus']} ERUS, {counts['feng']} OS FENG, {counts['sean']} SEAN, {counts['gon']} GON, {counts['kate']} KATE, {counts['remu']} REMU, {counts['rear']} REAR, {counts['gigi']} GIGI, {counts['sww']} SWW, {counts['ogi']} OGI, {counts['ziro']} ZIRO, {counts['masa']} MASA, {counts['times']} 3-TIMES, {counts['zenka']} ZENKA, {counts['zmega']} Z-MEGA, {counts['alpha']} ALPHA, {counts['shinz']} SHIN-Z, {counts['zaku']} ZAKU, {counts['pachelo']} PAC-HELO, {counts['golf']} GOLF, {counts['asura']} ASURA, {counts['ttro']} TTRO, {counts['astroman']} ASTROMAN, {counts['yinan']} YINAN, {counts['aya']} AYA, {counts['dora']} DoraEmon, {counts['rario']} RARIO, {counts['training']} TRAINING"
+          + "".join(f", {counts[key]} {key.upper()}" for key, _ in authored.fighters()) + " images, "
           f"{len(STAGES)} stages, "
           f"idle programs, and {len(cases)} oracle traces.")
 
@@ -5519,8 +4919,8 @@ def export_ui():
     # verbatim for the DOM (Menu.svelte names en/7.png … en/10.png) and packed
     # below as the HUD's en-7 … en-10 textures.
     (PUBLIC / "en").mkdir(exist_ok=True)
-    for stocks, art in zip(range(7, 11), AUTHORED_ART[:4]):
-        write_if_changed(PUBLIC / f"en/{stocks}.png", (ROOT / art).read_bytes())
+    for stocks in range(7, 11):
+        write_if_changed(PUBLIC / f"en/{stocks}.png", (ROOT / f"art/hud/game/en-{stocks}00.png").read_bytes())
     write_json(GENERATED / "ui.json", dict(source_sha256=digest, images=images, sounds=sounds, ko=ko, calls=calls,
                                            select=select, title=title, hits=hits, combo=combo, **{"continue": resume}))
     return demo_name
@@ -5672,43 +5072,15 @@ def export_demo(key, name, sha256, out):
     if key in DORA_GRIDS:
         _, dora, _ = player(*FIGHTERS["dora"]["source"])
         face = image_rgba(dora, 266)
-        ui = json.loads((SHUWA / "spec.json").read_text(encoding="utf8"))["ui"]
-        tile = png_rgba((SHUWA / ui["tile"]).read_bytes())
         for index in DORA_GRIDS[key]:
             record = c.images[index]
             grid = image_rgba(c, index)
             paint_dora_cell(grid, record.width, face)
             if key == "select":
-                paint_shuwa_cell(grid, record.width, tile)
+                authored.paint_tiles(grid, record.width)
             write_if_changed(PUBLIC / f"{key}/{index}.png", rgba_png(record.width, record.height, bytes(grid)))
     write_json(out, dict(source_sha256=sha256, objects=objects, actions=actions, images=images,
                                                sounds=sounds, flags=flags, duration=duration))
-
-
-# The committed art the export reads: HPA-971's authored EN stock digits for
-# 700–1000, then Dora's nameplate, then every file of SHUWA's (art/shuwa/game,
-# dotfiles aside) sorted by path, then the mode-select signs' lettering
-# (art/signs) the same way. One order, hashed by inputs() and exporter()
-# and concatenated in the same order by scripts/fingerprint.sh (used by
-# scripts/fetch-generated.sh and upload_r2.sh) and testing.ts's exporterSha.
-AUTHORED_ART = ("art/hud/en-700.png", "art/hud/en-800.png", "art/hud/en-900.png",
-                "art/hud/en-1000.png", "art/dora/name.png")
-
-
-def art_tree(folder):
-    """Every file under `folder`, dotfiles and symlinks aside, sorted by path —
-    the recursive enumeration scripts/fingerprint.sh's finds and testing.ts's
-    artFiles share. The order is the filesystem bytes' own (the shells'
-    LC_ALL=C): for valid UTF-8 names code-point order already is byte order,
-    but keying on os.fsencode keeps the bytes explicit — and right for the
-    surrogateescape names a non-UTF-8 filesystem can carry."""
-    return sorted((path.relative_to(ROOT).as_posix() for path in (ROOT / folder).rglob("*")
-                   if not path.is_symlink() and path.is_file() and not path.name.startswith(".")),
-                  key=os.fsencode)
-
-
-def authored_art():
-    return [*AUTHORED_ART, *art_tree("art/shuwa/game"), *art_tree("art/signs")]
 
 
 def dom_art():
@@ -5771,7 +5143,7 @@ def export_packs():
                    **files(t2["sounds"], "t2-sound")}
     sign_images = {}
     out = {}
-    for who in ["ryuko", *FIGHTERS, "shuwa"]:
+    for who in ["ryuko", *FIGHTERS, *(key for key, _ in authored.fighters())]:
         data = load("assets.json" if who == "ryuko" else f"{who}.json")
         records = [bytes(r) for actions in data["select"]["actions"].values() for r in actions]
         shown = {u16(r, 3) & 8191 for r in records if r[0] == 0x0c}
@@ -5805,27 +5177,23 @@ def export_packs():
     write_json(GENERATED / "assets-version.json", dict(version=assets_version(files), files=files))
 
 
+def exporter():
+    """The exporter fingerprint, which names this export's bundle in R2 (upload_r2.sh): scripts/fingerprint.sh, the one
+    place it is worked out, over the exporter's code (scripts/*.py) and every committed file under art/*/game/."""
+    return subprocess.run(["bash", str(ROOT / "scripts/fingerprint.sh")], check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
 def inputs():
-    """What the export reads: this script, the committed art (authored_art()), the handoff's files by
-    name, size and time, and the DOM's art paths."""
-    digest = hashlib.sha256(Path(__file__).read_bytes())
-    for name in authored_art():
-        digest.update((ROOT / name).read_bytes())
+    """What the export reads: the exporter fingerprint (its code and the committed art), the handoff's files by name,
+    size and time, and the DOM's art paths."""
+    digest = hashlib.sha256(exporter().encode("utf8"))
     for path in sorted(RESEARCH.rglob("*")):
         if path.is_file():
             stat = path.stat()
             digest.update(f"{path.relative_to(RESEARCH)}\0{stat.st_size}\0{stat.st_mtime_ns}\0".encode("utf8"))
     for name in dom_art():
         digest.update(f"{name}\0".encode("utf8"))
-    return digest.hexdigest()
-
-
-def exporter():
-    """This script's fingerprint: the part of inputs() a git checkout can reproduce —
-    the script itself and the committed art it reads (authored_art(), in order)."""
-    digest = hashlib.sha256(Path(__file__).read_bytes())
-    for name in authored_art():
-        digest.update((ROOT / name).read_bytes())
     return digest.hexdigest()
 
 

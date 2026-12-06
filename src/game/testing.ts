@@ -1,8 +1,7 @@
 // Test helpers. Ryuko's moves play from their own timelines, entered by
 // source action; these name the ones the tests drive, and the objects they
 // spawn (the axe, DST's missiles).
-import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { it } from 'vitest';
@@ -19,54 +18,15 @@ import type { Effect, Fighter, Input } from './match';
 // 28,000 files), so both run tests with CI set and skip them.
 export const itWithArt = it.skipIf(!!process.env.CI);
 
-// Every file under `dir` of the checkout at `root` — dotfiles aside,
-// directories dropped, sorted by path — the recursive enumeration
-// export_assets.py's art_tree() and the shells' finds share. The order is
-// the filesystem bytes' own (the shells' LC_ALL=C): UTF-8 byte order is
-// code-point order, but JavaScript's default sort compares UTF-16 units,
-// where U+10000's surrogate lead (0xD800) sorts before U+E000.
-export const artFiles = (root: string, dir: string) =>
-  readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
-    .map((name) => `${dir}/${name}`)
-    .filter(
-      (name) =>
-        !name.split('/').pop()!.startsWith('.') &&
-        lstatSync(join(root, name)).isFile(),
-    )
-    .sort((a, b) =>
-      Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8')),
-    );
-
 const checkout = fileURLToPath(new URL('../../', import.meta.url));
 
-// SHUWA's committed files (art/shuwa/game, dotfiles aside), sorted by path,
-// as export_assets.py's authored_art() lists them after AUTHORED_ART.
-export const shuwaArt = () => artFiles(checkout, 'art/shuwa/game');
-
-// The signs' committed lettering (art/signs), after SHUWA's in
-// authored_art()'s order.
-export const signArt = () => artFiles(checkout, 'art/signs');
-
-// export_assets.py's exporter() fingerprint, which scripts/fingerprint.sh (the
-// name of a commit's bundle in R2) must reproduce: the script bytes, then
-// authored_art() (the committed art it reads) in the same order. Paths stay
-// filesystem paths — a `sign#1.png` fragment or a space is no URL syntax —
-// and root relocates the whole tree for the fingerprint's fixture copies.
-export const exporterSha = (root = checkout) => {
-  const hash = createHash('sha256');
-  for (const name of [
-    'scripts/export_assets.py',
-    'art/hud/en-700.png',
-    'art/hud/en-800.png',
-    'art/hud/en-900.png',
-    'art/hud/en-1000.png',
-    'art/dora/name.png',
-    ...artFiles(root, 'art/shuwa/game'),
-    ...artFiles(root, 'art/signs'),
-  ])
-    hash.update(readFileSync(join(root, name)));
-  return hash.digest('hex');
-};
+// The exporter fingerprint of the checkout at `root` (the name of its bundle
+// in R2), as scripts/fingerprint.sh, the one place it is worked out, prints
+// it. export_assets.py's exporter() runs the same script.
+export const exporterSha = (root = checkout) =>
+  execFileSync('bash', [join(root, 'scripts/fingerprint.sh')], {
+    encoding: 'utf8',
+  }).trim();
 
 export const RYUKO = {
   fall: 7,

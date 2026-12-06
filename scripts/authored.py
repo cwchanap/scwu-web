@@ -1,0 +1,626 @@
+"""Authored fighters: the fighters drawn for the web port, which no original file holds (art/README.md).
+
+Each folder art/<key>/game/ that holds a spec.json is one. The exporter builds it from its donor's export (spec.json
+`donor`, one of export_assets.py's DONORS) with the folder's own drawings, effects, stats, moves, select and HUD art,
+colour schemes and sounds; export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get its face tile at its
+seat. No script names an authored fighter: adding a folder with a spec adds the fighter. Standard library only.
+"""
+import json
+import struct
+import sys
+import zlib
+
+from export_io import GENERATED, PUBLIC, ROOT, rgba_png, s16, u16, write_if_changed, write_json
+
+
+def fighters():
+    """Every authored fighter: (key, folder) for each art/<key>/game/ that holds a spec.json, in key order."""
+    return [(spec.parent.parent.name, spec.parent) for spec in sorted((ROOT / "art").glob("*/game/spec.json"))]
+
+
+# CHAR SELECT's grids (select images 13 and 30, 206 x 417; measured): the left edge of each of the 8 columns' cells
+# and the top of each of the 6 rows' cells in an even column. The cells are sheared, so the second cell of each pair
+# starts 7 px lower, as the pair's slope runs on.
+GRID_COLUMNS = (0, 25, 52, 77, 104, 129, 157, 182)
+GRID_ROWS = (0, 68, 137, 206, 275, 344)
+
+
+def paint_tiles(grid, width):
+    """Authored (HPA-1308): each authored fighter's face tile (spec.json `ui.tile`, 24 x 60) over its seat's cell
+    (spec.json `seat`) on a CHAR SELECT grid (VS single's and story's), upright in the cell's body with the tile on the
+    cell's bounding box, so the sheared cell windows it as the cast's cells window theirs. TEAM VS's grid keeps the
+    GATE LOCK, since TEAM VS keeps an authored seat shut (select.ts selectable)."""
+    for _, folder in fighters():
+        spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
+        paint_cell(grid, width, spec["seat"], png_rgba((folder / spec["ui"]["tile"]).read_bytes()))
+
+
+def paint_cell(grid, width, seat, tile):
+    col, row = seat % 8, seat // 8
+    x0, y0 = GRID_COLUMNS[col], GRID_ROWS[row] + 7 * (col % 2)
+    for x in range(24):
+        # The cell's body is the column's opaque run through its middle; the bars above and below are not it.
+        top = bottom = y0 + 30
+        while grid[((top - 1) * width + x0 + x) * 4 + 3]:
+            top -= 1
+        while grid[((bottom + 1) * width + x0 + x) * 4 + 3]:
+            bottom += 1
+        for y in range(max(top, y0), min(bottom, y0 + 59) + 1):
+            at = (y * width + x0 + x) * 4
+            r, g, b, _ = grid[at:at + 4]
+            if r + g + b >= 120:
+                grid[at:at + 4] = tile[((y - y0) * 24 + x) * 4:((y - y0) * 24 + x) * 4 + 4]
+
+
+def png_rgba(content):
+    """An 8-bit RGBA, non-interlaced PNG's pixels (the committed art's, as ui.py saves them)."""
+    width, height = png_size(content)
+    if content[24:29] != bytes((8, 6, 0, 0, 0)):
+        sys.exit("A committed PNG is not 8-bit RGBA; refusing to export.")
+    data, at = b"", 8
+    while at < len(content):
+        size = struct.unpack(">I", content[at:at + 4])[0]
+        if content[at + 4:at + 8] == b"IDAT":
+            data += content[at + 8:at + 8 + size]
+        at += size + 12
+    raw, stride, out, prev = zlib.decompress(data), width * 4, bytearray(), bytearray(width * 4)
+    for y in range(height):
+        kind, row = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a, b, c = row[i - 4] if i >= 4 else 0, prev[i], prev[i - 4] if i >= 4 else 0
+            if kind == 1:
+                row[i] = (row[i] + a) & 255
+            elif kind == 2:
+                row[i] = (row[i] + b) & 255
+            elif kind == 3:
+                row[i] = (row[i] + (a + b) // 2) & 255
+            elif kind == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        out += row
+        prev = row
+    return out
+
+
+# A fighter's own sound numbers (spec.json's cues and the lamp's beep), clear of the donor's and the grafts' (their
+# donor's number plus 11000 to 14999).
+OWN_SOUNDS = 20000
+# The inert command entry: no actions, steps [0x2000]. Every entry a fighter neither keeps nor gives a move of its own
+# becomes this.
+INERT_COMMAND = dict(name="--------", window=10, air=0, near=0, far=0, crouch=0, steps=[0x2000])
+
+
+def script_key(action, offset=0):
+    return f"{action}+{offset}" if offset else str(action)
+
+
+def script_edges(script):
+    """The actions a flattened script enters, as flatten_queue follows them: (key, spawned). A spawn makes an object;
+    a jump, branch, call, handler or busy action stays with the script's owner."""
+    out = [(script_key(script["next"], script.get("offset", 0)), False)] if script["end"] == "jump" else []
+    for e in script["events"]:
+        if e["op"] == "spawn":
+            out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
+            out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
+        elif e["op"] in ("handler", "random", "input", "test", "command") and e["action"]:
+            out.append((script_key(e["action"], e["offset"]), False))
+        elif e["op"] == "call":
+            out.append((str(e["action"]), False))
+        elif e["op"] in ("stock", "life") and e["target"]:
+            out.append((script_key(e["target"], e["offset"]), False))
+    return out
+
+
+def fighter_scripts(scripts, roots):
+    """The exported scripts the fighter's own timeline plays from the roots: every edge but a spawn."""
+    seen, todo = set(), [str(root) for root in roots]
+    while todo:
+        key = todo.pop()
+        if key in scripts and key not in seen:
+            seen.add(key)
+            todo += [target for target, spawned in script_edges(scripts[key]) if not spawned]
+    return seen
+
+
+def drop_frames(script, images, who):
+    """The script without the frames that show these images, and the events in their ticks; later ticks move up."""
+    cut, spans, frames = 0, [], []
+    for f in script["frames"]:
+        if f["image"] in images:
+            spans.append((f["t"], f["t"] + f["duration"]))
+            cut += f["duration"]
+        else:
+            frames.append(dict(f, t=f["t"] - cut))
+    if not spans:
+        return script
+
+    def moved(t):
+        return t - sum(end - start for start, end in spans if end <= t)
+
+    events = [dict(e, t=moved(e["t"])) for e in script["events"] if not any(start <= e["t"] < end for start, end in spans)]
+    if not frames or script["loop"] >= 0:
+        sys.exit(f"{who}'s drop leaves a script without frames or cuts a loop; refusing to export.")
+    return dict(script, frames=frames, events=events)
+
+
+def png_size(content):
+    return struct.unpack(">II", content[16:24])
+
+
+def placed(f, anchor, size, donor_size, ref):
+    """Frame f showing a drawing (`anchor`, `size` from anchors.json) in place of a donor image of `donor_size` whose
+    reference placement is `ref` (the spec's contract, "Placing a drawing"). An unflipped frame puts the anchor where
+    the donor's reference point (w_d // 2 - rx, h_d - ry from the image's corner) stands. A frame the game draws flipped
+    mirrors the image about its own centre, and the point on it, so each flipped axis re-solves the same landing for the
+    mirrored anchor and mirrored reference."""
+    (ax, ay), (w, h), (wd, hd), (rx, ry) = anchor, size, donor_size, ref
+    dx = f["dx"] + rx + ax + wd % 2 - (w - w // 2) if f.get("flip_x") else w // 2 - ax + f["dx"] - rx
+    dy = f["dy"] + ry + ay - hd if f.get("flip_y") else h - ay + f["dy"] - ry
+    f.update(dx=dx, dy=dy, width=w, height=h)
+
+
+def scale_life(script, life, donor_life):
+    """Op 0x11's thresholds (native HP of the fighter's own bar) moved from the donor's life to the fighter's: 153 of
+    510 (30%) is 144 of 480. The sentinels 0 and 1 stay."""
+    for e in script["events"]:
+        if e["op"] == "life" and e["value"] > 1:
+            e["value"] = e["value"] * life // donor_life
+
+
+def graft(g, life, anchors, host_keys, who):
+    """One move grafted from another fighter (spec.json `grafts`; the spec's contract, "Grafts"): the donor's scripts
+    from its roots, renumbered into the fighter's tables (actions, images and sounds at `base` + the donor's number), with its
+    patches, cut jumps, host actions and variables applied, its drawings placed against the donor's own images, and its
+    levels and CPU entries. Returns (scripts, drawings {image: drawing}, donor images, sounds, levels, cpu)."""
+    donor = json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
+    base, roots = g["base"], [str(r) for r in g["actions"]]
+    host = {int(a): b for a, b in g.get("host", {}).items()}
+    cut = set(g.get("cut", []))
+    variables = {int(a): b for a, b in g.get("variables", {}).items()}
+    images = {int(m): d for m, d in g["images"].items()}
+    src = json.loads(json.dumps(donor["scripts"]))
+    for p in g.get("patch", []):
+        events = src[p["script"]]["events"]
+        match = {k: v for k, v in p.items() if k not in ("script", "set", "drop")}
+        hits = [i for i, e in enumerate(events) if all(e.get(k) == v for k, v in match.items())]
+        if not hits:
+            sys.exit(f"{who}'s {g['move']} patch {p} matches no event of {g['donor']}'s script; refusing to export.")
+        for i in hits:
+            events[i] = None if p.get("drop") else dict(events[i], **p["set"])
+        src[p["script"]]["events"] = [e for e in events if e]
+
+    def action(a):
+        return host.get(a, base + a) if a else 0
+
+    def cut_away(e):
+        return any(e.get(k) in cut for k in ("action", "busy", "target") if e.get(k))
+
+    for s in src.values():
+        s["events"] = [e for e in s["events"] if not cut_away(e)]
+    keys, todo = [], list(roots)
+    while todo:
+        key = todo.pop(0)
+        if key in keys:
+            continue
+        if key not in src:
+            sys.exit(f"{who}'s {g['move']} reaches {g['donor']}'s {key}, which is not exported; refusing to export.")
+        keys.append(key)
+        for target, _ in script_edges(src[key]):
+            a, _, o = target.partition("+")
+            if int(a) not in host:
+                todo.append(target)
+            elif script_key(host[int(a)], int(o or 0)) not in host_keys:
+                sys.exit(f"{who}'s {g['move']} host action for {g['donor']}'s {target} is not the fighter's; refusing to export.")
+    # The donor's reference placements: first in the grafted scripts, then its other scripts, then its clips.
+    refs = {}
+    for s in [donor["scripts"][k] for k in keys] + list(donor["scripts"].values()) + list(donor["clips"].values()):
+        for f in s["frames"] if isinstance(s, dict) else s:
+            refs.setdefault(f["image"], (f["dx"], f["dy"]))
+    sizes = {i["index"]: i for i in donor["images"]}
+    out, drawings, shown, sounds = {}, {}, {}, {}
+    for key in keys:
+        s = src[key]
+        a, _, o = key.partition("+")
+        if s["end"] == "jump":
+            s["next"] = action(s["next"])
+        for e in s["events"]:
+            for k in ("action", "busy", "target"):
+                if e.get(k):
+                    e[k] = action(e[k])
+            if e["op"] in ("variable", "add") and e["index"] in variables:
+                e["index"] = variables[e["index"]]
+            if e["op"] == "test" and 0x40 <= e["selector"] < 0x80 and e["selector"] & 0x3F in variables:
+                e["selector"] = 0x40 | variables[e["selector"] & 0x3F]
+            if e["op"] == "sound":
+                sounds[base + e["index"]] = e["index"]
+                e["index"] += base
+            if e["op"] == "hold":
+                sys.exit(f"{who}'s {g['move']} holds a pose from {g['donor']}'s table; refusing to export.")
+        scale_life(s, life, donor["life"])
+        for f in s["frames"]:
+            m = f["image"]
+            if m in (0, 8191):
+                continue
+            f.update(image=base + m, packed_image=base + m)
+            if m in images:
+                d = images[m]
+                placed(f, anchors[d]["anchor"], anchors[d]["size"], (sizes[m]["width"], sizes[m]["height"]), refs[m])
+                drawings[base + m] = d
+            else:
+                shown[base + m] = dict(sizes[m], index=base + m, own=True)
+        out[script_key(action(int(a)), int(o or 0))] = s
+    levels = {str(action(int(r))): g.get("level", donor["levels"].get(r)) for r in roots}
+    if None in levels.values():
+        sys.exit(f"{who}'s {g['move']} roots {roots} need a level; refusing to export.")
+    entry = {int(a): b for a, b in g.get("cpu", {}).items()}
+    cpu = [dict(c, steps=[dict(t, command=entry.get(t["command"], 0)) for t in c["steps"]]) for c in donor["cpu"]
+           if any(t["command"] in entry for t in c["steps"]) and all(not t["command"] or t["command"] in entry for t in c["steps"])]
+    by_index = {x["index"]: x for x in donor["sounds"]}
+    sounds = [dict(by_index[n], index=i) for i, n in sorted(sounds.items())]
+    return out, drawings, shown, sounds, levels, cpu
+
+
+# A fighter's own moves' drawings that no donor image shows take image numbers from here up (HPA-1359), clear of the donor's
+# (under 10000), the script swaps' (10000 + the donor's) and the grafts' (11000 to 14999).
+OWN_IMAGES = 20000
+# The events a fighter's own move may write (moves.json): each op's fields as decode_event gives them, with the value a
+# move that leaves the field out gets.
+MOVE_EVENTS = {
+    "window": dict(mode=0, type=0, min=0, max=0, action=0),
+    "variable": dict(index=0, value=0),
+    "handler": dict(slot=0, action=0, offset=0),
+    "sound": dict(index=0),
+    "responses": dict(ids=[0] * 6),
+    "box": dict(slot=0, x=0, y=0, w=0, h=0, kind=0, damage=0),
+    "motion": dict(ax=0, vx=0, vy=0, ay=0, flags=0),
+    "power": dict(selfLife=0, selfPower=0, otherLife=0, otherPower=0),
+    "spawn": dict(flags=0, action=0, offset=0, x=0, y=0, slot=0, z=0, busy=0, busyOffset=0),
+    "screen": dict(fader=None, x=None, y=None),
+    "command": dict(action=0, offset=0, window=0, steps=[]),
+    "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
+}
+BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
+
+
+def own_moves(spec, anchors, images, sizes, who, donor):
+    """The fighter's own moves (moves.json; the spec's contract, "His own moves"): each a script written for it, in
+    place of the donor's script under the same key or under a key of its own. Its frames show the fighter's drawings,
+    each placed by its anchor (`at` moves the anchor off the position point: x forward, y down, source px) with the
+    body boxes it names; its events are its own, in the export's shape. `images` {drawing: image} are the numbers its
+    drawings already show under; a drawing no donor image shows takes the next number from OWN_IMAGES. An object's
+    frame (a thrown ring, HPA-1360) shows `image`, one of the donor's image numbers (`fx` redraws keep their size,
+    `sizes`), placed by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a
+    super's freeze. Returns (scripts, {image: drawing} for the new numbers)."""
+    ids, new, out = dict(images), {}, {}
+    for key, move in spec["moves"].items():
+        frames, t = [], 0
+        for f in move["frames"]:
+            body = [b for name in f["body"] for b in (spec["bodies"][name] if isinstance(name, str) else [name])]
+            if "image" in f:
+                if f["image"] not in sizes or "draw" in f or "at" in f or not {"dx", "dy"} <= set(f):
+                    sys.exit(f"{who}'s move {key} shows image {f['image']}, which is not one of {donor}'s images, "
+                             "also names a drawing or lacks its dx and dy; refusing to export.")
+                image, (w, h), dx, dy = f["image"], sizes[f["image"]], f["dx"], f["dy"]
+            else:
+                d = f["draw"]
+                if d not in anchors:
+                    sys.exit(f"{who}'s move {key} shows {d}, which has no anchor; refusing to export.")
+                if d not in ids:
+                    ids[d] = OWN_IMAGES + len(new)
+                    new[ids[d]] = d
+                (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
+                image, dx, dy = ids[d], w // 2 - ax + x, h - ay + y
+            frames.append(dict(pc=0, image=image, packed_image=image, duration=f["ticks"], dx=dx, dy=dy, flip_x=False,
+                               flip_y=False, ignore_facing=False, extra_bytes="", width=w, height=h, t=t,
+                               body=[dict(zip(BODY_FIELDS, b)) for b in body]))
+            t += f["ticks"]
+        # A move that holds its last frame (until a landing ends it) ends on a 0-tick frame, as the donor's air
+        # attacks do, and its last events may come on that frame.
+        hold = move.get("end") == "hold"
+        if hold != (frames[-1]["duration"] == 0) or any(f["duration"] <= 0 for f in frames[:-1]):
+            sys.exit(f"{who}'s move {key} must end on a 0-tick frame if and only if it holds (end: hold), with no "
+                     "other 0-tick frame; refusing to export.")
+        events = []
+        for e in move["events"]:
+            shape = MOVE_EVENTS.get(e["op"])
+            if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
+                sys.exit(f"{who}'s move {key} has an event the exporter cannot take: {e}; refusing to export.")
+            events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
+        # An object that holds through a super's freeze (rules/freeze.ts), as the cast's shots do.
+        if move.get("freeze", "hold") != "hold":
+            sys.exit(f"{who}'s move {key} has freeze {move['freeze']!r}; only \"hold\" is known; refusing to export.")
+        # sorted by tick, keeping the written order within one (a tick's tests first, responses before a box)
+        out[key] = dict(loop=-1, end="hold" if hold else "end", next=None, frames=frames,
+                        events=sorted(events, key=lambda e: e["t"]), **({"freeze": "hold"} if "freeze" in move else {}))
+    return out, new
+
+
+def export_authored(fighter, folder, donors):
+    """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
+    under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json `donor`, one of `donors`) with
+    the spec's stats, command table, drawings, effects, blanks, drops and cut input checks, its own moves, the moves
+    grafted from other fighters, its select and HUD art, colour schemes and sounds, and a lamp's clock and colour swaps
+    when it has one. Returns how many images are its own."""
+    spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
+    anchors = json.loads((folder / "anchors.json").read_text(encoding="utf8"))
+    who = spec["name"]
+    if spec["donor"] not in donors:
+        sys.exit(f"{who}'s donor {spec['donor']} is not a donor the export offers (export_assets.py, DONORS); "
+                 "refusing to export.")
+    donor, (source, roots, twins) = spec["donor"].upper(), donors[spec["donor"]]
+    data = json.loads(json.dumps(source))
+    scripts, clips = data["scripts"], data["clips"]
+    life = spec["stats"]["life"]
+    for s in scripts.values():
+        scale_life(s, life, source["life"])
+    # The moves grafted from other fighters, added to the donor's scripts before the command table names them.
+    grafted, grafted_keys, graft_images, graft_cpu = {}, set(), {}, []
+    for g in spec.get("grafts", []):
+        # A host action is one of its scripts or one of the engine's own states (the landing, 9, is a clip).
+        moved, drawn, shown, sounds, levels, cpu = graft(g, life, anchors, set(scripts) | set(data["neutral"]), who)
+        if clash := sorted(set(moved) & set(scripts)) + sorted({x["index"] for x in sounds} & {x["index"] for x in data["sounds"]}):
+            sys.exit(f"{who}'s {g['move']} numbers {clash} are taken; refusing to export.")
+        scripts.update(moved)
+        grafted_keys.update(moved)
+        grafted.update(drawn)
+        graft_images.update(shown)
+        data["sounds"] += sounds
+        data["levels"].update(levels)
+        graft_cpu += cpu
+    # Its own moves (HPA-1359, moves.json): scripts written for it, in place of the donor's under the same keys, so the
+    # donor's command table, chains and CPU reach them. A drawing a donor image or a graft's already shows keeps that
+    # number.
+    shows = {}
+    for m, d in sorted([(int(m), d) for m, d in spec["images"].items()] + list(grafted.items())):
+        shows.setdefault(d, m)
+    sizes = {i["index"]: (i["width"], i["height"]) for i in source["images"]}
+    written, move_images = own_moves(json.loads((folder / spec["moves"]).read_text(encoding="utf8")), anchors, shows,
+                                     sizes, who, donor) if "moves" in spec else ({}, {})
+    scripts.update(written)
+    targets = set(scripts) | set(data["neutral"])
+    if lost := sorted({f"{key} {e['op']} {script_key(e['action'], e['offset'])}" for key, s in written.items()
+                       for e in s["events"] if e["op"] in ("handler", "command", "test", "spawn") and e["action"]
+                       and script_key(e["action"], e["offset"]) not in targets}):
+        sys.exit(f"{who}'s moves reach {lost}, which it lacks; refusing to export.")
+    # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest are inert
+    # (INERT_COMMAND). A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance the
+    # donor's move had, it ends the scan (commands.ts), so the shorter motions inside it do nothing too (HPA-1356).
+    entries = data["commands"]["entries"]
+    commands = spec["commands"]
+    stances = ("air", "near", "far", "crouch")
+    for n in range(1, len(entries) + 1):
+        if n in commands.get("swallow", []):
+            e = source["commands"]["entries"][n - 1]
+            entries[n - 1] = dict(e, **dict.fromkeys(stances, 0), swallows=[k for k in stances if e[k]])
+        elif n not in commands["keep"]:
+            entries[n - 1] = dict(INERT_COMMAND, **commands.get("new", {}).get(str(n), {}))
+        entries[n - 1].update(name=commands.get("names", {}).get(str(n), entries[n - 1]["name"]),
+                              steps=commands.get("steps", {}).get(str(n), entries[n - 1]["steps"]))
+    moves = {e[k] for e in entries for k in ("air", "near", "far", "crouch") if e[k]}
+    # Its CPU: the donor's table without the entries that press a command whose donor move it lacks (one it gives a
+    # new move, or one it does not keep), then the new moves' own entries (spec.json's and the grafted fighters').
+    kept = set(commands["keep"])
+    data["cpu"] = [c for c in data["cpu"] if all(not t["command"] or t["command"] in kept for t in c["steps"])] \
+        + spec.get("cpu", []) + graft_cpu
+    if missing := sorted(m for m in moves if str(m) not in scripts):
+        sys.exit(f"{who}'s moves {missing} are not {donor}'s scripts; refusing to export.")
+    # The input checks (op 0x16) that jump to actions it lacks (spec.json `cutInputs`), such as an intro's down-held
+    # jump into an EX mode it does not have.
+    cut_inputs = set(spec.get("cutInputs", []))
+    for script in scripts.values():
+        script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
+    own = fighter_scripts(scripts, [*roots, *moves])
+    if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
+        sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
+    for action, images in spec.get("drop", {}).items():
+        for k in fighter_scripts(scripts, [action]):
+            scripts[k] = drop_frames(scripts[k], set(images), who)
+    # Each donor image's reference placement (the spec's contract, "Placing a drawing"), from the donor's unchanged
+    # export: its first frame in the scripts the drawings were placed against first (spec.json `placedFirst`), then in
+    # the donor's other scripts, then in its clips.
+    refs = {}
+    for s in ([source["scripts"][k] for k in spec.get("placedFirst", [])] + list(source["scripts"].values())
+              + list(source["clips"].values())):
+        for f in s["frames"] if isinstance(s, dict) else s:
+            refs.setdefault(f["image"], (f["dx"], f["dy"]))
+    idle = [bytearray(r) for r in data["idle"]["records"]]
+    for r in idle:
+        if r[0] == 0x0c:
+            refs.setdefault(u16(r, 3) & 8191, (s16(r, 5), s16(r, 7)))
+    drawings = {int(m): d for m, d in spec["images"].items()}
+    if clash := sorted(set(grafted) & set(drawings)):
+        sys.exit(f"{who}'s grafted images {clash} are numbers of {donor}'s; refusing to export.")
+    swaps = {}
+    for root, images in spec.get("scriptImages", {}).items():
+        for k in fighter_scripts(scripts, [root]):
+            swaps.setdefault(k, {}).update({int(m): d for m, d in images.items()})
+    for (m, d) in {(m, d) for images in swaps.values() for m, d in images.items()}:
+        drawings[10000 + m] = d
+    drawings.update(move_images)
+
+    def place(f, donor, image):
+        placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[donor], refs[donor])
+
+    for key, s in scripts.items():
+        if key in grafted_keys or key in written:  # placed against their own donors (graft), or by its anchors
+            continue
+        for f in s["frames"]:
+            donor = f["image"]
+            if donor in swaps.get(key, {}):
+                f.update(image=10000 + donor, packed_image=10000 + donor)
+            if f["image"] in drawings:
+                place(f, donor, f["image"])
+    for f in [f for frames in clips.values() for f in frames]:
+        if f["image"] in drawings:
+            place(f, f["image"], f["image"])
+    # Held poses (op 0x07) draw from the image's corner (heldPlacement), so they keep the donor's corner offsets,
+    # moved by the drawing's anchor against the donor's: its reference point, (w//2 - rx, h - ry), where it shows the
+    # image in its own frames, else the image's bottom centre.
+    for f in data["held"]:
+        if (image := f["image"]) in drawings:
+            (ax, ay), (w, h) = anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"]
+            (wd, hd), (rx, ry) = sizes[image], refs.get(image, (0, 0))
+            f.update(dx=f["dx"] + wd // 2 - rx - ax, dy=f["dy"] + hd - ry - ay, width=w, height=h)
+    for r in idle:
+        if r[0] == 0x0c and (u16(r, 3) & 8191) in drawings:
+            f = dict(image=u16(r, 3) & 8191, dx=s16(r, 5), dy=s16(r, 7))
+            place(f, f["image"], f["image"])
+            struct.pack_into("<hh", r, 5, f["dx"], f["dy"])
+    data["idle"]["records"] = [list(r) for r in idle]
+    # Its files: the drawings, its effects (the donor image's size, so the donor's offsets and boxes stay true), the
+    # blanks and the HUD face.
+    files = {}
+    for image, d in drawings.items():
+        files[image] = (folder / f"drawings/{d}.png").read_bytes()
+        if png_size(files[image]) != tuple(anchors[d]["size"]):
+            sys.exit(f"{who}'s drawing {d} is not the size anchors.json gives; refusing to export.")
+    for image in spec.get("fx", []):
+        files[image] = (folder / f"fx/{image}.png").read_bytes()
+        if png_size(files[image]) != sizes[image]:
+            sys.exit(f"{who}'s fx/{image}.png is not {donor}'s image {image}'s size; refusing to export.")
+    for image in spec.get("blank", []):
+        w, h = sizes[image]
+        files[image] = rgba_png(w, h, bytes(w * h * 4))
+    for image in spec["ui"]["hudFaceImages"]:
+        files[image] = (folder / spec["ui"]["hudFace"]).read_bytes()
+    for image, d in grafted.items():
+        files[image] = (folder / f"drawings/{d}.png").read_bytes()
+    # The select screen (HPA-1308): the donor's select programs (select.ts) are its select face (`face`, the portrait
+    # sliding in), which jumps at global 3 = 100 to its TEAM VS card, and its *NAME. The portrait the face shows and the
+    # lettering *NAME shows (which the HUD shows too) take the fighter's (spec.json `ui`). The card is not the
+    # fighter's: TEAM VS keeps an authored fighter's seat shut, so the card goes and the jump to it is zeroed.
+    programs, face = source["select"]["actions"], str(source["select"]["face"])
+    cards = {str(u16(bytes(r), 1)) for r in programs[face] if r[0] == 0x1f and u16(bytes(r), 1)}
+
+    def shown_by(keys):
+        return sorted({u16(bytes(r), 3) & 8191 for k in keys for r in programs[k] if r[0] == 0x0c})
+
+    portraits, names = shown_by([face]), shown_by([k for k in programs if k != face and k not in cards])
+    if len(portraits) != 1 or len(names) != 1:
+        sys.exit(f"{donor}'s select programs show {portraits} and {names}, not one portrait and one name; "
+                 "refusing to export.")
+    (portrait,), (name,) = portraits, names
+    if clash := sorted({portrait, name} & set(files)):
+        sys.exit(f"{who}'s spec maps {clash}, its select portrait and name; refusing to export.")
+    files[portrait] = (folder / spec["ui"]["portrait"]).read_bytes()
+    files[name] = (folder / spec["ui"]["name"]).read_bytes()
+    # Every image its own timeline, clips, held poses and idle program show is its own (images 0 and 8191 are the
+    # source's blank displays). The black clip is the super darkening's panel, an object of the donor's.
+    shown = {f["image"] for k in own for f in scripts[k]["frames"]}
+    shown |= {f["image"] for name, frames in clips.items() if name != "black" for f in frames}
+    shown |= {h["image"] for h in data["held"]}
+    shown |= {u16(r, 3) & 8191 for r in idle if r[0] == 0x0c}
+    if unmapped := sorted(shown - set(files) - set(graft_images) - {0, 8191}):
+        sys.exit(f"{who} shows {donor}'s images {unmapped}, which spec.json does not map; refusing to export.")
+    (PUBLIC / fighter).mkdir(exist_ok=True)
+    for image, content in files.items():
+        write_if_changed(PUBLIC / f"{fighter}/{image}.png", content)
+    # Its drawings and portrait take its colour schemes (palettes below); its effects, blanks, HUD face and lettering
+    # keep their own colours.
+    schemed = set(drawings) | set(grafted) | {portrait}
+    own_images = [dict(index=i, width=png_size(c)[0], height=png_size(c)[1], filename=f"{fighter}/{i}.png",
+                       **({} if i in schemed else {"own": True})) for i, c in files.items()]
+    data["images"] = sorted([i for i in source["images"] if i["index"] not in files] + own_images + list(graft_images.values()),
+                            key=lambda i: i["index"])
+    # A lamp (HPA-1356, spec.json `lamp`) is a three-minute clock that the match runs (src/game/rules/clock.ts). It
+    # keeps the minutes gone, `step` each, in the fighter's variable `variable`: 0 full, step * (minutes - 1) red (the
+    # last minute, and always at low life), step * minutes dark. A skill or super pressed on a dark lamp plays `empty`
+    # (a reload that sets it back to 0) instead; the first one begun on a full lamp starts the clock. While the lamp is
+    # red, the `strong` scripts' low-life op 0x11s jump to their stronger forms, and `boost`'s shots hit harder
+    # (percent, applied by the match). A landed `refund` script (a Chuck) gives a minute back.
+    lamp = spec.get("lamp")
+    if lamp:
+        var, step, minutes = lamp["variable"], lamp["step"], lamp["minutes"]
+
+        def insert(key, event):  # first in its tick, so no jump of that tick skips it (a Chuck's tests at 0)
+            events = scripts[key]["events"]
+            at = next((i for i, e in enumerate(events) if e["t"] >= event["t"]), len(events))
+            scripts[key]["events"] = events[:at] + [event] + events[at:]
+
+        def lamp_test(value, action, offset, t):
+            return dict(op="test", selector=0x40 | var, compare=1, value=value, action=action, offset=offset, t=t)
+
+        if missing := sorted(k for k in [*lamp["skills"], *lamp["strong"], *lamp["boost"], *lamp["refund"]]
+                             if k not in scripts):
+            sys.exit(f"{who}'s lamp names {missing}, which it lacks; refusing to export.")
+        for key in lamp["skills"]:  # before a super pays its stock
+            scripts[key]["events"].insert(0, lamp_test(step * minutes, lamp["empty"], 0, 0))
+        for key in lamp["strong"]:
+            events = scripts[key]["events"]
+            lows = [i for i, e in enumerate(events) if e["op"] == "life" and e["below"]]
+            if len(lows) != 1:
+                sys.exit(f"{who}'s lamp finds {len(lows)} low-life checks in {key}, not one; refusing to export.")
+            low = events[lows[0]]
+            events.insert(lows[0], lamp_test(step * (minutes - 1), low["target"], low["offset"], low["t"]))
+        for key, t in lamp["refund"].items():
+            insert(key, dict(op="add", index=var, value=-step, t=t))
+        data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
+                            skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
+    # Colour swaps (spec.json `swaps`, a lamp's colours): scene.ts recolours the fighter's drawings by the swap the
+    # clock picks (red as it blinks red, dark once it runs out): each named swap's colour pairs, on every drawing of its.
+    if "swaps" in spec:
+        data["swaps"] = dict(images=sorted(set(drawings) | set(grafted)),
+                             colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
+                                     for name, pairs in spec["swaps"].items()})
+    data["levels"].update(spec.get("levels", {}))
+    # Its eight colour schemes (spec.json `ui.palettes`, HPA-1306): each colour its drawings and portrait use, in all
+    # eight. The donor's rows stay for the donor images it still shows (its objects); the fighter's win where a colour
+    # is in both.
+    table = json.loads((folder / spec["ui"]["palettes"]).read_text(encoding="utf8"))["colors"]
+    rows = [[int(c, 16) for c in row] for row in table.values()]
+    data["palettes"] = [r for r in source["palettes"] if r[0] not in {row[0] for row in rows}] + rows
+    # Its voice and sounds (HPA-1307): spec.json's `sounds` maps one of the donor's sound numbers (or a graft's
+    # renumbered one) to a clip in sound/, which every cue of that number then plays. A number it shares with moves
+    # that keep it is a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip,
+    # "clip:<name>"), in place of the sound it names or on top of the tick's own. Its own sounds are numbered from
+    # OWN_SOUNDS; a lamp's beep, which the clock cues on each red blink (rules/clock.ts), comes last.
+    sounds = spec.get("sounds", {})
+    if unknown := sorted(int(n) for n in sounds if int(n) not in {s["index"] for s in data["sounds"]}):
+        sys.exit(f"{who}'s sounds name {unknown}, which no sound of its has; refusing to export.")
+    for sound in data["sounds"]:
+        if clip := sounds.get(str(sound["index"])):
+            sound["filename"] = f"sounds/{fighter}-{sound['index']}.wav"
+            write_if_changed(PUBLIC / sound["filename"], (folder / "sound" / clip).read_bytes())
+    own_sounds = {}
+
+    def own_sound(clip):
+        if clip not in own_sounds:
+            index = own_sounds[clip] = OWN_SOUNDS + len(own_sounds)
+            data["sounds"].append({"index": index, "filename": f"sounds/{fighter}-{index}.wav"})
+            write_if_changed(PUBLIC / f"sounds/{fighter}-{index}.wav", (folder / "sound" / clip).read_bytes())
+        return own_sounds[clip]
+
+    for cue in spec.get("cues", []):
+        index, old = own_sound(cue["clip"]), cue.get("replace")
+        for target, t in cue["at"].items():
+            frames = clips.get(target[5:]) if target.startswith("clip:") else None
+            if target not in scripts and not (frames and t < len(frames)):
+                sys.exit(f"{who}'s cue {cue['clip']} names {target} at {t}, which it lacks; refusing to export.")
+            events = scripts[target]["events"] if frames is None else frames[t].setdefault("events", [])
+            same = [e for e in events if e["op"] == "sound" and e["index"] == old and (frames or e["t"] == t)]
+            if old is not None and not same:
+                sys.exit(f"{who}'s cue {cue['clip']} finds no sound {old} at {target} {t}; refusing to export.")
+            if old is not None:
+                for e in same:
+                    e["index"] = index
+            elif frames is not None:
+                events.append(dict(op="sound", index=index))
+            else:
+                events.insert(next((i for i, e in enumerate(events) if e["t"] > t), len(events)),
+                              dict(op="sound", index=index, t=t))
+    if lamp:
+        data["lamp"]["beep"] = own_sound(lamp["beep"])
+    # Its select programs (its seat, select.ts): the donor's, without the TEAM VS card (above).
+    select = {k: [list(r) for r in v] for k, v in programs.items() if k not in cards}
+    for r in select[face]:
+        if r[0] == 0x1f and str(u16(bytes(r), 1)) in cards:
+            r[1:3] = [0, 0]
+    if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {portrait, name}:
+        sys.exit(f"{who}'s select programs show {donor}'s images {sorted(shown)}; refusing to export.")
+    # No story (an empty scenario): an authored fighter has no story or B.R. seat yet.
+    data.update(spec["stats"], select=dict(source["select"], actions=select), scenario=[], resultScripts={}, aliases={},
+                counters={}, neutralTests={}, twins=twins)
+    write_json(GENERATED / f"{fighter}.json", data)
+    write_if_changed(GENERATED / f"{fighter}.d.json.ts",
+                     b"declare const data: import('../characters').FighterData;\nexport default data;\n")
+    return len(files)
