@@ -44,7 +44,11 @@ def paint_tiles(grid, width):
             sys.exit(f"{spec['name']}'s seat {seat} is not a free GATE LOCK seat {GATE_LOCK} (taken: {taken}); "
                      "refusing to export.")
         taken[seat] = spec["name"]
-        paint_cell(grid, width, seat, png_rgba((folder / spec["ui"]["tile"]).read_bytes()))
+        tile = (folder / spec["ui"]["tile"]).read_bytes()
+        if png_size(tile) != (24, 60):
+            sys.exit(f"{spec['name']}'s ui.tile is {' x '.join(map(str, png_size(tile)))}, not 24 x 60; "
+                     "refusing to export.")
+        paint_cell(grid, width, seat, png_rgba(tile))
 
 
 def paint_cell(grid, width, seat, tile):
@@ -179,12 +183,14 @@ def scale_life(script, life, donor_life):
             e["value"] = e["value"] * life // donor_life
 
 
-def graft(g, life, anchors, host_keys, who):
+def graft(g, life, anchors, host_keys, who, donors):
     """One move grafted from another fighter (spec.json `grafts`; the spec's contract, "Grafts"): the donor's scripts
     from its roots, renumbered into the fighter's tables (actions, images and sounds at `base` + the donor's number), with its
     patches, cut jumps, host actions and variables applied, its drawings placed against the donor's own images, and its
-    levels and CPU entries. Returns (scripts, drawings {image: drawing}, donor images, sounds, levels, cpu)."""
-    donor = json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
+    levels and CPU entries. Returns (scripts, drawings {image: drawing}, donor images, sounds, levels, cpu). A donor
+    in `donors` is read from there (its file may be named otherwise), any other from generated/<key>.json."""
+    donor = donors[g["donor"]][0] if g["donor"] in donors else \
+        json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
     base, roots = g["base"], [str(r) for r in g["actions"]]
     host = {int(a): b for a, b in g.get("host", {}).items()}
     cut = set(g.get("cut", []))
@@ -369,7 +375,8 @@ def export_authored(fighter, folder, donors):
     grafted, grafted_keys, graft_images, graft_cpu = {}, set(), {}, []
     for g in spec.get("grafts", []):
         # A host action is one of its scripts or one of the engine's own states (the landing, 9, is a clip).
-        moved, drawn, shown, sounds, levels, cpu = graft(g, life, anchors, set(scripts) | set(data["neutral"]), who)
+        host_keys = set(scripts) | set(data["neutral"])
+        moved, drawn, shown, sounds, levels, cpu = graft(g, life, anchors, host_keys, who, donors)
         if clash := sorted(set(moved) & set(scripts)) + sorted({x["index"] for x in sounds} & {x["index"] for x in data["sounds"]}):
             sys.exit(f"{who}'s {g['move']} numbers {clash} are taken; refusing to export.")
         scripts.update(moved)
