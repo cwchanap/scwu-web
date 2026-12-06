@@ -48,7 +48,7 @@ import {
   stocksOf,
   twin,
 } from './characters';
-import type { Container, Stage, Who } from './characters';
+import type { Container, Original, Stage, Who } from './characters';
 import {
   BACK_DASH,
   commanded,
@@ -230,11 +230,12 @@ const reactionSlides: Partial<
 // hit (the guard slides, launch speeds, reaction power and KO shapes) are
 // looked up by it, so an authored fighter follows its donor's. EX_MODE is
 // not: an authored fighter has no EX mode (its donor's entry jumps are cut).
-const styleOf = (who: Who): Who => authoredOf(who)?.donor ?? who;
+const styleOf = (who: Who): Original =>
+  (authoredOf(who)?.donor ?? who) as Original;
 // KAY's and ASTROMAN's HISO stop hold 33 ticks (116, 112; PCs 1559, 1499)
 // to Ryuko's 36; GIGI's heavy and rapid crouching guards slide at raw −320
 // unslowed (160, PC 2251) and −250 (169, PC 2382).
-const OWN_SLIDES: Partial<Record<Who, typeof reactionSlides>> = {
+const OWN_SLIDES: Partial<Record<Original, typeof reactionSlides>> = {
   kay: { hisoStop: slide(39, -650, 10) },
   astroman: { hisoStop: slide(39, -650, 10) },
   gigi: {
@@ -245,7 +246,7 @@ const OWN_SLIDES: Partial<Record<Who, typeof reactionSlides>> = {
 // ANMC P's time stop sit EX (195), which time stop sit (190) jumps to in EX
 // mode (PC 2499), spawns SMOKE (365) and slides as his heavy guards do (PCs
 // 2566–2567); the hidden super's guard alone reaches it.
-const EX_SLIDES: Partial<Record<Who, typeof reactionSlides>> = {
+const EX_SLIDES: Partial<Record<Original, typeof reactionSlides>> = {
   anmc: { crouchTimeStopGuard: slide(9, -650, 8) },
 };
 // Reactions whose op 0x16 enters their air form off the floor.
@@ -427,7 +428,7 @@ REACTION_POWER.chuckUp = [5, 0];
 // KAY's Fire HISA (107) gives the attacker 13 (PC 1324); YINAN's, AYA's and
 // DoraEmon's HISA Down (158, 154, 146) give it none (PCs 2389, 1775, 2037).
 const OWN_REACTION_POWER: Partial<
-  Record<Who, Partial<Record<Action, [number, number]>>>
+  Record<Original, Partial<Record<Action, [number, number]>>>
 > = {
   kay: { fireLaunch: [5, 13] },
   yinan: { launchDown: [5, 0] },
@@ -471,9 +472,9 @@ const LOSE = 59;
 // Ryuko's and LIZARD's HISA Down Down lands into Chuck DOWN DOWN (147, PC
 // 1664); every other player's into their Down normal (Zoma's 146, PC 1585),
 // which lies 30 ticks less.
-const BOUNCE_DOWN: readonly Who[] = ['ryuko', 'lizard'];
+const BOUNCE_DOWN: readonly Original[] = ['ryuko', 'lizard'];
 // The KOs that launch straight up and sink without sliding (moveKO).
-const STRAIGHT_KO: readonly Who[] = ['rario', 'training'];
+const STRAIGHT_KO: readonly Original[] = ['rario', 'training'];
 // Ryuko's knockdown, 'DOWN normal', and its get-up, 'Down Get up': Z-MEGA's
 // GAISA FINAL ends in his (157) + 5 (PC 4137), at its roll.
 const KNOCKDOWN = 146;
@@ -769,7 +770,7 @@ function struck(
 // 1337), Amiro's
 // Tatumaki >> (105) at −300 (PC 1398) and YINAN's and AYA's Chuck DOWN (170,
 // 166) at −1000 (PCs 2593, 1965).
-const LAUNCH_VX: Partial<Record<Who, Partial<Record<Action, number>>>> = {
+const LAUNCH_VX: Partial<Record<Original, Partial<Record<Action, number>>>> = {
   kiki: { launchDown: -800 },
   chung: { launchDown: -800 },
   amiro: { launchDown: -800, tatumakiOut: -300 },

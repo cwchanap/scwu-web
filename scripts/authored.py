@@ -562,10 +562,12 @@ def export_authored(fighter, folder, donors):
                  "refusing to export.")
     (portrait,), (name,) = portraits, names
     light = game_settings(who, spec, name)
-    # Its keys and back dash name command entries it has, and each low-life super's script holds the one op 0x11 jump into
-    # it at its desperation mark (30% of its life, as scale_life moved the donor's).
-    if bad := sorted(({n for _, n in light["keys"]} | {light["backDash"]}) - set(range(1, len(entries) + 1))):
-        sys.exit(f"{who}'s game.keys and game.backDash name command entries {bad}, which it lacks; refusing to export.")
+    # Its keys and back dash name command entries that enter an action, and each low-life super's script holds the one op
+    # 0x11 jump into it at its desperation mark (30% of its life, as scale_life moved the donor's).
+    live = {n for n, e in enumerate(entries, 1) if any(e[k] for k in stances)}
+    if bad := sorted(({n for _, n in light["keys"]} | {light["backDash"]}) - live):
+        sys.exit(f"{who}'s game.keys and game.backDash name command entries {bad}, which enter nothing; refusing to "
+                 "export.")
     for key in light["lowLifeSupers"]:
         lows = [e for e in scripts.get(key, {"events": []})["events"] if e["op"] == "life" and e["value"] > 1]
         if [(e["below"], e["value"]) for e in lows] != [(True, life * 30 // 100)]:
