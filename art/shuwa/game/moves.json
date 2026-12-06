@@ -16,7 +16,8 @@
     "ring": [
       [63, 2003, 34, 44, 2, 100],
       [63, 5003, 34, 44, 2, 100]
-    ]
+    ],
+    "giant": [[-2, -147, 59, 163, 3, 120]]
   },
   "moves": {
     "178": {
@@ -926,6 +927,175 @@
         },
         { "t": 60, "op": "box" }
       ]
+    },
+    "292": {
+      "name": "THREE MINUTES (down, forward, down, forward, H)",
+      "frames": [
+        { "draw": "p-fistup", "ticks": 30, "body": ["stand"] },
+        { "draw": "giant-grow", "ticks": 45, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "stock", "target": 251, "min": 2, "add": -3 },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "sound", "index": 22 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 65 },
+        { "t": 5, "op": "stop", "other": 65 },
+        {
+          "t": 10,
+          "op": "spawn",
+          "flags": 5,
+          "action": 374,
+          "x": 21,
+          "y": -132
+        },
+        { "t": 10, "op": "sound", "index": 7 },
+        { "t": 30, "op": "sound", "index": 14062 },
+        {
+          "t": 30,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 5, "frames": 5 }
+        },
+        { "t": 74, "op": "variable", "index": 14 },
+        { "t": 74, "op": "variable", "index": 2 }
+      ]
+    },
+    "15001": {
+      "name": "GIANT STANCE",
+      "frames": [{ "draw": "giant-stance", "ticks": 1, "body": ["giant"] }],
+      "events": []
+    },
+    "15002": {
+      "name": "GIANT STEP FORWARD (right foot)",
+      "frames": [
+        { "draw": "giant-walk-1", "ticks": 20, "body": ["giant"] },
+        { "draw": "giant-stance", "ticks": 10, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 0, "op": "motion", "vx": 150 },
+        { "t": 20, "op": "motion" },
+        { "t": 20, "op": "sound", "index": 14062 },
+        {
+          "t": 20,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 3, "frames": 4 }
+        }
+      ]
+    },
+    "15003": {
+      "name": "GIANT STEP FORWARD (left foot)",
+      "frames": [
+        { "draw": "giant-walk-2", "ticks": 20, "body": ["giant"] },
+        { "draw": "giant-stance", "ticks": 10, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 0, "op": "motion", "vx": 150 },
+        { "t": 20, "op": "motion" },
+        { "t": 20, "op": "sound", "index": 14062 },
+        {
+          "t": 20,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 3, "frames": 4 }
+        }
+      ]
+    },
+    "15004": {
+      "name": "GIANT STEP BACK (right foot)",
+      "frames": [
+        { "draw": "giant-walk-2", "ticks": 20, "body": ["giant"] },
+        { "draw": "giant-stance", "ticks": 10, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 0, "op": "motion", "vx": -110 },
+        { "t": 20, "op": "motion" },
+        { "t": 20, "op": "sound", "index": 14062 },
+        {
+          "t": 20,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 3, "frames": 4 }
+        }
+      ]
+    },
+    "15005": {
+      "name": "GIANT STEP BACK (left foot)",
+      "frames": [
+        { "draw": "giant-walk-1", "ticks": 20, "body": ["giant"] },
+        { "draw": "giant-stance", "ticks": 10, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 0, "op": "motion", "vx": -110 },
+        { "t": 20, "op": "motion" },
+        { "t": 20, "op": "sound", "index": 14062 },
+        {
+          "t": 20,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 3, "frames": 4 }
+        }
+      ]
+    },
+    "15006": {
+      "name": "GIANT CHOP (punch)",
+      "frames": [
+        { "draw": "giant-chop-1", "ticks": 22, "body": ["giant"] },
+        { "draw": "giant-chop-2", "ticks": 14, "body": ["giant"] },
+        { "draw": "giant-chop-3", "ticks": 26, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 12, "op": "sound", "index": 8 },
+        { "t": 22, "op": "sound", "index": 38 },
+        { "t": 22, "op": "responses", "ids": [17, 17, 18, 25, 26, 27] },
+        {
+          "t": 22,
+          "op": "box",
+          "x": 20,
+          "y": -350,
+          "w": 155,
+          "h": 360,
+          "kind": 4,
+          "damage": 60
+        },
+        { "t": 30, "op": "box" }
+      ]
+    },
+    "15007": {
+      "name": "GIANT STOMP (kick)",
+      "frames": [
+        { "draw": "giant-stomp-1", "ticks": 26, "body": ["giant"] },
+        { "draw": "giant-stomp-2", "ticks": 30, "body": ["giant"] },
+        { "draw": "giant-stance", "ticks": 18, "body": ["giant"] }
+      ],
+      "events": [
+        { "t": 10, "op": "sound", "index": 8 },
+        { "t": 26, "op": "sound", "index": 14062 },
+        {
+          "t": 26,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 6, "frames": 6 }
+        },
+        { "t": 26, "op": "responses", "ids": [77, 77, 77, 25, 26, 27] },
+        {
+          "t": 26,
+          "op": "box",
+          "x": 44,
+          "y": -40,
+          "w": 90,
+          "h": 106,
+          "kind": 4,
+          "damage": 80
+        },
+        { "t": 34, "op": "box" }
+      ]
+    },
+    "15008": {
+      "name": "SHRINK",
+      "frames": [
+        { "draw": "giant-grow", "ticks": 16, "body": ["giant"] },
+        { "draw": "p-fistup", "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [{ "t": 0, "op": "sound", "index": 22 }]
     }
   }
 }

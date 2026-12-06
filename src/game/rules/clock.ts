@@ -48,6 +48,18 @@ export function lampState(
   return left > 1 ? 'lit' : left ? 'red' : 'dark';
 }
 
+// Whether the clock has run all its minutes, whatever his life: the low-life
+// line keeps the lamp red and never dark (lampState), but the giant form
+// (rules/giant.ts) lasts one clock and ends on its ticks.
+export function clockOut(f: Fighter) {
+  const lamp = lampOf(f.who);
+  return (
+    lamp !== undefined &&
+    f.clock !== null &&
+    f.clock >= lamp.minutes * lamp.minute
+  );
+}
+
 // A red lamp blinks: red for the first 25 ticks of every 50 (250 ms), then
 // blue. The beep sounds as each red begins.
 export const redShown = (match: ClockMatch) =>
