@@ -20,7 +20,7 @@ the donor's own position point lands on the drawing.
 - A special drawn for another donor's move (b3_poses: DoraEmon's SHUWATCH, ALEX's BARRIER) takes that donor's offset
   and guide point, scaled from its idle height to RYUKO's as b3.py does; RECHARGE's free poses (ZOMA sits in a tank)
   take none, so their anchor is their feet. GIANT STEP's foot is cut 330 px tall (as b4.py does) and anchored on its sole.
-- The giant form's nine drawings (HPA-1355) are cut by giant.py at 1.8 times his hero size, anchored on the floor under him.
+- The giant form's nine drawings (HPA-1355) are cut by giant.py at giant.GIANT times his hero size, anchored on the floor under him.
 Drawings share one palette (index 0 is transparent): the cast's two-tone ramps leave 31 opaque colours in all.
 """
 import json
