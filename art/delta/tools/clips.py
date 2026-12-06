@@ -1,6 +1,7 @@
 """DELTA's clips for the preview page, by batch: clip -> (loop, [(drawing, 10 ms ticks, dx, dy)]).
 
-dx, dy move a frame from its anchor (screen px, +x toward the opponent, +y down), as RYUKO's shakes and hops do. Timing is
+dx, dy move a frame from its anchor (screen px, +x toward the opponent, +y down), as RYUKO's shakes and hops do. A drawing
+named ~name plays mirrored about its anchor (the game's flip_x), facing away from the opponent. Timing is
 RYUKO's for the same clip; the clips she has no twin for (dash, air dash, time over, the BLASTER clutch) are a first guess.
 His attacks are his own, so their timing is a first guess too: the whole lance (punches) slower than RYUKO's, the halves
 (kicks) faster. The game's own timing is the code tickets' work.
@@ -117,10 +118,12 @@ SKILLS = {
                        + over("shears-3", 16, 80, 0, 5, lambda i: fx(f"spark-join-{i + 1}", 205, -90) if i < 3 else [])
                        + [("idle", 12, 80, 0)]),
     "joinBlocked": (False, [("shears-1", 8, 0, 0), ("shears-2", 8, 10, 0), ("stuck", 60, 20, 0), ("idle", 10, 20, 0)]),
-    # BACK steps past the opponent and stabs behind him without turning round; ROUND spins and strikes on both sides
+    # BACK steps past the opponent and stabs behind him without turning round; ROUND spins and strikes on both sides: the
+    # middle drawing mirrored for a beat, so he faces away mid-spin
     "passBackRound": (False, [("pass-1", 8, 0, 0), ("pass-2", 14, 40, 0), ("back-1", 5, 200, 0), ("back-1", 5, 300, 0),
-                              ("back-2", 16, 360, 0), ("back-3", 8, 360, 0), ("round-1", 8, 360, 0),
-                              ("round-2", 8, 360, 0)] + over("round-3", 16, 360, 0, 5, arc("long", 360, -140))
+                              ("back-2", 16, 360, 0), ("back-3", 8, 360, 0), ("round-1", 6, 360, 0),
+                              ("~round-2", 6, 360, 0), ("round-2", 4, 360, 0)]
+                      + over("round-3", 16, 360, 0, 5, arc("long", 360, -140))
                       + [("idle", 12, 360, 0)]),
     # he leaps off the top; a lane line 0.5 s before each pass: at head height, along the floor, then the dive at where the
     # opponent stood
@@ -150,7 +153,7 @@ SKILLS = {
               + over("clutch-2", 80, 0, 0, 20, lambda i: fx(f"ring-{i + 1}", 10, -110))
               + over("burst", 40, 0, 0, 10, lambda i: fx(f"burst-{min(i + 1, 3)}", 0, -110) if i < 3 else [])
               + over("armed-idle", 120, 0, 0, 10, lambda i: fx(f"aura-{i % 4 + 1}", 0, 0, "back")
-                     + fx(f"daze-{i % 4 + 1}", 300, -215))),
+                     + fx(f"daze-{i % 4 + 1}", 300, -232))),
     "voltekka": (False, [("volt-1", 15, 0, 0), ("volt-2", 100, 0, 0)]
                  + over("volt-3", 60, 0, 0, 5, lambda i: beam(30, -125, i % 2 + 1))
                  + [("volt-4", 30, 0, 0), ("idle", 10, 0, 0)]),

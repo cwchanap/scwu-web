@@ -326,9 +326,10 @@ def crack():
         c = canvas(2 * r + 8, 2 * r + 8)
         cx = cy = r + 4
         d = grid(c, cx, cy)[0]
-        m = (d <= r) & (d >= r - 7)
+        m = (d <= r) & (d >= r - 14)
         put(c, m, GREEN[1])
-        put(c, m & (d >= r - 4.5) & (d <= r - 2.5), WHITE)
+        put(c, m & (d >= r - 11) & (d <= r - 3), GREEN[0])
+        put(c, m & (d >= r - 9) & (d <= r - 5), WHITE)
         put(c, edge(m), GREEN[3])
         out[f"ring-{f}"] = trim(c, (cx, cy))
     R = 224
@@ -395,12 +396,12 @@ def dazes():
     bigger. Anchor: the middle of the ring."""
     out = {}
     for k in range(4):
-        c = canvas(72, 36)
+        c = canvas(128, 64)
         for i in range(3):
             a = 2 * np.pi * (k / 12 + i / 3)
-            x, y = 36 + 26 * np.cos(a), 18 + 8 * np.sin(a)
-            star(c, x, y, 5.5 + 1.5 * np.sin(a), 5, np.degrees(a) * 0.5 + 90, sharp=2)
-        out[f"daze-{k + 1}"] = trim(c, (36, 18))
+            x, y = 64 + 44 * np.cos(a), 32 + 12 * np.sin(a)
+            star(c, x, y, 11 + 3 * np.sin(a), 5, np.degrees(a) * 0.5 + 90, sharp=2)
+        out[f"daze-{k + 1}"] = trim(c, (64, 32))
     return out
 
 

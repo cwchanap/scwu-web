@@ -89,9 +89,11 @@ def main(page=ROOT / "out" / "preview.html"):
             continue
         rows = []
         for name, (loop, frames) in CLIPS[batch].items():
-            # each frame (drawing, 10 ms ticks, dx, dy[, effects]); a drawing or effect missing from sprites/ or fx/ stops here
-            delta = [dict(img=f"delta/{img}", ax=anchors[img]["anchor"][0] - dx, ay=anchors[img]["anchor"][1] - dy,
-                          ms=min(t * 10, LONGEST),
+            # each frame (drawing, 10 ms ticks, dx, dy[, effects]), ~drawing mirrored about its anchor; a drawing or effect
+            # missing from sprites/ or fx/ stops here
+            delta = [dict(img=f"delta/{img.lstrip('~')}", flip=img[0] == "~",
+                          ax=anchors[img.lstrip("~")]["anchor"][0] + (dx if img[0] == "~" else -dx),
+                          ay=anchors[img.lstrip("~")]["anchor"][1] - dy, ms=min(t * 10, LONGEST),
                           fx=[dict(img=f"fx/{e}", ax=fxa[e]["anchor"][0] - x, ay=fxa[e]["anchor"][1] - y, front=layer == "front")
                               for e, x, y, layer in (rest[0] if rest else [])])
                      for img, t, dx, dy, *rest in frames]
@@ -102,7 +104,7 @@ def main(page=ROOT / "out" / "preview.html"):
                 for who in CAST:
                     row[who] = cast_clip(who, exports[who], name, images)
             rows.append(row)
-            order += [f[0] for f in frames]
+            order += [f[0].lstrip("~") for f in frames]
         groups.append(dict(title=title, rows=rows, view=VIEWS["solo" if batch in SOLO else "cast"]))
     order = list(dict.fromkeys(order + list(anchors)))  # the contact sheet in the order his clips first show them
     sheet = [dict(name=k, img=f"delta/{k}", w=anchors[k]["size"][0], h=anchors[k]["size"][1], ax=anchors[k]["anchor"][0],

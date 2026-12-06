@@ -1,0 +1,9 @@
+Image 1 is DELTA, a fighter in the 2D fighting game SCWU: his key drawing, in his cosplay armour with his lance. Image 2 is RYUKO, another fighter of the game, as a pixel sprite at the game's scale.
+
+Make him a LITTLE less chibi, only a small change: he stays a cute big-headed game character like RYUKO in image 2, about 2.5 heads tall. Now his head (top of the helmet to his chin) is 53% of his height; make it about 42%, with his body (chin to soles) about 58%. Do it like this:
+- his face stays EXACTLY the same size as in image 1, with the same big eyes;
+- the helmet keeps its exact design and its size against his face, with its long flat swept side blades, forward peak, side guards, low centre fin and red V brow band with the green crystal;
+- less hair: the same messy dark teal hair, a little smaller, showing under the helmet;
+- his neck, torso and legs about a third longer, so the whole figure is about 15% taller than in image 1, feet on the same floor line.
+His shoulder plates (with their dark slatted vents), gauntlets and shin guards keep their design and size. The lance keeps its design (two blades, red rings, dark shaft) and is as long as he is tall.
+Keep everything else exactly as in image 1: the same pose and stance, the same three-quarter view of his long oval face turned toward the right with a defined chin, the same steel-blue heavy-lidded eyes and the thin scar through his far eyebrow, the same suit, rolled sleeves, white 04 tag, green crystal on its thin dark cord, the same colours, the same flat cel drawing style with thin coloured outlines and one flat shadow shape per material, on the same plain flat blue background (#28589C). No text other than the tag, no ground line, shadows or effects. Draw only DELTA, full body, facing RIGHT.
