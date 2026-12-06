@@ -201,27 +201,36 @@ boxes are the `giant` body in `moves.json`, the worker's `stand` 1.6 times over,
 The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts and numbers are his data, `spec.json`'s `form`
 (passed through the export to `shuwa.json`, which refuses a key he has no script for):
 
-| Key         | Script           | Ticks   | What it does                                                                     |
-| ----------- | ---------------- | ------- | -------------------------------------------------------------------------------- |
-| `grow`      | 292              | 75      | the grow above                                                                   |
-| `stance`    | 15001            | 1       | stands; the form picks the next script as each one runs out                      |
-| `walk`      | 15002, 15003     | 30 each | a step forward on each leg in turn: 20 ticks at 1.5 source px (2.25 px), 10 held |
-| `back`      | 15004, 15005     | 30 each | a step back, 20 ticks at 1.1 source px                                           |
-| `punch` (G) | 15006, the chop  | 62      | hits at tick 22: a tall box, 60 damage, knocks the foe away                      |
-| `kick` (H)  | 15007, the stomp | 74      | hits at tick 26: a box at his feet, 80 damage, slams the foe down                |
-| `shrink`    | 15008            | 30      | `giant-grow` for 16 ticks, then `p-fistup` for 14, as he shrinks                 |
+| Key         | Script           | Ticks   | What it does                                                                          |
+| ----------- | ---------------- | ------- | ------------------------------------------------------------------------------------- |
+| `grow`      | 292              | 75      | the grow above                                                                        |
+| `stance`    | 15001            | 1       | stands; the form picks the next script as each one runs out                           |
+| `walk`      | 15002, 15003     | 30 each | a step forward on each leg in turn: 20 ticks at 1.5 source px (2.25 px), 10 held      |
+| `back`      | 15004, 15005     | 30 each | a step back, 20 ticks at 1.1 source px                                                |
+| `punch` (G) | 15006, the chop  | 62      | hits at tick 22: a box in front of him, floor to head, 60 damage, knocks the foe away |
+| `kick` (H)  | 15007, the stomp | 74      | hits at tick 26: a box at his feet, 80 damage, slams the foe down                     |
+| `shrink`    | 15008            | 30      | `giant-grow` for 16 ticks, then `p-fistup` for 14, as he shrinks                      |
 
 - Each step ends with a small screen shake and GIANT STEP's landing sound (`14062`); the stomp's shake is stronger. The
   `responses` of the chop (17, 17, 18) and the stomp (77) are the cast's own; blocked, both push back (25 to 27) and chip (kind 4).
 - The stomp is the one blow that hits a lying fighter: its box reaches the hurt box of one on the floor (y 53 to 64 below the
   floor), which the chop's does not.
-- A hit he takes loses life but plays no reaction and gives him no stop of his own (the striker's stop and power stay as for any
-  hit). A grab whiffs, as its response is a hold. A super that hits him ends the form that tick, so he takes it as the worker.
-  A KO ends it before he falls (as the worker), the clock running out plays `shrink` with the lamp dark, and the round being
-  decided plays it before the win pose. Under the low-life line the lamp reads red and never dark, but the form is measured from
-  the clock's ticks (`clockOut`), so it still ends one clock after it started.
+- The chop's box (`x` 80, `y` -160, half sizes 95 and 170) sweeps the space in front of him: from inside his body (which spans -61
+  to 57 from his feet) to 175, past the arm's tip at 161 on `giant-chop-2` (anchor 134 of 295), and from the floor, 10 below his
+  feet, up to 330, about his head (the pose is 307 tall, his stance 350). It does not reach behind him or above his head.
+- A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (the
+  striker's stop and power stay as for any hit). Nothing holds him: a grab whiffs, as its response is a hold, and so does a hold
+  that a hit's handler makes (RYUKO's air drill, Z-MEGA's and SHIN-Z's throws: the hit's damage lands and he stands on).
+  A super that hits him ends the form that tick, so he takes it as the worker: a super is every script entered by a command of
+  level 40 or more (his skills are 31), and the fighter keeps that mark through the script's jumps, so the EX-mode and IORI-stage
+  variants that the super jumps to at its first tick count, as do the objects it throws. A KO ends the form before he falls (as
+  the worker), the clock running out plays `shrink` with the lamp dark, and the round being decided plays it before the win pose
+  (a round decided as the grow runs out sends him from the grow to the shrink, never standing as the giant). Under the low-life
+  line the lamp reads red and never dark, but the form is measured from the clock's ticks (`clockOut`), so it still ends one clock
+  after it started.
 - A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES like any other super and, as a giant, walks at his target
-  and swings (the stomp at one lying down, the chop otherwise). The table's own keys are not used inside the form.
+  and swings (the stomp at one lying down, `knockdown` or `bounceDown`, the chop otherwise). The table's own keys are not used
+  inside the form.
 - Worth: RYUKO's beam did 240 to a standing fighter from three stocks. The giant's chop does 60 (four of them make 240) and the
   stomp 80 (three), over a clock, with him open to every hit that is not a super.
 
@@ -354,8 +363,9 @@ cut from the game.
   (400 to 700 px). The grafts add their donors' entries too (`grafts[].cpu`).
 - `form`: his giant form (HPA-1357, "In the game" above; `src/game/rules/giant.ts`): `grow`, the script that enters it (the form
   starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
-  play) and `shrink` (what plays as the form ends on the clock or the round). The export passes the block into `shuwa.json` once
-  each key is one of his scripts, and the match reads it through `formOf`.
+  play) and `shrink` (what plays as the form ends on the clock or the round). The form lasts one clock, the fighter's `lamp`'s, so
+  a `form` needs a `lamp`: the exporter refuses one without, as no other clock would end it (DELTA's second body, HPA-1010, is
+  meant to reuse this switch). It passes the block into `shuwa.json` once each key is one of his scripts, and the match reads it through `formOf`.
 - `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
   `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
   `variable` (10, which RYUKO never uses) reads as the minutes gone × `step` in the scripts' tests, worked out at the read, 20 at his
@@ -527,4 +537,5 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every `images`/`scriptImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor image's size;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
+- a `form` has a `lamp` and a script for each of its keys;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

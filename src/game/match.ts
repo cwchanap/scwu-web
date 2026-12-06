@@ -102,7 +102,7 @@ import {
   formHolds,
   formStep,
   formWhiffs,
-  superSpawn,
+  superPressed,
 } from './rules/giant';
 import type { FormState } from './rules/giant';
 import { freezeCatch, freezeHold } from './rules/freeze';
@@ -1346,6 +1346,9 @@ export interface Fighter {
   clock: Clock;
   // Authored (HPA-1357): SHUWA's giant form (rules/giant.ts).
   form: FormState;
+  // Authored (HPA-1357): whether the fighter is in a super, from the command
+  // that entered one until he leaves `script`; a hit of his on a giant reads it.
+  super: boolean;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -1470,6 +1473,7 @@ type Spawner = {
   z?: number;
   who?: Container;
   stage?: Effect['stage'];
+  super?: boolean;
 };
 // The players' priority at creation (0x408a38) and their plane's base
 // (0x41f130 by +0x14 bit 0, set at the first step, 0x411c83): 80 for plane
@@ -1527,7 +1531,8 @@ export interface Effect {
   // (rules/freeze.ts), given back when the freeze ends.
   held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
   // Authored (HPA-1357): whether a super made it, as a hit by it ends a giant
-  // (rules/giant.ts). Set as it spawns, from its spawner.
+  // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
+  // an object's own).
   super?: boolean;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
@@ -1777,6 +1782,7 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   variables: {},
   clock: null,
   form: null,
+  super: false,
   locals: {},
   stopped: 0,
   transfer: 0,
@@ -3602,6 +3608,8 @@ export class Match {
     if (action !== 'script') {
       f.color = entryColor(action, f.who) ?? f.color;
       f.window = null;
+      // Authored (HPA-1357): leaving `script` leaves a super.
+      f.super = false;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -4564,7 +4572,8 @@ export class Match {
           });
           break;
         }
-        if (!other || !this.struck(self, other)) break;
+        // Authored (HPA-1357): a giant is never held.
+        if (!other || formHolds(other) || !this.struck(self, other)) break;
         other.held = {
           pose: event.pose,
           flags: event.flags,
@@ -4598,7 +4607,8 @@ export class Match {
         }
         // REAR's 255 applies Chuck OGI BALL (response 62, Ryuko's 138),
         // which the victim plays from its own timeline (ownTimeline).
-        if (!other) break;
+        // Authored (HPA-1357): a giant is never held.
+        if (!other || formHolds(other)) break;
         const own = responsesOf(other.who)[event.response];
         const reaction = RESPONSE_REACTIONS[twinOf(other.who, own) ?? 0];
         const timeline = reaction
@@ -5002,7 +5012,7 @@ export class Match {
       screen,
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
       // Authored (HPA-1357): a super's objects are known for one.
-      super: superSpawn(parent),
+      super: parent.super,
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     this.take(child);
@@ -5576,6 +5586,7 @@ export class Match {
     if (!ok(LEVELS[f.who][index], index)) return false;
     this.enterSource(f, index);
     clockPressed(f, index);
+    superPressed(f, index);
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
     return true;
@@ -6727,14 +6738,15 @@ export class Match {
       if (f.contact) f.contact = 2;
       if (error) continue;
       if (!reaction && !timeline) {
-        target.facing = facing === 1 ? -1 : 1;
+        // Authored (HPA-1357): a giant keeps facing where he faces.
+        if (!formHolds(target)) target.facing = facing === 1 ? -1 : 1;
         continue;
       }
       const body = source === f;
       if (damaging) target.hitStop = source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it
       // lands, so he takes it as himself (rules/giant.ts).
-      formHit(target, f, source);
+      formHit(target, source);
       const strength = this.outgoingDamage(
         f,
         target,

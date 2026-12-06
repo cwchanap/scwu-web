@@ -1418,7 +1418,8 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         form.grow,
         form.stance,
       ]);
-      for (const key of [293, 294]) expect(script(key, 'shuwa')).toBeDefined();
+      // And nothing the grow spawns or hands to is the beam (RYUKO's 293 and
+      // 294): only the flash (374).
       const reached = Object.values(script(form.grow, 'shuwa').events).flatMap(
         (e) => (e.op === 'handler' || e.op === 'spawn' ? [e.action] : []),
       );
@@ -1571,11 +1572,13 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect([...seen]).toEqual(['idle', 'launchAway', 'knockdown', 'getUp']);
     });
 
-    it('covers the space in front of him at every height up to his head', () => {
-      // His stance stands 350 source pixels tall, and his chop's box reaches
-      // from the floor to that height and from his body to past his reach.
+    it('covers the space in front of him, from the floor to his head', () => {
+      // The swing sweeps in front of him: from inside his body (it spans -61
+      // to 57 source pixels from his feet) to the tip of the arm, 161 on his
+      // drawing, and from the floor to about his head (the swing's drawing is
+      // 307 tall, his stance 350).
       const box = BOX(form.punch);
-      expect(box).toMatchObject({ x: 20, y: -350, w: 155, h: 360, damage: 60 });
+      expect(box).toMatchObject({ x: 80, y: -160, w: 95, h: 170, damage: 60 });
       for (const y of [0, -100, -200, -300])
         for (const gap of [90, 150, 250]) {
           const { lost } = strike(form.punch, 21, gap, {
@@ -1586,7 +1589,29 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
           } as Partial<Fighter>);
           expect(lost, `y ${y}, gap ${gap}`).toBe(60);
         }
-      // But not behind him, past his reach, or lying on the floor.
+    });
+
+    it('misses behind him, above his head, past his reach and on the floor', () => {
+      // Behind him, near or far, on the floor and in a jump.
+      for (const gap of [-60, -150, -300])
+        for (const y of [0, -150]) {
+          const { lost } = strike(form.punch, 21, gap, {
+            action: 'jump',
+            y: y * 1.5,
+            vy: 0,
+            gravity: 0,
+          } as Partial<Fighter>);
+          expect(lost, `behind: y ${y}, gap ${gap}`).toBe(0);
+        }
+      // Well over his head, though a jump can go that high.
+      expect(
+        strike(form.punch, 21, 150, {
+          action: 'jump',
+          y: -500 * 1.5,
+          vy: 0,
+          gravity: 0,
+        } as Partial<Fighter>).lost,
+      ).toBe(0);
       expect(strike(form.punch, 21, 330).lost).toBe(0);
       expect(
         strike(form.punch, 21, 300, { action: 'knockdown', age: 0 }).lost,
@@ -1629,16 +1654,15 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     });
 
     it('hits a fighter lying on the floor, which nothing else of his reaches', () => {
-      for (const gap of [100, 200, 300]) {
-        const duelled = strike(form.kick, 25, gap, {
-          action: 'knockdown',
-          age: 0,
-        });
-        const { lost, other } = duelled;
-        expect(lost, `gap ${gap}`).toBe(80);
-        duelled.step();
-        expect(playing(other)).toBe('launchDown');
-      }
+      // Lying after a fall, or after the stomp's own bounce.
+      for (const action of ['knockdown', 'bounceDown'] as const)
+        for (const gap of [100, 200, 300]) {
+          const duelled = strike(form.kick, 25, gap, { action, age: 0 });
+          const { lost, other } = duelled;
+          expect(lost, `${action}, gap ${gap}`).toBe(80);
+          duelled.step();
+          expect(playing(other), action).toBe('launchDown');
+        }
       // Her own attacks never reach a body on the floor: his box does,
       // because it reaches below it.
       const lying = BOX(form.kick);
@@ -1669,12 +1693,9 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     it("takes a basic attack's damage with no flinch, the striker stopped as usual", () => {
       const duelled = grown(130);
       const { f, other } = duelled;
-      const stopped: number[] = [];
-      let first = 0;
       const { path, lost } = play(duelled, hold({}), 120, (t) => ({
         punch: t % 40 === 0,
       }));
-      for (const [t, hp] of lost) first ||= hp * (t || 1);
       expect(lost.length).toBeGreaterThan(0);
       // Hit by LANTERN JAB (RYUKO's punch 1, 10 at 120% taken), whatever he
       // does: never a reaction, a reeling mark, a turn or a hit count.
@@ -1688,7 +1709,6 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       ]);
       expect(f.hp).toBe(480 - lost.reduce((sum, [, hp]) => sum + hp, 0));
       expect(other.hp).toBe(LIFE);
-      stopped.push(0);
     });
 
     it('stops the striker as a hit stops it, and gives it its power', () => {
@@ -1715,6 +1735,30 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(lost.length).toBeGreaterThan(0);
       expect(path.every(([, action]) => STEPS.has(action))).toBe(true);
       expect(f.form).not.toBeNull();
+    });
+
+    it('keeps facing where he faces when a box with no damage meets him', () => {
+      // A box with no damage and no response still meets its victim and
+      // turns it to the striker (0x40f527); mid-swing, with RYUKO behind him,
+      // he as a giant does not turn, as the worker does.
+      for (const giant of [true, false]) {
+        const duelled = giant ? grown(150) : duel('shuwa', 0, 150);
+        const { match, f, other, step } = duelled;
+        if (giant) enter(match, f, form.punch, 5);
+        other.x = f.x - 100;
+        other.facing = 1;
+        enter(match, other, RYUKO.hitUp, 0);
+        Object.assign(other, {
+          box: { x: 0, y: -50, w: 300, h: 100, damage: 0, kind: 4 },
+          responses: [0, 0, 0, 0, 0, 0],
+        });
+        step();
+        expect([giant, f.facing, other.connected]).toEqual([
+          giant,
+          giant ? 1 : -1,
+          true,
+        ]);
+      }
     });
 
     it('cannot guard: a hit he would block lands whole', () => {
@@ -1763,19 +1807,67 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(big.path).toContain(RYUKO.grab);
       expect(big.path).not.toContain(RYUKO.throw);
     });
+
+    // Some moves hit with an ordinary response and then hold the target from
+    // the hit's handler (ops 0x07 and 0x14): RYUKO's air drill (208, into its
+    // spin) and the throws of Z-MEGA (245) and SHIN-Z (219), entered as they
+    // are (a super's command would end his form with its first hit, and he
+    // would be held as the worker). Not a grab, but it held him.
+    it.each([
+      ['ryuko', RYUKO.airDrill, 22, -300],
+      ['zmega', 245, 0, 0],
+      ['shinz', 219, 0, 0],
+    ] as [Who, number, number, number][])(
+      "is not held by %s's hit handler: he takes its damage and stands on",
+      (opponent, key, age, y) => {
+        const duelled = grown(150, { opponent });
+        const { match, f, other, step } = duelled;
+        Object.assign(other, { y, vy: 0, gravity: 0, stock: 3 });
+        enter(match, other, key, age);
+        const held = new Set<unknown>();
+        const path = new Set<unknown>();
+        for (let t = 0; t < 200; t++) {
+          step();
+          held.add(f.action === 'superHeld' || f.held !== null);
+          path.add(playing(f));
+        }
+        expect(held).toEqual(new Set([false]));
+        expect([...path].every((action) => STEPS.has(action))).toBe(true);
+        expect(f.form).not.toBeNull();
+        expect(f.hp).toBeLessThan(480);
+      },
+    );
   });
 
   describe('supers', () => {
-    it("ends the form on a super's hit, which he takes as the worker", () => {
+    // RYUKO presses G BEAM at his giant from 300 away, in EX mode or not
+    // (its EX variant is 331, a script with no super level of its own): what
+    // he played and whether he was a giant, from the press.
+    function beamed(ex: boolean) {
       const duelled = grown(300);
       const { f, other, step } = duelled;
       other.stock = 3;
+      if (ex) other.variables[0] = 10;
       const log: [number, unknown, number | null, number][] = [];
+      const played = new Set<unknown>();
       for (let t = 0; t < 300; t++) {
         step({}, { getterBeam: t === 0 });
+        played.add(playing(other));
         if (log.at(-1)?.[1] !== playing(f) || log.at(-1)?.[2] !== f.form)
           log.push([t, playing(f), f.form, f.hp]);
       }
+      return { log, played, f };
+    }
+
+    it.each([
+      ['G BEAM', false, 264],
+      ['G BEAM in EX mode, which plays 331', true, 331],
+    ])("ends the form on a super's hit, RYUKO's %s", (_name, ex, key) => {
+      const { log, played, f } = beamed(ex);
+      // It is the variant that plays in EX mode, and he was a giant until it
+      // landed.
+      expect(played.has(key)).toBe(true);
+      expect(f.form).toBeNull();
       // He stood through the flash and the first of its hits, then it ended.
       const at = log.findIndex(([, , form]) => form === null);
       expect(at).toBeGreaterThan(0);
@@ -1786,11 +1878,27 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(log.slice(at).every(([, , form]) => form === null)).toBe(true);
     });
 
-    it("does not end on a shot or a basic attack, or on his own super's end", () => {
+    it("does not end on a shot or a basic attack, or on another giant's blow", () => {
       const duelled = grown(500);
       const { f } = duelled;
       play(duelled, hold({}), 200, (t) => ({ axe: t === 0, punch: t === 100 }));
       expect(f.form).not.toBeNull();
+      // His own grow was a super, but its mark went as the form began: a
+      // blow of a giant is none, to another giant.
+      const giants = grown(150, { opponent: 'shuwa' });
+      expect(giants.f.super).toBe(false);
+      const { f: a, other: b } = giants;
+      Object.assign(b, {
+        action: 'script',
+        branch: form.stance,
+        age: 1,
+        form: 0,
+        clock: 0,
+      });
+      const { lost } = play(giants, (t) => ({ punch: t === 0 }), 100);
+      // 60 at the 120% he takes.
+      expect(lost).toEqual([[22, 72]]);
+      expect([a.form, b.form]).toEqual([0, 0]);
     });
   });
 
@@ -1852,7 +1960,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(playing(f)).toBe(226);
     });
 
-    it('ends on a KO: he shrinks and falls as the worker', () => {
+    it('ends on a KO: he falls as the worker, not as a giant', () => {
       const duelled = grown(130, { hp: 3 });
       const { f, step } = duelled;
       const path: unknown[] = [];
@@ -1908,6 +2016,42 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(log[shrink][0]).toBeGreaterThanOrEqual(decided);
       expect(log[win][0] - log[shrink][0]).toBe(SHRINK);
       expect(f.form).toBeNull();
+    });
+
+    it('never stands as the giant when the round ends during the grow', () => {
+      // Time runs out as the grow starts: he goes from the grow's pose to
+      // the shrink, then the pose, with no tick as a giant and the clock not
+      // started over.
+      const match = new Match(
+        'cpu',
+        true,
+        0,
+        ['shuwa', 'ryuko'],
+        'court',
+        true,
+      );
+      while (match.roundTicks <= match.fightTick) match.step({}, {});
+      const [f, other] = match.fighters;
+      f.stock = 3;
+      other.x = f.x + 600;
+      const keys = motion(GROW_KEYS);
+      const log: [number, unknown, number | null][] = [];
+      let grew = -1;
+      for (let t = 0; t < 400; t++) {
+        match.step(keys(t), {});
+        if (playing(f) === form.grow && grew < 0) {
+          grew = t;
+          (match as unknown as { ticks: number }).ticks = 5950;
+        }
+        if (log.at(-1)?.[1] !== playing(f)) log.push([t, playing(f), f.form]);
+      }
+      const played = log.map(([, action]) => action);
+      const at = played.indexOf(form.grow);
+      expect(match.winner).toBe('draw');
+      expect(played.slice(at, at + 2)).toEqual([form.grow, form.shrink]);
+      expect(['win', 'draw', 'lose']).toContain(played[at + 2]);
+      expect(log.every(([, , formed]) => formed === null)).toBe(true);
+      expect(log.some(([, action]) => STEPS.has(action))).toBe(false);
     });
 
     it('shrinks before the pose when time runs out on him', () => {
@@ -2050,54 +2194,74 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
   });
 
   describe('as a CPU', () => {
-    // CPU SHUWA (2P) against RYUKO standing still (1P), from three stocks:
-    // the seeds in which his table presses THREE MINUTES.
-    function cpu(seed = 13, ticks = 3000) {
+    // CPU SHUWA (2P) against RYUKO standing still (1P), from three stocks.
+    // His table picks THREE MINUTES at random, so which seed grows him, and
+    // when, is the table's and the seed's; the form's own play does not wait
+    // for the pick (`inForm`).
+    function cpu(seed = 13) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const [ryuko, shuwa] = match.fighters;
       shuwa.stock = 3;
-      const path: [number, unknown][] = [];
-      let grew = -1;
-      let ended = -1;
-      for (let t = 0; t < ticks && !match.resultReady; t++) {
-        match.step({});
-        if (path.at(-1)?.[1] !== playing(shuwa)) path.push([t, playing(shuwa)]);
-        if (shuwa.form !== null && grew < 0) grew = t;
-        if (grew >= 0 && shuwa.form === null && ended < 0) ended = t;
-      }
-      return { match, ryuko, shuwa, path, grew, ended };
+      return { match, ryuko, shuwa };
+    }
+    // The CPU in the form from the start: the grow entered directly and run
+    // out (no table pick), the clock then started over.
+    function inForm() {
+      const duelled = cpu();
+      const { match, shuwa } = duelled;
+      enter(match, shuwa, form.grow);
+      for (let t = 0; t < 2 * GROW && shuwa.form === null; t++) match.step({});
+      expect(shuwa.form).toBe(0);
+      return duelled;
     }
 
     it('uses THREE MINUTES from three stocks and a lit lamp', () => {
-      const { shuwa, path, grew } = cpu();
+      // Seeded: this seed's table presses it at about tick 220, and the window
+      // is 3000, so a change that moves the roll only moves the seed.
+      const { match, shuwa } = cpu(13);
+      const path = new Set<unknown>();
+      let grew = -1;
+      for (let t = 0; t < 3000 && grew < 0; t++) {
+        match.step({});
+        path.add(playing(shuwa));
+        if (shuwa.form !== null) grew = t;
+      }
       expect(grew).toBeGreaterThan(0);
-      expect(path.some(([, action]) => action === form.grow)).toBe(true);
+      expect(path.has(form.grow)).toBe(true);
       expect(shuwa.stock).toBeLessThan(3);
     });
 
     it('walks at the opponent and chops, then ends after one clock', () => {
-      const { ryuko, path, grew, ended } = cpu();
-      const swings = path.filter(
-        ([t, action]) => t >= grew && action === form.punch,
-      );
-      expect(swings.length).toBeGreaterThan(0);
-      expect(path.filter(([, action]) => action === form.kick).length).toBe(0);
-      // Only form scripts from the grow to the shrink: never a skill.
-      const inside = path.filter(([t]) => t > grew && t <= ended);
+      const { match, ryuko, shuwa } = inForm();
+      const gap = Math.abs(ryuko.x - shuwa.x);
+      const path: [number, unknown][] = [];
+      let closest = gap;
+      let ticks = 0;
+      while (shuwa.form !== null && ticks < CLOCK + 100) {
+        match.step({});
+        if (path.at(-1)?.[1] !== playing(shuwa))
+          path.push([ticks, playing(shuwa)]);
+        closest = Math.min(closest, Math.abs(ryuko.x - shuwa.x));
+        ticks++;
+      }
+      // He walks up to RYUKO and swings the chop at least once, hurting him
+      // (whether he also stomps is the lie of the floor, which the chop's
+      // launch decides); only form scripts, never a skill; one clock.
+      const played = path.map(([, action]) => action);
+      expect(closest).toBeLessThan(gap);
       expect(
-        inside.every(
-          ([, action]) => STEPS.has(action) || action === form.shrink,
-        ),
+        played.some((action) => form.walk.includes(action as number)),
       ).toBe(true);
-      expect(ended - grew).toBe(CLOCK);
+      expect(played).toContain(form.punch);
+      expect(
+        played.every((action) => STEPS.has(action) || action === form.shrink),
+      ).toBe(true);
       expect(ryuko.hp).toBeLessThan(LIFE);
+      expect(ticks).toBe(CLOCK);
     });
 
     it('stomps an opponent lying in front of him', () => {
-      const { match, ryuko, shuwa } = cpu(13, 0);
-      // 2P is the CPU, who grows on his own: step until he has.
-      for (let t = 0; t < 1000 && shuwa.form === null; t++) match.step({});
-      expect(shuwa.form).not.toBeNull();
+      const { match, ryuko, shuwa } = inForm();
       Object.assign(ryuko, { action: 'knockdown', age: 0 });
       ryuko.x = shuwa.x - 120;
       const before = ryuko.hp;

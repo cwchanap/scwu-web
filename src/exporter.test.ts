@@ -567,6 +567,46 @@ describe('exporter fingerprint', () => {
     expect(out).toEqual({ same: true, levels: { '9226': 3 } });
   });
 
+  it('exports a giant form only with a lamp, whose clock it lasts, and its scripts', () => {
+    // authored.form_data (HPA-1357, art/shuwa/README.md's `form`): the
+    // standard library only, so this runs on CI too.
+    const form = {
+      grow: 1,
+      stance: 2,
+      walk: [1, 2],
+      back: [1, 2],
+      punch: 1,
+      kick: 2,
+      shrink: 1,
+    };
+    const probe = (spec: object, scripts = { '1': {}, '2': {} }) =>
+      spawnSync(
+        'python3',
+        [
+          '-B',
+          '-c',
+          [
+            'import json, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            `spec = json.loads(${JSON.stringify(JSON.stringify(spec))})`,
+            `scripts = json.loads(${JSON.stringify(JSON.stringify(scripts))})`,
+            'print(json.dumps(authored.form_data("NEWBIE", spec, scripts)))',
+          ].join('\n'),
+        ],
+        { encoding: 'utf8' },
+      );
+    const ok = probe({ form, lamp: {} });
+    expect([ok.status, JSON.parse(ok.stdout)]).toEqual([0, form]);
+    expect(JSON.parse(probe({ lamp: {} }).stdout)).toBeNull();
+    const lampless = probe({ form });
+    expect(lampless.status).not.toBe(0);
+    expect(lampless.stderr).toContain("NEWBIE's form needs a lamp");
+    const lacking = probe({ form, lamp: {} }, { '1': {} } as never);
+    expect(lacking.status).not.toBe(0);
+    expect(lacking.stderr).toContain('which it lacks');
+  });
+
   it('names no authored fighter or donor on the authored path', () => {
     // An authored fighter is a folder and a spec (art/README.md): no script
     // names one, and the authored code assumes no donor.
