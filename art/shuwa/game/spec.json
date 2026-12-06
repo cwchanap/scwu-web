@@ -319,6 +319,15 @@
       ]
     }
   ],
+  "form": {
+    "grow": 292,
+    "stance": 15001,
+    "walk": [15002, 15003],
+    "back": [15004, 15005],
+    "punch": 15006,
+    "kick": 15007,
+    "shrink": 15008
+  },
   "lamp": {
     "variable": 10,
     "step": 10,
@@ -559,7 +568,7 @@
     {
       "clip": "voice-jp-three-minutes.wav",
       "at": {
-        "292": 90
+        "292": 10
       },
       "replace": 7
     },

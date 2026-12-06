@@ -144,6 +144,8 @@ export type FighterData = typeof ryuko & {
   // colour swaps it shows on his drawings (export_authored).
   lamp?: Lamp;
   swaps?: Swaps;
+  // Authored (HPA-1357): a second body, which the match plays by rules/giant.ts.
+  form?: Form;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -165,6 +167,19 @@ export type Lamp = {
 export type Swaps = {
   images: number[];
   colors: Record<string, [number, number][]>;
+};
+// A fighter's second body (HPA-1357, rules/giant.ts), by the keys of the scripts
+// it plays: the move that grows into it (`grow`, which the form starts as it
+// runs out), its stance, its steps forward and back (two each, taken in turn),
+// what the punch and kick keys play, and what plays as it ends (`shrink`).
+export type Form = {
+  grow: number;
+  stance: number;
+  walk: [number, number];
+  back: [number, number];
+  punch: number;
+  kick: number;
+  shrink: number;
 };
 // An op 0x1f test of a global.
 export type GlobalTest = {
@@ -247,6 +262,9 @@ export const countersOf = (
 // SHUWA's lamp (HPA-1356); no other fighter has one.
 export const lampOf = (who: Who): Lamp | undefined =>
   (CHARACTERS[who] as { lamp?: Lamp } | undefined)?.lamp;
+// SHUWA's giant form (HPA-1357); no other fighter has one.
+export const formOf = (who: Who): Form | undefined =>
+  (CHARACTERS[who] as { form?: Form } | undefined)?.form;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;

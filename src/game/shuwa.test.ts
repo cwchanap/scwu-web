@@ -1,13 +1,23 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, lifeOf } from './characters';
+import { CHARACTERS, formOf, lifeOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { exMode, FIGHTER_Z, fighterPose, LIFE, Match } from './match';
 import type { Fighter, Input } from './match';
-import { script } from './animations';
+import { animationDuration, script } from './animations';
 import { bytesOf, parsePack } from './packs';
-import { itWithArt, named, objects, playing, pose, RYUKO } from './testing';
+import { lampState } from './rules/clock';
+import { colorSwap, readout } from './rules/index';
+import {
+  enter,
+  itWithArt,
+  named,
+  objects,
+  playing,
+  pose,
+  RYUKO,
+} from './testing';
 
 // SHUWA (authored: art/shuwa/game) plays RYUKO's export with his drawings,
 // his command table and his own basic attacks (moves.json). His lamp's clock has its own tests
@@ -25,7 +35,7 @@ function duel(who: Who, side = 0, gap = 130, opponent: Who = 'ryuko') {
   const other = match.fighters[1 - side];
   other.x = f.x + gap * f.facing;
   f.stock = 3;
-  const step = (mine: Input, theirs: Input = {}) =>
+  const step = (mine: Input = {}, theirs: Input = {}) =>
     side ? match.step(theirs, mine) : match.step(mine, theirs);
   return { match, f, other, step };
 }
@@ -403,13 +413,11 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     });
   });
 
-  // Each super by its key, on RYUKO's timeline: SPECIUM RAY is her G BEAM
-  // (264) and THREE MINUTES her B G (292), with her damage and stock costs
-  // (1, 3). ULTRA SLASH (226) is his own (HPA-1360, below).
-  it.each([
-    ['getterBeam', 'SPECIUM RAY', [264], 100, 2],
-    ['megaBeam', 'THREE MINUTES', [292, 294], 240, 0],
-  ] as const)(
+  // SPECIUM RAY is her G BEAM (264), on her timeline, with her damage and
+  // stock cost (1). ULTRA SLASH (226) is his own (HPA-1360, below), and so is
+  // THREE MINUTES since HPA-1357, which no longer plays her beam (the giant,
+  // below).
+  it.each([['getterBeam', 'SPECIUM RAY', [264], 100, 2]] as const)(
     '%s plays %s on her frames, hitting RYUKO from three stocks',
     (key, _name, path, damage, stock) => {
       const input = (t: number) => ({ [key]: t === 2 });
@@ -1106,9 +1114,10 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     [
       'THREE MINUTES',
       at(2, { megaBeam: true }),
-      // Before its clock's red minute, which beeps.
+      // The flash, his shout as the fist goes up, and the stamp as he stands
+      // a giant (HPA-1357), before the clock's red minute, which beeps.
       { gap: 200, ticks: 790 },
-      ['transform', 'voice-jp-three-minutes', 'three-minutes-beam'],
+      ['transform', 'voice-jp-three-minutes', 'giant-stomp'],
     ],
     [
       'GIANT STEP',
@@ -1231,5 +1240,875 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       beeps.push(...match.sounds.filter((s) => s.owner === 0));
     }
     expect(beeps).toEqual([]);
+  });
+});
+
+// HPA-1357: THREE MINUTES is the giant (moves.json 292 and 15001 to 15008,
+// spec.json `form`, rules/giant.ts). Three stocks grow him into a giant who
+// fights on the stage for one full clock; the beam is gone.
+describe('THREE MINUTES, the giant (HPA-1357)', () => {
+  const form = formOf('shuwa')!;
+  const MINUTE = 400;
+  const CLOCK = 3 * MINUTE;
+  const GROW = animationDuration(form.grow, 'shuwa');
+  const SHRINK = animationDuration(form.shrink, 'shuwa');
+  const STEPS = new Set<unknown>([
+    form.stance,
+    ...form.walk,
+    ...form.back,
+    form.punch,
+    form.kick,
+  ]);
+  // ↓→↓→H, read toward the opponent.
+  const GROW_KEYS = 'd f d f f+K';
+
+  // SHUWA, with `gap` to a standing `opponent`, pressing ↓→↓→H and stepping
+  // until the form starts (the step it starts in is the last one run).
+  function grown(
+    gap = 300,
+    { opponent = 'ryuko' as Who, side = 0, hp = 0, stock = 3 } = {},
+  ) {
+    const duelled = duel('shuwa', side, gap, opponent);
+    const { f, step } = duelled;
+    if (hp) f.hp = hp;
+    f.stock = stock;
+    const keys = motion(GROW_KEYS, side);
+    let t = 0;
+    while (f.form === null && t < 300) step(keys(t++));
+    return duelled;
+  }
+  // Steps `ticks` with `mine` (as of the tick), counting who lost life when.
+  function play(
+    { f, other, step }: ReturnType<typeof duel>,
+    mine: (t: number) => Input = () => ({}),
+    ticks = 100,
+    theirs: (t: number) => Input = () => ({}),
+  ) {
+    const path: [number, unknown][] = [];
+    const lost: [number, number][] = [];
+    for (let t = 0; t < ticks; t++) {
+      const [hp, mine_] = [other.hp, f.hp];
+      step(mine(t), theirs(t));
+      if (path.at(-1)?.[1] !== playing(f)) path.push([t, playing(f)]);
+      if (other.hp !== hp) lost.push([t, hp - other.hp]);
+      if (f.hp !== mine_) lost.push([t, mine_ - f.hp]);
+    }
+    return { path, lost };
+  }
+  const hold = (input: Input) => () => input;
+
+  describe('growing', () => {
+    it('raises his fist, flashes the screen and stands a giant 75 ticks after ↓→↓→H', () => {
+      const { match, f, other, step } = duel('shuwa', 0, 300);
+      const keys = motion(GROW_KEYS);
+      const seen: [number, unknown, number | null][] = [];
+      let entered = -1;
+      let held = 0;
+      for (let t = 0; t < 120; t++) {
+        step(keys(t));
+        if (playing(f) === form.grow && entered < 0) entered = t;
+        if (entered >= 0 && seen.at(-1)?.[1] !== playing(f))
+          seen.push([t, playing(f), f.form]);
+        if (t === entered + 40) held = other.hitStop;
+        if (t === entered + 11)
+          expect(objects(match, 374, 0), 'the flash').toHaveLength(1);
+      }
+      // The press enters THREE MINUTES; 75 ticks on its timeline runs out
+      // into the giant's stance, as a giant, with the stocks spent and the
+      // clock started over, the opponent held through it.
+      expect(GROW).toBe(75);
+      expect(seen).toEqual([
+        [entered, form.grow, null],
+        [entered + GROW, form.stance, 0],
+      ]);
+      expect([f.stock, f.clock]).toEqual([0, expect.any(Number)]);
+      expect(held).toBeGreaterThan(0);
+      expect(other.hitStop).toBe(0);
+      // His fist goes up first (p-fistup, image 326), then the giant's
+      // growing pose.
+      const frames = script(form.grow, 'shuwa').frames;
+      expect(frames.map((fr) => fr.image)).toEqual([326, expect.any(Number)]);
+    });
+
+    it('starts the form with a lit lamp: the clock at 0, three lamps lit', () => {
+      const { match, f } = grown();
+      expect([f.form, f.clock, f.stock, playing(f)]).toEqual([
+        0,
+        0,
+        0,
+        form.stance,
+      ]);
+      expect(lampState(match, f)).toBe('lit');
+      expect(readout(match, f)).toEqual(['lit', 'lit', 'lit']);
+    });
+
+    it('relights a lamp that was red when he pressed', () => {
+      const duelled = duel('shuwa', 0, 300);
+      duelled.f.stock = 3;
+      duelled.f.clock = 2 * MINUTE + 10;
+      duelled.step();
+      const keys = motion(GROW_KEYS);
+      for (let t = 0; t < 200 && duelled.f.form === null; t++)
+        duelled.step(keys(t));
+      expect([duelled.f.form, duelled.f.clock]).toEqual([0, 0]);
+      expect(readout(duelled.match, duelled.f)).toEqual(['lit', 'lit', 'lit']);
+    });
+
+    it('grows in a Vs. CPU match from VS single, and from either side', () => {
+      const match = new Match(
+        'cpu',
+        true,
+        0,
+        ['shuwa', 'ryuko'],
+        'court',
+        true,
+      );
+      while (match.roundTicks <= match.fightTick) match.step({}, {});
+      const [f] = match.fighters;
+      f.stock = 3;
+      const keys = motion(GROW_KEYS);
+      let t = 0;
+      while (f.form === null && t < 300) match.step(keys(t++), {});
+      expect([f.form, f.stock, playing(f)]).toEqual([0, 0, form.stance]);
+      for (const side of [0, 1]) {
+        const { f: g } = grown(300, { side });
+        expect([side, g.form, g.facing]).toEqual([side, 0, side ? -1 : 1]);
+      }
+    });
+
+    it('needs all three stocks: with two it plays NO SUPER and stays small', () => {
+      for (const stock of [0, 1, 2]) {
+        const duelled = duel('shuwa', 0, 300);
+        duelled.f.stock = stock;
+        const keys = motion(GROW_KEYS);
+        const path = new Set<unknown>();
+        for (let t = 0; t < 200; t++) {
+          duelled.step(keys(t));
+          path.add(playing(duelled.f));
+        }
+        expect(path.has(form.grow), `${stock} stocks`).toBe(false);
+        expect(path.has(251), `${stock} stocks`).toBe(true);
+        expect([duelled.f.form, duelled.f.stock]).toEqual([null, stock]);
+      }
+    });
+
+    it('plays RECHARGE instead once the lamp is dark, the stocks unspent', () => {
+      const duelled = duel('shuwa', 0, 300);
+      duelled.f.stock = 3;
+      duelled.f.clock = CLOCK;
+      duelled.step();
+      const keys = motion(GROW_KEYS);
+      const path = new Set<unknown>();
+      for (let t = 0; t < 200; t++) {
+        duelled.step(keys(t));
+        path.add(playing(duelled.f));
+      }
+      expect(path.has(13229)).toBe(true);
+      expect(path.has(form.grow)).toBe(false);
+      expect([duelled.f.form, duelled.f.stock]).toEqual([null, 3]);
+    });
+
+    it('is the only way in: the beam is gone', () => {
+      const { path } = run('shuwa', (t) => ({ megaBeam: t === 2 }), {
+        gap: 200,
+        ticks: 400,
+      });
+      expect(path.map(([, action]) => action)).toEqual([
+        'idle',
+        form.grow,
+        form.stance,
+      ]);
+      for (const key of [293, 294]) expect(script(key, 'shuwa')).toBeDefined();
+      const reached = Object.values(script(form.grow, 'shuwa').events).flatMap(
+        (e) => (e.op === 'handler' || e.op === 'spawn' ? [e.action] : []),
+      );
+      expect(reached).toEqual([374]);
+    });
+  });
+
+  describe('moving', () => {
+    it('walks slowly and shakes the screen on every step', () => {
+      const duelled = grown(600);
+      const { match, f } = duelled;
+      const start = f.x;
+      let shakes = 0;
+      let quake = match.quake;
+      const path: unknown[] = [];
+      for (let t = 0; t < 120; t++) {
+        duelled.step({ right: true });
+        if (match.quake !== quake && match.quake.y) shakes++;
+        quake = match.quake;
+        if (path.at(-1) !== playing(f)) path.push(playing(f));
+      }
+      // Two steps of 30 ticks make a second; each moves 20 ticks at raw 150.
+      const perTick = (150 * 655 * 1.5) / 65536;
+      expect(f.x - start).toBeCloseTo(4 * 20 * perTick, 1);
+      expect(shakes).toBe(4);
+      expect(path).toEqual([
+        form.walk[1],
+        form.walk[0],
+        form.walk[1],
+        form.walk[0],
+      ]);
+      // The worker walks twice as fast and more.
+      const small = duel('shuwa', 0, 600);
+      const x = small.f.x;
+      for (let t = 0; t < 120; t++) small.step({ right: true });
+      expect(small.f.x - x).toBeGreaterThan(2 * (f.x - start));
+      // Still, he makes no shake.
+      const still = grown();
+      quake = still.match.quake;
+      for (let t = 0; t < 120; t++) {
+        still.step({});
+        expect(still.match.quake.y).toBe(quake.y);
+      }
+    });
+
+    it('walks back more slowly, and keeps facing the opponent', () => {
+      const duelled = grown();
+      const { f } = duelled;
+      const start = f.x;
+      for (let t = 0; t < 120; t++) duelled.step({ left: true });
+      const perTick = (110 * 655 * 1.5) / 65536;
+      expect(start - f.x).toBeCloseTo(4 * 20 * perTick, 1);
+      expect(f.facing).toBe(1);
+      const { path } = play(duelled, hold({ left: true }), 60);
+      expect(
+        path.map(([, p]) => p).every((p) => form.back.includes(p as number)),
+      ).toBe(true);
+    });
+
+    it('turns toward the opponent when it passes him', () => {
+      const duelled = grown();
+      const { f, other } = duelled;
+      other.x = f.x - 300;
+      for (let t = 0; t < 60; t++) duelled.step({});
+      expect(f.facing).toBe(-1);
+    });
+
+    it('cannot jump, dash, crouch, guard or use a skill', () => {
+      const keys: Input[] = [
+        { jump: true },
+        { crouch: true },
+        { guard: true },
+        { dash: true },
+        { right: true, dash: true },
+        { megaBeam: true },
+        { getterBeam: true },
+        { musashi: true },
+        { drill: true },
+        { iori: true },
+        { axe: true },
+        { ex: true },
+        { throw: true },
+        { hitUp: true },
+      ];
+      for (const input of keys) {
+        const duelled = grown();
+        const { f } = duelled;
+        const { path } = play(duelled, hold(input), 200);
+        for (const [, action] of path)
+          expect(STEPS.has(action), `${JSON.stringify(input)}: ${action}`).toBe(
+            true,
+          );
+        expect([f.form !== null, f.y, f.stock]).toEqual([true, 0, 0]);
+      }
+      // A tap of the jump key through the double-tap windows too.
+      const duelled = grown();
+      const { path } = play(
+        duelled,
+        (t) => ({ jump: t % 2 === 0, right: t % 3 === 0 }),
+        200,
+      );
+      expect(path.every(([, action]) => STEPS.has(action))).toBe(true);
+    });
+  });
+
+  describe('the chop (G) and the stomp (H)', () => {
+    // The opponent at `y` above the floor in a jump, still, when a blow's box
+    // is about to open, with the blow `key` entered `age` ticks in.
+    function strike(
+      key: number,
+      age: number,
+      gap: number,
+      other: Partial<Fighter> = {},
+    ) {
+      const duelled = grown(gap);
+      enter(duelled.match, duelled.f, key, age);
+      Object.assign(duelled.other, other);
+      const before = duelled.other.hp;
+      duelled.step();
+      return { ...duelled, lost: before - duelled.other.hp };
+    }
+    const BOX = (key: number) =>
+      script(key, 'shuwa').events.find((e) => e.op === 'box' && e.w);
+
+    it('swings 62 ticks, striking at tick 22 for 60 and knocking the opponent away', () => {
+      const duelled = grown(150);
+      const { f, other } = duelled;
+      const { path, lost } = play(duelled, (t) => ({ punch: t === 0 }), 400);
+      expect(animationDuration(form.punch, 'shuwa')).toBe(62);
+      // The hit stops him 13 ticks, as it does any striker.
+      expect(path.slice(0, 2)).toEqual([
+        [0, form.punch],
+        [62 + 13, form.stance],
+      ]);
+      const miss = play(grown(600), (t) => ({ punch: t === 0 }), 100);
+      expect(miss.path.slice(0, 2)).toEqual([
+        [0, form.punch],
+        [62, form.stance],
+      ]);
+      expect(lost).toEqual([[22, 60]]);
+      expect(other.hp).toBe(LIFE - 60);
+      expect(f.form).toBe(0);
+      // Hit at 23 into launchAway, then down on the floor.
+      const seen = new Set<unknown>();
+      const again = grown(150);
+      for (let t = 0; t < 250; t++) {
+        again.step({ punch: t === 0 });
+        seen.add(playing(again.other));
+      }
+      expect([...seen]).toEqual(['idle', 'launchAway', 'knockdown', 'getUp']);
+    });
+
+    it('covers the space in front of him at every height up to his head', () => {
+      // His stance stands 350 source pixels tall, and his chop's box reaches
+      // from the floor to that height and from his body to past his reach.
+      const box = BOX(form.punch);
+      expect(box).toMatchObject({ x: 20, y: -350, w: 155, h: 360, damage: 60 });
+      for (const y of [0, -100, -200, -300])
+        for (const gap of [90, 150, 250]) {
+          const { lost } = strike(form.punch, 21, gap, {
+            action: 'jump',
+            y: y * 1.5,
+            vy: 0,
+            gravity: 0,
+          } as Partial<Fighter>);
+          expect(lost, `y ${y}, gap ${gap}`).toBe(60);
+        }
+      // But not behind him, past his reach, or lying on the floor.
+      expect(strike(form.punch, 21, 330).lost).toBe(0);
+      expect(
+        strike(form.punch, 21, 300, { action: 'knockdown', age: 0 }).lost,
+      ).toBe(0);
+    });
+
+    it('stamps the foot just ahead in 74 ticks, for 80, knocking the opponent down', () => {
+      const duelled = grown(150);
+      const { other } = duelled;
+      const { path, lost } = play(duelled, (t) => ({ kick: t === 0 }), 400);
+      expect(animationDuration(form.kick, 'shuwa')).toBe(74);
+      // The hit stops him 15 ticks.
+      expect(path.slice(0, 2)).toEqual([
+        [0, form.kick],
+        [74 + 15, form.stance],
+      ]);
+      const miss = play(grown(600), (t) => ({ kick: t === 0 }), 100);
+      expect(miss.path.slice(0, 2)).toEqual([
+        [0, form.kick],
+        [74, form.stance],
+      ]);
+      expect(lost).toEqual([[26, 80]]);
+      expect(other.hp).toBe(LIFE - 80);
+      const seen = new Set<unknown>();
+      const again = grown(150);
+      for (let t = 0; t < 300; t++) {
+        again.step({ kick: t === 0 });
+        seen.add(playing(again.other));
+      }
+      expect([...seen]).toEqual([
+        'idle',
+        'launchDown',
+        'slamBounce',
+        'bounceDown',
+        'getUp',
+      ]);
+      // Not out of reach: the foot comes down just ahead.
+      expect(strike(form.kick, 25, 240).lost).toBe(80);
+      expect(strike(form.kick, 25, 290).lost).toBe(0);
+    });
+
+    it('hits a fighter lying on the floor, which nothing else of his reaches', () => {
+      for (const gap of [100, 200, 300]) {
+        const duelled = strike(form.kick, 25, gap, {
+          action: 'knockdown',
+          age: 0,
+        });
+        const { lost, other } = duelled;
+        expect(lost, `gap ${gap}`).toBe(80);
+        duelled.step();
+        expect(playing(other)).toBe('launchDown');
+      }
+      // Her own attacks never reach a body on the floor: his box does,
+      // because it reaches below it.
+      const lying = BOX(form.kick);
+      expect(lying).toMatchObject({ y: -40, h: 106 });
+    });
+
+    it('is worth the three-stock beam in three or four blows', () => {
+      // The beam THREE MINUTES played until HPA-1357, RYUKO's own on her
+      // timeline (the SHUWA test of it, 240, is gone with the move): 240 to a
+      // standing RYUKO, from three stocks. A giant who lands three stomps or
+      // four chops deals as much, and one who lands any three or four of
+      // them between 180 and 320.
+      const beam = run('ryuko', (t) => ({ megaBeam: t === 2 }), { gap: 200 });
+      expect([beam.damage, beam.stock]).toEqual([240, 0]);
+      const blows = (key: number) =>
+        script(key, 'shuwa').events.find((e) => e.op === 'box' && e.w);
+      const [chop, stomp] = [form.punch, form.kick].map(blows);
+      expect([chop, stomp].map((b) => b?.op === 'box' && b.damage)).toEqual([
+        60, 80,
+      ]);
+      expect([4 * 60, 3 * 80]).toEqual([beam.damage, beam.damage]);
+      expect(3 * 60).toBeLessThan(beam.damage);
+      expect(4 * 80).toBeGreaterThan(beam.damage);
+    });
+  });
+
+  describe('taking hits', () => {
+    it("takes a basic attack's damage with no flinch, the striker stopped as usual", () => {
+      const duelled = grown(130);
+      const { f, other } = duelled;
+      const stopped: number[] = [];
+      let first = 0;
+      const { path, lost } = play(duelled, hold({}), 120, (t) => ({
+        punch: t % 40 === 0,
+      }));
+      for (const [t, hp] of lost) first ||= hp * (t || 1);
+      expect(lost.length).toBeGreaterThan(0);
+      // Hit by LANTERN JAB (RYUKO's punch 1, 10 at 120% taken), whatever he
+      // does: never a reaction, a reeling mark, a turn or a hit count.
+      expect(lost[0][1]).toBe(12);
+      expect(path.every(([, action]) => STEPS.has(action))).toBe(true);
+      expect([f.form !== null, f.reaction, f.pending, f.struck]).toEqual([
+        true,
+        0,
+        null,
+        0,
+      ]);
+      expect(f.hp).toBe(480 - lost.reduce((sum, [, hp]) => sum + hp, 0));
+      expect(other.hp).toBe(LIFE);
+      stopped.push(0);
+    });
+
+    it('stops the striker as a hit stops it, and gives it its power', () => {
+      const duelled = grown(130);
+      const { f, other, step } = duelled;
+      const power = other.power + other.stock * 100;
+      let stop = 0;
+      for (let t = 0; t < 30; t++) {
+        const hp = f.hp;
+        step({}, { punch: t === 0 });
+        if (f.hp !== hp) stop = other.hitStop;
+      }
+      expect(stop).toBeGreaterThan(0);
+      expect(f.hitStop).toBe(0);
+      expect(other.power + other.stock * 100).toBeGreaterThan(power);
+    });
+
+    it('takes a shot too, without flinching', () => {
+      const duelled = grown(500);
+      const { f } = duelled;
+      const { path, lost } = play(duelled, hold({}), 200, (t) => ({
+        axe: t === 0,
+      }));
+      expect(lost.length).toBeGreaterThan(0);
+      expect(path.every(([, action]) => STEPS.has(action))).toBe(true);
+      expect(f.form).not.toBeNull();
+    });
+
+    it('cannot guard: a hit he would block lands whole', () => {
+      const { f, other, step } = grown(130);
+      const hp = f.hp;
+      for (let t = 0; t < 40; t++)
+        step({ guard: true, crouch: true }, { punch: t === 0 });
+      expect(f.hp).toBeLessThan(hp);
+      expect(other.hp).toBe(LIFE);
+    });
+  });
+
+  describe('grabs', () => {
+    // `opponent` grabs from 80 away with its throw key, against his giant and
+    // against SHUWA as he is: whether he was ever held, what it lost.
+    function grab(opponent: Who, giant: boolean) {
+      const duelled = giant
+        ? grown(80, { opponent })
+        : duel('shuwa', 0, 80, opponent);
+      const { f, other, step } = duelled;
+      const held = new Set<unknown>();
+      const path = new Set<unknown>();
+      for (let t = 0; t < 300; t++) {
+        step({}, { throw: t < 2 });
+        held.add(f.action);
+        path.add(playing(other));
+      }
+      return { held: held.has('superHeld'), path: [...path], f, other };
+    }
+
+    it.each(['ryuko', 'giant', 'alex', 'shuwa'] as const)(
+      'a grab by %s whiffs on him, though it holds SHUWA as he is',
+      (opponent) => {
+        const small = grab(opponent, false);
+        expect(small.held, 'the grab connects').toBe(true);
+        const big = grab(opponent, true);
+        expect(big.held).toBe(false);
+        expect(big.f.form).not.toBeNull();
+        expect(big.f.hp).toBe(480);
+        expect(big.path).not.toEqual(small.path);
+      },
+    );
+
+    it('whiffs his own Chuck: the throw recovery plays out', () => {
+      const big = grab('shuwa', true);
+      expect(big.path).toContain(RYUKO.grab);
+      expect(big.path).not.toContain(RYUKO.throw);
+    });
+  });
+
+  describe('supers', () => {
+    it("ends the form on a super's hit, which he takes as the worker", () => {
+      const duelled = grown(300);
+      const { f, other, step } = duelled;
+      other.stock = 3;
+      const log: [number, unknown, number | null, number][] = [];
+      for (let t = 0; t < 300; t++) {
+        step({}, { getterBeam: t === 0 });
+        if (log.at(-1)?.[1] !== playing(f) || log.at(-1)?.[2] !== f.form)
+          log.push([t, playing(f), f.form, f.hp]);
+      }
+      // He stood through the flash and the first of its hits, then it ended.
+      const at = log.findIndex(([, , form]) => form === null);
+      expect(at).toBeGreaterThan(0);
+      expect(log[at][3]).toBeLessThan(480);
+      // The hit ended the form as it landed, and the next tick he plays its
+      // reaction in his own body, whatever the opponent's guard.
+      expect(STEPS.has(log[at + 1][1])).toBe(false);
+      expect(log.slice(at).every(([, , form]) => form === null)).toBe(true);
+    });
+
+    it("does not end on a shot or a basic attack, or on his own super's end", () => {
+      const duelled = grown(500);
+      const { f } = duelled;
+      play(duelled, hold({}), 200, (t) => ({ axe: t === 0, punch: t === 100 }));
+      expect(f.form).not.toBeNull();
+    });
+  });
+
+  describe('ending', () => {
+    it('lasts one full clock, 1200 ticks, then shrinks with the lamp dark', () => {
+      const duelled = grown(600);
+      const { match, f, step } = duelled;
+      let ticks = 0;
+      const lamps = new Set<string | undefined>();
+      while (f.form !== null) {
+        step();
+        ticks++;
+        if (f.form !== null) lamps.add(lampState(match, f));
+      }
+      expect(ticks).toBe(CLOCK);
+      // Lit, then red through the last minute: dark only as it ends.
+      expect([...lamps].sort()).toEqual(['lit', 'red']);
+      expect(f.clock).toBe(CLOCK);
+      // The shrink plays, then he is in idle in his own body, the lamp dark.
+      expect(playing(f)).toBe(form.shrink);
+      expect(lampState(match, f)).toBe('dark');
+      expect(colorSwap(match, f)).toBe('dark');
+      for (let t = 0; t < SHRINK + 5; t++) step();
+      expect([playing(f), f.form]).toEqual(['idle', null]);
+      // A skill now plays RECHARGE, and the beep and the blink stay quiet.
+      f.stock = 3;
+      step({ megaBeam: true });
+      expect(playing(f)).toBe(13229);
+      expect(f.stock).toBe(3);
+    });
+
+    it('is as small after it: a worker who flinches and walks', () => {
+      const duelled = grown(130);
+      const { f } = duelled;
+      while (f.form !== null) duelled.step({}, {});
+      for (let t = 0; t < SHRINK + 5; t++)
+        duelled.step({}, { punch: t === 20 });
+      expect(f.hp).toBeLessThan(480);
+      const x = f.x;
+      for (let t = 0; t < 30; t++) duelled.step({ left: true }, {});
+      expect(x - f.x).toBeGreaterThan(30);
+    });
+
+    it('still ends after one clock at 30% life or less, then follows the 30% rule', () => {
+      const duelled = grown(600, { hp: 100 });
+      const { match, f, step } = duelled;
+      expect(lampState(match, f)).toBe('red');
+      let ticks = 0;
+      while (f.form !== null) {
+        step();
+        ticks++;
+      }
+      expect(ticks).toBe(CLOCK);
+      expect(playing(f)).toBe(form.shrink);
+      // Red at that life, never dark: a skill plays instead of RECHARGE.
+      expect(lampState(match, f)).toBe('red');
+      for (let t = 0; t < SHRINK + 5; t++) step();
+      step({ axe: true });
+      expect(playing(f)).toBe(226);
+    });
+
+    it('ends on a KO: he shrinks and falls as the worker', () => {
+      const duelled = grown(130, { hp: 3 });
+      const { f, step } = duelled;
+      const path: unknown[] = [];
+      for (let t = 0; t < 120; t++) {
+        step({}, { punch: t === 0 });
+        if (path.at(-1) !== playing(f)) path.push(playing(f));
+      }
+      expect(f.form).toBeNull();
+      expect(f.hp).toBe(0);
+      expect(path[0]).toBe(form.stance);
+      expect(path.slice(1).some((p) => STEPS.has(p))).toBe(false);
+      expect(path).toContain('down');
+    });
+
+    // A Vs. CPU round (VS single) in which 1P has grown, the opponent
+    // standing `gap` away.
+    function round(gap = 150) {
+      const match = new Match(
+        'cpu',
+        true,
+        0,
+        ['shuwa', 'ryuko'],
+        'court',
+        true,
+      );
+      while (match.roundTicks <= match.fightTick) match.step({}, {});
+      const [f, other] = match.fighters;
+      f.stock = 3;
+      other.x = f.x + gap;
+      const keys = motion(GROW_KEYS);
+      let t = 0;
+      while (f.form === null && t < 300) match.step(keys(t++), {});
+      return { match, f, other };
+    }
+
+    it("shrinks before the win pose when the round ends on him: the opponent's KO", () => {
+      const { match, f, other } = round();
+      other.hp = 1;
+      const log: [number, unknown, number | null][] = [];
+      let decided = -1;
+      for (let t = 0; t < 400; t++) {
+        match.step({ punch: t === 0 }, {});
+        if (match.winner && decided < 0) decided = t;
+        if (log.at(-1)?.[1] !== playing(f)) log.push([t, playing(f), f.form]);
+      }
+      expect(match.winner).toBe('player');
+      const shrink = log.findIndex(([, action]) => action === form.shrink);
+      const win = log.findIndex(([, action]) => action === 'win');
+      expect(shrink).toBeGreaterThan(0);
+      expect(win).toBeGreaterThan(shrink);
+      // He shrank as the round was decided, played the shrink out, then won.
+      expect(log[shrink][2]).toBeNull();
+      expect(log[shrink][0]).toBeGreaterThanOrEqual(decided);
+      expect(log[win][0] - log[shrink][0]).toBe(SHRINK);
+      expect(f.form).toBeNull();
+    });
+
+    it('shrinks before the pose when time runs out on him', () => {
+      const { match, f } = round(600);
+      (match as unknown as { ticks: number }).ticks = 5950;
+      const log: unknown[] = [];
+      for (let t = 0; t < 200; t++) {
+        match.step({}, {});
+        if (log.at(-1) !== playing(f)) log.push(playing(f));
+      }
+      expect(match.winner).toBe('draw');
+      expect(log.indexOf(form.shrink)).toBeGreaterThan(-1);
+      expect(log.indexOf(form.shrink)).toBeLessThan(
+        log.findIndex((p) => p === 'win' || p === 'draw' || p === 'lose'),
+      );
+      expect(f.form).toBeNull();
+    });
+  });
+
+  describe('on screen', () => {
+    // The source screen's floor is at y 424 and the HUD ends at y 67, so a
+    // drawing stands at most 357 source pixels above its anchor, the floor
+    // under his feet, if his head is to stay under the bars.
+    const HEAD = 424 - 67;
+    const art = (name: string) =>
+      JSON.parse(
+        readFileSync(
+          new URL(`../../art/shuwa/game/${name}.json`, import.meta.url),
+          'utf8',
+        ),
+      );
+    const anchors = art('anchors') as Record<
+      string,
+      { anchor: [number, number]; size: [number, number] }
+    >;
+    const moves = art('moves').moves as Record<
+      string,
+      { frames: { draw: string; at?: [number, number] }[] }
+    >;
+    const keys = [
+      form.grow,
+      form.stance,
+      ...form.walk,
+      ...form.back,
+      form.punch,
+      form.kick,
+      form.shrink,
+    ];
+
+    it("never covers the HUD with his head: every drawing but the grow pose's fist", () => {
+      const checked = new Set<string>();
+      for (const key of keys) {
+        const drawn = moves[String(key)].frames;
+        const frames = script(key, 'shuwa').frames;
+        expect(frames).toHaveLength(drawn.length);
+        frames.forEach((frame, n) => {
+          const { draw } = drawn[n];
+          checked.add(draw);
+          // A frame's top above the floor under him, from the exported data
+          // (its height less the offset down) and from the drawing's anchor.
+          const top = frame.height - frame.dy;
+          expect(top, `${key} ${draw}`).toBe(
+            anchors[draw].anchor[1] - (drawn[n].at?.[1] ?? 0),
+          );
+          // `giant-grow` raises a fist past the bars: the ticket accepts it.
+          if (draw !== 'giant-grow')
+            expect(top, `${key} ${draw}`).toBeLessThanOrEqual(HEAD);
+        });
+      }
+      expect([...checked].sort()).toEqual([
+        'giant-chop-1',
+        'giant-chop-2',
+        'giant-chop-3',
+        'giant-grow',
+        'giant-stance',
+        'giant-stomp-1',
+        'giant-stomp-2',
+        'giant-walk-1',
+        'giant-walk-2',
+        'p-fistup',
+      ]);
+      expect(anchors['giant-grow'].anchor[1]).toBeGreaterThan(HEAD);
+      // His stance stands nearly the height of the room: the giant, about 1.6
+      // times his height (the hero's stance, 227 above its anchor).
+      expect(
+        anchors['giant-stance'].anchor[1] / anchors['idle-a'].anchor[1],
+      ).toBeCloseTo(1.54, 2);
+      expect(anchors['giant-stance'].anchor[1]).toBeGreaterThan(HEAD - 10);
+    });
+
+    it("has a body of his own height: the worker's, 1.6 times over", () => {
+      const [giant] = script(form.stance, 'shuwa').frames[0].body ?? [];
+      const [worker] = script(178, 'shuwa').frames[0].body ?? [];
+      expect(giant.h / worker.h).toBeCloseTo(1.6, 1);
+      expect(giant.w / worker.w).toBeCloseTo(1.6, 1);
+      expect(giant.y / worker.y).toBeCloseTo(1.6, 1);
+    });
+
+    it('shows the clock on his chest lamp and under his name plate while he stands', () => {
+      const duelled = grown(600);
+      const { match, f, step } = duelled;
+      const seen: [number, string[] | undefined, string | undefined][] = [];
+      let last = '';
+      for (let t = 0; f.form !== null; t++) {
+        step();
+        const pips = readout(match, f) ?? [];
+        const swap = colorSwap(match, f);
+        // The red minute blinks, so read lit for a blue and red for a red.
+        const now = pips.map((p) => (p === 'red' ? 'lit' : p)).join(' ');
+        if (now !== last) seen.push([f.clock!, pips, swap]);
+        last = now;
+      }
+      expect(
+        seen.map(([clock, pips]) => [
+          clock,
+          pips!.filter((p) => p === 'dark').length,
+        ]),
+      ).toEqual([
+        [1, 0],
+        [MINUTE, 1],
+        [2 * MINUTE, 2],
+        // The lamp goes dark on the last step, as he shrinks.
+        [3 * MINUTE, 3],
+      ]);
+      // And a blink and a swap in the last minute, none before it.
+      const red = grown(600);
+      red.f.clock = 2 * MINUTE;
+      const swaps = new Set<string | undefined>();
+      for (let t = 0; t < 120; t++) {
+        red.step();
+        swaps.add(colorSwap(red.match, red.f));
+      }
+      expect(swaps).toEqual(new Set(['red', undefined]));
+      const lit = grown(600);
+      for (let t = 0; t < 120; t++) {
+        lit.step();
+        expect(colorSwap(lit.match, lit.f)).toBeUndefined();
+      }
+    });
+  });
+
+  describe('as a CPU', () => {
+    // CPU SHUWA (2P) against RYUKO standing still (1P), from three stocks:
+    // the seeds in which his table presses THREE MINUTES.
+    function cpu(seed = 13, ticks = 3000) {
+      const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
+      const [ryuko, shuwa] = match.fighters;
+      shuwa.stock = 3;
+      const path: [number, unknown][] = [];
+      let grew = -1;
+      let ended = -1;
+      for (let t = 0; t < ticks && !match.resultReady; t++) {
+        match.step({});
+        if (path.at(-1)?.[1] !== playing(shuwa)) path.push([t, playing(shuwa)]);
+        if (shuwa.form !== null && grew < 0) grew = t;
+        if (grew >= 0 && shuwa.form === null && ended < 0) ended = t;
+      }
+      return { match, ryuko, shuwa, path, grew, ended };
+    }
+
+    it('uses THREE MINUTES from three stocks and a lit lamp', () => {
+      const { shuwa, path, grew } = cpu();
+      expect(grew).toBeGreaterThan(0);
+      expect(path.some(([, action]) => action === form.grow)).toBe(true);
+      expect(shuwa.stock).toBeLessThan(3);
+    });
+
+    it('walks at the opponent and chops, then ends after one clock', () => {
+      const { ryuko, path, grew, ended } = cpu();
+      const swings = path.filter(
+        ([t, action]) => t >= grew && action === form.punch,
+      );
+      expect(swings.length).toBeGreaterThan(0);
+      expect(path.filter(([, action]) => action === form.kick).length).toBe(0);
+      // Only form scripts from the grow to the shrink: never a skill.
+      const inside = path.filter(([t]) => t > grew && t <= ended);
+      expect(
+        inside.every(
+          ([, action]) => STEPS.has(action) || action === form.shrink,
+        ),
+      ).toBe(true);
+      expect(ended - grew).toBe(CLOCK);
+      expect(ryuko.hp).toBeLessThan(LIFE);
+    });
+
+    it('stomps an opponent lying in front of him', () => {
+      const { match, ryuko, shuwa } = cpu(13, 0);
+      // 2P is the CPU, who grows on his own: step until he has.
+      for (let t = 0; t < 1000 && shuwa.form === null; t++) match.step({});
+      expect(shuwa.form).not.toBeNull();
+      Object.assign(ryuko, { action: 'knockdown', age: 0 });
+      ryuko.x = shuwa.x - 120;
+      const before = ryuko.hp;
+      const path = new Set<unknown>();
+      for (let t = 0; t < 40; t++) {
+        match.step({});
+        path.add(playing(shuwa));
+      }
+      expect(path.has(form.kick)).toBe(true);
+      expect(path.has(form.punch)).toBe(false);
+      expect(before - ryuko.hp).toBeGreaterThanOrEqual(80);
+    });
   });
 });

@@ -5161,7 +5161,7 @@ export const GUIDES_DATA = {
           {
             name: 'THREE MINUTES',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'A sky-wide beam. Needs all three stocks.',
+            desc: 'He grows into a giant for one lamp clock: he walks, chops with G and stomps with H, but cannot jump, guard or use skills. Hits do not stagger him; a super sends him back to his own size. Needs all three stocks.',
             cost: 3,
           },
           {

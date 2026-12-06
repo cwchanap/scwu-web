@@ -95,6 +95,16 @@ import {
   clockWrite,
 } from './rules/clock';
 import type { Clock } from './rules/clock';
+import {
+  formBrain,
+  formEnd,
+  formHit,
+  formHolds,
+  formStep,
+  formWhiffs,
+  superSpawn,
+} from './rules/giant';
+import type { FormState } from './rules/giant';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
@@ -435,9 +445,9 @@ const OWN_REACTION_POWER: Partial<
   aya: { launchDown: [5, 0] },
   dora: { launchDown: [5, 0] },
 };
-const reactionPower = (f: Fighter): [number, number] =>
-  OWN_REACTION_POWER[styleOf(f.who)]?.[f.action] ??
-  REACTION_POWER[f.action] ?? [0, 0];
+const reactionPower = (who: Who, action: Action): [number, number] =>
+  OWN_REACTION_POWER[styleOf(who)]?.[action] ??
+  REACTION_POWER[action] ?? [0, 0];
 // DoraEmon's Br. intro's op 0x01 runs, as [ticks, raw vy, gravity] from the
 // clip's start: after 開始時 BR's 50-tick display (PC 365), Round 1 (34)
 // rises at −50 for 27 ticks (PC 381) after its first 100, stops (PC 393)
@@ -1334,6 +1344,8 @@ export interface Fighter {
   variables: Record<number, number>;
   // Authored (HPA-1356): SHUWA's three-minute clock (rules/clock.ts).
   clock: Clock;
+  // Authored (HPA-1357): SHUWA's giant form (rules/giant.ts).
+  form: FormState;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -1514,6 +1526,9 @@ export interface Effect {
   // Authored (HPA-1360): what holding through a super's freeze took off it
   // (rules/freeze.ts), given back when the freeze ends.
   held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
+  // Authored (HPA-1357): whether a super made it, as a hit by it ends a giant
+  // (rules/giant.ts). Set as it spawns, from its spawner.
+  super?: boolean;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
@@ -1761,6 +1776,7 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   face: -1,
   variables: {},
   clock: null,
+  form: null,
   locals: {},
   stopped: 0,
   transfer: 0,
@@ -3439,6 +3455,8 @@ export class Match {
     // Boss, PC 1037) is never seen at 0 by the run loop, which keeps its
     // check for lives emptied outside this routine.
     f.downed = true;
+    // Authored (HPA-1357): a KO ends a giant's form, so he falls as himself.
+    formEnd(f);
     this.queue(f, 'down');
     // Authored (HPA-972): a summoned fighter's fall scores and awards
     // nothing — it holds no slot; the downed flag and KO action above still
@@ -4983,6 +5001,8 @@ export class Match {
       slot: registers ? event.slot : -1,
       screen,
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
+      // Authored (HPA-1357): a super's objects are known for one.
+      super: superSpawn(parent),
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     this.take(child);
@@ -5280,6 +5300,8 @@ export class Match {
     const own = responsesOf(target.who)[response];
     const victim = twinOf(target.who, own) ?? 0;
     const reaction = RESPONSE_REACTIONS[victim];
+    // Authored (HPA-1357): a grab whiffs on a giant, who is never held.
+    if (formWhiffs(target, reaction?.action)) return [];
     const timeline = reaction ? undefined : ownTimeline(target.who, response);
     // 0x40f527: response 0 names no reaction, but a box without damage
     // still meets the victim, turning it and taking the striker's handler
@@ -5485,6 +5507,8 @@ export class Match {
   // (0x40f469): Musashi's finish (257) and COUNTER HIT (174). Authored: the
   // practice partners' guard control holds a guard pose that guards too.
   private guarding(target: Fighter, box: ScriptBox) {
+    // Authored (HPA-1357): a giant never guards.
+    if (formHolds(target)) return false;
     const bits = target.reaction & 0xc;
     const guard =
       bits === 0xc ||
@@ -5775,10 +5799,24 @@ export class Match {
       ? ownPower(f.copy, f.who)
       : own !== undefined && exported(own, f.who)
         ? ownPower(own, f.who)
-        : reactionPower(f);
+        : reactionPower(f.who, f.action);
     addPower(f, victimPower);
     const striker = this.met(f);
     if (striker) addPower(striker, attackerPower + power);
+  }
+
+  // Authored (HPA-1357): a giant takes no reaction, so the striker's stop and
+  // power, which entering one gives it (enterPending), come at the hit.
+  private formStruck(
+    target: Fighter,
+    reaction: Action | undefined,
+    attackerStop: number,
+    bonus: number,
+  ) {
+    this.pauseOthers(target, attackerStop);
+    const striker = this.met(target);
+    if (striker && reaction)
+      addPower(striker, reactionPower(target.who, reaction)[1] + bonus);
   }
 
   // DoraEmon's authored Br. intro clip, stepped the same wherever it plays:
@@ -5853,6 +5891,15 @@ export class Match {
       NEUTRAL[f.who][String(f.branch).split('+')[0]] === 'idle' &&
       this.winner &&
       this.result(f);
+    // Authored (HPA-1357): a giant's step (rules/giant.ts) takes the place of
+    // the free state's, a CPU's keys its own, and a grown fighter takes the
+    // form as his grow runs out.
+    const next = formStep(
+      this,
+      f,
+      this.driven(f) ? formBrain(f, input) : input,
+    );
+    if (next !== undefined) return this.enterKey(f, next);
     if (f.action === 'script' && !neutral && this.moveScripted(f)) return;
     if (this.gonMiss(f)) return;
     if (this.moveLaunch(f)) return;
@@ -6685,13 +6732,19 @@ export class Match {
       }
       const body = source === f;
       if (damaging) target.hitStop = source.hitStop = 0;
+      // Authored (HPA-1357): a super's hit ends a giant's form before it
+      // lands, so he takes it as himself (rules/giant.ts).
+      formHit(target, f, source);
       const strength = this.outgoingDamage(
         f,
         target,
         boxDamage(box, taken, blocked, f.who, target.struck),
       );
       const loss = this.loseLife(target, strength);
-      if (!blocked && strength) target.struck++;
+      // Authored (HPA-1357): a giant that stands takes the damage and the
+      // hit's spark, and no reaction: no stop, count, reeling or turn.
+      const stands = formHolds(target) && target.hp > 0;
+      if (!blocked && strength && !stands) target.struck++;
       f.damage += loss;
       if (!blocked) f.hits++;
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
@@ -6704,18 +6757,21 @@ export class Match {
       // victim KOs again, scoring again, but a box without damage takes
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
+      else if (stands) this.formStruck(target, reaction, attackerStop, bonus);
       else if (!(this.br && target.hp === 0)) {
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
       }
-      target.reaction = blocked
-        ? target.reaction | 0xc
-        : (target.reaction & ~4) | 8;
-      // 0x40f8a4 records a fighter striking with its own box, 0x40f8ac an
-      // object following its parent; other objects leave the striker as is.
-      if (body || ('clip' in source && source.follow))
-        [target.striker, target.struckBy] = [body ? 'body' : 'object', f];
-      target.facing = facing === 1 ? -1 : 1;
+      if (!stands) {
+        target.reaction = blocked
+          ? target.reaction | 0xc
+          : (target.reaction & ~4) | 8;
+        // 0x40f8a4 records a fighter striking with its own box, 0x40f8ac an
+        // object following its parent; other objects leave the striker as is.
+        if (body || ('clip' in source && source.follow))
+          [target.striker, target.struckBy] = [body ? 'body' : 'object', f];
+        target.facing = facing === 1 ? -1 : 1;
+      }
       // 0x40f567: a box with damage spawns its response's effect action (word
       // 2 of the entry) through 0x406570 at the contact, facing the striker,
       // in no slot at priority 0x5d (0x40f5d3; flags 4 | 2).
