@@ -99,8 +99,8 @@ export const ROSTER: readonly (Who | null)[] = seatAuthored(ORIGINAL_SEATS);
 // those flags (0x4452cc), so the original never offers DoraEmon; the port
 // lets his cell (45) through for both. An authored fighter's seat (SHUWA's
 // 42, HPA-1308) opens for VS single alone (`game.modes`): TEAM VS has no
-// card of his (her 465/466), and story mode, the only way into B.R., waits
-// for TOPPA.
+// card of his (her 465/466), and story mode, the only way into B.R., needs
+// a scenario, which no authored fighter has.
 const opensFor = (index: number, bit: number, team: boolean) =>
   bit === 2 &&
   !team &&

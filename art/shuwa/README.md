@@ -254,7 +254,7 @@ cut from the game.
   `src/game/authored.ts` reads the file as it is.
   - `keys`: `[[control, command entry]]`, the port's command keys in the order one is taken when several are pressed together
     (`KEYS` in `commands.ts`), each writing its entry's steps. His are the donor's keys for the same numbers, BARRIER (15) on
-    F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) has none. The exporter checks every entry exists.
+    F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) has none. The exporter checks every entry enters an action.
   - `backDash`: the command entry of his back dash (DASH B), taken for the dash key while back is held (`BACK_DASH`).
   - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
     Recharge).
