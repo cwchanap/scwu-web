@@ -19,8 +19,10 @@ describe('cheat options (HPA-767, HPA-972)', () => {
       partnerHpMultiplier: 1,
       enemyStocksMultiplier: 1,
       lowHpLine: 30,
-      damageCutMultiplier: 1,
-      damageCutCap: 99.9,
+      playerDamageCutMultiplier: 1,
+      playerDamageCutCap: 99.9,
+      enemyDamageCutMultiplier: 1,
+      enemyDamageCutCap: 99.9,
       lowHpSupers: false,
       brNoPartner: false,
       brHpPerKill: null,
@@ -40,8 +42,10 @@ describe('cheat options (HPA-767, HPA-972)', () => {
     expect(DEFAULT_CHEATS.enemyStocksMultiplier).toBe(1);
     expect(DEFAULT_CHEATS.playerDamageMultiplier).toBe(1);
     expect(DEFAULT_CHEATS.lowHpLine).toBe(30);
-    expect(DEFAULT_CHEATS.damageCutMultiplier).toBe(1);
-    expect(DEFAULT_CHEATS.damageCutCap).toBe(99.9);
+    expect(DEFAULT_CHEATS.playerDamageCutMultiplier).toBe(1);
+    expect(DEFAULT_CHEATS.playerDamageCutCap).toBe(99.9);
+    expect(DEFAULT_CHEATS.enemyDamageCutMultiplier).toBe(1);
+    expect(DEFAULT_CHEATS.enemyDamageCutCap).toBe(99.9);
     expect(DEFAULT_CHEATS.lowHpSupers).toBe(false);
     expect(DEFAULT_CHEATS.brNoPartner).toBe(false);
     expect(DEFAULT_CHEATS.brHpPerKill).toBeNull();
@@ -61,8 +65,10 @@ describe('cheat options (HPA-767, HPA-972)', () => {
           partnerHpMultiplier: 100,
           enemyStocksMultiplier: 5,
           lowHpLine: 0,
-          damageCutMultiplier: 5,
-          damageCutCap: 80,
+          playerDamageCutMultiplier: 5,
+          playerDamageCutCap: 80,
+          enemyDamageCutMultiplier: 2,
+          enemyDamageCutCap: 40,
           lowHpSupers: true,
           brNoPartner: true,
           brHpPerKill: 1000,
@@ -79,8 +85,10 @@ describe('cheat options (HPA-767, HPA-972)', () => {
       partnerHpMultiplier: 100,
       enemyStocksMultiplier: 5,
       lowHpLine: 0,
-      damageCutMultiplier: 5,
-      damageCutCap: 80,
+      playerDamageCutMultiplier: 5,
+      playerDamageCutCap: 80,
+      enemyDamageCutMultiplier: 2,
+      enemyDamageCutCap: 40,
       lowHpSupers: true,
       brNoPartner: true,
       brHpPerKill: 1000,
@@ -107,7 +115,9 @@ describe('cheat options (HPA-767, HPA-972)', () => {
         '{"playerHpMultiplier":1000,"enemyHpMultiplier":1000,' +
           '"playerDamageMultiplier":1000,"partnerHpMultiplier":1000,' +
           '"playerMaxEn":2000,"enemyStocksMultiplier":9,' +
-          '"lowHpLine":120,"damageCutMultiplier":8,"damageCutCap":120}',
+          '"lowHpLine":120,"playerDamageCutMultiplier":8,' +
+          '"playerDamageCutCap":120,"enemyDamageCutMultiplier":8,' +
+          '"enemyDamageCutCap":120}',
       ),
     ).toEqual({
       ...DEFAULT_CHEATS,
@@ -118,15 +128,19 @@ describe('cheat options (HPA-767, HPA-972)', () => {
       playerMaxEn: 1000,
       enemyStocksMultiplier: 5,
       lowHpLine: 100,
-      damageCutMultiplier: 5,
-      damageCutCap: 99.9,
+      playerDamageCutMultiplier: 5,
+      playerDamageCutCap: 99.9,
+      enemyDamageCutMultiplier: 5,
+      enemyDamageCutCap: 99.9,
     });
     expect(
       readCheats(
         '{"playerHpMultiplier":-2,"enemyHpMultiplier":0.01,' +
           '"playerDamageMultiplier":0.5,"partnerHpMultiplier":0,' +
           '"playerMaxEn":9,"enemyStocksMultiplier":0,' +
-          '"lowHpLine":-3,"damageCutMultiplier":-1,"damageCutCap":-1}',
+          '"lowHpLine":-3,"playerDamageCutMultiplier":-1,' +
+          '"playerDamageCutCap":-1,"enemyDamageCutMultiplier":-1,' +
+          '"enemyDamageCutCap":-1}',
       ),
     ).toEqual({
       ...DEFAULT_CHEATS,
@@ -137,8 +151,10 @@ describe('cheat options (HPA-767, HPA-972)', () => {
       playerMaxEn: 100,
       enemyStocksMultiplier: 1,
       lowHpLine: 0,
-      damageCutMultiplier: 0,
-      damageCutCap: 0,
+      playerDamageCutMultiplier: 0,
+      playerDamageCutCap: 0,
+      enemyDamageCutMultiplier: 0,
+      enemyDamageCutCap: 0,
     });
   });
 
@@ -151,8 +167,10 @@ describe('cheat options (HPA-767, HPA-972)', () => {
     expect(read('{"enemyStocksMultiplier":2.6}').enemyStocksMultiplier).toBe(3);
     expect(read('{"lowHpLine":29.4}').lowHpLine).toBe(29);
     expect(read('{"lowHpLine":29.6}').lowHpLine).toBe(30);
-    expect(read('{"damageCutCap":98.44}').damageCutCap).toBe(98.4);
-    expect(read('{"damageCutCap":98.46}').damageCutCap).toBe(98.5);
+    expect(read('{"playerDamageCutCap":98.44}').playerDamageCutCap).toBe(98.4);
+    expect(read('{"playerDamageCutCap":98.46}').playerDamageCutCap).toBe(98.5);
+    expect(read('{"enemyDamageCutCap":98.44}').enemyDamageCutCap).toBe(98.4);
+    expect(read('{"enemyDamageCutCap":98.46}').enemyDamageCutCap).toBe(98.5);
   });
 
   it('keeps the per-kill B.R. awards blank (null) for the source Game', () => {
@@ -279,14 +297,14 @@ describe('changedCheats (HPA-972)', () => {
         ...DEFAULT_CHEATS,
         enabled: true,
         playerHpMultiplier: 3,
-        damageCutMultiplier: 0,
+        playerDamageCutMultiplier: 0,
         lowHpSupers: true,
         brHpPerKill: 0,
       }),
     ).toBe(4);
   });
 
-  it('counts all fourteen parameters, the master excluded', () => {
+  it('counts all sixteen parameters, the master excluded', () => {
     expect(
       changedCheats({
         enabled: true,
@@ -298,14 +316,16 @@ describe('changedCheats (HPA-972)', () => {
         partnerHpMultiplier: 2,
         enemyStocksMultiplier: 2,
         lowHpLine: 0,
-        damageCutMultiplier: 0,
-        damageCutCap: 99.8,
+        playerDamageCutMultiplier: 0,
+        playerDamageCutCap: 99.8,
+        enemyDamageCutMultiplier: 0,
+        enemyDamageCutCap: 99.8,
         lowHpSupers: true,
         brNoPartner: true,
         brHpPerKill: 1000,
         brEnPerKill: 1000,
       }),
-    ).toBe(14);
+    ).toBe(16);
   });
 
   it('reads zero again after a reset to the defaults', () => {

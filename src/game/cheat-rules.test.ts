@@ -406,42 +406,52 @@ describe('low-life line and damage cut (HPA-972)', () => {
 
   it('scales the reduction by Damage cut ×, capped at 99.9% by default', () => {
     // ×0 keeps every point whole at the line.
-    expect(punched(152, { damageCutMultiplier: 0 })).toBe(142);
+    expect(punched(152, { playerDamageCutMultiplier: 0 })).toBe(142);
     // ×2.5 on Ryuko's native 40% reaches the default 99.9% cap: the kept
     // 0.1% truncates to no whole point, so the native floor takes one.
-    expect(punched(152, { damageCutMultiplier: 2.5 })).toBe(151);
-    expect(punched(10, { damageCutMultiplier: 2.5 })).toBe(9);
+    expect(punched(152, { playerDamageCutMultiplier: 2.5 })).toBe(151);
+    expect(punched(10, { playerDamageCutMultiplier: 2.5 })).toBe(9);
     // ×1 stays the native 60%.
-    expect(punched(152, { damageCutMultiplier: 1 })).toBe(146);
-    // The enemy seat takes the same scale, through none and the cap.
-    expect(punchedAt(1, 152, { damageCutMultiplier: 0 })).toBe(142);
-    expect(punchedAt(1, 152, { damageCutMultiplier: 5 })).toBe(151);
-    expect(punchedAt(1, 10, { damageCutMultiplier: 5 })).toBe(9);
+    expect(punched(152, { playerDamageCutMultiplier: 1 })).toBe(146);
+    // The enemy seat reads the enemy scale, independently of the player's.
+    expect(punchedAt(1, 152, { enemyDamageCutMultiplier: 0 })).toBe(142);
+    expect(punchedAt(1, 152, { enemyDamageCutMultiplier: 5 })).toBe(151);
+    expect(punchedAt(1, 10, { enemyDamageCutMultiplier: 5 })).toBe(9);
+    expect(punchedAt(1, 152, { playerDamageCutMultiplier: 5 })).toBe(146);
+    expect(punched(152, { enemyDamageCutMultiplier: 5 })).toBe(146);
   });
 
   it('lets the Damage cut cap tune the reduction without reaching 100%', () => {
     // A 20% cap holds Ryuko's native 40% cut to 20%: 8 of 10 kept.
-    expect(punched(152, { damageCutCap: 20 })).toBe(144);
+    expect(punched(152, { playerDamageCutCap: 20 })).toBe(144);
     // 0% removes the cut even under a high multiplier. 99.9% is the hard
     // cap — even a stored 100 clamps to it — so the kept 0.1% truncates
     // to no whole point and the native floor takes one.
-    expect(punched(152, { damageCutMultiplier: 5, damageCutCap: 0 })).toBe(142);
-    expect(punched(152, { damageCutMultiplier: 5, damageCutCap: 99.9 })).toBe(
-      151,
-    );
-    expect(punched(152, { damageCutMultiplier: 5, damageCutCap: 100 })).toBe(
-      151,
-    );
-    expect(punched(10, { damageCutMultiplier: 5, damageCutCap: 99.9 })).toBe(9);
-    // The enemy seat keeps the whole-point floor at the hard cap too.
     expect(
-      punchedAt(1, 152, { damageCutMultiplier: 5, damageCutCap: 99.9 }),
+      punched(152, { playerDamageCutMultiplier: 5, playerDamageCutCap: 0 }),
+    ).toBe(142);
+    expect(
+      punched(152, { playerDamageCutMultiplier: 5, playerDamageCutCap: 99.9 }),
     ).toBe(151);
+    expect(
+      punched(152, { playerDamageCutMultiplier: 5, playerDamageCutCap: 100 }),
+    ).toBe(151);
+    expect(
+      punched(10, { playerDamageCutMultiplier: 5, playerDamageCutCap: 99.9 }),
+    ).toBe(9);
+    // The enemy seat keeps the whole-point floor at its own hard cap too.
+    expect(
+      punchedAt(1, 152, {
+        enemyDamageCutMultiplier: 5,
+        enemyDamageCutCap: 99.9,
+      }),
+    ).toBe(151);
+    expect(punchedAt(1, 152, { playerDamageCutCap: 0 })).toBe(146);
   });
 
   it('truncates fractional-cap damage in tenths without floating-point drift', () => {
     const match = new Match();
-    match.useCheats(cheats({ enabled: true, damageCutCap: 14.4 }));
+    match.useCheats(cheats({ enabled: true, playerDamageCutCap: 14.4 }));
     const [target] = match.fighters;
     target.hp = 152;
     const loseLife = (
@@ -471,17 +481,20 @@ describe('low-life line and damage cut (HPA-972)', () => {
     // CHUNG takes 65%: ×1 keeps 6 of 10, ×2 keeps 3, ×5 hits the 99.9%
     // cap and loses the floor's one point.
     expect(struck('chung', 152)).toBe(146);
-    expect(struck('chung', 152, { damageCutMultiplier: 2 })).toBe(149);
-    expect(struck('chung', 152, { damageCutMultiplier: 5 })).toBe(151);
+    expect(struck('chung', 152, { playerDamageCutMultiplier: 2 })).toBe(149);
+    expect(struck('chung', 152, { playerDamageCutMultiplier: 5 })).toBe(151);
     // ALPHA takes 45% at its own 150 line: ×1 keeps 4 of 10, ×2 hits the
     // 99.9% cap and loses one; even a stored 100 cannot leave her untouched.
     expect(struck('alpha', 150)).toBe(146);
-    expect(struck('alpha', 150, { damageCutMultiplier: 2 })).toBe(149);
+    expect(struck('alpha', 150, { playerDamageCutMultiplier: 2 })).toBe(149);
     expect(
-      struck('alpha', 150, { damageCutMultiplier: 2, damageCutCap: 100 }),
+      struck('alpha', 150, {
+        playerDamageCutMultiplier: 2,
+        playerDamageCutCap: 100,
+      }),
     ).toBe(149);
     // A mid cut keeps the native floor: ALPHA at ×1.5 keeps 17.5%, so 1.
-    expect(struck('alpha', 150, { damageCutMultiplier: 1.5 })).toBe(149);
+    expect(struck('alpha', 150, { playerDamageCutMultiplier: 1.5 })).toBe(149);
     // The enemy seat reads its own scale the same way: CHUNG keeps 6 of
     // 10 at ×1, ALPHA's ×2 capped cut takes one there too.
     const struckAt = (
@@ -499,7 +512,7 @@ describe('low-life line and damage cut (HPA-972)', () => {
       return victim.hp;
     };
     expect(struckAt('chung', 152)).toBe(146);
-    expect(struckAt('alpha', 150, { damageCutMultiplier: 2 })).toBe(149);
+    expect(struckAt('alpha', 150, { enemyDamageCutMultiplier: 2 })).toBe(149);
   });
 
   it('moves a boss seat by its own maximum and native cut', () => {
@@ -850,7 +863,7 @@ describe('low-HP super gates (HPA-972)', () => {
         enabled: true,
         partnerHpMultiplier: 2,
         lowHpLine: 60,
-        damageCutMultiplier: 3,
+        playerDamageCutMultiplier: 3,
       }),
     );
     ticks(cheated, 30);
@@ -875,7 +888,7 @@ describe('low-HP super gates (HPA-972)', () => {
         enabled: true,
         partnerHpMultiplier: 2,
         lowHpLine: 60,
-        damageCutMultiplier: 3,
+        playerDamageCutMultiplier: 3,
       }),
     )!;
     expect(late.maxHp).toBe(960);
@@ -894,6 +907,18 @@ describe('B.R. No partner (HPA-972)', () => {
     match.useCheats(cheats({ enabled: true, ...fields }));
     return { match, battle };
   };
+
+  it('reads the player cut for 1P and a B.R. partner, the enemy cut for hostiles', () => {
+    const { match } = brMatch({
+      playerDamageCutMultiplier: 0,
+      enemyDamageCutMultiplier: 5,
+    });
+    const partner = match.fighters.find((f, i) => i && !(f.enemies & 1))!;
+    const enemy = match.fighters.find((f, i) => i && f.enemies & 1)!;
+    expect(match.lossKeptPercent(match.fighters[0])).toBe(100);
+    expect(match.lossKeptPercent(partner)).toBe(100);
+    expect(match.lossKeptPercent(enemy)).toBe(0.1);
+  });
 
   it('re-seats once without the ally at snapshot installation', () => {
     const native = Match.story(

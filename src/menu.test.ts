@@ -105,8 +105,10 @@ describe('cheats storage', () => {
     partnerHpMultiplier: 100,
     enemyStocksMultiplier: 5,
     lowHpLine: 0,
-    damageCutMultiplier: 5,
-    damageCutCap: 80,
+    playerDamageCutMultiplier: 5,
+    playerDamageCutCap: 80,
+    enemyDamageCutMultiplier: 2,
+    enemyDamageCutCap: 40,
     lowHpSupers: true,
     brNoPartner: true,
     brHpPerKill: 1000,
@@ -228,7 +230,7 @@ describe('cheat groups (HPA-972)', () => {
   it('groups every parameter row once, under the design table’s four groups', () => {
     expect(CHEAT_GROUPS.map((group) => group.name)).toEqual([
       'You · 1P',
-      'Low HP · all fighters',
+      'Low HP',
       'Partners & enemies',
       'B.R. modes',
     ]);
@@ -238,8 +240,10 @@ describe('cheat groups (HPA-972)', () => {
       'playerMaxEn',
       'unlimitedEn',
       'lowHpLine',
-      'damageCutMultiplier',
-      'damageCutCap',
+      'playerDamageCutMultiplier',
+      'playerDamageCutCap',
+      'enemyDamageCutMultiplier',
+      'enemyDamageCutCap',
       'lowHpSupers',
       'partnerHpMultiplier',
       'enemyHpMultiplier',
@@ -282,15 +286,20 @@ describe('cheat groups (HPA-972)', () => {
         .enemyStocksMultiplier,
     ).toBe(2);
     expect(stepCheat(DEFAULT_CHEATS, 'lowHpLine', -1).lowHpLine).toBe(20);
-    expect(stepCheat(DEFAULT_CHEATS, 'damageCutCap', 1).damageCutCap).toBe(
-      99.9,
-    );
-    expect(stepCheat(DEFAULT_CHEATS, 'damageCutCap', -1).damageCutCap).toBe(
-      98.9,
-    );
     expect(
-      CHEAT_ROWS.find((row) => row.field === 'damageCutCap'),
-    ).toMatchObject({ step: 1, inputStep: 0.1 });
+      stepCheat(DEFAULT_CHEATS, 'playerDamageCutCap', 1).playerDamageCutCap,
+    ).toBe(99.9);
+    expect(
+      stepCheat(DEFAULT_CHEATS, 'playerDamageCutCap', -1).playerDamageCutCap,
+    ).toBe(98.9);
+    expect(
+      stepCheat(DEFAULT_CHEATS, 'enemyDamageCutCap', -1).enemyDamageCutCap,
+    ).toBe(98.9);
+    for (const field of ['playerDamageCutCap', 'enemyDamageCutCap'] as const)
+      expect(CHEAT_ROWS.find((row) => row.field === field)).toMatchObject({
+        step: 1,
+        inputStep: 0.1,
+      });
     // Switch rows only toggle, whichever way the arrows push.
     expect(stepCheat(DEFAULT_CHEATS, 'unlimitedEn', 1).unlimitedEn).toBe(true);
     expect(stepCheat(DEFAULT_CHEATS, 'unlimitedEn', -1).unlimitedEn).toBe(true);
