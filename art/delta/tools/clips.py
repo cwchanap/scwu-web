@@ -44,7 +44,7 @@ BODY = {
 # lance and every kick ends by joining it again (the idle drawing), as the game will until the chain's JOIN does it.
 # Air attacks: his feet stay at the jump's top (AIR px up). The anchor is the middle of a drawing's lowest rows, and on
 # airthrust-2 and the scissor those are blade tips below his feet, so their dy is that much lower (measured on the sprites:
-# 68, 10 and 80 px). VAULT: the lance's planted blade stays on one spot, 100 px ahead of where he crouched (vault-1's anchor
+# 89, 32 and 63 px). VAULT: the lance's planted blade stays on one spot, 100 px ahead of where he crouched (vault-1's anchor
 # sits between his rear foot and that blade, vault-2's and vault-3's on the blade), and he lands past it.
 # Effects (step 5, fx/): a frame's optional fifth element lists the effects it shows, each (effect, x, y, layer): x, y from
 # where he starts the move, on the floor (+x toward the opponent, -y up), and layer back (behind the fighters) or front.
@@ -80,9 +80,9 @@ def arc(kind, x, y):
 
 
 AIR = 80
-AIR_THRUST = -(AIR - 68)
-SCISSOR = (-(AIR - 10), -(AIR - 80))
-VAULT = (26, 100)  # dx of vault-1, and of vault-2 and vault-3
+AIR_THRUST = -(AIR - 89)
+SCISSOR = (-(AIR - 32), -(AIR - 63))
+VAULT = (20, 100)  # dx of vault-1 (its blade 80 px ahead of its anchor), and of vault-2 and vault-3
 ATTACKS = {
     "punch1": (False, [("thrust-1", 10, 0, 0), ("thrust-2", 14, 0, 0), ("thrust-1", 8, 0, 0), ("idle", 6, 0, 0)]),
     "punch2": (False, [("tip-1", 10, 0, 0), ("tip-2", 14, 0, 0), ("tip-1", 8, 0, 0), ("idle", 6, 0, 0)]),
@@ -193,7 +193,7 @@ SKILLS = {
 TWIN = {"idle", "idle-2", "idle-3", "walk-1", "walk-2", "walk-3", "jump-1", "jump-2", "jump-3", "fall", "crouch", "hit",
         "air-hit", "tumble", "fly", "down", "getup", "ko", "timeover", "dash", "air-dash", "win"}  # have an armed- twin
 SET = 3
-CHEST = (2, -87)  # his chest crystal from his anchor, standing (crouched: about 17 px lower)
+CHEST = (2, -114)  # his chest crystal from his anchor, standing (armed-idle -112, idle -116)
 
 
 def set_flash(back=False, y=CHEST[1]):
@@ -222,8 +222,8 @@ def overlay(frames, t0, seq):
 def armed(frames, flash=True):
     """A move in the armour: body drawings swapped for their armed- twins and, with flash, the set flash over its first
     frames and, after its last, the plain drawing (the last one's, else the idle) with the flash backwards. A move's own
-    return to the idle stays plain: the armour goes as he comes back to the idle, never on armed-idle, whose low guard
-    stands 15 px lower than the plain idle (review of 6 Dec)."""
+    return to the idle stays plain: the armour goes as he comes back to the idle, never on armed-idle, whose guard
+    stood 15 px lower than the old plain idle (review of 6 Dec)."""
     last, tail = frames[-1], 0
     if flash:
         while len(frames) > 1 and frames[-1][0] == "idle":
@@ -236,7 +236,7 @@ def armed(frames, flash=True):
     return overlay(out, end, set_flash(back=True))
 
 
-for clip, y in (("guard", CHEST[1]), ("crouchGuard", CHEST[1] + 17), ("airGuard", CHEST[1] + 14)):
+for clip, y in (("guard", -125), ("crouchGuard", -79), ("airGuard", -89)):  # the crystal on each guard drawing
     loop, frames = BODY[clip]
     BODY[clip] = (loop, overlay(overlay(frames, 0, set_flash(y=y)), frames[0][1], set_flash(back=True, y=y)))
 loop, frames = BODY["blasterClutch"]

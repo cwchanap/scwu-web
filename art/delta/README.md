@@ -4,15 +4,18 @@ Everything that makes DELTA's sprites (HPA-1005): the prompts and refs for his d
 game-size sprites in the cast's style. It runs on SHUWA's pipeline (`art/shuwa/`): his `draw.sh` draws DELTA's poses and his
 `tools/crisp.py` pixels them, pointed at this folder. Nothing here is cut from the game.
 
-DELTA is one boy in a homemade Blade-style cosplay (look approved 4 Dec 2026): a grey subject suit, an open-face white helmet
-with long swept side blades and a low centre fin, white shoulder plates with dark vents, gauntlets, shin guards, and a
-two-ended lance that comes apart in two. `refs/concept.png` is the approved concept sheet. He wears the armour, helmet and
-lance only while he attacks, guards or uses a skill (the owner, 5 Dec 2026); the rest of the time he is the plain boy in the
-suit, and from the crack at 30% life (BLASTER) the armour stays on.
+DELTA is Z Corp's escaped test subject, about 19, in a homemade Blade-style cosplay (cosplay approved 4 Dec 2026, his own
+look picked 6 Dec, see His look): a long black ponytail with a white streak, amber eyes, a scar across his nose, a black
+high-collar bodysuit under a torn white lab coat with the Δ-04 tag, broken cuffs on his wrists, the green crystal on a cord;
+for the cosplay an open-face white helmet with long swept side blades and a low centre fin, white shoulder plates with dark
+vents, gauntlets, shin guards, armoured boots, and a two-ended lance that comes apart in two. He wears the armour, helmet
+and lance only while he attacks, guards or uses a skill (the owner, 5 Dec 2026); the rest of the time he is in his own
+clothes, and from the crack at 30% life (BLASTER) the armour stays on.
 
 The work goes in five steps (the ticket's): 1 the key drawing, 2 the body set, 3 the basic attacks, 4 the skills and supers,
 5 the effects; step 6 made the body set plain. Each step is a batch in `poses.txt` and is pushed to the draft PR when it is
-done. After the review of 6 Dec every drawing was redrawn from taller key drawings (see the last section).
+done. After the review of 6 Dec every drawing was redrawn from taller key drawings; later that day the owner found him
+too like SHUWA and RYUKO, picked a new look, and every drawing was redrawn from it (His look).
 
 ## Make the drawings
 
@@ -27,10 +30,12 @@ and `tools/posref.py` for the guides, and write `out/raw/<pose>.png` here (not c
 
 A pose's `form` names the refs sent first, joined by `+`, each `refs/<name>.png` (a name may be a path, such as
 `../../shuwa/refs/base`, SHUWA's key drawing). Its `guide`, if any, is RYUKO's sprite for the same pose at his drawing size
-(`tools/posref.py`: 4.8 drawing px per game px, the key drawing's own scale, her feet at (512, 1440) on a portrait canvas
+(`tools/posref.py`: 6.5 drawing px per game px, the key drawing's own scale, her feet at (512, 1476) on a portrait canvas
 and (768, 960) on a landscape one). RYUKO is his pose and size guide
-because her 203 px idle is near his 215 (to the top of his hair). The guides come from your checkout's
+because her 203 px idle is near his 214 (to the top of his helmet). The guides come from your checkout's
 `public/assets` and `src/game/generated` (`ASSETS` and `GENERATED` point elsewhere), stay in `out/` and are never committed.
+So does `out/style.png`, the style sheet his look was drawn from (`python3 -I art/delta/tools/style.py`, before the `key0`
+and `key1` batches).
 
 ## Clean-up
 
@@ -48,54 +53,61 @@ they never need drawing again; it stops with a message, and writes nothing, when
 the armour) the vents. The other batches' drawings are not committed (about 2 MB each): `build.py` builds whichever drawings of its batch are
 in `out/raw/`, so one redrawn pose rebuilds alone, and the accepted sprites are what is kept.
 
-`tools/delta.py` calls SHUWA's `crisp.sprite` with his own ramps (`RAMPS`: the ticket's colour table, plus steel-blue eyes and
-black lashes), his small-detail ramps (eye glints, irises, pupils, the crystals), his iris ramp and his own background cut
-(`BG_THR`). Every channel is a multiple of 8. The key drawing is pixelled to 214 px from the top of the helmet to his feet
+`tools/delta.py` calls SHUWA's `crisp.sprite` with his own ramps (`RAMPS`: his look's colours: one black for his hair,
+bodysuit, trousers and boots, the white for the cosplay and his lab coat, steel for his cuffs and the lance's blades, amber
+eyes, and the ticket's red, vents and crystals), his small-detail ramps (eye glints, irises, pupils, the crystals, chain
+links), his iris ramp and his own background cut (`BG_THR`). Every channel is a multiple of 8. The key drawing is pixelled to 214 px from the top of the helmet to his feet
 (the prompts keep the lance and blades inside that height). Then his rules:
 
 - Background cut: SHUWA's clean-up keeps what differs from the flat background (`28589c`) by more than 40 on some channel.
-  The suit's shadow (`505870`) is only 44 from it, so his cut is 20.
-- Shoulder vents: the vent colours (`303848`, `202838`) stay only on the vents, because the game swaps exactly those two to
-  green light in BLASTER. A dark grey-blue blob (vent or shaft tones, or the suit's shadow and line: the model draws the
-  slats in either) of at most 400 px, mostly closed in by the cosplay white and in the upper half of the figure, is a vent and
-  takes the vent tones. Vent tones anywhere else (often in his hair's shadow) go back to the dark material round them.
+  Some colours come near it (the old look's suit shadow was 44 from it), so his cut is 20.
+- Shoulder vents: the vent colours (`606078`, `383850`) stay only on the vents, because the game swaps exactly those two to
+  green light in BLASTER. A dark blob (vent tones, or the black's shadow and line: the model draws the slats in either) of
+  6 to 400 px, mostly closed in by the cosplay white, in the upper half of the figure and below his chin, is a vent and takes
+  the vent tones. The chin keeps the helmet's dark seams and the gaps round his neck out; the 6 px the specks between his lab
+  coat's folds. Vent tones anywhere else go back to the dark material round them.
 - Slats: the pixel step merges the vent's slats into one dark block, so inside each vent's rim every other row takes the
   vent's shadow and the rows between its light.
 - Crystals: the two crystal colours (`38e068`, `18a048`) are for the brow and cord crystals only; the game swaps exactly those
   two to dark while he cannot catch a move and to white in FULL RECALL. A crystal drawn flat gets the shadow tone on its lower
   rows (or the light tone on its upper rows), so both tones show on every drawing. The plain drawings have no helmet, so
   only the cord crystal, and no vents: none of their blobs becomes one.
-- Suit, hair and skin (`two_tone()`, every drawing): the suit and hair are big areas that the model draws in two cel tones
-  about halfway between their ramp's two, and lighter or darker from drawing to drawing, so the pixel step mottled them (the
-  armoured suit came out 20% to 71% light, the hair near black). Each pixel nearest one of those ramps (not the irises', the
-  shaft's or the vents' tones) takes its light or shadow tone: the lightest share of them light, by their lightness smoothed
-  over 4 px so a cel shadow stays one shape. The shares are the plain idle's, 65% of the suit and 58% of the hair, so the
-  suit keeps one shade in every drawing and when the armour comes on (review of 6 Dec). The taller drawings draw his hair a
-  deep blue teal about as near the suit's shadow tone as the hair's light tone, so each ramp also matches the colours the
-  model draws it in (`DRAWN`); without that, half his hair took the suit's shadow. The irises are a rival on every drawing,
-  or that blue teal pulled them into the hair (second review). The skin too (80% light, the median sprite's): drawn a warm
-  peach about halfway between its two tones, it came out nine tenths shadow on `airthrust-1`.
+- Black and skin (`two_tone()`, every drawing): his black (hair, bodysuit, trousers, boots) and skin are big areas that the
+  model draws in two cel tones about halfway between their ramp's two, and lighter or darker from drawing to drawing, so the
+  pixel step mottles them. Each pixel nearest one of those ramps (or the colours the model draws them in, `DRAWN`; not the
+  irises', the steel's or the vents' tones) takes its light or shadow tone: the lightest share of them light, by their
+  lightness smoothed over 4 px so a cel shadow stays one shape. The shares stay the same in every drawing and when the armour
+  comes on: 50% of the black, 80% of the skin (review of 6 Dec). The model draws his hair and bodysuit in the same two
+  colours, so they are one material, kept apart by their outlines, as TOPPA's jacket and hair are one family. Its shadow is
+  drawn nearly as dark as the ink lines, so for the black a pixel only needs 45% of the shadow tone's lightness (not 70%) to
+  count.
+- Lab coat: the cosplay white's two tones and a third, deeper one (`9890a0`) for the coat's folds, which the model draws
+  darker than the armour's shading.
 
-## Step 1: the key drawing
+## His look and the key drawings
 
-The owner picked B, the low guard (5 Dec 2026). After the review of 6 Dec it was redrawn a little taller (the last
-section): `refs/key.png` is that drawing and `sprites/armed-idle.png` (162 x 214) its sprite. Every later drawing is an edit
-of it. The three variants were each drawn in two passes:
+Steps 1 to 6 drew a teal-haired boy in a grey subject suit. On 6 Dec the owner found him too like SHUWA and RYUKO: our own
+step 1 had redrawn his face from SHUWA's key drawing ("eyes like SHUWA's"), and his one-piece suit read like SHUWA's
+coverall. Three new looks were drawn from a style sheet of five other fighters (REMU, ZENKA, SIN, SOU, ZOMA; `tools/style.py`)
+and described as older and sharper than a kid: A the escaped subject (black ponytail with a white streak, torn lab coat,
+broken cuffs), B a rebel pilot (bleached hair, bomber jacket), C a cold prodigy (violet hair, school uniform). The owner
+picked **A** (6 Dec). He keeps the scar, the Δ-04 tag, the green crystal on its cord and the approved cosplay, worn over his
+own clothes. Every drawing was then redrawn from his two new key drawings.
 
-1. `key-a0` to `key-c0` (batch `key0`): from the brief, `prompts/_key.txt` with the pose filled in. Image 1 is the approved
-   concept sheet, image 2 SHUWA's key drawing for how the cast's art is drawn, image 3 RYUKO's idle as his size guide. Drawn
-   from the brief, the model gives him a head and face too small for the cast (about two thirds of SHUWA's face, a three-head
-   figure).
-2. `key-a` to `key-c` (batch `key`): each first drawing redrawn with `prompts/_bigger.txt`: the head and face a quarter
-   bigger, the eyes like SHUWA's, the body shorter so his height and feet stay. The faces now match SHUWA's and RYUKO's size.
+They are drawn in three passes (batches `key0`, `key1`, `key`):
 
-| Variant | Pose                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------ |
-| A       | The design sheet's stance: upright, the lance planted on end in his front hand             |
-| B       | A low guard: the lance in both hands across his body, the front blade up at the opponent   |
-| C       | Waiting: the lance resting back on his rear shoulder, front hand open, inviting the attack |
+1. `look-a`: from the brief (`prompts/look-a.txt`), image 1 the style sheet. From the brief alone the model draws him about
+   six heads tall.
+2. `plain`: that drawing redrawn in the cast's proportions, about 2.8 heads (`prompts/plain.txt`, image 2 the style sheet).
+   This is `refs/plain.png`, his plain key drawing, and `sprites/idle.png` (144 x 220, to the top of his ponytail) its
+   sprite: a loose low stance, his left hand open in front of him, his right fist by his hip.
+3. `key`: the plain key drawing in the cosplay (`prompts/key.txt`), image 2 the old boy's key drawing (`refs/cosplay.png`),
+   used only for the armour's pieces and the low guard. This is `refs/key.png`, and `sprites/armed-idle.png` (148 x 214) its
+   sprite: the low guard, the lance across his body in both hands. Every armoured drawing is an edit of it, every plain one
+   an edit of `refs/plain.png`.
 
-The first drawings are not committed, and A and C went once B was picked. `prompts/key0.txt` and `prompts/key.txt` are B's.
+`tools/delta.py key` pixels the key drawing to 214 px and the plain one at the key drawing's scale, so his face is the same
+size in both.
 
 ### The BLASTER check
 
@@ -122,10 +134,13 @@ him, as RYUKO does.
 
 `tools/build.py body` pixels each drawing at the key drawing's scale, corrected by how big his head came out in it: the
 head of the key drawing is matched in the drawing (SHUWA's `v4.Ref`), and the drawing is pixelled at the key scale divided by
-that factor. Where the match is unsure (score under 0.6: lying, tumbling, eyes shut, hands over his face), the factor is the
-middle of three guesses: the head match, his cosplay white's area and his whole figure's area against the key sprite's.
-So is it when the match is sure but both areas say he came out over 15% bigger or smaller than the idle (since 6 Dec;
-only `bv-4`, arms flung wide, came out about a fifth too big).
+that factor (searched from 0.5 to 1.25: the new look's key drawing fills the canvas, so a strike drawn across a landscape
+canvas has a head about 0.6 of it). Where the match is unsure (score under 0.4: lying, tumbling, eyes shut, hands over his
+face), or where the match makes his whole figure over a third bigger or 30% smaller than the idle's (the plain hits and
+clutch: his hair fooled it), the factor is the middle of three guesses: the head match, his white's area and his whole
+figure's area against the idle sprite's. Otherwise the match alone decides: his lab coat flares out in a strike, so the areas came out about 20% too big
+there and, when they had a say, shrank about sixty drawings. The faces now measure the same on every sprite where they show
+(eye to chin 22 to 26 px, the idle's 24).
 Idle is the key sprite breathing (A B C B: the chest above 58% of the height drops one row, then two), as the cast's idles
 are one drawing nudged. The walk keeps its own heads (they are edits of the key drawing, so the head barely moves, and the
 lance crosses under his chin, where a pasted head would cut it).
@@ -260,10 +275,9 @@ The owner, 5 Dec 2026: the armour, helmet and lance show only while he attacks, 
   shoulder plates). The step 2 drawings of the plain poses are kept as their `armed-` twins (batch `armed`, `prompts/armed-*`;
   not the clutch, which only comes before BLASTER) and are his body set then. BLASTER has no guard.
 
-The plain idle was drawn three ways as edits of the key drawing with the armour and lance taken off (batch `plain0`): A
-calm, B fists up, C a hand on the crystal. The owner picked **B, fists up** (5 Dec), `refs/plain.png` (`prompts/plain-b.txt`):
-his fists are where his hands hold the lance, so the armour comes on without his hands jumping. A and C were removed. `tools/delta.py key` pixels it at the
-key drawing's scale (215 px to the top of his hair). The 21 plain drawings are edits of `refs/plain.png` (form `plain`):
+The plain idle is his plain key drawing (His look); `tools/delta.py key` pixels it at the key drawing's scale (220 px to
+the top of his ponytail). Until the new look it was an edit of the old key drawing with the armour taken off, picked from
+three (the owner picked B, fists up, on 5 Dec). The 21 plain drawings are edits of `refs/plain.png` (form `plain`):
 guided by RYUKO where step 2 was, described where it was not, with the same rules minus the armour (no helmet, plates,
 gauntlets, shin guards or lance; the cord crystal the only green). `tools/build.py` sizes a plain drawing against the plain
 idle (its head template, figure and white areas) and pixels it without vents. Their heights against
@@ -272,18 +286,19 @@ the idle match the armoured set's against the key sprite.
 The armour comes and goes in the set flash (`fx/set-1` to `-3`): in `tools/clips.py` every attack and skill swaps its body
 drawings for their `armed-` twins, shows the flash over its first frames (3 ticks a frame) and ends on the plain drawing with
 the flash played backwards. A move's own return to the idle stays plain, so the armour goes as he comes back to the idle:
-`armed-idle` (the low guard of the key drawing) stands 15 px lower than the plain idle, and ending on it made his head
+`armed-idle` (the guard of the key drawing) stood 15 px lower than the old plain idle, and ending on it made his head
 pop up after every move (second review). The guards do the same, and the crack's burst brings the armour on for good. When the flash
 plays (whether a chain or a cancel keeps the armour on between moves) is the code tickets' to set. The preview's last group
 plays the BLASTER body set.
 
 ## Review of 6 Dec 2026
 
-An independent review of the draft PR (6 Dec) found eight things. All are fixed here:
+An independent review of the draft PR (6 Dec) found eight things. All are fixed here (the numbers below are of the
+drawings before the new look; its own are under New look checks):
 
 1. Proportions: he came out about 1.9 heads tall, the cast 2.5 to 2.9. Our own prompts did it: step 1 asked for his chin
    at about 45% of his height, the plain idle for him "exactly as chunky". Both key drawings were redrawn a little taller
-   from themselves (batch `tall`, `prompts/key-tall.txt` and `prompts/plain-tall.txt`: a little less chibi, the face
+   from themselves (batch `tall`, prompts since removed for the new look: a little less chibi, the face
    exactly as big, the figure about 15% taller; asking for more gave about five heads and a small face). The owner picked
    this pair (A) of two, they are now `refs/key.png` and `refs/plain.png`, and every drawing was redrawn from them, the
    prompts saying about 2.8 heads. Both idles keep their height (214 and 215 px): his head is smaller, his legs and torso
@@ -314,7 +329,28 @@ A second review (6 Dec) checked those fixes on the new sprites and found four mo
 - The crouch kick (129 px) out-reached the crouch punch (114): `jab` was redrawn from itself to jab further and reaches
   184 px.
 
-Left as they are: the armoured face is about a tenth wider than the plain one (both within the cast's range; a fix means
-redrawing a key drawing and its batch), and `crash-3` (flying flat) shows few vent pixels.
+Left then: the armoured face about a tenth wider than the plain one. The new look's key drawings match (30 and 29 px).
+
+## New look checks (6 Dec)
+
+The rules above, measured again on the new look's sprites:
+
+- Faces: eye to chin 22 to 26 px and face 27 to 30 px wide wherever both eyes show (the idles 24 and 30). The size guess
+  needed two changes for the lab coat (Step 2) and three drawings sized by hand (`SIZE` in `tools/build.py`: PRY's lever
+  and two of BURNING VOLTEKKA's roar, where every guess failed).
+- Lance: the first drawings drew it 1.3 to 1.6 times his height in 18 strikes (the long thrusts, ROUND, RIPOSTE, FLASH,
+  PAYBACK, the armed air dash, the jab, CRASH INTRUDE's dive and lift, PRY's lever, VOLTEKKA's stance). They had the fix
+  pass (`FIX:` in their prompts, image 2 their first drawing) and are now 0.85 to 1.25 of his height; the key drawing's
+  lance, held diagonally, is about 0.85. Halves reach 81 to 129 px from his anchor, whole-lance thrusts about 155 to 160.
+- Crouch: the plain crouch first came out barely lower than the idle and was redrawn deeper (`FIX:`): eyes 126 px above
+  his feet against the idle's 159 (cast drops 21 to 44). The armoured crouch is 24 px lower than `armed-idle`.
+- The crouch punch reaches 132 px, the crouch kick 129 (redrawn once: its half first reached 157).
+- Walks: plain +4 to +10 px at the eyes against the idle, armoured +9 to +18 against `armed-idle` (BLASTER only; the cast
+  -8 to +16).
+- Idles: `armed-idle`'s eyes are 5 px lower than the plain idle's (154 and 159), so the armour coming and going barely moves
+  his head. The set flash sits on the new chest crystal (`CHEST` in `tools/clips.py`, and each guard's own).
+- Crystals: both on every armoured sprite, the cord crystal on every plain one (the build checks). Vents: on the shoulder
+  plates only; a turned or lying body hides them on about a dozen drawings.
+- Specks: 38 to 92 per 1000 px, median 69 (cast 5 to 52), about as before.
 
 Specks (blobs of one colour of 4 px or less, per 1000 px) are now 39 to 89, median 65; the cast's are 5 to 52.
