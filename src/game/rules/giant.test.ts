@@ -3,12 +3,13 @@ import { animationDuration } from '../animations';
 import { formOf } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input } from '../match';
-import { playing } from '../testing';
+import { enter, playing } from '../testing';
 import {
   formBrain,
   formEnd,
   formHit,
   formHolds,
+  formSpares,
   formStep,
   formWhiffs,
   isSuper,
@@ -32,15 +33,17 @@ function duel(gap = 300) {
   match.step();
   return { match, f, other };
 }
-// A giant standing `age` ticks into `key`.
+// A giant standing `age` ticks into `key`, entered as a command enters it (so
+// a match stepped on keeps him on his feet) and then in the form.
 function giant(
   gap = 300,
   key = form.stance,
   age = animationDuration(key, 'shuwa'),
 ) {
   const duelled = duel(gap);
-  const { f } = duelled;
-  Object.assign(f, { action: 'script', branch: key, age, form: 0, clock: 100 });
+  const { match, f } = duelled;
+  enter(match, f, key, age);
+  Object.assign(f, { form: 0, clock: 100 });
   return duelled;
 }
 
@@ -139,6 +142,28 @@ describe('the giant form (HPA-1357)', () => {
       expect([...shots.keys()].sort()).toEqual(ex ? EX_BEAM : BEAM);
       expect([...shots.values()].every(Boolean)).toBe(true);
     });
+
+    // The command marks him before the move's first tick runs, which spawns
+    // objects: G BEAM's flash (371) is a super's, and EX Ch's (375) is not
+    // though he still bore the mark of a super on the tick it was pressed.
+    it.each([
+      ['G BEAM', 'getterBeam', 371, false, true],
+      ['EX Ch pressed with a super still marked', 'ex', 375, true, false],
+    ] as [string, string, number, boolean, boolean][])(
+      "marks an object of the first tick by the move's own level: %s",
+      (_name, key, clip, leftover, marked) => {
+        const match = new Match('practice', false, 3, ['ryuko', 'shuwa']);
+        const [ryuko] = match.fighters;
+        ryuko.stock = 3;
+        ryuko.super = leftover;
+        match.step({ [key]: true } as Input, {});
+        expect(
+          match.effects
+            .filter((e) => e.owner === 0 && e.clip === clip)
+            .map((e) => e.super),
+        ).toEqual([marked]);
+      },
+    );
 
     it("is made by no skill: RYUKO's axe and its shot are no super", () => {
       const match = new Match('practice', false, 3, ['ryuko', 'shuwa']);
@@ -336,6 +361,17 @@ describe('the giant form (HPA-1357)', () => {
     it('leaves a fighter in his own body alone', () => {
       const { f, other } = duel();
       expect(bySuper(f, other, true)).toBeNull();
+    });
+
+    it('spares a giant the hold of the move whose hit joined him to its fighter', () => {
+      const { f, other } = giant();
+      // Held by no one: a hold with no hit before it takes no one.
+      expect(formSpares(other, f)).toBe(false);
+      other.caught = f;
+      expect(formSpares(other, f)).toBe(true);
+      // In his own body he is held as any fighter is.
+      f.form = null;
+      expect(formSpares(other, f)).toBe(false);
     });
 
     it('whiffs a grab only', () => {

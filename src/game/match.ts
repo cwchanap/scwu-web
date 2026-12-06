@@ -100,6 +100,7 @@ import {
   formEnd,
   formHit,
   formHolds,
+  formSpares,
   formStep,
   formWhiffs,
   superPressed,
@@ -4560,6 +4561,8 @@ export class Match {
           if (self.caught) this.clearBoxes(self);
           break;
         }
+        // Authored (HPA-1357): a giant is never held (rules/giant.ts).
+        if (other && formSpares(self, other)) return this.whiffHold(actor);
         this.seize(self, event.flags);
         if (self.caught && 'clip' in self.caught) {
           this.placeHeld(self, self.caught, event);
@@ -4572,8 +4575,7 @@ export class Match {
           });
           break;
         }
-        // Authored (HPA-1357): a giant is never held.
-        if (!other || formHolds(other) || !this.struck(self, other)) break;
+        if (!other || !this.struck(self, other)) break;
         other.held = {
           pose: event.pose,
           flags: event.flags,
@@ -4600,6 +4602,8 @@ export class Match {
           if (self.caught) this.clearBoxes(self);
           break;
         }
+        // Authored (HPA-1357): a giant is never held (rules/giant.ts).
+        if (other && formSpares(self, other)) return this.whiffHold(actor);
         this.seize(self, event.flags);
         if (self.caught && 'clip' in self.caught) {
           this.placeHeld(self, self.caught, event);
@@ -4607,8 +4611,7 @@ export class Match {
         }
         // REAR's 255 applies Chuck OGI BALL (response 62, Ryuko's 138),
         // which the victim plays from its own timeline (ownTimeline).
-        // Authored (HPA-1357): a giant is never held.
-        if (!other || formHolds(other)) break;
+        if (!other) break;
         const own = responsesOf(other.who)[event.response];
         const reaction = RESPONSE_REACTIONS[twinOf(other.who, own) ?? 0];
         const timeline = reaction
@@ -4914,6 +4917,16 @@ export class Match {
       this.action(target, 'superHeld');
     if ((queued ?? target.action) !== 'superHeld') return false;
     markHeld(target);
+    return true;
+  }
+
+  // Authored (HPA-1357): a hold that spares a giant ends the holder's move as a
+  // throw that finds nothing does, out into neutral or falling, so its throw
+  // never plays and its later damage never lands; true, as a jump is, for the
+  // events of its tick to stop. An object's script goes on: it holds nobody.
+  private whiffHold(actor: Fighter | Effect) {
+    if ('clip' in actor) return false;
+    if (!this.runOut(actor)) this.action(actor, 'idle');
     return true;
   }
 
@@ -5584,9 +5597,11 @@ export class Match {
     if (gate?.enChargeActions.has(index) && (!this.driven(f) || this.br))
       return false;
     if (!ok(LEVELS[f.who][index], index)) return false;
+    // Authored (HPA-1357): marked first, as the move's first tick spawns its
+    // objects, and an entry into another action clears it.
+    superPressed(f, index);
     this.enterSource(f, index);
     clockPressed(f, index);
-    superPressed(f, index);
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
     return true;
