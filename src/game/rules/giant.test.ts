@@ -376,11 +376,19 @@ describe('the giant form (HPA-1357)', () => {
 
     it('whiffs a grab only', () => {
       const { f } = duel();
-      expect(formWhiffs(f, 'superHeld')).toBe(false);
+      expect(formWhiffs(f, 'superHeld', 30)).toBe(false);
+      expect(formWhiffs(f, undefined, 46)).toBe(false);
       f.form = 0;
-      expect(formWhiffs(f, 'superHeld')).toBe(true);
-      expect(formWhiffs(f, 'launchAway')).toBe(false);
-      expect(formWhiffs(f, undefined)).toBe(false);
+      expect(formWhiffs(f, 'superHeld', 30)).toBe(true);
+      // Clothes off and Clothes off 500 (ZENKA's En300 and en500), which the
+      // victim plays from its own timeline: no reaction, a response.
+      expect(formWhiffs(f, undefined, 46)).toBe(true);
+      expect(formWhiffs(f, undefined, 47)).toBe(true);
+      expect(formWhiffs(f, 'launchAway', 17)).toBe(false);
+      // Chuck OGI BALL (62) and RARIO's mushrooms (65) are strikes.
+      expect(formWhiffs(f, undefined, 62)).toBe(false);
+      expect(formWhiffs(f, undefined, 65)).toBe(false);
+      expect(formWhiffs(f, undefined, 0)).toBe(false);
     });
   });
 

@@ -5324,7 +5324,7 @@ export class Match {
     const victim = twinOf(target.who, own) ?? 0;
     const reaction = RESPONSE_REACTIONS[victim];
     // Authored (HPA-1357): a grab whiffs on a giant, who is never held.
-    if (formWhiffs(target, reaction?.action)) return [];
+    if (formWhiffs(target, reaction?.action, response)) return [];
     const timeline = reaction ? undefined : ownTimeline(target.who, response);
     // 0x40f527: response 0 names no reaction, but a box without damage
     // still meets the victim, turning it and taking the striker's handler
