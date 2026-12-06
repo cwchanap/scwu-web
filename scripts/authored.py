@@ -13,7 +13,7 @@ import struct
 import sys
 import zlib
 
-from export_io import GENERATED, PUBLIC, ROOT, rgba_png, s16, u16, write_if_changed, write_json
+from export_io import GENERATED, PUBLIC, ROOT, s16, u16, write_if_changed, write_json
 
 
 def fighters():
@@ -400,7 +400,7 @@ def own_moves(spec, anchors, images, sizes, who, donor):
 def export_authored(fighter, folder, donors):
     """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
     under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
-    `donor`, one of `donors`) with the spec's stats, command table, drawings, effects, blanks, drops and cut input
+    `donor`, one of `donors`) with the spec's stats, command table, drawings, effects, drops and cut input
     checks, its own moves, the moves grafted from other fighters, its select and HUD art, colour schemes and sounds,
     and a lamp's clock and colour swaps when it has one. Returns how many images are its own and its entry of
     generated/authored.json (game_settings)."""
@@ -531,8 +531,8 @@ def export_authored(fighter, folder, donors):
             place(f, f["image"], f["image"])
             struct.pack_into("<hh", r, 5, f["dx"], f["dy"])
     data["idle"]["records"] = [list(r) for r in idle]
-    # Its files: the drawings, its effects (the donor image's size, so the donor's offsets and boxes stay true), the
-    # blanks and the HUD face.
+    # Its files: the drawings, its effects (the donor image's size, so the donor's offsets and boxes stay true) and the
+    # HUD face.
     files = {}
     for image, d in drawings.items():
         files[image] = (folder / f"drawings/{d}.png").read_bytes()
@@ -542,9 +542,6 @@ def export_authored(fighter, folder, donors):
         files[image] = (folder / f"fx/{image}.png").read_bytes()
         if png_size(files[image]) != sizes[image]:
             sys.exit(f"{who}'s fx/{image}.png is not {donor}'s image {image}'s size; refusing to export.")
-    for image in spec.get("blank", []):
-        w, h = sizes[image]
-        files[image] = rgba_png(w, h, bytes(w * h * 4))
     for image in spec["ui"]["hudFaceImages"]:
         files[image] = (folder / spec["ui"]["hudFace"]).read_bytes()
     for image, d in grafted.items():
@@ -591,7 +588,7 @@ def export_authored(fighter, folder, donors):
     (PUBLIC / fighter).mkdir(exist_ok=True)
     for image, content in files.items():
         write_if_changed(PUBLIC / f"{fighter}/{image}.png", content)
-    # Its drawings and portrait take its colour schemes (palettes below); its effects, blanks, HUD face and lettering
+    # Its drawings and portrait take its colour schemes (palettes below); its effects, HUD face and lettering
     # keep their own colours.
     schemed = set(drawings) | set(grafted) | {portrait}
     own_images = [dict(index=i, width=png_size(c)[0], height=png_size(c)[1], filename=f"{fighter}/{i}.png",

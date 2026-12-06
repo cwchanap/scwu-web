@@ -672,7 +672,6 @@ const spec = json<{
   images: Record<string, string>;
   scriptImages: Record<string, Record<string, string>>;
   fx: number[];
-  blank: number[];
   drop: Record<string, number[]>;
   cutInputs: number[];
   ui: {
@@ -764,7 +763,7 @@ describe("SHUWA's authored export", () => {
       expect(`${action}` in ryuko.scripts, `${action}`).toBe(true);
   });
 
-  it('shows only images his spec maps to a drawing, a blank or an fx', () => {
+  it('shows only images his spec maps to a drawing or an fx', () => {
     const moves = shuwa.commands.entries.flatMap(actionsOf);
     const own = fighterScripts(shuwa.scripts, [
       ...moves,
@@ -793,7 +792,6 @@ describe("SHUWA's authored export", () => {
       8191,
       ...Object.keys(spec.images).map(Number),
       ...spec.fx,
-      ...spec.blank,
       ...Object.values(spec.scriptImages).flatMap((images) =>
         Object.keys(images).map((image) => 10000 + Number(image)),
       ),
@@ -847,7 +845,6 @@ describe("SHUWA's authored export", () => {
       const { width, height } = donor.get(id)!;
       expect(pngSize(`${ART}/fx/${id}.png`), `${id}`).toEqual([width, height]);
     }
-    for (const id of spec.blank) expect(donor.has(id), `${id}`).toBe(true);
     for (const path of [
       spec.ui.portrait,
       spec.ui.name,
@@ -904,12 +901,12 @@ describe("SHUWA's authored export", () => {
     // His lamp's blues stay blue in every scheme (the clock swaps them).
     for (const blue of Object.keys(spec.swaps.red))
       expect(new Set(colors[blue])).toEqual(new Set([blue]));
-    // His drawings take them; his effects, blanks, HUD face and lettering
+    // His drawings take them; his effects, HUD face and lettering
     // keep their own colours.
     const own = new Map(shuwa.images.map((i) => [i.index, i.own === true]));
     for (const image of [...Object.keys(spec.images), 419])
       expect(own.get(Number(image)), `${image}`).toBe(false);
-    for (const image of [...spec.fx, ...spec.blank, 2000, 2001, 2002, 464])
+    for (const image of [...spec.fx, 2000, 2001, 2002, 464])
       expect(own.get(image), `${image}`).toBe(true);
   });
 

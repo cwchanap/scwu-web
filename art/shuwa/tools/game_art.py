@@ -58,8 +58,6 @@ FX = {
     315: ("beam", dict(core=0.4, mid=0.7, seed=3, stripes=6)), 316: ("beam", dict(core=0.4, mid=0.7, seed=4, stripes=6)),
     317: ("beam", dict(core=0.3, mid=0.62, seed=5, stripes=4)), 318: ("beam", dict(core=0.3, mid=0.66, seed=6)),
     319: ("beam", dict(core=0.45, mid=0.8, seed=7, taper=0)),
-    337: ("cone", dict(seed=1)), 338: ("cone", dict(seed=2)), 339: ("cone", dict(seed=3)),  # the sky beam's head
-    340: ("band", dict(seed=1)), 341: ("band", dict(seed=2)), 342: ("band", dict(seed=3)),  # and its body
 }
 
 
