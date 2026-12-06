@@ -130,6 +130,5 @@ canvas.
 
 ## Assets fingerprint
 
-`scripts/fingerprint.sh` reads `art/shuwa/game` and `art/signs`, not `art/toppa`, so these files do not change the
-assets bundle and need no R2 upload yet. Once her export (HPA-1265) adds `art/toppa/game` to the fingerprint, CI uploads
-the new bundle as it does for SHUWA's.
+`art/toppa/game` is in the exporter fingerprint, as every `art/*/game` folder is (`art/README.md`), so a change here
+makes CI export and upload a new bundle. The exporter builds her only once `art/toppa/game/spec.json` exists (HPA-1265).

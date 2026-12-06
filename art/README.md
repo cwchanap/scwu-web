@@ -6,7 +6,7 @@ with the files the exporter reads.
 
 ## What the exporter reads
 
-Only `game/` folders. `scripts/export_assets.py` (and `scripts/authored.py`, `scripts/export_io.py` beside it) read:
+Only `game/` folders. `scripts/export_assets.py` and `scripts/authored.py` read:
 
 - `hud/game/en-<stocks>00.png`: the EN read-outs for 7 to 10 stocks (`hud/README.md`).
 - `dora/game/name.png`: DoraEmon's name lettering (`dora/README.md`).
@@ -24,7 +24,8 @@ sheets at its `seat`. No script or list names it, so adding the folder is all it
 
 `art/shuwa/README.md`, "The game's spec", is the contract: every key `spec.json` takes and what the exporter checks.
 `donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`, RYUKO today); a new donor is
-one entry there, giving its export, the roots it flattens and its twins.
+one entry there, giving its export, the actions its own timeline plays besides its moves (the roots the authored
+fighter's shown-image and `cutInputs` checks walk from) and its twins.
 
 The game side (the fighter's keys, label, select seat and so on) is not read from the spec yet.
 

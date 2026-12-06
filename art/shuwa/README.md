@@ -164,8 +164,10 @@ draw.sh runs it for every guide it needs.
 ## The game's spec
 
 What `scripts/authored.py` reads to build SHUWA, a fighter with no original file (an authored fighter). Any folder
-`art/<key>/game/` with a `spec.json` is built the same way, from the keys below (`art/README.md`); the optional ones it
-leaves out are left out of its fighter. Everything
+`art/<key>/game/` with a `spec.json` is built the same way, from the keys below (`art/README.md`). A spec must have
+`name`, `donor`, `seat`, `stats`, `commands.keep`, `images` and `ui` (`portrait`, `name`, `tile`, `hudFace`,
+`hudFaceImages`, `palettes`), with `anchors.json` beside it; every other key may be left out, and its fighter then has none
+of that. Everything
 here is his own and committed; the donor's data is read from the game's files at export time. Nothing under `art/` may be
 cut from the game.
 

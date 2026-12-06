@@ -14,6 +14,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -65,9 +66,9 @@ const copyFingerprintTree = (root: string) => {
 };
 
 // The rule the fingerprint states, worked out here on its own: one sha256
-// over the exporter's code (scripts/*.py), then every file under an
-// art/<name>/game/ folder, dotfiles and symlinks aside, each list sorted by
-// the path's bytes (the shell's LC_ALL=C; JavaScript's default sort compares
+// over the paths (each ended by a NUL) and then the bytes of the exporter's
+// code (scripts/*.py) and every file under an art/<name>/game/ folder,
+// dotfiles and symlinks aside, each list sorted by the path's bytes (the shell's LC_ALL=C; JavaScript's default sort compares
 // UTF-16 units, where U+10000's surrogate lead sorts before U+E000).
 const byBytes = (a: string, b: string) =>
   Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
@@ -93,6 +94,7 @@ const ruleSha = (root: string) => {
     .filter((name) => isFile(root, name))
     .sort(byBytes);
   const hash = createHash('sha256');
+  for (const name of [...code, ...art]) hash.update(`${name}\0`, 'utf8');
   for (const name of [...code, ...art])
     hash.update(readFileSync(join(root, name)));
   return hash.digest('hex');
@@ -323,6 +325,22 @@ describe('exporter fingerprint', () => {
           add('art/stages/game/0.png', 'art/stages'),
         );
         check('a new exporter file', true, add('scripts/extra.py'));
+        // A renamed folder or file, same bytes: a folder's name is an
+        // authored fighter's key, so it changes the export.
+        const rename = (from: string, to: string) => {
+          renameSync(path(from), path(to));
+          return () => renameSync(path(to), path(from));
+        };
+        check(
+          'a renamed fighter folder',
+          true,
+          rename('art/shuwa', 'art/shuwb'),
+        );
+        check(
+          'a renamed art file',
+          true,
+          rename('art/signs/game/br-long.png', 'art/signs/game/br-lonh.png'),
+        );
         // Hostile names in a game folder: a space, a hash, an apostrophe,
         // deep nesting, and the code points whose order differs between
         // UTF-8 bytes and UTF-16 units.
@@ -395,11 +413,11 @@ describe('exporter fingerprint', () => {
     expect(fp).not.toContain('$(find');
     for (const name of ['shuwa', 'toppa', 'br-chaos', 'br-long', 'en-700'])
       expect(fp.toLowerCase(), name).not.toContain(name);
-    // Both hash branches cat the same files array.
-    const branches = [
-      ...fp.matchAll(/cat "\$\{files\[@\]\}" \| (sha256sum|shasum -a 256)/g),
-    ].map((m) => m[1]);
-    expect(branches).toEqual(['sha256sum', 'shasum -a 256']);
+    // One stream, the paths then the files' bytes, feeds either hash.
+    expect(fp).toContain(`printf '%s\\0' "\${files[@]}"`);
+    expect(fp).toContain('cat "${files[@]}"');
+    expect(fp).toMatch(/\} \| if command -v sha256sum/);
+    expect(fp).toMatch(/then\s+sha256sum\s+else\s+shasum -a 256\s+fi/);
     // Every consumer runs it rather than repeating the list.
     expect(read('scripts/export_assets.py')).toContain(
       'scripts/fingerprint.sh',
