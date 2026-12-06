@@ -159,13 +159,18 @@ gives the screen's numbers). The ticket asked for about 1.8 from a sketch that d
 `GIANT` is the only number to change for another size: every drawing, anchor and the page follow it, and no pose needs
 drawing again. Each drawing is sized by his head against the hero key drawing, as every hero drawing is, or by his eye where
 the head template misses (`b5_poses.lost_head`); `rc-117` keeps the head scale the game cuts it at (batch 3's median,
-`giant.FIXED`), so the giant stance is exactly that drawing at `GIANT` times.
+`giant.FIXED`), so the giant stance is exactly that drawing at `GIANT` times. At 1.6 the stance's top is at source y 74,
+under the HUD, but `giant-grow` (393 px) reaches y 31, so its raised fist, about 36 px, is drawn behind the life bars: fine
+for a pose he passes through while he grows.
 
 Anchor: the point on the floor under him. Its x is the canvas column he is drawn on (`posref.POINT`, where his key drawing
 stands and the model keeps him), so he stands in one place from pose to pose. ULTRA CHOP's drawings are placed by that column
-today too (b5), and on the stance and the fist-up pose it is within 3 px of the middle of his feet. The two walk steps lean
-his body back and forward over the foot he stands on (his head swings about 70 px between them), which HPA-1357's timing
-should check. Its y is the row under his lowest pixel, the foot he stands on.
+today too (b5), and on the stance and the fist-up pose it is within 3 px of the middle of his feet. A pose on one foot
+(`giant.PLANT`: both walk steps and the stomp's lift) is placed instead so that foot stands where the stance has it, so the
+planted foot does not slide and his body shifts over it: on the column the stomp's back foot slid 45 px forward and back.
+His head then moves about 50 px back on `giant-walk-1` and the lift, and about 80 px forward on `giant-walk-2`, which
+HPA-1357's walk speed and timing should check. Its y is the row under his lowest pixel, the foot he stands on. The build's
+`report-giant.json` gives each pose's soles in px from the anchor, for HPA-1357's boxes.
 
 The four new poses were drawn twice and one pass of each kept, judged at game size on head size, on whether the two walk steps
 stand on different legs, and on keeping his three-quarter facing: `giant-walk-*` the second walk pass (the first came back
