@@ -226,7 +226,8 @@ worked where every earlier measure did not: all ten are now within about 10% of 
 them from nothing, draw it with form `key` and the `FIX:` line left out, then once more as it is.
 
 `tools/build.py skills` builds them. The flying, diving and dashing drawings (`crash-3`, `crash-4`, `crash-5`, `flash-2`,
-`payback-2`) are anchored at the bottom-centre of the whole sprite, like the lying ones. The preview plays each move on the
+`payback-2`), and BLASTER VOLTEKKA's rise and float (`bv-1`, `bv-2`, whose lowest pixel is the lance's tip), are anchored
+at the bottom-centre of the whole sprite, like the lying ones. The preview plays each move on the
 whole game screen (640 x 480) on stage `gi`, RYUKO standing in as the opponent 300 px ahead. Its timing follows the design
 where it names a time (JOIN blocked open 0.6 s, LANCE WALL's 0.2 s raise and 0.15 s drop, the catch's 0.3 s freeze,
 VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.8 s, BLASTER VOLTEKKA's 1.2 s rise and
@@ -255,7 +256,7 @@ green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WAL
 | BLASTER aura          | `aura-1` to `-4`                                 | bottom middle, his feet                | Green flame round him, open at his feet and in the middle, drawn behind him; loops                                      |
 | Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars (16 to 28 px) on a flat ring 88 px across; loops                                                      |
 | PAYBACK trail         | `trail-1` to `-3`                                | right end, his back                    | A white and green wedge of speed lines 220 to 250 px long behind him                                                    |
-| Set flash (step 6)    | `set-1` to `-3`                                  | his chest crystal, 87 px up            | A crystal outline round his body closing on his chest crystal as the armour comes; played backwards as it goes          |
+| Set flash (step 6)    | `set-1` to `-3`                                  | his chest crystal, 114 px up           | A crystal outline round his body closing on his chest crystal as the armour comes; played backwards as it goes          |
 
 Each clip in `tools/clips.py` lists the effects a frame shows, where they go from where he starts the move, and whether they
 are drawn behind the fighters or in front; the preview plays them in place. The slash arcs, JOIN spark and crossed pair also
@@ -337,7 +338,7 @@ The rules above, measured again on the new look's sprites:
 
 - Faces: eye to chin 22 to 26 px and face 27 to 30 px wide wherever both eyes show (the idles 24 and 30). The size guess
   needed two changes for the lab coat (Step 2) and three drawings sized by hand (`SIZE` in `tools/build.py`: PRY's lever
-  and two of BURNING VOLTEKKA's roar, where every guess failed).
+  and two of BLASTER VOLTEKKA's roar, where every guess failed).
 - Lance: the first drawings drew it 1.3 to 1.6 times his height in 18 strikes (the long thrusts, ROUND, RIPOSTE, FLASH,
   PAYBACK, the armed air dash, the jab, CRASH INTRUDE's dive and lift, PRY's lever, VOLTEKKA's stance). They had the fix
   pass (`FIX:` in their prompts, image 2 their first drawing) and are now 0.85 to 1.25 of his height; the key drawing's
@@ -352,5 +353,3 @@ The rules above, measured again on the new look's sprites:
 - Crystals: both on every armoured sprite, the cord crystal on every plain one (the build checks). Vents: on the shoulder
   plates only; a turned or lying body hides them on about a dozen drawings.
 - Specks: 38 to 92 per 1000 px, median 69 (cast 5 to 52), about as before.
-
-Specks (blobs of one colour of 4 px or less, per 1000 px) are now 39 to 89, median 65; the cast's are 5 to 52.
