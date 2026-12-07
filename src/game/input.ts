@@ -84,6 +84,12 @@ export const BINDINGS: readonly [Binding, Binding] = [
   { slot: 1, keys: P2_KEYS, pad: STANDARD_PAD },
 ];
 
+// Whether either player's keys bind this code, so the scene can take a
+// bound key's default without a second copy of the tables.
+export function boundKey(code: string): boolean {
+  return BINDINGS.some(({ keys }) => Object.hasOwn(keys, code));
+}
+
 export interface PadSample {
   // Whether the snapshot is a standard-mapped pad this table can read; any
   // other mapping is neutral rather than an invented raw layout.
@@ -181,17 +187,23 @@ export class InputStream {
   key(code: string, down: boolean, repeat = false) {
     const control = this.keys[code];
     if (!control) return;
-    if (!down) return this.release(`key:${code}`);
+    if (!down) this.release(`key:${code}`);
     // A repeat is the same press still held. After a focus loss dropped the
     // key, only a fresh keydown may re-arm it.
-    if (repeat || this.down.has(`key:${code}`)) return;
-    this.hold(`key:${code}`, control);
+    else if (!repeat && !this.down.has(`key:${code}`))
+      this.hold(`key:${code}`, control);
   }
 
   touch(control: Control, down: boolean) {
     if (!down) return this.release(`touch:${control}`);
     if (this.down.has(`touch:${control}`)) return;
     this.hold(`touch:${control}`, control);
+  }
+
+  // A fixed keyboard command's one-shot press (Enter on the mode select),
+  // queued like a physical tap with no source of its own to release.
+  press(control: Control) {
+    this.queued.set(control, (this.queued.get(control) ?? 0) + 1);
   }
 
   // One frame's poll of this player's pad slot. A slot that appears (or

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Control } from './match';
-import { BINDINGS, InputStream, mergeInput, samplePad } from './input';
+import {
+  BINDINGS,
+  boundKey,
+  InputStream,
+  mergeInput,
+  samplePad,
+} from './input';
 
 // A standard-mapping pad snapshot: the pressed button indexes and the two
 // stick axes, every other button present and released.
@@ -173,6 +179,26 @@ describe('InputStream', () => {
     expect(input.read()).toEqual({});
     input.key('KeyD', true);
     expect(input.read()).toEqual({ right: true });
+  });
+
+  it('knows whether either player’s keys bind a code', () => {
+    expect(boundKey('KeyG')).toBe(true);
+    expect(boundKey('ArrowLeft')).toBe(true);
+    expect(boundKey('Comma')).toBe(true);
+    expect(boundKey('Enter')).toBe(false);
+    expect(boundKey('Escape')).toBe(false);
+    expect(boundKey('toString')).toBe(false);
+  });
+
+  it('queues a fixed command’s press with no held source', () => {
+    const input = stream();
+    input.press('punch');
+    expect(input.read()).toEqual({ punch: true });
+    expect(input.read()).toEqual({});
+    // A clear drops one not yet consumed.
+    input.press('punch');
+    input.clear();
+    expect(input.read()).toEqual({});
   });
 
   it('ORs one player’s sources before the edge', () => {

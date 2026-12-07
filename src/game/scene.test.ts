@@ -55,9 +55,9 @@ afterEach(() => vi.unstubAllGlobals());
 // A TrainingScene mid-match (no screen) with the systems a Phaser boot
 // injects stubbed; `load.once(COMPLETE)` captures the callback so a test
 // finishes a fighter's load when it chooses.
-const boot = () => {
+const boot = (onMenu?: () => void) => {
   const statuses: GameStatus[] = [];
-  const scene = new TrainingScene((status) => statuses.push(status));
+  const scene = new TrainingScene((status) => statuses.push(status), onMenu);
   const view = scene as unknown as {
     ready: boolean;
     loading: boolean;
@@ -337,6 +337,20 @@ const keys = (view: { [key: string]: unknown }) => ({
 });
 const controls = (view: { [key: string]: unknown }) =>
   [...(view.controls as () => Set<string>)()].sort();
+// A standard-mapping pad snapshot for the scene's own poll (HPA-1219), and
+// the navigator stub whose getGamepads returns the given native slots.
+const pad = (pressed: number[], index: number) => ({
+  index,
+  mapping: 'standard',
+  buttons: Array.from({ length: 17 }, (_, button) => ({
+    pressed: pressed.includes(button),
+  })),
+  axes: [0, 0],
+});
+const pads = (slots: (ReturnType<typeof pad> | null)[]) =>
+  vi.stubGlobal('navigator', { getGamepads: () => slots });
+const poll = (view: { [key: string]: unknown }) =>
+  (view.pollInput as () => void)();
 
 it('keeps the pause a match was under when the menu changes the fighter', () => {
   const { scene, artIn } = boot();
@@ -553,7 +567,224 @@ it('drops queued presses and held keys at the pause and menu boundaries', () => 
   scene.setModal(false);
   expect(controls(view)).toEqual([]);
   key.up('KeyD');
+  // The key held across the pause still needs its release.
+  key.up('KeyG');
   key.down('KeyG');
+  expect(controls(view)).toEqual(['punch']);
+});
+
+// HPA-1219: the scene's own pad polling, system edges and their boundaries.
+it('merges both pads’ and 2P’s keys into the one solo word', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { view } = boot();
+  pads([pad([], 0), pad([], 1)]);
+  poll(view); // both pads connect neutral
+  pads([pad([2], 0), pad([0], 1)]);
+  poll(view);
+  // Pad 1's punch and Pad 2's kick both play the solo match.
+  expect(controls(view)).toEqual(['kick', 'punch']);
+  const key = keys(view);
+  key.down('Comma'); // 2P's punch, already held by Pad 2
+  expect(controls(view)).toEqual(['kick', 'punch']);
+  key.down('ArrowRight'); // 2P's right
+  expect(controls(view)).toEqual(['kick', 'punch', 'right']);
+});
+
+it('seeds a connected or reconnected pad without a synthetic press', () => {
+  const { view } = boot();
+  const slots: (ReturnType<typeof pad> | null)[] = [pad([2], 0)];
+  pads(slots);
+  // Connected with punch already held: no press until it is neutral again.
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  // Reconnecting with the attack still held is not a press either.
+  slots[0] = null;
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual([]);
+});
+
+it('discards a gameplay press made while loading and keeps it blocked', () => {
+  const { view } = boot();
+  pads([pad([2], 0)]);
+  view.loading = true;
+  poll(view);
+  view.loading = false;
+  expect(controls(view)).toEqual([]);
+  // Still held after the load: neutral until released.
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  pads([pad([], 0)]);
+  poll(view);
+  pads([pad([2], 0)]);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('blocks a pad attack held across a pause, and presses made during it', () => {
+  const { scene, view } = boot();
+  pads([pad([], 0)]);
+  poll(view);
+  pads([pad([2], 0)]);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  scene.togglePause();
+  expect(controls(view)).toEqual([]);
+  poll(view); // still held
+  expect(controls(view)).toEqual([]);
+  scene.togglePause();
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  pads([pad([], 0)]);
+  poll(view);
+  pads([pad([2], 0)]);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('toggles the menu on Start, and a held Start never retoggles it', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  menu.mockImplementation(() => scene.setModal(view.modal !== true));
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view); // the pad connects neutral
+  slots[0] = pad([9], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(true);
+  // Held across later frames and the App's own close: no second edge.
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  scene.setModal(false);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  // Released and pressed afresh toggles once more.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([9], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(2);
+  expect(view.modal).toBe(true);
+});
+
+it('does not take Start’s edge before the arena is ready', () => {
+  const menu = vi.fn();
+  const { view } = boot(menu);
+  view.ready = false;
+  pads([pad([9], 0)]);
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  // The held button was seeded, not pressed: it needs a release.
+  view.ready = true;
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+});
+
+it('blocks the attack sampled beside a Start that closes the Menu', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  menu.mockImplementation(() => scene.setModal(view.modal !== true));
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
+  scene.setModal(true);
+  slots[0] = pad([9, 2], 0); // Start (closes) and punch in one sample
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  expect(controls(view)).toEqual([]);
+  // Still held after the close: no resumed attack either.
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('closes the Menu on View, and follows Escape otherwise', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  menu.mockImplementation(() => scene.setModal(false));
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
+  scene.setModal(true);
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  // Not open: View is Esc, and on the select it returns to the title.
+  slots[0] = pad([], 0);
+  poll(view);
+  scene.openSelect();
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(view.select).toBeInstanceOf(Title);
+  // And in a match it pauses, like Esc.
+  slots[0] = pad([], 0);
+  poll(view);
+  view.select = null;
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(scene.paused).toBe(true);
+});
+
+it('drops a lost focus’s keys and touch, but a fresh keydown re-arms', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { view } = boot();
+  const key = keys(view);
+  key.down('KeyG');
+  expect(controls(view)).toEqual(['punch']);
+  view.blur();
+  expect(controls(view)).toEqual([]);
+  // The key's own repeat after the window returns is not a fresh press...
+  key.down('KeyG', {}, true);
+  expect(controls(view)).toEqual([]);
+  // ...the next real keydown is, its release having been lost outside.
+  key.down('KeyG');
+  expect(controls(view)).toEqual(['punch']);
+  // A touch whose release was lost outside can press again too.
+  (view.control as (control: string, down: boolean) => void)('kick', true);
+  expect(controls(view)).toEqual(['kick', 'punch']);
+  view.blur();
+  expect(controls(view)).toEqual([]);
+  (view.control as (control: string, down: boolean) => void)('kick', true);
+  expect(controls(view)).toEqual(['kick']);
+});
+
+it('keeps a pad’s held attack neutral after a focus loss', () => {
+  const { scene, view } = boot();
+  pads([pad([], 0)]);
+  poll(view);
+  pads([pad([2], 0)]);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  view.blur();
+  expect(controls(view)).toEqual([]);
+  // The player returns and resumes: the pad is polled, so its still-held
+  // button stays neutral until released.
+  scene.togglePause();
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  pads([pad([], 0)]);
+  poll(view);
+  pads([pad([2], 0)]);
+  poll(view);
   expect(controls(view)).toEqual(['punch']);
 });
 
@@ -1829,7 +2060,7 @@ describe('mode select (HPA-765)', () => {
     down('KeyG');
     up('KeyG');
     (view.open as (s: unknown) => void)(new CharacterSelect(undefined, true));
-    expect((view.pressed as Map<string, number>).size).toBe(0);
+    expect(controls(view)).toEqual([]);
     frame();
     expect((view.select as CharacterSelect).decided).toEqual([false, false]);
 
@@ -2059,10 +2290,10 @@ describe('mode select (HPA-765)', () => {
       });
     scene.openSelect();
     enter();
-    expect((view.pressed as Map<string, number>).size).toBe(0);
+    expect(controls(view)).toEqual([]);
     openMode(view);
     enter();
-    expect((view.pressed as Map<string, number>).has('punch')).toBe(true);
+    expect(controls(view)).toEqual(['punch']);
   });
 
   it('leaves a focused button’s Enter — or one already taken — to the DOM', () => {
@@ -2089,12 +2320,12 @@ describe('mode select (HPA-765)', () => {
     // A focused DOM button keeps Enter's default action and feeds no
     // canvas punch; an event a handler already took is left alone too.
     expect(down(new Button())).toBe(0);
-    expect((view.pressed as Map<string, number>).size).toBe(0);
+    expect(controls(view)).toEqual([]);
     expect(down({}, true)).toBe(0);
-    expect((view.pressed as Map<string, number>).size).toBe(0);
+    expect(controls(view)).toEqual([]);
     // The canvas's own Enter still confirms.
     expect(down({})).toBe(1);
-    expect((view.pressed as Map<string, number>).has('punch')).toBe(true);
+    expect(controls(view)).toEqual(['punch']);
   });
 
   it('keeps the finished select’s track running across the overlay without stopping or restarting it', () => {
