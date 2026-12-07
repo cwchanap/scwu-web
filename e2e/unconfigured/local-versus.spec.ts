@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// HPA-1219: a local two-player VS through the shipped title and select with a
+// HPA-1219: a local two-player VS through the shipped screens with a
 // test-side standard-pad snapshot. The snapshot is installed before boot in
-// the page's own navigator.getGamepads, so the scene polls it like a real pad;
-// there is no game hook or test-only API. Rules (edges, queues, boundaries)
-// stay in the Vitest suite (input.test.ts, select.test.ts, scene.test.ts).
+// the page's own navigator.getGamepads, so the scene polls it like a real pad.
+// The select's decision state has no shipped DOM; it is read through the E2E
+// bundle's existing `__scwuScene` surface (the same one br-chaos-refill uses;
+// `__SCWU_E2E__` is defined only for these bundles, so production has no such
+// global). Rules (edges, queues, boundaries) stay in the Vitest suite
+// (input.test.ts, select.test.ts, scene.test.ts).
 
 interface PadState {
   buttons: number[];
@@ -13,6 +16,57 @@ interface PadState {
 interface FakePads {
   __fakePads: (PadState | null)[];
 }
+
+// The select screen's decision state through the E2E bundle's existing scene
+// surface (`__scwuScene`, published only when __SCWU_E2E__ is defined; the
+// br-chaos-refill spec reads the same object). Production builds define no
+// such global, and the shipped select screen exposes no decision DOM.
+interface SelectState {
+  joined: boolean;
+  decided: boolean[];
+  hover: number[];
+  tick: number;
+}
+interface E2EScene {
+  select?: {
+    joined?: boolean;
+    decided?: boolean[];
+    hover?: number[];
+    tick?: number;
+  };
+}
+
+const selectState = (page: Page) =>
+  page.evaluate(() => {
+    const scene = (globalThis as typeof globalThis & { __scwuScene?: E2EScene })
+      .__scwuScene;
+    const select = scene?.select;
+    if (
+      !select ||
+      typeof select.joined !== 'boolean' ||
+      !Array.isArray(select.decided) ||
+      !Array.isArray(select.hover) ||
+      typeof select.tick !== 'number'
+    )
+      return null;
+    return {
+      joined: select.joined,
+      decided: [...select.decided],
+      hover: [...select.hover],
+      tick: select.tick,
+    } satisfies SelectState;
+  });
+
+// The E2E bundle publishes its scene in `__scwuScene` only while a match
+// updates; the select screen has no decision DOM. A short practice match
+// first makes that existing surface available, then the Menu's Character
+// select opens the same VS single form the title does.
+const sceneReady = (page: Page) =>
+  page.evaluate(
+    () =>
+      !!(globalThis as typeof globalThis & { __scwuScene?: E2EScene })
+        .__scwuScene,
+  );
 
 const installPads = (page: Page) =>
   page.addInitScript(() => {
@@ -80,10 +134,10 @@ const waitReady = async (page: Page) => {
   await expect(failed).toBeHidden();
 };
 
-// The title's first press opens its menu, the down press moves to VS single
-// and the next button chooses it. A press that lands while the title is still
-// loading T2 is dropped, so a failed attempt reloads and retries the whole
-// journey until the match announces the joined round.
+// A short practice match first publishes the E2E bundle's existing scene
+// surface (`__scwuScene`); the Menu's Character select then opens the same VS
+// single select the title does. A press that lands while the title is still
+// loading T2 is dropped, so a failed attempt reloads and retries the journey.
 const toJoinedMatch = async (page: Page) => {
   const health = page.locator('[aria-label="Match health"]');
   const opponent = page.getByLabel('Opponent health');
@@ -95,26 +149,48 @@ const toJoinedMatch = async (page: Page) => {
     await setPad(page, 0, { buttons: [] });
     await setPad(page, 1, { buttons: [] });
     await page.waitForTimeout(500);
-    // The title screens still sit over the boot practice match (Ryuko vs
-    // Zoma); its 490 is the marker that no new match has started yet.
-    const idle = await opponent.textContent();
-    expect(idle).toBe('490');
-    for (const key of ['g', 's', 'g']) {
+    // Title press, down to VS, both picks: a Ryuko/Ryuko practice match.
+    for (const key of ['g', 's', 'g', 'g', 'g']) {
       await page.keyboard.press(key, { delay: 60 });
       await page.waitForTimeout(150);
     }
-    await page.waitForTimeout(800);
-    // A fresh 2P attack joins VS single; it cannot confirm either side.
+    await expect.poll(() => sceneReady(page), { timeout: 30_000 }).toBe(true);
+    // Menu → Character select is the VS single select without leaving the
+    // practice match first; the scene surface survives the screen change.
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Menu' });
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole('button', { name: 'Character select', exact: true })
+      .click();
+    await expect(dialog).toBeHidden();
+    // Tick 1 places both cursors; wait for the select to have stepped.
+    await expect
+      .poll(async () => (await selectState(page))?.tick ?? 0, {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(1);
     await tapPad(page, 1, [2]);
-    await page.waitForTimeout(1500);
-    expect(await opponent.textContent()).toBe(idle);
+    // The joining press may not confirm either side: wait for the join,
+    // then read the decision array directly (both sides undecided).
+    await expect
+      .poll(async () => (await selectState(page))?.joined, { timeout: 10_000 })
+      .toBe(true);
+    expect((await selectState(page))?.decided).toEqual([false, false]);
     // Player 1 picks Ryuko with its own key. The 2P seat must still be
-    // undecided, so the select cannot close: if the joining press had
-    // confirmed 2P this wait would start the new match (510).
+    // undecided once the 1P pick registers: a joining press that had
+    // confirmed 2P would leave decided [true, true] here.
     await page.keyboard.press('g');
-    await page.waitForTimeout(2500);
-    expect(await opponent.textContent()).toBe(idle);
+    await expect
+      .poll(async () => (await selectState(page))?.decided[0], {
+        timeout: 10_000,
+      })
+      .toBe(true);
+    expect((await selectState(page))?.decided).toEqual([true, false]);
     // Only this second fresh 2P press picks 2P and lets the match start.
+    // Its own decision is not re-read: the select closes into the match as
+    // soon as both sides are decided, so the started match is the condition
+    // (the two undecided checks above are the join assertions).
     await tapPad(page, 1, [2]);
     await expect(opponent).toHaveText('510', { timeout: 30_000 });
     await expect(health).toContainText('Versus: 2P');
