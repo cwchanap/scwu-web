@@ -188,7 +188,7 @@ abstract class Screen {
   // the engine shares one with everything.
   protected seed = 0;
 
-  step(input: Input = {}) {
+  step(input: Input = {}, second: Input = {}) {
     this.tick++;
     this.sounds = [];
     // 0x404d4c: the pass takes the objects alive at the tick's start by
@@ -199,11 +199,11 @@ abstract class Screen {
     for (const o of pass) if (o.alive) this.run(o);
     for (const o of pass) this.move(o);
     // The screen's own object runs at priority 0x7f, after them.
-    this.control(input);
+    this.control(input, second);
     this.objects = this.objects.filter((o) => o.alive);
   }
 
-  protected abstract control(input: Input): void;
+  protected abstract control(input: Input, second: Input): void;
 
   // 0x406450 clears the screen's objects; 0x406790 makes the loaded demo's.
   protected load(
@@ -443,12 +443,19 @@ export class CharacterSelect extends Screen {
   drawn = Array<number>(8).fill(-1);
   // TEAM VS's picks by side (0x47006c + 16 × side, counted by 0x4700ec).
   members: number[][] = [[], []];
-  // Authored: one person drives the 1P cursor, then the 2P one.
+  // Authored: one person drives the 1P cursor, then the 2P one; a joined VS
+  // reads each side's own word instead.
   active = 0;
   // The pair chosen; story mode's 1P, twice.
   done: [Who, Who] | null = null;
+  // Authored (HPA-1219): the 2P seat joined this VS single select with a
+  // fresh 2P attack. Each side then reads its own word; story and TEAM VS
+  // never join. The scene keeps the session across R and the next match.
+  joined = false;
   private wait = 0;
   private cursors: SelectObject[] = [];
+  // The raw 2P word the last tick saw, for the join gesture's fresh edge.
+  private p2Prev = 0;
   private previous = [0, 0];
   private held = [0, 0];
   private countdown = [0, 0];
@@ -462,10 +469,12 @@ export class CharacterSelect extends Screen {
     readonly story = false,
     // TEAM VS's demo, which the scene loads first.
     readonly team: Demo | null = null,
+    joined = false,
   ) {
     super();
     this.cells = cells ?? (story ? storyRemembered : remembered);
     this.sides = story ? [0] : [0, 1];
+    this.joined = joined;
   }
 
   // Each side's picks and the palettes their seats took (0x47011c).
@@ -484,9 +493,9 @@ export class CharacterSelect extends Screen {
       : super.programs(container);
   }
 
-  protected control(input: Input) {
+  protected control(input: Input, second: Input = {}) {
     if (this.tick === 1) this.open();
-    this.choose(input);
+    this.choose(input, second);
   }
 
   // State 0 (0x40701f): the demo's objects (0x406790) and both cursors
@@ -502,8 +511,15 @@ export class CharacterSelect extends Screen {
   // State 1, VS single (0x407782), for each side, or story mode's: a button
   // chooses the player under the cursor, else the cursor moves. VS multi
   // (0x4072c1) moves first and then picks there, a member at a time.
-  private choose(input: Input) {
-    const words = [0, 1].map((p) => (p === this.active ? word(input) : 0));
+  private choose(input: Input, second: Input = {}) {
+    const w1 = word(input);
+    const w2 = word(second);
+    // A fresh 2P attack joins VS single (authored, HPA-1219) before the solo
+    // OR reads either cursor: the joining press may not confirm a side.
+    this.join(w2);
+    const words = this.joined
+      ? [w1, w2]
+      : [0, 1].map((p) => (p === this.active ? w1 | w2 : 0));
     const [pressed, directions] = this.read(words);
     for (const p of this.sides) {
       const cell = this.cells[p];
@@ -528,6 +544,27 @@ export class CharacterSelect extends Screen {
       this.done = this.team
         ? [ROSTER[this.members[0][0]]!, ROSTER[this.members[1][0]]!]
         : [ROSTER[this.hover[0]]!, ROSTER[this.hover[this.sides.at(-1)!]]!];
+  }
+
+  // A fresh 2P attack (0x414770's edge on the raw 2P word) joins VS single
+  // (authored, HPA-1219): only while a side is still undecided, so a press
+  // after both picks changes nothing. The 2P seat's history takes the word
+  // the joining tick saw, so its button neither confirms nor repeats on the
+  // next held tick. Story and TEAM VS never join.
+  private join(w2: number) {
+    const fresh = (w2 ^ this.p2Prev) & w2 & BUTTONS;
+    this.p2Prev = w2;
+    if (
+      !fresh ||
+      this.joined ||
+      this.story ||
+      this.team ||
+      (this.decided[0] && this.decided[1])
+    )
+      return;
+    this.joined = true;
+    this.previous[1] = this.held[1] = w2;
+    this.countdown[1] = REPEAT_DELAY;
   }
 
   // 0x406e70 moves a cursor a cell at a time, wrapping at the edges. Leaving
@@ -596,8 +633,9 @@ export class CharacterSelect extends Screen {
     );
     this.decided[p] = true;
     // The 2P cursor takes over the keys as they are held, so the press that
-    // chose isn't fresh for it too.
-    if (p === 0) {
+    // chose isn't fresh for it too — solo selection's handoff alone: a
+    // joined VS keeps each side's own history.
+    if (p === 0 && !this.joined) {
       this.active = 1;
       this.previous[1] = this.previous[0];
       this.held[1] = this.held[0];

@@ -9,7 +9,7 @@ import { createHud } from './hud';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
 import { Match } from './match';
-import type { Fighter } from './match';
+import type { Fighter, Input } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
   MODE_SELECT_SIGNS,
@@ -466,6 +466,75 @@ it('opens the title when Escape is pressed on the character select', () => {
     preventDefault: () => {},
   });
   expect(view.select).toBeInstanceOf(Title);
+});
+
+// HPA-1219: the 2P join is session state on the scene (joined), mirrored
+// from the VS select before it starts anything and carried across R and the
+// post-match return; the title and story/TEAM VS entry end it.
+it('keeps a joined VS select across R and ends it at the title', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  const { view } = boot();
+  view.select = new CharacterSelect();
+  (view.stepSelect as (one: object, two?: object) => void)({}, { punch: true });
+  expect(view.joined).toBe(true);
+  expect((view.select as CharacterSelect).joined).toBe(true);
+  // R recreates the select with both independent cursors still joined.
+  r(view);
+  expect((view.select as CharacterSelect).joined).toBe(true);
+  // The title ends the session, so its VS entry opens unjoined.
+  esc(view);
+  expect(view.select).toBeInstanceOf(Title);
+  expect(view.joined).toBe(false);
+  (view.select as Title).done = 'vs';
+  stepSelect(view);
+  expect(view.select).toBeInstanceOf(CharacterSelect);
+  expect((view.select as CharacterSelect).joined).toBe(false);
+  // R over that unjoined select recreates an unjoined one too.
+  r(view);
+  expect((view.select as CharacterSelect).joined).toBe(false);
+});
+
+it('returns a joined VS to a joined select after the match, never an unjoined one', () => {
+  const { view } = boot();
+  view.joined = true;
+  (view.matchOver as () => void)();
+  expect((view.select as CharacterSelect).joined).toBe(true);
+  view.joined = false;
+  (view.matchOver as () => void)();
+  expect((view.select as CharacterSelect).joined).toBe(false);
+});
+
+it('clears the join when TEAM VS or story opens, before their loads land', async () => {
+  const { view, completes, finishLoad } = boot();
+  view.joined = true;
+  (view.openTeamSelect as () => void)();
+  expect(view.joined).toBe(false);
+  expect(view.loading).toBe(true);
+  await vi.waitFor(() => expect(completes).toHaveLength(1));
+  finishLoad();
+  const team = view.select as CharacterSelect;
+  expect(team).toBeInstanceOf(CharacterSelect);
+  expect(team.joined).toBe(false);
+  // Story's own select entry is unjoined as well.
+  view.joined = true;
+  view.select = new Title();
+  (view.select as Title).done = 'story';
+  stepSelect(view);
+  expect((view.select as CharacterSelect).story).toBe(true);
+  expect(view.joined).toBe(false);
+});
+
+it('hands a lone Pad 2 attack to the VS select and joins on it', () => {
+  const { view } = boot();
+  view.select = new CharacterSelect();
+  pads([null, pad([], 1)]);
+  poll(view); // connects neutral
+  pads([null, pad([2], 1)]);
+  poll(view);
+  const words = (view.readInputs as () => [Input, Input])();
+  expect(words[0]).toEqual({});
+  (view.stepSelect as (one: Input, two?: Input) => void)(...words);
+  expect((view.select as CharacterSelect).joined).toBe(true);
 });
 
 it('still pauses on Escape during a match', () => {
