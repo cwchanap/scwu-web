@@ -62,10 +62,6 @@ import type {
 
 declare const __SCWU_E2E__: boolean;
 
-// Ten resident or landing fighter packs bound CHAOS memory at roughly ten
-// times one pack; required match packs and explicit summons still load.
-const MAX_RESIDENT_FIGHTER_PACKS = 10;
-
 export interface GameStatus {
   ready: boolean;
   paused: boolean;
@@ -1445,16 +1441,9 @@ export class TrainingScene extends Phaser.Scene {
       }
       heads.push(who);
     }
-    const room = Math.max(
-      0,
-      MAX_RESIDENT_FIGHTER_PACKS -
-        this.players.size -
-        (this.seatLoad?.whos.size ?? 0),
-    );
-    const loading = heads.slice(0, room);
-    if (!loading.length) return;
-    for (const who of loading) this.loadPlayer(who);
-    this.armBatch(loading);
+    if (!heads.length) return;
+    for (const who of heads) this.loadPlayer(who);
+    this.armBatch(heads);
     this.load.start();
   }
 

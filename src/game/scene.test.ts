@@ -3925,25 +3925,6 @@ describe('CHAOS pack loading', () => {
     expect(queued()).toBe(2);
   });
 
-  it('stops background prefetching once ten fighter packs are resident', () => {
-    const b = chaosBoot();
-    const match = b.begin();
-    b.finishLoad();
-    const players = b.view.players as Set<Who>;
-    const held = new Set([
-      ...match.fighters.map((f) => f.who),
-      ...match.lookahead,
-    ]);
-    const extras = ROSTER.filter(
-      (who): who is Who => Boolean(who) && !held.has(who!),
-    ).slice(0, 10 - players.size);
-    for (const who of extras) b.admit(who);
-    expect(players.size).toBe(10);
-    b.files.length = 0;
-    b.upd();
-    expect(b.files.some((file) => file.key.startsWith('fighter-'))).toBe(false);
-  });
-
   it('rejects a failed foreground summon without waiting for the head', async () => {
     const b = chaosBoot();
     const match = b.begin();
