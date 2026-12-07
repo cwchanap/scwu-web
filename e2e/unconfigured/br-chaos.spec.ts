@@ -491,8 +491,6 @@ const skipToBattle = async (page: Page) => {
   await expect.poll(() => pad.count(), { timeout: 30_000 }).toBeGreaterThan(8);
 };
 
-// A deliberate movement hold. This defines how long the physical key is
-// down; it is not a wait for a resulting game state.
 const loadFighterPack = async (request: APIRequestContext, who: string) => {
   const version: { version: string } = JSON.parse(
     readFileSync('src/game/generated/assets-version.json', 'utf8'),
