@@ -2257,7 +2257,7 @@ export class Match {
       if (!deathPresentationSettled(f)) continue;
       const corpse = {
         fighter: f,
-        palette: Math.max(0, this.held[this.seats[i]] ?? -1),
+        palette: this.palettes[i]!,
         order: i - 0.5,
         color: { ...NORMAL_COLOR },
         poseDirty: true,
@@ -2292,16 +2292,9 @@ export class Match {
     corpse.poseDirty = true;
   }
 
-  // Release actor references and effects before the frozen body's pack can go.
+  // Release actor references once the body freezes. Its permanent index owns
+  // any objects already in flight and this tick's cues until they end naturally.
   private clearDefeatedSeat(index: number, old: Fighter) {
-    const removed = new Set<Effect>();
-    for (const e of this.effects) if (e.owner === index) removed.add(e);
-    for (const e of this.freeing) if (e.owner === index) removed.add(e);
-    if (removed.size) {
-      this.effects = this.effects.filter((e) => !removed.has(e));
-      this.freeing = this.freeing.filter((e) => !removed.has(e));
-    }
-    this.sounds = this.sounds.filter((s) => s.owner !== index);
     if (this.enemy === index) {
       this.enemy = -1;
       this.enemyTicks = 0;
@@ -2436,11 +2429,11 @@ export class Match {
     return winner;
   }
 
-  // A waiting slot's step retries its set-up (0x411e7e): it enters once its
+  // A waiting slot's entry condition (0x411e7e): it enters once its
   // watched seat's life is below the mark, an empty seat's being 0.
-  private arrive(f: Fighter, i: number, ready?: (who: Who) => boolean) {
+  private arrivalDue(i: number) {
     const slot = this.waits[i];
-    if (!slot) return;
+    if (!slot) return false;
     // Authored (HPA-767): the watched seat's mark (below) scales with the
     // watched fighter's maximum; a seat no one holds keeps life 0, so a
     // positive mark enters at once and a zero one never (the source's
@@ -2449,7 +2442,21 @@ export class Match {
     const watchedHp =
       this.battle?.chaos && watched?.downed ? 0 : (watched?.hp ?? 0);
     const below = watched ? lifeMark(watched, slot.below) : slot.below;
-    if (watchedHp >= below || (ready && !ready(f.who))) return;
+    return watchedHp < below;
+  }
+
+  // Whether a CHAOS reinforcement is due but its pack is not ready. The
+  // scene holds fixed steps on this instead of letting asset timing decide
+  // the simulation.
+  packHold(ready: (who: Who) => boolean) {
+    if (!this.battle?.chaos) return false;
+    return this.fighters.some(
+      (f, i) => !f.present && this.arrivalDue(i) && !ready(f.who),
+    );
+  }
+
+  private arrive(f: Fighter, i: number) {
+    if (!this.arrivalDue(i)) return;
     this.waits[i] = null;
     f.present = true;
     this.takeSeat(i);
@@ -5865,7 +5872,7 @@ export class Match {
     for (const event of events) this.runEvent(f, index, event);
   }
 
-  step(player: Input = {}, opponent?: Input, ready?: (who: Who) => boolean) {
+  step(player: Input = {}, opponent?: Input) {
     // Authored (HPA-767): the first tick seals cheat installation — the
     // snapshot must be in place before the battle runs, so a late first
     // call cannot seat or reset anyone mid-battle.
@@ -5919,7 +5926,7 @@ export class Match {
         Object.assign(black, { shown: 'half', left: 5 });
       } else Object.assign(black, { shown: 'none', left: 1 });
     }
-    this.run(player, opponent, ready);
+    this.run(player, opponent);
     this.fighters.forEach((f, index) => this.enter(f, index));
     // The tick ends counting the faders down (0x404d97); each draw then
     // writes a running one over the colour of its player's objects (kinds 0,
@@ -6126,7 +6133,7 @@ export class Match {
       if (this.runEvent(e, e.owner, next)) break;
   }
 
-  private run(player: Input, opponent?: Input, ready?: (who: Who) => boolean) {
+  private run(player: Input, opponent?: Input) {
     // The camera object runs with the scripts, before motion (0x40ffc0), so
     // the walls use the positions from the end of the last tick. In the Vs.
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
@@ -6191,7 +6198,7 @@ export class Match {
         const f = this.fighters[i];
         this.stepObjects(below[k]);
         if (!f.present) {
-          this.arrive(f, i, ready);
+          this.arrive(f, i);
           continue;
         }
         // The step enters a queued action whatever the phase (0x412327):
@@ -6309,7 +6316,7 @@ export class Match {
       const f = this.fighters[i];
       this.stepObjects(below[k]);
       if (!f.present) {
-        this.arrive(f, i, ready);
+        this.arrive(f, i);
         continue;
       }
       this.move(f, inputs[i], this.previous[i], this.history[i]);
