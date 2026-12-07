@@ -853,7 +853,10 @@ const authored: Authored[] = authoredKeys.map((key) => {
     dir,
     spec,
     anchors: json<Anchors>(`${dir}/anchors.json`),
-    moves: json<{ moves: Authored['moves'] }>(`${dir}/${spec.moves}`).moves,
+    // moves.json is optional: without it the fighter keeps its donor's moves.
+    moves: spec.moves
+      ? json<{ moves: Authored['moves'] }>(`${dir}/${spec.moves}`).moves
+      : {},
     donor: json<Export>(
       `src/game/generated/${spec.donor === 'ryuko' ? 'assets' : spec.donor}.json`,
     ),
@@ -1163,7 +1166,9 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         );
       expect([...playable(F)].filter((k) => cut.has(parseInt(k)))).toEqual([]);
       expect(checks(own.scripts)).toEqual([]);
-      expect(checks(donor.scripts).length).toBeGreaterThan(0);
+      // Each cut names an input check the donor has (none when it cuts none).
+      const named = new Set(checks(donor.scripts).map((e) => e.action));
+      expect([...cut].filter((c) => !named.has(c))).toEqual([]);
     });
 
     // The donor shows one image in two roles, and a clip is one of them: the
@@ -1195,6 +1200,18 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         expect(existsSync(path), path).toBe(true);
         expect(pngSize(path), path).toEqual(anchors[name]?.size);
       }
+      // Each number it shows a drawing under, the spec's and the swapped
+      // ones, is exported as that drawing's own bytes.
+      for (const [id, name] of [
+        ...Object.entries(spec.images),
+        ...swapped(F).entries(),
+      ])
+        expect(
+          readFileSync(`public/assets/${key}/${id}.png`).equals(
+            readFileSync(`${dir}/drawings/${name}.png`),
+          ),
+          `${id} ${name}`,
+        ).toBe(true);
       // Each fx is the donor image's exact size, so the donor's offsets and
       // boxes stay true.
       const images = new Map(donor.images.map((image) => [image.index, image]));
@@ -1343,7 +1360,11 @@ describe.each(authored.map((f) => [f.key, f] as const))(
           }
         });
       }
-      expect(checked).toBeGreaterThan(100);
+      // Both facings of every frame that shows a drawing of its own.
+      const drawn = Object.values(moves)
+        .flatMap(({ frames }) => frames)
+        .filter((frame) => 'draw' in frame).length;
+      expect(checked).toBe(2 * drawn);
     });
   },
 );
@@ -1545,7 +1566,9 @@ describe("TOPPA's authored export", () => {
 // that two swaps give two drawings. Each is tried on a copy of the first
 // folder that has clipImages, with the donor's committed export.
 describe("authored.py's clipImages", () => {
-  const F = authored.find(({ spec }) => spec.clipImages);
+  const F = authored.find(
+    ({ spec }) => Object.keys(spec.clipImages ?? {}).length > 0,
+  );
 
   it('refuses a clip the donor lacks, an image the clip does not show and an image with two drawings', () => {
     const { key, dir, spec, donor } = F!;
