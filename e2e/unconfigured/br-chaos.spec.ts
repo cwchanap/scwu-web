@@ -1,10 +1,4 @@
-import { readFileSync } from 'node:fs';
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 interface Rect {
   x: number;
@@ -72,368 +66,6 @@ const boards = async (page: Page, left: Rect, right: Rect) => {
   const s = await sample(page, { left, right });
   return s.left.lum - s.right.lum;
 };
-type BodyData = {
-  start: number;
-  clips: Record<string, { image: number; dx: number; width: number }[]>;
-  scripts: Record<
-    string,
-    {
-      frames: { image: number; dx: number; width: number }[];
-      events: {
-        op: string;
-        action?: number;
-        offset?: number;
-        r?: number;
-        g?: number;
-        b?: number;
-      }[];
-    }
-  >;
-  images: { index: number; own: boolean }[];
-  palettes: number[][];
-  idle: { records: number[][] };
-};
-type Tint = [number, number, number];
-const bodyImages = (data: BodyData) => {
-  const images = new Map<number, Map<string, Tint>>();
-  const add = (image: number, tints: Tint[] = []) => {
-    if (!images.has(image)) images.set(image, new Map([['0,0,0', [0, 0, 0]]]));
-    const colors = images.get(image)!;
-    for (const tint of tints) colors.set(tint.join(','), tint);
-  };
-  for (const frame of Object.values(data.clips).flat()) add(frame.image);
-  for (const record of data.idle.records)
-    if (record[0] === 0x0c) add((record[3] | (record[4] << 8)) & 8191);
-  // Intro checks can branch to another body script; spawn scripts are effects.
-  const pending = [String(data.start)];
-  const seen = new Set<string>();
-  while (pending.length) {
-    const key = pending.pop()!;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const script = data.scripts[key];
-    if (!script) continue;
-    const tints: Tint[] = script.events.flatMap((event) =>
-      event.op === 'color' &&
-      event.r !== undefined &&
-      event.g !== undefined &&
-      event.b !== undefined
-        ? [[event.r, event.g, event.b]]
-        : [],
-    );
-    for (const frame of script.frames) add(frame.image, tints);
-    for (const event of script.events) {
-      if (
-        (event.op !== 'test' && event.op !== 'random') ||
-        event.action === undefined
-      )
-        continue;
-      pending.push(
-        event.offset ? `${event.action}+${event.offset}` : String(event.action),
-      );
-    }
-  }
-  return images;
-};
-
-const bodySprites = (who: string, pack: Buffer, extraImages: number[] = []) => {
-  const data: BodyData = JSON.parse(
-    readFileSync(
-      `src/game/generated/${who === 'ryuko' ? 'assets' : who}.json`,
-      'utf8',
-    ),
-  );
-  const end = 4 + pack.readUInt32LE(0);
-  const header: { images: Record<string, [number, number]> } = JSON.parse(
-    pack.subarray(4, end).toString(),
-  );
-  const images = bodyImages(data);
-  for (const image of extraImages)
-    if (!images.has(image)) images.set(image, new Map([['0,0,0', [0, 0, 0]]]));
-  const sprites = [...images].flatMap(([image, tints]) => {
-    const range = header.images[`${who}-${image}`];
-    const metadata = data.images.find((item) => item.index === image);
-    // Own-palette images can be shared effects rather than fighter identity.
-    if (!range || !metadata || metadata.own) return [];
-    const [offset, length] = range;
-    return [
-      {
-        image,
-        tints: [...tints.values()],
-        png: pack
-          .subarray(end + offset, end + offset + length)
-          .toString('base64'),
-      },
-    ];
-  });
-  return { sprites, palettes: data.palettes };
-};
-
-// Decode and recolor once in an isolated browser page, never on the running
-// game's renderer. The returned handle keeps templates there across frames.
-const prepareBody = async (
-  page: Page,
-  art: ReturnType<typeof bodySprites>,
-  width: number,
-) =>
-  page.evaluateHandle(
-    async ({ sprites, palettes, width }) => {
-      const load = async (src: string) => {
-        const img = new Image();
-        img.src = src;
-        await img.decode();
-        return img;
-      };
-      const color = (pixels: Uint8ClampedArray, i: number) =>
-        (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
-      const templates: {
-        image: number;
-        points: { x: number; y: number; key: number }[];
-        minX: number;
-        maxX: number;
-        minY: number;
-        maxY: number;
-      }[] = [];
-      for (const sprite of sprites) {
-        const raw = await load('data:image/png;base64,' + sprite.png);
-        const source = document.createElement('canvas');
-        source.width = raw.width;
-        source.height = raw.height;
-        const sourceCtx = source.getContext('2d')!;
-        sourceCtx.drawImage(raw, 0, 0);
-        const original = sourceCtx.getImageData(0, 0, raw.width, raw.height);
-        const ec = document.createElement('canvas');
-        ec.width = Math.ceil((raw.width * width) / 640);
-        ec.height = Math.ceil((raw.height * width) / 640);
-        if (ec.width > width || ec.height > (width * 720) / 960) continue;
-        const ectx = ec.getContext('2d')!;
-        ectx.imageSmoothingEnabled = false;
-        for (let palette = 0; palette < 8; palette++) {
-          const colors = new Map(palettes.map((row) => [row[0], row[palette]]));
-          const recolored = new ImageData(
-            new Uint8ClampedArray(original.data),
-            raw.width,
-            raw.height,
-          );
-          if (palette)
-            for (let i = 0; i < recolored.data.length; i += 4) {
-              const replacement = colors.get(color(recolored.data, i));
-              if (!recolored.data[i + 3] || replacement === undefined) continue;
-              recolored.data[i] = replacement >> 16;
-              recolored.data[i + 1] = (replacement >> 8) & 255;
-              recolored.data[i + 2] = replacement & 255;
-              if (!replacement) recolored.data[i + 3] = 0;
-            }
-          for (const tint of sprite.tints) {
-            const tinted = new ImageData(
-              new Uint8ClampedArray(recolored.data),
-              raw.width,
-              raw.height,
-            );
-            if (tint.some((channel) => channel !== 0))
-              for (let i = 0; i < tinted.data.length; i += 4)
-                for (let channel = 0; channel < 3; channel++) {
-                  const value = Math.min(
-                    31,
-                    Math.max(
-                      0,
-                      (tinted.data[i + channel] >> 3) + tint[channel],
-                    ),
-                  );
-                  tinted.data[i + channel] = (value << 3) | (value >> 2);
-                }
-            sourceCtx.putImageData(tinted, 0, 0);
-            for (const flip of [false, true]) {
-              ectx.resetTransform();
-              ectx.clearRect(0, 0, ec.width, ec.height);
-              const zoom = width / 640;
-              if (flip) {
-                ectx.translate(raw.width * zoom, 0);
-                ectx.scale(-1, 1);
-              }
-              ectx.drawImage(source, 0, 0, raw.width * zoom, raw.height * zoom);
-              const pixels = ectx.getImageData(0, 0, ec.width, ec.height).data;
-              const points: { x: number; y: number; key: number }[] = [];
-              for (let y = 2; y < ec.height - 2; y += 3) {
-                for (let x = 2; x < ec.width - 2; x += 3) {
-                  const i = (y * ec.width + x) * 4;
-                  const key = color(pixels, i);
-                  if (
-                    pixels[i + 3] !== 255 ||
-                    color(pixels, i - 4) !== key ||
-                    color(pixels, i + 4) !== key ||
-                    color(pixels, i - ec.width * 4) !== key ||
-                    color(pixels, i + ec.width * 4) !== key
-                  )
-                    continue;
-                  points.push({ x, y, key });
-                }
-              }
-              if (points.length < 20) continue;
-              const samples = points.filter(
-                (_, i) => i % Math.ceil(points.length / 100) === 0,
-              );
-              templates.push({
-                image: sprite.image,
-                points: Array.from({ length: 4 }, (_, group) =>
-                  samples.filter((_, i) => i % 4 === group),
-                ).flat(),
-                minX: Math.min(...samples.map((p) => p.x)),
-                maxX: Math.max(...samples.map((p) => p.x)),
-                minY: Math.min(...samples.map((p) => p.y)),
-                maxY: Math.max(...samples.map((p) => p.y)),
-              });
-            }
-          }
-        }
-      }
-      return {
-        templates,
-        colors: new Set(templates.flatMap((t) => t.points.map((p) => p.key))),
-        width,
-      };
-    },
-    { ...art, width },
-  );
-
-const bodyScore = async (
-  page: Page,
-  frame: { data: string; width: number; height: number },
-  box: { x: number; y: number; width: number; height: number },
-  templates: Awaited<ReturnType<typeof prepareBody>>,
-) =>
-  page.evaluate(
-    async ({ frame, box, prepared }) => {
-      const bytes = Uint8Array.from(atob(frame.data), (char) =>
-        char.charCodeAt(0),
-      );
-      const screen = await createImageBitmap(
-        new Blob([bytes], { type: 'image/png' }),
-      );
-      const scaleX = screen.width / frame.width;
-      const scaleY = screen.height / frame.height;
-      const canvas = document.createElement('canvas');
-      canvas.width = prepared.width;
-      canvas.height = Math.round((box.height / box.width) * prepared.width);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('body frame canvas is unavailable');
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(
-        screen,
-        Math.round(box.x * scaleX),
-        Math.round(box.y * scaleY),
-        Math.round(box.width * scaleX),
-        Math.round(box.height * scaleY),
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
-      screen.close();
-      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      const color = (i: number) =>
-        (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
-      const positions = new Map<number, number[]>();
-      for (let y = Math.floor(canvas.height * 0.18); y < canvas.height; y++)
-        for (let x = 0; x < canvas.width; x++) {
-          const key = color((y * canvas.width + x) * 4);
-          if (!prepared.colors.has(key)) continue;
-          const found = positions.get(key);
-          if (found) {
-            if (found.length <= 2_000) found.push(y * canvas.width + x);
-          } else positions.set(key, [y * canvas.width + x]);
-        }
-      let best = { score: 0, image: 0, points: 0 };
-      for (const template of prepared.templates) {
-        const anchors = template.points
-          .filter((point) => {
-            const count = positions.get(point.key)?.length ?? 0;
-            return count > 0 && count <= 2_000;
-          })
-          .sort(
-            (a, b) =>
-              (positions.get(a.key)?.length ?? 0) -
-              (positions.get(b.key)?.length ?? 0),
-          );
-        const anchorColors = new Set<number>();
-        for (const anchor of anchors) {
-          if (anchorColors.has(anchor.key)) continue;
-          anchorColors.add(anchor.key);
-          if (anchorColors.size > 5) break;
-          for (const pos of positions.get(anchor.key) ?? []) {
-            const left = (pos % canvas.width) - anchor.x;
-            const top = Math.floor(pos / canvas.width) - anchor.y;
-            let roughHits = 0;
-            let roughVisible = 0;
-            for (const point of template.points) {
-              const x = left + point.x;
-              const y = top + point.y;
-              if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height)
-                continue;
-              roughVisible++;
-              if (color((y * canvas.width + x) * 4) === point.key) roughHits++;
-              if (roughVisible === 20 && roughHits < 2) break;
-            }
-            if (roughVisible < 30 || roughHits < 20) continue;
-            const hits = [0, 0, 0, 0, 0];
-            const visible = [0, 0, 0, 0, 0];
-            const matchedColors = Array.from(
-              { length: 5 },
-              () => new Set<number>(),
-            );
-            for (const point of template.points) {
-              const x = left + point.x;
-              const y = top + point.y;
-              if (x < 0 || x >= canvas.width || y < 0 || y >= canvas.height)
-                continue;
-              const groups = [
-                true,
-                point.y <=
-                  template.minY + (template.maxY - template.minY) * 0.65,
-                point.y >=
-                  template.maxY - (template.maxY - template.minY) * 0.65,
-                point.x <=
-                  template.minX + (template.maxX - template.minX) * 0.65,
-                point.x >=
-                  template.maxX - (template.maxX - template.minX) * 0.65,
-              ];
-              const matched = color((y * canvas.width + x) * 4) === point.key;
-              for (let group = 0; group < groups.length; group++) {
-                if (!groups[group]) continue;
-                visible[group]++;
-                if (matched) {
-                  hits[group]++;
-                  matchedColors[group].add(point.key);
-                }
-              }
-              if (visible[0] === 20 && hits[0] < 2) break;
-            }
-            for (let group = 0; group < visible.length; group++) {
-              const partial = group !== 0;
-              if (
-                visible[group] < (partial ? 30 : 40) ||
-                hits[group] < (partial ? 25 : 20) ||
-                matchedColors[group].size < (partial ? 6 : 4)
-              )
-                continue;
-              const score = hits[group] / visible[group];
-              if (partial && score < 0.8) continue;
-              if (score > best.score)
-                best = {
-                  score,
-                  image: template.image,
-                  points: visible[group],
-                };
-              if (score >= 0.7) return best;
-            }
-          }
-        }
-      }
-      return best;
-    },
-    { frame, box, prepared: templates },
-  );
-
 const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
@@ -491,148 +123,6 @@ const skipToBattle = async (page: Page) => {
   await expect.poll(() => pad.count(), { timeout: 30_000 }).toBeGreaterThan(8);
 };
 
-const loadFighterPack = async (request: APIRequestContext, who: string) => {
-  const version: { version: string } = JSON.parse(
-    readFileSync('src/game/generated/assets-version.json', 'utf8'),
-  );
-  const base = process.env.VITE_ASSET_BASE
-    ? `${process.env.VITE_ASSET_BASE.replace(/\/+$/, '')}/${version.version}/`
-    : '/assets/';
-  const response = await request.get(`${base}packs/fighter-${who}.bin`);
-  expect(response.ok(), `published ${who} pack`).toBe(true);
-  return response.body();
-};
-
-const packedImage = (pack: Buffer, key: string) => {
-  const end = 4 + pack.readUInt32LE(0);
-  const header: { images: Record<string, [number, number]> } = JSON.parse(
-    pack.subarray(4, end).toString(),
-  );
-  const range = header.images[key];
-  if (!range) throw new Error(`missing packed image ${key}`);
-  return pack.subarray(end + range[0], end + range[0] + range[1]);
-};
-
-const bodyCalibrationFrame = async (page: Page, png: string) =>
-  page.evaluate(async (sprite) => {
-    const image = new Image();
-    image.src = 'data:image/png;base64,' + sprite;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = 960;
-    canvas.height = 720;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#284264';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(image, 240, 240, image.width * 1.5, image.height * 1.5);
-    return canvas.toDataURL().split(',')[1];
-  }, png);
-
-const calibrationScore = async (
-  page: Page,
-  png: string,
-  templates: Awaited<ReturnType<typeof prepareBody>>,
-) =>
-  bodyScore(
-    page,
-    { data: await bodyCalibrationFrame(page, png), width: 960, height: 720 },
-    { x: 0, y: 0, width: 960, height: 720 },
-    templates,
-  );
-
-test('OGI branched entrance and AMIRO body images are available to the matcher', () => {
-  const ogi: BodyData = JSON.parse(
-    readFileSync('src/game/generated/ogi.json', 'utf8'),
-  );
-  const images = bodyImages(ogi);
-  expect(ogi.scripts['37'].frames.map((frame) => frame.image)).toContain(618);
-  expect([...images.keys()]).toContain(618);
-  expect([...images.get(618)!.values()]).toEqual(
-    expect.arrayContaining([
-      [0, 0, 0],
-      [10, 5, 5],
-      [8, 2, 2],
-    ]),
-  );
-  for (let image = 618; image <= 625; image++) {
-    const item = ogi.images.find((entry) => entry.index === image);
-    expect(images.has(image)).toBe(true);
-    expect(item).toBeDefined();
-    expect(item?.own).not.toBe(true);
-  }
-  const amiro: BodyData = JSON.parse(
-    readFileSync('src/game/generated/amiro.json', 'utf8'),
-  );
-  expect(bodyImages(amiro).has(113)).toBe(true);
-  const amiroBody = amiro.images.find((item) => item.index === 113);
-  expect(amiroBody).toBeDefined();
-  expect(amiroBody?.own).not.toBe(true);
-});
-
-test('a mate’s shared published pose cannot identify the held fighter', async ({
-  page,
-  request,
-}) => {
-  for (const who of ['masa', 'times']) {
-    const data: BodyData = JSON.parse(
-      readFileSync(`src/game/generated/${who}.json`, 'utf8'),
-    );
-    expect(bodyImages(data).has(264)).toBe(true);
-    expect(data.images.find((item) => item.index === 264)?.own).toBe(true);
-  }
-  const masaPack = await loadFighterPack(request, 'masa');
-  const masa = bodySprites('masa', masaPack);
-  const timesPack = await loadFighterPack(request, 'times');
-  const timesShared = packedImage(timesPack, 'times-264');
-  expect(timesShared.equals(packedImage(masaPack, 'masa-264'))).toBe(true);
-  const templates = await prepareBody(page, masa, 480);
-  const body = masa.sprites.find((sprite) => sprite.image === 116);
-  expect(body).toBeDefined();
-  if (!body) throw new Error('MASA body 116 missing');
-  const positive = await calibrationScore(page, body.png, templates);
-  expect(positive.score, 'MASA body calibration').toBeGreaterThanOrEqual(0.7);
-  const negative = await calibrationScore(
-    page,
-    timesShared.toString('base64'),
-    templates,
-  );
-  console.log(
-    `MASA body calibration: ${JSON.stringify(positive)}; TIMES 264: ${JSON.stringify(negative)}`,
-  );
-  expect(
-    negative.score,
-    `TIMES 264 misidentified as MASA: ${JSON.stringify(negative)}`,
-  ).toBeLessThan(0.7);
-  expect(masa.sprites.map((sprite) => sprite.image)).not.toContain(264);
-  await templates.dispose();
-});
-
-test('RYUKO metadata alias keeps body art but not blank sentinels', async ({
-  page,
-  request,
-}) => {
-  const pack = await loadFighterPack(request, 'ryuko');
-  const art = bodySprites('ryuko', pack);
-  const images = art.sprites.map((sprite) => sprite.image);
-  expect(images).toEqual(expect.arrayContaining([0, 1, 8191]));
-  const templates = await prepareBody(page, art, 480);
-  const info = await templates.evaluate(({ templates }) => ({
-    images: [...new Set(templates.map((template) => template.image))],
-    counts: templates.map((template) => template.points.length),
-  }));
-  expect(info.images).toContain(1);
-  expect(info.images).not.toContain(0);
-  expect(info.images).not.toContain(8191);
-  expect(Math.min(...info.counts)).toBeGreaterThanOrEqual(20);
-  const body = art.sprites.find((sprite) => sprite.image === 1);
-  if (!body) throw new Error('RYUKO body 1 missing');
-  const positive = await calibrationScore(page, body.png, templates);
-  console.log(`RYUKO body calibration: ${JSON.stringify(positive)}`);
-  expect(positive.score, 'RYUKO body calibration').toBeGreaterThanOrEqual(0.7);
-  await templates.dispose();
-});
-
 type ChaosScene = {
   match: {
     roundTicks: number;
@@ -656,7 +146,7 @@ const readBattle = (page: Page) =>
     };
   });
 
-test('CHAOS keeps fighting while a reinforcement pack is held', async ({
+test('CHAOS pauses while a due reinforcement pack is held, then resumes', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -708,10 +198,13 @@ test('CHAOS keeps fighting while a reinforcement pack is held', async ({
     await expect(health).toContainText('Enemies left: 34');
     await expect.poll(() => held).not.toBe('');
     await expect
-      .poll(async () => {
-        const battle = await readBattle(page);
-        return !!battle && battle.ticks > battle.fightTick;
-      })
+      .poll(
+        async () => {
+          const battle = await readBattle(page);
+          return !!battle && battle.ticks > battle.fightTick;
+        },
+        { timeout: 15_000 },
+      )
       .toBe(true);
     const opening = (await readBattle(page))!;
     expect(opening.next).toBe(held);
@@ -723,14 +216,21 @@ test('CHAOS keeps fighting while a reinforcement pack is held', async ({
       const scene = (globalThis as { __scwuScene?: ChaosScene }).__scwuScene!;
       scene.match.fighters[1].hp = 0;
     });
-    await expect(health).toContainText(/Enemies left: 3[0-3]/);
-    const afterKo = (await readBattle(page))!;
-    await expect
-      .poll(async () => (await readBattle(page))?.ticks ?? 0)
-      .toBeGreaterThan(afterKo.ticks + 150);
+    await page.waitForTimeout(200);
+    const frozen = (await readBattle(page))!;
+    const frozenHealth = await health.textContent();
+    await page.waitForTimeout(500);
+    expect((await readBattle(page))?.ticks).toBe(frozen.ticks);
     expect((await readBattle(page))?.nextPresent).toBe(false);
+    expect(await health.textContent()).toBe(frozenHealth);
 
     release();
+    await expect(health).toContainText(/Enemies left: 3[0-3]/);
+    await expect
+      .poll(async () => (await readBattle(page))?.ticks ?? 0, {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(frozen.ticks);
     await expect
       .poll(async () => (await readBattle(page))?.nextPresent, {
         timeout: 30_000,

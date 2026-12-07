@@ -3746,6 +3746,21 @@ describe('CHAOS pack loading', () => {
     expect(b.mine.has(b.keyOf(bossHead!))).toBe(false);
   });
 
+  it('clears buffered fixed steps on the first held tick', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [one, first] = match.fighters;
+    for (let i = 0; i <= match.fightTick; i++) b.upd();
+    first!.hp = 0;
+    first!.caught = one!;
+    (
+      match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
+    ).knockOut(first!, false);
+    const holds = vi.spyOn(match, 'packHold');
+    b.upd(25);
+    expect(holds).toHaveBeenCalledTimes(1);
+  });
+
   it('starts a different uncached match before an unrelated head finishes', () => {
     const b = chaosBoot();
     const old = b.begin();
@@ -3911,7 +3926,7 @@ describe('CHAOS pack loading', () => {
     expect(b.view.loading).toBe(false);
   });
 
-  it('treats a failed lookahead pack as retryable background work', () => {
+  it('backs off a failed lookahead pack before retrying it', () => {
     const b = chaosBoot();
     const match = b.begin();
     const head = match.lookahead[0]!;
@@ -3922,7 +3937,37 @@ describe('CHAOS pack loading', () => {
     b.finishLoad();
     expect(b.view.error).toBeFalsy();
     b.upd();
+    expect(queued()).toBe(1);
+    b.view.frame = 60;
+    b.upd();
     expect(queued()).toBe(2);
+  });
+
+  it('stops retrying an exhausted lookahead and errors once it blocks the fight', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first] = match.fighters;
+    const head = match.lookahead[0]!;
+    const queued = () =>
+      b.files.filter((file) => file.key === `fighter-${head}`).length;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      b.failFile(`fighter-${head}`);
+      b.finishLoad();
+      expect(b.view.error).toBeFalsy();
+      b.view.frame = attempt * 300;
+      b.upd();
+    }
+    expect(queued()).toBe(3);
+    b.view.frame = 1000;
+    b.upd();
+    expect(queued()).toBe(3);
+    expect(b.view.error).toBeFalsy();
+
+    first!.hp = 0;
+    b.upd();
+    expect(b.view.error).toBe(
+      `Could not load fighter-${head}. Run bun run assets, then reload.`,
+    );
   });
 
   it('rejects a failed foreground summon without waiting for the head', async () => {
@@ -4432,6 +4477,151 @@ describe('CHAOS pack loading', () => {
     expect(b.statuses.at(-1)?.enemiesRemaining).toBeUndefined();
     // Only the counter updated: the outgoing HUD keeps its drawn frame.
     expect(tinted).toEqual([]);
+  });
+
+  it('detaches pooled corpse sprites before clearing their snapshots on a restart', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const first = match.fighters[1]!;
+    Object.assign(first, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first.who),
+      hitStop: 0,
+    });
+    (match as unknown as { settleChaosCorpses(): void }).settleChaosCorpses();
+    expect(match.corpses[0]?.fighter).toBe(first);
+    b.upd();
+    const sprites = b.view.corpseSprites as {
+      texture: string;
+      visible: boolean;
+    }[];
+    expect(sprites[0]!.texture).toMatch(/^corpse-/);
+
+    const restart = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      0,
+      undefined,
+      undefined,
+      true,
+    );
+    for (const f of restart.packFighters) b.admit(f.who);
+    (b.view.begin as (m: Match, paused?: boolean) => void)(restart, false);
+    expect(sprites[0]!.texture).toBe('__DEFAULT');
+    expect(sprites[0]!.visible).toBe(false);
+    expect(b.view.corpseTextures).toEqual([]);
+  });
+
+  it('fails the scene for a seated fighter’s pack error but never a stale prefetch', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const seated = match.fighters[1]!.who;
+    const error = b.loadErrors[0]!;
+    const [head] = match.lookahead;
+    expect(head).toBeDefined();
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${head}`);
+    expect(match.packFighters.some((f) => f.who === head)).toBe(false);
+    error({ key: `fighter-${head}` });
+    expect(b.view.error).toBeFalsy();
+    error({ key: `fighter-${unrelated(match)}` });
+    expect(b.view.error).toBeFalsy();
+    error({ key: `fighter-${seated}` });
+    expect(b.view.error).toBeTruthy();
+  });
+
+  it('ignores an outgoing seated fighter pack error after Character select opens', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const seated = match.fighters[1]!.who;
+    const error = b.loadErrors[0]!;
+    (b.view.open as (screen: unknown) => void)(new CharacterSelect());
+    expect(b.view.select).toBeInstanceOf(CharacterSelect);
+    error({ key: `fighter-${seated}` });
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    const select = b.view.select as unknown as { tick: number };
+    const before = select.tick;
+    b.upd(20);
+    expect(select.tick).toBeGreaterThan(before);
+  });
+
+  it('fails the scene when a summon-owned pack the seated match needs fails', async () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const who = match.fighters[1]!.who;
+    b.evict(who);
+    const pending = b.scene.summon(who, 1);
+    let failed: unknown = null;
+    void pending.catch((error: unknown) => {
+      failed = error;
+    });
+    b.loadErrors[0]!({ key: `fighter-${who}` });
+    await Promise.resolve();
+    expect(failed).toBeTruthy();
+    expect((b.view as unknown as { error: string }).error).toContain(
+      'Run bun run assets',
+    );
+  });
+
+  // A CHAOS opening through whenReady, then a synchronous supersession
+  // while the lane heads are still on the wire.
+  const supersedeInFlightHeads = (b: ReturnType<typeof chaosBoot>) => {
+    const chaos = b.openWhenReady();
+    expect(b.view.loading).toBe(true);
+    for (const f of chaos.packFighters) b.land(f.who);
+    b.finishLoad();
+    expect(b.view.loading).toBeFalsy();
+    expect(b.scene.match).toBe(chaos);
+    const heads = [...chaos.lookahead];
+    expect(heads).toHaveLength(2);
+    for (const head of heads)
+      expect(b.files.map((file) => file.key)).toContain(`fighter-${head}`);
+    expect(b.completes).toHaveLength(1);
+    b.admit('zaku');
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    const vs = b.startVs(['ryuko', 'zaku']);
+    expect(b.scene.match).toBe(vs);
+    expect(b.view.loading).toBeFalsy();
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    return { chaos, heads, vs };
+  };
+
+  it('adopts a superseded head that lands late, so the next sweep bounds cache residency', () => {
+    const b = chaosBoot();
+    const { heads } = supersedeInFlightHeads(b);
+    const players = b.view.players as Set<Who>;
+    for (const head of heads) b.land(head);
+    b.finishLoad();
+    for (const head of heads) expect(players.has(head)).toBe(true);
+    expect(b.scene.match.fighters.map((f) => f.who)).toEqual(['ryuko', 'zaku']);
+    expect(b.view.loading).toBeFalsy();
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    b.admit('golf');
+    b.startVs(['ryuko', 'golf']);
+    for (const head of heads) {
+      expect(players.has(head)).toBe(false);
+      expect(b.mine.has(b.keyOf(head))).toBe(false);
+    }
+  });
+
+  it('a superseded head’s late error leaves the new match and loading state intact', () => {
+    const b = chaosBoot();
+    const { heads, vs } = supersedeInFlightHeads(b);
+    b.loadErrors[0]!({ key: `fighter-${heads[0]}` });
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
+    expect(b.scene.match).toBe(vs);
+    expect(b.view.loading).toBeFalsy();
+    b.finishLoad();
+    expect((b.view.players as Set<Who>).has(heads[0]!)).toBe(false);
+    expect((b.view as unknown as { error: string }).error).toBeFalsy();
   });
 
   it('hides the canvas counter with the status while a newer match loads', () => {
