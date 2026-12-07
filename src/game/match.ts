@@ -3426,7 +3426,9 @@ export class Match {
   lossKeptPercent(f: Fighter): number {
     const scale = CHARACTERS[f.who].scale;
     if (!this.cheats.enabled) return scale;
-    const playerSide = !this.hostile(0, this.fighters.indexOf(f));
+    const index = this.fighters.indexOf(f);
+    if (index < 0) return scale;
+    const playerSide = !this.hostile(0, index);
     const cap = playerSide
       ? this.cheats.playerDamageCutCap
       : this.cheats.enemyDamageCutCap;

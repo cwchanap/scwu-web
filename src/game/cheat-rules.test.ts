@@ -463,6 +463,13 @@ describe('low-life line and damage cut (HPA-972)', () => {
     expect(loseLife.call(match, target, 375)).toBe(321);
   });
 
+  it('keeps an unseated fighter reference native', () => {
+    const match = new Match();
+    match.useCheats(cheats({ enabled: true, playerDamageCutMultiplier: 5 }));
+    const unseated = { ...match.fighters[0] };
+    expect(match.lossKeptPercent(unseated)).toBe(CHARACTERS.ryuko.scale);
+  });
+
   it('cuts CHUNG’s and ALPHA’s native reductions by the same rule', () => {
     const struck = (
       who: Who,
@@ -864,20 +871,25 @@ describe('low-HP super gates (HPA-972)', () => {
         partnerHpMultiplier: 2,
         lowHpLine: 60,
         playerDamageCutMultiplier: 3,
+        playerDamageCutCap: 20,
+        enemyDamageCutMultiplier: 3,
+        enemyDamageCutCap: 10,
       }),
     );
     ticks(cheated, 30);
     const ally = cheated.summon('sou', 1)!;
+    const hostile = cheated.summon('sou', -1)!;
     expect(ally.maxHp).toBe(960);
     expect(cheated.idleLifeLine()).toBe(60);
     expect(cheated.idleVM(ally).lifeLine).toBe(60);
     expect(cheated.lifeLineMark(ally)).toBe(576);
-    // The snapshot's ×3 cut reaches the default 99.9% cap and keeps SOU
-    // 0.1% of a loss; the pending defaults would keep his native 65%.
-    expect(cheated.lossKeptPercent(ally)).toBe(0.1);
+    // SOU's native 35% cut at ×3 caps at the player side's 20% for the
+    // ally and the enemy side's 10% for the hostile summon.
+    expect(cheated.lossKeptPercent(ally)).toBe(80);
+    expect(cheated.lossKeptPercent(hostile)).toBe(90);
 
     // A summon into a native battle keeps native Low HP even though its
-    // HP follows the pending values alone — the pending ×2 cut and 60%
+    // HP follows the pending values alone — the pending ×3 cut and 60%
     // line change neither the line nor the kept share.
     const native = new Match('practice', false, 0, ['sou', 'sou']);
     ticks(native, 30);
@@ -910,14 +922,24 @@ describe('B.R. No partner (HPA-972)', () => {
 
   it('reads the player cut for 1P and a B.R. partner, the enemy cut for hostiles', () => {
     const { match } = brMatch({
-      playerDamageCutMultiplier: 0,
+      lowHpLine: 100,
+      playerDamageCutMultiplier: 5,
+      playerDamageCutCap: 20,
       enemyDamageCutMultiplier: 5,
+      enemyDamageCutCap: 80,
     });
     const partner = match.fighters.find((f, i) => i && !(f.enemies & 1))!;
     const enemy = match.fighters.find((f, i) => i && f.enemies & 1)!;
-    expect(match.lossKeptPercent(match.fighters[0])).toBe(100);
-    expect(match.lossKeptPercent(partner)).toBe(100);
-    expect(match.lossKeptPercent(enemy)).toBe(0.1);
+    expect(match.lossKeptPercent(match.fighters[0])).toBe(80);
+    expect(match.lossKeptPercent(partner)).toBe(80);
+    expect(match.lossKeptPercent(enemy)).toBe(20);
+
+    const loseLife = (
+      match as unknown as {
+        loseLife(target: Fighter, loss: number): number;
+      }
+    ).loseLife;
+    expect(loseLife.call(match, partner, 10)).toBe(8);
   });
 
   it('re-seats once without the ally at snapshot installation', () => {

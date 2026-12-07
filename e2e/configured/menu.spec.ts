@@ -112,7 +112,9 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     'HP ×',
     'Enemy HP ×',
     'Damage ×',
+    'Player damage cut ×',
     'Player damage cut cap',
+    'Enemy damage cut ×',
     'Enemy damage cut cap',
     'Max EN',
     'Unlimited EN',
@@ -128,7 +130,9 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     'HP ×',
     'Enemy HP ×',
     'Damage ×',
+    'Player damage cut ×',
     'Player damage cut cap',
+    'Enemy damage cut ×',
     'Enemy damage cut cap',
     'Max EN',
     'Unlimited EN',
@@ -229,6 +233,22 @@ test('cheats settings live in the menu, persist and leave identity alone', async
     )
     .toBe(14.4);
 
+  const enemyDamageCutCap = dialog.getByLabel('Enemy damage cut cap', {
+    exact: true,
+  });
+  await enemyDamageCutCap.fill('55.55');
+  await enemyDamageCutCap.blur();
+  await expect(enemyDamageCutCap).toHaveValue('55.6');
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('scwu.cheats') ?? '{}')
+            .enemyDamageCutCap,
+      ),
+    )
+    .toBe(55.6);
+
   // Left/right arrows inside a stepper's number input move the caret
   // without stepping the stored value or discarding uncommitted text.
   await playerHp.focus();
@@ -294,6 +314,9 @@ test('cheats settings live in the menu, persist and leave identity alone', async
   await expect(
     dialog.getByLabel('Player damage cut cap', { exact: true }),
   ).toHaveValue('14.4');
+  await expect(
+    dialog.getByLabel('Enemy damage cut cap', { exact: true }),
+  ).toHaveValue('55.6');
   await expect(row).toContainText('Ryuko');
   await expect.poll(() => meCalls).toBe(3);
   expect(errors).toEqual([]);
@@ -331,19 +354,26 @@ test('Reset all returns the cheats to their defaults (HPA-972)', async ({
   });
   await damageCutCap.fill('14.44');
   await damageCutCap.blur();
+  const enemyDamageCutCap = dialog.getByLabel('Enemy damage cut cap', {
+    exact: true,
+  });
+  await enemyDamageCutCap.fill('55.5');
+  await enemyDamageCutCap.blur();
   // The out-of-range entry clamped to its bound counts as changed too.
   await expect(enemyHp).toHaveValue('100');
   await expect(damageCutCap).toHaveValue('14.4');
-  await expect(dialog.getByText('3 changed')).toBeVisible();
+  await expect(dialog.getByText('4 changed')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Reset all' }).click();
   await expect(cheatSwitch).not.toBeChecked();
   await expect(hp).toHaveValue('1');
   await expect(enemyHp).toHaveValue('1');
   await expect(damageCutCap).toHaveValue('99.9');
+  await expect(enemyDamageCutCap).toHaveValue('99.9');
   await expect(hp).toBeDisabled();
   await expect(enemyHp).toBeDisabled();
   await expect(damageCutCap).toBeDisabled();
+  await expect(enemyDamageCutCap).toBeDisabled();
   await expect(dialog.getByText('changed')).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('scwu.cheats')))
