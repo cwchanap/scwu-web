@@ -2459,9 +2459,14 @@ export class Match {
     if (!this.battle?.chaos) return false;
     if (this.fighters[0]?.downed || this.enemiesOfOne.every((f) => f.downed))
       return false;
-    return this.fighters.some(
-      (f, i) => !f.present && this.arrivalDue(i) && !ready(f.who),
-    );
+    let open = MAX_FIGHTERS - this.fighters.filter((f) => f.present).length;
+    for (const [i, f] of this.fighters.entries()) {
+      if (open <= 0) break;
+      if (f.present || !this.arrivalDue(i)) continue;
+      if (!ready(f.who)) return true;
+      open--;
+    }
+    return false;
   }
 
   private arrive(f: Fighter, i: number) {

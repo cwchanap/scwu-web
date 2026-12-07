@@ -126,6 +126,20 @@ describe('CHAOS permanent fighters', () => {
     expect(match.fighters.filter((f) => f.present)).toHaveLength(10);
   });
 
+  it('does not hold for a due pack an earlier ready entry capacity-blocks', () => {
+    const match = open();
+    toFight(match);
+    const [, first, second, third] = match.fighters;
+    for (const f of match.fighters) f.present = false;
+    for (const i of [0, 1, 4, 5, 6, 7, 8, 9, 10])
+      match.fighters[i]!.present = true;
+    first!.hp = desperationOf(first!.who) - 1;
+    second!.hp = desperationOf(second!.who) - 1;
+
+    expect(match.packHold((who) => who === second!.who)).toBe(false);
+    expect(match.packHold((who) => who === third!.who)).toBe(true);
+  });
+
   it('clears a defeated seat’s actor references when its corpse settles', () => {
     const match = open();
     toFight(match);
@@ -225,6 +239,40 @@ describe('CHAOS permanent fighters', () => {
     const pose = fighterPose(ziro!);
     expect(pose.image).toBe(208);
     expect(pose.width).toBeGreaterThan(pose.height);
+  });
+
+  it.each([
+    ['ryuko', false, 36, 4, 40],
+    ['ryuko', true, 35, 5, 40],
+    ['zmega', false, 38, 4, 42],
+    ['zmega', true, 37, 5, 42],
+  ] as const)(
+    'allows %s %i summons with brNoPartner %s',
+    (who, brNoPartner, natives, summons, total) => {
+      const match = open(who);
+      match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
+      expect(match.fighters).toHaveLength(natives);
+      for (let i = 0; i < summons; i++)
+        expect(match.summon('zaku', -1)).toBeTruthy();
+      expect(match.fighters).toHaveLength(total);
+      expect(match.canSummon).toBe(false);
+      expect(match.summon('zaku', -1)).toBeNull();
+    },
+  );
+
+  it('lifts packHold once either side has decided the battle', () => {
+    const won = open();
+    const [, first] = won.fighters;
+    first!.hp = 0;
+    expect(won.packHold(() => false)).toBe(true);
+    for (const f of won.enemiesOfOne) f.downed = true;
+    expect(won.packHold(() => false)).toBe(false);
+
+    const lost = open();
+    const [one, lostFirst] = lost.fighters;
+    lostFirst!.hp = 0;
+    one!.downed = true;
+    expect(lost.packHold(() => false)).toBe(false);
   });
 
   it('keeps hostility independent above seat 31 with or without the partner', () => {
