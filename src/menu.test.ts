@@ -348,11 +348,12 @@ describe('summon grid (HPA-972)', () => {
   });
 
   it('walks the grid with WASD and arrows, clamped at the edges', () => {
-    const count = summonables.length;
-    // The last row is partial: its first cell steps down to the last one.
+    // A fixed count with a partial last row, so the clamps hold however many
+    // fighters the roster has (the test above checks its size): the last
+    // row's first cell steps down to the last one.
+    const count = SUMMON_COLUMNS * 5 + 3;
     const last = count - 1;
     const lastRow = last - (last % SUMMON_COLUMNS);
-    expect(last % SUMMON_COLUMNS).toBeGreaterThan(0);
     // Down a row and back up.
     expect(summonStep(0, count, 's')).toBe(SUMMON_COLUMNS);
     expect(summonStep(SUMMON_COLUMNS, count, 'w')).toBe(0);

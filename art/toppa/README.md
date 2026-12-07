@@ -284,7 +284,7 @@ hit still lands (both facings), measured by `src/game/toppa.test.ts`.
 
 | Key        | Attack                  | Ticks          | Strike, ticks | Damage | Reach | On a hit                                               |
 | ---------- | ----------------------- | -------------- | ------------- | ------ | ----- | ------------------------------------------------------ |
-| 181 (182)  | WRENCH TAP (P)          | 25             | 6 to 14       | 8      | 272   | her fastest: hit; 182 takes the chain                  |
+| 181 (182)  | WRENCH TAP (P)          | 25             | 6 to 14       | 8      | 236   | her fastest: hit; 182 takes the chain                  |
 | 183        | WRENCH BACKHAND         | 53             | 16 to 28      | 12     | 313   | heavy hit                                              |
 | 185        | HAND DRILL JAB          | 66             | 13, 20, 27    | 3 x 8  | 376   | rapid hits, then a heavy one; ends the punch chain     |
 | 192 (193)  | SHIN KICK (K)           | 33             | 10 to 20      | 8      | 247   | hit; 193 takes the chain                               |
@@ -306,8 +306,8 @@ The air reaches are for a press 26 ticks (the overhead) or 34 ticks (the boot) i
   miss or a block does not bounce.
 - **SCREW-IN** is CHUNG's Chuck as 221 and 222: the grab is a kind 168 box with response 30 (grabbed); 222 holds the opponent
   (`hold` poses 7, then 4) and `apply`s CHUNG's flight (response 37) with the 20 damage. The `apply` and `hold` events are
-  `MOVE_EVENTS` (`scripts/authored.py`), documented in `art/shuwa/README.md`, "His own moves". His story-mode branch (223, only
-  when global 3 is above 0) is left out.
+  `MOVE_EVENTS` (`scripts/authored.py`), documented in `art/shuwa/README.md`, "His own moves". His VS branch (223, taken when
+  global 3 is above 0, as VS single's select screen leaves it) is left out, so hers stays a plain throw in every mode.
 - **HARD HAT** keeps the cast's shared chase rule: the hit enters 217, whose window reads a held jump into 220.
 - Her hit reactions are CHUNG's (`styleOf` keys by the donor): the same launch speeds, slides and KO as his.
 
