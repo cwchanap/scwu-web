@@ -1222,8 +1222,18 @@ describe.each(authored.map((f) => [f.key, f] as const))(
     });
 
     // Each number it shows a drawing under, the spec's and the swapped ones,
-    // is exported as that drawing's own bytes (the exported art, which CI's
-    // test job does not have).
+    // is exported under its own file, which the packs read (export_packs)...
+    it('files each image number under its own PNG', () => {
+      const files = new Map(own.images.map((i) => [i.index, i.filename]));
+      for (const id of [
+        ...Object.keys(spec.images).map(Number),
+        ...swapped(F).keys(),
+      ])
+        expect(files.get(id), `${id}`).toBe(`${key}/${id}.png`);
+    });
+
+    // ...and that file is the drawing's own bytes (the exported art, which
+    // CI's test job does not have).
     itWithArt(
       'exports each image number as the drawing the spec gives it',
       () => {
@@ -1571,21 +1581,26 @@ describe("TOPPA's authored export", () => {
 // clipImages (authored.py, art/shuwa/README.md "The game's spec"): the export
 // refuses a clip its donor lacks, an image the clip does not show and an image
 // that two swaps give two drawings. Each is tried on a copy of the first
-// folder that has clipImages, with the donor's committed export.
+// folder with a clipImages image that another of the donor's clips shows too,
+// with the donor's committed export.
 describe("authored.py's clipImages", () => {
-  const F = authored.find(
-    ({ spec }) => Object.keys(spec.clipImages ?? {}).length > 0,
-  );
+  const pick = authored.flatMap((F) =>
+    Object.entries(F.spec.clipImages ?? {}).flatMap(([clip, images]) =>
+      Object.entries(images).flatMap(([image, drawing]) => {
+        const other = Object.keys(F.donor.clips).find(
+          (name) =>
+            name !== clip &&
+            F.donor.clips[name].some((f) => `${f.image}` === image),
+        );
+        return other ? [{ F, clip, image, drawing, other }] : [];
+      }),
+    ),
+  )[0];
 
   it('refuses a clip the donor lacks, an image the clip does not show and an image with two drawings', () => {
-    const { key, dir, spec, donor } = F!;
-    const [clip, images] = Object.entries(spec.clipImages!)[0];
-    const [image, drawing] = Object.entries(images)[0];
-    // Another clip that shows the image, and another drawing to give it.
-    const other = Object.entries(donor.clips).find(
-      ([name, frames]) =>
-        name !== clip && frames.some((f) => `${f.image}` === image),
-    )![0];
+    const { F, clip, image, drawing, other } = pick;
+    const { key, dir, spec } = F;
+    // Another drawing to give the image in the other clip.
     const instead = Object.values(spec.images).find((d) => d !== drawing)!;
     const tmp = mkdtempSync(join(tmpdir(), 'clip-images-'));
     try {
