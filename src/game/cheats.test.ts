@@ -207,8 +207,9 @@ describe('cheat options (HPA-767, HPA-972)', () => {
     expect(read('{"brEnPerKill":-1}').brEnPerKill).toBe(0);
   });
 
-  it('reads the old six-field storage without migrating it (HPA-972)', () => {
-    // No migration: the dropped stock field reads as the new default.
+  it('reads old storage without migrating it (HPA-972)', () => {
+    // No migration: the dropped stock and pre-split damage-cut fields read
+    // as the new defaults.
     expect(
       readCheats(
         JSON.stringify({
@@ -218,6 +219,8 @@ describe('cheat options (HPA-767, HPA-972)', () => {
           unlimitedEn: false,
           enemyHpMultiplier: 1,
           playerDamageMultiplier: 1,
+          damageCutMultiplier: 5,
+          damageCutCap: 80,
         }),
       ),
     ).toEqual({
