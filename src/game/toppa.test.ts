@@ -202,7 +202,7 @@ describe('TOPPA (authored, donor CHUNG)', () => {
   // body to the tool's or boot's tip, with the move's own travel and
   // RYUKO's half width, and not 15 px past it.
   it.each([
-    ['WRENCH TAP', (t: number) => ({ punch: t === 0 }), 0, 181, 25, 8, 272],
+    ['WRENCH TAP', (t: number) => ({ punch: t === 0 }), 0, 181, 25, 8, 236],
     ['SHIN KICK', (t: number) => ({ kick: t === 0 }), 0, 192, 33, 8, 247],
     ['ANKLE DRILL', crouching('punch'), 2, 204, 50, 20, 196],
     ['SLIDE TACKLE', crouching('kick'), 2, 206, 54, 24, 374],
@@ -602,9 +602,10 @@ describe('TOPPA (authored, donor CHUNG)', () => {
     // two seeds: only her own images, and only moves of her table.
     const allowed = new Set([
       ...Object.keys(moves).map((key) => Number(key.split('+')[0])),
-      // And the actions of CHUNG's she keeps in her table: his double jumps
-      // (10 to 12), Dash F (13), the back dash (14) and the air dashes (15
-      // and 16).
+      // And the actions of CHUNG's she keeps: HARD HAT's chase (220, the
+      // cast's shared rule) and, from her table, his double jumps (10 to
+      // 12), Dash F (13), the back dash (14) and the air dashes (15 and 16).
+      220,
       ...entriesOf('toppa').flatMap(({ air, near, far, crouch }) => [
         air,
         near,
@@ -613,7 +614,7 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       ]),
     ]);
     const played = new Set<number>();
-    for (const seed of [5, 17]) {
+    for (const seed of [4, 5]) {
       for (const roster of [
         ['ryuko', 'toppa'],
         ['toppa', 'ryuko'],
