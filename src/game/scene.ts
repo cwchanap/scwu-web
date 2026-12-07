@@ -36,6 +36,7 @@ import {
   screenDepth,
 } from './hud';
 import { heldPlacement, placement } from './standing';
+import { BINDINGS, boundKey, InputStream, mergeInput } from './input';
 import { colorSwap } from './rules';
 import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
@@ -152,26 +153,6 @@ const still = (): ShakeAxis => ({
 });
 // Authored: each match seeds its CPU afresh.
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
-// Authored keys. The source guards holding back (0x40f42c), so no key
-// does; the practice partners' guard control holds a guard pose.
-const keyMap: Record<string, Control> = {
-  ArrowLeft: 'left',
-  KeyA: 'left',
-  ArrowRight: 'right',
-  KeyD: 'right',
-  ArrowUp: 'jump',
-  KeyW: 'jump',
-  ArrowDown: 'crouch',
-  KeyS: 'crouch',
-  KeyG: 'punch',
-  KeyH: 'kick',
-  KeyK: 'hitUp',
-  KeyF: 'iori',
-  ShiftLeft: 'dash',
-  ShiftRight: 'dash',
-  KeyJ: 'throw',
-  KeyE: 'ex',
-};
 
 // A summon awaiting its fighter pack (HPA-972): the token a later load's
 // file-completion handler compares against, the match it must still be, and the
@@ -226,16 +207,10 @@ export class TrainingScene extends Phaser.Scene {
   // rather than dropping it. A screen opening clears it with the pause.
   private pausedBefore = false;
   private clock = new FixedClock();
-  private held = new Set<string>();
-  private virtual = new Set<Control>();
-  // The keydowns not yet consumed by a tick, counted: a press must edge on
-  // the word it reaches, not merge into a bit already high from the press
-  // before it (a stall that queues two presses into one tick used to eat
-  // the second's edge outright).
-  private pressed = new Map<Control, number>();
-  // The controls the last tick's step saw, which the next queued press
-  // needs low before its edge can land.
-  private lastNow = new Set<Control>();
+  // HPA-1219: 1P's keyboard, touch and Pad 1, and 2P's keyboard and Pad 2.
+  // The scene owns their listeners, polling and boundaries; input.ts owns
+  // the mappings and each player's counted-press history.
+  private inputs = BINDINGS.map((binding) => new InputStream(binding));
   private sprites: Phaser.GameObjects.Image[] = [];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   private blacks: Phaser.GameObjects.Image[] = [];
@@ -346,7 +321,11 @@ export class TrainingScene extends Phaser.Scene {
   // The title's or the select screen's track.
   private selectTrack?: Phaser.Sound.BaseSound;
 
-  constructor(private onStatus: (status: GameStatus) => void) {
+  constructor(
+    private onStatus: (status: GameStatus) => void,
+    // HPA-1219: Start's toggle of App's existing Menu lifecycle.
+    private onMenu?: () => void,
+  ) {
     super('training');
   }
 
@@ -494,17 +473,16 @@ export class TrainingScene extends Phaser.Scene {
         e.target.isContentEditable)
     )
       return;
-    if (keyMap[e.code] && !(e.target instanceof HTMLButtonElement)) {
+    // HPA-1219: each player's keys feed its own stream; a code either one
+    // binds is the arena's whether or not its other source is in play. A
+    // focused DOM button keeps such a key for its own activation.
+    if (boundKey(e.code) && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
-      const control = keyMap[e.code];
-      const wasHeld = this.isHeld(control);
-      this.held.add(e.code);
-      if (!e.repeat && !wasHeld && !this.loading && !this.frozen())
-        this.pressed.set(control, (this.pressed.get(control) ?? 0) + 1);
+      for (const input of this.inputs) input.key(e.code, true, e.repeat);
     }
     // Enter is the mode select's other confirm (authored, HPA-765) —
     // a canvas one: a focused DOM button keeps it for its own activation
-    // (Menu, Resume), as the keyMap controls already allow, and an event
+    // (Menu, Resume), as the bound keys already allow, and an event
     // a handler already took isn't re-taken here.
     if (
       !e.repeat &&
@@ -516,15 +494,31 @@ export class TrainingScene extends Phaser.Scene {
       !this.frozen()
     ) {
       e.preventDefault();
-      this.pressed.set('punch', (this.pressed.get('punch') ?? 0) + 1);
+      this.inputs[0].press('punch');
     }
-    // Esc over a confirmed pick cancels the start it began (HPA-765;
-    // HPA-858 lets a boss's STORY confirm on stage 0 too) and steps back
-    // to the mode signs. On the route step it goes back to the mode pick,
-    // and on the mode step to the story select, which remembers its cell
-    // (authored, HPA-765).
-    if (!e.repeat && e.code === 'Escape' && this.select instanceof ModeSelect) {
+    if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) {
       e.preventDefault();
+      if (e.code === 'Escape') this.escape();
+      else this.togglePause();
+    }
+    if (!e.repeat && e.code === 'KeyR')
+      if (this.select instanceof CharacterSelect)
+        this.open(
+          new CharacterSelect(undefined, this.select.story, this.select.team),
+        );
+      // A screen loading is one for R's purposes: returning to the title is
+      // the only move left — a reset would replay the battle it just left.
+      else if (this.select || this.demoRequest) this.openTitle();
+      else this.reset(this.requestedMode());
+  };
+  // Esc's and View's screens and pause (authored; HPA-1219 extracted it
+  // from keydown). Esc over a confirmed pick cancels the start it began
+  // (HPA-765; HPA-858 lets a boss's STORY confirm on stage 0 too) and steps
+  // back to the mode signs. On the route step it goes back to the mode pick,
+  // and on the mode step to the story select, which remembers its cell. Esc
+  // on a select screen goes back to the title; anywhere else it pauses.
+  private escape() {
+    if (this.select instanceof ModeSelect) {
       if (this.frozen()) {
         if (!this.modal) this.togglePause();
         return;
@@ -559,35 +553,16 @@ export class TrainingScene extends Phaser.Scene {
       }
       return;
     }
-    // Esc on a select screen goes back to the title, not pause (authored).
-    if (
-      !e.repeat &&
-      e.code === 'Escape' &&
-      this.select instanceof CharacterSelect
-    ) {
-      e.preventDefault();
-      this.openTitle();
-      return;
-    }
-    if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) {
-      e.preventDefault();
-      this.togglePause();
-    }
-    if (!e.repeat && e.code === 'KeyR')
-      if (this.select instanceof CharacterSelect)
-        this.open(
-          new CharacterSelect(undefined, this.select.story, this.select.team),
-        );
-      // A screen loading is one for R's purposes: returning to the title is
-      // the only move left — a reset would replay the battle it just left.
-      else if (this.select || this.demoRequest) this.openTitle();
-      else this.reset(this.requestedMode());
-  };
+    if (this.select instanceof CharacterSelect) return this.openTitle();
+    this.togglePause();
+  }
   private keyup = (e: KeyboardEvent) => {
-    this.held.delete(e.code);
+    for (const input of this.inputs) input.key(e.code, false);
   };
   private blur = () => {
-    this.clearInput();
+    // A release can be lost outside the window: keyboard and touch down
+    // state goes outright, while a pad is polled and stays neutralized.
+    this.clearInput({ dropKeys: true });
     if (this.ready && !this.match.resultReady) {
       this.paused = true;
       this.sound.pauseAll();
@@ -598,54 +573,45 @@ export class TrainingScene extends Phaser.Scene {
     if (document.hidden) this.blur();
   };
 
-  clearInput() {
+  clearInput({ dropKeys = false }: { dropKeys?: boolean } = {}) {
     this.match.clearInput();
-    this.held.clear();
-    this.virtual.clear();
-    this.pressed.clear();
-    this.lastNow.clear();
+    for (const input of this.inputs) input.clear({ dropKeys });
     this.clock.reset();
   }
-  private isHeld(control: Control) {
-    if (this.virtual.has(control)) return true;
-    for (const key of this.held) if (keyMap[key] === control) return true;
-    return false;
-  }
+  // App's touch buttons, into 1P's stream.
   control(control: Control, down: boolean) {
-    if (down) {
-      // A down that lands still held is the same press — a focused pad
-      // button's keydown fires per auto-repeat — not a new one; only an
-      // up earns the next count.
-      if (this.virtual.has(control)) return;
-      const wasHeld = this.isHeld(control);
-      this.virtual.add(control);
-      if (!wasHeld && !this.loading && !this.frozen())
-        this.pressed.set(control, (this.pressed.get(control) ?? 0) + 1);
-    } else this.virtual.delete(control);
+    this.inputs[0].touch(control, down);
   }
-  // The tick's controls: the held and touch levels plus the queued presses,
-  // each of which earns its own rising edge on the word — one waiting while
-  // the bit is still high, then taking the tick after it falls, so presses
-  // a stall queues together can't merge into one hold (0x414770's fresh
-  // presses).
+  // The tick's controls, consumed once per 10 ms tick: each player's held
+  // sources plus its queued presses (input.ts), ORed for solo play. A press
+  // earns its own rising edge on the merged word, one waiting while its bit
+  // is still high, so presses a stall queues together can't merge into one
+  // hold (0x414770's fresh presses).
   private controls() {
-    const controls = new Set<Control>([
-      ...this.virtual,
-      ...[...this.held].map((key) => keyMap[key]),
-    ]);
-    for (const [control, count] of this.pressed) {
-      if (controls.has(control)) {
-        if (count > 1) this.pressed.set(control, count - 1);
-        else this.pressed.delete(control);
-        continue;
+    const [one, two] = this.inputs.map((input) => input.read());
+    return new Set(Object.keys(mergeInput(one, two)) as Control[]);
+  }
+  // HPA-1219: pad polling, at the top of every frame before the scene's
+  // ready/error/loading guard. Gameplay is diffed before Start and View, so
+  // a Menu opened or closed by this sample has already blocked an attack
+  // sampled beside it. While the game can't tick, a press is dropped and its
+  // source stays neutral until released — but a pad is still polled, so its
+  // release and any reconnect are tracked.
+  private pollInput() {
+    const pads = globalThis.navigator?.getGamepads?.() ?? [];
+    this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
+    const edges = this.inputs.map((input) => input.system());
+    // The same gate as App's Menu button: a scene that never created
+    // (status.ready false) takes no system command.
+    if (this.ready) {
+      if (edges.some((edge) => edge.start)) this.onMenu?.();
+      if (edges.some((edge) => edge.view)) {
+        if (this.modal) this.onMenu?.();
+        else this.escape();
       }
-      if (this.lastNow.has(control)) continue;
-      controls.add(control);
-      if (count > 1) this.pressed.set(control, count - 1);
-      else this.pressed.delete(control);
     }
-    this.lastNow = controls;
-    return controls;
+    if (!this.ready || this.error || this.loading || this.frozen())
+      for (const input of this.inputs) input.clear();
   }
   // A canvas tap in game pixels goes to the mode select's boards, which
   // take it as the same pick a button confirms (authored, HPA-765); a
@@ -2162,6 +2128,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    this.pollInput();
     if (!this.ready || this.error || this.loading) return;
     try {
       if (this.select) {
@@ -2586,8 +2553,9 @@ const selectImage = (prefix: string, image: number) =>
 export function createGame(
   parent: HTMLElement,
   onStatus: (status: GameStatus) => void,
+  onMenu?: () => void,
 ) {
-  const scene = new TrainingScene(onStatus);
+  const scene = new TrainingScene(onStatus, onMenu);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
