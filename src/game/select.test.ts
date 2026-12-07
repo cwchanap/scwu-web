@@ -390,6 +390,152 @@ describe('character select (object type 10, VS single)', () => {
   });
 });
 
+// Authored (HPA-1219): in VS single a fresh 2P attack joins the 2P seat —
+// even from a lone Pad 2 with no 1P input — before the solo OR reads either
+// cursor, and the joining press confirms nothing.
+describe('character select (HPA-1219 local VS)', () => {
+  it('joins on a fresh 2P attack on the first tick, placing both cursors and faces', () => {
+    const select = fresh();
+    // No 1P input at all: the raw 2P word alone joins.
+    select.step({}, { punch: true });
+    expect(select.joined).toBe(true);
+    expect(select.decided).toEqual([false, false]);
+    expect(select.hover).toEqual([0, 0]);
+    expect(select.palettes).toEqual([0, 0]);
+    expect(
+      select.objects
+        .filter((o) => o.container === 'ryuko' && o.action === 67)
+        .map((o) => [o.owner, o.x, o.y, o.facing]),
+    ).toEqual([
+      [0, 100, 470, 1],
+      [1, 540, 470, -1],
+    ]);
+  });
+
+  it('ignores the joining button while it stays held, then takes a fresh press', () => {
+    const select = fresh();
+    select.step();
+    // The 2P pushes right with its attack: the join tick moves no one.
+    select.step({}, { punch: true, right: true });
+    expect([select.joined, select.hover[1]]).toEqual([true, 0]);
+    for (let t = 0; t < 10; t++) select.step({}, { punch: true, right: true });
+    expect([select.decided, select.hover[1]]).toEqual([[false, false], 0]);
+    // A release and fresh press chooses 2P's cell, palette 3.
+    run(select, [{}, {}]);
+    select.step({}, { punch: true });
+    expect([select.decided, select.palettes]).toEqual([
+      [false, true],
+      [0, 3],
+    ]);
+  });
+
+  it('lets a fresh 1P press confirm while the joining 2P button is held', () => {
+    const select = fresh();
+    select.step();
+    select.step({}, { punch: true });
+    // H chooses 1P's Ryuko; the held join button still confirms nothing.
+    select.step({ kick: true }, { punch: true });
+    expect([select.decided, select.palettes]).toEqual([
+      [true, false],
+      [0, 0],
+    ]);
+  });
+
+  it('joins after 1P has picked, keeping the pick and the cursors', () => {
+    const select = fresh();
+    select.step();
+    select.step({ punch: true });
+    expect([select.decided, select.palettes]).toEqual([
+      [true, false],
+      [3, 0],
+    ]);
+    const hover = [...select.hover];
+    select.step();
+    select.step({}, { hitUp: true });
+    expect([select.joined, select.decided, select.hover]).toEqual([
+      true,
+      [true, false],
+      hover,
+    ]);
+    run(select, [{}, {}]);
+    select.step({}, { kick: true });
+    expect(select.palettes).toEqual([3, 0]);
+    while (!select.done) select.step();
+    expect(select.done).toEqual(['ryuko', 'ryuko']);
+  });
+
+  it('moves and picks both sides independently once joined', () => {
+    const select = fresh();
+    select.step({}, { punch: true });
+    select.step({ right: true }, { left: true });
+    select.step({}, {});
+    // 1P right to ZOMA, 2P left, wrapping to SUNEO.
+    expect(select.hover).toEqual([1, 7]);
+    select.step({ kick: true }, { throw: true });
+    expect([select.decided, select.palettes]).toEqual([
+      [true, true],
+      [0, 4],
+    ]);
+    while (!select.done) select.step();
+    expect(select.done).toEqual(['zoma', 'suneo']);
+  });
+
+  it('keeps all four face-button palettes and the collision rule when joined', () => {
+    const pick = (one: Input, two: Input) => {
+      const select = fresh();
+      select.step();
+      select.step({}, { punch: true });
+      run(select, [{}, {}]);
+      select.step(one, two);
+      return select;
+    };
+    // X (punch) 3, A (kick) 0, Y (hitUp) 1, B (throw) 4.
+    expect(pick({ punch: true }, { kick: true }).palettes).toEqual([3, 0]);
+    expect(pick({ hitUp: true }, { throw: true }).palettes).toEqual([1, 4]);
+    // The same button twice moves 2P's palette on (0x406f20).
+    const clash = pick({ kick: true }, { kick: true });
+    expect([clash.palettes, clash.drawn.slice(0, 2)]).toEqual([
+      [0, 0],
+      [0, 1],
+    ]);
+  });
+
+  it('ignores a 2P attack once both sides have decided', () => {
+    const select = fresh();
+    select.step();
+    select.step({ punch: true });
+    run(select, [{}, {}]);
+    select.step({ kick: true });
+    expect(select.decided).toEqual([true, true]);
+    select.step({}, { hitUp: true });
+    expect(select.joined).toBe(false);
+  });
+
+  it('leaves solo, TEAM VS and story selection unjoined', () => {
+    const solo = fresh();
+    solo.step();
+    solo.step({ punch: true });
+    expect([solo.joined, solo.decided]).toEqual([false, [true, false]]);
+    // A 2P word handed to a story or TEAM VS select is the solo OR: it
+    // drives the active cursor and never joins.
+    const story = new CharacterSelect([[0, 0]], true);
+    story.step();
+    story.step({}, { kick: true });
+    expect([story.joined, story.decided]).toEqual([false, [true, false]]);
+    const team = new CharacterSelect(
+      [
+        [0, 0],
+        [0, 0],
+      ],
+      false,
+      teamDemo as Demo,
+    );
+    team.step();
+    team.step({}, { kick: true });
+    expect([team.joined, team.members[0]]).toEqual([false, [0]]);
+  });
+});
+
 describe('character select (object type 10, VS multi)', () => {
   const team = () =>
     new CharacterSelect(
