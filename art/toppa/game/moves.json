@@ -26,7 +26,6 @@
         { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 1, "op": "sound", "index": 38 },
-        { "t": 2, "op": "motion", "vx": 400 },
         { "t": 6, "op": "handler", "slot": 2, "action": 182 },
         { "t": 6, "op": "handler", "slot": 3, "action": 182 },
         { "t": 6, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
@@ -40,7 +39,6 @@
           "kind": 3,
           "damage": 8
         },
-        { "t": 8, "op": "motion" },
         { "t": 14, "op": "variable", "index": 2 },
         { "t": 14, "op": "box" }
       ]
