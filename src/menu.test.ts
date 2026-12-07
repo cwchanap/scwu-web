@@ -4,7 +4,6 @@ import { AUTHORED_SETTINGS } from './game/authored';
 import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
 import { CHARACTERS } from './game/characters';
 import type { CheatOptions } from './game/cheats';
-import { DUMMY_BEHAVIORS } from './game/dummy';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
 import {
@@ -16,6 +15,7 @@ import {
   loadCheats,
   opponentChoiceOf,
   opponentChoiceValue,
+  PARTNER_LABELS,
   profileConfigured,
   resetCheats,
   resetModeOf,
@@ -43,7 +43,7 @@ describe('opponent select', () => {
   });
 
   it('narrows the native select’s string to the closed choice set', () => {
-    for (const value of DUMMY_BEHAVIORS)
+    for (const value of Object.keys(PARTNER_LABELS))
       expect(opponentChoiceValue(value)).toBe(value);
     expect(opponentChoiceValue('vsCpu')).toBe('vsCpu');
     expect(opponentChoiceValue('story')).toBe('story');
