@@ -5217,14 +5217,14 @@ export const GUIDES_DATA = {
             name: 'Punch chain',
             input:
               '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
-            desc: 'WRENCH TAP, WRENCH BACKHAND, then HAND DRILL JAB, three quick drill hits that end the chain. Tap again when a standing punch hits or is blocked, up to three; <kbd>H</kbd> takes the kick chain’s next step instead.',
+            desc: 'WRENCH TAP, WRENCH BACKHAND, then HAND DRILL JAB, three quick drill hits that end the chain. Tap again once WRENCH TAP hits or is blocked, then again as WRENCH BACKHAND strikes, hit or miss; <kbd>H</kbd> takes the kick chain’s next step instead.',
             cost: 0,
           },
           {
             name: 'Kick chain',
             input:
               '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
-            desc: 'SHIN KICK, TOE STOMP, then TOP SPIN, a two-hit spin that knocks them down. Tap again when a standing kick hits or is blocked, up to three.',
+            desc: 'SHIN KICK, TOE STOMP, then TOP SPIN, a two-hit spin that knocks them down. Tap again once SHIN KICK hits or is blocked, then again as TOE STOMP strikes, hit or miss.',
             cost: 0,
           },
           {
