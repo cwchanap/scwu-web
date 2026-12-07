@@ -18,6 +18,11 @@ export interface CpuEntry {
   min: number;
   max: number;
   steps: CpuStep[];
+  // Authored (HPA-1114): the stocks its fighter must hold before the CPU may
+  // pick the entry, so an authored fighter can bank them for a move that costs
+  // them all. Only an authored fighter's table sets it (spec.json `cpuStocks`,
+  // art/shuwa/README.md); the recovered tables never do, and read as 0.
+  stocks?: number;
 }
 // Ryuko's table: 100 slots of 111 bytes after the held-pose table, 43 used;
 // Zoma's uses 44, Kiki's 43, Chung's 40, Amiro's 37, ANMC P's 45, Giant's 43,
@@ -71,6 +76,8 @@ const DIRECTIONS = [
   '',
 ];
 type Body = Pick<Fighter, 'x' | 'y'>;
+// The CPU's own fighter, whose stock gates the entries that name one.
+type Self = Pick<Fighter, 'x' | 'y' | 'stock'>;
 const airborne = (f: Body) => f.y < 0;
 const EMPTY_COMMANDS: ReadonlySet<number> = new Set();
 
@@ -105,13 +112,15 @@ export class CpuVM {
     return value;
   }
 
-  input(self: Body, opponent: Body): Input {
+  input(self: Self, opponent: Body): Input {
     if (!this.entry) {
       if (!this.level || --this.timer > 0) return this.emit({});
       this.timer = (this.random() % (101 - this.level)) - this.level + 50;
       // Source pixels: the arena draws the source at 1.5x.
       const distance = Math.floor(Math.abs(self.x - opponent.x) / 1.5);
       for (let slot = 0; slot < SLOTS; slot++) {
+        // Drawn for every slot, one a slot, so an entry its fighter lacks the
+        // stocks for (below) leaves every later roll where it was.
         const roll = this.random() % 100;
         const entry = this.entries[slot];
         if (
@@ -119,6 +128,7 @@ export class CpuVM {
           roll < entry.probability &&
           distance >= entry.min &&
           distance <= entry.max &&
+          self.stock >= (entry.stocks ?? 0) &&
           Boolean(entry.flags & 1) === airborne(self) &&
           Boolean(entry.flags & 2) === airborne(opponent) &&
           !entry.steps.some((s) => this.blockedCommands.has(s.command))

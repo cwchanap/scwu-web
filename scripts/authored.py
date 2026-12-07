@@ -441,6 +441,27 @@ def form_data(who, spec, scripts):
     return form
 
 
+def gate_cpu(who, spec, cpu, commands):
+    """The stocks his CPU must hold before it picks an entry (`stocks`, cpu.ts), so it banks them for a move that costs
+    them all (HPA-1114). spec.json `cpuStocks` is `{command: stocks}`, the only way to set a gate: it gates every entry
+    that presses the command, the donor's, a graft's and his own (an entry that presses two takes the higher). A gate is
+    a whole number (not a boolean) from 1 to the stocks he has, on a command of his (`keep` or `new`). No donor entry has
+    the field, so no original fighter's CPU reads one."""
+    gates = spec.get("cpuStocks", {})
+    known = {str(n) for n in commands["keep"]} | {str(n) for n in commands.get("new", {})}
+    if unknown := sorted(set(gates) - known):
+        sys.exit(f"{who}'s cpuStocks gate {unknown}, which are not commands of his; refusing to export.")
+    most = spec["stats"]["stocks"]
+    # bool is an int in Python: JSON `true` is not a gate of 1.
+    if bad := [g for g in gates.values() if isinstance(g, bool) or not (isinstance(g, int) and 1 <= g <= most)]:
+        sys.exit(f"{who}'s CPU entries gate on {bad} stocks, not 1 to his {most}; refusing to export.")
+    if any("stocks" in c for c in cpu):
+        sys.exit(f"{who}'s CPU entries carry their own stocks, a gate is set in cpuStocks; refusing to export.")
+    by_command = {int(n): g for n, g in gates.items()}
+    needs = [max((by_command.get(t["command"], 0) for t in c["steps"]), default=0) for c in cpu]
+    return [dict(c, stocks=n) if n else c for c, n in zip(cpu, needs)]
+
+
 def export_authored(fighter, folder, donors):
     """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
     under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
@@ -507,6 +528,7 @@ def export_authored(fighter, folder, donors):
     kept = set(commands["keep"])
     data["cpu"] = [c for c in data["cpu"] if all(not t["command"] or t["command"] in kept for t in c["steps"])] \
         + spec.get("cpu", []) + graft_cpu
+    data["cpu"] = gate_cpu(who, spec, data["cpu"], commands)
     if missing := sorted(m for m in moves if str(m) not in scripts):
         sys.exit(f"{who}'s moves {missing} are not {donor}'s scripts; refusing to export.")
     # The input checks (op 0x16) that jump to actions it lacks (spec.json `cutInputs`), such as an intro's down-held
