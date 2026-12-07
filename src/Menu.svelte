@@ -60,6 +60,7 @@
     changedCheats,
     isChangedCheat,
     opponentChoiceOf,
+    opponentChoiceValue,
     PARTNER_LABELS,
     resetCheats,
     STAGE_LABELS,
@@ -235,6 +236,7 @@
   const opponentChoice = $derived(
     opponentChoiceOf(status.mode, practice.partner, status.versus),
   );
+
   const pairDisabled = $derived(
     !status.ready || status.selecting || status.story,
   );
@@ -576,10 +578,12 @@
                     disabled={!status.ready}
                     tabindex="-1"
                     onchange={(event) => {
-                      // The closed choice set is the options' own (menu.ts).
-                      onopponentchoice(
-                        event.currentTarget.value as OpponentChoice,
+                      // Only the closed choice set reaches App; the native
+                      // select can hand back an empty or unknown string.
+                      const value = opponentChoiceValue(
+                        event.currentTarget.value,
                       );
+                      if (value) onopponentchoice(value);
                       event.currentTarget
                         .closest<HTMLElement>('[data-row]')
                         ?.focus();

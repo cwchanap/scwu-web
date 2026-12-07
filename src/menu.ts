@@ -6,6 +6,7 @@ import {
   readCheats,
 } from './game/cheats';
 import type { CheatOptions } from './game/cheats';
+import { DUMMY_BEHAVIORS } from './game/dummy';
 import type { DummyBehavior } from './game/dummy';
 import type { Mode } from './game/match';
 import type { Stage, Who } from './game/characters';
@@ -46,6 +47,14 @@ export const saveCheats = (
 // (HPA-1219). Reads status.mode, which alone takes 'story' for a battle's
 // duration.
 export type OpponentChoice = DummyBehavior | 'vsCpu' | 'story' | 'versus';
+
+// The native select's string narrowed to that closed set at its DOM
+// boundary: an empty or unknown value names no choice and resets nothing
+// (HPA-1219).
+export const opponentChoiceValue = (value: string): OpponentChoice | null =>
+  value === 'vsCpu' || value === 'story' || value === 'versus'
+    ? value
+    : (DUMMY_BEHAVIORS.find((behavior) => behavior === value) ?? null);
 
 export const opponentChoiceOf = (
   mode: Mode,

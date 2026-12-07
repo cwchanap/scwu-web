@@ -4,6 +4,7 @@ import { AUTHORED_SETTINGS } from './game/authored';
 import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
 import { CHARACTERS } from './game/characters';
 import type { CheatOptions } from './game/cheats';
+import { DUMMY_BEHAVIORS } from './game/dummy';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
 import {
@@ -14,6 +15,7 @@ import {
   identityRefresher,
   loadCheats,
   opponentChoiceOf,
+  opponentChoiceValue,
   profileConfigured,
   resetCheats,
   resetModeOf,
@@ -38,6 +40,18 @@ describe('opponent select', () => {
     expect(opponentChoiceOf('practice', 'guard', true)).toBe('versus');
     expect(opponentChoiceOf('cpu', 'stand', true)).toBe('versus');
     expect(opponentChoiceOf('story', 'stand', true)).toBe('versus');
+  });
+
+  it('narrows the native select’s string to the closed choice set', () => {
+    for (const value of DUMMY_BEHAVIORS)
+      expect(opponentChoiceValue(value)).toBe(value);
+    expect(opponentChoiceValue('vsCpu')).toBe('vsCpu');
+    expect(opponentChoiceValue('story')).toBe('story');
+    expect(opponentChoiceValue('versus')).toBe('versus');
+    // Nothing else names a choice, so nothing else can reset a match.
+    expect(opponentChoiceValue('')).toBeNull();
+    expect(opponentChoiceValue('Vs. 2P')).toBeNull();
+    expect(opponentChoiceValue('practice')).toBeNull();
   });
 
   it('resets to the picked mode, live partner changes aside', () => {
