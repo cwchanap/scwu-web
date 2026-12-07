@@ -1200,18 +1200,6 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         expect(existsSync(path), path).toBe(true);
         expect(pngSize(path), path).toEqual(anchors[name]?.size);
       }
-      // Each number it shows a drawing under, the spec's and the swapped
-      // ones, is exported as that drawing's own bytes.
-      for (const [id, name] of [
-        ...Object.entries(spec.images),
-        ...swapped(F).entries(),
-      ])
-        expect(
-          readFileSync(`public/assets/${key}/${id}.png`).equals(
-            readFileSync(`${dir}/drawings/${name}.png`),
-          ),
-          `${id} ${name}`,
-        ).toBe(true);
       // Each fx is the donor image's exact size, so the donor's offsets and
       // boxes stay true.
       const images = new Map(donor.images.map((image) => [image.index, image]));
@@ -1232,6 +1220,25 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         expect(existsSync(`${dir}/${path}`), path).toBe(true);
       expect(pngSize(`${dir}/${spec.ui.tile}`)).toEqual([24, 60]);
     });
+
+    // Each number it shows a drawing under, the spec's and the swapped ones,
+    // is exported as that drawing's own bytes (the exported art, which CI's
+    // test job does not have).
+    itWithArt(
+      'exports each image number as the drawing the spec gives it',
+      () => {
+        for (const [id, name] of [
+          ...Object.entries(spec.images),
+          ...swapped(F).entries(),
+        ])
+          expect(
+            readFileSync(`public/assets/${key}/${id}.png`).equals(
+              readFileSync(`${dir}/drawings/${name}.png`),
+            ),
+            `${id} ${name}`,
+          ).toBe(true);
+      },
+    );
 
     it("seats its portrait and name in its donor's select programs (HPA-1308)", () => {
       const { face, cards, portrait, name, target } = selectOf(donor);
