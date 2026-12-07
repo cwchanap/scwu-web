@@ -4139,6 +4139,8 @@ FIGHTERS = {
         image_ids={2001},
     ),
 }
+# The FIGHTERS an authored fighter (art/<key>/game) may name as its `donor`, besides Ryuko; main() keeps their exports.
+DONORS = ("chung",)
 
 
 def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, actions, image_ids, aliases={},
@@ -4282,6 +4284,10 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
                               *filter(None, tables["response_effects"]), *moves, *(t for ops in counters.values() for _, _, t in ops if t),
                               *sorted(own_timelines), *([tables["start"]] if key != "dora" else []), *tables["jumps"],
                               *tables["walks"], tables["fall"], *rolling]]
+    # What its own timeline plays besides its moves (main()'s roots for Ryuko), from which the shown images of an
+    # authored fighter on its body follow (authored.py): its guard reactions among them, whose `command` events reach
+    # its Counter Hit.
+    roots = [i for i, _ in queue if i not in moves and i not in tables["response_effects"]]
     # The object the HUD face spawns, which the match makes for each player in the Vs. modes.
     if tables["faceHelper"]:
         queue.append(tuple(tables["faceHelper"]))
@@ -4475,15 +4481,17 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
         write_if_changed(PUBLIC / "pachelo/8007.png", png)
         images.append(dict(index=8007, width=sign_width, height=sign_height, filename="pachelo/8007.png", own=True))
         images.sort(key=lambda image: image["index"])
-    write_json(GENERATED / f"{key}.json", dict(source_sha256=hashlib.sha256(data).hexdigest(), images=images,
+    export = dict(source_sha256=hashlib.sha256(data).hexdigest(), images=images,
         sounds=sounds, clips=clips, **tables, scripts=scripts, resultScripts=result_scripts, twins=pairs, aliases=aliases,
         counters=counters, neutralTests=neutral_tests, select=select, palettes=export_palettes(c, image_ids),
         neutral={i: name for name, i in neutral.items()}, levels=levels,
-        idle=dict(start=idle.start, end=idle.end, records=[list(r) for r in p.records[:idle.end]])))
+        idle=dict(start=idle.start, end=idle.end, records=[list(r) for r in p.records[:idle.end]]))
+    write_json(GENERATED / f"{key}.json", export)
     # Its type, so TypeScript needn't infer it from the JSON.
     write_if_changed(GENERATED / f"{key}.d.json.ts",
                      b"declare const data: import('../characters').FighterData;\nexport default data;\n")
-    return len(images)
+    # What an authored fighter on its body needs (main()'s `donors`): the export, its roots and its twins.
+    return len(images), (export, roots, pairs)
 
 
 def main():
@@ -4597,11 +4605,17 @@ def main():
     ryuko = dict(source_sha256=digest, images=images, sounds=sounds, clips=clips,
         **tables, scripts=scripts, select=select, palettes=export_palettes(c, image_ids), neutral={i: name for name, i in neutral.items()}, levels=levels, idle=dict(start=idle.start, end=idle.end, records=[list(r) for r in p.records[:idle.end]]))
     write_json(GENERATED / "assets.json", ryuko)
-    counts = {key: export_fighter(p, tables["responses"], key, **fighter) for key, fighter in FIGHTERS.items()}
     # The donors an authored fighter (art/<key>/game, authored.py) may take its body from: {key: (export, roots, twins)},
-    # `roots` the actions its own timeline plays besides its moves (they hold her guard reactions, 149 to 170, whose
-    # `command` events reach her Counter Hit), `twins` its victim actions paired with hers (hers with themselves).
+    # `roots` the actions its own timeline plays besides its moves (they hold the guard reactions, whose `command`
+    # events reach its Counter Hit), `twins` its victim actions paired with Ryuko's (hers with themselves). Ryuko is one;
+    # the others are the FIGHTERS in DONORS, whose exports are kept (only theirs: keeping all 45 raised the peak from
+    # 530 MB to 800 MB).
     donors = {"ryuko": (ryuko, roots, {str(r): r for r, _ in ZOMA_TWINS.values()})}
+    counts = {}
+    for key, fighter in FIGHTERS.items():
+        counts[key], export = export_fighter(p, tables["responses"], key, **fighter)
+        if key in DONORS:
+            donors[key] = export
     light = {}
     for key, folder in authored.fighters():
         counts[key], light[key] = authored.export_authored(key, folder, donors)

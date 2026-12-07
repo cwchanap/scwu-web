@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { AUTHORED_SETTINGS, authoredOf } from '../game/authored';
 import { CHARACTERS } from '../game/characters';
 import type { Who } from '../game/characters';
 import { itWithArt } from '../game/testing';
@@ -33,12 +34,24 @@ const domNamed = () =>
 
 describe('instructions page', () => {
   it('orders the grid over every seated fighter, GATE LOCK cells null', () => {
-    // SHUWA (HPA-1308) sits at 42, the first GATE LOCK cell; 43 and 44
-    // stay GATE LOCK.
-    const seated = Object.keys(CHARACTERS).filter((id) => id !== 'shuwa');
-    seated.splice(seated.indexOf('aya') + 1, 0, 'shuwa');
+    // Each authored fighter (HPA-1308, HPA-1265 ...) sits in its spec's seat,
+    // one of the three GATE LOCK cells (42 to 44) after AYA's (41); a cell no
+    // one takes stays GATE LOCK.
+    const authored = Object.entries(AUTHORED_SETTINGS)
+      .sort(([, a], [, b]) => a.seat - b.seat)
+      .map(([who]) => who as string);
+    const seated = Object.keys(CHARACTERS).filter(
+      (id) => !authored.includes(id),
+    );
+    seated.splice(seated.indexOf('aya') + 1, 0, ...authored);
     expect(GRID.filter((id) => id !== null)).toEqual(seated);
-    expect(GRID.slice(41, 45)).toEqual(['aya', 'shuwa', null, null]);
+    expect(GRID.slice(41, 45)).toEqual([
+      'aya',
+      ...[42, 43, 44].map(
+        (seat) =>
+          authored.find((who) => authoredOf(who)?.seat === seat) ?? null,
+      ),
+    ]);
   });
 
   it('tiles the roster inside the 206 x 417 face sheet', () => {

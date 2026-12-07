@@ -35,6 +35,14 @@ import { inflateSync } from 'node:zlib';
 import { exporterSha, itWithArt } from './game/testing';
 import manifest from './game/generated/assets-version.json';
 
+// Every authored fighter's key: a folder with game/spec.json (art/README.md),
+// skipping dot-folders as the exporter's fighters() and the fingerprint do.
+const authoredKeys = readdirSync('art')
+  .filter(
+    (key) => !key.startsWith('.') && existsSync(`art/${key}/game/spec.json`),
+  )
+  .sort();
+
 const python = (expression: string) =>
   execFileSync('python3', ['-B', '-c', expression], {
     encoding: 'utf8',
@@ -436,7 +444,7 @@ describe('exporter fingerprint', () => {
     expect(fp).toContain('sort -z');
     expect(fp).toContain("! -path '*/.*'");
     expect(fp).not.toContain('$(find');
-    for (const name of ['shuwa', 'toppa', 'br-chaos', 'br-long', 'en-700'])
+    for (const name of [...authoredKeys, 'br-chaos', 'br-long', 'en-700'])
       expect(fp.toLowerCase(), name).not.toContain(name);
     // One digest line a file, then the digest of those lines, from either
     // hash tool.
@@ -478,7 +486,7 @@ describe('exporter fingerprint', () => {
           ],
           { encoding: 'utf8', cwd: root },
         ).trim(),
-      ).toBe('newbie shuwa');
+      ).toBe(['newbie', ...authoredKeys].sort().join(' '));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -698,7 +706,7 @@ describe('exporter fingerprint', () => {
     for (const name of readdirSync('scripts')) {
       if (!statSync(`scripts/${name}`).isFile()) continue;
       const text = readFileSync(`scripts/${name}`, 'utf8').toLowerCase();
-      for (const fighter of ['shuwa', 'toppa'])
+      for (const fighter of authoredKeys)
         expect(text, `${name} names ${fighter}`).not.toContain(fighter);
     }
     for (const name of ['scripts/authored.py', 'scripts/export_io.py'])
@@ -749,8 +757,11 @@ describe('DOM art publication', () => {
   );
 });
 
-// SHUWA's export (export_authored) against his spec (art/shuwa/game) and
-// RYUKO's, the donor's, export.
+// Each authored fighter's export (export_authored) against its folder's spec
+// (art/<key>/game, art/README.md) and its donor's export. The checks every
+// authored fighter must pass run once for each folder (a new fighter adds
+// none); the ones that pin one fighter's own numbers have a block of their
+// own after them.
 interface Frame {
   image: number;
 }
@@ -783,7 +794,7 @@ interface Export {
   }[];
   commands: { entries: Record<'air' | 'near' | 'far' | 'crouch', number>[] };
   responses: number[];
-  select: { actions: Record<string, number[][]> };
+  select: { actions: Record<string, number[][]>; face: number };
   palettes: number[][];
   start: number;
   jumps: number[];
@@ -791,60 +802,74 @@ interface Export {
   fall: number;
 }
 const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
-const ART = 'art/shuwa/game';
-const spec = json<{
-  commands: { keep: number[] };
-  images: Record<string, string>;
-  scriptImages: Record<string, Record<string, string>>;
-  fx: number[];
-  drop: Record<string, number[]>;
-  cutInputs: number[];
-  form: Record<string, number | number[]>;
-  ui: {
-    portrait: string;
-    name: string;
-    tile: string;
-    hudFace: string;
-    palettes: string;
-  };
-  grafts: { base: number; images: Record<string, string> }[];
-  swaps: Record<string, Record<string, string>>;
-}>(`${ART}/spec.json`);
-const anchors = json<
-  Record<string, { anchor: [number, number]; size: [number, number] }>
->(`${ART}/anchors.json`);
-// His own moves (HPA-1359): the drawings their frames show, in order. An
-// object's frame (ULTRA SLASH's ring, HPA-1360) shows one of RYUKO's images
+type Anchors = Record<
+  string,
+  { anchor: [number, number]; size: [number, number] }
+>;
+// A move's frames (HPA-1359): the drawings they show, in order. An object's
+// frame (SHUWA's ULTRA SLASH ring, HPA-1360) shows one of the donor's images
 // at the export's own offsets instead.
 type MoveFrame = { ticks: number } & (
   | { draw: string; at?: [number, number] }
   | { image: number; dx: number; dy: number }
 );
-const moves = json<{
+interface Spec {
+  donor: string;
+  commands: { keep: number[] };
+  images: Record<string, string>;
+  scriptImages?: Record<string, Record<string, string>>;
+  clipImages?: Record<string, Record<string, string>>;
+  fx?: number[];
+  drop?: Record<string, number[]>;
+  cutInputs: number[];
+  form?: Record<string, number | number[]>;
+  ui: {
+    portrait: string;
+    name: string;
+    tile: string;
+    hudFace: string;
+    hudFaceImages: number[];
+    palettes: string;
+  };
+  grafts?: { base: number; images: Record<string, string> }[];
+  swaps?: Record<string, Record<string, string>>;
+  moves: string;
+}
+interface Authored {
+  key: string;
+  dir: string;
+  spec: Spec;
+  anchors: Anchors;
   moves: Record<string, { frames: MoveFrame[] }>;
-}>(`${ART}/moves.json`);
-const moveDrawings = [
-  ...new Set(
-    Object.values(moves.moves).flatMap(({ frames }) =>
-      frames.flatMap((frame) => ('draw' in frame ? [frame.draw] : [])),
+  donor: Export;
+  own: Export;
+}
+// RYUKO's export is assets.json, every other donor's its own file.
+const authored: Authored[] = authoredKeys.map((key) => {
+  const dir = `art/${key}/game`;
+  const spec = json<Spec>(`${dir}/spec.json`);
+  return {
+    key,
+    dir,
+    spec,
+    anchors: json<Anchors>(`${dir}/anchors.json`),
+    moves: json<{ moves: Authored['moves'] }>(`${dir}/${spec.moves}`).moves,
+    donor: json<Export>(
+      `src/game/generated/${spec.donor === 'ryuko' ? 'assets' : spec.donor}.json`,
     ),
-  ),
-];
-const shownByHers = new Set([
-  ...Object.values(spec.images),
-  ...spec.grafts.flatMap(({ images }) => Object.values(images)),
-]);
-const ownDrawings = moveDrawings.filter((d) => !shownByHers.has(d));
-const ryuko = json<Export>('src/game/generated/assets.json');
-const shuwa = json<Export>('src/game/generated/shuwa.json');
+    own: json<Export>(`src/game/generated/${key}.json`),
+  };
+});
+const fighter = (key: string) => authored.find((f) => f.key === key)!;
 const pngSize = (path: string) => {
   const bytes = readFileSync(path);
   return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
 };
 const actionsOf = (entry: Export['commands']['entries'][number]) =>
   [entry.air, entry.near, entry.far, entry.crouch].filter(Boolean);
-// The scripts his own timeline plays from `roots`: export_assets.py's
-// fighter_scripts, every edge but a spawn (which makes an object).
+// The scripts a fighter's own timeline plays from `roots`:
+// export_assets.py's fighter_scripts, every edge but a spawn (which makes an
+// object).
 function fighterScripts(scripts: Export['scripts'], roots: number[]) {
   const key = (action: number, offset = 0) =>
     offset ? `${action}+${offset}` : `${action}`;
@@ -869,126 +894,481 @@ function fighterScripts(scripts: Export['scripts'], roots: number[]) {
   }
   return seen;
 }
+// The scripts it can play: from its entries' actions, its reactions and its
+// walks, jumps and fall (the Counter Hit comes with the guard reactions), and
+// a form's scripts, which only the runtime enters (spec.json `form`).
+const playable = ({ own, spec }: Authored) =>
+  fighterScripts(own.scripts, [
+    ...own.commands.entries.flatMap(actionsOf),
+    ...own.responses.filter(Boolean),
+    own.start,
+    ...own.jumps,
+    ...own.walks,
+    own.fall,
+    ...Object.values(spec.form ?? {}).flat(),
+  ]);
+// The images everything it can show shows.
+const shownImages = (F: Authored) =>
+  new Set([
+    ...[...playable(F)].flatMap((key) =>
+      F.own.scripts[key].frames.map((f) => f.image),
+    ),
+    ...Object.entries(F.own.clips)
+      // The darkening panel behind a super is an object of the donor's.
+      .filter(([name]) => name !== 'black')
+      .flatMap(([, frames]) => frames.map((f) => f.image)),
+    ...F.own.held.map((f) => f.image),
+    ...F.own.idle.records
+      .filter((r) => r[0] === 0x0c)
+      .map((r) => (r[3] | (r[4] << 8)) & 8191),
+  ]);
+const moveDrawings = ({ moves }: Authored) => [
+  ...new Set(
+    Object.values(moves).flatMap(({ frames }) =>
+      frames.flatMap((frame) => ('draw' in frame ? [frame.draw] : [])),
+    ),
+  ),
+];
+const graftImages = ({ spec }: Authored) =>
+  (spec.grafts ?? []).flatMap(({ images }) => Object.values(images));
+// The drawings that the images the donor shows twice swap in (`scriptImages`
+// and `clipImages`), under the image numbers authored.py gives them: 10000 +
+// the donor's.
+const swapped = ({ spec }: Authored) =>
+  new Map(
+    [
+      ...Object.values(spec.scriptImages ?? {}),
+      ...Object.values(spec.clipImages ?? {}),
+    ].flatMap((images) =>
+      Object.entries(images).map(([m, d]) => [10000 + Number(m), d] as const),
+    ),
+  );
+// Its own moves' drawings that no image shows, numbered from 20000.
+const ownDrawings = (F: Authored) => {
+  const shown = new Set([...Object.values(F.spec.images), ...graftImages(F)]);
+  return moveDrawings(F).filter((d) => !shown.has(d));
+};
+// The donor's select programs (select.ts): its face slides the portrait in
+// and jumps, at global 3 = 100, to its TEAM VS card, which an authored
+// fighter has none of; the other program shows the *NAME.
+function selectOf(donor: Export) {
+  const { actions, face } = donor.select;
+  const shownBy = (keys: string[]) => [
+    ...new Set(
+      keys.flatMap((k) =>
+        actions[k]
+          .filter((r) => r[0] === 0x0c)
+          .map((r) => (r[3] | (r[4] << 8)) & 8191),
+      ),
+    ),
+  ];
+  const target = (r: number[]) => `${r[1] | (r[2] << 8)}`;
+  const cards = new Set(
+    actions[face]
+      .filter((r) => r[0] === 0x1f && r[1] | (r[2] << 8))
+      .map(target),
+  );
+  const [portrait] = shownBy([`${face}`]);
+  const [name] = shownBy(
+    Object.keys(actions).filter((k) => k !== `${face}` && !cards.has(k)),
+  );
+  return { face: `${face}`, cards, portrait, name, target };
+}
+// Op 0x07's held poses draw from the image's corner (heldPlacement), the rest
+// from its bottom centre (placement). A drawing's anchor stands for the point
+// of the donor's image that its normal frames put it on, or, for an image the
+// donor only shows held, its bottom centre. A frame the game draws flipped
+// mirrors the image and that point, so each normal frame must land the anchor
+// on the same point of the donor's image whatever its flips and whichever
+// way the fighter faces. Returns the held poses a drawing stands in for, and
+// the images of them that no normal frame places.
+function placedHeld(F: Authored) {
+  const { spec, anchors, donor, own } = F;
+  const named = swapped(F);
+  const size = new Map(
+    donor.images.map((i) => [i.index, [i.width, i.height] as const]),
+  );
+  // The drawing it shows for a donor image, or for a swapped image's number.
+  const drawing = (image: number) =>
+    anchors[named.get(image) ?? spec.images[image]];
+  const placed = (f: Frame) => f as Placed & { width: number; height: number };
+  const point = new Map<number, [number, number]>();
+  const pairs = [
+    ...Object.keys(donor.clips).map((k) => [donor.clips[k], own.clips[k]]),
+    ...Object.keys(donor.scripts).map((k) => [
+      donor.scripts[k].frames,
+      own.scripts[k]?.frames ?? [],
+    ]),
+  ];
+  const at = (
+    { left, top, flip_x, flip_y }: ReturnType<typeof heldPlacement>,
+    [w, h]: readonly [number, number],
+    [ax, ay]: readonly [number, number],
+  ) => [flip_x ? left + w - ax : left + ax, flip_y ? top + h - ay : top + ay];
+  // The donor's own frames name the point, not the export: the image's bottom
+  // centre less the offset a frame gives it (the exporter takes the first). A
+  // drawing placed consistently but off that point fails.
+  const refs = new Map<number, string[]>();
+  for (const [theirs] of pairs)
+    for (const f of theirs) {
+      const { image, dx, dy } = placed(f);
+      const dims = size.get(image);
+      if (!dims || !drawing(image)) continue;
+      refs.set(image, [
+        ...(refs.get(image) ?? []),
+        `${Math.floor(dims[0] / 2) - dx},${dims[1] - dy}`,
+      ]);
+    }
+  let flipped = 0;
+  for (const [theirs, mine] of pairs)
+    if (theirs.length === mine.length)
+      theirs.forEach((f, i) => {
+        const [her, him] = [placed(f), placed(mine[i])];
+        // The donor's image, or the one it swaps for.
+        if (him.image !== her.image && him.image !== her.image + 10000) return;
+        if (!drawing(him.image)) return;
+        const {
+          anchor,
+          size: [w, h],
+        } = drawing(him.image);
+        const [wd, hd] = size.get(her.image)!;
+        // The point of the donor's image, from its corner, the anchor lands
+        // on with the fighter facing right.
+        const [px, py] = at(placement(him, w, h, 0, 0, false), [w, h], anchor);
+        const theirs0 = placement(her, wd, hd, 0, 0, false);
+        const found: [number, number] = [
+          theirs0.flip_x ? theirs0.left + wd - px : px - theirs0.left,
+          theirs0.flip_y ? theirs0.top + hd - py : py - theirs0.top,
+        ];
+        expect(point.get(her.image) ?? found, `${her.image}`).toEqual(found);
+        expect(refs.get(her.image), `${her.image} ref`).toContain(found.join());
+        point.set(her.image, found);
+        for (const facingLeft of [false, true])
+          expect(
+            at(placement(him, w, h, 100, 50, facingLeft), [w, h], anchor),
+            `${her.image} ${facingLeft}`,
+          ).toEqual(
+            at(placement(her, wd, hd, 100, 50, facingLeft), [wd, hd], found),
+          );
+        if (her.flip_x || her.flip_y) flipped++;
+      });
+  // The donor's kept animations show images flipped (Chuck's spin, launched
+  // fighters), so the loop above reaches the mirrored cases.
+  expect(flipped).toBeGreaterThan(0);
+  const held = donor.held.filter((f) => drawing(f.image));
+  donor.held.forEach((f, i) => {
+    if (!drawing(f.image)) return;
+    const [her, him] = [placed(f), placed(own.held[i])];
+    const {
+      anchor,
+      size: [w, h],
+    } = drawing(her.image);
+    const [wd, hd] = size.get(her.image)!;
+    expect(him.image).toBe(her.image);
+    expect([him.width, him.height]).toEqual([w, h]);
+    // The point its frames put the anchor on, else the one the donor's own
+    // frames give the image (the exporter takes the first), else its bottom
+    // centre.
+    const ref = refs.get(her.image)?.[0].split(',').map(Number);
+    const found: readonly [number, number] =
+      point.get(her.image) ??
+      (ref ? [ref[0], ref[1]] : [Math.floor(wd / 2), hd]);
+    for (const holderLeft of [false, true])
+      for (const flip_x of [false, true])
+        for (const flip_y of [false, true]) {
+          const pose = (p: Placed) => ({ ...p, flip_x, flip_y });
+          expect(
+            at(
+              heldPlacement(pose(him), w, h, 100, 50, holderLeft),
+              [w, h],
+              anchor,
+            ),
+            `${i} ${holderLeft} ${flip_x} ${flip_y}`,
+          ).toEqual(
+            at(
+              heldPlacement(pose(her), wd, hd, 100, 50, holderLeft),
+              [wd, hd],
+              found,
+            ),
+          );
+        }
+  });
+  return {
+    held,
+    unplaced: held.map((f) => f.image).filter((image) => !point.has(image)),
+  };
+}
+
+describe.each(authored.map((f) => [f.key, f] as const))(
+  "%s's authored export",
+  (_key, F) => {
+    const { key, dir, spec, anchors, moves, donor, own } = F;
+
+    it('keeps only actions the donor has, as its kept entries name them', () => {
+      for (const entry of spec.commands.keep)
+        expect(actionsOf(own.commands.entries[entry - 1]), `${entry}`).toEqual(
+          actionsOf(donor.commands.entries[entry - 1]),
+        );
+      const kept = spec.commands.keep.flatMap((entry) =>
+        actionsOf(donor.commands.entries[entry - 1]),
+      );
+      // And the actions drop and scriptImages name, and the clips clipImages
+      // names.
+      for (const action of [
+        ...kept,
+        ...Object.keys(spec.drop ?? {}),
+        ...Object.keys(spec.scriptImages ?? {}),
+      ])
+        expect(`${action}` in donor.scripts, `${action}`).toBe(true);
+      for (const clip of Object.keys(spec.clipImages ?? {}))
+        expect(clip in donor.clips, clip).toBe(true);
+    });
+
+    it('shows only images its spec maps to a drawing or an fx, and only its own', () => {
+      const shown = shownImages(F);
+      const mapped = new Set([
+        0,
+        8191,
+        ...Object.keys(spec.images).map(Number),
+        ...(spec.fx ?? []),
+        ...swapped(F).keys(),
+        // A graft's drawings, at its base + the donor's image.
+        ...(spec.grafts ?? []).flatMap(({ base, images }) =>
+          Object.keys(images).map((image) => base + Number(image)),
+        ),
+        // Its own moves' drawings that no image shows, from 20000 up.
+        ...ownDrawings(F).map((_, i) => 20000 + i),
+      ]);
+      expect([...shown].filter((image) => !mapped.has(image))).toEqual([]);
+      const its = new Set(
+        own.images
+          .filter((image) => image.filename.startsWith(`${key}/`))
+          .map(({ index }) => index),
+      );
+      expect(
+        [...shown].filter(
+          (image) => image && image !== 8191 && !its.has(image),
+        ),
+      ).toEqual([]);
+    });
+
+    // The moves it lacks are left out, and with the input checks to them cut
+    // (cutInputs), such as its intro's down-held jump into an EX mode it has
+    // none of, nothing it plays reaches them.
+    it("cuts the input checks its spec names, which the donor's export has", () => {
+      const cut = new Set(spec.cutInputs);
+      const checks = (scripts: Export['scripts']) =>
+        Object.values(scripts).flatMap(({ events }) =>
+          events.filter((e) => e.op === 'input' && cut.has(e.action!)),
+        );
+      expect([...playable(F)].filter((k) => cut.has(parseInt(k)))).toEqual([]);
+      expect(checks(own.scripts)).toEqual([]);
+      expect(checks(donor.scripts).length).toBeGreaterThan(0);
+    });
+
+    // The donor shows one image in two roles, and a clip is one of them: the
+    // clips clipImages names show the image's other number (10000 + the
+    // donor's), every other clip the donor's.
+    it('numbers the images clipImages swaps, in those clips alone', () => {
+      for (const [name, frames] of Object.entries(donor.clips)) {
+        const images = spec.clipImages?.[name] ?? {};
+        expect(
+          own.clips[name].map((f) => f.image),
+          name,
+        ).toEqual(
+          frames.map((f) =>
+            `${f.image}` in images ? 10000 + f.image : f.image,
+          ),
+        );
+      }
+    });
+
+    it('has every drawing and fx it names, anchored and sized', () => {
+      const drawings = new Set([
+        ...Object.values(spec.images),
+        ...swapped(F).values(),
+        ...graftImages(F),
+        ...moveDrawings(F),
+      ]);
+      for (const name of drawings) {
+        const path = `${dir}/drawings/${name}.png`;
+        expect(existsSync(path), path).toBe(true);
+        expect(pngSize(path), path).toEqual(anchors[name]?.size);
+      }
+      // Each fx is the donor image's exact size, so the donor's offsets and
+      // boxes stay true.
+      const images = new Map(donor.images.map((image) => [image.index, image]));
+      for (const id of spec.fx ?? []) {
+        const { width, height } = images.get(id)!;
+        expect(pngSize(`${dir}/fx/${id}.png`), `${id}`).toEqual([
+          width,
+          height,
+        ]);
+      }
+      for (const path of [
+        spec.ui.portrait,
+        spec.ui.name,
+        spec.ui.tile,
+        spec.ui.hudFace,
+        spec.ui.palettes,
+      ])
+        expect(existsSync(`${dir}/${path}`), path).toBe(true);
+      expect(pngSize(`${dir}/${spec.ui.tile}`)).toEqual([24, 60]);
+    });
+
+    it("seats its portrait and name in its donor's select programs (HPA-1308)", () => {
+      const { face, cards, portrait, name, target } = selectOf(donor);
+      const images = new Map(own.images.map((image) => [image.index, image]));
+      // The donor's portrait and *NAME are its own art; the portrait takes
+      // its schemes, the lettering keeps its colours.
+      const [width, height] = pngSize(`${dir}/${spec.ui.portrait}`);
+      expect(images.get(portrait)).toEqual({
+        index: portrait,
+        width,
+        height,
+        filename: `${key}/${portrait}.png`,
+      });
+      expect(images.get(name)).toMatchObject({
+        filename: `${key}/${name}.png`,
+        own: true,
+      });
+      // The donor's programs without its TEAM VS card, which its face's op
+      // 0x1f no longer jumps to.
+      expect(own.select.actions).toEqual(
+        Object.fromEntries(
+          Object.entries(donor.select.actions)
+            .filter(([k]) => !cards.has(k))
+            .map(([k, records]) => [
+              k,
+              k === face
+                ? records.map((r) =>
+                    r[0] === 0x1f && cards.has(target(r))
+                      ? [r[0], 0, 0, ...r.slice(3)]
+                      : r,
+                  )
+                : records,
+            ]),
+        ),
+      );
+    });
+
+    it('gives its drawings and portrait its eight colour schemes (HPA-1308)', () => {
+      const { colors } = json<{ colors: Record<string, string[]> }>(
+        `${dir}/${spec.ui.palettes}`,
+      );
+      const rows = Object.values(colors).map((row) =>
+        row.map((c) => parseInt(c, 16)),
+      );
+      // Its rows, and the donor's for the colours it does not use (the
+      // donor's objects).
+      const mine = new Set(rows.map((row) => row[0]));
+      const byColour = (table: number[][]) =>
+        [...table].sort((a, b) => a[0] - b[0]);
+      expect(byColour(own.palettes)).toEqual(
+        byColour([
+          ...donor.palettes.filter((row) => !mine.has(row[0])),
+          ...rows,
+        ]),
+      );
+      // Its drawings take them; its effects, HUD face and lettering
+      // keep their own colours.
+      const { portrait, name } = selectOf(donor);
+      const flags = new Map(own.images.map((i) => [i.index, i.own === true]));
+      for (const image of [
+        ...Object.keys(spec.images).map(Number),
+        ...swapped(F).keys(),
+        ...ownDrawings(F).map((_, i) => 20000 + i),
+        portrait,
+      ])
+        expect(flags.get(image), `${image}`).toBe(false);
+      for (const image of [...(spec.fx ?? []), ...spec.ui.hudFaceImages, name])
+        expect(flags.get(image), `${image}`).toBe(true);
+    });
+
+    it("holds its drawings where the donor's held poses and frames held its images", () => {
+      const { held } = placedHeld(F);
+      expect(held.length).toBeGreaterThan(0);
+    });
+
+    // Its own moves (HPA-1359) place each drawing by its anchor, moved by the
+    // frame's `at` (x forward, y down), whichever way it faces.
+    it('stands its own moves on their anchors, facing either way', () => {
+      let checked = 0;
+      for (const [moveKey, move] of Object.entries(moves)) {
+        const its = own.scripts[moveKey].frames as (Placed & {
+          width: number;
+          height: number;
+        })[];
+        expect(
+          its.map(({ duration }) => duration),
+          moveKey,
+        ).toEqual(move.frames.map(({ ticks }) => ticks));
+        move.frames.forEach((frame, i) => {
+          if (!('draw' in frame)) {
+            const { width, height } = donor.images.find(
+              ({ index }) => index === frame.image,
+            )!;
+            expect(its[i], `${moveKey} ${frame.image}`).toMatchObject({
+              image: frame.image,
+              dx: frame.dx,
+              dy: frame.dy,
+              width,
+              height,
+            });
+            return;
+          }
+          const { draw, at = [0, 0] } = frame;
+          const {
+            anchor: [ax, ay],
+            size: [w, h],
+          } = anchors[draw];
+          expect([its[i].width, its[i].height], `${moveKey} ${draw}`).toEqual([
+            w,
+            h,
+          ]);
+          for (const facingLeft of [false, true]) {
+            const { left, top, flip_x } = placement(
+              its[i],
+              w,
+              h,
+              100,
+              50,
+              facingLeft,
+            );
+            expect(
+              [flip_x ? left + w - ax : left + ax, top + ay],
+              `${moveKey} ${draw} ${facingLeft}`,
+            ).toEqual([100 + (facingLeft ? -at[0] : at[0]), 50 + at[1]]);
+            checked++;
+          }
+        });
+      }
+      expect(checked).toBeGreaterThan(100);
+    });
+  },
+);
 
 describe("SHUWA's authored export", () => {
-  it('keeps only actions the donor has, as its kept entries name them', () => {
-    for (const entry of spec.commands.keep)
-      expect(actionsOf(shuwa.commands.entries[entry - 1]), `${entry}`).toEqual(
-        actionsOf(ryuko.commands.entries[entry - 1]),
-      );
-    const kept = spec.commands.keep.flatMap((entry) =>
-      actionsOf(ryuko.commands.entries[entry - 1]),
-    );
-    // Counter Hit (174), and the actions drop and scriptImages name.
-    for (const action of [
-      ...kept,
-      174,
-      ...Object.keys(spec.drop),
-      ...Object.keys(spec.scriptImages),
-    ])
-      expect(`${action}` in ryuko.scripts, `${action}`).toBe(true);
-  });
+  const { spec, dir, donor: ryuko, own: shuwa } = fighter('shuwa');
 
-  it('shows only images his spec maps to a drawing or an fx', () => {
-    const moves = shuwa.commands.entries.flatMap(actionsOf);
-    const own = fighterScripts(shuwa.scripts, [
-      ...moves,
-      174,
-      ...shuwa.responses.filter(Boolean),
-      shuwa.start,
-      ...shuwa.jumps,
-      ...shuwa.walks,
-      shuwa.fall,
-      // The giant's scripts, which only the runtime enters (spec.json `form`).
-      ...Object.values(spec.form).flat(),
-    ]);
-    const shown = new Set([
-      ...[...own].flatMap((key) =>
-        shuwa.scripts[key].frames.map((f) => f.image),
-      ),
-      ...Object.entries(shuwa.clips)
-        // The darkening panel behind a super is an object of RYUKO's.
-        .filter(([name]) => name !== 'black')
-        .flatMap(([, frames]) => frames.map((f) => f.image)),
-      ...shuwa.held.map((f) => f.image),
-      ...shuwa.idle.records
-        .filter((r) => r[0] === 0x0c)
-        .map((r) => (r[3] | (r[4] << 8)) & 8191),
-    ]);
-    const mapped = new Set([
-      0,
-      8191,
-      ...Object.keys(spec.images).map(Number),
-      ...spec.fx,
-      ...Object.values(spec.scriptImages).flatMap((images) =>
-        Object.keys(images).map((image) => 10000 + Number(image)),
-      ),
-      // A graft's drawings, at its base + the donor's image.
-      ...spec.grafts.flatMap(({ base, images }) =>
-        Object.keys(images).map((image) => base + Number(image)),
-      ),
-      // His own moves' drawings that no image of hers shows, from 20000 up.
-      ...ownDrawings.map((_, i) => 20000 + i),
-    ]);
-    expect([...shown].filter((image) => !mapped.has(image))).toEqual([]);
-    const his = new Set(
-      shuwa.images
-        .filter((image) => image.filename.startsWith('shuwa/'))
-        .map(({ index }) => index),
-    );
-    expect(
-      [...shown].filter((image) => image && image !== 8191 && !his.has(image)),
-    ).toEqual([]);
+  it('keeps Counter Hit (174) and cuts Chage Character, her EX Fire repeat and what leads to them', () => {
+    expect('174' in ryuko.scripts).toBe(true);
+    // His own timeline reaches the Counter Hit through the guard reactions.
+    const own = playable(fighter('shuwa'));
+    expect(own.has('174')).toBe(true);
     // The moves he lacks are left out, and with her intro's input checks to
     // them cut (cutInputs), so is Chage Character (37), her EX mode, and
     // her EX Fire's repeat with down held (231's check at age 18 into 237
     // and 238), so SPECIUM fires once per press.
-    const cut = new Set(spec.cutInputs);
-    expect(cut).toEqual(new Set([37, 237, 238]));
-    expect([...own].filter((key) => cut.has(parseInt(key)))).toEqual([]);
-    expect(
-      Object.values(shuwa.scripts).flatMap(({ events }) =>
-        events.filter((e) => e.op === 'input' && cut.has(e.action!)),
-      ),
-    ).toEqual([]);
+    expect(new Set(spec.cutInputs)).toEqual(new Set([37, 237, 238]));
     expect(own.has('256')).toBe(false);
   });
 
-  it('has every drawing and fx it names, anchored and sized', () => {
-    const drawings = new Set([
-      ...Object.values(spec.images),
-      ...Object.values(spec.scriptImages).flatMap(Object.values),
-      ...spec.grafts.flatMap(({ images }) => Object.values(images)),
-      ...moveDrawings,
-    ]);
-    for (const name of drawings) {
-      const path = `${ART}/drawings/${name}.png`;
-      expect(existsSync(path), path).toBe(true);
-      expect(pngSize(path), path).toEqual(anchors[name]?.size);
-    }
-    // Each fx is the donor image's exact size, so her offsets and boxes stay
-    // true.
-    const donor = new Map(ryuko.images.map((image) => [image.index, image]));
-    for (const id of spec.fx) {
-      const { width, height } = donor.get(id)!;
-      expect(pngSize(`${ART}/fx/${id}.png`), `${id}`).toEqual([width, height]);
-    }
-    for (const path of [
-      spec.ui.portrait,
-      spec.ui.name,
-      spec.ui.tile,
-      spec.ui.hudFace,
-      spec.ui.palettes,
-    ])
-      expect(existsSync(`${ART}/${path}`), path).toBe(true);
-    expect(pngSize(`${ART}/${spec.ui.tile}`)).toEqual([24, 60]);
-  });
-
-  it('seats his portrait and name in her select programs (HPA-1308)', () => {
+  it('seats his portrait (419) and name (464) in her select programs (HPA-1308)', () => {
     const images = new Map(shuwa.images.map((image) => [image.index, image]));
+    const size = (path: string) => pngSize(`${dir}/${path}`);
     // Her portrait (419) and *NAME (464) are his own art; the portrait takes
     // his schemes, the lettering keeps its colours.
-    const size = (path: string) => pngSize(`${ART}/${path}`);
     expect(images.get(419)).toEqual({
       index: 419,
       width: size(spec.ui.portrait)[0],
@@ -1011,254 +1391,254 @@ describe("SHUWA's authored export", () => {
     expect(actions['66']).toEqual(ryuko.select.actions['66']);
   });
 
-  it('gives his drawings and portrait his eight colour schemes (HPA-1308)', () => {
+  it('gives his drawings and portrait his eight colour schemes, and keeps his lamp blue (HPA-1308)', () => {
     const { colors } = json<{ colors: Record<string, string[]> }>(
-      `${ART}/${spec.ui.palettes}`,
+      `${dir}/${spec.ui.palettes}`,
     );
-    const rows = Object.values(colors).map((row) =>
-      row.map((c) => parseInt(c, 16)),
-    );
-    expect(rows.length).toBe(31);
-    // His rows, and hers for the colours he does not use (her objects).
-    const mine = new Set(rows.map((row) => row[0]));
-    const byColour = (table: number[][]) =>
-      [...table].sort((a, b) => a[0] - b[0]);
-    expect(byColour(shuwa.palettes)).toEqual(
-      byColour([...ryuko.palettes.filter((row) => !mine.has(row[0])), ...rows]),
-    );
+    expect(Object.values(colors).length).toBe(31);
     // His lamp's blues stay blue in every scheme (the clock swaps them).
-    for (const blue of Object.keys(spec.swaps.red))
+    for (const blue of Object.keys(spec.swaps!.red))
       expect(new Set(colors[blue])).toEqual(new Set([blue]));
-    // His drawings take them; his effects, HUD face and lettering
-    // keep their own colours.
-    const own = new Map(shuwa.images.map((i) => [i.index, i.own === true]));
-    for (const image of [...Object.keys(spec.images), 419])
-      expect(own.get(Number(image)), `${image}`).toBe(false);
-    for (const image of [...spec.fx, 2000, 2001, 2002, 464])
-      expect(own.get(image), `${image}`).toBe(true);
   });
 
-  it('holds his drawings where her held poses held hers', () => {
-    // Op 0x07's held poses draw from the image's corner (heldPlacement), the
-    // rest from its bottom centre (placement). A drawing's anchor stands for
-    // the point of her image that his normal frames put it on, or, for an
-    // image she only shows held, its bottom centre. A frame the game draws
-    // flipped mirrors the image and that point, so each normal frame must
-    // land his anchor on the same point of her image whatever its flips and
-    // whichever way the fighter faces.
-    const size = new Map(
-      ryuko.images.map((i) => [i.index, [i.width, i.height] as const]),
-    );
-    const drawing = (image: number) => anchors[spec.images[image]];
-    const placed = (f: Frame) =>
-      f as Placed & { width: number; height: number };
-    const donor = new Map<number, [number, number]>();
-    const pairs = [
-      ...Object.keys(ryuko.clips).map((k) => [ryuko.clips[k], shuwa.clips[k]]),
-      ...Object.keys(ryuko.scripts).map((k) => [
-        ryuko.scripts[k].frames,
-        shuwa.scripts[k]?.frames ?? [],
-      ]),
-    ];
-    const at = (
-      { left, top, flip_x, flip_y }: ReturnType<typeof heldPlacement>,
-      [w, h]: readonly [number, number],
-      [ax, ay]: readonly [number, number],
-    ) => [flip_x ? left + w - ax : left + ax, flip_y ? top + h - ay : top + ay];
-    // Her own frames name the point, not his export: the image's bottom
-    // centre less the offset a frame gives it (the exporter takes the first).
-    // A drawing his frames place consistently but off that point fails.
-    const refs = new Map<number, string[]>();
-    for (const [hers] of pairs)
-      for (const f of hers) {
-        const { image, dx, dy } = placed(f);
-        const dims = size.get(image);
-        if (!dims || !drawing(image)) continue;
-        refs.set(image, [
-          ...(refs.get(image) ?? []),
-          `${Math.floor(dims[0] / 2) - dx},${dims[1] - dy}`,
-        ]);
-      }
-    let flipped = 0;
-    for (const [hers, his] of pairs)
-      if (hers.length === his.length)
-        hers.forEach((f, i) => {
-          const [her, him] = [placed(f), placed(his[i])];
-          if (him.image !== her.image || !drawing(her.image)) return;
-          const {
-            anchor,
-            size: [w, h],
-          } = drawing(her.image);
-          const [wd, hd] = size.get(her.image)!;
-          // The point of her image, from its corner, his anchor lands on
-          // with the fighter facing right.
-          const [px, py] = at(
-            placement(him, w, h, 0, 0, false),
-            [w, h],
-            anchor,
-          );
-          const hers0 = placement(her, wd, hd, 0, 0, false);
-          const point: [number, number] = [
-            hers0.flip_x ? hers0.left + wd - px : px - hers0.left,
-            hers0.flip_y ? hers0.top + hd - py : py - hers0.top,
-          ];
-          expect(donor.get(her.image) ?? point, `${her.image}`).toEqual(point);
-          expect(refs.get(her.image), `${her.image} ref`).toContain(
-            point.join(),
-          );
-          donor.set(her.image, point);
-          for (const facingLeft of [false, true])
-            expect(
-              at(placement(him, w, h, 100, 50, facingLeft), [w, h], anchor),
-              `${her.image} ${facingLeft}`,
-            ).toEqual(
-              at(placement(her, wd, hd, 100, 50, facingLeft), [wd, hd], point),
-            );
-          if (her.flip_x || her.flip_y) flipped++;
-        });
-    // Her kept animations do show images flipped (Chuck's spin, launched
-    // fighters), so the loop above reaches the mirrored cases.
-    expect(flipped).toBeGreaterThan(0);
-    const held = ryuko.held.filter((f) => drawing(f.image));
+  it('holds his 13 drawings where her held poses held hers', () => {
+    const { held, unplaced } = placedHeld(fighter('shuwa'));
     expect(held).toHaveLength(13);
     // Images his frames do not place: 422, which she only shows held, and
     // p1-33 (33), which only her punch 1 frames show since his own punches
     // (HPA-1359) show his own drawings.
-    expect(held.map((f) => f.image).filter((i) => !donor.has(i))).toEqual([
-      422, 33,
+    expect(unplaced).toEqual([422, 33]);
+  });
+});
+
+// TOPPA's export against her moves (HPA-1265) and CHUNG's, her donor's: what
+// is hers alone.
+describe("TOPPA's authored export", () => {
+  const { spec, moves, donor: chung, own: toppa } = fighter('toppa');
+
+  it('keeps only entries CHUNG has, with her own moves under his numbers', () => {
+    // Not his EX entry (13, `--TYPE--`), nor any other he has and she does
+    // not keep.
+    expect(spec.commands.keep).not.toContain(13);
+    expect(actionsOf(chung.commands.entries[12]).length).toBeGreaterThan(0);
+    expect(actionsOf(toppa.commands.entries[12])).toEqual([]);
+    for (const key of Object.keys(moves))
+      expect(`${key.split('+')[0]}` in chung.scripts, key).toBe(true);
+    // Her guards reach his Counter Hit (177), which shows her backhand.
+    expect(playable(fighter('toppa')).has('177')).toBe(true);
+  });
+
+  it('cuts his Change EX (35), and every input check that enters it', () => {
+    expect(spec.cutInputs).toEqual([35]);
+  });
+
+  // The held poses that her drawings stand in for are CHUNG's. Images no
+  // normal frame of hers places: 199, which he only shows held, and 136, which
+  // only his punch 1 frames show since her own punches show her drawings.
+  it('holds her drawings where his held poses held his', () => {
+    const { held, unplaced } = placedHeld(fighter('toppa'));
+    expect(held.map((f) => f.image)).toEqual([
+      201, 203, 202, 205, 207, 113, 202, 203, 199, 201, 208, 202, 136,
     ]);
-    ryuko.held.forEach((f, i) => {
-      if (!drawing(f.image)) return;
-      const [her, him] = [placed(f), placed(shuwa.held[i])];
-      const {
-        anchor,
-        size: [w, h],
-      } = drawing(her.image);
-      const [wd, hd] = size.get(her.image)!;
-      expect(him.image).toBe(her.image);
-      expect([him.width, him.height]).toEqual([w, h]);
-      // The point his frames put the anchor on, else the one her own frames
-      // give the image (the exporter takes her first), else its bottom centre.
-      const ref = refs.get(her.image)?.[0].split(',').map(Number);
-      const point: readonly [number, number] =
-        donor.get(her.image) ??
-        (ref ? [ref[0], ref[1]] : [Math.floor(wd / 2), hd]);
-      for (const holderLeft of [false, true])
-        for (const flip_x of [false, true])
-          for (const flip_y of [false, true]) {
-            const pose = (p: Placed) => ({ ...p, flip_x, flip_y });
-            expect(
-              at(
-                heldPlacement(pose(him), w, h, 100, 50, holderLeft),
-                [w, h],
-                anchor,
-              ),
-              `${i} ${holderLeft} ${flip_x} ${flip_y}`,
-            ).toEqual(
-              at(
-                heldPlacement(pose(her), wd, hd, 100, 50, holderLeft),
-                [wd, hd],
-                point,
-              ),
-            );
-          }
-    });
+    expect(unplaced).toEqual([199, 136]);
   });
 
-  // His own moves (HPA-1359) place each drawing by its anchor, moved by the
-  // frame's `at` (x forward, y down), whichever way he faces.
-  it('stands his own moves on their anchors, facing either way', () => {
-    let checked = 0;
-    for (const [key, move] of Object.entries(moves.moves)) {
-      const his = shuwa.scripts[key].frames as (Placed & {
-        width: number;
-        height: number;
-      })[];
+  // Her sprites anchor on her soles, but his air and flight images hover above
+  // his position point (the dy of the image's first placement, as the
+  // exporter takes it: his scripts, his clips, then his idle program), so a
+  // drawing standing in for one takes its sprite's anchor moved down by that
+  // hover, and lands where his image stood (game_art.py). One anchor serves
+  // all of a drawing's images, so images that hover alike share a drawing and
+  // the odd one takes a copy of its own (same pixels).
+  it("lifts each drawing's anchor by the hover of the images it stands in for", () => {
+    const F = fighter('toppa');
+    const { dir, spec, anchors, donor } = F;
+    const sprites = json<Anchors>('art/toppa/sprites/anchors.json');
+    const hover = new Map<number, number>();
+    const first = (image: number, dy: number) =>
+      hover.has(image) || hover.set(image, dy);
+    for (const frames of [
+      ...Object.values(donor.scripts).map((script) => script.frames),
+      ...Object.values(donor.clips),
+    ])
+      for (const f of frames as (Frame & { dy: number })[])
+        first(f.image, f.dy);
+    for (const r of donor.idle.records)
+      if (r[0] === 0x0c)
+        first((r[3] | (r[4] << 8)) & 8191, ((r[7] | (r[8] << 8)) << 16) >> 16);
+    // The images each drawing stands in for, with the clips' (`clipImages`).
+    const stands = new Map<string, number[]>();
+    for (const [image, name] of [
+      ...Object.entries(spec.images),
+      ...Object.values(spec.clipImages ?? {}).flatMap((images) =>
+        Object.entries(images),
+      ),
+    ])
+      if (hover.has(Number(image)))
+        stands.set(name, [...(stands.get(name) ?? []), Number(image)]);
+    // The copies game_art.py makes: the same pixels, a hover of their own.
+    const copies: Record<string, string> = {
+      'air-hit-up': 'air-hit',
+      'fly-low': 'fly',
+    };
+    for (const [name, images] of stands) {
+      const hovers = images.map((image) => hover.get(image)!);
       expect(
-        his.map(({ duration }) => duration),
-        key,
-      ).toEqual(move.frames.map(({ ticks }) => ticks));
-      move.frames.forEach((frame, i) => {
-        if (!('draw' in frame)) {
-          const { width, height } = ryuko.images.find(
-            ({ index }) => index === frame.image,
-          )!;
-          expect(his[i], `${key} ${frame.image}`).toMatchObject({
-            image: frame.image,
-            dx: frame.dx,
-            dy: frame.dy,
-            width,
-            height,
-          });
-          return;
-        }
-        const { draw, at = [0, 0] } = frame;
-        const {
-          anchor: [ax, ay],
-          size: [w, h],
-        } = anchors[draw];
-        expect([his[i].width, his[i].height], `${key} ${draw}`).toEqual([w, h]);
-        for (const facingLeft of [false, true]) {
-          const { left, top, flip_x } = placement(
-            his[i],
-            w,
-            h,
-            100,
-            50,
-            facingLeft,
-          );
-          expect(
-            [flip_x ? left + w - ax : left + ax, top + ay],
-            `${key} ${draw} ${facingLeft}`,
-          ).toEqual([100 + (facingLeft ? -at[0] : at[0]), 50 + at[1]]);
-          checked++;
-        }
-      });
+        Math.max(...hovers) - Math.min(...hovers),
+        name,
+      ).toBeLessThanOrEqual(3);
+      // The hover of the lowest-numbered image.
+      const lifted = hover.get(Math.min(...images))!;
+      const sprite = copies[name] ?? name;
+      expect(anchors[name].anchor, name).toEqual([
+        sprites[sprite].anchor[0],
+        sprites[sprite].anchor[1] - lifted,
+      ]);
     }
-    expect(checked).toBeGreaterThan(100);
+    for (const [copy, sprite] of Object.entries(copies))
+      expect(readFileSync(`${dir}/drawings/${copy}.png`), copy).toEqual(
+        readFileSync(`${dir}/drawings/${sprite}.png`),
+      );
+    // The launch poses 202 and 203 and the flights 205 and 206 hover apart.
+    expect([202, 203, 205, 206].map((image) => hover.get(image))).toEqual([
+      -35, -20, -35, -8,
+    ]);
+    expect(stands.get('air-hit')).toEqual([202]);
+    expect(stands.get('air-hit-up')).toEqual([203]);
+    expect(stands.get('fly')).toEqual([205]);
+    expect(stands.get('fly-low')).toEqual([206]);
   });
 
-  itWithArt('cuts nothing under art/ from the game', () => {
-    const sha = (path: string) =>
-      createHash('sha256').update(readFileSync(path)).digest('hex');
-    const art = new Map<string, string>();
-    const sizes = new Set<number>();
-    for (const name of readdirSync('art', {
-      recursive: true,
-      encoding: 'utf8',
-    }))
-      if (name.endsWith('.png')) {
-        art.set(sha(`art/${name}`), `art/${name}`);
-        sizes.add(statSync(`art/${name}`).size);
-      }
-    // The exporter's own copies of the art: every authored fighter's images
-    // (a folder with game/spec.json, art/README.md), the EN digits and
-    // DoraEmon's name plate.
-    const authored = readdirSync('art').filter((name) =>
-      existsSync(`art/${name}/game/spec.json`),
+  // The drawings folder holds those the spec and her moves name and no more
+  // (game_art.py writes it).
+  it('holds her drawings folder to the drawings it names', () => {
+    const F = fighter('toppa');
+    const names = new Set([
+      ...Object.values(F.spec.images),
+      ...swapped(F).values(),
+      ...moveDrawings(F),
+    ]);
+    expect(readdirSync(`${F.dir}/drawings`).sort()).toEqual(
+      [...names].map((name) => `${name}.png`).sort(),
     );
-    const copies = (path: string) =>
-      authored.some((name) => path.startsWith(`${name}/`)) ||
-      [
-        'en/7.png',
-        'en/8.png',
-        'en/9.png',
-        'en/10.png',
-        'dora/247.png',
-      ].includes(path);
-    const found: string[] = [];
-    for (const name of readdirSync('public/assets', {
-      recursive: true,
-      encoding: 'utf8',
-    })) {
-      const path = `public/assets/${name}`;
-      const stat = statSync(path);
-      if (stat.isFile() && sizes.has(stat.size) && art.has(sha(path)))
-        if (!copies(name)) found.push(`${name} = ${art.get(sha(path))}`);
-    }
-    expect(art.size).toBeGreaterThan(100);
-    expect(found).toEqual([]);
   });
+
+  // HPA-1265: a throw's grip and release, `apply` and `hold`, are events a
+  // move's data may write (authored.py MOVE_EVENTS).
+  it('grips and releases with her throw: apply and hold events', () => {
+    const events = toppa.scripts['222'].events as unknown as {
+      op: string;
+      response?: number;
+      pose?: number;
+    }[];
+    expect(events.filter((e) => e.op === 'hold').map((e) => e.pose)).toEqual([
+      7, 7, 7, 4,
+    ]);
+    expect(
+      events.filter((e) => e.op === 'apply').map((e) => e.response),
+    ).toContain(37);
+  });
+});
+
+// clipImages (authored.py, art/shuwa/README.md "The game's spec"): the export
+// refuses a clip its donor lacks, an image the clip does not show and an image
+// that two swaps give two drawings. Each is tried on a copy of the first
+// folder that has clipImages, with the donor's committed export.
+describe("authored.py's clipImages", () => {
+  const F = authored.find(({ spec }) => spec.clipImages);
+
+  it('refuses a clip the donor lacks, an image the clip does not show and an image with two drawings', () => {
+    const { key, dir, spec, donor } = F!;
+    const [clip, images] = Object.entries(spec.clipImages!)[0];
+    const [image, drawing] = Object.entries(images)[0];
+    // Another clip that shows the image, and another drawing to give it.
+    const other = Object.entries(donor.clips).find(
+      ([name, frames]) =>
+        name !== clip && frames.some((f) => `${f.image}` === image),
+    )![0];
+    const instead = Object.values(spec.images).find((d) => d !== drawing)!;
+    const tmp = mkdtempSync(join(tmpdir(), 'clip-images-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            `donor = json.loads(pathlib.Path("src/game/generated/${spec.donor === 'ryuko' ? 'assets' : spec.donor}.json").read_text(encoding="utf8"))`,
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'base = json.loads((tmp / "game/spec.json").read_text(encoding="utf8"))',
+            'def run(clips):',
+            '    (tmp / "game/spec.json").write_text(json.dumps(dict(base, clipImages=clips)), encoding="utf8")',
+            '    try:',
+            `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {base["donor"]: (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            `clip, image, drawing, other, instead = ${JSON.stringify([clip, image, drawing, other, instead])}`,
+            'print(json.dumps(dict(',
+            '    good=run(base["clipImages"]),',
+            '    unknown=run({"noSuchClip": {image: drawing}}),',
+            '    notShown=run({clip: {"99999": drawing}}),',
+            '    twice=run({clip: {image: drawing}, other: {image: instead}}))))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.unknown).toContain(
+        'clipImages names noSuchClip, which is not a clip of',
+      );
+      expect(refused.notShown).toContain(
+        `gives ${clip} drawings for [99999], which the clip does not show`,
+      );
+      expect(refused.twice).toContain(`give image ${image} the drawings`);
+      expect(refused.twice).toContain(drawing);
+      expect(refused.twice).toContain(instead);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+// Art that stays out of the game: the game's files are the exporter's copies.
+itWithArt('cuts nothing under art/ from the game', () => {
+  const sha = (path: string) =>
+    createHash('sha256').update(readFileSync(path)).digest('hex');
+  const art = new Map<string, string>();
+  const sizes = new Set<number>();
+  for (const name of readdirSync('art', {
+    recursive: true,
+    encoding: 'utf8',
+  }))
+    if (name.endsWith('.png')) {
+      art.set(sha(`art/${name}`), `art/${name}`);
+      sizes.add(statSync(`art/${name}`).size);
+    }
+  // The exporter's own copies of the art: every authored fighter's images (a
+  // folder with game/spec.json, art/README.md), the EN digits and DoraEmon's
+  // name plate.
+  const copies = (path: string) =>
+    authoredKeys.some((name) => path.startsWith(`${name}/`)) ||
+    ['en/7.png', 'en/8.png', 'en/9.png', 'en/10.png', 'dora/247.png'].includes(
+      path,
+    );
+  const found: string[] = [];
+  for (const name of readdirSync('public/assets', {
+    recursive: true,
+    encoding: 'utf8',
+  })) {
+    const path = `public/assets/${name}`;
+    const stat = statSync(path);
+    if (stat.isFile() && sizes.has(stat.size) && art.has(sha(path)))
+      if (!copies(name)) found.push(`${name} = ${art.get(sha(path))}`);
+  }
+  expect(art.size).toBeGreaterThan(100);
+  expect(found).toEqual([]);
 });
 
 // B.R. CHAOS's authored sign (HPA-770): ZAKU's blank frame 8004 hue-shifted

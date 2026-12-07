@@ -48,7 +48,8 @@ import {
   twinOf,
 } from './characters';
 import { lifeAmountOf } from './life';
-import type { Stage, Who } from './characters';
+import type { Original, Stage, Who } from './characters';
+import { AUTHORED_SETTINGS, authoredOf } from './authored';
 import {
   base,
   brIntro,
@@ -872,7 +873,7 @@ describe('KO Down life checks', () => {
     // itself (0) — each jumping to its own get-up unless its op 0x1f of
     // global 15 finds the round over (Ryuko's PC 645), a test TRAINING's
     // KO down has none of.
-    const expected: Record<Who, [number, number][]> = {
+    const expected: Record<Original, [number, number][]> = {
       ryuko: [[60, 145]],
       zoma: [[60, 145]],
       kiki: [[60, 145]],
@@ -921,16 +922,16 @@ describe('KO Down life checks', () => {
       ],
       rario: [[66, 27]],
       training: [[0, 113]],
-      // SHUWA's is Ryuko's (export_authored).
-      shuwa: [[60, 145]],
     };
     for (const who of Object.keys(CHARACTERS) as Who[]) {
+      // An authored fighter's is its donor's (export_authored, styleOf).
+      const style = authoredOf(who)?.donor ?? (who as Original);
       const { events } = script(twin(who, 62), who);
       const life = events.filter((e) => e.op === 'life');
       expect(
         life.map((e) => (e.op === 'life' ? [e.t, e.target] : null)),
         who,
-      ).toEqual(expected[who]);
+      ).toEqual(expected[style]);
       for (const e of life)
         expect(e).toMatchObject({ below: false, value: 1, offset: 0 });
       // All but TRAINING's keep the round-over test of global 15 at the
@@ -941,19 +942,19 @@ describe('KO Down life checks', () => {
       expect(
         roundOver.map((e) => (e.op === 'test' ? e.t : -1)),
         who,
-      ).toEqual(who === 'training' ? [] : expected[who].map(([t]) => t));
+      ).toEqual(style === 'training' ? [] : expected[style].map(([t]) => t));
       for (const e of roundOver)
         expect(e).toMatchObject({
-          value: who === 'ryuko' || who === 'shuwa' ? 99 : 100,
+          value: style === 'ryuko' ? 99 : 100,
           action: twin(who, 62),
         });
       // Each target is the fighter's own exported action: its get-up
       // (Down Get up's twin), TRAINING's its knockdown and RARIO's its
       // own 27, which no Ryuko action twins.
-      for (const [, target] of expected[who]) {
+      for (const [, target] of expected[style]) {
         expect(exported(target, who), `${who}:${target}`).toBe(true);
         expect(twinOf(who, target), `${who}:${target}`).toBe(
-          who === 'training' ? 146 : who === 'rario' ? undefined : 145,
+          style === 'training' ? 146 : style === 'rario' ? undefined : 145,
         );
       }
     }
@@ -3867,7 +3868,8 @@ describe('recovered victim responses', () => {
     // normal (Zoma's 146, PC 1585), theirs into Chuck DOWN DOWN (147, PC
     // 1664), 30 ticks longer; both slide at raw −200 for 10 (PCs 1985, 2001),
     // from the landing step, which enters them before the motion pass.
-    // SHUWA, an authored fighter, plays his donor RYUKO's (styleOf).
+    // An authored fighter plays its donor's (styleOf): SHUWA RYUKO's, TOPPA
+    // CHUNG's.
     const slam = (who: Who) => {
       const match = new Match('practice', false, 0, ['ryuko', who]);
       const [f, victim] = match.fighters;
@@ -3891,17 +3893,13 @@ describe('recovered victim responses', () => {
       return [action, ticks, moves];
     };
     const slide = [...Array<number>(10).fill(3), 0];
-    expect([
-      slam('zoma'),
-      slam('ryuko'),
-      slam('lizard'),
-      slam('shuwa'),
-    ]).toEqual([
+    expect([slam('zoma'), slam('ryuko'), slam('lizard')]).toEqual([
       ['knockdown', 60, slide],
       ['bounceDown', 90, slide],
       ['bounceDown', 90, slide],
-      ['bounceDown', 90, slide],
     ]);
+    for (const [who, { donor }] of Object.entries(AUTHORED_SETTINGS))
+      expect(slam(who as Who), who).toEqual(slam(donor));
   });
 
   it('lets a strike reach a slam bounce once its body box opens (124, PC 1668)', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, desperationOf, lifeOf } from './characters';
+import { AUTHORED, CHARACTERS, desperationOf, lifeOf } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
@@ -507,7 +507,14 @@ describe('Story on the br-chaos route', () => {
   it('rejects an ineligible fighter outright', () => {
     for (const boss of BOSSES)
       expect(() => new Story(boss, 'br-chaos'), boss).toThrow();
-    for (const who of ['zaku', 'pachelo', 'golf', 'training', 'shuwa'] as Who[])
+    // Nor an authored fighter, which has no story.
+    for (const who of [
+      'zaku',
+      'pachelo',
+      'golf',
+      'training',
+      ...Object.keys(AUTHORED),
+    ] as Who[])
       expect(() => new Story(who, 'br-chaos'), who).toThrow();
     // The 34 eligible fighters all build.
     for (const who of ELIGIBLE)

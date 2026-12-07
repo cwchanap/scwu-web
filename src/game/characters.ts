@@ -65,6 +65,7 @@ import dora from './generated/dora.json';
 import rario from './generated/rario.json';
 import training from './generated/training.json';
 import shuwa from './generated/shuwa.json';
+import toppa from './generated/toppa.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
 
@@ -123,6 +124,7 @@ export const ORIGINALS = {
 };
 export const AUTHORED = {
   shuwa,
+  toppa,
 };
 export type Original = keyof typeof ORIGINALS;
 export type Authored = keyof typeof AUTHORED;
