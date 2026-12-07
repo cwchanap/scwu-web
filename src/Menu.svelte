@@ -70,6 +70,7 @@
     tileStyle,
     toggleSide,
     type MenuIdentity,
+    type OpponentChoice,
   } from './menu';
 
   // One dialog, three contents: the Match and Cheats tabs, and the
@@ -89,7 +90,7 @@
     mePending: boolean;
     profileRow: boolean;
     onclose: () => void;
-    onopponentchoice: (value: string) => void;
+    onopponentchoice: (value: OpponentChoice) => void;
     onpractice: (changes: Partial<PracticeOptions>) => void;
     oncheats: (changes: Partial<CheatOptions>) => void;
     onfighter: (who: Who) => void;
@@ -232,13 +233,13 @@
     stages[(stages.indexOf(at) + delta + stages.length) % stages.length]!;
 
   const opponentChoice = $derived(
-    opponentChoiceOf(status.mode, practice.partner),
+    opponentChoiceOf(status.mode, practice.partner, status.versus),
   );
   const pairDisabled = $derived(
     !status.ready || status.selecting || status.story,
   );
   const optionsDisabled = $derived(
-    !status.ready || opponentChoice === 'vsCpu' || opponentChoice === 'story',
+    !status.ready || status.versus || status.mode !== 'practice',
   );
   const changed = $derived(changedCheats(cheats));
 
@@ -575,7 +576,10 @@
                     disabled={!status.ready}
                     tabindex="-1"
                     onchange={(event) => {
-                      onopponentchoice(event.currentTarget.value);
+                      // The closed choice set is the options' own (menu.ts).
+                      onopponentchoice(
+                        event.currentTarget.value as OpponentChoice,
+                      );
                       event.currentTarget
                         .closest<HTMLElement>('[data-row]')
                         ?.focus();
@@ -587,6 +591,8 @@
                   >
                     {#if opponentChoice === 'story'}
                       <option value="story" disabled>Story mode</option>
+                    {:else if opponentChoice === 'versus'}
+                      <option value="versus" disabled>Vs. 2P</option>
                     {/if}
                     <optgroup label="Practice partner">
                       {#each DUMMY_BEHAVIORS as behavior (behavior)}

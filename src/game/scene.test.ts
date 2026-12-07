@@ -542,6 +542,147 @@ it('ends the join at an explicit opponent mode change, not on an ordinary reset'
   expect((view.select as CharacterSelect).joined).toBe(true);
 });
 
+it('leaves the menu’s practice and CPU exits unjoined', () => {
+  const { scene, view, artIn } = boot();
+  artIn();
+  for (const mode of ['practice', 'cpu'] as const) {
+    view.joined = true;
+    scene.setOpponentMode(mode);
+    expect(view.joined).toBe(false);
+    expect(scene.match.mode).toBe(mode);
+    expect(scene.match.versus).toBe(false);
+  }
+});
+
+// HPA-1219: a joined VS is a real two-human round — Match.versus, forced to
+// the CPU mode's rounds, each seat on its own word.
+it('starts a joined select as a local CPU-mode round with both seats human', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  view.select = new CharacterSelect();
+  (view.stepSelect as (one: Input, two?: Input) => void)({}, { punch: true });
+  expect(view.joined).toBe(true);
+  (view.select as CharacterSelect).done = ['ryuko', 'zoma'];
+  stepSelect(view);
+  expect(view.select).toBeNull();
+  expect(scene.match.mode).toBe('cpu');
+  expect(scene.match.versus).toBe(true);
+  // The select's own VS entry, not a menu CPU match: the walk-in and the
+  // select's globals.
+  expect(scene.match.vs).toBe(true);
+  // Each player's own word reaches its seat; the other's does not.
+  const calls: [Input, Input | undefined][] = [];
+  const step = scene.match.step.bind(scene.match);
+  scene.match.step = (one = {}, two) => {
+    calls.push([one, two]);
+    step(one, two);
+  };
+  const key = keys(view);
+  key.down('KeyG'); // 1P's punch
+  key.down('Period'); // 2P's kick
+  (view.update as (t: number, d: number) => void)(0, 250);
+  const both = calls.find(([one, two]) => one.punch && two?.kick);
+  expect(both).toBeDefined();
+  expect(both![1]).not.toHaveProperty('punch');
+});
+
+it('starts a joined initial practice select’s stage change as a local round', () => {
+  const { scene, view, artIn } = boot();
+  artIn();
+  view.joined = true;
+  view.select = new CharacterSelect();
+  // No select screen chose the pair, so no walk-in globals; the mode still
+  // resolves to a real round with the 2P human seated.
+  scene.setStage('park');
+  expect(view.select).toBeNull();
+  expect(scene.match.mode).toBe('cpu');
+  expect(scene.match.versus).toBe(true);
+});
+
+it('keeps the join through R, the fighter and opponent cards, and the stage', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  const local = () => {
+    expect(view.joined).toBe(true);
+    expect(scene.match.versus).toBe(true);
+  };
+  view.joined = true;
+  scene.reset('cpu');
+  local();
+  scene.setFighter('zoma');
+  local();
+  scene.setOpponent('kiki');
+  local();
+  scene.setStage('park');
+  local();
+  r(view);
+  local();
+});
+
+it('reports the loading match’s versus over a still-visible joined select', () => {
+  const { view, statuses, finishFile } = boot();
+  (view.report as () => void)();
+  expect(statuses.at(-1)?.versus).toBe(false);
+  // A select still up reports the session's join...
+  view.joined = true;
+  view.select = new CharacterSelect();
+  (view.report as () => void)();
+  expect(statuses.at(-1)?.versus).toBe(true);
+  // ...until a match loads over it: its own snapshot wins.
+  type WhenReady = (m: Match, then: () => void) => void;
+  (view.whenReady as WhenReady)(
+    new Match('cpu', true, 0, ['ryuko', 'zoma']),
+    () => {},
+  );
+  expect(statuses.at(-1)?.versus).toBe(false);
+  // A newer local request supersedes it, and a stale load's files landing
+  // change nothing.
+  (view.whenReady as WhenReady)(
+    new Match(
+      'cpu',
+      true,
+      0,
+      ['ryuko', 'kiki'],
+      'park',
+      false,
+      null,
+      undefined,
+      undefined,
+      undefined,
+      true,
+    ),
+    () => {},
+  );
+  expect(statuses.at(-1)?.versus).toBe(true);
+  finishFile('pack:boot');
+  (view.report as () => void)();
+  expect(statuses.at(-1)?.versus).toBe(true);
+});
+
+it('steps solo play as one merged word with no second seat', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  scene.reset('practice');
+  const calls: [Input, Input | undefined][] = [];
+  const step = scene.match.step.bind(scene.match);
+  scene.match.step = (one = {}, two) => {
+    calls.push([one, two]);
+    step(one, two);
+  };
+  const key = keys(view);
+  key.down('Comma'); // 2P's punch plays the solo match
+  (view.update as (t: number, d: number) => void)(0, 250);
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.every(([, two]) => two === undefined)).toBe(true);
+  expect(calls.some(([one]) => one.punch)).toBe(true);
+});
+
 it('hands a lone Pad 2 attack to the VS select and joins on it', () => {
   const { view } = boot();
   view.select = new CharacterSelect();
@@ -5913,6 +6054,28 @@ describe('achievement fact delivery (HPA-771)', () => {
       { type: 'battle-won' },
       { type: 'enemy-defeated', who: 'dora', route: 'br-another' },
     ]);
+  });
+
+  it('gates a local human VS’s round and match facts (HPA-1219)', () => {
+    const { scene, view, statuses, artIn } = boot();
+    artIn();
+    scene.setMusic(false);
+    const v = view as unknown as View;
+    // A joined VS is a real match — the CPU mode's rounds, the same round
+    // facts at the match — but not a qualifying CPU or team win, and its
+    // perfect round earns nothing either.
+    (view as unknown as { joined: boolean }).joined = true;
+    scene.reset('cpu');
+    const match = scene.match;
+    expect(match.versus).toBe(true);
+    expect(match.mode).toBe('cpu');
+    for (let round = 1; round <= match.rounds; round++) {
+      downEnemies(match);
+      run(v, () => match.round !== round || !!view.select);
+    }
+    run(v, () => !!view.select);
+    expect(match.matchWinner).toBe('player');
+    expect(events(statuses)).toEqual([]);
   });
 
   it('emits match-won for a clean Vs. CPU run and its mode for TEAM VS', async () => {

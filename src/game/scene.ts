@@ -89,6 +89,11 @@ export interface GameStatus {
   // The running — or still loading — match's mode: TEAM VS's is always
   // Vs. CPU.
   mode: Mode;
+  // Authored (HPA-1219): a local VS — the 2P seat is joined in and the
+  // running (or loading) match seats a human opposite the 1P. Off the
+  // match it carries the select session's join. The Menu reads it for its
+  // Vs. 2P placeholder and to disable the practice-only options.
+  versus: boolean;
   // The scene's music toggle.
   music: boolean;
   // Whether any battle of the run — this match, or the story route so
@@ -118,6 +123,7 @@ export const initialStatus: GameStatus = {
   fighters: ['ryuko', 'zoma'],
   story: false,
   mode: 'practice',
+  versus: false,
   music: true,
   cheated: false,
 };
@@ -913,12 +919,15 @@ export class TrainingScene extends Phaser.Scene {
 
   // HPA-771: the one gate every fact passes at the scene boundary — a
   // practice outcome earns nothing, and a run or battle that ever began
-  // with cheats (a summon included) emits none. Clean facts are reported
-  // at once; the scene never keeps them. `match` is the one that produced
-  // them, so a matchOver batch reads the completed match's own snapshot.
+  // with cheats (a summon included) emits none. Authored (HPA-1219): a
+  // local human VS earns none either, perfect rounds included, as the wire
+  // facts cannot tell it from a CPU win. Clean facts are reported at once;
+  // the scene never keeps them. `match` is the one that produced them, so
+  // a matchOver batch reads the completed match's own snapshot.
   private deliver(facts: AchievementFact[], match = this.match) {
     if (!facts.length) return;
     if (match.mode === 'practice') return;
+    if (match.versus) return;
     if (this.runCheated || match.cheated) return;
     this.report(facts);
   }
@@ -1395,6 +1404,14 @@ export class TrainingScene extends Phaser.Scene {
         return this.startBattle(this.match.battle);
       mode = 'practice';
     }
+    // Authored (HPA-1219): a joined VS single — never TEAM VS or a story
+    // (the block above has already resolved or returned) — is a round
+    // between two humans, so it starts as a Vs. CPU match (real rounds, the
+    // intro) whose second seat no CPU drives. This covers the selection's
+    // own start, R and the fighter/opponent/stage changes, including a
+    // joined select entered from free practice.
+    const versus = this.joined && !this.teams;
+    if (versus) mode = 'cpu';
     // Vs. CPU rounds open with the recovered walk-in; practice starts at once.
     // Authored: free practice and the CPU match no select screen chose keep
     // their own globals.
@@ -1417,6 +1434,8 @@ export class TrainingScene extends Phaser.Scene {
             null,
             undefined,
             vs ? this.globals : undefined,
+            undefined,
+            versus,
           );
     // A reset the menu dialog asked for keeps the pause it finds when the
     // load ends — a resume pressed while it runs stands; the menu's and a
@@ -2226,14 +2245,23 @@ export class TrainingScene extends Phaser.Scene {
             this.seatWait = false;
             for (const input of this.inputs) input.clear();
           }
-          const controls = this.controls();
+          // A local VS gives each human its own word, so the second seat
+          // reads its own player (HPA-1219); solo play keeps the OR.
           const frozen = this.match.fighters.map((f) => f.hitStop > 0);
           const { round } = this.match;
-          this.match.step(
-            Object.fromEntries([...controls].map((control) => [control, true])),
-            undefined,
-            this.packReady,
-          );
+          if (this.match.versus) {
+            const [one, two] = this.readInputs();
+            this.match.step(one, two, this.packReady);
+          } else {
+            const controls = this.controls();
+            this.match.step(
+              Object.fromEntries(
+                [...controls].map((control) => [control, true]),
+              ),
+              undefined,
+              this.packReady,
+            );
+          }
           // HPA-771: each tick's facts are delivered here, at once, before
           // a screen transition, a next battle or a later tick — never
           // accumulated for the frame's end.
@@ -2585,6 +2613,11 @@ export class TrainingScene extends Phaser.Scene {
         (this.match.mode === 'story' && this.select && !this.storyScreen()
           ? 'practice'
           : this.match.mode),
+      // The pending match's own snapshot, so a still-visible select during
+      // its load cannot report the session's join over it; off the match,
+      // the select's join (HPA-1219).
+      versus:
+        this.wanted?.versus ?? (this.select ? this.joined : this.match.versus),
       music: this.music,
       cheated: this.runCheated,
       // Only the live battle's own count — a screen over the old match or

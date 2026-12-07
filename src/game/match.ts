@@ -2037,6 +2037,11 @@ export class Match {
     // Authored (HPA-858): the story runs a B.R. route (br-zero,
     // br-another or a generated one), which seat rules gate on.
     readonly br = false,
+    // Authored (HPA-1219): the second seat is a human — a local VS single —
+    // so no CPU drives it and an omitted input is that human's neutral word,
+    // never `ai()`. Set once at the scene's reset, before its load starts;
+    // distinct from `vs` (the select's intro/global flag).
+    readonly versus = false,
   ) {
     this.layers = stageObjects(stage);
     const cpu = characters[1];
@@ -6344,6 +6349,7 @@ export class Match {
     this.roundTicks++;
     this.cpuDriven =
       !opponent &&
+      !this.versus &&
       (this.mode !== 'practice' || this.practice.partner === 'cpu');
     if (this.calls && this.roundTicks <= this.fightTick) {
       this.inputs = this.fighters.map((_, i) =>
@@ -6464,7 +6470,11 @@ export class Match {
       }
     }
     const inputs = this.fighters.map((_, i) =>
-      i === 0 ? player : i === 1 ? (opponent ?? this.ai()) : {},
+      i === 0
+        ? player
+        : i === 1
+          ? (opponent ?? (this.versus ? {} : this.ai()))
+          : {},
     );
     this.inputs = inputs;
     inputs.forEach((input, i) => this.record(i, input));
