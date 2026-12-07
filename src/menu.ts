@@ -6,7 +6,6 @@ import {
   readCheats,
 } from './game/cheats';
 import type { CheatOptions } from './game/cheats';
-import { DUMMY_BEHAVIORS } from './game/dummy';
 import type { DummyBehavior } from './game/dummy';
 import type { Mode } from './game/match';
 import type { Stage, Who } from './game/characters';
@@ -50,11 +49,18 @@ export type OpponentChoice = DummyBehavior | 'vsCpu' | 'story' | 'versus';
 
 // The native select's string narrowed to that closed set at its DOM
 // boundary: an empty or unknown value names no choice and resets nothing
-// (HPA-1219).
+// (HPA-1219). The partners are PARTNER_LABELS' own keys, so the check needs
+// no match-engine import here (the profile page imports this module).
+const isPartner = (value: string): value is DummyBehavior =>
+  Object.hasOwn(PARTNER_LABELS, value);
+
 export const opponentChoiceValue = (value: string): OpponentChoice | null =>
-  value === 'vsCpu' || value === 'story' || value === 'versus'
+  value === 'vsCpu' ||
+  value === 'story' ||
+  value === 'versus' ||
+  isPartner(value)
     ? value
-    : (DUMMY_BEHAVIORS.find((behavior) => behavior === value) ?? null);
+    : null;
 
 export const opponentChoiceOf = (
   mode: Mode,
