@@ -585,8 +585,8 @@ export class TrainingScene extends Phaser.Scene {
     this.match.clearInput();
     for (const input of this.inputs) input.clear({ dropKeys });
     this.clock.reset();
-    // A boundary ends any seated-art wait.
-    this.seatWait = false;
+    // A pause, Menu or focus clear does not end a seated-art wait: the pack
+    // is still missing, so the wait (and its resume boundary) stands.
   }
   // App's touch buttons, into 1P's stream.
   control(control: Control, down: boolean) {
@@ -695,6 +695,8 @@ export class TrainingScene extends Phaser.Scene {
     // art and music stay the finished select's, but a queued tap from the
     // outgoing screen must not arm or confirm the new one.
     this.clearInput();
+    // A screen leaves the match: no later tick will resume its wait.
+    this.seatWait = false;
     // A screen opens unpaused — the dialog's held pause with it.
     this.paused = false;
     this.pausedBefore = false;
@@ -1413,6 +1415,8 @@ export class TrainingScene extends Phaser.Scene {
     this.resetIdle();
     this.paused = paused;
     this.clearInput();
+    // The match is replaced: a wait on the old seating is obsolete.
+    this.seatWait = false;
     this.lookaheadFailures.clear();
     // Authored (HPA-770): the lanes' lookahead heads load in the
     // background from the first tick — never blocking it.

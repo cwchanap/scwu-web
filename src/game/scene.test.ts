@@ -4610,6 +4610,52 @@ describe('CHAOS pack loading', () => {
     expect(controls(b.view)).toEqual(['punch']);
   });
 
+  it('keeps the pack wait across a pause or Menu and drops its attack', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first, waiting] = match.fighters;
+    const who = waiting!.who;
+    const scene = b.scene as unknown as {
+      togglePause: () => void;
+      setModal: (open: boolean) => void;
+    };
+    pads([pad([], 0), null]);
+    b.upd();
+    first!.hp = 0;
+    const gatedAt = match.roundTicks;
+    b.upd();
+    expect(match.roundTicks).toBe(gatedAt);
+    // Pause and the Menu clear gameplay input, but the pack is still
+    // missing: both boundaries must leave the wait armed.
+    scene.togglePause();
+    scene.togglePause();
+    scene.setModal(true);
+    scene.setModal(false);
+    expect(controls(b.view)).toEqual([]);
+    // Press while the pack is still missing, then let it land before the
+    // next update: neither the poll nor the resumed tick may accept it.
+    pads([pad([2], 0), null]);
+    const words: string[][] = [];
+    const control = b.view as unknown as { controls: () => Set<string> };
+    const original = control.controls.bind(b.view);
+    control.controls = () => {
+      const word = original();
+      words.push([...word]);
+      return word;
+    };
+    b.admit(who);
+    b.finishLoad();
+    b.upd();
+    expect(match.roundTicks).toBeGreaterThan(gatedAt);
+    expect(words).toEqual([[]]);
+    // The wait is over; the held press stays neutral until released.
+    pads([pad([], 0), null]);
+    poll(b.view);
+    pads([pad([2], 0), null]);
+    poll(b.view);
+    expect(controls(b.view)).toEqual(['punch']);
+  });
+
   it('keeps a retired sound while its voice is paused', () => {
     const b = chaosBoot();
     const match = b.begin();
