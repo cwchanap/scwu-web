@@ -2442,6 +2442,13 @@ export class Match {
     const watchedHp =
       this.battle?.chaos && watched?.downed ? 0 : (watched?.hp ?? 0);
     const below = watched ? lifeMark(watched, slot.below) : slot.below;
+    // Permanent seats count the whole gauntlet; this cap bounds only the
+    // fighters — and therefore fighter packs — in play at once.
+    if (
+      this.battle?.chaos &&
+      this.fighters.filter((fighter) => fighter.present).length >= MAX_FIGHTERS
+    )
+      return false;
     return watchedHp < below;
   }
 
@@ -2450,6 +2457,8 @@ export class Match {
   // the simulation.
   packHold(ready: (who: Who) => boolean) {
     if (!this.battle?.chaos) return false;
+    if (this.fighters[0]?.downed || this.enemiesOfOne.every((f) => f.downed))
+      return false;
     return this.fighters.some(
       (f, i) => !f.present && this.arrivalDue(i) && !ready(f.who),
     );
