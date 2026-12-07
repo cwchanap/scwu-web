@@ -34,6 +34,12 @@ describe('opponent select', () => {
     expect(opponentChoiceOf('story', 'stand')).toBe('story');
   });
 
+  it('reads a joined local VS as its own placeholder (HPA-1219)', () => {
+    expect(opponentChoiceOf('practice', 'guard', true)).toBe('versus');
+    expect(opponentChoiceOf('cpu', 'stand', true)).toBe('versus');
+    expect(opponentChoiceOf('story', 'stand', true)).toBe('versus');
+  });
+
   it('resets to the picked mode, live partner changes aside', () => {
     expect(resetModeOf('vsCpu', 'practice')).toBe('cpu');
     expect(resetModeOf('vsCpu', 'story')).toBe('cpu');
@@ -41,6 +47,18 @@ describe('opponent select', () => {
     expect(resetModeOf('guard', 'story')).toBe('practice');
     expect(resetModeOf('guard', 'practice')).toBeNull();
     expect(resetModeOf('story', 'practice')).toBeNull();
+  });
+
+  it('exits a joined VS on any pick, the live practice partner included', () => {
+    // Placed in the list with null: neither restarts anything.
+    expect(resetModeOf('versus', 'practice', true)).toBeNull();
+    expect(resetModeOf('story', 'practice', true)).toBeNull();
+    // Both practice partners and Vs. CPU end the seat.
+    expect(resetModeOf('guard', 'practice', true)).toBe('practice');
+    expect(resetModeOf('guard', 'cpu', true)).toBe('practice');
+    expect(resetModeOf('vsCpu', 'cpu', true)).toBe('cpu');
+    // An ordinary practice pick still leaves the live match alone.
+    expect(resetModeOf('guard', 'practice', false)).toBeNull();
   });
 });
 
