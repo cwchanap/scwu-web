@@ -340,6 +340,11 @@ MOVE_EVENTS = {
     "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False),
     "freeze": dict(add=0),
     "stop": dict(self=0, other=0),
+    # A throw's grip and release (HPA-1265): `apply` puts the opponent in the reaction numbered `response` (its own
+    # table's), `hold` keeps it in the held pose `pose` (its own held table's); both at (x, y) from the holder, flags as
+    # the export's op 0x14 and 0x07 give them.
+    "apply": dict(flags=0, response=0, x=0, y=0),
+    "hold": dict(flags=0, pose=0, x=0, y=0),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -535,8 +540,20 @@ def export_authored(fighter, folder, donors):
     for root, images in spec.get("scriptImages", {}).items():
         for k in fighter_scripts(scripts, [root]):
             swaps.setdefault(k, {}).update({int(m): d for m, d in images.items()})
-    for (m, d) in {(m, d) for images in swaps.values() for m, d in images.items()}:
-        drawings[10000 + m] = d
+    # A clip's own drawings (spec.json `clipImages`), numbered as the scripts' are: the donor shows one image in two roles
+    # and one of them is a clip (an air guard's 131 is the crouch guard's too).
+    clip_swaps = {}
+    for name, images in spec.get("clipImages", {}).items():
+        if name not in clips:
+            sys.exit(f"{who}'s clipImages names {name}, which is not a clip of {donor}'s; refusing to export.")
+        if lost := sorted(int(m) for m in images if int(m) not in {f["image"] for f in clips[name]}):
+            sys.exit(f"{who}'s clipImages gives {name} drawings for {lost}, which the clip does not show; refusing to "
+                     "export.")
+        clip_swaps[name] = {int(m): d for m, d in images.items()}
+    for (m, d) in sorted({(m, d) for images in [*swaps.values(), *clip_swaps.values()] for m, d in images.items()}):
+        if drawings.setdefault(10000 + m, d) != d:
+            sys.exit(f"{who}'s image swaps (scriptImages, clipImages) give image {m} the drawings {drawings[10000 + m]} "
+                     f"and {d}; refusing to export.")
     drawings.update(move_images)
 
     def place(f, m, image):
@@ -551,9 +568,13 @@ def export_authored(fighter, folder, donors):
                 f.update(image=10000 + m, packed_image=10000 + m)
             if f["image"] in drawings:
                 place(f, m, f["image"])
-    for f in [f for frames in clips.values() for f in frames]:
-        if f["image"] in drawings:
-            place(f, f["image"], f["image"])
+    for name, frames in clips.items():
+        for f in frames:
+            m = f["image"]
+            if m in clip_swaps.get(name, {}):
+                f.update(image=10000 + m, packed_image=10000 + m)
+            if f["image"] in drawings:
+                place(f, m, f["image"])
     # Held poses (op 0x07) draw from the image's corner (heldPlacement), so they keep the donor's corner offsets,
     # moved by the drawing's anchor against the donor's: its reference point, (w//2 - rx, h - ry), where it shows the
     # image in its own frames, else the image's bottom centre.

@@ -337,13 +337,19 @@ cut from the game.
   (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
   (`game.keys`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
 - `images`: donor image id -> drawing name. Every image a fighter-owned script, clip, held or idle record shows must be here (or in
-  `fx` or `scriptImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
+  `fx`, `scriptImages` or `clipImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
   An image he shows is exported as his own: `filename shuwa/<id>.png` (the drawing's bytes), the drawing's width and height.
   His drawings and portrait take his colour schemes; effects, the HUD face and the name are `own: true` (so no palette
   swap touches them).
 - `scriptImages`: `{script key: {donor image id: drawing}}`. The donor shows one image in two roles (image 10 is her walk step and the
   wind-up of SPECIUM and of her EX-mode G BEAM, 331 and 332); in the listed scripts (and the scripts they reach) the frames show a new image id (10000 + the donor id, one per
   drawing) that maps to the drawing instead.
+- `clipImages`: `{clip name: {donor image id: drawing}}`, the same for the donor's clips (the ones `animations.ts` plays: air
+  guards, get-up, the KO's lie). TOPPA's donor CHUNG, for example, shows image 131 as his crouch guard and in his air guards,
+  125 as his crouch and in his get-up, 208 as his knockdown and in his KO's lie (the clip `down`; `knockdown` keeps the lie).
+  In each listed clip the frames show the image's other id (10000 + the donor id, as `scriptImages`' are, one per drawing).
+  The exporter refuses a clip the donor lacks, an image the clip does not show, and an image the swaps (`scriptImages`,
+  `clipImages`) give two drawings.
 - `fx`: donor image ids he redraws; the file is `fx/<id>.png` and it has the donor image's exact size (the exporter checks), so the
   donor's frame offsets and boxes stay true. Exported as `shuwa/<id>.png`, `own: true`.
 - `drop`: `{action: [image ids]}`. From every script the closure of that action reaches (the fighter's own timeline, not objects), remove the
@@ -435,8 +441,14 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     shows an effect image instead: `image` (one of the donor's images, the ring's 424 to 428, which `fx` redraws) with the
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
-    in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock, freeze, stop). A field
-    left out is 0. Events on one tick run in the order written.
+    in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock,
+    freeze, stop, apply, hold). A field left out is 0. Events on one tick run in the order written.
+    - A throw writes `apply` and `hold` (HPA-1265, TOPPA's SCREW-IN, `art/toppa/README.md`): `apply` puts the opponent in the
+      reaction numbered `response` (its own response table's, as op 0x14 does) and `hold` keeps it in the held pose `pose`
+      (its own held table's, op 0x07), each at `x`, `y` from the holder, with the op's `flags`. The grab is a `box` of kind 168
+      with the grab's `responses` (30), the throw a script of its own the grab's `handler` (slot 2) enters, which holds the
+      opponent each tick it matters and `apply`s the flight (37) with a `power` event for the damage. The grafts cannot
+      carry a `hold` (`graft` refuses it).
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 
@@ -543,7 +555,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - nothing of his reaches a `cutInputs` action once its checks are cut;
 - every graft patch matches an event, every `host` target is his, no graft action or image clashes with his or another graft's;
 - every fighter-shown image of every script those actions reach maps to a drawing, is an effect or kept (list the exceptions);
-- every `images`/`scriptImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor image's size;
+- every `images`/`scriptImages`/`clipImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor
+  image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in

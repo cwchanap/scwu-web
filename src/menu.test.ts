@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ProfileUser } from './auth/api';
+import { AUTHORED_SETTINGS } from './game/authored';
 import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
+import { CHARACTERS } from './game/characters';
 import type { CheatOptions } from './game/cheats';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
@@ -322,12 +324,16 @@ describe('summon grid (HPA-972)', () => {
         (entry) => entry.id,
       ),
     );
-    expect(summonables.length).toBe(45);
+    // Every fighter in the roster but TRAINING.
+    expect(summonables.length).toBe(Object.keys(CHARACTERS).length - 1);
   });
 
-  it('places each fighter on its select-sheet tile, SHUWA on seat 42', () => {
-    // His tile is painted into the sheet's first GATE LOCK cell (HPA-1308).
-    expect(tileOf('shuwa')).toEqual({ x: 52, y: 344 });
+  it('places each fighter on its select-sheet tile, each authored one on its seat', () => {
+    // Their tiles are painted into the sheet's GATE LOCK cells (HPA-1308,
+    // HPA-1265), the seat each spec names; the loop below puts every tile where
+    // its grid cell is.
+    for (const [who, { seat }] of Object.entries(AUTHORED_SETTINGS))
+      expect(GRID.indexOf(who as (typeof GRID)[number]), who).toBe(seat);
     expect(tileStyle('ryuko')).toBe('--x: 0; --y: 0');
     for (const entry of summonables) {
       const tile = tileOf(entry.id)!;
@@ -343,17 +349,21 @@ describe('summon grid (HPA-972)', () => {
 
   it('walks the grid with WASD and arrows, clamped at the edges', () => {
     const count = summonables.length;
-    // Down a row and back up; the last row is partial.
+    // The last row is partial: its first cell steps down to the last one.
+    const last = count - 1;
+    const lastRow = last - (last % SUMMON_COLUMNS);
+    expect(last % SUMMON_COLUMNS).toBeGreaterThan(0);
+    // Down a row and back up.
     expect(summonStep(0, count, 's')).toBe(SUMMON_COLUMNS);
     expect(summonStep(SUMMON_COLUMNS, count, 'w')).toBe(0);
-    expect(summonStep(40, count, 's')).toBe(44);
-    expect(summonStep(44, count, 's')).toBe(44);
+    expect(summonStep(lastRow, count, 's')).toBe(last);
+    expect(summonStep(last, count, 's')).toBe(last);
     expect(summonStep(0, count, 'w')).toBe(0);
     // Sideways never wraps between rows.
     expect(summonStep(0, count, 'a')).toBe(0);
     expect(summonStep(8, count, 'a')).toBe(8);
     expect(summonStep(7, count, 'd')).toBe(7);
-    expect(summonStep(44, count, 'd')).toBe(44);
+    expect(summonStep(last, count, 'd')).toBe(last);
     expect(summonStep(5, count, 'd')).toBe(6);
     // Arrow keys step the same cells; other keys change nothing.
     expect(summonStep(3, count, 'ArrowRight')).toBe(4);
@@ -367,10 +377,12 @@ describe('summon grid (HPA-972)', () => {
     const count = summonables.length;
     // Phone width renders four columns: down from the first tile is one
     // displayed row, not two.
+    const last = count - 1;
+    const lastRow = last - (last % 4);
     expect(summonStep(0, count, 's', 4)).toBe(4);
     expect(summonStep(4, count, 'w', 4)).toBe(0);
-    expect(summonStep(40, count, 's', 4)).toBe(44);
-    expect(summonStep(44, count, 's', 4)).toBe(44);
+    expect(summonStep(lastRow - 4, count, 's', 4)).toBe(lastRow);
+    expect(summonStep(last, count, 's', 4)).toBe(last);
     expect(summonStep(0, count, 'w', 4)).toBe(0);
     // Sideways still never wraps between rows.
     expect(summonStep(0, count, 'a', 4)).toBe(0);

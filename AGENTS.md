@@ -63,17 +63,17 @@ Coordinates: 960×720 viewport over a 1920-wide stage (`STAGE_WIDTH`), `GROUND =
 
 ## Adding an authored fighter
 
-A new fighter with no original file (TOPPA, DELTA ...) takes these and nothing else:
+A new fighter with no original file (SHUWA, TOPPA, DELTA ...) takes these and nothing else:
 
-1. `art/<key>/game/` with its drawings, `anchors.json`, `ui/` art and `spec.json`, built from a donor registered in `donors` (`scripts/export_assets.py` `main()`; only RYUKO is registered today, so a fighter on another donor first adds it there with its export, roots and twins); `art/shuwa/README.md`, "The game's spec", lists the keys.
+1. `art/<key>/game/` with its drawings, `anchors.json`, `ui/` art and `spec.json`, built from a donor registered in `donors` (`scripts/export_assets.py` `main()`; RYUKO (SHUWA's) and CHUNG (TOPPA's) are registered today, so a fighter on another donor first adds it there, as CHUNG's is: its `FIGHTERS` key goes in `DONORS`, whose exports `main()` keeps, from `export_fighter`'s export, roots and twins); `art/shuwa/README.md`, "The game's spec", lists the keys.
 2. The spec's `game` block: `keys`, `backDash`, `labels`, `modes` (the select screens its seat opens in: `["single"]` only, since TEAM VS needs a card and a tile of its own and story a scenario, which the export does not make), `lowLifeSupers`. Its `seat` is a free GATE LOCK cell (42 to 44). The exporter refuses a spec that lacks one, naming it; the name image is derived, not set. A new setting is a key of `game_settings` in `scripts/authored.py` and a field of `AuthoredSettings` in `authored.ts`, besides the specs.
    - Its donor's reactions are its own: `match.ts` looks up every table keyed by the fighter taking a hit (`styleOf`: `LAUNCH_VX`, `OWN_SLIDES`, `EX_SLIDES`, `OWN_REACTION_POWER`, `STRAIGHT_KO`, `BOUNCE_DOWN`, the KO slide), and its own Black variable, as the donor's, so a new fighter needs no entry there (those tables take only original fighters' keys). The clip facts `animations.ts` keys by fighter (`winStands`, `drawStands`, the special cases in `twinAnimations`) are not looked up so: a fighter on a donor named there gets the default shapes, so check them for its donor.
    - It has no EX mode (`EX_MODE`, like Z-MEGA's Shin form, is keyed by the fighter itself), so every way into its donor's EX mode must go: the intro's down-held jump (`cutInputs`, as SHUWA's Chage Character 37 is; CHUNG's Change EX 35) and any EX command (left out of `commands.keep`; CHUNG's `--TYPE--`, entry 13).
 3. One roster line in `src/game/characters.ts`: its `import <key> from './generated/<key>.json'` and its key in `AUTHORED`.
-4. Its tests (`src/game/<key>.test.ts`; `authored.test.ts` checks the roster against the folders and the settings against the specs).
+4. Its tests (`src/game/<key>.test.ts`; `authored.test.ts` checks the roster against the folders and the settings against the specs; `src/exporter.test.ts` runs the shared export checks for every folder, and a block of the fighter's own export pins follows them).
 5. Its guide page in `src/instructions/moves.ts` (the `FACES` entry and the `GUIDES_DATA` block), written by hand.
 
-Then `bun run assets`. No other file names the fighter.
+Then `bun run assets`. No other file names the fighter but its export pins in `src/exporter.test.ts` and the sampled pixels of its tile in `select.test.ts` (the art's own, so a block of them there): the shared tests (the select grid and its locks, the menu and guide grids, the story exclusions, the KO and slam checks) derive every authored fighter from the roster and its spec.
 
 ## Fidelity conventions
 

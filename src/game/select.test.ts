@@ -1,4 +1,5 @@
 import { script } from './animations';
+import { AUTHORED_SETTINGS } from './authored';
 import { CHARACTERS } from './characters';
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -24,7 +25,7 @@ import {
   TITLE,
 } from './select';
 import type { Demo } from './select';
-import type { Who } from './characters';
+import type { Authored, Who } from './characters';
 import type { Input } from './match';
 import { scenarioOf, TAKES } from './story';
 import type { Battle } from './story';
@@ -62,13 +63,26 @@ describe('character select (object type 10, VS single)', () => {
     });
     // Bit 1 lets VS single rest on a player: not SHIN-Z (story only), nor
     // the blank templates. DoraEmon (45) has none, but the port lets him,
-    // and SHUWA (42) in VS single alone (authored).
+    // and each authored fighter in its seat (a GATE LOCK cell, 42 to 44) in
+    // VS single alone; the cells no spec seats stay locked.
+    const seats = Object.entries(AUTHORED_SETTINGS).map(
+      ([who, { seat }]) => [who, seat] as const,
+    );
     const locked = ROSTER.flatMap((who, i) => (selectable(i) ? [] : [i]));
-    expect(locked).toEqual([33, 43, 44, 48, 49]);
-    expect(ROSTER[42]).toBe('shuwa');
+    expect(locked).toEqual([
+      33,
+      ...[42, 43, 44].filter(
+        (cell) => !seats.some(([, seat]) => seat === cell),
+      ),
+      48,
+      49,
+    ]);
+    for (const [who, seat] of seats) {
+      expect(ROSTER[seat], who).toBe(who);
+      expect(selectable(seat, 2, true), who).toBe(false);
+      expect(selectable(seat, 1), who).toBe(false);
+    }
     expect(ROSTER[47]).toBe('training');
-    expect(selectable(42, 2, true)).toBe(false);
-    expect(selectable(42, 1)).toBe(false);
   });
 
   it('opens on CHAR SELECT with both cursors on Ryuko, each side showing her select face', () => {
@@ -139,44 +153,62 @@ describe('character select (object type 10, VS single)', () => {
     ]);
   });
 
-  itWithArt("paints DoraEmon's face over his GATE LOCK cell (authored)", () => {
-    // A pixel of the export's RGBA, filter-0 PNG.
-    const pixel = (file: string, x: number, y: number) => {
-      const png = readFileSync(
-        new URL(`../../public/assets/${file}`, import.meta.url),
-      );
-      expect(png[25]).toBe(6);
-      const width = png.readUInt32BE(16);
-      const idat: Buffer[] = [];
-      for (let at = 8; at < png.length;) {
-        const size = png.readUInt32BE(at);
-        if (png.toString('latin1', at + 4, at + 8) === 'IDAT')
-          idat.push(png.subarray(at + 8, at + 8 + size));
-        at += size + 12;
+  // The pixels sampled below are the tile art's own (no rule to derive them
+  // from), so a new authored fighter adds a block for its tile here: the one
+  // shared test that names each of them.
+  itWithArt(
+    "paints DoraEmon's face and each authored tile over the GATE LOCK cells (authored)",
+    () => {
+      // A pixel of the export's RGBA, filter-0 PNG.
+      const pixel = (file: string, x: number, y: number) => {
+        const png = readFileSync(
+          new URL(`../../public/assets/${file}`, import.meta.url),
+        );
+        expect(png[25]).toBe(6);
+        const width = png.readUInt32BE(16);
+        const idat: Buffer[] = [];
+        for (let at = 8; at < png.length;) {
+          const size = png.readUInt32BE(at);
+          if (png.toString('latin1', at + 4, at + 8) === 'IDAT')
+            idat.push(png.subarray(at + 8, at + 8 + size));
+          at += size + 12;
+        }
+        const rows = inflateSync(Buffer.concat(idat));
+        const row = y * (1 + 4 * width);
+        expect(rows[row]).toBe(0);
+        return [...rows.subarray(row + 1 + 4 * x, row + 5 + 4 * x)];
+      };
+      for (const file of ['select/13.png', 'select/30.png', 'demo11/13.png']) {
+        // His yellow eye and red nose, and cell 44's GATE LOCK untouched.
+        expect(pixel(file, 130, 366)).toEqual([240, 192, 0, 255]);
+        expect(pixel(file, 146, 370)).toEqual([224, 0, 0, 255]);
+        expect(pixel(file, 110, 380)).toEqual([254, 254, 254, 255]);
       }
-      const rows = inflateSync(Buffer.concat(idat));
-      const row = y * (1 + 4 * width);
-      expect(rows[row]).toBe(0);
-      return [...rows.subarray(row + 1 + 4 * x, row + 5 + 4 * x)];
-    };
-    for (const file of ['select/13.png', 'select/30.png', 'demo11/13.png']) {
-      // His yellow eye and red nose, and cell 44's GATE LOCK untouched.
-      expect(pixel(file, 130, 366)).toEqual([240, 192, 0, 255]);
-      expect(pixel(file, 146, 370)).toEqual([224, 0, 0, 255]);
-      expect(pixel(file, 110, 380)).toEqual([254, 254, 254, 255]);
-    }
-    // SHUWA's tile (art/shuwa/game/ui/tile.png, HPA-1308) fills seat 42's
-    // cell in VS single's and story's grids, its (x, y) at the sheet's
-    // (52 + x, 344 + y): his hat, an eye and his cheek. The bar under the
-    // cell stays, and TEAM VS's grid keeps the GATE LOCK lettering.
-    for (const file of ['select/13.png', 'select/30.png']) {
-      expect(pixel(file, 53, 346)).toEqual([184, 184, 200, 255]);
-      expect(pixel(file, 55, 370)).toEqual([24, 24, 32, 255]);
-      expect(pixel(file, 72, 394)).toEqual([248, 216, 192, 255]);
-      expect(pixel(file, 53, 402)).toEqual([238, 238, 238, 255]);
-    }
-    expect(pixel('demo11/13.png', 60, 362)).toEqual([254, 254, 254, 255]);
-  });
+      // SHUWA's tile (art/shuwa/game/ui/tile.png, HPA-1308) fills seat 42's
+      // cell in VS single's and story's grids, its (x, y) at the sheet's
+      // (52 + x, 344 + y): his hat, an eye and his cheek. The bar under the
+      // cell stays, and TEAM VS's grid keeps the GATE LOCK lettering.
+      for (const file of ['select/13.png', 'select/30.png']) {
+        expect(pixel(file, 53, 346)).toEqual([184, 184, 200, 255]);
+        expect(pixel(file, 55, 370)).toEqual([24, 24, 32, 255]);
+        expect(pixel(file, 72, 394)).toEqual([248, 216, 192, 255]);
+        expect(pixel(file, 53, 402)).toEqual([238, 238, 238, 255]);
+      }
+      expect(pixel('demo11/13.png', 60, 362)).toEqual([254, 254, 254, 255]);
+      // TOPPA's (art/toppa/game/ui/tile.png, HPA-1265) fills seat 43's cell, its
+      // (x, y) at the sheet's (77 + x, 351 + y): her helmet, her hair, her
+      // cheek and her overalls' gold. The bar under the cell stays, and TEAM
+      // VS's grid keeps the GATE LOCK lettering.
+      for (const file of ['select/13.png', 'select/30.png']) {
+        expect(pixel(file, 95, 359)).toEqual([248, 200, 32, 255]);
+        expect(pixel(file, 81, 365)).toEqual([24, 32, 88, 255]);
+        expect(pixel(file, 89, 371)).toEqual([248, 216, 192, 255]);
+        expect(pixel(file, 89, 381)).toEqual([216, 152, 16, 255]);
+        expect(pixel(file, 78, 408)).toEqual([118, 118, 118, 255]);
+      }
+      expect(pixel('demo11/13.png', 95, 359)).toEqual([254, 254, 254, 255]);
+    },
+  );
 
   it('lets VS pick DoraEmon (45), authored', () => {
     const select = new CharacterSelect([
@@ -201,49 +233,57 @@ describe('character select (object type 10, VS single)', () => {
     expect(select.done).toEqual(['dora', 'ryuko']);
   });
 
-  it('lets VS single pick SHUWA (42), authored (HPA-1308)', () => {
-    const select = new CharacterSelect([
-      [2, 5],
-      [2, 5],
-    ]);
-    select.step();
-    expect(select.hover).toEqual([42, 42]);
-    // Her face (67) slides his portrait (419) in and calls her *NAME (66),
-    // his lettering (464); the 2P side's faces left.
-    for (let t = 0; t < 30; t++) select.step();
-    const faces = select.objects.filter((o) => o.container === 'shuwa');
-    expect(
-      faces.map((o) => [o.owner, o.action, o.frame?.image, o.facing]),
-    ).toEqual([
-      [0, 67, 419, 1],
-      [1, 67, 419, -1],
-      [0, 66, 464, 1],
-      [1, 66, 464, -1],
-    ]);
-    // J chooses him in palette 3, then K the 2P side's in palette 0.
-    run(select, tap({ punch: true }));
-    run(select, tap({ kick: true }));
-    while (!select.done) select.step();
-    expect(select.done).toEqual(['shuwa', 'shuwa']);
-    expect(select.palettes).toEqual([3, 0]);
-  });
+  // Each authored fighter's seat lets VS single pick it (HPA-1308,
+  // HPA-1265): its donor's face program slides its own portrait in and calls
+  // the *NAME program with its lettering, the 2P side's faces left.
+  it.each(Object.entries(AUTHORED_SETTINGS))(
+    'lets VS single pick authored %s on its seat',
+    (who, { seat, nameImage }) => {
+      const { selectFace: face, select } = CHARACTERS[who as Authored];
+      const programs = select.actions as Record<string, number[][]>;
+      const cell: [number, number] = [
+        seat % LAYOUT.cols,
+        Math.floor(seat / LAYOUT.cols),
+      ];
+      const picker = new CharacterSelect([cell, [...cell]]);
+      picker.step();
+      expect(picker.hover).toEqual([seat, seat]);
+      for (let t = 0; t < 30; t++) picker.step();
+      const name = Number(Object.keys(programs).find((k) => +k !== face));
+      const portrait = programs[face].find((r) => r[0] === 0x0c)!;
+      const faces = picker.objects.filter((o) => o.container === who);
+      expect(
+        faces.map((o) => [o.owner, o.action, o.frame?.image, o.facing]),
+      ).toEqual([
+        [0, face, (portrait[3] | (portrait[4] << 8)) & 8191, 1],
+        [1, face, (portrait[3] | (portrait[4] << 8)) & 8191, -1],
+        [0, name, nameImage, 1],
+        [1, name, nameImage, -1],
+      ]);
+      // J chooses it in palette 3, then K the 2P side's in palette 0.
+      run(picker, tap({ punch: true }));
+      run(picker, tap({ kick: true }));
+      while (!picker.done) picker.step();
+      expect(picker.done).toEqual([who, who]);
+      expect(picker.palettes).toEqual([3, 0]);
+    },
+  );
 
-  it('keeps SHUWA out of story mode and TEAM VS (HPA-1308)', () => {
-    const story = new CharacterSelect([[2, 5]], true);
-    story.step();
-    expect(story.hover[0]).toBe(-1);
-    const team = new CharacterSelect(
-      [
-        [2, 5],
-        [0, 0],
-      ],
-      false,
-      teamDemo as Demo,
-    );
-    team.step();
-    expect(team.hover[0]).toBe(-1);
-    run(team, tap({ punch: true }));
-    expect(team.members[0]).toEqual([]);
+  it('keeps every authored fighter out of story mode and TEAM VS (HPA-1308, HPA-1265)', () => {
+    for (const { seat } of Object.values(AUTHORED_SETTINGS)) {
+      const cell: [number, number] = [
+        seat % LAYOUT.cols,
+        Math.floor(seat / LAYOUT.cols),
+      ];
+      const story = new CharacterSelect([cell], true);
+      story.step();
+      expect(story.hover[0]).toBe(-1);
+      const team = new CharacterSelect([cell, [0, 0]], false, teamDemo as Demo);
+      team.step();
+      expect(team.hover[0]).toBe(-1);
+      run(team, tap({ punch: true }));
+      expect(team.members[0]).toEqual([]);
+    }
   });
 
   it('lets TEAM VS seat DoraEmon', () => {
@@ -517,8 +557,9 @@ describe('story select (object type 10, story mode)', () => {
       ['shinz', 'shinz'],
       0,
     ]);
-    // Bit 0 locks out the blank templates and SHUWA, who has no story
-    // scenario; DoraEmon (45) is let in (authored).
+    // Bit 0 locks out the blank templates and the authored fighters' GATE LOCK
+    // cells (42 to 44), who have no story scenario; DoraEmon (45) is let in
+    // (authored).
     const locked = ROSTER.flatMap((_, i) => (selectable(i, 1) ? [] : [i]));
     expect(locked).toEqual([42, 43, 44, 47, 48, 49]);
   });

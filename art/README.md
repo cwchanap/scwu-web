@@ -23,10 +23,10 @@ export and its own art. The exporter finds every one (`authored.fighters()`, sor
 sheets at its `seat`. No script or list names it, so adding the folder is all it takes.
 
 `art/shuwa/README.md`, "The game's spec", is the contract: every key `spec.json` takes and what the exporter checks.
-`donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`, RYUKO today); a new donor is
-one entry there, giving its export, the actions its own timeline plays besides its moves (the roots the authored
+`donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`: RYUKO, SHUWA's, and CHUNG, TOPPA's, from
+`DONORS`); a new donor is one entry there (a `FIGHTERS` key added to `DONORS` keeps its export), giving its export, the actions its own timeline plays besides its moves (the roots the authored
 fighter's shown-image and `cutInputs` checks walk from) and its twins. The roots must hold its guard reactions (RYUKO's
-149 to 170): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is one of the grid's
+149 to 170, CHUNG's their twins): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is one of the grid's
 GATE LOCK cells (42 to 44), each for one fighter.
 
 The game side is in the spec too: its `game` block (command keys, back dash, button labels, the select screens its seat
@@ -45,4 +45,4 @@ symlinks left out: one `<sha256>  <path>` line a file, and the sha256 of those l
 it too. A dot-folder is no fighter either. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
 `exporterSha` in `src/game/testing.ts` run it. So a new exporter file or a new `game/` folder joins with no list to edit,
 and a doc beside `game/` never moves it (no new bundle, no upload). A change under any `game/` folder moves it, even for
-a folder the exporter does not build yet (TOPPA's, until it has a `spec.json`).
+a folder the exporter does not build yet (one with no `spec.json`).
