@@ -1,6 +1,6 @@
 # SCWU Web MVP
 
-Browser fighting-game prototype rebuilt from reverse-engineered data of the Windows game SCWU: 45 fighters (Ryuko … RARIO, TRAINING), plus SHUWA, an authored fighter with his own drawings on Ryuko's data, on 18 stages, behind the original's title, character select, story mode and continue screens, plus free practice and Vs. CPU. Each fighter's moves play from their own recovered action scripts and command table. Built with TypeScript, Svelte 5, Phaser 4, Vite and Vitest.
+Browser fighting-game prototype rebuilt from reverse-engineered data of the Windows game SCWU: 45 fighters (Ryuko … RARIO, TRAINING), plus SHUWA, an authored fighter with his own drawings on Ryuko's data, on 18 stages, behind the original's title, character select, story mode and continue screens, plus free practice, Vs. CPU and local two-player VS. Each fighter's moves play from their own recovered action scripts and command table. Keyboard, touch and standard-mapped gamepads share one input pipeline. Built with TypeScript, Svelte 5, Phaser 4, Vite and Vitest.
 
 ## Run
 
@@ -124,33 +124,32 @@ The `test` job requires a nonempty LCOV report at `coverage/lcov.info` and uploa
 
 ## Play
 
-| Input                        | Action                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------ |
-| A / D or left / right arrows | Move                                                                                       |
-| W or up arrow                | Jump; from neutral, again in the air: double jump                                          |
-| S or down arrow (hold)       | Crouch                                                                                     |
-| G / H                        | Punch / kick; after contact, G or H chains                                                 |
-| Back (hold)                  | Guard, away from the opponent                                                              |
-| Shift                        | Dash; hold away for backdash                                                               |
-| Left / right                 | Double-tap to dash, on the ground or in the air                                            |
-| J                            | Grab and throw (close range, ground only)                                                  |
-| E                            | Enter or leave EX mode (50 power)                                                          |
-| K                            | Hit Up (Jump on hit chases); COUNTER HIT in a block                                        |
-| F                            | IORI; tap again for each of two follow-ups                                                 |
-| Enter                        | Confirm on the mode select (or click / tap a sign board)                                   |
-| P / Escape                   | Pause / resume; Escape steps back on mode select, or goes to the title on character select |
-| R                            | Reset the current mode, or return to the title from mode select / demos                    |
-| Ctrl + Backquote             | Open the summon dialog over a running match (Cheat mode on)                                |
+| Action        | 1P keyboard | 2P keyboard | Standard pad                   |
+| ------------- | ----------- | ----------- | ------------------------------ |
+| Move          | A / D       | ← / →       | D-pad left/right or left stick |
+| Jump / crouch | W / S       | ↑ / ↓       | D-pad up/down or left stick    |
+| Punch / kick  | G / H       | , / .       | X / A                          |
+| Throw         | J           | /           | B                              |
+| Hit Up        | K           | ;           | Y                              |
+| IORI          | F           | L           | RB                             |
+| EX            | E           | '           | LB                             |
+| Dash          | left Shift  | right Shift | RT                             |
+| Menu          | —           | —           | Start                          |
+| Back / pause  | —           | —           | View                           |
+
+The fixed keyboard commands stay as before: Enter confirms on the mode select (or click or tap a sign board), P pauses and resumes, Escape steps back on the mode select or goes to the title on character select and otherwise pauses, R resets or returns to the title from the mode select and demos, and Ctrl + Backquote opens the summon dialog over a running match with Cheat mode on.
+
+Only standard-mapped pads are read: the D-pad or the left stick moves, and the stick presses at half deflection. Pad 1 (native slot 0) is player 1 and Pad 2 (slot 1) player 2; slots are never compacted or promoted, so a lone pad in either slot plays solo, and a missing or non-standard pad stays neutral. Outside VS, both players' keyboards and pads merge for solo play. In VS single a fresh attack from the second player's keys or Pad 2 joins the select: the joining press chooses nothing, and each side then moves and picks on its own (X, A, B and Y are the same four palettes as G, H, J and K). TEAM VS and story never join. A joined VS starts the Vs. CPU mode's real rounds — intro, timer and HUD — but its second seat is the other human, never the CPU, and it earns no achievements.
 
 Specials and supers are motion commands (↓→ G, →↓↘ G, ↓→↓→ H, …), read toward the opponent. The **Controls guide** link in the in-game **Menu** opens [instructions.html](instructions.html): one page per fighter with every move in table form.
 
-The title opens SINGLE (story), VS and TEAM VS; the **Menu** button at the arena's top right pauses the fight and chooses the fighter, opponent, stage, music and mode (free practice with a practice partner, Vs. CPU, or story), the practice toggles, the live Enemy HP bars option and the cheat settings — HP, EN, damage, low-HP and B.R. rules — that apply from the next match or battle. With Cheat mode on, **Ctrl + Backquote** summons a CPU enemy or partner into the running match. Leaving the window pauses the match. Touch buttons cover every control; landscape is recommended on phones.
+The title opens SINGLE (story), VS and TEAM VS; the **Menu** button at the arena's top right (or a pad's Start) pauses the fight and chooses the fighter, opponent, stage, music and mode (free practice with a practice partner, Vs. CPU, or story), the practice toggles, the live Enemy HP bars option and the cheat settings — HP, EN, damage, low-HP and B.R. rules — that apply from the next match or battle. With Cheat mode on, **Ctrl + Backquote** summons a CPU enemy or partner into the running match. Leaving the window pauses the match. Touch buttons cover every 1P control; a standard-mapped pad covers either player's; landscape is recommended on phones. Browser audio starts only after a real key press, click or tap, so a pad button alone may not unlock sound.
 
 [docs/gameplay.md](docs/gameplay.md) describes how each mode, move, chain, cancel, reaction and round rule plays.
 
 ## Evidence
 
-Behavior recovered from the source (each fighter's moves, objects, reactions, commands, boxes, damage, the camera, HUD, KO and CPU) is kept apart from rules authored for training (single-key bindings, the Shift dash, practice partners and settings). Vitest pins each rule's ticks and positions and compares the idle interpreter with independent Python traces; the original Windows game has not been run here. Scope: all 45 fighters (and the authored SHUWA) and 18 stages, local single-player; no gamepad, multiplayer or full gameplay VM. [docs/evidence.md](docs/evidence.md) cites the action indices, PCs, opcodes and engine addresses behind each rule.
+Behavior recovered from the source (each fighter's moves, objects, reactions, commands, boxes, damage, the camera, HUD, KO and CPU) is kept apart from rules authored for training (the split keyboard and standard-pad bindings, the Shift dash, practice partners and settings, and the local-VS join). Vitest pins each rule's ticks and positions and compares the idle interpreter with independent Python traces; the original Windows game has not been run here. Scope: all 45 fighters (and the authored SHUWA) and 18 stages, local single-player and local two-player VS on keyboard, touch or standard-mapped gamepad; no online multiplayer, non-standard or raw joystick mapping, or full gameplay VM. [docs/evidence.md](docs/evidence.md) cites the action indices, PCs, opcodes and engine addresses behind each rule.
 
 ## Files and assets
 
