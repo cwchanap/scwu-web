@@ -166,7 +166,8 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       const match = new Match('practice', false, 0, ['ryuko', who]);
       const target = match.fighters[1];
       pose(match, target, 'launchDown', 0);
-      while (target.age < 9) match.step();
+      for (let t = 0; t < 100 && target.age < 9; t++) match.step();
+      expect([target.action, target.age], who).toEqual(['launchDown', 9]);
       expect(target.vx / target.facing / VELOCITY, who).toBeCloseTo(-800, 6);
     }
   });

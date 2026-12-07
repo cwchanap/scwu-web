@@ -554,6 +554,9 @@ def export_authored(fighter, folder, donors):
         if drawings.setdefault(10000 + m, d) != d:
             sys.exit(f"{who}'s image swaps (scriptImages, clipImages) give image {m} the drawings {drawings[10000 + m]} "
                      f"and {d}; refusing to export.")
+    if clash := sorted(set(grafted) & set(drawings)):
+        sys.exit(f"{who}'s grafted images {clash} are numbers its image swaps (scriptImages, clipImages) take; "
+                 "refusing to export.")
     drawings.update(move_images)
 
     def place(f, m, image):

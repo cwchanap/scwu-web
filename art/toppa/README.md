@@ -249,6 +249,7 @@ back dash, Chuck, Hit Up, P and K), his reactions, his sounds (her `sound/` clip
 which shows her backhand drawings, 283 to 285); life 440, three stocks, chip 20, seat 43 (GATE LOCK, VS single only).
 
 ```sh
+bun run assets                           # first on a clean checkout: game_art.py reads CHUNG's export (generated/chung.json)
 python3 -I art/toppa/tools/game_art.py   # sprites/ -> game/drawings/*.png and game/anchors.json
 bun run assets                           # the exporter builds src/game/generated/toppa.json from the folder
 ```
@@ -277,8 +278,9 @@ twist's spin. Her `tumble` stands in for 204 and 207 (33 and 35 px), which are w
 
 ### Her basic attacks (`moves.json`)
 
-Her own move data, under CHUNG's keys, with the chains, cancels and CPU as the cast's (a press while a standing punch or kick
-hits or is blocked takes the next of three steps; P and K cross). Each hit box spans her body to the tip of the tool or boot.
+Her own move data, under CHUNG's keys, with the chains, cancels and CPU as the cast's (P and K cross): the first step must hit
+or be blocked to open the chain (its contact enters 182 or 193, whose `command` reads the next press), and the second step
+(183, 194) reads the press for the third as its strike ends, hit or miss, as SHUWA's do. Each hit box spans her body to the tip of the tool or boot.
 Ticks are 10 ms; strike is the ticks into the move the hit box is out; reach is the farthest web px gap from a standing RYUKO a
 hit still lands (both facings), measured by `src/game/toppa.test.ts`.
 
