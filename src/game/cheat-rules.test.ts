@@ -465,8 +465,11 @@ describe('low-life line and damage cut (HPA-972)', () => {
 
   it('keeps an unseated fighter reference native', () => {
     const match = new Match();
-    match.useCheats(cheats({ enabled: true, playerDamageCutMultiplier: 5 }));
+    match.useCheats(
+      cheats({ enabled: true, lowHpLine: 100, playerDamageCutMultiplier: 5 }),
+    );
     const unseated = { ...match.fighters[0] };
+    expect(match.lifeLineMark(unseated)).toBe(153);
     expect(match.lossKeptPercent(unseated)).toBe(CHARACTERS.ryuko.scale);
   });
 
