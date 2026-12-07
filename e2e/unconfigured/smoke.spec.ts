@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { SUMMONABLE } from '../roster';
 import { startTrainingVsCpu, winRoundWithPunch } from '../training';
 
 // The one journey that must never break: the built app boots, loads its data
@@ -254,7 +255,7 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
   await page.keyboard.press('Control+Backquote');
   await expect(dialog).toBeVisible();
   const tiles = dialog.getByRole('option');
-  await expect(tiles).toHaveCount(45);
+  await expect(tiles).toHaveCount(SUMMONABLE);
   // Even with another button focused — the side switch — the first arrow
   // hands focus to the cursor's tile, so Enter confirms the highlight,
   // not the focused button.
@@ -294,8 +295,9 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
   expect(await rowDown.evaluate((el) => document.activeElement === el)).toBe(
     true,
   );
-  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
-  const last = tiles.nth(44);
+  for (let i = 0; i < Math.ceil(SUMMONABLE / 4); i++)
+    await page.keyboard.press('ArrowDown');
+  const last = tiles.nth(SUMMONABLE - 1);
   await expect(last).toHaveAttribute('aria-selected', 'true');
   expect(await last.evaluate((el) => document.activeElement === el)).toBe(true);
   await expect(last).toBeInViewport();
@@ -457,7 +459,7 @@ test('clamped summon navigation still hands focus to the highlight', async ({
   await page.keyboard.press('Control+Backquote');
   await expect(dialog).toBeVisible();
   const tiles = dialog.getByRole('option');
-  await expect(tiles).toHaveCount(45);
+  await expect(tiles).toHaveCount(SUMMONABLE);
 
   // Boundary case (HPA-972 review round 2): the cursor rests on tile 0,
   // so ←/↑ are clamped — the cursor cannot move, but focus must still
