@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { animationDuration } from './animations';
+import { CHARACTERS, twin } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
-import { Match } from './match';
+import { fighterPose, Match } from './match';
 import type { Fighter } from './match';
 import { brChaosBattle } from './br-chaos';
+import { ROSTER } from './select';
 import { RYUKO, spawn, strike } from './testing';
 
 const open = (who: Who = 'ryuko', seed = 7) =>
@@ -21,6 +23,28 @@ const knockOut = (match: Match, f: Fighter, by: Fighter) => {
     match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
   ).knockOut(f, false);
 };
+
+const openWithPairLeader = (who: Who) => {
+  const battle = structuredClone(brChaosBattle('ryuko', 7));
+  battle.slots[0]!.player = ROSTER.indexOf(who);
+  return Match.story('ryuko', battle, 0, undefined, undefined, true);
+};
+
+const settledKo = (f: Fighter) =>
+  Object.assign(f, {
+    hp: 0,
+    downed: true,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    ax: 0,
+    gravity: 0,
+    moving: 0,
+    action: 'koLand' as const,
+    branch: null,
+    age: animationDuration('koLand', f.who),
+    hitStop: 0,
+  });
 
 describe('CHAOS permanent fighters', () => {
   it('keeps the original fighter in its seat as its successor enters and its KO settles', () => {
@@ -42,6 +66,143 @@ describe('CHAOS permanent fighters', () => {
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
     expect(match.enemiesRemaining).toBe(33);
+  });
+
+  it('keeps a defeated enemy summon’s own palette on its corpse', () => {
+    const match = open();
+    toFight(match);
+    const summon = match.summon('zaku', -1)!;
+    expect(summon).toBeDefined();
+    const index = match.fighters.indexOf(summon);
+    expect(match.palettes[index]).toBeGreaterThan(0);
+    settledKo(summon);
+    match.step();
+    const corpse = match.corpses.find((entry) => entry.fighter === summon);
+    expect(corpse?.palette).toBe(match.palettes[index]);
+  });
+
+  it('lets a defeated fighter’s object finish and play its cue after the corpse settles', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    const soundClip = Object.entries(CHARACTERS[first!.who].scripts)
+      .map(([key, clip]) => ({
+        action: Number(key),
+        event: clip.events.find((event) => event.op === 'sound'),
+      }))
+      .find((entry) => Number.isInteger(entry.action) && entry.event);
+    expect(soundClip).toBeDefined();
+    const effect = spawn(match, 1, soundClip!.action, {
+      x: first!.x,
+      y: first!.y,
+    });
+    effect.age = soundClip!.event!.t - 1;
+    settledKo(first!);
+    match.step();
+    expect(match.corpses[0]?.fighter).toBe(first);
+    expect(match.effects).toContain(effect);
+    expect(match.sounds.some((sound) => sound.owner === 1)).toBe(true);
+  });
+
+  it('clears a defeated seat’s actor references when its corpse settles', () => {
+    const match = open();
+    toFight(match);
+    const [one, first, , watcher] = match.fighters;
+    match.enemy = 1;
+    one!.caught = first!;
+    watcher!.target = first!;
+    watcher!.struckBy = first!;
+    settledKo(first!);
+    match.step();
+    expect(match.corpses[0]?.fighter).toBe(first);
+    expect(match.enemy).not.toBe(1);
+    expect(one!.caught).toBeNull();
+    expect(watcher!.target).toBeNull();
+    expect(watcher!.struckBy).toBeNull();
+  });
+
+  it('releases a living victim when its defeated holder’s corpse settles', () => {
+    const match = open();
+    toFight(match);
+    const [, first, , victim] = match.fighters;
+    victim!.caught = first!;
+    victim!.action = 'superHeld';
+    victim!.hitStop = -1;
+    victim!.held = { pose: 1, flags: 0x10, x: 10, y: 0, holder: first! };
+    victim!.bare = true;
+    settledKo(first!);
+    match.step();
+    expect(victim!.caught).toBeNull();
+    expect(victim!.hitStop).toBe(0);
+    expect(victim!.held).toBeNull();
+    expect(victim!.bare).toBe(false);
+    expect(victim!.action).not.toBe('superHeld');
+  });
+
+  it('keeps another active holder’s grab when a defeated seat’s caught is stale', () => {
+    const match = open();
+    toFight(match);
+    const [, retired, , activeHolder, victim] = match.fighters;
+    victim!.caught = retired!;
+    victim!.action = 'superHeld';
+    victim!.hitStop = -1;
+    victim!.held = {
+      pose: 1,
+      flags: 0x10,
+      x: 10,
+      y: 0,
+      holder: activeHolder!,
+    };
+    victim!.bare = true;
+    settledKo(retired!);
+    match.step();
+    expect(victim!.caught).toBeNull();
+    expect(victim!.action).toBe('superHeld');
+    expect(victim!.hitStop).toBe(-1);
+    expect(victim!.held?.holder).toBe(activeHolder);
+    expect(victim!.bare).toBe(true);
+  });
+
+  it('preserves a queued throw release when a downed holder releases its victim', () => {
+    const match = open();
+    toFight(match);
+    const [, first] = match.fighters;
+    const victim = match.fighters.find((f, i) => i > 1 && f.present)!;
+    const m = match as unknown as {
+      runEvent(actor: Fighter, owner: number, event: object): boolean;
+      releaseDownedHolds(): void;
+    };
+    first!.caught = victim!;
+    victim!.caught = first!;
+    victim!.action = 'superHeld';
+    victim!.hitStop = -1;
+    victim!.held = { pose: 1, flags: 0x10, x: 10, y: 0, holder: first! };
+    victim!.bare = true;
+    m.runEvent(first!, 1, { op: 'apply', flags: 0, response: 37, x: 0, y: 0 });
+    expect(victim!.pending).toMatchObject({ action: 'flySide' });
+    first!.hp = 0;
+    first!.downed = true;
+    m.releaseDownedHolds();
+    expect(victim!.pending).toMatchObject({ action: 'flySide' });
+    match.step();
+    expect(victim!.pending).toBeNull();
+    expect(victim!.action).toBe('flySide');
+  });
+
+  it("settles ZIRO's corpse into his lying KO DOWN3 frame", () => {
+    const match = openWithPairLeader('ziro');
+    toFight(match);
+    const [one, ziro] = match.fighters;
+    expect(ziro!.who).toBe('ziro');
+    knockOut(match, ziro!, one!);
+    for (let i = 0; i < 900 && !match.corpses.length; i++) match.step();
+    expect(match.corpses[0]?.fighter).toBe(ziro);
+    const branch = twin('ziro', 62);
+    expect(ziro!.branch).toBe(branch);
+    expect(ziro!.age).toBe(animationDuration(branch, 'ziro') - 1);
+    const pose = fighterPose(ziro!);
+    expect(pose.image).toBe(208);
+    expect(pose.width).toBeGreaterThan(pose.height);
   });
 
   it('keeps hostility independent above seat 31 with or without the partner', () => {

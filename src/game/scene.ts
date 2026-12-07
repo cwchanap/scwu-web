@@ -62,6 +62,10 @@ import type {
 
 declare const __SCWU_E2E__: boolean;
 
+// Ten resident or landing fighter packs bound CHAOS memory at roughly ten
+// times one pack; required match packs and explicit summons still load.
+const MAX_RESIDENT_FIGHTER_PACKS = 10;
+
 export interface GameStatus {
   ready: boolean;
   paused: boolean;
@@ -394,8 +398,7 @@ export class TrainingScene extends Phaser.Scene {
       const required =
         fighter !== undefined &&
         evaluating !== undefined &&
-        (evaluating.packFighters.some((f) => f.who === fighter) ||
-          evaluating.lookahead.includes(fighter));
+        evaluating.packFighters.some((f) => f.who === fighter);
       const who = [...this.summonLoads.keys()].find(
         (loading) =>
           file.key === `fighter-${loading}` ||
@@ -1442,9 +1445,16 @@ export class TrainingScene extends Phaser.Scene {
       }
       heads.push(who);
     }
-    if (!heads.length) return;
-    for (const who of heads) this.loadPlayer(who);
-    this.armBatch(heads);
+    const room = Math.max(
+      0,
+      MAX_RESIDENT_FIGHTER_PACKS -
+        this.players.size -
+        (this.seatLoad?.whos.size ?? 0),
+    );
+    const loading = heads.slice(0, room);
+    if (!loading.length) return;
+    for (const who of loading) this.loadPlayer(who);
+    this.armBatch(loading);
     this.load.start();
   }
 
@@ -1790,7 +1800,12 @@ export class TrainingScene extends Phaser.Scene {
     ]);
     for (const corpse of this.match.corpses) {
       const f = corpse.fighter;
-      if (corpse.poseDirty) keep.add(f.who);
+      const owner = this.match.fighters.indexOf(f);
+      if (
+        corpse.poseDirty ||
+        this.match.effects.some((effect) => effect.owner === owner)
+      )
+        keep.add(f.who);
     }
     return keep;
   }
@@ -2148,47 +2163,49 @@ export class TrainingScene extends Phaser.Scene {
           // The match is over once it opens a screen or loads the next.
           if (this.select || this.loading) return;
           const controls = this.controls();
-          const frozen = this.match.fighters.map((f) => f.hitStop > 0);
-          const { round } = this.match;
-          this.match.step(
-            Object.fromEntries([...controls].map((control) => [control, true])),
-            undefined,
-            this.match.battle?.chaos ? this.packReady : undefined,
-          );
-          // HPA-771: each tick's facts are delivered here, at once, before
-          // a screen transition, a next battle or a later tick — never
-          // accumulated for the frame's end.
-          this.deliver(this.match.drainFacts());
-          if (this.match.round !== round) this.resetIdle();
-          this.roundPalettes();
-          if (this.match.resultReady) this.matchOver();
-          // A sound a fighter's export lacks is an empty one, which stops
-          // every sound (0x4034e0): TRAINING's 開始時 ERROR's (PC 256).
-          for (const { owner, index } of this.match.sounds) {
-            const key = `${this.match.fighters[owner]?.who}-sound-${index}`;
-            if (owner < 0) this.stageSound(index);
-            else if (this.cache.audio.exists(key)) this.play(key, owner);
-            else this.sound.stopAll();
-          }
-          for (const index of letteringSounds(this.match))
-            this.play(`kgt-sound-${index}`);
-          this.idle.forEach((vm, i) => {
-            const f = this.match.fighters[i];
-            if (!f.present || frozen[i] || f.hitStop > 0) return;
-            if (f.action !== 'idle') {
-              this.idling[i] = false;
-              return;
+          if (!this.match.packHold(this.packReady)) {
+            const frozen = this.match.fighters.map((f) => f.hitStop > 0);
+            const { round } = this.match;
+            this.match.step(
+              Object.fromEntries(
+                [...controls].map((control) => [control, true]),
+              ),
+            );
+            // HPA-771: each tick's facts are delivered here, at once, before
+            // a screen transition, a next battle or a later tick — never
+            // accumulated for the frame's end.
+            this.deliver(this.match.drainFacts());
+            if (this.match.round !== round) this.resetIdle();
+            this.roundPalettes();
+            if (this.match.resultReady) this.matchOver();
+            // A sound a fighter's export lacks is an empty one, which stops
+            // every sound (0x4034e0): TRAINING's 開始時 ERROR's (PC 256).
+            for (const { owner, index } of this.match.sounds) {
+              const key = `${this.match.fighters[owner]?.who}-sound-${index}`;
+              if (owner < 0) this.stageSound(index);
+              else if (this.cache.audio.exists(key)) this.play(key, owner);
+              else this.sound.stopAll();
             }
-            // Entering action 1 starts its program again (0x410cf0).
-            if (vm.ended || !this.idling[i])
-              this.idle[i] = this.match.idleVM(f, vm.seed);
-            this.idling[i] = true;
-            this.idle[i].life = f.hp;
-            this.idle[i].lifeLine = this.match.idleLifeLine();
-            this.idle[i].tick();
-            for (const index of this.idle[i].sounds.splice(0))
-              this.play(`${f.who}-sound-${index}`, i);
-          });
+            for (const index of letteringSounds(this.match))
+              this.play(`kgt-sound-${index}`);
+            this.idle.forEach((vm, i) => {
+              const f = this.match.fighters[i];
+              if (!f.present || frozen[i] || f.hitStop > 0) return;
+              if (f.action !== 'idle') {
+                this.idling[i] = false;
+                return;
+              }
+              // Entering action 1 starts its program again (0x410cf0).
+              if (vm.ended || !this.idling[i])
+                this.idle[i] = this.match.idleVM(f, vm.seed);
+              this.idling[i] = true;
+              this.idle[i].life = f.hp;
+              this.idle[i].lifeLine = this.match.idleLifeLine();
+              this.idle[i].tick();
+              for (const index of this.idle[i].sounds.splice(0))
+                this.play(`${f.who}-sound-${index}`, i);
+            });
+          }
         });
       for (const axis of ['x', 'y'] as const) {
         const quake = this.match.quake[axis];
@@ -2238,12 +2255,18 @@ export class TrainingScene extends Phaser.Scene {
           )
           .setFlip(pose.flip_x, pose.flip_y);
       });
-      if (this.snapshotCorpses() && this.match.battle?.chaos) {
+      const corpsesSettled = this.snapshotCorpses();
+      if (this.match.battle?.chaos) {
         const keep = this.chaosPackKeep();
-        this.unloadPlayers(keep, true);
+        const reclaimable = this.match.corpses.some(
+          (corpse) =>
+            this.players.has(corpse.fighter.who) &&
+            !keep.has(corpse.fighter.who),
+        );
+        if (corpsesSettled || reclaimable) this.unloadPlayers(keep, true);
         this.sweepRetiredSounds(keep);
+        this.prefetchLookahead();
       } else this.sweepRetiredSounds();
-      if (this.match.battle?.chaos) this.prefetchLookahead();
       while (this.corpseShadows.length < this.match.corpses.length)
         this.corpseShadows.push(
           this.add.ellipse(0, GROUND - 1, 94, 13, 0x171311, 0.3),

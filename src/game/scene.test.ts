@@ -38,7 +38,7 @@ import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
-import { itWithArt } from './testing';
+import { itWithArt, spawn } from './testing';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
 // holds the surfaces the pause, reset and pack paths driven here touch.
@@ -3695,7 +3695,7 @@ describe('CHAOS pack loading', () => {
     expect(b.mine.has(b.keyOf(head))).toBe(false);
   });
 
-  it('keeps stepping after a KO while the successor’s pack is held', () => {
+  it('pauses fixed steps while a due successor pack loads, then resumes', () => {
     const b = chaosBoot();
     const match = b.begin();
     const [one, first, waiting] = match.fighters;
@@ -3714,7 +3714,7 @@ describe('CHAOS pack loading', () => {
 
     const before = match.roundTicks;
     for (let i = 0; i < 160; i++) b.upd(20);
-    expect(match.roundTicks).toBe(before + 320);
+    expect(match.roundTicks).toBe(before);
     expect(waiting!.present).toBe(false);
     expect(b.accessed.some((key) => key.startsWith(`${pairHead}-`))).toBe(
       false,
@@ -3722,6 +3722,14 @@ describe('CHAOS pack loading', () => {
     expect(
       b.files.filter((file) => file.key === `fighter-${pairHead}`),
     ).toHaveLength(1);
+    expect(match.corpses).toHaveLength(0);
+
+    b.land(waiting!.who);
+    b.finishFile(`fighter-${waiting!.who}`);
+    b.upd();
+    expect(match.roundTicks).toBe(before + 1);
+    expect(waiting!.present).toBe(true);
+    for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
     expect(match.enemiesRemaining).toBe(33);
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(b.view.corpseTextures).toEqual([expect.stringMatching(/^corpse-/)]);
@@ -3729,12 +3737,10 @@ describe('CHAOS pack loading', () => {
       key: expect.stringMatching(/^corpse-/),
       sourceKey: expect.stringMatching(new RegExp(`^${first!.who}-`)),
     });
-    expect(b.mine.has(b.keyOf(first!.who))).toBe(false);
-
-    b.land(waiting!.who);
-    b.finishFile(`fighter-${waiting!.who}`);
+    match.effects = match.effects.filter((effect) => effect.owner !== 1);
     b.upd();
-    expect(waiting!.present).toBe(true);
+    expect(match.effects.some((effect) => effect.owner === 1)).toBe(false);
+    expect(b.mine.has(b.keyOf(first!.who))).toBe(false);
     expect(match.fighters[1]).toBe(first);
     expect(match.fighters[2]).toBe(waiting);
     expect(b.mine.has(b.keyOf(bossHead!))).toBe(false);
@@ -3903,6 +3909,39 @@ describe('CHAOS pack loading', () => {
     b.finishFile(`fighter-${second}`);
     expect(b.scene.match === next).toBe(true);
     expect(b.view.loading).toBe(false);
+  });
+
+  it('treats a failed lookahead pack as retryable background work', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const head = match.lookahead[0]!;
+    const queued = () =>
+      b.files.filter((file) => file.key === `fighter-${head}`).length;
+    expect(queued()).toBe(1);
+    b.failFile(`fighter-${head}`);
+    b.finishLoad();
+    expect(b.view.error).toBeFalsy();
+    b.upd();
+    expect(queued()).toBe(2);
+  });
+
+  it('stops background prefetching once ten fighter packs are resident', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    b.finishLoad();
+    const players = b.view.players as Set<Who>;
+    const held = new Set([
+      ...match.fighters.map((f) => f.who),
+      ...match.lookahead,
+    ]);
+    const extras = ROSTER.filter(
+      (who): who is Who => Boolean(who) && !held.has(who!),
+    ).slice(0, 10 - players.size);
+    for (const who of extras) b.admit(who);
+    expect(players.size).toBe(10);
+    b.files.length = 0;
+    b.upd();
+    expect(b.files.some((file) => file.key.startsWith('fighter-'))).toBe(false);
   });
 
   it('rejects a failed foreground summon without waiting for the head', async () => {
@@ -4098,6 +4137,39 @@ describe('CHAOS pack loading', () => {
     b.finishFile(`stage-${match.stage}`);
     expect(removedAudio).not.toContain(neededKey);
     expect(removedAudio).toContain(unneededKey);
+  });
+
+  it('keeps a corpse pack while its object is in flight, then sweeps it when clear', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first, waiting] = match.fighters;
+    b.admit(waiting!.who);
+    spawn(match, 1, CHARACTERS[first!.who].charge, {
+      x: first!.x,
+      y: first!.y,
+    });
+    Object.assign(first!, {
+      hp: 0,
+      downed: true,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      ax: 0,
+      gravity: 0,
+      moving: 0,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', first!.who),
+      hitStop: 0,
+    });
+    b.upd();
+    expect(match.corpses[0]?.fighter).toBe(first);
+    expect(match.effects.some((effect) => effect.owner === 1)).toBe(true);
+    expect(b.mine.has(b.keyOf(first!.who))).toBe(true);
+
+    match.effects = match.effects.filter((effect) => effect.owner !== 1);
+    b.upd();
+    expect(b.mine.has(b.keyOf(first!.who))).toBe(false);
   });
 
   it('skips a corpse snapshot whose source pack is already gone', () => {
