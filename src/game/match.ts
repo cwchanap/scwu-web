@@ -3358,9 +3358,12 @@ export class Match {
   // Authored (HPA-972, HPA-1251): the low-life line in effective-HP units —
   // under the battle snapshot's cheats every fighter reads the Low HP line
   // percent off its own effective maximum, the master off the native 30%
-  // (desperationOf). Exposed read-only for the HUD and arena displays.
+  // (desperationOf). A fighter reference outside this battle's seats reads
+  // native, as `lossKeptPercent` does. Exposed read-only for the HUD and
+  // arena displays.
   lifeLineMark(f: Fighter): number {
-    if (!this.cheats.enabled) return lifeMark(f, desperationOf(f.who));
+    if (!this.cheats.enabled || !this.fighters.includes(f))
+      return lifeMark(f, desperationOf(f.who));
     return this.lineScaledMark(f, lifeOf(f.who), 100);
   }
 
@@ -3387,9 +3390,10 @@ export class Match {
   // reduction (100 − scale) scaled by its side's Damage cut ×, capped by
   // that side's Damage cut cap. 1P and every fighter not hostile to it —
   // a B.R. partner included — read the player values, hostiles the enemy
-  // values. The cap's 99.9 maximum always leaves a positive share, so hit
-  // damage keeps its whole-point floor. Exposed read-only for damage and
-  // `lossCutPercent`'s HUD and arena displays.
+  // values. A fighter reference outside this battle's seats reads native,
+  // as `lifeLineMark` does. The cap's 99.9 maximum always leaves a positive
+  // share, so hit damage keeps its whole-point floor. Exposed read-only for
+  // damage and `lossCutPercent`'s HUD and arena displays.
   lossKeptPercent(f: Fighter): number {
     const scale = CHARACTERS[f.who].scale;
     if (!this.cheats.enabled) return scale;
