@@ -123,18 +123,24 @@ plus how far the move carries him forward. A strike's reach is its drawing's far
 where he stood (today's punch 1 reaches about 105, the crouch punch about 125). Where the drawing falls short, the move needs
 this much forward travel:
 
-| Strike drawing | Reach | Forward travel the move needs                                        | In `moves.json`                         |
-| -------------- | ----- | -------------------------------------------------------------------- | --------------------------------------- |
-| `jab-2`        | 88    | about 12 px: a short lunge on the thrust                             | 12 px on the thrust                     |
-| `chop-2`       | 100   | none                                                                 | 60 px step in on the wind-up (below)    |
-| `ram-2`        | 106   | his whole body flies forward                                         | flies about 240 px, 45 px off the floor |
-| `butt-2`       | 102   | none: the lunge is in the drawing                                    | none                                    |
-| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives                 | 30 px while it strikes, plus the jump's |
-| `knee-2`       | 40    | about 60 px: the step in before the knee (a knee reaches no further) | 60 px step in                           |
-| `drop-2`       | 90    | his whole body flies forward                                         | flies about 220 px, 55 px off the floor |
+| Strike drawing | Reach | Forward travel the move needs                                 | In `moves.json`                         |
+| -------------- | ----- | ------------------------------------------------------------- | --------------------------------------- |
+| `jab-2`        | 88    | about 12 px: a short lunge on the thrust                      | 12 px on the thrust                     |
+| `chop-2`       | 100   | none                                                          | 60 px step in on the wind-up (below)    |
+| `ram-2`        | 106   | his whole body flies forward                                  | flies about 240 px, 45 px off the floor |
+| `butt-2`       | 102   | none: the lunge is in the drawing                             | none                                    |
+| `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives          | 30 px while it strikes, plus the jump's |
+| `knee-2`       | 40    | about 150 px: the step in, and BOOT's slide to follow (below) | 149 px step in from tick 0 (below)      |
+| `drop-2`       | 90    | his whole body flies forward                                  | flies about 220 px, 55 px off the floor |
 
 ULTRA CHOP steps in too, though its drawing reaches far enough: LANTERN JAB pushes a victim about 55 px back, and without the
 step the chop missed after a jab at the jab's longer ranges, so the punch chain broke apart. RYUKO's punch 2 steps in the same way.
+
+KNEE LIFT steps in much further (HPA-1114), because BOOT slides a standing victim back about 84 arena px as it hits (56 source px) and the
+knee's box opens at tick 14: the step is `motion` vx 1150 from tick 0 to 14, 13 ticks of 11.5, 149 px, where it was vx 600 from tick 4
+(54 px), short of BOOT's hits from 150 arena px out, so the chain landed BOOT and DROP KICK and not the knee between them. The box
+itself stays what the drawing gives (x -4 to 48 from his anchor (centre 22, half 26), 70 to 130 above the floor, 20 damage, active from tick 14 to 24), not an oversized one: the
+chain's three hits (8, 20, 30) now land at every distance BOOT hits a standing opponent, out to 278 arena px.
 
 ## His giant form (HPA-1355, HPA-1357)
 
@@ -196,8 +202,14 @@ THREE MINUTES (↓→↓→H, script 292) no longer fires RYUKO's beam. It is th
 stands up as the giant (`giant-grow`, 45 ticks), the opponent held through it and the screen flashing and shaking. It spends three
 stocks (with fewer, `stock` jumps to 251, the refused super, as before). As its 75 ticks run out the form starts: the lamp is lit
 in full (red under the low-life line, as always) and the clock starts again, so he stays a giant for one clock (3 × 400 ticks)
-with the lamp's reds and its dark. His body boxes are the `giant` body in `moves.json`, the worker's `stand` 1.6 times over, so
-he is hit as the giant he looks.
+with the lamp's reds and its dark. His body boxes are the `giant` body in `moves.json`, two of them (kind 3, so they push and are
+hit; a box is its centre and half sizes from his feet): the worker's `stand` 1.6 times over, `[-2, -147, 59, 163]` (x -61 to 57,
+y -310 to 16), and the front leg `[58, -32, 56, 48]` (x 2 to 114, y -80 to 16: his feet to the toe, up to the shin) (HPA-1114: the sole's floor row
+ends 113 in front of the anchor on `giant-stance`; the box to 114). A standing opponent walked or pushed into him stops at the front
+foot (RYUKO 148.6 source px from his feet, each fighter by the width of its body), not inside the leg as it did with the body alone
+(91.6), and the chop and stomp reach it there. The leg is kind 3, not push-only, so a blow of the opponent's that reaches the toe
+hits him as it did before. The box goes up to the shin, 80 above the floor, so every blow of the cast that reached his body at the
+old stop reaches the leg (`docs/evidence.md`).
 
 The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts and numbers are his data, `spec.json`'s `form`
 (passed through the export to `shuwa.json`, which refuses a form that lacks a field, has not two scripts in `walk` or `back`, names a script he lacks, or has a blow with no box with a width):
@@ -235,9 +247,10 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
   (a round decided as the grow runs out sends him from the grow to the shrink, never standing as the giant). Under the low-life
   line the lamp reads red and never dark, but the form is measured from the clock's ticks (`clockOut`), so it still ends one clock
   after it started.
-- A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES like any other super and, as a giant, walks at his target
-  and swings (the stomp at one lying down, `knockdown` or `bounceDown`, the chop otherwise). The table's own keys are not used
-  inside the form.
+- A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES (the spec's `cpuStocks` keeps his entries for it until he holds
+  three, so he banks them for the giant: below) like any other super and, as a giant, walks at his target and swings (the stomp at
+  one lying down, `knockdown` or `bounceDown`, the chop otherwise). The table's own keys are not used inside the form. His CPU never
+  presses GIANT STEP (it has no entry: it spends a stock, which breaks the bank); a player still does.
 - Worth: RYUKO's beam did 240 to a standing fighter from three stocks. The giant's chop does 60 (four of them make 240) and the
   stomp 80 (three), over a clock, with him open to every hit that is not a super.
 
@@ -373,7 +386,19 @@ cut from the game.
   only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
   are dropped. His are ULTRA SLASH (from 200 to 450 px: throw it, wait 40 ticks, then walk forward 90 behind it) and SPECIUM
-  (400 to 700 px). The grafts add their donors' entries too (`grafts[].cpu`).
+  (400 to 700 px), both 55 in 100 (they cost no stock, so waiting for the stocks is spent on them), and THREE MINUTES (0 to 450 px,
+  80 in 100). The grafts add their donors' entries too (`grafts[].cpu`; REMU's GIANT STEP maps none, so his CPU has no entry for it).
+  The last entry that matches wins and each slot takes one roll, as the donor's does. An entry carries no gate of its own: it gets
+  its `stocks`, the stocks he must hold before the CPU may pick it, from `cpuStocks` (an entry without one needs none, and an
+  original fighter's has none).
+- `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry: every CPU entry that presses the command, the
+  donor's, a graft's or his own, takes that many stocks as its `stocks` (the highest, when it presses two), which `src/game/cpu.ts`
+  tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. His are
+  `{"2": 3, "4": 1}`: THREE MINUTES (three stocks) waits for three, so a CPU SHUWA banks them for the giant (otherwise the one-stock
+  supers spend each stock as it arrives and he never holds three: he grew in none of 176 swept rounds), and SPECIUM RAY (one stock)
+  goes from one. GIANT STEP (3, one stock) has no CPU entry: gated at three it would fire only from a full bank and spend it, so he
+  never presses it. A gate is a whole number (not `true`) from 1 to `stats.stocks`, on a command of his (`keep` or `new`); the
+  exporter refuses any other, a key that is no command number, and a CPU entry that carries `stocks` itself.
 - `form`: his giant form (HPA-1357, "In the game" above; `src/game/rules/giant.ts`): `grow`, the script that enters it (the form
   starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
   play) and `shrink` (what plays as the form ends on the clock or the round). The form lasts one clock, the fighter's `lamp`'s, so
@@ -415,7 +440,8 @@ roots), the exporter follows every script the move reaches (its next script, jum
 - `images`: `{donor image: drawing}`, placed as above against the donor's own image and reference placement. Every other image the
   move shows (its effects and objects) stays the donor's picture, exported as `own` under the donor's filename.
 - `level`: the roots' cancel level, else the donor's.
-- `cpu`: `{donor command: his}`. The donor's CPU entries whose commands are all listed are added with his numbers.
+- `cpu`: `{donor command: his}`, optional. The donor's CPU entries whose commands are all listed are added with his numbers (none for
+  REMU's GIANT STEP, which his CPU never presses).
 - `patch`: `[{script, op, ...match, set | drop}]`. Each changes (`set`) or removes (`drop`) the donor events of `script` that match
   every other field (`t`, `slot`, `action`, ...); a patch that matches nothing stops the export. GIANT STEP's patches spend one stock
   (REMU spends three), spawn his foot, make the dive a straight stamp down about 250 px ahead and set its box at the sole, for 100.
@@ -559,6 +585,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
+- a `cpuStocks` key is a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
+  CPU entry carries `stocks` of its own;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
   `punch` and `kick`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

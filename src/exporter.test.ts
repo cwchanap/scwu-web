@@ -666,6 +666,87 @@ describe('exporter fingerprint', () => {
     expect(walking.status).toBe(0);
   });
 
+  it("gates an authored fighter's CPU entries on stocks, and refuses a gate he cannot honour", () => {
+    // authored.gate_cpu (HPA-1114, art/shuwa/README.md's `cpuStocks`, the one
+    // way to set a gate): the standard library only, so this runs on CI too.
+    const entry = (commands: number[], rest: object = {}) => ({
+      flags: 0,
+      probability: 5,
+      min: 0,
+      max: 9,
+      steps: commands.map((command) => ({
+        direction: 0,
+        command,
+        duration: 1,
+      })),
+      ...rest,
+    });
+    const gate = (spec: object, cpu: object[]) =>
+      spawnSync(
+        'python3',
+        [
+          '-B',
+          '-c',
+          [
+            'import json, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            `spec = json.loads(${JSON.stringify(JSON.stringify(spec))})`,
+            `cpu = json.loads(${JSON.stringify(JSON.stringify(cpu))})`,
+            'commands = {"keep": [2, 7], "new": {"3": {}}}',
+            'print(json.dumps(authored.gate_cpu("NEWBIE", spec, cpu, commands)))',
+          ].join('\n'),
+        ],
+        { encoding: 'utf8' },
+      );
+    const stocks = (out: ReturnType<typeof gate>) =>
+      (JSON.parse(out.stdout) as { stocks?: number }[]).map((e) => e.stocks);
+    const cpu = [
+      entry([2]),
+      entry([7]),
+      entry([3]),
+      entry([7, 2]),
+      entry([2, 3]),
+      entry([3, 2]),
+    ];
+    // Every entry that presses a gated command takes its gate (the highest,
+    // when it presses two, in either order), the rest have none.
+    const gated = gate(
+      { stats: { stocks: 3 }, cpuStocks: { '2': 3, '3': 2 } },
+      cpu,
+    );
+    expect([gated.status, stocks(gated)]).toEqual([
+      0,
+      [3, undefined, 2, 3, 3, 3],
+    ]);
+    // No gate in the spec: the table goes through as it came.
+    const none = gate({ stats: { stocks: 3 } }, cpu.slice(0, 2));
+    expect(JSON.parse(none.stdout)).toEqual(cpu.slice(0, 2));
+    // A gate the fighter can never meet, one that is not a whole number (a
+    // boolean is not a 1), or on a command he lacks or that is no number at
+    // all, is refused with its own message, not a Python error.
+    for (const [spec, message] of [
+      [{ '2': 4 }, 'gate on [4] stocks, not 1 to his 3'],
+      [{ '2': 0 }, 'gate on [0] stocks, not 1 to his 3'],
+      [{ '2': 'x' }, "gate on ['x'] stocks, not 1 to his 3"],
+      [{ '2': 1.5 }, 'gate on [1.5] stocks, not 1 to his 3'],
+      [{ '2': true }, 'gate on [True] stocks, not 1 to his 3'],
+      [{ '9': 1 }, "cpuStocks gate ['9'], which are not commands of his"],
+      [{ x: 1 }, "cpuStocks gate ['x'], which are not commands of his"],
+    ] as const) {
+      const refused = gate({ stats: { stocks: 3 }, cpuStocks: spec }, [...cpu]);
+      expect(refused.status, message).not.toBe(0);
+      expect(refused.stderr, message).toContain(message);
+      expect(refused.stderr, message).not.toContain('Traceback');
+    }
+    // An entry's own `stocks` is no way to gate: only `cpuStocks` is.
+    const own = gate({ stats: { stocks: 3 }, cpuStocks: { '2': 3 } }, [
+      entry([7], { stocks: 1 }),
+    ]);
+    expect(own.status).not.toBe(0);
+    expect(own.stderr).toContain('carry their own stocks');
+  });
+
   it("refuses a move that reaches a script the fighter lacks, a stock event's target too", () => {
     // authored.missing_targets: the standard library only, so this runs on
     // CI too. A stock event keeps its destination in `target` (0 for none),

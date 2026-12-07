@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM, RYUKO_CPU } from './cpu';
 import type { CpuEntry, CpuStep } from './cpu';
 import { DEFAULT_CHEATS } from './cheats';
+import { CHARACTERS, ORIGINALS } from './characters';
 import { Match } from './match';
 import { rand } from './standing';
 
@@ -41,7 +42,7 @@ describe('recovered CPU table', () => {
 
 // At level 100 each jitter is rand % 1 = 0 and every probability of 100
 // passes, so selection and timing are exact without re-deriving the LCG.
-const at = (x: number, y = 0) => ({ x, y });
+const at = (x: number, y = 0) => ({ x, y, stock: 0 });
 const step = (direction: number, command = 0, duration = 3): CpuStep => ({
   direction,
   command,
@@ -226,5 +227,98 @@ describe('CPU decision and playback', () => {
     // The engines share one random source (0x411270's shared rand).
     expect(cpus[2]!.shared).toBe(cpus[1]);
     expect(cpus[3]!.shared).toBe(cpus[1]);
+  });
+});
+
+// HPA-1114: an authored fighter's CPU entry may name the stocks its fighter
+// needs before the CPU picks it; the recovered fighters' tables never do.
+describe('CPU entries gated on stocks (HPA-1114)', () => {
+  const gated = (stocks: number) => entry([step(2)], { stocks });
+  const pick = (vm: CpuVM, stock: number) =>
+    vm.input({ ...at(300), stock }, at(600));
+  // How many rolls the generator gave from a seed to where the VM stands.
+  const draws = (from: number, vm: CpuVM) => {
+    let seed = from;
+    let count = 0;
+    for (; seed !== vm.seed && count < 1000; count++) [seed] = rand(seed);
+    return count;
+  };
+
+  it('picks the entry from its stocks up, and skips it with fewer', () => {
+    expect(pick(new CpuVM([gated(3)], 100), 2)).toEqual({});
+    expect(pick(new CpuVM([gated(3)], 100), 3)).toEqual({ right: true });
+    expect(pick(new CpuVM([gated(1)], 100), 0)).toEqual({});
+    expect(pick(new CpuVM([gated(1)], 100), 1)).toEqual({ right: true });
+    // An entry with no gate needs none, so it is picked with no stock too.
+    expect(pick(new CpuVM([entry([step(2)])], 100), 0)).toEqual({
+      right: true,
+    });
+  });
+
+  it('lets the last entry it may pick win, so a skipped one yields to an earlier match', () => {
+    const table = [entry([step(6)]), gated(3)];
+    expect(pick(new CpuVM(table, 100), 2)).toEqual({ left: true });
+    expect(pick(new CpuVM(table, 100), 3)).toEqual({ right: true });
+  });
+
+  it("still draws every slot's roll when it skips an entry", () => {
+    const seed = 7;
+    const rolls = (entries: CpuEntry[], stock: number) => {
+      const vm = new CpuVM(entries, 100, seed);
+      pick(vm, stock);
+      return draws(seed, vm);
+    };
+    // The timer's roll and one for each of the 100 slots, used or not: the
+    // same whether the entry matched, was skipped for its stocks, or was never
+    // in range, so the rolls after it (and every fighter without a gate) stay
+    // where they were.
+    const unmatched = entry([step(2)], { probability: 0 });
+    expect(rolls([unmatched], 3)).toBe(101);
+    expect(rolls([gated(3)], 2)).toBe(101);
+    expect(rolls([gated(3), gated(2)], 0)).toBe(101);
+    // Skipping does not move the generator on from where not matching leaves it.
+    const left = new CpuVM([gated(3)], 100, seed);
+    const same = new CpuVM([unmatched], 100, seed);
+    pick(left, 2);
+    pick(same, 3);
+    expect(left.seed).toBe(same.seed);
+  });
+
+  it("is set by none of the recovered fighters' tables, and gates SHUWA's supers on their stocks", () => {
+    for (const who of Object.keys(ORIGINALS))
+      expect(
+        CPU_TABLES[who as keyof typeof CPU_TABLES].some(
+          (e) => e.stocks !== undefined,
+        ),
+        who,
+      ).toBe(false);
+    // His commands that CPU entries gate: THREE MINUTES 2 costs all three
+    // stocks, SPECIUM RAY 4 costs one; every entry of his table that presses
+    // one names that many (the highest, when it presses both), and the rest
+    // of the table (skills that cost none) names none. GIANT STEP (3, one
+    // stock) has no entry: he never presses it, so no stock of his is spent
+    // on it when he could bank three.
+    const gate: Record<number, number> = { 2: 3, 4: 1 };
+    const table = CPU_TABLES.shuwa;
+    const pressed = (e: CpuEntry) => e.steps.map((t) => t.command);
+    expect(table.some((e) => pressed(e).includes(3))).toBe(false);
+    expect(table.filter((e) => e.stocks !== undefined).length).toBeGreaterThan(
+      0,
+    );
+    for (const entry of table)
+      expect(entry.stocks, JSON.stringify(entry.steps)).toBe(
+        pressed(entry).some((c) => gate[c])
+          ? Math.max(...pressed(entry).map((c) => gate[c] ?? 0))
+          : undefined,
+      );
+    // He has a THREE MINUTES entry of his own: from any range, 80 in 100.
+    expect(CHARACTERS.shuwa.cpu).toContainEqual({
+      flags: 0,
+      probability: 80,
+      min: 0,
+      max: 450,
+      steps: [{ direction: 0, command: 2, duration: 1 }],
+      stocks: 3,
+    });
   });
 });

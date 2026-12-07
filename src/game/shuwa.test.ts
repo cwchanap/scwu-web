@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, formOf, lifeOf, perStockOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
+import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
 import { exMode, FIGHTER_Z, fighterPose, LIFE, Match } from './match';
 import type { Fighter, Input } from './match';
 import { animationDuration, script } from './animations';
@@ -664,17 +665,141 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       expect.arrayContaining([
         RYUKO.axeThrow,
         RYUKO.hitUp,
-        // HPA-1305's SPECIUM, SHUWATCH, BARRIER and GIANT STEP.
+        // HPA-1305's SPECIUM, SHUWATCH and BARRIER. Not GIANT STEP (14347):
+        // his CPU has no entry for it since HPA-1114, so it banks the
+        // stocks for THREE MINUTES.
         RYUKO.exFire,
         11278,
         12261,
-        14347,
         // RECHARGE, which he has no CPU entry for: a press that found his
         // lamp dark (HPA-1356).
         13229,
       ]),
     );
     expect(lacks.filter((action) => moves.has(action))).toEqual([]);
+  });
+
+  it('banks his stocks for THREE MINUTES, and still fires SPECIUM RAY from fewer (HPA-1114)', () => {
+    // The CPU's entries for THREE MINUTES (three stocks) wait until he holds
+    // three, so he banks them for the giant; SPECIUM RAY (263 to 265, by its
+    // form) costs one and goes when he has it. Seeded rounds with his stocks
+    // held at two: the giant never starts, the beam does.
+    const played = new Set<unknown>();
+    for (const seed of [3, 5, 17]) {
+      const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
+      const shuwa: Fighter = match.fighters[1];
+      shuwa.stock = 2;
+      for (let t = 0; t < 8000 && !match.resultReady; t++) {
+        shuwa.stock = Math.min(shuwa.stock, 2);
+        match.step({});
+        played.add(playing(shuwa));
+      }
+    }
+    expect(played.has(292)).toBe(false);
+    // A THREE MINUTES press without three stocks plays 251 (the refused
+    // super, NO SUPER) on its first tick, so 292 alone shows nothing either
+    // way: without the gate his CPU presses it and 251 plays.
+    expect(played.has(251)).toBe(false);
+    expect([263, 264, 265].some((action) => played.has(action))).toBe(true);
+  });
+});
+
+// HPA-1114: the kick chain connects wherever BOOT does. BOOT slides a
+// standing victim back about 84 pixels as it hits, which put them out of
+// KNEE LIFT's reach from about 150 pixels out and left DROP KICK (the chain's
+// next press) no hit to follow: 8 and 30 where the chain was meant to deal 8,
+// 20 and 30. The knee steps in from its first tick now. The punch chain, whose
+// jab pushes less, was whole all along and is as it was.
+describe("SHUWA's kick chain (HPA-1114)", () => {
+  // The damage of each hit of the chain mashed from `gap` away: the button
+  // pressed three ticks in every ten, as a player taps through a chain.
+  function chain(
+    button: 'punch' | 'kick',
+    gap: number,
+    { side = 0, theirs = {} as Input } = {},
+  ) {
+    const { other, step } = duel('shuwa', side, gap);
+    const dealt: number[] = [];
+    let hp = other.hp;
+    for (let t = 0; t < 260; t++) {
+      step({ [button]: t % 10 < 3 }, theirs);
+      if (other.hp < hp) dealt.push(hp - other.hp);
+      hp = other.hp;
+    }
+    return dealt;
+  }
+
+  it('lands BOOT, KNEE LIFT and DROP KICK, 8, 20 and 30, wherever BOOT hits a standing opponent', () => {
+    // From close in to BOOT's farthest reach (278 pixels: at 280 it misses,
+    // below), from either side.
+    for (const side of [0, 1])
+      for (const gap of [100, 120, 150, 170, 190, 210, 230, 250, 270, 278])
+        expect(
+          chain('kick', gap, { side }),
+          `side ${side}, gap ${gap}`,
+        ).toEqual([8, 20, 30]);
+  });
+
+  it('has no chain to land past BOOT: out of its reach the whole chain misses', () => {
+    for (const gap of [280, 300])
+      expect(chain('kick', gap), `gap ${gap}`).toEqual([]);
+  });
+
+  it('follows a crouching opponent too, as far as BOOT reaches them', () => {
+    for (const gap of [100, 150, 200, 250, 269])
+      expect(
+        chain('kick', gap, { theirs: { crouch: true } }),
+        `gap ${gap}`,
+      ).toEqual([8, 20, 30]);
+  });
+
+  it("leaves the punch chain as it was: 10, 15 and 35 from close in to the jab's reach", () => {
+    for (const side of [0, 1])
+      for (const gap of [100, 140, 180, 220, 260, 280])
+        expect(
+          chain('punch', gap, { side }),
+          `side ${side}, gap ${gap}`,
+        ).toEqual([10, 15, 35]);
+  });
+
+  it("leaves RYUKO's own kick chain as hers: it still drops out where BOOT's does not", () => {
+    const hers = (gap: number) => {
+      const { other, step } = duel('ryuko', 0, gap);
+      const dealt: number[] = [];
+      let hp = other.hp;
+      for (let t = 0; t < 260; t++) {
+        step({ kick: t % 10 < 3 });
+        if (other.hp < hp) dealt.push(hp - other.hp);
+        hp = other.hp;
+      }
+      return dealt;
+    };
+    // Her kicks 8, 20 and eight hits of 4 close in, then 8 and the eight.
+    expect(hers(150)).toEqual([8, 20, 4, 4, 4, 4, 4, 4, 4, 4]);
+    expect(hers(260)).toEqual([8, 4, 4, 4, 4, 4, 4, 4, 4]);
+  });
+
+  it('steps in about 149 source pixels from its first tick, to reach the farthest BOOT hit', () => {
+    // Alone, nobody near, after the match's first tick (which seats him).
+    // The step is 13 ticks of 11.5 pixels, the first of them the tick the
+    // knee starts: it was 9 ticks of 6, from tick 4, about 54.
+    const { match, f } = duel('shuwa', 0, 900);
+    for (let t = 0; t < 4; t++) match.step({}, {});
+    const x = f.x;
+    enter(match, f, RYUKO.kick2);
+    const path: number[] = [];
+    for (let t = 0; t < 20; t++) {
+      match.step({}, {});
+      path.push((f.x - x) / 1.5);
+    }
+    expect(path[0]).toBeCloseTo(11.5, 0);
+    expect(path[12]).toBeCloseTo(149.4, 0);
+    expect(path[19]).toBe(path[12]);
+    // His body to the knee: the box's numbers are the ticket's, unchanged.
+    const box = script(RYUKO.kick2, 'shuwa').events.find(
+      (e) => e.op === 'box' && e.w,
+    );
+    expect(box).toMatchObject({ x: 22, y: -100, w: 26, h: 30, damage: 20 });
   });
 });
 
@@ -1525,6 +1650,149 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     });
   });
 
+  // HPA-1114: the giant's one body box stopped 57 source pixels in front of his
+  // feet, short of the front foot that ends at 113, so a standing opponent
+  // walked or pushed into him stood about 55 pixels inside his leg. His
+  // second box is the front leg, from the feet to the toe, which pushes as
+  // his body does and can be hit too (kind 3, the standing body's), so the
+  // opponent stops at the toe and every blow that reaches the toe reaches
+  // them.
+  describe('his front leg (HPA-1114)', () => {
+    // The giant walks at a standing `opponent` for `ticks` and keeps pressing
+    // on: the gap in source pixels once the push has settled.
+    function walkedInto(
+      opponent: Who,
+      { side = 0, ticks = 250, near = 300 } = {},
+    ) {
+      const duelled = grown(near, { opponent, side });
+      const { f, other, step } = duelled;
+      for (let t = 0; t < ticks; t++)
+        step(side ? { left: true } : { right: true });
+      return { ...duelled, gap: Math.abs(other.x - f.x) / 1.5 };
+    }
+    const LEGS = ['ryuko', 'chung', 'kay', 'sin', 'giant', 'ogi'] as const;
+
+    it('has the leg as a second body box, from his feet to his toe', () => {
+      const [body, leg, ...more] =
+        script(form.stance, 'shuwa').frames[0].body ?? [];
+      expect(more).toEqual([]);
+      expect(body).toMatchObject({ x: -2, y: -147, w: 59, h: 163 });
+      // A body box is its centre and half sizes, so the leg's centre 58 in
+      // front of the feet and 32 above them, 56 wide and 48 tall each way,
+      // spans x 2 to 114 and y -80 to 16 from them. Kind 3 pushes and is
+      // hurt, as the body's; it reaches the toe (the stance's drawing ends
+      // 113 pixels in front of the anchor), from 80 above the floor, the
+      // shin, to a little under it.
+      expect(leg).toMatchObject({ x: 58, y: -32, w: 56, h: 48, kind: 3 });
+      expect([leg.x - leg.w, leg.x + leg.w]).toEqual([2, 114]);
+      expect([leg.y - leg.h, leg.y + leg.h]).toEqual([-80, 16]);
+    });
+
+    it('stops a standing opponent at his front foot, not inside his leg', () => {
+      // RYUKO stood 91.6 source pixels out before: inside the leg, the toe
+      // 113 from his feet. Her body reaches 36 in front of her, so the toe
+      // and she meet at 149 (148.6).
+      const { gap } = walkedInto('ryuko');
+      expect(gap).toBeGreaterThan(146);
+      expect(gap).toBeLessThan(151);
+    });
+
+    it('stops every fighter of the cast out past the toe, from either side', () => {
+      const gaps: Record<string, number> = {};
+      for (const who of Object.keys(CHARACTERS) as Who[])
+        if (who !== 'shuwa' && who !== 'training')
+          for (const side of [0, 1])
+            gaps[`${who} ${side}`] = walkedInto(who, { side, near: 260 }).gap;
+      // Past the toe by the width of whoever stands there (their body's front
+      // edge, 26 to 55 pixels); none inside his leg (the old stop was 55
+      // pixels nearer) and none held off by more than the widest body.
+      for (const [name, gap] of Object.entries(gaps)) {
+        expect(gap, name).toBeGreaterThan(138);
+        expect(gap, name).toBeLessThan(172);
+      }
+      expect(Object.keys(gaps).length).toBeGreaterThan(80);
+    });
+
+    it('still lets the chop and the stomp hit an opponent standing at his foot', () => {
+      for (const who of LEGS) {
+        const chop = walkedInto(who);
+        const chopped = play(chop, (t) => ({ punch: t === 0 }), 40);
+        expect(chopped.lost.length, `${who} chop`).toBe(1);
+        expect(chopped.lost[0][1], `${who} chop`).toBeGreaterThan(0);
+        const stomp = walkedInto(who);
+        const stomped = play(stomp, (t) => ({ kick: t === 0 }), 40);
+        expect(stomped.lost.length, `${who} stomp`).toBe(1);
+        expect(stomped.lost[0][1], `${who} stomp`).toBeGreaterThan(0);
+      }
+      // RYUKO takes the blows' own 60 and 80.
+      const hit = (key: 'punch' | 'kick') => {
+        const duelled = walkedInto('ryuko');
+        return play(duelled, (t) => ({ [key]: t === 0 }), 40).lost;
+      };
+      expect(hit('punch')).toEqual([[22, 60]]);
+      expect(hit('kick')).toEqual([[26, 80]]);
+    });
+
+    it('still takes the blows that reached his body at the old stop, up to the shin', () => {
+      // The life the giant loses to `who` mashing G or H (3 ticks pressed in
+      // every 10, 100 ticks), standing or crouching, at his toe. At a leg
+      // box 56 above the floor these three stopped landing there (their hit
+      // boxes' bottoms sit 78, 68 and 79 above the floor, over the box);
+      // 80 is the lowest top that brings them back, as at the old stop.
+      const mashed = (
+        who: Who,
+        side: number,
+        key: 'punch' | 'kick',
+        crouch: boolean,
+      ) => {
+        const duelled = walkedInto(who, { side });
+        const { lost } = play(
+          duelled,
+          () => ({}),
+          100,
+          (t) => ({ [key]: t % 10 < 3, crouch }),
+        );
+        return lost.reduce((life, [, damage]) => life + damage, 0);
+      };
+      for (const side of [0, 1]) {
+        expect(mashed('erus', side, 'punch', true), `ERUS ${side}`).toBe(48);
+        expect(mashed('suneo', side, 'punch', true), `SUNEO ${side}`).toBe(72);
+      }
+      // LIZARD's standing H, the giant on the right.
+      expect(mashed('lizard', 1, 'kick', false)).toBe(38);
+    });
+
+    it('stops at the toe against a wall too, and does not walk through the opponent', () => {
+      for (const side of [0, 1]) {
+        // The opponent backed into the stage's end in front of him (the view
+        // pans to the pair, so they are moved there in stages), the giant
+        // walking at them for good: both stay in the stage and the giant
+        // keeps his distance, not stepping through or pushing them out.
+        const duelled = grown(300, { side });
+        const { f, other, step } = duelled;
+        for (const [near, far] of [
+          [700, 1000],
+          [1000, 1300],
+          [1300, 1600],
+          [1545, 1845],
+        ]) {
+          f.x = side ? 1920 - near : near;
+          other.x = side ? 1920 - far : far;
+          for (let t = 0; t < 60; t++) step();
+        }
+        expect(other.x).toBe(side ? 75 : 1845);
+        for (let t = 0; t < 300; t++)
+          step(side ? { left: true } : { right: true });
+        const gap = Math.abs(other.x - f.x) / 1.5;
+        expect(gap, `side ${side}`).toBeGreaterThan(146);
+        expect(gap, `side ${side}`).toBeLessThan(151);
+        expect(other.x).toBe(side ? 75 : 1845);
+        expect(Math.sign(other.x - f.x)).toBe(f.facing);
+        expect(f.form).toBe(0);
+      }
+    });
+  });
+
   describe('the chop (G) and the stomp (H)', () => {
     // The opponent at `y` above the floor in a jump, still, when a blow's box
     // is about to open, with the blow `key` entered `age` ticks in.
@@ -1728,7 +1996,9 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
 
     it("keeps his own blow's stop when a shot hits him in it", () => {
       // His chop hits at tick 22 and stops him 13 ticks. RYUKO's axe, thrown
-      // at tick 6 from 250 away, reaches him at tick 25, inside it. He takes
+      // at tick 6 from 250 away, reaches him at tick 23, inside it: his front
+      // leg (HPA-1114) is the first of his boxes it meets, as it was tick 25
+      // when his one box was short of it. He takes
       // no reaction, so the hit does not clear his stop: the chop runs out 13
       // ticks late, as it does when nothing hits him. (The chop deals 72, not
       // 60, to a RYUKO who is throwing: her body takes 120% then.)
@@ -1741,7 +2011,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       );
       expect(lost).toEqual([
         [22, 72],
-        [25, 36],
+        [23, 36],
       ]);
       expect(path.slice(0, 2)).toEqual([
         [0, form.punch],
@@ -2388,6 +2658,51 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(grew).toBeGreaterThan(0);
       expect(path.has(form.grow)).toBe(true);
       expect(shuwa.stock).toBeLessThan(3);
+    });
+
+    it('grows in a Vs. CPU round of his own, banking the stocks for it (HPA-1114)', () => {
+      // Two CPUs, as the sweep that measured his CPU did: the match drives
+      // only the 2P seat, so 1P takes a CPU of its own on the opponent's
+      // table. Seeded (a round of asura, who sits on the left, grows him at
+      // about tick 5000); nothing is set up for it, so the stocks he spends
+      // are the ones he has banked, from three, by being hit and by hitting.
+      const seed = 2;
+      const match = new Match(
+        'cpu',
+        true,
+        seed,
+        ['asura', 'shuwa'],
+        'court',
+        true,
+      );
+      const inner = match as unknown as {
+        cpus: CpuVM[];
+        cpuDriven: boolean;
+        driven(f: Fighter): boolean;
+      };
+      inner.cpus[0] = new CpuVM(
+        CPU_TABLES.asura,
+        CPU_LEVEL,
+        seed + 101,
+        CPU_CONTROLS.asura,
+      );
+      inner.cpus[0].shared = inner.cpus[1];
+      inner.driven = (f) =>
+        inner.cpuDriven && Boolean(inner.cpus[match.fighters.indexOf(f)]);
+      const shuwa = match.fighters[1];
+      let banked = 0;
+      let grew = -1;
+      for (let t = 0; t < 8000 && grew < 0 && match.winner === null; t++) {
+        match.step({});
+        banked = Math.max(banked, shuwa.stock);
+        if (playing(shuwa) === form.grow) grew = t;
+      }
+      expect(grew).toBeGreaterThan(0);
+      expect(banked).toBe(3);
+      // The grow spent them and the form follows it.
+      for (let t = 0; t < GROW + 5; t++) match.step({});
+      expect(shuwa.stock).toBe(0);
+      expect(shuwa.form).not.toBeNull();
     });
 
     it('walks at the opponent and chops, then ends after one clock', () => {
