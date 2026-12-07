@@ -369,10 +369,11 @@
     if (menuOpen) return;
     (session?.game.canvas ?? host).focus({ preventScroll: true });
   }
-  // Restart the match in the picked mode — 'practice' or 'cpu' is all
-  // resetModeOf hands over (menu.ts).
-  function reset(next: Mode) {
-    session?.scene.reset(next);
+  // Restart the match in the picked opponent mode — 'practice' or 'cpu' is
+  // all resetModeOf hands over (menu.ts). An explicit mode change ends a
+  // joined VS; ordinary R/fighter/stage resets keep it (HPA-1219).
+  function setOpponentMode(next: Mode) {
+    session?.scene.setOpponentMode(next);
     focusArena();
   }
   function openSelect() {
@@ -401,7 +402,7 @@
     const partner = DUMMY_BEHAVIORS.find((b) => b === value);
     if (partner) setPractice({ partner });
     const to = resetModeOf(value, status.mode);
-    if (to) reset(to);
+    if (to) setOpponentMode(to);
   }
   function setFighter(who: Who) {
     fighter = who;

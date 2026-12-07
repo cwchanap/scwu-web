@@ -524,6 +524,24 @@ it('clears the join when TEAM VS or story opens, before their loads land', async
   expect(view.joined).toBe(false);
 });
 
+it('ends the join at an explicit opponent mode change, not on an ordinary reset', () => {
+  const { scene, view } = boot();
+  // The Menu's Opponent pick goes through setOpponentMode when it changes
+  // the mode: the 2P seat leaves, so the next VS select opens solo.
+  view.joined = true;
+  (view.setOpponentMode as (mode: string) => void)('cpu');
+  expect(view.joined).toBe(false);
+  scene.openSelect();
+  expect((view.select as CharacterSelect).joined).toBe(false);
+  // R, the fighter/opponent cards and the stage reset ordinarily and keep
+  // the seat.
+  view.joined = true;
+  (view.reset as (mode: string) => void)('cpu');
+  expect(view.joined).toBe(true);
+  scene.openSelect();
+  expect((view.select as CharacterSelect).joined).toBe(true);
+});
+
 it('hands a lone Pad 2 attack to the VS select and joins on it', () => {
   const { view } = boot();
   view.select = new CharacterSelect();
