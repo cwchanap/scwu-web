@@ -779,22 +779,32 @@ describe("SHUWA's kick chain (HPA-1114)", () => {
     expect(hers(260)).toEqual([8, 4, 4, 4, 4, 4, 4, 4, 4]);
   });
 
-  it('steps in about 149 source pixels from its first tick, to reach the farthest BOOT hit', () => {
-    // Alone, nobody near, after the match's first tick (which seats him).
-    // The step is 13 ticks of 11.5 pixels, the first of them the tick the
-    // knee starts: it was 9 ticks of 6, from tick 4, about 54.
-    const { match, f } = duel('shuwa', 0, 900);
-    for (let t = 0; t < 4; t++) match.step({}, {});
-    const x = f.x;
-    enter(match, f, RYUKO.kick2);
+  it('steps in about 161 source pixels from its first tick, to reach the farthest BOOT hit', () => {
+    // The chain itself, from BOOT's farthest hit (278), so the knee is
+    // entered in a step as play enters it and moves on that first tick.
+    // The step is 14 ticks of 11.5 pixels (ticks 0 to 13), stopped at tick
+    // 14: it was 10 ticks of 6, from tick 4, 60. RYUKO slides out of its way
+    // until the knee meets her.
+    const { f, other, step } = duel('shuwa', 1, 278);
     const path: number[] = [];
-    for (let t = 0; t < 20; t++) {
-      match.step({}, {});
-      path.push((f.x - x) / 1.5);
+    const dealt: number[] = [];
+    let x = f.x;
+    let hp = other.hp;
+    for (let t = 0; t < 120; t++) {
+      const before = f.x;
+      const was = playing(f);
+      step({ kick: t % 10 < 3 });
+      if (other.hp < hp) dealt.push(hp - other.hp);
+      hp = other.hp;
+      if (playing(f) !== RYUKO.kick2) continue;
+      if (was !== RYUKO.kick2) x = before;
+      if (path.length < 16) path.push(((f.x - x) / 1.5) * f.facing);
     }
-    expect(path[0]).toBeCloseTo(11.5, 0);
-    expect(path[12]).toBeCloseTo(149.4, 0);
-    expect(path[19]).toBe(path[12]);
+    expect(dealt).toEqual([8, 20, 30]);
+    expect(path[0]).toBeCloseTo(11.5, 1);
+    expect(path[12]).toBeCloseTo(149.5, 0);
+    expect(path[13]).toBeCloseTo(161, 0);
+    expect(path[15]).toBe(path[13]);
     // His body to the knee: the box's numbers are the ticket's, unchanged.
     const box = script(RYUKO.kick2, 'shuwa').events.find(
       (e) => e.op === 'box' && e.w,
