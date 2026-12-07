@@ -56,6 +56,7 @@ import type {
   Control,
   Effect,
   Fighter,
+  Input,
   Mode,
   PracticeOptions,
   ShakeAxis,
@@ -322,6 +323,11 @@ export class TrainingScene extends Phaser.Scene {
   private readonly selectDrawList: SelectObject[] = [];
   // The palette each player's objects draw with, from the select's buttons.
   private palettes = [0, 0];
+  // HPA-1219: the 2P seat's join of the current VS single, mirrored from the
+  // select screen. It survives R, the fighter/stage changes and the
+  // post-match return to the select; the title and story/TEAM VS entry end
+  // it (openTitle, openStorySelect, openTeamSelect).
+  private joined = false;
   // The title's or the select screen's track.
   private selectTrack?: Phaser.Sound.BaseSound;
 
@@ -508,7 +514,14 @@ export class TrainingScene extends Phaser.Scene {
     if (!e.repeat && e.code === 'KeyR')
       if (this.select instanceof CharacterSelect)
         this.open(
-          new CharacterSelect(undefined, this.select.story, this.select.team),
+          new CharacterSelect(
+            undefined,
+            this.select.story,
+            this.select.team,
+            // VS single alone keeps the 2P seat; story and TEAM VS never
+            // joined one (HPA-1219).
+            this.joined && !this.select.story && !this.select.team,
+          ),
         );
       // A screen loading is one for R's purposes: returning to the title is
       // the only move left — a reset would replay the battle it just left.
@@ -557,7 +570,7 @@ export class TrainingScene extends Phaser.Scene {
           this.select.back();
         }
       } else if (!this.loading) {
-        this.open(new CharacterSelect(undefined, true));
+        this.openStorySelect();
       }
       return;
     }
@@ -592,14 +605,17 @@ export class TrainingScene extends Phaser.Scene {
   control(control: Control, down: boolean) {
     this.inputs[0].touch(control, down);
   }
-  // The tick's controls, consumed once per 10 ms tick: each player's held
-  // sources plus its queued presses (input.ts), ORed for solo play. A press
-  // earns its own rising edge on the merged word, one waiting while its bit
-  // is still high, so presses a stall queues together can't merge into one
-  // hold (0x414770's fresh presses).
+  // The tick's two words, each player's stream consumed exactly once per
+  // 10 ms tick: its held sources plus its queued presses (input.ts).
+  private readInputs(): [Input, Input] {
+    return [this.inputs[0].read(), this.inputs[1].read()];
+  }
+  // Solo play's controls, both words ORed. A press earns its own rising edge
+  // on the merged word, one waiting while its bit is still high, so presses a
+  // stall queues together can't merge into one hold (0x414770's fresh
+  // presses).
   private controls() {
-    const [one, two] = this.inputs.map((input) => input.read());
-    return new Set(Object.keys(mergeInput(one, two)) as Control[]);
+    return new Set(Object.keys(mergeInput(...this.readInputs())) as Control[]);
   }
   // HPA-1219: pad polling, at the top of every frame before the scene's
   // ready/error/loading guard. Gameplay is diffed before Start and View, so
@@ -667,18 +683,26 @@ export class TrainingScene extends Phaser.Scene {
     this.clearInput();
     this.report();
   }
-  // Back to the character select screen, which opens afresh.
+  // Back to the character select screen, which opens afresh. Its 2P join
+  // carries over from the match just left (HPA-1219).
   openSelect() {
-    this.open(new CharacterSelect());
+    this.open(new CharacterSelect(undefined, false, null, this.joined));
   }
-  // VS multi's, once its demo loads.
+  // VS multi's, once its demo loads: TEAM VS never joins.
   private openTeamSelect() {
+    this.joined = false;
     this.openDemo(
       TEAM_DEMO,
       (demo) => new CharacterSelect(undefined, false, demo),
     );
   }
+  // Story mode's 1P-only select, which never joins either.
+  private openStorySelect() {
+    this.joined = false;
+    this.open(new CharacterSelect(undefined, true));
+  }
   private openTitle() {
+    this.joined = false;
     this.open(new Title());
   }
   private open(screen: NonNullable<TrainingScene['select']>, overlay = false) {
@@ -716,12 +740,19 @@ export class TrainingScene extends Phaser.Scene {
     this.updateHud?.setEnemiesRemaining(this.liveEnemiesRemaining);
     this.report();
   }
-  // A step of the title or the select screen with this tick's controls. VS
-  // single on the title opens the select screen; once both sides have
-  // chosen, the match starts with them.
-  private stepSelect(input: Partial<Record<Control, boolean>>) {
+  // A step of the title or the select screen with this tick's controls. The
+  // VS single select reads both players' raw words (HPA-1219); every other
+  // screen the solo OR. VS single on the title opens the select screen; once
+  // both sides have chosen, the match starts with them.
+  private stepSelect(input: Input, second: Input = {}) {
     const select = this.select!;
-    select.step(input);
+    select.step(
+      select instanceof CharacterSelect ? input : mergeInput(input, second),
+      second,
+    );
+    // The 2P join is the scene's session state: read it before a finished
+    // screen starts its match, so the reset can see it (HPA-1219).
+    if (select instanceof CharacterSelect) this.joined = select.joined;
     for (const { container, index } of select.sounds) {
       const key = `${container}-sound-${index}`;
       // Authored: the title's 126-second track (T2's sound 1), the select
@@ -742,7 +773,7 @@ export class TrainingScene extends Phaser.Scene {
     if (!select.done) return;
     if (select instanceof Title)
       return select.done === 'story'
-        ? this.open(new CharacterSelect(undefined, true))
+        ? this.openStorySelect()
         : select.done === 'multi'
           ? this.openTeamSelect()
           : this.openSelect();
@@ -2161,12 +2192,8 @@ export class TrainingScene extends Phaser.Scene {
           this.clock.advance(delta, () => {
             // A screen that finished waits for what it opens to load.
             if (!this.select || this.loading) return;
-            const controls = this.controls();
-            this.stepSelect(
-              Object.fromEntries(
-                [...controls].map((control) => [control, true]),
-              ),
-            );
+            const [one, two] = this.readInputs();
+            this.stepSelect(one, two);
           });
         if (this.select) {
           this.drawSelect();
