@@ -130,15 +130,15 @@ this much forward travel:
 | `ram-2`        | 106   | his whole body flies forward                                  | flies about 240 px, 45 px off the floor |
 | `butt-2`       | 102   | none: the lunge is in the drawing                             | none                                    |
 | `dive-2`       | 72    | about 30 px, which the dive's own forward fall gives          | 30 px while it strikes, plus the jump's |
-| `knee-2`       | 40    | about 150 px: the step in, and BOOT's slide to follow (below) | 149 px step in from tick 0 (below)      |
+| `knee-2`       | 40    | about 150 px: the step in, and BOOT's slide to follow (below) | 161 px step in from tick 0 (below)      |
 | `drop-2`       | 90    | his whole body flies forward                                  | flies about 220 px, 55 px off the floor |
 
 ULTRA CHOP steps in too, though its drawing reaches far enough: LANTERN JAB pushes a victim about 55 px back, and without the
 step the chop missed after a jab at the jab's longer ranges, so the punch chain broke apart. RYUKO's punch 2 steps in the same way.
 
 KNEE LIFT steps in much further (HPA-1114), because BOOT slides a standing victim back about 84 arena px as it hits (56 source px) and the
-knee's box opens at tick 14: the step is `motion` vx 1150 from tick 0 to 14, 13 ticks of 11.5, 149 px, where it was vx 600 from tick 4
-(54 px), short of BOOT's hits from 150 arena px out, so the chain landed BOOT and DROP KICK and not the knee between them. The box
+knee's box opens at tick 14: the step is `motion` vx 1150 from tick 0 to 14, 14 ticks of 11.5 (0 to 13), 161 px, where it was vx 600 from tick 4
+(10 ticks of 6, 60 px), short of BOOT's hits from 150 arena px out, so the chain landed BOOT and DROP KICK and not the knee between them. The box
 itself stays what the drawing gives (x -4 to 48 from his anchor (centre 22, half 26), 70 to 130 above the floor, 20 damage, active from tick 14 to 24), not an oversized one: the
 chain's three hits (8, 20, 30) now land at every distance BOOT hits a standing opponent, out to 278 arena px.
 
