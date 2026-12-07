@@ -971,6 +971,55 @@ it('closes the Menu on View, and follows Escape otherwise', () => {
   expect(scene.paused).toBe(true);
 });
 
+it('drops a same-frame View when Start closes the Menu over a joined select', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  menu.mockImplementation(() => scene.setModal(view.modal !== true));
+  view.select = new CharacterSelect(undefined, false, null, true);
+  scene.setModal(true);
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  slots[0] = pad([9], 0); // Start on Pad 1
+  slots[1] = pad([8], 1); // View on Pad 2, same sample
+  poll(view);
+  // One action a frame with Start's priority: the Menu closes and the View
+  // is spent, not read against the state Start left.
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  expect(view.select).toBeInstanceOf(CharacterSelect);
+  expect((view.select as CharacterSelect).joined).toBe(true);
+  // Held through the next frame, the View is no fresh edge either.
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.select).toBeInstanceOf(CharacterSelect);
+});
+
+it('treats a throwing getGamepads as empty slots, still ticking the keyboard', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  vi.stubGlobal('navigator', {
+    getGamepads: () => {
+      throw new DOMException('Blocked by permissions policy', 'SecurityError');
+    },
+  });
+  const { scene, view, artIn } = boot();
+  artIn();
+  const calls: Input[] = [];
+  const step = scene.match.step.bind(scene.match);
+  scene.match.step = (one = {}, two) => {
+    calls.push(one);
+    step(one, two);
+  };
+  keys(view).down('KeyG');
+  expect(() =>
+    (view.update as (t: number, d: number) => void)(0, 250),
+  ).not.toThrow();
+  expect(calls.some((one) => one.punch)).toBe(true);
+});
+
 it('drops a lost focus’s keys and touch, but a fresh keydown re-arms', () => {
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('HTMLButtonElement', class {});

@@ -68,6 +68,45 @@ const sceneReady = (page: Page) =>
         .__scwuScene,
   );
 
+// A seat's arena x through the same existing scene surface (the round's
+// debug object also carries `match.fighters`, as br-chaos-refill reads).
+const fighterX = (page: Page, seat: number) =>
+  page.evaluate((seat) => {
+    const scene = (
+      globalThis as typeof globalThis & {
+        __scwuScene?: {
+          match?: { fighters?: { x?: number }[] };
+        };
+      }
+    ).__scwuScene;
+    return scene?.match?.fighters?.[seat]?.x ?? null;
+  }, seat);
+
+// Whether the live match is the joined one with both meters full: the
+// picked pair is arbitrary in the two-pad journey (each pad's arrow moved
+// its cursor), so the round's own maxima are read instead of a fixed 510.
+// `match.versus` tells the joined match from the practice match still under
+// its load, which also reports full meters.
+const metersFull = (page: Page) =>
+  page.evaluate(() => {
+    const joined = !!(
+      globalThis as typeof globalThis & {
+        __scwuScene?: { match?: { versus?: boolean } };
+      }
+    ).__scwuScene?.match?.versus;
+    return (
+      joined &&
+      ['Player health', 'Opponent health'].every((label) => {
+        const meter = document.querySelector(`[aria-label="${label}"]`);
+        return (
+          !!meter &&
+          meter.getAttribute('aria-valuenow') ===
+            meter.getAttribute('aria-valuemax')
+        );
+      })
+    );
+  });
+
 const installPads = (page: Page) =>
   page.addInitScript(() => {
     const slots: ({ buttons: number[]; axes: number[] } | null)[] = [
@@ -136,47 +175,52 @@ const waitReady = async (page: Page) => {
 
 // A short practice match first publishes the E2E bundle's existing scene
 // surface (`__scwuScene`); the Menu's Character select then opens the same VS
-// single select the title does. A press that lands while the title is still
-// loading T2 is dropped, so a failed attempt reloads and retries the journey.
+// single select the title does, and a fresh Pad 2 X joins it. A press that
+// lands while the title is still loading T2 is dropped, so the caller
+// reloads and retries the journey.
+const toJoinedSelect = async (page: Page) => {
+  await page.reload();
+  await waitReady(page);
+  // Connect both slots neutral first: a pad first sampled with a button
+  // held seeds it blocked, so the join press must follow a poll.
+  await setPad(page, 0, { buttons: [] });
+  await setPad(page, 1, { buttons: [] });
+  await page.waitForTimeout(500);
+  // Title press, down to VS, both picks: a Ryuko/Ryuko practice match.
+  for (const key of ['g', 's', 'g', 'g', 'g']) {
+    await page.keyboard.press(key, { delay: 60 });
+    await page.waitForTimeout(150);
+  }
+  await expect.poll(() => sceneReady(page), { timeout: 30_000 }).toBe(true);
+  // Menu → Character select is the VS single select without leaving the
+  // practice match first; the scene surface survives the screen change.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole('button', { name: 'Character select', exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  // Tick 1 places both cursors; wait for the select to have stepped.
+  await expect
+    .poll(async () => (await selectState(page))?.tick ?? 0, {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(1);
+  await tapPad(page, 1, [2]);
+  // The joining press may not confirm either side: wait for the join,
+  // then read the decision array directly (both sides undecided).
+  await expect
+    .poll(async () => (await selectState(page))?.joined, { timeout: 10_000 })
+    .toBe(true);
+  expect((await selectState(page))?.decided).toEqual([false, false]);
+};
+
 const toJoinedMatch = async (page: Page) => {
   const health = page.locator('[aria-label="Match health"]');
   const opponent = page.getByLabel('Opponent health');
   await expect(async () => {
-    await page.reload();
-    await waitReady(page);
-    // Connect both slots neutral first: a pad first sampled with a button
-    // held seeds it blocked, so the join press must follow a poll.
-    await setPad(page, 0, { buttons: [] });
-    await setPad(page, 1, { buttons: [] });
-    await page.waitForTimeout(500);
-    // Title press, down to VS, both picks: a Ryuko/Ryuko practice match.
-    for (const key of ['g', 's', 'g', 'g', 'g']) {
-      await page.keyboard.press(key, { delay: 60 });
-      await page.waitForTimeout(150);
-    }
-    await expect.poll(() => sceneReady(page), { timeout: 30_000 }).toBe(true);
-    // Menu → Character select is the VS single select without leaving the
-    // practice match first; the scene surface survives the screen change.
-    await page.getByRole('button', { name: 'Menu' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Menu' });
-    await expect(dialog).toBeVisible();
-    await dialog
-      .getByRole('button', { name: 'Character select', exact: true })
-      .click();
-    await expect(dialog).toBeHidden();
-    // Tick 1 places both cursors; wait for the select to have stepped.
-    await expect
-      .poll(async () => (await selectState(page))?.tick ?? 0, {
-        timeout: 20_000,
-      })
-      .toBeGreaterThan(1);
-    await tapPad(page, 1, [2]);
-    // The joining press may not confirm either side: wait for the join,
-    // then read the decision array directly (both sides undecided).
-    await expect
-      .poll(async () => (await selectState(page))?.joined, { timeout: 10_000 })
-      .toBe(true);
-    expect((await selectState(page))?.decided).toEqual([false, false]);
+    await toJoinedSelect(page);
     // Player 1 picks Ryuko with its own key. The 2P seat must still be
     // undecided once the 1P pick registers: a joining press that had
     // confirmed 2P would leave decided [true, true] here.
@@ -207,7 +251,8 @@ test('joins a local VS with Pad 2 and both sides play', async ({ page }) => {
   await waitReady(page);
   const health = await toJoinedMatch(page);
 
-  // The join is reported before the Vs. CPU match finishes loading.
+  // The loaded round seats both humans at full life (the helper waited for
+  // the opponent's meter, which the load sets last).
   await expect(page.getByLabel('Player health')).toHaveText('510', {
     timeout: 60_000,
   });
@@ -259,6 +304,126 @@ test('joins a local VS with Pad 2 and both sides play', async ({ page }) => {
   await expect
     .poll(async () => Number(await playerHp.textContent()), { timeout: 20_000 })
     .toBeLessThan(510);
+  await expect(health).toContainText('Versus: 2P');
+  expect(errors).toEqual([]);
+});
+
+// HPA-1219: the same joined VS with both pads active, one seat each. Pad 2's
+// arrows move only the joined 2P cursor, each pad picks its own side, and in
+// the live round each pad moves and punches its own fighter (the first test
+// drives 1P from the keyboard and Pad 2 alone).
+test('drives the joined local VS with both pads, one seat each', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await installPads(page);
+  await page.goto('/');
+  await waitReady(page);
+
+  const health = page.locator('[aria-label="Match health"]');
+  const opponentHp = page.getByLabel('Opponent health');
+  await expect(async () => {
+    await toJoinedSelect(page);
+    const before = (await selectState(page))!;
+    // Pad 2's arrow moves only the joined 2P cursor; the 1P one stays.
+    await tapPad(page, 1, [15]);
+    await expect
+      .poll(async () => (await selectState(page))?.hover[1] ?? -1, {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(0);
+    const two = (await selectState(page))!;
+    expect(two.hover[1]).not.toBe(before.hover[1]);
+    expect(two.hover[0]).toBe(before.hover[0]);
+    // Pad 1's own arrow moves only its cursor.
+    await tapPad(page, 0, [15]);
+    await expect
+      .poll(async () => (await selectState(page))?.hover[0] ?? -1, {
+        timeout: 10_000,
+      })
+      .toBeGreaterThanOrEqual(0);
+    const one = (await selectState(page))!;
+    expect(one.hover[0]).not.toBe(two.hover[0]);
+    expect(one.hover[1]).toBe(two.hover[1]);
+    // Each pad picks its own side: Pad 1's pick leaves 2P undecided.
+    await tapPad(page, 0, [2]);
+    await expect
+      .poll(async () => (await selectState(page))?.decided[0], {
+        timeout: 10_000,
+      })
+      .toBe(true);
+    expect((await selectState(page))?.decided).toEqual([true, false]);
+    // Pad 2's own pick starts the round, both humans seated at the picked
+    // pair's own full life.
+    await tapPad(page, 1, [2]);
+    await expect(health).toContainText('Versus: 2P', { timeout: 60_000 });
+    await expect.poll(() => metersFull(page), { timeout: 60_000 }).toBe(true);
+  }).toPass({ timeout: 150_000 });
+
+  // Outlast the walk-in, then prove each seat reads only its own pad: Pad 2
+  // walks right, away from the 1P seat, which must not move. The live match
+  // must be the joined one, not the practice match under its load.
+  await page.waitForFunction(
+    () => {
+      const scene = (
+        globalThis as typeof globalThis & {
+          __scwuScene?: { match?: { versus?: boolean } };
+        }
+      ).__scwuScene;
+      return (
+        !!scene?.match?.versus &&
+        (document
+          .querySelector('[aria-label="Match health"]')
+          ?.textContent.includes('Round: live') ??
+          false)
+      );
+    },
+    null,
+    { timeout: 90_000 },
+  );
+  await page.waitForTimeout(1500);
+  const playerHp = page.getByLabel('Player health');
+  const opponentMax = Number(await opponentHp.getAttribute('aria-valuemax'));
+  const playerMax = Number(await playerHp.getAttribute('aria-valuemax'));
+  const [one, two] = [await fighterX(page, 0), await fighterX(page, 1)];
+  expect(one).not.toBeNull();
+  expect(two).not.toBeNull();
+  await tapPad(page, 1, [15]);
+  await expect
+    .poll(() => fighterX(page, 1), { timeout: 10_000 })
+    .toBeGreaterThan(two!);
+  expect(await fighterX(page, 0)).toBe(one);
+
+  // Pad 1 walks in and punches the 2P seat.
+  for (let i = 0; i < 10; i++) {
+    await setPad(page, 0, { buttons: [15] });
+    await page.waitForTimeout(400);
+    await setPad(page, 0, { buttons: [] });
+    await page.waitForTimeout(150);
+    await tapPad(page, 0, [2]);
+    if (Number(await opponentHp.textContent()) < opponentMax) break;
+  }
+  await expect
+    .poll(async () => Number(await opponentHp.textContent()), {
+      timeout: 20_000,
+    })
+    .toBeLessThan(opponentMax);
+
+  // Pad 2 walks back left and punches the 1P seat: the second human's own
+  // word, not the CPU's.
+  for (let i = 0; i < 10; i++) {
+    await setPad(page, 1, { buttons: [14] });
+    await page.waitForTimeout(400);
+    await setPad(page, 1, { buttons: [] });
+    await page.waitForTimeout(150);
+    await tapPad(page, 1, [2]);
+    if (Number(await playerHp.textContent()) < playerMax) break;
+  }
+  await expect
+    .poll(async () => Number(await playerHp.textContent()), { timeout: 20_000 })
+    .toBeLessThan(playerMax);
   await expect(health).toContainText('Versus: 2P');
   expect(errors).toEqual([]);
 });
