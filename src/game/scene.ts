@@ -630,7 +630,15 @@ export class TrainingScene extends Phaser.Scene {
   // source stays neutral until released — but a pad is still polled, so its
   // release and any reconnect are tracked.
   private pollInput() {
-    const pads = globalThis.navigator?.getGamepads?.() ?? [];
+    // A denied gamepad Permissions-Policy (a cross-origin frame without
+    // allow="gamepad") throws from getGamepads: both slots read neutral and
+    // the frame still reaches keyboard and touch.
+    let pads: (Gamepad | null)[] = [];
+    try {
+      pads = globalThis.navigator?.getGamepads?.() ?? [];
+    } catch {
+      // No slot is readable; the empty list is the frame's answer.
+    }
     this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
     // The frame's suspended state before Start or View can change it: a View
     // that cancels a load must still drop the attack sampled beside it, and
@@ -643,10 +651,13 @@ export class TrainingScene extends Phaser.Scene {
       this.frozen();
     const edges = this.inputs.map((input) => input.system());
     // The same gate as App's Menu button: a scene that never created
-    // (status.ready false) takes no system command.
+    // (status.ready false) takes no system command. One action a frame,
+    // Start first (HPA-1219): a Start that closes the Menu must not let the
+    // same sample's View see it closed and escape the screen behind it (a
+    // joined select would lose its join).
     if (this.ready) {
       if (edges.some((edge) => edge.start)) this.onMenu?.();
-      if (edges.some((edge) => edge.view)) {
+      else if (edges.some((edge) => edge.view)) {
         if (this.modal) this.onMenu?.();
         else this.escape();
       }
