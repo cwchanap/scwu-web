@@ -2249,6 +2249,31 @@ describe('mode select (HPA-765)', () => {
     expect(select.story).toBe(true);
   });
 
+  it('drops the outgoing select’s queued taps when its selector opens over it', () => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('HTMLButtonElement', class {});
+    const { view } = boot();
+    view.drawSelect = () => {};
+    const silent = { play() {}, stop() {}, pause() {} };
+    (view.sound as { get: () => unknown }).get = () => silent;
+    (view.sound as { add: () => unknown }).add = () => silent;
+    const key = keys(view);
+    const frame = () => (view.update as (t: number, d: number) => void)(0, 10);
+    // The select's two quick taps queue before the selector opens over it.
+    key.down('KeyG');
+    key.up('KeyG');
+    key.down('KeyG');
+    key.up('KeyG');
+    const mode = openMode(view);
+    // The overlay keeps the select's art and track, not its presses: no tap
+    // survives to arm or confirm the mode step.
+    expect(controls(view)).toEqual([]);
+    frame();
+    frame();
+    expect(mode.done).toBeNull();
+    expect(mode.stage).toBe(0);
+  });
+
   it('Escape after the route pick cancels the start still loading', async () => {
     vi.stubGlobal('HTMLElement', class {});
     const { view, finishLoad } = boot();
@@ -2263,6 +2288,59 @@ describe('mode select (HPA-765)', () => {
     expect(mode.stage).toBe(0);
     expect(mode.done).toBeNull();
     // The demo's module and art land cancelled: the menu stays.
+    await vi.dynamicImportSettled();
+    await new Promise((resolve) => setTimeout(resolve));
+    finishLoad();
+    expect(view.select).toBe(mode);
+  });
+
+  it('blocks an attack sampled with the View that cancels a route load', async () => {
+    vi.stubGlobal('HTMLElement', class {});
+    const { view, finishLoad } = boot();
+    const mode = openMode(view);
+    mode.stage = 1;
+    mode.done = 'story-easy';
+    stepSelect(view);
+    expect(view.loading).toBe(true);
+    // A connected pad holds punch in the very sample that presses View.
+    pads([pad([], 0), null]);
+    poll(view);
+    pads([pad([2, 8], 0), null]);
+    poll(view);
+    // View cancelled the load; the sampled attack is not carried out of it.
+    expect(view.loading).toBe(false);
+    expect(view.select).toBe(mode);
+    expect(mode.done).toBeNull();
+    expect(controls(view)).toEqual([]);
+    // Still held: neutral until released, then a fresh press is the attack.
+    poll(view);
+    expect(controls(view)).toEqual([]);
+    pads([pad([], 0), null]);
+    poll(view);
+    pads([pad([2], 0), null]);
+    poll(view);
+    expect(controls(view)).toEqual(['punch']);
+    await vi.dynamicImportSettled();
+    await new Promise((resolve) => setTimeout(resolve));
+    finishLoad();
+    expect(view.select).toBe(mode);
+  });
+
+  it('drops a key sampled beside the Escape that cancels a route load', async () => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('HTMLButtonElement', class {});
+    const { view, finishLoad } = boot();
+    const mode = openMode(view);
+    mode.stage = 1;
+    mode.done = 'story-easy';
+    stepSelect(view);
+    expect(view.loading).toBe(true);
+    // The key lands between polls, then Esc cancels the start in the same
+    // frame's keydown: the press goes with the cancelled load.
+    keys(view).down('KeyG');
+    esc(view);
+    expect(view.loading).toBe(false);
+    expect(controls(view)).toEqual([]);
     await vi.dynamicImportSettled();
     await new Promise((resolve) => setTimeout(resolve));
     finishLoad();
@@ -4358,7 +4436,7 @@ describe('CHAOS pack loading', () => {
     expect(failures.size).toBe(0);
   });
 
-  it('keeps a one-shot press queued across a held pack', () => {
+  it('drops a one-shot key press across a held pack', () => {
     vi.stubGlobal('HTMLElement', class {});
     vi.stubGlobal('HTMLButtonElement', class {});
     const b = chaosBoot();
@@ -4374,9 +4452,9 @@ describe('CHAOS pack loading', () => {
     });
 
     b.upd();
-    expect((b.view.pressed as Map<string, number>).has('punch')).toBe(true);
+    expect(controls(b.view)).toEqual([]);
     b.upd();
-    expect((b.view.pressed as Map<string, number>).has('punch')).toBe(true);
+    expect(controls(b.view)).toEqual([]);
   });
 
   it('rejects a failed foreground summon without waiting for the head', async () => {
@@ -4488,6 +4566,48 @@ describe('CHAOS pack loading', () => {
     b.scene.setMusic(true);
     expect(played).toBe(1);
     expect(b.mine.has(b.keyOf(match.lookahead[0]!))).toBe(false);
+  });
+
+  it('drops and blocks a pad attack made while a due pack holds the fight', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first, waiting] = match.fighters;
+    const who = waiting!.who;
+    // The pad is already connected, so its later press is no reconnect seed.
+    pads([pad([], 0), null]);
+    b.upd();
+    first!.hp = 0;
+    const gatedAt = match.roundTicks;
+    b.upd();
+    expect(match.roundTicks).toBe(gatedAt);
+    // Punch held while the pack is missing: no press may queue for the
+    // first tick back.
+    pads([pad([2], 0), null]);
+    b.upd();
+    expect(controls(b.view)).toEqual([]);
+    b.upd();
+    expect(controls(b.view)).toEqual([]);
+    // The pack lands between frames: the resumed frame is a boundary too.
+    // Spy the word the resumed tick actually steps.
+    const words: string[][] = [];
+    const control = b.view as unknown as { controls: () => Set<string> };
+    const original = control.controls.bind(b.view);
+    control.controls = () => {
+      const word = original();
+      words.push([...word]);
+      return word;
+    };
+    b.admit(who);
+    b.finishLoad();
+    b.upd();
+    expect(match.roundTicks).toBeGreaterThan(gatedAt);
+    expect(words).toEqual([[]]);
+    // Still held: neutral until released, then a fresh press attacks.
+    pads([pad([], 0), null]);
+    poll(b.view);
+    pads([pad([2], 0), null]);
+    poll(b.view);
+    expect(controls(b.view)).toEqual(['punch']);
   });
 
   it('keeps a retired sound while its voice is paused', () => {
