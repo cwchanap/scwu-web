@@ -1339,6 +1339,13 @@ export class TrainingScene extends Phaser.Scene {
   setCheats(options: CheatOptions) {
     this.pendingCheats = { ...options };
   }
+  // The Menu's explicit opponent mode change (practice/CPU) ends a joined
+  // VS: the next VS select opens solo, while R, the fighter/opponent cards
+  // and the stage keep the seat (HPA-1219).
+  setOpponentMode(mode: Mode) {
+    this.joined = false;
+    this.reset(mode);
+  }
   setFighter(who: Who) {
     this.fighter = who;
     this.chosen = false;
