@@ -130,3 +130,17 @@ His chest lamp is a three-minute clock (HPA-1356). Each round starts with it ful
 At 144 life or less (30% of his), the lamp stays red and never goes dark: it blinks and beeps as in the last minute, all three HUD lamps blink with it, skills never turn into RECHARGE, and SPECIUM and SPECIUM RAY take their red-minute forms. He has no Drill Punch, IORI, hidden super or EX mode: holding down through his intro changes nothing. In Vs. CPU he plays Ryuko's CPU table without the entries for moves he lacks, plus the borrowed moves' own CPU entries, one for SPECIUM and one for ULTRA SLASH, which he throws from mid range and follows in on foot.
 
 He has his own voice and sounds: a shout on each attack, a grunt when hit, a cry on a knockdown and on the KO, a line when he wins, and his own effects for ULTRA SLASH, SPECIUM, the beams, BARRIER, SHUWATCH, RECHARGE, GIANT STEP and CHUCK. RYUKO's remaining effects (impacts, sparks) still play beside them.
+
+## TOPPA
+
+TOPPA is the second authored fighter (HPA-1265): she has no original file. She plays CHUNG's export with her own drawings, has 440 life and three stocks (chip 20), CHUNG's sounds, his reactions as a victim, his jumps, dashes, Hit Up and its chase, Chuck, chain rules and COUNTER HIT, and twelve basic attacks of her own, one hit each unless noted. She sits at seat 43 of the select sheet, the second GATE LOCK cell after AYA, with her own portrait, name and eight colour schemes, and joins VS single (1P or 2P) and free practice from there, the Menu's fighter lists and the summon grid. She has no story and no TEAM VS card, so those refuse her. Her skills, holes and supers are still to come: for now the only moves beyond the basics are Counter Hit and what the cast shares.
+
+- **Punches.** The G chain is WRENCH TAP (8; her fastest attack, its hit out in 6 ticks), WRENCH BACKHAND (12, steps in) and HAND DRILL JAB (three hits of 8, stepping in; it ends the chain). Tap again while a standing punch hits or is blocked, up to three; H takes the kick chain's next step instead (the chains cross).
+- **Kicks.** The H chain is SHIN KICK (8), TOE STOMP (14, steps in) and TOP SPIN (two hits of 12 that launch and knock down; it ends the chain).
+- **Crouching.** ↓G is ANKLE DRILL (20, a heavy low hit that every guard stops); ↓H is SLIDE TACKLE (24): she slides about 132 source pixels (200 arena pixels) forward and knocks them down.
+- **In the air.** G is WRENCH OVERHEAD (14), H is BOOT BOUNCE (12): a stomp from above, so it connects on the way down, and on a hit it bounces her up so she can attack again before landing (the second air attack is the double jump's, which does not bounce). An air dash or a double jump changes both, as for the cast.
+- **Hit Up** is HARD HAT (15): a head-first rising butt that launches. Press Jump near the end of the impact pause to chase into the air, as the cast's Hit Up.
+- **Chuck** is SCREW-IN (20): a plain throw, even through guard, that winds the opponent up and flings them to the wall.
+- **COUNTER HIT** is the cast's, K while guarding with a stock, and shows her backhand.
+
+Each hit box spans her body to the tip of the tool or boot, so WRENCH TAP reaches about 272 arena pixels from a standing RYUKO, HAND DRILL JAB about 376 (it lunges) and BOOT BOUNCE about 113. She has no EX mode: holding down through her intro changes nothing. In Vs. CPU she plays CHUNG's CPU table without the rows for the skills and entries she lacks (16 of 40), so she never plays a move she lacks. She keeps CHUNG's sounds and his hit effects.

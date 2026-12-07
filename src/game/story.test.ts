@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { script } from './animations';
-import { CHARACTERS, desperationOf, lifeOf, STAGES } from './characters';
+import {
+  AUTHORED,
+  CHARACTERS,
+  desperationOf,
+  lifeOf,
+  STAGES,
+} from './characters';
 import type { Who } from './characters';
 import { Match } from './match';
 import { BOSSES, ROSTER } from './select';
@@ -149,22 +155,24 @@ describe('story runner', () => {
       '4/21/47/62',
       '6/23/49/64',
     ]);
-    // Stories without the Chii opener never open this menu, nor SHUWA's
-    // empty one (export_authored).
-    expect(excluded.sort()).toEqual([
-      'alpha',
-      'astroman',
-      'asura',
-      'dora',
-      'golf',
-      'pachelo',
-      'shinz',
-      'shuwa',
-      'training',
-      'ttro',
-      'zaku',
-      'zenka',
-    ]);
+    // Stories without the Chii opener never open this menu, nor does an
+    // authored fighter's empty one (export_authored).
+    expect(excluded.sort()).toEqual(
+      [
+        'alpha',
+        'astroman',
+        'asura',
+        'dora',
+        'golf',
+        'pachelo',
+        'shinz',
+        'training',
+        'ttro',
+        'zaku',
+        'zenka',
+        ...Object.keys(AUTHORED),
+      ].sort(),
+    );
     // Ryuko's Hard take lands on step 21's demo; its battle follows, and
     // retry replays it as next() always did.
     const story = new Story('ryuko');

@@ -94,6 +94,8 @@ export const FACES: Record<Who, string> = {
   aya: 'aya/132.png',
   // His own select portrait (HPA-1306), installed as her 419.
   shuwa: 'shuwa/419.png',
+  // Her select portrait: CHUNG's 116, her drawing of it (HPA-1265).
+  toppa: 'toppa/116.png',
   dora: 'dora/140.png',
   rario: 'rario/234.png',
   training: 'training/234.png',
@@ -5164,6 +5166,100 @@ export const GUIDES_DATA = {
             desc: 'He grows into a giant for one lamp clock: he walks, chops with G and stomps with H, but cannot jump, guard or use skills. Hits do not stagger him; a super sends him back to his own size. Needs all three stocks.',
             cost: 3,
           },
+          {
+            name: 'Counter Hit',
+            input: '<kbd>K</kbd> while blocking',
+            desc: 'Spend a stock while guarding.',
+            cost: 1,
+          },
+        ],
+      },
+    ],
+  },
+  toppa: {
+    art: FACES.toppa,
+    nameplate: 'toppa/375.png',
+    role: 'New fighter with 440 life',
+    tag: 'A new fighter with 440 life and a wrench and drill for basic attacks of her own, still on CHUNG’s sounds and throw. Her skills and supers are still to come.',
+    ex: false,
+    sections: [
+      {
+        title: 'Movement & basics',
+        note: '',
+        cost: false,
+        rows: [
+          {
+            name: 'Walk / Crouch',
+            input:
+              '<kbd>A</kbd><kbd>D</kbd><span class="sep">/</span><kbd>S</kbd>',
+            desc: 'Arrow keys also move. Hold <kbd>S</kbd> or ↓ to crouch.',
+            cost: 0,
+          },
+          {
+            name: 'Guard',
+            input: 'hold away',
+            desc: 'Jumping attacks break a crouching guard.',
+            cost: 0,
+          },
+          {
+            name: 'Jump / Double Jump',
+            input: '<kbd>W</kbd><span class="sep">,</span><kbd>W</kbd> in air',
+            desc: 'In the air, release every direction then press jump again; steer with left or right.',
+            cost: 0,
+          },
+          {
+            name: 'Dash / Backdash',
+            input: '<kbd>⇧</kbd> or <span class="motion">→→</span>',
+            desc: 'Double-tap a direction, letting go in between. Hold away with <kbd>⇧</kbd> to backdash.',
+            cost: 0,
+          },
+          {
+            name: 'Punch chain',
+            input:
+              '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
+            desc: 'WRENCH TAP, WRENCH BACKHAND, then HAND DRILL JAB, three quick drill hits that end the chain. Tap again when a standing punch hits or is blocked, up to three; <kbd>H</kbd> takes the kick chain’s next step instead.',
+            cost: 0,
+          },
+          {
+            name: 'Kick chain',
+            input:
+              '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'SHIN KICK, TOE STOMP, then TOP SPIN, a two-hit spin that knocks them down. Tap again when a standing kick hits or is blocked, up to three.',
+            cost: 0,
+          },
+          {
+            name: 'Crouch punch / kick',
+            input:
+              '<span class="motion">↓</span><kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
+            desc: 'ANKLE DRILL, a heavy low hit. SLIDE TACKLE carries her forward along the ground and knocks them down.',
+            cost: 0,
+          },
+          {
+            name: 'Air punch / kick',
+            input: 'in air <kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
+            desc: 'WRENCH OVERHEAD swings down in front of her. BOOT BOUNCE stomps from above and, on a hit, bounces her up so she can attack again before landing. An air dash or a double jump changes both.',
+            cost: 0,
+          },
+          {
+            name: 'Hit Up <em>+ chase</em>',
+            input:
+              '<kbd>K</kbd><span class="sep">,</span> then <kbd>W</kbd> on hit',
+            desc: 'HARD HAT, a head-first rising butt that launches. Press Jump near the end of the impact pause to chase into the air.',
+            cost: 0,
+          },
+          {
+            name: 'Chuck',
+            input: '<kbd>J</kbd> close',
+            desc: 'SCREW-IN: a grab, even through guard, that winds the opponent up and throws them to the wall.',
+            cost: 0,
+          },
+        ],
+      },
+      {
+        title: 'Supers & system',
+        note: 'Power gauge: hits, blocking and taking damage fill it — up to three stocks. She has no EX mode.',
+        cost: true,
+        rows: [
           {
             name: 'Counter Hit',
             input: '<kbd>K</kbd> while blocking',

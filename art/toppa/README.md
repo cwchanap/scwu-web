@@ -239,3 +239,76 @@ form are the game's colour swap, so the preview does not show them.
 
 Her select portrait, face tile, HUD face, name lettering and colour schemes (HPA-1263) are in `game/ui/`, made by `tools/ui.py`
 from the `ui` batch of `poses.txt`. `ui/README.md` has how each piece was drawn and cleaned up, and the schemes.
+
+## The game folder
+
+`game/` is what the game's exporter reads to make TOPPA playable in training (HPA-1265): `spec.json`, `moves.json`,
+`anchors.json`, `drawings/` and `ui/` (above). `art/shuwa/README.md`, "The game's spec", is the contract for the spec; what is
+TOPPA's own is below. She is the second authored fighter, on CHUNG's export: his command table (jump 2 and its F and B, dash and
+back dash, Chuck, Hit Up, P and K), his reactions, his sounds (her `sound/` clips stay unused) and his shared Counter Hit (177,
+which shows her backhand drawings, 283 to 285); life 440, three stocks, chip 20, seat 43 (GATE LOCK, VS single only).
+
+```sh
+python3 -I art/toppa/tools/game_art.py   # sprites/ -> game/drawings/*.png and game/anchors.json
+bun run assets                           # the exporter builds src/game/generated/toppa.json from the folder
+```
+
+`tools/game_art.py` (its docstring has the details) writes the 51 drawings the folder uses as shared-palette PNGs, the same
+pixels as `sprites/`, and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
+above his position point (the apex of his jump 50 px, his launch poses 35), so a drawing that stands in for one takes its anchor
+moved down by that hover and she lands where he did, hurt boxes and all.
+
+**No EX mode.** The intro's down-held jump into his Change EX (35) is cut (`cutInputs: [35]`), and his EX entry (13, `--TYPE--`)
+is not kept (`commands.keep`), so nothing reaches EX mode.
+
+**What the spec maps.** `images` maps each donor image to one drawing, for every clip and script she shares with him. Some
+images are shared by two poses, which the spec splits: 131 is his crouch guard and his air guards, 125 his crouch and his get-up,
+and 208 his knockdown and his KO's lie. `clipImages` gives the clips of the second role their own drawing: `airGuard`,
+`airBlockHeavy`, `airBlockRapid` and `airTimeStopGuard` show her `air-guard` for 131 (the crouch guards keep `crouch-guard`),
+`getUp` her `getup` for 125 (the crouch keeps `crouch`), and `down`, the KO's lie, her `ko` for 208 (the knockdown clips keep
+`down`). The exporter numbers them 10131, 10125 and 10208, as `scriptImages` does. 123 is shared by the jump's rise and the fall
+(one drawing, `fall`), and `jump-2` shows only on its one image (126).
+
+**Hover.** A drawing has one anchor, so the images it stands in for must hover alike (`tools/game_art.py` stops when two differ
+by more than 3 px). CHUNG's launch poses 202 and 203 (35 and 20 px) and 205 and 206 (35 and 8 px) do not, so 203 and 206 map to
+`air-hit-up` and `fly-low`, the same pixels as `air-hit` and `fly` with the anchor of their own (`COPIES` in `game_art.py`):
+203 is the pose she is launched up in (`launchUp`, `uppercut`, `chuckUp`, as a Hit Up does it) and the wall flight, and 206 is in the
+twist's spin. Her `tumble` stands in for 204 and 207 (33 and 35 px), which are within the 3.
+
+### Her basic attacks (`moves.json`)
+
+Her own move data, under CHUNG's keys, with the chains, cancels and CPU as the cast's (a press while a standing punch or kick
+hits or is blocked takes the next of three steps; P and K cross). Each hit box spans her body to the tip of the tool or boot.
+Ticks are 10 ms; strike is the ticks into the move the hit box is out; reach is the farthest web px gap from a standing RYUKO a
+hit still lands (both facings), measured by `src/game/toppa.test.ts`.
+
+| Key        | Attack                  | Ticks          | Strike, ticks | Damage | Reach | On a hit                                               |
+| ---------- | ----------------------- | -------------- | ------------- | ------ | ----- | ------------------------------------------------------ |
+| 181 (182)  | WRENCH TAP (P)          | 25             | 6 to 14       | 8      | 272   | her fastest: hit; 182 takes the chain                  |
+| 183        | WRENCH BACKHAND         | 53             | 16 to 28      | 12     | 313   | heavy hit                                              |
+| 185        | HAND DRILL JAB          | 66             | 13, 20, 27    | 3 x 8  | 376   | rapid hits, then a heavy one; ends the punch chain     |
+| 192 (193)  | SHIN KICK (K)           | 33             | 10 to 20      | 8      | 247   | hit; 193 takes the chain                               |
+| 194        | TOE STOMP               | 47             | 15 to 27      | 14     | 247   | heavy hit                                              |
+| 195        | TOP SPIN                | 60             | 10, 20        | 2 x 12 | 326   | launched away and knocked down; ends the kick chain    |
+| 204        | ANKLE DRILL (down P)    | 50             | 15 to 25      | 20     | 196   | heavy hit; every guard works against it                |
+| 206        | SLIDE TACKLE (down K)   | 54             | 12 to 34      | 24     | 374   | swept down; she slides about 132 source px forward     |
+| 208 to 210 | WRENCH OVERHEAD (air P) | 43, then falls | 18 to 30      | 14     | 184   | air hit; from a jump, an air dash, a double jump       |
+| 211 to 213 | BOOT BOUNCE (air K)     | 46, then falls | 16 to 28      | 12     | 113   | air hit; 211 and 212 bounce her up (211+100)           |
+| 215 (217)  | HARD HAT (Hit Up)       | 75             | 15 to 25      | 15     | 250   | launched up; 217's window takes the chase (220) on up  |
+| 221, 222   | SCREW-IN (Chuck)        | 62 (miss)      | grab at 7     | 20     | 200   | a plain throw, even through guard: held, flung to wall |
+
+The air reaches are for a press 26 ticks (the overhead) or 34 ticks (the boot) into a neutral jump against a standing opponent.
+
+- **BOOT BOUNCE** is a stomp from above: its box sits at her boots, so it connects on the way down, and a press early in the jump
+  passes over. A hit (handler slot 2) enters `211+100`, a bounce script of its own: a short upward leap (`motion` vy -1000,
+  keeping vx, with gravity back on), the window reopened after 6 ticks so she may attack again before landing, and variable 1 set
+  to 10 so the next air attack is the double jump's (210 and 213), which does not bounce, so a bounce cannot chain forever. A
+  miss or a block does not bounce.
+- **SCREW-IN** is CHUNG's Chuck as 221 and 222: the grab is a kind 168 box with response 30 (grabbed); 222 holds the opponent
+  (`hold` poses 7, then 4) and `apply`s CHUNG's flight (response 37) with the 20 damage. The `apply` and `hold` events are
+  `MOVE_EVENTS` (`scripts/authored.py`), documented in `art/shuwa/README.md`, "His own moves". His story-mode branch (223, only
+  when global 3 is above 0) is left out.
+- **HARD HAT** keeps the cast's shared chase rule: the hit enters 217, whose window reads a held jump into 220.
+- Her hit reactions are CHUNG's (`styleOf` keys by the donor): the same launch speeds, slides and KO as his.
+
+The ticket's skills, holes and supers (step 4 and 5's art) are not in the game yet.
