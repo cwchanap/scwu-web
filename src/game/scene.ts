@@ -278,6 +278,10 @@ export class TrainingScene extends Phaser.Scene {
   // start share, as the engine keeps one set for the session.
   private globals = Array<number>(64).fill(0);
   private loading = false;
+  // A seated fighter's pack was missing, so fixed ticks were gated (authored,
+  // HPA-770). Cleared when the art lands; a press made while it was set must
+  // not fire on the first resumed tick.
+  private seatWait = false;
   // The players whose images and sounds are all in, and the match whenReady
   // last loaded for.
   private players = new Set<Who>();
@@ -537,6 +541,10 @@ export class TrainingScene extends Phaser.Scene {
           this.screenWait = undefined;
           this.demoRequest = undefined;
           this.loading = false;
+          // The cancelled start is a boundary: a press queued beside it
+          // (Esc after a keydown, or between pad polls) must not fire on
+          // the menu's next tick.
+          this.clearInput();
           if (this.cheatedBeforeRoute !== undefined) {
             this.runCheated = this.cheatedBeforeRoute;
             this.report();
@@ -577,6 +585,8 @@ export class TrainingScene extends Phaser.Scene {
     this.match.clearInput();
     for (const input of this.inputs) input.clear({ dropKeys });
     this.clock.reset();
+    // A boundary ends any seated-art wait.
+    this.seatWait = false;
   }
   // App's touch buttons, into 1P's stream.
   control(control: Control, down: boolean) {
@@ -600,6 +610,15 @@ export class TrainingScene extends Phaser.Scene {
   private pollInput() {
     const pads = globalThis.navigator?.getGamepads?.() ?? [];
     this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
+    // The frame's suspended state before Start or View can change it: a View
+    // that cancels a load must still drop the attack sampled beside it, and
+    // one that opens the Menu relies on setModal's own clear.
+    const suspended =
+      this.seatWait ||
+      !this.ready ||
+      !!this.error ||
+      this.loading ||
+      this.frozen();
     const edges = this.inputs.map((input) => input.system());
     // The same gate as App's Menu button: a scene that never created
     // (status.ready false) takes no system command.
@@ -610,8 +629,7 @@ export class TrainingScene extends Phaser.Scene {
         else this.escape();
       }
     }
-    if (!this.ready || this.error || this.loading || this.frozen())
-      for (const input of this.inputs) input.clear();
+    if (suspended) for (const input of this.inputs) input.clear();
   }
   // A canvas tap in game pixels goes to the mode select's boards, which
   // take it as the same pick a button confirms (authored, HPA-765); a
@@ -672,8 +690,11 @@ export class TrainingScene extends Phaser.Scene {
     if (!overlay) {
       this.sound.stopAll();
       this.selectTrack = undefined;
-      this.clearInput();
     }
+    // Every screen transition clears, the ModeSelect overlay included: its
+    // art and music stay the finished select's, but a queued tap from the
+    // outgoing screen must not arm or confirm the new one.
+    this.clearInput();
     // A screen opens unpaused — the dialog's held pause with it.
     this.paused = false;
     this.pausedBefore = false;
@@ -2155,7 +2176,17 @@ export class TrainingScene extends Phaser.Scene {
           if (this.select || this.loading) return;
           if (this.match.packHold(this.packReady)) {
             this.clock.reset();
+            // The wait is not `loading`: no tick reads input, so a press
+            // made now must not surface when the art lands.
+            this.seatWait = true;
+            for (const input of this.inputs) input.clear();
             return;
+          }
+          // The resume is a boundary too: the frame that opens the gate
+          // drops what was pressed while it was shut.
+          if (this.seatWait) {
+            this.seatWait = false;
+            for (const input of this.inputs) input.clear();
           }
           const controls = this.controls();
           const frozen = this.match.fighters.map((f) => f.hitStop > 0);
