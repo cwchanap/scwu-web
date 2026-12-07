@@ -95,6 +95,10 @@ const toJoinedMatch = async (page: Page) => {
     await setPad(page, 0, { buttons: [] });
     await setPad(page, 1, { buttons: [] });
     await page.waitForTimeout(500);
+    // The title screens still sit over the boot practice match (Ryuko vs
+    // Zoma); its 490 is the marker that no new match has started yet.
+    const idle = await opponent.textContent();
+    expect(idle).toBe('490');
     for (const key of ['g', 's', 'g']) {
       await page.keyboard.press(key, { delay: 60 });
       await page.waitForTimeout(150);
@@ -102,9 +106,15 @@ const toJoinedMatch = async (page: Page) => {
     await page.waitForTimeout(800);
     // A fresh 2P attack joins VS single; it cannot confirm either side.
     await tapPad(page, 1, [2]);
-    // Player 1 picks Ryuko with its own key, then player 2 with its pad.
+    await page.waitForTimeout(1500);
+    expect(await opponent.textContent()).toBe(idle);
+    // Player 1 picks Ryuko with its own key. The 2P seat must still be
+    // undecided, so the select cannot close: if the joining press had
+    // confirmed 2P this wait would start the new match (510).
     await page.keyboard.press('g');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(2500);
+    expect(await opponent.textContent()).toBe(idle);
+    // Only this second fresh 2P press picks 2P and lets the match start.
     await tapPad(page, 1, [2]);
     await expect(opponent).toHaveText('510', { timeout: 30_000 });
     await expect(health).toContainText('Versus: 2P');
