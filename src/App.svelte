@@ -331,12 +331,17 @@
     import('./game/scene')
       .then(({ createGame }) => {
         if (!disposed) {
-          session = createGame(host, (next) => {
-            const { achievementEvents, ...snapshot } = next;
-            status = snapshot;
-            [fighter, opponent] = next.fighters;
-            deliverFacts(achievementEvents);
-          });
+          session = createGame(
+            host,
+            (next) => {
+              const { achievementEvents, ...snapshot } = next;
+              status = snapshot;
+              [fighter, opponent] = next.fighters;
+              deliverFacts(achievementEvents);
+            },
+            // HPA-1219: the pad's Start toggles this same dialog.
+            () => (menuOpen ? menuClosed() : openMenu()),
+          );
           session.scene.setCheats(saved);
         }
       })
