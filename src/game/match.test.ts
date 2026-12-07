@@ -834,6 +834,49 @@ describe('recovered neutral and round animations', () => {
       ]);
     });
 
+    it('seats a local VS’s second human from its own word, never the CPU (HPA-1219)', () => {
+      const local = () =>
+        new Match(
+          'cpu',
+          false,
+          0,
+          ['ryuko', 'ryuko'],
+          'court',
+          true,
+          null,
+          undefined,
+          undefined,
+          undefined,
+          true,
+        );
+      // No second word is that human's neutral, not ai(): the same ticks as
+      // an explicit {}.
+      const omitted = local();
+      const neutral = local();
+      for (let i = 0; i < 40; i++) {
+        omitted.step({ punch: true });
+        neutral.step({ punch: true }, {});
+      }
+      expect(omitted.fighters.map((f) => f.x)).toEqual(
+        neutral.fighters.map((f) => f.x),
+      );
+      expect(omitted.fighters.map(playing)).toEqual(
+        neutral.fighters.map(playing),
+      );
+      // Only its own word moves the second seat.
+      const match = local();
+      match.step({});
+      match.step({ punch: true });
+      expect(playing(match.fighters[0])).toBe(RYUKO.punch);
+      expect(match.fighters[1].action).toBe('idle');
+      match.step({}, { punch: true });
+      expect(playing(match.fighters[1])).toBe(RYUKO.punch);
+      // The same match without versus hands the idle seat to its CPU.
+      const cpu = new Match('cpu', false, 0, ['ryuko', 'ryuko'], 'court', true);
+      for (let i = 0; i < 40; i++) cpu.step({ punch: true });
+      expect(cpu.fighters[1].x).not.toBe(neutral.fighters[1].x);
+    });
+
     it('credits a double KO to both and ends the match at three wins (state 902)', () => {
       const match = new Match('cpu', true);
       ko(match, [1]);

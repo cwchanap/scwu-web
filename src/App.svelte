@@ -28,6 +28,7 @@
     STAGE_LABELS,
     saveCheats,
     type MenuIdentity,
+    type OpponentChoice,
   } from './menu';
 
   let host: HTMLDivElement;
@@ -58,6 +59,7 @@
     fighters: ['ryuko', 'zoma'],
     story: false,
     mode: 'practice',
+    versus: false,
     music: true,
     cheated: false,
   });
@@ -398,10 +400,12 @@
   // each numeric field rewrites itself from the normalized value. A cleared
   // field (NaN) keeps the value it had instead of saving the default.
   // (The fields live in Menu.svelte now; the normalization is menu.ts's.)
-  function setOpponentChoice(value: string) {
+  function setOpponentChoice(value: OpponentChoice) {
     const partner = DUMMY_BEHAVIORS.find((b) => b === value);
     if (partner) setPractice({ partner });
-    const to = resetModeOf(value, status.mode);
+    // Any mode the pick starts ends a joined VS, a practice partner
+    // included while practice already runs (HPA-1219).
+    const to = resetModeOf(value, status.mode, status.versus);
     if (to) setOpponentMode(to);
   }
   function setFighter(who: Who) {
@@ -525,6 +529,9 @@
                 : 'not started'}
           </span>
           <span>Action: {status.action}</span>
+          <!-- A joined local VS (HPA-1219): the Menu's Vs. 2P and the
+               second seat's own controls, announced off the canvas. -->
+          {#if status.versus}<span>Versus: 2P</span>{/if}
           <!-- The canvas HUD's gold CHEAT tag, announced for assistive
                tech: set when the battle's snapshot runs under Cheat mode
                or a summon joined it (GameStatus.cheated). -->

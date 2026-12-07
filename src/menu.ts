@@ -41,20 +41,41 @@ export const saveCheats = (
 };
 
 // The consolidated Opponent select's values: each practice partner, plus
-// 'vsCpu' for a real CPU match and 'story' as a placeholder while a story
-// battle runs. Reads status.mode, which alone takes 'story' for a battle's
+// 'vsCpu' for a real CPU match, 'story' as a placeholder while a story
+// battle runs, and 'versus' as one while a local 2P seat is joined
+// (HPA-1219). Reads status.mode, which alone takes 'story' for a battle's
 // duration.
-export const opponentChoiceOf = (mode: Mode, partner: DummyBehavior): string =>
-  mode === 'cpu' ? 'vsCpu' : mode === 'story' ? 'story' : partner;
+export type OpponentChoice = DummyBehavior | 'vsCpu' | 'story' | 'versus';
+
+export const opponentChoiceOf = (
+  mode: Mode,
+  partner: DummyBehavior,
+  versus = false,
+): OpponentChoice =>
+  versus
+    ? 'versus'
+    : mode === 'cpu'
+      ? 'vsCpu'
+      : mode === 'story'
+        ? 'story'
+        : partner;
 
 // The mode a picked value resets to: a partner while practice runs changes
-// the live match without one; anything else starts that mode fresh.
-export const resetModeOf = (value: string, mode: Mode): Mode | null =>
+// the live match without one; anything else starts that mode fresh. The two
+// placeholders reset nothing, and any pick ends a joined VS — a practice
+// partner included, even while practice runs (HPA-1219).
+export const resetModeOf = (
+  value: OpponentChoice,
+  mode: Mode,
+  versus = false,
+): Mode | null =>
   value === 'vsCpu'
     ? 'cpu'
-    : mode === 'practice' || value === 'story'
+    : value === 'story' || value === 'versus'
       ? null
-      : 'practice';
+      : mode === 'practice' && !versus
+        ? null
+        : 'practice';
 
 export const profileConfigured = (clientId: string | undefined): boolean =>
   !!clientId;
