@@ -835,7 +835,7 @@
       ]
     },
     "222": {
-      "name": "SCREW-IN (Chuck): the hold and the throw",
+      "name": "SCREW-IN (Chuck): the hold, and the opponent planted in the floor",
       "frames": [
         { "draw": "screw-1", "ticks": 5, "body": [] },
         { "draw": "screw-2", "ticks": 10, "body": [] },
@@ -868,14 +868,8 @@
           "y": -98,
           "z": 90
         },
-        {
-          "t": 40,
-          "op": "apply",
-          "flags": 1,
-          "response": 37,
-          "x": 110,
-          "y": -30
-        },
+        { "t": 40, "op": "apply", "flags": 1, "response": 3, "x": 100, "y": 0 },
+        { "t": 40, "op": "plant" },
         { "t": 40, "op": "power", "selfPower": 10, "otherLife": -20 },
         { "t": 40, "op": "variable", "index": 3 }
       ]
@@ -1294,6 +1288,473 @@
         },
         { "t": 41, "op": "variable", "index": 2 }
       ]
+    },
+    "16030": {
+      "name": "DRILL (down forward punch): sticks a spinning bit in the opponent; with her bit in, BLAST instead",
+      "frames": [
+        { "draw": "jab-1", "ticks": 10, "body": ["stand"] },
+        {
+          "draw": "jab-2",
+          "ticks": 8,
+          "body": ["stand", [55, -88, 40, 18, 2, 120]]
+        },
+        { "draw": "jab-1", "ticks": 10, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 96,
+          "compare": 1,
+          "value": 1,
+          "action": 16040
+        },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 3, "op": "motion", "vx": 400 },
+        { "t": 10, "op": "motion" },
+        { "t": 10, "op": "handler", "slot": 2, "action": 16031 },
+        { "t": 10, "op": "handler", "slot": 3, "action": 16032 },
+        { "t": 10, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 55,
+          "y": -85,
+          "w": 50,
+          "h": 20,
+          "kind": 3,
+          "damage": 12
+        },
+        { "t": 18, "op": "box" },
+        { "t": 33, "op": "variable", "index": 2 }
+      ]
+    },
+    "16031": {
+      "name": "DRILL, on a hit: the bit sticks in the opponent, the window for PACK",
+      "frames": [
+        {
+          "draw": "jab-2",
+          "ticks": 8,
+          "body": ["stand", [55, -88, 40, 18, 2, 120]]
+        },
+        { "draw": "jab-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "stick", "action": 16070, "x": 0, "y": -75, "z": 83 },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16033,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        { "t": 21, "op": "variable", "index": 2 }
+      ]
+    },
+    "16032": {
+      "name": "DRILL, blocked: glances off and the combo ends",
+      "frames": [
+        {
+          "draw": "jab-2",
+          "ticks": 6,
+          "body": ["stand", [55, -88, 40, 18, 2, 120]]
+        },
+        { "draw": "jab-1", "ticks": 10, "body": ["stand"] },
+        { "draw": "idle", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16017,
+          "x": 95,
+          "y": -75,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 23, "op": "variable", "index": 2 }
+      ]
+    },
+    "16033": {
+      "name": "PACK (G after DRILL): taps the bit home with her wrench, close",
+      "frames": [
+        { "draw": "pack-1", "ticks": 10, "body": ["stand"] },
+        {
+          "draw": "pack-2",
+          "ticks": 8,
+          "body": ["stand", [30, -100, 60, 50, 2, 120]]
+        },
+        { "draw": "pack-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 10, "op": "handler", "slot": 2, "action": 16034 },
+        { "t": 10, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 30,
+          "y": -100,
+          "w": 60,
+          "h": 50,
+          "kind": 3,
+          "damage": 14
+        },
+        { "t": 18, "op": "box" },
+        {
+          "t": 18,
+          "op": "command",
+          "action": 16040,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        { "t": 31, "op": "variable", "index": 2 }
+      ]
+    },
+    "16034": {
+      "name": "PACK, on a hit: the bit is tapped home, the window for BLAST",
+      "frames": [
+        {
+          "draw": "pack-2",
+          "ticks": 8,
+          "body": ["stand", [30, -100, 60, 50, 2, 120]]
+        },
+        { "draw": "pack-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "alter", "action": 16071 },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16040,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        { "t": 21, "op": "variable", "index": 2 }
+      ]
+    },
+    "16040": {
+      "name": "BLAST (G after PACK, or down forward punch with her bit in): sets the bit off from anywhere",
+      "frames": [
+        { "draw": "blast-1", "ticks": 10, "body": ["stand"] },
+        { "draw": "blast-2", "ticks": 12, "body": ["stand"] },
+        { "draw": "idle", "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 10, "op": "setoff" },
+        { "t": 31, "op": "variable", "index": 2 }
+      ]
+    },
+    "16050": {
+      "name": "DIG (down back kick): a low drill jab that carries her forward",
+      "frames": [
+        { "draw": "dig-1", "ticks": 10, "body": ["stand"] },
+        {
+          "draw": "dig-2",
+          "ticks": 8,
+          "body": ["stand", [50, -55, 55, 25, 2, 120]]
+        },
+        { "draw": "dig-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 3, "op": "motion", "vx": 600 },
+        { "t": 10, "op": "motion" },
+        { "t": 10, "op": "handler", "slot": 2, "action": 16051 },
+        { "t": 10, "op": "handler", "slot": 3, "action": 16051 },
+        { "t": 10, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 50,
+          "y": -60,
+          "w": 55,
+          "h": 25,
+          "kind": 3,
+          "damage": 12
+        },
+        { "t": 18, "op": "box" },
+        { "t": 31, "op": "variable", "index": 2 }
+      ]
+    },
+    "16051": {
+      "name": "DIG, on a hit or a guard: the window for the next DIG",
+      "frames": [
+        {
+          "draw": "dig-2",
+          "ticks": 8,
+          "body": ["stand", [50, -55, 55, 25, 2, 120]]
+        },
+        { "draw": "dig-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16052,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 21, "op": "variable", "index": 2 }
+      ]
+    },
+    "16052": {
+      "name": "DIG, second step: a hard hat headbutt that carries her forward again",
+      "frames": [
+        { "draw": "butt-1", "ticks": 12, "body": ["stand"] },
+        {
+          "draw": "butt-2",
+          "ticks": 10,
+          "body": ["stand", [58, -95, 43, 50, 2, 120]]
+        },
+        { "draw": "butt-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 4, "op": "motion", "vx": 600 },
+        { "t": 12, "op": "motion" },
+        { "t": 12, "op": "handler", "slot": 2, "action": 16053 },
+        { "t": 12, "op": "handler", "slot": 3, "action": 16053 },
+        { "t": 12, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
+        {
+          "t": 12,
+          "op": "box",
+          "x": 40,
+          "y": -110,
+          "w": 55,
+          "h": 55,
+          "kind": 3,
+          "damage": 16
+        },
+        { "t": 22, "op": "box" },
+        { "t": 35, "op": "variable", "index": 2 }
+      ]
+    },
+    "16053": {
+      "name": "DIG, second step, on a hit or a guard: the window for TOPPA!",
+      "frames": [
+        {
+          "draw": "butt-2",
+          "ticks": 8,
+          "body": ["stand", [58, -95, 43, 50, 2, 120]]
+        },
+        { "draw": "butt-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16060,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 21, "op": "variable", "index": 2 }
+      ]
+    },
+    "16060": {
+      "name": "TOPPA! (third step): she bores the floor out from under the opponent",
+      "frames": [
+        { "draw": "toppa-1", "ticks": 14, "body": ["stand"] },
+        {
+          "draw": "toppa-2",
+          "ticks": 12,
+          "body": ["crouch", [15, -90, 70, 90, 2, 120]]
+        },
+        { "draw": "toppa-1", "ticks": 12, "body": ["stand"] },
+        { "draw": "idle", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 14, "op": "handler", "slot": 2, "action": 16061 },
+        { "t": 14, "op": "handler", "slot": 3, "action": 16062 },
+        { "t": 14, "op": "responses", "ids": [3, 3, 4, 22, 23, 4] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 15,
+          "y": -95,
+          "w": 85,
+          "h": 95,
+          "kind": 3,
+          "damage": 24
+        },
+        { "t": 26, "op": "box" },
+        { "t": 45, "op": "variable", "index": 2 }
+      ]
+    },
+    "16061": {
+      "name": "TOPPA!, on a hit: the opponent is planted in a new hole of hers",
+      "frames": [
+        {
+          "draw": "toppa-2",
+          "ticks": 10,
+          "body": ["crouch", [15, -90, 70, 90, 2, 120]]
+        },
+        { "draw": "toppa-3", "ticks": 22, "body": ["stand"] },
+        { "draw": "idle", "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "mark", "action": 16010, "z": 50, "at": 1 },
+        { "t": 0, "op": "plant" },
+        { "t": 41, "op": "variable", "index": 2 }
+      ]
+    },
+    "16062": {
+      "name": "TOPPA!, blocked: her drill is stuck in the floor and she is open to a hit",
+      "frames": [
+        { "draw": "tug", "ticks": 30, "body": ["stand"] },
+        { "draw": "tug", "ticks": 4, "body": ["stand"], "at": [2, 0] },
+        { "draw": "tug", "ticks": 4, "body": ["stand"], "at": [-2, 0] },
+        { "draw": "tug", "ticks": 12, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 4, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 59, "op": "variable", "index": 2 }
+      ]
+    },
+    "16070": {
+      "name": "BIT: stuck in the opponent, spinning, until it is set off or falls off",
+      "own": true,
+      "loop": 1,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "bit-1", "ticks": 2, "body": [] },
+        { "draw": "bit-2", "ticks": 2, "body": [] },
+        { "draw": "bit-3", "ticks": 2, "body": [] },
+        { "draw": "bit-1", "ticks": 2, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "handler", "slot": 7, "action": 16072 },
+        { "t": 0, "op": "handler", "slot": 6, "action": 16074 }
+      ]
+    },
+    "16071": {
+      "name": "BIT, packed: driven deeper, until it is set off or falls off",
+      "own": true,
+      "loop": 1,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "bit-deep-1", "ticks": 2, "body": [] },
+        { "draw": "bit-deep-2", "ticks": 2, "body": [] },
+        { "draw": "bit-deep-3", "ticks": 2, "body": [] },
+        { "draw": "bit-deep-1", "ticks": 2, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "handler", "slot": 7, "action": 16073 },
+        { "t": 0, "op": "handler", "slot": 6, "action": 16074 }
+      ]
+    },
+    "16072": {
+      "name": "BLAST, not packed: the bit goes off in the opponent (18)",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "boom-1", "ticks": 3, "body": [] },
+        { "draw": "boom-2", "ticks": 4, "body": [] },
+        { "draw": "boom-4", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [3, 3, 4, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": -45,
+          "y": -90,
+          "w": 90,
+          "h": 130,
+          "kind": 4,
+          "damage": 18
+        },
+        { "t": 4, "op": "box" }
+      ]
+    },
+    "16073": {
+      "name": "BLAST, packed: the bit goes off in the opponent (32) and launches",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "boom-2", "ticks": 3, "body": [] },
+        { "draw": "boom-3", "ticks": 5, "body": [] },
+        { "draw": "boom-3", "ticks": 3, "body": [] },
+        { "draw": "boom-4", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": -45,
+          "y": -90,
+          "w": 90,
+          "h": 130,
+          "kind": 4,
+          "damage": 32
+        },
+        { "t": 4, "op": "box" }
+      ]
+    },
+    "16074": {
+      "own": true,
+      "name": "BIT, falling off: lets go of the opponent and drops to the floor",
+      "frames": [
+        { "draw": "bit-1", "ticks": 8, "body": [] },
+        { "draw": "bit-2", "ticks": 8, "body": [] },
+        { "draw": "bit-3", "ticks": 8, "body": [] },
+        { "draw": "bit-1", "ticks": 8, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "motion", "vx": -80, "vy": -250, "ay": 80 }]
     }
   }
 }

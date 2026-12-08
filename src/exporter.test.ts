@@ -1838,6 +1838,11 @@ describe("TOPPA's authored export", () => {
           'puff-1',
           'puff-2',
           'puff-3',
+          // The bit and its blast (part 2).
+          ...['bit', 'bit-deep'].flatMap((n) =>
+            [1, 2, 3].map((i) => `${n}-${i}`),
+          ),
+          ...[1, 2, 3, 4].map((i) => `boom-${i}`),
         ].sort(),
       );
       const own = new Map(toppa.images.map((i) => [i.index, i]));
@@ -2010,9 +2015,207 @@ describe("TOPPA's authored export", () => {
     expect(events.filter((e) => e.op === 'hold').map((e) => e.pose)).toEqual([
       7, 7, 7, 4,
     ]);
+    // The release is a hit that plants (part 2), not the throw's launch.
     expect(
       events.filter((e) => e.op === 'apply').map((e) => e.response),
-    ).toContain(37);
+    ).toEqual([30, 3]);
+  });
+
+  // HPA-1267, part 2 (the skills): the events the stuck charge and the planted
+  // state read (authored.py MOVE_EVENTS; src/game/rules/charge.ts, planted.ts),
+  // as her moves write them.
+  describe('the skills (HPA-1267, part 2)', () => {
+    type At = Record<string, number> & { op: string; t: number };
+    const events = (key: number | string, op?: string) =>
+      (toppa.scripts[key].events as unknown as At[]).filter(
+        (e) => !op || e.op === op,
+      );
+    const frames = (key: number | string) =>
+      toppa.scripts[key].frames as unknown as (Frame & {
+        t: number;
+        duration: number;
+        body: unknown[];
+      })[];
+    const length = (key: number | string) =>
+      frames(key).reduce((sum, f) => sum + f.duration, 0);
+    // Each strike: its damage and the responses it lands with.
+    const strike = (key: number) => {
+      const [hit] = events(key, 'box').filter((e) => e.damage);
+      return [hit.damage, events(key, 'responses')[0]?.ids];
+    };
+    const LIGHT = [1, 1, 2, 22, 23, 2];
+
+    it('puts DRILL (↓→G) and DIG (↓←H) in entries 4 and 5, a window of 30 each', () => {
+      const entries = toppa.commands.entries as unknown as Record<
+        string,
+        unknown
+      >[];
+      const [down, forward, back] = [0x3004, 0x3002, 0x3006];
+      const any = 0x3000;
+      expect(entries[3]).toEqual({
+        name: 'DRILL',
+        window: 30,
+        air: 0,
+        near: 16030,
+        far: 16030,
+        crouch: 16030,
+        steps: [any, down, any, forward, 0x2080],
+      });
+      expect(entries[4]).toEqual({
+        name: 'DIG',
+        window: 30,
+        air: 0,
+        near: 16050,
+        far: 16050,
+        crouch: 16050,
+        steps: [any, down, any, back, 0x2010],
+      });
+      const { levels } = toppa as unknown as { levels: Record<string, number> };
+      expect([levels['16030'], levels['16050']]).toEqual([31, 31]);
+      // The CPU uses only the entries the spec keeps.
+      expect(
+        (toppa.commands as unknown as { keep: number[] }).keep ?? [],
+      ).not.toContain(3);
+    });
+
+    it('strikes for 12, 14 and 18 (DRILL, PACK, BLAST) and 12, 16 and 24 (DIG)', () => {
+      expect(strike(16030)).toEqual([12, LIGHT]);
+      expect(strike(16033)).toEqual([14, LIGHT]);
+      expect(strike(16050)).toEqual([12, LIGHT]);
+      expect(strike(16052)).toEqual([16, LIGHT]);
+      expect(strike(16060)).toEqual([24, [3, 3, 4, 22, 23, 4]]);
+      // The two that go off: 18 not packed, 32 and a launch packed; a guard
+      // takes the time-stop guards, which freeze nobody.
+      expect(strike(16072)).toEqual([18, [3, 3, 4, 78, 79, 80]]);
+      expect(strike(16073)).toEqual([32, [19, 19, 17, 78, 79, 80]]);
+    });
+
+    it('sticks the bit on a DRILL hit, taps it home on a PACK hit and sets it off', () => {
+      expect(events(16031, 'stick')).toMatchObject([
+        { t: 0, action: 16070, x: 0, y: -75, z: 83 },
+      ]);
+      expect(events(16034, 'alter')).toMatchObject([{ t: 0, action: 16071 }]);
+      expect(events(16040, 'setoff')).toMatchObject([{ t: 10 }]);
+      // DRILL with her bit in goes to BLAST at once (variable 32 is the
+      // stuck charge, the one the rule reads).
+      expect(events(16030, 'test')).toMatchObject([
+        { t: 0, selector: 96, compare: 1, value: 1, action: 16040 },
+      ]);
+      // The two bits go off in the blast that goes with each, and let go
+      // and drop when they fall off.
+      expect(events(16070, 'handler').map((e) => [e.slot, e.action])).toEqual([
+        [7, 16072],
+        [6, 16074],
+      ]);
+      expect(events(16071, 'handler').map((e) => [e.slot, e.action])).toEqual([
+        [7, 16073],
+        [6, 16074],
+      ]);
+    });
+
+    it('chains each step on a hit, G for the first, H for the second, within 20 ticks', () => {
+      const G = [0x3001, 0x2080];
+      const H = [0x3001, 0x2010];
+      for (const [key, action, steps] of [
+        [16031, 16033, G],
+        [16033, 16040, G],
+        [16034, 16040, G],
+        [16051, 16052, H],
+        [16053, 16060, H],
+      ] as const)
+        expect(events(key, 'command')).toMatchObject([
+          { t: key === 16033 ? 18 : 8, action, window: 20, steps },
+        ]);
+      // A guarded DRILL ends there; the others go on as a guard or a hit.
+      expect(events(16032, 'command')).toEqual([]);
+      expect(events(16060, 'handler').map((e) => [e.slot, e.action])).toEqual([
+        [2, 16061],
+        [3, 16062],
+      ]);
+      expect(events(16050, 'handler').map((e) => [e.slot, e.action])).toEqual([
+        [2, 16051],
+        [3, 16051],
+      ]);
+    });
+
+    it('plants on the TOPPA! hit: a new hole under him, then the planting', () => {
+      expect(events(16061, 'mark')).toMatchObject([
+        { t: 0, action: 16010, z: 50, at: 1 },
+      ]);
+      expect(events(16061, 'plant')).toMatchObject([{ t: 0, ticks: 0 }]);
+      // The hole opens before he is planted in it: the order of the events.
+      const order = events(16061).map((e) => e.op);
+      expect(order.indexOf('mark')).toBeLessThan(order.indexOf('plant'));
+      // The guarded one plants nothing and opens nothing.
+      expect(events(16062, 'plant')).toEqual([]);
+      expect(events(16062, 'mark')).toEqual([]);
+      expect(length(16062)).toBe(60);
+      // SCREW-IN plants too, at the end of the hold: a hit, then the plant.
+      expect(events(222, 'plant')).toMatchObject([{ t: 40, ticks: 0 }]);
+      expect(events(222, 'apply').map((e) => [e.t, e.response])).toEqual([
+        [0, 30],
+        [40, 3],
+      ]);
+    });
+
+    it('draws the bit in four 2-tick frames that spin and hold through a freeze', () => {
+      for (const key of [16070, 16071]) {
+        expect(frames(key).map((f) => f.duration)).toEqual([2, 2, 2, 2]);
+        expect(toppa.scripts[key]).toMatchObject({ end: 'loop', loop: 1 });
+        expect(moves[key].own).toBe(true);
+      }
+      // Its blasts reach the stuck victim at once.
+      for (const key of [16072, 16073]) {
+        expect(events(key, 'box').map((e) => [e.t, e.kind])).toEqual([
+          [0, 4],
+          [4, 0],
+        ]);
+      }
+    });
+
+    it('refuses the new events with a field they lack', () => {
+      const { key, dir } = fighter('toppa');
+      const tmp = mkdtempSync(join(tmpdir(), 'skills-'));
+      try {
+        cpSync(dir, join(tmp, 'game'), { recursive: true });
+        const refused = JSON.parse(
+          python(
+            [
+              'import json, pathlib, sys',
+              'sys.path.insert(0, "scripts")',
+              'import authored',
+              `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+              'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+              'authored.PUBLIC.mkdir()',
+              'authored.GENERATED.mkdir()',
+              'donor = json.loads(pathlib.Path("src/game/generated/chung.json").read_text(encoding="utf8"))',
+              'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+              'path = tmp / "game/moves.json"',
+              'base = json.loads(path.read_text(encoding="utf8"))',
+              'def run(change):',
+              '    moves = json.loads(json.dumps(base))',
+              '    change(moves["moves"])',
+              '    path.write_text(json.dumps(moves), encoding="utf8")',
+              '    try:',
+              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+              '    except SystemExit as exit:',
+              '        return str(exit)',
+              '    return "exported"',
+              'def plant(m): m["16061"]["events"][1]["bad"] = 1',
+              'def stick(m): m["16031"]["events"][1]["bad"] = 1',
+              'def lost(m): m["16034"]["events"][1]["action"] = 99999',
+              'print(json.dumps(dict(good=run(lambda m: None), plant=run(plant), stick=run(stick), lost=run(lost))))',
+            ].join('\n'),
+          ),
+        ) as Record<string, string>;
+        expect(refused.good).toBe('exported');
+        expect(refused.plant).toContain('move 16061 has an event');
+        expect(refused.stick).toContain('move 16031 has an event');
+        expect(refused.lost).toContain('99999');
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    });
   });
 });
 

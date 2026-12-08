@@ -284,20 +284,20 @@ or be blocked to open the chain (its contact enters 182 or 193, whose `command` 
 Ticks are 10 ms; strike is the ticks into the move the hit box is out; reach is the farthest web px gap from a standing RYUKO a
 hit still lands (both facings), measured by `src/game/toppa.test.ts`.
 
-| Key        | Attack                  | Ticks          | Strike, ticks | Damage | Reach | On a hit                                               |
-| ---------- | ----------------------- | -------------- | ------------- | ------ | ----- | ------------------------------------------------------ |
-| 181 (182)  | WRENCH TAP (P)          | 25             | 6 to 14       | 8      | 236   | her fastest: hit; 182 takes the chain                  |
-| 183        | WRENCH BACKHAND         | 53             | 16 to 28      | 12     | 313   | heavy hit                                              |
-| 185        | HAND DRILL JAB          | 66             | 13, 20, 27    | 3 x 8  | 376   | rapid hits, then a heavy one; ends the punch chain     |
-| 192 (193)  | SHIN KICK (K)           | 33             | 10 to 20      | 8      | 247   | hit; 193 takes the chain                               |
-| 194        | TOE STOMP               | 47             | 15 to 27      | 14     | 247   | heavy hit                                              |
-| 195        | TOP SPIN                | 60             | 10, 20        | 2 x 12 | 326   | launched away and knocked down; ends the kick chain    |
-| 204        | ANKLE DRILL (down P)    | 50             | 15 to 25      | 20     | 196   | heavy hit; every guard works against it                |
-| 206        | SLIDE TACKLE (down K)   | 54             | 12 to 34      | 24     | 374   | swept down; she slides about 132 source px forward     |
-| 208 to 210 | WRENCH OVERHEAD (air P) | 43, then falls | 18 to 30      | 14     | 184   | air hit; from a jump, an air dash, a double jump       |
-| 211 to 213 | BOOT BOUNCE (air K)     | 46, then falls | 16 to 28      | 12     | 113   | air hit; 211 and 212 bounce her up (211+100)           |
-| 215 (217)  | HARD HAT (Hit Up)       | 75             | 15 to 25      | 15     | 250   | launched up; 217's window takes the chase (220) on up  |
-| 221, 222   | SCREW-IN (Chuck)        | 62 (miss)      | grab at 7     | 20     | 200   | a plain throw, even through guard: held, flung to wall |
+| Key        | Attack                  | Ticks          | Strike, ticks | Damage | Reach | On a hit                                              |
+| ---------- | ----------------------- | -------------- | ------------- | ------ | ----- | ----------------------------------------------------- |
+| 181 (182)  | WRENCH TAP (P)          | 25             | 6 to 14       | 8      | 236   | her fastest: hit; 182 takes the chain                 |
+| 183        | WRENCH BACKHAND         | 53             | 16 to 28      | 12     | 313   | heavy hit                                             |
+| 185        | HAND DRILL JAB          | 66             | 13, 20, 27    | 3 x 8  | 376   | rapid hits, then a heavy one; ends the punch chain    |
+| 192 (193)  | SHIN KICK (K)           | 33             | 10 to 20      | 8      | 247   | hit; 193 takes the chain                              |
+| 194        | TOE STOMP               | 47             | 15 to 27      | 14     | 247   | heavy hit                                             |
+| 195        | TOP SPIN                | 60             | 10, 20        | 2 x 12 | 326   | launched away and knocked down; ends the kick chain   |
+| 204        | ANKLE DRILL (down P)    | 50             | 15 to 25      | 20     | 196   | heavy hit; every guard works against it               |
+| 206        | SLIDE TACKLE (down K)   | 54             | 12 to 34      | 24     | 374   | swept down; she slides about 132 source px forward    |
+| 208 to 210 | WRENCH OVERHEAD (air P) | 43, then falls | 18 to 30      | 14     | 184   | air hit; from a jump, an air dash, a double jump      |
+| 211 to 213 | BOOT BOUNCE (air K)     | 46, then falls | 16 to 28      | 12     | 113   | air hit; 211 and 212 bounce her up (211+100)          |
+| 215 (217)  | HARD HAT (Hit Up)       | 75             | 15 to 25      | 15     | 250   | launched up; 217's window takes the chase (220) on up |
+| 221, 222   | SCREW-IN (Chuck)        | 62 (miss)      | grab at 7     | 20     | 200   | a plain throw, even through guard: held, planted      |
 
 The air reaches are for a press 26 ticks (the overhead) or 34 ticks (the boot) into a neutral jump against a standing opponent.
 
@@ -307,7 +307,7 @@ The air reaches are for a press 26 ticks (the overhead) or 34 ticks (the boot) i
   to 10 so the next air attack is the double jump's (210 and 213), which does not bounce, so a bounce cannot chain forever. A
   miss or a block does not bounce.
 - **SCREW-IN** is CHUNG's Chuck as 221 and 222: the grab is a kind 168 box with response 30 (grabbed); 222 holds the opponent
-  (`hold` poses 7, then 4) and `apply`s CHUNG's flight (response 37) with the 20 damage. The `apply` and `hold` events are
+  (`hold` poses 7, then 4) and `apply`s CHUNG's flight (response 37) with the 20 damage (HPA-1267 Part 2 replaced the flight with a heavy hit (response 3) and `plant`). The `apply` and `hold` events are
   `MOVE_EVENTS` (`scripts/authored.py`), documented in `art/shuwa/README.md`, "His own moves". His VS branch (223, taken when
   global 3 is above 0, as VS single's select screen leaves it) is left out, so hers stays a plain throw in every mode.
 - **HARD HAT** keeps the cast's shared chase rule: the hit enters 217, whose window reads a held jump into 220.
@@ -330,4 +330,20 @@ The first of the ticket's skills, in the game and playable in free practice. The
 | 16022          | blocked: the hard hat wedged in the rim       | 60      | `mole-wedged`, a 2 px shake; she can be hit                                            |
 | 16026          | no hole to go to: a boot tap                  | 42      | `mole-tap`, dust at ticks 12 and 30; nothing happens                                   |
 
-New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `mark`, `pick` and `place`, handler slot 6 (a mark's closing script), and the move flags `loop` and `own`. `tools/game_art.py` now also cuts the effect drawings from `fx/` (`hole-back-N`, `hole-front-N`, `dirt-N`, `puff-N`) into the folder, with an effect palette of their own so the colour schemes leave them alone. She has no EX mode, so nothing here reads it. The ticket's other skills (combos) and supers are not in the game yet.
+New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `mark`, `pick` and `place`, handler slot 6 (a mark's closing script), and the move flags `loop` and `own`. `tools/game_art.py` now also cuts the effect drawings from `fx/` (`hole-back-N`, `hole-front-N`, `dirt-N`, `puff-N`) into the folder, with an effect palette of their own so the colour schemes leave them alone. She has no EX mode, so nothing here reads it. Her supers are not in the game yet.
+
+### Her skills: DRILL · PACK · BLAST and DIG · DIG · TOPPA! (HPA-1267 Part 2)
+
+Two combos and a planting throw, on two more generic match rules: the stuck charge (`src/game/rules/charge.ts`) and the planted state (`src/game/rules/planted.ts`), each tested without her (`rules/charge.test.ts`, `rules/planted.test.ts`); her moves are tested in `src/game/toppa-combos.test.ts`. `docs/gameplay.md` has what a player sees and `docs/evidence.md` the numbers and readings. Command entries 4 (DRILL, ↓→G) and 5 (DIG, ↓←H) in `spec.json`, windows 30 (a move longer than its entry window, so a motion typed once is not read again when she is free), level 31. In `moves.json`:
+
+| Key            | Move                                                                                             | Notes                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| 16030 to 16032 | DRILL, its hit (`stick`), its guard                                                              | 12, light hit; with her bit in (variable 32), DRILL is BLAST                                                   |
+| 16033, 16034   | PACK, its hit (`alter`: the packed bit)                                                          | 14, light hit; G within 20 ticks goes to BLAST                                                                 |
+| 16040          | BLAST                                                                                            | `setoff` at tick 10                                                                                            |
+| 16070 to 16074 | the bit, the packed bit, their blasts (18; 32 and a launch), the fall                            | objects: handler slot 7 is the going-off script, slot 6 the fall-off; `own` drawings `bit`, `bit-deep`, `boom` |
+| 16050 to 16053 | DIG, the headbutt and the window after each                                                      | 12 and 16, light hits; she steps in on each (`motion` vx 600)                                                  |
+| 16060 to 16062 | TOPPA!, its hit (`mark` under the opponent, then `plant`), its guard (the stuck drill, 60 ticks) | 24                                                                                                             |
+| 222            | SCREW-IN                                                                                         | the final heavy hit and `plant`                                                                                |
+
+New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `stick`, `alter`, `setoff` and `plant`, `at` on `mark`, and handler slot 7 (a stuck object's going-off script). `tools/game_art.py` also cuts the effect drawings for the bit and its blast (`bit-N`, `bit-deep-N`, `boom-N` from `fx/`) and her body drawings for the combos (`jab`, `pack`, `blast`, `dig`, `butt`, `toppa`, `tug`). A planted fighter shows his own hit drawing sunk half its height into the floor and cut off there, which needs no art of hers. She has no EX mode, so nothing here reads it.
