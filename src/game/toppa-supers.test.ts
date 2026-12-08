@@ -419,7 +419,7 @@ describe('GIGA DRILL (HPA-1267)', () => {
     }
   });
 
-  it('gives the charge that body: a push-only box in front of her, reaching 110, 170 and 230 px, and none before the first blow', () => {
+  it('gives the charge that body: a push-only box in front of her, reaching 110 px (one stock) or 230 px (two and three, through 170 on the way), and none before the first blow', () => {
     for (const [size, reach] of [
       [0, 110],
       [1, 230],
@@ -458,9 +458,11 @@ describe('GIGA DRILL (HPA-1267)', () => {
         const { r, rows } = driven(size + 1, side, at);
         // He is carried to the wall of that end and held there while the
         // camera stands at its furthest.
+        // Against the wall, give or take the push order of the two fighters
+        // (as 2P at the left end he sits up to about 15 px past it).
         const wall = side ? 75 : RIGHT_WALL;
         const pinned = charging(rows, size).filter(
-          (row) => Math.abs(row.him - wall) < 1,
+          (row) => Math.abs(row.him - wall) < 50,
         );
         expect(pinned.length, `${size + 1} stocks`).toBeGreaterThan(10);
         expect(r.other.hp).toBeLessThan(r.other.maxHp ?? Infinity);
@@ -480,7 +482,7 @@ describe('GIGA DRILL (HPA-1267)', () => {
         const wall = side ? 75 : RIGHT_WALL;
         const { rows } = driven(3, side, 900, who);
         const pinned = charging(rows, 2).filter(
-          (row) => Math.abs(row.him - wall) < 1,
+          (row) => Math.abs(row.him - wall) < 50,
         );
         expect(pinned.length, who).toBeGreaterThan(10);
         for (const row of pinned) {

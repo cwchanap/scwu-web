@@ -85,7 +85,6 @@ describe('the timed state (HPA-1267)', () => {
   it('starts with none, and a move puts its fighter in it', () => {
     const d = duel();
     expect(d.f.timed).toBeNull();
-    expect(d.f.timed).toBeNull();
     d.begin(FOR_30);
     expect(d.f.timed).not.toBeNull();
     expect(d.f.timed).toEqual({ ticks: 30 });
