@@ -7,7 +7,19 @@
       [-3, -141, 39, 52, 3, 100],
       [-2, -72, 39, 22, 2, 100]
     ],
-    "slide": [[-12, -48, 45, 52, 3, 100]]
+    "slide": [[-12, -48, 45, 52, 3, 100]],
+    "drill-1": [
+      [3, -86, 27, 96, 3, 120],
+      [3, -86, 107, 96, 1, 0]
+    ],
+    "drill-2": [
+      [3, -86, 27, 96, 3, 120],
+      [3, -86, 167, 96, 1, 0]
+    ],
+    "drill-3": [
+      [3, -86, 27, 96, 3, 120],
+      [3, -86, 227, 96, 1, 0]
+    ]
   },
   "moves": {
     "181": {
@@ -1775,12 +1787,13 @@
       "frames": [
         { "draw": "giga-1", "ticks": 20, "body": ["stand"] },
         { "draw": "giga-2", "ticks": 35, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 2, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 3, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 3, "body": ["drill-1"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-1"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-1"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-1"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-1"] },
+        { "draw": "giga-4", "ticks": 2, "body": ["drill-1"] },
         { "draw": "idle", "ticks": 25, "body": ["stand"] }
       ],
       "events": [
@@ -1838,18 +1851,19 @@
       "frames": [
         { "draw": "giga-1", "ticks": 20, "body": ["stand"] },
         { "draw": "giga-2", "ticks": 35, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 2, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 3, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 3, "body": ["drill-1"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-2"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 2, "body": ["drill-3"] },
         { "draw": "idle", "ticks": 25, "body": ["stand"] }
       ],
       "events": [
@@ -1905,21 +1919,22 @@
       "frames": [
         { "draw": "giga-1", "ticks": 20, "body": ["stand"] },
         { "draw": "giga-2", "ticks": 35, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
-        { "draw": "giga-3", "ticks": 2, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 3, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 3, "body": ["drill-1"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-2"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["drill-3"] },
+        { "draw": "giga-3", "ticks": 2, "body": ["drill-3"] },
         { "draw": "idle", "ticks": 25, "body": ["stand"] }
       ],
       "events": [
@@ -2151,7 +2166,7 @@
       ]
     },
     "16110": {
-      "name": "FIRE IN THE HOLE (down, back, down, back, H): dynamite down her nearest hole, a column out of every hole 0.6 s later",
+      "name": "FIRE IN THE HOLE (down, back, down, back, H): dynamite down her nearest hole, a column out of every hole 1 s later",
       "frames": [
         { "draw": "fire-1", "ticks": 14, "body": ["stand"] },
         { "draw": "fire-2", "ticks": 16, "body": ["stand"] },
@@ -2170,6 +2185,7 @@
         },
         { "t": 0, "op": "stock", "min": 0, "add": -1, "target": 276 },
         { "t": 0, "op": "pick", "which": 2, "action": 16120 },
+        { "t": 0, "op": "fuse", "ticks": 100, "action": 16114, "z": 83 },
         { "t": 0, "op": "window" },
         { "t": 0, "op": "variable", "index": 14, "value": 100 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
@@ -2211,7 +2227,6 @@
           "slot": 4,
           "z": 79
         },
-        { "t": 30, "op": "fuse", "ticks": 60, "action": 16114, "z": 83 },
         { "t": 69, "op": "variable", "index": 2 }
       ]
     },

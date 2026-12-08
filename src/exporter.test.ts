@@ -2359,7 +2359,7 @@ describe("TOPPA's authored export", () => {
       expect(height(16107)).toBeLessThan(height(16108));
     });
 
-    it('puts the dynamite down her nearest hole, lights a 0.6 s fuse and blasts a column of 90 from each hole', () => {
+    it('puts the dynamite down her nearest hole, lights a 1 s fuse as it starts and blasts a column of 90 from each hole', () => {
       expect(events(16110, 'stock')).toMatchObject([
         { t: 0, min: 0, add: -1, target: 276 },
       ]);
@@ -2367,9 +2367,13 @@ describe("TOPPA's authored export", () => {
       expect(events(16110, 'pick')).toMatchObject([
         { t: 0, which: 2, action: 16120 },
       ]);
+      // The fuse is lit after the pick (a pick that finds no hole leaves for
+      // the lob before it), as the move starts: she holds the lit stick.
       expect(events(16110, 'fuse')).toMatchObject([
-        { t: 30, ticks: 60, action: 16114, z: 83 },
+        { t: 0, ticks: 100, action: 16114, z: 83 },
       ]);
+      const ops = events(16110).map((e) => e.op);
+      expect(ops.indexOf('fuse')).toBeGreaterThan(ops.indexOf('pick'));
       expect(events(16113, 'place').map((e) => e.t)).toEqual([0]);
       // The column: one hit of 90 that launches, held through a freeze (the
       // time stop's guards guard it), closing its hole as it ends.

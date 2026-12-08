@@ -11,10 +11,11 @@ import { formHolds } from './giant';
 //
 // A planted fighter is stuck in the floor to the waist. It stands still, takes
 // no input and cannot guard, and nothing moves it: the pushing of two fighters'
-// bodies (rooted) moves only the other one, by both shares. The first hit that reaches it lands free: it is
-// never guarded, and whatever reaction that hit gives enters at once, which
-// takes the fighter out of the state (so does any launch or knockdown, and a
-// KO). Left alone it stays PLANT_TICKS (1.0 s) and goes back to neutral.
+// bodies (rooted) moves only the other one, by both shares. The first hit that
+// reaches it lands free: it is never guarded, and whatever reaction that hit
+// gives enters at once, which takes the fighter out of the state (so does any
+// launch or knockdown, and a KO). Left alone it stays PLANT_TICKS (1.0 s) and
+// goes back to neutral.
 //
 // Nobody is planted twice within PLANT_COOLDOWN ticks (3 s) of the last time
 // it began, so a combo cannot hold a fighter in the floor. A fighter is

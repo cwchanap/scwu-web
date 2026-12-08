@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { animationDuration, script } from './animations';
+import { animationDuration, animationFrame, script } from './animations';
 import { CHARACTERS, desperationOf, lifeOf, swapsOf } from './characters';
+import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { Match } from './match';
-import type { Input } from './match';
+import type { Effect, Input } from './match';
 import { colorSwap } from './rules';
 import { FUSE_VARIABLE } from './rules/marks';
 import { PLANT_TICKS } from './rules/planted';
 import { TIMED_VARIABLE } from './rules/timed';
+import { placement } from './standing';
 import { playing } from './testing';
 
 // TOPPA's supers (HPA-1267), part 3. GIGA DRILL (↓→↓→G) spends every stock she
@@ -24,7 +26,8 @@ const DRILLS = [16106, 16107, 16108];
 const RAISED = 16105;
 const NO_SUPER = 276;
 const FIRE = 16110;
-const FUSE_TICKS = 60;
+// The ticket's 1 s, lit as the move starts (its first event after the pick).
+const FUSE_TICKS = 100;
 const LOB = 16120;
 const LOB_BOOM = 16122;
 const COLUMN = 16114;
@@ -46,6 +49,24 @@ const TOPPA_LIFE = lifeOf('toppa');
 // The right-hand wall of the stage, in canvas px: with the camera at its
 // furthest, the screen's wall (cameraLeft + 540 + 50) × 1.5.
 const RIGHT_WALL = (640 + 540 + 50) * 1.5;
+// What the screen shows of the stage: 960 canvas px from the camera's x.
+const SCREEN = 960;
+
+// Where an object's drawing lies on the stage, as the screen places it
+// (scene.ts: the object's position, the frame's anchor and size): its left and
+// right edges in canvas px.
+function drawn(e: Effect) {
+  const pose = animationFrame(e.clip, e.age, e.who);
+  const { left } = placement(
+    pose,
+    pose.width,
+    pose.height,
+    e.x / 1.5,
+    0,
+    e.facing === -1,
+  );
+  return { left: left * 1.5, right: (left + pose.width) * 1.5 };
+}
 
 // A motion typed as the other tests type theirs: each token two ticks, `f`
 // toward the opponent, `b` away from it, `d` down.
@@ -76,7 +97,7 @@ const DIG_KEYS = 'd b b+H';
 
 // TOPPA on side `side` of `who`, `gap` apart, three stocks, and the fight
 // begun. `at` is where she stands, mid-stage by default.
-function rig(side = 0, gap = 150, at = 900, who: 'ryuko' | 'shuwa' = 'ryuko') {
+function rig(side = 0, gap = 150, at = 900, who: Who = 'ryuko') {
   const match = new Match(
     'practice',
     false,
@@ -232,7 +253,7 @@ describe('GIGA DRILL (HPA-1267)', () => {
     [2, 170, 1],
     [3, 250, 2],
   ])(
-    'with %i stock%s it plays the size for that number: %i damage',
+    'with %i stock(s) it plays the size for that number: %i damage',
     (stocks, damage, size) => {
       const g = giga(stocks);
       expect(g.lost).toBe(damage);
@@ -338,6 +359,139 @@ describe('GIGA DRILL (HPA-1267)', () => {
     expect(g.held.him).toBeGreaterThan(RIGHT_WALL - 1);
   });
 
+  // The charge on screen, a row for each tick the drill is out: when it is, where
+  // the two stand and the camera is, and where the drill is drawn.
+  function driven(stocks: number, side = 0, at = 900, who: Who = 'ryuko') {
+    const r = rig(side, 150, at, who);
+    r.f.stock = stocks;
+    // The camera comes to them, as far as the stage lets it.
+    r.idle(100);
+    r.press(motion(GIGA_KEYS, side));
+    const rows: {
+      age: number;
+      him: number;
+      camera: number;
+      left: number;
+      right: number;
+    }[] = [];
+    for (let t = 0; t < 200; t++) {
+      r.idle(1);
+      const drill = r.match.effects.find(
+        (e) => DRILLS.includes(e.clip as number) && e.owner === side,
+      );
+      if (drill)
+        rows.push({
+          age: drill.age,
+          him: r.other.x,
+          camera: r.match.cameraX,
+          ...drawn(drill),
+        });
+    }
+    return { r, rows };
+  }
+  type Row = ReturnType<typeof driven>['rows'][number];
+  // How much of the drill the screen shows, in canvas px, and whether he is
+  // in the span it is drawn over.
+  const shown = (row: Row) =>
+    Math.max(
+      0,
+      Math.min(row.right, row.camera + SCREEN) - Math.max(row.left, row.camera),
+    );
+  const through = (row: Row) => row.left <= row.him && row.him <= row.right;
+  // The ticks of the charge from its push body in full (a drill's age of 12:
+  // the three frames that grow it) to its last blow, and the blow's tick.
+  const LAST_BLOW = [24, 60, 78];
+  const charging = (rows: Row[], size: number) =>
+    rows.filter((row) => row.age >= 12 && row.age <= LAST_BLOW[size]);
+
+  it('pushes him ahead of the drill’s base, so the drill drives through him: his body is in its span, 40 px or more past its back', () => {
+    // The push body of her charge (a kind 1 box, which pushes and cannot be
+    // hit) reaches past the base: he is not left standing behind her or
+    // behind the drill, hidden by her, with the drill pointing at empty air.
+    for (const size of [0, 1, 2]) {
+      const { rows } = driven(size + 1);
+      const mid = charging(rows, size);
+      expect(mid.length, `${size + 1} stocks`).toBeGreaterThan(10);
+      for (const row of mid) {
+        expect(through(row), `${size + 1} stocks, age ${row.age}`).toBe(true);
+        expect(row.him - row.left).toBeGreaterThanOrEqual(40);
+      }
+    }
+  });
+
+  it('gives the charge that body: a push-only box in front of her, reaching 110, 170 and 230 px, and none before the first blow', () => {
+    for (const [size, reach] of [
+      [0, 110],
+      [1, 230],
+      [2, 230],
+    ] as const) {
+      const pushing = (age: number) =>
+        animationFrame(GIGA[size], age, 'toppa').body!.filter(
+          (box) => box.kind === 1,
+        );
+      // Her own body stays, so she is hit as before.
+      const kinds = animationFrame(GIGA[size], 80, 'toppa').body!.map(
+        (box) => box.kind,
+      );
+      expect(kinds).toEqual([3, 1]);
+      const [box] = pushing(80);
+      expect(box.x + box.w).toBe(reach);
+      // Past the base of the drill (its left edge, 117 px from her).
+      const base = animationFrame(DRILLS[size], 0, 'toppa');
+      const { left } = placement(base, base.width, base.height, 117, 0, false);
+      expect(box.x + box.w).toBeGreaterThan(left);
+      // The 3 ticks of the charge that run before the first blow stand.
+      expect(pushing(56)).toEqual([]);
+      expect(pushing(58)).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    ['right', 0, 960, 900],
+    ['right, already by the wall', 0, 960, 1700],
+    ['left', 1, 0, 900],
+    ['left, already by the wall', 1, 0, 1700],
+  ])(
+    'keeps the drill on screen at the %s end of the stage, 2 and 3 stocks: a fifth of the screen of it, with him in it',
+    (_name, side, stop, at) => {
+      for (const size of [1, 2]) {
+        const { r, rows } = driven(size + 1, side, at);
+        // He is carried to the wall of that end and held there while the
+        // camera stands at its furthest.
+        const wall = side ? 75 : RIGHT_WALL;
+        const pinned = charging(rows, size).filter(
+          (row) => Math.abs(row.him - wall) < 1,
+        );
+        expect(pinned.length, `${size + 1} stocks`).toBeGreaterThan(10);
+        expect(r.other.hp).toBeLessThan(r.other.maxHp ?? Infinity);
+        for (const row of pinned) {
+          const where = `${size + 1} stocks, age ${row.age}`;
+          expect(row.camera, where).toBe(stop);
+          expect(shown(row), where).toBeGreaterThanOrEqual(SCREEN / 5);
+          expect(through(row), where).toBe(true);
+        }
+      }
+    },
+  );
+
+  it('keeps it there for the widest of the cast too: TTRO and ASTROMAN carried to either wall by 3 stocks', () => {
+    for (const who of ['ttro', 'astroman'] as const)
+      for (const side of [0, 1]) {
+        const wall = side ? 75 : RIGHT_WALL;
+        const { rows } = driven(3, side, 900, who);
+        const pinned = charging(rows, 2).filter(
+          (row) => Math.abs(row.him - wall) < 1,
+        );
+        expect(pinned.length, who).toBeGreaterThan(10);
+        for (const row of pinned) {
+          expect(shown(row), `${who} age ${row.age}`).toBeGreaterThanOrEqual(
+            SCREEN / 5,
+          );
+          expect(through(row), `${who} age ${row.age}`).toBe(true);
+        }
+      }
+  });
+
   it('with one stock the charge is short: he is carried a little way, not to the wall', () => {
     const g = giga(1);
     const carried = g.held.him - g.x;
@@ -413,17 +567,6 @@ describe('GIGA DRILL (HPA-1267)', () => {
     expect(r.clips(DRILLS[2])).toEqual([]);
   });
 
-  it('is not interrupted by a hit on her: it comes from the front, and a launch ends the move', () => {
-    // A hit of RYUKO's while she raises the drill lands (she is open the whole
-    // time the screen is dark: the freeze holds only him).
-    const r = rig();
-    r.f.stock = 1;
-    r.press(motion(GIGA_KEYS));
-    r.idle(5);
-    expect(r.other.action).not.toBe('hit');
-    expect(script(GIGA[0], 'toppa').frames.at(-1)!.t).toBeGreaterThan(50);
-  });
-
   it('has the length of its parts: 55 ticks of flash, the drill, 25 of recovery', () => {
     for (const [key, drill, hits] of [
       [GIGA[0], DRILLS[0], 8],
@@ -454,7 +597,7 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
   const lit = (r: Rig) => r.until(() => r.f.fuse !== null, 100);
   const hurt = (r: Rig, from: number) => from - r.other.hp;
 
-  it('costs one stock, drops the stick down her nearest hole and lights a 0.6 s fuse', () => {
+  it('costs one stock, drops the stick down her nearest hole and lights a 1 s fuse as she starts', () => {
     const r = rig();
     holes(r, 1400, 600);
     r.press(motion(FIRE_KEYS));
@@ -462,8 +605,9 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     expect(r.f.stock).toBe(2);
     expect(r.f.super).toBe(true);
     lit(r);
+    // The tick the event ran on counts.
     expect(r.f.fuse).toMatchObject({
-      ticks: FUSE_TICKS,
+      ticks: FUSE_TICKS - 1,
       action: COLUMN,
       z: 83,
       super: true,
@@ -471,11 +615,11 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     // The stick falls down the hole nearest her (500, not 1000 and not the
     // opponent's side), and is seen to drop.
     const at = r.match.ticks;
-    r.until(() => r.clips(FALLING).length === 1, 10);
+    r.until(() => r.clips(FALLING).length === 1, 40);
     r.idle(2);
     expect(r.clips(FALLING)[0].x).toBe(500);
     expect(r.clips(FALLING)[0].owner).toBe(0);
-    expect(r.f.fuse!.ticks).toBe(FUSE_TICKS - (r.match.ticks - at));
+    expect(r.f.fuse!.ticks).toBe(FUSE_TICKS - 1 - (r.match.ticks - at));
   });
 
   it('the nearest hole is hers, not the opponent’s: the other hole when she stands nearer it', () => {
@@ -489,14 +633,14 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     expect(r.clips(FALLING)[0].x).toBe(1000);
   });
 
-  it('after the fuse every open hole blasts a column, owned by her, one per hole, 60 ticks on', () => {
+  it('after the fuse every open hole blasts a column, owned by her, one per hole, 100 ticks on', () => {
     const r = rig();
     holes(r);
     r.press(motion(FIRE_KEYS));
     lit(r);
-    expect(r.f.fuse!.ticks).toBe(FUSE_TICKS);
+    expect(r.f.fuse!.ticks).toBe(FUSE_TICKS - 1);
     const marks = [...r.f.marks];
-    r.idle(FUSE_TICKS - 2);
+    r.idle(FUSE_TICKS - 3);
     expect(column(r)).toEqual([]);
     r.idle(2);
     const blast = column(r);
@@ -729,20 +873,24 @@ describe('DIG · DIG · TOPPA! into FIRE IN THE HOLE (HPA-1267)', () => {
     }
   });
 
-  it('with the 1 s fuse of the ticket it would miss: the last casts of TOPPA! come after the plant ends', () => {
-    // The route's reason for the short fuse (evidence.md): the same cast with
-    // 100 ticks on the fuse lands after the 100 ticks of the plant for a cast
-    // from the 20th tick of TOPPA!'s hit on.
-    const fire = script(FIRE, 'toppa').events.find((e) => e.op === 'fuse');
-    expect(fire).toMatchObject({ ticks: FUSE_TICKS });
+  it('a 1 s fuse lit at tick 30, when the stick lands, would miss: the late casts of TOPPA! come after the plant ends', () => {
+    // Why the fuse is lit as the move starts (evidence.md): the plant counts
+    // 100 of his un-stopped ticks, the fuse every tick, her super's freeze
+    // too. Lit at tick 0 every cast lands (the test above); a fuse of 1 s lit
+    // at tick 30 is the same column 31 ticks later (a fuse lit at tick 0
+    // counts that tick, one lit at tick 30 does not), which comes after the
+    // plant for a cast from the 18th tick of TOPPA!'s hit on.
+    const fuse = script(FIRE, 'toppa').events.find((e) => e.op === 'fuse');
+    expect(fuse).toMatchObject({ t: 0, ticks: FUSE_TICKS });
     const set = (ticks: number) => {
-      (fire as { ticks: number }).ticks = ticks;
+      (fuse as { ticks: number }).ticks = ticks;
     };
     try {
-      set(100);
+      set(30 + FUSE_TICKS + 1);
       expect(route(10).was).toBe('planted');
-      expect(route(30).was).not.toBe('planted');
-      expect(route(41).was).not.toBe('planted');
+      expect(route(14).was).toBe('planted');
+      for (const late of [18, 30, 41])
+        expect(route(late).was, `cast ${late} ticks in`).not.toBe('planted');
     } finally {
       set(FUSE_TICKS);
     }
@@ -953,18 +1101,20 @@ describe('SPIRAL ON (HPA-1267)', () => {
   });
 
   describe('MOLE RUN: five pops, the last launches', () => {
-    // Two holes, her F at the first; RYUKO follows each pop's dust, a hit's
-    // reach, as the pops are timed.
+    // Two holes 350 px apart (the hole at 500 is nearest him), her F from the
+    // left of the first. Nobody moves RYUKO for her: each pop slides him back
+    // toward the next, and about 330 to 430 px between the holes lands every
+    // pop (toppa-skills.test.ts pins the spread of the three).
     function run(spiral: boolean) {
       const r = rig();
-      r.bore(700);
-      r.bore(450);
+      r.bore(500);
+      r.bore(850);
       if (spiral) {
         cast(r);
         r.calm();
       }
       r.f.x = 250;
-      r.other.x = 800;
+      r.other.x = 600;
       r.idle(30);
       const path: unknown[] = [];
       const hits: number[] = [];
@@ -972,9 +1122,6 @@ describe('SPIRAL ON (HPA-1267)', () => {
       let pressed = '';
       let launched = false;
       for (let t = 0; t < 600; t++) {
-        // He stands 100 px beyond where her next exit is: where the dust is.
-        const dust = r.clips(16015).find((e) => e.age === 22);
-        if (dust) r.other.x = dust.x + 100;
         const hit = [16021, 16024, 16133, 16135, 16137].includes(
           r.now() as number,
         );

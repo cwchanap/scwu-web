@@ -363,9 +363,9 @@ MOVE_EVENTS = {
     "alter": dict(action=0, offset=0),
     "setoff": dict(),
     "plant": dict(ticks=0),
-    # (HPA-1267, src/game/rules/marks.ts) `close` closes the actor's mark (an object of a mark its own, any other actor
-    # all its owner's); `fuse` lights a fuse that, after `ticks`, starts the object `action` (priority `z`) on each mark
-    # its owner has; `pick` with `which` 2 chooses the mark nearest the actor. (src/game/rules/timed.ts) `state` puts the
+    # (HPA-1267, src/game/rules/marks.ts) `close` closes the mark of the object that runs it (an actor of no mark closes
+    # none); `fuse` lights a fuse that, after `ticks`, starts the object `action` (priority `z`) on each mark its owner
+    # has; `pick` with `which` 2 chooses the mark nearest the actor. (src/game/rules/timed.ts) `state` puts the
     # owner in its timed state for `ticks` ticks, or with 0 until the round ends.
     "close": dict(),
     "fuse": dict(ticks=0, action=0, offset=0, z=0),

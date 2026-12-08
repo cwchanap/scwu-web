@@ -8,8 +8,9 @@ import type { ClockMatch, Pip } from './clock';
 // reads them. Each rule module is plain functions over state the match holds
 // (rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
 // shots holding through a super's freeze; rules/planted.ts: a fighter stuck in
-// the floor; rules/timed.ts: a state a fighter is in for a while), and these name, for any fighter, what its rules show: a later
-// rule adds its own case here.
+// the floor; rules/timed.ts: a state a fighter is in for a while), and these
+// name, for any fighter, what its rules show: a later rule adds its own case
+// here.
 
 export type { Pip };
 
