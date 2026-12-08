@@ -895,7 +895,7 @@
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 0, "op": "box" },
         { "t": 0, "op": "motion" },
-        { "t": 12, "op": "mark", "action": 16010, "z": 78 },
+        { "t": 12, "op": "mark", "action": 16010, "z": 50 },
         {
           "t": 12,
           "op": "spawn",

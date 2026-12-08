@@ -5,7 +5,14 @@ import type { Who } from '../characters';
 import { LIFE, Match } from '../match';
 import type { Fighter, Input } from '../match';
 import { enter, playing } from '../testing';
-import { MARK_LIMIT, markMake, markPick, NEAREST, OTHER } from './marks';
+import {
+  MARK_LIMIT,
+  markMake,
+  markPick,
+  NEAREST,
+  OTHER,
+  TIE_BEHIND,
+} from './marks';
 
 // HPA-1267: the floor mark (rules/marks.ts), played through a tiny move that
 // only these tests give two fighters (RYUKO and KIKI), so the rule is checked
@@ -18,10 +25,11 @@ const MAKE = 99001; // makes a mark where the actor stands
 const GO = 99002; // goes to the mark nearest its target
 const BACK = 99003; // goes to the other mark than it took last
 const NONE = 99004; // where a pick with no mark to take jumps to
+const TWICE = 99005; // picks the nearest, and places twice, 30 ticks apart
 const SPOT = 99010; // the object that draws a mark, and stays
 const SHUT = 99011; // what it plays as its mark closes
 const RIM = 99012; // an object of the spot's, with no closing of its own
-const SCRIPTS = [MAKE, GO, BACK, NONE, SPOT, SHUT, RIM];
+const SCRIPTS = [MAKE, GO, BACK, NONE, TWICE, SPOT, SHUT, RIM];
 
 const scriptsOf = (who: Who) =>
   CHARACTERS[who].scripts as unknown as Record<string, Script>;
@@ -82,6 +90,15 @@ beforeAll(() => {
       ],
     );
     data[NONE] = made(who, [5], []);
+    data[TWICE] = made(
+      who,
+      [40],
+      [
+        { t: 0, op: 'pick', which: NEAREST, action: NONE, offset: 0 },
+        { t: 1, op: 'place' },
+        { t: 30, op: 'place' },
+      ],
+    );
     // The spot stays open while its mark lives, and spawns a rim.
     data[SPOT] = made(
       who,
@@ -300,6 +317,82 @@ describe('the floor mark (HPA-1267)', () => {
       go(one, BACK);
       expect(one.f.x).toBe(300);
       expect(playing(one.f)).toBe(NONE);
+    });
+  });
+
+  describe('placed at the walls and on its target', () => {
+    // The camera follows the two fighters, and the walls the camera, so a
+    // mark far from both is outside them: the Vs. modes may leave one off
+    // screen. They are moved in hops, the camera following.
+    function far() {
+      const duelled = duel(100);
+      const { match, f, other, play, idle } = duelled;
+      f.x = 300;
+      play(MAKE);
+      const [mark] = f.marks;
+      for (let hop = 1; hop <= 4; hop++) {
+        f.x = 300 + 200 * hop;
+        other.x = f.x + 100;
+        idle(10);
+      }
+      idle(30);
+      return { ...duelled, mark, wall: () => match.cameraX + 75 };
+    }
+
+    it('keeps the actor inside the walls and at one point, though the camera moves on', () => {
+      const { f, other, match, step, mark, wall } = far();
+      expect(mark.x).toBeLessThan(wall() - 400);
+      // Entering runs the tick-0 pick; the first step the place at tick 1.
+      enter(match, f, TWICE);
+      step();
+      const [placed, at] = [f.x, wall()];
+      // Inside the walls at the first place (their left edge here), not at the
+      // mark; the camera then follows her new place, a long way back.
+      expect(placed).toBe(at);
+      expect(f.markExit).toBe(placed);
+      expect(f.markAt).toBe(mark);
+      for (let t = 0; t < 40; t++) step();
+      expect(wall()).toBeLessThan(at - 50);
+      // The second place, 30 ticks on, is the same point, and she stays.
+      expect(f.x).toBe(placed);
+      expect(f.facing).toBe(1);
+      expect(other.x).toBeGreaterThan(f.x);
+    });
+
+    it('forgets the point with the next pick, which finds its own', () => {
+      const { f, match, step, wall } = far();
+      enter(match, f, TWICE);
+      step();
+      const first = f.x;
+      for (let t = 0; t < 40; t++) step();
+      f.x = 1300;
+      enter(match, f, GO);
+      expect(f.markExit).toBeNull();
+      step();
+      expect(f.markExit).toBe(f.x);
+      expect(f.x).toBe(wall());
+      expect(f.x).toBeLessThan(first);
+    });
+
+    it('keeps its facing and stands behind a mark its target stands on', () => {
+      for (const facing of [1, -1] as const) {
+        const { match, f, other, step, idle } = duel(100);
+        f.x = 600;
+        enter(match, f, MAKE);
+        idle(10);
+        f.x = 300;
+        other.x = 600;
+        f.facing = facing;
+        enter(match, f, GO);
+        step();
+        expect([f.x, f.facing]).toEqual([600 - facing * TIE_BEHIND, facing]);
+        // Off the mark by anything, it turns to its target instead.
+        other.x = 601;
+        f.facing = -1;
+        enter(match, f, GO);
+        step();
+        expect([f.x, f.facing]).toEqual([600, 1]);
+      }
     });
   });
 

@@ -22,9 +22,14 @@ import type { Effect, Fighter } from '../match';
 //   target or the other one than it took last, and remembers it. With no such
 //   mark it jumps to the event's action instead, as a failed test does.
 // - place: the actor takes its x from the mark it picked, and turns to its
-//   target. Pick and place are two events so a move can choose when it is
-//   pressed and arrive later (MOLE RUN picks as the press lands and comes up
-//   out of the floor a moment after).
+//   target. A mark beyond the walls (it may be off screen in the Vs. modes)
+//   is still used: the actor's x is the mark's kept inside the walls as the
+//   first place after a pick ran, the same point at each later place, so what
+//   it draws there and where it stands agree. When its target stands exactly
+//   on the mark it keeps its facing and stands TIE_BEHIND behind it. Pick and
+//   place are two events so a move can choose when it is pressed and arrive
+//   later (MOLE RUN picks as the press lands and comes up out of the floor a
+//   moment after).
 
 // A mark: where it lies on the stage floor, in the same canvas pixels as
 // `Fighter.x`.
@@ -34,6 +39,14 @@ export interface Mark {
 
 // The most marks a fighter owns.
 export const MARK_LIMIT = 2;
+
+// Where the actor stands, behind a mark its target stands exactly on, in
+// canvas pixels. The fighters' push boxes (0x40fce9) put them in order by
+// their whole source-pixel positions and the boxes' own offsets, so with the
+// two on one spot the actor is pushed through its target. Measured on every
+// other fighter, 3 px keeps it behind all but YINAN and AYA (5), and 1 px none
+// but CHUNG, KAY, TTRO and ASTROMAN.
+export const TIE_BEHIND = 6;
 
 // What `pick` can ask for.
 export const NEAREST = 0;
@@ -47,9 +60,10 @@ export function markMake(f: Fighter, x: number) {
   return { mark, closed };
 }
 
-// Chooses one of the owner's marks and remembers it: the one nearest `from`
-// (the target's x, measured as the pick runs), or the other one than it took
-// last. Undefined, and nothing remembered, with none.
+// Chooses one of the owner's marks and remembers it (and forgets where the
+// last one let it out): the one nearest `from` (the target's x, measured as
+// the pick runs), or the other one than it took last. Undefined, and nothing
+// remembered, with none.
 export function markPick(
   f: Fighter,
   which: number,
@@ -65,7 +79,7 @@ export function markPick(
               : near,
           undefined,
         );
-  if (found) f.markAt = found;
+  if (found) [f.markAt, f.markExit] = [found, null];
   return found;
 }
 

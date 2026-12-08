@@ -1782,7 +1782,7 @@ describe("TOPPA's authored export", () => {
     it('bores in 49 ticks, a hole where she stands: the mark at 12, the dust with it', () => {
       expect(length(16001)).toBe(49);
       expect(events(16001, 'mark')).toMatchObject([
-        { t: 12, action: 16010, offset: 0, z: 78 },
+        { t: 12, action: 16010, offset: 0, z: 50 },
       ]);
       expect(events(16001, 'spawn')).toMatchObject([
         { t: 12, action: 16014, flags: 6, z: 82 },
