@@ -109,6 +109,16 @@ import type { FormState } from './rules/giant';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { markClose, markMake, markPick, TIE_BEHIND } from './rules/marks';
 import type { Mark } from './rules/marks';
+import {
+  chargeAlter,
+  chargeIn,
+  chargeRead,
+  chargeSetOff,
+  chargeStep,
+  chargeStick,
+} from './rules/charge';
+import type { Charge } from './rules/charge';
+import { plantable, plantBegin, plantedOut } from './rules/planted';
 import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
@@ -1328,6 +1338,12 @@ export interface Fighter {
   marks: Mark[];
   markAt: Mark | null;
   markExit: number | null;
+  // Authored (HPA-1267): the charge it has stuck to an opponent
+  // (rules/charge.ts), and the planted state's: the tick it last began and how
+  // long it lasts (rules/planted.ts).
+  charge: Charge | null;
+  plantedAt: number | null;
+  plantTicks: number;
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;
@@ -1495,6 +1511,9 @@ export interface Effect {
   // Slot 5 (+0x74): what another side's box meeting one of its own enters
   // (clashBoxes).
   onClash?: ObjectKey;
+  // Authored (HPA-1267): what its owner setting its charge off enters (slot 7,
+  // rules/charge.ts).
+  onSet?: ObjectKey;
   // The handler a contact queued (+0x38), which the next step enters.
   pending?: ObjectKey;
   // Authored (HPA-1360): what holding through a super's freeze took off it
@@ -1760,6 +1779,9 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   marks: [],
   markAt: null,
   markExit: null,
+  charge: null,
+  plantedAt: null,
+  plantTicks: 0,
   super: false,
   locals: {},
   stopped: 0,
@@ -3520,7 +3542,11 @@ export class Match {
     // Scripts own their motion: each starts still until its op 0x01 commands.
     if (action === 'script') {
       if (!flying) f.vx = f.vy = f.gravity = 0;
-    } else if (action === 'superHeld' || action === 'shock') {
+    } else if (
+      action === 'superHeld' ||
+      action === 'shock' ||
+      action === 'planted'
+    ) {
       f.vx = f.vy = 0;
       f.gravity = 0;
       f.moving = 0;
@@ -4242,8 +4268,10 @@ export class Match {
           ? this.freeze
           : selector >= 0x80
             ? (this.globals[selector & 0x3f] ?? 0)
-            : // Authored (HPA-1356): SHUWA's lamp reads as his clock stands.
+            : // Authored (HPA-1356): SHUWA's lamp reads as his clock stands,
+              // and (HPA-1267) a charge in reads as 1.
               (clockRead(this, self, selector & 0x3f) ??
+              chargeRead(self, this.effects, selector & 0x3f) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -4332,10 +4360,13 @@ export class Match {
       // draws a mark stands on the floor with no slot, at the event's
       // priority, and is the mark's: so is each object it spawns.
       case 'mark': {
-        const { mark, closed } = markMake(self, actor.x);
+        // `at` 1 digs it under the opponent the move met (TOPPA!), kept
+        // where it stands now, instead of under the actor.
+        const x = event.at && other ? other.x : actor.x;
+        const { mark, closed } = markMake(self, x);
         if (closed) markClose(this.effects, closed, (e) => this.delete(e));
         this.spawnObject(
-          { x: actor.x, y: 0, facing: actor.facing, super: actor.super, mark },
+          { x, y: 0, facing: actor.facing, super: actor.super, mark },
           owner,
           { ...event, flags: 6, x: 0, y: 0, slot: 0 },
         );
@@ -4362,6 +4393,34 @@ export class Match {
           actor.x = at === x ? x - actor.facing * TIE_BEHIND : x;
           if (at !== undefined && at !== x) actor.facing = at < x ? -1 : 1;
         }
+        break;
+      // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
+      // follows the opponent the move met (spawn flags 0x26: it follows its
+      // parent, as a held object does), takes no slot of the owner's object
+      // table (slot 0), draws at the event's priority, and is the owner's
+      // charge while it is stuck.
+      case 'stick': {
+        if (!other || chargeIn(self, this.effects)) break;
+        const child = this.spawnObject(other, owner, {
+          ...event,
+          flags: 0x26,
+          slot: 0,
+        });
+        if (child) {
+          child.super = self.super;
+          chargeStick(self, this.effects, child);
+        }
+        break;
+      }
+      case 'alter':
+        chargeAlter(self, this.effects, sourceKey(event.action, event.offset));
+        break;
+      case 'setoff':
+        chargeSetOff(self, this.effects, (e) => this.delete(e));
+        break;
+      // Authored (HPA-1267): the planted state (rules/planted.ts).
+      case 'plant':
+        if (other) this.plant(other, event.ticks);
         break;
       case 'motion':
         motion(actor, event);
@@ -4432,7 +4491,8 @@ export class Match {
           else if (event.slot === 4) actor.onWall = key;
           else if (event.slot === 5) actor.onClash = key;
         } else {
-          // Authored (HPA-1267): slot 6 is what its mark closing enters.
+          // Authored (HPA-1267): slot 6 is what its mark closing or its charge
+          // falling off enters, slot 7 what its charge set off does.
           const field = (
             {
               1: 'onLand',
@@ -4440,8 +4500,9 @@ export class Match {
               3: 'onGuard',
               5: 'onClash',
               6: 'onClose',
+              7: 'onSet',
             } as const
-          )[event.slot as 1 | 2 | 3 | 5 | 6];
+          )[event.slot as 1 | 2 | 3 | 5 | 6 | 7];
           if (field)
             actor[field] = event.action
               ? sourceKey(event.action, event.offset)
@@ -4918,6 +4979,24 @@ export class Match {
       held.flags & 4 ? holder.facing : holder.facing === 1 ? -1 : 1;
   }
 
+  // Authored (HPA-1267): plants `f` for `ticks` (rules/planted.ts), if it can
+  // be. The reaction the move's hit queued for it enters first, with its stops
+  // and power, and is then replaced; a flight or a reaction of its own timeline
+  // is left to play, with no plant.
+  private plant(f: Fighter, ticks: number) {
+    const next = f.pending ?? f;
+    if (
+      !plantable(this, f) ||
+      'key' in next ||
+      launchMotion[next.action as Action]
+    )
+      return;
+    if (f.pending) this.enterPending(f);
+    plantBegin(this, f, ticks);
+    this.action(f, 'planted');
+    toNeutral(f);
+  }
+
   private spawnObject(
     parent: Spawner,
     owner: number,
@@ -4925,7 +5004,7 @@ export class Match {
       Extract<SourceEvent, { op: 'spawn' }>,
       'op' | 'busy' | 'busyOffset'
     >,
-  ) {
+  ): Effect | undefined {
     // A stage object's children are stage objects (0x412c40): on the stage
     // whatever flag 0x40 says (0x412b38), in no slot (0x412a7b, 0x412c99),
     // and scrolled by their own start records.
@@ -4976,6 +5055,7 @@ export class Match {
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     this.take(child);
+    return child;
   }
 
   private take(child: Effect) {
@@ -5479,6 +5559,9 @@ export class Match {
   private guarding(target: Fighter, box: ScriptBox) {
     // Authored (HPA-1357): a giant never guards.
     if (formHolds(target)) return false;
+    // Authored (HPA-1267): nor does a fighter planted in the floor, whose
+    // first hit lands free (rules/planted.ts).
+    if (target.action === 'planted') return false;
     const bits = target.reaction & 0xc;
     const guard =
       bits === 0xc ||
@@ -5839,6 +5922,13 @@ export class Match {
         }
         f.age++;
         f.moving = 0;
+        // Authored (HPA-1267): a planted fighter stands in the floor, reading
+        // no input, until a hit takes it out or its time is up (the reaction a
+        // hit queues enters above, as it does for any action).
+        if (f.action === 'planted') {
+          if (plantedOut(f)) this.action(f, 'idle');
+          return;
+        }
         // The get-up's box lives through its first display (PCs 1940, 2018).
         if (f.action === 'getUp') f.box = null;
         if (this.land(f)) return;
@@ -6495,6 +6585,8 @@ export class Match {
       this.fighters.forEach((f, owner) => {
         const beep = clockStep(this, f);
         if (beep !== undefined) this.sounds.push({ owner, index: beep });
+        // Authored (HPA-1267): a charge it stuck falls off after 3 s.
+        chargeStep(f, this.effects, (e) => this.delete(e));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
       // starting EN — one stock under the cap and no stored power — after

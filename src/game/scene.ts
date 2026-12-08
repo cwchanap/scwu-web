@@ -37,7 +37,7 @@ import {
 } from './hud';
 import { heldPlacement, placement } from './standing';
 import { BINDINGS, boundKey, InputStream, mergeInput } from './input';
-import { colorSwap } from './rules';
+import { colorSwap, sunk } from './rules';
 import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
 import {
@@ -2462,6 +2462,9 @@ export class TrainingScene extends Phaser.Scene {
           (GROUND + f.y) / ART_SCALE,
           (pose.held ? holder : f).facing === -1,
         );
+        // A planted fighter's drawing sinks into the floor and is cut off at
+        // the floor line (HPA-1267, rules/planted.ts).
+        const sink = sunk(f, pose.height);
         // SHUWA's chest lamp shows his clock (HPA-1356).
         this.paint(
           sprite,
@@ -2472,8 +2475,16 @@ export class TrainingScene extends Phaser.Scene {
           colorSwap(this.match, f),
         )
           .setDepth(depthOf(f.z, i))
-          .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
+          .setPosition(p.left * ART_SCALE, (p.top + sink) * ART_SCALE)
           .setFlip(p.flip_x, p.flip_y);
+        if (sink)
+          sprite.setCrop(
+            0,
+            0,
+            pose.width,
+            Math.max(0, (GROUND + f.y) / ART_SCALE - p.top - sink),
+          );
+        else sprite.setCrop();
         const { shown } = f.black;
         if (shown === 'none') this.blacks[i].setVisible(false);
         else

@@ -155,7 +155,7 @@ def script_edges(script):
         if e["op"] == "spawn":
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
             out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
-        elif e["op"] == "mark":  # makes a floor mark and the object that draws it
+        elif e["op"] in ("mark", "stick", "alter"):  # makes the object that draws a floor mark, sticks a charge, works it
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
         elif e["op"] in ("handler", "random", "input", "test", "command", "pick") and e["action"]:
             out.append((script_key(e["action"], e["offset"]), False))
@@ -347,12 +347,20 @@ MOVE_EVENTS = {
     # the export's op 0x14 and 0x07 give them.
     "apply": dict(flags=0, response=0, x=0, y=0),
     "hold": dict(flags=0, pose=0, x=0, y=0),
-    # Floor marks (HPA-1267, src/game/rules/marks.ts): `mark` makes one where the actor stands and spawns the object
-    # `action` (priority `z`) that draws it; `pick` chooses one of the owner's marks (`which` 0 the nearest its target,
+    # Floor marks (HPA-1267, src/game/rules/marks.ts): `mark` makes one where the actor stands (`at` 1: under the
+    # opponent the move met) and spawns the object `action` (priority `z`) that draws it; `pick` chooses one of the owner's marks (`which` 0 the nearest its target,
     # 1 the other than it took last) or, with none, jumps to `action`; `place` takes the actor's x from the picked mark.
-    "mark": dict(action=0, offset=0, z=0),
+    "mark": dict(action=0, offset=0, z=0, at=0),
     "pick": dict(which=0, action=0, offset=0),
     "place": dict(),
+    # A stuck charge (HPA-1267, src/game/rules/charge.ts): `stick` fixes the object `action` (priority `z`) to the opponent
+    # the move met, at (x, y) from it, as the owner's charge; `alter` sends the charge in to the object script `action`;
+    # `setoff` sets it off. The planted state (src/game/rules/planted.ts): `plant` plants the opponent the move met, for
+    # `ticks` (0 is the rule's own second).
+    "stick": dict(action=0, offset=0, x=0, y=0, z=0),
+    "alter": dict(action=0, offset=0),
+    "setoff": dict(),
+    "plant": dict(ticks=0),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
