@@ -12,17 +12,17 @@ Extend only the final battle of regular and boss B.R. ANOTHER. Preserve HPA-1035
 ### Regular fighters
 
 - Four hostile bosses retain their approved order; the last sets the arena. Each reinforcement still watches its predecessor's native desperation threshold.
-- Z-MEGA and RARIO are CPU allies from the start, with normal HP/EN, ally facing and existing green life bars. The usual partner still enters at 1P's native desperation mark, except when already one of the immediate partners.
-- Exclude 1P from the immediate list and deduplicate the usual ally by Who. Keep the four enemy slots at indices 1–4. All allies including 1P are friendly to one another; each enemy fights every ally and every other enemy.
+- Z-MEGA and RARIO are CPU allies from the start for ordinary fighters, with normal HP/EN, ally facing and existing green life bars. For a Z-MEGA or RARIO player, MASA and 3-TIMES are the starting allies instead (owner correction, 7 Dec 2026). The usual partner still enters at 1P's native desperation mark.
+- Exclude 1P from the immediate list. Keep the four enemy slots at indices 1–4. All allies including 1P are friendly to one another; each enemy fights every ally and every other enemy.
 - All four hostiles (including waiting ones) must fall to win; 1P KO still loses. Ally survival is not a win condition. No new time, scoring or draw rules.
 
 | Player            | Immediate allies | Delayed ally  | Total native seats (incl. 1P) |
 | ----------------- | ---------------- | ------------- | ----------------------------- |
 | Other 32 regulars | Z-MEGA, RARIO    | Usual partner | 8                             |
-| Z-MEGA            | RARIO            | None          | 6                             |
-| RARIO             | Z-MEGA           | None          | 6                             |
+| Z-MEGA            | MASA, 3-TIMES    | RARIO         | 8                             |
+| RARIO             | MASA, 3-TIMES    | Z-MEGA        | 8                             |
 
-**Ticket arithmetic:** the explicit reciprocal-only/no-duplicate rule gives 1 + 4 + 1 = 6, not the stated seven. The review reports inspecting all 34 generated finales: the reciprocal usual partners are the only overlaps, consistent with the existing reciprocal test assertions. Verify with the real generated data during the roster test. Counts refer to seats, not simultaneous entrants.
+**Owner correction, 7 Dec 2026:** the reciprocal-only/no-duplicate rule is superseded. Z-MEGA and RARIO keep their reciprocal delayed partner while MASA and 3-TIMES replace the starting partner pair, so every regular fighter seats 1 + 4 + 3 = 8 natives. Counts refer to seats, not simultaneous entrants.
 
 ### Boss fighters
 
@@ -37,7 +37,7 @@ Use the fixed suffix from Linear, no additional RNG call. The original third ene
 
 ### Requirement readings
 
-The ticket contains a “Readings to confirm with the owner” section. The plan follows its written scope: additional immediate partners (not replacements except deduplication), reciprocal-only for Z-MEGA/RARIO, fixed ASTROMAN/TTRO order, hostile mirror, original arena, native strength, no revive, ANOTHER only. The owner's 26 Nov implementation review expressly kept the six-seat correction for Z-MEGA/RARIO, so the ticket's seven-seat arithmetic is resolved as a ticket arithmetic error. Record any later correction in this spec before changing those expectations; do not invent an approval or treat human sign-off as a test/acceptance criterion. The spawn coordinates below are implementation details, not owner-provided values.
+The ticket contains a “Readings to confirm with the owner” section. The plan follows its written scope except as corrected by the owner on 7 Dec 2026: for Z-MEGA/RARIO players, MASA and 3-TIMES replace the starting partners and the reciprocal usual partner remains delayed. Fixed ASTROMAN/TTRO order, hostile mirror, original arena, native strength, no revive and ANOTHER-only scope are unchanged. The spawn coordinates below are implementation details, not owner-provided values.
 
 ## 2. Minimal design
 
@@ -60,9 +60,9 @@ const onStageAlly = (base: Slot, partner: Who, x: number): Slot => ({
 });
 ```
 
-The entry bits 1–2 become 0, the ally bit 0x200 and life-bar bit 0x1 are set. No cross-fighter donor lookup or neutralizing watch/below/delay/random: the entry-0 path does not use them, and we preserve all other donor fields, including any scorer/award differences between LONG and ANOTHER. LONG calls `onStageAlly(roles.slots[0]!, brLongPartner(who), 450)`, preserving its existing result; stage 3 calls it with `finale.slots[6]!`. The review reports the 34 source finale ally slots have the same role fields aside from player/below/x; use the fighter's own source ally rather than duplicate a foreign template. Stage 3 builds the immediate list from Z-MEGA and RARIO excluding who (the special cases are the same reciprocal pairing as `brLongPartner`). Retain the usual `allyOf(finale)` only if its Who is not already immediate; append delayed ally first when retained, then the immediate ones in Z-MEGA/RARIO order. No new behavior for LONG.
+The entry bits 1–2 become 0, the ally bit 0x200 and life-bar bit 0x1 are set. No cross-fighter donor lookup or neutralizing watch/below/delay/random: the entry-0 path does not use them, and we preserve all other donor fields, including any scorer/award differences between LONG and ANOTHER. LONG calls `onStageAlly(roles.slots[0]!, brLongPartner(who), 450)`, preserving its existing result; stage 3 calls it with `finale.slots[6]!`. The review reports the 34 source finale ally slots have the same role fields aside from player/below/x; use the fighter's own source ally rather than duplicate a foreign template. Stage 3 builds the immediate list from Z-MEGA and RARIO excluding who, except a Z-MEGA or RARIO player uses MASA and 3-TIMES. Append the delayed usual ally first, then the immediate ones in pair order. No new behavior for LONG.
 
-Use player-relative starting slot coordinates (source scale; Match multiplies by 1.5): Z-MEGA 150 pixels behind the 1P where there is room and RARIO 100 behind him, clamped so the pair stays inside the stage's left wall and below the x=450 reinforcement entries. The same partner coordinate applies when only one is present. Leave the delayed ally at its donor x. Verify the ordinary opening screenshot for sprite/HP-bar readability and pin each fighter's opening x against the same battle without the immediate allies.
+Use player-relative starting slot coordinates (source scale; Match multiplies by 1.5): the first immediate partner 150 pixels behind the 1P where there is room and the second 100 behind him, clamped so the pair stays inside the stage's left wall and below the x=450 reinforcement entries. MASA and 3-TIMES take those same first/second positions for a Z-MEGA or RARIO player. Leave the delayed ally at its donor x. Verify the ordinary opening screenshot for sprite/HP-bar readability and pin each fighter's opening x against the same battle without the immediate allies.
 
 ### Boss suffix
 

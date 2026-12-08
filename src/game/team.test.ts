@@ -1351,13 +1351,13 @@ describe('BR Another stages', () => {
         'zmega',
         ['alpha', 'shinz', 'zenka', 'dora'],
         'streetnight',
-        [true, true, false, false, false, true],
+        [true, true, false, false, false, false, true, true],
       ],
       [
         'rario',
         ['zenka', 'alpha', 'shinz', 'dora'],
         'streetnight',
-        [true, true, false, false, false, true],
+        [true, true, false, false, false, false, true, true],
       ],
     ] as const) {
       const match = Match.story(who, brAnotherStages(who).stage3);
@@ -1391,7 +1391,7 @@ describe('BR Another stages', () => {
           );
       fight(match);
       // The first boss and the immediate allies stand from the first
-      // tick; the waiting bosses and a retained usual partner do not.
+      // tick; the waiting bosses and the delayed usual partner do not.
       expect(
         match.fighters.map((f) => f.present),
         who,
@@ -1594,8 +1594,8 @@ describe('BR Another stages', () => {
     expect(second.palettes).toEqual([0, 1, 2, 3, 4, 5, 6, 0]);
     const third = Match.story('zmega', stage3, 0, held);
     expect(third.held).toBe(held);
-    expect(third.palettes).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(held).toEqual([0, 1, 2, 3, 4, 5, 6, -1]);
+    expect(third.palettes).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(held).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it('plays each folded fighter’s stage 1 as one three-pair battle on Sakura Street', () => {
