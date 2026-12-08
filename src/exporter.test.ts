@@ -1729,9 +1729,12 @@ describe("TOPPA's authored export", () => {
     // ↓, let go, ↓, then the button: SHUWA's RECHARGE is pressed the same way.
     const down = 0x3004;
     const neutral = 0x3001;
+    // BORE's window is 24, shorter than the 30 it had: the half-time BORE of
+    // SPIRAL ON lasts 25 ticks, and a move shorter than its command's window
+    // would enter again as it ended.
     expect(entries[5]).toEqual({
       name: 'BORE',
-      window: 30,
+      window: 24,
       air: 0,
       near: 16001,
       far: 16001,
@@ -1750,11 +1753,13 @@ describe("TOPPA's authored export", () => {
     const { game } = spec as unknown as {
       game: { keys: [string, number][]; labels: Record<string, string> };
     };
+    // E is SPIRAL ON (HPA-1267, part 3).
     expect(game.keys).toEqual([
       ['iori', 7],
       ['dash', 14],
+      ['ex', 3],
     ]);
-    expect(game.labels).toEqual({ iori: 'Mole run' });
+    expect(game.labels).toEqual({ iori: 'Mole run', ex: 'Spiral on' });
     const { levels } = toppa as unknown as { levels: Record<string, number> };
     expect([levels['16001'], levels['16020']]).toEqual([31, 31]);
   });
@@ -1843,6 +1848,13 @@ describe("TOPPA's authored export", () => {
             [1, 2, 3].map((i) => `${n}-${i}`),
           ),
           ...[1, 2, 3, 4].map((i) => `boom-${i}`),
+          // The supers (part 3): the aura, the column of the blast, the
+          // dynamite and the drills.
+          ...[1, 2, 3, 4].flatMap((i) => [`aura-${i}`, `column-${i}`]),
+          ...[1, 2, 3].map((i) => `dynamite-${i}`),
+          ...['1', '1-up', '2', '3'].flatMap((n) =>
+            ['a', 'b', 'c'].map((c) => `drill-${n}-${c}`),
+          ),
         ].sort(),
       );
       const own = new Map(toppa.images.map((i) => [i.index, i]));
@@ -2212,6 +2224,313 @@ describe("TOPPA's authored export", () => {
         expect(refused.plant).toContain('move 16061 has an event');
         expect(refused.stick).toContain('move 16031 has an event');
         expect(refused.lost).toContain('99999');
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    });
+  });
+
+  // HPA-1267, part 3 (the supers and SPIRAL ON): the entries, the events the
+  // stock, life, fuse, close and state rules read (authored.py MOVE_EVENTS;
+  // src/game/rules/marks.ts, timed.ts) and the swap the timed state wears.
+  describe('the supers (HPA-1267, part 3)', () => {
+    type At = Record<string, number> & { op: string; t: number };
+    const events = (key: number | string, op?: string) =>
+      (toppa.scripts[key].events as unknown as At[]).filter(
+        (e) => !op || e.op === op,
+      );
+    const frames = (key: number | string) =>
+      toppa.scripts[key].frames as unknown as (Frame & {
+        t: number;
+        duration: number;
+      })[];
+    const length = (key: number | string) =>
+      frames(key).reduce((sum, f) => sum + f.duration, 0);
+    // Whether the script holds through a freeze (`freeze: "hold"`).
+    const freeze = (key: number | string) =>
+      (toppa.scripts[key] as unknown as { freeze?: string }).freeze;
+    const swaps = (
+      toppa as unknown as {
+        swaps?: { colors: Record<string, number[][]>; state: string };
+      }
+    ).swaps;
+
+    it('puts GIGA DRILL, FIRE IN THE HOLE and SPIRAL ON in entries 1, 2 and 3, at the supers’ level', () => {
+      const entries = toppa.commands.entries as unknown as Record<
+        string,
+        unknown
+      >[];
+      // ↓→↓→ and the button, the quarter circles twice, as CHUNG's super is.
+      const [any, down, forward, back] = [0x3000, 0x3004, 0x3002, 0x3006];
+      const circle = (side: number) => [
+        any,
+        down,
+        any,
+        side,
+        any,
+        down,
+        any,
+        side,
+      ];
+      for (const [i, name, key, side, button] of [
+        [0, 'GIGA DRILL', 16100, forward, 0x2080],
+        [1, 'FIRE IN THE HOLE', 16110, back, 0x2010],
+        [2, 'SPIRAL ON', 16150, forward, 0x2010],
+      ] as const)
+        expect(entries[i]).toEqual({
+          name,
+          window: 50,
+          air: 0,
+          near: key,
+          far: key,
+          crouch: key,
+          steps: [...circle(side), button],
+        });
+      // The supers are level 41 (the donor's), the skills 31; every one of
+      // them a command of her own, none the CPU's.
+      const { levels } = toppa as unknown as { levels: Record<string, number> };
+      for (const key of [16100, 16102, 16103, 16110, 16120, 16150, 16152])
+        expect(levels[key], `${key}`).toBe(41);
+    });
+
+    it('spends every stock on GIGA DRILL: 3 sets the 3 stock drill, 2 the 2, 1 her own, none NO SUPER', () => {
+      expect(events(16100, 'stock')).toMatchObject([
+        { t: 0, atLeast: true, min: 3, target: 16103 },
+        { t: 0, atLeast: true, min: 2, target: 16102 },
+        { t: 0, min: 0, add: -3, target: 276 },
+      ]);
+      // Each size takes all three it spends, and stops at the refusal.
+      for (const key of [16102, 16103])
+        expect(events(key, 'stock')).toMatchObject([
+          { t: 0, min: 0, add: -3, target: 276 },
+        ]);
+      // The first has the freeze and flash of CHUNG's 305 (SHUWA's too).
+      for (const key of [16100, 16102, 16103])
+        expect(
+          events(key, 'freeze').map((e) => [e.t, e.add]),
+          `${key}`,
+        ).toEqual([
+          [0, 10],
+          [5, 40],
+        ]);
+    });
+
+    it('draws the drills for 100, 170 and 250: their hits of 10, 7 and 8 and the blow that launches', () => {
+      // hits, damage each, the last blow.
+      for (const [key, hits, damage, last] of [
+        [16106, 8, 10, 20],
+        [16107, 20, 7, 30],
+        [16108, 26, 8, 42],
+      ] as const) {
+        const boxes = events(key, 'box').filter((e) => e.damage);
+        expect(boxes.map((e) => [e.t, e.damage, e.kind])).toEqual([
+          [0, damage, 6],
+          [3 * hits, last, 4],
+        ]);
+        expect(hits * damage + last, `${key}`).toBe(
+          { 16106: 100, 16107: 170, 16108: 250 }[key],
+        );
+        // It holds through the freeze and keeps its own colours.
+        expect(freeze(key)).toBe('hold');
+        expect(moves[key].own).toBe(true);
+        // The hits are rapid, the last launches, the guards are the time
+        // stop's.
+        expect(events(key, 'responses').map((e) => e.ids)).toEqual([
+          [20, 20, 21, 78, 79, 80],
+          [19, 19, 17, 78, 79, 80],
+        ]);
+      }
+      // She drives the drill forward: at 600 for her own, at 2000 for the
+      // two and three stock ones, which carry him to the wall.
+      for (const [key, vx] of [
+        [16100, 600],
+        [16102, 2000],
+        [16103, 2000],
+      ] as const)
+        expect(events(key, 'motion').filter((e) => e.vx)).toMatchObject([
+          { vx },
+        ]);
+      // The screen-height one (the GIGA DRILL BREAK) is taller than the 2.
+      const height = (key: number) => {
+        const [box] = events(key, 'box').filter((e) => e.damage);
+        return box.h;
+      };
+      expect(height(16106)).toBeLessThan(height(16107));
+      expect(height(16107)).toBeLessThan(height(16108));
+    });
+
+    it('puts the dynamite down her nearest hole, lights a 0.6 s fuse and blasts a column of 90 from each hole', () => {
+      expect(events(16110, 'stock')).toMatchObject([
+        { t: 0, min: 0, add: -1, target: 276 },
+      ]);
+      // With no hole the stick is lobbed instead: the pick jumps to 16120.
+      expect(events(16110, 'pick')).toMatchObject([
+        { t: 0, which: 2, action: 16120 },
+      ]);
+      expect(events(16110, 'fuse')).toMatchObject([
+        { t: 30, ticks: 60, action: 16114, z: 83 },
+      ]);
+      expect(events(16113, 'place').map((e) => e.t)).toEqual([0]);
+      // The column: one hit of 90 that launches, held through a freeze (the
+      // time stop's guards guard it), closing its hole as it ends.
+      expect(
+        events(16114, 'box')
+          .filter((e) => e.damage)
+          .map((e) => [e.t, e.damage, e.kind]),
+      ).toEqual([[4, 90, 4]]);
+      expect(events(16114, 'responses')[0].ids).toEqual([
+        19, 19, 17, 78, 79, 80,
+      ]);
+      expect(freeze(16114)).toBe('hold');
+      expect(events(16114, 'close').map((e) => e.t)).toEqual([
+        length(16114) - 1,
+      ]);
+      // The lob is 60 and nothing else.
+      expect(
+        events(16122, 'box')
+          .filter((e) => e.damage)
+          .map((e) => e.damage),
+      ).toEqual([60]);
+    });
+
+    it('starts SPIRAL ON for 8 s, or 0 (until the round ends) at 30% life or less, and spawns the aura', () => {
+      // 8 s is 800 ticks. The paid one is refused with the state already
+      // running or lasting (variable 33 is the state) and without a stock.
+      expect(events(16150, 'state')).toMatchObject([{ t: 35, ticks: 800 }]);
+      expect(events(16152, 'state')).toMatchObject([{ t: 35, ticks: 0 }]);
+      expect(events(16150, 'test')).toMatchObject([
+        { t: 0, selector: 0x40 + 33, compare: 1, value: 2, action: 276 },
+        { t: 0, selector: 0x40 + 33, compare: 1, value: 1, action: 276 },
+      ]);
+      expect(events(16150, 'stock')).toMatchObject([
+        { t: 0, min: 0, add: -1, target: 276 },
+      ]);
+      // At 30% of her 440 life, 132, the free one: the one `life` below
+      // event, and the free one has none to jump again.
+      expect(events(16150, 'life')).toMatchObject([
+        { t: 0, target: 16152, below: true, value: 132 },
+      ]);
+      expect(events(16152, 'life')).toEqual([]);
+      expect((spec as unknown as { game: object }).game).toMatchObject({
+        lowLifeSupers: ['16150'],
+      });
+      // Both cast the aura at her position, an object of her own.
+      for (const key of [16150, 16152])
+        expect(
+          events(key, 'spawn').filter((e) => e.action === 16160),
+        ).toMatchObject([{ t: 35, x: 0, y: 0 }]);
+    });
+
+    it('turns the lenses red while it runs: a swap her timed state wears', () => {
+      // 78d8f0 to e82030 and 2890c0 to a81020, in the export's numbers.
+      expect(swaps).toMatchObject({
+        colors: {
+          spiral: [
+            [0x78d8f0, 0xe82030],
+            [0x2890c0, 0xa81020],
+          ],
+        },
+        state: 'spiral',
+      });
+      // Not a 'red' or the clock's 'blue' swap of the donor's.
+      expect(Object.keys(swaps!.colors)).toEqual(['spiral']);
+    });
+
+    it('changes four things with it: BLAST launches, TOPPA! plants 1.6 s, MOLE RUN pops five times, BORE takes half the time', () => {
+      // The ordinary moves test the state (variable 33, above 0) and go to
+      // the SPIRAL ON variant.
+      for (const [key, variant] of [
+        [16001, 16130],
+        [16061, 16131],
+        [16072, 16132],
+        [16024, 16133],
+      ] as const)
+        expect(events(key, 'test')).toMatchObject([
+          { t: 0, selector: 0x40 + 33, compare: 2, value: 0, action: variant },
+        ]);
+      expect(events(16131, 'plant')).toMatchObject([{ t: 0, ticks: 160 }]);
+      expect(events(16061, 'plant')).toMatchObject([{ t: 0 }]);
+      // BLAST always launches: the not packed one's strike, as the packed.
+      expect(events(16132, 'responses')).toEqual(events(16073, 'responses'));
+      // Five pops: the third, fourth and fifth, the fifth the one that
+      // launches, in their own windows, each window 20 ticks.
+      expect(events(16133, 'command')).toMatchObject([
+        { action: 16134, window: 20 },
+      ]);
+      expect(events(16135, 'command')).toMatchObject([
+        { action: 16136, window: 20 },
+      ]);
+      expect(events(16137, 'command')).toMatchObject([
+        { action: 16025, window: 20 },
+      ]);
+      // BORE takes 25 ticks, not 49, and its command window is 24, shorter.
+      expect([length(16001), length(16130)]).toEqual([49, 25]);
+      // Every pop she comes up from is under the floor (variable 36).
+      for (const key of [16020, 16023, 16025, 16134, 16136])
+        expect(
+          events(key, 'variable').filter((e) => e.index === 36),
+        ).toHaveLength(2);
+    });
+
+    it('draws the aura: its own colours, 16 ticks, ending the tick the state does', () => {
+      expect(freeze(16160)).toBe('hold');
+      expect(moves[16160].own).toBe(true);
+      expect(length(16160)).toBe(16);
+      // It tests the state (variable 33) and her hiding (variable 36) every
+      // tick of its round: gone with the first, nothing under the floor.
+      for (let t = 0; t < 16; t++) {
+        const at = events(16160, 'test').filter((e) => e.t === t);
+        expect(at).toMatchObject([
+          { selector: 0x40 + 33, compare: 1, value: 0, action: 16161 },
+          { selector: 0x40 + 36, compare: 1, value: 1, action: 16162 },
+        ]);
+      }
+      expect(frames(16161).map((f) => f.image)).toEqual([8191]);
+      expect(frames(16162).map((f) => f.image)).toEqual([8191]);
+    });
+
+    it('refuses a new event with a field it lacks and a state swap that is none of her swaps', () => {
+      const { key, dir } = fighter('toppa');
+      const tmp = mkdtempSync(join(tmpdir(), 'supers-'));
+      try {
+        cpSync(dir, join(tmp, 'game'), { recursive: true });
+        const refused = JSON.parse(
+          python(
+            [
+              'import json, pathlib, sys',
+              'sys.path.insert(0, "scripts")',
+              'import authored',
+              `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+              'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+              'authored.PUBLIC.mkdir()',
+              'authored.GENERATED.mkdir()',
+              'donor = json.loads(pathlib.Path("src/game/generated/chung.json").read_text(encoding="utf8"))',
+              'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+              'moves_path, spec_path = tmp / "game/moves.json", tmp / "game/spec.json"',
+              'base_moves = json.loads(moves_path.read_text(encoding="utf8"))',
+              'base_spec = json.loads(spec_path.read_text(encoding="utf8"))',
+              'def run(change_moves=lambda m: None, change_spec=lambda s: None):',
+              '    moves, spec = json.loads(json.dumps(base_moves)), json.loads(json.dumps(base_spec))',
+              '    change_moves(moves["moves"])',
+              '    change_spec(spec)',
+              '    moves_path.write_text(json.dumps(moves), encoding="utf8")',
+              '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+              '    try:',
+              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+              '    except SystemExit as exit:',
+              '        return str(exit)',
+              '    return "exported"',
+              'def fuse(m): [e for e in m["16110"]["events"] if e["op"] == "fuse"][0]["bad"] = 1',
+              'def state(m): [e for e in m["16150"]["events"] if e["op"] == "state"][0]["bad"] = 1',
+              'def swap(s): s["stateSwap"] = "none"',
+              'print(json.dumps(dict(good=run(), fuse=run(fuse), state=run(state), swap=run(change_spec=swap))))',
+            ].join('\n'),
+          ),
+        ) as Record<string, string>;
+        expect(refused.good).toBe('exported');
+        expect(refused.fuse).toContain('move 16110 has an event');
+        expect(refused.state).toContain('move 16150 has an event');
+        expect(refused.swap).toContain('stateSwap');
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }

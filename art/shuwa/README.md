@@ -425,6 +425,8 @@ cut from the game.
 - `swaps`: `{set: {from: to}}` (hex RGB), the colour sets the scene paints over his drawings: `red` (the blink) and `dark` (out),
   each from the lamp's three blues. The export lists his own drawings (not the donor's effects) as `swaps.images`, the images the
   scene recolours; `rules/index.ts` picks the set each frame (`colorSwap`).
+  A spec may also name one of them in `stateSwap` (TOPPA's `spiral`): the set shown on every one of the fighter's drawings while
+  its timed state runs (`state` events, HPA-1267 Part 3), which the clock's sets take precedence over.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -478,7 +480,7 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
     in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock,
-    freeze, stop, apply, hold, mark, pick, place, stick, alter, setoff, plant). A field left out is 0. Events on one tick run in the order written.
+    freeze, stop, apply, hold, mark, pick, place, stick, alter, setoff, plant, life, close, fuse, state). A field left out is 0. Events on one tick run in the order written.
     - A throw writes `apply` and `hold` (HPA-1265, TOPPA's SCREW-IN, `art/toppa/README.md`): `apply` puts the opponent in the
       reaction numbered `response` (its own response table's, as op 0x14 does) and `hold` keeps it in the held pose `pose`
       (its own held table's, op 0x07), each at `x`, `y` from the holder, with the op's `flags`. The grab is a `box` of kind 168
@@ -503,6 +505,15 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
       (an object with none ends). A move reads whether it has a charge in with a `test` of selector 96 (variable 32).
     - A planting (HPA-1267 Part 2; the rule is `src/game/rules/planted.ts`) is one more: `plant` (`ticks`, 0 for the 1 s
       default) plants the opponent the move met in the floor, which takes any hit but the plant's own out of it.
+    - A fuse and a timed state (HPA-1267 Part 3; the rules are `src/game/rules/marks.ts` and `timed.ts`): `fuse` (`ticks`,
+      `action`, `offset`, `z`) starts the object `action` on every mark the fighter has when `ticks` ticks have gone, whatever
+      it does meanwhile (a move tests variable 34, which reads 1 while one burns); `close` closes the mark of the object that
+      runs it, or every mark of the fighter's from a move; `pick` with `which` 2 takes the mark nearest the fighter itself;
+      `state` (`ticks`, 0 until the round ends) puts the fighter in its timed state, which a move reads as variable 33 (0 off,
+      1 running, 2 lasting) and the scene shows by the spec's `stateSwap`, the name of one of its `swaps`, on every drawing of
+      the fighter's until it ends (its ticks run out, the fighter is out of life or the round is decided); `life` (`below`,
+      `value`, `target`) jumps when the fighter's life is at or below `value` (a spec's `game.lowLifeSupers` names the
+      moves whose one such jump is at its 30% mark).
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 

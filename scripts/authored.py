@@ -155,7 +155,7 @@ def script_edges(script):
         if e["op"] == "spawn":
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
             out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
-        elif e["op"] in ("mark", "stick", "alter"):  # makes the object that draws a floor mark, sticks a charge, works it
+        elif e["op"] in ("mark", "stick", "alter", "fuse"):  # makes the object that draws a floor mark, sticks a charge, works it, lights a fuse
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
         elif e["op"] in ("handler", "random", "input", "test", "command", "pick") and e["action"]:
             out.append((script_key(e["action"], e["offset"]), False))
@@ -340,6 +340,8 @@ MOVE_EVENTS = {
     "command": dict(action=0, offset=0, window=0, steps=[]),
     "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
     "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False),
+    # Jumps to `target` at or below the life mark `value` (`below`), as the cast's supers do at their low-life form.
+    "life": dict(target=0, offset=0, below=True, value=0),
     "freeze": dict(add=0),
     "stop": dict(self=0, other=0),
     # A throw's grip and release (HPA-1265): `apply` puts the opponent in the reaction numbered `response` (its own
@@ -361,6 +363,13 @@ MOVE_EVENTS = {
     "alter": dict(action=0, offset=0),
     "setoff": dict(),
     "plant": dict(ticks=0),
+    # (HPA-1267, src/game/rules/marks.ts) `close` closes the actor's mark (an object of a mark its own, any other actor
+    # all its owner's); `fuse` lights a fuse that, after `ticks`, starts the object `action` (priority `z`) on each mark
+    # its owner has; `pick` with `which` 2 chooses the mark nearest the actor. (src/game/rules/timed.ts) `state` puts the
+    # owner in its timed state for `ticks` ticks, or with 0 until the round ends.
+    "close": dict(),
+    "fuse": dict(ticks=0, action=0, offset=0, z=0),
+    "state": dict(ticks=0),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -750,11 +759,17 @@ def export_authored(fighter, folder, donors):
     if form:
         data["form"] = form
     # Colour swaps (spec.json `swaps`, a lamp's colours): scene.ts recolours the fighter's drawings by the swap the
-    # clock picks (red as it blinks red, dark once it runs out): each named swap's colour pairs, on every drawing of its.
+    # clock picks (red as it blinks red, dark once it runs out) or its timed state does (a fighter's lenses turning
+    # red): each named swap's colour pairs, on every drawing of its.
     if "swaps" in spec:
         data["swaps"] = dict(images=sorted((set(drawings) - effects) | set(grafted)),
                              colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
                                      for name, pairs in spec["swaps"].items()})
+    # The swap its timed state wears (spec.json `stateSwap`, src/game/rules/timed.ts), one of the swaps above.
+    if "stateSwap" in spec:
+        if spec["stateSwap"] not in spec.get("swaps", {}):
+            sys.exit(f"{who}'s stateSwap names {spec['stateSwap']!r}, which is not one of its swaps; refusing to export.")
+        data["swaps"]["state"] = spec["stateSwap"]
     data["levels"].update(spec.get("levels", {}))
     # Its eight colour schemes (spec.json `ui.palettes`, HPA-1306): each colour its drawings and portrait use, in all
     # eight. The donor's rows stay for the donor images it still shows (its objects); the fighter's win where a colour

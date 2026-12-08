@@ -3062,6 +3062,73 @@ describe('mode select (HPA-765)', () => {
     ]);
   });
 
+  it("paints TOPPA's body drawings in her red lenses' colour swap and her effects in none (HPA-1267)", () => {
+    const { view } = boot();
+    type Canvas = {
+      putData(data: { data: Uint8ClampedArray }): Canvas;
+      getData(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+      ): {
+        data: Uint8ClampedArray;
+      };
+    };
+    const textures = view.textures as {
+      exists(key: string): boolean;
+      createCanvas(key: string, width: number, height: number): Canvas;
+    };
+    textures.exists = () => false;
+    // Each drawing a pixel of the light lens, which the test paints over to
+    // the dark lens and to a colour that is none of her lenses'.
+    let paint = [0x78, 0xd8, 0xf0];
+    const made = new Map<string, Canvas>();
+    const createCanvas = textures.createCanvas;
+    textures.createCanvas = (key, width, height) => {
+      const canvas = createCanvas(key, width, height).putData({
+        data: new Uint8ClampedArray([...paint, 255]),
+      });
+      made.set(key, canvas);
+      return canvas;
+    };
+    const recolored = (image: number, who: Who, swap?: string) =>
+      (
+        view.recolored as (
+          image: number,
+          who: Who,
+          palette: number,
+          swap?: string,
+        ) => string
+      ).call(view, image, who, 0, swap);
+    const pixel = (key: string) => [...made.get(key)!.getData(0, 0, 1, 1).data];
+    const swaps = swapsOf('toppa')!;
+    expect(swaps.state).toBe('spiral');
+    // A body drawing of hers: her one lens colour, then the other, red.
+    const [drawing, other, plain] = swaps.images;
+    expect(recolored(drawing, 'toppa', 'spiral')).toBe(
+      `toppa-${drawing}@spiral`,
+    );
+    expect(pixel(`toppa-${drawing}@spiral`)).toEqual([0xe8, 0x20, 0x30, 255]);
+    paint = [0x28, 0x90, 0xc0];
+    recolored(other, 'toppa', 'spiral');
+    expect(pixel(`toppa-${other}@spiral`)).toEqual([0xa8, 0x10, 0x20, 255]);
+    // Any other colour is left as it is.
+    paint = [0x20, 0x40, 0x60];
+    recolored(plain, 'toppa', 'spiral');
+    expect(pixel(`toppa-${plain}@spiral`)).toEqual([0x20, 0x40, 0x60, 255]);
+    // No swap, or an effect of hers (the aura, the drills: her own colours
+    // whatever she wears): the plain texture.
+    const effect = CHARACTERS.toppa.images.find(
+      ({ index }) => index >= 20000 && !swaps.images.includes(index),
+    )!.index;
+    expect([
+      recolored(drawing, 'toppa'),
+      recolored(effect, 'toppa', 'spiral'),
+      recolored(drawing, 'toppa', 'dark'),
+    ]).toEqual([`toppa-${drawing}`, `toppa-${effect}`, `toppa-${drawing}`]);
+  });
+
   it('omits the select demo’s closing action 13 overlay while ModeSelect draws', () => {
     const { view } = boot();
     const textures = view.textures as { exists: (key: string) => boolean };
