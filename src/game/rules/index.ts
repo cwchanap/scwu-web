@@ -1,21 +1,22 @@
 import type { Fighter } from '../match';
 import { clockPips, clockSwap } from './clock';
 import { plantedSink } from './planted';
+import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
 
 // Authored (HPA-1356): the match rules kept outside match.ts, as the screen
 // reads them. Each rule module is plain functions over state the match holds
 // (rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
 // shots holding through a super's freeze; rules/planted.ts: a fighter stuck in
-// the floor), and these name, for any fighter, what its rules show: a later
+// the floor; rules/timed.ts: a state a fighter is in for a while), and these name, for any fighter, what its rules show: a later
 // rule adds its own case here.
 
 export type { Pip };
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
-// this tick, if any (scene.ts).
+// this tick, if any (scene.ts): its lamp's, else its timed state's.
 export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
-  clockSwap(match, f);
+  clockSwap(match, f) ?? timedSwap(f);
 
 // The read-out under the fighter's name plate (hud.ts): a row of pips,
 // nearest the face first, or none.

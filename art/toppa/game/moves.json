@@ -723,30 +723,6 @@
         { "t": 46, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
       ]
     },
-    "211+100": {
-      "name": "BOOT BOUNCE, on a hit: bounces up and may attack again before landing",
-      "end": "hold",
-      "frames": [
-        {
-          "draw": "bounce",
-          "ticks": 6,
-          "at": [0, -50],
-          "body": ["air", [8, -75, 32, 25, 2, 120]]
-        },
-        { "draw": "jump-3", "ticks": 14, "body": ["air"] },
-        { "draw": "fall", "ticks": 0, "body": ["air"] }
-      ],
-      "events": [
-        { "t": 0, "op": "window" },
-        { "t": 0, "op": "variable", "index": 1, "value": 10 },
-        { "t": 0, "op": "variable", "index": 2 },
-        { "t": 0, "op": "box" },
-        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
-        { "t": 0, "op": "sound", "index": 45 },
-        { "t": 0, "op": "motion", "vy": -1000, "ay": 80, "flags": 10 },
-        { "t": 6, "op": "window", "mode": 2, "max": 250 }
-      ]
-    },
     "215": {
       "name": "HARD HAT (Hit Up)",
       "frames": [
@@ -885,6 +861,14 @@
         { "draw": "bore-3", "ticks": 13, "body": ["crouch"] }
       ],
       "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 2,
+          "value": 0,
+          "action": 16130
+        },
         { "t": 0, "op": "window" },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 0, "op": "box" },
@@ -1031,6 +1015,7 @@
           "z": 82
         },
         { "t": 12, "op": "place" },
+        { "t": 12, "op": "variable", "index": 36, "value": 1 },
         {
           "t": 14,
           "op": "spawn",
@@ -1065,6 +1050,7 @@
           "slot": 0,
           "z": 82
         },
+        { "t": 40, "op": "variable", "index": 36 },
         { "t": 52, "op": "variable", "index": 2 },
         { "t": 52, "op": "box" }
       ]
@@ -1090,39 +1076,21 @@
         { "t": 8, "op": "variable", "index": 2 }
       ]
     },
-    "16024": {
-      "name": "MOLE RUN, after a hit: the window for the next press",
+    "16022": {
+      "name": "MOLE RUN, blocked: her hard hat is wedged in the rim and she is open to a hit",
       "frames": [
-        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
-        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "mole-wedged", "ticks": 30, "body": ["stand"] },
+        { "draw": "mole-wedged", "ticks": 4, "body": ["stand"], "at": [2, 0] },
+        { "draw": "mole-wedged", "ticks": 4, "body": ["stand"], "at": [-2, 0] },
+        { "draw": "mole-wedged", "ticks": 12, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 4, "body": ["stand"] },
         { "draw": "idle", "ticks": 6, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "window" },
         { "t": 0, "op": "motion" },
         { "t": 0, "op": "box" },
-        {
-          "t": 8,
-          "op": "command",
-          "action": 16025,
-          "window": 20,
-          "steps": [12289, 8208]
-        },
-        { "t": 8, "op": "variable", "index": 2 }
-      ]
-    },
-    "16027": {
-      "name": "MOLE RUN, after the last hit",
-      "frames": [
-        { "draw": "mole-pop", "ticks": 8, "body": ["stand"] },
-        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
-        { "draw": "idle", "ticks": 6, "body": ["stand"] }
-      ],
-      "events": [
-        { "t": 0, "op": "window" },
-        { "t": 0, "op": "motion" },
-        { "t": 0, "op": "box" },
-        { "t": 8, "op": "variable", "index": 2 }
+        { "t": 0, "op": "variable", "index": 2 }
       ]
     },
     "16023": {
@@ -1142,6 +1110,7 @@
         { "t": 0, "op": "motion" },
         { "t": 0, "op": "pick", "which": 1, "action": 16026 },
         { "t": 2, "op": "place" },
+        { "t": 2, "op": "variable", "index": 36, "value": 1 },
         {
           "t": 4,
           "op": "spawn",
@@ -1176,8 +1145,38 @@
           "slot": 0,
           "z": 82
         },
+        { "t": 30, "op": "variable", "index": 36 },
         { "t": 42, "op": "variable", "index": 2 },
         { "t": 42, "op": "box" }
+      ]
+    },
+    "16024": {
+      "name": "MOLE RUN, after a hit: the window for the next press",
+      "frames": [
+        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 2,
+          "value": 0,
+          "action": 16133
+        },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16025,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 8, "op": "variable", "index": 2 }
       ]
     },
     "16025": {
@@ -1197,6 +1196,7 @@
         { "t": 0, "op": "motion" },
         { "t": 0, "op": "pick", "which": 1, "action": 16026 },
         { "t": 2, "op": "place" },
+        { "t": 2, "op": "variable", "index": 36, "value": 1 },
         {
           "t": 4,
           "op": "spawn",
@@ -1231,25 +1231,9 @@
           "slot": 0,
           "z": 82
         },
+        { "t": 30, "op": "variable", "index": 36 },
         { "t": 42, "op": "variable", "index": 2 },
         { "t": 42, "op": "box" }
-      ]
-    },
-    "16022": {
-      "name": "MOLE RUN, blocked: her hard hat is wedged in the rim and she is open to a hit",
-      "frames": [
-        { "draw": "mole-wedged", "ticks": 30, "body": ["stand"] },
-        { "draw": "mole-wedged", "ticks": 4, "body": ["stand"], "at": [2, 0] },
-        { "draw": "mole-wedged", "ticks": 4, "body": ["stand"], "at": [-2, 0] },
-        { "draw": "mole-wedged", "ticks": 12, "body": ["stand"] },
-        { "draw": "jump-1", "ticks": 4, "body": ["stand"] },
-        { "draw": "idle", "ticks": 6, "body": ["stand"] }
-      ],
-      "events": [
-        { "t": 0, "op": "window" },
-        { "t": 0, "op": "motion" },
-        { "t": 0, "op": "box" },
-        { "t": 0, "op": "variable", "index": 2 }
       ]
     },
     "16026": {
@@ -1287,6 +1271,20 @@
           "z": 82
         },
         { "t": 41, "op": "variable", "index": 2 }
+      ]
+    },
+    "16027": {
+      "name": "MOLE RUN, after the last hit",
+      "frames": [
+        { "draw": "mole-pop", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        { "t": 8, "op": "variable", "index": 2 }
       ]
     },
     "16030": {
@@ -1637,7 +1635,15 @@
         { "draw": "idle", "ticks": 10, "body": ["stand"] }
       ],
       "events": [
-        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 2,
+          "value": 0,
+          "action": 16131
+        },
+        { "t": 0, "op": "window", "mode": 2, "type": 0, "min": 41, "max": 41 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 0, "op": "box" },
         { "t": 0, "op": "motion" },
@@ -1706,6 +1712,14 @@
         { "draw": "boom-4", "ticks": 8, "body": [] }
       ],
       "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 2,
+          "value": 0,
+          "action": 16132
+        },
         { "t": 0, "op": "responses", "ids": [3, 3, 4, 78, 79, 80] },
         {
           "t": 0,
@@ -1755,6 +1769,1271 @@
         { "draw": "bit-1", "ticks": 8, "body": [] }
       ],
       "events": [{ "t": 0, "op": "motion", "vx": -80, "vy": -250, "ay": 80 }]
+    },
+    "16100": {
+      "name": "GIGA DRILL (down, forward, down, forward, G): with one stock, her own size and a short charge",
+      "frames": [
+        { "draw": "giga-1", "ticks": 20, "body": ["stand"] },
+        { "draw": "giga-2", "ticks": 35, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 2, "body": ["stand"] },
+        { "draw": "idle", "ticks": 25, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "stock", "atLeast": true, "min": 3, "target": 16103 },
+        { "t": 0, "op": "stock", "atLeast": true, "min": 2, "target": 16102 },
+        { "t": 0, "op": "stock", "min": 0, "add": -3, "target": 276 },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16105,
+          "x": 1,
+          "y": -190,
+          "slot": 3,
+          "z": 79
+        },
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16105,
+          "x": 0,
+          "y": -182,
+          "slot": 3,
+          "z": 79
+        },
+        {
+          "t": 55,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16106,
+          "x": 117,
+          "y": -88,
+          "slot": 3,
+          "z": 83
+        },
+        { "t": 55, "op": "motion", "vx": 600 },
+        { "t": 83, "op": "motion" },
+        { "t": 111, "op": "variable", "index": 2 }
+      ]
+    },
+    "16102": {
+      "name": "GIGA DRILL, with two stocks: twice her height, carrying the opponent to the wall",
+      "frames": [
+        { "draw": "giga-1", "ticks": 20, "body": ["stand"] },
+        { "draw": "giga-2", "ticks": 35, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 2, "body": ["stand"] },
+        { "draw": "idle", "ticks": 25, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "stock", "min": 0, "add": -3, "target": 276 },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16105,
+          "x": 1,
+          "y": -190,
+          "slot": 3,
+          "z": 79
+        },
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16105,
+          "x": 0,
+          "y": -182,
+          "slot": 3,
+          "z": 79
+        },
+        {
+          "t": 55,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16107,
+          "x": 117,
+          "y": -180,
+          "slot": 3,
+          "z": 83
+        },
+        { "t": 55, "op": "motion", "vx": 2000 },
+        { "t": 119, "op": "motion" },
+        { "t": 147, "op": "variable", "index": 2 }
+      ]
+    },
+    "16103": {
+      "name": "GIGA DRILL BREAK, with three stocks: screen height",
+      "frames": [
+        { "draw": "giga-1", "ticks": 20, "body": ["stand"] },
+        { "draw": "giga-2", "ticks": 35, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-4", "ticks": 6, "body": ["stand"] },
+        { "draw": "giga-3", "ticks": 2, "body": ["stand"] },
+        { "draw": "idle", "ticks": 25, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "stock", "min": 0, "add": -3, "target": 276 },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16105,
+          "x": 1,
+          "y": -190,
+          "slot": 3,
+          "z": 79
+        },
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16105,
+          "x": 0,
+          "y": -182,
+          "slot": 3,
+          "z": 79
+        },
+        {
+          "t": 55,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16108,
+          "x": 117,
+          "y": -184,
+          "slot": 3,
+          "z": 83
+        },
+        { "t": 55, "op": "motion", "vx": 2000 },
+        { "t": 137, "op": "motion" },
+        { "t": 165, "op": "variable", "index": 2 }
+      ]
+    },
+    "16105": {
+      "name": "GIGA DRILL, the drill raised over her head while the screen is frozen",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-up-a", "ticks": 3, "body": [] }
+      ],
+      "events": []
+    },
+    "16106": {
+      "name": "GIGA DRILL, the drill of 1 stock: 8 hits of 10, then the 20 that launches",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "drill-1-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-c", "ticks": 3, "body": [] },
+        { "draw": "drill-1-a", "ticks": 3, "body": [] },
+        { "draw": "drill-1-b", "ticks": 3, "body": [] },
+        { "draw": "drill-1-b", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [20, 20, 21, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": -90,
+          "w": 225,
+          "h": 180,
+          "kind": 6,
+          "damage": 10
+        },
+        { "t": 24, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 24,
+          "op": "box",
+          "x": 0,
+          "y": -90,
+          "w": 225,
+          "h": 180,
+          "kind": 4,
+          "damage": 20
+        },
+        { "t": 28, "op": "box" }
+      ]
+    },
+    "16107": {
+      "name": "GIGA DRILL, the drill of 2 stocks: 20 hits of 7, then the 30 that launches",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-c", "ticks": 3, "body": [] },
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-c", "ticks": 3, "body": [] },
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-c", "ticks": 3, "body": [] },
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-c", "ticks": 3, "body": [] },
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-c", "ticks": 3, "body": [] },
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-c", "ticks": 3, "body": [] },
+        { "draw": "drill-2-a", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 3, "body": [] },
+        { "draw": "drill-2-b", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [20, 20, 21, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": -190,
+          "w": 460,
+          "h": 380,
+          "kind": 6,
+          "damage": 7
+        },
+        { "t": 60, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 60,
+          "op": "box",
+          "x": 0,
+          "y": -190,
+          "w": 460,
+          "h": 380,
+          "kind": 4,
+          "damage": 30
+        },
+        { "t": 64, "op": "box" }
+      ]
+    },
+    "16108": {
+      "name": "GIGA DRILL, the drill of 3 stocks: 26 hits of 8, then the 42 that launches",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-c", "ticks": 3, "body": [] },
+        { "draw": "drill-3-a", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 3, "body": [] },
+        { "draw": "drill-3-b", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [20, 20, 21, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": -255,
+          "w": 640,
+          "h": 510,
+          "kind": 6,
+          "damage": 8
+        },
+        { "t": 78, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 78,
+          "op": "box",
+          "x": 0,
+          "y": -255,
+          "w": 640,
+          "h": 510,
+          "kind": 4,
+          "damage": 42
+        },
+        { "t": 82, "op": "box" }
+      ]
+    },
+    "16110": {
+      "name": "FIRE IN THE HOLE (down, back, down, back, H): dynamite down her nearest hole, a column out of every hole 0.6 s later",
+      "frames": [
+        { "draw": "fire-1", "ticks": 14, "body": ["stand"] },
+        { "draw": "fire-2", "ticks": 16, "body": ["stand"] },
+        { "draw": "fire-3", "ticks": 10, "body": ["stand"] },
+        { "draw": "fire-4", "ticks": 20, "body": ["stand"] },
+        { "draw": "idle", "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 98,
+          "compare": 1,
+          "value": 1,
+          "action": 276
+        },
+        { "t": 0, "op": "stock", "min": 0, "add": -1, "target": 276 },
+        { "t": 0, "op": "pick", "which": 2, "action": 16120 },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16112,
+          "x": 35,
+          "y": -112,
+          "slot": 4,
+          "z": 79
+        },
+        {
+          "t": 14,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16112,
+          "x": 69,
+          "y": -70,
+          "slot": 4,
+          "z": 79
+        },
+        {
+          "t": 30,
+          "op": "spawn",
+          "flags": 2,
+          "action": 16113,
+          "x": 0,
+          "y": 0,
+          "slot": 4,
+          "z": 79
+        },
+        { "t": 30, "op": "fuse", "ticks": 60, "action": 16114, "z": 83 },
+        { "t": 69, "op": "variable", "index": 2 }
+      ]
+    },
+    "16112": {
+      "name": "FIRE IN THE HOLE, the dynamite in her hand",
+      "own": true,
+      "frames": [
+        { "draw": "dynamite-1", "ticks": 4, "body": [] },
+        { "draw": "dynamite-2", "ticks": 4, "body": [] },
+        { "draw": "dynamite-3", "ticks": 4, "body": [] },
+        { "draw": "dynamite-1", "ticks": 4, "body": [] },
+        { "draw": "dynamite-2", "ticks": 4, "body": [] },
+        { "draw": "dynamite-3", "ticks": 4, "body": [] },
+        { "draw": "dynamite-1", "ticks": 4, "body": [] },
+        { "draw": "dynamite-2", "ticks": 4, "body": [] }
+      ],
+      "events": []
+    },
+    "16113": {
+      "name": "FIRE IN THE HOLE, the dynamite falling down the nearest hole",
+      "own": true,
+      "frames": [
+        { "draw": "dynamite-1", "ticks": 4, "body": [], "at": [0, -70] },
+        { "draw": "dynamite-2", "ticks": 4, "body": [], "at": [0, -48] },
+        { "draw": "dynamite-3", "ticks": 4, "body": [], "at": [0, -12] },
+        { "draw": "dynamite-1", "ticks": 4, "body": [], "at": [0, 0] }
+      ],
+      "events": [{ "t": 0, "op": "place" }]
+    },
+    "16114": {
+      "name": "FIRE IN THE HOLE, a column out of a hole: 90, launches; it closes its hole as it ends",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "column-1", "ticks": 6, "body": [] },
+        { "draw": "column-2", "ticks": 8, "body": [] },
+        { "draw": "column-3", "ticks": 8, "body": [] },
+        { "draw": "column-2", "ticks": 8, "body": [] },
+        { "draw": "column-3", "ticks": 8, "body": [] },
+        { "draw": "column-4", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 4,
+          "op": "box",
+          "x": -35,
+          "y": -270,
+          "w": 70,
+          "h": 270,
+          "kind": 4,
+          "damage": 90
+        },
+        { "t": 36, "op": "box" },
+        { "t": 45, "op": "close" }
+      ]
+    },
+    "16120": {
+      "name": "FIRE IN THE HOLE with no hole: she lobs the stick a short way (60)",
+      "frames": [
+        { "draw": "fire-1", "ticks": 20, "body": ["stand"] },
+        { "draw": "lob", "ticks": 36, "body": ["stand"] },
+        { "draw": "idle", "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16112,
+          "x": 35,
+          "y": -112,
+          "slot": 4,
+          "z": 79
+        },
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 2,
+          "action": 16121,
+          "x": 35,
+          "y": -112,
+          "slot": 4,
+          "z": 79
+        },
+        {
+          "t": 56,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16122,
+          "x": 150,
+          "y": -24,
+          "slot": 0,
+          "z": 83
+        },
+        { "t": 69, "op": "variable", "index": 2 }
+      ]
+    },
+    "16121": {
+      "name": "FIRE IN THE HOLE, the lobbed stick",
+      "own": true,
+      "frames": [
+        { "draw": "dynamite-1", "ticks": 6, "body": [], "at": [25, 1] },
+        { "draw": "dynamite-2", "ticks": 6, "body": [], "at": [45, -23] },
+        { "draw": "dynamite-3", "ticks": 6, "body": [], "at": [65, -28] },
+        { "draw": "dynamite-1", "ticks": 6, "body": [], "at": [85, -13] },
+        { "draw": "dynamite-2", "ticks": 6, "body": [], "at": [100, 17] },
+        { "draw": "dynamite-3", "ticks": 6, "body": [], "at": [111, 62] }
+      ],
+      "events": []
+    },
+    "16122": {
+      "name": "FIRE IN THE HOLE, the lobbed stick goes off (60)",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "boom-1", "ticks": 5, "body": [] },
+        { "draw": "boom-2", "ticks": 6, "body": [] },
+        { "draw": "boom-3", "ticks": 8, "body": [] },
+        { "draw": "boom-4", "ticks": 10, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": -50,
+          "y": -70,
+          "w": 100,
+          "h": 100,
+          "kind": 4,
+          "damage": 60
+        },
+        { "t": 8, "op": "box" }
+      ]
+    },
+    "16130": {
+      "name": "BORE, with SPIRAL ON: half the time",
+      "frames": [
+        { "draw": "bore-1", "ticks": 6, "body": ["crouch"] },
+        { "draw": "bore-2", "ticks": 3, "body": ["crouch"], "at": [0, 0] },
+        { "draw": "bore-2", "ticks": 3, "body": ["crouch"], "at": [1, 0] },
+        { "draw": "bore-2", "ticks": 3, "body": ["crouch"], "at": [0, 0] },
+        { "draw": "bore-2", "ticks": 3, "body": ["crouch"], "at": [1, 0] },
+        { "draw": "bore-3", "ticks": 7, "body": ["crouch"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 6, "op": "mark", "action": 16010, "z": 50 },
+        {
+          "t": 6,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16014,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 18, "op": "motion", "vx": -960 },
+        { "t": 23, "op": "motion" },
+        { "t": 24, "op": "variable", "index": 2 }
+      ]
+    },
+    "16131": {
+      "name": "TOPPA!, on a hit, with SPIRAL ON: the opponent is planted for 1.6 s",
+      "frames": [
+        {
+          "draw": "toppa-2",
+          "ticks": 10,
+          "body": ["crouch", [15, -90, 70, 90, 2, 120]]
+        },
+        { "draw": "toppa-3", "ticks": 22, "body": ["stand"] },
+        { "draw": "idle", "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 2, "type": 0, "min": 41, "max": 41 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "mark", "action": 16010, "z": 50, "at": 1 },
+        { "t": 0, "op": "plant", "ticks": 160 },
+        { "t": 41, "op": "variable", "index": 2 }
+      ]
+    },
+    "16132": {
+      "name": "BLAST, not packed, with SPIRAL ON: it launches (18)",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        { "draw": "boom-1", "ticks": 3, "body": [] },
+        { "draw": "boom-2", "ticks": 4, "body": [] },
+        { "draw": "boom-4", "ticks": 8, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [19, 19, 17, 78, 79, 80] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": -45,
+          "y": -90,
+          "w": 90,
+          "h": 130,
+          "kind": 4,
+          "damage": 18
+        },
+        { "t": 4, "op": "box" }
+      ]
+    },
+    "16133": {
+      "name": "MOLE RUN, with SPIRAL ON, after the second hit: the window for the third pop",
+      "frames": [
+        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16134,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 8, "op": "variable", "index": 2 }
+      ]
+    },
+    "16134": {
+      "name": "MOLE RUN, with SPIRAL ON, step 3: comes up at the first hole again (18)",
+      "frames": [
+        { "draw": "mole-up", "ticks": 2, "body": ["stand"], "at": [0, 12] },
+        { "image": 8191, "dx": 0, "dy": 0, "ticks": 28, "body": [] },
+        { "draw": "mole-up", "ticks": 3, "body": ["stand"], "at": [0, 12] },
+        { "draw": "mole-up", "ticks": 9, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 5, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "pick", "which": 1, "action": 16026 },
+        { "t": 2, "op": "place" },
+        { "t": 2, "op": "variable", "index": 36, "value": 1 },
+        {
+          "t": 4,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16015,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 29, "op": "place" },
+        { "t": 30, "op": "handler", "slot": 2, "action": 16135 },
+        { "t": 30, "op": "handler", "slot": 3, "action": 16022 },
+        { "t": 30, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 30,
+          "op": "box",
+          "x": -35,
+          "y": -170,
+          "w": 85,
+          "h": 170,
+          "kind": 3,
+          "damage": 18
+        },
+        {
+          "t": 30,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16016,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 30, "op": "variable", "index": 36 },
+        { "t": 42, "op": "variable", "index": 2 },
+        { "t": 42, "op": "box" }
+      ]
+    },
+    "16135": {
+      "name": "MOLE RUN, with SPIRAL ON, after the third hit: the window for the fourth pop",
+      "frames": [
+        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16136,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 8, "op": "variable", "index": 2 }
+      ]
+    },
+    "16136": {
+      "name": "MOLE RUN, with SPIRAL ON, step 4: comes up at her other hole again (18)",
+      "frames": [
+        { "draw": "mole-up", "ticks": 2, "body": ["stand"], "at": [0, 12] },
+        { "image": 8191, "dx": 0, "dy": 0, "ticks": 28, "body": [] },
+        { "draw": "mole-up", "ticks": 3, "body": ["stand"], "at": [0, 12] },
+        { "draw": "mole-up", "ticks": 9, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 5, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "pick", "which": 1, "action": 16026 },
+        { "t": 2, "op": "place" },
+        { "t": 2, "op": "variable", "index": 36, "value": 1 },
+        {
+          "t": 4,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16015,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 29, "op": "place" },
+        { "t": 30, "op": "handler", "slot": 2, "action": 16137 },
+        { "t": 30, "op": "handler", "slot": 3, "action": 16022 },
+        { "t": 30, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 30,
+          "op": "box",
+          "x": -35,
+          "y": -170,
+          "w": 85,
+          "h": 170,
+          "kind": 3,
+          "damage": 18
+        },
+        {
+          "t": 30,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16016,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 30, "op": "variable", "index": 36 },
+        { "t": 42, "op": "variable", "index": 2 },
+        { "t": 42, "op": "box" }
+      ]
+    },
+    "16137": {
+      "name": "MOLE RUN, with SPIRAL ON, after the fourth hit: the window for the fifth pop, which launches",
+      "frames": [
+        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16025,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 8, "op": "variable", "index": 2 }
+      ]
+    },
+    "16150": {
+      "name": "SPIRAL ON (E, or down, forward, down, forward, H): red shades, a pose, and 8 s of the green aura",
+      "frames": [
+        { "draw": "spiral-on-1", "ticks": 35, "body": ["stand"] },
+        { "draw": "spiral-on-2", "ticks": 20, "body": ["stand"] },
+        { "draw": "spiral-on-3", "ticks": 30, "body": ["stand"] },
+        { "draw": "idle", "ticks": 5, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 2,
+          "action": 276
+        },
+        { "t": 0, "op": "life", "target": 16152, "below": true, "value": 132 },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 1,
+          "action": 276
+        },
+        { "t": 0, "op": "stock", "min": 0, "add": -1, "target": 276 },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        { "t": 35, "op": "state", "ticks": 800 },
+        {
+          "t": 35,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16160,
+          "x": 0,
+          "y": 0,
+          "slot": 5,
+          "z": 79
+        },
+        { "t": 89, "op": "variable", "index": 2 }
+      ]
+    },
+    "16152": {
+      "name": "SPIRAL ON at 30% life or less: free, and it lasts until the round ends",
+      "frames": [
+        { "draw": "spiral-on-1", "ticks": 35, "body": ["stand"] },
+        { "draw": "spiral-on-2", "ticks": 20, "body": ["stand"] },
+        { "draw": "spiral-on-3", "ticks": 30, "body": ["stand"] },
+        { "draw": "idle", "ticks": 5, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 14, "value": 100 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "spawn", "flags": 5, "action": 387, "x": 3, "y": -141 },
+        { "t": 0, "op": "freeze", "add": 10 },
+        { "t": 0, "op": "stop", "other": 10 },
+        { "t": 5, "op": "freeze", "add": 40 },
+        { "t": 5, "op": "stop", "other": 40 },
+        { "t": 55, "op": "variable", "index": 14, "value": 0 },
+        { "t": 35, "op": "state", "ticks": 0 },
+        {
+          "t": 35,
+          "op": "spawn",
+          "flags": 34,
+          "action": 16160,
+          "x": 0,
+          "y": 0,
+          "slot": 5,
+          "z": 79
+        },
+        { "t": 89, "op": "variable", "index": 2 }
+      ]
+    },
+    "16160": {
+      "name": "SPIRAL ON, the green aura round her while it runs: gone the tick it ends",
+      "own": true,
+      "freeze": "hold",
+      "loop": 0,
+      "frames": [
+        { "draw": "aura-1", "ticks": 1, "body": [] },
+        { "draw": "aura-1", "ticks": 1, "body": [] },
+        { "draw": "aura-1", "ticks": 1, "body": [] },
+        { "draw": "aura-1", "ticks": 1, "body": [] },
+        { "draw": "aura-2", "ticks": 1, "body": [] },
+        { "draw": "aura-2", "ticks": 1, "body": [] },
+        { "draw": "aura-2", "ticks": 1, "body": [] },
+        { "draw": "aura-2", "ticks": 1, "body": [] },
+        { "draw": "aura-3", "ticks": 1, "body": [] },
+        { "draw": "aura-3", "ticks": 1, "body": [] },
+        { "draw": "aura-3", "ticks": 1, "body": [] },
+        { "draw": "aura-3", "ticks": 1, "body": [] },
+        { "draw": "aura-4", "ticks": 1, "body": [] },
+        { "draw": "aura-4", "ticks": 1, "body": [] },
+        { "draw": "aura-4", "ticks": 1, "body": [] },
+        { "draw": "aura-4", "ticks": 1, "body": [] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 1,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 1,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 2,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 2,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 3,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 3,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 4,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 4,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 5,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 5,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 6,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 6,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 7,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 7,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 8,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 8,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 9,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 9,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 10,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 10,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 11,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 11,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 12,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 12,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 13,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 13,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 14,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 14,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        },
+        {
+          "t": 15,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 15,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 16162
+        }
+      ]
+    },
+    "16161": {
+      "name": "SPIRAL ON, the aura ends",
+      "own": true,
+      "frames": [{ "image": 8191, "dx": 0, "dy": 0, "ticks": 1, "body": [] }],
+      "events": []
+    },
+    "16162": {
+      "name": "SPIRAL ON, the aura while she is under the floor: nothing shows",
+      "own": true,
+      "freeze": "hold",
+      "loop": 0,
+      "frames": [{ "image": 8191, "dx": 0, "dy": 0, "ticks": 1, "body": [] }],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 97,
+          "compare": 1,
+          "value": 0,
+          "action": 16161
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 0,
+          "action": 16160
+        }
+      ]
+    },
+    "211+100": {
+      "name": "BOOT BOUNCE, on a hit: bounces up and may attack again before landing",
+      "end": "hold",
+      "frames": [
+        {
+          "draw": "bounce",
+          "ticks": 6,
+          "at": [0, -50],
+          "body": ["air", [8, -75, 32, 25, 2, 120]]
+        },
+        { "draw": "jump-3", "ticks": 14, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["air"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 1, "value": 10 },
+        { "t": 0, "op": "variable", "index": 2 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "sound", "index": 45 },
+        { "t": 0, "op": "motion", "vy": -1000, "ay": 80, "flags": 10 },
+        { "t": 6, "op": "window", "mode": 2, "max": 250 }
+      ]
     }
   }
 }

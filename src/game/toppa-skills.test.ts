@@ -409,6 +409,7 @@ describe('TOPPA: MOLE RUN (HPA-1267)', () => {
     expect(KEYS.toppa).toEqual([
       ['iori', 7],
       ['dash', 14],
+      ['ex', 3],
     ]);
     expect(entriesOf('toppa')[6]).toMatchObject({
       name: 'MOLE RUN',

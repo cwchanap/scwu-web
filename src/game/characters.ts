@@ -169,6 +169,8 @@ export type Lamp = {
 export type Swaps = {
   images: number[];
   colors: Record<string, [number, number][]>;
+  // Authored (HPA-1267): the swap its timed state wears (rules/timed.ts).
+  state?: string;
 };
 // A fighter's second body (HPA-1357, rules/giant.ts), by the keys of the scripts
 // it plays: the move that grows into it (`grow`, which the form starts as it
@@ -267,7 +269,7 @@ export const lampOf = (who: Who): Lamp | undefined =>
 // SHUWA's giant form (HPA-1357); no other fighter has one.
 export const formOf = (who: Who): Form | undefined =>
   (CHARACTERS[who] as { form?: Form } | undefined)?.form;
-// A fighter's colour swaps (HPA-1356): SHUWA's chest lamp.
+// A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;
 // Each neutral action's tests of a global before its first display, which

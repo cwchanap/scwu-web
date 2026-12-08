@@ -254,8 +254,8 @@ python3 -I art/toppa/tools/game_art.py   # sprites/ -> game/drawings/*.png and g
 bun run assets                           # the exporter builds src/game/generated/toppa.json from the folder
 ```
 
-`tools/game_art.py` (its docstring has the details) writes the 73 drawings the folder uses as shared-palette PNGs, the same
-pixels as `sprites/` and `fx/` (59 body drawings and, since HPA-1267, 14 effects: the holes, dirt and dust, which keep their own colours in a palette of their own), and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
+`tools/game_art.py` (its docstring has the details) writes the 132 drawings the folder uses as shared-palette PNGs, the same
+pixels as `sprites/` and `fx/` (85 body drawings and, since HPA-1267, 47 effects: the holes, dirt and dust, the bit and its blasts, the dynamite, the columns, the three drills and the aura, which keep their own colours in a palette of their own), and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
 above his position point (the apex of his jump 50 px, his launch poses 35), so a drawing that stands in for one takes its anchor
 moved down by that hover and she lands where he did, hurt boxes and all.
 
@@ -347,3 +347,21 @@ Two combos and a planting throw, on two more generic match rules: the stuck char
 | 222            | SCREW-IN                                                                                         | the final heavy hit and `plant`                                                                                |
 
 New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `stick`, `alter`, `setoff` and `plant`, `at` on `mark`, and handler slot 7 (a stuck object's going-off script). `tools/game_art.py` also cuts the effect drawings for the bit and its blast (`bit-N`, `bit-deep-N`, `boom-N` from `fx/`) and her body drawings for the combos (`jab`, `pack`, `blast`, `dig`, `butt`, `toppa`, `tug`). A planted fighter shows his own hit drawing sunk half its height into the floor and cut off there, which needs no art of hers. She has no EX mode, so nothing here reads it.
+
+### Her supers: GIGA DRILL, FIRE IN THE HOLE and SPIRAL ON (HPA-1267 Part 3)
+
+Three supers (level 41, command entries 1 to 3, window 50) and a timed state, on one more generic rule (`src/game/rules/timed.ts`, tested without her in `rules/timed.test.ts`) and a fuse and two events added to the floor marks (`rules/marks.ts`); her moves are tested in `src/game/toppa-supers.test.ts`. `docs/gameplay.md` has what a player sees and `docs/evidence.md` the numbers and readings. Each opens as CHUNG's super does (the darkening, the flash 387 and a freeze of 50 ticks) and reads her stocks with the `stock` op. In `moves.json` (ticks are 10 ms):
+
+| Key            | Move                                                      | Notes                                                                                                                      |
+| -------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 16100          | GIGA DRILL (↓→↓→G, entry 1), her own size, one stock      | `stock` at least 3 → 16103, at least 2 → 16102, then takes every stock (refusal 276, NO SUPER); 8 hits of 10, a 20: 100    |
+| 16102, 16103   | GIGA DRILL with two stocks; GIGA DRILL BREAK with three   | twice her height, 20 of 7 and a 30: 170; screen height, 26 of 8 and a 42: 250; she moves at 2000, carrying him to the wall |
+| 16105 to 16108 | the raised drill; the drill of one, two and three stocks  | objects of hers (`own`, `freeze: "hold"`), the hit boxes of the charge, a rapid hit every 3 ticks and a launching blow     |
+| 16110          | FIRE IN THE HOLE (↓←↓←H, entry 2)                         | one stock; `pick` of the hole nearest her (none: 16120); `fuse` 60 ticks, then each hole's column, 90                      |
+| 16112 to 16114 | the dynamite in her hand and falling, the column          | the column holds through a freeze and `close`s its hole as it ends                                                         |
+| 16120 to 16122 | no hole: the lob                                          | she lobs the stick about 150 px ahead, 60                                                                                  |
+| 16150, 16152   | SPIRAL ON (E or ↓→↓→H, entry 3); free at 30% life or less | one stock; `state` 800 ticks (0: until the round ends); `life` jump to 16152 at 132; the aura object at tick 35            |
+| 16160 to 16162 | the aura, its end, and none while she is under the floor  | variable 33 (the state) and 36 (under the floor) read each tick                                                            |
+| 16130 to 16137 | BORE, TOPPA!, BLAST and MOLE RUN with SPIRAL ON           | the four changes, each entered by a `test` of variable 33 at the start of the ordinary move                                |
+
+New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `life`, `close`, `fuse` and `state`, `pick` with `which` 2 (the mark nearest the fighter itself), the spec's `stateSwap` (a name from `swaps`, shown on every drawing of her while the state runs) and `swaps.spiral` (her two lens colours, `78d8f0` to `e82030` and `2890c0` to `a81020`, which are the same in all eight colour schemes). `tools/game_art.py` cuts her pose drawings (`giga-1` to `-4`, `fire-1` to `-4`, `lob`, `spiral-on-1` to `-3`) and the effects (`drill-N-a` to `-c`, `drill-1-up-a` to `-c`, `dynamite-N`, `column-N`, `aura-N`) into the folder. Her red lenses are not a second drawing set: the scene paints the swap over the drawings she has. She has no EX mode, no sound of her own for the supers, no CPU use of them and no HUD.

@@ -107,8 +107,21 @@ import {
 } from './rules/giant';
 import type { FormState } from './rules/giant';
 import { freezeCatch, freezeHold } from './rules/freeze';
-import { markClose, markMake, markPick, TIE_BEHIND } from './rules/marks';
-import type { Mark } from './rules/marks';
+import {
+  fuseLight,
+  fuseRead,
+  fuseStep,
+  markClose,
+  markEnd,
+  markEndAll,
+  markMake,
+  markPick,
+  NEAREST_TO_ME,
+  TIE_BEHIND,
+} from './rules/marks';
+import type { Fuse, Mark } from './rules/marks';
+import { timedBegin, timedRead, timedStep } from './rules/timed';
+import type { Timed } from './rules/timed';
 import {
   chargeAlter,
   chargeIn,
@@ -1344,6 +1357,11 @@ export interface Fighter {
   charge: Charge | null;
   plantedAt: number | null;
   plantTicks: number;
+  // Authored (HPA-1267): the fuse it has lit (rules/marks.ts), which blasts
+  // every mark it owns when it burns down, and the timed state it is in
+  // (rules/timed.ts).
+  fuse: Fuse | null;
+  timed: Timed | null;
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;
@@ -1782,6 +1800,8 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   charge: null,
   plantedAt: null,
   plantTicks: 0,
+  fuse: null,
+  timed: null,
   super: false,
   locals: {},
   stopped: 0,
@@ -4269,9 +4289,11 @@ export class Match {
           : selector >= 0x80
             ? (this.globals[selector & 0x3f] ?? 0)
             : // Authored (HPA-1356): SHUWA's lamp reads as his clock stands,
-              // and (HPA-1267) a charge in reads as 1.
+              // and (HPA-1267) a charge in, a timed state and a burning fuse read as 1.
               (clockRead(this, self, selector & 0x3f) ??
               chargeRead(self, this.effects, selector & 0x3f) ??
+              timedRead(self, selector & 0x3f) ??
+              fuseRead(self, selector & 0x3f) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -4374,7 +4396,13 @@ export class Match {
       }
       case 'pick':
         if (
-          !markPick(self, event.which, self.target?.x ?? self.x) &&
+          !markPick(
+            self,
+            event.which,
+            event.which === NEAREST_TO_ME
+              ? actor.x
+              : (self.target?.x ?? self.x),
+          ) &&
           event.action
         )
           return this.branchTo(actor, sourceKey(event.action, event.offset));
@@ -4393,6 +4421,28 @@ export class Match {
           actor.x = at === x ? x - actor.facing * TIE_BEHIND : x;
           if (at !== undefined && at !== x) actor.facing = at < x ? -1 : 1;
         }
+        break;
+      // Authored (HPA-1267): a mark closes by itself (an object of a mark
+      // closes its own, any other actor all its owner's), and a fuse is lit
+      // (rules/marks.ts).
+      case 'close': {
+        const mark = 'clip' in actor ? actor.mark : undefined;
+        if (mark) markEnd(self, mark, this.effects, (e) => this.delete(e));
+        else markEndAll(self, this.effects, (e) => this.delete(e));
+        break;
+      }
+      case 'fuse':
+        fuseLight(self, {
+          ticks: event.ticks,
+          action: event.action,
+          offset: event.offset,
+          z: event.z,
+          super: Boolean(actor.super),
+        });
+        break;
+      // Authored (HPA-1267): a timed state (rules/timed.ts).
+      case 'state':
+        timedBegin(self, event.ticks);
         break;
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
@@ -4995,6 +5045,32 @@ export class Match {
     plantBegin(this, f, ticks);
     this.action(f, 'planted');
     toNeutral(f);
+  }
+
+  // Authored (HPA-1267): a fuse has burnt down: the object it names starts on
+  // each mark the owner has now, one each, as `mark` starts the one that draws
+  // a mark (rules/marks.ts).
+  private blast(
+    f: Fighter,
+    owner: number,
+    burnt: { fuse: Fuse; marks: Mark[] } | undefined,
+  ) {
+    if (!burnt) return;
+    const { fuse, marks } = burnt;
+    for (const mark of marks)
+      this.spawnObject(
+        { x: mark.x, y: 0, facing: f.facing, super: fuse.super, mark },
+        owner,
+        {
+          flags: 6,
+          action: fuse.action,
+          offset: fuse.offset,
+          x: 0,
+          y: 0,
+          slot: 0,
+          z: fuse.z,
+        },
+      );
   }
 
   private spawnObject(
@@ -6585,8 +6661,11 @@ export class Match {
       this.fighters.forEach((f, owner) => {
         const beep = clockStep(this, f);
         if (beep !== undefined) this.sounds.push({ owner, index: beep });
-        // Authored (HPA-1267): a charge it stuck falls off after 3 s.
+        // Authored (HPA-1267): a charge it stuck falls off after 3 s, its
+        // timed state runs down, and a fuse it lit burns down on its marks.
         chargeStep(f, this.effects, (e) => this.delete(e));
+        timedStep(f);
+        this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
       // starting EN — one stock under the cap and no stored power — after
@@ -6602,9 +6681,13 @@ export class Match {
         one.power = 0;
       }
     } else
-      // Authored (HPA-1267): a decided round lets go of every charge.
-      for (const f of this.fighters)
+      // Authored (HPA-1267): a decided round lets go of every charge, timed
+      // state and fuse.
+      for (const f of this.fighters) {
         chargeStep(f, this.effects, (e) => this.delete(e), true);
+        timedStep(f, true);
+        fuseStep(f, true);
+      }
     // Authored (HPA-767): Unlimited EN tops the 1P up to its effective cap
     // every active tick, before the tick's inputs — the source's pays and
     // deductions still run, so a spend within the tick stands until the

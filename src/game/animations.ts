@@ -220,6 +220,14 @@ export type SourceEvent =
   | { op: 'mark'; action: number; offset: number; z: number; at: number }
   | { op: 'pick'; which: number; action: number; offset: number }
   | { op: 'place' }
+  // Authored (HPA-1267): `close` closes the actor's mark (an object of a mark
+  // its own, any other actor all its owner's); `fuse` lights a fuse that, after
+  // `ticks`, starts the object `action` (priority `z`) on each mark the owner
+  // has (rules/marks.ts). Authored (rules/timed.ts): `state` puts the owner in
+  // its timed state for `ticks` ticks, or with 0 until the round ends.
+  | { op: 'close' }
+  | { op: 'fuse'; ticks: number; action: number; offset: number; z: number }
+  | { op: 'state'; ticks: number }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;

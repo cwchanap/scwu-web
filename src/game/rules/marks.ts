@@ -12,15 +12,16 @@ import type { Effect, Fighter } from '../match';
 // it. It does nothing by itself, so nobody trips or falls in by walking over
 // it. The match holds each fighter's marks (`Fighter.marks`, oldest first) and
 // the one its move last took its position from (`Fighter.markAt`), and calls in
-// at four events a move's data writes (the exporter's MOVE_EVENTS):
+// at the events a move's data writes (the exporter's MOVE_EVENTS):
 //
 // - mark: the owner makes a mark where the actor stands, and the object the
 //   event names draws it. That object, and every object it spawns, is the
 //   mark's: when the mark closes each enters its closing script (the handler
 //   of slot 6), or ends if it has none.
 // - pick: the actor chooses one of its owner's marks, the one nearest its
-//   target or the other one than it took last, and remembers it. With no such
-//   mark it jumps to the event's action instead, as a failed test does.
+//   target, the one nearest the actor itself, or the other one than it took
+//   last, and remembers it. With no such mark it jumps to the event's action
+//   instead, as a failed test does.
 // - place: the actor takes its x from the mark it picked, and turns to its
 //   target. A mark beyond the walls (it may be off screen in the Vs. modes)
 //   is still used: the actor's x is the mark's kept inside the walls as the
@@ -31,6 +32,15 @@ import type { Effect, Fighter } from '../match';
 //   back instead: rules/planted.ts, rooted). Pick and place are two events so
 //   a move can choose when it is pressed and arrive later (MOLE RUN picks as
 //   the press lands and comes up out of the floor a moment after).
+// - close: a mark closes, by the same closing as a third mark's (above). An
+//   object of a mark closes that mark, any other actor all of its owner's.
+// - fuse: a fuse is lit, and after its ticks the match spawns the event's
+//   object at every mark the owner has then, one each, an object of that mark
+//   (so it can close it, above). One fuse burns at a time per owner, and
+//   burns on whatever the owner does: it is the match's timer, not the
+//   move's, so the owner is free to fight while it burns. A move reads it
+//   through the player variable FUSE_VARIABLE (1 while it burns), as the
+//   lamp's moves read variable 10. A round that is decided lets go of it.
 
 // A mark: where it lies on the stage floor, in the same canvas pixels as
 // `Fighter.x`.
@@ -49,9 +59,15 @@ export const MARK_LIMIT = 2;
 // but CHUNG, KAY, TTRO and ASTROMAN.
 export const TIE_BEHIND = 6;
 
-// What `pick` can ask for.
+// What `pick` can ask for: the mark nearest the actor's target, the other one
+// than it took last, or the one nearest the actor.
 export const NEAREST = 0;
 export const OTHER = 1;
+export const NEAREST_TO_ME = 2;
+
+// The player variable a move reads a burning fuse through (the lamp's is 10,
+// the stuck charge's 32, a timed state's 33).
+export const FUSE_VARIABLE = 34;
 
 // The owner makes a mark at `x`. The oldest closes if that makes a third.
 export function markMake(f: Fighter, x: number) {
@@ -62,9 +78,9 @@ export function markMake(f: Fighter, x: number) {
 }
 
 // Chooses one of the owner's marks and remembers it (and forgets where the
-// last one let it out): the one nearest `from` (the target's x, measured as
-// the pick runs), or the other one than it took last. Undefined, and nothing
-// remembered, with none.
+// last one let it out): the one nearest `from` (the target's x, or the
+// actor's, measured as the pick runs), or the other one than it took last.
+// Undefined, and nothing remembered, with none.
 export function markPick(
   f: Fighter,
   which: number,
@@ -96,4 +112,67 @@ export function markClose(
     if (e.onClose === undefined) remove(e);
     else Object.assign(e, { pending: e.onClose, onClose: undefined });
   }
+}
+
+// The owner's mark closes by itself: it goes, and each object of it closes as a
+// third mark closes the oldest. True when it was one of the owner's.
+export function markEnd(
+  f: Fighter,
+  mark: Mark,
+  effects: readonly Effect[],
+  remove: (e: Effect) => void,
+) {
+  const at = f.marks.indexOf(mark);
+  if (at < 0) return false;
+  f.marks.splice(at, 1);
+  if (f.markAt === mark) [f.markAt, f.markExit] = [null, null];
+  markClose(effects, mark, remove);
+  return true;
+}
+
+// Every mark the owner has closes.
+export function markEndAll(
+  f: Fighter,
+  effects: readonly Effect[],
+  remove: (e: Effect) => void,
+) {
+  for (const mark of [...f.marks]) markEnd(f, mark, effects, remove);
+}
+
+// A lit fuse: the object it spawns at each mark when it burns down (`action`
+// and `offset` name it, `z` is its priority), and whether the move that lit it
+// was a super, which the objects are too.
+export interface Fuse {
+  ticks: number;
+  action: number;
+  offset: number;
+  z: number;
+  super: boolean;
+}
+
+// The owner lights a fuse of `ticks` ticks, and one already burning goes out.
+export function fuseLight(f: Fighter, fuse: Fuse) {
+  f.fuse = { ...fuse };
+}
+
+// One tick of the owner's fuse: the fuse and the marks it burns down on, now,
+// or nothing while it burns (and with none lit). It counts the match's ticks
+// whatever the fighters do, a freeze and a stop too: a fuse is a clock, not a
+// move.
+export function fuseStep(f: Fighter, decided = false) {
+  const fuse = f.fuse;
+  if (!fuse) return undefined;
+  if (decided) {
+    f.fuse = null;
+    return undefined;
+  }
+  if (--fuse.ticks > 0) return undefined;
+  f.fuse = null;
+  return { fuse, marks: [...f.marks] };
+}
+
+// What a move reads of the fuse: 1 while it burns, else 0; undefined for any
+// other player variable.
+export function fuseRead(f: Fighter, variable: number) {
+  return variable === FUSE_VARIABLE ? (f.fuse ? 1 : 0) : undefined;
 }

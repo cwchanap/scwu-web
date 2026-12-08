@@ -1,12 +1,34 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-// TOPPA (HPA-1265) in the production bundle: picked on the select screen's
-// seat 43 for practice, her own pack loads (440 life, no console errors),
-// and her standing punch lands on Ryuko. Her moves' rules are the Vitest
-// suite's (toppa.test.ts, exporter.test.ts); here only the browser path.
-test('TOPPA is seated, loads and lands a punch in practice', async ({
-  page,
-}) => {
+// TOPPA (HPA-1265, HPA-1267) in the production bundle: picked on the select
+// screen's seat 43 for practice, her own pack loads (440 life, no console
+// errors), her standing punch lands on Ryuko and her BORE opens a hole on the
+// stage. Her moves' rules are the Vitest suite's (toppa.test.ts,
+// toppa-skills.test.ts, toppa-combos.test.ts, toppa-supers.test.ts,
+// exporter.test.ts); here only the browser path.
+
+// The e2e bundle's hook on the running scene (scene.ts, __SCWU_E2E__): her
+// marks and the effect objects of the match.
+type E2EScene = {
+  match: {
+    fighters: { marks: { x: number }[] }[];
+    effects: { clip: number | string; mark?: unknown }[];
+  };
+};
+const scene = (page: Page) =>
+  page.evaluate(() => {
+    const { match } = (
+      globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+    ).__scwuScene!;
+    return {
+      marks: match.fighters[0].marks.map((mark) => mark.x),
+      holes: match.effects.filter((effect) => effect.mark).length,
+    };
+  });
+
+// Boots into practice as TOPPA against Ryuko and returns what the journeys
+// read, with the console's errors collected.
+async function bootToppa(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -42,10 +64,17 @@ test('TOPPA is seated, loads and lands a punch in practice', async ({
   await expect(dialog.locator('.card .pickname').nth(0)).toHaveText('TOPPA');
   await dialog.getByRole('button', { name: '◂ Back to game' }).click();
   await expect(dialog).toBeHidden();
+  await expect(health).toContainText('Action: idle', { timeout: 20_000 });
+  return { errors, health, opponent };
+}
+
+test('TOPPA is seated, loads and lands a punch in practice', async ({
+  page,
+}) => {
+  const { errors, opponent } = await bootToppa(page);
 
   // A basic hit: she walks in (her tap is short) and punches until Ryuko's
   // life drops. A press the game drops is pressed again rather than failing.
-  await expect(health).toContainText('Action: idle', { timeout: 20_000 });
   await expect(async () => {
     await page.keyboard.down('d');
     await page.waitForTimeout(400);
@@ -61,5 +90,80 @@ test('TOPPA is seated, loads and lands a punch in practice', async ({
       .toBeLessThan(510);
   }).toPass({ timeout: 20_000 });
   await page.screenshot({ path: test.info().outputPath('toppa-hit.png') });
+  expect(errors).toEqual([]);
+});
+
+// Types keys the way a player's hands do, but counted in the match's ticks
+// (`[keys, ticks]`, held in turn), not in milliseconds: how many ticks the
+// browser runs in a second depends on the machine, and a motion has to be
+// typed inside its command's window of ticks. The events go to the window, as
+// the keyboard's do.
+const type = (page: Page, steps: [string[], number][]) =>
+  page.evaluate(
+    (steps) =>
+      new Promise<void>((resolve) => {
+        const { match } = (
+          globalThis as typeof globalThis & {
+            __scwuScene?: { match: { ticks: number } };
+          }
+        ).__scwuScene!;
+        const held = new Set<string>();
+        const fire = (type: string, code: string) =>
+          window.dispatchEvent(
+            new KeyboardEvent(type, { code, bubbles: true }),
+          );
+        let step = 0;
+        let until = 0;
+        const timer = setInterval(() => {
+          if (match.ticks < until) return;
+          const keys = steps[step]?.[0] ?? [];
+          for (const code of [...held])
+            if (!keys.includes(code)) {
+              fire('keyup', code);
+              held.delete(code);
+            }
+          if (step >= steps.length) {
+            clearInterval(timer);
+            resolve();
+            return;
+          }
+          for (const code of keys)
+            if (!held.has(code)) {
+              fire('keydown', code);
+              held.add(code);
+            }
+          until = match.ticks + steps[step][1];
+          step++;
+        }, 1);
+      }),
+    steps,
+  );
+
+// A skill of hers in the browser build (HPA-1267): BORE, down, down, G, digs a
+// hole where she stands, which the stage then draws as the effect objects of
+// the mark. A press the game drops is typed again rather than failing.
+test('TOPPA bores a hole, which the stage draws', async ({ page }) => {
+  const { errors } = await bootToppa(page);
+  expect(await scene(page)).toEqual({ marks: [], holes: 0 });
+  await expect(async () => {
+    // Down, let go, down, then G, in 20 ticks.
+    await type(page, [
+      [['KeyS'], 4],
+      [[], 2],
+      [['KeyS'], 4],
+      [['KeyS', 'KeyG'], 8],
+    ]);
+    await expect
+      .poll(async () => (await scene(page)).marks.length, {
+        timeout: 1_500,
+      })
+      .toBe(1);
+  }).toPass({ timeout: 20_000 });
+  // One hole on her side of the stage, drawn as the mark's effect objects
+  // (the two layers of its rim, so a fighter standing on it shows inside).
+  const { marks, holes } = await scene(page);
+  expect(marks).toHaveLength(1);
+  expect(holes).toBe(2);
+  await page.screenshot({ path: test.info().outputPath('toppa-bore.png') });
   expect(errors).toEqual([]);
 });
