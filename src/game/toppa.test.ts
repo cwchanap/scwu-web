@@ -10,8 +10,8 @@ import type { Fighter, Input } from './match';
 import { enter, playing, pose } from './testing';
 
 // TOPPA (authored: art/toppa/game) plays CHUNG's export with her drawings,
-// his sounds and her own basic attacks (moves.json); her skills and supers
-// are still to come (HPA-1267). `who` on side `side` (0 on the left facing
+// his sounds and her own basic attacks (moves.json); her skills are in
+// toppa-skills.test.ts (HPA-1267). `who` on side `side` (0 on the left facing
 // right, 1 on the right facing left), `gap` web px from a standing
 // `opponent` (RYUKO), with three stocks.
 function duel(who: Who, side = 0, gap = 130, opponent: Who = 'ryuko') {
@@ -140,9 +140,11 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       'P',
       'K',
     ]);
-    // Everything else is gone: his skills (1 to 9), the EX entry (13,
-    // `--TYPE--`, which Changes to his EX mode) and the CPU's rows.
-    for (const entry of [...Array(9).keys(), 12, 19, 20, 21]) {
+    // Everything else is gone: his skills (1 to 9, but her BORE and MOLE RUN
+    // take 6 and 7), the EX entry (13, `--TYPE--`, which Changes to his EX
+    // mode) and the CPU's rows.
+    expect(names.slice(5, 7)).toEqual(['BORE', 'MOLE RUN']);
+    for (const entry of [0, 1, 2, 3, 4, 7, 8, 12, 19, 20, 21]) {
       expect(names[entry]).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -153,8 +155,12 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       });
     }
     expect(entriesOf('chung')[12].name).toBe('--TYPE--');
-    // Her only key is the dash's: none for his skills, EX or DST.
-    expect(KEYS.toppa).toEqual([['dash', 14]]);
+    // Her keys are MOLE RUN's (F) and the dash's: none for his skills, EX or
+    // DST.
+    expect(KEYS.toppa).toEqual([
+      ['iori', 7],
+      ['dash', 14],
+    ]);
   });
 
   it('answers hits as CHUNG does: his reaction tables, his launch speed', () => {
