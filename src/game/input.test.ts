@@ -422,6 +422,26 @@ describe('InputStream', () => {
     expect(input.system()).toEqual({ start: true, view: false });
   });
 
+  it('holds a stick direction until it falls well below the press point', () => {
+    const input = stream(0);
+    input.pad(pad([], [0, 0], 'standard', 0));
+    input.pad(pad([], [0.49, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    input.pad(pad([], [0.5, 0], 'standard', 0));
+    expect(input.read()).toEqual({ right: true });
+    // A wobble back under half deflection is not a release...
+    input.pad(pad([], [0.4, 0], 'standard', 0));
+    expect(input.read()).toEqual({ right: true });
+    // ...until the stick is clearly neutral again.
+    input.pad(pad([], [0.34, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    // Having released, it must cross the press point afresh.
+    input.pad(pad([], [0.49, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    input.pad(pad([], [0.5, 0], 'standard', 0));
+    expect(input.read()).toEqual({ right: true });
+  });
+
   it('reads a stick direction and its D-pad button as separate sources', () => {
     const input = stream(0);
     input.pad(pad([], [0, 0], 'standard', 0));

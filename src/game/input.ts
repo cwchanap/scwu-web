@@ -24,7 +24,7 @@ export interface PadControl {
 // Authored (Linear HPA-1219): the standard Xbox layout. X/A/B/Y are the
 // select screen's punch/kick/throw/hitUp palettes, LB/RB the ex/iori changes
 // and RT the dash; the D-pad or the left stick moves. The stick presses at
-// half deflection.
+// half deflection and releases well below it.
 const STANDARD_PAD: readonly PadControl[] = [
   { control: 'left', buttons: [14], axis: [0, -1] },
   { control: 'right', buttons: [15], axis: [0, 1] },
@@ -38,7 +38,8 @@ const STANDARD_PAD: readonly PadControl[] = [
   { control: 'ex', buttons: [4] },
   { control: 'dash', buttons: [7] },
 ];
-const STICK = 0.5;
+const STICK_PRESS = 0.5;
+const STICK_RELEASE = 0.35;
 
 // Authored (HPA-1219): 1P's keys, WASD and GHJ KFE with left Shift.
 const P1_KEYS: Record<string, Control> = {
@@ -104,13 +105,13 @@ export interface PadSample {
   readonly view: boolean;
 }
 
-const NEUTRAL_PAD: PadSample = {
+const NEUTRAL_PAD: PadSample = Object.freeze({
   standard: false,
-  input: {},
-  sources: [],
+  input: Object.freeze({}),
+  sources: Object.freeze([]),
   start: false,
   view: false,
-};
+});
 
 // A pure read of one pad snapshot: no history, no side effects.
 export function samplePad(
@@ -125,7 +126,7 @@ export function samplePad(
         sources.push([`b${button}`, control]);
     if (axis) {
       const [index, sign] = axis;
-      if ((gamepad.axes[index] ?? 0) * sign >= STICK)
+      if ((gamepad.axes[index] ?? 0) * sign >= STICK_PRESS)
         sources.push([`a${index}${sign > 0 ? '+' : '-'}`, control]);
     }
   }
@@ -213,7 +214,7 @@ export class InputStream {
   pad(gamepad: PadSnapshot | null) {
     const sample =
       gamepad && gamepad.index === this.slot
-        ? samplePad(gamepad, this.padControls)
+        ? this.sample(gamepad)
         : NEUTRAL_PAD;
     if (sample.standard !== this.connected) {
       this.connected = sample.standard;
@@ -287,6 +288,30 @@ export class InputStream {
     if (dropKeys)
       for (const source of [...this.blocked])
         if (!source.startsWith('pad:')) this.blocked.delete(source);
+  }
+
+  // The pure sampler reads a stick at its press point. The stream then keeps
+  // each stick direction down until it is clearly lower, so a stick hovering
+  // at the press point cannot flicker into a double tap.
+  private sample(gamepad: PadSnapshot): PadSample {
+    const sample = samplePad(gamepad, this.padControls);
+    if (!sample.standard) return sample;
+    const sources = sample.sources.filter(
+      ([source]) => !source.startsWith('a'),
+    );
+    for (const { control, axis } of this.padControls) {
+      if (!axis) continue;
+      const [index, sign] = axis;
+      const source = `a${index}${sign > 0 ? '+' : '-'}`;
+      const id = `pad:${source}`;
+      const amount = (gamepad.axes[index] ?? 0) * sign;
+      const down = this.down.has(id) || this.blocked.has(id);
+      if (amount >= (down ? STICK_RELEASE : STICK_PRESS))
+        sources.push([source, control]);
+    }
+    const input: Input = {};
+    for (const [, control] of sources) input[control] = true;
+    return { ...sample, input, sources };
   }
 
   // Start and View edges since the last call, which the scene dispatches
