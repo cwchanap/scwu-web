@@ -5,6 +5,7 @@ import { entriesOf, KEYS } from './commands';
 import { fighterPose, FIGHTER_Z, Match } from './match';
 import type { Input } from './match';
 import { playing } from './testing';
+import { TIE_BEHIND } from './rules/marks';
 
 // TOPPA's skills (HPA-1267), part 1: the holes. BORE (↓↓G) opens a floor mark
 // where she stands and MOLE RUN (F, or ↓↓H, then H, H) goes under the floor
@@ -22,19 +23,24 @@ const DUST = 16015;
 const TOPPA_LIFE = lifeOf('toppa');
 
 // Her on side `side` (0 on the left facing right, 1 on the right facing
-// left) of RYUKO; `m` mirrors a stage x for the right side.
-function rig(side = 0) {
+// left) of RYUKO; `m` mirrors a stage x about `mirror` for the right side. The
+// camera starts on the fighters' midpoint, so a place that is to be kept
+// (nothing moves them there) is within 315 and 1125 on either side.
+function rig(side = 0, mode: 'practice' | 'cpu' = 'practice', mirror = 960) {
   const match = new Match(
-    'practice',
-    false,
+    mode,
+    mode === 'cpu',
     3,
     side ? ['ryuko', 'toppa'] : ['toppa', 'ryuko'],
   );
+  // Vs. CPU: past the intro (her opponent's inputs are his own, so the CPU
+  // plays no more than in practice).
+  while (match.roundTicks <= match.fightTick) match.step({}, {});
   const f = match.fighters[side];
   const other = match.fighters[1 - side];
   f.stock = 3;
   const dir = side ? -1 : 1;
-  const m = (x: number) => (side ? 960 - x : x);
+  const m = (x: number) => (side ? mirror - x : x);
   let ticks = 0;
   const step = (mine: Input = {}, theirs: Input = {}) => {
     ticks++;
@@ -57,9 +63,23 @@ function rig(side = 0) {
   // out of the way, and stands again.
   const bore = (x: number) => {
     f.x = m(x);
-    other.x = m(880);
+    other.x = m(x < 600 ? 880 : 330);
     press(motion('punch'));
     for (let t = 0; t < 120 && playing(f) !== 'idle'; t++) step();
+  };
+  // Moves the two to `a` and `b` in hops, the camera following, so none is
+  // held at the walls it started inside.
+  const put = (a: number, b: number) => {
+    const [from, to] = [
+      [f.x, other.x],
+      [m(a), m(b)],
+    ];
+    for (let hop = 1; hop <= 4; hop++) {
+      f.x = from[0] + ((to[0] - from[0]) * hop) / 4;
+      other.x = from[1] + ((to[1] - from[1]) * hop) / 4;
+      idle(10);
+    }
+    idle(30);
   };
   const dust = () => match.effects.filter((e) => e.clip === DUST);
   // The x of each hole layer on the stage, left to right.
@@ -77,6 +97,7 @@ function rig(side = 0) {
     press,
     motion,
     bore,
+    put,
     dust,
     holes,
     ticks: () => ticks,
@@ -84,18 +105,22 @@ function rig(side = 0) {
 }
 type Rig = ReturnType<typeof rig>;
 
-// Her three pops over two holes A (700, the one nearer RYUKO) and B (450):
-// F pressed at once, H pressed as each hit's stop ends, RYUKO put 100 px (the
-// reach of her box, clear of her push) from each exit as its dust is about to
-// end. `theirs` is what RYUKO does as she comes up. The log: when each dust
+// Her three pops over two holes (A, the first, is the one nearer RYUKO; the
+// default is A 700 and B 450): F pressed at once, H pressed as each hit's
+// stop ends, and with `follow` RYUKO put 100 px (the reach of her box, clear
+// of her push) from each exit as its dust is about to end; without it he is
+// where the hits leave him. `theirs` is what RYUKO does as she comes up. The log: when each dust
 // showed, each hit (tick, damage, where she was, which hole she took, what
 // she played, what RYUKO answered with) and every action she played.
-function chain(r: Rig, input: (t: number) => Input = () => ({})) {
+function chain(
+  r: Rig,
+  input: (t: number) => Input = () => ({}),
+  { holes = [700, 450], follow = true } = {},
+) {
   const { f, other, m, dir } = r;
-  r.bore(700);
-  r.bore(450);
+  for (const x of holes) r.bore(x);
   f.x = m(250);
-  other.x = m(800);
+  other.x = m(holes[0] + 100);
   r.idle(30);
   type Hit = {
     t: number;
@@ -122,7 +147,7 @@ function chain(r: Rig, input: (t: number) => Input = () => ({})) {
     for (const answer of answers)
       if (!--answer[1]) answer[0].reply = playing(other);
     const puff = r.dust().find((e) => e.age === 22);
-    if (puff) other.x = puff.x + 100 * dir;
+    if (puff && follow) other.x = puff.x + 100 * dir;
     const [pre, hp] = [playing(f), other.hp];
     // H as each hit's stop ends: the chain's check reads the last 20 ticks.
     const key = `${pre}`;
@@ -217,8 +242,9 @@ describe('TOPPA: BORE (HPA-1267)', () => {
     expect([back[0].x, front[0].x, back[0].y, front[0].y]).toEqual([
       500, 500, 0, 0,
     ]);
-    // Fighters stand at FIGHTER_Z (80, 79 and 81 as they hold).
-    expect(back[0].z).toBeLessThan(FIGHTER_Z - 1);
+    // Fighters stand at FIGHTER_Z (80, 79 and 81 as they hold), a KO'd one at
+    // 0x3c: the back rim is behind them all, the front rim in front.
+    expect(back[0].z).toBeLessThan(0x3c);
     expect(front[0].z).toBeGreaterThan(FIGHTER_Z + 1);
     // It is open and stays open, the objects looping on their last frame.
     for (const key of [HOLE.back, HOLE.front]) {
@@ -530,6 +556,151 @@ describe('TOPPA: MOLE RUN (HPA-1267)', () => {
         r.dir,
       ]);
     }
+  });
+
+  it.each([0, 1])(
+    'lands all three pops only where the holes lie right for it: nobody moves RYUKO for her (side %i)',
+    (side) => {
+      // RYUKO stands 100 px in front of A, the hole nearest him, and takes what
+      // comes: each pop slides him back, and the next comes up at the other
+      // hole where he now stands, or not. B lies `d` px past A.
+      const damage = (d: number) =>
+        chain(rig(side, 'practice', 1440), () => ({}), {
+          holes: [500, 500 + d],
+          follow: false,
+        }).hits.map((hit) => hit.damage);
+      // About 320 to 440 px past A the three pops all land.
+      expect(damage(350)).toEqual([18, 18, 30]);
+      expect(damage(330)).toEqual([18, 18, 30]);
+      expect(damage(430)).toEqual([18, 18, 30]);
+      // Nearer, he has slid past B, so the second pop sends him on and the
+      // third, at A, is out of reach behind him; farther, B is beyond his
+      // reach already.
+      expect(damage(300)).toEqual([18, 18]);
+      expect(damage(450)).toEqual([18]);
+      // The other way, B behind A: he is slid away from it.
+      expect(damage(-250)).toEqual([18]);
+    },
+  );
+
+  it.each(['practice', 'cpu'] as const)(
+    'comes up at one point when her hole is beyond the walls: dust, pop and facing agree (%s)',
+    (mode) => {
+      const r = rig(0, mode);
+      const { f, match } = r;
+      r.bore(300);
+      const [hole] = f.marks;
+      // The camera follows the two of them to the right, so the hole is off
+      // screen; the walls stand 75 px inside the screen's edges.
+      r.put(1300, 1450);
+      r.step({ iori: true });
+      const xs: number[] = [];
+      const walls: number[] = [];
+      const dust: number[] = [];
+      for (let t = 0; t < 45; t++) {
+        r.step();
+        xs.push(f.x);
+        walls.push(match.cameraX + 75);
+        for (const puff of r.dust()) if (puff.age === 0) dust.push(puff.x);
+      }
+      // She dives where she stands and comes up at the left wall of the
+      // camera as the first place ran, not at the hole.
+      const placed = xs.findIndex((x, i) => i && Math.abs(x - xs[i - 1]) > 100);
+      const exit = xs[placed];
+      expect(exit).toBe(walls[placed]);
+      expect(exit - hole.x).toBeGreaterThan(500);
+      // The warning shows there, and so does the pop, to the tick it hits.
+      expect(dust).toEqual([exit]);
+      expect(xs.slice(placed)).toEqual(xs.slice(placed).map(() => exit));
+      expect(f.facing).toBe(1);
+      expect(playing(f)).toBe(MOLE);
+      expect(f.marks).toEqual([hole]);
+    },
+  );
+
+  it.each(['practice', 'cpu'] as const)(
+    'hits him from the wall when he stands by it: the far hole is still her way there (%s)',
+    (mode) => {
+      const r = rig(0, mode);
+      const { f, other } = r;
+      r.bore(300);
+      r.put(1300, 700);
+      const hp = other.hp;
+      r.step({ iori: true });
+      let exit = 0;
+      for (let t = 0; t < 45; t++) {
+        const before = f.x;
+        r.step();
+        if (!exit && other.hp !== hp) exit = before;
+      }
+      // She came up on his side of the screen, beside him, facing him.
+      expect(hp - other.hp).toBe(18);
+      expect(exit).toBeGreaterThan(500);
+      expect(exit).toBeLessThan(700);
+      expect(f.facing).toBe(1);
+    },
+  );
+
+  it.each([0, 1])(
+    'comes up exactly under him: she keeps her facing and stands behind, so the push puts him ahead (side %i)',
+    (side) => {
+      const r = rig(side);
+      const { f, other, dir } = r;
+      r.bore(700);
+      f.x = r.m(250);
+      // He stands exactly on the hole, as one TOPPA! opened under him does.
+      other.x = r.m(700);
+      r.idle(30);
+      const hp = other.hp;
+      r.step({ iori: true });
+      let at = 0;
+      for (let t = 0; t < 70; t++) {
+        const before = f.x;
+        r.step();
+        if (!at && other.hp !== hp) at = before;
+      }
+      expect(hp - other.hp).toBe(18);
+      expect(f.facing).toBe(dir);
+      // Behind the hole by TIE_BEHIND, where she came from: the fighters'
+      // push boxes keep that order and the hit slides him on.
+      expect(at).toBe(r.m(700) - dir * TIE_BEHIND);
+      expect((other.x - f.x) * dir).toBeGreaterThan(0);
+    },
+  );
+
+  it('keeps him ahead of her whoever he is: every fighter, standing on the hole', () => {
+    const behind: string[] = [];
+    for (const who of Object.keys(CHARACTERS) as (keyof typeof CHARACTERS)[]) {
+      if (who === 'toppa') continue;
+      const match = new Match('practice', false, 3, ['toppa', who]);
+      const [f, other] = match.fighters;
+      const step = (mine: Input = {}) => match.step(mine, {});
+      f.stock = 3;
+      f.x = 700;
+      other.x = 330;
+      for (const input of [
+        { crouch: true },
+        {},
+        { crouch: true },
+        { crouch: true, punch: true },
+      ])
+        step(input);
+      for (let t = 0; t < 120 && playing(f) !== 'idle'; t++) step();
+      f.x = 250;
+      other.x = 700;
+      for (let t = 0; t < 30; t++) step();
+      const hp = other.hp;
+      step({ iori: true });
+      for (let t = 0; t < 70; t++) {
+        step();
+        if (other.hp !== hp && t > 45) {
+          if (other.x <= f.x) behind.push(who);
+          break;
+        }
+      }
+      expect(other.hp, who).toBeLessThan(hp);
+    }
+    expect(behind).toEqual([]);
   });
 
   it('takes one pop with one hole, then a tap for the next press', () => {

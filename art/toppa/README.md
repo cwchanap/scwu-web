@@ -324,7 +324,7 @@ The first of the ticket's skills, in the game and playable in free practice. The
 | 16011, 16013   | their closing scripts (handler slot 6)        | 20      | frames 4 to 1, 5 ticks each                                                            |
 | 16014 to 16017 | bore dust, mole dust, pop dirt, tap dust      | 6 to 25 | the dust before a pop is `puff-1` to `-3` (10, 9, 6 ticks), so it shows 25 ticks ahead |
 | 16020          | MOLE RUN, step 1 (↓↓H, or the F key, entry 7) | 63      | dive 12, under 28 (blank image, no body), pop at tick 40: 18, heavy hit                |
-| 16021, 16024   | after a hit of step 1 or 2                    | 20      | a `command` at tick 8 (window 20, ↓ then H) into the next step                         |
+| 16021, 16024   | after a hit of step 1 or 2                    | 20      | a `command` at tick 8 (window 20, neutral then a fresh H) into the next step           |
 | 16023          | step 2: the other hole                        | 53      | pop at tick 30: 18, heavy hit                                                          |
 | 16025, 16027   | step 3: the first hole again; its recovery    | 53      | pop at tick 30: 30, launches up; 16027 has no `command`                                |
 | 16022          | blocked: the hard hat wedged in the rim       | 60      | `mole-wedged`, a 2 px shake; she can be hit                                            |
