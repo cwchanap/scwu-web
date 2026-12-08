@@ -681,7 +681,9 @@ describe('exporter fingerprint', () => {
       })),
       ...rest,
     });
-    const gate = (spec: object, cpu: object[]) =>
+    // `donor` is the stocks the donor's export has, which a spec without
+    // `stats.stocks` keeps (`data.update(spec["stats"])`).
+    const gate = (spec: object, cpu: object[], donor = 1) =>
       spawnSync(
         'python3',
         [
@@ -694,7 +696,7 @@ describe('exporter fingerprint', () => {
             `spec = json.loads(${JSON.stringify(JSON.stringify(spec))})`,
             `cpu = json.loads(${JSON.stringify(JSON.stringify(cpu))})`,
             'commands = {"keep": [2, 7], "new": {"3": {}}}',
-            'print(json.dumps(authored.gate_cpu("NEWBIE", spec, cpu, commands)))',
+            `print(json.dumps(authored.gate_cpu("NEWBIE", spec, cpu, commands, ${donor})))`,
           ].join('\n'),
         ],
         { encoding: 'utf8' },
@@ -745,6 +747,57 @@ describe('exporter fingerprint', () => {
     ]);
     expect(own.status).not.toBe(0);
     expect(own.stderr).toContain('carry their own stocks');
+    // ... with no `cpuStocks` at all as well: the refusal does not wait for a
+    // gate.
+    const ownAlone = gate({ stats: { stocks: 3 } }, [
+      entry([7], { stocks: 1 }),
+    ]);
+    expect(ownAlone.status).not.toBe(0);
+    expect(ownAlone.stderr).toContain('carry their own stocks');
+    // `cpuStocks` is an object when it is there: `null` (not "no gates"), a
+    // list or a number is refused with a message, not a Python error. A
+    // missing key is no gates (above).
+    for (const [value, shown] of [
+      [null, 'null'],
+      [[2, 3], '[2, 3]'],
+      [[], '[]'],
+      [3, '3'],
+      ['2', '"2"'],
+    ] as const) {
+      const refused = gate({ stats: { stocks: 3 }, cpuStocks: value }, [
+        ...cpu,
+      ]);
+      const message = `cpuStocks is ${shown}, not an object of {command: stocks}`;
+      expect(refused.status, shown).not.toBe(0);
+      expect(refused.stderr, shown).toContain(message);
+      expect(refused.stderr, shown).toContain('refusing to export');
+      expect(refused.stderr, shown).not.toContain('Traceback');
+    }
+    // A spec without `stats.stocks` keeps the donor's (the export updates the
+    // donor's data with the stats it has): no gates, and the table is as it
+    // came, whatever the donor's stocks; with gates, the donor's is the most.
+    for (const spec of [{ stats: { life: 480 } }, {}]) {
+      const inherited = gate(spec, cpu.slice(0, 3));
+      expect(inherited.status, JSON.stringify(spec)).toBe(0);
+      expect(JSON.parse(inherited.stdout)).toEqual(cpu.slice(0, 3));
+    }
+    const inheritedGate = gate(
+      { stats: { life: 480 }, cpuStocks: { '2': 5 } },
+      cpu.slice(0, 2),
+      5,
+    );
+    expect([inheritedGate.status, stocks(inheritedGate)]).toEqual([
+      0,
+      [5, undefined],
+    ]);
+    const tooMany = gate(
+      { stats: { life: 480 }, cpuStocks: { '2': 6 } },
+      cpu.slice(0, 2),
+      5,
+    );
+    expect(tooMany.status).not.toBe(0);
+    expect(tooMany.stderr).toContain('gate on [6] stocks, not 1 to his 5');
+    expect(tooMany.stderr).not.toContain('Traceback');
   });
 
   it("refuses a move that reaches a script the fighter lacks, a stock event's target too", () => {
