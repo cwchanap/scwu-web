@@ -601,6 +601,34 @@ it('starts a joined initial practice select’s stage change as a local round', 
   expect(scene.match.versus).toBe(true);
 });
 
+it('drops a previous TEAM VS roster when 2P joins the VS single select', () => {
+  const { scene, view, artIn } = boot();
+  artIn();
+  (view as unknown as { teams: unknown }).teams = [
+    [
+      { who: 'ryuko', palette: 0 },
+      { who: 'zoma', palette: 0 },
+      { who: 'kiki', palette: 0 },
+    ],
+    [
+      { who: 'chung', palette: 0 },
+      { who: 'amiro', palette: 0 },
+      { who: 'giant', palette: 0 },
+    ],
+  ];
+  scene.reset('cpu');
+  expect(scene.match.teams).not.toBeNull();
+  scene.setStage('park');
+  expect(scene.match.teams).not.toBeNull();
+  scene.openSelect();
+  (view.stepSelect as (one: Input, two?: Input) => void)({}, { punch: true });
+  expect(view.joined).toBe(true);
+  scene.setStage('court');
+  expect(scene.match.teams).toBeNull();
+  expect(scene.match.mode).toBe('cpu');
+  expect(scene.match.versus).toBe(true);
+});
+
 it('keeps the join through R, the fighter and opponent cards, and the stage', () => {
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('HTMLButtonElement', class {});
@@ -658,7 +686,9 @@ it('reports the loading match’s versus over a still-visible joined select', ()
     () => {},
   );
   expect(statuses.at(-1)?.versus).toBe(true);
-  finishFile('pack:boot');
+  finishFile('stage-court');
+  finishFile('fighter-zoma');
+  finishFile('fighter-ryuko');
   (view.report as () => void)();
   expect(statuses.at(-1)?.versus).toBe(true);
 });
@@ -845,19 +875,50 @@ it('seeds a connected or reconnected pad without a synthetic press', () => {
 
 it('discards a gameplay press made while loading and keeps it blocked', () => {
   const { view } = boot();
-  pads([pad([2], 0)]);
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
   view.loading = true;
+  slots[0] = pad([2], 0);
   poll(view);
   view.loading = false;
   expect(controls(view)).toEqual([]);
   // Still held after the load: neutral until released.
   poll(view);
   expect(controls(view)).toEqual([]);
-  pads([pad([], 0)]);
+  slots[0] = pad([], 0);
   poll(view);
-  pads([pad([2], 0)]);
+  slots[0] = pad([2], 0);
   poll(view);
   expect(controls(view)).toEqual(['punch']);
+});
+
+it('seeds pad input held when a loading match begins', () => {
+  const menu = vi.fn();
+  const { scene, view, packIn, finishFile } = boot(menu);
+  const slots = [pad([], 0)];
+  pads(slots);
+  packIn();
+  poll(view);
+  scene.reset('cpu');
+  expect(view.loading).toBe(true);
+  poll(view);
+  slots[0] = pad([2, 9], 0);
+  finishFile('stage-court');
+  expect(view.loading).toBe(false);
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  expect(controls(view)).toEqual([]);
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([9], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
 });
 
 it('blocks a pad attack held across a pause, and presses made during it', () => {
@@ -910,11 +971,14 @@ it('toggles the menu on Start, and a held Start never retoggles it', () => {
 it('does not take Start’s edge before the arena is ready', () => {
   const menu = vi.fn();
   const { view } = boot(menu);
+  const slots = [pad([], 0)];
+  pads(slots);
   view.ready = false;
-  pads([pad([9], 0)]);
+  poll(view);
+  slots[0] = pad([9], 0);
   poll(view);
   expect(menu).not.toHaveBeenCalled();
-  // The held button was seeded, not pressed: it needs a release.
+  // The edge was spent before readiness: it does not replay.
   view.ready = true;
   poll(view);
   expect(menu).not.toHaveBeenCalled();

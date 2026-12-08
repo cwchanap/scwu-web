@@ -623,6 +623,23 @@ export class TrainingScene extends Phaser.Scene {
   private controls() {
     return new Set(Object.keys(mergeInput(...this.readInputs())) as Control[]);
   }
+  // A denied gamepad Permissions-Policy (a cross-origin frame without
+  // allow="gamepad") throws a SecurityError from getGamepads: both slots
+  // read neutral and the frame still reaches keyboard and touch. Any other
+  // fault is a bug, not a denial.
+  private padSlots(): (Gamepad | null)[] {
+    try {
+      return globalThis.navigator?.getGamepads?.() ?? [];
+    } catch (error) {
+      if ((error as { name?: unknown } | null)?.name !== 'SecurityError')
+        throw error;
+      return [];
+    }
+  }
+  private samplePads() {
+    const pads = this.padSlots();
+    this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
+  }
   // HPA-1219: pad polling, at the top of every frame before the scene's
   // ready/error/loading guard. Gameplay is diffed before Start and View, so
   // a Menu opened or closed by this sample has already blocked an attack
@@ -630,18 +647,7 @@ export class TrainingScene extends Phaser.Scene {
   // source stays neutral until released — but a pad is still polled, so its
   // release and any reconnect are tracked.
   private pollInput() {
-    // A denied gamepad Permissions-Policy (a cross-origin frame without
-    // allow="gamepad") throws a SecurityError from getGamepads: both slots
-    // read neutral and the frame still reaches keyboard and touch. Any other
-    // fault is a bug, not a denial: it falls through to update's error path.
-    let pads: (Gamepad | null)[] = [];
-    try {
-      pads = globalThis.navigator?.getGamepads?.() ?? [];
-    } catch (error) {
-      if ((error as { name?: unknown } | null)?.name !== 'SecurityError')
-        throw error;
-    }
-    this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
+    this.samplePads();
     // The frame's suspended state before Start or View can change it: a View
     // that cancels a load must still drop the attack sampled beside it, and
     // one that opens the Menu relies on setModal's own clear.
@@ -770,8 +776,12 @@ export class TrainingScene extends Phaser.Scene {
       second,
     );
     // The 2P join is the scene's session state: read it before a finished
-    // screen starts its match, so the reset can see it (HPA-1219).
-    if (select instanceof CharacterSelect) this.joined = select.joined;
+    // screen starts its match, so the reset can see it (HPA-1219). It also
+    // supersedes the TEAM VS roster the select opened over.
+    if (select instanceof CharacterSelect) {
+      this.joined = select.joined;
+      if (this.joined) this.teams = null;
+    }
     for (const { container, index } of select.sounds) {
       const key = `${container}-sound-${index}`;
       // Authored: the title's 126-second track (T2's sound 1), the select
@@ -1484,6 +1494,16 @@ export class TrainingScene extends Phaser.Scene {
     this.quake = this.match.quake;
     this.resetIdle();
     this.paused = paused;
+    // A pad button that crossed in the gap after the last loading poll is
+    // sampled now so clearInput blocks it until release. This sample is not
+    // a frame poll: its Start and View edges are spent without dispatch.
+    try {
+      this.samplePads();
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+      this.paused = true;
+    }
+    for (const input of this.inputs) input.system();
     this.clearInput();
     // The match is replaced: a wait on the old seating is obsolete.
     this.seatWait = false;

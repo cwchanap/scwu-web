@@ -15,6 +15,7 @@ interface PadState {
 }
 interface FakePads {
   __fakePads: (PadState | null)[];
+  __fakePadSamples: number[];
 }
 
 // The select screen's decision state through the E2E bundle's existing scene
@@ -113,15 +114,21 @@ const installPads = (page: Page) =>
       null,
       null,
     ];
+    const samples = [0, 0];
     (
       window as unknown as {
         __fakePads: ({ buttons: number[]; axes: number[] } | null)[];
+        __fakePadSamples: number[];
       }
     ).__fakePads = slots;
+    (window as unknown as { __fakePadSamples: number[] }).__fakePadSamples =
+      samples;
     Object.defineProperty(navigator, 'getGamepads', {
       configurable: true,
-      value: () =>
-        slots.map((pad, index) =>
+      value: () => {
+        samples[0]++;
+        samples[1]++;
+        return slots.map((pad, index) =>
           pad
             ? {
                 index,
@@ -136,7 +143,8 @@ const installPads = (page: Page) =>
                 axes: pad.axes,
               }
             : null,
-        ),
+        );
+      },
     });
   });
 
@@ -147,21 +155,40 @@ const setPad = (
 ) =>
   page.evaluate(
     ({ slot, state }) => {
-      const pads = (window as unknown as FakePads).__fakePads;
-      pads[slot] = state
+      const fake = window as unknown as FakePads;
+      fake.__fakePads[slot] = state
         ? { buttons: state.buttons ?? [], axes: state.axes ?? [0, 0] }
         : null;
+      return fake.__fakePadSamples[slot]!;
     },
     { slot, state },
   );
 
-// Hold long enough for a frame poll at this VM's low frame rate, then release
-// so the next press is a fresh edge. X (2) is the standard punch button.
+// Wait for the app to sample the pressed level, then the released one, so a
+// skipped frame cannot swallow the tap or merge it into the next press.
 const tapPad = async (page: Page, slot: number, buttons: number[]) => {
-  await setPad(page, slot, { buttons });
-  await page.waitForTimeout(300);
-  await setPad(page, slot, { buttons: [] });
-  await page.waitForTimeout(150);
+  const pressed = await setPad(page, slot, { buttons });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (slot) => (window as unknown as FakePads).__fakePadSamples[slot],
+          slot,
+        ),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(pressed);
+  const released = await setPad(page, slot, { buttons: [] });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (slot) => (window as unknown as FakePads).__fakePadSamples[slot],
+          slot,
+        ),
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(released);
 };
 
 // Hold a pad's direction until the app's own frame samples it and the given
@@ -356,20 +383,34 @@ test('drives the joined local VS with both pads, one seat each', async ({
     // only the 2P cursor, never the 1P one. (The pad checks follow.)
     await page.keyboard.press('ArrowRight');
     await expect
-      .poll(async () => (await selectState(page))?.hover[1] ?? -1, {
-        timeout: 10_000,
-      })
-      .not.toBe(before.hover[1]);
+      .poll(
+        async () => {
+          const hover = (await selectState(page))?.hover[1];
+          return hover !== undefined && hover >= 0 && hover !== before.hover[1];
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
     const arrowed = (await selectState(page))!;
     expect(arrowed.hover[0]).toBe(before.hover[0]);
+    await expect
+      .poll(
+        async () => {
+          const state = await selectState(page);
+          return (
+            state?.hover[1] === arrowed.hover[1] && state.tick > arrowed.tick
+          );
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
     await page.keyboard.press('ArrowLeft');
     await expect
       .poll(async () => (await selectState(page))?.hover[1] ?? -1, {
         timeout: 10_000,
       })
-      .not.toBe(arrowed.hover[1]);
+      .toBe(before.hover[1]);
     expect((await selectState(page))!.hover[0]).toBe(before.hover[0]);
-    expect((await selectState(page))!.hover[1]).toBe(before.hover[1]);
     await settleFrames(page);
     // Pad 2's arrow moves only the joined 2P cursor; the 1P one stays.
     await holdUntil(
