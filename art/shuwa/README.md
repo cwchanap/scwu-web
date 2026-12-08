@@ -508,7 +508,7 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     - A fuse and a timed state (HPA-1267 Part 3; the rules are `src/game/rules/marks.ts` and `timed.ts`): `fuse` (`ticks`,
       `action`, `offset`, `z`) starts the object `action` on every mark the fighter has when `ticks` ticks have gone, whatever
       it does meanwhile (a move tests variable 34, which reads 1 while one burns); `close` closes the mark of the object that
-      runs it, or every mark of the fighter's from a move; `pick` with `which` 2 takes the mark nearest the fighter itself;
+      runs it (a move's own `close` closes none); `pick` with `which` 2 takes the mark nearest the fighter itself;
       `state` (`ticks`, 0 until the round ends) puts the fighter in its timed state, which a move reads as variable 33 (0 off,
       1 running, 2 lasting) and the scene shows by the spec's `stateSwap`, the name of one of its `swaps`, on every drawing of
       the fighter's until it ends (its ticks run out, the fighter is out of life or the round is decided); `life` (`below`,

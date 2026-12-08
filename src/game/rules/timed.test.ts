@@ -11,7 +11,6 @@ import {
   TIMED_RUNNING,
   TIMED_VARIABLE,
   timedBegin,
-  timedOn,
   timedRead,
   timedStep,
   timedSwap,
@@ -86,9 +85,9 @@ describe('the timed state (HPA-1267)', () => {
   it('starts with none, and a move puts its fighter in it', () => {
     const d = duel();
     expect(d.f.timed).toBeNull();
-    expect(timedOn(d.f)).toBe(false);
+    expect(d.f.timed).toBeNull();
     d.begin(FOR_30);
-    expect(timedOn(d.f)).toBe(true);
+    expect(d.f.timed).not.toBeNull();
     expect(d.f.timed).toEqual({ ticks: 30 });
   });
 
@@ -135,7 +134,7 @@ describe('the timed state (HPA-1267)', () => {
     expect(d.f.timed).toEqual({ ticks: 30 });
     d.begin(FOR_EVER);
     d.idle(40);
-    expect(timedOn(d.f)).toBe(true);
+    expect(d.f.timed).not.toBeNull();
   });
 
   it('reads to a move as player variable 33: 0 off, 1 running, 2 lasting', () => {
@@ -215,7 +214,7 @@ describe('the timed state (HPA-1267)', () => {
     it('is none for a fighter whose spec names none', () => {
       const d = duel();
       d.begin(FOR_30, d.other);
-      expect(timedOn(d.other)).toBe(true);
+      expect(d.other.timed).not.toBeNull();
       expect(timedSwap(d.other)).toBeUndefined();
       expect(colorSwap(d.match, d.other)).toBeUndefined();
     });
@@ -230,9 +229,9 @@ describe('the timed state (HPA-1267)', () => {
       timedBegin(f, 3);
       timedStep(f);
       timedStep(f);
-      expect(timedOn(f)).toBe(true);
+      expect(f.timed).not.toBeNull();
       timedStep(f);
-      expect(timedOn(f)).toBe(false);
+      expect(f.timed).toBeNull();
       timedStep(f);
       expect(f.timed).toBeNull();
     });
@@ -241,16 +240,16 @@ describe('the timed state (HPA-1267)', () => {
       const f = owner();
       timedBegin(f, 0);
       for (let t = 0; t < 5000; t++) timedStep(f);
-      expect(timedOn(f)).toBe(true);
+      expect(f.timed).not.toBeNull();
       timedStep(f, true);
-      expect(timedOn(f)).toBe(false);
+      expect(f.timed).toBeNull();
     });
 
     it('ends with its fighter out of life', () => {
       const f = owner(0);
       timedBegin(f, 100);
       timedStep(f);
-      expect(timedOn(f)).toBe(false);
+      expect(f.timed).toBeNull();
     });
   });
 });

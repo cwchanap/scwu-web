@@ -54,9 +54,6 @@ export function timedStep(f: Fighter, decided = false) {
   else if (state.ticks !== null && --state.ticks <= 0) f.timed = null;
 }
 
-// Whether the fighter is in the state.
-export const timedOn = (f: Fighter) => f.timed !== null;
-
 // What a move reads of the state: TIMED_OFF, TIMED_RUNNING or TIMED_LASTING;
 // undefined for any other player variable.
 export function timedRead(f: Fighter, variable: number) {

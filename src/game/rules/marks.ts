@@ -33,7 +33,7 @@ import type { Effect, Fighter } from '../match';
 //   a move can choose when it is pressed and arrive later (MOLE RUN picks as
 //   the press lands and comes up out of the floor a moment after).
 // - close: a mark closes, by the same closing as a third mark's (above). An
-//   object of a mark closes that mark, any other actor all of its owner's.
+//   object of a mark closes that mark; any other actor closes nothing.
 // - fuse: a fuse is lit, and after its ticks the match spawns the event's
 //   object at every mark the owner has then, one each, an object of that mark
 //   (so it can close it, above). One fuse burns at a time per owner, and
@@ -128,15 +128,6 @@ export function markEnd(
   if (f.markAt === mark) [f.markAt, f.markExit] = [null, null];
   markClose(effects, mark, remove);
   return true;
-}
-
-// Every mark the owner has closes.
-export function markEndAll(
-  f: Fighter,
-  effects: readonly Effect[],
-  remove: (e: Effect) => void,
-) {
-  for (const mark of [...f.marks]) markEnd(f, mark, effects, remove);
 }
 
 // A lit fuse: the object it spawns at each mark when it burns down (`action`

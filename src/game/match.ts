@@ -113,7 +113,6 @@ import {
   fuseStep,
   markClose,
   markEnd,
-  markEndAll,
   markMake,
   markPick,
   NEAREST_TO_ME,
@@ -4422,13 +4421,11 @@ export class Match {
           if (at !== undefined && at !== x) actor.facing = at < x ? -1 : 1;
         }
         break;
-      // Authored (HPA-1267): a mark closes by itself (an object of a mark
-      // closes its own, any other actor all its owner's), and a fuse is lit
-      // (rules/marks.ts).
+      // Authored (HPA-1267): a mark closes by itself (the object of a mark
+      // closes its own), and a fuse is lit (rules/marks.ts).
       case 'close': {
         const mark = 'clip' in actor ? actor.mark : undefined;
         if (mark) markEnd(self, mark, this.effects, (e) => this.delete(e));
-        else markEndAll(self, this.effects, (e) => this.delete(e));
         break;
       }
       case 'fuse':

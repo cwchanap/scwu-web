@@ -10,7 +10,6 @@ import {
   fuseStep,
   MARK_LIMIT,
   markEnd,
-  markEndAll,
   markMake,
   markPick,
   NEAREST,
@@ -35,7 +34,7 @@ const SPOT = 99010; // the object that draws a mark, and stays
 const SHUT = 99011; // what it plays as its mark closes
 const RIM = 99012; // an object of the spot's, with no closing of its own
 const NEAR = 99006; // goes to the mark nearest itself
-const SHUT_ALL = 99007; // closes every mark of its owner
+const SHUT_ALL = 99007; // a close of its own, with no mark's object about it
 const LIGHT = 99008; // lights a fuse of 20 ticks that starts a BLOW at each mark
 const BLOW = 99013; // what a fuse starts at a mark: it closes that mark as it ends
 const SEEN = 99014; // jumps to NONE at once while a fuse burns
@@ -502,26 +501,13 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
     expect(playing(d.f)).toBe('idle');
   });
 
-  it('close, from a fighter, closes every mark it owns, each object of them closing', () => {
+  it('close, from a fighter, which is no object of a mark, closes nothing', () => {
     const d = duel();
     holes(d);
     expect(d.f.marks).toHaveLength(2);
     d.play(SHUT_ALL);
-    expect(d.f.marks).toEqual([]);
-    expect(d.f.markAt).toBeNull();
-    // Each spot played its closing script, then ended with the rim gone.
-    expect(d.match.effects.some((e) => e.mark)).toBe(false);
-  });
-
-  it('close does not touch the other fighter marks', () => {
-    const d = duel();
-    holes(d);
-    d.other.x = 1200;
-    d.play(MAKE, d.other);
-    expect(d.other.marks).toHaveLength(1);
-    d.play(SHUT_ALL);
-    expect(d.f.marks).toEqual([]);
-    expect(d.other.marks).toHaveLength(1);
+    expect(d.f.marks).toHaveLength(2);
+    expect(d.match.effects.some((e) => e.mark)).toBe(true);
   });
 
   it('a fuse starts its object on every mark the owner has when it burns down', () => {
@@ -653,7 +639,7 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
       expect(markPick(f, NEAREST_TO_ME, 120)).toBe(a);
     });
 
-    it('ends one mark or every mark, with the objects of them', () => {
+    it('ends a mark, with the objects of it', () => {
       const f = owner();
       const { mark: a } = markMake(f, 100);
       const { mark: b } = markMake(f, 400);
@@ -666,8 +652,6 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
       expect(f.markAt).toBeNull();
       // One it does not own is none of its to close.
       expect(markEnd(f, a, [], () => undefined)).toBe(false);
-      markEndAll(f, [], () => undefined);
-      expect(f.marks).toEqual([]);
     });
 
     it('burns for its ticks, then gives the marks it burns on', () => {
