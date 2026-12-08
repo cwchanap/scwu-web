@@ -631,13 +631,15 @@ export class TrainingScene extends Phaser.Scene {
   // release and any reconnect are tracked.
   private pollInput() {
     // A denied gamepad Permissions-Policy (a cross-origin frame without
-    // allow="gamepad") throws from getGamepads: both slots read neutral and
-    // the frame still reaches keyboard and touch.
+    // allow="gamepad") throws a SecurityError from getGamepads: both slots
+    // read neutral and the frame still reaches keyboard and touch. Any other
+    // fault is a bug, not a denial: it falls through to update's error path.
     let pads: (Gamepad | null)[] = [];
     try {
       pads = globalThis.navigator?.getGamepads?.() ?? [];
-    } catch {
-      // No slot is readable; the empty list is the frame's answer.
+    } catch (error) {
+      if ((error as { name?: unknown } | null)?.name !== 'SecurityError')
+        throw error;
     }
     this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
     // The frame's suspended state before Start or View can change it: a View
@@ -2221,9 +2223,11 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    this.pollInput();
-    if (!this.ready || this.error || this.loading) return;
     try {
+      // Polled before the guard, inside the catch: a pad wrapper's own fault
+      // takes the same error path as a failed draw rather than being lost.
+      this.pollInput();
+      if (!this.ready || this.error || this.loading) return;
       if (this.select) {
         if (!this.frozen())
           this.clock.advance(delta, () => {

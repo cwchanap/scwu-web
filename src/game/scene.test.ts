@@ -997,7 +997,7 @@ it('drops a same-frame View when Start closes the Menu over a joined select', ()
   expect(view.select).toBeInstanceOf(CharacterSelect);
 });
 
-it('treats a throwing getGamepads as empty slots, still ticking the keyboard', () => {
+it('treats a denied getGamepads as empty slots, still ticking the keyboard, but surfaces any other fault', () => {
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('HTMLButtonElement', class {});
   vi.stubGlobal('navigator', {
@@ -1018,6 +1018,15 @@ it('treats a throwing getGamepads as empty slots, still ticking the keyboard', (
     (view.update as (t: number, d: number) => void)(0, 250),
   ).not.toThrow();
   expect(calls.some((one) => one.punch)).toBe(true);
+  // Only that denial reads as neutral pads; a wrapper's own fault is a bug
+  // and reaches update's error path instead of silently disabling both pads.
+  vi.stubGlobal('navigator', {
+    getGamepads: () => {
+      throw new TypeError('pad wrapper broke');
+    },
+  });
+  (view.update as (t: number, d: number) => void)(0, 250);
+  expect(view.error).toBe('pad wrapper broke');
 });
 
 it('drops a lost focus’s keys and touch, but a fresh keydown re-arms', () => {

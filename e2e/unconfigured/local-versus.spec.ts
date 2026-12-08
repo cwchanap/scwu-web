@@ -164,6 +164,31 @@ const tapPad = async (page: Page, slot: number, buttons: number[]) => {
   await page.waitForTimeout(150);
 };
 
+// Hold a pad's direction until the app's own frame samples it and the given
+// condition sees the effect, then release: a whole 300 ms tap can fall between
+// two frames at this VM's low frame rate and never be polled.
+const holdUntil = async (
+  page: Page,
+  slot: number,
+  buttons: number[],
+  until: () => Promise<boolean>,
+) => {
+  await setPad(page, slot, { buttons });
+  await expect.poll(until, { timeout: 10_000 }).toBe(true);
+  await setPad(page, slot, { buttons: [] });
+};
+
+// Two of the app's own frames: the select spends a direction pressed in the
+// tick right after a held horizontal (0x414770), so a pad arrow following key
+// presses in the same frame would read as the same held axis and do nothing.
+const settleFrames = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      ),
+  );
+
 const waitReady = async (page: Page) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
@@ -327,23 +352,44 @@ test('drives the joined local VS with both pads, one seat each', async ({
   await expect(async () => {
     await toJoinedSelect(page);
     const before = (await selectState(page))!;
-    // Pad 2's arrow moves only the joined 2P cursor; the 1P one stays.
-    await tapPad(page, 1, [15]);
+    // The real keyboard arrows are 2P's own keys once joined: they move
+    // only the 2P cursor, never the 1P one. (The pad checks follow.)
+    await page.keyboard.press('ArrowRight');
     await expect
       .poll(async () => (await selectState(page))?.hover[1] ?? -1, {
         timeout: 10_000,
       })
-      .toBeGreaterThanOrEqual(0);
+      .not.toBe(before.hover[1]);
+    const arrowed = (await selectState(page))!;
+    expect(arrowed.hover[0]).toBe(before.hover[0]);
+    await page.keyboard.press('ArrowLeft');
+    await expect
+      .poll(async () => (await selectState(page))?.hover[1] ?? -1, {
+        timeout: 10_000,
+      })
+      .not.toBe(arrowed.hover[1]);
+    expect((await selectState(page))!.hover[0]).toBe(before.hover[0]);
+    expect((await selectState(page))!.hover[1]).toBe(before.hover[1]);
+    await settleFrames(page);
+    // Pad 2's arrow moves only the joined 2P cursor; the 1P one stays.
+    await holdUntil(
+      page,
+      1,
+      [15],
+      async () =>
+        ((await selectState(page))?.hover[1] ?? -1) !== before.hover[1],
+    );
+    await settleFrames(page);
     const two = (await selectState(page))!;
     expect(two.hover[1]).not.toBe(before.hover[1]);
     expect(two.hover[0]).toBe(before.hover[0]);
     // Pad 1's own arrow moves only its cursor.
-    await tapPad(page, 0, [15]);
-    await expect
-      .poll(async () => (await selectState(page))?.hover[0] ?? -1, {
-        timeout: 10_000,
-      })
-      .toBeGreaterThanOrEqual(0);
+    await holdUntil(
+      page,
+      0,
+      [15],
+      async () => ((await selectState(page))?.hover[0] ?? -1) !== two.hover[0],
+    );
     const one = (await selectState(page))!;
     expect(one.hover[0]).not.toBe(two.hover[0]);
     expect(one.hover[1]).toBe(two.hover[1]);
@@ -390,10 +436,30 @@ test('drives the joined local VS with both pads, one seat each', async ({
   const [one, two] = [await fighterX(page, 0), await fighterX(page, 1)];
   expect(one).not.toBeNull();
   expect(two).not.toBeNull();
-  await tapPad(page, 1, [15]);
+  // The real keyboard arrows are 2P's keys in the live round too: ArrowRight
+  // walks only the 2P seat and ArrowLeft walks it back, 1P never moving.
+  await page.keyboard.press('ArrowRight');
   await expect
     .poll(() => fighterX(page, 1), { timeout: 10_000 })
     .toBeGreaterThan(two!);
+  expect(await fighterX(page, 0)).toBe(one);
+  const walked = (await fighterX(page, 1))!;
+  await page.keyboard.press('ArrowLeft');
+  await expect
+    .poll(() => fighterX(page, 1), { timeout: 10_000 })
+    .toBeLessThan(walked);
+  expect(await fighterX(page, 0)).toBe(one);
+  // Pad 2's D-pad walks it right as well; only its own seat moves.
+  const beforePad = (await fighterX(page, 1))!;
+  await holdUntil(
+    page,
+    1,
+    [15],
+    async () => ((await fighterX(page, 1)) ?? beforePad) > beforePad,
+  );
+  await expect
+    .poll(() => fighterX(page, 1), { timeout: 10_000 })
+    .toBeGreaterThan(beforePad);
   expect(await fighterX(page, 0)).toBe(one);
 
   // Pad 1 walks in and punches the 2P seat.
