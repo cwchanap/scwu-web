@@ -666,8 +666,8 @@ describe('SHUWA (authored, donor RYUKO)', () => {
         RYUKO.axeThrow,
         RYUKO.hitUp,
         // HPA-1305's SPECIUM, SHUWATCH and BARRIER. Not GIANT STEP (14347):
-        // his CPU has no entry for it since HPA-1114, so it banks the
-        // stocks for THREE MINUTES.
+        // his CPU has no entry for it since HPA-1114, so it never spends a
+        // stock of the three THREE MINUTES costs.
         RYUKO.exFire,
         11278,
         12261,
@@ -679,9 +679,9 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     expect(lacks.filter((action) => moves.has(action))).toEqual([]);
   });
 
-  it('banks his stocks for THREE MINUTES, and still fires SPECIUM RAY from fewer (HPA-1114)', () => {
+  it('never presses THREE MINUTES below three stocks (no NO SUPER), and still fires SPECIUM RAY from fewer (HPA-1114)', () => {
     // The CPU's entries for THREE MINUTES (three stocks) wait until he holds
-    // three, so he banks them for the giant; SPECIUM RAY (263 to 265, by its
+    // three, so a press never plays NO SUPER (251); SPECIUM RAY (263 to 265, by its
     // form) costs one and goes when he has it. Seeded rounds with his stocks
     // held at two: the giant never starts, the beam does.
     const played = new Set<unknown>();
@@ -769,6 +769,8 @@ describe("SHUWA's kick chain (HPA-1114)", () => {
     // push holds him out at any step, so the sign alone cannot fail; how near
     // he comes can: 87 pixels at the nearest in the chain, and a step far
     // past the ticket's presses him into them (43 to 46 at 2.6 times the speed).
+    // 80 is a tripwire under today's 87, not a physical limit: a faster knee
+    // (vx 1600, 77) trips it.
     for (const side of [0, 1])
       for (const gap of [60, 150, 250, 278]) {
         const { dealt, crossed, nearest, other } = mash('kick', gap, {

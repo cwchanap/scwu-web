@@ -400,7 +400,8 @@ cut from the game.
   from one stock, and the gate on THREE MINUTES only keeps his entries for it out of the pick until he holds three. What lets a CPU
   SHUWA reach three is the rest of the table: GIANT STEP (3, one stock) has no CPU entry (the REMU graft maps none, and gated at
   three it would fire only from a full bank and spend it, so he never presses it), and his free moves, ULTRA SLASH and SPECIUM,
-  which cost no stock, are picked more often than RYUKO's entries for them were (`docs/evidence.md`, HPA-1114); stocks themselves
+  which cost no stock, went from 20 to 55 in 100: they come after SPECIUM RAY's entries and the last matching entry wins, so they
+  take decisions that would have spent a stock (`docs/evidence.md`, HPA-1114); stocks themselves
   come from power, mostly from being hit. Over the ticket's 176 swept rounds he grew in none before and in 6 after. A gate is a
   whole number (not `true`) from 1 to his stocks (`stats.stocks`, else the donor's), on a command of his (`keep` or `new`); the
   exporter refuses any other, a key that is no command number, a `cpuStocks` that is not an object (`null` too) and a CPU entry
@@ -591,7 +592,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
-- a `cpuStocks` key is a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
+- `cpuStocks` is an object (not `null`), each key a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
   CPU entry carries `stocks` of its own;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
   `punch` and `kick`;
