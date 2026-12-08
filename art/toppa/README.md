@@ -254,8 +254,8 @@ python3 -I art/toppa/tools/game_art.py   # sprites/ -> game/drawings/*.png and g
 bun run assets                           # the exporter builds src/game/generated/toppa.json from the folder
 ```
 
-`tools/game_art.py` (its docstring has the details) writes the 51 drawings the folder uses as shared-palette PNGs, the same
-pixels as `sprites/`, and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
+`tools/game_art.py` (its docstring has the details) writes the 73 drawings the folder uses as shared-palette PNGs, the same
+pixels as `sprites/` and `fx/` (59 body drawings and, since HPA-1267, 14 effects: the holes, dirt and dust, which keep their own colours in a palette of their own), and their anchors. Her sprites anchor on the middle of her soles, but CHUNG's air and flight images hover
 above his position point (the apex of his jump 50 px, his launch poses 35), so a drawing that stands in for one takes its anchor
 moved down by that hover and she lands where he did, hurt boxes and all.
 
@@ -313,4 +313,21 @@ The air reaches are for a press 26 ticks (the overhead) or 34 ticks (the boot) i
 - **HARD HAT** keeps the cast's shared chase rule: the hit enters 217, whose window reads a held jump into 220.
 - Her hit reactions are CHUNG's (`styleOf` keys by the donor): the same launch speeds, slides and KO as his.
 
-The ticket's skills, holes and supers (step 4 and 5's art) are not in the game yet.
+### Her skills: BORE and MOLE RUN (HPA-1267 Part 1)
+
+The first of the ticket's skills, in the game and playable in free practice. Their rule, a floor mark, is generic (`src/game/rules/marks.ts`, tests in `rules/marks.test.ts` with a test-only fighter, not hers); `docs/gameplay.md` has what a player sees and `docs/evidence.md` the numbers and readings. In `moves.json` (ticks are 10 ms):
+
+| Key            | Move                                          | Ticks   | Notes                                                                                  |
+| -------------- | --------------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| 16001          | BORE (↓↓G, command entry 6)                   | 49      | `mark` at tick 12 (the hole where she stands), steps back 12 ticks from tick 36; free  |
+| 16010, 16012   | the hole's back and front layer               | loop    | frames 1 to 4 of `hole-back` and `hole-front` (6, 6, 6, 10), the last looping          |
+| 16011, 16013   | their closing scripts (handler slot 6)        | 20      | frames 4 to 1, 5 ticks each                                                            |
+| 16014 to 16017 | bore dust, mole dust, pop dirt, tap dust      | 6 to 25 | the dust before a pop is `puff-1` to `-3` (10, 9, 6 ticks), so it shows 25 ticks ahead |
+| 16020          | MOLE RUN, step 1 (↓↓H, or the F key, entry 7) | 63      | dive 12, under 28 (blank image, no body), pop at tick 40: 18, heavy hit                |
+| 16021, 16024   | after a hit of step 1 or 2                    | 20      | a `command` at tick 8 (window 20, ↓ then H) into the next step                         |
+| 16023          | step 2: the other hole                        | 53      | pop at tick 30: 18, heavy hit                                                          |
+| 16025, 16027   | step 3: the first hole again; its recovery    | 53      | pop at tick 30: 30, launches up; 16027 has no `command`                                |
+| 16022          | blocked: the hard hat wedged in the rim       | 60      | `mole-wedged`, a 2 px shake; she can be hit                                            |
+| 16026          | no hole to go to: a boot tap                  | 42      | `mole-tap`, dust at ticks 12 and 30; nothing happens                                   |
+
+New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `mark`, `pick` and `place`, handler slot 6 (a mark's closing script), and the move flags `loop` and `own`. `tools/game_art.py` now also cuts the effect drawings from `fx/` (`hole-back-N`, `hole-front-N`, `dirt-N`, `puff-N`) into the folder, with an effect palette of their own so the colour schemes leave them alone. She has no EX mode, so nothing here reads it. The ticket's other skills (combos) and supers are not in the game yet.

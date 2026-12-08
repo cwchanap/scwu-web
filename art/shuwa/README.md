@@ -468,6 +468,9 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
 - `moves`: `{script key: move}`. A move has a `name` (for people), `frames` and `events`; `end: "hold"` marks one that holds its
   last frame until a landing ends it (the air attacks, whose last frame has 0 ticks), and `freeze: "hold"` an object that holds
   still through a super's freeze, as the cast's shots do (`src/game/rules/freeze.ts`; ULTRA SLASH's ring).
+  A move's `loop` (HPA-1267) is the index of the frame it repeats from once it has played through (`end` is then `"loop"`), for
+  an object that lasts as long as its owner makes it (the hole), and `own: true` keeps its drawings' own colours and leaves
+  them out of the colour-scheme swap (an effect, not a body).
   - A frame: `draw` (a drawing in `anchors.json`, placed by its anchor), `ticks` (10 ms each), `body` (names from `bodies`,
     and boxes of its own: the striking limb is a kind 2 box) and `at`, `[x, y]` that moves the anchor off his position point
     (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor). An object's frame (the ring)
@@ -475,13 +478,19 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
     in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock,
-    freeze, stop, apply, hold). A field left out is 0. Events on one tick run in the order written.
+    freeze, stop, apply, hold, mark, pick, place). A field left out is 0. Events on one tick run in the order written.
     - A throw writes `apply` and `hold` (HPA-1265, TOPPA's SCREW-IN, `art/toppa/README.md`): `apply` puts the opponent in the
       reaction numbered `response` (its own response table's, as op 0x14 does) and `hold` keeps it in the held pose `pose`
       (its own held table's, op 0x07), each at `x`, `y` from the holder, with the op's `flags`. The grab is a `box` of kind 168
       with the grab's `responses` (30), the throw a script of its own the grab's `handler` (slot 2) enters, which holds the
       opponent each tick it matters and `apply`s the flight (37) with a `power` event for the damage. The grafts cannot
       carry a `hold` (`graft` refuses it).
+    - A floor mark (HPA-1267, TOPPA's holes, `art/toppa/README.md`; the rule is `src/game/rules/marks.ts`) is made by three more
+      events: `mark` (`action`, `offset`, `z`) marks the floor where the move's fighter stands and spawns the drawing
+      object `action` (its own scripts and every object they spawn are the mark's; a closing script goes in handler slot 6,
+      and an object with none ends when the mark closes), `pick` (`which` 0 the mark nearest the opponent, 1 the other than the
+      one it took last; `action` and `offset` where the move jumps when there is none) and `place` (stands the fighter at the
+      mark `pick` took, facing the opponent). A fighter keeps two marks, and a third closes the oldest.
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 

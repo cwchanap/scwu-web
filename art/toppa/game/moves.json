@@ -879,6 +879,421 @@
         { "t": 40, "op": "power", "selfPower": 10, "otherLife": -20 },
         { "t": 40, "op": "variable", "index": 3 }
       ]
+    },
+    "16001": {
+      "name": "BORE (down down punch): a hole where she stands",
+      "frames": [
+        { "draw": "bore-1", "ticks": 12, "body": ["crouch"] },
+        { "draw": "bore-2", "ticks": 6, "body": ["crouch"], "at": [0, 0] },
+        { "draw": "bore-2", "ticks": 6, "body": ["crouch"], "at": [1, 0] },
+        { "draw": "bore-2", "ticks": 6, "body": ["crouch"], "at": [0, 0] },
+        { "draw": "bore-2", "ticks": 6, "body": ["crouch"], "at": [1, 0] },
+        { "draw": "bore-3", "ticks": 13, "body": ["crouch"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 12, "op": "mark", "action": 16010, "z": 78 },
+        {
+          "t": 12,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16014,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 36, "op": "motion", "vx": -400 },
+        { "t": 48, "op": "motion" },
+        { "t": 48, "op": "variable", "index": 2 }
+      ]
+    },
+    "16010": {
+      "name": "HOLE, back rim: opens, then stays open until its mark closes",
+      "own": true,
+      "loop": 3,
+      "frames": [
+        { "draw": "hole-back-1", "ticks": 6, "body": [] },
+        { "draw": "hole-back-2", "ticks": 6, "body": [] },
+        { "draw": "hole-back-3", "ticks": 6, "body": [] },
+        { "draw": "hole-back-4", "ticks": 10, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "handler", "slot": 6, "action": 16011 },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16012,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        }
+      ]
+    },
+    "16011": {
+      "name": "HOLE, back rim: closes",
+      "own": true,
+      "frames": [
+        { "draw": "hole-back-4", "ticks": 5, "body": [] },
+        { "draw": "hole-back-3", "ticks": 5, "body": [] },
+        { "draw": "hole-back-2", "ticks": 5, "body": [] },
+        { "draw": "hole-back-1", "ticks": 5, "body": [] }
+      ],
+      "events": []
+    },
+    "16012": {
+      "name": "HOLE, front rim: opens, then stays open until its mark closes",
+      "own": true,
+      "loop": 3,
+      "frames": [
+        { "draw": "hole-front-1", "ticks": 6, "body": [] },
+        { "draw": "hole-front-2", "ticks": 6, "body": [] },
+        { "draw": "hole-front-3", "ticks": 6, "body": [] },
+        { "draw": "hole-front-4", "ticks": 10, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "handler", "slot": 6, "action": 16013 }]
+    },
+    "16013": {
+      "name": "HOLE, front rim: closes",
+      "own": true,
+      "frames": [
+        { "draw": "hole-front-4", "ticks": 5, "body": [] },
+        { "draw": "hole-front-3", "ticks": 5, "body": [] },
+        { "draw": "hole-front-2", "ticks": 5, "body": [] },
+        { "draw": "hole-front-1", "ticks": 5, "body": [] }
+      ],
+      "events": []
+    },
+    "16014": {
+      "name": "BORE: the dust and dirt thrown up as the hole opens",
+      "own": true,
+      "frames": [
+        { "draw": "puff-1", "ticks": 6, "body": [] },
+        { "draw": "dirt-1", "ticks": 6, "body": [] },
+        { "draw": "dirt-2", "ticks": 6, "body": [] },
+        { "draw": "dirt-3", "ticks": 6, "body": [] }
+      ],
+      "events": []
+    },
+    "16015": {
+      "name": "MOLE RUN: the dust where she will come up, shown from 25 ticks before she does",
+      "own": true,
+      "frames": [
+        { "draw": "puff-1", "ticks": 10, "body": [] },
+        { "draw": "puff-2", "ticks": 9, "body": [] },
+        { "draw": "puff-3", "ticks": 6, "body": [] }
+      ],
+      "events": []
+    },
+    "16016": {
+      "name": "MOLE RUN: the dirt thrown up as she goes in and as she comes up",
+      "own": true,
+      "frames": [
+        { "draw": "dirt-1", "ticks": 4, "body": [] },
+        { "draw": "dirt-2", "ticks": 4, "body": [] },
+        { "draw": "dirt-3", "ticks": 4, "body": [] }
+      ],
+      "events": []
+    },
+    "16017": {
+      "name": "MOLE RUN: the dust of the boot tap",
+      "own": true,
+      "frames": [
+        { "draw": "puff-1", "ticks": 5, "body": [] },
+        { "draw": "puff-2", "ticks": 5, "body": [] }
+      ],
+      "events": []
+    },
+    "16020": {
+      "name": "MOLE RUN, step 1: dives where she stands, comes up at the hole nearest the opponent",
+      "frames": [
+        { "draw": "mole-dive", "ticks": 6, "body": ["crouch"], "at": [6, -40] },
+        { "draw": "mole-dive", "ticks": 6, "body": ["crouch"], "at": [6, -8] },
+        { "image": 8191, "dx": 0, "dy": 0, "ticks": 28, "body": [] },
+        { "draw": "mole-up", "ticks": 3, "body": ["stand"], "at": [0, 12] },
+        { "draw": "mole-up", "ticks": 9, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 5, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "pick", "which": 0, "action": 16026 },
+        {
+          "t": 6,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16016,
+          "x": 6,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 12, "op": "place" },
+        {
+          "t": 14,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16015,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 39, "op": "place" },
+        { "t": 40, "op": "handler", "slot": 2, "action": 16021 },
+        { "t": 40, "op": "handler", "slot": 3, "action": 16022 },
+        { "t": 40, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 40,
+          "op": "box",
+          "x": -35,
+          "y": -170,
+          "w": 85,
+          "h": 170,
+          "kind": 3,
+          "damage": 18
+        },
+        {
+          "t": 40,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16016,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 52, "op": "variable", "index": 2 },
+        { "t": 52, "op": "box" }
+      ]
+    },
+    "16021": {
+      "name": "MOLE RUN, after a hit: the window for the next press",
+      "frames": [
+        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16023,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 8, "op": "variable", "index": 2 }
+      ]
+    },
+    "16024": {
+      "name": "MOLE RUN, after a hit: the window for the next press",
+      "frames": [
+        { "draw": "mole-up", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        {
+          "t": 8,
+          "op": "command",
+          "action": 16025,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 8, "op": "variable", "index": 2 }
+      ]
+    },
+    "16027": {
+      "name": "MOLE RUN, after the last hit",
+      "frames": [
+        { "draw": "mole-pop", "ticks": 8, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        { "t": 8, "op": "variable", "index": 2 }
+      ]
+    },
+    "16023": {
+      "name": "MOLE RUN, step 2: comes up at her other hole",
+      "frames": [
+        { "draw": "mole-up", "ticks": 2, "body": ["stand"], "at": [0, 12] },
+        { "image": 8191, "dx": 0, "dy": 0, "ticks": 28, "body": [] },
+        { "draw": "mole-up", "ticks": 3, "body": ["stand"], "at": [0, 12] },
+        { "draw": "mole-up", "ticks": 9, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 5, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "pick", "which": 1, "action": 16026 },
+        { "t": 2, "op": "place" },
+        {
+          "t": 4,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16015,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 29, "op": "place" },
+        { "t": 30, "op": "handler", "slot": 2, "action": 16024 },
+        { "t": 30, "op": "handler", "slot": 3, "action": 16022 },
+        { "t": 30, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 30,
+          "op": "box",
+          "x": -35,
+          "y": -170,
+          "w": 85,
+          "h": 170,
+          "kind": 3,
+          "damage": 18
+        },
+        {
+          "t": 30,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16016,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 42, "op": "variable", "index": 2 },
+        { "t": 42, "op": "box" }
+      ]
+    },
+    "16025": {
+      "name": "MOLE RUN, step 3: comes up at the first hole again and launches",
+      "frames": [
+        { "draw": "mole-up", "ticks": 2, "body": ["stand"], "at": [0, 12] },
+        { "image": 8191, "dx": 0, "dy": 0, "ticks": 28, "body": [] },
+        { "draw": "mole-pop", "ticks": 3, "body": ["stand"], "at": [0, 12] },
+        { "draw": "mole-pop", "ticks": 9, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 5, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "pick", "which": 1, "action": 16026 },
+        { "t": 2, "op": "place" },
+        {
+          "t": 4,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16015,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 29, "op": "place" },
+        { "t": 30, "op": "handler", "slot": 2, "action": 16027 },
+        { "t": 30, "op": "handler", "slot": 3, "action": 16022 },
+        { "t": 30, "op": "responses", "ids": [19, 19, 17, 25, 26, 17] },
+        {
+          "t": 30,
+          "op": "box",
+          "x": -35,
+          "y": -170,
+          "w": 85,
+          "h": 170,
+          "kind": 3,
+          "damage": 30
+        },
+        {
+          "t": 30,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16016,
+          "x": 0,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 42, "op": "variable", "index": 2 },
+        { "t": 42, "op": "box" }
+      ]
+    },
+    "16022": {
+      "name": "MOLE RUN, blocked: her hard hat is wedged in the rim and she is open to a hit",
+      "frames": [
+        { "draw": "mole-wedged", "ticks": 30, "body": ["stand"] },
+        { "draw": "mole-wedged", "ticks": 4, "body": ["stand"], "at": [2, 0] },
+        { "draw": "mole-wedged", "ticks": 4, "body": ["stand"], "at": [-2, 0] },
+        { "draw": "mole-wedged", "ticks": 12, "body": ["stand"] },
+        { "draw": "jump-1", "ticks": 4, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "motion" },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "variable", "index": 2 }
+      ]
+    },
+    "16026": {
+      "name": "MOLE RUN with no hole to go to: a tap of the boot, nothing happens",
+      "frames": [
+        { "draw": "mole-tap", "ticks": 12, "body": ["stand"] },
+        { "draw": "mole-tap", "ticks": 6, "body": ["stand"], "at": [0, -2] },
+        { "draw": "mole-tap", "ticks": 12, "body": ["stand"] },
+        { "draw": "mole-tap", "ticks": 6, "body": ["stand"], "at": [0, -2] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion" },
+        {
+          "t": 12,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16017,
+          "x": 34,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        {
+          "t": 30,
+          "op": "spawn",
+          "flags": 6,
+          "action": 16017,
+          "x": 34,
+          "y": 0,
+          "slot": 0,
+          "z": 82
+        },
+        { "t": 41, "op": "variable", "index": 2 }
+      ]
     }
   }
 }

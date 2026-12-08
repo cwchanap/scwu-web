@@ -155,7 +155,9 @@ def script_edges(script):
         if e["op"] == "spawn":
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
             out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
-        elif e["op"] in ("handler", "random", "input", "test", "command") and e["action"]:
+        elif e["op"] == "mark":  # makes a floor mark and the object that draws it
+            out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
+        elif e["op"] in ("handler", "random", "input", "test", "command", "pick") and e["action"]:
             out.append((script_key(e["action"], e["offset"]), False))
         elif e["op"] == "call":
             out.append((str(e["action"]), False))
@@ -345,6 +347,12 @@ MOVE_EVENTS = {
     # the export's op 0x14 and 0x07 give them.
     "apply": dict(flags=0, response=0, x=0, y=0),
     "hold": dict(flags=0, pose=0, x=0, y=0),
+    # Floor marks (HPA-1267, src/game/rules/marks.ts): `mark` makes one where the actor stands and spawns the object
+    # `action` (priority `z`) that draws it; `pick` chooses one of the owner's marks (`which` 0 the nearest its target,
+    # 1 the other than it took last) or, with none, jumps to `action`; `place` takes the actor's x from the picked mark.
+    "mark": dict(action=0, offset=0, z=0),
+    "pick": dict(which=0, action=0, offset=0),
+    "place": dict(),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -357,8 +365,10 @@ def own_moves(spec, anchors, images, sizes, who, donor):
     drawings already show under; a drawing no donor image shows takes the next number from OWN_IMAGES. An object's
     frame (a thrown ring, HPA-1360) shows `image`, one of the donor's image numbers (`fx` redraws keep their size,
     `sizes`), placed by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a
-    super's freeze. Returns (scripts, {image: drawing} for the new numbers)."""
-    ids, new, out = dict(images), {}, {}
+    super's freeze, `own: true` one whose drawings keep their own colours (an effect's: no colour scheme touches
+    them, as an `fx` file's do), and `loop` (a frame number) one that plays on from that frame for ever (a hole that
+    stays open). Returns (scripts, {image: drawing} for the new numbers, the image numbers that keep their colours)."""
+    ids, new, out, effects = dict(images), {}, {}, set()
     for key, move in spec["moves"].items():
         frames, t = [], 0
         for f in move["frames"]:
@@ -377,6 +387,8 @@ def own_moves(spec, anchors, images, sizes, who, donor):
                     new[ids[d]] = d
                 (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
                 image, dx, dy = ids[d], w // 2 - ax + x, h - ay + y
+            if move.get("own") and "draw" in f:
+                effects.add(image)
             frames.append(dict(pc=0, image=image, packed_image=image, duration=f["ticks"], dx=dx, dy=dy, flip_x=False,
                                flip_y=False, ignore_facing=False, extra_bytes="", width=w, height=h, t=t,
                                body=[dict(zip(BODY_FIELDS, b)) for b in body]))
@@ -387,6 +399,10 @@ def own_moves(spec, anchors, images, sizes, who, donor):
         if hold != (frames[-1]["duration"] == 0) or any(f["duration"] <= 0 for f in frames[:-1]):
             sys.exit(f"{who}'s move {key} must end on a 0-tick frame if and only if it holds (end: hold), with no "
                      "other 0-tick frame; refusing to export.")
+        loop = move.get("loop")
+        if loop is not None and (hold or type(loop) is not int or not 0 <= loop < len(frames) or frames[-1]["duration"] <= 0):
+            sys.exit(f"{who}'s move {key} has loop {loop!r}, which is not one of its frames (and a move that holds does "
+                     "not loop); refusing to export.")
         events = []
         for e in move["events"]:
             shape = MOVE_EVENTS.get(e["op"])
@@ -397,9 +413,14 @@ def own_moves(spec, anchors, images, sizes, who, donor):
         if move.get("freeze", "hold") != "hold":
             sys.exit(f"{who}'s move {key} has freeze {move['freeze']!r}; only \"hold\" is known; refusing to export.")
         # sorted by tick, keeping the written order within one (a tick's tests first, responses before a box)
-        out[key] = dict(loop=-1, end="hold" if hold else "end", next=None, frames=frames,
-                        events=sorted(events, key=lambda e: e["t"]), **({"freeze": "hold"} if "freeze" in move else {}))
-    return out, new
+        events = sorted(events, key=lambda e: e["t"])
+        out[key] = dict(loop=-1, end="hold" if hold else "end", next=None, frames=frames, events=events)
+        if loop is not None:  # it plays on from its frame for ever, with the events from that frame's tick on
+            out[key].update(loop=loop, end="loop", loopEvent=next(
+                (i for i, e in enumerate(events) if e["t"] >= frames[loop]["t"]), len(events)))
+        if "freeze" in move:
+            out[key]["freeze"] = "hold"
+    return out, new, effects
 
 
 def missing_targets(scripts, targets):
@@ -508,8 +529,8 @@ def export_authored(fighter, folder, donors):
     for m, d in sorted([(int(m), d) for m, d in spec["images"].items()] + list(grafted.items())):
         shows.setdefault(d, m)
     sizes = {i["index"]: (i["width"], i["height"]) for i in source["images"]}
-    written, move_images = own_moves(json.loads((folder / spec["moves"]).read_text(encoding="utf8")), anchors, shows,
-                                     sizes, who, donor) if "moves" in spec else ({}, {})
+    written, move_images, effects = own_moves(json.loads((folder / spec["moves"]).read_text(encoding="utf8")), anchors,
+                                              shows, sizes, who, donor) if "moves" in spec else ({}, {}, set())
     scripts.update(written)
     if lost := missing_targets(written, set(scripts) | set(data["neutral"])):
         sys.exit(f"{who}'s moves reach {lost}, which it lacks; refusing to export.")
@@ -678,7 +699,7 @@ def export_authored(fighter, folder, donors):
         write_if_changed(PUBLIC / f"{fighter}/{image}.png", content)
     # Its drawings and portrait take its colour schemes (palettes below); its effects, HUD face and lettering
     # keep their own colours.
-    schemed = set(drawings) | set(grafted) | {portrait}
+    schemed = (set(drawings) - effects) | set(grafted) | {portrait}
     own_images = [dict(index=i, width=png_size(c)[0], height=png_size(c)[1], filename=f"{fighter}/{i}.png",
                        **({} if i in schemed else {"own": True})) for i, c in files.items()]
     data["images"] = sorted([i for i in source["images"] if i["index"] not in files] + own_images + list(graft_images.values()),
@@ -723,7 +744,7 @@ def export_authored(fighter, folder, donors):
     # Colour swaps (spec.json `swaps`, a lamp's colours): scene.ts recolours the fighter's drawings by the swap the
     # clock picks (red as it blinks red, dark once it runs out): each named swap's colour pairs, on every drawing of its.
     if "swaps" in spec:
-        data["swaps"] = dict(images=sorted(set(drawings) | set(grafted)),
+        data["swaps"] = dict(images=sorted((set(drawings) - effects) | set(grafted)),
                              colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
                                      for name, pairs in spec["swaps"].items()})
     data["levels"].update(spec.get("levels", {}))
