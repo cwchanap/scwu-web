@@ -490,7 +490,10 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
       object `action` (its own scripts and every object they spawn are the mark's; a closing script goes in handler slot 6,
       and an object with none ends when the mark closes), `pick` (`which` 0 the mark nearest the opponent, 1 the other than the
       one it took last; `action` and `offset` where the move jumps when there is none) and `place` (stands the fighter at the
-      mark `pick` took, facing the opponent). A fighter keeps two marks, and a third closes the oldest.
+      mark `pick` took, facing the opponent). A fighter keeps two marks, and a third closes the oldest. A mark beyond the walls (it
+      may be off screen in the Vs. modes) is still used: `place` keeps the fighter's x inside the walls as of the first `place`
+      after a `pick` and the same at each later one, so what the move draws there and where the fighter stands are one point.
+      With the opponent exactly on the mark the fighter keeps its facing and stands behind it (`TIE_BEHIND`).
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 

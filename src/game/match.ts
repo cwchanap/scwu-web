@@ -107,7 +107,7 @@ import {
 } from './rules/giant';
 import type { FormState } from './rules/giant';
 import { freezeCatch, freezeHold } from './rules/freeze';
-import { markClose, markMake, markPick } from './rules/marks';
+import { markClose, markMake, markPick, TIE_BEHIND } from './rules/marks';
 import type { Mark } from './rules/marks';
 import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
@@ -1322,10 +1322,12 @@ export interface Fighter {
   clock: Clock;
   // Authored (HPA-1357): SHUWA's giant form (rules/giant.ts).
   form: FormState;
-  // Authored (HPA-1267): the floor marks it owns, oldest first, and the one its
-  // move last took its position from (rules/marks.ts).
+  // Authored (HPA-1267): the floor marks it owns, oldest first, the one its
+  // move last took its position from, and the x that `place` has put it at
+  // from there, kept inside the walls (rules/marks.ts).
   marks: Mark[];
   markAt: Mark | null;
+  markExit: number | null;
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;
@@ -1757,6 +1759,7 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   form: null,
   marks: [],
   markAt: null,
+  markExit: null,
   super: false,
   locals: {},
   stopped: 0,
@@ -1777,13 +1780,21 @@ const clampStageX = (x: number) => Math.min(1845, Math.max(75, x));
 // settle hands on the distance stopped. The camera's left wall measures it
 // as (50 − camera) − x (0x40fbdd), not from the wall. True when a wall
 // stopped it.
-function placeX(f: Fighter, x: number) {
+function wallsOf(f: Fighter) {
   const handler =
     launchMotion[f.action]?.wall || (f.action === 'script' && f.onWall);
   const left = stageWalls && !handler ? 0 : cameraLeft;
   const right = stageWalls && !handler ? 1180 : cameraLeft + 540;
-  f.x = Math.max((left + 50) * 1.5, Math.min((right + 50) * 1.5, x));
-  f.stopped += f.x > x ? Math.max(0, (50 - left) * 1.5 - x) : f.x - x;
+  return { left, right };
+}
+const wallX = (f: Fighter, x: number) => {
+  const { left, right } = wallsOf(f);
+  return Math.max((left + 50) * 1.5, Math.min((right + 50) * 1.5, x));
+};
+function placeX(f: Fighter, x: number) {
+  f.x = wallX(f, x);
+  f.stopped +=
+    f.x > x ? Math.max(0, (50 - wallsOf(f).left) * 1.5 - x) : f.x - x;
   return f.x !== x;
 }
 const clampCamera = ({ x, y }: { x: number; y: number }) => ({
@@ -4339,8 +4350,17 @@ export class Match {
         break;
       case 'place':
         if (self.markAt) {
-          actor.x = self.markAt.x;
-          if (self.target) actor.facing = self.target.x < actor.x ? -1 : 1;
+          // The exit is the mark's x kept inside the walls the first time it
+          // is placed: the camera moves on while she is under the floor, and
+          // a second clamp against it would move her from where the dust
+          // showed. She faces her target; on a tie (it stands on the mark,
+          // as one TOPPA! planted does) she keeps her facing and stands a
+          // pixel behind, so its push puts it ahead of her.
+          const x = (self.markExit ??=
+            'clip' in actor ? self.markAt.x : wallX(actor, self.markAt.x));
+          const at = self.target?.x;
+          actor.x = at === x ? x - actor.facing * TIE_BEHIND : x;
+          if (at !== undefined && at !== x) actor.facing = at < x ? -1 : 1;
         }
         break;
       case 'motion':
