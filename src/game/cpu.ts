@@ -19,9 +19,10 @@ export interface CpuEntry {
   max: number;
   steps: CpuStep[];
   // Authored (HPA-1114): the stocks its fighter must hold before the CPU may
-  // pick the entry, so an authored fighter can bank them for a move that costs
-  // them all. Only an authored fighter's table sets it (spec.json `cpuStocks`,
-  // art/shuwa/README.md); the recovered tables never do, and read as 0.
+  // pick the entry, so an authored fighter's CPU never presses a super it
+  // cannot pay for (the press plays NO SUPER). Only an authored fighter's table
+  // sets it (spec.json `cpuStocks`, art/shuwa/README.md); the recovered tables
+  // never do, and read as 0.
   stocks?: number;
 }
 // Ryuko's table: 100 slots of 111 bytes after the held-pose table, 43 used;
