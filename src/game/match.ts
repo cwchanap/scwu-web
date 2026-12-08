@@ -2439,38 +2439,60 @@ export class Match {
     // positive mark enters at once and a zero one never (the source's
     // 0 >= below).
     const watched = this.bySeat(slot.watch);
+    // Authored (HPA-770): on CHAOS's permanent seats a defeated predecessor
+    // reads as no life, so its successor does not wait for the corpse sweep.
     const watchedHp =
       this.battle?.chaos && watched?.downed ? 0 : (watched?.hp ?? 0);
     const below = watched ? lifeMark(watched, slot.below) : slot.below;
-    // Permanent seats count the whole gauntlet; this cap bounds only the
-    // fighters — and therefore fighter packs — in play at once.
+    // Authored (HPA-770): permanent seats count the whole gauntlet; this
+    // cap bounds only lane reinforcements — and therefore their fighter
+    // packs — in play at once. The 1P's delayed ally is outside it.
     if (
       this.battle?.chaos &&
+      !(slot.flags & 0x200) &&
       this.fighters.filter((fighter) => fighter.present).length >= MAX_FIGHTERS
     )
       return false;
     return watchedHp < below;
   }
 
-  // Whether a CHAOS reinforcement is due but its pack is not ready. The
-  // scene holds fixed steps on this instead of letting asset timing decide
-  // the simulation.
+  // Authored (HPA-770): whether a CHAOS reinforcement is due but its pack
+  // is not ready. The scene holds fixed steps on this instead of letting
+  // asset timing decide the simulation.
   packHold(ready: (who: Who) => boolean) {
     if (!this.battle?.chaos) return false;
     if (this.fighters[0]?.downed || this.enemiesOfOne.every((f) => f.downed))
       return false;
-    let open = MAX_FIGHTERS - this.fighters.filter((f) => f.present).length;
-    for (const [i, f] of this.fighters.entries()) {
-      if (open <= 0) break;
-      if (f.present || !this.arrivalDue(i)) continue;
-      if (!ready(f.who)) return true;
-      open--;
-    }
-    return false;
+    return this.dueChaosEntries().some(({ f }) => !ready(f.who));
   }
 
-  private arrive(f: Fighter, i: number) {
-    if (!this.arrivalDue(i)) return;
+  // Authored (HPA-770): due CHAOS entries in seat order, with earlier
+  // entries consuming the lane reinforcement cap before later ones.
+  private dueChaosEntries() {
+    const due: { i: number; f: Fighter }[] = [];
+    let open = MAX_FIGHTERS - this.fighters.filter((f) => f.present).length;
+    for (const [i, f] of this.fighters.entries()) {
+      if (f.present || !this.arrivalDue(i)) continue;
+      const lane = !(this.waits[i]!.flags & 0x200);
+      if (lane && open <= 0) continue;
+      due.push({ i, f });
+      if (lane) open--;
+    }
+    return due;
+  }
+
+  private arrive(
+    f: Fighter,
+    i: number,
+    packReady: (who: Who) => boolean,
+    arrivals?: Set<number>,
+  ) {
+    if (this.battle?.chaos) {
+      // Authored (HPA-770): CHAOS samples the watch and pack state at the
+      // tick boundary. A mid-tick life crossing enters on the next tick,
+      // ready or not, so streaming cannot move the entry tick.
+      if (!arrivals?.has(i) || !packReady(f.who)) return;
+    } else if (!this.arrivalDue(i)) return;
     this.waits[i] = null;
     f.present = true;
     this.takeSeat(i);
@@ -5886,7 +5908,11 @@ export class Match {
     for (const event of events) this.runEvent(f, index, event);
   }
 
-  step(player: Input = {}, opponent?: Input) {
+  step(
+    player: Input = {},
+    opponent?: Input,
+    packReady: (who: Who) => boolean = () => true,
+  ) {
     // Authored (HPA-767): the first tick seals cheat installation — the
     // snapshot must be in place before the battle runs, so a late first
     // call cannot seat or reset anyone mid-battle.
@@ -5940,7 +5966,14 @@ export class Match {
         Object.assign(black, { shown: 'half', left: 5 });
       } else Object.assign(black, { shown: 'none', left: 1 });
     }
-    this.run(player, opponent);
+    const arrivals = this.battle?.chaos
+      ? new Set(
+          this.dueChaosEntries()
+            .filter(({ f }) => packReady(f.who))
+            .map(({ i }) => i),
+        )
+      : undefined;
+    this.run(player, opponent, packReady, arrivals);
     this.fighters.forEach((f, index) => this.enter(f, index));
     // The tick ends counting the faders down (0x404d97); each draw then
     // writes a running one over the colour of its player's objects (kinds 0,
@@ -6147,7 +6180,12 @@ export class Match {
       if (this.runEvent(e, e.owner, next)) break;
   }
 
-  private run(player: Input, opponent?: Input) {
+  private run(
+    player: Input,
+    opponent: Input | undefined,
+    packReady: (who: Who) => boolean,
+    arrivals?: Set<number>,
+  ) {
     // The camera object runs with the scripts, before motion (0x40ffc0), so
     // the walls use the positions from the end of the last tick. In the Vs.
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
@@ -6212,7 +6250,7 @@ export class Match {
         const f = this.fighters[i];
         this.stepObjects(below[k]);
         if (!f.present) {
-          this.arrive(f, i);
+          this.arrive(f, i, packReady, arrivals);
           continue;
         }
         // The step enters a queued action whatever the phase (0x412327):
@@ -6330,7 +6368,7 @@ export class Match {
       const f = this.fighters[i];
       this.stepObjects(below[k]);
       if (!f.present) {
-        this.arrive(f, i);
+        this.arrive(f, i, packReady, arrivals);
         continue;
       }
       this.move(f, inputs[i], this.previous[i], this.history[i]);

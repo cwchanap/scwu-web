@@ -3965,6 +3965,56 @@ describe('CHAOS pack loading', () => {
     );
   });
 
+  it('does not blame a parked lookahead while another due pack blocks the fight', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first] = match.fighters;
+    const [pairHead, bossHead] = match.lookahead;
+    b.finishLoad();
+    (
+      b.view.lookaheadFailures as Map<Who, { count: number; retryAt: number }>
+    ).set(bossHead!, { count: 3, retryAt: 0 });
+    first!.hp = 0;
+
+    b.upd();
+    expect(b.view.error).toBeFalsy();
+    expect(b.files.map((file) => file.key)).toContain(`fighter-${pairHead}`);
+  });
+
+  it('clears lookahead failures when a match begins', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const head = match.lookahead[0]!;
+    b.failFile(`fighter-${head}`);
+    b.finishLoad();
+    const failures = b.view.lookaheadFailures as Map<Who, unknown>;
+    expect(failures.size).toBe(1);
+
+    b.begin();
+    expect(failures.size).toBe(0);
+  });
+
+  it('keeps a one-shot press queued across a held pack', () => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('HTMLButtonElement', class {});
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first] = match.fighters;
+    for (let i = 0; i <= match.fightTick; i++) b.upd();
+    first!.hp = 0;
+    (b.view.keydown as (e: unknown) => void)({
+      code: 'KeyG',
+      repeat: false,
+      target: {},
+      preventDefault: () => {},
+    });
+
+    b.upd();
+    expect((b.view.pressed as Map<string, number>).has('punch')).toBe(true);
+    b.upd();
+    expect((b.view.pressed as Map<string, number>).has('punch')).toBe(true);
+  });
+
   it('rejects a failed foreground summon without waiting for the head', async () => {
     const b = chaosBoot();
     const match = b.begin();
