@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { animationDuration } from './animations';
+import { CHARACTERS, formOf } from './characters';
+import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
 import type { Input } from './match';
-import { playing } from './testing';
+import { enter, playing } from './testing';
 import { CHARGE_TICKS } from './rules/charge';
 import { PLANT_COOLDOWN, PLANT_TICKS } from './rules/planted';
 
@@ -25,6 +28,7 @@ const TOPPA_HIT = 16061;
 const TOPPA_GUARDED = 16062;
 const BIT = 16070;
 const BIT_PACKED = 16071;
+const BIT_FALLS = 16074;
 const HOLE = 16010;
 
 // A motion typed as the shuwa tests type theirs: each token two ticks, `f`
@@ -52,12 +56,17 @@ const DRILL_KEYS = 'd f f+G';
 const DIG_KEYS = 'd b b+H';
 
 // TOPPA on side `side` (0 on the left facing right) of RYUKO, `gap` apart.
-function rig(side = 0, gap = 150, mode: 'practice' | 'cpu' = 'practice') {
+function rig(
+  side = 0,
+  gap = 150,
+  mode: 'practice' | 'cpu' = 'practice',
+  who: Who = 'ryuko',
+) {
   const match = new Match(
     mode,
     mode === 'cpu',
     3,
-    side ? ['ryuko', 'toppa'] : ['toppa', 'ryuko'],
+    side ? [who, 'toppa'] : ['toppa', who],
   );
   while (match.roundTicks <= match.fightTick) match.step({}, {});
   const f = match.fighters[side];
@@ -100,8 +109,11 @@ function rig(side = 0, gap = 150, mode: 'practice' | 'cpu' = 'practice') {
     until(() => playing(f) === chain && f.hitStop <= 0, 120, {}, theirs);
     tap(button, theirs);
   };
+  // Every object of the bit: riding, packed, or fallen off.
   const bits = () =>
-    match.effects.filter((e) => e.clip === BIT || e.clip === BIT_PACKED);
+    match.effects.filter((e) =>
+      [BIT, BIT_PACKED, BIT_FALLS].includes(e.clip as number),
+    );
   const now = () => playing(f);
   // `theirs` is what RYUKO does all the while.
   const drill = (theirs: Input = {}) => press(motion(DRILL_KEYS, side), theirs);
@@ -227,6 +239,37 @@ describe('DRILL · PACK · BLAST (HPA-1267)', () => {
     expect(r.f.charge).toBeNull();
   });
 
+  it.each([200, 250])(
+    'PACK whiffs from afar: a DRILL that lands at gap %i leaves the bit plain, and BLAST goes off for 18',
+    (gap) => {
+      const r = rig(0, gap);
+      const start = r.other.hp;
+      drilled(r);
+      expect(start - r.other.hp).toBe(12);
+      // He has slid out of the wrench's reach.
+      r.next(DRILL_HIT, 'punch');
+      const seen = new Set<unknown>();
+      const see = (ticks: number) => {
+        for (let t = 0; t < ticks; t++) {
+          r.idle(1);
+          seen.add(r.now());
+        }
+      };
+      r.until(() => r.now() === PACK, 20);
+      // PACK's own window reads the next G into BLAST.
+      r.tap('punch');
+      see(60);
+      expect(seen).toContain(PACK);
+      expect(seen).toContain(BLAST);
+      expect(seen).not.toContain(PACK_HIT);
+      // The wrench did nothing, the bit stayed plain, and it went off for 18
+      // with no launch.
+      expect(start - r.other.hp).toBe(12 + 18);
+      expect(r.f.charge).toBeNull();
+      expect(r.other.y).toBe(0);
+    },
+  );
+
   it('can skip PACK: ↓→G with the bit in is BLAST, for 18 and no launch', () => {
     const r = rig();
     drilled(r);
@@ -251,11 +294,19 @@ describe('DRILL · PACK · BLAST (HPA-1267)', () => {
     r.until(() => r.now() === 'idle', 120);
     const hp = r.other.hp;
     r.press(motion(DRILL_KEYS));
-    // The one bit goes off; no second was stuck on the way.
-    expect(r.bits().length).toBeLessThanOrEqual(1);
-    r.until(() => r.other.hp < hp, 80);
+    // The one bit goes off and no second is stuck on the way: DRILL, which is
+    // a script of hers, never plays, and the bits are never two.
+    const played = new Set<unknown>([r.now()]);
+    for (let t = 0; t < 80 && r.other.hp === hp; t++) {
+      r.idle(1);
+      played.add(r.now());
+      expect(r.bits().length).toBeLessThanOrEqual(1);
+    }
     expect(hp - r.other.hp).toBe(18);
-    expect(r.match.effects.filter((e) => e.clip === DRILL)).toEqual([]);
+    expect(played).toContain(BLAST);
+    expect([...played].filter((a) => a === DRILL || a === DRILL_HIT)).toEqual(
+      [],
+    );
     // The bit is spent, so the same keys are DRILL again.
     r.until(() => r.now() === 'idle', 120);
     r.until(() => r.other.action === 'idle' || r.other.action === 'stand', 200);
@@ -295,8 +346,11 @@ describe('DRILL · PACK · BLAST (HPA-1267)', () => {
     r.until(() => r.f.charge === null, 400);
     expect(r.match.ticks - ticks).toBe(CHARGE_TICKS);
     expect(bit.follow).toBeNull();
-    r.idle(60);
-    expect(r.bits()).toEqual([]);
+    // It is the falling bit now (it has no loop: it ends after its 32 ticks
+    // wherever it is) and does nothing to him.
+    const fell = r.match.ticks;
+    r.until(() => r.bits().length === 0, 60);
+    expect(r.match.ticks - fell).toBe(32);
     expect(r.other.hp).toBe(hp);
     // A new DRILL sticks again.
     r.until(() => r.now() === 'idle', 80);
@@ -365,11 +419,11 @@ describe('DIG · DIG · TOPPA! (HPA-1267)', () => {
     ]);
     expect(layers.every((e) => e.x === r.other.x)).toBe(true);
     // He stays planted a second and stands up again; the hole stays.
-    const at = r.match.ticks;
+    const began = r.other.plantedAt!;
     r.until(() => r.other.action !== 'planted', 200);
-    // A second of ticks that run: the hit's stop is not part of it.
-    expect(r.match.ticks - at).toBeGreaterThanOrEqual(PLANT_TICKS);
-    expect(r.match.ticks - at).toBeLessThanOrEqual(PLANT_TICKS + 15);
+    // A second of ticks that run: the blow's 15-tick stop (a heavy hit's) is
+    // not part of it, and comes on top.
+    expect(r.match.ticks - began).toBe(PLANT_TICKS + 15);
     expect(r.f.marks).toHaveLength(1);
   });
 
@@ -415,9 +469,8 @@ describe('DIG · DIG · TOPPA! (HPA-1267)', () => {
     const began = r.other.plantedAt!;
     r.until(() => r.other.action !== 'planted', 200);
     r.until(() => r.now() === 'idle', 120);
-    // He stands where he was: the second three steps land inside the 3 s.
-    r.other.x = r.f.x + 120;
-    r.idle(10);
+    // He stands where he was and she where she ended, nobody moved: the
+    // second three steps land inside the 3 s.
     const hp = r.other.hp;
     dug(r);
     r.until(() => r.now() === TOPPA_HIT, 200);
@@ -438,18 +491,149 @@ describe('DIG · DIG · TOPPA! (HPA-1267)', () => {
     r.until(() => r.now() === TOPPA_GUARDED, 80, {}, back);
     expect(r.f.marks).toEqual([]);
     expect(r.other.action).not.toBe('planted');
-    // Open: his punch lands while the drill is stuck.
+    // Open: the block slid him away and he is free again 28 ticks into her 60,
+    // out of his punch's reach (286 px away, his reach 259). He walks in
+    // and his punch lands while the drill is still stuck.
+    const toward: Input = r.side ? { right: true } : { left: true };
+    r.until(() => !/block|guard/i.test(String(playing(r.other))), 60);
+    expect(r.f.age).toBe(28);
+    expect(Math.abs(r.other.x - r.f.x)).toBeGreaterThan(259);
     const hp = r.f.hp;
-    r.other.x = r.f.x + 60;
-    r.idle(10);
+    for (let t = 0; t < 12; t++) r.step({}, toward);
     expect(r.now()).toBe(TOPPA_GUARDED);
-    for (let t = 0; t < 12 && r.f.hp === hp; t++) {
-      r.step({}, {});
-      r.step({}, { punch: true });
-      r.step({}, {});
-    }
-    expect(r.f.hp).toBeLessThan(hp);
+    expect(r.f.hp).toBe(hp);
+    r.step({}, { punch: true });
+    r.until(() => r.f.hp < hp, 20);
+    expect(hp - r.f.hp).toBe(12);
+    r.idle(1);
     expect(r.f.action).toBe('hit');
+  });
+});
+
+describe('the planted state against her blows (HPA-1267)', () => {
+  it('never plants a fighter in an authored form: SHUWA’s giant takes the blows and stays a giant', () => {
+    const r = rig(0, 250, 'practice', 'shuwa');
+    const form = formOf('shuwa')!;
+    // A giant, as THREE MINUTES leaves him.
+    enter(
+      r.match,
+      r.other,
+      form.stance,
+      animationDuration(form.stance, 'shuwa'),
+    );
+    Object.assign(r.other, { form: 0, clock: 100 });
+    r.press(motion(DIG_KEYS));
+    r.next(DIG_CHAIN[0], 'kick');
+    r.next(DIG_CHAIN[1], 'kick');
+    const third = r.other.hp;
+    r.until(() => r.now() === TOPPA_HIT, 120);
+    r.idle(PLANT_TICKS + 30);
+    // The blow lands (his giant body takes the damage of its own).
+    expect(r.other.hp).toBeLessThan(third);
+    expect([r.other.form, r.other.plantedAt]).toEqual([0, null]);
+    expect(r.other.action).not.toBe('planted');
+    // Her hole opened all the same, under him.
+    expect(r.f.marks).toHaveLength(1);
+  });
+});
+
+describe('a planted fighter stays where he is (HPA-1267)', () => {
+  // DIG · DIG · TOPPA!, until he is in the ground.
+  function planted(r: Rig) {
+    r.press(motion(DIG_KEYS, r.side));
+    r.next(DIG_CHAIN[0], 'kick');
+    r.next(DIG_CHAIN[1], 'kick');
+    r.until(() => r.other.action === 'planted', 120);
+  }
+
+  it('walking into him moves only her: he is not pushed along the floor', () => {
+    const r = rig(0, 120);
+    planted(r);
+    const at = r.other.x;
+    r.until(() => r.now() === 'idle', 120);
+    expect(r.other.action).toBe('planted');
+    // She walks into him; nothing of her push reaches him.
+    const from = r.f.x;
+    for (let t = 0; t < 30 && r.other.action === 'planted'; t++) {
+      r.step({ right: true });
+      expect(r.other.x).toBe(at);
+    }
+    expect(r.other.action).toBe('planted');
+    expect(r.f.x).toBeLessThan(at);
+    expect(r.f.x).toBeGreaterThan(from - 1);
+  });
+
+  it('MOLE RUN up under him still lands its 18, and he is out of the ground', () => {
+    const r = rig(0, 120);
+    planted(r);
+    const hole = r.other.x;
+    expect(r.f.marks.map((m) => m.x)).toEqual([hole]);
+    const hp = r.other.hp;
+    r.until(() => r.now() === 'idle', 120);
+    // The F key, at once: the one hole is the one he stands in.
+    r.step({ iori: true });
+    let came = 0;
+    for (let t = 0; t < 70 && r.other.hp === hp; t++) {
+      r.step();
+      came = r.f.x;
+    }
+    expect(hp - r.other.hp).toBe(18);
+    r.idle(2);
+    expect(r.other.action).not.toBe('planted');
+    expect(r.f.facing).toBe(1);
+    // He is rooted, so the push of the two bodies moves her alone, the whole
+    // of it: she stands 52.5 px behind the hole (TIE_BEHIND put her 6 behind)
+    // as the blow lands, and it still reaches him; he is slid on from there.
+    expect(hole - came).toBe(52.5);
+    expect(r.other.x).toBeGreaterThan(hole);
+    expect(r.other.x).toBeGreaterThan(r.f.x);
+  });
+});
+
+// Every fighter in the game, the bosses, DoraEmon, the giants and the largest
+// and smallest among them, TOPPA included: her real blows plant each of them
+// (SHUWA's giant form is tested above: he never is).
+describe('on every fighter (HPA-1267)', () => {
+  const roster = Object.keys(CHARACTERS) as Who[];
+
+  it('has the 47 of them', () => {
+    expect(roster).toHaveLength(47);
+  });
+
+  it('DIG · DIG · TOPPA! plants each, over a hole of hers, and the first hit takes him out', () => {
+    const failed: string[] = [];
+    for (const who of roster) {
+      const r = rig(0, 120, 'practice', who);
+      r.press(motion(DIG_KEYS, r.side));
+      r.next(DIG_CHAIN[0], 'kick');
+      r.next(DIG_CHAIN[1], 'kick');
+      r.until(() => r.other.action === 'planted' || r.now() === 'idle', 160);
+      if (r.other.action !== 'planted' || r.f.marks.length !== 1)
+        failed.push(who);
+      else {
+        r.until(() => r.now() === 'idle', 120);
+        const hp = r.other.hp;
+        r.tap('punch');
+        r.until(() => r.other.hp < hp, 40);
+        r.idle(2);
+        if (r.other.action === 'planted') failed.push(`${who} (stays)`);
+      }
+    }
+    expect(failed).toEqual([]);
+  });
+
+  it('SCREW-IN plants each', () => {
+    const failed: string[] = [];
+    for (const who of roster) {
+      const r = rig(0, 60, 'practice', who);
+      const hp = r.other.hp;
+      r.step({ throw: true });
+      r.step({});
+      for (let t = 0; t < 150 && r.other.action !== 'planted'; t++) r.step();
+      if (r.other.action !== 'planted' || hp - r.other.hp !== 20)
+        failed.push(who);
+    }
+    expect(failed).toEqual([]);
   });
 });
 
@@ -473,8 +657,6 @@ describe('SCREW-IN (HPA-1267)', () => {
     const first = r.other.plantedAt!;
     r.until(() => r.other.action !== 'planted', 200);
     r.until(() => r.now() === 'idle', 120);
-    r.other.x = r.f.x + 60;
-    r.idle(10);
     const hp = r.other.hp;
     r.step({ throw: true });
     r.step({});
