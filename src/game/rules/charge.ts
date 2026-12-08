@@ -1,7 +1,7 @@
 import type { Effect, Fighter } from '../match';
 import type { ObjectKey } from '../animations';
 
-// Authored (HPA-1267): the stuck charge, the third of the match rules TOPPA's
+// Authored (HPA-1267): the stuck charge, the second of the match rules TOPPA's
 // skills need, kept outside match.ts like the clock. It is written for any
 // fighter: a charge is only an object a move of its owner sticks to an
 // opponent and sets off later, and nothing in it knows what the object draws
@@ -113,15 +113,18 @@ export function chargeSetOff(
   if (effect) release(owner, effect, effect.onSet, remove);
 }
 
-// One tick: a charge that has ridden its time falls off; one the stage lost
-// (the round's objects are cleared as it ends) is forgotten.
+// One tick: a charge that has ridden its time falls off, and one in a round
+// that is `decided` does at once, so it does not ride the loser through the
+// win pose; one the stage lost (the round's objects are cleared as it ends) is
+// forgotten.
 export function chargeStep(
   owner: Fighter,
   effects: readonly Effect[],
   remove: (e: Effect) => void,
+  decided = false,
 ) {
   const effect = chargeIn(owner, effects);
   if (!effect) owner.charge = null;
-  else if (++owner.charge!.age >= CHARGE_TICKS)
+  else if (decided || ++owner.charge!.age >= CHARGE_TICKS)
     release(owner, effect, effect.onClose, remove, true);
 }

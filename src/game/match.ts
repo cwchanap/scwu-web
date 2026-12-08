@@ -118,7 +118,7 @@ import {
   chargeStick,
 } from './rules/charge';
 import type { Charge } from './rules/charge';
-import { plantable, plantBegin, plantedOut } from './rules/planted';
+import { plantable, plantBegin, plantedOut, rooted } from './rules/planted';
 import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
@@ -6601,7 +6601,10 @@ export class Match {
         one.stock = one.maxStock - 1;
         one.power = 0;
       }
-    }
+    } else
+      // Authored (HPA-1267): a decided round lets go of every charge.
+      for (const f of this.fighters)
+        chargeStep(f, this.effects, (e) => this.delete(e), true);
     // Authored (HPA-767): Unlimited EN tops the 1P up to its effective cap
     // every active tick, before the tick's inputs — the source's pays and
     // deductions still run, so a spend within the tick stands until the
@@ -6940,8 +6943,12 @@ export class Match {
             const overlap = boxA.w + boxB.w - Math.abs(ax - bx);
             if (overlap <= 0 || Math.abs(ay - by) >= boxA.h + boxB.h) continue;
             const push = ((ax > bx ? 1 : -1) * overlap * 1.5) / 4;
-            if (b.hp > 0 && (a.y < 0 || b.y >= 0)) a.x += push;
-            if (a.hp > 0 && (b.y < 0 || a.y >= 0)) b.x -= push;
+            // Authored (HPA-1267): a planted fighter is rooted, so the other
+            // takes the whole push (rules/planted.ts).
+            if (b.hp > 0 && (a.y < 0 || b.y >= 0) && !rooted(a))
+              a.x += rooted(b) ? 2 * push : push;
+            if (a.hp > 0 && (b.y < 0 || a.y >= 0) && !rooted(b))
+              b.x -= rooted(a) ? 2 * push : push;
           }
       }
     });

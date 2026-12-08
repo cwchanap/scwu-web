@@ -218,10 +218,12 @@ describe('the stuck charge (HPA-1267)', () => {
     enter(match, f, STICK);
     const charge = match.effects.find((e) => e.clip === CHARGE)!;
     // The opponent hits its owner all the while: it stays on.
+    const life = f.hp;
     for (let t = 1; t < CHARGE_TICKS - 1; t++) {
       step({}, { punch: t % 20 === 0 });
       expect(drawn()).toEqual([CHARGE]);
     }
+    expect(f.hp).toBeLessThan(life);
     const hp = other.hp;
     expect(f.charge?.age).toBe(CHARGE_TICKS - 2);
     step();
@@ -240,6 +242,25 @@ describe('the stuck charge (HPA-1267)', () => {
     idle(12);
     expect(other.hp).toBe(hp);
     expect(drawn()).toEqual([]);
+  });
+
+  it('falls off as the round is decided: it does not ride the loser through the win pose', () => {
+    const { match, f, other, play, idle, drawn } = duel(100);
+    play(STICK);
+    expect(drawn()).toEqual([CHARGE]);
+    // A blow that knocks him out: the round is decided.
+    other.hp = 1;
+    enter(match, f, BOOM);
+    for (let t = 0; t < 60 && other.hp > 0; t++) idle(1);
+    expect(other.hp).toBe(0);
+    idle(2);
+    expect(f.charge).toBeNull();
+    expect(drawn()).toEqual([DROP]);
+    expect(match.effects.find((e) => e.clip === DROP)!.follow).toBeNull();
+    // Whatever the round shows next, it does not come back.
+    idle(120);
+    expect(drawn()).toEqual([]);
+    expect(f.charge).toBeNull();
   });
 
   it('is gone with the round: the next one seats new fighters with none', () => {

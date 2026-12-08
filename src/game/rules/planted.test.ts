@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { animationFrame, isBlank } from '../animations';
-import { CHARACTERS } from '../characters';
+import { animationDuration, animationFrame, isBlank } from '../animations';
+import { CHARACTERS, formOf } from '../characters';
 import type { Who } from '../characters';
 import { fighterPose, Match } from '../match';
 import type { Fighter, Input } from '../match';
@@ -10,6 +10,7 @@ import {
   PLANT_TICKS,
   plantable,
   plantedSink,
+  rooted,
   SINK,
 } from './planted';
 
@@ -193,6 +194,51 @@ describe('the planted state (HPA-1267)', () => {
     dead.other.hp = 0;
     dead.play(PLANT);
     expect(dead.other.action).toBe('idle');
+  });
+
+  it('is refused a fighter in an authored form: SHUWA’s giant stays a giant', () => {
+    const { match, other, idle, play } = duel('shuwa');
+    // The blow lands as it does on anyone; he is not put in the floor.
+    const form = formOf('shuwa')!;
+    enter(match, other, form.stance, animationDuration(form.stance, 'shuwa'));
+    Object.assign(other, { form: 0, clock: 100 });
+    expect(plantable(match, other)).toBe(false);
+    play(PLANT);
+    expect([other.form, other.action, other.plantedAt]).toEqual([
+      0,
+      'script',
+      null,
+    ]);
+    idle(PLANT_TICKS + 20);
+    expect([other.form, other.plantedAt]).toEqual([0, null]);
+    // Out of the form, in his own body, he is planted like anyone.
+    other.form = null;
+    other.action = 'idle';
+    expect(plantable(match, other)).toBe(true);
+  });
+
+  it('cannot be pushed along the floor: the other fighter takes the whole push', () => {
+    // Two fighters 30 px apart, their push boxes overlapping, for one tick:
+    // `planter` (0 or 1) plants the other first, then both stand out the move.
+    const squeezed = (planter?: 0 | 1) => {
+      const d = duel('ryuko');
+      if (planter !== undefined) {
+        d.play(PLANT, d.match.fighters[planter]);
+        d.idle(10);
+      }
+      d.f.x = 600;
+      d.other.x = 630;
+      d.step();
+      return [d.f.x - 600, d.other.x - 630];
+    };
+    // Free, each is moved a share of the overlap, away from the other.
+    const free = squeezed();
+    expect(free[0]).toBeLessThan(0);
+    expect(free[1]).toBe(-free[0]);
+    // Planted, it stays where it is and the other takes both shares.
+    expect(squeezed(0)).toEqual([2 * free[0], 0]);
+    expect(squeezed(1)).toEqual([0, -2 * free[0]]);
+    expect(rooted(duel('ryuko').other)).toBe(false);
   });
 
   it('is its victim’s own: the one who plants is not planted', () => {

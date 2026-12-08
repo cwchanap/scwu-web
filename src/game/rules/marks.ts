@@ -26,10 +26,11 @@ import type { Effect, Fighter } from '../match';
 //   is still used: the actor's x is the mark's kept inside the walls as the
 //   first place after a pick ran, the same point at each later place, so what
 //   it draws there and where it stands agree. When its target stands exactly
-//   on the mark it keeps its facing and stands TIE_BEHIND behind it. Pick and
-//   place are two events so a move can choose when it is pressed and arrive
-//   later (MOLE RUN picks as the press lands and comes up out of the floor a
-//   moment after).
+//   on the mark it keeps its facing and stands TIE_BEHIND behind it (a target
+//   planted there does not move, so the push of the bodies moves the actor
+//   back instead: rules/planted.ts, rooted). Pick and place are two events so
+//   a move can choose when it is pressed and arrive later (MOLE RUN picks as
+//   the press lands and comes up out of the floor a moment after).
 
 // A mark: where it lies on the stage floor, in the same canvas pixels as
 // `Fighter.x`.
