@@ -34,7 +34,7 @@ const SPOT = 99010; // the object that draws a mark, and stays
 const SHUT = 99011; // what it plays as its mark closes
 const RIM = 99012; // an object of the spot's, with no closing of its own
 const NEAR = 99006; // goes to the mark nearest itself
-const SHUT_ALL = 99007; // a close of its own, with no mark's object about it
+const SHUT_NONE = 99007; // a close of its own, with no mark's object about it
 const LIGHT = 99008; // lights a fuse of 20 ticks that starts a BLOW at each mark
 const BLOW = 99013; // what a fuse starts at a mark: it closes that mark as it ends
 const SEEN = 99014; // jumps to NONE at once while a fuse burns
@@ -48,7 +48,7 @@ const SCRIPTS = [
   SHUT,
   RIM,
   NEAR,
-  SHUT_ALL,
+  SHUT_NONE,
   LIGHT,
   BLOW,
   SEEN,
@@ -120,7 +120,7 @@ beforeAll(() => {
         { t: 1, op: 'place' },
       ],
     );
-    data[SHUT_ALL] = made(who, [5], [{ t: 0, op: 'close' }]);
+    data[SHUT_NONE] = made(who, [5], [{ t: 0, op: 'close' }]);
     data[LIGHT] = made(
       who,
       [5],
@@ -505,7 +505,7 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
     const d = duel();
     holes(d);
     expect(d.f.marks).toHaveLength(2);
-    d.play(SHUT_ALL);
+    d.play(SHUT_NONE);
     expect(d.f.marks).toHaveLength(2);
     expect(d.match.effects.some((e) => e.mark)).toBe(true);
   });
