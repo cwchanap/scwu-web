@@ -155,16 +155,21 @@ const allyByPartner = (battle: Battle, partner: number) => {
   return [index, battle.slots[index]!] as const;
 };
 
-// The ticket's stage-3 immediate partners in seating order — the only seats
-// ever excused from the donor comparison. Z-MEGA starts 150 source pixels
-// behind the 1P where there is room, RARIO 100 behind him, clamped inside
-// the stage's left wall and below the x 450 reinforcement entries.
+// Stage 3's immediate partners in seating order — the only seats ever
+// excused from the donor comparison. Ordinary fighters keep Z-MEGA and
+// RARIO; a Z-MEGA or RARIO player instead starts with MASA and 3-TIMES.
+// The first starts 150 source pixels behind the 1P where there is room,
+// the second 100 behind him, clamped inside the stage's left wall and
+// below the x 450 reinforcement entries.
 const STAGE3_IMMEDIATES: readonly Who[] = ['zmega', 'rario'];
+const Z_R_STAGE3_IMMEDIATES: readonly Who[] = ['masa', 'times'];
 const immediatesOf = (who: Who) =>
-  STAGE3_IMMEDIATES.filter((partner) => partner !== who);
+  who === 'zmega' || who === 'rario'
+    ? Z_R_STAGE3_IMMEDIATES
+    : STAGE3_IMMEDIATES.filter((partner) => partner !== who);
 const immediateX = (playerX: number, partner: Who) => {
-  const zmega = Math.min(350, Math.max(150, playerX - 150));
-  return partner === 'zmega' ? zmega : zmega - 100;
+  const first = Math.min(350, Math.max(150, playerX - 150));
+  return partner === 'zmega' || partner === 'masa' ? first : first - 100;
 };
 
 const immediateEntry = (slot: Slot | null) =>
@@ -182,7 +187,7 @@ const introX = (who: Who, battle: Battle) => {
 // position: the enemies keep their original indices (0 first, the last the
 // chain's end) and the allies follow them. The immediate-ally exception is
 // scoped to the seats the caller expects to be immediate — stage 3's
-// Z-MEGA/RARIO — so stages 1–2 (and stage 3's delayed usual partner)
+// starting partners — so stages 1–2 (and stage 3's delayed usual partner)
 // still require the donor role unchanged, flags included.
 const expectRoles = (
   who: Who,
@@ -256,12 +261,12 @@ const expectRoles = (
   });
 };
 
-// The ticket's stage-3 ally layout: the usual partner delayed first when
-// it is not already one of the immediates, then Z-MEGA and RARIO on stage
-// from the first tick in that order, the player's own excluded — eight
-// native seats with the 1P for the 32 regulars, six for the reciprocal
-// Z-MEGA/RARIO, whose usual partner is the other immediate. Returns the
-// expected ally layout as [partner, x] pairs for the caller's own pins.
+// Stage 3's ally layout: the usual partner delayed first, then the
+// immediate partners on stage from the first tick — Z-MEGA and RARIO for
+// ordinary fighters, MASA and 3-TIMES for a Z-MEGA or RARIO player, the
+// player's own excluded — eight native seats with the 1P for everyone.
+// Returns the expected ally layout as [partner, x] pairs for the caller's
+// own pins.
 const expectStage3Allies = (who: Who, stage3: Battle, finale: Battle) => {
   const self = ROSTER.indexOf(who);
   const donor = finale.slots[6]!;
@@ -270,26 +275,23 @@ const expectStage3Allies = (who: Who, stage3: Battle, finale: Battle) => {
   expect(donor.flags, `${who} donor flags`).toBe(0x305);
   expect(donor.watch, `${who} donor watch`).toBe(0);
   const immediates = immediatesOf(who);
-  const retained = !immediates.some(
-    (partner) => ROSTER.indexOf(partner) === donor.player,
-  );
-  const expected: (readonly [Who, number])[] = [];
-  if (retained) expected.push([ROSTER[donor.player]!, donor.x]);
+  const expected: (readonly [Who, number])[] = [
+    [ROSTER[donor.player]!, donor.x],
+  ];
   for (const partner of immediates)
     expected.push([partner, immediateX(stage3.x, partner)]);
   const seats = stage3.slots.map((s) => s!.player);
   expect(seats, `${who} no self`).not.toContain(self);
   expect(new Set(seats).size, `${who} no duplicate`).toBe(seats.length);
-  // Four enemies, then the allies: 1 + 4 + 3 = 8 seats for the 32
-  // regulars, 1 + 4 + 1 = 6 for the reciprocal two.
-  expect(stage3.slots, who).toHaveLength(4 + expected.length);
+  // Four enemies, then the three allies: 1 + 4 + 3 = 8 seats.
+  expect(stage3.slots, who).toHaveLength(7);
   const allies = stage3.slots.slice(4);
   expect(
     allies.map((s) => [ROSTER[s!.player], s!.x]),
     who,
   ).toEqual(expected.map(([partner, x]) => [partner, x]));
   allies.forEach((slot, i) => {
-    if (i === 0 && retained) {
+    if (i === 0) {
       // The delayed usual partner: its donor's flags and delayed entry,
       // rebuilt to watch the 1P at the 1P's own mark.
       expect(slot!.flags, `${who} delayed flags`).toBe(donor.flags);
@@ -319,7 +321,6 @@ describe('BR Another approved lineups', () => {
   // the last boss's arena — with the family's own role/header donors.
   it('constructs each approved §7 row for all 34 fighters', () => {
     expect(ELIGIBLE).toHaveLength(34);
-    const sixSeat: Who[] = [];
     for (const who of ELIGIBLE) {
       const row = BR_ANOTHER_LINEUPS[who];
       if (!row) throw new Error(`${who} has no approved row`);
@@ -352,8 +353,7 @@ describe('BR Another approved lineups', () => {
       for (const key of HEADER_KEYS)
         expect(stage3[key], `${who} stage3 ${key}`).toBe(finale[key]);
       expectRoles(who, stage3, finale, false, immediatesOf(who));
-      if (expectStage3Allies(who, stage3, finale).length === 1)
-        sixSeat.push(who);
+      expectStage3Allies(who, stage3, finale);
       expect(stage1.slots.at(-1)!.player, `${who} stage1 ally`).toBe(
         (folded ? finale : opener).slots[6]!.player,
       );
@@ -361,10 +361,6 @@ describe('BR Another approved lineups', () => {
         finale.slots[6]!.player,
       );
     }
-    // Eight seats (32 regulars) or six (the reciprocal Z-MEGA/RARIO) —
-    // the generated data overlaps no other usual partner with the
-    // immediates.
-    expect([...sixSeat].sort()).toEqual(['rario', 'zmega']);
   });
 
   it('leaves every fighter’s opening x unchanged by the immediate allies', () => {
@@ -749,11 +745,8 @@ describe('BR Another approved lineups', () => {
     const landed = new Map<number, Who[]>();
     for (const who of ELIGIBLE) {
       const { stage3 } = brAnotherStages(who);
-      // Four enemies, the delayed usual partner and the two immediates —
-      // or the one immediate the reciprocal cases keep.
-      expect(stage3.slots, who).toHaveLength(
-        who === 'zmega' || who === 'rario' ? 5 : 7,
-      );
+      // Four enemies, the delayed usual partner and the two immediates.
+      expect(stage3.slots, who).toHaveLength(7);
       const bosses = stage3.slots.slice(0, 4).map((s) => s!.player);
       expect(
         [...bosses].sort((a, b) => a - b),
@@ -781,8 +774,8 @@ describe('BR Another approved lineups', () => {
       ['ryuko', 12, [33, 32, 45, 30, 1, 31, 46]],
       ['masa', 12, [45, 33, 32, 30, 29, 31, 46]],
       ['kiki', 18, [33, 30, 32, 45, 3, 31, 46]],
-      ['zmega', 18, [32, 33, 30, 45, 46]],
-      ['rario', 18, [30, 32, 33, 45, 31]],
+      ['zmega', 18, [32, 33, 30, 45, 46, 28, 29]],
+      ['rario', 18, [30, 32, 33, 45, 31, 28, 29]],
     ]);
   });
 
@@ -852,22 +845,8 @@ describe('BR Another approved lineups', () => {
         finale.slots[6]!,
       ];
       const battles = built(brAnotherStages(who));
-      const immediateSeats = [
-        ROSTER.indexOf('zmega'),
-        ROSTER.indexOf('rario'),
-      ].filter((seat) => seat !== ROSTER.indexOf(who));
       for (const [i, donor] of donors.entries()) {
         const battle = battles[i]!;
-        if (i === 2 && immediateSeats.includes(donor.player)) {
-          // The reciprocal cases: the usual partner is already on stage as
-          // the immediate ally, so no delayed copy seats behind the bosses.
-          const copies = battle.slots.filter(
-            (slot) => isAllySlot(slot) && slot!.player === donor.player,
-          );
-          expect(copies, who).toHaveLength(1);
-          expect((copies[0]!.flags >> 1) & 3, who).toBe(0);
-          continue;
-        }
         // The 0x200-flagged ally seating the donor's player — selected by
         // team and identity, so its original index feeds the oracle.
         const [allyAt, ally] = allyByPartner(battle, donor.player);
@@ -915,8 +894,7 @@ describe('BR Another approved lineups', () => {
       const { stage1, stage2, stage3 } = brAnotherStages(who);
       for (const battle of [stage1, stage2])
         expect(ROSTER[battle.slots.at(-1)!.player], who).toBe(ally);
-      // On stage 3 the usual partner is the delayed ally — or the one
-      // immediate for the reciprocal pair — selected by team and identity.
+      // On stage 3 the usual partner remains the delayed ally.
       allyByPartner(stage3, ROSTER.indexOf(ally));
     }
   });
