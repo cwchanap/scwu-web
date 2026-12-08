@@ -149,6 +149,9 @@ const boot = (onMenu?: () => void) => {
         if (method === 'setText' && typeof args[0] === 'string')
           o.text = args[0];
         if (method === 'setVisible') o.visible = !!args[0];
+        // What the object is cropped to, as setCrop was last called: nothing
+        // for a bare call, which clears the crop.
+        if (method === 'setCrop') o.crop = args.length ? args : undefined;
         if (method === 'setPosition') {
           o.x = args[0] as number;
           o.y = args[1] as number;
@@ -3928,6 +3931,63 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('scene planted fighter (HPA-1267)', () => {
+  const draw = () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    scene.setModal(false);
+    const sprites = (
+      scene as unknown as {
+        sprites: { y: number; crop?: number[]; visible: boolean }[];
+      }
+    ).sprites;
+    const update = () => (view.update as (t: number, d: number) => void)(0, 10);
+    return { scene, sprites, update };
+  };
+
+  it('draws a planted fighter sunk to half its height and cut off at the floor line', () => {
+    const { scene, sprites, update } = draw();
+    const [, victim] = scene.match.fighters;
+    update();
+    const standing = { y: sprites[1].y, crop: sprites[1].crop };
+    expect(standing.crop).toBeUndefined();
+    // Planted the way the match plants him: the drawing is half a body lower
+    // and only what is above the floor is shown.
+    (
+      scene.match as unknown as { plant(f: Fighter, ticks: number): void }
+    ).plant(victim, 0);
+    expect(victim.action).toBe('planted');
+    update();
+    const pose = fighterPose(victim);
+    const sink = Math.round(pose.height * 0.5);
+    expect(sink).toBeGreaterThan(0);
+    const drawn = placement(
+      pose,
+      pose.width,
+      pose.height,
+      victim.x / ART_SCALE,
+      GROUND / ART_SCALE,
+      victim.facing === -1,
+    );
+    expect(sprites[1].y).toBeCloseTo((drawn.top + sink) * ART_SCALE, 3);
+    const [x, y, width, height] = sprites[1].crop!;
+    expect([x, y, width]).toEqual([0, 0, pose.width]);
+    // What is left is the part above the floor: the pose's height less the
+    // sunk part, the drawing's bottom edge standing at the floor.
+    expect(height).toBeCloseTo(GROUND / ART_SCALE - drawn.top - sink, 3);
+    expect(height).toBeGreaterThan(0);
+    expect(height).toBeLessThan(pose.height);
+    // The other fighter is drawn whole as before.
+    expect(sprites[0].crop).toBeUndefined();
+    // Standing up again lifts the cut.
+    for (let t = 0; t < 120 && victim.action === 'planted'; t++) update();
+    expect(victim.action).not.toBe('planted');
+    update();
+    expect(sprites[1].crop).toBeUndefined();
+    expect(sprites[1].y).toBeCloseTo(standing.y, 3);
   });
 });
 

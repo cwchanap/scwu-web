@@ -1,0 +1,271 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { animationFrame, isBlank } from '../animations';
+import { CHARACTERS } from '../characters';
+import type { Who } from '../characters';
+import { fighterPose, Match } from '../match';
+import type { Fighter, Input } from '../match';
+import { enter, made, playing, scriptsOf } from '../testing';
+import {
+  PLANT_COOLDOWN,
+  PLANT_TICKS,
+  plantable,
+  plantedSink,
+  SINK,
+} from './planted';
+
+// HPA-1267: the planted state (rules/planted.ts), played through tiny moves
+// that only these tests give RYUKO, so the rule is checked on its own, for any
+// fighter, with nothing of TOPPA's in it. Each move is what a fighter's
+// moves.json writes: `plant` plants the opponent the move met, and the hits
+// are boxes wide enough to reach wherever the opponent stands.
+const PLANT = 99020; // plants the opponent for the rule's own second
+const PLANT_LONG = 99021; // plants for 160 ticks
+const HURT = 99022; // a light hit
+const SMASH = 99023; // a hit that launches
+const SCRIPTS = [PLANT, PLANT_LONG, HURT, SMASH];
+
+const hit = (ids: number[]) => [
+  { t: 0, op: 'responses', ids },
+  {
+    t: 0,
+    op: 'box',
+    slot: 0,
+    x: -50,
+    y: -200,
+    w: 900,
+    h: 400,
+    kind: 3,
+    damage: 10,
+  },
+];
+
+beforeAll(() => {
+  const data = scriptsOf('ryuko');
+  data[PLANT] = made('ryuko', [5], [{ t: 0, op: 'plant', ticks: 0 }]);
+  data[PLANT_LONG] = made('ryuko', [5], [{ t: 0, op: 'plant', ticks: 160 }]);
+  data[HURT] = made('ryuko', [10], hit([1, 1, 2, 22, 23, 2]));
+  data[SMASH] = made('ryuko', [10], hit([19, 19, 17, 25, 26, 17]));
+});
+
+afterAll(() => {
+  // The test files share one module graph (isolate is off).
+  for (const key of SCRIPTS) delete scriptsOf('ryuko')[key];
+});
+
+// RYUKO (the owner) on the left facing `who`, who stands 400 px from it, in
+// practice with both past the intro.
+function duel(who: Who = 'kiki') {
+  const match = new Match('practice', false, 3, ['ryuko', who]);
+  while (match.roundTicks <= match.fightTick) match.step({}, {});
+  const [f, other] = match.fighters;
+  other.x = f.x + 400;
+  const step = (mine: Input = {}, theirs: Input = {}) =>
+    match.step(mine, theirs);
+  const idle = (ticks: number) => {
+    for (let t = 0; t < ticks; t++) step();
+  };
+  // Plays `key` as its owner does: entered, and its records run.
+  const play = (key: number, who: Fighter = f) => enter(match, who, key);
+  return { match, f, other, step, idle, play };
+}
+
+const BLOCKS = /block|guard/i;
+
+describe('the planted state (HPA-1267)', () => {
+  it('is a second and no more: planted at once, and standing again after 100 ticks', () => {
+    expect([PLANT_TICKS, PLANT_COOLDOWN, SINK]).toEqual([100, 300, 0.5]);
+    const { match, other, step, play } = duel();
+    expect([other.action, other.plantedAt]).toEqual(['idle', null]);
+    play(PLANT);
+    expect(other.action).toBe('planted');
+    expect(other.plantedAt).toBe(match.ticks);
+    for (let t = 1; t < PLANT_TICKS; t++) step();
+    expect(other.action).toBe('planted');
+    step();
+    expect(other.action).toBe('idle');
+    // The move may ask for a longer one: SPIRAL ON's 1.6 s.
+    play(PLANT_LONG);
+    expect(other.action).toBe('idle');
+  });
+
+  it('cannot move or guard: no input does anything', () => {
+    const { match, other, step, play } = duel();
+    play(PLANT);
+    const at = other.x;
+    const objects = match.effects.length;
+    // Every key at once, back held: walk, guard, jump, crouch, a move.
+    for (let t = 0; t < 60; t++)
+      step(
+        {},
+        {
+          right: true,
+          left: t % 2 === 0,
+          jump: true,
+          crouch: t % 3 === 0,
+          guard: true,
+          punch: true,
+          kick: true,
+        },
+      );
+    expect(other.action).toBe('planted');
+    expect([other.x, other.y]).toEqual([at, 0]);
+    expect(match.effects).toHaveLength(objects);
+  });
+
+  it('shows its own standing hit drawing, held', () => {
+    const { match, other, play, idle } = duel();
+    play(PLANT);
+    const shown = fighterPose(other);
+    const hit = animationFrame('hit', 0, other.who);
+    expect(shown.image).toBe(hit.image);
+    idle(50);
+    expect(fighterPose(other).image).toBe(shown.image);
+    // No sound or record of the reaction's plays with it.
+    expect(match.sounds).toEqual([]);
+  });
+
+  it('lets the first hit land free: no guard, whatever the victim holds', () => {
+    // The control: not planted, holding back, the same hit is guarded.
+    const free = duel();
+    const before = free.other.hp;
+    free.play(HURT);
+    free.step({}, { right: true });
+    free.step({}, { right: true });
+    expect(playing(free.other)).toMatch(BLOCKS);
+    expect(free.other.hp).toBeGreaterThanOrEqual(before - 1);
+
+    const { other, step, play } = duel();
+    play(PLANT);
+    step();
+    const hp = other.hp;
+    play(HURT);
+    for (let t = 0; t < 3; t++) step({}, { right: true });
+    expect(other.hp).toBeLessThan(hp);
+    expect(playing(other)).not.toMatch(BLOCKS);
+    // The hit took it out of the ground: its own reaction plays.
+    expect(other.action).not.toBe('planted');
+    expect(['hit', 'hitHeavy']).toContain(other.action);
+  });
+
+  it('ends at once in a launch', () => {
+    const { other, step, play } = duel();
+    play(PLANT);
+    step();
+    play(SMASH);
+    for (let t = 0; t < 4; t++) step();
+    expect(other.action).not.toBe('planted');
+    for (let t = 0; t < 60 && other.y === 0; t++) step();
+    expect(other.y).toBeLessThan(0);
+  });
+
+  it('is refused a second time within 3 s of when it began', () => {
+    const { other, idle, play } = duel();
+    play(PLANT);
+    idle(PLANT_TICKS);
+    expect(other.action).toBe('idle');
+    // Out of the ground, still inside the three seconds.
+    play(PLANT);
+    expect(other.action).toBe('idle');
+    idle(PLANT_COOLDOWN - PLANT_TICKS - 2);
+    play(PLANT);
+    expect(other.action).toBe('idle');
+    // Three seconds from when the first began.
+    idle(2);
+    play(PLANT);
+    expect(other.action).toBe('planted');
+  });
+
+  it('is refused one in the air, one lying down and one with no life', () => {
+    const air = duel();
+    air.other.y = -100;
+    air.other.vy = -5;
+    air.play(PLANT);
+    expect(air.other.action).toBe('idle');
+    const down = duel();
+    down.play(SMASH);
+    for (let t = 0; t < 200 && down.other.action !== 'knockdown'; t++)
+      down.step();
+    expect(down.other.action).toBe('knockdown');
+    expect(plantable(down.match, down.other)).toBe(false);
+    down.play(PLANT);
+    expect(down.other.action).toBe('knockdown');
+    const dead = duel();
+    dead.other.hp = 0;
+    dead.play(PLANT);
+    expect(dead.other.action).toBe('idle');
+  });
+
+  it('is its victim’s own: the one who plants is not planted', () => {
+    const { f, other, play } = duel();
+    play(PLANT);
+    expect([f.action, f.plantedAt]).toEqual(['script', null]);
+    expect(other.plantedAt).not.toBeNull();
+  });
+
+  it('sinks the drawing to the waist and only while planted', () => {
+    const { f, other, play } = duel();
+    expect(plantedSink(other, 200)).toBe(0);
+    play(PLANT);
+    expect(plantedSink(other, 200)).toBe(100);
+    expect(plantedSink(other, 51)).toBe(Math.round(51 * SINK));
+    expect(plantedSink(f, 200)).toBe(0);
+  });
+});
+
+// Every fighter in the game, bosses, DoraEmon, the largest and the smallest
+// among them, is planted, waits it out, takes a hit and a launch out of it and
+// is refused a second plant inside 3 s: the drawing is always one that shows.
+describe('the planted state on every fighter (HPA-1267)', () => {
+  const roster = Object.keys(CHARACTERS) as Who[];
+
+  it('has a standing hit drawing to show for each of them', () => {
+    for (const who of roster) {
+      const pose = animationFrame('planted', 0, who);
+      expect(isBlank(pose, who), who).toBe(false);
+      expect(pose.width, who).toBeGreaterThan(0);
+      expect(plantedSink({ action: 'planted' } as Fighter, pose.height)).toBe(
+        Math.round(pose.height * SINK),
+      );
+    }
+  });
+
+  it('plants, waits out, is hit out, is launched out and is refused again', () => {
+    for (const who of roster) {
+      const wait = duel(who);
+      wait.play(PLANT);
+      expect(wait.other.action, who).toBe('planted');
+      for (let t = 1; t < PLANT_TICKS; t++) {
+        wait.step();
+        expect(fighterPose(wait.other).width, who).toBeGreaterThan(0);
+      }
+      expect(wait.other.action, who).toBe('planted');
+      wait.step();
+      expect(wait.other.action, who).toBe('idle');
+      // Inside 3 s, no plant; at 3 s, one.
+      wait.idle(PLANT_COOLDOWN - PLANT_TICKS - 2);
+      wait.play(PLANT);
+      expect(wait.other.action, who).toBe('idle');
+      wait.idle(2);
+      wait.play(PLANT);
+      expect(wait.other.action, who).toBe('planted');
+
+      for (const [key, launched] of [
+        [HURT, false],
+        [SMASH, true],
+      ] as const) {
+        const out = duel(who);
+        out.play(PLANT);
+        out.step();
+        const hp = out.other.hp;
+        out.play(key);
+        for (let t = 0; t < 6; t++) out.step();
+        expect(out.other.action, `${who} ${key}`).not.toBe('planted');
+        expect(out.other.hp, `${who} ${key}`).toBeLessThan(hp);
+        if (launched)
+          for (let t = 0; t < 60 && out.other.y === 0; t++) out.step();
+        for (let t = 0; t < 300; t++) out.step();
+        expect(out.match.fighters[1].action, who).not.toBe('planted');
+      }
+    }
+  });
+});

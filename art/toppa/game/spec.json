@@ -15,8 +15,24 @@
   "stats": { "life": 440, "stocks": 3, "chip": 20 },
   "commands": {
     "keep": [10, 11, 12, 14, 15, 16, 17, 18, 19],
-    "names": { "6": "BORE", "7": "MOLE RUN" },
+    "names": { "4": "DRILL", "5": "DIG", "6": "BORE", "7": "MOLE RUN" },
     "new": {
+      "4": {
+        "window": 30,
+        "near": 16030,
+        "far": 16030,
+        "air": 0,
+        "crouch": 16030,
+        "steps": [12288, 12292, 12288, 12290, 8320]
+      },
+      "5": {
+        "window": 30,
+        "near": 16050,
+        "far": 16050,
+        "air": 0,
+        "crouch": 16050,
+        "steps": [12288, 12292, 12288, 12294, 8208]
+      },
       "6": {
         "window": 30,
         "near": 16001,
@@ -99,5 +115,5 @@
     "palettes": "ui/palettes.json"
   },
   "moves": "moves.json",
-  "levels": { "16001": 31, "16020": 31 }
+  "levels": { "16001": 31, "16020": 31, "16030": 31, "16050": 31 }
 }

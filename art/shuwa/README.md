@@ -478,7 +478,7 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
     in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock,
-    freeze, stop, apply, hold, mark, pick, place). A field left out is 0. Events on one tick run in the order written.
+    freeze, stop, apply, hold, mark, pick, place, stick, alter, setoff, plant). A field left out is 0. Events on one tick run in the order written.
     - A throw writes `apply` and `hold` (HPA-1265, TOPPA's SCREW-IN, `art/toppa/README.md`): `apply` puts the opponent in the
       reaction numbered `response` (its own response table's, as op 0x14 does) and `hold` keeps it in the held pose `pose`
       (its own held table's, op 0x07), each at `x`, `y` from the holder, with the op's `flags`. The grab is a `box` of kind 168
@@ -494,6 +494,15 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
       may be off screen in the Vs. modes) is still used: `place` keeps the fighter's x inside the walls as of the first `place`
       after a `pick` and the same at each later one, so what the move draws there and where the fighter stands are one point.
       With the opponent exactly on the mark the fighter keeps its facing and stands behind it (`TIE_BEHIND`).
+      `mark` with `at` 1 digs it where the opponent the move met stands, not the fighter (TOPPA!, which plants him in it).
+    - A stuck charge (HPA-1267 Part 2, TOPPA's bit; the rule is `src/game/rules/charge.ts`) is four more events: `stick`
+      (`action`, `offset`, `x`, `y`, `z`) spawns the object `action` on the opponent the move met, following it at `x`, `y`
+      from it, and makes it the fighter's charge (one at a time: with one in, `stick` does nothing), `alter` (`action`,
+      `offset`) makes the charge enter another script of its own, and `setoff` sets it off from wherever the fighter stands:
+      the object enters its handler of slot 7. A charge nobody sets off lets go after 3 s and enters its handler of slot 6
+      (an object with none ends). A move reads whether it has a charge in with a `test` of selector 96 (variable 32).
+    - A planting (HPA-1267 Part 2; the rule is `src/game/rules/planted.ts`) is one more: `plant` (`ticks`, 0 for the 1 s
+      default) plants the opponent the move met in the floor, which takes any hit but the plant's own out of it.
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 

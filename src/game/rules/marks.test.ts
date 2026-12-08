@@ -1,10 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Script, ScriptEvent } from '../animations';
-import { CHARACTERS } from '../characters';
 import type { Who } from '../characters';
 import { LIFE, Match } from '../match';
 import type { Fighter, Input } from '../match';
-import { enter, playing } from '../testing';
+import { enter, made, playing, scriptsOf } from '../testing';
 import {
   MARK_LIMIT,
   markMake,
@@ -30,40 +28,6 @@ const SPOT = 99010; // the object that draws a mark, and stays
 const SHUT = 99011; // what it plays as its mark closes
 const RIM = 99012; // an object of the spot's, with no closing of its own
 const SCRIPTS = [MAKE, GO, BACK, NONE, TWICE, SPOT, SHUT, RIM];
-
-const scriptsOf = (who: Who) =>
-  CHARACTERS[who].scripts as unknown as Record<string, Script>;
-
-// A script of one blank display per entry of `ticks`, with `events` (each at
-// its own tick) and, for `loop` a frame number, playing on from that frame.
-function made(who: Who, ticks: number[], events: object[], loop = -1): Script {
-  // Any one drawing will do: these tests read positions and what plays.
-  const image = Object.values(scriptsOf(who))[0].frames[0].image;
-  const frames = ticks.map((duration, i) => ({
-    pc: 0,
-    image,
-    packed_image: image,
-    duration,
-    dx: 0,
-    dy: 0,
-    flip_x: false,
-    flip_y: false,
-    ignore_facing: false,
-    extra_bytes: '',
-    width: 10,
-    height: 10,
-    t: ticks.slice(0, i).reduce((a, b) => a + b, 0),
-    body: [],
-  }));
-  return {
-    frames,
-    events: events as ScriptEvent[],
-    loop,
-    end: loop < 0 ? 'end' : 'loop',
-    next: null,
-    ...(loop >= 0 && { loopEvent: events.length }),
-  } as unknown as Script;
-}
 
 beforeAll(() => {
   for (const who of WHOSE) {

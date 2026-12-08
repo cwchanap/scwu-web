@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { it } from 'vitest';
-import type { ObjectKey } from './animations';
+import type { ObjectKey, Script, ScriptEvent } from './animations';
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { fighterPose, firstStrike, HUD_FACES, Match } from './match';
@@ -106,6 +106,52 @@ export const RYUKO = {
   efs: 331,
   efsCancel: 332,
 } as const;
+
+// The scripts of `who`'s export, by key, which a test can add moves to that
+// only it gives a fighter (and take away after: the test files share one
+// module graph).
+export const scriptsOf = (who: Who) =>
+  CHARACTERS[who].scripts as unknown as Record<string, Script>;
+
+// A script of one blank display per entry of `ticks`, with `events` (each at
+// its own tick) and, for `loop` a frame number, playing on from that frame:
+// a move written as a fighter's moves.json writes it, for the tests of a match
+// rule that give two fighters a tiny move of its own, with nothing of any
+// fighter's real moves in it (rules/marks.test.ts, charge.test.ts,
+// planted.test.ts).
+export function made(
+  who: Who,
+  ticks: number[],
+  events: object[],
+  loop = -1,
+): Script {
+  // Any one drawing will do: these tests read positions and what plays.
+  const image = Object.values(scriptsOf(who))[0].frames[0].image;
+  const frames = ticks.map((duration, i) => ({
+    pc: 0,
+    image,
+    packed_image: image,
+    duration,
+    dx: 0,
+    dy: 0,
+    flip_x: false,
+    flip_y: false,
+    ignore_facing: false,
+    extra_bytes: '',
+    width: 10,
+    height: 10,
+    t: ticks.slice(0, i).reduce((a, b) => a + b, 0),
+    body: [],
+  }));
+  return {
+    frames,
+    events: events as ScriptEvent[],
+    loop,
+    end: loop < 0 ? 'end' : 'loop',
+    next: null,
+    ...(loop >= 0 && { loopEvent: events.length }),
+  } as unknown as Script;
+}
 
 // What a fighter plays: a timeline's source action, or a clip action.
 export const playing = (f: Fighter) =>

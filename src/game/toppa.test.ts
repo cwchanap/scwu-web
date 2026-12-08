@@ -140,11 +140,11 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       'P',
       'K',
     ]);
-    // Everything else is gone: his skills (1 to 9, but her BORE and MOLE RUN
-    // take 6 and 7), the EX entry (13, `--TYPE--`, which Changes to his EX
-    // mode) and the CPU's rows.
-    expect(names.slice(5, 7)).toEqual(['BORE', 'MOLE RUN']);
-    for (const entry of [0, 1, 2, 3, 4, 7, 8, 12, 19, 20, 21]) {
+    // Everything else is gone: his skills (1 to 9, but her DRILL and DIG take
+    // 4 and 5, her BORE and MOLE RUN 6 and 7), the EX entry (13, `--TYPE--`,
+    // which Changes to his EX mode) and the CPU's rows.
+    expect(names.slice(3, 7)).toEqual(['DRILL', 'DIG', 'BORE', 'MOLE RUN']);
+    for (const entry of [0, 1, 2, 7, 8, 12, 19, 20, 21]) {
       expect(names[entry]).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -241,6 +241,7 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       moves: Record<
         string,
         {
+          own?: boolean;
           frames: { ticks: number }[];
           events: { op: string; t: number; w?: number }[];
         }
@@ -254,7 +255,11 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       );
     const length = (key: string) =>
       moves[key].frames.reduce((sum, f) => sum + f.ticks, 0);
-    const attacks = Object.keys(moves).filter((key) => strike(key) < Infinity);
+    // Hers, not the objects that hit for her: the bit's blasts (own drawings)
+    // have a box from their first tick.
+    const attacks = Object.keys(moves).filter(
+      (key) => !moves[key].own && strike(key) < Infinity,
+    );
     expect(attacks.length).toBeGreaterThan(10);
     expect([strike('181'), length('181')]).toEqual([6, 25]);
     for (const key of attacks.filter((key) => key !== '181')) {
@@ -533,29 +538,26 @@ describe('TOPPA (authored, donor CHUNG)', () => {
     }
   });
 
-  it('throws with SCREW-IN for 20, through guard, flat to the wall', () => {
+  it('throws with SCREW-IN for 20, through guard, and plants him in the floor', () => {
     for (const theirs of [{}, { guard: true }, { guard: true, crouch: true }]) {
       const chuck = run((t) => ({ throw: t === 0 }), { gap: 90, theirs });
       expect(chuck).toMatchObject({
         path: [
           [0, 221],
           [8, 222],
-          [116, 'idle'],
+          [118, 'idle'],
         ],
         damage: 20,
         foreign: [],
       });
       expect(chuck.struck).toEqual([[48, 20]]);
     }
-    // One plain throw: held (superHeld), flung to the wall (response 37),
-    // down and up again.
+    // One plain throw: held (superHeld), then planted in the floor for a
+    // second (HPA-1267) where CHUNG's flings him to the wall (response 37).
     expect(victim((t) => ({ throw: t === 0 }))).toEqual([
       'idle',
       'superHeld',
-      'flySide',
-      'flySideWall',
-      'knockdown',
-      'getUp',
+      'planted',
       'idle',
     ]);
     expect(run((t) => ({ throw: t === 0 }), { gap: 300 }).damage).toBe(0);

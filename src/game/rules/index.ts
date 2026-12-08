@@ -1,12 +1,14 @@
 import type { Fighter } from '../match';
 import { clockPips, clockSwap } from './clock';
+import { plantedSink } from './planted';
 import type { ClockMatch, Pip } from './clock';
 
 // Authored (HPA-1356): the match rules kept outside match.ts, as the screen
 // reads them. Each rule module is plain functions over state the match holds
 // (rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
-// shots holding through a super's freeze), and these name, for any fighter,
-// what its rules show: a later rule adds its own case here.
+// shots holding through a super's freeze; rules/planted.ts: a fighter stuck in
+// the floor), and these name, for any fighter, what its rules show: a later
+// rule adds its own case here.
 
 export type { Pip };
 
@@ -19,3 +21,9 @@ export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
 // nearest the face first, or none.
 export const readout = (match: ClockMatch, f: Fighter): Pip[] | undefined =>
   clockPips(match, f);
+
+// How far the fighter's drawing sinks into the floor, in source pixels, for
+// a drawing `height` tall, cut off at the floor line (scene.ts): a planted
+// fighter's, else 0.
+export const sunk = (f: Fighter, height: number): number =>
+  plantedSink(f, height);

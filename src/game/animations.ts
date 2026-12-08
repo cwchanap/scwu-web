@@ -216,9 +216,26 @@ export type SourceEvent =
   // `z`); `pick` chooses one of the owner's marks (0 the nearest its target, 1
   // the other than it took last) or jumps to `action` with none; `place` takes
   // the actor's x from the mark it picked.
-  | { op: 'mark'; action: number; offset: number; z: number }
+  // `at` 1 makes the mark under the opponent the move met, not under the actor.
+  | { op: 'mark'; action: number; offset: number; z: number; at: number }
   | { op: 'pick'; which: number; action: number; offset: number }
   | { op: 'place' }
+  // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
+  // the opponent the move met, at (x, y) from it and priority `z`, as its
+  // owner's charge; `alter` sends the charge in to the script `action`;
+  // `setoff` sets it off. Authored (rules/planted.ts): `plant` plants the
+  // opponent the move met, for `ticks` (0 for the rule's own second).
+  | {
+      op: 'stick';
+      action: number;
+      offset: number;
+      x: number;
+      y: number;
+      z: number;
+    }
+  | { op: 'alter'; action: number; offset: number }
+  | { op: 'setoff' }
+  | { op: 'plant'; ticks: number }
   | {
       op: 'power';
       selfLife: number;
@@ -524,6 +541,21 @@ function jumpClips(who: Who, z = fighterClips[who], yowai = false) {
   };
 }
 
+// Authored (HPA-1267): a planted fighter shows its own standing hit drawing,
+// held, with none of that reaction's sounds or records (rules/planted.ts);
+// scene.ts sinks it into the floor and cuts it off at the floor line.
+const planted = (hit: Pose[], who: Who) =>
+  clip(
+    [
+      {
+        ...(hit.find((pose) => !isBlank(pose, who)) ?? hit[0]),
+        events: undefined,
+      },
+    ],
+    false,
+    [1000],
+  );
+
 // Neutral, guard, victim and result clips, which the match drives itself.
 // Zero/very long source displays wait for gameplay; give them explicit end behavior.
 export const animations = {
@@ -619,6 +651,7 @@ export const animations = {
   crouchTimeStopGuard: clip(clips.crouchTimeStopGuard),
   airTimeStopGuard: clip(clips.airTimeStopGuard),
   hit: clip(clips.hit),
+  planted: planted(clips.hit, 'ryuko'),
   hitHeavy: clip(clips.hitHeavy),
   airHit: clip(clips.airHit),
   airHitHeavy: clip(clips.airHitHeavy),
@@ -726,6 +759,7 @@ function twinAnimations(
     }),
     ...guardAnimations(z),
     hit: clip(z.hit),
+    planted: planted(z.hit, who),
     hitHeavy: clip(z.hitHeavy),
     airHit: clip(z.airHit),
     airHitHeavy: clip(z.airHitHeavy),

@@ -5250,7 +5250,7 @@ export const GUIDES_DATA = {
           {
             name: 'Chuck',
             input: '<kbd>J</kbd> close',
-            desc: 'SCREW-IN: a grab, even through guard, that winds the opponent up and throws them to the wall.',
+            desc: 'SCREW-IN: a grab, even through guard, that winds the opponent up and plants them in the floor.',
             cost: 0,
           },
         ],
