@@ -1426,6 +1426,7 @@ export class TrainingScene extends Phaser.Scene {
     this.resetIdle();
     this.paused = paused;
     this.clearInput();
+    this.lookaheadFailures.clear();
     // Authored (HPA-770): the lanes' lookahead heads load in the
     // background from the first tick — never blocking it.
     this.prefetchLookahead();
@@ -1461,7 +1462,7 @@ export class TrainingScene extends Phaser.Scene {
       if (this.players.has(who) || this.seatLoad?.whos.has(who)) continue;
       const failure = this.lookaheadFailures.get(who);
       if (failure && failure.count >= LOOKAHEAD_FAILURES) {
-        if (this.match.packHold(this.packReady)) {
+        if (this.match.packHold((w) => w !== who)) {
           this.error = `Could not load fighter-${who}. Run bun run assets, then reload.`;
           this.report();
           return;
@@ -2185,15 +2186,17 @@ export class TrainingScene extends Phaser.Scene {
         this.clock.advance(delta, () => {
           // The match is over once it opens a screen or loads the next.
           if (this.select || this.loading) return;
-          const controls = this.controls();
           if (this.match.packHold(this.packReady)) {
             this.clock.reset();
             return;
           }
+          const controls = this.controls();
           const frozen = this.match.fighters.map((f) => f.hitStop > 0);
           const { round } = this.match;
           this.match.step(
             Object.fromEntries([...controls].map((control) => [control, true])),
+            undefined,
+            this.packReady,
           );
           // HPA-771: each tick's facts are delivered here, at once, before
           // a screen transition, a next battle or a later tick — never

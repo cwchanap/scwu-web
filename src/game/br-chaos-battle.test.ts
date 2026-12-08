@@ -140,6 +140,73 @@ describe('CHAOS permanent fighters', () => {
     expect(match.packHold((who) => who === third!.who)).toBe(true);
   });
 
+  it('keeps a reinforcement offstage when its pack is missing as life crosses mid-tick', () => {
+    const match = open();
+    toFight(match);
+    const [one, first, second] = match.fighters;
+    first!.hp = desperationOf(first!.who) + 1;
+    first!.x = one!.x + 150;
+    first!.facing = -1;
+    one!.facing = 1;
+    for (const f of match.enemiesOfOne) if (f !== first) f.x = one!.x + 900;
+    strike(match, one!, RYUKO.punch);
+
+    match.step({}, undefined, () => false);
+    match.step({}, undefined, () => false);
+    expect(first!.hp).toBeLessThan(desperationOf(first!.who));
+    expect(second!.present).toBe(false);
+    match.step({}, undefined, () => true);
+    expect(second!.present).toBe(true);
+  });
+
+  it('samples reinforcement life at the tick boundary even when the pack is ready', () => {
+    const match = open();
+    toFight(match);
+    const [one, first, second] = match.fighters;
+    first!.hp = desperationOf(first!.who) + 1;
+    first!.x = one!.x + 150;
+    first!.facing = -1;
+    one!.facing = 1;
+    for (const f of match.enemiesOfOne) if (f !== first) f.x = one!.x + 900;
+    strike(match, one!, RYUKO.punch);
+
+    let crossed = false;
+    for (let step = 0; step < 2 && !crossed; step++) {
+      match.step();
+      crossed = first!.hp < desperationOf(first!.who);
+      if (crossed) expect(second!.present).toBe(false);
+    }
+    expect(crossed).toBe(true);
+    match.step();
+    expect(second!.present).toBe(true);
+  });
+
+  it('keeps ending-tick arrivals offstage while their pack is missing', () => {
+    const match = open();
+    toFight(match);
+    const [one, first, second] = match.fighters;
+    one!.downed = true;
+    first!.hp = desperationOf(first!.who) - 1;
+
+    match.step({}, undefined, () => false);
+    expect(second!.present).toBe(false);
+  });
+
+  it('lets the delayed ally enter at ten present lane fighters', () => {
+    const match = open();
+    toFight(match);
+    const [one] = match.fighters;
+    const ally = match.fighters.at(-1)!;
+    expect(ally.present).toBe(false);
+    for (const f of match.fighters) f.present = false;
+    for (const i of [0, 1, 3, 4, 5, 6, 7, 8, 9, 10])
+      match.fighters[i]!.present = true;
+    one!.hp = desperationOf(one!.who) - 1;
+
+    match.step();
+    expect(ally.present).toBe(true);
+  });
+
   it('clears a defeated seat’s actor references when its corpse settles', () => {
     const match = open();
     toFight(match);
