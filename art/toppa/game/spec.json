@@ -3,14 +3,38 @@
   "donor": "chung",
   "seat": 43,
   "game": {
-    "keys": [["dash", 14]],
+    "keys": [
+      ["iori", 7],
+      ["dash", 14]
+    ],
     "backDash": 15,
-    "labels": {},
+    "labels": { "iori": "Mole run" },
     "modes": ["single"],
     "lowLifeSupers": []
   },
   "stats": { "life": 440, "stocks": 3, "chip": 20 },
-  "commands": { "keep": [10, 11, 12, 14, 15, 16, 17, 18, 19] },
+  "commands": {
+    "keep": [10, 11, 12, 14, 15, 16, 17, 18, 19],
+    "names": { "6": "BORE", "7": "MOLE RUN" },
+    "new": {
+      "6": {
+        "window": 30,
+        "near": 16001,
+        "far": 16001,
+        "air": 0,
+        "crouch": 16001,
+        "steps": [12292, 12289, 12292, 8320]
+      },
+      "7": {
+        "window": 30,
+        "near": 16020,
+        "far": 16020,
+        "air": 0,
+        "crouch": 16020,
+        "steps": [12292, 12289, 12292, 8208]
+      }
+    }
+  },
   "cutInputs": [35],
   "clipImages": {
     "airGuard": { "131": "air-guard" },
@@ -74,5 +98,6 @@
     "hudFaceImages": [2000, 2001, 2002],
     "palettes": "ui/palettes.json"
   },
-  "moves": "moves.json"
+  "moves": "moves.json",
+  "levels": { "16001": 31, "16020": 31 }
 }

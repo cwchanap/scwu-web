@@ -107,6 +107,8 @@ import {
 } from './rules/giant';
 import type { FormState } from './rules/giant';
 import { freezeCatch, freezeHold } from './rules/freeze';
+import { markClose, markMake, markPick } from './rules/marks';
+import type { Mark } from './rules/marks';
 import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
@@ -1320,6 +1322,10 @@ export interface Fighter {
   clock: Clock;
   // Authored (HPA-1357): SHUWA's giant form (rules/giant.ts).
   form: FormState;
+  // Authored (HPA-1267): the floor marks it owns, oldest first, and the one its
+  // move last took its position from (rules/marks.ts).
+  marks: Mark[];
+  markAt: Mark | null;
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;
@@ -1435,6 +1441,7 @@ type Spawner = {
   who?: Container;
   stage?: Effect['stage'];
   super?: boolean;
+  mark?: Mark;
 };
 // The players' priority at creation (0x408a38) and their plane's base
 // (0x41f130 by +0x14 bit 0, set at the first step, 0x411c83): 80 for plane
@@ -1495,6 +1502,11 @@ export interface Effect {
   // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
   // an object's own).
   super?: boolean;
+  // Authored (HPA-1267): the floor mark it draws (its spawner's, or the one a
+  // mark event made it for), and the closing script (handler slot 6) it
+  // enters when that mark closes (rules/marks.ts).
+  mark?: Mark;
+  onClose?: ObjectKey;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
@@ -1743,6 +1755,8 @@ const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
   variables: {},
   clock: null,
   form: null,
+  marks: [],
+  markAt: null,
   super: false,
   locals: {},
   stopped: 0,
@@ -4303,6 +4317,32 @@ export class Match {
           return this.branchTo(actor, sourceKey(event.busy, event.busyOffset));
         this.spawnObject(actor, owner, event);
         break;
+      // Authored (HPA-1267): floor marks (rules/marks.ts). The object that
+      // draws a mark stands on the floor with no slot, at the event's
+      // priority, and is the mark's: so is each object it spawns.
+      case 'mark': {
+        const { mark, closed } = markMake(self, actor.x);
+        if (closed) markClose(this.effects, closed, (e) => this.delete(e));
+        this.spawnObject(
+          { x: actor.x, y: 0, facing: actor.facing, super: actor.super, mark },
+          owner,
+          { ...event, flags: 6, x: 0, y: 0, slot: 0 },
+        );
+        break;
+      }
+      case 'pick':
+        if (
+          !markPick(self, event.which, self.target?.x ?? self.x) &&
+          event.action
+        )
+          return this.branchTo(actor, sourceKey(event.action, event.offset));
+        break;
+      case 'place':
+        if (self.markAt) {
+          actor.x = self.markAt.x;
+          if (self.target) actor.facing = self.target.x < actor.x ? -1 : 1;
+        }
+        break;
       case 'motion':
         motion(actor, event);
         break;
@@ -4372,9 +4412,16 @@ export class Match {
           else if (event.slot === 4) actor.onWall = key;
           else if (event.slot === 5) actor.onClash = key;
         } else {
+          // Authored (HPA-1267): slot 6 is what its mark closing enters.
           const field = (
-            { 1: 'onLand', 2: 'onHit', 3: 'onGuard', 5: 'onClash' } as const
-          )[event.slot as 1 | 2 | 3 | 5];
+            {
+              1: 'onLand',
+              2: 'onHit',
+              3: 'onGuard',
+              5: 'onClash',
+              6: 'onClose',
+            } as const
+          )[event.slot as 1 | 2 | 3 | 5 | 6];
           if (field)
             actor[field] = event.action
               ? sourceKey(event.action, event.offset)
@@ -4904,6 +4951,8 @@ export class Match {
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
       // Authored (HPA-1357): a super's objects are known for one.
       super: parent.super,
+      // Authored (HPA-1267): so are a floor mark's.
+      mark: parent.mark,
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     this.take(child);

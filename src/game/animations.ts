@@ -211,6 +211,14 @@ export type SourceEvent =
       resume?: { t: number; skip: number };
     }
   | { op: 'apply'; flags: number; response: number; x: number; y: number }
+  // Authored (HPA-1267, rules/marks.ts): the owner makes a floor mark where
+  // the actor stands, drawn by the object `action` (at the explicit priority
+  // `z`); `pick` chooses one of the owner's marks (0 the nearest its target, 1
+  // the other than it took last) or jumps to `action` with none; `place` takes
+  // the actor's x from the mark it picked.
+  | { op: 'mark'; action: number; offset: number; z: number }
+  | { op: 'pick'; which: number; action: number; offset: number }
+  | { op: 'place' }
   | {
       op: 'power';
       selfLife: number;

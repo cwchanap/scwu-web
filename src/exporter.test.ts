@@ -974,7 +974,7 @@ interface Authored {
   dir: string;
   spec: Spec;
   anchors: Anchors;
-  moves: Record<string, { frames: MoveFrame[] }>;
+  moves: Record<string, { frames: MoveFrame[]; own?: boolean; loop?: number }>;
   donor: Export;
   own: Export;
 }
@@ -1022,7 +1022,7 @@ function fighterScripts(scripts: Export['scripts'], roots: number[]) {
       if (e.op === 'spawn') {
         if (e.busy) todo.push(key(e.busy, e.busyOffset));
       } else if (
-        ['handler', 'random', 'input', 'test', 'command'].includes(e.op)
+        ['handler', 'random', 'input', 'test', 'command', 'pick'].includes(e.op)
       ) {
         if (e.action) todo.push(key(e.action, e.offset));
       } else if (e.op === 'call') todo.push(`${e.action}`);
@@ -1068,6 +1068,15 @@ const moveDrawings = ({ moves }: Authored) => [
 ];
 const graftImages = ({ spec }: Authored) =>
   (spec.grafts ?? []).flatMap(({ images }) => Object.values(images));
+// The drawings of the moves that keep their own colours (`own`: an effect's).
+const effectDrawings = ({ moves }: Authored) =>
+  new Set(
+    Object.values(moves)
+      .filter((move) => move.own)
+      .flatMap(({ frames }) =>
+        frames.flatMap((frame) => ('draw' in frame ? [frame.draw] : [])),
+      ),
+  );
 // The drawings that the images the donor shows twice swap in (`scriptImages`
 // and `clipImages`), under the image numbers authored.py gives them: 10000 +
 // the donor's.
@@ -1438,18 +1447,28 @@ describe.each(authored.map((f) => [f.key, f] as const))(
           ...rows,
         ]),
       );
-      // Its drawings take them; its effects, HUD face and lettering
-      // keep their own colours.
+      // Its drawings take them; its effects (the fx images and the drawings
+      // of its moves marked `own`), HUD face and lettering keep their own
+      // colours.
       const { portrait, name } = selectOf(donor);
       const flags = new Map(own.images.map((i) => [i.index, i.own === true]));
+      const effects = effectDrawings(F);
+      const numbered = ownDrawings(F).map(
+        (drawing, i) => [drawing, 20000 + i] as const,
+      );
       for (const image of [
         ...Object.keys(spec.images).map(Number),
         ...swapped(F).keys(),
-        ...ownDrawings(F).map((_, i) => 20000 + i),
+        ...numbered.filter(([d]) => !effects.has(d)).map(([, image]) => image),
         portrait,
       ])
         expect(flags.get(image), `${image}`).toBe(false);
-      for (const image of [...(spec.fx ?? []), ...spec.ui.hudFaceImages, name])
+      for (const image of [
+        ...(spec.fx ?? []),
+        ...spec.ui.hudFaceImages,
+        name,
+        ...numbered.filter(([d]) => effects.has(d)).map(([, image]) => image),
+      ])
         expect(flags.get(image), `${image}`).toBe(true);
     });
 
@@ -1594,8 +1613,12 @@ describe("TOPPA's authored export", () => {
     expect(spec.commands.keep).not.toContain(13);
     expect(actionsOf(chung.commands.entries[12]).length).toBeGreaterThan(0);
     expect(actionsOf(toppa.commands.entries[12])).toEqual([]);
+    // Her basic attacks (181 to 222) are his scripts' numbers; her skills
+    // and what they spawn (16001 up, HPA-1267) are numbers his lack.
     for (const key of Object.keys(moves))
-      expect(`${key.split('+')[0]}` in chung.scripts, key).toBe(true);
+      expect(`${key.split('+')[0]}` in chung.scripts, key).toBe(
+        Number(key.split('+')[0]) < 16000,
+      );
     // Her guards reach his Counter Hit (177), which shows her backhand.
     expect(playable(fighter('toppa')).has('177')).toBe(true);
   });
@@ -1693,6 +1716,287 @@ describe("TOPPA's authored export", () => {
     expect(readdirSync(`${F.dir}/drawings`).sort()).toEqual(
       [...names].map((name) => `${name}.png`).sort(),
     );
+  });
+
+  // HPA-1267, part 1 (the holes): BORE and MOLE RUN are entries 6 and 7 of her
+  // table, MOLE RUN also on F (the key SHUWA's BARRIER takes), both skills
+  // (level 31), and each press the donor's entries of those numbers had.
+  it('puts BORE (↓↓G) and MOLE RUN (↓↓H) in entries 6 and 7, MOLE RUN on F too', () => {
+    const entries = toppa.commands.entries as unknown as Record<
+      string,
+      unknown
+    >[];
+    // ↓, let go, ↓, then the button: SHUWA's RECHARGE is pressed the same way.
+    const down = 0x3004;
+    const neutral = 0x3001;
+    expect(entries[5]).toEqual({
+      name: 'BORE',
+      window: 30,
+      air: 0,
+      near: 16001,
+      far: 16001,
+      crouch: 16001,
+      steps: [down, neutral, down, 0x2080],
+    });
+    expect(entries[6]).toEqual({
+      name: 'MOLE RUN',
+      window: 30,
+      air: 0,
+      near: 16020,
+      far: 16020,
+      crouch: 16020,
+      steps: [down, neutral, down, 0x2010],
+    });
+    const { game } = spec as unknown as {
+      game: { keys: [string, number][]; labels: Record<string, string> };
+    };
+    expect(game.keys).toEqual([
+      ['iori', 7],
+      ['dash', 14],
+    ]);
+    expect(game.labels).toEqual({ iori: 'Mole run' });
+    const { levels } = toppa as unknown as { levels: Record<string, number> };
+    expect([levels['16001'], levels['16020']]).toEqual([31, 31]);
+  });
+
+  // The events the floor mark rule reads (authored.py MOVE_EVENTS; src/game/
+  // rules/marks.ts), as her moves write them.
+  describe('the holes (HPA-1267)', () => {
+    type At = Record<string, number> & { op: string; t: number };
+    const events = (key: number | string, op?: string) =>
+      (toppa.scripts[key].events as unknown as At[]).filter(
+        (e) => !op || e.op === op,
+      );
+    const frames = (key: number | string) =>
+      toppa.scripts[key].frames as unknown as (Frame & {
+        t: number;
+        duration: number;
+        body: unknown[];
+      })[];
+    const length = (key: number | string) =>
+      frames(key).reduce((sum, f) => sum + f.duration, 0);
+    const objects = [
+      16010, 16011, 16012, 16013, 16014, 16015, 16016, 16017,
+    ] as const;
+
+    it('bores in 49 ticks, a hole where she stands: the mark at 12, the dust with it', () => {
+      expect(length(16001)).toBe(49);
+      expect(events(16001, 'mark')).toMatchObject([
+        { t: 12, action: 16010, offset: 0, z: 78 },
+      ]);
+      expect(events(16001, 'spawn')).toMatchObject([
+        { t: 12, action: 16014, flags: 6, z: 82 },
+      ]);
+      // She can be hit all the while: a body in every frame.
+      expect(frames(16001).every((f) => f.body.length > 0)).toBe(true);
+      // She steps back from the hole as she finishes.
+      expect(events(16001, 'motion').map((e) => [e.t, e.vx])).toEqual([
+        [0, 0],
+        [36, -400],
+        [48, 0],
+      ]);
+    });
+
+    it('draws the hole in two layers that open, stay open and close', () => {
+      const images = (key: number) => frames(key).map((f) => f.image);
+      for (const [open, shut, ticks] of [
+        [16010, 16011, [6, 6, 6, 10]],
+        [16012, 16013, [6, 6, 6, 10]],
+      ] as const) {
+        expect(frames(open).map((f) => f.duration)).toEqual(ticks);
+        expect(new Set(images(open)).size).toBe(4);
+        expect(images(shut)).toEqual(images(open).reverse());
+        // It loops on its last frame; the closing is what its mark's close
+        // enters (handler slot 6).
+        expect(toppa.scripts[open]).toMatchObject({ end: 'loop', loop: 3 });
+        expect(toppa.scripts[shut].end).toBe('end');
+        expect(events(open, 'handler')).toMatchObject([
+          { t: 0, slot: 6, action: shut },
+        ]);
+      }
+      // The back rim spawns the front's, in front of the fighters.
+      expect(events(16010, 'spawn')).toMatchObject([
+        { t: 0, action: 16012, flags: 6, z: 82 },
+      ]);
+      expect(events(16012, 'spawn')).toEqual([]);
+      // Its first event on the loop is past the last (the loop plays no
+      // event again).
+      expect(toppa.scripts[16010]).toMatchObject({ loopEvent: 2 });
+      expect(toppa.scripts[16012]).toMatchObject({ loopEvent: 1 });
+    });
+
+    it('draws what the holes need with her own drawings that keep their colours', () => {
+      const effects = effectDrawings(fighter('toppa'));
+      expect([...effects].sort()).toEqual(
+        [
+          ...['hole-back', 'hole-front'].flatMap((n) =>
+            [1, 2, 3, 4].map((i) => `${n}-${i}`),
+          ),
+          'dirt-1',
+          'dirt-2',
+          'dirt-3',
+          'puff-1',
+          'puff-2',
+          'puff-3',
+        ].sort(),
+      );
+      const own = new Map(toppa.images.map((i) => [i.index, i]));
+      for (const key of objects) {
+        for (const f of frames(key)) {
+          expect(own.get(f.image), `${key}`).toMatchObject({ own: true });
+          // They hold no body: nobody can hit them.
+          expect(f.body, `${key}`).toEqual([]);
+        }
+        // Each is its own move, `own` in moves.json.
+        expect(moves[key].own, `${key}`).toBe(true);
+      }
+      // Her skills' own body drawings take her colour schemes.
+      for (const f of frames(16020).filter((f) => f.image !== 8191))
+        expect(own.get(f.image)?.own, `${f.image}`).toBeFalsy();
+    });
+
+    it('goes under the floor at MOLE RUN’s dive and shows nothing until the pop', () => {
+      // 12 ticks of dive, 28 under the floor, then the pop at 40.
+      const under = frames(16020).filter((f) => f.image === 8191);
+      expect(under.map((f) => [f.t, f.duration, f.body])).toEqual([
+        [12, 28, []],
+      ]);
+      expect(events(16020, 'box').map((e) => e.t)).toEqual([0, 40, 52]);
+      // Each later step: two ticks sinking, the rest under, the pop at 30.
+      for (const key of [16023, 16025]) {
+        const hidden = frames(key).filter((f) => f.image === 8191);
+        expect(hidden.map((f) => [f.t, f.duration, f.body])).toEqual([
+          [2, 28, []],
+        ]);
+        expect(events(key, 'box').map((e) => e.t)).toEqual([0, 30, 42]);
+      }
+    });
+
+    it('picks her mark as the press lands, places her under the floor and again just before the pop', () => {
+      // The first step takes the hole nearest the opponent, the others the
+      // other than the one last taken; each jumps to the boot tap with none.
+      for (const [key, which, place] of [
+        [16020, 0, [12, 39]],
+        [16023, 1, [2, 29]],
+        [16025, 1, [2, 29]],
+      ] as const) {
+        expect(events(key, 'pick')).toMatchObject([
+          { t: 0, which, action: 16026, offset: 0 },
+        ]);
+        expect(events(key, 'place').map((e) => e.t)).toEqual(place);
+      }
+      expect(events(16026, 'pick')).toEqual([]);
+    });
+
+    it('shows the dust at the exit hole 25 ticks before she comes up', () => {
+      // An object first shows the tick after it spawns: the dust spawns at
+      // the tick before the 25 ticks it shows.
+      for (const [key, dust, pop] of [
+        [16020, 14, 40],
+        [16023, 4, 30],
+        [16025, 4, 30],
+      ] as const) {
+        expect(
+          events(key, 'spawn').filter((e) => e.action === 15 + 16000),
+        ).toMatchObject([{ t: dust, flags: 6, z: 82 }]);
+        expect(pop - (dust + 1)).toBe(25);
+        // She is placed at the hole before the dust spawns.
+        expect(Math.min(...events(key, 'place').map((e) => e.t))).toBeLessThan(
+          dust,
+        );
+      }
+    });
+
+    it('strikes for 18, 18 and 30, the last launching, and chains on each hit', () => {
+      for (const [key, damage, ids, hit] of [
+        [16020, 18, [3, 3, 4, 25, 26, 4], 16021],
+        [16023, 18, [3, 3, 4, 25, 26, 4], 16024],
+        [16025, 30, [19, 19, 17, 25, 26, 17], 16027],
+      ] as const) {
+        expect(events(key, 'box').filter((e) => e.damage)).toMatchObject([
+          { kind: 3, damage },
+        ]);
+        expect(events(key, 'responses').map((e) => e.ids)).toEqual([ids]);
+        // A hit goes on in its own script, a block into the wedge.
+        expect(events(key, 'handler').map((e) => [e.slot, e.action])).toEqual([
+          [2, hit],
+          [3, 16022],
+        ]);
+      }
+      // The next press is read for 20 ticks, after the hit (H, as her
+      // punches' chain presses it); the last step has none.
+      for (const [key, next] of [
+        [16021, 16023],
+        [16024, 16025],
+      ] as const)
+        expect(events(key, 'command')).toMatchObject([
+          { t: 8, action: next, window: 20, steps: [0x3001, 0x2010] },
+        ]);
+      expect(events(16027, 'command')).toEqual([]);
+      expect(events(16022, 'command')).toEqual([]);
+    });
+
+    it('wedges, taps and recovers with a body in every frame', () => {
+      for (const key of [16022, 16026]) {
+        expect(frames(key).every((f) => f.body.length > 0)).toBe(true);
+        expect(events(key, 'box').every((e) => !e.damage)).toBe(true);
+      }
+      expect(length(16022)).toBe(60);
+      // The tap's dust, one at each tap of the boot.
+      expect(events(16026, 'spawn').map((e) => [e.t, e.action])).toEqual([
+        [12, 16017],
+        [30, 16017],
+      ]);
+    });
+
+    // The exporter refuses the new fields it cannot place: a loop frame that
+    // is no frame of the move, a mark event with a field it lacks. Each is
+    // tried on a copy of her folder.
+    it('refuses a loop outside the move’s frames and a mark event with a field of its own', () => {
+      const { key, dir } = fighter('toppa');
+      const tmp = mkdtempSync(join(tmpdir(), 'holes-'));
+      try {
+        cpSync(dir, join(tmp, 'game'), { recursive: true });
+        const refused = JSON.parse(
+          python(
+            [
+              'import json, pathlib, sys',
+              'sys.path.insert(0, "scripts")',
+              'import authored',
+              `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+              'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+              'authored.PUBLIC.mkdir()',
+              'authored.GENERATED.mkdir()',
+              'donor = json.loads(pathlib.Path("src/game/generated/chung.json").read_text(encoding="utf8"))',
+              'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+              'path = tmp / "game/moves.json"',
+              'base = json.loads(path.read_text(encoding="utf8"))',
+              'def run(change):',
+              '    moves = json.loads(json.dumps(base))',
+              '    change(moves["moves"])',
+              '    path.write_text(json.dumps(moves), encoding="utf8")',
+              '    try:',
+              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+              '    except SystemExit as exit:',
+              '        return str(exit)',
+              '    return "exported"',
+              'def far(m): m["16010"]["loop"] = 9',
+              'def word(m): m["16010"]["loop"] = "last"',
+              'def field(m): m["16001"]["events"][4]["bad"] = 1',
+              'def lost(m): m["16001"]["events"][4]["action"] = 99999',
+              'print(json.dumps(dict(good=run(lambda m: None), far=run(far), word=run(word), field=run(field), lost=run(lost))))',
+            ].join('\n'),
+          ),
+        ) as Record<string, string>;
+        expect(refused.good).toBe('exported');
+        for (const bad of [refused.far, refused.word])
+          expect(bad).toContain('move 16010 has loop');
+        expect(refused.field).toContain('move 16001 has an event');
+        expect(refused.lost).toContain('99999');
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    });
   });
 
   // HPA-1265: a throw's grip and release, `apply` and `hold`, are events a
