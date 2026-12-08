@@ -247,10 +247,11 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
   (a round decided as the grow runs out sends him from the grow to the shrink, never standing as the giant). Under the low-life
   line the lamp reads red and never dark, but the form is measured from the clock's ticks (`clockOut`), so it still ends one clock
   after it started.
-- A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES (the spec's `cpuStocks` keeps his entries for it until he holds
-  three, so he banks them for the giant: below) like any other super and, as a giant, walks at his target and swings (the stomp at
-  one lying down, `knockdown` or `bounceDown`, the chop otherwise). The table's own keys are not used inside the form. His CPU never
-  presses GIANT STEP (it has no entry: it spends a stock, which breaks the bank); a player still does.
+- A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES (the spec's `cpuStocks` keeps his entries for it out of the
+  pick until he holds three, so the press never plays NO SUPER; `cpuStocks` below) like any other super and, as a giant, walks at his
+  target and swings (the stomp at one lying down, `knockdown` or `bounceDown`, the chop otherwise). The table's own keys are not used
+  inside the form. His CPU never presses GIANT STEP (it has no entry: it would spend a stock he is waiting to hold three of); a
+  player still does.
 - Worth: RYUKO's beam did 240 to a standing fighter from three stocks. The giant's chop does 60 (four of them make 240) and the
   stomp 80 (three), over a clock, with him open to every hit that is not a super.
 
@@ -394,11 +395,16 @@ cut from the game.
 - `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry: every CPU entry that presses the command, the
   donor's, a graft's or his own, takes that many stocks as its `stocks` (the highest, when it presses two), which `src/game/cpu.ts`
   tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. His are
-  `{"2": 3, "4": 1}`: THREE MINUTES (three stocks) waits for three, so a CPU SHUWA banks them for the giant (otherwise the one-stock
-  supers spend each stock as it arrives and he never holds three: he grew in none of 176 swept rounds), and SPECIUM RAY (one stock)
-  goes from one. GIANT STEP (3, one stock) has no CPU entry: gated at three it would fire only from a full bank and spend it, so he
-  never presses it. A gate is a whole number (not `true`) from 1 to `stats.stocks`, on a command of his (`keep` or `new`); the
-  exporter refuses any other, a key that is no command number, and a CPU entry that carries `stocks` itself.
+  `{"2": 3, "4": 1}`: each super's own cost, so the CPU never presses THREE MINUTES below three stocks or SPECIUM RAY below one, where
+  the press would only play NO SUPER (251) and waste the decision. A gate banks nothing: SPECIUM RAY is not banked and still fires
+  from one stock, and the gate on THREE MINUTES only keeps his entries for it out of the pick until he holds three. What lets a CPU
+  SHUWA reach three is the rest of the table: GIANT STEP (3, one stock) has no CPU entry (the REMU graft maps none, and gated at
+  three it would fire only from a full bank and spend it, so he never presses it), and his free moves, ULTRA SLASH and SPECIUM,
+  which cost no stock, are picked more often than RYUKO's entries for them were (`docs/evidence.md`, HPA-1114); stocks themselves
+  come from power, mostly from being hit. Over the ticket's 176 swept rounds he grew in none before and in 6 after. A gate is a
+  whole number (not `true`) from 1 to his stocks (`stats.stocks`, else the donor's), on a command of his (`keep` or `new`); the
+  exporter refuses any other, a key that is no command number, a `cpuStocks` that is not an object (`null` too) and a CPU entry
+  that carries `stocks` itself.
 - `form`: his giant form (HPA-1357, "In the game" above; `src/game/rules/giant.ts`): `grow`, the script that enters it (the form
   starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
   play) and `shrink` (what plays as the form ends on the clock or the round). The form lasts one clock, the fighter's `lamp`'s, so

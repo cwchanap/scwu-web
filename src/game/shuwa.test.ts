@@ -711,33 +711,76 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 // 20 and 30. The knee steps in from its first tick now. The punch chain, whose
 // jab pushes less, was whole all along and is as it was.
 describe("SHUWA's kick chain (HPA-1114)", () => {
-  // The damage of each hit of the chain mashed from `gap` away: the button
-  // pressed three ticks in every ten, as a player taps through a chain.
-  function chain(
+  // The chain mashed from `gap` away, the button pressed three ticks in every
+  // ten, as a player taps through a chain: the damage of each hit, the ticks
+  // he stood past the opponent (on the side he is not facing), which the
+  // knee's long step must never bring about, and how near he came to them
+  // (anchor to anchor, along his facing). `corner` carries the pair to the
+  // stage's end behind the opponent first, so they cannot slide back from the
+  // blows.
+  function mash(
     button: 'punch' | 'kick',
     gap: number,
-    { side = 0, theirs = {} as Input } = {},
+    { side = 0, theirs = {} as Input, corner = false } = {},
   ) {
-    const { other, step } = duel('shuwa', side, gap);
+    const { f, other, step } = duel('shuwa', side, gap);
+    if (corner)
+      // In stages, as the view pans to the pair (as "his front leg" does):
+      // the opponent ends at the stage's end, 75 from the left or the right.
+      for (const far of [1000, 1300, 1600, 1845]) {
+        other.x = side ? 1920 - far : far;
+        f.x = other.x - gap * f.facing;
+        for (let t = 0; t < 60; t++) step();
+      }
     const dealt: number[] = [];
+    const crossed: number[] = [];
+    let nearest = Infinity;
     let hp = other.hp;
     for (let t = 0; t < 260; t++) {
       step({ [button]: t % 10 < 3 }, theirs);
       if (other.hp < hp) dealt.push(hp - other.hp);
       hp = other.hp;
+      if (Math.sign(other.x - f.x) !== f.facing) crossed.push(t);
+      nearest = Math.min(nearest, (other.x - f.x) * f.facing);
     }
-    return dealt;
+    return { dealt, crossed, nearest, other };
   }
+  const chain = (...args: Parameters<typeof mash>) => mash(...args).dealt;
 
   it('lands BOOT, KNEE LIFT and DROP KICK, 8, 20 and 30, wherever BOOT hits a standing opponent', () => {
     // From close in to BOOT's farthest reach (278 pixels: at 280 it misses,
     // below), from either side.
     for (const side of [0, 1])
-      for (const gap of [100, 120, 150, 170, 190, 210, 230, 250, 270, 278])
-        expect(
-          chain('kick', gap, { side }),
-          `side ${side}, gap ${gap}`,
-        ).toEqual([8, 20, 30]);
+      for (const gap of [100, 120, 150, 170, 190, 210, 230, 250, 270, 278]) {
+        const { dealt, crossed } = mash('kick', gap, { side });
+        expect(dealt, `side ${side}, gap ${gap}`).toEqual([8, 20, 30]);
+        // ... and he is never past them for it, on any tick of the chain.
+        expect(crossed, `side ${side}, gap ${gap}`).toEqual([]);
+      }
+  });
+
+  it('does not step through an opponent backed into the corner: the chain lands and he stays on his side', () => {
+    // The knee steps in 161 source pixels (241 arena) from its first tick,
+    // and a victim with nowhere to slide to cannot give way to it: the body
+    // boxes' push has to stop it short of them. Gaps as the others here
+    // (arena pixels, set before the pair settles: the closest are pushed a
+    // little apart by their bodies), the opponent at the stage's end
+    // either side, the sign of who is in front checked on every tick. The
+    // push holds him out at any step, so the sign alone cannot fail; how near
+    // he comes can: 87 pixels at the nearest in the chain, and a step far
+    // past the ticket's presses him into them (43 to 46 at 2.6 times the speed).
+    for (const side of [0, 1])
+      for (const gap of [60, 150, 250, 278]) {
+        const { dealt, crossed, nearest, other } = mash('kick', gap, {
+          side,
+          corner: true,
+        });
+        const name = `side ${side}, gap ${gap}`;
+        expect(other.x, name).toBe(side ? 75 : 1845);
+        expect(dealt, name).toEqual([8, 20, 30]);
+        expect(crossed, name).toEqual([]);
+        expect(nearest, name).toBeGreaterThan(80);
+      }
   });
 
   it('has no chain to land past BOOT: out of its reach the whole chain misses', () => {

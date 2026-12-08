@@ -441,20 +441,25 @@ def form_data(who, spec, scripts):
     return form
 
 
-def gate_cpu(who, spec, cpu, commands):
-    """The stocks his CPU must hold before it picks an entry (`stocks`, cpu.ts), so it banks them for a move that costs
-    them all (HPA-1114). spec.json `cpuStocks` is `{command: stocks}`, the only way to set a gate: it gates every entry
-    that presses the command, the donor's, a graft's and his own (an entry that presses two takes the higher). A gate is
-    a whole number (not a boolean) from 1 to the stocks he has, on a command of his (`keep` or `new`). No donor entry has
-    the field, so no original fighter's CPU reads one."""
+def gate_cpu(who, spec, cpu, commands, donor_stocks):
+    """The stocks his CPU must hold before it picks an entry (`stocks`, cpu.ts), so it never presses a super it cannot pay
+    for (HPA-1114). spec.json `cpuStocks` is `{command: stocks}`, the only way to set a gate: it gates every entry
+    that presses the command, the donor's, a graft's and his own (an entry that presses two takes the higher). It is an
+    object when it is there at all (a missing key is no gates; `null`, a list or a number is refused). A gate is
+    a whole number (not a boolean) from 1 to the stocks he has (`stats.stocks`, else the donor's, `donor_stocks`, as
+    `data.update(spec["stats"])` leaves them), on a command of his (`keep` or `new`); his stocks are read only when there are
+    gates. No donor entry has the field, so no original fighter's CPU reads one."""
     gates = spec.get("cpuStocks", {})
-    known = {str(n) for n in commands["keep"]} | {str(n) for n in commands.get("new", {})}
-    if unknown := sorted(set(gates) - known):
-        sys.exit(f"{who}'s cpuStocks gate {unknown}, which are not commands of his; refusing to export.")
-    most = spec["stats"]["stocks"]
-    # bool is an int in Python: JSON `true` is not a gate of 1.
-    if bad := [g for g in gates.values() if isinstance(g, bool) or not (isinstance(g, int) and 1 <= g <= most)]:
-        sys.exit(f"{who}'s CPU entries gate on {bad} stocks, not 1 to his {most}; refusing to export.")
+    if not isinstance(gates, dict):
+        sys.exit(f"{who}'s cpuStocks is {json.dumps(gates)}, not an object of {{command: stocks}}; refusing to export.")
+    if gates:
+        known = {str(n) for n in commands["keep"]} | {str(n) for n in commands.get("new", {})}
+        if unknown := sorted(set(gates) - known):
+            sys.exit(f"{who}'s cpuStocks gate {unknown}, which are not commands of his; refusing to export.")
+        most = spec.get("stats", {}).get("stocks", donor_stocks)
+        # bool is an int in Python: JSON `true` is not a gate of 1.
+        if bad := [g for g in gates.values() if isinstance(g, bool) or not (isinstance(g, int) and 1 <= g <= most)]:
+            sys.exit(f"{who}'s CPU entries gate on {bad} stocks, not 1 to his {most}; refusing to export.")
     if any("stocks" in c for c in cpu):
         sys.exit(f"{who}'s CPU entries carry their own stocks, a gate is set in cpuStocks; refusing to export.")
     by_command = {int(n): g for n, g in gates.items()}
@@ -528,7 +533,7 @@ def export_authored(fighter, folder, donors):
     kept = set(commands["keep"])
     data["cpu"] = [c for c in data["cpu"] if all(not t["command"] or t["command"] in kept for t in c["steps"])] \
         + spec.get("cpu", []) + graft_cpu
-    data["cpu"] = gate_cpu(who, spec, data["cpu"], commands)
+    data["cpu"] = gate_cpu(who, spec, data["cpu"], commands, data["stocks"])
     if missing := sorted(m for m in moves if str(m) not in scripts):
         sys.exit(f"{who}'s moves {missing} are not {donor}'s scripts; refusing to export.")
     # The input checks (op 0x16) that jump to actions it lacks (spec.json `cutInputs`), such as an intro's down-held
