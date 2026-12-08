@@ -4,10 +4,17 @@ import { LIFE, Match } from '../match';
 import type { Fighter, Input } from '../match';
 import { enter, made, playing, scriptsOf } from '../testing';
 import {
+  FUSE_VARIABLE,
+  fuseLight,
+  fuseRead,
+  fuseStep,
   MARK_LIMIT,
+  markEnd,
+  markEndAll,
   markMake,
   markPick,
   NEAREST,
+  NEAREST_TO_ME,
   OTHER,
   TIE_BEHIND,
 } from './marks';
@@ -27,7 +34,26 @@ const TWICE = 99005; // picks the nearest, and places twice, 30 ticks apart
 const SPOT = 99010; // the object that draws a mark, and stays
 const SHUT = 99011; // what it plays as its mark closes
 const RIM = 99012; // an object of the spot's, with no closing of its own
-const SCRIPTS = [MAKE, GO, BACK, NONE, TWICE, SPOT, SHUT, RIM];
+const NEAR = 99006; // goes to the mark nearest itself
+const SHUT_ALL = 99007; // closes every mark of its owner
+const LIGHT = 99008; // lights a fuse of 20 ticks that starts a BLOW at each mark
+const BLOW = 99013; // what a fuse starts at a mark: it closes that mark as it ends
+const SEEN = 99014; // jumps to NONE at once while a fuse burns
+const SCRIPTS = [
+  MAKE,
+  GO,
+  BACK,
+  NONE,
+  TWICE,
+  SPOT,
+  SHUT,
+  RIM,
+  NEAR,
+  SHUT_ALL,
+  LIGHT,
+  BLOW,
+  SEEN,
+];
 
 beforeAll(() => {
   for (const who of WHOSE) {
@@ -87,6 +113,37 @@ beforeAll(() => {
     );
     data[SHUT] = made(who, [3], []);
     data[RIM] = made(who, [4], [], 0);
+    data[NEAR] = made(
+      who,
+      [5],
+      [
+        { t: 0, op: 'pick', which: NEAREST_TO_ME, action: NONE, offset: 0 },
+        { t: 1, op: 'place' },
+      ],
+    );
+    data[SHUT_ALL] = made(who, [5], [{ t: 0, op: 'close' }]);
+    data[LIGHT] = made(
+      who,
+      [5],
+      [{ t: 0, op: 'fuse', ticks: 20, action: BLOW, offset: 0, z: 83 }],
+    );
+    data[BLOW] = made(who, [10], [{ t: 9, op: 'close' }]);
+    // A move that reads the fuse as a script reads its variable.
+    data[SEEN] = made(
+      who,
+      [5],
+      [
+        {
+          t: 0,
+          op: 'test',
+          selector: 0x40 + FUSE_VARIABLE,
+          compare: 1,
+          value: 1,
+          action: NONE,
+          offset: 0,
+        },
+      ],
+    );
   }
 });
 
@@ -412,6 +469,224 @@ describe('the floor mark (HPA-1267)', () => {
       expect(markPick(g, NEAREST, 0)).toBe(only);
       expect(markPick(g, OTHER, 0)).toBeUndefined();
       expect(g.markAt).toBe(only);
+    });
+  });
+});
+
+describe('the fuse and the closing of marks (HPA-1267)', () => {
+  // Two holes, her own at x and the other's.
+  const holes = (d: ReturnType<typeof duel>) => {
+    d.f.x = 500;
+    d.play(MAKE);
+    d.f.x = 900;
+    d.play(MAKE);
+    d.f.x = 600;
+  };
+
+  it('picks the mark nearest the actor, not its target', () => {
+    const d = duel(400);
+    holes(d);
+    d.other.x = 880;
+    d.play(NEAR);
+    // Her own x is 600: the mark at 500 is the nearer, though the target is by 900.
+    expect(d.f.x).toBe(500);
+    d.f.x = 800;
+    d.other.x = 1500;
+    d.play(NEAR);
+    expect(d.f.x).toBe(900);
+  });
+
+  it('jumps as a failed test does when there is no mark to pick', () => {
+    const d = duel();
+    d.play(NEAR);
+    expect(playing(d.f)).toBe('idle');
+  });
+
+  it('close, from a fighter, closes every mark it owns, each object of them closing', () => {
+    const d = duel();
+    holes(d);
+    expect(d.f.marks).toHaveLength(2);
+    d.play(SHUT_ALL);
+    expect(d.f.marks).toEqual([]);
+    expect(d.f.markAt).toBeNull();
+    // Each spot played its closing script, then ended with the rim gone.
+    expect(d.match.effects.some((e) => e.mark)).toBe(false);
+  });
+
+  it('close does not touch the other fighter marks', () => {
+    const d = duel();
+    holes(d);
+    d.other.x = 1200;
+    d.play(MAKE, d.other);
+    expect(d.other.marks).toHaveLength(1);
+    d.play(SHUT_ALL);
+    expect(d.f.marks).toEqual([]);
+    expect(d.other.marks).toHaveLength(1);
+  });
+
+  it('a fuse starts its object on every mark the owner has when it burns down', () => {
+    const d = duel();
+    holes(d);
+    d.step();
+    enter(d.match, d.f, LIGHT);
+    d.step();
+    expect(d.f.fuse).toMatchObject({ action: BLOW, z: 83 });
+    // 20 ticks from the one it was lit on.
+    d.idle(18);
+    expect(d.match.effects.filter((e) => e.clip === BLOW)).toEqual([]);
+    d.idle(2);
+    const blown = d.match.effects.filter((e) => e.clip === BLOW);
+    expect(blown.map((e) => e.x).sort()).toEqual([500, 900]);
+    expect(blown.every((e) => e.owner === 0 && e.z === 83)).toBe(true);
+    expect(blown.map((e) => e.mark).sort()).toEqual([...d.f.marks].sort());
+    expect(d.f.fuse).toBeNull();
+  });
+
+  it('each object closes its own mark as it ends: all are closed once all have ended', () => {
+    const d = duel();
+    holes(d);
+    enter(d.match, d.f, LIGHT);
+    d.idle(25);
+    expect(d.f.marks).toHaveLength(2);
+    d.idle(10);
+    expect(d.f.marks).toEqual([]);
+    expect(d.match.effects.some((e) => e.mark)).toBe(false);
+  });
+
+  it('burns on whatever the owner does and whatever stops it', () => {
+    const d = duel();
+    holes(d);
+    enter(d.match, d.f, LIGHT);
+    // Out of its script, walking, struck: the fuse is the match's.
+    d.idle(3);
+    d.f.hitStop = 10;
+    d.f.x += 100;
+    d.idle(17);
+    expect(d.match.effects.filter((e) => e.clip === BLOW)).toHaveLength(2);
+  });
+
+  it('counts the marks it has when it burns down, not when it was lit', () => {
+    const d = duel();
+    d.f.x = 500;
+    d.play(MAKE);
+    enter(d.match, d.f, LIGHT);
+    d.idle(5);
+    d.f.x = 900;
+    d.play(MAKE);
+    for (
+      let t = 0;
+      t < 30 && !d.match.effects.some((e) => e.clip === BLOW);
+      t++
+    )
+      d.idle(1);
+    expect(d.match.effects.filter((e) => e.clip === BLOW)).toHaveLength(2);
+  });
+
+  it('with no mark it burns down on nothing', () => {
+    const d = duel();
+    enter(d.match, d.f, LIGHT);
+    d.idle(25);
+    expect(d.match.effects.some((e) => e.clip === BLOW)).toBe(false);
+    expect(d.f.fuse).toBeNull();
+  });
+
+  it('is one a fighter at a time: lighting another starts it over', () => {
+    const d = duel();
+    holes(d);
+    enter(d.match, d.f, LIGHT);
+    d.idle(10);
+    enter(d.match, d.f, LIGHT);
+    d.idle(15);
+    expect(d.match.effects.some((e) => e.clip === BLOW)).toBe(false);
+    d.idle(10);
+    expect(d.match.effects.filter((e) => e.clip === BLOW)).toHaveLength(2);
+  });
+
+  it('reads as player variable 34 while it burns, which a move tests', () => {
+    const d = duel();
+    holes(d);
+    enter(d.match, d.f, SEEN);
+    d.idle(1);
+    expect(playing(d.f)).toBe(SEEN);
+    enter(d.match, d.f, LIGHT);
+    d.idle(2);
+    expect(fuseRead(d.f, FUSE_VARIABLE)).toBe(1);
+    enter(d.match, d.f, SEEN);
+    d.idle(1);
+    expect(playing(d.f)).toBe(NONE);
+    d.idle(30);
+    expect(fuseRead(d.f, FUSE_VARIABLE)).toBe(0);
+    expect(fuseRead(d.f, 10)).toBeUndefined();
+  });
+
+  it('is let go as the round is decided, and is gone with the round', () => {
+    const d = duel(100);
+    holes(d);
+    enter(d.match, d.f, LIGHT);
+    d.other.hp = 0;
+    d.idle(3);
+    expect(d.f.fuse).toBeNull();
+    d.idle(40);
+    expect(d.match.effects.some((e) => e.clip === BLOW)).toBe(false);
+    const again = duel();
+    holes(again);
+    enter(again.match, again.f, LIGHT);
+    (again.match as unknown as { nextRound(): void }).nextRound();
+    expect(again.match.fighters.map((x) => x.fuse)).toEqual([null, null]);
+  });
+
+  describe('as the rule module keeps them', () => {
+    const owner = () =>
+      ({
+        marks: [],
+        markAt: null,
+        markExit: null,
+        fuse: null,
+      }) as unknown as Fighter;
+    const fuse = { ticks: 3, action: 1, offset: 0, z: 2, super: false };
+
+    it('picks the nearest the actor', () => {
+      const f = owner();
+      const { mark: a } = markMake(f, 100);
+      const { mark: b } = markMake(f, 400);
+      expect(markPick(f, NEAREST_TO_ME, 380)).toBe(b);
+      expect(markPick(f, NEAREST_TO_ME, 120)).toBe(a);
+    });
+
+    it('ends one mark or every mark, with the objects of them', () => {
+      const f = owner();
+      const { mark: a } = markMake(f, 100);
+      const { mark: b } = markMake(f, 400);
+      markPick(f, NEAREST, 100);
+      const removed: unknown[] = [];
+      const object = { mark: a, onClose: undefined } as never;
+      expect(markEnd(f, a, [object], (e) => removed.push(e))).toBe(true);
+      expect(removed).toEqual([object]);
+      expect(f.marks).toEqual([b]);
+      expect(f.markAt).toBeNull();
+      // One it does not own is none of its to close.
+      expect(markEnd(f, a, [], () => undefined)).toBe(false);
+      markEndAll(f, [], () => undefined);
+      expect(f.marks).toEqual([]);
+    });
+
+    it('burns for its ticks, then gives the marks it burns on', () => {
+      const f = owner();
+      const { mark } = markMake(f, 50);
+      fuseLight(f, fuse);
+      expect(fuseStep(f)).toBeUndefined();
+      expect(fuseStep(f)).toBeUndefined();
+      const burnt = fuseStep(f);
+      expect(burnt).toEqual({ fuse: { ...fuse, ticks: 0 }, marks: [mark] });
+      expect(f.fuse).toBeNull();
+      expect(fuseStep(f)).toBeUndefined();
+    });
+
+    it('lets go when the round is decided', () => {
+      const f = owner();
+      fuseLight(f, fuse);
+      expect(fuseStep(f, true)).toBeUndefined();
+      expect(f.fuse).toBeNull();
     });
   });
 });

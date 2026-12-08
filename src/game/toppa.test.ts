@@ -140,11 +140,20 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       'P',
       'K',
     ]);
-    // Everything else is gone: his skills (1 to 9, but her DRILL and DIG take
-    // 4 and 5, her BORE and MOLE RUN 6 and 7), the EX entry (13, `--TYPE--`,
+    // Everything else is gone: his skills and supers (1 to 9, but her GIGA
+    // DRILL, FIRE IN THE HOLE and SPIRAL ON take 1 to 3, her DRILL and DIG 4
+    // and 5, her BORE and MOLE RUN 6 and 7), the EX entry (13, `--TYPE--`,
     // which Changes to his EX mode) and the CPU's rows.
-    expect(names.slice(3, 7)).toEqual(['DRILL', 'DIG', 'BORE', 'MOLE RUN']);
-    for (const entry of [0, 1, 2, 7, 8, 12, 19, 20, 21]) {
+    expect(names.slice(0, 7)).toEqual([
+      'GIGA DRILL',
+      'FIRE IN THE HOLE',
+      'SPIRAL ON',
+      'DRILL',
+      'DIG',
+      'BORE',
+      'MOLE RUN',
+    ]);
+    for (const entry of [7, 8, 12, 19, 20, 21]) {
       expect(names[entry]).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -155,11 +164,12 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       });
     }
     expect(entriesOf('chung')[12].name).toBe('--TYPE--');
-    // Her keys are MOLE RUN's (F) and the dash's: none for his skills, EX or
-    // DST.
+    // Her keys are MOLE RUN's (F), the dash's and SPIRAL ON's (E): none for
+    // his skills or DST.
     expect(KEYS.toppa).toEqual([
       ['iori', 7],
       ['dash', 14],
+      ['ex', 3],
     ]);
   });
 

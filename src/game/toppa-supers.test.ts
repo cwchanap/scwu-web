@@ -1,0 +1,1233 @@
+import { describe, expect, it } from 'vitest';
+import { animationDuration, script } from './animations';
+import { CHARACTERS, desperationOf, lifeOf, swapsOf } from './characters';
+import { entriesOf, KEYS } from './commands';
+import { Match } from './match';
+import type { Input } from './match';
+import { colorSwap } from './rules';
+import { FUSE_VARIABLE } from './rules/marks';
+import { PLANT_TICKS } from './rules/planted';
+import { TIMED_VARIABLE } from './rules/timed';
+import { playing } from './testing';
+
+// TOPPA's supers (HPA-1267), part 3. GIGA DRILL (↓→↓→G) spends every stock she
+// holds and charges behind a drill that grows with them; FIRE IN THE HOLE
+// (↓←↓←H, one stock) drops dynamite down her nearest hole and, a fuse later,
+// every open hole blasts a column and closes; SPIRAL ON (E, or ↓→↓→H, one
+// stock) puts her in a timed state, 8 s of green aura and red lenses, in
+// which four of her moves change. The match rules they use are
+// rules/marks.ts (the holes, the fuse, closing), rules/planted.ts and
+// rules/timed.ts (their own tests are marks.test.ts, planted.test.ts and
+// timed.test.ts); this plays the moves.
+const GIGA = [16100, 16102, 16103];
+const DRILLS = [16106, 16107, 16108];
+const RAISED = 16105;
+const NO_SUPER = 276;
+const FIRE = 16110;
+const FUSE_TICKS = 60;
+const LOB = 16120;
+const LOB_BOOM = 16122;
+const COLUMN = 16114;
+const FALLING = 16113;
+const HOLE = 16010;
+const SPIRAL = 16150;
+const SPIRAL_FREE = 16152;
+const AURA = 16160;
+const AURA_GONE = 16161;
+const AURA_HIDDEN = 16162;
+const TOPPA_HIT = 16061;
+const TOPPA_LONG = 16131;
+const BLAST = 16040;
+const BORE = 16001;
+const BORE_HALF = 16130;
+const MOLE = [16020, 16023, 16025];
+const MOLE_SPIRAL = [16020, 16023, 16134, 16136, 16025];
+const TOPPA_LIFE = lifeOf('toppa');
+// The right-hand wall of the stage, in canvas px: with the camera at its
+// furthest, the screen's wall (cameraLeft + 540 + 50) × 1.5.
+const RIGHT_WALL = (640 + 540 + 50) * 1.5;
+
+// A motion typed as the other tests type theirs: each token two ticks, `f`
+// toward the opponent, `b` away from it, `d` down.
+function motion(text: string, side = 0): Input[] {
+  const [forward, back] = side
+    ? [{ left: true }, { right: true }]
+    : [{ right: true }, { left: true }];
+  const keys: Record<string, Input> = {
+    d: { crouch: true },
+    f: forward,
+    b: back,
+  };
+  return text.split(' ').flatMap((token) => {
+    const [dir, button] = token.split('+');
+    const input: Input = {
+      ...keys[dir],
+      ...(button === 'G' && { punch: true }),
+      ...(button === 'H' && { kick: true }),
+    };
+    return [input, input];
+  });
+}
+const GIGA_KEYS = 'd f d f f+G';
+const FIRE_KEYS = 'd b d b b+H';
+const SPIRAL_KEYS = 'd f d f f+H';
+const DRILL_KEYS = 'd f f+G';
+const DIG_KEYS = 'd b b+H';
+
+// TOPPA on side `side` of `who`, `gap` apart, three stocks, and the fight
+// begun. `at` is where she stands, mid-stage by default.
+function rig(side = 0, gap = 150, at = 900, who: 'ryuko' | 'shuwa' = 'ryuko') {
+  const match = new Match(
+    'practice',
+    false,
+    3,
+    side ? [who, 'toppa'] : ['toppa', who],
+  );
+  while (match.roundTicks <= match.fightTick) match.step({}, {});
+  const f = match.fighters[side];
+  const other = match.fighters[1 - side];
+  const dir = side ? -1 : 1;
+  f.stock = 3;
+  f.x = side ? 1920 - at : at;
+  other.x = f.x + dir * gap;
+  const step = (mine: Input = {}, theirs: Input = {}) =>
+    side ? match.step(theirs, mine) : match.step(mine, theirs);
+  const idle = (n: number) => {
+    for (let t = 0; t < n; t++) step();
+  };
+  const press = (inputs: Input[], theirs: Input = {}) => {
+    for (const input of inputs) step(input, theirs);
+  };
+  const until = (
+    done: () => boolean,
+    max = 300,
+    mine: Input = {},
+    theirs: Input = {},
+  ) => {
+    for (let t = 0; t < max && !done(); t++) step(mine, theirs);
+    expect(done()).toBe(true);
+  };
+  // What she presses once, a tick of nothing before it.
+  const tap = (button: 'punch' | 'kick' | 'ex', theirs: Input = {}) => {
+    step({}, theirs);
+    step({ [button]: true }, theirs);
+    step({}, theirs);
+  };
+  const now = () => playing(f);
+  const clips = (clip: number) => match.effects.filter((e) => e.clip === clip);
+  // She bores where she stands (at `x`), the opponent out of the way, and
+  // stands again.
+  const bore = (x: number) => {
+    f.x = side ? 1920 - x : x;
+    other.x = f.x + dir * 700;
+    step();
+    press(
+      [{ crouch: true }, {}, { crouch: true }, { crouch: true, punch: true }],
+      {},
+    );
+    until(() => now() === 'idle', 120);
+  };
+  // Waits until both stand, nothing playing but idle.
+  const calm = () => {
+    until(() => now() === 'idle', 200);
+    until(() => ['idle', 'stand'].includes(String(other.action)), 300);
+  };
+  return {
+    match,
+    f,
+    other,
+    side,
+    dir,
+    step,
+    idle,
+    press,
+    until,
+    tap,
+    now,
+    clips,
+    bore,
+    calm,
+  };
+}
+type Rig = ReturnType<typeof rig>;
+
+describe('her command entries (HPA-1267)', () => {
+  it('are GIGA DRILL, FIRE IN THE HOLE and SPIRAL ON, entries 1 to 3, over the supers 40 and above', () => {
+    const entries = entriesOf('toppa');
+    expect(entries.slice(0, 3).map(({ name }) => name)).toEqual([
+      'GIGA DRILL',
+      'FIRE IN THE HOLE',
+      'SPIRAL ON',
+    ]);
+    expect(entries[0]).toMatchObject({
+      window: 50,
+      near: GIGA[0],
+      far: GIGA[0],
+      crouch: GIGA[0],
+      air: 0,
+    });
+    expect(entries[1]).toMatchObject({ near: FIRE, far: FIRE, air: 0 });
+    expect(entries[2]).toMatchObject({ near: SPIRAL, far: SPIRAL, air: 0 });
+    // ↓→↓→G, ↓←↓←H and ↓→↓→H: the five steps (a gap, a direction) twice over.
+    expect(entries[0].steps).toEqual([
+      12288, 12292, 12288, 12290, 12288, 12292, 12288, 12290, 8320,
+    ]);
+    expect(entries[1].steps).toEqual([
+      12288, 12292, 12288, 12294, 12288, 12292, 12288, 12294, 8208,
+    ]);
+    expect(entries[2].steps).toEqual([
+      12288, 12292, 12288, 12290, 12288, 12292, 12288, 12290, 8208,
+    ]);
+    for (const key of [...GIGA, FIRE, LOB, SPIRAL, SPIRAL_FREE])
+      expect((CHARACTERS.toppa.levels as Record<string, number>)[key]).toBe(41);
+  });
+
+  it('puts SPIRAL ON on the E key, as SHUWA puts RECHARGE there', () => {
+    expect(KEYS.toppa).toContainEqual(['ex', 3]);
+    const r = rig();
+    r.step({ ex: true });
+    expect(r.now()).toBe(SPIRAL);
+  });
+
+  it('is the same on the right side: the motions mirror', () => {
+    const r = rig(1);
+    r.press(motion(GIGA_KEYS, 1));
+    expect(GIGA).toContain(r.now());
+    expect(r.f.facing).toBe(-1);
+  });
+});
+
+describe('GIGA DRILL (HPA-1267)', () => {
+  // Types it and plays it through; what RYUKO lost and where each ended.
+  function giga(stocks: number, gap = 150, at = 900) {
+    const r = rig(0, gap, at);
+    r.f.stock = stocks;
+    const hp = r.other.hp;
+    const x = r.other.x;
+    r.press(motion(GIGA_KEYS));
+    const played = new Set<unknown>([r.now()]);
+    // The drill objects of hers that were out, and whose they were.
+    const drills = new Set<unknown>();
+    const hits: number[] = [];
+    let last = hp;
+    // Where he is, and she, as the last blow (the launch) lands.
+    let held = { him: r.other.x, her: r.f.x };
+    for (let t = 0; t < 260; t++) {
+      r.idle(1);
+      played.add(r.now());
+      for (const e of r.match.effects)
+        if (DRILLS.includes(e.clip as number) && e.owner === 0)
+          drills.add(e.clip);
+      if (r.other.hp < last) {
+        hits.push(last - r.other.hp);
+        held = { him: r.other.x, her: r.f.x };
+      }
+      last = r.other.hp;
+    }
+    return { r, hp, x, played, drills, hits, held, lost: hp - r.other.hp };
+  }
+
+  it.each([
+    [1, 100, 0],
+    [2, 170, 1],
+    [3, 250, 2],
+  ])(
+    'with %i stock%s it plays the size for that number: %i damage',
+    (stocks, damage, size) => {
+      const g = giga(stocks);
+      expect(g.lost).toBe(damage);
+      expect(g.played.has(GIGA[size])).toBe(true);
+      for (const other of GIGA.filter((_, i) => i !== size))
+        expect(g.played.has(other)).toBe(false);
+      // Every stock she held was spent, and the power bar is not full.
+      expect(g.r.f.stock).toBe(0);
+      // The drill is an object of hers, of its size and no other.
+      expect([...g.drills]).toEqual([DRILLS[size]]);
+    },
+  );
+
+  it('hits every 3 ticks while it charges, then once more to launch: 8 and 1, 20 and 1, 26 and 1 blows', () => {
+    // The multi-hit box re-arms as each 3-tick frame of the drill begins.
+    for (const [stocks, count, blow, last] of [
+      [1, 8, 10, 20],
+      [2, 20, 7, 30],
+      [3, 26, 8, 42],
+    ]) {
+      const g = giga(stocks);
+      expect(g.hits).toEqual([...Array(count).fill(blow), last]);
+    }
+  });
+
+  it('empties her stocks: 1, 2 and 3 are all spent, whatever the size', () => {
+    for (const stocks of [1, 2, 3]) {
+      const r = rig();
+      r.f.stock = stocks;
+      r.press(motion(GIGA_KEYS));
+      r.idle(1);
+      expect(r.f.stock).toBe(0);
+    }
+  });
+
+  it('with no stock it is refused as the cast refuses its supers: NO SUPER, nothing spent or struck', () => {
+    const r = rig();
+    r.f.stock = 0;
+    const hp = r.other.hp;
+    r.press(motion(GIGA_KEYS));
+    expect(r.now()).toBe(NO_SUPER);
+    expect(GIGA).not.toContain(r.now());
+    r.idle(200);
+    expect(r.f.stock).toBe(0);
+    expect(r.other.hp).toBe(hp);
+    expect(r.clips(DRILLS[0])).toEqual([]);
+  });
+
+  it('freezes the screen for the flash, 50 ticks, darkens it as the supers do and holds him still', () => {
+    const r = rig();
+    r.press(motion(GIGA_KEYS));
+    const start = r.match.ticks;
+    expect(r.f.super).toBe(true);
+    expect(r.f.variables[14]).toBe(100);
+    // Frozen at once: global 6 is 10, then 40 more from tick 5.
+    expect(r.match.freeze).toBeGreaterThan(0);
+    const him = { x: r.other.x, hp: r.other.hp, age: r.other.age };
+    r.idle(40);
+    expect(r.match.freeze).toBeGreaterThan(0);
+    expect(r.other.age).toBe(him.age);
+    expect(r.f.variables[14]).toBe(100);
+    r.until(() => r.f.variables[14] === 0, 100);
+    // 55 ticks into the move, as CHUNG's 305 holds its darkening to t55.
+    expect(r.match.ticks - start).toBeGreaterThanOrEqual(53);
+    expect(r.match.freeze).toBe(0);
+    // Nothing struck him until the drill was out.
+    expect(r.other).toMatchObject({ x: him.x, hp: him.hp });
+    r.idle(2);
+    expect(r.clips(DRILLS[2]).length).toBe(1);
+  });
+
+  it('shows the raised drill while the screen is frozen, then the drill of its size', () => {
+    const r = rig();
+    r.press(motion(GIGA_KEYS));
+    r.idle(10);
+    expect(r.clips(RAISED)).toHaveLength(1);
+    expect(r.clips(RAISED)[0].follow?.parent).toBe(r.f);
+    r.until(() => r.clips(DRILLS[2]).length === 1, 100);
+    // In its own slot of hers: the raised one is gone, not behind the new.
+    expect(r.clips(RAISED)).toEqual([]);
+    const drill = r.clips(DRILLS[2])[0];
+    expect(drill).toMatchObject({ owner: 0, z: 83 });
+    expect(drill.follow?.parent).toBe(r.f);
+    // At her fists (117 px ahead, 184 up) and turned as she is.
+    expect(drill.x - r.f.x).toBeCloseTo(117 * 1.5, 5);
+    expect(drill.y).toBeCloseTo(-184 * 1.5, 5);
+    expect(drill.facing).toBe(r.f.facing);
+  });
+
+  it('carries the opponent to the wall with two stocks: pinned against it, and launched there', () => {
+    const g = giga(2);
+    // From mid-stage the stage's far wall is where he is held for the last
+    // blows.
+    expect(g.held.him).toBeGreaterThan(RIGHT_WALL - 1);
+    expect(g.held.him).toBeLessThanOrEqual(RIGHT_WALL);
+    // She stops short of him, behind.
+    expect(g.held.her).toBeLessThan(g.held.him - 40);
+  });
+
+  it('carries him to the wall with three too, the drill of the screen reaching him from the start', () => {
+    const g = giga(3, 400);
+    expect(g.lost).toBe(250);
+    expect(g.held.him).toBeGreaterThan(RIGHT_WALL - 1);
+  });
+
+  it('with one stock the charge is short: he is carried a little way, not to the wall', () => {
+    const g = giga(1);
+    const carried = g.held.him - g.x;
+    expect(carried).toBeGreaterThan(40);
+    expect(carried).toBeLessThan(250);
+    expect(g.held.him).toBeLessThan(RIGHT_WALL - 300);
+  });
+
+  it('grows with the stocks: the drill is her own size, twice her height and the height of the screen', () => {
+    const sizes = DRILLS.map((key) => {
+      const box = script(key, 'toppa').events.find(
+        (e) => e.op === 'box' && e.w,
+      );
+      return box && 'w' in box ? [box.w, box.h] : [];
+    });
+    // In game px: 480 is the screen's height.
+    expect(sizes).toEqual([
+      [225, 180],
+      [460, 380],
+      [640, 510],
+    ]);
+    // Each hit of the charge is a 6-kind (rapid) box, the last a launch.
+    for (const key of DRILLS) {
+      const boxes = script(key, 'toppa').events.filter(
+        (e) => e.op === 'box' && e.w,
+      );
+      expect(boxes.map((e) => ('kind' in e ? e.kind : 0))).toEqual([6, 4]);
+    }
+  });
+
+  it.each([
+    [2, 170],
+    [3, 250],
+  ])(
+    'works to the left wall as well with %i stocks: she faces left on the right of the stage',
+    (stock, damage) => {
+      const r = rig(1, 150, 900);
+      r.f.stock = stock;
+      const hp = r.other.hp;
+      r.press(motion(GIGA_KEYS, 1));
+      r.idle(200);
+      expect(hp - r.other.hp).toBe(damage);
+      // The left wall: cameraLeft 0 + 50, × 1.5.
+      expect(r.other.x).toBeLessThan(75 + 1);
+    },
+  );
+
+  it('is guarded like any hit: each blow a time-stop guard with chip damage only', () => {
+    const r = rig();
+    r.f.stock = 1;
+    const hp = r.other.hp;
+    r.press(motion(GIGA_KEYS), { left: false, right: false, guard: true });
+    const actions = new Set<unknown>();
+    for (let t = 0; t < 200; t++) {
+      r.step({}, { guard: true });
+      actions.add(r.other.action);
+    }
+    // 8 blows of 10 and the last of 20, at the 20% chip.
+    expect(hp - r.other.hp).toBe(8 * 2 + 4);
+    expect(actions.has('hitRapid')).toBe(false);
+    expect(r.f.stock).toBe(0);
+  });
+
+  it('a knocked-out opponent ends it: no more damage and no more drill', () => {
+    const r = rig();
+    r.f.stock = 3;
+    r.other.hp = 30;
+    r.press(motion(GIGA_KEYS));
+    r.idle(160);
+    expect(r.other.hp).toBe(0);
+    r.idle(120);
+    expect(r.other.hp).toBe(0);
+    expect(r.clips(DRILLS[2])).toEqual([]);
+  });
+
+  it('is not interrupted by a hit on her: it comes from the front, and a launch ends the move', () => {
+    // A hit of RYUKO's while she raises the drill lands (she is open the whole
+    // time the screen is dark: the freeze holds only him).
+    const r = rig();
+    r.f.stock = 1;
+    r.press(motion(GIGA_KEYS));
+    r.idle(5);
+    expect(r.other.action).not.toBe('hit');
+    expect(script(GIGA[0], 'toppa').frames.at(-1)!.t).toBeGreaterThan(50);
+  });
+
+  it('has the length of its parts: 55 ticks of flash, the drill, 25 of recovery', () => {
+    for (const [key, drill, hits] of [
+      [GIGA[0], DRILLS[0], 8],
+      [GIGA[1], DRILLS[1], 20],
+      [GIGA[2], DRILLS[2], 26],
+    ]) {
+      const total = animationDuration(key, 'toppa');
+      const object = animationDuration(drill, 'toppa');
+      expect(object).toBe(hits * 3 + 8);
+      expect(total).toBe(55 + object + 25);
+    }
+  });
+});
+
+describe('FIRE IN THE HOLE (HPA-1267)', () => {
+  // Two holes, at 500 and 1000, she between them (at 750 unless said) and the
+  // opponent standing at `him`, all set before the cast.
+  function holes(r: Rig, him = 1400, her = 750, xs = [500, 1000]) {
+    for (const x of xs) r.bore(x);
+    r.f.x = her;
+    r.other.x = him;
+    r.calm();
+    // The camera follows the two of them to where they stand.
+    r.idle(80);
+  }
+  const column = (r: Rig) => r.clips(COLUMN);
+  // The tick the fuse is lit (the script's event has run).
+  const lit = (r: Rig) => r.until(() => r.f.fuse !== null, 100);
+  const hurt = (r: Rig, from: number) => from - r.other.hp;
+
+  it('costs one stock, drops the stick down her nearest hole and lights a 0.6 s fuse', () => {
+    const r = rig();
+    holes(r, 1400, 600);
+    r.press(motion(FIRE_KEYS));
+    expect(r.now()).toBe(FIRE);
+    expect(r.f.stock).toBe(2);
+    expect(r.f.super).toBe(true);
+    lit(r);
+    expect(r.f.fuse).toMatchObject({
+      ticks: FUSE_TICKS,
+      action: COLUMN,
+      z: 83,
+      super: true,
+    });
+    // The stick falls down the hole nearest her (500, not 1000 and not the
+    // opponent's side), and is seen to drop.
+    const at = r.match.ticks;
+    r.until(() => r.clips(FALLING).length === 1, 10);
+    r.idle(2);
+    expect(r.clips(FALLING)[0].x).toBe(500);
+    expect(r.clips(FALLING)[0].owner).toBe(0);
+    expect(r.f.fuse!.ticks).toBe(FUSE_TICKS - (r.match.ticks - at));
+  });
+
+  it('the nearest hole is hers, not the opponent’s: the other hole when she stands nearer it', () => {
+    const r = rig();
+    holes(r, 500, 950);
+    // He stands to her left: she faces him, and back is the right.
+    r.press(motion(FIRE_KEYS, 1));
+    r.until(() => r.clips(FALLING).length === 1, 100);
+    r.idle(2);
+    // Nearer 1000 than 500, though the opponent stands in the other.
+    expect(r.clips(FALLING)[0].x).toBe(1000);
+  });
+
+  it('after the fuse every open hole blasts a column, owned by her, one per hole, 60 ticks on', () => {
+    const r = rig();
+    holes(r);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    expect(r.f.fuse!.ticks).toBe(FUSE_TICKS);
+    const marks = [...r.f.marks];
+    r.idle(FUSE_TICKS - 2);
+    expect(column(r)).toEqual([]);
+    r.idle(2);
+    const blast = column(r);
+    expect(blast.map((e) => e.x).sort((a, b) => a - b)).toEqual([500, 1000]);
+    expect(blast.every((e) => e.owner === 0 && e.z === 83)).toBe(true);
+    expect(blast.every((e) => e.super)).toBe(true);
+    expect(blast.map((e) => e.mark)).toEqual(marks);
+    expect(r.f.fuse).toBeNull();
+  });
+
+  it.each([500, 1000])(
+    'a column out of the hole at %i hits what stands in it for 90 and launches',
+    (x) => {
+      const r = rig();
+      holes(r, x);
+      const hp = r.other.hp;
+      // He stands in the hole: left of her at 500, right of her at 1000.
+      r.press(motion(FIRE_KEYS, x < r.f.x ? 1 : 0));
+      r.until(() => column(r).length > 0, 200);
+      r.until(() => r.other.hp < hp, 40);
+      expect(hurt(r, hp)).toBe(90);
+      r.until(() => r.other.y < 0, 40);
+      // One hole's column, once: the other hole's is 500 px away.
+      r.idle(80);
+      expect(hurt(r, hp)).toBe(90);
+    },
+  );
+
+  it('then the holes close: her marks are gone and the hole objects play their closing', () => {
+    const r = rig();
+    holes(r);
+    r.press(motion(FIRE_KEYS));
+    r.until(() => column(r).length === 2, 200);
+    expect(r.f.marks).toHaveLength(2);
+    r.until(() => r.f.marks.length === 0, 120);
+    r.idle(60);
+    expect(r.match.effects.filter((e) => e.mark)).toEqual([]);
+    expect(r.clips(HOLE)).toEqual([]);
+    // The holes are closed: BORE opens a first one again.
+    r.bore(700);
+    expect(r.f.marks).toHaveLength(1);
+  });
+
+  it('with no hole she lobs the stick a short way instead, for 60, and it costs a stock too', () => {
+    const r = rig(0, 150, 400);
+    const hp = r.other.hp;
+    r.press(motion(FIRE_KEYS));
+    expect(r.now()).toBe(LOB);
+    expect(r.f.stock).toBe(2);
+    r.idle(1);
+    // No fuse: the stick is its own explosion.
+    expect(r.f.fuse).toBeNull();
+    r.until(() => r.clips(LOB_BOOM).length === 1, 100);
+    expect(r.clips(LOB_BOOM)[0].x - r.f.x).toBe(225);
+    r.idle(150);
+    expect(hurt(r, hp)).toBe(60);
+    expect(r.f.fuse).toBeNull();
+    expect(r.clips(COLUMN)).toEqual([]);
+    expect(r.clips(LOB_BOOM)).toEqual([]);
+  });
+
+  it('the lob is short: a gap of 600 is out of its reach', () => {
+    const r = rig(0, 600, 400);
+    const hp = r.other.hp;
+    r.press(motion(FIRE_KEYS));
+    r.until(() => r.clips(LOB_BOOM).length === 1, 100);
+    expect(r.other.x - r.clips(LOB_BOOM)[0].x).toBeGreaterThan(300);
+    r.idle(150);
+    expect(r.other.hp).toBe(hp);
+  });
+
+  it('with one hole there is one column', () => {
+    const r = rig();
+    holes(r, 1400, 800, [600]);
+    r.press(motion(FIRE_KEYS));
+    r.until(() => column(r).length > 0, 200);
+    expect(column(r).map((e) => e.x)).toEqual([600]);
+  });
+
+  it('with no stock it is refused: no stick, no fuse', () => {
+    const r = rig();
+    holes(r);
+    r.f.stock = 0;
+    r.press(motion(FIRE_KEYS));
+    expect(r.now()).toBe(NO_SUPER);
+    r.idle(200);
+    expect(r.f.fuse).toBeNull();
+    expect(column(r)).toEqual([]);
+    expect(r.f.marks).toHaveLength(2);
+  });
+
+  it('burns while she fights on: she is free once the dynamite is down, with the fuse still lit', () => {
+    const r = rig();
+    holes(r);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    r.until(() => r.now() === 'idle', 100);
+    const left = r.f.fuse!.ticks;
+    expect(left).toBeGreaterThan(0);
+    const x = r.f.x;
+    r.press([{ right: true }, { right: true }, { right: true }]);
+    expect(r.f.x).toBeGreaterThan(x);
+    expect(r.f.fuse!.ticks).toBe(left - 3);
+    r.until(() => column(r).length === 2, 100);
+  });
+
+  it('a second FIRE IN THE HOLE while one fuse burns is refused, costing no stock', () => {
+    const r = rig();
+    holes(r);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    r.until(() => r.now() === 'idle', 100);
+    expect(r.f.stock).toBe(2);
+    const ticks = r.f.fuse!.ticks;
+    r.press(motion(FIRE_KEYS));
+    expect(r.now()).toBe(NO_SUPER);
+    expect(r.f.stock).toBe(2);
+    expect(r.f.fuse!.ticks).toBeLessThan(ticks);
+    expect(FUSE_VARIABLE).toBe(34);
+  });
+
+  it('a column can be guarded: the time-stop guard, with chip damage only', () => {
+    const r = rig();
+    holes(r, 500);
+    const hp = r.other.hp;
+    r.press(motion(FIRE_KEYS, 1), { guard: true });
+    const seen = new Set<unknown>();
+    for (let t = 0; t < 200; t++) {
+      r.step({}, { guard: true });
+      seen.add(r.other.action);
+    }
+    // 90 at the 20% chip, once; the guard is the time-stop guard (78 to 80),
+    // so nobody is stopped or pushed by it.
+    expect(hurt(r, hp)).toBe(18);
+    expect(r.other.y).toBe(0);
+    expect(Math.abs(r.other.x - 500)).toBeLessThan(5);
+    expect(seen.has('launchUp')).toBe(false);
+    expect(seen.has('hit')).toBe(false);
+  });
+
+  it('is not put out by a hit on her: the dynamite is down, and the columns still come', () => {
+    const r = rig();
+    // He stands 150 from her, between her and the hole at 1000.
+    holes(r, 900);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    const hp = r.f.hp;
+    // Free of the flash, he punches her while the fuse burns.
+    for (let t = 0; t < 100 && r.f.hp === hp; t++)
+      r.step({}, { punch: t % 6 === 0 });
+    expect(r.f.hp).toBeLessThan(hp);
+    expect(r.f.fuse).not.toBeNull();
+    r.until(() => column(r).length === 2, 100);
+  });
+
+  it('lasts as the fuse does: a round that is decided lets go of it', () => {
+    const r = rig();
+    holes(r);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    r.other.hp = 0;
+    r.idle(5);
+    expect(r.f.fuse).toBeNull();
+    r.idle(100);
+    expect(column(r)).toEqual([]);
+  });
+});
+
+// DIG · DIG · TOPPA!, as far as the opponent is planted.
+function planted(r: Rig) {
+  r.press(motion(DIG_KEYS, r.side));
+  for (const chain of [16051, 16053]) {
+    r.until(() => r.now() === chain && r.f.hitStop <= 0, 120);
+    r.tap('kick');
+  }
+  r.until(() => r.other.action === 'planted', 120);
+}
+
+describe('DIG · DIG · TOPPA! into FIRE IN THE HOLE (HPA-1267)', () => {
+  // She casts FIRE with her keys typed so that the cast comes `late` ticks
+  // after TOPPA!'s hit begins (the window of its hit script takes a super
+  // for all 42 ticks), and what the opponent does until the column lands.
+  // Nobody is moved: they stand where the three steps leave them.
+  function route(late: number, theirs: Input = {}) {
+    const r = rig(0, 120, 400);
+    const hp = r.other.hp;
+    planted(r);
+    expect(r.f.timed).toBeNull();
+    r.until(() => r.now() === TOPPA_HIT && r.f.age >= late - 10, 80);
+    r.press(motion(FIRE_KEYS));
+    r.until(() => r.now() === FIRE, 60);
+    expect(r.f.marks).toHaveLength(1);
+    const hole = r.f.marks[0].x;
+    const struck = r.other.hp;
+    let was: unknown = '';
+    let at = { x: 0, age: 0 };
+    for (let t = 0; t < 300 && r.other.hp === struck; t++) {
+      was = r.other.action;
+      at = { x: r.other.x, age: r.other.age };
+      r.step({}, theirs);
+    }
+    return { r, hp, struck, was, at, hole };
+  }
+
+  it('hits the planted opponent with the column, for about 140: 52 and 90, with no SPIRAL ON', () => {
+    const { r, hp, struck, was, at, hole } = route(16);
+    // TOPPA! after the two jabs was 12 + 16 + 24.
+    expect(hp - struck).toBe(12 + 16 + 24);
+    // He took the column standing in the ground: the first of its hits
+    // lands while he is planted over the hole she dug under him.
+    expect(was).toBe('planted');
+    expect(at.x).toBe(hole);
+    expect(struck - r.other.hp).toBe(90);
+    expect(hp - r.other.hp).toBe(142);
+    expect(r.f.timed).toBeNull();
+    // The column launched him out of the ground, and the holes closed.
+    r.until(() => r.other.y < 0, 40);
+    expect(r.other.action).not.toBe('planted');
+    r.until(() => r.f.marks.length === 0, 120);
+  });
+
+  it('works whenever she casts it, to the last tick of TOPPA!: the column still lands in his plant', () => {
+    for (const late of [10, 14, 18, 22, 26, 30, 34, 38, 41]) {
+      const { r, hp, was, at } = route(late);
+      expect(was, `cast ${late} ticks in`).toBe('planted');
+      expect(hp - r.other.hp, `cast ${late} ticks in`).toBe(142);
+      // Inside the 100 un-stopped ticks of the plant (the freeze of her
+      // super and the stop of the blow do not count in them).
+      expect(at.age, `cast ${late} ticks in`).toBeLessThan(PLANT_TICKS);
+    }
+  });
+
+  it('with the 1 s fuse of the ticket it would miss: the last casts of TOPPA! come after the plant ends', () => {
+    // The route's reason for the short fuse (evidence.md): the same cast with
+    // 100 ticks on the fuse lands after the 100 ticks of the plant for a cast
+    // from the 20th tick of TOPPA!'s hit on.
+    const fire = script(FIRE, 'toppa').events.find((e) => e.op === 'fuse');
+    expect(fire).toMatchObject({ ticks: FUSE_TICKS });
+    const set = (ticks: number) => {
+      (fire as { ticks: number }).ticks = ticks;
+    };
+    try {
+      set(100);
+      expect(route(10).was).toBe('planted');
+      expect(route(30).was).not.toBe('planted');
+      expect(route(41).was).not.toBe('planted');
+    } finally {
+      set(FUSE_TICKS);
+    }
+  });
+
+  it('is an ordinary guardable blast when he is not planted: chip only', () => {
+    const r = rig(0, 120, 400);
+    planted(r);
+    // He is free again, standing in the hole she dug under him; a plain FIRE.
+    r.until(() => r.other.action !== 'planted', 200);
+    r.until(() => r.now() === 'idle', 120);
+    r.press(motion(FIRE_KEYS), { guard: true });
+    expect(r.now()).toBe(FIRE);
+    const hp = r.other.hp;
+    r.until(() => r.clips(COLUMN).length === 1, 200, {}, { guard: true });
+    for (let t = 0; t < 120; t++) r.step({}, { guard: true });
+    expect(hp - r.other.hp).toBe(18);
+  });
+
+  it('is a plain 90 and a launch when he is not planted and does not guard', () => {
+    const r = rig(0, 120, 400);
+    planted(r);
+    r.until(() => r.other.action !== 'planted', 200);
+    r.until(() => r.now() === 'idle', 120);
+    r.press(motion(FIRE_KEYS));
+    const hp = r.other.hp;
+    r.until(() => r.other.hp < hp, 200);
+    expect(hp - r.other.hp).toBe(90);
+  });
+});
+
+describe('SPIRAL ON (HPA-1267)', () => {
+  const on = (r: Rig) => r.f.timed !== null;
+  // E pressed, and the tick its event ran on.
+  function cast(r: Rig) {
+    r.step({ ex: true });
+    r.until(() => on(r), 100);
+    return r.match.ticks;
+  }
+
+  it('costs one stock and runs 800 ticks counting the tick its event ran on, exactly', () => {
+    const r = rig();
+    const stocks = r.f.stock;
+    const start = cast(r);
+    expect(r.f.stock).toBe(stocks - 1);
+    expect(r.f.timed).toEqual({ ticks: 800 });
+    let ticks = 1;
+    while (on(r)) {
+      r.idle(1);
+      if (on(r)) ticks++;
+    }
+    expect(ticks).toBe(800);
+    expect(r.match.ticks - start).toBe(800);
+  });
+
+  it('also on the keys: ↓→↓→H, and its pose is a super with the flash and the freeze', () => {
+    const r = rig();
+    r.press(motion(SPIRAL_KEYS));
+    expect(r.now()).toBe(SPIRAL);
+    expect(r.f.super).toBe(true);
+    expect(r.f.variables[14]).toBe(100);
+    expect(r.f.stock).toBe(2);
+  });
+
+  it('shows the green aura at her position while it runs, one object, gone the tick it ends', () => {
+    const r = rig();
+    expect(r.clips(AURA)).toEqual([]);
+    cast(r);
+    r.idle(2);
+    const aura = r.clips(AURA);
+    expect(aura).toHaveLength(1);
+    expect(aura[0].follow?.parent).toBe(r.f);
+    expect(aura[0].owner).toBe(0);
+    // Behind her, as the rim of a hole is behind the fighters.
+    expect(aura[0].z).toBeLessThan(r.f.z);
+    // Right through the 8 s.
+    r.idle(300);
+    expect(r.clips(AURA)).toHaveLength(1);
+    r.until(() => !on(r), 600);
+    r.idle(1);
+    expect(r.clips(AURA)).toEqual([]);
+    expect(r.clips(AURA_HIDDEN)).toEqual([]);
+    r.idle(3);
+    expect(r.clips(AURA_GONE)).toEqual([]);
+    r.idle(60);
+    expect(
+      r.match.effects.filter(
+        (e) => Number(e.clip) >= AURA && Number(e.clip) <= AURA_HIDDEN,
+      ),
+    ).toEqual([]);
+  });
+
+  it('turns her goggle lenses red by a colour swap while it runs, on every drawing of hers, and not otherwise', () => {
+    const swaps = swapsOf('toppa')!;
+    expect(swaps.state).toBe('spiral');
+    expect(swaps.colors.spiral).toEqual([
+      [0x78d8f0, 0xe82030],
+      [0x2890c0, 0xa81020],
+    ]);
+    // Her own drawings, not her effects (the aura, the holes).
+    expect(swaps.images.length).toBeGreaterThan(60);
+    const effects = new Set(
+      [AURA, COLUMN, 16106].flatMap((key) =>
+        script(key, 'toppa').frames.map((f) => f.image),
+      ),
+    );
+    expect(swaps.images.filter((i) => effects.has(i))).toEqual([]);
+    const r = rig();
+    expect(colorSwap(r.match, r.f)).toBeUndefined();
+    cast(r);
+    expect(colorSwap(r.match, r.f)).toBe('spiral');
+    expect(colorSwap(r.match, r.other)).toBeUndefined();
+    // On every pose she takes while it runs, her own or an effect's not.
+    r.press(motion(DRILL_KEYS));
+    r.idle(30);
+    expect(colorSwap(r.match, r.f)).toBe('spiral');
+    r.until(() => !on(r), 900);
+    expect(colorSwap(r.match, r.f)).toBeUndefined();
+  });
+
+  it('BLAST always launches, packed or not: with SPIRAL ON the unpacked one does too', () => {
+    const blast = (spiral: boolean) => {
+      const r = rig();
+      if (spiral) {
+        cast(r);
+        r.calm();
+      }
+      r.press(motion(DRILL_KEYS));
+      r.until(() => r.f.charge !== null, 80);
+      r.until(() => r.now() === 'idle', 120);
+      const hp = r.other.hp;
+      r.press(motion(DRILL_KEYS));
+      expect(r.now()).toBe(BLAST);
+      r.until(() => r.other.hp < hp, 80);
+      expect(hp - r.other.hp).toBe(18);
+      let launched = false;
+      for (let t = 0; t < 40; t++) {
+        r.idle(1);
+        launched ||= r.other.y < 0;
+      }
+      return launched;
+    };
+    expect(blast(false)).toBe(false);
+    expect(blast(true)).toBe(true);
+  });
+
+  it('TOPPA! plants for 1.6 s, not 1.0 s', () => {
+    const plant = (spiral: boolean) => {
+      const r = rig(0, 120, 400);
+      if (spiral) {
+        cast(r);
+        r.calm();
+        r.other.x = r.f.x + 120;
+      }
+      planted(r);
+      const ticks = r.other.plantTicks;
+      // Planted until its time is up, un-stopped ticks counted.
+      let lasted = 0;
+      while (r.other.action === 'planted') {
+        r.idle(1);
+        lasted++;
+        if (lasted > 400) break;
+      }
+      return { ticks, lasted, played: r.now() };
+    };
+    const plain = plant(false);
+    const long = plant(true);
+    expect(plain.ticks).toBe(PLANT_TICKS);
+    expect(long.ticks).toBe(160);
+    expect(long.lasted).toBeGreaterThan(plain.lasted + 50);
+    expect(
+      script(TOPPA_LONG, 'toppa').events.find((e) => e.op === 'plant'),
+    ).toMatchObject({
+      ticks: 160,
+    });
+  });
+
+  it('BORE takes half the time: 25 ticks, not 49, and the hole opens at 6 ticks, not 12', () => {
+    const bore = (spiral: boolean) => {
+      const r = rig();
+      if (spiral) {
+        cast(r);
+        r.calm();
+      }
+      r.f.x = 500;
+      r.other.x = 1200;
+      r.press([
+        { crouch: true },
+        {},
+        { crouch: true },
+        { crouch: true, punch: true },
+      ]);
+      const played = r.now();
+      let ticks = 1;
+      let opened = 0;
+      while (r.now() === played) {
+        if (!opened && r.f.marks.length) opened = ticks;
+        r.idle(1);
+        ticks++;
+      }
+      return { played, ticks: ticks - 1, opened, marks: r.f.marks.length };
+    };
+    expect(bore(false)).toMatchObject({ played: BORE, ticks: 49 });
+    const half = bore(true);
+    expect(half).toMatchObject({ played: BORE_HALF, marks: 1 });
+    expect(half.ticks).toBe(25);
+    expect(half.opened).toBeLessThanOrEqual(8);
+  });
+
+  describe('MOLE RUN: five pops, the last launches', () => {
+    // Two holes, her F at the first; RYUKO follows each pop's dust, a hit's
+    // reach, as the pops are timed.
+    function run(spiral: boolean) {
+      const r = rig();
+      r.bore(700);
+      r.bore(450);
+      if (spiral) {
+        cast(r);
+        r.calm();
+      }
+      r.f.x = 250;
+      r.other.x = 800;
+      r.idle(30);
+      const path: unknown[] = [];
+      const hits: number[] = [];
+      let hp = r.other.hp;
+      let pressed = '';
+      let launched = false;
+      for (let t = 0; t < 600; t++) {
+        // He stands 100 px beyond where her next exit is: where the dust is.
+        const dust = r.clips(16015).find((e) => e.age === 22);
+        if (dust) r.other.x = dust.x + 100;
+        const hit = [16021, 16024, 16133, 16135, 16137].includes(
+          r.now() as number,
+        );
+        const key = `${r.now()}`;
+        const h = hit && !r.f.hitStop && pressed !== key;
+        r.step({ iori: t === 0, kick: h });
+        if (h) pressed = key;
+        if (path.at(-1) !== r.now()) path.push(r.now());
+        if (r.other.hp < hp) hits.push(hp - r.other.hp);
+        hp = r.other.hp;
+        launched ||= r.other.y < 0;
+      }
+      return { path, hits, launched };
+    }
+
+    it('takes the three pops of her table with none: 18, 18 and 30 with a launch', () => {
+      const plain = run(false);
+      expect(plain.path.filter((k) => MOLE.includes(k as number))).toEqual(
+        MOLE,
+      );
+      expect(plain.hits).toEqual([18, 18, 30]);
+    });
+
+    it('takes five with SPIRAL ON: 18, 18, 18, 18 and 30, the last one launching', () => {
+      const spiral = run(true);
+      expect(
+        spiral.path.filter((k) => MOLE_SPIRAL.includes(k as number)),
+      ).toEqual(MOLE_SPIRAL);
+      expect(spiral.hits).toEqual([18, 18, 18, 18, 30]);
+      expect(spiral.launched).toBe(true);
+    });
+
+    it('her aura does not show while she is under the floor', () => {
+      const r = rig();
+      r.bore(700);
+      r.bore(450);
+      cast(r);
+      r.calm();
+      r.f.x = 250;
+      r.other.x = 800;
+      r.idle(30);
+      r.step({ iori: true });
+      const shown = new Set<number>();
+      let under = 0;
+      for (let t = 0; t < 120; t++) {
+        r.idle(1);
+        shown.add(r.clips(AURA).length);
+        // Under the floor (her blank frames set the variable): the aura object
+        // is gone from the second tick on, and back as she comes up.
+        under = r.f.variables[36] === 1 ? under + 1 : 0;
+        if (under > 1) expect(r.clips(AURA)).toEqual([]);
+      }
+      // She was under the floor for a stretch, the aura out of sight.
+      expect(shown.has(0)).toBe(true);
+      expect(shown.has(1)).toBe(true);
+    });
+  });
+
+  it('at 30% of her life or less it costs nothing and lasts until the round ends', () => {
+    const r = rig();
+    expect(desperationOf('toppa')).toBe(Math.trunc((TOPPA_LIFE * 30) / 100));
+    r.f.hp = desperationOf('toppa');
+    r.step({ ex: true });
+    expect(r.now()).toBe(SPIRAL_FREE);
+    r.until(() => on(r), 100);
+    expect(r.f.stock).toBe(3);
+    expect(r.f.timed).toEqual({ ticks: null });
+    r.idle(1500);
+    expect(on(r)).toBe(true);
+    expect(colorSwap(r.match, r.f)).toBe('spiral');
+    expect(r.clips(AURA)).toHaveLength(1);
+  });
+
+  it('with no stock it is free at 30% too, and still has to be done: it does not switch on by itself', () => {
+    const r = rig();
+    r.f.stock = 0;
+    r.f.hp = desperationOf('toppa') - 20;
+    r.idle(200);
+    expect(on(r)).toBe(false);
+    r.step({ ex: true });
+    r.until(() => on(r), 100);
+    expect(r.f.timed).toEqual({ ticks: null });
+    expect(r.f.stock).toBe(0);
+  });
+
+  it('one point above the line it costs the stock, and with none it is refused', () => {
+    const r = rig();
+    r.f.hp = desperationOf('toppa') + 1;
+    r.step({ ex: true });
+    expect(r.now()).toBe(SPIRAL);
+    expect(r.f.stock).toBe(2);
+    r.until(() => on(r), 100);
+    expect(r.f.timed).toEqual({ ticks: 800 });
+    const empty = rig();
+    empty.f.stock = 0;
+    empty.step({ ex: true });
+    expect(empty.now()).toBe(NO_SUPER);
+    expect(on(empty)).toBe(false);
+  });
+
+  it('a second press while it runs is refused, for no stock, and does not extend it', () => {
+    const r = rig();
+    cast(r);
+    r.calm();
+    r.idle(100);
+    const left = r.f.timed!.ticks!;
+    const stock = r.f.stock;
+    r.step({ ex: true });
+    expect(r.now()).toBe(NO_SUPER);
+    r.idle(2);
+    expect(r.f.stock).toBe(stock);
+    expect(r.f.timed!.ticks!).toBeLessThan(left);
+    expect(r.clips(AURA)).toHaveLength(1);
+    // The same through the motion.
+    r.calm();
+    r.press(motion(SPIRAL_KEYS));
+    expect(r.now()).toBe(NO_SUPER);
+    expect(r.f.stock).toBe(stock);
+  });
+
+  it('while it lasts to the round end a second press is refused too', () => {
+    const r = rig();
+    r.f.hp = desperationOf('toppa');
+    cast(r);
+    r.calm();
+    r.step({ ex: true });
+    expect(r.now()).toBe(NO_SUPER);
+    expect(r.f.timed).toEqual({ ticks: null });
+    expect(r.f.stock).toBe(3);
+  });
+
+  it('at 30% it turns a running 8 s into one that lasts, free', () => {
+    const r = rig();
+    cast(r);
+    r.calm();
+    expect(r.f.timed!.ticks).not.toBeNull();
+    r.f.hp = desperationOf('toppa') - 1;
+    const stock = r.f.stock;
+    r.step({ ex: true });
+    expect(r.now()).toBe(SPIRAL_FREE);
+    r.until(() => r.f.timed?.ticks === null, 100);
+    expect(r.f.stock).toBe(stock);
+    expect(r.clips(AURA)).toHaveLength(1);
+  });
+
+  it('ends when she is knocked out: the aura and the red lenses go with her', () => {
+    const r = rig();
+    cast(r);
+    r.calm();
+    expect(colorSwap(r.match, r.f)).toBe('spiral');
+    r.f.hp = 0;
+    r.idle(2);
+    expect(on(r)).toBe(false);
+    expect(colorSwap(r.match, r.f)).toBeUndefined();
+    r.idle(3);
+    expect(r.clips(AURA)).toEqual([]);
+  });
+
+  it('ends as the round is decided: a KO of the other side, whichever of them wins', () => {
+    const r = rig();
+    r.f.hp = desperationOf('toppa');
+    cast(r);
+    r.calm();
+    expect(r.f.timed).toEqual({ ticks: null });
+    r.other.hp = 0;
+    r.idle(3);
+    expect(on(r)).toBe(false);
+    r.idle(5);
+    expect(r.clips(AURA)).toEqual([]);
+    expect(colorSwap(r.match, r.f)).toBeUndefined();
+  });
+
+  it('ends as the round is decided by time over: the clock ran out with it running', () => {
+    // Free practice has no clock: a Vs. CPU match has one, of 60 s.
+    const match = new Match('cpu', false, 3, ['toppa', 'ryuko']);
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+    const [f] = match.fighters;
+    f.stock = 3;
+    match.step({ ex: true });
+    for (let t = 0; t < 100 && !f.timed; t++) match.step({});
+    expect(f.timed).toEqual({ ticks: 800 });
+    // Her own 8 s would end in the 5 s the clock has left.
+    match.ticks = 5700;
+    expect(match.seconds).toBe(3);
+    for (let t = 0; t < 400 && match.winner === null; t++) match.step({});
+    expect(match.winner).not.toBeNull();
+    match.step({});
+    expect(f.timed).toBeNull();
+    expect(colorSwap(match, f)).toBeUndefined();
+    for (let t = 0; t < 5; t++) match.step({});
+    expect(match.effects.filter((e) => e.clip === AURA)).toEqual([]);
+  });
+
+  it('is gone in the next round', () => {
+    const r = rig();
+    r.f.hp = desperationOf('toppa');
+    cast(r);
+    (r.match as unknown as { nextRound(): void }).nextRound();
+    expect(r.match.fighters.map((f) => f.timed)).toEqual([null, null]);
+    expect(r.match.effects.filter((e) => e.clip === AURA)).toEqual([]);
+  });
+
+  it('reads as player variable 33 for her moves, and by no other number', () => {
+    expect(TIMED_VARIABLE).toBe(33);
+    const tests = (key: number) =>
+      script(key, 'toppa').events.filter(
+        (e) => e.op === 'test' && e.selector === 0x40 + TIMED_VARIABLE,
+      );
+    // The four changes are tests of it, in the move data.
+    for (const key of [BORE, 16072, TOPPA_HIT, 16024])
+      expect(tests(key).length, `${key}`).toBeGreaterThan(0);
+  });
+});
+
+describe('Counter Hit (HPA-1267)', () => {
+  // The cast's shared move (K while blocking, one stock), as shuwa.test.ts
+  // plays it: RYUKO's punch 1 blocked at tick 7, the block's age-8 check
+  // reading the Hit Up press at tick 19. Her own is CHUNG's (177), played on
+  // his donor's tables, so the trace is his.
+  function counter(who: 'toppa' | 'chung', stock: number) {
+    const match = new Match('practice', false, 0, ['ryuko', who]);
+    const [f, target] = match.fighters;
+    target.x = f.x + 130;
+    target.stock = stock;
+    const trace: [number, unknown][] = [];
+    for (let tick = 0; tick < 120; tick++) {
+      match.step(
+        { punch: tick === 0 },
+        { guard: tick <= 7, hitUp: tick === 19 },
+      );
+      if (trace.at(-1)?.[1] !== playing(target))
+        trace.push([tick, playing(target)]);
+    }
+    return { f, target, trace };
+  }
+
+  it('works for her: a blocked punch, Hit Up pressed, one stock spent, the attacker hurt', () => {
+    const { f, target, trace } = counter('toppa', 1);
+    expect(trace).toEqual([
+      [0, 'guard'],
+      [8, 'block'],
+      [26, 177],
+      [104, 'idle'],
+    ]);
+    expect(trace).toEqual(counter('chung', 1).trace);
+    expect(target).toMatchObject({ stock: 0, hits: 1 });
+    expect(f.hp).toBe(lifeOf('ryuko') - 12);
+  });
+
+  it('needs a stock, and her new supers change nothing about it', () => {
+    const { f, target, trace } = counter('toppa', 0);
+    expect(trace.map(([, key]) => key)).not.toContain(177);
+    expect(target.stock).toBe(0);
+    expect(f.hp).toBe(lifeOf('ryuko'));
+  });
+});
