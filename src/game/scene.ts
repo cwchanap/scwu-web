@@ -489,6 +489,9 @@ export class TrainingScene extends Phaser.Scene {
         e.target.isContentEditable)
     )
       return;
+    // A browser or OS shortcut keeps its key: Ctrl/Cmd/Alt with L or /
+    // must neither be prevented nor become a 2P move.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     // HPA-1219: each player's keys feed its own stream; a code either one
     // binds is the arena's whether or not its other source is in play. A
     // focused DOM button keeps such a key for its own activation.
@@ -616,9 +619,9 @@ export class TrainingScene extends Phaser.Scene {
   private readInputs(): [Input, Input] {
     return [this.inputs[0].read(), this.inputs[1].read()];
   }
-  // Solo play's controls, both words ORed. A press earns its own rising edge
-  // on the merged word, one waiting while its bit is still high, so presses a
-  // stall queues together can't merge into one hold (0x414770's fresh
+  // Solo play's controls, both words ORed. Each stream spaces its own queued
+  // presses a low tick apart; the OR adds no second queue, so the same
+  // direction pressed on both in one tick is one high bit (0x414770's fresh
   // presses).
   private controls() {
     return new Set(Object.keys(mergeInput(...this.readInputs())) as Control[]);
@@ -1496,14 +1499,13 @@ export class TrainingScene extends Phaser.Scene {
     this.paused = paused;
     // A pad button that crossed in the gap after the last loading poll is
     // sampled now so clearInput blocks it until release. This sample is not
-    // a frame poll: its Start and View edges are spent without dispatch.
+    // a frame poll: a Start or View edge it finds stays for the next one.
     try {
       this.samplePads();
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
       this.paused = true;
     }
-    for (const input of this.inputs) input.system();
     this.clearInput();
     // The match is replaced: a wait on the old seating is obsolete.
     this.seatWait = false;

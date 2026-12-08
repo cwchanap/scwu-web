@@ -149,7 +149,7 @@ export const GUIDES_DATA = {
             name: 'Walk / Crouch',
             input:
               '<kbd>A</kbd><kbd>D</kbd><span class="sep">/</span><kbd>S</kbd>',
-            desc: 'Arrow keys also move. Hold <kbd>S</kbd> or ↓ to crouch.',
+            desc: 'Solo play lets the arrow keys move too; in a two-player VS they are player 2’s directions. Hold <kbd>S</kbd> or ↓ to crouch.',
             cost: 0,
           },
           {
@@ -5050,7 +5050,7 @@ export const GUIDES_DATA = {
             name: 'Walk / Crouch',
             input:
               '<kbd>A</kbd><kbd>D</kbd><span class="sep">/</span><kbd>S</kbd>',
-            desc: 'Arrow keys also move. Hold <kbd>S</kbd> or ↓ to crouch.',
+            desc: 'Solo play lets the arrow keys move too; in a two-player VS they are player 2’s directions. Hold <kbd>S</kbd> or ↓ to crouch.',
             cost: 0,
           },
           {
@@ -5192,7 +5192,7 @@ export const GUIDES_DATA = {
             name: 'Walk / Crouch',
             input:
               '<kbd>A</kbd><kbd>D</kbd><span class="sep">/</span><kbd>S</kbd>',
-            desc: 'Arrow keys also move. Hold <kbd>S</kbd> or ↓ to crouch.',
+            desc: 'Solo play lets the arrow keys move too; in a two-player VS they are player 2’s directions. Hold <kbd>S</kbd> or ↓ to crouch.',
             cost: 0,
           },
           {

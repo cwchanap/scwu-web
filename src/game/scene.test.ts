@@ -323,12 +323,18 @@ const stepSelect = (view: { [key: string]: unknown }) =>
 // One keydown/keyup through the scene's own listeners, and the tick's
 // controls they produce.
 const keys = (view: { [key: string]: unknown }) => ({
-  down: (code: string, target: object = {}, repeat = false) => {
+  down: (
+    code: string,
+    target: object = {},
+    repeat = false,
+    modifiers: { ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean } = {},
+  ) => {
     let prevented = false;
     (view.keydown as (e: unknown) => void)({
       code,
       repeat,
       target,
+      ...modifiers,
       preventDefault: () => void (prevented = true),
     });
     return prevented;
@@ -779,6 +785,20 @@ it('ignores game keys in editable fields and on a focused button', () => {
   expect(controls(view)).toEqual(['punch']);
 });
 
+it('leaves browser shortcuts out of the game inputs', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { view } = boot();
+  const key = keys(view);
+  expect(key.down('KeyL', {}, false, { ctrlKey: true })).toBe(false);
+  expect(key.down('Slash', {}, false, { metaKey: true })).toBe(false);
+  expect(key.down('KeyG', {}, false, { altKey: true })).toBe(false);
+  expect(controls(view)).toEqual([]);
+  // The same keys without a browser modifier still play.
+  expect(key.down('KeyL')).toBe(true);
+  expect(controls(view)).toEqual(['iori']);
+});
+
 it('leaves Enter to a focused button on the mode select', () => {
   class Element {}
   class Button {}
@@ -893,7 +913,7 @@ it('discards a gameplay press made while loading and keeps it blocked', () => {
   expect(controls(view)).toEqual(['punch']);
 });
 
-it('seeds pad input held when a loading match begins', () => {
+it('keeps Start pressed as a loading match begins, while seeding its gameplay input', () => {
   const menu = vi.fn();
   const { scene, view, packIn, finishFile } = boot(menu);
   const slots = [pad([], 0)];
@@ -907,7 +927,7 @@ it('seeds pad input held when a loading match begins', () => {
   finishFile('stage-court');
   expect(view.loading).toBe(false);
   poll(view);
-  expect(menu).not.toHaveBeenCalled();
+  expect(menu).toHaveBeenCalledTimes(1);
   expect(controls(view)).toEqual([]);
   slots[0] = pad([], 0);
   poll(view);
@@ -918,7 +938,24 @@ it('seeds pad input held when a loading match begins', () => {
   poll(view);
   slots[0] = pad([9], 0);
   poll(view);
-  expect(menu).toHaveBeenCalledTimes(1);
+  expect(menu).toHaveBeenCalledTimes(2);
+});
+
+it('keeps View pressed as a loading match begins', () => {
+  const { scene, view, packIn, finishFile } = boot();
+  const slots = [pad([], 0)];
+  pads(slots);
+  packIn();
+  poll(view);
+  scene.reset('cpu');
+  expect(view.loading).toBe(true);
+  poll(view);
+  slots[0] = pad([8], 0);
+  finishFile('stage-court');
+  expect(view.loading).toBe(false);
+  expect(scene.paused).toBe(false);
+  poll(view);
+  expect(scene.paused).toBe(true);
 });
 
 it('blocks a pad attack held across a pause, and presses made during it', () => {
