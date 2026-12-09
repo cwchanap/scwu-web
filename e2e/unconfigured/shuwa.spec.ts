@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { setOpponent } from '../training';
 
 // SHUWA (HPA-1304, HPA-1305, HPA-1308), the one authored fighter: his pack,
 // drawings and placement are exported apart from the source roster, so this
@@ -380,7 +381,7 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
 
   // Vs. CPU: Ryuko back in 1P, SHUWA the CPU in 2P. Life reads per seat,
   // so 510 then 480 shows the pair went the right way round.
-  await dialog.getByLabel('Opponent').selectOption('vsCpu');
+  await setOpponent(dialog, 'Vs. CPU');
   await stepTo(
     seats.nth(0),
     dialog.getByRole('button', { name: 'Next 1P fighter' }),

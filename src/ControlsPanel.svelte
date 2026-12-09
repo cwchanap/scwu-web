@@ -239,7 +239,7 @@
               </span>
             </button>
           {/if}
-          <span class="bind fixed">D-pad · L stick</span>
+          <span class="bind fixedcell">D-pad · L stick</span>
         </div>
       {/each}
       <h3>ATTACK</h3>
@@ -582,7 +582,8 @@
     opacity: 0.45;
     cursor: default;
   }
-  .bind.fixed {
+  /* Not `.fixed`: Tailwind's utility of that name would seize the cell. */
+  .bind.fixedcell {
     cursor: default;
     background: none;
     border-color: transparent;
