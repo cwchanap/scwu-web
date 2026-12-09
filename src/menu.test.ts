@@ -311,6 +311,9 @@ describe('Menu/ControlsPanel source contracts (fix round 1)', () => {
 
   it('suppresses both external links while a capture listens', () => {
     expect(menu.match(/onclick=\{onLinkClick\}/g)).toHaveLength(2);
+    // A middle-click activates through auxclick, not click: both links
+    // suppress that path too, or the href still opens while listening.
+    expect(menu.match(/onauxclick=\{onLinkClick\}/g)).toHaveLength(2);
     expect(menu).toContain('if (capture) event.preventDefault();');
   });
 });
