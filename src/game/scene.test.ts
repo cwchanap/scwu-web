@@ -8,7 +8,7 @@ import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
-import { Match } from './match';
+import { fighterPose, GROUND, Match } from './match';
 import type { Fighter, Input } from './match';
 import {
   MODE_SELECT_SIGN_KEYS,
@@ -39,6 +39,7 @@ import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
 import { itWithArt, spawn } from './testing';
+import { placement } from './standing';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
 // holds the surfaces the pause, reset and pack paths driven here touch.
