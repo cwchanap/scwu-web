@@ -166,10 +166,10 @@ const Z_R_STAGE3_IMMEDIATES: readonly Who[] = ['masa', 'times'];
 const immediatesOf = (who: Who) =>
   who === 'zmega' || who === 'rario'
     ? Z_R_STAGE3_IMMEDIATES
-    : STAGE3_IMMEDIATES.filter((partner) => partner !== who);
-const immediateX = (playerX: number, partner: Who) => {
+    : STAGE3_IMMEDIATES;
+const immediateX = (playerX: number, index: number) => {
   const first = Math.min(350, Math.max(150, playerX - 150));
-  return partner === 'zmega' || partner === 'masa' ? first : first - 100;
+  return index === 0 ? first : first - 100;
 };
 
 const immediateEntry = (slot: Slot | null) =>
@@ -202,10 +202,10 @@ const expectRoles = (
   // The expected x of a seat expected to be an immediate partner, undefined
   // for every seat the donor comparison covers in full.
   const immediateXOf = (slot: Slot) => {
-    const partner = immediates.find(
+    const index = immediates.findIndex(
       (partner) => ROSTER.indexOf(partner) === slot.player,
     );
-    return partner && immediateX(battle.x, partner);
+    return index === -1 ? undefined : immediateX(battle.x, index);
   };
   battle.slots.forEach((slot, i) => {
     const role = isAllySlot(slot)
@@ -263,8 +263,8 @@ const expectRoles = (
 
 // Stage 3's ally layout: the usual partner delayed first, then the
 // immediate partners on stage from the first tick — Z-MEGA and RARIO for
-// ordinary fighters, MASA and 3-TIMES for a Z-MEGA or RARIO player, the
-// player's own excluded — eight native seats with the 1P for everyone.
+// ordinary fighters, MASA and 3-TIMES for a Z-MEGA or RARIO player —
+// eight native seats with the 1P for everyone.
 // Returns the expected ally layout as [partner, x] pairs for the caller's
 // own pins.
 const expectStage3Allies = (who: Who, stage3: Battle, finale: Battle) => {
@@ -278,8 +278,8 @@ const expectStage3Allies = (who: Who, stage3: Battle, finale: Battle) => {
   const expected: (readonly [Who, number])[] = [
     [ROSTER[donor.player]!, donor.x],
   ];
-  for (const partner of immediates)
-    expected.push([partner, immediateX(stage3.x, partner)]);
+  for (const [index, partner] of immediates.entries())
+    expected.push([partner, immediateX(stage3.x, index)]);
   const seats = stage3.slots.map((s) => s!.player);
   expect(seats, `${who} no self`).not.toContain(self);
   expect(new Set(seats).size, `${who} no duplicate`).toBe(seats.length);

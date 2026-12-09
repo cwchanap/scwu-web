@@ -182,9 +182,9 @@ const assemble = (
 // the x 450 reinforcement entries.
 const STAGE3_PARTNERS: readonly Who[] = ['zmega', 'rario'];
 const Z_R_STAGE3_PARTNERS: readonly Who[] = ['masa', 'times'];
-const stage3PartnerX = (playerX: number, partner: Who) => {
+const stage3PartnerX = (playerX: number, index: number) => {
   const first = Math.min(350, Math.max(150, playerX - 150));
-  return partner === 'zmega' || partner === 'masa' ? first : first - 100;
+  return index === 0 ? first : first - 100;
 };
 
 // Authored (HPA-1035 §7, owner-approved 16 Nov 2026): every fighter's three
@@ -203,8 +203,7 @@ const stage3PartnerX = (playerX: number, partner: Who) => {
 // RARIO as immediate allies (HPA-1148), or MASA and 3-TIMES for a Z-MEGA
 // or RARIO player (owner, 7 Dec 2026): each built by the shared
 // onStageAlly recipe from the fighter's own finale ally donor at its
-// opening x, the player's own excluded. The usual delayed partner is kept
-// ahead of them.
+// opening x. The usual delayed partner is kept ahead of them.
 export const brAnotherStages = (who: Who): BrAnotherStages => {
   const row = BR_ANOTHER_LINEUPS[who];
   if (!row) throw new Error(`${who} has no approved B.R. ANOTHER row`);
@@ -227,12 +226,10 @@ export const brAnotherStages = (who: Who): BrAnotherStages => {
   const bosses = seats([row.stage3]);
   const donor = finale.slots[6]!;
   const immediates =
-    who === 'zmega' || who === 'rario'
-      ? Z_R_STAGE3_PARTNERS
-      : STAGE3_PARTNERS.filter((partner) => partner !== who);
+    who === 'zmega' || who === 'rario' ? Z_R_STAGE3_PARTNERS : STAGE3_PARTNERS;
   const allies: Slot[] = [usualAlly(who, finale)];
-  for (const partner of immediates)
-    allies.push(onStageAlly(donor, partner, stage3PartnerX(finale.x, partner)));
+  for (const [index, partner] of immediates.entries())
+    allies.push(onStageAlly(donor, partner, stage3PartnerX(finale.x, index)));
   const stage3 = assemble(
     finale,
     finale,
@@ -361,9 +358,10 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 // and roles of ryuko's own stage-9 opener (63). An ordinary player keeps
 // the usual delayed story partner (owner, 28 Nov 2026) and adds Z-MEGA as
 // an immediate partner (owner, 26 Nov 2026, replacing DoraEmon) — RARIO
-// for a Z-MEGA player, as HPA-1148 pairs the two, with the reciprocal
-// overlap seated only once. The immediate ally is rebuilt from the
-// opener's first slot, so he is on stage from the first tick and draws his
+// for a Z-MEGA player. That reciprocal overlap is LONG's own rule,
+// unchanged by HPA-1148's ANOTHER-only stage-3 substitution. The
+// immediate ally is rebuilt from the opener's first slot, so he is on
+// stage from the first tick and draws his
 // bar like any partner; a boss player has no ally and all twelve hostile
 // seats marked tough (Slot.tough; match.ts applies the stats). Pacing
 // stays native: the first enemy is present at the start and each next
