@@ -8,6 +8,9 @@ import type { Control, Input } from './match';
 export interface PadSnapshot {
   readonly index: number;
   readonly mapping: string;
+  // The device's own name where the browser gives one (HPA-1220); an absent
+  // or empty id still reads as connected in the metadata tuple.
+  readonly id?: string;
   // Real pads carry connected; test snapshots may omit it.
   readonly connected?: boolean;
   readonly buttons: readonly { readonly pressed: boolean }[];
@@ -619,6 +622,135 @@ export function samplePad(
   };
 }
 
+// ---- Raw pad edges (HPA-1220) ----
+// One tracker owns every physical pad edge for the native slots 0–1,
+// independent of which player (if any) a slot is assigned to: rising edges
+// of every button (Start/View and the D-pad included) and merged direction
+// edges (D-pad OR stick, the stick with the usual press/release hysteresis),
+// so navigation sees one direction edge where a D-pad meets a held stick.
+// Held levels seed silently on (re)connect. The caller samples once per
+// poll and shares the same snapshots with the gameplay streams.
+export type PadDirection = 'left' | 'right' | 'up' | 'down';
+export type RawPadEdge =
+  | { slot: 0 | 1; kind: 'button'; button: number }
+  | { slot: 0 | 1; kind: 'direction'; direction: PadDirection };
+
+const DIRECTION_SOURCES: readonly {
+  direction: PadDirection;
+  button: number;
+  axis: readonly [number, number];
+}[] = [
+  { direction: 'left', button: 14, axis: [0, -1] },
+  { direction: 'right', button: 15, axis: [0, 1] },
+  { direction: 'up', button: 12, axis: [1, -1] },
+  { direction: 'down', button: 13, axis: [1, 1] },
+];
+
+interface PadSlotState {
+  standard: boolean;
+  buttons: Set<number>;
+  stick: Set<PadDirection>;
+  directions: Set<PadDirection>;
+}
+const freshSlot = (): PadSlotState => ({
+  standard: false,
+  buttons: new Set(),
+  stick: new Set(),
+  directions: new Set(),
+});
+
+export class RawPadTracker {
+  private readonly slots: [PadSlotState, PadSlotState] = [
+    freshSlot(),
+    freshSlot(),
+  ];
+  private queued: RawPadEdge[] = [];
+  // The last sampled metadata: a standard pad's id (empty when the browser
+  // names none), null for a disconnected or non-standard slot.
+  private idsTuple: [string | null, string | null] = [null, null];
+
+  get ids(): readonly [string | null, string | null] {
+    return [...this.idsTuple] as [string | null, string | null];
+  }
+
+  sample(snapshots: readonly (PadSnapshot | null | undefined)[]) {
+    for (const slot of [0, 1] as const) this.sampleSlot(slot, snapshots[slot]);
+  }
+
+  // The edges queued since the last take, in slot order (buttons ascending,
+  // then directions in their fixed order).
+  takeEdges(): RawPadEdge[] {
+    const edges = this.queued;
+    this.queued = [];
+    return edges;
+  }
+
+  // Drop queued edges, retaining held levels: a modal boundary (HPA-1220).
+  discardEdges() {
+    this.queued = [];
+  }
+
+  private sampleSlot(slot: 0 | 1, gamepad: PadSnapshot | null | undefined) {
+    const state = this.slots[slot];
+    const present =
+      gamepad &&
+      gamepad.index === slot &&
+      gamepad.connected !== false &&
+      gamepad.mapping === 'standard'
+        ? gamepad
+        : null;
+    if (!present) {
+      state.standard = false;
+      state.buttons.clear();
+      state.stick.clear();
+      state.directions.clear();
+      this.idsTuple[slot] = null;
+      return;
+    }
+    this.idsTuple[slot] = present.id ?? '';
+    const pressed = new Set<number>();
+    present.buttons.forEach((button, index) => {
+      if (button?.pressed === true) pressed.add(index);
+    });
+    const stickDown = (
+      direction: PadDirection,
+      axis: readonly [number, number],
+    ): boolean => {
+      const [index, sign] = axis;
+      const amount = (present.axes[index] ?? 0) * sign;
+      return (
+        amount >= (state.stick.has(direction) ? STICK_RELEASE : STICK_PRESS)
+      );
+    };
+    if (!state.standard) {
+      // (Re)connect seeds the held levels: not one reads as a press.
+      state.standard = true;
+      state.buttons = pressed;
+      state.stick.clear();
+      state.directions.clear();
+      for (const { direction, button, axis } of DIRECTION_SOURCES) {
+        if (stickDown(direction, axis)) state.stick.add(direction);
+        if (state.stick.has(direction) || pressed.has(button))
+          state.directions.add(direction);
+      }
+      return;
+    }
+    for (const button of [...pressed].sort((a, b) => a - b))
+      if (!state.buttons.has(button))
+        this.queued.push({ slot, kind: 'button', button });
+    state.buttons = pressed;
+    for (const { direction, button, axis } of DIRECTION_SOURCES) {
+      if (stickDown(direction, axis)) state.stick.add(direction);
+      else state.stick.delete(direction);
+      const down = state.stick.has(direction) || pressed.has(button);
+      if (down && !state.directions.has(direction))
+        this.queued.push({ slot, kind: 'direction', direction });
+      if (down) state.directions.add(direction);
+      else state.directions.delete(direction);
+    }
+  }
+}
+
 // Solo play's word: the OR of each player's positives. A missing or false bit
 // never overrides a true one, and `command` (the CPU's entry) is not copied.
 export function mergeInput(p1: Input, p2: Input): Input {
@@ -648,14 +780,10 @@ export class InputStream {
   private queued = new Map<Control, number>();
   // The word the last tick read, which a queued press needs low first.
   private last = new Set<Control>();
-  // This slot's last sample: whether it held a standard pad, and its Start
-  // and View states. System history outlives a gameplay clear, so a held
-  // Start can't retrigger across a menu or pause change.
+  // This slot's last sample: whether it held a standard pad. A (re)connect
+  // seeds its held sources blocked, so none reads as a press. (Start/View
+  // history lives in RawPadTracker now, HPA-1220.)
   private connected = false;
-  private startDown = false;
-  private viewDown = false;
-  private startEdge = false;
-  private viewEdge = false;
 
   constructor(binding: Binding) {
     this.keys = binding.keys;
@@ -686,9 +814,9 @@ export class InputStream {
   }
 
   // One frame's poll of this player's pad slot. A slot that appears (or
-  // reconnects) seeds what it holds as blocked, and Start/View history, so
-  // not one of them reads as a press; a missing, disconnected, non-standard
-  // or other slot's pad is neutral and is never promoted in.
+  // reconnects) seeds what it holds as blocked, so not one reads as a press;
+  // a missing, disconnected, non-standard or other slot's pad is neutral and
+  // is never promoted in.
   pad(gamepad: PadSnapshot | null) {
     const sample =
       gamepad && gamepad.index === this.slot
@@ -703,8 +831,6 @@ export class InputStream {
       if (sample.standard)
         for (const [source] of sample.sources)
           this.blocked.add(`pad:${source}`);
-      this.startDown = sample.start;
-      this.viewDown = sample.view;
       return;
     }
     if (!sample.standard) return;
@@ -722,12 +848,6 @@ export class InputStream {
     for (const source of [...this.blocked])
       if (source.startsWith('pad:') && !active.has(source))
         this.blocked.delete(source);
-    // Gameplay state was diffed first: a Start or View edge in this same
-    // sample that opens the Menu still blocks an attack held beside it.
-    if (sample.start && !this.startDown) this.startEdge = true;
-    if (sample.view && !this.viewDown) this.viewEdge = true;
-    this.startDown = sample.start;
-    this.viewDown = sample.view;
   }
 
   // The tick's word, consumed once per 10 ms tick: the sources held plus the
@@ -790,15 +910,6 @@ export class InputStream {
     const input: Input = {};
     for (const [, control] of sources) input[control] = true;
     return { ...sample, input, sources };
-  }
-
-  // Start and View edges since the last call, which the scene dispatches
-  // once per frame after sampling both pads.
-  system() {
-    const edges = { start: this.startEdge, view: this.viewEdge };
-    this.startEdge = false;
-    this.viewEdge = false;
-    return edges;
   }
 
   private hold(source: string, control: Control) {

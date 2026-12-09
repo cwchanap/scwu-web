@@ -15,6 +15,7 @@ import {
   keyLabel,
   loadControls,
   mergeInput,
+  RawPadTracker,
   resetControls,
   RESERVED_KEYS,
   samplePad,
@@ -31,9 +32,11 @@ const pad = (
   [x, y]: [number, number] = [0, 0],
   mapping = 'standard',
   index = 0,
+  id?: string,
 ) => ({
   index,
   mapping,
+  ...(id !== undefined ? { id } : {}),
   buttons: Array.from({ length: 17 }, (_, button) => ({
     pressed: pressed.includes(button),
   })),
@@ -421,37 +424,6 @@ describe('InputStream', () => {
     expect(input.read()).toEqual({ punch: true });
   });
 
-  it('keeps Start and View edges apart from gameplay clears', () => {
-    const input = stream(0);
-    input.pad(pad([], [0, 0], 'standard', 0));
-    expect(input.system()).toEqual({ start: false, view: false });
-    input.pad(pad([9], [0, 0], 'standard', 0));
-    expect(input.read()).toEqual({});
-    expect(input.system()).toEqual({ start: true, view: false });
-    expect(input.system()).toEqual({ start: false, view: false });
-    // A held Start is not a new press across a menu open or close.
-    input.clear();
-    expect(input.system()).toEqual({ start: false, view: false });
-    input.pad(pad([9], [0, 0], 'standard', 0));
-    expect(input.system()).toEqual({ start: false, view: false });
-    input.pad(pad([], [0, 0], 'standard', 0));
-    input.pad(pad([9], [0, 0], 'standard', 0));
-    expect(input.system()).toEqual({ start: true, view: false });
-    input.pad(pad([9, 8], [0, 0], 'standard', 0));
-    expect(input.system()).toEqual({ start: false, view: true });
-  });
-
-  it('seeds Start and View on reconnect without an edge', () => {
-    const input = stream(0);
-    input.pad(pad([], [0, 0], 'standard', 0));
-    input.pad(null);
-    input.pad(pad([9, 8], [0, 0], 'standard', 0));
-    expect(input.system()).toEqual({ start: false, view: false });
-    input.pad(pad([], [0, 0], 'standard', 0));
-    input.pad(pad([9], [0, 0], 'standard', 0));
-    expect(input.system()).toEqual({ start: true, view: false });
-  });
-
   it('holds a stick direction until it falls well below the press point', () => {
     const input = stream(0);
     input.pad(pad([], [0, 0], 'standard', 0));
@@ -493,6 +465,177 @@ describe('InputStream', () => {
     expect(input.read()).toEqual({});
     input.pad(pad([14], [0, 0], 'standard', 0));
     expect(input.read()).toEqual({ left: true });
+  });
+});
+
+describe('RawPadTracker', () => {
+  it('emits raw rising button edges, reserved buttons included, once per press', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([9, 2], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 2 },
+      { slot: 0, kind: 'button', button: 9 },
+    ]);
+    // Held: no repeat edge, and the queue was consumed by the take.
+    tracker.sample([pad([9, 2], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([8], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 8 },
+    ]);
+    // Released and pressed afresh: a fresh edge.
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([9], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 9 },
+    ]);
+  });
+
+  it('keeps Start and View edges apart from gameplay clears', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([9], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 9 },
+    ]);
+    expect(tracker.takeEdges()).toEqual([]);
+    // A held Start is not a new press across a boundary sample.
+    tracker.sample([pad([9], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([9], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 9 },
+    ]);
+    tracker.sample([pad([9, 8], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 8 },
+    ]);
+  });
+
+  it('seeds held levels on connect and reconnect without edges', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([9, 8, 2], [-0.75, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([9], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 9 },
+    ]);
+    // Disconnected, then reconnected with Start/View still held: seeded.
+    tracker.sample([null]);
+    tracker.sample([pad([9, 8], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([8], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 8 },
+    ]);
+  });
+
+  it('emits merged direction edges once across D-pad and stick, with hysteresis', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([], [0.49, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0.5, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'direction', direction: 'right' },
+    ]);
+    // The D-pad joins the held stick: a raw button edge, no second direction.
+    tracker.sample([pad([15], [0.75, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 15 },
+    ]);
+    // A wobble below the press point is not a release...
+    tracker.sample([pad([15], [0.4, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    // ...and the stick falling away while the D-pad holds is neither.
+    tracker.sample([pad([15], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    // Both gone: the direction releases, so the next press edges afresh.
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0.49, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0.5, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'direction', direction: 'right' },
+    ]);
+    // Held through the release threshold band: no fall, no new edge.
+    tracker.sample([pad([], [0.4, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0.34, 0], 'standard', 0)]);
+    tracker.sample([pad([], [-0.75, -0.75], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'direction', direction: 'left' },
+      { slot: 0, kind: 'direction', direction: 'up' },
+    ]);
+  });
+
+  it('tracks both native slots independent of assignment', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([
+      pad([], [0, 0], 'standard', 0),
+      pad([], [0, 0], 'standard', 1),
+    ]);
+    tracker.sample([
+      pad([0], [0, 0], 'standard', 0),
+      pad([9], [0, 0.75], 'standard', 1),
+    ]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 0 },
+      { slot: 1, kind: 'button', button: 9 },
+      { slot: 1, kind: 'direction', direction: 'down' },
+    ]);
+  });
+
+  it('discards queued edges while retaining held levels', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([1], [0.75, 0], 'standard', 0)]);
+    tracker.discardEdges();
+    expect(tracker.takeEdges()).toEqual([]);
+    // Still held after the discard: no replayed edge.
+    tracker.sample([pad([1], [0.75, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([]);
+    tracker.sample([pad([], [0, 0], 'standard', 0)]);
+    tracker.sample([pad([1], [0.75, 0], 'standard', 0)]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 1 },
+      { slot: 0, kind: 'direction', direction: 'right' },
+    ]);
+  });
+
+  it('stays neutral and id-less on non-standard, disconnected or wrong-slot snapshots', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([
+      pad([9], [0.75, 0], '', 0, 'Mystery Pad'),
+      { ...pad([9], [0, 0], 'standard', 1, 'Pad One'), connected: false },
+    ]);
+    expect(tracker.takeEdges()).toEqual([]);
+    expect(tracker.ids).toEqual([null, null]);
+    // A snapshot whose own index is not the slot it was sampled at is absent.
+    tracker.sample([pad([9], [0, 0], 'standard', 1, 'Pad One')]);
+    expect(tracker.takeEdges()).toEqual([]);
+    expect(tracker.ids).toEqual([null, null]);
+  });
+
+  it('reports the pad ID tuple: name, empty string connected, null disconnected', () => {
+    const tracker = new RawPadTracker();
+    expect(tracker.ids).toEqual([null, null]);
+    tracker.sample([
+      pad([], [0, 0], 'standard', 0, 'Xbox Controller'),
+      pad([], [0, 0], 'standard', 1),
+    ]);
+    expect(tracker.ids).toEqual(['Xbox Controller', '']);
+    tracker.sample([pad([], [0, 0], 'standard', 0, 'Keyboard Pad'), null]);
+    expect(tracker.ids).toEqual(['Keyboard Pad', null]);
+    tracker.sample([null, null]);
+    expect(tracker.ids).toEqual([null, null]);
   });
 });
 

@@ -36,7 +36,14 @@ import {
   screenDepth,
 } from './hud';
 import { heldPlacement, placement } from './standing';
-import { DEFAULT_BINDINGS, boundKey, InputStream, mergeInput } from './input';
+import {
+  DEFAULT_BINDINGS,
+  boundKey,
+  InputStream,
+  mergeInput,
+  RawPadTracker,
+} from './input';
+import type { Binding, RawPadEdge } from './input';
 import { colorSwap, sunk } from './rules';
 import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
@@ -99,6 +106,9 @@ export interface GameStatus {
   // Whether any battle of the run — this match, or the story route so
   // far — began with cheats on (authored, HPA-767; HPA-771 reads it).
   cheated: boolean;
+  // Authored (HPA-1220): the native pads' ids by slot — null disconnected or
+  // non-standard, '' connected with no name given.
+  padIds: readonly [string | null, string | null];
   // Authored (HPA-770): the live CHAOS battle's remaining enemies — the
   // same derived count the canvas ENEMIES LEFT tag shows. Undefined off
   // the route and whenever the match it belongs to is not the live one:
@@ -126,6 +136,7 @@ export const initialStatus: GameStatus = {
   versus: false,
   music: true,
   cheated: false,
+  padIds: [null, null],
 };
 const DEMOS = { select: selectData, t2 };
 // Select demo (CHAR SELECT, `select.json`) action 13: once KGT's decided
@@ -214,10 +225,20 @@ export class TrainingScene extends Phaser.Scene {
   // rather than dropping it. A screen opening clears it with the pause.
   private pausedBefore = false;
   private clock = new FixedClock();
-  // HPA-1219: 1P's keyboard, touch and Pad 1, and 2P's keyboard and Pad 2.
+  // HPA-1219/HPA-1220: the live bindings and each player's stream over
+  // them — 1P's keyboard, touch and assigned pad, 2P's keyboard and pad.
   // The scene owns their listeners, polling and boundaries; input.ts owns
   // the mappings and each player's counted-press history.
-  private inputs = DEFAULT_BINDINGS.map((binding) => new InputStream(binding));
+  private bindings: readonly [Binding, Binding];
+  private inputs: InputStream[];
+  // HPA-1220: every physical pad edge and the pad metadata, tracked over
+  // the native slots independent of assignment.
+  private readonly rawPads = new RawPadTracker();
+  private padIds: readonly [string | null, string | null] = [null, null];
+  private reportedPadIds: readonly [string | null, string | null] = [
+    null,
+    null,
+  ];
   private sprites: Phaser.GameObjects.Image[] = [];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   private blacks: Phaser.GameObjects.Image[] = [];
@@ -339,10 +360,14 @@ export class TrainingScene extends Phaser.Scene {
 
   constructor(
     private onStatus: (status: GameStatus) => void,
-    // HPA-1219: Start's toggle of App's existing Menu lifecycle.
-    private onMenu?: () => void,
+    // HPA-1220: raw pad edge batches — Start/View outside the modal, every
+    // batch inside it (App forwards those to the Menu).
+    private onMenu?: (edges: readonly RawPadEdge[]) => void,
+    bindings: readonly [Binding, Binding] = DEFAULT_BINDINGS,
   ) {
     super('training');
+    this.bindings = bindings;
+    this.inputs = bindings.map((binding) => new InputStream(binding));
   }
 
   preload() {
@@ -495,7 +520,10 @@ export class TrainingScene extends Phaser.Scene {
     // HPA-1219: each player's keys feed its own stream; a code either one
     // binds is the arena's whether or not its other source is in play. A
     // focused DOM button keeps such a key for its own activation.
-    if (boundKey(e.code) && !(e.target instanceof HTMLButtonElement)) {
+    if (
+      boundKey(e.code, this.bindings) &&
+      !(e.target instanceof HTMLButtonElement)
+    ) {
       e.preventDefault();
       for (const input of this.inputs) input.key(e.code, true, e.repeat);
     }
@@ -606,8 +634,8 @@ export class TrainingScene extends Phaser.Scene {
   clearInput({ dropKeys = false }: { dropKeys?: boolean } = {}) {
     // A pad button can cross after the last frame poll but before this
     // boundary. Sampling it here lets the clear block it until release. This
-    // is not a frame poll: a Start or View edge it finds stays for the next
-    // one, which dispatches it with Start's usual priority.
+    // is not a frame poll: a raw edge it finds stays queued for the next
+    // one, which dispatches it with Start's usual priority (HPA-1220).
     try {
       this.samplePads();
     } catch (error) {
@@ -651,16 +679,35 @@ export class TrainingScene extends Phaser.Scene {
   }
   private samplePads() {
     const pads = this.padSlots();
-    this.inputs.forEach((input, i) => input.pad(pads[i] ?? null));
+    const slots = [pads[0] ?? null, pads[1] ?? null] as const;
+    // Gameplay follows each player's assigned native slot (None reads no
+    // pad); the raw tracker then reads the same snapshots over slots 0–1
+    // (HPA-1220).
+    this.inputs.forEach((input, i) => {
+      const slot = this.bindings[i].slot;
+      input.pad(slot === 0 || slot === 1 ? slots[slot] : null);
+    });
+    this.rawPads.sample(slots);
+    this.padIds = this.rawPads.ids;
   }
-  // HPA-1219: pad polling, at the top of every frame before the scene's
-  // ready/error/loading guard. Gameplay is diffed before Start and View, so
-  // a Menu opened or closed by this sample has already blocked an attack
-  // sampled beside it. While the game can't tick, a press is dropped and its
-  // source stays neutral until released — but a pad is still polled, so its
-  // release and any reconnect are tracked.
+  // HPA-1219/HPA-1220: pad polling, at the top of every frame before the
+  // scene's ready/error/loading guard. Gameplay is diffed before the raw
+  // edges dispatch, so a Menu opened or closed by this sample has already
+  // blocked an attack sampled beside it. While the game can't tick, a press
+  // is dropped and its source stays neutral until released — but a pad is
+  // still polled, so its release and any reconnect are tracked.
   private pollInput() {
     this.samplePads();
+    // Pad metadata reports the moment it differs from the last reported
+    // tuple — even while loading or frozen, and even when a boundary sample
+    // (clearInput) first saw it; report()'s own dedup keeps it to one send.
+    if (
+      this.padIds[0] !== this.reportedPadIds[0] ||
+      this.padIds[1] !== this.reportedPadIds[1]
+    ) {
+      this.reportedPadIds = this.padIds;
+      this.report();
+    }
     // The frame's suspended state before Start or View can change it: a View
     // that cancels a load must still drop the attack sampled beside it, and
     // one that opens the Menu relies on setModal's own clear.
@@ -670,18 +717,22 @@ export class TrainingScene extends Phaser.Scene {
       !!this.error ||
       this.loading ||
       this.frozen();
-    const edges = this.inputs.map((input) => input.system());
+    const edges = this.rawPads.takeEdges();
     // The same gate as App's Menu button: a scene that never created or
-    // already failed takes no system command. One action a frame,
-    // Start first (HPA-1219): a Start that closes the Menu must not let the
-    // same sample's View see it closed and escape the screen behind it (a
-    // joined select would lose its join).
+    // already failed takes no system command. Outside the modal the scene
+    // itself acts, Start first (HPA-1219): a Start that closes the Menu must
+    // not let the same sample's View see it closed and escape the screen
+    // behind it (a joined select would lose its join). Inside the modal
+    // every batch goes to App/Menu as raw edges (HPA-1220).
     if (this.ready && !this.error) {
-      if (edges.some((edge) => edge.start)) this.onMenu?.();
-      else if (edges.some((edge) => edge.view)) {
-        if (this.modal) this.onMenu?.();
-        else this.escape();
-      }
+      if (!this.modal) {
+        if (edges.some((edge) => edge.kind === 'button' && edge.button === 9))
+          this.onMenu?.(edges);
+        else if (
+          edges.some((edge) => edge.kind === 'button' && edge.button === 8)
+        )
+          this.escape();
+      } else if (edges.length) this.onMenu?.(edges);
     }
     if (suspended) for (const input of this.inputs) input.clear();
   }
@@ -719,7 +770,30 @@ export class TrainingScene extends Phaser.Scene {
     if (this.frozen()) this.sound.pauseAll();
     else this.sound.resumeAll();
     this.clearInput();
+    // The boundary sample may have queued a between-frame edge: discard it
+    // (levels retained), so it cannot act on the state just entered —
+    // closing a newly opened Menu, or escaping a screen after a close.
+    this.rawPads.discardEdges();
     this.report();
+  }
+  // HPA-1220: App's live rebinding, modal only. Fresh streams from the new
+  // bindings replace both players'; a held key or pad then needs its release
+  // and a fresh press, by the streams' usual first-sample seeding and the
+  // repeats a held key only sends.
+  setBindings(bindings: readonly [Binding, Binding]) {
+    if (!this.modal)
+      throw new Error('Bindings can only change while the Menu is open.');
+    this.bindings = bindings;
+    this.inputs = bindings.map((binding) => new InputStream(binding));
+  }
+  // HPA-1220: one capture seal for App, modal only — a boundary clearInput
+  // (sampling held levels) followed by discarding queued raw edges, so the
+  // press that began a capture cannot replay when it ends.
+  sealMenuCapture() {
+    if (!this.modal)
+      throw new Error('Capture can only be sealed while the Menu is open.');
+    this.clearInput();
+    this.rawPads.discardEdges();
   }
   // Back to the character select screen, which opens afresh. Its 2P join
   // carries over from the match just left (HPA-1219).
@@ -2669,6 +2743,7 @@ export class TrainingScene extends Phaser.Scene {
         this.wanted?.versus ?? (this.select ? this.joined : this.match.versus),
       music: this.music,
       cheated: this.runCheated,
+      padIds: [this.padIds[0], this.padIds[1]],
       // Only the live battle's own count — a screen over the old match or
       // a newer match mid-load announces nothing (HPA-770).
       enemiesRemaining: this.liveEnemiesRemaining,
@@ -2704,9 +2779,10 @@ const selectImage = (prefix: string, image: number) =>
 export function createGame(
   parent: HTMLElement,
   onStatus: (status: GameStatus) => void,
-  onMenu?: () => void,
+  onMenu?: (edges: readonly RawPadEdge[]) => void,
+  bindings: readonly [Binding, Binding] = DEFAULT_BINDINGS,
 ) {
-  const scene = new TrainingScene(onStatus, onMenu);
+  const scene = new TrainingScene(onStatus, onMenu, bindings);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,

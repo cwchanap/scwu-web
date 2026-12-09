@@ -18,6 +18,8 @@
   import type { Original, Stage, Who } from './game/characters';
   import { DUMMY_BEHAVIORS } from './game/dummy';
   import type { GameStatus, createGame } from './game/scene';
+  import { defaultControls, loadControls, toBindings } from './game/input';
+  import type { Controls, RawPadEdge } from './game/input';
   import Menu from './Menu.svelte';
   import {
     applyMe,
@@ -41,6 +43,9 @@
     enemyBars: false,
   });
   let cheats = $state<CheatOptions>({ ...DEFAULT_CHEATS });
+  // HPA-1220: the device-local bindings, loaded in onMount before the scene
+  // exists so the first title input already honors them.
+  let controls = $state<Controls>(defaultControls());
   let fighter = $state<Who>('ryuko');
   let opponent = $state<Who>('zoma');
   let stage = $state<Stage>('court');
@@ -62,6 +67,7 @@
     versus: false,
     music: true,
     cheated: false,
+    padIds: [null, null],
   });
   let menuOpen = $state(false);
   // Which content the open dialog shows: the tabs, or the Summon grid its
@@ -330,6 +336,7 @@
     // the moment it exists; the initial title is not a played match.
     const saved = loadCheats((key) => localStorage.getItem(key));
     cheats = saved;
+    controls = loadControls((key) => localStorage.getItem(key));
     import('./game/scene')
       .then(({ createGame }) => {
         if (!disposed) {
@@ -341,8 +348,26 @@
               [fighter, opponent] = next.fighters;
               deliverFacts(achievementEvents);
             },
-            // HPA-1219: the pad's Start toggles this same dialog.
-            () => (menuOpen ? menuClosed() : openMenu()),
+            // HPA-1219/HPA-1220: raw pad batches. Until the Menu takes them
+            // itself (its handlePad), App acts on Start/View only — the
+            // dialog's existing open/close — and ignores every other edge.
+            (edges: readonly RawPadEdge[]) => {
+              if (
+                edges.some(
+                  (edge) => edge.kind === 'button' && edge.button === 9,
+                )
+              ) {
+                if (menuOpen) menuClosed();
+                else openMenu();
+              } else if (
+                menuOpen &&
+                edges.some(
+                  (edge) => edge.kind === 'button' && edge.button === 8,
+                )
+              )
+                menuClosed();
+            },
+            toBindings(controls),
           );
           session.scene.setCheats(saved);
         }
