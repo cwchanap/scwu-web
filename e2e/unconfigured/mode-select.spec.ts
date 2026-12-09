@@ -582,6 +582,15 @@ const openArena = async (page: Page) => {
   const backToModeSelect = async () => {
     await menu.click();
     const dialog = page.getByRole('dialog', { name: 'Menu' });
+    // The Opponent stepper is fixed in Story (HPA-1220): it shows Story
+    // mode with both step buttons disabled, and cannot be stepped away.
+    await expect(dialog.locator('.oppvalue')).toHaveText('Story mode');
+    await expect(
+      dialog.getByRole('button', { name: 'Next opponent' }),
+    ).toBeDisabled();
+    await expect(
+      dialog.getByRole('button', { name: 'Previous opponent' }),
+    ).toBeDisabled();
     await dialog
       .getByRole('button', { name: 'Character select', exact: true })
       .click();
