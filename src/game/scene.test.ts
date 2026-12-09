@@ -893,6 +893,25 @@ it('seeds a connected or reconnected pad without a synthetic press', () => {
   expect(controls(view)).toEqual([]);
 });
 
+it('ignores pad system buttons behind a runtime error overlay', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  const slots = [pad([], 0), null];
+  pads(slots);
+  poll(view);
+  view.error = 'boom';
+  scene.paused = true;
+  slots[0] = pad([9], 0);
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  expect(scene.paused).toBe(true);
+});
+
 it('discards a gameplay press made while loading and keeps it blocked', () => {
   const { view } = boot();
   const slots = [pad([], 0)];

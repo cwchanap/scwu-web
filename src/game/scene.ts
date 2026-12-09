@@ -661,12 +661,12 @@ export class TrainingScene extends Phaser.Scene {
       this.loading ||
       this.frozen();
     const edges = this.inputs.map((input) => input.system());
-    // The same gate as App's Menu button: a scene that never created
-    // (status.ready false) takes no system command. One action a frame,
+    // The same gate as App's Menu button: a scene that never created or
+    // already failed takes no system command. One action a frame,
     // Start first (HPA-1219): a Start that closes the Menu must not let the
     // same sample's View see it closed and escape the screen behind it (a
     // joined select would lose its join).
-    if (this.ready) {
+    if (this.ready && !this.error) {
       if (edges.some((edge) => edge.start)) this.onMenu?.();
       else if (edges.some((edge) => edge.view)) {
         if (this.modal) this.onMenu?.();
