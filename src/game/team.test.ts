@@ -1340,24 +1340,27 @@ describe('BR Another stages', () => {
   });
 
   it('enters the stage-3 bosses in their seeded order, each once its watched boss runs low', () => {
-    for (const [who, names, stage, presence] of [
+    for (const [who, names, stage, presence, allies] of [
       [
         'ryuko',
         ['shinz', 'alpha', 'dora', 'zenka'],
         'boss',
         [true, true, false, false, false, false, true, true],
+        ['zoma', 'zmega', 'rario'],
       ],
       [
         'zmega',
         ['alpha', 'shinz', 'zenka', 'dora'],
         'streetnight',
         [true, true, false, false, false, false, true, true],
+        ['rario', 'masa', 'times'],
       ],
       [
         'rario',
         ['zenka', 'alpha', 'shinz', 'dora'],
         'streetnight',
         [true, true, false, false, false, false, true, true],
+        ['zmega', 'masa', 'times'],
       ],
     ] as const) {
       const match = Match.story(who, brAnotherStages(who).stage3);
@@ -1373,6 +1376,10 @@ describe('BR Another stages', () => {
         match.fighters.slice(1, 5).map((f) => f.who),
         who,
       ).toEqual(names);
+      expect(
+        match.fighters.slice(5).map((f) => f.who),
+        who,
+      ).toEqual(allies);
       // The 1P and its allies fight exactly the four bosses (bits 1–4);
       // each boss fights every seat but its own — symmetric either way.
       const all = (1 << match.fighters.length) - 1;
@@ -1401,6 +1408,19 @@ describe('BR Another stages', () => {
       for (let t = 0; t < 100 && immediates.some((f) => !f.shown); t++)
         match.step();
       expect(match.lifeBars, who).toEqual(immediates);
+      // The delayed usual partner enters only below the 1P's mark, then
+      // takes its bar ahead of the immediates in seat order.
+      const [player] = match.fighters;
+      const delayed = match.fighters[5]!;
+      player.hp = desperationOf(who);
+      match.step();
+      expect(delayed.present, `${who} delayed at mark`).toBe(false);
+      player.hp = desperationOf(who) - 1;
+      match.step();
+      expect(delayed.present, `${who} delayed below mark`).toBe(true);
+      for (let t = 0; t < 100 && !delayed.shown; t++) match.step();
+      expect(match.lifeBars, who).toEqual([delayed, ...immediates]);
+      player.hp = player.maxHp;
       for (const [watched, next] of [
         [match.fighters[1]!, match.fighters[2]!],
         [match.fighters[2]!, match.fighters[3]!],
