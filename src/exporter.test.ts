@@ -2173,6 +2173,11 @@ describe("TOPPA's authored export", () => {
       expect(length(16062)).toBe(60);
       // SCREW-IN plants too, at the end of the hold: a hit, then the plant.
       expect(events(222, 'plant')).toMatchObject([{ t: 40, ticks: 0 }]);
+      // The blow lands first, so a lethal throw is a KO and plants nobody.
+      const throwing = events(222)
+        .filter((e) => e.t === 40)
+        .map((e) => e.op);
+      expect(throwing.indexOf('power')).toBeLessThan(throwing.indexOf('plant'));
       expect(events(222, 'apply').map((e) => [e.t, e.response])).toEqual([
         [0, 30],
         [40, 3],
@@ -2322,6 +2327,11 @@ describe("TOPPA's authored export", () => {
           [0, 10],
           [5, 40],
         ]);
+    });
+
+    it('binds each drill to her charge, so a blow on her ends it', () => {
+      for (const key of [16106, 16107, 16108])
+        expect(events(key, 'bind'), `${key}`).toMatchObject([{ t: 0 }]);
     });
 
     it('draws the drills for 100, 170 and 250: their hits of 10, 7 and 8 and the blow that launches', () => {
