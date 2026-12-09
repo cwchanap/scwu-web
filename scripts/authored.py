@@ -386,6 +386,7 @@ def own_moves(spec, anchors, images, sizes, who, donor):
     them, as an `fx` file's do), and `loop` (a frame number) one that plays on from that frame for ever (a hole that
     stays open). Returns (scripts, {image: drawing} for the new numbers, the image numbers that keep their colours)."""
     ids, new, out, effects = dict(images), {}, {}, set()
+    own = {d: False for d in images}  # each drawing's colour policy: its own colours (an effect's) or the schemes'
     for key, move in spec["moves"].items():
         frames, t = [], 0
         for f in move["frames"]:
@@ -399,6 +400,9 @@ def own_moves(spec, anchors, images, sizes, who, donor):
                 d = f["draw"]
                 if d not in anchors:
                     sys.exit(f"{who}'s move {key} shows {d}, which has no anchor; refusing to export.")
+                if own.setdefault(d, bool(move.get("own"))) != bool(move.get("own")):
+                    sys.exit(f"{who}'s move {key} shows {d} both as an own-colour effect and as a body drawing the colour "
+                             "schemes recolour, which share one image number; refusing to export.")
                 if d not in ids:
                     ids[d] = OWN_IMAGES + len(new)
                     new[ids[d]] = d

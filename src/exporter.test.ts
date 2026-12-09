@@ -1969,7 +1969,7 @@ describe("TOPPA's authored export", () => {
     // The exporter refuses the new fields it cannot place: a loop frame that
     // is no frame of the move, a mark event with a field it lacks. Each is
     // tried on a copy of her folder.
-    it('refuses a loop outside the move’s frames and a mark event with a field of its own', () => {
+    it('refuses a loop outside the move’s frames, a mark event with a field of its own and a drawing shared by an effect and a body', () => {
       const { key, dir } = fighter('toppa');
       const tmp = mkdtempSync(join(tmpdir(), 'holes-'));
       try {
@@ -2001,7 +2001,8 @@ describe("TOPPA's authored export", () => {
               'def word(m): m["16010"]["loop"] = "last"',
               'def field(m): m["16001"]["events"][4]["bad"] = 1',
               'def lost(m): m["16001"]["events"][4]["action"] = 99999',
-              'print(json.dumps(dict(good=run(lambda m: None), far=run(far), word=run(word), field=run(field), lost=run(lost))))',
+              'def mixed(m): m["16121"]["frames"][0]["draw"] = "fire-1"',
+              'print(json.dumps(dict(good=run(lambda m: None), far=run(far), word=run(word), field=run(field), lost=run(lost), mixed=run(mixed))))',
             ].join('\n'),
           ),
         ) as Record<string, string>;
@@ -2010,6 +2011,9 @@ describe("TOPPA's authored export", () => {
           expect(bad).toContain('move 16010 has loop');
         expect(refused.field).toContain('move 16001 has an event');
         expect(refused.lost).toContain('99999');
+        // One drawing is either an effect that keeps its colours or a body
+        // drawing the schemes recolour, not both (they share an image number).
+        expect(refused.mixed).toContain('fire-1');
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
@@ -2082,12 +2086,17 @@ describe("TOPPA's authored export", () => {
         crouch: 16050,
         steps: [any, down, any, back, 0x2010],
       });
-      const { levels } = toppa as unknown as { levels: Record<string, number> };
+      const { levels, cpu } = toppa as unknown as {
+        levels: Record<string, number>;
+        cpu: { steps: { command: number }[] }[];
+      };
       expect([levels['16030'], levels['16050']]).toEqual([31, 31]);
-      // The CPU uses only the entries the spec keeps.
-      expect(
-        (toppa.commands as unknown as { keep: number[] }).keep ?? [],
-      ).not.toContain(3);
+      // The CPU presses none of her new entries (1 to 7, HPA-1269): the rows
+      // the export keeps use only the donor's.
+      const pressed = cpu.flatMap((row) => row.steps.map((s) => s.command));
+      expect(pressed.length).toBeGreaterThan(0);
+      for (let entry = 1; entry <= 7; entry++)
+        expect(pressed).not.toContain(entry);
     });
 
     it('strikes for 12, 14 and 18 (DRILL, PACK, BLAST) and 12, 16 and 24 (DIG)', () => {
@@ -2297,12 +2306,12 @@ describe("TOPPA's authored export", () => {
       expect(events(16100, 'stock')).toMatchObject([
         { t: 0, atLeast: true, min: 3, target: 16103 },
         { t: 0, atLeast: true, min: 2, target: 16102 },
-        { t: 0, min: 0, add: -3, target: 276 },
+        { t: 0, min: 0, add: -99, target: 276 },
       ]);
-      // Each size takes all three it spends, and stops at the refusal.
+      // Each size takes every stock she holds (a raised cap holds more than three), and stops at the refusal.
       for (const key of [16102, 16103])
         expect(events(key, 'stock')).toMatchObject([
-          { t: 0, min: 0, add: -3, target: 276 },
+          { t: 0, min: 0, add: -99, target: 276 },
         ]);
       // The first has the freeze and flash of CHUNG's 305 (SHUWA's too).
       for (const key of [16100, 16102, 16103])

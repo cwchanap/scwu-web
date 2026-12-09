@@ -143,13 +143,19 @@ export function made(
     t: ticks.slice(0, i).reduce((a, b) => a + b, 0),
     body: [],
   }));
+  // As the exporter writes it: a looping move replays the events from its loop
+  // frame's tick on, so the events before that run once.
+  const first = (events as { t: number }[]).findIndex(
+    (e) => e.t >= (frames[loop]?.t ?? 0),
+  );
+  const loopEvent = first < 0 ? events.length : first;
   return {
     frames,
     events: events as ScriptEvent[],
     loop,
     end: loop < 0 ? 'end' : 'loop',
     next: null,
-    ...(loop >= 0 && { loopEvent: events.length }),
+    ...(loop >= 0 && { loopEvent }),
   } as unknown as Script;
 }
 

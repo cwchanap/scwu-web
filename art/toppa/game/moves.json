@@ -1799,7 +1799,7 @@
       "events": [
         { "t": 0, "op": "stock", "atLeast": true, "min": 3, "target": 16103 },
         { "t": 0, "op": "stock", "atLeast": true, "min": 2, "target": 16102 },
-        { "t": 0, "op": "stock", "min": 0, "add": -3, "target": 276 },
+        { "t": 0, "op": "stock", "min": 0, "add": -99, "target": 276 },
         { "t": 0, "op": "window" },
         { "t": 0, "op": "variable", "index": 14, "value": 100 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
@@ -1867,7 +1867,7 @@
         { "draw": "idle", "ticks": 25, "body": ["stand"] }
       ],
       "events": [
-        { "t": 0, "op": "stock", "min": 0, "add": -3, "target": 276 },
+        { "t": 0, "op": "stock", "min": 0, "add": -99, "target": 276 },
         { "t": 0, "op": "window" },
         { "t": 0, "op": "variable", "index": 14, "value": 100 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
@@ -1938,7 +1938,7 @@
         { "draw": "idle", "ticks": 25, "body": ["stand"] }
       ],
       "events": [
-        { "t": 0, "op": "stock", "min": 0, "add": -3, "target": 276 },
+        { "t": 0, "op": "stock", "min": 0, "add": -99, "target": 276 },
         { "t": 0, "op": "window" },
         { "t": 0, "op": "variable", "index": 14, "value": 100 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },

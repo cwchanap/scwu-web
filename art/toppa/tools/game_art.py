@@ -129,6 +129,8 @@ def main():
     for group in (False, True):
         colours = sorted({tuple(int(v) for v in c) for n, s in sprites.items() if (n in effects) == group
                           for c in s[s[..., 3] > 0][:, :3]})
+        if len(colours) > 255:
+            sys.exit(f"the {'effect' if group else 'body'} drawings have {len(colours)} colours, 255 at most; nothing written")
         palettes[group] = ({c: i + 1 for i, c in enumerate(colours)}, [0, 0, 0] + [v for c in colours for v in c])
     (GAME / "drawings").mkdir(exist_ok=True)
     for stale in sorted((GAME / "drawings").glob("*.png")):

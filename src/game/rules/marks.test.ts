@@ -88,10 +88,12 @@ beforeAll(() => {
         { t: 30, op: 'place' },
       ],
     );
-    // The spot stays open while its mark lives, and spawns a rim.
+    // The spot stays open while its mark lives, and spawns a rim: its first
+    // frame runs once and the loop starts on the second, as an exported move
+    // replays only the events from its loop frame on.
     data[SPOT] = made(
       who,
-      [4],
+      [1, 4],
       [
         { t: 0, op: 'handler', slot: 6, action: SHUT, offset: 0 },
         {
@@ -108,7 +110,7 @@ beforeAll(() => {
           busyOffset: 0,
         },
       ],
-      0,
+      1,
     );
     data[SHUT] = made(who, [3], []);
     data[RIM] = made(who, [4], [], 0);
@@ -497,8 +499,11 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
 
   it('jumps as a failed test does when there is no mark to pick', () => {
     const d = duel();
-    d.play(NEAR);
-    expect(playing(d.f)).toBe('idle');
+    // The fallback plays on the tick after the test (NEAR runs five ticks, as
+    // NONE does, so a later look finds her idle either way).
+    enter(d.match, d.f, NEAR);
+    d.step();
+    expect(playing(d.f)).toBe(NONE);
   });
 
   it('close, from a fighter, which is no object of a mark, closes nothing', () => {
