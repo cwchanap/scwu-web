@@ -330,7 +330,7 @@ The first of the ticket's skills, in the game and playable in free practice. The
 | 16022          | blocked: the hard hat wedged in the rim       | 60      | `mole-wedged`, a 2 px shake; she can be hit                                            |
 | 16026          | no hole to go to: a boot tap                  | 42      | `mole-tap`, dust at ticks 12 and 30; nothing happens                                   |
 
-New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `mark`, `pick` and `place`, handler slot 6 (a mark's closing script), and the move flags `loop` and `own`. `tools/game_art.py` now also cuts the effect drawings from `fx/` (`hole-back-N`, `hole-front-N`, `dirt-N`, `puff-N`) into the folder, with an effect palette of their own so the colour schemes leave them alone. She has no EX mode, so nothing here reads it. Her supers are not in the game yet.
+New in the folder's contract (`art/shuwa/README.md`, "His own moves"): the events `mark`, `pick` and `place`, handler slot 6 (a mark's closing script), and the move flags `loop` and `own`. `tools/game_art.py` now also cuts the effect drawings from `fx/` (`hole-back-N`, `hole-front-N`, `dirt-N`, `puff-N`) into the folder, with an effect palette of their own so the colour schemes leave them alone. She has no EX mode, so nothing here reads it. Her supers come with Part 3, below.
 
 ### Her skills: DRILL · PACK · BLAST and DIG · DIG · TOPPA! (HPA-1267 Part 2)
 
