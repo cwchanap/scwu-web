@@ -243,7 +243,7 @@
       const preferred =
         [...cells].find(
           (cell) =>
-            cell.dataset.device === bindColumn &&
+            cell.dataset.bindCell === bindColumn &&
             !(cell as HTMLButtonElement).disabled,
         ) ?? [...cells].find((cell) => !(cell as HTMLButtonElement).disabled);
       (preferred ?? row).focus();
@@ -342,7 +342,8 @@
             ? cells[dir > 0 ? 0 : cells.length - 1]!
             : cells[Math.min(cells.length - 1, Math.max(0, at + dir))];
         next.focus();
-        if (next.dataset.device) bindColumn = next.dataset.device as BindDevice;
+        if (next.dataset.bindCell)
+          bindColumn = next.dataset.bindCell as BindDevice;
         return true;
       }
     } else if (cell) {
@@ -491,6 +492,13 @@
 
   function cancelCapture() {
     endCapture(true, true);
+  }
+
+  // While a capture listens, the external Move list/Profile links must not
+  // activate either (the same click-through suppression as the bind cells);
+  // the capture keydown guard already covers their keyboard activation.
+  function onLinkClick(event: MouseEvent) {
+    if (capture) event.preventDefault();
   }
 
   function refuseCapture(message: string) {
@@ -965,9 +973,13 @@
     // arriving while the dialog is open again is the previous close,
     // delivered late (Chrome queues it as a task, and an immediate
     // Ctrl+Backquote reopen can outrun it). Dropping it keeps the stale
-    // close from closing the reopened dialog.
-    capture = null;
-    if (!dialog?.open) onclose();
+    // close from closing the reopened dialog. The capture clear lives
+    // inside that same guard: a stale close arriving after a reopen must
+    // not cancel a capture the new visit started (its exit seal included).
+    if (!dialog?.open) {
+      capture = null;
+      onclose();
+    }
   }}
   oncancel={(event) => {
     // While a capture listens, Esc cancels the capture, never the dialog:
@@ -1109,6 +1121,7 @@
             href={`instructions.html#${fighter}`}
             target="_blank"
             rel="noopener"
+            onclick={onLinkClick}
           >
             Move list ↗
           </a>
@@ -1143,6 +1156,7 @@
                 href="profile.html"
                 target="_blank"
                 rel="noopener"
+                onclick={onLinkClick}
               >
                 Profile ↗
               </a>
