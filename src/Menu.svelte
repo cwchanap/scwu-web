@@ -1122,6 +1122,7 @@
             target="_blank"
             rel="noopener"
             onclick={onLinkClick}
+            onauxclick={onLinkClick}
           >
             Move list ↗
           </a>
@@ -1157,6 +1158,7 @@
                 target="_blank"
                 rel="noopener"
                 onclick={onLinkClick}
+                onauxclick={onLinkClick}
               >
                 Profile ↗
               </a>
