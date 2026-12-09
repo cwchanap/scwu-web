@@ -126,9 +126,12 @@ test('summons an enemy and a partner, then the fight resumes', async ({
     { timeout: 30_000 },
   );
 
-  // Partner side: one → moves the cursor onto Zoma, whose pack loads
-  // from the same pack store on its way in beside 1P.
+  // Partner side: ↓ from the side button returns focus to the remembered
+  // tile (Ryuko's, just summoned), and one → moves the cursor onto Zoma,
+  // whose pack loads from the same pack store on its way in beside 1P.
   await dialog.getByRole('button', { name: 'Partner' }).click();
+  await page.keyboard.press('ArrowDown');
+  await expect(tiles.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(tiles.nth(1)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
