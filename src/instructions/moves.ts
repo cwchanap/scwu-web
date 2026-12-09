@@ -5180,7 +5180,7 @@ export const GUIDES_DATA = {
     art: FACES.toppa,
     nameplate: 'toppa/375.png',
     role: 'New fighter with 440 life',
-    tag: 'A new fighter with 440 life, her own wrench and drill basic attacks and a screw-in throw, still on CHUNG’s sounds. Her skills and supers are still to come.',
+    tag: 'A new fighter with 440 life, her own wrench and drill basic attacks and a screw-in throw that plants, holes and three-step combos, and three supers, still on CHUNG’s sounds. Her full guide page is still to come.',
     ex: false,
     sections: [
       {

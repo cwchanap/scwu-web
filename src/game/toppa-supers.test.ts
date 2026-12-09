@@ -289,6 +289,16 @@ describe('GIGA DRILL (HPA-1267)', () => {
     }
   });
 
+  it('empties a raised stock cap too: five stocks (Max EN 500) play the biggest drill and all five are spent', () => {
+    const r = rig();
+    r.f.maxStock = 5;
+    r.f.stock = 5;
+    r.press(motion(GIGA_KEYS));
+    expect(r.now()).toBe(GIGA[2]);
+    r.idle(1);
+    expect(r.f.stock).toBe(0);
+  });
+
   it('with no stock it is refused as the cast refuses its supers: NO SUPER, nothing spent or struck', () => {
     const r = rig();
     r.f.stock = 0;
