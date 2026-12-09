@@ -36,7 +36,7 @@ import {
   screenDepth,
 } from './hud';
 import { heldPlacement, placement } from './standing';
-import { BINDINGS, boundKey, InputStream, mergeInput } from './input';
+import { DEFAULT_BINDINGS, boundKey, InputStream, mergeInput } from './input';
 import { colorSwap, sunk } from './rules';
 import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
@@ -217,7 +217,7 @@ export class TrainingScene extends Phaser.Scene {
   // HPA-1219: 1P's keyboard, touch and Pad 1, and 2P's keyboard and Pad 2.
   // The scene owns their listeners, polling and boundaries; input.ts owns
   // the mappings and each player's counted-press history.
-  private inputs = BINDINGS.map((binding) => new InputStream(binding));
+  private inputs = DEFAULT_BINDINGS.map((binding) => new InputStream(binding));
   private sprites: Phaser.GameObjects.Image[] = [];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   private blacks: Phaser.GameObjects.Image[] = [];

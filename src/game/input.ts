@@ -74,23 +74,498 @@ const P2_KEYS: Record<string, Control> = {
 };
 
 export interface Binding {
-  // The native Gamepad.index this player's pad sits in: 0 for 1P, 1 for 2P.
-  readonly slot: number;
+  // The native Gamepad.index this player's pad sits in (0 for 1P, 1 for 2P
+  // by default), or null when no pad is assigned (HPA-1220).
+  readonly slot: number | null;
   readonly keys: Readonly<Record<string, Control>>;
   readonly pad: readonly PadControl[];
 }
 
+// ---- The rebindable configuration (HPA-1220) ----
+// One serializable two-player record, derived from the single default
+// table below and converted back to runtime Binding maps by toBindings.
+// Keyboard identity is KeyboardEvent.code; pad buttons are the standard
+// mapping's 0–7; the slot is a native Gamepad.index, never compacted.
+
+// The eleven actions a player may bind: the four Move controls plus the
+// seven attacks. Narrower than match.ts's Control (no guard/drill/supers).
+export type AttackControl =
+  'punch' | 'kick' | 'throw' | 'hitUp' | 'iori' | 'ex' | 'dash';
+export type BindableControl =
+  'left' | 'right' | 'jump' | 'crouch' | AttackControl;
+
+export const ATTACK_CONTROLS: readonly AttackControl[] = [
+  'punch',
+  'kick',
+  'throw',
+  'hitUp',
+  'iori',
+  'ex',
+  'dash',
+];
+export const BINDABLE_CONTROLS: readonly BindableControl[] = [
+  'left',
+  'right',
+  'jump',
+  'crouch',
+  ...ATTACK_CONTROLS,
+];
+const MOVE_CONTROLS: readonly BindableControl[] = [
+  'left',
+  'right',
+  'jump',
+  'crouch',
+];
+
+// One player's bindings: a native pad slot (or None), one keyboard code per
+// bindable action, one standard button per attack. Null leaves it unbound.
+export interface PlayerControls {
+  slot: 0 | 1 | null;
+  keys: Record<BindableControl, string | null>;
+  buttons: Record<AttackControl, number | null>;
+}
+export type Controls = readonly [PlayerControls, PlayerControls];
+
+// Codes that can never drive gameplay: system/Menu keys, the clear keys
+// (Backspace/Delete clear a binding rather than bind), and the bare
+// Ctrl/Alt/Meta modifiers. ShiftLeft/Right stay legal.
+export const RESERVED_KEYS: ReadonlySet<string> = new Set([
+  'Escape',
+  'Enter',
+  'Tab',
+  'KeyP',
+  'KeyR',
+  'Backquote',
+  'Backspace',
+  'Delete',
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'MetaLeft',
+  'MetaRight',
+]);
+
 // Exactly two players: 1P's keyboard, touch and Pad 1, 2P's keyboard and
-// Pad 2. Indexes are never compacted or reassigned.
-export const BINDINGS: readonly [Binding, Binding] = [
+// Pad 2. Indexes are never compacted or reassigned. This single table is
+// the source of the default Controls; toBindings(defaultControls()) is it.
+export const DEFAULT_BINDINGS: readonly [Binding, Binding] = [
   { slot: 0, keys: P1_KEYS, pad: STANDARD_PAD },
   { slot: 1, keys: P2_KEYS, pad: STANDARD_PAD },
 ];
 
-// Whether either player's keys bind this code, so the scene can take a
-// bound key's default without a second copy of the tables.
-export function boundKey(code: string): boolean {
-  return BINDINGS.some(({ keys }) => Object.hasOwn(keys, code));
+// A fresh action-keyed copy of the defaults, derived from
+// DEFAULT_BINDINGS: inverting its code→control keys, reading each attack's
+// standard button off its pad list.
+export function defaultControls(): Controls {
+  const from = (binding: Binding): PlayerControls => {
+    const keys = {} as Record<BindableControl, string | null>;
+    for (const [code, control] of Object.entries(binding.keys))
+      keys[control as BindableControl] = code;
+    const buttons = {} as Record<AttackControl, number | null>;
+    for (const action of ATTACK_CONTROLS)
+      buttons[action] =
+        binding.pad.find((entry) => entry.control === action)?.buttons[0] ??
+        null;
+    return { slot: binding.slot as 0 | 1, keys, buttons };
+  };
+  return [from(DEFAULT_BINDINGS[0]), from(DEFAULT_BINDINGS[1])];
+}
+
+const clonePlayer = (player: PlayerControls): PlayerControls => ({
+  slot: player.slot,
+  keys: { ...player.keys },
+  buttons: { ...player.buttons },
+});
+const cloneControls = (config: Controls): Controls => [
+  clonePlayer(config[0]),
+  clonePlayer(config[1]),
+];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
+  Object.keys(value).length === keys.length &&
+  keys.every((key) => Object.hasOwn(value, key));
+
+// Whether a value is a complete, conflict-free configuration: exactly two
+// players, the eleven actions and seven buttons, one owner per keyboard
+// code across both players, one owner per pad button within a player, and
+// exclusive slots. Explicit nulls are valid unbound entries.
+export function validControls(value: unknown): value is Controls {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  const keyOwners = new Set<string>();
+  const slots = new Set<number>();
+  for (const player of value as unknown[]) {
+    if (!isRecord(player) || !exactKeys(player, ['slot', 'keys', 'buttons']))
+      return false;
+    const { slot, keys, buttons } = player;
+    if (slot !== null && slot !== 0 && slot !== 1) return false;
+    if (slot !== null) {
+      if (slots.has(slot)) return false;
+      slots.add(slot);
+    }
+    if (!isRecord(keys) || !exactKeys(keys, BINDABLE_CONTROLS)) return false;
+    for (const code of Object.values(keys)) {
+      if (code !== null && (typeof code !== 'string' || code === ''))
+        return false;
+      if (typeof code === 'string') {
+        if (RESERVED_KEYS.has(code) || keyOwners.has(code)) return false;
+        keyOwners.add(code);
+      }
+    }
+    if (!isRecord(buttons) || !exactKeys(buttons, ATTACK_CONTROLS))
+      return false;
+    const buttonsSeen = new Set<number>();
+    for (const button of Object.values(buttons)) {
+      if (button === null) continue;
+      if (
+        typeof button !== 'number' ||
+        !Number.isInteger(button) ||
+        button < 0 ||
+        button > 7 ||
+        buttonsSeen.has(button)
+      )
+        return false;
+      buttonsSeen.add(button);
+    }
+  }
+  return true;
+}
+
+// Fixed movement pad entries, from the one standard table.
+const MOVEMENT_PAD: readonly PadControl[] = STANDARD_PAD.filter((entry) =>
+  MOVE_CONTROLS.includes(entry.control as BindableControl),
+);
+
+// The runtime bindings for a configuration: bound codes only, the fixed
+// movement entries, one pad entry per bound attack, nullable slot.
+export function toBindings(controls: Controls): readonly [Binding, Binding] {
+  const from = (player: PlayerControls): Binding => {
+    const keys: Record<string, Control> = {};
+    for (const action of BINDABLE_CONTROLS) {
+      const code = player.keys[action];
+      if (code !== null && code !== undefined) keys[code] = action;
+    }
+    const pad: PadControl[] = [...MOVEMENT_PAD];
+    for (const action of ATTACK_CONTROLS) {
+      const button = player.buttons[action];
+      if (button !== null && button !== undefined)
+        pad.push({ control: action, buttons: [button] });
+    }
+    return { slot: player.slot, keys, pad };
+  };
+  return [from(controls[0]), from(controls[1])];
+}
+
+// What assign may change: a keyboard action, a controller attack, or the
+// pad slot. Null clears.
+export type AssignTarget =
+  | { device: 'keyboard'; action: BindableControl }
+  | { device: 'pad'; action: AttackControl }
+  | { device: 'slot' };
+
+export type AssignError =
+  | 'invalid-action'
+  | 'invalid-key'
+  | 'reserved-key'
+  | 'invalid-button'
+  | 'invalid-slot';
+
+// An action another assignment cleared: who lost it, what it was bound
+// through, and the value it held.
+export type Displacement =
+  | {
+      player: 0 | 1;
+      target: { device: 'keyboard'; action: BindableControl };
+      value: string;
+    }
+  | {
+      player: 0 | 1;
+      target: { device: 'pad'; action: AttackControl };
+      value: number;
+    }
+  | { player: 0 | 1; target: { device: 'slot' }; value: 0 | 1 };
+
+export interface AssignResult {
+  // The resulting configuration: a fresh value on a change, the input
+  // itself on a no-op or a refusal. The input is never mutated.
+  config: Controls;
+  displaced?: Displacement[];
+  error?: AssignError;
+}
+
+const PLAYERS = [0, 1] as const;
+
+// The one ownership rule, applied purely. A keyboard code has one owner
+// across both players (rebinding moves it and unbinds its old action); a
+// pad button conflicts only within its player; a slot is owned by at most
+// one player, and taking it sets the other to None.
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: { device: 'keyboard'; action: BindableControl },
+  value: string | null,
+): AssignResult;
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: { device: 'pad'; action: AttackControl },
+  value: number | null,
+): AssignResult;
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: { device: 'slot' },
+  value: 0 | 1 | null,
+): AssignResult;
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: AssignTarget,
+  value: string | number | null,
+): AssignResult {
+  const refused = (error: AssignError): AssignResult => ({ config, error });
+  if (target.device === 'keyboard') {
+    const { action } = target;
+    if (!BINDABLE_CONTROLS.includes(action)) return refused('invalid-action');
+    if (value !== null && (typeof value !== 'string' || value === ''))
+      return refused('invalid-key');
+    if (typeof value === 'string' && RESERVED_KEYS.has(value))
+      return refused('reserved-key');
+    if (config[player].keys[action] === value) return { config };
+    const next = cloneControls(config) as [PlayerControls, PlayerControls];
+    const displaced: Displacement[] = [];
+    if (value !== null)
+      for (const owner of PLAYERS)
+        for (const held of BINDABLE_CONTROLS)
+          if (
+            !(owner === player && held === action) &&
+            next[owner].keys[held] === value
+          ) {
+            next[owner].keys[held] = null;
+            displaced.push({
+              player: owner,
+              target: { device: 'keyboard', action: held },
+              value,
+            });
+          }
+    next[player].keys[action] = value;
+    return displaced.length ? { config: next, displaced } : { config: next };
+  }
+  if (target.device === 'pad') {
+    const { action } = target;
+    if (!ATTACK_CONTROLS.includes(action)) return refused('invalid-action');
+    if (
+      value !== null &&
+      (typeof value !== 'number' ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > 7)
+    )
+      return refused('invalid-button');
+    if (config[player].buttons[action] === value) return { config };
+    const next = cloneControls(config) as [PlayerControls, PlayerControls];
+    const displaced: Displacement[] = [];
+    if (value !== null)
+      for (const held of ATTACK_CONTROLS)
+        if (held !== action && next[player].buttons[held] === value) {
+          next[player].buttons[held] = null;
+          displaced.push({
+            player,
+            target: { device: 'pad', action: held },
+            value,
+          });
+        }
+    next[player].buttons[action] = value;
+    return displaced.length ? { config: next, displaced } : { config: next };
+  }
+  if (target.device === 'slot') {
+    if (value !== null && value !== 0 && value !== 1)
+      return refused('invalid-slot');
+    if (config[player].slot === value) return { config };
+    const next = cloneControls(config) as [PlayerControls, PlayerControls];
+    const displaced: Displacement[] = [];
+    if (value !== null)
+      for (const owner of PLAYERS)
+        if (owner !== player && next[owner].slot === value) {
+          next[owner].slot = null;
+          displaced.push({ player: owner, target: { device: 'slot' }, value });
+        }
+    next[player].slot = value;
+    return displaced.length ? { config: next, displaced } : { config: next };
+  }
+  return refused('invalid-action');
+}
+
+// Reset one player to their defaults through assign itself, so the
+// ownership rules apply once. Only displacements on the other player are
+// reported; the reset player's own transient swaps are not conflicts.
+export function resetControls(
+  config: Controls,
+  player: 0 | 1,
+): { config: Controls; displaced: Displacement[] } {
+  const defaults = defaultControls()[player];
+  let current = config;
+  const displaced: Displacement[] = [];
+  const apply = (result: AssignResult) => {
+    current = result.config;
+    for (const entry of result.displaced ?? [])
+      if (entry.player !== player) displaced.push(entry);
+  };
+  for (const action of BINDABLE_CONTROLS)
+    apply(
+      assign(
+        current,
+        player,
+        { device: 'keyboard', action },
+        defaults.keys[action],
+      ),
+    );
+  for (const action of ATTACK_CONTROLS)
+    apply(
+      assign(
+        current,
+        player,
+        { device: 'pad', action },
+        defaults.buttons[action],
+      ),
+    );
+  apply(assign(current, player, { device: 'slot' }, defaults.slot));
+  return { config: current, displaced };
+}
+
+// Whether one row differs from that player's defaults (the gold changed
+// rows in the Controls tab).
+export function isChangedControl(
+  config: Controls,
+  player: 0 | 1,
+  target: AssignTarget,
+): boolean {
+  const defaults = defaultControls()[player];
+  const current = config[player];
+  switch (target.device) {
+    case 'keyboard':
+      return current.keys[target.action] !== defaults.keys[target.action];
+    case 'pad':
+      return current.buttons[target.action] !== defaults.buttons[target.action];
+    case 'slot':
+      return current.slot !== defaults.slot;
+  }
+}
+
+// Spoken/cap labels for a physical code or standard button, shared by the
+// keycaps and the arena description. Unbound reads plainly as such.
+const KEY_LABELS: Record<string, string> = {
+  ArrowLeft: 'Left Arrow',
+  ArrowRight: 'Right Arrow',
+  ArrowUp: 'Up Arrow',
+  ArrowDown: 'Down Arrow',
+  ShiftLeft: 'Left Shift',
+  ShiftRight: 'Right Shift',
+  ControlLeft: 'Left Control',
+  ControlRight: 'Right Control',
+  AltLeft: 'Left Alt',
+  AltRight: 'Right Alt',
+  MetaLeft: 'Left Meta',
+  MetaRight: 'Right Meta',
+  Comma: 'Comma',
+  Period: 'Period',
+  Semicolon: 'Semicolon',
+  Slash: 'Slash',
+  Quote: 'Quote',
+  Backquote: 'Backquote',
+  BracketLeft: 'Left Bracket',
+  BracketRight: 'Right Bracket',
+  Backslash: 'Backslash',
+  Minus: 'Minus',
+  Equal: 'Equal',
+  Space: 'Space',
+  CapsLock: 'Caps Lock',
+  Escape: 'Escape',
+  Enter: 'Enter',
+  Tab: 'Tab',
+  Backspace: 'Backspace',
+  Delete: 'Delete',
+};
+export function keyLabel(code: string | null): string {
+  if (code === null) return 'unbound';
+  const known = KEY_LABELS[code];
+  if (known) return known;
+  if (/^Key.$/.test(code)) return code.slice(3);
+  if (/^Digit.$/.test(code)) return code.slice(5);
+  return code.replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+const BUTTON_LABELS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT'] as const;
+export function buttonLabel(button: number | null): string {
+  if (button === null) return 'unbound';
+  return BUTTON_LABELS[button] ?? 'unbound';
+}
+
+// The arena's accessible description from the live keyboard bindings (the
+// pad and touch wording stays out, as before). Defaults keep the App's
+// original phrasing; a remapped or unbound action reads as its new key.
+export function arenaControlsLabel(
+  controls: Controls,
+  versus: boolean,
+): string {
+  const describe = (player: PlayerControls, andMotion = false) => {
+    const key = (action: BindableControl) => keyLabel(player.keys[action]);
+    return (
+      `${key('left')} and ${key('right')} to move, ${key('jump')} to jump or double jump, ` +
+      `${key('crouch')} to crouch, hold back to guard, ${key('punch')} to punch, ` +
+      `${key('kick')} to kick, ${key('hitUp')} for Hit Up then ${key('jump')} to chase on hit, ` +
+      `${key('iori')} for IORI, tap again for each follow-up, ${key('dash')} to dash, ` +
+      `double-tap left or right to dash on the ground or in the air, ${key('throw')} to grab and throw, ` +
+      `${key('ex')} to switch EX mode,${andMotion ? ' and' : ''} motion commands for specials and supers.`
+    );
+  };
+  const first = `Training arena. ${describe(controls[0])} P to pause.`;
+  return versus
+    ? `${first} Player 2 uses ${describe(controls[1], true)}`
+    : first;
+}
+
+// Where the one complete configuration value persists, device-local only.
+export const CONTROLS_KEY = 'scwu.controls';
+
+// Reads the saved configuration through an injected storage read (the
+// loadCheats pattern): missing, malformed, invalid or a throwing read all
+// yield fresh defaults. Nothing is written here.
+export const loadControls = (
+  read: (key: string) => string | null,
+): Controls => {
+  try {
+    const raw = read(CONTROLS_KEY);
+    if (raw === null) return defaultControls();
+    const parsed: unknown = JSON.parse(raw);
+    return validControls(parsed) ? cloneControls(parsed) : defaultControls();
+  } catch {
+    return defaultControls();
+  }
+};
+
+// Saves the whole configuration. A failed write is swallowed: the setting
+// stays usable for this visit, just not restored on a reload.
+export const saveControls = (
+  write: (key: string, value: string) => void,
+  controls: Controls,
+) => {
+  try {
+    write(CONTROLS_KEY, JSON.stringify(controls));
+  } catch {
+    // Nothing more can be done without storage.
+  }
+};
+
+// Whether any of the given bindings' keys bind this code, so the scene can
+// take a bound key's default without a second copy of the tables. The
+// defaults stand in until the scene holds live bindings.
+export function boundKey(
+  code: string,
+  bindings: readonly Binding[] = DEFAULT_BINDINGS,
+): boolean {
+  return bindings.some(({ keys }) => Object.hasOwn(keys, code));
 }
 
 export interface PadSample {
@@ -160,7 +635,7 @@ export function mergeInput(p1: Input, p2: Input): Input {
 export class InputStream {
   private readonly keys: Readonly<Record<string, Control>>;
   private readonly padControls: readonly PadControl[];
-  private readonly slot: number;
+  private readonly slot: number | null;
   // Sources down now, and the control each holds: `key:<code>`,
   // `touch:<control>`, `pad:b<button>` and `pad:a<axis><sign>`.
   private down = new Map<string, Control>();
