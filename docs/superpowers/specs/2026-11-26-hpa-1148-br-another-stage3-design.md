@@ -13,7 +13,7 @@ Extend only the final battle of regular and boss B.R. ANOTHER. Preserve HPA-1035
 
 - Four hostile bosses retain their approved order; the last sets the arena. Each reinforcement still watches its predecessor's native desperation threshold.
 - Z-MEGA and RARIO are CPU allies from the start for ordinary fighters, with normal HP/EN, ally facing and existing green life bars. For a Z-MEGA or RARIO player, MASA and 3-TIMES are the starting allies instead (owner correction, 7 Dec 2026). The usual partner still enters at 1P's native desperation mark.
-- Exclude 1P from the immediate list. Keep the four enemy slots at indices 1–4. All allies including 1P are friendly to one another; each enemy fights every ally and every other enemy.
+- Keep the four enemy slots at indices 1–4. All allies including 1P are friendly to one another; each enemy fights every ally and every other enemy.
 - All four hostiles (including waiting ones) must fall to win; 1P KO still loses. Ally survival is not a win condition. No new time, scoring or draw rules.
 
 | Player            | Immediate allies | Delayed ally  | Total native seats (incl. 1P) |
