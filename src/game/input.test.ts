@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { Control } from './match';
 import {
-  BINDINGS,
+  arenaControlsLabel,
+  assign,
+  ATTACK_CONTROLS,
+  BINDABLE_CONTROLS,
   boundKey,
+  buttonLabel,
+  CONTROLS_KEY,
+  DEFAULT_BINDINGS,
+  defaultControls,
   InputStream,
+  isChangedControl,
+  keyLabel,
+  loadControls,
   mergeInput,
+  resetControls,
+  RESERVED_KEYS,
   samplePad,
+  saveControls,
+  toBindings,
+  validControls,
 } from './input';
+import type { Controls } from './input';
 
 // A standard-mapping pad snapshot: the pressed button indexes and the two
 // stick axes, every other button present and released.
@@ -24,13 +40,13 @@ const pad = (
   axes: [x, y],
 });
 
-const stream = (player: 0 | 1 = 0) => new InputStream(BINDINGS[player]);
+const stream = (player: 0 | 1 = 0) => new InputStream(DEFAULT_BINDINGS[player]);
 
-describe('BINDINGS', () => {
+describe('DEFAULT_BINDINGS', () => {
   it('binds the players’ eleven keys and eleven standard-pad controls', () => {
-    expect(BINDINGS[0].slot).toBe(0);
-    expect(BINDINGS[1].slot).toBe(1);
-    expect(BINDINGS[0].keys).toEqual({
+    expect(DEFAULT_BINDINGS[0].slot).toBe(0);
+    expect(DEFAULT_BINDINGS[1].slot).toBe(1);
+    expect(DEFAULT_BINDINGS[0].keys).toEqual({
       KeyA: 'left',
       KeyD: 'right',
       KeyW: 'jump',
@@ -43,7 +59,7 @@ describe('BINDINGS', () => {
       KeyE: 'ex',
       ShiftLeft: 'dash',
     });
-    expect(BINDINGS[1].keys).toEqual({
+    expect(DEFAULT_BINDINGS[1].keys).toEqual({
       ArrowLeft: 'left',
       ArrowRight: 'right',
       ArrowUp: 'jump',
@@ -56,9 +72,9 @@ describe('BINDINGS', () => {
       Quote: 'ex',
       ShiftRight: 'dash',
     });
-    expect(Object.keys(BINDINGS[0].keys)).toHaveLength(11);
-    expect(Object.keys(BINDINGS[1].keys)).toHaveLength(11);
-    expect(BINDINGS[0].pad.map(({ control }) => control)).toEqual([
+    expect(Object.keys(DEFAULT_BINDINGS[0].keys)).toHaveLength(11);
+    expect(Object.keys(DEFAULT_BINDINGS[1].keys)).toHaveLength(11);
+    expect(DEFAULT_BINDINGS[0].pad.map(({ control }) => control)).toEqual([
       'left',
       'right',
       'jump',
@@ -490,5 +506,643 @@ describe('mergeInput', () => {
     });
     expect(mergeInput({}, { left: true })).toEqual({ left: true });
     expect(mergeInput({}, {})).toEqual({});
+  });
+});
+
+// The rebinding config layer (HPA-1220): pure assign/validControls/
+// toBindings over the action-keyed Controls derived from DEFAULT_BINDINGS.
+describe('Controls config', () => {
+  it('declares exactly the eleven bindable and seven attack actions', () => {
+    expect(BINDABLE_CONTROLS).toEqual([
+      'left',
+      'right',
+      'jump',
+      'crouch',
+      'punch',
+      'kick',
+      'throw',
+      'hitUp',
+      'iori',
+      'ex',
+      'dash',
+    ]);
+    expect(ATTACK_CONTROLS).toEqual([
+      'punch',
+      'kick',
+      'throw',
+      'hitUp',
+      'iori',
+      'ex',
+      'dash',
+    ]);
+    expect(validControls(defaultControls())).toBe(true);
+  });
+
+  it('derives the default Controls from DEFAULT_BINDINGS, fresh each call', () => {
+    expect(defaultControls()).toEqual([
+      {
+        slot: 0,
+        keys: {
+          left: 'KeyA',
+          right: 'KeyD',
+          jump: 'KeyW',
+          crouch: 'KeyS',
+          punch: 'KeyG',
+          kick: 'KeyH',
+          throw: 'KeyJ',
+          hitUp: 'KeyK',
+          iori: 'KeyF',
+          ex: 'KeyE',
+          dash: 'ShiftLeft',
+        },
+        buttons: {
+          punch: 2,
+          kick: 0,
+          throw: 1,
+          hitUp: 3,
+          iori: 5,
+          ex: 4,
+          dash: 7,
+        },
+      },
+      {
+        slot: 1,
+        keys: {
+          left: 'ArrowLeft',
+          right: 'ArrowRight',
+          jump: 'ArrowUp',
+          crouch: 'ArrowDown',
+          punch: 'Comma',
+          kick: 'Period',
+          throw: 'Slash',
+          hitUp: 'Semicolon',
+          iori: 'KeyL',
+          ex: 'Quote',
+          dash: 'ShiftRight',
+        },
+        buttons: {
+          punch: 2,
+          kick: 0,
+          throw: 1,
+          hitUp: 3,
+          iori: 5,
+          ex: 4,
+          dash: 7,
+        },
+      },
+    ]);
+    // Mutating one copy touches neither a later copy nor the defaults table.
+    const copy = defaultControls();
+    copy[0].keys.punch = 'KeyZ';
+    copy[0].slot = null;
+    expect(defaultControls()[0].keys.punch).toBe('KeyG');
+    expect(defaultControls()[0].slot).toBe(0);
+    expect(DEFAULT_BINDINGS[0].keys.KeyG).toBe('punch');
+    expect(copy[0]).not.toBe(defaultControls()[0]);
+  });
+
+  it('toBindings reproduces the default runtime bindings', () => {
+    expect(toBindings(defaultControls())).toEqual(DEFAULT_BINDINGS);
+  });
+
+  it('toBindings drops unbound keys/buttons and keeps the fixed movement pad', () => {
+    let config = defaultControls();
+    config = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      null,
+    ).config;
+    config = assign(config, 0, { device: 'pad', action: 'punch' }, null).config;
+    config = assign(config, 0, { device: 'slot' }, null).config;
+    config = assign(config, 0, { device: 'pad', action: 'kick' }, 6).config;
+    expect(validControls(config)).toBe(true);
+    const bindings = toBindings(config);
+    expect(bindings[0].slot).toBeNull();
+    expect(bindings[0].keys).not.toHaveProperty('KeyG');
+    expect(bindings[0].pad).toContainEqual({
+      control: 'left',
+      buttons: [14],
+      axis: [0, -1],
+    });
+    expect(bindings[0].pad).not.toContainEqual({
+      control: 'punch',
+      buttons: [2],
+    });
+    expect(bindings[0].pad).toContainEqual({ control: 'kick', buttons: [6] });
+    // A None slot reads no pad, exactly as a mismatched slot never did.
+    const input = new InputStream(bindings[0]);
+    input.pad(pad([6], [0, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    expect(boundKey('KeyZ', bindings)).toBe(false);
+    expect(boundKey('KeyH', bindings)).toBe(true);
+  });
+
+  it('assign treats left and right Shift as distinct physical keys', () => {
+    const config = defaultControls();
+    const result = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'crouch' },
+      'ShiftRight',
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.config[0].keys.crouch).toBe('ShiftRight');
+    expect(result.config[0].keys.dash).toBe('ShiftLeft');
+    // ShiftRight was 2P dash's key: that action is the displaced one.
+    expect(result.config[1].keys.dash).toBeNull();
+    expect(result.displaced).toEqual([
+      {
+        player: 1,
+        target: { device: 'keyboard', action: 'dash' },
+        value: 'ShiftRight',
+      },
+    ]);
+    expect(validControls(result.config)).toBe(true);
+    // The input config is never mutated.
+    expect(config).toEqual(defaultControls());
+  });
+
+  it('assign refuses every reserved key, and an empty code, with the config intact', () => {
+    expect([...RESERVED_KEYS].sort()).toEqual(
+      [
+        'AltLeft',
+        'AltRight',
+        'Backquote',
+        'Backspace',
+        'ControlLeft',
+        'ControlRight',
+        'Delete',
+        'Enter',
+        'Escape',
+        'KeyP',
+        'KeyR',
+        'MetaLeft',
+        'MetaRight',
+        'Tab',
+      ].sort(),
+    );
+    const config = defaultControls();
+    for (const code of RESERVED_KEYS) {
+      const result = assign(
+        config,
+        0,
+        { device: 'keyboard', action: 'punch' },
+        code,
+      );
+      expect(result.error, code).toBe('reserved-key');
+      expect(result.config, code).toBe(config);
+    }
+    const empty = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      '',
+    );
+    expect(empty.error).toBe('invalid-key');
+    expect(empty.config).toBe(config);
+    // Shift stays legal on both sides.
+    for (const code of ['ShiftLeft', 'ShiftRight'] as const) {
+      const result = assign(
+        config,
+        0,
+        { device: 'keyboard', action: 'punch' },
+        code,
+      );
+      expect(result.error, code).toBeUndefined();
+      expect(validControls(result.config), code).toBe(true);
+    }
+  });
+
+  it('assign refuses buttons outside the assignable standard 0–7', () => {
+    const config = defaultControls();
+    for (const button of [8, 9, 12, 15, -1, 1.5, Number.NaN]) {
+      const result = assign(
+        config,
+        0,
+        { device: 'pad', action: 'punch' },
+        button,
+      );
+      expect(result.error, String(button)).toBe('invalid-button');
+      expect(result.config, String(button)).toBe(config);
+    }
+    // Button 6 (LT) is assignable even though no default uses it.
+    const ok = assign(config, 0, { device: 'pad', action: 'dash' }, 6);
+    expect(ok.error).toBeUndefined();
+    expect(ok.config[0].buttons.dash).toBe(6);
+    expect(validControls(ok.config)).toBe(true);
+  });
+
+  it('assign refuses an unknown action or slot value', () => {
+    const config = defaultControls();
+    const action = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'guard' } as never,
+      'KeyZ',
+    );
+    expect(action.error).toBe('invalid-action');
+    expect(action.config).toBe(config);
+    const slot = assign(config, 0, { device: 'slot' }, 2 as never);
+    expect(slot.error).toBe('invalid-slot');
+    expect(slot.config).toBe(config);
+  });
+
+  it('assign preserves identity for a same-value no-op', () => {
+    const config = defaultControls();
+    const key = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyG',
+    );
+    expect(key.config).toBe(config);
+    expect(key.displaced).toBeUndefined();
+    expect(key.error).toBeUndefined();
+    const padButton = assign(config, 1, { device: 'pad', action: 'kick' }, 0);
+    expect(padButton.config).toBe(config);
+    const slot = assign(config, 1, { device: 'slot' }, 1);
+    expect(slot.config).toBe(config);
+    // Clearing an already-unbound action is a no-op too.
+    const cleared = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      null,
+    ).config;
+    const again = assign(
+      cleared,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      null,
+    );
+    expect(again.config).toBe(cleared);
+  });
+
+  it('assign moves a key within a player, unbinding its old action', () => {
+    const result = assign(
+      defaultControls(),
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyH',
+    );
+    expect(result.config[0].keys.punch).toBe('KeyH');
+    expect(result.config[0].keys.kick).toBeNull();
+    expect(result.displaced).toEqual([
+      {
+        player: 0,
+        target: { device: 'keyboard', action: 'kick' },
+        value: 'KeyH',
+      },
+    ]);
+    expect(validControls(result.config)).toBe(true);
+  });
+
+  it('assign clears a pad action only within the selected player', () => {
+    const config = defaultControls();
+    const clash = assign(config, 0, { device: 'pad', action: 'punch' }, 0);
+    expect(clash.config[0].buttons.punch).toBe(0);
+    expect(clash.config[0].buttons.kick).toBeNull();
+    expect(clash.displaced).toEqual([
+      { player: 0, target: { device: 'pad', action: 'kick' }, value: 0 },
+    ]);
+    // The same button on the other player's pad is independent.
+    const other = assign(config, 1, { device: 'pad', action: 'punch' }, 0);
+    expect(other.displaced).toEqual([
+      { player: 1, target: { device: 'pad', action: 'kick' }, value: 0 },
+    ]);
+    expect(other.config[0].buttons.kick).toBe(0);
+    expect(validControls(other.config)).toBe(true);
+    expect(config).toEqual(defaultControls());
+  });
+
+  it('assign clears keys, buttons and the slot with null', () => {
+    const config = defaultControls();
+    const key = assign(config, 0, { device: 'keyboard', action: 'left' }, null);
+    expect(key.config[0].keys.left).toBeNull();
+    expect(key.displaced).toBeUndefined();
+    expect(validControls(key.config)).toBe(true);
+    const padButton = assign(
+      config,
+      0,
+      { device: 'pad', action: 'dash' },
+      null,
+    );
+    expect(padButton.config[0].buttons.dash).toBeNull();
+    expect(validControls(padButton.config)).toBe(true);
+    const slot = assign(config, 0, { device: 'slot' }, null);
+    expect(slot.config[0].slot).toBeNull();
+    expect(slot.config[1].slot).toBe(1);
+    expect(validControls(slot.config)).toBe(true);
+  });
+
+  it('assigning an owned slot sets the other player to None, never a swap', () => {
+    const config = defaultControls();
+    const result = assign(config, 0, { device: 'slot' }, 1);
+    expect(result.config[0].slot).toBe(1);
+    expect(result.config[1].slot).toBeNull();
+    expect(result.displaced).toEqual([
+      { player: 1, target: { device: 'slot' }, value: 1 },
+    ]);
+    expect(validControls(result.config)).toBe(true);
+    expect(config).toEqual(defaultControls());
+  });
+
+  it('reset restores defaults and reports only other-player displacement', () => {
+    // A self-swap (1P punch/kick keys exchanged) resets silently.
+    let swapped = defaultControls();
+    swapped = assign(
+      swapped,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyH',
+    ).config;
+    swapped = assign(
+      swapped,
+      0,
+      { device: 'keyboard', action: 'kick' },
+      'KeyG',
+    ).config;
+    const selfSwap = resetControls(swapped, 0);
+    expect(selfSwap.config).toEqual(defaultControls());
+    expect(selfSwap.displaced).toEqual([]);
+    expect(validControls(selfSwap.config)).toBe(true);
+
+    // Another player's key and slot claimed by the defaults are displaced.
+    let taken = defaultControls();
+    taken = assign(
+      taken,
+      1,
+      { device: 'keyboard', action: 'punch' },
+      'KeyG',
+    ).config;
+    taken = assign(
+      taken,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyZ',
+    ).config;
+    taken = assign(taken, 1, { device: 'slot' }, 0).config;
+    const reset = resetControls(taken, 0);
+    expect(reset.config[0]).toEqual(defaultControls()[0]);
+    expect(reset.config[1].keys.punch).toBeNull();
+    expect(reset.config[1].slot).toBeNull();
+    expect(reset.displaced).toEqual([
+      {
+        player: 1,
+        target: { device: 'keyboard', action: 'punch' },
+        value: 'KeyG',
+      },
+      { player: 1, target: { device: 'slot' }, value: 0 },
+    ]);
+    // The other player's nonconflicting entries remain.
+    expect(reset.config[1].keys.left).toBe('ArrowLeft');
+    expect(validControls(reset.config)).toBe(true);
+
+    // Resetting an already-default player is an identity no-op.
+    const config = defaultControls();
+    expect(resetControls(config, 0).config).toBe(config);
+  });
+
+  it('labels keys and buttons from their physical identities', () => {
+    expect(keyLabel('KeyA')).toBe('A');
+    expect(keyLabel('KeyZ')).toBe('Z');
+    expect(keyLabel('ShiftLeft')).toBe('Left Shift');
+    expect(keyLabel('ShiftRight')).toBe('Right Shift');
+    expect(keyLabel('ArrowLeft')).toBe('Left Arrow');
+    expect(keyLabel('ArrowUp')).toBe('Up Arrow');
+    expect(keyLabel('Comma')).toBe('Comma');
+    expect(keyLabel('Digit1')).toBe('1');
+    expect(keyLabel(null)).toBe('unbound');
+    expect(buttonLabel(0)).toBe('A');
+    expect(buttonLabel(2)).toBe('X');
+    expect(buttonLabel(4)).toBe('LB');
+    expect(buttonLabel(6)).toBe('LT');
+    expect(buttonLabel(7)).toBe('RT');
+    expect(buttonLabel(null)).toBe('unbound');
+  });
+
+  it('marks changed rows against the defaults', () => {
+    const config = defaultControls();
+    expect(
+      isChangedControl(config, 0, { device: 'keyboard', action: 'punch' }),
+    ).toBe(false);
+    expect(
+      isChangedControl(config, 0, { device: 'pad', action: 'punch' }),
+    ).toBe(false);
+    expect(isChangedControl(config, 0, { device: 'slot' })).toBe(false);
+    const changed = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyZ',
+    ).config;
+    expect(
+      isChangedControl(changed, 0, { device: 'keyboard', action: 'punch' }),
+    ).toBe(true);
+    expect(
+      isChangedControl(changed, 0, { device: 'keyboard', action: 'kick' }),
+    ).toBe(false);
+    const unbound = assign(
+      changed,
+      0,
+      { device: 'pad', action: 'punch' },
+      null,
+    ).config;
+    expect(
+      isChangedControl(unbound, 0, { device: 'pad', action: 'punch' }),
+    ).toBe(true);
+    const noPad = assign(config, 1, { device: 'slot' }, null).config;
+    expect(isChangedControl(noPad, 1, { device: 'slot' })).toBe(true);
+    expect(
+      isChangedControl(resetControls(changed, 0).config, 0, {
+        device: 'keyboard',
+        action: 'punch',
+      }),
+    ).toBe(false);
+  });
+
+  it('describes the arena from the live keyboard config', () => {
+    expect(arenaControlsLabel(defaultControls(), false)).toBe(
+      'Training arena. A and D to move, W to jump or double jump, S to crouch, ' +
+        'hold back to guard, G to punch, H to kick, K for Hit Up then W to chase on hit, ' +
+        'F for IORI, tap again for each follow-up, Left Shift to dash, double-tap left or right ' +
+        'to dash on the ground or in the air, J to grab and throw, E to switch EX mode, ' +
+        'motion commands for specials and supers. P to pause.',
+    );
+    expect(arenaControlsLabel(defaultControls(), true)).toBe(
+      'Training arena. A and D to move, W to jump or double jump, S to crouch, ' +
+        'hold back to guard, G to punch, H to kick, K for Hit Up then W to chase on hit, ' +
+        'F for IORI, tap again for each follow-up, Left Shift to dash, double-tap left or right ' +
+        'to dash on the ground or in the air, J to grab and throw, E to switch EX mode, ' +
+        'motion commands for specials and supers. P to pause.' +
+        ' Player 2 uses Left Arrow and Right Arrow to move, Up Arrow to jump or double jump, ' +
+        'Down Arrow to crouch, hold back to guard, Comma to punch, Period to kick, Semicolon for ' +
+        'Hit Up then Up Arrow to chase on hit, L for IORI, tap again for each follow-up, ' +
+        'Right Shift to dash, double-tap left or right to dash on the ground or in the air, ' +
+        'Slash to grab and throw, Quote to switch EX mode, and motion commands for specials and supers.',
+    );
+    const remapped = assign(
+      defaultControls(),
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyZ',
+    ).config;
+    const remappedLabel = arenaControlsLabel(remapped, false);
+    expect(remappedLabel).toContain('Z to punch');
+    expect(remappedLabel).not.toContain('G to punch');
+    expect(remappedLabel).not.toContain('Player 2');
+    const unbound = assign(
+      defaultControls(),
+      0,
+      { device: 'keyboard', action: 'punch' },
+      null,
+    ).config;
+    expect(arenaControlsLabel(unbound, false)).toContain('unbound to punch');
+    expect(
+      arenaControlsLabel(
+        assign(unbound, 1, { device: 'keyboard', action: 'ex' }, 'KeyM').config,
+        true,
+      ),
+    ).toContain('M to switch EX mode');
+  });
+
+  it('persists one complete scwu.controls value and restores it', () => {
+    let config = defaultControls();
+    config = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'punch' },
+      'KeyZ',
+    ).config;
+    config = assign(
+      config,
+      0,
+      { device: 'keyboard', action: 'kick' },
+      null,
+    ).config;
+    config = assign(config, 1, { device: 'pad', action: 'dash' }, 6).config;
+    config = assign(config, 1, { device: 'slot' }, null).config;
+    expect(validControls(config)).toBe(true);
+    const writes: [string, string][] = [];
+    saveControls((key, value) => void writes.push([key, value]), config);
+    expect(writes).toEqual([[CONTROLS_KEY, JSON.stringify(config)]]);
+    expect(CONTROLS_KEY).toBe('scwu.controls');
+    const keys: string[] = [];
+    const loaded = loadControls((key) => {
+      keys.push(key);
+      return writes[0][1];
+    });
+    expect(keys).toEqual(['scwu.controls']);
+    expect(loaded).toEqual(config);
+    // The loaded value is a fresh copy, not the parsed object graph.
+    loaded[0].keys.punch = 'KeyQ';
+    expect(config[0].keys.punch).toBe('KeyZ');
+  });
+
+  it('loads fresh defaults for absent, malformed or throwing storage, without writing', () => {
+    expect(loadControls(() => null)).toEqual(defaultControls());
+    expect(loadControls(() => '')).toEqual(defaultControls());
+    expect(loadControls(() => 'not json')).toEqual(defaultControls());
+    expect(
+      loadControls(() => {
+        throw new Error('denied');
+      }),
+    ).toEqual(defaultControls());
+    const first = loadControls(() => null);
+    const second = loadControls(() => null);
+    expect(first).not.toBe(second);
+    expect(first[0]).not.toBe(second[0]);
+  });
+
+  it('rejects every invalid stored shape with fresh defaults', () => {
+    const invalid: [string, (config: Controls) => void][] = [
+      [
+        'unknown action key',
+        (c) => Object.assign(c[0].keys, { guard: 'KeyZ' }),
+      ],
+      [
+        'missing action key',
+        (c) => delete (c[0].keys as Record<string, unknown>).punch,
+      ],
+      ['unknown button key', (c) => Object.assign(c[0].buttons, { guard: 0 })],
+      [
+        'duplicate key ownership',
+        (c) => {
+          c[1].keys.punch = 'KeyG';
+        },
+      ],
+      [
+        'duplicate pad button within a player',
+        (c) => {
+          c[0].buttons.punch = 0;
+        },
+      ],
+      [
+        'invalid slot',
+        (c) => {
+          c[0].slot = 2 as never;
+        },
+      ],
+      [
+        'duplicate slot',
+        (c) => {
+          c[1].slot = 0;
+        },
+      ],
+      [
+        'reserved key',
+        (c) => {
+          c[0].keys.punch = 'Escape';
+        },
+      ],
+      [
+        'empty code',
+        (c) => {
+          c[0].keys.punch = '';
+        },
+      ],
+      [
+        'button out of range',
+        (c) => {
+          c[0].buttons.punch = 8;
+        },
+      ],
+      [
+        'non-integer button',
+        (c) => {
+          c[0].buttons.punch = 1.5;
+        },
+      ],
+      ['unknown top-level key', (c) => Object.assign(c[0], { extra: 1 })],
+    ];
+    for (const [name, spoil] of invalid) {
+      const config = defaultControls();
+      spoil(config);
+      expect(validControls(config), name).toBe(false);
+      expect(
+        loadControls(() => JSON.stringify(config)),
+        name,
+      ).toEqual(defaultControls());
+    }
+    expect(loadControls(() => JSON.stringify([defaultControls()[0]]))).toEqual(
+      defaultControls(),
+    );
+    expect(loadControls(() => '"just a string"')).toEqual(defaultControls());
+    // Explicit nulls stay valid, and the same button on both pads is fine
+    // (the defaults themselves already share every button).
+    const withNulls = defaultControls();
+    withNulls[0].keys.punch = null;
+    withNulls[0].slot = null;
+    expect(validControls(withNulls)).toBe(true);
+    expect(loadControls(() => JSON.stringify(withNulls))).toEqual(withNulls);
+  });
+
+  it('swallows a failed write, leaving the config usable', () => {
+    expect(() =>
+      saveControls(() => {
+        throw new Error('quota exceeded');
+      }, defaultControls()),
+    ).not.toThrow();
   });
 });
