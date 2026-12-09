@@ -7,6 +7,7 @@ import {
 } from './game/cheats';
 import type { CheatOptions } from './game/cheats';
 import type { DummyBehavior } from './game/dummy';
+import type { PadDirection, RawPadEdge } from './game/input';
 import type { Mode } from './game/match';
 import type { Stage, Who } from './game/characters';
 import { GRID, NAMEPLATES, ROSTER, XS, YS } from './instructions/fighters';
@@ -46,21 +47,6 @@ export const saveCheats = (
 // (HPA-1219). Reads status.mode, which alone takes 'story' for a battle's
 // duration.
 export type OpponentChoice = DummyBehavior | 'vsCpu' | 'story' | 'versus';
-
-// The native select's string narrowed to that closed set at its DOM
-// boundary: an empty or unknown value names no choice and resets nothing
-// (HPA-1219). The partners are PARTNER_LABELS' own keys, so the check needs
-// no match-engine import here (the profile page imports this module).
-const isPartner = (value: string): value is DummyBehavior =>
-  Object.hasOwn(PARTNER_LABELS, value);
-
-export const opponentChoiceValue = (value: string): OpponentChoice | null =>
-  value === 'vsCpu' ||
-  value === 'story' ||
-  value === 'versus' ||
-  isPartner(value)
-    ? value
-    : null;
 
 export const opponentChoiceOf = (
   mode: Mode,
@@ -172,6 +158,147 @@ export const PARTNER_LABELS: Record<DummyBehavior, string> = {
   attack: 'Attack',
   jumpIn: 'Jump in',
   cpu: 'CPU partner',
+};
+
+// The ordinary values the Opponent stepper cycles: each practice partner,
+// then Vs. CPU. 'story' and 'versus' are current-only states the stepper
+// displays but never offers (HPA-1220).
+export const OPPONENT_CHOICES: readonly (DummyBehavior | 'vsCpu')[] = [
+  ...(Object.keys(PARTNER_LABELS) as DummyBehavior[]),
+  'vsCpu',
+];
+
+// One ◀/▶ press on the Opponent stepper: the next ordinary value, wrapping
+// at both ends; null for a fixed (Story) or disabled row, which never
+// changes. From Vs. 2P, right takes the first ordinary value and left the
+// last — either way the join ends through resetModeOf at the call site, and
+// the cycle never steps back into it.
+export const opponentStep = (
+  current: OpponentChoice,
+  delta: 1 | -1,
+  enabled = true,
+): DummyBehavior | 'vsCpu' | null => {
+  if (!enabled || current === 'story') return null;
+  if (current === 'versus')
+    return delta > 0
+      ? OPPONENT_CHOICES[0]!
+      : OPPONENT_CHOICES[OPPONENT_CHOICES.length - 1]!;
+  const at = OPPONENT_CHOICES.indexOf(current);
+  if (at < 0) return null;
+  return OPPONENT_CHOICES[
+    (at + delta + OPPONENT_CHOICES.length) % OPPONENT_CHOICES.length
+  ]!;
+};
+
+// The Menu's three tabs, in rail order; Q/E and LB/RB cycle through them
+// with wraparound (HPA-1220). The Summon view stays separate.
+export type MenuTab = 'match' | 'cheats' | 'controls';
+export const MENU_TABS: readonly MenuTab[] = ['match', 'cheats', 'controls'];
+
+export const tabStep = (tab: MenuTab, delta: 1 | -1): MenuTab => {
+  const at = MENU_TABS.indexOf(tab);
+  return MENU_TABS[(at + delta + MENU_TABS.length) % MENU_TABS.length]!;
+};
+
+// ---- Pad navigation (HPA-1220) ----
+// The pure decision for one raw pad batch: Menu owns the capture state and
+// the DOM, this resolves at most one action for the current context.
+// Outside capture the priority is Start > View/B > LB/RB > A > merged
+// directions; ties within a priority use native slot order, then a fixed
+// button/direction order, so a simultaneous batch decides deterministically
+// whatever order its edges arrived in. While listening, a keyboard capture
+// takes only View (from any pad) as its escape; a controller capture reads
+// only the assigned player's slot — View cancels first, then assignable
+// standard buttons (0–7) assign and any other button or a direction
+// refuses. An unrelated pad never swallows a capture.
+
+export interface PadMenuCapture {
+  device: 'keyboard' | 'pad';
+  // The slot a controller capture listens on; null listens nowhere.
+  slot: 0 | 1 | null;
+}
+
+export interface PadMenuContext {
+  capture: PadMenuCapture | null;
+}
+
+export type PadMenuAction =
+  | { type: 'close' }
+  | { type: 'tab'; delta: 1 | -1 }
+  | { type: 'dir'; direction: PadDirection }
+  | { type: 'activate' }
+  | { type: 'captureAssign'; button: number }
+  | { type: 'captureCancel' }
+  | { type: 'captureRefuse'; edge: RawPadEdge };
+
+const DIRECTION_ORDER: readonly PadDirection[] = [
+  'left',
+  'right',
+  'up',
+  'down',
+];
+
+// Earlier sorts first within one priority: slot, then button ascending, a
+// direction after buttons in its fixed order.
+const edgeOrder = (edge: RawPadEdge): readonly [number, number, number] =>
+  edge.kind === 'button'
+    ? [edge.slot, 0, edge.button]
+    : [edge.slot, 1, DIRECTION_ORDER.indexOf(edge.direction)];
+
+const firstByOrder = (edges: readonly RawPadEdge[]): RawPadEdge =>
+  [...edges].sort((a, b) => {
+    const [as, ak, av] = edgeOrder(a);
+    const [bs, bk, bv] = edgeOrder(b);
+    return as - bs || ak - bk || av - bv;
+  })[0]!;
+
+const isButton = (edge: RawPadEdge, button: number) =>
+  edge.kind === 'button' && edge.button === button;
+
+export const resolvePadMenu = (
+  edges: readonly RawPadEdge[],
+  context: PadMenuContext,
+): PadMenuAction | null => {
+  const { capture } = context;
+  if (capture?.device === 'keyboard') {
+    return edges.some((edge) => isButton(edge, 8))
+      ? { type: 'captureCancel' }
+      : null;
+  }
+  if (capture?.device === 'pad') {
+    if (capture.slot === null) return null;
+    const heard = edges.filter((edge) => edge.slot === capture.slot);
+    if (!heard.length) return null;
+    if (heard.some((edge) => isButton(edge, 8)))
+      return { type: 'captureCancel' };
+    const edge = firstByOrder(heard);
+    return edge.kind === 'button' && edge.button <= 7
+      ? { type: 'captureAssign', button: edge.button }
+      : { type: 'captureRefuse', edge };
+  }
+  if (edges.some((edge) => isButton(edge, 9))) return { type: 'close' };
+  if (edges.some((edge) => isButton(edge, 8) || isButton(edge, 1)))
+    return { type: 'close' };
+  const shoulders = edges.filter(
+    (edge) => isButton(edge, 4) || isButton(edge, 5),
+  );
+  if (shoulders.length) {
+    const edge = firstByOrder(shoulders);
+    return {
+      type: 'tab',
+      delta: edge.kind === 'button' && edge.button === 5 ? 1 : -1,
+    };
+  }
+  if (edges.some((edge) => isButton(edge, 0))) return { type: 'activate' };
+  const directions = edges.filter((edge) => edge.kind === 'direction');
+  if (directions.length) {
+    const edge = firstByOrder(directions);
+    return {
+      type: 'dir',
+      direction: edge.kind === 'direction' ? edge.direction : 'left',
+    };
+  }
+  return null;
 };
 
 // A parameter row of the Cheats tab: switches toggle, stepper buttons step
@@ -348,6 +475,7 @@ export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
         kind: 'input',
         min: 0,
         max: 1000,
+        step: 50,
         help: 'Replaces the life a B.R. kill awards 1P, 0–1000; blank keeps the game’s own.',
       },
       {
@@ -356,6 +484,7 @@ export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
         kind: 'input',
         min: 0,
         max: 1000,
+        step: 50,
         help: 'Replaces the EN a B.R. kill awards 1P, 0–1000; blank keeps the game’s own.',
       },
     ],
@@ -371,7 +500,11 @@ export const CHEAT_ROWS: CheatRow[] = CHEAT_GROUPS.flatMap(
 export const changedCheats = changedCheatsOf;
 
 // One ◀/▶ press on a stepper or switch row. Numeric rows clamp to their
-// range through normalizeCheats; switches toggle either way.
+// range through normalizeCheats; switches toggle either way. The nullable
+// B.R. rows step coarsely (their `step`, 50) around null — the Game
+// default below the 0 minimum: right from null gives 0, left from 0 gives
+// null again, left from null stays null, and a positive value clamps at 0
+// before it can return to null. Typed edits keep the precise input.
 export const stepCheat = (
   cheats: CheatOptions,
   field: CheatRow['field'],
@@ -379,9 +512,17 @@ export const stepCheat = (
 ): CheatOptions => {
   const row = CHEAT_ROWS.find((entry) => entry.field === field)!;
   if (row.kind === 'switch') return { ...cheats, [field]: !cheats[field] };
+  const current = cheats[field];
+  if (current === null) {
+    return delta > 0
+      ? normalizeCheats({ ...cheats, [field]: 0 })
+      : { ...cheats };
+  }
+  if (delta < 0 && current === 0 && row.kind === 'input')
+    return normalizeCheats({ ...cheats, [field]: null });
   const next =
-    (cheats[field] as number) +
-    delta * (row.kind === 'stepper' ? row.step! : 1);
+    (current as number) +
+    delta * (row.kind === 'stepper' ? row.step! : (row.step ?? 1));
   return normalizeCheats({ ...cheats, [field]: next });
 };
 

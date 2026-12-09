@@ -46,12 +46,27 @@
 </script>
 
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { ACHIEVEMENTS } from './achievements/rules';
+  import ControlsPanel, {
+    type BindDevice,
+    type CaptureState,
+  } from './ControlsPanel.svelte';
   import { ASSET_BASE } from './game/assetBase';
   import type { CheatOptions } from './game/cheats';
   import type { Who } from './game/characters';
-  import { DUMMY_BEHAVIORS } from './game/dummy';
+  import {
+    assign,
+    buttonLabel,
+    keyLabel,
+    RESERVED_KEYS,
+    resetControls,
+    type AttackControl,
+    type BindableControl,
+    type Controls,
+    type Displacement,
+    type RawPadEdge,
+  } from './game/input';
   import type { PracticeOptions } from './game/match';
   import type { GameStatus } from './game/scene';
   import { ROSTER } from './instructions/fighters';
@@ -60,22 +75,25 @@
     changedCheats,
     isChangedCheat,
     opponentChoiceOf,
-    opponentChoiceValue,
+    opponentStep,
     PARTNER_LABELS,
     resetCheats,
+    resolvePadMenu,
     STAGE_LABELS,
     stepCheat,
     summonables,
     summonStep,
     SUMMON_COLUMNS,
+    tabStep,
     tileStyle,
     toggleSide,
     type MenuIdentity,
+    type MenuTab,
     type OpponentChoice,
   } from './menu';
 
-  // One dialog, three contents: the Match and Cheats tabs, and the
-  // alternate Summon overlay App opens with Ctrl+Backquote.
+  // One dialog, three contents: the Match, Cheats and Controls tabs, and
+  // the alternate Summon overlay App opens with Ctrl+Backquote.
   export type MenuView = 'match' | 'cheats' | 'summon';
 
   interface Props {
@@ -84,6 +102,7 @@
     status: GameStatus;
     practice: PracticeOptions;
     cheats: CheatOptions;
+    controls: Controls;
     fighter: Who;
     opponent: Who;
     stage: Stage;
@@ -94,6 +113,8 @@
     onopponentchoice: (value: OpponentChoice) => void;
     onpractice: (changes: Partial<PracticeOptions>) => void;
     oncheats: (changes: Partial<CheatOptions>) => void;
+    oncontrols: (next: Controls) => void;
+    onseal: () => void;
     onfighter: (who: Who) => void;
     onopponent: (who: Who) => void;
     onstage: (stage: Stage) => void;
@@ -108,6 +129,7 @@
     status,
     practice,
     cheats,
+    controls,
     fighter,
     opponent,
     stage,
@@ -118,6 +140,8 @@
     onopponentchoice,
     onpractice,
     oncheats,
+    oncontrols,
+    onseal,
     onfighter,
     onopponent,
     onstage,
@@ -129,10 +153,24 @@
   let dialog = $state<HTMLDialogElement>();
   // The dialog's own view state: the active tab and, for Summon, the grid
   // cursor and the side it would join. Opening resets them.
-  let tab = $state<'match' | 'cheats'>('match');
+  let tab = $state<MenuTab>('match');
   let cursor = $state(0);
   let side = $state<-1 | 1>(-1);
   let summoning = $state(false);
+  // Controls tab state (HPA-1220): the player being edited, the preferred
+  // binding column ↑/↓ restores on each row, the one listening capture and
+  // its conflict/refusal note. Opening resets them; closing, a player or
+  // tab change and teardown all clear the capture.
+  let controlsPlayer = $state<0 | 1>(0);
+  let bindColumn = $state<BindDevice>('keyboard');
+  let capture = $state<CaptureState | null>(null);
+  let controlsNote = $state<string | null>(null);
+  // Set when Esc ended a capture in keydown: a native cancel still arriving
+  // for that same press is spent here instead of closing the dialog.
+  let ignoreNextCancel = false;
+  // A Space that ended a capture in keydown must not click the refocused
+  // cell on its keyup either; spent by the dialog's keyup guard.
+  let suppressKeyupCode: string | null = null;
   let note = $state<{ kind: 'load' | 'ok' | 'error'; text: string } | null>(
     null,
   );
@@ -154,6 +192,12 @@
       side = -1;
       summoning = false;
       note = null;
+      capture = null;
+      controlsPlayer = 0;
+      bindColumn = 'keyboard';
+      controlsNote = null;
+      ignoreNextCancel = false;
+      suppressKeyupCode = null;
       if (dialog && !dialog.open) dialog.showModal();
       // The summon grid highlights its first cell; focus rides there too,
       // so an immediate Enter confirms the fighter instead of clicking
@@ -187,13 +231,24 @@
 
   // ↑/↓ land a row's first enabled control — a portrait, then a stepper's
   // ◀, a checkbox, an input — or the row itself when everything it holds
-  // is disabled, and on the Opponent row always the row: a focused closed
-  // select would read ↑/↓ as a pick (a mode change can replace the match
-  // outright), so the chooser opens on Enter instead. The portrait
-  // precedes the steppers: Enter on it opens character select rather
-  // than stepping (and restarting) at once.
+  // is disabled. The portrait precedes the steppers: Enter on it opens
+  // character select rather than stepping (and restarting) at once. On a
+  // Controls action row the preferred binding column is restored instead
+  // (the keyboard column on a fixed Move row, where the controller cell
+  // cannot take focus).
   function focusRow(row: HTMLElement | undefined) {
     if (!row) return;
+    const cells = row.querySelectorAll<HTMLElement>('[data-bind-cell]');
+    if (cells.length) {
+      const preferred =
+        [...cells].find(
+          (cell) =>
+            cell.dataset.device === bindColumn &&
+            !(cell as HTMLButtonElement).disabled,
+        ) ?? [...cells].find((cell) => !(cell as HTMLButtonElement).disabled);
+      (preferred ?? row).focus();
+      return;
+    }
     const control =
       row.querySelector<HTMLElement>('.tilebtn:not([disabled])') ??
       row.querySelector<HTMLElement>('[data-step] button:not([disabled])') ??
@@ -202,6 +257,127 @@
       );
     (control ?? row).focus();
   }
+
+  function focusBindCell(
+    player: 0 | 1,
+    action: BindableControl,
+    device: BindDevice,
+  ) {
+    if (player !== controlsPlayer || !dialog?.open) return;
+    dialog
+      ?.querySelector<HTMLElement>(
+        `[data-bind-cell="${device}"][data-action="${action}"]`,
+      )
+      ?.focus();
+  }
+
+  // ↑/↓ (keyboard or pad) walk the [data-row]s, wrapping at both ends.
+  function walkRow(delta: 1 | -1) {
+    const rows = [
+      ...(dialog?.querySelectorAll<HTMLElement>('[data-row]') ?? []),
+    ];
+    if (!rows.length) return;
+    const active = document.activeElement;
+    const at = rows.findIndex((row) => row === active || row.contains(active));
+    const next =
+      at < 0
+        ? rows[delta > 0 ? 0 : rows.length - 1]!
+        : rows[(at + delta + rows.length) % rows.length]!;
+    focusRow(next);
+  }
+
+  // The row a control sits in (or the control itself when it is the row).
+  function rowOf(el: Element | null): HTMLElement | null {
+    if (!el) return null;
+    if (el.matches?.('[data-row]')) return el as HTMLElement;
+    return (el.closest?.('[data-row]') as HTMLElement | null) ?? null;
+  }
+
+  // Click a row's default control: its portrait, its first enabled
+  // stepper, then any enabled input or button. A row that is itself a
+  // button (Reset all) is its own default.
+  function clickRowDefault(row: HTMLElement) {
+    if (row instanceof HTMLButtonElement) {
+      if (!row.disabled) row.click();
+      return;
+    }
+    const control =
+      row.querySelector<HTMLElement>('.tilebtn:not([disabled])') ??
+      row.querySelector<HTMLElement>('[data-step] button:not([disabled])') ??
+      row.querySelector<HTMLElement>(
+        'input:not([disabled]), button:not([disabled])',
+      );
+    if (control instanceof HTMLInputElement && control.type === 'number')
+      control.focus();
+    else control?.click();
+  }
+
+  // ←/→ shared by keyboard and pad: a checkbox toggles, a stepper row
+  // steps, a nullable cheat input steps coarsely (pad only — the keyboard
+  // keeps its caret in a text field), and a multi-control row moves focus
+  // between its cells, updating the preferred binding column on an action
+  // row. Returns whether the press was handled.
+  function adjustRow(dir: 1 | -1, el: Element | null, viaPad: boolean) {
+    if (!el || el === dialog) return false;
+    if ((el as HTMLElement).matches?.('input[type="checkbox"]')) {
+      const box = el as HTMLInputElement;
+      if (!box.disabled) box.click();
+      return true;
+    }
+    if (!viaPad && el.closest?.('input, textarea')) return false;
+    const row = rowOf(el);
+    if (!row) return false;
+    const cell = (el as HTMLElement).dataset?.bindCell as
+      BindDevice | undefined;
+    if (row.querySelector('[data-bind-cell]')) {
+      const cells = [
+        ...row.querySelectorAll<HTMLElement>(
+          '[data-bind-cell]:not([disabled])',
+        ),
+      ];
+      if (cells.length) {
+        const at = cells.indexOf(el as HTMLElement);
+        const next =
+          at < 0
+            ? cells[dir > 0 ? 0 : cells.length - 1]!
+            : cells[Math.min(cells.length - 1, Math.max(0, at + dir))];
+        next.focus();
+        if (next.dataset.device) bindColumn = next.dataset.device as BindDevice;
+        return true;
+      }
+    } else if (cell) {
+      return true;
+    }
+    const stepper = row.querySelector<HTMLElement>('[data-step]');
+    if (stepper) {
+      (
+        stepper.querySelector(
+          dir < 0 ? '[data-minus]' : '[data-plus]',
+        ) as HTMLButtonElement | null
+      )?.click();
+      return true;
+    }
+    const cheatField = row.dataset.cheatField as CheatRowField | undefined;
+    if (cheatField && cheats.enabled) {
+      oncheats(stepCheat(cheats, cheatField, dir));
+      return true;
+    }
+    const buttons = [
+      ...row.querySelectorAll<HTMLButtonElement>('button:not([disabled])'),
+    ];
+    if (buttons.length > 1) {
+      const at = buttons.indexOf(el as HTMLButtonElement);
+      const next =
+        at < 0
+          ? buttons[dir > 0 ? 0 : buttons.length - 1]!
+          : buttons[Math.min(buttons.length - 1, Math.max(0, at + dir))];
+      next.focus();
+      return true;
+    }
+    return false;
+  }
+
+  type CheatRowField = Parameters<typeof stepCheat>[1];
 
   // The rendered grid's columns: the stylesheet holds 8 desktop, 4 at
   // phone width — read the computed tracks so navigation matches what is
@@ -284,84 +460,435 @@
     }
   }
 
+  // ---- Controls capture (HPA-1220) ----
+  // One modal-local listening state. Entry and exit both seal through App
+  // (scene.sealMenuCapture samples held levels and discards pending pad
+  // edges); the close path never seals, because setModal already sealed
+  // that boundary and the seal throws outside the modal.
+  const ACTION_NAMES: Record<BindableControl, string> = {
+    left: 'Left',
+    right: 'Right',
+    jump: 'Up',
+    crouch: 'Down',
+    punch: 'Punch',
+    kick: 'Kick',
+    throw: 'Throw',
+    hitUp: 'Hit Up',
+    iori: 'Special',
+    ex: 'EX mode',
+    dash: 'Dash',
+  };
+  const playerLabel = (player: 0 | 1) => `${player + 1}P`;
+
+  function endCapture(seal: boolean, restoreFocus: boolean) {
+    const cap = capture;
+    if (!cap) return;
+    capture = null;
+    if (seal) onseal();
+    if (restoreFocus)
+      void tick().then(() => focusBindCell(cap.player, cap.action, cap.device));
+  }
+
+  function cancelCapture() {
+    endCapture(true, true);
+  }
+
+  function refuseCapture(message: string) {
+    controlsNote = message;
+    endCapture(true, true);
+  }
+
+  // A displacement note from assign's structured result: who lost what to
+  // the action just bound, in the mockup's words.
+  function displacementNote(
+    displaced: Displacement[] | undefined,
+    dest: { player: 0 | 1; action: BindableControl; device: BindDevice },
+  ): string | null {
+    if (!displaced?.length) return null;
+    return displaced
+      .map((entry) => {
+        if (entry.target.device === 'keyboard')
+          return `“${keyLabel(entry.value as string)}” moved to ${ACTION_NAMES[dest.action]} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no key now.`;
+        if (entry.target.device === 'pad')
+          return `“${buttonLabel(entry.value as number)}” moved to ${ACTION_NAMES[dest.action]} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no button now.`;
+        return `Pad ${(entry.value as number) + 1} is now ${playerLabel(dest.player)}'s. ${playerLabel(entry.player)} has no pad now.`;
+      })
+      .join(' ');
+  }
+
+  function startCapture(action: BindableControl, device: BindDevice) {
+    if (capture) return;
+    if (device === 'pad') {
+      const slot = controls[controlsPlayer].slot;
+      // A controller capture needs the player's assigned, connected pad.
+      if (slot === null || status.padIds[slot] === null) return;
+    }
+    capture = { player: controlsPlayer, action, device };
+    onseal();
+    void tick().then(() => focusBindCell(controlsPlayer, action, device));
+  }
+
+  // A bind cell's click: its own listening cell cancels, any other cell
+  // is suppressed while a capture waits.
+  function onBindCell(action: BindableControl, device: BindDevice) {
+    if (capture) {
+      if (
+        capture.player === controlsPlayer &&
+        capture.action === action &&
+        capture.device === device
+      )
+        cancelCapture();
+      return;
+    }
+    startCapture(action, device);
+  }
+
+  function assignKeyboardCapture(code: string) {
+    const cap = capture!;
+    const result = assign(
+      controls,
+      cap.player,
+      { device: 'keyboard', action: cap.action },
+      code,
+    );
+    if (result.error) {
+      refuseCapture(`${keyLabel(code)} can't be bound.`);
+      return;
+    }
+    if (result.config !== controls) oncontrols(result.config);
+    controlsNote = displacementNote(result.displaced, cap);
+    endCapture(true, true);
+  }
+
+  function clearKeyboardCapture() {
+    const cap = capture!;
+    const result = assign(
+      controls,
+      cap.player,
+      { device: 'keyboard', action: cap.action },
+      null,
+    );
+    if (result.config !== controls) oncontrols(result.config);
+    controlsNote = null;
+    endCapture(true, true);
+  }
+
+  function assignPadCapture(button: number) {
+    const cap = capture!;
+    const result = assign(
+      controls,
+      cap.player,
+      { device: 'pad', action: cap.action as AttackControl },
+      button,
+    );
+    if (result.error) {
+      refuseCapture(`${buttonLabel(button)} can't be bound.`);
+      return;
+    }
+    if (result.config !== controls) oncontrols(result.config);
+    controlsNote = displacementNote(result.displaced, cap);
+    endCapture(true, true);
+  }
+
+  const PAD_BUTTON_NAMES: Record<number, string> = {
+    8: 'View',
+    9: 'Start',
+    12: 'D-pad Up',
+    13: 'D-pad Down',
+    14: 'D-pad Left',
+    15: 'D-pad Right',
+  };
+
+  function refusePadEdge(edge: RawPadEdge) {
+    const label =
+      edge.kind === 'direction'
+        ? `${edge.direction[0]!.toUpperCase()}${edge.direction.slice(1)}`
+        : (PAD_BUTTON_NAMES[edge.button] ??
+          (edge.button <= 7
+            ? buttonLabel(edge.button)
+            : `Button ${edge.button}`));
+    refuseCapture(`${label} can't be bound to an attack.`);
+  }
+
+  function setTab(next: MenuTab) {
+    if (capture) endCapture(true, false);
+    tab = next;
+  }
+
+  function switchPlayer(next: 0 | 1) {
+    if (capture) endCapture(true, false);
+    if (next === controlsPlayer) return;
+    const active = document.activeElement as HTMLElement | null;
+    const bindAction = active?.dataset?.action as BindableControl | undefined;
+    const bindDevice = active?.dataset?.bindCell as BindDevice | undefined;
+    const wasPlayerButton = active?.hasAttribute?.('data-player') ?? false;
+    controlsPlayer = next;
+    controlsNote = null;
+    if (bindAction && bindDevice)
+      void tick().then(() => focusBindCell(next, bindAction, bindDevice));
+    else if (wasPlayerButton)
+      void tick().then(() =>
+        dialog?.querySelector<HTMLElement>(`[data-player="${next}"]`)?.focus(),
+      );
+  }
+
+  function stepSlot(delta: 1 | -1) {
+    if (capture) return;
+    const slots = [0, 1, null] as const;
+    const at = slots.indexOf(controls[controlsPlayer].slot);
+    const next = slots[(at + delta + slots.length) % slots.length]!;
+    const result = assign(controls, controlsPlayer, { device: 'slot' }, next);
+    if (result.config === controls) return;
+    oncontrols(result.config);
+    controlsNote = displacementNote(result.displaced, {
+      player: controlsPlayer,
+      action: 'left',
+      device: 'pad',
+    });
+  }
+
+  function resetPlayerControls() {
+    if (capture) return;
+    const result = resetControls(controls, controlsPlayer);
+    if (result.config === controls) return;
+    oncontrols(result.config);
+    controlsNote =
+      result.displaced.length > 0
+        ? `Reset ${playerLabel(controlsPlayer)} to defaults. ${result.displaced
+            .map((entry) =>
+              entry.target.device === 'keyboard'
+                ? `${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no key now.`
+                : entry.target.device === 'pad'
+                  ? `${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no button now.`
+                  : `${playerLabel(entry.player)} has no pad now.`,
+            )
+            .join(' ')}`
+        : null;
+  }
+
+  function stepOpponent(delta: 1 | -1) {
+    const next = opponentStep(opponentChoice, delta, status.ready);
+    if (next) onopponentchoice(next);
+  }
+
+  // ---- Summon side focus (HPA-1220) ----
+  function focusSideButton() {
+    const sides = dialog?.querySelector('.sides');
+    sides
+      ?.querySelector<HTMLElement>(side === -1 ? '.enemy' : '.partner')
+      ?.focus();
+  }
+
+  // One summon direction, keyboard arrows/WASD and pad alike: up from the
+  // top grid row focuses the current side without moving the cursor;
+  // left/right on a side selects and focuses the other side; down from a
+  // side returns to the remembered tile without moving a row.
+  function summonDir(direction: 'up' | 'down' | 'left' | 'right') {
+    const onSide = !!document.activeElement?.closest?.('.sides');
+    if (direction === 'up' && !onSide && cursor < gridColumns()) {
+      focusSideButton();
+      return;
+    }
+    if (direction === 'down' && onSide) {
+      focusCell(cursor);
+      return;
+    }
+    if ((direction === 'left' || direction === 'right') && onSide) {
+      side = toggleSide(side);
+      focusSideButton();
+      return;
+    }
+    const key =
+      direction === 'up'
+        ? 'ArrowUp'
+        : direction === 'down'
+          ? 'ArrowDown'
+          : direction === 'left'
+            ? 'ArrowLeft'
+            : 'ArrowRight';
+    cursor = summonStep(cursor, summonables.length, key, gridColumns());
+    focusCell(cursor);
+  }
+
+  // Pad A (and a row's Enter): click the enabled focused control, or the
+  // containing row's default; the bare dialog focuses the first row, or
+  // confirms the summon in the Summon view.
+  function activateFocused() {
+    const el = document.activeElement as HTMLElement | null;
+    if (el && el !== dialog) {
+      if (el instanceof HTMLButtonElement) {
+        if (!el.disabled) el.click();
+        return;
+      }
+      if (el instanceof HTMLInputElement && el.type === 'checkbox') {
+        if (!el.disabled) el.click();
+        return;
+      }
+      // A pad A on a text or number field activates nothing: the field
+      // already holds focus, and its row default is for rows, not fields.
+      if (el instanceof HTMLInputElement) return;
+      const row = rowOf(el);
+      if (row) {
+        clickRowDefault(row);
+        return;
+      }
+      if (el instanceof HTMLAnchorElement) return;
+    }
+    if (view === 'summon') {
+      void confirmSummon();
+      return;
+    }
+    const first = dialog?.querySelector<HTMLElement>('[data-row]');
+    if (first) focusRow(first);
+  }
+
+  function padDir(direction: 'up' | 'down' | 'left' | 'right') {
+    if (view === 'summon') {
+      summonDir(direction);
+      return;
+    }
+    if (direction === 'up' || direction === 'down') {
+      walkRow(direction === 'down' ? 1 : -1);
+      return;
+    }
+    const el = document.activeElement;
+    if (adjustRow(direction === 'left' ? -1 : 1, el, true) || el !== dialog)
+      return;
+    const first = dialog?.querySelector<HTMLElement>('[data-row]');
+    if (first) focusRow(first);
+  }
+
+  // The scene's raw pad batches, forwarded synchronously by App while the
+  // dialog is open: resolve one action and execute it here, where the
+  // focus and capture state live.
+  export function handlePad(edges: readonly RawPadEdge[]) {
+    if (!open) return;
+    const action = resolvePadMenu(edges, {
+      capture: capture
+        ? {
+            device: capture.device,
+            slot:
+              capture.device === 'pad' && capture.player === controlsPlayer
+                ? controls[capture.player].slot
+                : null,
+          }
+        : null,
+    });
+    if (!action) return;
+    switch (action.type) {
+      case 'close':
+        capture = null;
+        onclose();
+        dialog?.close();
+        break;
+      case 'tab':
+        if (view !== 'summon') setTab(tabStep(tab, action.delta));
+        break;
+      case 'dir':
+        padDir(action.direction);
+        break;
+      case 'activate':
+        activateFocused();
+        break;
+      case 'captureAssign':
+        assignPadCapture(action.button);
+        break;
+      case 'captureCancel':
+        cancelCapture();
+        break;
+      case 'captureRefuse':
+        refusePadEdge(action.edge);
+        break;
+    }
+  }
+
+  onDestroy(() => {
+    capture = null;
+  });
+
   // One keydown model for the whole dialog. Typing stays inside inputs;
   // everything else is ours, and stops before the arena or App's window
   // handlers can read a key (the modal focus trap already holds Phaser).
+  // While a binding capture listens, every key is the capture's: fresh
+  // keys assign, Esc cancels, Backspace/Delete clear, bare modifiers and
+  // system keys refuse with a note, and modified chords and repeats are
+  // ignored — navigation never runs.
+  const BARE_MODIFIERS = new Set([
+    'ControlLeft',
+    'ControlRight',
+    'AltLeft',
+    'AltRight',
+    'MetaLeft',
+    'MetaRight',
+  ]);
+
   function onkeydown(event: KeyboardEvent) {
     event.stopPropagation();
     const target = event.target as HTMLElement;
     const key = event.key;
-    // Left/right on a focused switch or stepper button adjusts it; inside
-    // a text or number field they stay the caret's own.
-    if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      const dir = key === 'ArrowLeft' ? -1 : 1;
-      if (target.matches?.('input[type="checkbox"]')) {
-        event.preventDefault();
-        target.click();
+    if (capture) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (capture.device === 'pad') {
+        if (event.code === 'Escape') {
+          ignoreNextCancel = true;
+          cancelCapture();
+        }
         return;
       }
-      if (!target.closest?.('input, select, textarea')) {
-        // The steppers resolve from the containing row, so ←/→ adjust from
-        // the row's other controls (a fighter portrait) as from ◀/▶.
-        const stepper = target
-          .closest?.('[data-row]')
-          ?.querySelector<HTMLElement>('[data-step]');
-        if (stepper) {
-          event.preventDefault();
-          (
-            stepper.querySelector(
-              dir < 0 ? '[data-minus]' : '[data-plus]',
-            ) as HTMLButtonElement | null
-          )?.click();
-          return;
-        }
+      const code = event.code;
+      if (code === 'Space') suppressKeyupCode = code;
+      // A bare modifier refuses before any shortcut guard can read it as
+      // a chord; other modified chords are simply ignored.
+      if (BARE_MODIFIERS.has(code)) {
+        refuseCapture(`${keyLabel(code)} is a system key and can't be bound.`);
+        return;
       }
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (code === 'Escape') {
+        ignoreNextCancel = true;
+        cancelCapture();
+      } else if (code === 'Backspace' || code === 'Delete') {
+        clearKeyboardCapture();
+      } else if (RESERVED_KEYS.has(code)) {
+        refuseCapture(`${keyLabel(code)} is a system key and can't be bound.`);
+      } else {
+        assignKeyboardCapture(code);
+      }
+      return;
+    }
+    // A spent Esc guard never outlives the press that set it: any later
+    // keydown is a new press, whose own cancel must be free to close.
+    ignoreNextCancel = false;
+    if (!(event.repeat && event.code === suppressKeyupCode))
+      suppressKeyupCode = null;
+    // Left/right on a focused switch or stepper button adjusts it, on an
+    // action row it moves between binding cells; inside a text or number
+    // field they stay the caret's own. The summon view's arrows walk the
+    // grid (below), so they are not claimed here.
+    if (
+      (key === 'ArrowLeft' || key === 'ArrowRight') &&
+      view !== 'summon' &&
+      adjustRow(key === 'ArrowLeft' ? -1 : 1, target, false)
+    ) {
+      event.preventDefault();
+      return;
     }
     // ↑/↓ walk the rows — from a control, a disabled row or a bare field.
     // They run before the input early-return, so navigation never strands
     // once an edit field is focused; the summon view's arrows walk the
-    // grid instead. A select only ever holds focus while its picker is
-    // open — row navigation lands on its row — so its arrows stay its
-    // own there rather than stranding the walk.
-    if (
-      (key === 'ArrowDown' || key === 'ArrowUp') &&
-      view !== 'summon' &&
-      !target.matches?.('select')
-    ) {
+    // grid instead.
+    if ((key === 'ArrowDown' || key === 'ArrowUp') && view !== 'summon') {
       event.preventDefault();
-      const rows = [
-        ...(dialog?.querySelectorAll<HTMLElement>('[data-row]') ?? []),
-      ];
-      const at = rows.findIndex((row) => row.contains(document.activeElement));
-      const next =
-        rows[(at + (key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length];
-      focusRow(next);
+      walkRow(key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    // Typing and a select's type-ahead stay inside inputs; a checkbox
-    // takes no characters, so Q/E still reach the tab switch.
-    if (target.closest?.('input:not([type="checkbox"]), select, textarea'))
-      return;
-    // Enter on a focused row opens its chooser — the Opponent select —
-    // which arrows never reach while closed: once open it navigates and
-    // commits natively, and its change or cancel hands focus back to the
-    // row.
-    if (key === 'Enter' && target.matches?.('[data-row]')) {
-      const select = target.querySelector<HTMLElement & HTMLSelectElement>(
-        'select:not([disabled])',
-      );
-      if (select) {
-        event.preventDefault();
-        // Focus first: stable Safari has no showPicker, and there the
-        // focused select is the chooser — Space, Enter or an arrow opens
-        // its popup natively. Where the API exists it takes the picker.
-        select.focus();
-        select.showPicker?.();
-      }
-    }
+    // Typing stays inside inputs; a checkbox takes no characters, so Q/E
+    // still reach the tab switch.
+    if (target.closest?.('input:not([type="checkbox"]), textarea')) return;
     if (view === 'summon') {
-      // Tab flips the side; WASD and the arrows walk the grid; G/Enter
-      // join the picked fighter; Esc closes natively.
+      // Tab flips the side; WASD and the arrows walk the grid and the side
+      // buttons; G/Enter join the picked fighter; Esc closes natively.
       if (key === 'Tab') {
         event.preventDefault();
         side = toggleSide(side);
@@ -379,20 +906,43 @@
       } else if (/^[wasd]$/i.test(key) || key.startsWith('Arrow')) {
         // Every recognised nav key rides focus to the cursor — a step the
         // grid edge clamps too, so Enter confirms the highlight instead
-        // of whichever button focus sat on (HPA-972 review round 2).
+        // of whichever button focus sat on (HPA-972 review round 2) —
+        // except the side rules: up from the top row and left/right on a
+        // side move focus between grid and side (HPA-1220).
         event.preventDefault();
-        cursor = summonStep(cursor, summonables.length, key, gridColumns());
-        focusCell(cursor);
+        const dir =
+          key === 'w' || key === 'W' || key === 'ArrowUp'
+            ? 'up'
+            : key === 's' || key === 'S' || key === 'ArrowDown'
+              ? 'down'
+              : key === 'a' || key === 'A' || key === 'ArrowLeft'
+                ? 'left'
+                : 'right';
+        summonDir(dir);
       }
       return;
     }
-    // Q/E switch the two local tabs.
+    // Enter on a focused row clicks its default control, as pad A does;
+    // a focused button keeps its native activation.
+    if (key === 'Enter' && target.matches?.('[data-row]')) {
+      event.preventDefault();
+      clickRowDefault(target);
+      return;
+    }
+    // Tab toggles the Controls player; on the other tabs it keeps the
+    // dialog's native focus order.
+    if (key === 'Tab' && tab === 'controls') {
+      event.preventDefault();
+      switchPlayer(controlsPlayer === 0 ? 1 : 0);
+      return;
+    }
+    // Q/E cycle the three tabs with wraparound.
     if (key === 'q' || key === 'Q') {
       event.preventDefault();
-      tab = 'match';
+      setTab(tabStep(tab, -1));
     } else if (key === 'e' || key === 'E') {
       event.preventDefault();
-      tab = 'cheats';
+      setTab(tabStep(tab, 1));
     }
   }
 </script>
@@ -403,15 +953,37 @@
   aria-label="Menu"
   tabindex="-1"
   {onkeydown}
+  onkeyup={(event) => {
+    if (suppressKeyupCode === event.code) {
+      suppressKeyupCode = null;
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }}
   onclose={() => {
     // A close event fires only once the open attribute is gone — so one
     // arriving while the dialog is open again is the previous close,
     // delivered late (Chrome queues it as a task, and an immediate
     // Ctrl+Backquote reopen can outrun it). Dropping it keeps the stale
     // close from closing the reopened dialog.
+    capture = null;
     if (!dialog?.open) onclose();
   }}
-  oncancel={() => {
+  oncancel={(event) => {
+    // While a capture listens, Esc cancels the capture, never the dialog:
+    // preventDefault keeps it open and the initiating cell refocuses. A
+    // cancel spent by the capture's own Esc keydown is consumed here so
+    // that one press cannot also close through this second event.
+    if (capture) {
+      event.preventDefault();
+      cancelCapture();
+      return;
+    }
+    if (ignoreNextCancel) {
+      ignoreNextCancel = false;
+      event.preventDefault();
+      return;
+    }
     // Esc's cancel event is the close's own start: reporting the close
     // here — not at the close event Chrome queues as a task — cancels
     // the scene's summon before a pack finishing inside the gap could
@@ -425,7 +997,10 @@
         class="back"
         onclick={() => {
           // As oncancel: the close begins at the click, not at the
-          // queued close event, so the scene's request dies first.
+          // queued close event, so the scene's request dies first. Any
+          // listening capture dies with the visit, unsealed — setModal's
+          // own boundary covers the close.
+          capture = null;
           onclose();
           dialog?.close();
         }}
@@ -506,7 +1081,7 @@
             class="railbtn"
             class:on={tab === 'match'}
             aria-current={tab === 'match' ? 'page' : undefined}
-            onclick={() => (tab = 'match')}
+            onclick={() => setTab('match')}
           >
             Match
           </button>
@@ -514,12 +1089,20 @@
             class="railbtn"
             class:on={tab === 'cheats'}
             aria-current={tab === 'cheats' ? 'page' : undefined}
-            onclick={() => (tab = 'cheats')}
+            onclick={() => setTab('cheats')}
           >
             Cheats
             {#if changed}
               <span class="count">{changed}</span>
             {/if}
+          </button>
+          <button
+            class="railbtn"
+            class:on={tab === 'controls'}
+            aria-current={tab === 'controls' ? 'page' : undefined}
+            onclick={() => setTab('controls')}
+          >
+            Controls
           </button>
           <a
             class="railbtn"
@@ -527,7 +1110,7 @@
             target="_blank"
             rel="noopener"
           >
-            Controls ↗
+            Move list ↗
           </a>
           {#if profileRow}
             <div class="profile">
@@ -571,45 +1154,36 @@
             <section aria-label="Match">
               <h2 class="chrome"><span>MATCH</span></h2>
               <div class="panel stack">
-                <label class="field" data-row>
+                <div class="field" data-row>
                   <span class="label">Opponent</span>
-                  <select
-                    value={opponentChoice}
-                    disabled={!status.ready}
-                    tabindex="-1"
-                    onchange={(event) => {
-                      // Only the closed choice set reaches App; the native
-                      // select can hand back an empty or unknown string.
-                      const value = opponentChoiceValue(
-                        event.currentTarget.value,
-                      );
-                      if (value) onopponentchoice(value);
-                      event.currentTarget
-                        .closest<HTMLElement>('[data-row]')
-                        ?.focus();
-                    }}
-                    oncancel={(event) =>
-                      event.currentTarget
-                        .closest<HTMLElement>('[data-row]')
-                        ?.focus()}
-                  >
-                    {#if opponentChoice === 'story'}
-                      <option value="story" disabled>Story mode</option>
-                    {:else if opponentChoice === 'versus'}
-                      <option value="versus" disabled>Vs. 2P</option>
-                    {/if}
-                    <optgroup label="Practice partner">
-                      {#each DUMMY_BEHAVIORS as behavior (behavior)}
-                        <option value={behavior}>
-                          {PARTNER_LABELS[behavior]}
-                        </option>
-                      {/each}
-                    </optgroup>
-                    <optgroup label="Match">
-                      <option value="vsCpu">Vs. CPU</option>
-                    </optgroup>
-                  </select>
-                </label>
+                  <span class="step oppstep" data-step>
+                    <button
+                      data-minus
+                      aria-label="Previous opponent"
+                      disabled={!status.ready || opponentChoice === 'story'}
+                      onclick={() => stepOpponent(-1)}
+                    >
+                      ◀
+                    </button>
+                    <span class="oppvalue">
+                      {opponentChoice === 'story'
+                        ? 'Story mode'
+                        : opponentChoice === 'versus'
+                          ? 'Vs. 2P'
+                          : opponentChoice === 'vsCpu'
+                            ? 'Vs. CPU'
+                            : PARTNER_LABELS[opponentChoice]}
+                    </span>
+                    <button
+                      data-plus
+                      aria-label="Next opponent"
+                      disabled={!status.ready || opponentChoice === 'story'}
+                      onclick={() => stepOpponent(1)}
+                    >
+                      ▶
+                    </button>
+                  </span>
+                </div>
                 <div class="pair">
                   <div class="card" class:disabled={pairDisabled} data-row>
                     <span class="seat">1P</span>
@@ -763,15 +1337,15 @@
                 </button>
               </div>
             </section>
-          {:else}
+          {:else if tab === 'cheats'}
             <section aria-label="Cheats">
               <h2 class="chrome">
                 <span>CHEATS</span>
                 {#if changed}<small>{changed} changed</small>{/if}
               </h2>
               <div class="panel stack">
-                <div class="master" class:on={cheats.enabled} data-row>
-                  <label class="check">
+                <div class="master" class:on={cheats.enabled}>
+                  <label class="check" data-row>
                     <input
                       type="checkbox"
                       checked={cheats.enabled}
@@ -780,7 +1354,11 @@
                     />
                     Cheat mode
                   </label>
-                  <button class="ghost" onclick={() => oncheats(resetCheats())}>
+                  <button
+                    class="ghost"
+                    data-row
+                    onclick={() => oncheats(resetCheats())}
+                  >
                     Reset all
                   </button>
                 </div>
@@ -791,6 +1369,7 @@
                       class="cheat"
                       class:disabled={!cheats.enabled}
                       data-row
+                      data-cheat-field={row.field}
                     >
                       <span
                         class="label"
@@ -895,6 +1474,18 @@
                 </p>
               </div>
             </section>
+          {:else}
+            <ControlsPanel
+              {controls}
+              player={controlsPlayer}
+              padIds={status.padIds}
+              {capture}
+              note={controlsNote}
+              onplayer={switchPlayer}
+              onreset={resetPlayerControls}
+              onslot={stepSlot}
+              oncapture={onBindCell}
+            />
           {/if}
         </div>
       </div>
@@ -903,7 +1494,8 @@
       {#if view === 'summon'}
         WASD / arrows move · Tab enemy / partner · G or Enter summon · Esc close
       {:else}
-        Q / E tabs · ↑ ↓ focus · ← → adjust · Enter select · Esc close
+        Q / E tabs · ↑ ↓ focus · ← → adjust · Enter select · Esc close · Pad: LB
+        / RB tabs · A select · B back
       {/if}
     </footer>
   </div>
@@ -1068,17 +1660,29 @@
     letter-spacing: 1.5px;
     color: var(--gold);
   }
-  select {
+  /* The Opponent stepper: the old select's full-width row, stepped by the
+     round ◀/▶ buttons instead (HPA-1220). */
+  .oppstep {
     margin-top: 6px;
     width: 100%;
-    padding: 8px 10px;
+  }
+  .oppstep .oppvalue {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    height: 30px;
     font: 700 15px/1 var(--body);
     color: var(--text);
     background: var(--ink);
     border: 1px solid var(--steel);
     border-left: 4px solid var(--gold);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
-  select:disabled {
+  .oppstep button:disabled + .oppvalue,
+  .oppvalue:has(+ button:disabled) {
     opacity: 0.4;
   }
   /* 1P/2P cards and the stage card: face tiles and thumbnail from the
