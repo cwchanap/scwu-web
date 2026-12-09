@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Who } from '../characters';
 import { LIFE, Match } from '../match';
-import type { Fighter, Input } from '../match';
+import type { Effect, Fighter, Input } from '../match';
 import { enter, made, playing, scriptsOf } from '../testing';
 import {
   FUSE_VARIABLE,
@@ -9,6 +9,7 @@ import {
   fuseRead,
   fuseStep,
   MARK_LIMIT,
+  markClose,
   markEnd,
   markMake,
   markPick,
@@ -408,8 +409,15 @@ describe('the floor mark (HPA-1267)', () => {
         enter(match, f, GO);
         step();
         expect([f.x, f.facing]).toEqual([600 - facing * TIE_BEHIND, facing]);
-        // Off the mark by anything, it turns to its target instead.
-        other.x = 601;
+        // Within TIE_BEHIND of it counts as on it: its push would put her
+        // through him as well.
+        other.x = 600 + TIE_BEHIND - 1;
+        f.facing = facing;
+        enter(match, f, GO);
+        step();
+        expect([f.x, f.facing]).toEqual([600 - facing * TIE_BEHIND, facing]);
+        // Off the mark by TIE_BEHIND, it turns to its target instead.
+        other.x = 600 + TIE_BEHIND;
         f.facing = -1;
         enter(match, f, GO);
         step();
@@ -451,6 +459,39 @@ describe('the floor mark (HPA-1267)', () => {
       const third = markMake(f, 30);
       expect(third.closed).toBe(first.mark);
       expect(f.marks).toEqual([second.mark, third.mark]);
+    });
+
+    it('forgets the mark it took, and where it let the owner out, as that one closes', () => {
+      const f = owner();
+      const first = markMake(f, 10);
+      const second = markMake(f, 20);
+      markPick(f, NEAREST, 10);
+      expect(f.markAt).toBe(first.mark);
+      f.markExit = 10;
+      markMake(f, 30);
+      expect([f.markAt, f.markExit]).toEqual([null, null]);
+      // The other one it took stays taken as a third closes the first.
+      f.markAt = second.mark;
+      f.markExit = 20;
+      markMake(f, 40);
+      expect([f.markAt, f.markExit]).toEqual([null, null]);
+      f.markAt = f.marks[1];
+      f.markExit = 40;
+      markMake(f, 50);
+      expect([f.markAt, f.markExit]).toEqual([f.marks[0], 40]);
+    });
+
+    it('closes what draws a mark through a copy, and lets a burst of it play out', () => {
+      const f = owner();
+      const { mark } = markMake(f, 10);
+      const drawn = [{ mark }, { mark }, { mark, burst: true }, {}].map(
+        (e) => e as unknown as Effect,
+      );
+      const effects = [...drawn];
+      // A removal takes the object out of the list being closed, as the
+      // match's does.
+      markClose(effects, mark, (e) => effects.splice(effects.indexOf(e), 1));
+      expect(effects).toEqual([drawn[2], drawn[3]]);
     });
 
     it('picks the nearest to a point, the other than the last, none with none', () => {

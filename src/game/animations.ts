@@ -223,9 +223,12 @@ export type SourceEvent =
   // Authored (HPA-1267): `close` closes the mark of the object that runs it (an
   // actor of no mark closes none); `fuse` lights a fuse that, after `ticks`,
   // starts the object `action` (priority `z`) on each mark the owner
-  // has (rules/marks.ts). Authored (rules/timed.ts): `state` puts the owner in
+  // has (rules/marks.ts). `bind` ties the object that runs it to the move its
+  // owner is playing, which it ends with (rules/bound.ts). Authored
+  // (rules/timed.ts): `state` puts the owner in
   // its timed state for `ticks` ticks, or with 0 until the round ends.
   | { op: 'close' }
+  | { op: 'bind' }
   | { op: 'fuse'; ticks: number; action: number; offset: number; z: number }
   | { op: 'state'; ticks: number }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to

@@ -504,6 +504,30 @@ describe('GIGA DRILL (HPA-1267)', () => {
       }
   });
 
+  it.each([
+    [1, 0],
+    [2, 1],
+    [3, 2],
+  ])(
+    'ends with her charge: struck mid-charge with %i stock(s), the drill is gone and strikes no more',
+    (stocks, size) => {
+      const r = rig(0, 150, 900);
+      r.f.stock = stocks;
+      r.press(motion(GIGA_KEYS));
+      expect(r.now()).toBe(GIGA[size]);
+      // In the charge, the drill out and biting.
+      r.until(() => r.f.age >= 62, 100);
+      expect(r.clips(DRILLS[size])).toHaveLength(1);
+      // A blow lands on her, which puts her in her reaction.
+      pose(r.match, r.f, 'hit', 0);
+      r.idle(1);
+      expect(r.clips(DRILLS[size])).toEqual([]);
+      const hp = r.other.hp;
+      r.idle(150);
+      expect(r.other.hp).toBe(hp);
+    },
+  );
+
   it('with one stock the charge is short: he is carried a little way, not to the wall', () => {
     const g = giga(1);
     const carried = g.held.him - g.x;
@@ -631,6 +655,8 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     r.idle(2);
     expect(r.clips(FALLING)[0].x).toBe(500);
     expect(r.clips(FALLING)[0].owner).toBe(0);
+    // It only drops there: where she would come out is not set by it.
+    expect(r.f.markExit).toBeNull();
     expect(r.f.fuse!.ticks).toBe(FUSE_TICKS - 1 - (r.match.ticks - at));
   });
 
@@ -747,6 +773,39 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     expect(r.other.x - r.clips(LOB_BOOM)[0].x).toBeGreaterThan(300);
     r.idle(150);
     expect(r.other.hp).toBe(hp);
+  });
+
+  it('a third hole opened while the columns are out closes the oldest hole, not its column', () => {
+    const r = rig();
+    holes(r);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    r.until(() => column(r).length === 2, 200);
+    r.until(() => r.now() === 'idle', 100);
+    expect(column(r).every((e) => e.burst)).toBe(true);
+    // She bores a third hole between them, 750, as they burn: the oldest,
+    // 500, closes.
+    r.f.x = 750;
+    r.other.x = 1400;
+    r.step();
+    r.press(
+      [{ crouch: true }, {}, { crouch: true }, { crouch: true, punch: true }],
+      {},
+    );
+    r.until(() => r.f.marks.some((mark) => mark.x === 750), 60);
+    expect(r.f.marks.map((mark) => mark.x)).toEqual([1000, 750]);
+    r.idle(2);
+    // Its column goes on, to the end of its drawings, and so does the other.
+    const ages = new Map<number, number>();
+    for (let t = 0; t < 80; t++) {
+      for (const e of column(r))
+        ages.set(e.x, Math.max(e.age, ages.get(e.x) ?? 0));
+      r.idle(1);
+    }
+    const end = animationDuration(COLUMN, 'toppa');
+    expect([...ages.keys()].sort((a, b) => a - b)).toEqual([500, 1000]);
+    expect(ages.get(500)).toBeGreaterThanOrEqual(end - 2);
+    expect(ages.get(1000)).toBeGreaterThanOrEqual(end - 2);
   });
 
   it('with one hole there is one column', () => {

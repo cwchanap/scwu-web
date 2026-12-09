@@ -106,6 +106,7 @@ import {
   superPressed,
 } from './rules/giant';
 import type { FormState } from './rules/giant';
+import { boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import {
   fuseLight,
@@ -1477,6 +1478,7 @@ type Spawner = {
   stage?: Effect['stage'];
   super?: boolean;
   mark?: Mark;
+  burst?: boolean;
 };
 // The players' priority at creation (0x408a38) and their plane's base
 // (0x41f130 by +0x14 bit 0, set at the first step, 0x411c83): 80 for plane
@@ -1545,6 +1547,11 @@ export interface Effect {
   // enters when that mark closes (rules/marks.ts).
   mark?: Mark;
   onClose?: ObjectKey;
+  // Authored (HPA-1267): it came of a fuse, so its mark closing does not end
+  // it (rules/marks.ts); and the move of its owner it ends with, once a
+  // `bind` event set it (rules/bound.ts).
+  burst?: boolean;
+  bound?: ObjectKey | null;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
@@ -4406,21 +4413,26 @@ export class Match {
         )
           return this.branchTo(actor, sourceKey(event.action, event.offset));
         break;
-      case 'place':
-        if (self.markAt) {
-          // The exit is the mark's x kept inside the walls the first time it
-          // is placed: the camera moves on while she is under the floor, and
-          // a second clamp against it would move her from where the dust
-          // showed. She faces her target; on a tie (it stands on the mark,
-          // as one TOPPA! planted does) she keeps her facing and stands a
-          // pixel behind, so its push puts it ahead of her.
-          const x = (self.markExit ??=
-            'clip' in actor ? self.markAt.x : wallX(actor, self.markAt.x));
-          const at = self.target?.x;
-          actor.x = at === x ? x - actor.facing * TIE_BEHIND : x;
-          if (at !== undefined && at !== x) actor.facing = at < x ? -1 : 1;
+      case 'place': {
+        if (!self.markAt) break;
+        // An object (the dynamite falling down a hole) only drops onto it.
+        if ('clip' in actor) {
+          actor.x = self.markAt.x;
+          break;
         }
+        // The exit is the mark's x kept inside the walls the first time it
+        // is placed: the camera moves on while she is under the floor, and
+        // a second clamp against it would move her from where the dust
+        // showed. She faces her target; on a tie (it stands on the mark, or
+        // within TIE_BEHIND of it, as one TOPPA! planted does) she keeps her
+        // facing and stands behind it, so its push puts it ahead of her.
+        const x = (self.markExit ??= wallX(actor, self.markAt.x));
+        const at = self.target?.x;
+        const tied = at !== undefined && Math.abs(at - x) < TIE_BEHIND;
+        actor.x = tied ? x - actor.facing * TIE_BEHIND : x;
+        if (at !== undefined && !tied) actor.facing = at < x ? -1 : 1;
         break;
+      }
       // Authored (HPA-1267): a mark closes by itself (the object of a mark
       // closes its own), and a fuse is lit (rules/marks.ts).
       case 'close': {
@@ -4428,6 +4440,11 @@ export class Match {
         if (mark) markEnd(self, mark, this.effects, (e) => this.delete(e));
         break;
       }
+      // Authored (HPA-1267): the object ends with its owner's move
+      // (rules/bound.ts).
+      case 'bind':
+        if ('clip' in actor) actor.bound = boundTo(self);
+        break;
       case 'fuse':
         fuseLight(self, {
           ticks: event.ticks,
@@ -5056,7 +5073,14 @@ export class Match {
     const { fuse, marks } = burnt;
     for (const mark of marks)
       this.spawnObject(
-        { x: mark.x, y: 0, facing: f.facing, super: fuse.super, mark },
+        {
+          x: mark.x,
+          y: 0,
+          facing: f.facing,
+          super: fuse.super,
+          mark,
+          burst: true,
+        },
         owner,
         {
           flags: 6,
@@ -5125,6 +5149,7 @@ export class Match {
       super: parent.super,
       // Authored (HPA-1267): so are a floor mark's.
       mark: parent.mark,
+      burst: parent.burst,
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     this.take(child);
@@ -6444,6 +6469,9 @@ export class Match {
     // Authored (HPA-1360): an authored shot holds through a super's freeze
     // (rules/freeze.ts), a handler it queued kept until the freeze ends.
     if (freezeHold(this, e)) return;
+    // Authored (HPA-1267): an object bound to its owner's move ends with it
+    // (rules/bound.ts).
+    if (boundLost(e, this.fighters[e.owner])) return this.delete(e);
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
     // 0x412c00–0x412c4c), every handler (0x40e510): Z-MEGA's *Fire ball 01

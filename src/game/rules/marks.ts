@@ -26,17 +26,21 @@ import type { Effect, Fighter } from '../match';
 //   target. A mark beyond the walls (it may be off screen in the Vs. modes)
 //   is still used: the actor's x is the mark's kept inside the walls as the
 //   first place after a pick ran, the same point at each later place, so what
-//   it draws there and where it stands agree. When its target stands exactly
-//   on the mark it keeps its facing and stands TIE_BEHIND behind it (a target
-//   planted there does not move, so the push of the bodies moves the actor
-//   back instead: rules/planted.ts, rooted). Pick and place are two events so
-//   a move can choose when it is pressed and arrive later (MOLE RUN picks as
-//   the press lands and comes up out of the floor a moment after).
+//   it draws there and where it stands agree. When its target stands on the
+//   mark, or within TIE_BEHIND of it, it keeps its facing and stands
+//   TIE_BEHIND behind it (a target planted there does not move, so the push of
+//   the bodies moves the actor back instead: rules/planted.ts, rooted). An
+//   object (the dynamite falling down a hole) only takes the mark's x. Pick
+//   and place are two events so a move can choose when it is pressed and
+//   arrive later (MOLE RUN picks as the press lands and comes up out of the
+//   floor a moment after).
 // - close: a mark closes, by the same closing as a third mark's (above). An
 //   object of a mark closes that mark; any other actor closes nothing.
 // - fuse: a fuse is lit, and after its ticks the match spawns the event's
 //   object at every mark the owner has then, one each, an object of that mark
-//   (so it can close it, above). One fuse burns at a time per owner, and
+//   (so it can close it, above) that plays out whatever happens to the mark
+//   (`Effect.burst`: a column launching the opponent is not cut short as a
+//   third hole closes its hole). One fuse burns at a time per owner, and
 //   burns on whatever the owner does: it is the match's timer, not the
 //   move's, so the owner is free to fight while it burns. A move reads it
 //   through the player variable FUSE_VARIABLE (1 while it burns), as the
@@ -69,11 +73,14 @@ export const NEAREST_TO_ME = 2;
 // the stuck charge's 32, a timed state's 33).
 export const FUSE_VARIABLE = 34;
 
-// The owner makes a mark at `x`. The oldest closes if that makes a third.
+// The owner makes a mark at `x`. The oldest closes if that makes a third, and
+// if it was the one its moves last picked they forget it (and where it let
+// them out).
 export function markMake(f: Fighter, x: number) {
   const mark: Mark = { x };
   f.marks.push(mark);
   const closed = f.marks.length > MARK_LIMIT ? f.marks.shift() : undefined;
+  if (closed && f.markAt === closed) [f.markAt, f.markExit] = [null, null];
   return { mark, closed };
 }
 
@@ -101,14 +108,16 @@ export function markPick(
 }
 
 // The mark has closed: each object that draws it enters its closing script
-// (the handler of slot 6) on its next step, and one with none is removed.
+// (the handler of slot 6) on its next step, and one with none is removed. One
+// that burst out of it (a fuse's) plays out. `remove` may take an object out
+// of `effects`, so it goes through a copy.
 export function markClose(
   effects: readonly Effect[],
   closed: Mark,
   remove: (e: Effect) => void,
 ) {
-  for (const e of effects) {
-    if (e.mark !== closed) continue;
+  for (const e of [...effects]) {
+    if (e.mark !== closed || e.burst) continue;
     if (e.onClose === undefined) remove(e);
     else Object.assign(e, { pending: e.onClose, onClose: undefined });
   }
