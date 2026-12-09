@@ -1278,8 +1278,13 @@ it('keeps a pad held through slot swap, None and reassignment neutral until a fr
   expect(controls(view)).toEqual(['punch']);
   scene.setModal(true);
   scene.sealMenuCapture();
+  // Native slot 1's punch is held before any reassignment — and both pads'
+  // punches stay held through the swap, None, reassignment and close.
+  slots[1] = pad([2], 1);
+  poll(view);
+  expect(controls(view)).toEqual([]);
   // 1P's slot swaps to native 1 (2P's becomes None), then to None, then back
-  // to 1 — Pad 1's punch held throughout.
+  // to 1 — the held slot-1 punch is the newly assigned pad's own source.
   const swapped = assign(defaultControls(), 0, { device: 'slot' }, 1).config;
   scene.setBindings(toBindings(swapped));
   poll(view);
@@ -1294,20 +1299,14 @@ it('keeps a pad held through slot swap, None and reassignment neutral until a fr
   expect(controls(view)).toEqual([]);
   scene.sealMenuCapture();
   scene.setModal(false);
+  // Still held through the close: neutral until released.
   poll(view);
   expect(controls(view)).toEqual([]);
-  // A fresh press from the newly assigned native slot plays; the held Pad 1
-  // punch beside it never did.
-  slots[1] = pad([2], 1);
-  poll(view);
-  expect(controls(view)).toEqual(['punch']);
-  // Held across a close it is blocked again until released.
-  scene.setModal(true);
-  scene.setModal(false);
-  poll(view);
-  expect(controls(view)).toEqual([]);
+  // Released, a fresh press from the newly assigned native slot plays; the
+  // held Pad 1 punch beside it never did.
   slots[1] = pad([], 1);
   poll(view);
+  expect(controls(view)).toEqual([]);
   slots[1] = pad([2], 1);
   poll(view);
   expect(controls(view)).toEqual(['punch']);
@@ -1408,6 +1407,26 @@ it('reports pad metadata changes during loading, including one first sampled at 
   slots[1] = null;
   poll(view);
   expect(statuses.at(-1)?.padIds).toEqual([null, null]);
+});
+
+it('corrects pad metadata a boundary report published ahead of the last poll', () => {
+  const { scene, view, statuses } = boot();
+  const slots = [pad([], 0, 'Pad A'), null];
+  pads(slots);
+  poll(view); // last polled tuple: Pad A
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', null]);
+  // A boundary sample sees Pad B and setModal's report publishes it, ahead
+  // of any poll.
+  slots[0] = pad([], 0, 'Pad B');
+  scene.setModal(true);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad B', null]);
+  const reported = statuses.length;
+  // The pad reads Pad A again at the next poll: the comparison is against
+  // the published B, so a correction is sent and the UI leaves B.
+  slots[0] = pad([], 0, 'Pad A');
+  poll(view);
+  expect(statuses).toHaveLength(reported + 1);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', null]);
 });
 
 it('treats a denied getGamepads as empty slots, still ticking the keyboard, but surfaces any other fault', () => {

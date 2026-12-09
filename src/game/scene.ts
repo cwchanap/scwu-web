@@ -700,14 +700,13 @@ export class TrainingScene extends Phaser.Scene {
     this.samplePads();
     // Pad metadata reports the moment it differs from the last reported
     // tuple — even while loading or frozen, and even when a boundary sample
-    // (clearInput) first saw it; report()'s own dedup keeps it to one send.
+    // (clearInput) first saw it; report() remembers every tuple it actually
+    // publishes (a boundary report included), so a later revert corrects.
     if (
       this.padIds[0] !== this.reportedPadIds[0] ||
       this.padIds[1] !== this.reportedPadIds[1]
-    ) {
-      this.reportedPadIds = this.padIds;
+    )
       this.report();
-    }
     // The frame's suspended state before Start or View can change it: a View
     // that cancels a load must still drop the attack sampled beside it, and
     // one that opens the Menu relies on setModal's own clear.
@@ -2752,8 +2751,15 @@ export class TrainingScene extends Phaser.Scene {
     // remembered, so an unchanged report never replays them and a batch
     // still reaches App when nothing else changed.
     const serialized = JSON.stringify(status);
-    if (!events?.length && serialized === this.lastStatus) return;
+    // The published tuple is remembered either way: on the dedup path it is
+    // the one already sent, so pollInput's comparison stays honest even when
+    // a boundary report (setModal) published a newer tuple than the last poll.
+    if (!events?.length && serialized === this.lastStatus) {
+      this.reportedPadIds = [this.padIds[0], this.padIds[1]];
+      return;
+    }
     this.lastStatus = serialized;
+    this.reportedPadIds = [this.padIds[0], this.padIds[1]];
     this.onStatus(
       events?.length ? { ...status, achievementEvents: events } : status,
     );
