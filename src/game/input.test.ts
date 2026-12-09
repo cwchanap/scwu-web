@@ -143,6 +143,20 @@ describe('samplePad', () => {
     expect(samplePad(pad([8])).view).toBe(true);
     expect(samplePad(pad([9])).view).toBe(false);
   });
+
+  it('stays neutral on a non-null disconnected pad snapshot', () => {
+    const disconnected = {
+      ...pad([2, 9], [0.75, 0], 'standard', 0),
+      connected: false,
+    };
+    expect(samplePad(disconnected)).toEqual({
+      standard: false,
+      input: {},
+      sources: [],
+      start: false,
+      view: false,
+    });
+  });
 });
 
 describe('InputStream', () => {

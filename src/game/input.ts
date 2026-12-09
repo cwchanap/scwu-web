@@ -8,6 +8,8 @@ import type { Control, Input } from './match';
 export interface PadSnapshot {
   readonly index: number;
   readonly mapping: string;
+  // Real pads carry connected; test snapshots may omit it.
+  readonly connected?: boolean;
   readonly buttons: readonly { readonly pressed: boolean }[];
   readonly axes: readonly number[];
 }
@@ -118,7 +120,8 @@ export function samplePad(
   gamepad: PadSnapshot | null,
   pad: readonly PadControl[] = STANDARD_PAD,
 ): PadSample {
-  if (!gamepad || gamepad.mapping !== 'standard') return NEUTRAL_PAD;
+  if (!gamepad || gamepad.connected === false || gamepad.mapping !== 'standard')
+    return NEUTRAL_PAD;
   const sources: [string, Control][] = [];
   for (const { control, buttons, axis } of pad) {
     for (const button of buttons)
@@ -209,8 +212,8 @@ export class InputStream {
 
   // One frame's poll of this player's pad slot. A slot that appears (or
   // reconnects) seeds what it holds as blocked, and Start/View history, so
-  // not one of them reads as a press; a missing, non-standard or other
-  // slot's pad is neutral and is never promoted in.
+  // not one of them reads as a press; a missing, disconnected, non-standard
+  // or other slot's pad is neutral and is never promoted in.
   pad(gamepad: PadSnapshot | null) {
     const sample =
       gamepad && gamepad.index === this.slot

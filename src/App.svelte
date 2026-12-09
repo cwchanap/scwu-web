@@ -464,6 +464,13 @@
       : winner === 'player'
         ? 'Player 1 wins.'
         : 'Player 2 wins.';
+  const arena1PControls =
+    'Training arena. A and D to move, W to jump or double jump, S to crouch, hold back to guard, G to punch, H to kick, K for Hit Up then W to chase on hit, F for IORI, tap again for each follow-up, Shift to dash, double-tap left or right to dash on the ground or in the air, J to grab and throw, E to switch EX mode, motion commands for specials and supers. P to pause.';
+  const arena2PControls =
+    ' Player 2 uses the arrow keys to move, jump or double jump, and crouch, holds back to guard, the comma key to punch, the period key to kick, the semicolon key for Hit Up then Arrow Up to chase on hit, L for IORI, tap again for each follow-up, right Shift to dash, double-tap left or right to dash on the ground or in the air, the slash key to grab and throw, the quote key to switch EX mode, and motion commands for specials and supers.';
+  const arenaLabel = $derived(
+    arena1PControls + (status.versus ? arena2PControls : ''),
+  );
   function press(event: PointerEvent, control: Control) {
     if (!status.ready || status.paused || (status.winner && !status.selecting))
       return;
@@ -495,7 +502,7 @@
           tabindex="-1"
           role="application"
           aria-roledescription="fighting game"
-          aria-label="Training arena. A and D to move, W to jump or double jump, S to crouch, hold back to guard, G to punch, H to kick, K for Hit Up then W to chase on hit, F for IORI, tap again for each follow-up, Shift to dash, double-tap left or right to dash on the ground or in the air, J to grab and throw, E to switch EX mode, motion commands for specials and supers. P to pause."
+          aria-label={arenaLabel}
         ></div>
         <div class="sr-only" aria-label="Match health">
           <div
@@ -580,7 +587,7 @@
         <button
           class="absolute top-2 right-2 z-10 flex items-center gap-1.5 border border-[#8a6a2f] bg-[#141a20e6] px-3 py-2 font-bold italic text-[#ffd24a] hover:bg-[#241a0c] disabled:opacity-40"
           aria-haspopup="dialog"
-          disabled={!status.ready}
+          disabled={!status.ready || !!status.error}
           onclick={openMenu}
         >
           <svg
