@@ -13,6 +13,7 @@ import {
   markEnd,
   markMake,
   markPick,
+  marksClosing,
   NEAREST,
   NEAREST_TO_ME,
   OTHER,
@@ -511,6 +512,31 @@ describe('the floor mark (HPA-1267)', () => {
       expect(markPick(g, NEAREST, 0)).toBe(only);
       expect(markPick(g, OTHER, 0)).toBeUndefined();
       expect(g.markAt).toBe(only);
+    });
+
+    it('leaves a mark a column is out of be: it is closing, whichever way a pick asks', () => {
+      const f = owner();
+      const { mark: a } = markMake(f, 100);
+      const { mark: b } = markMake(f, 400);
+      const column = (mark: Effect['mark'], who = 0, burst = true) =>
+        ({ mark, owner: who, burst }) as Effect;
+      // A burst column of its owner's, on the nearer mark.
+      const closing = marksClosing([column(a)], 0);
+      expect([...closing]).toEqual([a]);
+      expect(markPick(f, OTHER, 150, closing)).toBe(b);
+      expect(markPick(f, NEAREST, 150, closing)).toBe(b);
+      // It took b last and a is closing, so there is no other one.
+      expect(markPick(f, OTHER, 150, closing)).toBeUndefined();
+      // Neither of the marks is free, or an owner has none out of its own
+      // fuse: a column that is not a fuse's (no burst), another fighter's,
+      // or with no mark of its own closes nothing.
+      const both = marksClosing([column(a), column(b)], 0);
+      expect(markPick(f, NEAREST, 150, both)).toBeUndefined();
+      expect(markPick(f, NEAREST_TO_ME, 150, both)).toBeUndefined();
+      expect(
+        marksClosing([column(a, 0, false), column(a, 1), column(undefined)], 0)
+          .size,
+      ).toBe(0);
     });
   });
 });

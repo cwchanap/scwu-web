@@ -116,6 +116,7 @@ import {
   markEnd,
   markMake,
   markPick,
+  marksClosing,
   NEAREST_TO_ME,
   TIE_BEHIND,
 } from './rules/marks';
@@ -4408,6 +4409,7 @@ export class Match {
             event.which === NEAREST_TO_ME
               ? actor.x
               : (self.target?.x ?? self.x),
+            marksClosing(this.effects, owner),
           ) &&
           event.action
         )

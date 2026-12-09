@@ -20,8 +20,10 @@ import type { Effect, Fighter } from '../match';
 //   of slot 6), or ends if it has none.
 // - pick: the actor chooses one of its owner's marks, the one nearest its
 //   target, the one nearest the actor itself, or the other one than it took
-//   last, and remembers it. With no such mark it jumps to the event's action
-//   instead, as a failed test does.
+//   last, and remembers it. A mark a column is out of is closing (the
+//   column's own `close` is on its way), so none of these takes it. With no
+//   such mark it jumps to the event's action instead, as a failed test
+//   does.
 // - place: the actor takes its x from the mark it picked, and turns to its
 //   target. A mark beyond the walls (it may be off screen in the Vs. modes)
 //   is still used: the actor's x is the mark's kept inside the walls as the
@@ -84,19 +86,30 @@ export function markMake(f: Fighter, x: number) {
   return { mark, closed };
 }
 
-// Chooses one of the owner's marks and remembers it (and forgets where the
-// last one let it out): the one nearest `from` (the target's x, or the
-// actor's, measured as the pick runs), or the other one than it took last.
-// Undefined, and nothing remembered, with none.
+// The marks a fuse's columns are out of: each closes its own at its own time,
+// so they are as good as closed, and a pick leaves them be.
+export function marksClosing(effects: readonly Effect[], owner: number) {
+  const closing = new Set<Mark>();
+  for (const e of effects)
+    if (e.burst && e.owner === owner && e.mark) closing.add(e.mark);
+  return closing;
+}
+
+// Chooses one of the owner's marks that is not `closing` and remembers it
+// (and forgets where the last one let it out): the one nearest `from` (the
+// target's x, or the actor's, measured as the pick runs), or the other one
+// than it took last. Undefined, and nothing remembered, with none.
 export function markPick(
   f: Fighter,
   which: number,
   from: number,
+  closing: ReadonlySet<Mark> = new Set(),
 ): Mark | undefined {
+  const marks = f.marks.filter((mark) => !closing.has(mark));
   const found =
     which === OTHER
-      ? f.marks.find((mark) => mark !== f.markAt)
-      : f.marks.reduce<Mark | undefined>(
+      ? marks.find((mark) => mark !== f.markAt)
+      : marks.reduce<Mark | undefined>(
           (near, mark) =>
             !near || Math.abs(mark.x - from) < Math.abs(near.x - from)
               ? mark

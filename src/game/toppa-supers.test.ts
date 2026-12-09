@@ -841,6 +841,47 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     expect(column(r).map((e) => e.x)).toEqual([600]);
   });
 
+  it('a hole its column is out of is closing: a second cast finds none and lobs the stick, not a fuse that finds no hole', () => {
+    const r = rig();
+    holes(r, 1400, 800, [600]);
+    r.press(motion(FIRE_KEYS));
+    r.until(() => column(r).length === 1, 200);
+    r.until(() => r.now() === 'idle', 100);
+    r.idle(8);
+    // The column is out and the hole is still open, for the 35 ticks to its
+    // own close.
+    expect(column(r)[0].age).toBeLessThan(20);
+    expect(r.f.marks).toHaveLength(1);
+    expect(r.f.stock).toBe(2);
+    r.press(motion(FIRE_KEYS));
+    // The cast is paid, and goes to the lob as it does with no hole: no fuse
+    // is lit for a hole that is about to close under it.
+    expect(r.now()).toBe(LOB);
+    expect(r.f.stock).toBe(1);
+    r.idle(1);
+    expect(r.f.fuse).toBeNull();
+    r.until(() => r.clips(LOB_BOOM).length === 1, 100);
+    r.idle(150);
+    expect(r.f.marks).toEqual([]);
+    expect(r.f.fuse).toBeNull();
+  });
+
+  it('with a column out of every hole a second cast has none to take, however many holes there are', () => {
+    const r = rig();
+    holes(r, 1400, 800, [600, 1000]);
+    // Her first cast, from beside 1000, drops down 1000 (the nearest), and
+    // the fuse blasts a column out of each.
+    r.f.x = 900;
+    r.press(motion(FIRE_KEYS));
+    r.until(() => column(r).length === 2, 200);
+    r.until(() => r.now() === 'idle', 100);
+    r.idle(8);
+    // Both are closing: a second cast has none to take.
+    r.press(motion(FIRE_KEYS));
+    expect(r.now()).toBe(LOB);
+    expect(r.f.fuse).toBeNull();
+  });
+
   it('with no stock it is refused: no stick, no fuse', () => {
     const r = rig();
     holes(r);
