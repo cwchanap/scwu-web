@@ -97,44 +97,56 @@ test('TOPPA is seated, loads and lands a punch in practice', async ({
 // (`[keys, ticks]`, held in turn), not in milliseconds: how many ticks the
 // browser runs in a second depends on the machine, and a motion has to be
 // typed inside its command's window of ticks. The events go to the window, as
-// the keyboard's do.
+// the keyboard's do, and are fired from inside the match's own step, right
+// after the tick that ends each span, so a span lasts exactly its ticks: a
+// timer outside the step only gets a turn between frames, and a loaded runner
+// plays a dozen ticks a frame, which would stretch a 2-tick release to 12 and
+// the whole motion past its 24-tick window.
 const type = (page: Page, steps: [string[], number][]) =>
   page.evaluate(
     (steps) =>
       new Promise<void>((resolve) => {
         const { match } = (
           globalThis as typeof globalThis & {
-            __scwuScene?: { match: { ticks: number } };
+            __scwuScene?: { match: { step: (...args: unknown[]) => unknown } };
           }
         ).__scwuScene!;
+        const step = match.step;
         const held = new Set<string>();
         const fire = (type: string, code: string) =>
           window.dispatchEvent(
             new KeyboardEvent(type, { code, bubbles: true }),
           );
-        let step = 0;
-        let until = 0;
-        const timer = setInterval(() => {
-          if (match.ticks < until) return;
-          const keys = steps[step]?.[0] ?? [];
+        const hold = (keys: string[]) => {
           for (const code of [...held])
             if (!keys.includes(code)) {
               fire('keyup', code);
               held.delete(code);
             }
-          if (step >= steps.length) {
-            clearInterval(timer);
-            resolve();
-            return;
-          }
           for (const code of keys)
             if (!held.has(code)) {
               fire('keydown', code);
               held.add(code);
             }
-          until = match.ticks + steps[step][1];
-          step++;
-        }, 1);
+        };
+        let at = 0;
+        let left = steps[0][1];
+        hold(steps[0][0]);
+        match.step = function (this: unknown, ...args: unknown[]) {
+          const result = step.apply(this, args);
+          // The tick that ran read the keys of span `at`.
+          if (--left <= 0) {
+            if (++at < steps.length) {
+              hold(steps[at][0]);
+              left = steps[at][1];
+            } else {
+              hold([]);
+              delete (match as { step?: unknown }).step;
+              resolve();
+            }
+          }
+          return result;
+        };
       }),
     steps,
   );
@@ -142,9 +154,10 @@ const type = (page: Page, steps: [string[], number][]) =>
 // A skill of hers in the browser build (HPA-1267): BORE, down, down, G, digs a
 // hole where she stands, which the stage then draws as the effect objects of
 // the mark. A press the game drops is typed again rather than failing, and the
-// waits are long because a loaded runner plays few ticks a second (a run that
-// took twice the usual time dropped this one): a hole that comes late may be
-// followed by a second, from the press typed again meanwhile.
+// waits are long because a loaded runner plays few frames a second: a hole
+// that comes late may be followed by a second, from the press typed again
+// meanwhile. (The motion itself is typed tick by tick, above: with frames a
+// tenth of a second long, as CI's were, it is only recognised that way.)
 test('TOPPA bores a hole, which the stage draws', async ({ page }) => {
   const { errors } = await bootToppa(page);
   expect(await scene(page)).toEqual({ marks: [], holes: 0 });
