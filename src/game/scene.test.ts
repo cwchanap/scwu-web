@@ -357,6 +357,20 @@ const pads = (slots: (ReturnType<typeof pad> | null)[]) =>
   vi.stubGlobal('navigator', { getGamepads: () => slots });
 const poll = (view: { [key: string]: unknown }) =>
   (view.pollInput as () => void)();
+// After a boundary: the pad's still-held punch reads neutral, then a release
+// and fresh press plays.
+const expectPadBlockedUntilRepress = (
+  view: { [key: string]: unknown },
+  slots: ReturnType<typeof pad>[],
+) => {
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+};
 
 it('keeps the pause a match was under when the menu changes the fighter', () => {
   const { scene, artIn } = boot();
@@ -996,6 +1010,75 @@ it('blocks a pad attack held across a pause, and presses made during it', () => 
   pads([pad([2], 0)]);
   poll(view);
   expect(controls(view)).toEqual(['punch']);
+});
+
+it('blocks a pad press that crosses after the last paused poll', () => {
+  const { scene, view } = boot();
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
+  scene.togglePause();
+  poll(view); // the last suspended sample is still neutral
+  slots[0] = pad([2], 0); // crosses before resume, unseen by a frame poll
+  scene.togglePause();
+  expectPadBlockedUntilRepress(view, slots);
+});
+
+it('blocks a pad press that crosses after the last Menu poll', () => {
+  const { scene, view } = boot();
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
+  scene.setModal(true);
+  poll(view); // the last suspended sample is still neutral
+  slots[0] = pad([2], 0); // crosses before the DOM close, unseen by a frame poll
+  scene.setModal(false);
+  expectPadBlockedUntilRepress(view, slots);
+});
+
+it('blocks a pad press that crosses after the last mode-select loading poll', () => {
+  const { view, finishLoad } = boot();
+  const loaded = new Set<string>();
+  view.textures = {
+    exists: (key: string) => loaded.has(key),
+    get: () => ({ has: () => true, add: () => {} }),
+    getTextureKeys: () => [...loaded],
+    remove: (key: string) => void loaded.delete(key),
+  };
+  const select = new CharacterSelect(undefined, true);
+  view.select = select;
+  select.done = ['ryuko', 'ryuko'];
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
+  stepSelect(view);
+  expect(view.loading).toBe(true);
+  poll(view); // the last loading sample is still neutral
+  slots[0] = pad([2], 0); // crosses before the pack finishes, unseen by it
+  for (const key of MODE_SELECT_SIGN_KEYS) loaded.add(key);
+  finishLoad();
+  expect(view.select).toBeInstanceOf(ModeSelect);
+  expectPadBlockedUntilRepress(view, slots);
+});
+
+it('blocks a pad press that crosses after the last demo loading poll', async () => {
+  const { view, files, finishFile } = boot();
+  const slots = [pad([], 0)];
+  pads(slots);
+  poll(view);
+  (view.openDemo as (index: number, make: (demo: Demo) => Continue) => void)(
+    9,
+    (demo) => new Continue(demo),
+  );
+  await vi.waitFor(() =>
+    expect(files.map((file) => file.key)).toContain('demo-9'),
+  );
+  expect(view.loading).toBe(true);
+  poll(view); // the last loading sample is still neutral
+  slots[0] = pad([2], 0); // crosses before the pack finishes, unseen by it
+  finishFile('demo-9');
+  expect(view.select).toBeInstanceOf(Continue);
+  expectPadBlockedUntilRepress(view, slots);
 });
 
 it('toggles the menu on Start, and a held Start never retoggles it', () => {

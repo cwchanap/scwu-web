@@ -604,6 +604,16 @@ export class TrainingScene extends Phaser.Scene {
   };
 
   clearInput({ dropKeys = false }: { dropKeys?: boolean } = {}) {
+    // A pad button can cross after the last frame poll but before this
+    // boundary. Sampling it here lets the clear block it until release. This
+    // is not a frame poll: a Start or View edge it finds stays for the next
+    // one, which dispatches it with Start's usual priority.
+    try {
+      this.samplePads();
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+      this.paused = true;
+    }
     this.match.clearInput();
     for (const input of this.inputs) input.clear({ dropKeys });
     this.clock.reset();
@@ -1497,15 +1507,6 @@ export class TrainingScene extends Phaser.Scene {
     this.quake = this.match.quake;
     this.resetIdle();
     this.paused = paused;
-    // A pad button that crossed in the gap after the last loading poll is
-    // sampled now so clearInput blocks it until release. This sample is not
-    // a frame poll: a Start or View edge it finds stays for the next one.
-    try {
-      this.samplePads();
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
-      this.paused = true;
-    }
     this.clearInput();
     // The match is replaced: a wait on the old seating is obsolete.
     this.seatWait = false;
