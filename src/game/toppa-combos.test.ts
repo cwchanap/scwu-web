@@ -649,6 +649,18 @@ describe('SCREW-IN (HPA-1267)', () => {
     expect(r.other.plantedAt).not.toBeNull();
   });
 
+  it('a lethal throw is a KO and plants nobody: the blow lands before the plant', () => {
+    const r = rig(0, 60);
+    // Low enough that the throw's 20 (less what a low life cuts) takes it all.
+    r.other.hp = 3;
+    r.step({ throw: true });
+    r.step({});
+    r.until(() => r.other.hp === 0, 150);
+    r.idle(5);
+    expect(r.other.action).not.toBe('planted');
+    expect(r.other.plantedAt).toBeNull();
+  });
+
   it('cannot plant him again within 3 s: the second only hurts', () => {
     const r = rig(0, 60);
     r.step({ throw: true });

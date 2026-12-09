@@ -857,8 +857,8 @@
           "z": 90
         },
         { "t": 40, "op": "apply", "flags": 1, "response": 3, "x": 100, "y": 0 },
-        { "t": 40, "op": "plant" },
         { "t": 40, "op": "power", "selfPower": 10, "otherLife": -20 },
+        { "t": 40, "op": "plant" },
         { "t": 40, "op": "variable", "index": 3 }
       ]
     },
@@ -2028,6 +2028,7 @@
         { "draw": "drill-1-b", "ticks": 8, "body": [] }
       ],
       "events": [
+        { "t": 0, "op": "bind" },
         { "t": 0, "op": "responses", "ids": [20, 20, 21, 78, 79, 80] },
         {
           "t": 0,
@@ -2081,6 +2082,7 @@
         { "draw": "drill-2-b", "ticks": 8, "body": [] }
       ],
       "events": [
+        { "t": 0, "op": "bind" },
         { "t": 0, "op": "responses", "ids": [20, 20, 21, 78, 79, 80] },
         {
           "t": 0,
@@ -2140,6 +2142,7 @@
         { "draw": "drill-3-b", "ticks": 8, "body": [] }
       ],
       "events": [
+        { "t": 0, "op": "bind" },
         { "t": 0, "op": "responses", "ids": [20, 20, 21, 78, 79, 80] },
         {
           "t": 0,
