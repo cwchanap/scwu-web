@@ -141,7 +141,10 @@ const type = (page: Page, steps: [string[], number][]) =>
 
 // A skill of hers in the browser build (HPA-1267): BORE, down, down, G, digs a
 // hole where she stands, which the stage then draws as the effect objects of
-// the mark. A press the game drops is typed again rather than failing.
+// the mark. A press the game drops is typed again rather than failing, and the
+// waits are long because a loaded runner plays few ticks a second (a run that
+// took twice the usual time dropped this one): a hole that comes late may be
+// followed by a second, from the press typed again meanwhile.
 test('TOPPA bores a hole, which the stage draws', async ({ page }) => {
   const { errors } = await bootToppa(page);
   expect(await scene(page)).toEqual({ marks: [], holes: 0 });
@@ -155,15 +158,16 @@ test('TOPPA bores a hole, which the stage draws', async ({ page }) => {
     ]);
     await expect
       .poll(async () => (await scene(page)).marks.length, {
-        timeout: 1_500,
+        timeout: 4_000,
       })
-      .toBe(1);
-  }).toPass({ timeout: 20_000 });
-  // One hole on her side of the stage, drawn as the mark's effect objects
+      .toBeGreaterThan(0);
+  }).toPass({ timeout: 45_000 });
+  // The hole is on her side of the stage, drawn as the mark's effect objects
   // (the two layers of its rim, so a fighter standing on it shows inside).
   const { marks, holes } = await scene(page);
-  expect(marks).toHaveLength(1);
-  expect(holes).toBe(2);
+  expect(marks.length).toBeGreaterThan(0);
+  expect(marks.length).toBeLessThanOrEqual(2);
+  expect(holes).toBe(marks.length * 2);
   await page.screenshot({ path: test.info().outputPath('toppa-bore.png') });
   expect(errors).toEqual([]);
 });
