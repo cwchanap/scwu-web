@@ -302,6 +302,10 @@ test('joins a local VS with Pad 2 and both sides play', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
   const health = await toJoinedMatch(page);
+  await expect(page.getByRole('application')).toHaveAttribute(
+    'aria-label',
+    /Player 2 uses the arrow keys/,
+  );
 
   // The loaded round seats both humans at full life (the helper waited for
   // the opponent's meter, which the load sets last).
