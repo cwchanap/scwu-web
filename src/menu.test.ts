@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ProfileUser } from './auth/api';
 import { AUTHORED_SETTINGS } from './game/authored';
@@ -270,6 +271,47 @@ describe('resolvePadMenu (HPA-1220)', () => {
       type: 'captureRefuse',
       edge: b(0, 15),
     });
+  });
+});
+
+// The unit environment is node (vite.config test.environment), so the
+// Menu's DOM journeys run in Task 5's browser suite. These source
+// contracts pin the three fix-round regressions at the seam they broke:
+// the panel's data attribute vs the dataset property navigation reads,
+// the close guard's capture clear, and the link suppression guard.
+describe('Menu/ControlsPanel source contracts (fix round 1)', () => {
+  const menu = readFileSync(new URL('./Menu.svelte', import.meta.url), 'utf8');
+  const panel = readFileSync(
+    new URL('./ControlsPanel.svelte', import.meta.url),
+    'utf8',
+  );
+
+  it('reads the bind-cell dataset property the panel actually declares', () => {
+    expect(panel).toContain('data-bind-cell="keyboard"');
+    expect(panel).toContain('data-bind-cell="pad"');
+    // data-bind-cell surfaces as dataset.bindCell; dataset.device was the
+    // absent property that kept the Controller preference from recording.
+    expect(menu).not.toContain('dataset.device');
+    expect(menu.match(/dataset\??\.bindCell/g)?.length).toBeGreaterThanOrEqual(
+      5,
+    );
+  });
+
+  it('clears capture only inside the stale-close guard', () => {
+    const closeHandler = menu.slice(
+      menu.indexOf('onclose={() => {'),
+      menu.indexOf('oncancel='),
+    );
+    const guard = closeHandler.indexOf('if (!dialog?.open)');
+    const clear = closeHandler.indexOf('capture = null', guard);
+    expect(guard).toBeGreaterThanOrEqual(0);
+    expect(clear).toBeGreaterThan(guard);
+    expect(closeHandler.indexOf('capture = null')).toBe(clear);
+  });
+
+  it('suppresses both external links while a capture listens', () => {
+    expect(menu.match(/onclick=\{onLinkClick\}/g)).toHaveLength(2);
+    expect(menu).toContain('if (capture) event.preventDefault();');
   });
 });
 
