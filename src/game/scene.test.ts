@@ -6,6 +6,7 @@ import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
+import { assign, defaultControls, toBindings } from './input';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
 import { fighterPose, GROUND, Match } from './match';
@@ -349,9 +350,10 @@ const controls = (view: { [key: string]: unknown }) =>
   [...(view.controls as () => Set<string>)()].sort();
 // A standard-mapping pad snapshot for the scene's own poll (HPA-1219), and
 // the navigator stub whose getGamepads returns the given native slots.
-const pad = (pressed: number[], index: number) => ({
+const pad = (pressed: number[], index: number, id?: string) => ({
   index,
   mapping: 'standard',
+  ...(id !== undefined ? { id } : {}),
   buttons: Array.from({ length: 17 }, (_, button) => ({
     pressed: pressed.includes(button),
   })),
@@ -1202,6 +1204,210 @@ it('drops a same-frame View when Start closes the Menu over a joined select', ()
   poll(view);
   expect(menu).toHaveBeenCalledTimes(1);
   expect(view.select).toBeInstanceOf(CharacterSelect);
+});
+
+// HPA-1220: live rebinding replaces both streams, modal only, and a key or
+// pad held through the change stays neutral until released and pressed
+// afresh — repeats cannot arm a fresh stream.
+it('plays a rebound key at once and leaves its old code neutral', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view } = boot();
+  const key = keys(view);
+  const config = assign(
+    defaultControls(),
+    0,
+    { device: 'keyboard', action: 'punch' },
+    'KeyZ',
+  ).config;
+  // The setter is modal-only: outside the Menu it refuses, live bindings
+  // unchanged.
+  expect(() => scene.setBindings(toBindings(config))).toThrow();
+  key.down('KeyZ');
+  expect(controls(view)).toEqual([]);
+  key.up('KeyZ');
+  scene.setModal(true);
+  scene.setBindings(toBindings(config));
+  scene.setModal(false);
+  // The old code binds nothing; the rebound code is the arena's now.
+  expect(key.down('KeyG')).toBe(false);
+  expect(controls(view)).toEqual([]);
+  expect(key.down('KeyZ')).toBe(true);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('keeps a key held through capture, rebind and close neutral until a fresh press', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view } = boot();
+  const key = keys(view);
+  expect(() => scene.sealMenuCapture()).toThrow();
+  // 1P's old punch key is held as the Menu opens; the capture seal blocks it.
+  key.down('KeyG');
+  scene.setModal(true);
+  scene.sealMenuCapture();
+  // The dialog consumes the capturing KeyZ keydown; App then rebinds and
+  // seals the capture's exit.
+  const config = assign(
+    defaultControls(),
+    0,
+    { device: 'keyboard', action: 'punch' },
+    'KeyZ',
+  ).config;
+  scene.setBindings(toBindings(config));
+  scene.sealMenuCapture();
+  // The still-held capturing key's repeats arm nothing, in or out of the Menu.
+  key.down('KeyZ', {}, true);
+  expect(controls(view)).toEqual([]);
+  scene.setModal(false);
+  key.down('KeyZ', {}, true);
+  expect(controls(view)).toEqual([]);
+  key.up('KeyG');
+  key.up('KeyZ');
+  key.down('KeyZ');
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('keeps a pad held through slot swap, None and reassignment neutral until a fresh press from the new slot', () => {
+  const { scene, view } = boot();
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  scene.setModal(true);
+  scene.sealMenuCapture();
+  // 1P's slot swaps to native 1 (2P's becomes None), then to None, then back
+  // to 1 — Pad 1's punch held throughout.
+  const swapped = assign(defaultControls(), 0, { device: 'slot' }, 1).config;
+  scene.setBindings(toBindings(swapped));
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  const none = assign(swapped, 0, { device: 'slot' }, null).config;
+  scene.setBindings(toBindings(none));
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  const back = assign(none, 0, { device: 'slot' }, 1).config;
+  scene.setBindings(toBindings(back));
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  scene.sealMenuCapture();
+  scene.setModal(false);
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  // A fresh press from the newly assigned native slot plays; the held Pad 1
+  // punch beside it never did.
+  slots[1] = pad([2], 1);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  // Held across a close it is blocked again until released.
+  scene.setModal(true);
+  scene.setModal(false);
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[1] = pad([], 1);
+  poll(view);
+  slots[1] = pad([2], 1);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+// HPA-1220 seams: a raw edge crossing just before a modal boundary is
+// discarded (its held level retained), while an ordinary clear keeps a
+// pending Start/View for the next poll; pad metadata reports inside
+// pollInput even while loading.
+it('discards a View or B crossing just before a modal open or close, retaining its level', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  menu.mockImplementation(() => scene.setModal(view.modal !== true));
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  // View crosses after the last poll, just before the Menu opens: the open's
+  // boundary sample finds it and setModal discards it.
+  slots[0] = pad([8], 0);
+  scene.setModal(true);
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  expect(view.modal).toBe(true);
+  // Held across later frames it is no fresh edge either.
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  // Released and pressed afresh while modal, View closes as before.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  // B crosses just before a close: discarded with the close's boundary, and
+  // its held level does not fire when the Menu reopens over it.
+  slots[0] = pad([], 0);
+  poll(view);
+  scene.setModal(true);
+  poll(view);
+  slots[0] = pad([1], 0);
+  scene.setModal(false);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  scene.setModal(true);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(true);
+  // Released and pressed afresh while modal, B reaches the Menu callback.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([1], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(2);
+  expect(view.modal).toBe(false);
+  // View crosses just before a close too: it must not escape the screen the
+  // close exposed, and its held level stays spent until released.
+  slots[0] = pad([], 0);
+  poll(view);
+  scene.setModal(true);
+  slots[0] = pad([8], 0);
+  scene.setModal(false);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(2);
+  expect(scene.paused).toBe(false);
+  poll(view);
+  expect(scene.paused).toBe(false);
+  // Released and pressed afresh outside the modal, View is Esc again.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(scene.paused).toBe(true);
+});
+
+it('reports pad metadata changes during loading, including one first sampled at a clear', () => {
+  const { scene, view, statuses } = boot();
+  const slots: (ReturnType<typeof pad> | null)[] = [
+    pad([], 0, 'Pad A'),
+    pad([], 1, ''),
+  ];
+  pads(slots);
+  view.loading = true;
+  poll(view);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', '']);
+  const reported = statuses.length;
+  poll(view);
+  expect(statuses).toHaveLength(reported);
+  // A change first seen by a boundary sample is not reported there...
+  slots[0] = pad([], 0, 'Pad B');
+  scene.clearInput();
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', '']);
+  expect(statuses).toHaveLength(reported);
+  // ...but the next poll reports it, still loading.
+  poll(view);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad B', '']);
+  slots[0] = null;
+  slots[1] = null;
+  poll(view);
+  expect(statuses.at(-1)?.padIds).toEqual([null, null]);
 });
 
 it('treats a denied getGamepads as empty slots, still ticking the keyboard, but surfaces any other fault', () => {
