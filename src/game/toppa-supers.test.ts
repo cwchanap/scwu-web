@@ -10,7 +10,7 @@ import { FUSE_VARIABLE } from './rules/marks';
 import { PLANT_TICKS } from './rules/planted';
 import { TIMED_VARIABLE } from './rules/timed';
 import { placement } from './standing';
-import { playing } from './testing';
+import { playing, pose } from './testing';
 
 // TOPPA's supers (HPA-1267), part 3. GIGA DRILL (↓→↓→G) spends every stock she
 // holds and charges behind a drill that grows with them; FIRE IN THE HOLE
@@ -701,6 +701,31 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     expect(hurt(r, hp)).toBe(60);
     expect(r.f.fuse).toBeNull();
     expect(r.clips(COLUMN)).toEqual([]);
+    expect(r.clips(LOB_BOOM)).toEqual([]);
+  });
+
+  it('the released stick still goes off, for 60, when she is hit before it lands', () => {
+    // Hers is the stick's own script that sets it off, not her cast, which a
+    // hit replaces: the stock is spent either way.
+    const r = rig(0, 150, 400);
+    const hp = r.other.hp;
+    const from = r.f.x;
+    r.press(motion(FIRE_KEYS));
+    expect(r.now()).toBe(LOB);
+    r.until(() => r.f.age >= 30, 60);
+    expect(r.clips(16121)).toHaveLength(1);
+    expect(r.clips(LOB_BOOM)).toEqual([]);
+    // A blow lands on her before the stick does: her reaction takes the
+    // place of the cast (age 56 otherwise).
+    pose(r.match, r.f, 'hit', 0);
+    r.idle(1);
+    expect(r.now()).toBe('hit');
+    expect(r.clips(LOB_BOOM)).toEqual([]);
+    expect(r.clips(16121)).toHaveLength(1);
+    r.until(() => r.clips(LOB_BOOM).length === 1, 60);
+    expect(r.clips(LOB_BOOM)[0].x - from).toBe(225);
+    r.idle(150);
+    expect(hurt(r, hp)).toBe(60);
     expect(r.clips(LOB_BOOM)).toEqual([]);
   });
 
