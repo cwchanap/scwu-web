@@ -528,6 +528,31 @@ describe('GIGA DRILL (HPA-1267)', () => {
     },
   );
 
+  it.each([
+    [1, 0],
+    [2, 1],
+    [3, 2],
+  ])(
+    'is bound by the cast that spawns it: struck on the tick the drill spawns, with %i stock(s), it never arms',
+    (stocks, size) => {
+      const r = rig(0, 150, 900);
+      r.f.stock = stocks;
+      r.press(motion(GIGA_KEYS));
+      expect(r.now()).toBe(GIGA[size]);
+      // The tick the cast spawns it: it has not stepped (age -1), so it has
+      // run no event and holds no box yet.
+      r.until(() => r.clips(DRILLS[size]).length === 1, 100);
+      expect(r.clips(DRILLS[size])[0].age).toBe(-1);
+      // The blow lands that tick: her reaction is in before the drill steps.
+      pose(r.match, r.f, 'hit', 0);
+      const hp = r.other.hp;
+      r.idle(1);
+      expect(r.clips(DRILLS[size])).toEqual([]);
+      r.idle(150);
+      expect(r.other.hp).toBe(hp);
+    },
+  );
+
   it('with one stock the charge is short: he is carried a little way, not to the wall', () => {
     const g = giga(1);
     const carried = g.held.him - g.x;

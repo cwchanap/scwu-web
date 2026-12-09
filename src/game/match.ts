@@ -106,7 +106,7 @@ import {
   superPressed,
 } from './rules/giant';
 import type { FormState } from './rules/giant';
-import { boundLost, boundTo } from './rules/bound';
+import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import {
   fuseLight,
@@ -4440,10 +4440,9 @@ export class Match {
         if (mark) markEnd(self, mark, this.effects, (e) => this.delete(e));
         break;
       }
-      // Authored (HPA-1267): the object ends with its owner's move
-      // (rules/bound.ts).
+      // Authored (HPA-1267): the object's `bind` is read as it spawns
+      // (spawnObject, rules/bound.ts).
       case 'bind':
-        if ('clip' in actor) actor.bound = boundTo(self);
         break;
       case 'fuse':
         fuseLight(self, {
@@ -5152,6 +5151,10 @@ export class Match {
       burst: parent.burst,
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
+    // Authored (HPA-1267): one that `bind`s is tied to the move its owner
+    // plays now, not the one it plays when the object first steps
+    // (rules/bound.ts).
+    if (!stage && binds(clip, who)) child.bound = boundTo(this.fighters[owner]);
     this.take(child);
     return child;
   }
@@ -6466,12 +6469,12 @@ export class Match {
   }
 
   private stepObject(e: Effect) {
+    // Authored (HPA-1267): an object bound to its owner's move ends with it
+    // (rules/bound.ts), a freeze that holds it from its first step too.
+    if (boundLost(e, this.fighters[e.owner])) return this.delete(e);
     // Authored (HPA-1360): an authored shot holds through a super's freeze
     // (rules/freeze.ts), a handler it queued kept until the freeze ends.
     if (freezeHold(this, e)) return;
-    // Authored (HPA-1267): an object bound to its owner's move ends with it
-    // (rules/bound.ts).
-    if (boundLost(e, this.fighters[e.owner])) return this.delete(e);
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
     // 0x412c00–0x412c4c), every handler (0x40e510): Z-MEGA's *Fire ball 01
