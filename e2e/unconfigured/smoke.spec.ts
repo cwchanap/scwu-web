@@ -327,6 +327,9 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
 test('↑/↓ past the Opponent row leave the Vs. CPU match running', async ({
   page,
 }) => {
+  // Four match boots (practice, Vs. CPU, then the ←/→ steps' restarts) —
+  // the same explicit budget the other multi-restart journeys carry.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -364,29 +367,46 @@ test('↑/↓ past the Opponent row leave the Vs. CPU match running', async ({
 
   // ↑/↓ navigate rows, never the stepper: landing on Opponent focuses its
   // first step button, and walking past it both ways leaves the value —
-  // and the paused Vs. CPU match behind it — exactly as it was. (A stray
-  // step would flip the mode and restart as practice.)
+  // and the paused Vs. CPU match behind it — exactly as it was. Asserted
+  // after every vertical move, so a stray step (or one later reversed by
+  // another) cannot pass hiding behind the final read. (A stray step
+  // would flip the mode and restart as practice.)
+  const stillVsCpu = async (after: string) => {
+    await expect(opponentValue(dialog), after).toHaveText('Vs. CPU');
+  };
   await dialog.getByRole('checkbox', { name: 'Music' }).focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
+  await stillVsCpu('unchanged before the walk');
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('ArrowUp');
+    await stillVsCpu(`unchanged after ArrowUp ${i + 1} of 4`);
+  }
   await expect(previousOpponent).toBeFocused();
   await page.keyboard.press('ArrowUp'); // wraps to Character select
   await expect(
     dialog.getByRole('button', { name: 'Character select', exact: true }),
   ).toBeFocused();
+  await stillVsCpu('unchanged after wrapping ArrowUp');
   await page.keyboard.press('ArrowDown'); // back to the Opponent row
   await expect(previousOpponent).toBeFocused();
+  await stillVsCpu('unchanged after ArrowDown back');
   await page.keyboard.press('ArrowDown'); // the 1P card
   await expect(
     dialog.getByRole('button', { name: /1P .* open character select/ }),
   ).toBeFocused();
+  await stillVsCpu('unchanged after ArrowDown past');
   await page.keyboard.press('ArrowUp'); // Opponent row again
   await expect(previousOpponent).toBeFocused();
-  await expect(opponentValue(dialog)).toHaveText('Vs. CPU');
+  await stillVsCpu('unchanged after ArrowUp back');
 
-  // ←/→ on the row deliberately step it instead: → wraps Vs. CPU to the
-  // first ordinary value, Stand, ending the CPU match for practice.
+  // ←/→ on the row deliberately step it instead, both ways: ← from
+  // Vs. CPU takes the previous ordinary value (CPU partner, ending the
+  // CPU match for practice), and → from there steps back to Vs. CPU.
+  await page.keyboard.press('ArrowLeft');
+  await expect(opponentValue(dialog)).toHaveText('CPU partner', {
+    timeout: 30_000,
+  });
   await page.keyboard.press('ArrowRight');
-  await expect(opponentValue(dialog)).toHaveText('Stand', {
+  await expect(opponentValue(dialog)).toHaveText('Vs. CPU', {
     timeout: 30_000,
   });
   expect(errors).toEqual([]);

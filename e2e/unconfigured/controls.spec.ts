@@ -5,6 +5,7 @@ import {
   installPads,
   padSamples,
   setPad,
+  settleFrames,
   tapPad,
 } from '../pad';
 import { SUMMONABLE } from '../roster';
@@ -26,9 +27,59 @@ const waitReady = async (page: Page) => {
   await expect(failed).toBeHidden();
 };
 
+// The select screen's tick through the E2E bundle's existing `__scwuScene`
+// surface (the one local-versus.spec.ts reads; production defines no such
+// global). It exists only after a match has run — on a fresh title the
+// frame wait below stands in.
+const selectTick = (page: Page) =>
+  page.evaluate(() => {
+    const select = (
+      globalThis as typeof globalThis & {
+        __scwuScene?: { select?: { tick?: number } };
+      }
+    ).__scwuScene?.select;
+    return typeof select?.tick === 'number' ? select.tick : null;
+  });
+
+// Wait until the app has stepped since now: a select-tick advance when the
+// surface is there, else two rendered frames. Either way the wait ends on
+// the app's own cadence, never a wall-clock guess.
+const awaitAppStep = async (page: Page) => {
+  const before = await selectTick(page);
+  if (before === null) {
+    await settleFrames(page);
+    return;
+  }
+  await expect
+    .poll(
+      async () => {
+        const tick = await selectTick(page);
+        return tick === null || tick > before;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+};
+
+// Hold a key across two rendered frames (long enough for the scene's poll
+// to sample it, short of the held-direction repeat), release, then wait
+// for the app to step again: sampled and spent on the app's cadence,
+// however slow the host runs.
+const pressSynced = async (page: Page, key: string) => {
+  await page.keyboard.down(key);
+  await settleFrames(page);
+  await page.keyboard.up(key);
+  await awaitAppStep(page);
+};
+
+const waitFrames = async (page: Page, frames: number) => {
+  for (let i = 0; i < frames; i++) await settleFrames(page);
+};
+
 // Into a practice battle, as the smoke journeys: a button skips T2, down
-// picks VS single, both cursors rest on Ryuko and start. Retried from a
-// reload until the meters announce Ryuko vs Ryuko.
+// picks VS single, both cursors rest on Ryuko and start. Each press is
+// synchronized to an app step; the reload retry only covers a press that
+// still missed, and the meters announce the outcome.
 const enterPractice = async (page: Page) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
@@ -38,15 +89,32 @@ const enterPractice = async (page: Page) => {
     await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
       timeout: 30_000,
     });
-    for (const key of ['g', 's', 'g', 'g', 'g']) {
-      await page.keyboard.press(key, { delay: 50 });
-      await page.waitForTimeout(90);
-    }
+    for (const key of ['g', 's', 'g', 'g', 'g']) await pressSynced(page, key);
     await expect(health).toContainText('510 510', { timeout: 10_000 });
   }).toPass({ timeout: 90_000 });
   await expect(health).toContainText('Round: live', { timeout: 90_000 });
   return { menu, health, dialog: page.getByRole('dialog', { name: 'Menu' }) };
 };
+
+// The select screen's decision state through the same E2E surface
+// (hover/decided, as local-versus.spec.ts reads them).
+const selectSnapshot = (page: Page) =>
+  page.evaluate(() => {
+    const select = (
+      globalThis as typeof globalThis & {
+        __scwuScene?: {
+          select?: { tick?: number; hover?: number[]; decided?: boolean[] };
+        };
+      }
+    ).__scwuScene?.select;
+    return select
+      ? {
+          tick: select.tick ?? 0,
+          hover: select.hover ? [...select.hover] : null,
+          decided: select.decided ? [...select.decided] : null,
+        }
+      : null;
+  });
 
 const openControls = async (page: Page) => {
   const dialog = page.getByRole('dialog', { name: 'Menu' });
@@ -68,15 +136,16 @@ const focusedLabel = (page: Page) =>
 const actionOf = (healthText: string | null) =>
   /Action:\s*([^\n]*)/.exec(healthText ?? '')?.[1]?.trim();
 
-// Hold a key and read the reported Action once the sampler has had its
-// chance: a bound movement key leaves idle, an unbound one never does.
+// Hold a key across rendered frames and read the reported Action: a bound
+// movement key leaves idle well within them, an unbound one never does.
 const holdKeyAction = async (page: Page, key: string) => {
   await page.keyboard.down(key);
-  await page.waitForTimeout(700);
+  await waitFrames(page, 6); // twelve rendered frames, held
   const action = actionOf(
     await page.locator('[aria-label="Match health"]').textContent(),
   );
   await page.keyboard.up(key);
+  await awaitAppStep(page);
   return action;
 };
 
@@ -118,11 +187,57 @@ test('a rebound movement key drives the match, survives reload, resets', async (
   await expect(health).toContainText('Action: idle');
   expect(await holdKeyAction(page, 'd')).toBe('idle');
 
-  // A reload keeps the binding active from the first screen: the title
-  // keys are defaults, and the moved fighter answers only to KeyC.
+  // A reload keeps the binding active from the first screen. Prove it on
+  // the character select — before re-entering practice, and with no Menu
+  // visit since the reload — not only by walking in the match: there the
+  // rebound Right (C) must move 1P's cursor and the old D must not. (That
+  // match run first publishes the E2E scene surface the cursor reads
+  // through, as in local-versus.spec.ts; the bindings themselves were
+  // loaded at this reload's boot, before any screen ran.)
   await page.reload();
   await waitReady(page);
   const again = await enterPractice(page);
+  await again.menu.click();
+  await expect(again.dialog).toBeVisible();
+  await again.dialog
+    .getByRole('button', { name: 'Character select', exact: true })
+    .click();
+  await expect(again.dialog).toBeHidden();
+  await expect
+    .poll(async () => (await selectSnapshot(page))?.hover?.[0] ?? null, {
+      timeout: 15_000,
+    })
+    .not.toBeNull();
+  const cursorStart = (await selectSnapshot(page))!.hover![0]!;
+  await pressSynced(page, 'c');
+  await expect
+    .poll(async () => (await selectSnapshot(page))?.hover?.[0] ?? null, {
+      timeout: 15_000,
+    })
+    .not.toBe(cursorStart);
+  const cursorMoved = (await selectSnapshot(page))!.hover![0]!;
+  // The old key, held across app steps, leaves the cursor where C put it.
+  await page.keyboard.down('d');
+  await awaitAppStep(page);
+  await awaitAppStep(page);
+  await page.keyboard.up('d');
+  await awaitAppStep(page);
+  expect((await selectSnapshot(page))?.hover?.[0]).toBe(cursorMoved);
+  // Walk the cursor back to its start cell (a held press may repeat-step
+  // under load, so correct by direction until it lands).
+  for (let i = 0; i < 24; i++) {
+    const hover = (await selectSnapshot(page))?.hover?.[0];
+    if (hover === cursorStart) break;
+    await pressSynced(
+      page,
+      hover !== undefined && hover < cursorStart ? 'c' : 'a',
+    );
+  }
+  expect((await selectSnapshot(page))?.hover?.[0]).toBe(cursorStart);
+  await pressSynced(page, 'g');
+  await pressSynced(page, 'g');
+  await expect(again.health).toContainText('510 510', { timeout: 30_000 });
+  await expect(again.health).toContainText('Round: live', { timeout: 90_000 });
   await expect(again.health).toContainText('Action: idle');
   await page.keyboard.down('c');
   await expect(again.health).toContainText(/Action: (back)?walk/);
@@ -212,7 +327,8 @@ test('a stale close after reopen cannot cancel the new capture', async ({
     d.showModal();
     cell('kick').click(); // the new visit's capture
   });
-  await page.waitForTimeout(300);
+  // Let the queued close task and a few rendered frames pass it by.
+  await waitFrames(page, 2);
   await expect(dialog).toBeVisible();
   await expect(kickCell).toHaveText('Press a key…');
 
@@ -240,7 +356,7 @@ test('middle-clicking Move list while listening opens nothing, then works', asyn
   // still waits.
   const pages = page.context().pages().length;
   await moveList.click({ button: 'middle' });
-  await page.waitForTimeout(500);
+  await waitFrames(page, 2);
   expect(page.context().pages().length).toBe(pages);
   await expect(dialog).toBeVisible();
   await expect(cell).toHaveText('Press a key…');
@@ -444,10 +560,18 @@ test('pad controller capture: View cancels, D-pad refuses, conflict rebinds', as
   await tapPad(page, 0, [1]);
   await expect(dialog).toBeHidden();
   const opponentHp = page.getByLabel('Opponent health');
+  const health = page.locator('[aria-label="Match health"]');
+  // Walk right until the reported Action actually leaves idle, then punch
+  // with the rebound button — no fixed hold a slow frame could swallow.
   const punchWithY = async () => {
     for (let i = 0; i < 10; i++) {
       await page.keyboard.down('d');
-      await page.waitForTimeout(250);
+      await expect
+        .poll(async () => actionOf(await health.textContent()) ?? '', {
+          timeout: 5_000,
+        })
+        .toMatch(/^(back)?walk/)
+        .catch(() => {});
       await page.keyboard.up('d');
       await tapPad(page, 0, [3]);
       if (Number(await opponentHp.textContent()) < 510) return;
@@ -460,11 +584,40 @@ test('pad controller capture: View cancels, D-pad refuses, conflict rebinds', as
     })
     .toBeLessThan(510);
 
-  // …and after a reload, from the first load's bindings.
+  // …and after a reload, from the first load's bindings — proven on the
+  // character select before re-entering practice: Punch's old button (X)
+  // no longer decides 1P's pick, the rebound Y does. (The practice match
+  // just run publishes the E2E surface the decision reads through.)
   await page.reload();
   await waitReady(page);
   await enterPractice(page);
   await connectNeutral(page, 0);
+  await tapPad(page, 0, [9]); // Start opens
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole('button', { name: 'Character select', exact: true })
+    .click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => (await selectSnapshot(page))?.decided?.[0] ?? null, {
+      timeout: 15_000,
+    })
+    .toBe(false);
+  const tickBefore = (await selectSnapshot(page))!.tick;
+  await tapPad(page, 0, [2]); // X: Punch's old button, now unbound
+  await expect
+    .poll(async () => (await selectSnapshot(page))?.tick ?? 0, {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(tickBefore);
+  expect((await selectSnapshot(page))?.decided?.[0]).toBe(false);
+  await tapPad(page, 0, [3]); // Y: the rebound Punch decides the pick
+  await expect
+    .poll(async () => (await selectSnapshot(page))?.decided?.[0] ?? null, {
+      timeout: 15_000,
+    })
+    .toBe(true);
+  await expect(health).toContainText('Round: live', { timeout: 90_000 });
   await punchWithY();
   await expect
     .poll(async () => Number(await opponentHp.textContent()), {
@@ -506,7 +659,7 @@ test('closing with B held attacks only after release and a fresh press', async (
     .poll(() => padSamples(page, 0), { timeout: 10_000 })
     .toBeGreaterThan(before);
   await expect(dialog).toBeHidden({ timeout: 15_000 }); // …closes the Menu
-  await page.waitForTimeout(800);
+  await waitFrames(page, 5); // ten rendered frames with B still held
   expect(await moved.evaluate((s) => s.yes), 'no throw while B is held').toBe(
     false,
   );
@@ -515,7 +668,7 @@ test('closing with B held attacks only after release and a fresh press', async (
   await expect
     .poll(() => padSamples(page, 0), { timeout: 10_000 })
     .toBeGreaterThan(released);
-  await page.waitForTimeout(400);
+  await waitFrames(page, 3);
   expect(
     await moved.evaluate((s) => s.yes),
     'release alone presses nothing',
