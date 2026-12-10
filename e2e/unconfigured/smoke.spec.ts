@@ -454,10 +454,9 @@ test('clamped summon navigation still hands focus to the highlight', async ({
 
   // Boundary case (HPA-972 review round 2, HPA-1220 side rules): the
   // cursor rests on tile 0. ← on a side button selects and focuses the
-  // other side without moving the cursor; then ↑ is clamped at the top
-  // row — the cursor cannot move, but focus must still ride to the
-  // highlight, or Enter would activate whichever button focus sat on
-  // instead of summoning.
+  // other side without moving the cursor; then ↓ returns focus to the
+  // remembered tile without moving the cursor, or Enter would activate
+  // whichever side button focus sat on instead of summoning.
   await dialog.getByRole('button', { name: 'Partner' }).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(dialog.getByRole('button', { name: 'Partner' })).toHaveAttribute(
@@ -466,7 +465,7 @@ test('clamped summon navigation still hands focus to the highlight', async ({
   );
   await expect(dialog.getByRole('button', { name: 'Partner' })).toBeFocused();
   await expect(tiles.nth(0)).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
   await expect(tiles.nth(0)).toHaveAttribute('aria-selected', 'true');
   expect(
     await tiles.nth(0).evaluate((el) => document.activeElement === el),

@@ -817,6 +817,8 @@ describe('Controls config', () => {
         'MetaLeft',
         'MetaRight',
         'Tab',
+        'Unidentified',
+        '__proto__',
       ].sort(),
     );
     const config = defaultControls();
@@ -1143,7 +1145,10 @@ describe('Controls config', () => {
       null,
     ).config;
     expect(validControls(unbound)).toBe(true);
-    expect(arenaControlsLabel(unbound, false)).toContain('unbound to punch');
+    // Solo play merges 2P's keys, so a cleared 1P punch still describes
+    // 2P's Comma; versus keeps the seats separate.
+    expect(arenaControlsLabel(unbound, false)).toContain('Comma to punch');
+    expect(arenaControlsLabel(unbound, true)).toContain('unbound to punch');
     expect(
       arenaControlsLabel(
         assign(unbound, 1, { device: 'keyboard', action: 'ex' }, 'KeyM').config,

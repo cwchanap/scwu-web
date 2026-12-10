@@ -165,6 +165,17 @@
   let controlsPlayer = $state<0 | 1>(0);
   let bindColumn = $state<BindDevice>('keyboard');
   let capture = $state<CaptureState | null>(null);
+  // The pad id seen when a controller capture started: a reused native index
+  // with a new id is a different device, so its held buttons bind nothing.
+  let capturePadId: string | null = null;
+  // The last focused binding cell, so a pad disconnect that disables its
+  // focused controller cell can restore focus to the same action's keyboard
+  // cell instead of stranding keys on the body.
+  let focusedBind = $state<{
+    player: 0 | 1;
+    action: BindableControl;
+    device: BindDevice;
+  } | null>(null);
   let controlsNote = $state<string | null>(null);
   // Set by pad navigation, cleared by a pointer press: programmatic focus
   // after opening with the mouse draws no :focus-visible ring, so the pad
@@ -198,6 +209,8 @@
       summoning = false;
       note = null;
       capture = null;
+      capturePadId = null;
+      focusedBind = null;
       controlsPlayer = 0;
       bindColumn = 'keyboard';
       controlsNote = null;
@@ -485,6 +498,7 @@
     const cap = capture;
     if (!cap) return;
     capture = null;
+    capturePadId = null;
     if (seal) onseal();
     if (restoreFocus)
       void tick().then(() => focusBindCell(cap.player, cap.action, cap.device));
@@ -495,20 +509,42 @@
   }
 
   // A controller capture listens on the assigned player's slot: if that
-  // pad disconnects (or stops being assigned) the capture can never be
-  // answered, so it ends here — sealed like any exit, announced in the
-  // live note, with focus restored to an enabled cell (the keyboard cell
+  // pad disconnects, is replaced, or stops being assigned the capture can
+  // never be answered, so it ends here — sealed like any exit, announced in
+  // the live note, with focus restored to an enabled cell (the keyboard cell
   // of the same action, via focusBindCell's fallback).
   $effect(() => {
     const cap = capture;
     if (!cap || cap.device !== 'pad') return;
     const slot = controls[cap.player].slot;
-    if (slot !== null && status.padIds[slot] !== null) return;
+    if (
+      slot !== null &&
+      status.padIds[slot] !== null &&
+      status.padIds[slot] === capturePadId
+    )
+      return;
     controlsNote =
       slot === null
         ? `No pad is assigned to ${playerLabel(cap.player)}; ${ACTION_NAMES[cap.action]} controller capture cancelled.`
         : `Pad ${slot + 1} disconnected; ${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} controller capture cancelled.`;
     endCapture(true, true);
+  });
+
+  // A focused controller cell that becomes disabled (its pad disconnects)
+  // strands focus on the body in Chromium; restore it to the same action's
+  // keyboard cell. Runs only when focus was lost — a user on another control
+  // keeps it.
+  $effect(() => {
+    const focus = focusedBind;
+    if (!focus || focus.device !== 'pad' || capture) return;
+    if (focus.player !== controlsPlayer) return;
+    const slot = controls[focus.player].slot;
+    if (slot !== null && status.padIds[slot] !== null) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && dialog?.contains(active)) return;
+    void tick().then(() =>
+      focusBindCell(focus.player, focus.action, 'keyboard'),
+    );
   });
 
   // While a capture listens, the external Move list/Profile links must not
@@ -547,6 +583,9 @@
       const slot = controls[controlsPlayer].slot;
       // A controller capture needs the player's assigned, connected pad.
       if (slot === null || status.padIds[slot] === null) return;
+      capturePadId = status.padIds[slot];
+    } else {
+      capturePadId = null;
     }
     capture = { player: controlsPlayer, action, device };
     onseal();
@@ -831,6 +870,7 @@
     switch (action.type) {
       case 'close':
         capture = null;
+        capturePadId = null;
         onclose();
         dialog?.close();
         break;
@@ -844,6 +884,14 @@
         activateFocused();
         break;
       case 'captureAssign':
+        // A queued edge sampled before a disconnect must not bind: the
+        // tracker already drops disconnected slots' queues, and this guard
+        // covers a status snapshot that has not flushed yet. The disconnect
+        // effect then cancels with its note.
+        if (capture?.device === 'pad') {
+          const slot = controls[capture.player].slot;
+          if (slot === null || status.padIds[slot] === null) break;
+        }
         assignPadCapture(action.button);
         break;
       case 'captureCancel':
@@ -857,6 +905,7 @@
 
   onDestroy(() => {
     capture = null;
+    capturePadId = null;
   });
 
   // One keydown model for the whole dialog. Typing stays inside inputs;
@@ -910,9 +959,15 @@
       }
       return;
     }
-    // A spent Esc guard never outlives the press that set it: any later
-    // keydown is a new press, whose own cancel must be free to close.
-    ignoreNextCancel = false;
+    // The capture-ending Escape holds the close guard until its release:
+    // held repeats are consumed here so one press cannot close, while other
+    // keys still work and a fresh Escape after release closes.
+    if (ignoreNextCancel) {
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        return;
+      }
+    }
     if (!(event.repeat && event.code === suppressKeyupCode))
       suppressKeyupCode = null;
     // Left/right on a focused switch or stepper button adjusts it, on an
@@ -941,10 +996,13 @@
     if (target.closest?.('input:not([type="checkbox"]), textarea')) return;
     if (view === 'summon') {
       // Tab flips the side; WASD and the arrows walk the grid and the side
-      // buttons; G/Enter join the picked fighter; Esc closes natively.
+      // buttons; G/Enter join the picked fighter; Esc closes natively. A Tab
+      // while a side button has focus moves focus to the newly selected
+      // side; a focused tile keeps it.
       if (key === 'Tab') {
         event.preventDefault();
         side = toggleSide(side);
+        if (target.closest?.('.sides')) focusSideButton();
       } else if (key === 'g' || key === 'G') {
         event.preventDefault();
         void confirmSummon();
@@ -1007,6 +1065,17 @@
   aria-label="Menu"
   tabindex="-1"
   onpointerdown={() => (padFocus = false)}
+  onfocusin={(event) => {
+    const cell = (event.target as HTMLElement).closest?.(
+      '[data-bind-cell][data-action]',
+    ) as HTMLElement | null;
+    if (cell?.dataset.bindCell && cell.dataset.action)
+      focusedBind = {
+        player: controlsPlayer,
+        action: cell.dataset.action as BindableControl,
+        device: cell.dataset.bindCell as BindDevice,
+      };
+  }}
   {onkeydown}
   onkeyup={(event) => {
     if (suppressKeyupCode === event.code) {
@@ -1014,6 +1083,9 @@
       event.preventDefault();
       event.stopPropagation();
     }
+    // A capture-ending Escape holds the close guard until its release, so a
+    // held Escape cannot close through repeats; a fresh press closes.
+    if (event.code === 'Escape') ignoreNextCancel = false;
   }}
   onclose={() => {
     // A close event fires only once the open attribute is gone — so one
@@ -1025,6 +1097,7 @@
     // not cancel a capture the new visit started (its exit seal included).
     if (!dialog?.open) {
       capture = null;
+      capturePadId = null;
       onclose();
     }
   }}
@@ -1032,14 +1105,14 @@
     // While a capture listens, Esc cancels the capture, never the dialog:
     // preventDefault keeps it open and the initiating cell refocuses. A
     // cancel spent by the capture's own Esc keydown is consumed here so
-    // that one press cannot also close through this second event.
+    // that one press cannot also close through this second event. The guard
+    // holds until the Escape release (onkeyup), so held repeats cannot close.
     if (capture) {
       event.preventDefault();
       cancelCapture();
       return;
     }
     if (ignoreNextCancel) {
-      ignoreNextCancel = false;
       event.preventDefault();
       return;
     }
@@ -1060,6 +1133,7 @@
           // listening capture dies with the visit, unsealed — setModal's
           // own boundary covers the close.
           capture = null;
+          capturePadId = null;
           onclose();
           dialog?.close();
         }}
@@ -1223,12 +1297,13 @@
                     <button
                       data-minus
                       aria-label="Previous opponent"
+                      aria-describedby="opp-value"
                       disabled={!status.ready || opponentChoice === 'story'}
                       onclick={() => stepOpponent(-1)}
                     >
                       ◀
                     </button>
-                    <span class="oppvalue">
+                    <span class="oppvalue" id="opp-value" aria-live="polite">
                       {opponentChoice === 'story'
                         ? 'Story mode'
                         : opponentChoice === 'versus'
@@ -1240,6 +1315,7 @@
                     <button
                       data-plus
                       aria-label="Next opponent"
+                      aria-describedby="opp-value"
                       disabled={!status.ready || opponentChoice === 'story'}
                       onclick={() => stepOpponent(1)}
                     >

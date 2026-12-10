@@ -146,8 +146,9 @@ export interface PlayerControls {
 export type Controls = readonly [PlayerControls, PlayerControls];
 
 // Codes that can never drive gameplay: system/Menu keys, the clear keys
-// (Backspace/Delete clear a binding rather than bind), and the bare
-// Ctrl/Alt/Meta modifiers. ShiftLeft/Right stay legal.
+// (Backspace/Delete clear a binding rather than bind), the bare
+// Ctrl/Alt/Meta modifiers, Unidentified (no physical key identified) and
+// __proto__ (which toBindings would silently drop). ShiftLeft/Right stay legal.
 export const RESERVED_KEYS: ReadonlySet<string> = new Set([
   'Escape',
   'Enter',
@@ -163,6 +164,8 @@ export const RESERVED_KEYS: ReadonlySet<string> = new Set([
   'AltRight',
   'MetaLeft',
   'MetaRight',
+  'Unidentified',
+  '__proto__',
 ]);
 
 // Exactly two players; by default 1P's keyboard, touch and Pad 1, 2P's
@@ -531,8 +534,16 @@ export function arenaControlsLabel(
   controls: Controls,
   versus: boolean,
 ): string {
-  const describe = (player: PlayerControls, andMotion = false) => {
-    const key = (action: BindableControl) => keyLabel(player.keys[action]);
+  // Solo play merges both players' keys (mergeInput), so a cleared 1P key
+  // still plays through 2P's: describe that key rather than "unbound".
+  // Versus keeps the seats separate.
+  const describe = (
+    player: PlayerControls,
+    fallback: PlayerControls | null,
+    andMotion = false,
+  ) => {
+    const key = (action: BindableControl) =>
+      keyLabel(player.keys[action] ?? fallback?.keys[action] ?? null);
     return (
       `${key('left')} and ${key('right')} to move, ${key('jump')} to jump or double jump, ` +
       `${key('crouch')} to crouch, hold back to guard, ${key('punch')} to punch, ` +
@@ -542,9 +553,9 @@ export function arenaControlsLabel(
       `${key('ex')} to switch EX mode,${andMotion ? ' and' : ''} motion commands for specials and supers.`
     );
   };
-  const first = `Training arena. ${describe(controls[0])} P to pause.`;
+  const first = `Training arena. ${describe(controls[0], versus ? null : controls[1])} P to pause.`;
   return versus
-    ? `${first} Player 2 uses ${describe(controls[1], true)}`
+    ? `${first} Player 2 uses ${describe(controls[1], null, true)}`
     : first;
 }
 
@@ -713,9 +724,39 @@ export class RawPadTracker {
       state.stick.clear();
       state.directions.clear();
       this.idsTuple[slot] = null;
+      // A disconnected pad's queued edges must not dispatch after it: they
+      // were sampled while connected and can no longer be trusted.
+      this.queued = this.queued.filter((edge) => edge.slot !== slot);
       return;
     }
-    this.idsTuple[slot] = present.id ?? '';
+    const id = present.id ?? '';
+    if (state.standard && this.idsTuple[slot] !== id) {
+      // Same native index, new device (the API reuses indexes): reseed the
+      // held levels and queue nothing, so an already-held button on the
+      // replacement cannot read as a fresh press.
+      state.buttons = new Set(
+        present.buttons.flatMap((button, index) =>
+          button?.pressed === true ? [index] : [],
+        ),
+      );
+      state.stick.clear();
+      state.directions.clear();
+      const reseedStick = (direction: PadDirection): boolean => {
+        const source = DIRECTION_SOURCES.find(
+          (entry) => entry.direction === direction,
+        )!;
+        const [index, sign] = source.axis;
+        return (present.axes[index] ?? 0) * sign >= STICK_PRESS;
+      };
+      for (const { direction, button } of DIRECTION_SOURCES) {
+        if (reseedStick(direction)) state.stick.add(direction);
+        if (state.stick.has(direction) || state.buttons.has(button))
+          state.directions.add(direction);
+      }
+      this.idsTuple[slot] = id;
+      return;
+    }
+    this.idsTuple[slot] = id;
     const pressed = new Set<number>();
     present.buttons.forEach((button, index) => {
       if (button?.pressed === true) pressed.add(index);
@@ -773,9 +814,9 @@ export function mergeInput(p1: Input, p2: Input): Input {
 // Each player ORs its keyboard, touch and pad sources before the edge, so an
 // action already held by one source cannot be pressed again by another.
 export class InputStream {
-  private readonly keys: Readonly<Record<string, Control>>;
-  private readonly padControls: readonly PadControl[];
-  private readonly slot: number | null;
+  private keys: Readonly<Record<string, Control>>;
+  private padControls: readonly PadControl[];
+  private slot: number | null;
   // Sources down now, and the control each holds: `key:<code>`,
   // `touch:<control>`, `pad:b<button>` and `pad:a<axis><sign>`.
   private down = new Map<string, Control>();
@@ -794,6 +835,15 @@ export class InputStream {
   private connected = false;
 
   constructor(binding: Binding) {
+    this.keys = binding.keys;
+    this.padControls = binding.pad;
+    this.slot = binding.slot;
+  }
+
+  // Live rebinding (HPA-1220): swap the binding in place so held and blocked
+  // sources — including a stick lingering in its release hysteresis — stay
+  // blocked until released, instead of a fresh stream re-arming them.
+  rebind(binding: Binding) {
     this.keys = binding.keys;
     this.padControls = binding.pad;
     this.slot = binding.slot;

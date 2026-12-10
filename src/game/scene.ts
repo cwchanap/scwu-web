@@ -775,24 +775,26 @@ export class TrainingScene extends Phaser.Scene {
     this.rawPads.discardEdges();
     this.report();
   }
-  // HPA-1220: App's live rebinding, modal only. Fresh streams from the new
-  // bindings replace both players'; a held key or pad then needs its release
-  // and a fresh press, by the streams' usual first-sample seeding and the
-  // repeats a held key only sends.
+  // HPA-1220: App's live rebinding, modal only. The streams rebind in
+  // place so held and blocked sources — including a stick lingering in its
+  // release hysteresis — stay blocked until released; a held key or pad then
+  // needs its release and a fresh press.
   setBindings(bindings: readonly [Binding, Binding]) {
     if (!this.modal)
       throw new Error('Bindings can only change while the Menu is open.');
     this.bindings = bindings;
-    this.inputs = bindings.map((binding) => new InputStream(binding));
+    bindings.forEach((binding, i) => this.inputs[i]!.rebind(binding));
   }
   // HPA-1220: one capture seal for App, modal only — a boundary clearInput
   // (sampling held levels) followed by discarding queued raw edges, so the
-  // press that began a capture cannot replay when it ends.
+  // press that began a capture cannot replay when it ends. Reports like
+  // setModal does, so a pad error latched by the boundary sample surfaces.
   sealMenuCapture() {
     if (!this.modal)
       throw new Error('Capture can only be sealed while the Menu is open.');
     this.clearInput();
     this.rawPads.discardEdges();
+    this.report();
   }
   // Back to the character select screen, which opens afresh. Its 2P join
   // carries over from the match just left (HPA-1219).

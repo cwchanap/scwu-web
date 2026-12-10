@@ -434,7 +434,8 @@
     outline: 3px solid #fff;
     outline-offset: 1px;
   }
-  section.pad-focus .side:focus {
+  section.pad-focus .side:focus,
+  .side:focus-visible {
     outline-offset: -3px;
     box-shadow: inset 0 0 0 3px #fff;
   }
@@ -697,8 +698,13 @@
       grid-column: 1 / -1;
       order: 5;
     }
+    .padname {
+      flex-wrap: wrap;
+    }
     .padname small {
-      display: none;
+      flex-basis: 100%;
+      white-space: normal;
+      overflow: visible;
     }
     .brow .name small {
       display: block;
