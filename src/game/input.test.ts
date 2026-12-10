@@ -438,6 +438,28 @@ describe('InputStream', () => {
     expect(input.read()).toEqual({ right: true });
   });
 
+  it('keeps a stick held in its release band blocked across a rebind', () => {
+    const input = stream(0);
+    input.pad(pad([], [0, 0], 'standard', 0));
+    input.pad(pad([], [0.6, 0], 'standard', 0));
+    expect(input.read()).toEqual({ right: true });
+    // The modal boundary blocks the held stick source; easing to 0.4 keeps
+    // it held (above the 0.35 release) without pressing.
+    input.clear();
+    input.pad(pad([], [0.4, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    // A live rebind swaps the binding in place: the blocked source stays
+    // blocked, so returning to 0.5 is no fresh press.
+    input.rebind(DEFAULT_BINDINGS[0]);
+    input.pad(pad([], [0.5, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    // Below the release threshold it unblocks, and a fresh crossing presses.
+    input.pad(pad([], [0.34, 0], 'standard', 0));
+    expect(input.read()).toEqual({});
+    input.pad(pad([], [0.5, 0], 'standard', 0));
+    expect(input.read()).toEqual({ right: true });
+  });
+
   it('reads a stick direction and its D-pad button as separate sources', () => {
     const input = stream(0);
     input.pad(pad([], [0, 0], 'standard', 0));
@@ -629,6 +651,34 @@ describe('RawPadTracker', () => {
     tracker.sample([pad([], [0, 0], 'standard', 0, 'Keyboard Pad'), null]);
     expect(tracker.ids).toEqual(['Keyboard Pad', null]);
     tracker.sample([null, null]);
+    expect(tracker.ids).toEqual([null, null]);
+  });
+
+  it('reseeds held levels when a new pad reuses the slot’s index', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0, 'Old Pad')]);
+    expect(tracker.takeEdges()).toEqual([]);
+    // The replacement already holds A and the stick: no edge reads as a
+    // press from the old device's levels.
+    tracker.sample([pad([0], [0.75, 0], 'standard', 0, 'New Pad')]);
+    expect(tracker.takeEdges()).toEqual([]);
+    expect(tracker.ids).toEqual(['New Pad', null]);
+    tracker.sample([pad([0], [0.75, 0], 'standard', 0, 'New Pad')]);
+    expect(tracker.takeEdges()).toEqual([]);
+    // Released and pressed afresh on the same device, the edge fires.
+    tracker.sample([pad([], [0, 0], 'standard', 0, 'New Pad')]);
+    tracker.sample([pad([0], [0, 0], 'standard', 0, 'New Pad')]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 0 },
+    ]);
+  });
+
+  it('drops a disconnected slot’s queued but undispatched edges', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0, 'Pad')]);
+    tracker.sample([pad([9], [0, 0], 'standard', 0, 'Pad')]);
+    tracker.sample([null]);
+    expect(tracker.takeEdges()).toEqual([]);
     expect(tracker.ids).toEqual([null, null]);
   });
 });
