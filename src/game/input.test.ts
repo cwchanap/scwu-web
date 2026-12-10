@@ -460,6 +460,29 @@ describe('InputStream', () => {
     expect(input.read()).toEqual({ right: true });
   });
 
+  it('processes a key release after a rebind removes its binding', () => {
+    const input = stream(0);
+    input.key('KeyG', true);
+    expect(input.read()).toEqual({ punch: true });
+    input.clear(); // opening the Menu blocks the held key
+    // Rebinding Punch off KeyG while it is still held: its release must
+    // still clear the blocked source, or restoring the binding strands it
+    // and the next fresh press is swallowed.
+    input.rebind({ ...DEFAULT_BINDINGS[1], slot: 0 });
+    input.key('KeyG', false);
+    input.rebind(DEFAULT_BINDINGS[0]);
+    input.key('KeyG', true);
+    expect(input.read()).toEqual({ punch: true });
+    // A press while unbound holds nothing either.
+    input.key('KeyG', false);
+    input.rebind({ ...DEFAULT_BINDINGS[1], slot: 0 });
+    input.key('KeyG', true);
+    input.key('KeyG', false);
+    input.rebind(DEFAULT_BINDINGS[0]);
+    input.key('KeyG', true);
+    expect(input.read()).toEqual({ punch: true });
+  });
+
   it('reads a stick direction and its D-pad button as separate sources', () => {
     const input = stream(0);
     input.pad(pad([], [0, 0], 'standard', 0));
@@ -680,6 +703,22 @@ describe('RawPadTracker', () => {
     tracker.sample([null]);
     expect(tracker.takeEdges()).toEqual([]);
     expect(tracker.ids).toEqual([null, null]);
+  });
+
+  it('drops a replaced slot’s queued but undispatched edges', () => {
+    const tracker = new RawPadTracker();
+    tracker.sample([pad([], [0, 0], 'standard', 0, 'Old Pad')]);
+    // A boundary sample (a blur's clearInput) queues Start on the old pad...
+    tracker.sample([pad([9], [0, 0], 'standard', 0, 'Old Pad')]);
+    // ...then a new device reuses the index before the next poll dispatches.
+    tracker.sample([pad([], [0, 0], 'standard', 0, 'New Pad')]);
+    expect(tracker.takeEdges()).toEqual([]);
+    expect(tracker.ids).toEqual(['New Pad', null]);
+    // A fresh press on the new device still fires.
+    tracker.sample([pad([9], [0, 0], 'standard', 0, 'New Pad')]);
+    expect(tracker.takeEdges()).toEqual([
+      { slot: 0, kind: 'button', button: 9 },
+    ]);
   });
 });
 

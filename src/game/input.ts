@@ -733,7 +733,10 @@ export class RawPadTracker {
     if (state.standard && this.idsTuple[slot] !== id) {
       // Same native index, new device (the API reuses indexes): reseed the
       // held levels and queue nothing, so an already-held button on the
-      // replacement cannot read as a fresh press.
+      // replacement cannot read as a fresh press. The old device's queued
+      // edges go too: a boundary sample may have queued one no poll has
+      // dispatched yet, and it must not act for the replacement.
+      this.queued = this.queued.filter((edge) => edge.slot !== slot);
       state.buttons = new Set(
         present.buttons.flatMap((button, index) =>
           button?.pressed === true ? [index] : [],
@@ -850,12 +853,15 @@ export class InputStream {
   }
 
   key(code: string, down: boolean, repeat = false) {
+    // A release always clears the source, even when a live rebind removed
+    // its binding: otherwise the held/blocked entry strands and swallows
+    // the next fresh press once the key is bound again.
+    if (!down) return this.release(`key:${code}`);
     const control = this.keys[code];
     if (!control) return;
-    if (!down) this.release(`key:${code}`);
     // A repeat is the same press still held. After a focus loss dropped the
     // key, only a fresh keydown may re-arm it.
-    else if (!repeat && !this.down.has(`key:${code}`))
+    if (!repeat && !this.down.has(`key:${code}`))
       this.hold(`key:${code}`, control);
   }
 
