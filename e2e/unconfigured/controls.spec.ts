@@ -511,34 +511,82 @@ test('at phone widths every Controls row cell stays inside the panel', async ({
       )!;
       const cellRect = cell.getBoundingClientRect();
       const style = getComputedStyle(cell);
-      const ring =
-        style.outlineStyle === 'solid'
-          ? parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
-          : 0;
+      // Every row's Action label text, by rendered text rects: each line
+      // of each .name must sit inside its own track and clear the
+      // neighboring keyboard cell (no overlap, however it wraps).
+      let labelsInside = true;
+      let minActionWidth = Infinity;
+      for (const row of document.querySelectorAll('.brow')) {
+        const name = row.querySelector<HTMLElement>('.name')!;
+        const nameRect = name.getBoundingClientRect();
+        const kbRect = row
+          .querySelector<HTMLElement>('[data-bind-cell="keyboard"]')!
+          .getBoundingClientRect();
+        minActionWidth = Math.min(minActionWidth, nameRect.width);
+        const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects())
+            labelsInside &&=
+              rect.left >= nameRect.left - 1 && rect.right <= kbRect.left - 1;
+        }
+      }
+      const ringWidth =
+        style.outlineStyle === 'solid' ? parseFloat(style.outlineWidth) : 0;
+      const ringOffset =
+        style.outlineStyle === 'solid' ? parseFloat(style.outlineOffset) : 0;
       return {
         panelRight: panel.right,
         cellInside: inside(cellRect),
-        ringInside: cellRect.right + ring <= panel.right + 1,
+        activeIsCell: document.activeElement === cell,
+        outlineStyle: style.outlineStyle,
+        outlineWidthPx: ringWidth,
+        ringInside:
+          style.outlineStyle === 'solid' &&
+          cellRect.right + ringWidth + ringOffset <= panel.right + 1,
         // Every row child — keyboard cells, controller cells and the
         // fixed D-pad span alike — by rendered box, not by class.
         rowsInside: [...document.querySelectorAll('.brow > *')].every((el) =>
           inside(el.getBoundingClientRect()),
         ),
+        labelsInside,
+        minActionWidth,
+        // The listening label itself is not clipped by its cell.
+        listenFits:
+          cell.scrollWidth <= cell.clientWidth + 1 &&
+          cell.scrollHeight <= cell.clientHeight + 1,
       };
     });
-  for (const width of [360, 320]) {
+  for (const width of [390, 360, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(punchPad).toBeEnabled({ timeout: 15_000 });
     await punchPad.click();
     await expect(punchPad).toHaveText('Press a button…');
+    await expect(punchPad).toBeFocused();
     const during = await geometry();
+    expect(during.activeIsCell, `${width}px listening focus`).toBe(true);
     expect(during.cellInside, `${width}px listening cell`).toBe(true);
     expect(during.rowsInside, `${width}px row cells`).toBe(true);
-    expect(during.ringInside, `${width}px ring`).toBe(true);
-    // Cancel: focus returns to the listening cell, ring and all.
+    expect(during.listenFits, `${width}px listening text fits`).toBe(true);
+    expect(during.labelsInside, `${width}px label text in track`).toBe(true);
+    // Readable, not a sliver: the narrowest Action track still clears a
+    // floor no label at 14px needs less than (measured ~77px at 320px).
+    expect(
+      during.minActionWidth,
+      `${width}px action track`,
+    ).toBeGreaterThanOrEqual(60);
+    // Cancel: focus returns to the same cell, ring drawn (nonzero width,
+    // not an absent outline read as zero) and inside the panel.
     await page.keyboard.press('Escape');
     await expect(punchPad).not.toHaveText('Press a button…');
+    await expect(punchPad).toBeFocused();
     const after = await geometry();
+    expect(after.activeIsCell, `${width}px refocused`).toBe(true);
+    expect(after.outlineStyle, `${width}px ring style`).toBe('solid');
+    expect(after.outlineWidthPx, `${width}px ring width`).toBeGreaterThan(0);
     expect(after.cellInside, `${width}px refocused cell`).toBe(true);
     expect(after.ringInside, `${width}px refocused ring`).toBe(true);
   }

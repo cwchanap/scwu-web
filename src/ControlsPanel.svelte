@@ -320,11 +320,11 @@
       Keyboard and pad both drive the player at once, and a pad belongs to one
       player at a time. On a pad the D-pad and left stick always move; Start
       opens and closes this Menu, and View does what Esc does. In the Menu: A
-      selects, B closes, LB / RB switch tabs. Esc, Enter, Tab, P, R, Ctrl+`,
-      Backspace, Delete and the bare Ctrl/Alt/Meta modifiers stay system keys
-      and can't be bound. Until 2P joins, 2P's keys and pad drive 1P too. On the
-      VS character select, 2P joins by pressing a 2P attack button. Saved on
-      this device.
+      selects, B closes, LB / RB switch tabs. Esc, Enter, Tab, P, R, Backquote,
+      Ctrl+`, Backspace, Delete and the bare Ctrl/Alt/Meta modifiers stay system
+      keys and can't be bound. Until 2P joins, 2P's keys and assigned pad drive
+      1P too. On the VS character select, 2P joins by pressing a 2P attack
+      button on its keys or assigned pad. Saved on this device.
     </p>
   </div>
 </section>
@@ -664,9 +664,14 @@
   @media (max-width: 700px) {
     .thead,
     .brow {
-      /* Every track may shrink below its reference width: at 320px the
-         fixed 110px columns alone overflowed the panel. */
-      grid-template-columns: minmax(0, 1fr) minmax(0, 110px) minmax(0, 110px);
+      /* All three tracks share the width as fractions. Fixed 110px bind
+         tracks starved the flexible Action track to a few pixels at
+         320px (labels overlapping the keyboard cell), and equally fixed
+         tracks overflowed the panel outright; fractions keep every
+         column inside the panel with the labels readable. */
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr) minmax(0, 1fr);
+      gap: 6px;
+      padding-inline: 6px;
     }
     .thead > *,
     .brow > * {
@@ -675,6 +680,15 @@
     .bind {
       padding: 0 6px;
       font-size: 12px;
+      /* Long listening/fixed labels wrap inside their cell at phone
+         widths instead of clipping at the cell's edge. */
+      white-space: normal;
+      height: auto;
+      min-height: 30px;
+    }
+    .bind.listen {
+      padding-top: 4px;
+      padding-bottom: 4px;
     }
     .padrow {
       grid-template-columns: auto 1fr auto;
