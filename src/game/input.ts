@@ -165,9 +165,12 @@ export const RESERVED_KEYS: ReadonlySet<string> = new Set([
   'MetaRight',
 ]);
 
-// Exactly two players: 1P's keyboard, touch and Pad 1, 2P's keyboard and
-// Pad 2. Indexes are never compacted or reassigned. This single table is
-// the source of the default Controls; toBindings(defaultControls()) is it.
+// Exactly two players; by default 1P's keyboard, touch and Pad 1, 2P's
+// keyboard and Pad 2. Each player's slot is reassignable in Menu →
+// Controls, but indexes are never compacted. This single table is the
+// source of the default Controls; toBindings(defaultControls()) is it. A
+// lone pad plays solo only through the player it is assigned to (the two
+// players' words OR outside a joined VS); an unassigned pad drives nobody.
 export const DEFAULT_BINDINGS: readonly [Binding, Binding] = [
   { slot: 0, keys: P1_KEYS, pad: STANDARD_PAD },
   { slot: 1, keys: P2_KEYS, pad: STANDARD_PAD },
