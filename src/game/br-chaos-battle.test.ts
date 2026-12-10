@@ -30,6 +30,27 @@ const openWithPairLeader = (who: Who) => {
   return Match.story('ryuko', battle, 0, undefined, undefined, true);
 };
 
+// The session globals demo 23 leaves for the CHAOS battle.
+const demo23Globals = () =>
+  Object.assign(Array<number>(64).fill(0), {
+    1: 100,
+    2: 100,
+    3: 10,
+    4: 50,
+    10: 10000,
+  });
+
+const vsCutIn = (match: Match, owner?: number) =>
+  match.effects.some(
+    (effect) =>
+      (owner === undefined || effect.owner === owner) &&
+      effect.screen &&
+      effect.z >= 124 &&
+      effect.z <= 127 &&
+      ((effect.x === 0 && effect.y === 405) ||
+        (effect.x === 960 && effect.y === 675)),
+  );
+
 const settledKo = (f: Fighter) =>
   Object.assign(f, {
     hp: 0,
@@ -50,6 +71,74 @@ const settleCorpses = (match: Match) =>
   (match as unknown as { settleChaosCorpses(): void }).settleChaosCorpses();
 
 describe('CHAOS permanent fighters', () => {
+  it('keeps the VS cut-in out of openings and reinforcements under demo 23’s globals', () => {
+    const match = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      0,
+      undefined,
+      demo23Globals(),
+      true,
+    );
+    const [, first, second] = match.fighters;
+    const secondOwner = match.fighters.indexOf(second!);
+
+    let openingCutIn = false;
+    for (let i = 0; i < 20; i++) {
+      match.step();
+      openingCutIn ||= vsCutIn(match);
+    }
+    expect(openingCutIn).toBe(false);
+    expect(match.globals[10]).toBe(10000);
+
+    first!.hp = desperationOf(first!.who) - 1;
+    for (let i = 0; i < 20 && !second!.present; i++) match.step();
+    expect(second!.present).toBe(true);
+    let reinforcementCutIn = false;
+    for (let i = 0; i < 20; i++) {
+      match.step();
+      reinforcementCutIn ||= vsCutIn(match, secondOwner);
+    }
+    expect(reinforcementCutIn).toBe(false);
+
+    const story = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      0,
+      undefined,
+      demo23Globals(),
+      false,
+    );
+    let storyCutIn = false;
+    for (let i = 0; i < 20; i++) {
+      story.step();
+      storyCutIn ||= vsCutIn(story);
+    }
+    expect(storyCutIn).toBe(true);
+  });
+
+  it('keeps demo 23’s global-10 opening rules while hiding the cut-in', () => {
+    const battle = structuredClone(brChaosBattle('ryuko', 7));
+    battle.slots[0]!.player = ROSTER.indexOf('masa');
+    const match = Match.story(
+      'ryuko',
+      battle,
+      0,
+      undefined,
+      demo23Globals(),
+      true,
+    );
+    const masa = match.fighters[1]!;
+
+    let cutIn = false;
+    for (let i = 0; i < 10; i++) {
+      match.step();
+      cutIn ||= vsCutIn(match, 1);
+    }
+    expect(masa.variables[14] ?? 0).toBe(10);
+    expect(cutIn).toBe(false);
+  });
+
   it('keeps the original fighter in its seat as its successor enters and its KO settles', () => {
     const match = open();
     toFight(match);
