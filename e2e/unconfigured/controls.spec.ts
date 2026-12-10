@@ -73,17 +73,6 @@ const awaitAppStep = async (page: Page) => {
     .toBe(true);
 };
 
-// Hold a key across two rendered frames (long enough for the scene's poll
-// to sample it, short of the held-direction repeat), release, then wait
-// for the app to step again: sampled and spent on the app's cadence,
-// however slow the host runs.
-const pressSynced = async (page: Page, key: string) => {
-  await page.keyboard.down(key);
-  await settleFrames(page);
-  await page.keyboard.up(key);
-  await awaitAppStep(page);
-};
-
 const waitFrames = async (page: Page, frames: number) => {
   for (let i = 0; i < frames; i++) await settleFrames(page);
 };
@@ -164,28 +153,29 @@ const titleItem0Lum = async (page: Page) => {
   );
 };
 
-// A press whose consumption is observed: hold across frames, release, then
-// poll the named screen predicate until it holds — loudly, no retry of the
-// whole sequence. The release is gated by the next press's predicate
-// firing at all: the title/select latch ignores presses until every key
-// is let go, so a missed release times the next gate out.
+// A press consumed under observation: hold the key until the named screen
+// predicate first holds, then release and poll until the screen is quiet
+// again — the title/select latch ignores pressed edges while any key is
+// down (`select.ts` Title control), so the next press starts from a
+// released, settled screen. Every phase fails loudly on its own timeout.
 const pressGated = async (
   page: Page,
   key: string,
   gate: () => Promise<boolean>,
+  quiet: () => Promise<boolean>,
 ) => {
   await page.keyboard.down(key);
-  await settleFrames(page);
-  await page.keyboard.up(key);
   await expect.poll(gate, { timeout: 15_000, intervals: [300] }).toBe(true);
+  await page.keyboard.up(key);
+  await expect.poll(quiet, { timeout: 15_000, intervals: [300] }).toBe(true);
 };
 
 // Into a practice battle, as the smoke journeys: a button skips T2, down
-// picks VS single, both cursors rest on Ryuko and start. Every title press
-// is gated on its observed screen effect (T2-skip pixel diff, menu-cursor
-// luminance, select-sheet diff); the two select picks have no intermediate
-// observable before the match loads, so they are gated jointly on the
-// meters — and any miss fails loudly instead of retrying blind.
+// picks VS single, both cursors rest on Ryuko and start. Each press is
+// hold → observe effect → release → observe quiet, gated on screen state
+// (T2-skip pixel diff, menu-cursor luminance, select-sheet diff); the two
+// select picks have no observable before the match loads, so each is
+// held until the match's own meters answer it.
 const enterPractice = async (page: Page) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
@@ -200,17 +190,44 @@ const enterPractice = async (page: Page) => {
     page,
     'g',
     async () => (await shotDiffPct(page, t2Shot)) > 0.5,
+    async () => (await shotDiffPct(page, t2Shot)) > 0.5,
   );
-  await pressGated(page, 's', async () => (await titleItem0Lum(page)) < 575);
+  await pressGated(
+    page,
+    's',
+    async () => (await titleItem0Lum(page)) < 575,
+    async () => (await titleItem0Lum(page)) < 575,
+  );
   const menuShot = await canvasShot(page);
   await pressGated(
     page,
     'g',
     async () => (await shotDiffPct(page, menuShot)) > 10,
+    async () => (await shotDiffPct(page, menuShot)) > 10,
   );
-  await pressSynced(page, 'g');
-  await pressSynced(page, 'g');
+  // The picks, each consumed under observation: the first pick decides
+  // 1P (any button chooses, `select.ts:535`) and hands off to 2P with the
+  // held edge spent, so the same hold cannot decide 2P — release, then a
+  // fresh press decides it. The match meters answer jointly; each phase
+  // is gated on its own observable (sheet diff for 1P, meters for 2P).
+  const sheetShot = await canvasShot(page);
+  await page.keyboard.down('g');
+  await expect
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
+  await page.keyboard.up('g');
+  await expect
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
+  await page.keyboard.down('g');
   await expect(health).toContainText('510 510', { timeout: 30_000 });
+  await page.keyboard.up('g');
   await expect(health).toContainText('Round: live', { timeout: 90_000 });
   return { menu, health, dialog: page.getByRole('dialog', { name: 'Menu' }) };
 };
@@ -301,22 +318,46 @@ test('a rebound movement key drives the match, survives reload, resets', async (
   await settleFrames(page);
   await page.keyboard.up('d');
   await settleFrames(page);
-  expect(await shotDiffPct(page, t2Shot)).toBeLessThan(0.5);
+  expect(await shotDiffPct(page, t2Shot)).toBe(0);
   await pressGated(
     page,
     'h',
     async () => (await shotDiffPct(page, t2Shot)) > 0.5,
+    async () => (await shotDiffPct(page, t2Shot)) > 0.5,
   );
-  await pressGated(page, 'c', async () => (await titleItem0Lum(page)) < 575);
+  await pressGated(
+    page,
+    'c',
+    async () => (await titleItem0Lum(page)) < 575,
+    async () => (await titleItem0Lum(page)) < 575,
+  );
   const menuShot = await canvasShot(page);
   await pressGated(
     page,
     'g',
     async () => (await shotDiffPct(page, menuShot)) > 10,
+    async () => (await shotDiffPct(page, menuShot)) > 10,
   );
-  await pressSynced(page, 'g');
-  await pressSynced(page, 'g');
+  // Both picks consumed under observation (see enterPractice's comment):
+  // held G decides 1P (sheet diff), release, fresh G decides 2P (meters).
+  const sheetShot = await canvasShot(page);
+  await page.keyboard.down('g');
+  await expect
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
+  await page.keyboard.up('g');
+  await expect
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
+  await page.keyboard.down('g');
   await expect(health).toContainText('510 510', { timeout: 30_000 });
+  await page.keyboard.up('g');
   await expect(health).toContainText('Round: live', { timeout: 90_000 });
   await expect(health).toContainText('Action: idle');
   await page.keyboard.down('c');
@@ -665,18 +706,26 @@ test('pad controller capture: View cancels, D-pad refuses, conflict rebinds', as
     .toBeLessThan(510);
 
   // …and after a reload, from the first load's bindings — proven on the
-  // title directly after the reload (no match first): on T2's static
-  // frame Punch's old button (X) must not skip it, the rebound Y must;
-  // then the fixed D-pad moves the title cursor to VS single and Y
-  // confirms and picks there. A binding applied only at match start
-  // fails the T2 gates.
+  // title and select sheet directly after the reload (no match first).
+  // T2's skip proves nothing about which action a button carries (any
+  // pressed control skips it, `select.ts` Title), so the Punch-specific
+  // proof is one screen later: `CharacterSelect.choose` takes any button
+  // but records `buttonIndex(pressed)` as the seat's palette
+  // (`select.ts:535`), and Y as Hit Up sits at bit 5 while Punch's
+  // palette is bit 7 — the decided 1P face repaints in the palette it
+  // was picked with. Faster and input-independent: hold X (Punch's old
+  // button, now unbound) and Y reaches the sheet with no decision at
+  // all; hold Y (the rebound Punch) and the decision lands immediately —
+  // the same held Y as Hit Up would need the sheet's 100-tick wait
+  // plus a second seat's pick before any palette shows.
   await page.reload();
   await waitReady(page);
   await connectNeutral(page, 0);
   const t2Shot = await canvasShot(page);
-  await tapPad(page, 0, [2]); // X: now unbound
-  expect(await shotDiffPct(page, t2Shot)).toBeLessThan(0.5);
-  await tapPad(page, 0, [3]); // Y: the rebound Punch skips T2
+  await tapPad(page, 0, [2]); // X: now unbound — T2's static frame exact
+  await settleFrames(page);
+  expect(await shotDiffPct(page, t2Shot)).toBe(0);
+  await tapPad(page, 0, [3]); // Y: skips T2 (any control would)
   await expect
     .poll(async () => (await shotDiffPct(page, t2Shot)) > 0.5, {
       timeout: 15_000,
@@ -698,7 +747,28 @@ test('pad controller capture: View cancels, D-pad refuses, conflict rebinds', as
       intervals: [300],
     })
     .toBe(true);
-  await tapPad(page, 0, [3]); // pick 1P
+  const sheetShot = await canvasShot(page);
+  await tapPad(page, 0, [2]); // X on the sheet: still bound to nothing
+  await settleFrames(page);
+  // Sheet idle drift (cursor bob) measured ~0.6–1.7% over seconds; a
+  // decision repaints ~13% at once — the negative bound sits between.
+  expect(await shotDiffPct(page, sheetShot)).toBeLessThan(3);
+  // Y held decides 1P (Punch's palette, `select.ts:535`); the handoff
+  // spends the held edge, so release, then a fresh Y decides 2P.
+  await setPad(page, 0, { buttons: [3] });
+  await expect
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
+  await setPad(page, 0, { buttons: [] });
+  await expect
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
   await tapPad(page, 0, [3]); // pick 2P
   await expect(health).toContainText('510 510', { timeout: 30_000 });
   await expect(health).toContainText('Round: live', { timeout: 90_000 });
