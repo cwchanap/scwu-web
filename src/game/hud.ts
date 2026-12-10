@@ -106,14 +106,14 @@ export const koFrame = (age: number) => letteringFrame(ko, age);
 // its spawn (0x4068e0 only sets it up): KGT 13's and 14's objects the tick
 // after 13's or 14's own first step spawns them.
 type Opening = 'brief' | 'logo' | 'first' | 'later';
-const openingPath = ({ globals, round }: Match): Opening =>
-  globals[10] === 10
-    ? 'brief'
-    : !globals[3]
-      ? 'logo'
-      : round === 1 || globals[3] > 99
-        ? 'first'
-        : 'later';
+// Authored: a B.R. route uses demo black where the source would show its VS
+// splash, whatever the demo leaves in global 10.
+const openingPath = ({ globals, round, br }: Match): Opening => {
+  if (globals[10] === 10) return 'brief';
+  if (!globals[3]) return 'logo';
+  if (round !== 1 && globals[3] <= 99) return 'later';
+  return br ? 'brief' : 'first';
+};
 const opening = (match: Match) => {
   const path = openingPath(match);
   return path === 'logo' ? [calls.logo] : calls.vs[path];
