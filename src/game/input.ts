@@ -113,12 +113,28 @@ export const BINDABLE_CONTROLS: readonly BindableControl[] = [
   'crouch',
   ...ATTACK_CONTROLS,
 ];
-const MOVE_CONTROLS: readonly BindableControl[] = [
+export const MOVE_CONTROLS: readonly BindableControl[] = [
   'left',
   'right',
   'jump',
   'crouch',
 ];
+
+// Spoken names for the bindable actions, shared by every labels surface
+// (the Controls tab's rows and the Menu's displacement notes).
+export const ACTION_NAMES: Record<BindableControl, string> = {
+  left: 'Left',
+  right: 'Right',
+  jump: 'Up',
+  crouch: 'Down',
+  punch: 'Punch',
+  kick: 'Kick',
+  throw: 'Throw',
+  hitUp: 'Hit Up',
+  iori: 'Special',
+  ex: 'EX mode',
+  dash: 'Dash',
+};
 
 // One player's bindings: a native pad slot (or None), one keyboard code per
 // bindable action, one standard button per attack. Null leaves it unbound.
@@ -580,17 +596,12 @@ export interface PadSample {
   // Each pressed button or stick direction as its own source (`b2`, `a0-`),
   // so a stream can tell one release from a control another source holds.
   readonly sources: readonly (readonly [string, Control])[];
-  // Start (9) toggles the Menu; View (8) follows Escape. Not gameplay bits.
-  readonly start: boolean;
-  readonly view: boolean;
 }
 
 const NEUTRAL_PAD: PadSample = Object.freeze({
   standard: false,
   input: Object.freeze({}),
   sources: Object.freeze([]),
-  start: false,
-  view: false,
 });
 
 // A pure read of one pad snapshot: no history, no side effects.
@@ -613,13 +624,7 @@ export function samplePad(
   }
   const input: Input = {};
   for (const [, control] of sources) input[control] = true;
-  return {
-    standard: true,
-    input,
-    sources,
-    start: gamepad.buttons[9]?.pressed === true,
-    view: gamepad.buttons[8]?.pressed === true,
-  };
+  return { standard: true, input, sources };
 }
 
 // ---- Raw pad edges (HPA-1220) ----
