@@ -3,6 +3,7 @@ import { animationDuration } from './animations';
 import { CHARACTERS, desperationOf, twin } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
+import { letteringSounds, openingObjects } from './hud';
 import { fighterPose, Match } from './match';
 import type { Fighter } from './match';
 import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
@@ -116,6 +117,37 @@ describe('CHAOS permanent fighters', () => {
       storyCutIn ||= vsCutIn(story);
     }
     expect(storyCutIn).toBe(true);
+  });
+
+  it('uses the brief B.R. opening instead of the VS splash under demo 23’s globals', () => {
+    const openWithGlobals = (br: boolean) =>
+      Match.story(
+        'ryuko',
+        brChaosBattle('ryuko', 7),
+        0,
+        undefined,
+        demo23Globals(),
+        br,
+      );
+    const match = openWithGlobals(true);
+    const story = openWithGlobals(false);
+    expect(openingObjects(match)).toEqual([{ z: 127, life: 69 }]);
+    expect(openingObjects(story).map(({ z }) => z)).toEqual([
+      123, 123, 123, 123,
+    ]);
+
+    const heard = (opening: Match) => {
+      const ticks: number[] = [];
+      while (opening.roundTicks < 200) {
+        opening.step();
+        if (letteringSounds(opening).includes(12))
+          ticks.push(opening.roundTicks);
+      }
+      return ticks;
+    };
+    expect(heard(match)).toEqual([]);
+    expect(heard(story)).toEqual([152]);
+    expect(match.globals[10]).toBe(10000);
   });
 
   it('sweeps every CHAOS opening fighter for a suppressed cut-in', () => {
