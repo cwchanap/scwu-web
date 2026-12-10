@@ -155,6 +155,8 @@ describe('CHAOS permanent fighters', () => {
       ...STAGE_ONE_POOL.flat(),
       ...STAGE_TWO_PAIRS.flat(),
       ...BOSS_SEATS,
+      ROSTER.indexOf('zmega'),
+      ROSTER.indexOf('rario'),
     ];
     const seesCutIn = (player: number, br: boolean) => {
       const battle = structuredClone(brChaosBattle('ryuko', 7));
