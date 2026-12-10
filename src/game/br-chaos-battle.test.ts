@@ -5,6 +5,7 @@ import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { fighterPose, Match } from './match';
 import type { Fighter } from './match';
+import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
 import { RYUKO, spawn, strike } from './testing';
@@ -115,6 +116,39 @@ describe('CHAOS permanent fighters', () => {
       storyCutIn ||= vsCutIn(story);
     }
     expect(storyCutIn).toBe(true);
+  });
+
+  it('sweeps every CHAOS opening fighter for a suppressed cut-in', () => {
+    const players = [
+      ...STAGE_ONE_POOL.flat(),
+      ...STAGE_TWO_PAIRS.flat(),
+      ...BOSS_SEATS,
+    ];
+    const seesCutIn = (player: number, br: boolean) => {
+      const battle = structuredClone(brChaosBattle('ryuko', 7));
+      battle.slots[0]!.player = player;
+      const match = Match.story(
+        'ryuko',
+        battle,
+        0,
+        undefined,
+        demo23Globals(),
+        br,
+      );
+      let cutIn = false;
+      for (let i = 0; i < 12; i++) {
+        match.step();
+        cutIn ||= vsCutIn(match, 1);
+      }
+      return cutIn;
+    };
+
+    for (const player of players) {
+      const who = ROSTER[player]!;
+      expect(seesCutIn(player, true), who).toBe(false);
+      // Dora exports no 開始時, so he has no positive cut-in control.
+      if (who !== 'dora') expect(seesCutIn(player, false), who).toBe(true);
+    }
   });
 
   it('keeps demo 23’s global-10 opening rules while hiding the cut-in', () => {
