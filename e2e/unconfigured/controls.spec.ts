@@ -86,10 +86,13 @@ const waitFrames = async (page: Page, frames: number) => {
 const canvasShot = (page: Page) => page.screenshot();
 
 // Percent of pixels differing between `before` and a fresh screenshot.
-const shotDiffPct = async (page: Page, before: Buffer) => {
+// Exact mode counts any channel difference at all (T2's static frame is
+// byte-identical across captures, probe-measured 0.00%); the default mode
+// ignores channel changes of 16 or less, for animated screens.
+const shotDiffPct = async (page: Page, before: Buffer, exact = false) => {
   const now = await page.screenshot();
   return page.evaluate(
-    async ({ da, db }) => {
+    async ({ da, db, thr }) => {
       const load = async (src: string) => {
         const img = new Image();
         img.src = src;
@@ -106,9 +109,9 @@ const shotDiffPct = async (page: Page, before: Buffer) => {
       let d = 0;
       for (let i = 0; i < n; i += 4)
         if (
-          Math.abs(pa[i] - pb[i]) > 16 ||
-          Math.abs(pa[i + 1] - pb[i + 1]) > 16 ||
-          Math.abs(pa[i + 2] - pb[i + 2]) > 16
+          Math.abs(pa[i] - pb[i]) > thr ||
+          Math.abs(pa[i + 1] - pb[i + 1]) > thr ||
+          Math.abs(pa[i + 2] - pb[i + 2]) > thr
         )
           d++;
       return (d / (n / 4)) * 100;
@@ -116,6 +119,7 @@ const shotDiffPct = async (page: Page, before: Buffer) => {
     {
       da: 'data:image/png;base64,' + before.toString('base64'),
       db: 'data:image/png;base64,' + now.toString('base64'),
+      thr: exact ? 0 : 16,
     },
   );
 };
@@ -153,26 +157,44 @@ const titleItem0Lum = async (page: Page) => {
   );
 };
 
+// An observed neutral select tick after a release: the first rendered
+// frame after the release shot whose pixels differ from it. The screen
+// update polls input at its top, then ticks the select, then draws
+// (`scene.ts` update), so a differing frame proves a tick ran on the
+// released input — the title/select latch ignores pressed edges while
+// any key is down (`select.ts` Title control), so the next press must
+// start after such a tick. The tick counter itself is unreadable here:
+// `__scwuScene` is published only in the match update (`scene.ts:2661`)
+// and the select branch returns before it (`scene.ts:2335`), so a fresh
+// title has no surface (probe: absent). Every screen these presses land
+// on animates per tick (menu/select cursors), so the advance shows.
+const awaitNeutralTick = async (page: Page) => {
+  const released = await page.screenshot();
+  await expect
+    .poll(async () => (await shotDiffPct(page, released)) > 0, {
+      timeout: 15_000,
+      intervals: [300],
+    })
+    .toBe(true);
+};
+
 // A press consumed under observation: hold the key until the named screen
-// predicate first holds, then release and poll until the screen is quiet
-// again — the title/select latch ignores pressed edges while any key is
-// down (`select.ts` Title control), so the next press starts from a
-// released, settled screen. Every phase fails loudly on its own timeout.
+// predicate first holds, then release and wait for an observed neutral
+// tick before returning. Every phase fails loudly on its own timeout.
 const pressGated = async (
   page: Page,
   key: string,
   gate: () => Promise<boolean>,
-  quiet: () => Promise<boolean>,
 ) => {
   await page.keyboard.down(key);
   await expect.poll(gate, { timeout: 15_000, intervals: [300] }).toBe(true);
   await page.keyboard.up(key);
-  await expect.poll(quiet, { timeout: 15_000, intervals: [300] }).toBe(true);
+  await awaitNeutralTick(page);
 };
 
 // Into a practice battle, as the smoke journeys: a button skips T2, down
 // picks VS single, both cursors rest on Ryuko and start. Each press is
-// hold → observe effect → release → observe quiet, gated on screen state
+// hold → observe effect → release → observe a neutral tick, gated on screen state
 // (T2-skip pixel diff, menu-cursor luminance, select-sheet diff); the two
 // select picks have no observable before the match loads, so each is
 // held until the match's own meters answer it.
@@ -190,19 +212,12 @@ const enterPractice = async (page: Page) => {
     page,
     'g',
     async () => (await shotDiffPct(page, t2Shot)) > 0.5,
-    async () => (await shotDiffPct(page, t2Shot)) > 0.5,
   );
-  await pressGated(
-    page,
-    's',
-    async () => (await titleItem0Lum(page)) < 575,
-    async () => (await titleItem0Lum(page)) < 575,
-  );
+  await pressGated(page, 's', async () => (await titleItem0Lum(page)) < 575);
   const menuShot = await canvasShot(page);
   await pressGated(
     page,
     'g',
-    async () => (await shotDiffPct(page, menuShot)) > 10,
     async () => (await shotDiffPct(page, menuShot)) > 10,
   );
   // The picks, each consumed under observation: the first pick decides
@@ -212,19 +227,16 @@ const enterPractice = async (page: Page) => {
   // is gated on its own observable (sheet diff for 1P, meters for 2P).
   const sheetShot = await canvasShot(page);
   await page.keyboard.down('g');
+  // Decision-specific: sheet idle drift measures 0.6–1.7%, a decision
+  // repaints ~13% — the gate sits above drift, not inside it.
   await expect
-    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 5, {
       timeout: 15_000,
       intervals: [300],
     })
     .toBe(true);
   await page.keyboard.up('g');
-  await expect
-    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
-      timeout: 15_000,
-      intervals: [300],
-    })
-    .toBe(true);
+  await awaitNeutralTick(page);
   await page.keyboard.down('g');
   await expect(health).toContainText('510 510', { timeout: 30_000 });
   await page.keyboard.up('g');
@@ -306,7 +318,7 @@ test('a rebound movement key drives the match, survives reload, resets', async (
   // A reload keeps the binding active from the first screen — proven on
   // the title itself, reached directly after the reload (no match first,
   // no Menu visit): on T2's static attract frame the old D must not skip
-  // it (0% pixel diff), H (kick, untouched) skips it, the rebound C
+  // it (exact 0% pixel diff), H (kick, untouched) skips it, the rebound C
   // (Right moves the title cursor down, 0x40830b) drops the first item's
   // luminance as the cursor leaves it for VS single, and confirming
   // there lands the select sheet; two picks then start the match. A
@@ -318,43 +330,33 @@ test('a rebound movement key drives the match, survives reload, resets', async (
   await settleFrames(page);
   await page.keyboard.up('d');
   await settleFrames(page);
-  expect(await shotDiffPct(page, t2Shot)).toBe(0);
+  expect(await shotDiffPct(page, t2Shot, true)).toBe(0);
   await pressGated(
     page,
     'h',
     async () => (await shotDiffPct(page, t2Shot)) > 0.5,
-    async () => (await shotDiffPct(page, t2Shot)) > 0.5,
   );
-  await pressGated(
-    page,
-    'c',
-    async () => (await titleItem0Lum(page)) < 575,
-    async () => (await titleItem0Lum(page)) < 575,
-  );
+  await pressGated(page, 'c', async () => (await titleItem0Lum(page)) < 575);
   const menuShot = await canvasShot(page);
   await pressGated(
     page,
     'g',
-    async () => (await shotDiffPct(page, menuShot)) > 10,
     async () => (await shotDiffPct(page, menuShot)) > 10,
   );
   // Both picks consumed under observation (see enterPractice's comment):
   // held G decides 1P (sheet diff), release, fresh G decides 2P (meters).
   const sheetShot = await canvasShot(page);
   await page.keyboard.down('g');
+  // Decision-specific: sheet idle drift measures 0.6–1.7%, a decision
+  // repaints ~13% — the gate sits above drift, not inside it.
   await expect
-    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 5, {
       timeout: 15_000,
       intervals: [300],
     })
     .toBe(true);
   await page.keyboard.up('g');
-  await expect
-    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
-      timeout: 15_000,
-      intervals: [300],
-    })
-    .toBe(true);
+  await awaitNeutralTick(page);
   await page.keyboard.down('g');
   await expect(health).toContainText('510 510', { timeout: 30_000 });
   await page.keyboard.up('g');
@@ -708,23 +710,21 @@ test('pad controller capture: View cancels, D-pad refuses, conflict rebinds', as
   // …and after a reload, from the first load's bindings — proven on the
   // title and select sheet directly after the reload (no match first).
   // T2's skip proves nothing about which action a button carries (any
-  // pressed control skips it, `select.ts` Title), so the Punch-specific
-  // proof is one screen later: `CharacterSelect.choose` takes any button
-  // but records `buttonIndex(pressed)` as the seat's palette
-  // (`select.ts:535`), and Y as Hit Up sits at bit 5 while Punch's
-  // palette is bit 7 — the decided 1P face repaints in the palette it
-  // was picked with. Faster and input-independent: hold X (Punch's old
-  // button, now unbound) and Y reaches the sheet with no decision at
-  // all; hold Y (the rebound Punch) and the decision lands immediately —
-  // the same held Y as Hit Up would need the sheet's 100-tick wait
-  // plus a second seat's pick before any palette shows.
+  // pressed control skips it, `select.ts` Title), and neither does a
+  // sheet decision (any button decides, `select.ts:535`): X inert shows
+  // some custom configuration loaded, but Y deciding 1P is compatible
+  // with Y as Hit Up too. The distinguishing observation is the palette
+  // 1P's pick took: `choose` records `buttonIndex(pressed)` per seat,
+  // Punch's index is 3 and Hit Up's is 1 (`select.ts` word/buttonIndex),
+  // and the scene battle-sets it (`scene.ts:954`) where the palette
+  // assertion below reads it once the match publishes the surface.
   await page.reload();
   await waitReady(page);
   await connectNeutral(page, 0);
   const t2Shot = await canvasShot(page);
   await tapPad(page, 0, [2]); // X: now unbound — T2's static frame exact
   await settleFrames(page);
-  expect(await shotDiffPct(page, t2Shot)).toBe(0);
+  expect(await shotDiffPct(page, t2Shot, true)).toBe(0);
   await tapPad(page, 0, [3]); // Y: skips T2 (any control would)
   await expect
     .poll(async () => (await shotDiffPct(page, t2Shot)) > 0.5, {
@@ -752,26 +752,44 @@ test('pad controller capture: View cancels, D-pad refuses, conflict rebinds', as
   await settleFrames(page);
   // Sheet idle drift (cursor bob) measured ~0.6–1.7% over seconds; a
   // decision repaints ~13% at once — the negative bound sits between.
+  // (Supporting evidence only: the palette assertion below is the
+  // Punch-vs-Hit-Up discriminator.)
   expect(await shotDiffPct(page, sheetShot)).toBeLessThan(3);
-  // Y held decides 1P (Punch's palette, `select.ts:535`); the handoff
-  // spends the held edge, so release, then a fresh Y decides 2P.
+  // Y held decides 1P above drift; the handoff spends the held edge, so
+  // release under observation (pad sample advance, then a neutral tick),
+  // then A — Kick, palette 0 — picks 2P without bumping 1P's palette.
   await setPad(page, 0, { buttons: [3] });
   await expect
-    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
+    .poll(async () => (await shotDiffPct(page, sheetShot)) > 5, {
       timeout: 15_000,
       intervals: [300],
     })
     .toBe(true);
-  await setPad(page, 0, { buttons: [] });
+  const releasedY = await setPad(page, 0, { buttons: [] });
   await expect
-    .poll(async () => (await shotDiffPct(page, sheetShot)) > 0.5, {
-      timeout: 15_000,
-      intervals: [300],
-    })
-    .toBe(true);
-  await tapPad(page, 0, [3]); // pick 2P
+    .poll(() => padSamples(page, 0), { timeout: 10_000 })
+    .toBeGreaterThan(releasedY);
+  await awaitNeutralTick(page);
+  await tapPad(page, 0, [0]); // A picks 2P
   await expect(health).toContainText('510 510', { timeout: 30_000 });
   await expect(health).toContainText('Round: live', { timeout: 90_000 });
+  // 1P's first-screen pick took Punch's palette (3), not Hit Up's (1):
+  // the rebound Y loaded at boot. Read off the scene surface the match
+  // publishes (`__scwuScene.palettes`, battle-set at `scene.ts:954`).
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => {
+          const scene = (
+            globalThis as typeof globalThis & {
+              __scwuScene?: { palettes?: number[] };
+            }
+          ).__scwuScene;
+          return scene?.palettes?.[0] ?? null;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(3);
   await punchWithY();
   await expect
     .poll(async () => Number(await opponentHp.textContent()), {
