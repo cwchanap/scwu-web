@@ -150,17 +150,13 @@ describe('samplePad', () => {
       standard: false,
       input: {},
       sources: [],
-      start: false,
-      view: false,
     });
     const compat = samplePad(pad([2], [0, 0], ''));
     expect(compat.standard).toBe(false);
     expect(compat.input).toEqual({});
-    // Start (9) and View (8) are system buttons, not gameplay bits.
+    // Start (9) and View (8) are system buttons, not gameplay bits: the
+    // sampler carries no Start/View fields (RawPadTracker owns those edges).
     expect(samplePad(pad([9, 8])).input).toEqual({});
-    expect(samplePad(pad([9])).start).toBe(true);
-    expect(samplePad(pad([8])).view).toBe(true);
-    expect(samplePad(pad([9])).view).toBe(false);
   });
 
   it('stays neutral on a non-null disconnected pad snapshot', () => {
@@ -172,8 +168,6 @@ describe('samplePad', () => {
       standard: false,
       input: {},
       sources: [],
-      start: false,
-      view: false,
     });
   });
 });
@@ -944,6 +938,7 @@ describe('Controls config', () => {
   it('assign clears a pad action only within the selected player', () => {
     const config = defaultControls();
     const clash = assign(config, 0, { device: 'pad', action: 'punch' }, 0);
+    expect(validControls(clash.config)).toBe(true);
     expect(clash.config[0].buttons.punch).toBe(0);
     expect(clash.config[0].buttons.kick).toBeNull();
     expect(clash.displaced).toEqual([
@@ -1006,6 +1001,7 @@ describe('Controls config', () => {
       { device: 'keyboard', action: 'kick' },
       'KeyG',
     ).config;
+    expect(validControls(swapped)).toBe(true);
     const selfSwap = resetControls(swapped, 0);
     expect(selfSwap.config).toEqual(defaultControls());
     expect(selfSwap.displaced).toEqual([]);
@@ -1026,6 +1022,7 @@ describe('Controls config', () => {
       'KeyZ',
     ).config;
     taken = assign(taken, 1, { device: 'slot' }, 0).config;
+    expect(validControls(taken)).toBe(true);
     const reset = resetControls(taken, 0);
     expect(reset.config[0]).toEqual(defaultControls()[0]);
     expect(reset.config[1].keys.punch).toBeNull();
@@ -1080,6 +1077,7 @@ describe('Controls config', () => {
       { device: 'keyboard', action: 'punch' },
       'KeyZ',
     ).config;
+    expect(validControls(changed)).toBe(true);
     expect(
       isChangedControl(changed, 0, { device: 'keyboard', action: 'punch' }),
     ).toBe(true);
@@ -1092,10 +1090,12 @@ describe('Controls config', () => {
       { device: 'pad', action: 'punch' },
       null,
     ).config;
+    expect(validControls(unbound)).toBe(true);
     expect(
       isChangedControl(unbound, 0, { device: 'pad', action: 'punch' }),
     ).toBe(true);
     const noPad = assign(config, 1, { device: 'slot' }, null).config;
+    expect(validControls(noPad)).toBe(true);
     expect(isChangedControl(noPad, 1, { device: 'slot' })).toBe(true);
     expect(
       isChangedControl(resetControls(changed, 0).config, 0, {
@@ -1131,6 +1131,7 @@ describe('Controls config', () => {
       { device: 'keyboard', action: 'punch' },
       'KeyZ',
     ).config;
+    expect(validControls(remapped)).toBe(true);
     const remappedLabel = arenaControlsLabel(remapped, false);
     expect(remappedLabel).toContain('Z to punch');
     expect(remappedLabel).not.toContain('G to punch');
@@ -1141,6 +1142,7 @@ describe('Controls config', () => {
       { device: 'keyboard', action: 'punch' },
       null,
     ).config;
+    expect(validControls(unbound)).toBe(true);
     expect(arenaControlsLabel(unbound, false)).toContain('unbound to punch');
     expect(
       arenaControlsLabel(

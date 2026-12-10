@@ -56,6 +56,7 @@
   import type { CheatOptions } from './game/cheats';
   import type { Who } from './game/characters';
   import {
+    ACTION_NAMES,
     assign,
     buttonLabel,
     keyLabel,
@@ -165,6 +166,10 @@
   let bindColumn = $state<BindDevice>('keyboard');
   let capture = $state<CaptureState | null>(null);
   let controlsNote = $state<string | null>(null);
+  // Set by pad navigation, cleared by a pointer press: programmatic focus
+  // after opening with the mouse draws no :focus-visible ring, so the pad
+  // path marks the dialog and the CSS draws the ring for every focus.
+  let padFocus = $state(false);
   // Set when Esc ended a capture in keydown: a native cancel still arriving
   // for that same press is spent here instead of closing the dialog.
   let ignoreNextCancel = false;
@@ -196,6 +201,7 @@
       controlsPlayer = 0;
       bindColumn = 'keyboard';
       controlsNote = null;
+      padFocus = false;
       ignoreNextCancel = false;
       suppressKeyupCode = null;
       if (dialog && !dialog.open) dialog.showModal();
@@ -264,11 +270,16 @@
     device: BindDevice,
   ) {
     if (player !== controlsPlayer || !dialog?.open) return;
-    dialog
-      ?.querySelector<HTMLElement>(
-        `[data-bind-cell="${device}"][data-action="${action}"]`,
-      )
-      ?.focus();
+    const cellOf = (which: BindDevice) =>
+      dialog?.querySelector<HTMLElement>(
+        `[data-bind-cell="${which}"][data-action="${action}"]`,
+      );
+    // A disabled cell (a controller cell whose pad is gone) cannot take
+    // focus — calling it strands focus on the body, so fall back to the
+    // same action's keyboard cell, which is always enabled.
+    const cell = cellOf(device);
+    if (cell && !(cell as HTMLButtonElement).disabled) cell.focus();
+    else cellOf('keyboard')?.focus();
   }
 
   // ↑/↓ (keyboard or pad) walk the [data-row]s, wrapping at both ends.
@@ -342,7 +353,9 @@
             ? cells[dir > 0 ? 0 : cells.length - 1]!
             : cells[Math.min(cells.length - 1, Math.max(0, at + dir))];
         next.focus();
-        if (next.dataset.bindCell)
+        // A clamped press (→ on a one-cell Move row) refocuses the same
+        // cell: the preferred column only changes on a real move.
+        if (next !== el && next.dataset.bindCell)
           bindColumn = next.dataset.bindCell as BindDevice;
         return true;
       }
@@ -466,19 +479,6 @@
   // (scene.sealMenuCapture samples held levels and discards pending pad
   // edges); the close path never seals, because setModal already sealed
   // that boundary and the seal throws outside the modal.
-  const ACTION_NAMES: Record<BindableControl, string> = {
-    left: 'Left',
-    right: 'Right',
-    jump: 'Up',
-    crouch: 'Down',
-    punch: 'Punch',
-    kick: 'Kick',
-    throw: 'Throw',
-    hitUp: 'Hit Up',
-    iori: 'Special',
-    ex: 'EX mode',
-    dash: 'Dash',
-  };
   const playerLabel = (player: 0 | 1) => `${player + 1}P`;
 
   function endCapture(seal: boolean, restoreFocus: boolean) {
@@ -493,6 +493,23 @@
   function cancelCapture() {
     endCapture(true, true);
   }
+
+  // A controller capture listens on the assigned player's slot: if that
+  // pad disconnects (or stops being assigned) the capture can never be
+  // answered, so it ends here — sealed like any exit, announced in the
+  // live note, with focus restored to an enabled cell (the keyboard cell
+  // of the same action, via focusBindCell's fallback).
+  $effect(() => {
+    const cap = capture;
+    if (!cap || cap.device !== 'pad') return;
+    const slot = controls[cap.player].slot;
+    if (slot !== null && status.padIds[slot] !== null) return;
+    controlsNote =
+      slot === null
+        ? `No pad is assigned to ${playerLabel(cap.player)}; ${ACTION_NAMES[cap.action]} controller capture cancelled.`
+        : `Pad ${slot + 1} disconnected; ${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} controller capture cancelled.`;
+    endCapture(true, true);
+  });
 
   // While a capture listens, the external Move list/Profile links must not
   // activate either (the same click-through suppression as the bind cells);
@@ -553,6 +570,10 @@
 
   function assignKeyboardCapture(code: string) {
     const cap = capture!;
+    if (!code) {
+      refuseCapture("That key can't be bound.");
+      return;
+    }
     const result = assign(
       controls,
       cap.player,
@@ -563,8 +584,15 @@
       refuseCapture(`${keyLabel(code)} can't be bound.`);
       return;
     }
-    if (result.config !== controls) oncontrols(result.config);
-    controlsNote = displacementNote(result.displaced, cap);
+    const changed = result.config !== controls;
+    if (changed) oncontrols(result.config);
+    // A plain accepted bind announces itself too; an identity no-op (the
+    // key already bound there) stays silent.
+    controlsNote =
+      displacementNote(result.displaced, cap) ??
+      (changed
+        ? `${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} keyboard is now ${keyLabel(code)}.`
+        : null);
     endCapture(true, true);
   }
 
@@ -576,8 +604,11 @@
       { device: 'keyboard', action: cap.action },
       null,
     );
-    if (result.config !== controls) oncontrols(result.config);
-    controlsNote = null;
+    const changed = result.config !== controls;
+    if (changed) oncontrols(result.config);
+    controlsNote = changed
+      ? `${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} keyboard is cleared.`
+      : null;
     endCapture(true, true);
   }
 
@@ -593,8 +624,13 @@
       refuseCapture(`${buttonLabel(button)} can't be bound.`);
       return;
     }
-    if (result.config !== controls) oncontrols(result.config);
-    controlsNote = displacementNote(result.displaced, cap);
+    const changed = result.config !== controls;
+    if (changed) oncontrols(result.config);
+    controlsNote =
+      displacementNote(result.displaced, cap) ??
+      (changed
+        ? `${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} controller is now ${buttonLabel(button)}.`
+        : null);
     endCapture(true, true);
   }
 
@@ -648,11 +684,13 @@
     const result = assign(controls, controlsPlayer, { device: 'slot' }, next);
     if (result.config === controls) return;
     oncontrols(result.config);
-    controlsNote = displacementNote(result.displaced, {
-      player: controlsPlayer,
-      action: 'left',
-      device: 'pad',
-    });
+    controlsNote =
+      displacementNote(result.displaced, {
+        player: controlsPlayer,
+        action: 'left',
+        device: 'pad',
+      }) ??
+      `${playerLabel(controlsPlayer)} controller is now ${next === null ? 'None' : `Pad ${next + 1}`}.`;
   }
 
   function resetPlayerControls() {
@@ -671,7 +709,7 @@
                   : `${playerLabel(entry.player)} has no pad now.`,
             )
             .join(' ')}`
-        : null;
+        : `Reset ${playerLabel(controlsPlayer)} to defaults.`;
   }
 
   function stepOpponent(delta: 1 | -1) {
@@ -693,6 +731,10 @@
   // side returns to the remembered tile without moving a row.
   function summonDir(direction: 'up' | 'down' | 'left' | 'right') {
     const onSide = !!document.activeElement?.closest?.('.sides');
+    // Up on a side button has nowhere to go: stay put (Down still returns
+    // to the remembered tile) instead of falling through to the grid
+    // cursor clamp, which would yank focus into the grid.
+    if (direction === 'up' && onSide) return;
     if (direction === 'up' && !onSide && cursor < gridColumns()) {
       focusSideButton();
       return;
@@ -783,6 +825,9 @@
         : null,
     });
     if (!action) return;
+    // Pad-driven focus moves draw their ring: mark it here, where every
+    // pad action funnels through, until the next pointer press clears it.
+    if (action.type !== 'close') padFocus = true;
     switch (action.type) {
       case 'close':
         capture = null;
@@ -957,9 +1002,11 @@
 
 <dialog
   class="menu"
+  class:pad-focus={padFocus}
   bind:this={dialog}
   aria-label="Menu"
   tabindex="-1"
+  onpointerdown={() => (padFocus = false)}
   {onkeydown}
   onkeyup={(event) => {
     if (suppressKeyupCode === event.code) {
@@ -1497,6 +1544,7 @@
               padIds={status.padIds}
               {capture}
               note={controlsNote}
+              {padFocus}
               onplayer={switchPlayer}
               onreset={resetPlayerControls}
               onslot={stepSlot}
@@ -1647,9 +1695,27 @@
   }
   .content {
     min-height: 0;
+    /* A grid item's automatic minimum is its content's, which at phone
+       widths is wider than the viewport: let the column shrink and the
+       panel inside it fit instead of overflowing. */
+    min-width: 0;
     align-self: stretch;
     overflow-y: auto;
     padding-bottom: 16px;
+  }
+  /* After pad navigation the browser's :focus-visible misses the
+     pointer-to-pad handoff (the Menu was opened with the mouse), so the
+     pad path marks the dialog and every focused control draws the ring. */
+  dialog.pad-focus :focus {
+    outline: 3px solid #fff;
+    outline-offset: 1px;
+  }
+  /* The clipped side/rail buttons hide an outside outline under their
+     clip-path corner, so theirs sits inset, inside the clip. */
+  dialog.pad-focus .side:focus,
+  dialog.pad-focus .railbtn:focus {
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 3px #fff;
   }
   .stack {
     display: flex;
