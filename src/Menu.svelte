@@ -540,8 +540,15 @@
     if (focus.player !== controlsPlayer) return;
     const slot = controls[focus.player].slot;
     if (slot !== null && status.padIds[slot] !== null) return;
+    // The just-disabled cell can still be activeElement here: Chromium blurs it a task later.
     const active = document.activeElement;
-    if (active && active !== document.body && dialog?.contains(active)) return;
+    if (
+      active &&
+      active !== document.body &&
+      dialog?.contains(active) &&
+      !(active as HTMLButtonElement).disabled
+    )
+      return;
     void tick().then(() =>
       focusBindCell(focus.player, focus.action, 'keyboard'),
     );
