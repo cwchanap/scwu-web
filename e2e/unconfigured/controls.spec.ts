@@ -415,9 +415,133 @@ test('the preferred binding column crosses fixed Move rows and returns', async (
   expect(await focusedLabel(page)).toBe('1P Up keyboard: W');
   await page.keyboard.press('ArrowDown');
   expect(await focusedLabel(page)).toBe('1P Down keyboard: S');
+  // → on the fixed Move row clamps to its only cell: the preferred column
+  // must survive the clamp, or ↓ would land on the keyboard cell below.
+  await page.keyboard.press('ArrowRight');
+  expect(await focusedLabel(page)).toBe('1P Down keyboard: S');
   // …and ↓ back to the Attack row restores the preferred Controller cell.
   await page.keyboard.press('ArrowDown');
   expect(await focusedLabel(page)).toBe('1P Punch controller: X');
+  // Tab flips the player: 2P's pad (slot 1) is disconnected, so the same
+  // action's keyboard cell takes focus instead of stranding it on BODY.
+  await page.keyboard.press('Tab');
+  expect(await focusedLabel(page)).toBe('2P Punch keyboard: Comma');
+  await page.keyboard.press('Tab');
+  // Back on 1P the cell focus sat on was its keyboard cell, so that is
+  // restored; the pad preference itself survives both switches (↓↑).
+  expect(await focusedLabel(page)).toBe('1P Punch keyboard: G');
+  await page.keyboard.press('ArrowDown');
+  expect(await focusedLabel(page)).toBe('1P Kick controller: A');
+  await page.keyboard.press('ArrowUp');
+  expect(await focusedLabel(page)).toBe('1P Punch controller: X');
+  expect(errors).toEqual([]);
+});
+
+test('pad navigation after a mouse open shows its focus ring, and a disconnect cancels pad capture', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await installPads(page);
+  await page.goto('/');
+  await waitReady(page);
+  await connectNeutral(page, 0);
+  // Mouse-opened (openControls clicks), so the first pad press is the
+  // pointer-to-pad handoff :focus-visible misses: the ring must still show.
+  const dialog = await openControls(page);
+  await tapPad(page, 0, [13]);
+  const ring = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    const style = el ? getComputedStyle(el) : null;
+    return {
+      text: el?.textContent?.trim() ?? null,
+      outlineStyle: style?.outlineStyle ?? null,
+      outlineWidth: style?.outlineWidth ?? null,
+      shadow: style?.boxShadow ?? null,
+    };
+  });
+  // ↓ lands on the toolbar row's first control: the clipped 1P side button,
+  // whose ring sits inset (negative offset + inset shadow) inside the clip.
+  expect(ring.text).toBe('1P');
+  expect(ring.outlineStyle).toBe('solid');
+  expect(ring.outlineWidth).toBe('3px');
+  expect(ring.shadow).not.toBe('none');
+
+  // Start a controller capture, then disconnect the assigned pad: the
+  // capture cancels with a note naming why, and focus lands on the same
+  // action's enabled keyboard cell.
+  const punchPad = bindCell(dialog, 'punch', 'pad');
+  await expect(punchPad).toBeEnabled({ timeout: 15_000 });
+  await punchPad.click();
+  await expect(punchPad).toHaveText('Press a button…');
+  const sampled = await setPad(page, 0, null);
+  await expect
+    .poll(() => padSamples(page, 0), { timeout: 10_000 })
+    .toBeGreaterThan(sampled);
+  await expect(dialog.locator('.note')).toContainText('Pad 1 disconnected', {
+    timeout: 15_000,
+  });
+  await expect(punchPad).not.toHaveText('Press a button…');
+  expect(await focusedLabel(page)).toBe('1P Punch keyboard: G');
+  expect(errors).toEqual([]);
+});
+
+test('at phone widths every Controls row cell stays inside the panel', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await installPads(page);
+  await page.goto('/');
+  await waitReady(page);
+  await connectNeutral(page, 0);
+  const dialog = await openControls(page);
+  const punchPad = bindCell(dialog, 'punch', 'pad');
+  const geometry = () =>
+    page.evaluate(() => {
+      const panel = document
+        .querySelector<HTMLElement>('section[aria-label="Controls"] .panel')!
+        .getBoundingClientRect();
+      const inside = (r: DOMRect) =>
+        r.left >= panel.left - 1 && r.right <= panel.right + 1;
+      const cell = document.querySelector<HTMLElement>(
+        '[data-bind-cell="pad"][data-action="punch"]',
+      )!;
+      const cellRect = cell.getBoundingClientRect();
+      const style = getComputedStyle(cell);
+      const ring =
+        style.outlineStyle === 'solid'
+          ? parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+          : 0;
+      return {
+        panelRight: panel.right,
+        cellInside: inside(cellRect),
+        ringInside: cellRect.right + ring <= panel.right + 1,
+        // Every row child — keyboard cells, controller cells and the
+        // fixed D-pad span alike — by rendered box, not by class.
+        rowsInside: [...document.querySelectorAll('.brow > *')].every((el) =>
+          inside(el.getBoundingClientRect()),
+        ),
+      };
+    });
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(punchPad).toBeEnabled({ timeout: 15_000 });
+    await punchPad.click();
+    await expect(punchPad).toHaveText('Press a button…');
+    const during = await geometry();
+    expect(during.cellInside, `${width}px listening cell`).toBe(true);
+    expect(during.rowsInside, `${width}px row cells`).toBe(true);
+    expect(during.ringInside, `${width}px ring`).toBe(true);
+    // Cancel: focus returns to the listening cell, ring and all.
+    await page.keyboard.press('Escape');
+    await expect(punchPad).not.toHaveText('Press a button…');
+    const after = await geometry();
+    expect(after.cellInside, `${width}px refocused cell`).toBe(true);
+    expect(after.ringInside, `${width}px refocused ring`).toBe(true);
+  }
   expect(errors).toEqual([]);
 });
 

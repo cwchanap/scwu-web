@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
+    ACTION_NAMES,
     ATTACK_CONTROLS,
     buttonLabel,
     isChangedControl,
     keyLabel,
+    MOVE_CONTROLS,
     type AttackControl,
     type BindableControl,
     type Controls,
@@ -22,6 +24,7 @@
     padIds: readonly [string | null, string | null];
     capture: CaptureState | null;
     note: string | null;
+    padFocus?: boolean;
     onplayer: (player: 0 | 1) => void;
     onreset: () => void;
     onslot: (delta: 1 | -1) => void;
@@ -34,6 +37,7 @@
     padIds,
     capture,
     note,
+    padFocus = false,
     onplayer,
     onreset,
     onslot,
@@ -56,19 +60,6 @@
         : `Press any button on the ${padSlot === 0 ? 'first' : 'second'} pad to wake it. ◀ ▶ picks Pad 1, Pad 2 or None.`,
   );
 
-  const ACTION_NAMES: Record<BindableControl, string> = {
-    left: 'Left',
-    right: 'Right',
-    jump: 'Up',
-    crouch: 'Down',
-    punch: 'Punch',
-    kick: 'Kick',
-    throw: 'Throw',
-    hitUp: 'Hit Up',
-    iori: 'Special',
-    ex: 'EX mode',
-    dash: 'Dash',
-  };
   const ACTION_SUB: Partial<Record<BindableControl, string>> = {
     jump: 'Jump · double jump',
     crouch: 'Crouch · guard low',
@@ -76,13 +67,6 @@
     iori: 'IORI and each fighter’s own',
     dash: 'Hold back for backdash',
   };
-  const MOVE_ACTIONS: readonly BindableControl[] = [
-    'left',
-    'right',
-    'jump',
-    'crouch',
-  ];
-
   // The short cap a keycap shows (the mockup's keycaps); the full spoken
   // label stays in the aria-label via keyLabel.
   const CAP_LABELS: Record<string, string> = {
@@ -128,7 +112,7 @@
     capture.device === device;
 </script>
 
-<section aria-label="Controls">
+<section aria-label="Controls" class:pad-focus={padFocus}>
   <h2 class="chrome"><span>CONTROLS</span></h2>
   <div class="panel stack">
     <div class="toolbar" data-row>
@@ -196,7 +180,7 @@
         <span>Action</span><span>Keyboard</span><span>Controller</span>
       </div>
       <h3>MOVE</h3>
-      {#each MOVE_ACTIONS as action (action)}
+      {#each MOVE_CONTROLS as action (action)}
         {@const code = controls[player].keys[action]}
         <div class="brow" data-row data-action={action}>
           <span class="name" class:gold={isChanged(action)}>
@@ -336,10 +320,11 @@
       Keyboard and pad both drive the player at once, and a pad belongs to one
       player at a time. On a pad the D-pad and left stick always move; Start
       opens and closes this Menu, and View does what Esc does. In the Menu: A
-      selects, B closes, LB / RB switch tabs. Esc, Enter, Tab, P, R and Ctrl+`
-      stay system keys and can't be bound. Until 2P joins, 2P's keys and pad
-      drive 1P too. On the VS character select, 2P joins by pressing a 2P attack
-      button. Saved on this device.
+      selects, B closes, LB / RB switch tabs. Esc, Enter, Tab, P, R, Ctrl+`,
+      Backspace, Delete and the bare Ctrl/Alt/Meta modifiers stay system keys
+      and can't be bound. Until 2P joins, 2P's keys and pad drive 1P too. On the
+      VS character select, 2P joins by pressing a 2P attack button. Saved on
+      this device.
     </p>
   </div>
 </section>
@@ -437,6 +422,22 @@
     outline: 3px solid #fff;
     outline-offset: 1px;
   }
+  /* After pad navigation the browser's :focus-visible misses the
+     pointer-to-pad handoff, so Menu marks the dialog and every focused
+     control here draws the ring plainly. The .side buttons clip their
+     outside outline, so theirs sits inset instead. */
+  section.pad-focus [data-row]:focus,
+  section.pad-focus .bind:focus,
+  section.pad-focus .ghost:focus,
+  section.pad-focus .side:focus,
+  section.pad-focus .step button:focus {
+    outline: 3px solid #fff;
+    outline-offset: 1px;
+  }
+  section.pad-focus .side:focus {
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 3px #fff;
+  }
   .toolbar {
     display: flex;
     align-items: center;
@@ -529,6 +530,7 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+    min-width: 0;
   }
   .thead,
   .brow {
@@ -566,6 +568,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
+    overflow: hidden;
     height: 30px;
     padding: 0 10px;
     font: 700 13px/1 var(--body);
@@ -660,7 +664,17 @@
   @media (max-width: 700px) {
     .thead,
     .brow {
-      grid-template-columns: minmax(80px, 1fr) 110px 110px;
+      /* Every track may shrink below its reference width: at 320px the
+         fixed 110px columns alone overflowed the panel. */
+      grid-template-columns: minmax(0, 1fr) minmax(0, 110px) minmax(0, 110px);
+    }
+    .thead > *,
+    .brow > * {
+      min-width: 0;
+    }
+    .bind {
+      padding: 0 6px;
+      font-size: 12px;
     }
     .padrow {
       grid-template-columns: auto 1fr auto;
