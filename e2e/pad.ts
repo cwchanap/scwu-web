@@ -103,7 +103,8 @@ export const tapPad = async (page: Page, slot: number, buttons: number[]) => {
 // Hold a pad's buttons (and stick axes, when given) until the app's own
 // frame samples them and the given condition sees the effect, then release:
 // a whole 300 ms tap can fall between two frames at this VM's low frame
-// rate and never be polled.
+// rate and never be polled. The neutral write runs on both success and
+// timeout so a timed-out hold cannot leak into the next step.
 export const holdUntil = async (
   page: Page,
   slot: number,
@@ -112,8 +113,11 @@ export const holdUntil = async (
   axes?: number[],
 ) => {
   await setPad(page, slot, { buttons, ...(axes ? { axes } : {}) });
-  await expect.poll(until, { timeout: 10_000 }).toBe(true);
-  await setPad(page, slot, { buttons: [] });
+  try {
+    await expect.poll(until, { timeout: 10_000 }).toBe(true);
+  } finally {
+    await setPad(page, slot, { buttons: [] });
+  }
 };
 
 // Two of the app's own frames: the select spends a direction pressed in the
