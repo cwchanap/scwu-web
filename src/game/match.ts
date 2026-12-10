@@ -1709,6 +1709,20 @@ export function fighterPose(f: Fighter): Pose {
     yowai(f),
   );
 }
+// The VS opening cut-in's screen-space banner anchors and z planes: 1P at
+// (0, 270), 2P at (640, 450).
+const vsIntroCutIn = (event: {
+  flags: number;
+  x: number;
+  y: number;
+  z: number;
+}) =>
+  (event.flags & 0x40) !== 0 &&
+  (event.flags & 4) !== 0 &&
+  (event.flags & 3) === 2 &&
+  event.z >= 124 &&
+  event.z <= 127 &&
+  ((event.x === 0 && event.y === 270) || (event.x === 640 && event.y === 450));
 const newEffect = (
   fields: Partial<Effect> & Pick<Effect, 'clip' | 'who'>,
 ): Effect => ({
@@ -5103,10 +5117,14 @@ export class Match {
       'op' | 'busy' | 'busyOffset'
     >,
   ): Effect | undefined {
+    const { stage } = parent;
+    // Authored: B.R. routes do not show the VS opening cut-in. CHAOS keeps
+    // demo 23's global 10 and intro branch intact (MASA and 3-TIMES read
+    // them); only these screen banners are not spawned.
+    if (this.br && !stage && vsIntroCutIn(event)) return;
     // A stage object's children are stage objects (0x412c40): on the stage
     // whatever flag 0x40 says (0x412b38), in no slot (0x412a7b, 0x412c99),
     // and scrolled by their own start records.
-    const { stage } = parent;
     // Without flag bit 2 (0x412a88) the record first deletes the owner's
     // object in slot r[12], then registers the new one there (0x412caf); an
     // object's deletion clears its slot (0x40e4a0). A nonzero r[5:7] instead
