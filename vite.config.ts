@@ -81,6 +81,9 @@ export default defineConfig({
       exclude: [
         'src/**/*.test.ts',
         'src/**/*.d.ts',
+        // Components are never mounted by the node-environment unit tests
+        // (their logic lives in pure .ts modules); Playwright covers them.
+        'src/**/*.svelte',
         'src/game/generated/**',
         'src/game/__fixtures__/**',
         'src/game/testing.ts',
