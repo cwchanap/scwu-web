@@ -1,6 +1,7 @@
-// Authored (HPA-770): the generated B.R. CHAOS route — every pair and the
-// four solo bosses in one seeded running. One demo-23 loading screen (the
-// red DANGER!! HERE COMES NEW CHALLENGER, no dialogue), one battle on BR
+// Authored (HPA-770): the generated B.R. CHAOS route — every pair, the boss
+// lane's fixed opening alliance and the four seeded bosses in one running.
+// One demo-23 loading screen (the red DANGER!! HERE COMES NEW CHALLENGER,
+// no dialogue), one battle on BR
 // Boss Base (stage 15) — one round, no timer, ordinary Continue — then the
 // end step. The lineup is immutable for the run: a fresh selection reseeds,
 // a Continue's YES retries the identical one.
@@ -24,6 +25,19 @@ export const BR_CHAOS_DEMO = 23;
 const PAIR_X: readonly [number, number] = [850, 450];
 const BOSS_X: readonly [number, number] = [450, 850];
 
+// Authored (owner, 11 Dec 2026): the boss lane's fixed opening alliance,
+// ahead of the seeded bosses.
+const BOSS_PRELUDE: readonly Who[] = [
+  'zaku',
+  'pachelo',
+  'golf',
+  'asura',
+  'rario',
+  'ttro',
+  'astroman',
+  'zmega',
+];
+
 // Each lane runs concurrently and each entrant has a permanent story seat.
 export const brChaosBattle = (who: Who, seed: number): Battle => {
   const donor = sourceStep(who, finaleIndex(who));
@@ -33,7 +47,9 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
     .filter((members) => !members.includes(self))
     .flat();
   const bosses = shuffle(BOSS_SEATS);
-  const allySeat = pairs.length + bosses.length + 1;
+  const prelude = BOSS_PRELUDE.map((member) => ROSTER.indexOf(member));
+  const bossLane = [...prelude, ...bosses];
+  const allySeat = pairs.length + bossLane.length + 1;
   // Integer powers give seats 32 and up their own hostility bits.
   const all = 2 ** (allySeat + 1) - 1;
   const lane = (
@@ -55,6 +71,11 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
         below: desperationOf(ROSTER[players[i - 1]!]!),
       };
     });
+  const bossSlots = lane(bossLane, pairs.length + 1, BOSS_X, false);
+  const preludeSeats = prelude.map((_, i) => pairs.length + 1 + i);
+  for (const [i, slot] of bossSlots.slice(0, prelude.length).entries())
+    for (const [j, seat] of preludeSeats.entries())
+      if (i !== j) slot.enemies -= 2 ** seat;
   const battle: Battle = {
     type: 1,
     stage: 15,
@@ -69,7 +90,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
     koPoints: donor.koPoints,
     slots: [
       ...lane(pairs, 1, PAIR_X, true),
-      ...lane(bosses, pairs.length + 1, BOSS_X, false),
+      ...bossSlots,
       { ...delayedAlly(donor, who), enemies: 2 ** allySeat - 2 },
     ],
     chaos: { pairCount: pairs.length },

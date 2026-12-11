@@ -135,7 +135,7 @@ const readBattle = (page: Page) =>
   page.evaluate(() => {
     const scene = (globalThis as { __scwuScene?: ChaosScene }).__scwuScene;
     const match = scene?.match;
-    if (!match || match.fighters.length < 36) return null;
+    if (!match || match.fighters.length < 44) return null;
     const [, first, next] = match.fighters;
     return {
       ticks: match.roundTicks,
@@ -165,7 +165,20 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   let openingFinished = false;
   let sawStage = false;
   let held = '';
-  const bosses = new Set(['zenka', 'alpha', 'shinz', 'dora']);
+  const bossLane = new Set([
+    'zaku',
+    'pachelo',
+    'golf',
+    'asura',
+    'rario',
+    'ttro',
+    'astroman',
+    'zmega',
+    'zenka',
+    'alpha',
+    'shinz',
+    'dora',
+  ]);
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   await page.route('**/packs/*.bin', async (route) => {
@@ -176,7 +189,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
       sawStage ||= url.endsWith('/stage-brboss.bin');
     } else {
       const who = /\/fighter-([a-z0-9-]+)\.bin/.exec(url)?.[1];
-      if (who && !held && !bosses.has(who)) {
+      if (who && !held && !bossLane.has(who)) {
         held = who;
         await gate;
       }
@@ -195,7 +208,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     });
     await skipToBattle(page);
     const health = page.locator('[aria-label="Match health"]');
-    await expect(health).toContainText('Enemies left: 34');
+    await expect(health).toContainText('Enemies left: 42');
     await expect.poll(() => held).not.toBe('');
     await expect
       .poll(
@@ -225,7 +238,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     expect(await health.textContent()).toBe(frozenHealth);
 
     release();
-    await expect(health).toContainText(/Enemies left: 3[0-3]/);
+    await expect(health).toContainText(/Enemies left: 41/);
     await expect
       .poll(async () => (await readBattle(page))?.ticks ?? 0, {
         timeout: 30_000,
