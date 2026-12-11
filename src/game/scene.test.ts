@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { CHARACTERS, lifeOf, STAGES, swapsOf } from './characters';
+import { CHARACTERS, lifeOf, STAGES, stocksOf, swapsOf } from './characters';
 import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -3681,19 +3681,23 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const mode = openPick(view, 'shinz');
     confirmRoute(mode, 'br-long');
     expect(mode.done).toBe('br-long');
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(7 / 2 ** 32);
     stepSelect(view);
+    random.mockRestore();
     const story = view.story as Story;
     expect(story.route).toBe('br-long');
     expect(story.br).toBe(true);
     // A boss's LONG opens on the same loading screen.
     await passRouteDemo(view, completes, finishLoad, 24);
     expect(scene.match.br).toBe(true);
-    expect(scene.match.battle).toEqual(brLongBattle('shinz'));
-    // No ally: thirteen native seats, the twelve tough hostiles.
-    expect(scene.match.fighters).toHaveLength(13);
-    expect(scene.match.fighters.map((f) => f.who)).not.toContain('zmega');
-    for (const f of scene.match.fighters.slice(1))
-      expect(f, f.who).toMatchObject({ maxStock: 5 });
+    expect(scene.match.battle).toEqual(brLongBattle('shinz', 7));
+    expect(scene.match.fighters).toHaveLength(33);
+    expect(scene.match.enemiesOfOne).toHaveLength(32);
+    const first = scene.match.fighters[1];
+    expect(first).toMatchObject({
+      maxHp: lifeOf(first.who),
+      maxStock: stocksOf(first.who),
+    });
   });
 
   it('a tap on the LONG board starts the route (touch)', async () => {
@@ -3942,25 +3946,26 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(story.step).toBe(0);
   });
 
-  // HPA-770 review: the lineup seed draws for a CHAOS pick alone. STORY,
-  // ZERO, ANOTHER and LONG keep their existing RNG sequence — the demo
-  // and match seeds included — so the pick itself consumes nothing.
-  it('draws no seed for a LONG pick and exactly one for a CHAOS pick', () => {
+  it('draws one lineup seed for CHAOS and boss LONG picks', () => {
     const spy = vi.spyOn(Math, 'random');
     try {
-      for (const route of ['br-long', 'br-chaos'] as const) {
+      for (const [who, route, draws] of [
+        ['ryuko', 'br-long', 0],
+        ['ryuko', 'br-chaos', 1],
+        ['shinz', 'br-long', 1],
+      ] as const) {
         const { view, artIn } = boot();
         artIn();
         const textures = view.textures as { exists: (key: string) => boolean };
         textures.exists = () => true;
-        const mode = openPick(view, 'ryuko');
+        const mode = openPick(view, who);
         confirmRoute(mode, route);
         expect(mode.done).toBe(route);
         // The synchronous dispatch alone: the demo's own seed draws after
         // its load, outside this window.
         spy.mockClear();
         stepSelect(view);
-        expect(spy, route).toHaveBeenCalledTimes(route === 'br-chaos' ? 1 : 0);
+        expect(spy, `${who} ${route}`).toHaveBeenCalledTimes(draws);
         spy.mockClear();
       }
     } finally {
@@ -5689,7 +5694,9 @@ describe('CHAOS pack loading', () => {
       age: animationDuration('koLand', first.who),
       hitStop: 0,
     });
-    (match as unknown as { settleChaosCorpses(): void }).settleChaosCorpses();
+    (
+      match as unknown as { settleStreamedCorpses(): void }
+    ).settleStreamedCorpses();
     expect(match.corpses[0]?.fighter).toBe(first);
     b.upd();
     const sprites = b.view.corpseSprites as {

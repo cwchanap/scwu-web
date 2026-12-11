@@ -70,7 +70,9 @@ const settledKo = (f: Fighter) =>
   });
 
 const settleCorpses = (match: Match) =>
-  (match as unknown as { settleChaosCorpses(): void }).settleChaosCorpses();
+  (
+    match as unknown as { settleStreamedCorpses(): void }
+  ).settleStreamedCorpses();
 
 describe('CHAOS permanent fighters', () => {
   it('keeps the VS cut-in out of openings and reinforcements under demo 23’s globals', () => {

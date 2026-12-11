@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { lifeOf, stocksOf } from '../../src/game/characters';
+import type { Match } from '../../src/game/match';
 import { bytesOf, parsePack } from '../../src/game/packData';
 
 // The quick mode select (HPA-765): SINGLE's story pick opens the authored
@@ -987,8 +989,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
 // Remembered routes ride value, not index (HPA-1251): a regular LONG
 // remembered on the four-sign step resolves to the boss route step's own
 // second board — the same two signs ANOTHER shares — instead of an
-// out-of-range index, and Enter there starts the boss's twelve-enemy LONG:
-// no ally, twelve tough seats.
+// out-of-range index. Confirming there starts the boss's 32-enemy LONG.
 test('regular→boss: the remembered LONG lands on the boss route step', async ({
   page,
 }) => {
@@ -1067,10 +1068,8 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   // A tap on LONG's drawn box — the right board's centre at 660,
   // the spot the arrow sits over — confirms it: the boss step's touch
   // route start (the keyboard confirms on this step take ANOTHER in the
-  // bosses' own tests). ZENKA's LONG brawl — no ally, twelve tough
-  // enemies, ERUS first at twice his native 450 — 900 — untimed. The
-  // partner probe of the previous test, watched the same way over her
-  // opening, finds no bar: a boss seats no partner.
+  // bosses' own tests). ZENKA's LONG brawl seats 32 regular enemies
+  // at native stats and is untimed. The opening has no partner bar.
   const tail = await watchAlly();
   let flip: number;
   try {
@@ -1087,9 +1086,26 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     `no partner bar in ${opening.length} opening frames (tail ms, flip at ${flip}): ${JSON.stringify(tail.frames)}`,
   ).toBe(true);
   await expect(player).toHaveAttribute('aria-valuemax', '480');
-  await expect(opponent).toHaveAttribute('aria-valuemax', '900', {
-    timeout: 30_000,
+  const openingEnemy = await page.evaluate(() => {
+    const match = (globalThis as { __scwuScene?: { match: Match } }).__scwuScene
+      ?.match;
+    if (!match) throw new Error('Expected the live LONG match');
+    const first = match.fighters[1];
+    return {
+      count: match.enemiesOfOne.length,
+      who: first.who,
+      maxStock: first.maxStock,
+    };
   });
+  expect(openingEnemy.count).toBe(32);
+  expect(openingEnemy.maxStock).toBe(stocksOf(openingEnemy.who));
+  await expect(opponent).toHaveAttribute(
+    'aria-valuemax',
+    String(lifeOf(openingEnemy.who)),
+    {
+      timeout: 30_000,
+    },
+  );
   await expect(health).toContainText('Time: Unlimited');
   expect(errors).toEqual([]);
 });
