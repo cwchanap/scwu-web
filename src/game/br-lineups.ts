@@ -3,11 +3,8 @@ import type { Who } from './characters';
 // HPA-1035 §7 — the owner-approved B.R. lineups (16 Nov 2026), converted
 // mechanically from the ticket table (one static table; no runtime solver).
 // Each pair is [leader, second] in entering order. stage3 lists the four
-// bosses in entering order (the last sets the arena). long is B.R. LONG's
-// twelve enemies as six ordered pairs; its 38 rows are the 34 mode-select
-// fighters plus the four bosses (a boss row is drawn from all 16 pairs
-// since a boss has no pair; their B.R. ANOTHER draws stay seeded per
-// HPA-858).
+// bosses in entering order (the last sets the arena). Ordinary B.R. LONG
+// seats its twelve enemies as six ordered pairs.
 export type LineupPair = readonly [Who, Who];
 
 // ANOTHER's seeded stage lineups, one row per eligible fighter.
@@ -462,8 +459,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
   },
 };
 
-// B.R. LONG's twelve enemies in entering order, one row per player (the 34
-// fighters and the four bosses).
+// B.R. LONG's twelve enemies in entering order for each mode-select fighter.
 export const BR_LONG_LINEUPS: Partial<Record<Who, readonly LineupPair[]>> = {
   ryuko: [
     ['sww', 'gigi'],
@@ -736,37 +732,5 @@ export const BR_LONG_LINEUPS: Partial<Record<Who, readonly LineupPair[]>> = {
     ['chung', 'kiki'],
     ['sww', 'gigi'],
     ['masa', 'times'],
-  ],
-  zenka: [
-    ['erus', 'hiso'],
-    ['gigi', 'sww'],
-    ['aya', 'yinan'],
-    ['times', 'masa'],
-    ['feng', 'sean'],
-    ['zoma', 'ryuko'],
-  ],
-  alpha: [
-    ['kiki', 'chung'],
-    ['hiso', 'erus'],
-    ['times', 'masa'],
-    ['lizard', 'kay'],
-    ['kate', 'gon'],
-    ['remu', 'rear'],
-  ],
-  shinz: [
-    ['ziro', 'ogi'],
-    ['sakuya', 'dido'],
-    ['masa', 'times'],
-    ['ryuko', 'zoma'],
-    ['yinan', 'aya'],
-    ['gon', 'kate'],
-  ],
-  dora: [
-    ['zoma', 'ryuko'],
-    ['giant', 'suneo'],
-    ['yo', 'sin'],
-    ['alex', 'sou'],
-    ['kiki', 'chung'],
-    ['aya', 'yinan'],
   ],
 };

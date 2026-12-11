@@ -8,8 +8,7 @@ import { desperationOf } from './characters';
 import type { Who } from './characters';
 import {
   BOSS_SEATS,
-  STAGE_ONE_POOL,
-  STAGE_TWO_PAIRS,
+  BR_PAIR_POOL,
   delayedAlly,
   finaleIndex,
   seededShuffle,
@@ -23,9 +22,6 @@ export const BR_CHAOS_DEMO = 23;
 // The boss lane reverses the pair lane's anchors so the openers spawn apart.
 const PAIR_X: readonly [number, number] = [850, 450];
 const BOSS_X: readonly [number, number] = [450, 850];
-
-// The canonical 16-pair donor pool in exact stage-pool order — no re-sort.
-const CHAOS_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
 
 // The seeded lineup is frozen so Continue can replay the same battle.
 const deepFreeze = <T>(value: T): T => {
@@ -42,7 +38,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
   const donor = sourceStep(who, finaleIndex(who));
   const shuffle = seededShuffle(seed);
   const self = ROSTER.indexOf(who);
-  const pairs = shuffle(CHAOS_POOL)
+  const pairs = shuffle(BR_PAIR_POOL)
     .filter((members) => !members.includes(self))
     .flat();
   const bosses = shuffle(BOSS_SEATS);

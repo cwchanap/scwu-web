@@ -15,8 +15,6 @@ export interface BrAnotherStages {
 
 const FOLDED: readonly Who[] = ['masa', 'times', 'zmega', 'rario'];
 const TWINS: readonly Who[] = ['yinan', 'aya'];
-// Exported unchanged for B.R. CHAOS (HPA-770), whose donor pool is exactly
-// [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS] in this order, no re-sort.
 export const STAGE_ONE_POOL: readonly (readonly [number, number])[] = [
   [0, 1],
   [2, 3],
@@ -37,6 +35,8 @@ export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
   [40, 41],
   [26, 27],
 ];
+// CHAOS and boss LONG draw from the same canonical 16 pairs in pool order.
+export const BR_PAIR_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
 export const BOSS_SEATS: readonly number[] = BOSSES.map((who) =>
   ROSTER.indexOf(who),
 );
@@ -62,12 +62,8 @@ const bossArena = (seat: number): number => {
 
 const FOLDED_START = 44;
 
-// The seeded Fisher–Yates draw only the bosses' generated ANOTHER runs
-// (HPA-858): one stream per boss, seeded by its ROSTER seat, every stage
-// drawn in order. The approved table rows (br-lineups.ts) seat everyone
-// else's B.R. stages and every B.R. LONG.
-// Exported unchanged for B.R. CHAOS (HPA-770): one stream per built run,
-// each shuffle drawing it on — the seed never resets mid-run.
+// One seeded Fisher–Yates stream per generated run. Each shuffle advances
+// the stream, including between stages of the bosses' B.R. ANOTHER.
 export const seededShuffle = (start: number) => {
   let seed = start;
   return <T>(units: readonly T[]): T[] => {
@@ -130,10 +126,10 @@ const assemble = (
   const n = players.length;
   // The hostility bits cover the actual seats: the 1P, the n players and
   // the allies behind them.
-  const all = (1 << (n + 1 + allies.length)) - 1;
+  const all = 2 ** (n + 1 + allies.length) - 1;
   const slots: Slot[] = players.map((player, i) => {
-    const enemies =
-      all & ~(1 << (i + 1)) & ~(paired ? 1 << (i % 2 === 0 ? i + 2 : i) : 0);
+    const mate = i % 2 === 0 ? i + 2 : i;
+    const enemies = all - 2 ** (i + 1) - (paired ? 2 ** mate : 0);
     if (i === 0) return { ...roles.slots[0]!, player, enemies };
     if (i === n - 1)
       return {
@@ -156,7 +152,7 @@ const assemble = (
   // The allies take the seats behind all the enemies — the enemy indices
   // never shift — and fight exactly the enemy seats: friendly to the 1P
   // and to each other.
-  const enemySeats = ((1 << (n + 1)) - 1) & ~1;
+  const enemySeats = 2 ** (n + 1) - 2;
   for (const ally of allies) slots.push({ ...ally, enemies: enemySeats });
   return {
     type: header.type,
@@ -353,37 +349,28 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
   return steps;
 };
 
-// Authored (HPA-1035 §3, §8): the one-battle B.R. LONG brawl — the six
-// approved ordered pairs (twelve enemies) on Sakura Street with the header
-// and roles of ryuko's own stage-9 opener (63). An ordinary player keeps
-// the usual delayed story partner (owner, 28 Nov 2026) and adds Z-MEGA as
-// an immediate partner (owner, 26 Nov 2026, replacing DoraEmon) — RARIO
-// for a Z-MEGA player. That reciprocal overlap is LONG's own rule,
-// unchanged by HPA-1148's ANOTHER-only stage-3 substitution. The
-// immediate ally is rebuilt from the opener's first slot, so he is on
-// stage from the first tick and draws his
-// bar like any partner; a boss player has no ally and all twelve hostile
-// seats marked tough (Slot.tough; match.ts applies the stats). Pacing
-// stays native: the first enemy is present at the start and each next
-// enters once its predecessor falls below its own desperation mark
-// (assemble's watch/below, read through match.ts lifeMark).
+// LONG uses the header and roles of Ryuko's stage-9 opener (63). Bosses
+// fight all 16 seeded pairs alone. The ordinary route keeps its six
+// approved pairs and seats its delayed and immediate partners.
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';
-export const brLongBattle = (who: Who): Battle => {
+export const brLongBattle = (who: Who, seed = 0): Battle => {
+  const roles = sourceStep('ryuko', 63);
+  if (BOSSES.some((boss) => boss === who)) {
+    const players = seededShuffle(seed)(BR_PAIR_POOL).flat();
+    return {
+      ...assemble(roles, roles, players, true, 9),
+      streamReinforcements: true,
+    };
+  }
   const row = BR_LONG_LINEUPS[who];
   if (!row) throw new Error(`${who} has no approved B.R. LONG row`);
-  const roles = sourceStep('ryuko', 63);
-  const boss = (BOSSES as readonly Who[]).includes(who);
+  const partner = brLongPartner(who);
+  const usual = usualAlly(who, sourceStep(who, finaleIndex(who)));
   const allies: Slot[] = [];
-  if (!boss) {
-    const partner = brLongPartner(who);
-    const usual = usualAlly(who, sourceStep(who, finaleIndex(who)));
-    if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
-    allies.push(onStageAlly(roles.slots[0]!, partner, 450));
-  }
-  const battle = assemble(roles, roles, seats(row), true, 9, allies);
-  if (boss) for (const slot of battle.slots) slot!.tough = true;
-  return battle;
+  if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
+  allies.push(onStageAlly(roles.slots[0]!, partner, 450));
+  return assemble(roles, roles, seats(row), true, 9, allies);
 };
 
 // Authored (owner, 26 Nov 2026): B.R. LONG opens on demo 24 (Challenge
@@ -391,8 +378,8 @@ export const brLongBattle = (who: Who): Battle => {
 // bosses included, then its one battle and the end step; no Chii sign. A
 // continue's retry reruns the battle, not the demo.
 export const BR_LONG_DEMO = 24;
-export const brLongStory = (who: Who): readonly Step[] => [
+export const brLongStory = (who: Who, seed?: number): readonly Step[] => [
   { type: 2, demo: BR_LONG_DEMO },
-  brLongBattle(who),
+  brLongBattle(who, seed),
   { type: 4 },
 ];

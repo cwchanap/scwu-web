@@ -41,6 +41,8 @@ export interface Battle {
   koScorer: number;
   koPoints: number;
   slots: (Slot | null)[];
+  // Load and retire packs as the single reinforcement lane advances.
+  readonly streamReinforcements?: true;
   // The pair lane sits first, then the boss lane, then the delayed ally.
   readonly chaos?: { readonly pairCount: number };
 }
@@ -157,8 +159,7 @@ export const hasModeSelect = (who: Who) =>
 // Authored (HPA-1251): the lineup tables must cover exactly the fighters
 // they route — a missing row would silently start the native story with
 // Story.br set, an extra one would never run. ANOTHER seats the mode-select
-// fighters (the bosses route the generated ANOTHER instead); LONG seats
-// them and the four bosses.
+// fighters. The bosses use generated lineups for both ANOTHER and LONG.
 export const validateLineupCoverage = (
   name: string,
   keys: ReadonlySet<string>,
@@ -185,10 +186,11 @@ validateLineupCoverage(
   new Set(Object.keys(BR_ANOTHER_LINEUPS)),
   MODE_SELECT_FIGHTERS,
 );
-validateLineupCoverage('B.R. LONG', new Set(Object.keys(BR_LONG_LINEUPS)), [
-  ...MODE_SELECT_FIGHTERS,
-  ...(BOSSES as readonly Who[]),
-]);
+validateLineupCoverage(
+  'B.R. LONG',
+  new Set(Object.keys(BR_LONG_LINEUPS)),
+  MODE_SELECT_FIGHTERS,
+);
 
 const BR_ANOTHER_STORIES = new Map<Who, readonly Step[]>(
   MODE_SELECT_FIGHTERS.map((who) => [who, brAnotherStory(who)]),
@@ -199,9 +201,7 @@ const BOSS_BR_STORIES = new Map<Who, readonly Step[]>(
 );
 
 const BR_LONG_STORIES = new Map<Who, readonly Step[]>(
-  (Object.keys(CHARACTERS) as Who[]).flatMap((who) =>
-    BR_LONG_LINEUPS[who] ? [[who, brLongStory(who)] as const] : [],
-  ),
+  MODE_SELECT_FIGHTERS.map((who) => [who, brLongStory(who)]),
 );
 
 export class Story {
@@ -211,10 +211,9 @@ export class Story {
   // or a generated one ('boss-br', 'br-long', 'br-chaos') — which marks
   // the battles it starts B.R.; null on an ordinary story.
   route: Route | null;
-  // Authored (HPA-770): a B.R. CHAOS run's own seeded steps, built once
-  // per Story instance — the immutable lineup a Continue's YES replays
-  // unchanged and a fresh mode-select pick reseeds.
-  private chaos?: readonly Step[];
+  // CHAOS and boss LONG build their seeded steps once per Story. A
+  // Continue reuses these steps, while a fresh mode-select pick reseeds.
+  private readonly seededSteps?: readonly Step[];
 
   constructor(
     readonly who: Who,
@@ -229,7 +228,12 @@ export class Story {
         throw new Error(
           `B.R. CHAOS seats only the mode-select fighters, not ${who}`,
         );
-      this.chaos = brChaosStory(
+      this.seededSteps = brChaosStory(
+        who,
+        seed ?? Math.floor(Math.random() * 2 ** 32),
+      );
+    } else if (route === 'br-long' && BOSSES.some((boss) => boss === who)) {
+      this.seededSteps = brLongStory(
         who,
         seed ?? Math.floor(Math.random() * 2 ** 32),
       );
@@ -249,7 +253,9 @@ export class Story {
   // in the last battle (0x424e64) for its jumps.
   next(life = 0, lost = 0): Next {
     const scenario =
-      (this.route === 'br-chaos' ? this.chaos : undefined) ??
+      (this.route === 'br-chaos' || this.route === 'br-long'
+        ? this.seededSteps
+        : undefined) ??
       (this.route === 'boss-br'
         ? BOSS_BR_STORIES.get(this.who)
         : this.route === 'br-long'

@@ -140,7 +140,7 @@ import ui from './generated/ui.json';
 import type { Battle, Slot } from './story';
 const toughSeat = (slot: Slot | null | undefined) =>
   Boolean(slot?.tough && !(slot.flags & 0x200));
-// JS shifts wrap at 32 seats. Number represents the wider CHAOS masks
+// JS shifts wrap at 32 seats. Number represents the wider B.R. masks
 // exactly, including sign extension for the native default mask (-1).
 const seatBit = (mask: number, i: number) =>
   i < 32 ? (mask >>> i) & 1 : (Math.floor(mask / 2 ** 32) >>> (i - 32)) & 1;
@@ -1434,7 +1434,7 @@ type Pending =
     }
   | { key: ObjectKey };
 type Window = Extract<SourceEvent, { op: 'window' }>;
-// A settled CHAOS fighter keeps its seat while the scene retains its final art.
+// A settled fighter keeps its seat while the scene retains its final art.
 export interface Corpse {
   fighter: Fighter;
   palette: number;
@@ -1442,7 +1442,7 @@ export interface Corpse {
   color: Color;
   poseDirty?: boolean;
 }
-// Check when a CHAOS KO can use a frozen pose. A branched KO down is not
+// Check when a streamed KO can use a frozen pose. A branched KO down is not
 // its canonical corpse pose yet: ZIRO's first timeline branches into the rest
 // of his DOWN2/DOWN3 presentation, so only the current branch's full motionless
 // pass completes it.
@@ -2353,31 +2353,35 @@ export class Match {
     return this.enemiesOfOne.filter((f) => !f.downed).length;
   }
 
-  // CHAOS loads its opening fighters and delayed partner before battle.
+  get streamsReinforcements(): boolean {
+    return Boolean(this.battle?.chaos || this.battle?.streamReinforcements);
+  }
+
+  // Streamed battles load their opening fighters and delayed partner first.
   get packFighters(): Fighter[] {
-    if (!this.battle?.chaos) return this.fighters;
+    if (!this.streamsReinforcements) return this.fighters;
     return this.fighters.filter(
       (f, i) => f.present || this.waits[i]?.watch === 0,
     );
   }
 
   get lookahead(): Who[] {
-    const chaos = this.battle?.chaos;
-    if (!chaos) return [];
+    if (!this.streamsReinforcements) return [];
+    const pairCount = this.battle?.chaos?.pairCount ?? this.waits.length;
     const heads: Who[] = [];
     const pair = this.waits.findIndex(
-      (slot, i) => slot && i <= chaos.pairCount,
+      (slot, i) => slot && i <= pairCount && slot.watch !== 0,
     );
     const boss = this.waits.findIndex(
-      (slot, i) => slot && i > chaos.pairCount && slot.watch !== 0,
+      (slot, i) => slot && i > pairCount && slot.watch !== 0,
     );
     if (pair !== -1) heads.push(this.fighters[pair].who);
     if (boss !== -1) heads.push(this.fighters[boss].who);
     return heads;
   }
 
-  private settleChaosCorpses() {
-    if (!this.battle?.chaos) return;
+  private settleStreamedCorpses() {
+    if (!this.streamsReinforcements) return;
     for (const [i, f] of this.fighters.entries()) {
       if (!f.present || !f.downed || f.hitStop !== 0 || !this.hostile(0, i))
         continue;
@@ -2566,16 +2570,16 @@ export class Match {
     // positive mark enters at once and a zero one never (the source's
     // 0 >= below).
     const watched = this.bySeat(slot.watch);
-    // Authored (HPA-770): on CHAOS's permanent seats a defeated predecessor
-    // reads as no life, so its successor does not wait for the corpse sweep.
+    // On streamed routes a defeated predecessor reads as no life while
+    // its corpse settles.
     const watchedHp =
-      this.battle?.chaos && watched?.downed ? 0 : (watched?.hp ?? 0);
+      this.streamsReinforcements && watched?.downed ? 0 : (watched?.hp ?? 0);
     const below = watched ? lifeMark(watched, slot.below) : slot.below;
     // Authored (HPA-770): permanent seats count the whole gauntlet; this
     // cap bounds only lane reinforcements — and therefore their fighter
     // packs — in play at once. The 1P's delayed ally is outside it.
     if (
-      this.battle?.chaos &&
+      this.streamsReinforcements &&
       !(slot.flags & 0x200) &&
       this.fighters.filter((fighter) => fighter.present).length >= MAX_FIGHTERS
     )
@@ -2583,19 +2587,19 @@ export class Match {
     return watchedHp < below;
   }
 
-  // Authored (HPA-770): whether a CHAOS reinforcement is due but its pack
+  // Authored (HPA-770): whether a streamed reinforcement is due but its pack
   // is not ready. The scene holds fixed steps on this instead of letting
   // asset timing decide the simulation.
   packHold(ready: (who: Who) => boolean) {
-    if (!this.battle?.chaos) return false;
+    if (!this.streamsReinforcements) return false;
     if (this.fighters[0]?.downed || this.enemiesOfOne.every((f) => f.downed))
       return false;
-    return this.dueChaosEntries().some(({ f }) => !ready(f.who));
+    return this.dueStreamedEntries().some(({ f }) => !ready(f.who));
   }
 
-  // Authored (HPA-770): due CHAOS entries in seat order, with earlier
+  // Authored (HPA-770): due streamed entries in seat order, with earlier
   // entries consuming the lane reinforcement cap before later ones.
-  private dueChaosEntries() {
+  private dueStreamedEntries() {
     const due: { i: number; f: Fighter }[] = [];
     let open = MAX_FIGHTERS - this.fighters.filter((f) => f.present).length;
     for (const [i, f] of this.fighters.entries()) {
@@ -2614,8 +2618,8 @@ export class Match {
     packReady: (who: Who) => boolean,
     arrivals?: Set<number>,
   ) {
-    if (this.battle?.chaos) {
-      // Authored (HPA-770): CHAOS samples the watch and pack state at the
+    if (this.streamsReinforcements) {
+      // Authored (HPA-770): sample the watch and pack state at the
       // tick boundary. A mid-tick life crossing enters on the next tick,
       // ready or not, so streaming cannot move the entry tick.
       if (!arrivals?.has(i) || !packReady(f.who)) return;
@@ -6265,7 +6269,7 @@ export class Match {
   // enters it as it moves, a queued reaction or handler too; one the tick's
   // end starts (CHUCK HIT run out) is entered then.
   private enter(f: Fighter, index: number) {
-    if (this.battle?.chaos && !f.present) return;
+    if (this.streamsReinforcements && !f.present) return;
     const pose = fighterPose(f);
     if (pose === f.entered) return;
     // A reaction that rolled its op 0x20 draws the branch, but first ran the
@@ -6363,9 +6367,9 @@ export class Match {
         Object.assign(black, { shown: 'half', left: 5 });
       } else Object.assign(black, { shown: 'none', left: 1 });
     }
-    const arrivals = this.battle?.chaos
+    const arrivals = this.streamsReinforcements
       ? new Set(
-          this.dueChaosEntries()
+          this.dueStreamedEntries()
             .filter(({ f }) => packReady(f.who))
             .map(({ i }) => i),
         )
@@ -6397,7 +6401,7 @@ export class Match {
       this.endingTicks >= this.roundEnd + NEXT_ROUND_TICKS
     )
       this.nextRound();
-    this.settleChaosCorpses();
+    this.settleStreamedCorpses();
     this.releaseDownedHolds();
   }
 

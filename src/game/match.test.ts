@@ -1133,7 +1133,7 @@ describe('strict B.R. no-revive (authored, HPA-1251)', () => {
   });
 
   it('keeps a later same-tick contact from queueing a reaction over the KO (authored, HPA-1251)', () => {
-    // Boss B.R. LONG: ZENKA against the twelve approved enemies, RYUKO's
+    // Boss B.R. LONG: ZENKA against all 32 regular fighters, RYUKO's
     // seat among them so her DST missiles fly as her objects.
     const br = Match.story(
       'zenka',
@@ -1925,7 +1925,7 @@ describe('strict B.R. no-revive roles and routes (authored, HPA-1251)', () => {
           ally = match.summon('dora', 1)!;
           expect(ally).toBeTruthy();
         } else if (route.ally === 'none') {
-          // Thirteen natives fill the roster cap: no ally can seat on the
+          // The native seats fill the summon cap: no ally can seat on the
           // boss LONG route, and the summon returns null.
           expect(native).toBeNull();
           expect(match.summon('dora', 1)).toBeNull();

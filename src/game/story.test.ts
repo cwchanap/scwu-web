@@ -1513,19 +1513,36 @@ describe('source route reachability', () => {
 describe('B.R. LONG route', () => {
   const rows = Object.keys(BR_LONG_LINEUPS) as Who[];
 
-  it('keys one row by the 34 ordinary players and the four bosses', () => {
+  it.each(BOSSES)(
+    'seeds a fresh %s lineup and reuses it on Continue',
+    (who) => {
+      const start = (seed: number) => {
+        const story = new Story(who, 'br-long', seed);
+        story.next();
+        const next = story.next();
+        expect(next.kind).toBe('battle');
+        if (next.kind !== 'battle') throw new Error('Expected a LONG battle');
+        const retry = story.retry();
+        expect(retry.kind === 'battle' && retry.battle).toBe(next.battle);
+        return next.battle.slots.map((slot) => slot!.player);
+      };
+      const lineup = start(7);
+      expect(new Set(lineup).size).toBe(32);
+      expect(start(7)).toEqual(lineup);
+      expect(start(8)).not.toEqual(lineup);
+    },
+  );
+
+  it('keys a fixed row for each of the 34 ordinary players', () => {
     const ordinary = (Object.keys(CHARACTERS) as Who[]).filter(
       opensOnModeSelect,
     );
     expect(ordinary).toHaveLength(34);
-    expect([...rows].sort(), 'LONG rows').toEqual(
-      [...ordinary, ...BOSSES].sort(),
-    );
+    expect([...rows].sort(), 'LONG rows').toEqual(ordinary.sort());
   });
 
   it('marks the route B.R. and walks every row: its demo, its battle, then the end', () => {
-    expect(rows).toHaveLength(38);
-    for (const who of rows) {
+    for (const who of [...rows, ...BOSSES]) {
       const story = new Story(who, 'br-long');
       expect([story.route, story.br], who).toEqual(['br-long', true]);
       // HERE COMES A NEW CHALLENGER opens every row, bosses included.
