@@ -9,6 +9,7 @@ import type { Who } from './characters';
 import {
   BOSS_SEATS,
   BR_PAIR_POOL,
+  deepFreeze,
   delayedAlly,
   finaleIndex,
   seededShuffle,
@@ -22,16 +23,6 @@ export const BR_CHAOS_DEMO = 23;
 // The boss lane reverses the pair lane's anchors so the openers spawn apart.
 const PAIR_X: readonly [number, number] = [850, 450];
 const BOSS_X: readonly [number, number] = [450, 850];
-
-// The seeded lineup is frozen so Continue can replay the same battle.
-const deepFreeze = <T>(value: T): T => {
-  if (!value || typeof value !== 'object') return value;
-  if (!Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const child of Object.values(value)) deepFreeze(child);
-  }
-  return value;
-};
 
 // Each lane runs concurrently and each entrant has a permanent story seat.
 export const brChaosBattle = (who: Who, seed: number): Battle => {

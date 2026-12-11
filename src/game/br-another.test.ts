@@ -1543,6 +1543,26 @@ describe('B.R. LONG route', () => {
     expect(match.corpses.length).toBeGreaterThan(0);
   });
 
+  it('deep-freezes a boss LONG’s seeded battle and story steps for Continue', () => {
+    const steps = brLongStory('zenka', 7);
+    expect(Object.isFrozen(steps)).toBe(true);
+    for (const step of steps) expect(Object.isFrozen(step)).toBe(true);
+    const battle = steps[1] as Battle;
+    expect(Object.isFrozen(battle)).toBe(true);
+    expect(Object.isFrozen(battle.slots)).toBe(true);
+    for (const [i, slot] of battle.slots.entries())
+      expect(Object.isFrozen(slot), `slot ${i}`).toBe(true);
+    expect(() => {
+      (battle.slots[0] as { player: number }).player = 99;
+    }).toThrow(TypeError);
+    expect(() => {
+      (battle.slots as (Slot | null)[]).push(null);
+    }).toThrow(TypeError);
+    expect(() => {
+      (battle as { stage: number }).stage = 1;
+    }).toThrow(TypeError);
+  });
+
   it('wins by defeating all twelve, never six, and loses on the 1P’s KO', () => {
     const match = Match.story(
       'ryuko',

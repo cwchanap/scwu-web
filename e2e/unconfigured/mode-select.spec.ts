@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { Match } from '../../src/game/match';
 import { bytesOf, parsePack } from '../../src/game/packData';
@@ -66,6 +67,13 @@ const BAR: Rect = { x: 0, y: 625, w: 960, h: 40 };
 // The share of the band's pixels the full bar covers is ≈ 0.023; a capture
 // counts as showing it above a quarter of that.
 const BAR_SEEN = 0.005;
+const nativeStats = (who: string) =>
+  JSON.parse(
+    readFileSync(
+      `src/game/generated/${who === 'ryuko' ? 'assets' : who}.json`,
+      'utf8',
+    ),
+  ) as { life: number; stocks: number };
 // A board lighting means a whole screen chain ran — several opens and the
 // picked select's hundred-tick wait — so the pixel polls share the slack
 // the route check already gives confirmRoute, not the five-second default.
@@ -1098,17 +1106,29 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     const match = (globalThis as { __scwuScene?: { match: Match } }).__scwuScene
       ?.match;
     if (!match?.battle) throw new Error('Expected the live LONG match');
+    const opening = match.enemiesOfOne[0];
     return {
       count: match.enemiesOfOne.length,
       hasToughSeats: match.battle.slots.some((slot) => slot?.tough),
-      openingEnemyMaxHp: match.enemiesOfOne[0].maxHp,
+      openingEnemy: {
+        who: opening.who,
+        maxHp: opening.maxHp,
+        maxStock: opening.maxStock,
+        enGainMultiplier: opening.enGainMultiplier,
+      },
     };
   });
   expect(lineup.count).toBe(32);
   expect(lineup.hasToughSeats).toBe(false);
+  const exported = nativeStats(lineup.openingEnemy.who);
+  expect(lineup.openingEnemy).toMatchObject({
+    maxHp: exported.life,
+    maxStock: exported.stocks,
+    enGainMultiplier: 1,
+  });
   await expect(opponent).toHaveAttribute(
     'aria-valuemax',
-    String(lineup.openingEnemyMaxHp),
+    String(lineup.openingEnemy.maxHp),
     {
       timeout: 30_000,
     },
