@@ -3489,33 +3489,47 @@ export class Match {
       picked && this.fighters.indexOf(picked) >= this.nativeCount
         ? null
         : picked;
-    if (!slot || !bonus) return;
-    // Authored (HPA-972): a B.R. battle's award the 1P itself receives —
-    // paid to it by the slot or struck by it as the striker — can be
-    // replaced by the per-kill overrides — null keeps the source amounts, a
-    // positive HP award scales by lifeAmount, and 0 skips the gain
-    // (lifeAmountOf(0) would force 1); the EN 0 skips addPower. Every other
-    // recipient, every other battle and the master-off path keep the source
-    // award.
-    if (bonus === this.fighters[0] && this.br && this.cheats.enabled) {
-      const { brHpPerKill, brEnPerKill } = this.cheats;
-      if (brHpPerKill === null)
-        this.gainLife(bonus, lifeAmount(bonus, slot.life));
-      else if (brHpPerKill > 0)
-        this.gainLife(
-          bonus,
-          lifeAmountOf(brHpPerKill, bonus.maxHp, lifeOf(bonus.who)),
-        );
-      if (brEnPerKill === null) addPower(bonus, slot.power);
-      else if (brEnPerKill > 0) addPower(bonus, brEnPerKill);
-      return;
-    }
-    // The life, a signed byte (0x40e984), goes through the life routine
-    // (0x40e7c0), which would take a loss or KO a taker at 0 for a bonus of
-    // 0, but every paid story bonus is 30 to 100: a gain. Authored (HPA-767): like
-    // any scripted gain it reads as its share of the taker's bar.
-    this.gainLife(bonus, lifeAmount(bonus, slot.life));
-    addPower(bonus, slot.power);
+    if (!slot) return;
+    const victim = this.fighters.indexOf(f);
+    // Authored (owner, 11 Dec 2026): a CHAOS enemy's KO award belongs to the
+    // player side — the 1P and every present native ally — regardless of the
+    // striker.
+    const bonuses =
+      battle.chaos && award !== 0 && this.hostile(0, victim)
+        ? this.natives.filter((f, i) => f.present && !this.hostile(0, i))
+        : bonus
+          ? [bonus]
+          : [];
+    if (!bonuses.length) return;
+    const pay = (receiver: Fighter) => {
+      // Authored (HPA-972): a B.R. battle's award the 1P itself receives —
+      // paid to it by the slot or struck by it as the striker — can be
+      // replaced by the per-kill overrides — null keeps the source amounts, a
+      // positive HP award scales by lifeAmount, and 0 skips the gain
+      // (lifeAmountOf(0) would force 1); the EN 0 skips addPower. Every other
+      // recipient, every other battle and the master-off path keep the source
+      // award.
+      if (receiver === this.fighters[0] && this.br && this.cheats.enabled) {
+        const { brHpPerKill, brEnPerKill } = this.cheats;
+        if (brHpPerKill === null)
+          this.gainLife(receiver, lifeAmount(receiver, slot.life));
+        else if (brHpPerKill > 0)
+          this.gainLife(
+            receiver,
+            lifeAmountOf(brHpPerKill, receiver.maxHp, lifeOf(receiver.who)),
+          );
+        if (brEnPerKill === null) addPower(receiver, slot.power);
+        else if (brEnPerKill > 0) addPower(receiver, brEnPerKill);
+        return;
+      }
+      // The life, a signed byte (0x40e984), goes through the life routine
+      // (0x40e7c0), which would take a loss or KO a taker at 0 for a bonus of
+      // 0, but every paid story bonus is 30 to 100: a gain. Authored (HPA-767): like
+      // any scripted gain it reads as its share of the taker's bar.
+      this.gainLife(receiver, lifeAmount(receiver, slot.life));
+      addPower(receiver, slot.power);
+    };
+    for (const receiver of bonuses) pay(receiver);
   }
 
   // 0x40e5c0, on each step a stop or a queued action doesn't skip
