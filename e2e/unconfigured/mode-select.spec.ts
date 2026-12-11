@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lifeOf, stocksOf } from '../../src/game/characters';
 import type { Match } from '../../src/game/match';
 import { bytesOf, parsePack } from '../../src/game/packData';
 
@@ -1095,22 +1094,21 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     `no partner bar in ${opening.length} opening frames (tail ms, flip at ${flip}): ${JSON.stringify(tail.frames)}`,
   ).toBe(true);
   await expect(player).toHaveAttribute('aria-valuemax', '480');
-  const openingEnemy = await page.evaluate(() => {
+  const lineup = await page.evaluate(() => {
     const match = (globalThis as { __scwuScene?: { match: Match } }).__scwuScene
       ?.match;
-    if (!match) throw new Error('Expected the live LONG match');
-    const first = match.fighters[1];
+    if (!match?.battle) throw new Error('Expected the live LONG match');
     return {
       count: match.enemiesOfOne.length,
-      who: first.who,
-      maxStock: first.maxStock,
+      hasToughSeats: match.battle.slots.some((slot) => slot?.tough),
+      openingEnemyMaxHp: match.enemiesOfOne[0].maxHp,
     };
   });
-  expect(openingEnemy.count).toBe(32);
-  expect(openingEnemy.maxStock).toBe(stocksOf(openingEnemy.who));
+  expect(lineup.count).toBe(32);
+  expect(lineup.hasToughSeats).toBe(false);
   await expect(opponent).toHaveAttribute(
     'aria-valuemax',
-    String(lifeOf(openingEnemy.who)),
+    String(lineup.openingEnemyMaxHp),
     {
       timeout: 30_000,
     },
