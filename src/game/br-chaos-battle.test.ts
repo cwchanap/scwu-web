@@ -618,20 +618,53 @@ describe('CHAOS kill rewards', () => {
     expect([one.hp, ally.hp, ally.power]).toEqual([100, 100, 0]);
   });
 
-  it('pays the victim slot’s KO award only to the striker, exactly as in B.R. ANOTHER', () => {
+  it('pays the victim slot’s KO award to both player-side fighters', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareReward(match);
     knockOut(match, victim, one);
-    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([150, 10, 100, 0]);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
   });
 
-  it('pays the KO award to a companion striker rather than sharing it player-side', () => {
+  it('pays the same player-side award when the companion strikes', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareReward(match);
     knockOut(match, victim, ally);
-    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 150, 10]);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+  });
+
+  it('pays the player side rather than an enemy striker', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    enemy.hp = 100;
+    enemy.power = 0;
+    enemy.stock = 0;
+    knockOut(match, victim, enemy);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+    expect([enemy.hp, enemy.power]).toEqual([100, 0]);
+  });
+
+  it('pays the player side when no striker is named', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    victim.hp = 0;
+    victim.caught = null;
+    (
+      match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
+    ).knockOut(victim, false);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
   });
 });
 
