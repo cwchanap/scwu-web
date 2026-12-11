@@ -535,6 +535,7 @@
   // keyboard cell. Runs only when focus was lost — a user on another control
   // keeps it.
   $effect(() => {
+    if (tab !== 'controls') return;
     const focus = focusedBind;
     if (!focus || focus.device !== 'pad' || capture) return;
     if (focus.player !== controlsPlayer) return;
@@ -568,17 +569,20 @@
 
   // A displacement note from assign's structured result: who lost what to
   // the action just bound, in the mockup's words.
+  // `dest.action` is read only by keyboard/pad displacements; a slot
+  // displacement names just its player, so the slot caller passes none.
   function displacementNote(
     displaced: Displacement[] | undefined,
-    dest: { player: 0 | 1; action: BindableControl; device: BindDevice },
+    dest: { player: 0 | 1; action?: BindableControl },
   ): string | null {
     if (!displaced?.length) return null;
+    const destName = dest.action ? ACTION_NAMES[dest.action] : '';
     return displaced
       .map((entry) => {
         if (entry.target.device === 'keyboard')
-          return `“${keyLabel(entry.value as string)}” moved to ${ACTION_NAMES[dest.action]} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no key now.`;
+          return `“${keyLabel(entry.value as string)}” moved to ${destName} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no key now.`;
         if (entry.target.device === 'pad')
-          return `“${buttonLabel(entry.value as number)}” moved to ${ACTION_NAMES[dest.action]} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no button now.`;
+          return `“${buttonLabel(entry.value as number)}” moved to ${destName} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no button now.`;
         return `Pad ${(entry.value as number) + 1} is now ${playerLabel(dest.player)}'s. ${playerLabel(entry.player)} has no pad now.`;
       })
       .join(' ');
@@ -600,8 +604,23 @@
   }
 
   // A bind cell's click: its own listening cell cancels, any other cell
-  // is suppressed while a capture waits.
+  // is suppressed while a capture waits. A click is also a column choice:
+  // ←/→ already update `bindColumn`, so a pointer click on a Controller
+  // (or Keyboard) cell updates it too, or the next ↑/↓ would jump back to
+  // the stale column. Scoped to clicks, not every focus: programmatic
+  // restores (a player switch landing on the keyboard cell because the
+  // other player's pad is gone) must keep the pad preference. A keyboard
+  // click sets the preference only when that row offers an enabled
+  // Controller cell — Move rows and disconnected pads land on the
+  // keyboard cell without surrendering it.
   function onBindCell(action: BindableControl, device: BindDevice) {
+    if (device === 'pad') bindColumn = 'pad';
+    else if (
+      dialog?.querySelector(
+        `[data-bind-cell="pad"][data-action="${action}"]:not([disabled])`,
+      )
+    )
+      bindColumn = 'keyboard';
     if (capture) {
       if (
         capture.player === controlsPlayer &&
@@ -702,6 +721,7 @@
 
   function setTab(next: MenuTab) {
     if (capture) endCapture(true, false);
+    if (next !== 'controls') focusedBind = null;
     tab = next;
   }
 
@@ -731,11 +751,7 @@
     if (result.config === controls) return;
     oncontrols(result.config);
     controlsNote =
-      displacementNote(result.displaced, {
-        player: controlsPlayer,
-        action: 'left',
-        device: 'pad',
-      }) ??
+      displacementNote(result.displaced, { player: controlsPlayer }) ??
       `${playerLabel(controlsPlayer)} controller is now ${next === null ? 'None' : `Pad ${next + 1}`}.`;
   }
 
@@ -776,6 +792,7 @@
   // left/right on a side selects and focuses the other side; down from a
   // side returns to the remembered tile without moving a row.
   function summonDir(direction: 'up' | 'down' | 'left' | 'right') {
+    if (summoning) return;
     const onSide = !!document.activeElement?.closest?.('.sides');
     // Up on a side button has nowhere to go: stay put (Down still returns
     // to the remembered tile) instead of falling through to the grid
@@ -1064,6 +1081,11 @@
     }
   }
 </script>
+
+<!-- A blur can lose the capture-ending Escape's keyup before it reaches
+     the dialog: drop the close guard with the window, or the next fresh
+     Escape would be swallowed as that press's repeat. -->
+<svelte:window onblur={() => (ignoreNextCancel = false)} />
 
 <dialog
   class="menu"
