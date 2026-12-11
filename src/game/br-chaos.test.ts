@@ -333,15 +333,33 @@ describe('brChaosBattle slots and header', () => {
     }
   });
 
-  it('makes the fixed boss-lane prelude fighters allies together', () => {
+  it('makes the fixed boss-lane prelude fighters allies together only', () => {
     for (const who of ELIGIBLE) {
       const battle = built(who);
       const { pairCount } = battle.chaos!;
       const prelude = battle.slots.slice(pairCount, pairCount + 8);
       const preludeSeats = prelude.map((_, i) => pairCount + i + 1);
-      for (const slot of prelude)
+      const bossSeats = [0, 1, 2, 3].map((i) => pairCount + 9 + i);
+      const allySeat = battle.slots.length;
+      const hostileSeats = [
+        0,
+        ...Array.from({ length: pairCount }, (_, i) => i + 1),
+        ...bossSeats,
+        allySeat,
+      ];
+      for (const slot of prelude) {
         for (const seat of preludeSeats)
           expect(bitOf(slot!.enemies, seat), `${who} seat ${seat}`).toBe(0);
+        for (const seat of hostileSeats)
+          expect(bitOf(slot!.enemies, seat), `${who} seat ${seat}`).toBe(1);
+      }
+      for (const [i, slot] of battle.slots.entries()) {
+        if (preludeSeats.includes(i + 1)) continue;
+        for (const seat of preludeSeats)
+          expect(bitOf(slot!.enemies, seat), `${who} ${i + 1} → ${seat}`).toBe(
+            1,
+          );
+      }
     }
   });
 

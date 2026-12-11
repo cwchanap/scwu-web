@@ -157,6 +157,9 @@ describe('CHAOS permanent fighters', () => {
       ...STAGE_ONE_POOL.flat(),
       ...STAGE_TWO_PAIRS.flat(),
       ...BOSS_SEATS,
+      ...(
+        ['zaku', 'pachelo', 'golf', 'asura', 'ttro', 'astroman'] as const
+      ).map((who) => ROSTER.indexOf(who)),
       ROSTER.indexOf('zmega'),
       ROSTER.indexOf('rario'),
     ];
@@ -521,9 +524,9 @@ describe('CHAOS permanent fighters', () => {
       const hostile = fighters.length;
       expect(match.summon('zaku', -1)).toBeTruthy();
       expect(match['hostile'](0, hostile)).toBe(true);
-      expect(match['hostile'](hostile, 36)).toBe(false);
-      expect(match['hostile'](36, 0)).toBe(true);
-      expect(match['hostile'](36, hostile)).toBe(false);
+      expect(match['hostile'](hostile, 44)).toBe(false);
+      expect(match['hostile'](44, 0)).toBe(true);
+      expect(match['hostile'](44, hostile)).toBe(false);
     }
   });
 
