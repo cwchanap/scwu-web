@@ -845,8 +845,19 @@ export class InputStream {
 
   // Live rebinding (HPA-1220): swap the binding in place so held and blocked
   // sources — including a stick lingering in its release hysteresis — stay
-  // blocked until released, instead of a fresh stream re-arming them.
+  // blocked until released, instead of a fresh stream re-arming them. A
+  // slot change is a different physical pad, though: the old pad's sources
+  // drop and the connection is forgotten, so the next sample of the new
+  // slot seeds what it holds (blocked) instead of pressing it, and no
+  // old-slot stick hysteresis carries over.
   rebind(binding: Binding) {
+    if (binding.slot !== this.slot) {
+      this.connected = false;
+      for (const source of [...this.down.keys()])
+        if (source.startsWith('pad:')) this.down.delete(source);
+      for (const source of [...this.blocked])
+        if (source.startsWith('pad:')) this.blocked.delete(source);
+    }
     this.keys = binding.keys;
     this.padControls = binding.pad;
     this.slot = binding.slot;

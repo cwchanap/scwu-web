@@ -778,7 +778,8 @@ export class TrainingScene extends Phaser.Scene {
   // HPA-1220: App's live rebinding, modal only. The streams rebind in
   // place so held and blocked sources — including a stick lingering in its
   // release hysteresis — stay blocked until released; a held key or pad then
-  // needs its release and a fresh press.
+  // needs its release and a fresh press. (A slot change is InputStream's
+  // one reset: the new pad's held buttons seed instead of pressing.)
   setBindings(bindings: readonly [Binding, Binding]) {
     if (!this.modal)
       throw new Error('Bindings can only change while the Menu is open.');
