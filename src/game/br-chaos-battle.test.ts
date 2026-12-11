@@ -246,6 +246,21 @@ describe('CHAOS permanent fighters', () => {
     expect(corpse?.palette).toBe(match.palettes[index]);
   });
 
+  it('keeps mirror copies off the same fighter’s palette after colours repeat', () => {
+    const match = open('zmega');
+    const takeSeat = (i: number) =>
+      (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    expect(match.fighters[37]!.who).toBe('rario');
+    expect(match.fighters[40]!.who).toBe('zmega');
+    expect(match.fighters[45]!.who).toBe('rario');
+    for (let i = 2; i <= 7; i++) takeSeat(i);
+    takeSeat(37);
+    takeSeat(40);
+    takeSeat(45);
+    expect(match.palettes[40]).not.toBe(match.palettes[0]);
+    expect(match.palettes[45]).not.toBe(match.palettes[37]);
+  });
+
   it('lets a defeated fighter’s object finish and play its cue after the corpse settles', () => {
     const match = open();
     toFight(match);

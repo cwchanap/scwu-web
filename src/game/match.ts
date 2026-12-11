@@ -2630,6 +2630,11 @@ export class Match {
     this.opening(f);
   }
 
+  private whoAt(i: number) {
+    const slot = this.slots[i];
+    return slot ? ROSTER[slot.player]! : this.characters[0];
+  }
+
   // Each player's set-up takes its palette (0x412056): a slot's player
   // enters with none (0x411edf), so palette 0, and every player moves on
   // from one any other seat holds, this battle's or one an earlier battle
@@ -2643,7 +2648,23 @@ export class Match {
     taken.length = Math.max(taken.length, seat + 1);
     taken.push(...this.summonPalettes);
     takePalette(taken, seat, Math.max(0, this.held[seat] ?? -1));
-    this.held[seat] = taken[seat]!;
+    let palette = taken[seat]!;
+    // Authored: once repeats are unavoidable, a copy still moves off any
+    // palette another copy of its own fighter holds.
+    const who = this.whoAt(i);
+    for (
+      let tries = 0;
+      tries < 8 &&
+      this.seats.some(
+        (otherSeat, other) =>
+          other !== i &&
+          this.held[otherSeat] === palette &&
+          this.whoAt(other) === who,
+      );
+      tries++
+    )
+      palette = (palette + 1) % 8;
+    this.held[seat] = palette;
   }
 
   // Each fighter's palette: native seats read the session's held palettes,

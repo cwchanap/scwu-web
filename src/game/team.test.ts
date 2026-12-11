@@ -214,8 +214,9 @@ describe('story battles', () => {
       0,
       held,
     );
-    expect(next.palettes).toEqual([0, 1, 5, 0, 0]);
-    expect(held).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0, 0]);
+    // Seat 8's ZAKU moves off the palette seat 9's copy already holds.
+    expect(next.palettes).toEqual([0, 1, 5, 2, 0]);
+    expect(held).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 2, 0]);
   });
 
   it('pads held to battles with more than nine seats so waiting seats never read NaN', () => {
