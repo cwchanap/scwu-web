@@ -214,7 +214,7 @@ describe('CHAOS permanent fighters', () => {
     toFight(match);
     const [one, first, second] = match.fighters;
     knockOut(match, first!, one!);
-    expect(match.enemiesRemaining).toBe(33);
+    expect(match.enemiesRemaining).toBe(41);
     let airborne = false;
     for (let i = 0; i < 500 && !match.corpses.length; i++) {
       airborne ||= first!.y < 0;
@@ -227,7 +227,7 @@ describe('CHAOS permanent fighters', () => {
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
-    expect(match.enemiesRemaining).toBe(33);
+    expect(match.enemiesRemaining).toBe(41);
   });
 
   it('keeps a defeated enemy summon’s own palette on its corpse', () => {
@@ -468,10 +468,10 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', false, 36, 4, 40],
-    ['ryuko', true, 35, 5, 40],
-    ['zmega', false, 38, 4, 42],
-    ['zmega', true, 37, 5, 42],
+    ['ryuko', false, 44, 4, 48],
+    ['ryuko', true, 43, 5, 48],
+    ['zmega', false, 46, 4, 50],
+    ['zmega', true, 45, 5, 50],
   ] as const)(
     'allows %s %i summons with brNoPartner %s',
     (who, brNoPartner, natives, summons, total) => {
@@ -508,11 +508,14 @@ describe('CHAOS permanent fighters', () => {
       const { fighters } = match;
       for (const i of fighters.keys())
         for (const j of fighters.keys()) {
-          const ally = (seat: number) => seat === 0 || seat === 37;
+          const ally = (seat: number) => seat === 0 || seat === 45;
           const mates =
             i >= 1 && i <= 32 && j === (i % 2 === 1 ? i + 1 : i - 1);
           expect(match['hostile'](i, j), `${i} → ${j}`).toBe(
-            i !== j && !mates && !(ally(i) && ally(j)),
+            i !== j &&
+              !mates &&
+              !(ally(i) && ally(j)) &&
+              !(i >= 33 && i <= 40 && j >= 33 && j <= 40),
           );
         }
       const hostile = fighters.length;
@@ -525,8 +528,8 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', 34],
-    ['zmega', 36],
+    ['ryuko', 42],
+    ['zmega', 44],
   ] as const)(
     'wins %s’s full %i-enemy battle with stable seat identities',
     (who, total) => {

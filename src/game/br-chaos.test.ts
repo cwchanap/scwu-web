@@ -21,6 +21,17 @@ const ELIGIBLE = (Object.keys(CHARACTERS) as Who[]).filter((who) =>
 );
 // The 32 canonical pair members: everyone eligible but Z-MEGA and RARIO.
 const UNPAIRED: readonly Who[] = ['zmega', 'rario'];
+const PRELUDE_NAMES: readonly Who[] = [
+  'zaku',
+  'pachelo',
+  'golf',
+  'asura',
+  'rario',
+  'ttro',
+  'astroman',
+  'zmega',
+];
+const PRELUDE_SEATS = PRELUDE_NAMES.map((who) => ROSTER.indexOf(who));
 
 const CANONICAL_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
 
@@ -28,10 +39,11 @@ const entryOf = (slot: Slot) => (slot.flags >> 1) & 3;
 const namesOf = (battle: Battle) => battle.slots.map((s) => ROSTER[s!.player]!);
 const pairEntriesOf = (battle: Battle) =>
   battle.slots.slice(0, battle.chaos!.pairCount).map((slot) => slot!.player);
-const bossEntriesOf = (battle: Battle) =>
+const bossLaneEntriesOf = (battle: Battle) =>
   battle.slots.slice(battle.chaos!.pairCount, -1).map((slot) => slot!.player);
 const allEnemiesOf = (battle: Battle) =>
   battle.slots.slice(0, -1).map((slot) => slot!.player);
+const bitOf = (mask: number, seat: number) => Math.floor(mask / 2 ** seat) % 2;
 
 const toFight = (match: Match) => {
   while (match.roundTicks <= match.fightTick) match.step();
@@ -119,14 +131,21 @@ describe('brChaosBattle seeded lineup', () => {
   // Independent oracle: the same LCG (rand) and Fisher–Yates the seeded
   // shuffle ships, run here on the canonical 16-pair pool then the bosses,
   // pinning the exact stream — pairs first, bosses after, one seed.
-  it('pins seed 7’s ordered pair and boss permutation for Z-MEGA (36 enemies)', () => {
+  it('pins seed 7’s ordered pair, prelude and boss permutation for Z-MEGA (44 enemies)', () => {
     const battle = brChaosBattle('zmega', 7);
     expect(pairEntriesOf(battle)).toEqual([
       2, 3, 26, 27, 6, 7, 12, 13, 16, 17, 0, 1, 18, 19, 24, 25, 20, 21, 4, 5, 8,
       9, 10, 11, 40, 41, 22, 23, 14, 15, 28, 29,
     ]);
-    expect(bossEntriesOf(battle)).toEqual([33, 32, 30, 45]);
+    expect(bossLaneEntriesOf(battle)).toEqual([
+      ...PRELUDE_SEATS,
+      33,
+      32,
+      30,
+      45,
+    ]);
     expect(namesOf(battle).slice(32)).toEqual([
+      ...PRELUDE_NAMES,
       'shinz',
       'alpha',
       'zenka',
@@ -135,14 +154,20 @@ describe('brChaosBattle seeded lineup', () => {
     ]);
   });
 
-  it('pins seed 7’s permutation for Ryuko, his own pair dropped (34 enemies)', () => {
+  it('pins seed 7’s permutation for Ryuko, his own pair dropped (42 enemies)', () => {
     const battle = brChaosBattle('ryuko', 7);
     // Z-MEGA's seed-7 order less the Ryuko/Zoma pair, the bosses unchanged.
     expect(pairEntriesOf(battle)).toEqual([
       2, 3, 26, 27, 6, 7, 12, 13, 16, 17, 18, 19, 24, 25, 20, 21, 4, 5, 8, 9,
       10, 11, 40, 41, 22, 23, 14, 15, 28, 29,
     ]);
-    expect(bossEntriesOf(battle)).toEqual([33, 32, 30, 45]);
+    expect(bossLaneEntriesOf(battle)).toEqual([
+      ...PRELUDE_SEATS,
+      33,
+      32,
+      30,
+      45,
+    ]);
   });
 
   it('pins seed 8’s differing permutation for Ryuko', () => {
@@ -151,7 +176,13 @@ describe('brChaosBattle seeded lineup', () => {
       10, 11, 40, 41, 20, 21, 2, 3, 28, 29, 16, 17, 12, 13, 18, 19, 4, 5, 24,
       25, 8, 9, 22, 23, 14, 15, 6, 7, 26, 27,
     ]);
-    expect(bossEntriesOf(battle)).toEqual([30, 33, 45, 32]);
+    expect(bossLaneEntriesOf(battle)).toEqual([
+      ...PRELUDE_SEATS,
+      30,
+      33,
+      45,
+      32,
+    ]);
   });
 
   it('rebuilds the identical lineup for the same fighter and seed', () => {
@@ -163,8 +194,8 @@ describe('brChaosBattle seeded lineup', () => {
     const seven = pairEntriesOf(brChaosBattle('ryuko', 7));
     const eight = pairEntriesOf(brChaosBattle('ryuko', 8));
     expect(seven).not.toEqual(eight);
-    expect(bossEntriesOf(brChaosBattle('ryuko', 7))).not.toEqual(
-      bossEntriesOf(brChaosBattle('ryuko', 8)),
+    expect(bossLaneEntriesOf(brChaosBattle('ryuko', 7))).not.toEqual(
+      bossLaneEntriesOf(brChaosBattle('ryuko', 8)),
     );
   });
 
@@ -177,20 +208,22 @@ describe('brChaosBattle seeded lineup', () => {
       }
   });
 
-  it('seats exactly 34 distinct enemies for pair members, 36 for Z-MEGA/RARIO — no self, no own pair, no duplicates', () => {
+  it('seats exactly 42 distinct enemies for pair members, 44 for Z-MEGA/RARIO — no own pair, no duplicates', () => {
     for (const who of ELIGIBLE)
       for (const seed of [7, 8]) {
         const battle = brChaosBattle(who, seed);
         const enemies = allEnemiesOf(battle);
         const unpaired = UNPAIRED.includes(who);
         expect(enemies, `${who} seed ${seed} total`).toHaveLength(
-          unpaired ? 36 : 34,
+          unpaired ? 44 : 42,
         );
         expect(new Set(enemies).size, `${who} seed ${seed} distinct`).toBe(
           enemies.length,
         );
         const self = ROSTER.indexOf(who);
-        expect(enemies, `${who} seed ${seed} no self`).not.toContain(self);
+        if (unpaired)
+          expect(enemies, `${who} seed ${seed} mirror`).toContain(self);
+        else expect(enemies, `${who} seed ${seed} no self`).not.toContain(self);
         if (!unpaired) {
           const own = CANONICAL_POOL.find((pair) => pair.includes(self))!;
           for (const seat of own)
@@ -198,9 +231,10 @@ describe('brChaosBattle seeded lineup', () => {
               seat,
             );
         }
-        // Every enemy is a canonical pair member or a boss; pair entries
-        // outnumber bosses 30/32 to 4 and bosses never repeat.
-        const bosses = bossEntriesOf(battle);
+        // Every enemy is a canonical pair member, a prelude fighter or a boss;
+        // pair entries outnumber the 4 bosses 30/32 and bosses never repeat.
+        expect(bossLaneEntriesOf(battle).slice(0, 8)).toEqual(PRELUDE_SEATS);
+        const bosses = bossLaneEntriesOf(battle).slice(-4);
         expect(new Set(bosses).size, `${who} seed ${seed} bosses`).toBe(4);
         for (const seat of bosses)
           expect(BOSS_SEATS, `${who} seed ${seed} boss`).toContain(seat);
@@ -296,6 +330,18 @@ describe('brChaosBattle slots and header', () => {
         player: donor.slots[6]!.player,
       });
       expect(ally.flags & 0x200).toBeTruthy();
+    }
+  });
+
+  it('makes the fixed boss-lane prelude fighters allies together', () => {
+    for (const who of ELIGIBLE) {
+      const battle = built(who);
+      const { pairCount } = battle.chaos!;
+      const prelude = battle.slots.slice(pairCount, pairCount + 8);
+      const preludeSeats = prelude.map((_, i) => pairCount + i + 1);
+      for (const slot of prelude)
+        for (const seat of preludeSeats)
+          expect(bitOf(slot!.enemies, seat), `${who} seat ${seat}`).toBe(0);
     }
   });
 
@@ -480,7 +526,7 @@ describe('the immutable CHAOS snapshot', () => {
     // Nothing moved: the lineup the retry replays is the seeded one.
     expect(slot.player).toBe(brChaosBattle('ryuko', 7).slots[0]!.player);
     expect(entry.player).toBe(26);
-    expect(battle.slots).toHaveLength(35);
+    expect(battle.slots).toHaveLength(43);
     expect(battle.stage).toBe(15);
   });
 
@@ -488,14 +534,14 @@ describe('the immutable CHAOS snapshot', () => {
     const battle = brChaosBattle('ryuko', 7);
     const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
     for (let t = 0; t < 200; t++) match.step();
-    expect(match.fighters).toHaveLength(36);
+    expect(match.fighters).toHaveLength(44);
     // The cheat paths read the frozen slots without a write: a No-partner
     // reseat drops the ally onto its own copy, the battle object unchanged.
     const cheaty = Match.story('ryuko', battle, 0, undefined, undefined, true);
     cheaty.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
     for (let t = 0; t < 200; t++) cheaty.step();
-    expect(cheaty.fighters).toHaveLength(35);
-    expect(battle.slots).toHaveLength(35);
+    expect(cheaty.fighters).toHaveLength(43);
+    expect(battle.slots).toHaveLength(43);
     expect(battle.slots.at(-1)!.player).toBe(ROSTER.indexOf('zoma'));
     // The source data the builders read is never frozen by a build.
     const donor = sourceStep('ryuko', finaleIndex('ryuko'));
@@ -510,13 +556,13 @@ describe('brChaosBattle in Match', () => {
 
   it('seats the full lineup and opens with the first enemy from each lane', () => {
     const match = open();
-    expect(match.fighters).toHaveLength(36);
+    expect(match.fighters).toHaveLength(44);
     expect(match.fighters.filter((f) => f.present).map((f) => f.who)).toEqual([
       'ryuko',
       'kiki',
-      'shinz',
+      'zaku',
     ]);
-    expect(match.lookahead).toEqual(['chung', 'alpha']);
+    expect(match.lookahead).toEqual(['chung', 'pachelo']);
     expect(match.fighters[1]!.x).toBe(850 * 1.5);
     expect(match.fighters[31]!.x).toBe(450 * 1.5);
   });
@@ -579,7 +625,7 @@ describe('brChaosBattle in Match', () => {
       expect(match.winner, `after ${i + 1} KOs`).toBe(null);
     }
 
-    expect(match.enemiesRemaining).toBe(30);
+    expect(match.enemiesRemaining).toBe(38);
 
     const loss = open();
     toFight(loss);

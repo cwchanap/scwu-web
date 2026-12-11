@@ -193,7 +193,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   );
   update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);
-  expect(hud.counter().text).toBe('ENEMIES LEFT: 34');
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 42');
   expect(hud.counter().depth).toBe(screenDepth(0x19));
   // The mockup's spot: centred under the timer, its centre near
   // (480, 108) on the 960×720 canvas — below the CHEAT tag's line (66).
@@ -210,7 +210,7 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   ).knockOut(first, false);
   chaos.step();
   update(chaos, chaos.enemiesRemaining);
-  expect(hud.counter().text).toBe('ENEMIES LEFT: 33');
+  expect(hud.counter().text).toBe('ENEMIES LEFT: 41');
   for (const f of chaos.enemiesOfOne) f.downed = true;
   update(chaos, chaos.enemiesRemaining);
   expect(hud.counter().visible).toBe(true);
