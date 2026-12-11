@@ -793,7 +793,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
 // on BR Boss Base with the canvas counter and the accessible status both
-// reading the same 34 enemies for Ryuko.
+// reading the same 42 enemies for Ryuko.
 test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with the counter', async ({
   page,
 }) => {
@@ -860,7 +860,7 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   await expect.poll(() => brbossOk, { timeout: 30_000 }).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
-  await expect(health).toContainText('Enemies left: 34', { timeout: 30_000 });
+  await expect(health).toContainText('Enemies left: 42', { timeout: 30_000 });
   await expect.poll(() => counterGold(), VIEW).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
