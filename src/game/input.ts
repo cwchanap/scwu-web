@@ -692,6 +692,13 @@ export class RawPadTracker {
     return [...this.idsTuple] as [string | null, string | null];
   }
 
+  // The stick directions a slot's tracker currently holds, its press/release
+  // hysteresis included. Kept per physical slot, independent of assignment,
+  // so a slot transfer can seed the receiving stream from it.
+  heldStick(slot: 0 | 1): readonly PadDirection[] {
+    return [...this.slots[slot].stick];
+  }
+
   sample(snapshots: readonly (PadSnapshot | null | undefined)[]) {
     for (const slot of [0, 1] as const) this.sampleSlot(slot, snapshots[slot]);
   }
@@ -861,6 +868,18 @@ export class InputStream {
     this.keys = binding.keys;
     this.padControls = binding.pad;
     this.slot = binding.slot;
+  }
+
+  // Seed held stick directions (the raw tracker's per-slot state) as
+  // blocked: a slot transfer hands this stream a stick still inside its
+  // release band, which at the press threshold would otherwise read as a
+  // fresh press when it settles back to the press point.
+  seedStick(directions: readonly PadDirection[]) {
+    for (const { direction, axis } of DIRECTION_SOURCES) {
+      if (!directions.includes(direction)) continue;
+      const [index, sign] = axis;
+      this.blocked.add(`pad:a${index}${sign > 0 ? '+' : '-'}`);
+    }
   }
 
   key(code: string, down: boolean, repeat = false) {

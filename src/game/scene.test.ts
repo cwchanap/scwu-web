@@ -1312,6 +1312,74 @@ it('keeps a pad held through slot swap, None and reassignment neutral until a fr
   expect(controls(view)).toEqual(['punch']);
 });
 
+it('keeps a transferred pad’s stick in its release band blocked for the receiving player', () => {
+  const { scene, view } = boot();
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  // Pad 2's stick crosses to Right for 2P, then the Menu boundary blocks
+  // it and it eases into the release band (0.4: above release, below press).
+  slots[1] = { ...pad([], 1), axes: [0.6, 0] };
+  poll(view);
+  scene.setModal(true);
+  scene.sealMenuCapture();
+  slots[1] = { ...pad([], 1), axes: [0.4, 0] };
+  poll(view);
+  // Pad 2 moves to 1P (2P left on None) while the stick sits at 0.4: the
+  // receiving stream inherits the tracker's held stick, blocked.
+  const swapped = assign(defaultControls(), 0, { device: 'slot' }, 1).config;
+  scene.setBindings(toBindings(swapped));
+  poll(view);
+  scene.setModal(false);
+  // Back at the press point it is still the same hold, not a fresh press.
+  slots[1] = { ...pad([], 1), axes: [0.5, 0] };
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  // Below the release threshold it unblocks; a fresh crossing presses.
+  slots[1] = { ...pad([], 1), axes: [0.3, 0] };
+  poll(view);
+  slots[1] = { ...pad([], 1), axes: [0.5, 0] };
+  poll(view);
+  expect(controls(view)).toEqual(['right']);
+});
+
+it('does not dispatch a replacement pad’s first edges beside its identity report while the result stands', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  const slots = [pad([], 0, 'old pad'), null];
+  pads(slots);
+  poll(view); // the old pad connects neutral and reports
+  scene.setModal(true);
+  // The round has ended (the fields the resultReady getter reads): a blur
+  // boundary-samples a replacement pad without reporting its identity.
+  const finished = scene.match as unknown as {
+    calls: boolean;
+    winner: string | null;
+    wins: number[];
+    endingTicks: number;
+    roundEnd: number;
+  };
+  finished.calls = true;
+  finished.winner = 'opponent';
+  finished.wins = [3, 0];
+  finished.endingTicks = finished.roundEnd + 999;
+  expect(scene.match.resultReady).toBe(true);
+  slots[0] = pad([], 0, 'new pad');
+  view.blur();
+  // A fresh press on the replacement dispatches in the same poll that first
+  // reports its identity: it must not reach the Menu, where a capture it
+  // could bind is only cancelled after that dispatch.
+  slots[0] = pad([2], 0, 'new pad');
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  // Released and pressed afresh on the same (now reported) device, it flows.
+  slots[0] = pad([], 0, 'new pad');
+  poll(view);
+  slots[0] = pad([2], 0, 'new pad');
+  poll(view);
+  expect(menu).toHaveBeenCalledWith([{ slot: 0, kind: 'button', button: 2 }]);
+});
+
 // HPA-1220 seams: a raw edge crossing just before a modal boundary is
 // discarded (its held level retained), while an ordinary clear keeps a
 // pending Start/View for the next poll; pad metadata reports inside

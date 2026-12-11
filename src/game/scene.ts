@@ -698,15 +698,22 @@ export class TrainingScene extends Phaser.Scene {
   // still polled, so its release and any reconnect are tracked.
   private pollInput() {
     this.samplePads();
+    // Slots whose device identity changed since the last reported tuple.
+    // A boundary sample (clearInput on blur) may have reseeded a slot for a
+    // replacement pad without reporting it — blur skips the report while
+    // the match result stands — so this poll's report is the new device's
+    // first word, and its fresh edges dispatch in this same batch, before
+    // the Menu's identity-change cancellation (an $effect) has run. The
+    // modal dispatch below drops a replaced slot's edges for this batch;
+    // same-device edges pass.
+    const replaced = [0, 1].filter(
+      (slot) => this.padIds[slot] !== this.reportedPadIds[slot],
+    );
     // Pad metadata reports the moment it differs from the last reported
     // tuple — even while loading or frozen, and even when a boundary sample
     // (clearInput) first saw it; report() remembers every tuple it actually
     // publishes (a boundary report included), so a later revert corrects.
-    if (
-      this.padIds[0] !== this.reportedPadIds[0] ||
-      this.padIds[1] !== this.reportedPadIds[1]
-    )
-      this.report();
+    if (replaced.length) this.report();
     // The frame's suspended state before Start or View can change it: a View
     // that cancels a load must still drop the attack sampled beside it, and
     // one that opens the Menu relies on setModal's own clear.
@@ -731,7 +738,10 @@ export class TrainingScene extends Phaser.Scene {
           edges.some((edge) => edge.kind === 'button' && edge.button === 8)
         )
           this.escape();
-      } else if (edges.length) this.onMenu?.(edges);
+      } else if (edges.length) {
+        const fresh = edges.filter((edge) => !replaced.includes(edge.slot));
+        if (fresh.length) this.onMenu?.(fresh);
+      }
     }
     if (suspended) for (const input of this.inputs) input.clear();
   }
@@ -783,8 +793,19 @@ export class TrainingScene extends Phaser.Scene {
   setBindings(bindings: readonly [Binding, Binding]) {
     if (!this.modal)
       throw new Error('Bindings can only change while the Menu is open.');
+    const previous = this.bindings;
     this.bindings = bindings;
-    bindings.forEach((binding, i) => this.inputs[i]!.rebind(binding));
+    bindings.forEach((binding, i) => {
+      this.inputs[i]!.rebind(binding);
+      // A slot transfer hands the receiving stream a physical pad whose
+      // stick the tracker has been following all along: seed its held
+      // directions blocked, so a stick still inside its release band is
+      // not re-read as a press at the press threshold. Held buttons seed
+      // through rebind's reconnect instead.
+      const slot = binding.slot;
+      if ((slot === 0 || slot === 1) && previous[i].slot !== slot)
+        this.inputs[i]!.seedStick(this.rawPads.heldStick(slot));
+    });
   }
   // HPA-1220: one capture seal for App, modal only — a boundary clearInput
   // (sampling held levels) followed by discarding queued raw edges, so the
