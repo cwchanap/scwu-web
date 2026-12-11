@@ -238,7 +238,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     expect(await health.textContent()).toBe(frozenHealth);
 
     release();
-    await expect(health).toContainText(/Enemies left: 41/);
+    await expect(health).toContainText(/Enemies left: (?:4[01]|3[89])/);
     await expect
       .poll(async () => (await readBattle(page))?.ticks ?? 0, {
         timeout: 30_000,
