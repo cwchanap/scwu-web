@@ -483,6 +483,28 @@ describe('InputStream', () => {
     expect(input.read()).toEqual({ punch: true });
   });
 
+  it('seeds a slot-switched pad’s held buttons instead of pressing them', () => {
+    const input = stream(0);
+    input.pad(pad([], [0, 0], 'standard', 0));
+    input.pad(pad([2], [0, 0], 'standard', 0));
+    expect(input.read()).toEqual({ punch: true });
+    // Both slots connected: switching to Pad 2 while it holds punch must
+    // seed that hold, not read the old slot's punch (or a fresh press).
+    input.rebind({ ...DEFAULT_BINDINGS[0], slot: 1 });
+    input.pad(pad([2], [0, 0], 'standard', 1));
+    expect(input.read()).toEqual({});
+    input.pad(pad([2], [0, 0], 'standard', 1));
+    expect(input.read()).toEqual({});
+    // Released and pressed afresh on the new slot, it counts.
+    input.pad(pad([], [0, 0], 'standard', 1));
+    input.pad(pad([2], [0, 0], 'standard', 1));
+    expect(input.read()).toEqual({ punch: true });
+    // Switching to None drops the old pad's held source outright.
+    input.rebind({ ...DEFAULT_BINDINGS[0], slot: null });
+    input.pad(null);
+    expect(input.read()).toEqual({});
+  });
+
   it('reads a stick direction and its D-pad button as separate sources', () => {
     const input = stream(0);
     input.pad(pad([], [0, 0], 'standard', 0));
