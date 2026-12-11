@@ -3700,6 +3700,40 @@ describe('mode select (HPA-1251 LONG route)', () => {
     });
   });
 
+  it('a lost boss LONG retries the exact same seeded lineup from Continue', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot();
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const mode = openPick(view, 'zenka');
+    confirmRoute(mode, 'br-long');
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(7 / 2 ** 32);
+    stepSelect(view);
+    random.mockRestore();
+    const story = view.story as Story;
+    await passRouteDemo(view, completes, finishLoad, 24);
+    const first = scene.match;
+    expect(first.battle).toEqual(brLongBattle('zenka', 7));
+    const lineup = first.battle!.slots.map((slot) => slot!.player);
+
+    first.fighters[0]!.hp = 0;
+    for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    (view.matchOver as () => void)();
+    await vi.waitFor(() => expect(completes).toHaveLength(1));
+    finishLoad();
+    expect(view.select).toBeInstanceOf(Continue);
+    stepSelect(view); // the arm tick
+    (view.stepSelect as (input: object) => void)({ kick: true });
+
+    const second = scene.match;
+    expect(second).not.toBe(first);
+    expect(view.select).toBeNull();
+    expect(second.battle).toBe(first.battle);
+    expect(second.battle!.slots.map((slot) => slot!.player)).toEqual(lineup);
+    expect(second.fighters).toHaveLength(33);
+    expect(story.route).toBe('br-long');
+  });
+
   it('a tap on the LONG board starts the route (touch)', async () => {
     const { scene, view, artIn, completes, finishLoad } = boot();
     artIn();
@@ -4626,6 +4660,22 @@ describe('CHAOS pack loading', () => {
       );
       return match;
     };
+    // A boss LONG opening driven the same production way, for the
+    // single-lane streaming path.
+    const openLongWhenReady = (who: Who = 'zenka', seed = 7) => {
+      const match = Match.story(
+        who,
+        brLongBattle(who, seed),
+        0,
+        undefined,
+        undefined,
+        true,
+      );
+      (b.view.whenReady as (m: Match, then: () => void) => void)(match, () =>
+        (b.view.begin as (m: Match, paused?: boolean) => void)(match, false),
+      );
+      return match;
+    };
     // A versus match started through whenReady too — the superseding
     // load of the round-2 scenarios.
     const startVs = (whos: [Who, Who]) => {
@@ -4646,6 +4696,7 @@ describe('CHAOS pack loading', () => {
       accessed,
       keyOf: residentKeyOf,
       openWhenReady,
+      openLongWhenReady,
       startVs,
     };
   };
@@ -4803,6 +4854,69 @@ describe('CHAOS pack loading', () => {
     expect(match.fighters[1]).toBe(first);
     expect(match.fighters[2]).toBe(waiting);
     expect(b.mine.has(b.keyOf(bossHead!))).toBe(false);
+  });
+
+  it('streams boss LONG through one lane, holding and resuming for its next pack', () => {
+    const b = chaosBoot();
+    const match = b.openLongWhenReady('zenka', 7);
+    const [one, first, waiting] = match.fighters;
+    expect(match.packFighters).toEqual([one, first]);
+    expect(match.lookahead).toEqual([waiting!.who]);
+    expect(b.view.loading).toBe(true);
+    const fighterFiles = () =>
+      b.files
+        .filter((file) => file.key.startsWith('fighter-'))
+        .map((file) => file.key);
+    expect(fighterFiles()).toEqual([
+      `fighter-${one!.who}`,
+      `fighter-${first!.who}`,
+    ]);
+
+    b.mine.add(`${match.stage}-${STAGES[match.stage].images[0]!.index}`);
+    for (const f of match.packFighters) {
+      b.land(f.who);
+      b.finishFile(`fighter-${f.who}`);
+    }
+    b.finishFile(`stage-${match.stage}`);
+    b.finishLoad();
+    expect(b.scene.match).toBe(match);
+    expect(b.view.loading).toBe(false);
+    expect(fighterFiles()).toEqual([
+      `fighter-${one!.who}`,
+      `fighter-${first!.who}`,
+      `fighter-${waiting!.who}`,
+    ]);
+
+    for (let i = 0; i <= match.fightTick; i++) b.upd();
+    first!.hp = 0;
+    first!.caught = one!;
+    (
+      match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
+    ).knockOut(first!, false);
+    const before = match.roundTicks;
+    for (let i = 0; i < 160; i++) b.upd(20);
+    expect(match.roundTicks).toBe(before);
+    expect(waiting!.present).toBe(false);
+    expect(b.accessed.some((key) => key.startsWith(`${waiting!.who}-`))).toBe(
+      false,
+    );
+
+    b.land(waiting!.who);
+    b.finishFile(`fighter-${waiting!.who}`);
+    b.upd();
+    expect(match.roundTicks).toBe(before + 1);
+    expect(waiting!.present).toBe(true);
+    for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
+    expect(match.corpses[0]?.fighter).toBe(first);
+    expect(b.view.corpseTextures).toEqual([expect.stringMatching(/^corpse-/)]);
+    expect(b.canvasCopies).toContainEqual({
+      key: expect.stringMatching(/^corpse-/),
+      sourceKey: expect.stringMatching(new RegExp(`^${first!.who}-`)),
+    });
+    match.effects = match.effects.filter((effect) => effect.owner !== 1);
+    b.upd();
+    expect(b.mine.has(b.keyOf(first!.who))).toBe(false);
+    expect(b.mine.has(b.keyOf(waiting!.who))).toBe(true);
   });
 
   it('clears buffered fixed steps on the first held tick', () => {

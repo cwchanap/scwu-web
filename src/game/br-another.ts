@@ -62,6 +62,16 @@ const bossArena = (seat: number): number => {
 
 const FOLDED_START = 44;
 
+// The seeded lineup is frozen so Continue can replay the same battle.
+export const deepFreeze = <T>(value: T): T => {
+  if (!value || typeof value !== 'object') return value;
+  if (!Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value)) deepFreeze(child);
+  }
+  return value;
+};
+
 // One seeded Fisher–Yates stream per generated run. Each shuffle advances
 // the stream, including between stages of the bosses' B.R. ANOTHER.
 export const seededShuffle = (start: number) => {
@@ -358,10 +368,10 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
   const roles = sourceStep('ryuko', 63);
   if (BOSSES.some((boss) => boss === who)) {
     const players = seededShuffle(seed)(BR_PAIR_POOL).flat();
-    return {
+    return deepFreeze({
       ...assemble(roles, roles, players, true, 9),
       streamReinforcements: true,
-    };
+    });
   }
   const row = BR_LONG_LINEUPS[who];
   if (!row) throw new Error(`${who} has no approved B.R. LONG row`);
@@ -378,8 +388,11 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
 // bosses included, then its one battle and the end step; no Chii sign. A
 // continue's retry reruns the battle, not the demo.
 export const BR_LONG_DEMO = 24;
-export const brLongStory = (who: Who, seed?: number): readonly Step[] => [
-  { type: 2, demo: BR_LONG_DEMO },
-  brLongBattle(who, seed),
-  { type: 4 },
-];
+export const brLongStory = (who: Who, seed?: number): readonly Step[] => {
+  const steps: Step[] = [
+    { type: 2, demo: BR_LONG_DEMO },
+    brLongBattle(who, seed),
+    { type: 4 },
+  ];
+  return deepFreeze(steps);
+};
