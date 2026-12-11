@@ -9,6 +9,63 @@ export interface TrainingArena {
   opponent: Locator;
 }
 
+// The Opponent stepper (HPA-1220): the ◀/▶ row on the Match tab, showing
+// the current choice's label. Its buttons are named for screen readers.
+export const opponentValue = (dialog: Locator) => dialog.locator('.oppvalue');
+
+// The ordinary values in cycle order (menu.ts's OPPONENT_CHOICES labels).
+const OPPONENT_LABELS = [
+  'Stand',
+  'Guard',
+  'Crouch guard',
+  'Air guard',
+  'Attack',
+  'Jump in',
+  'CPU partner',
+  'Vs. CPU',
+] as const;
+
+// Step the Opponent row to a label in the shorter direction (Previous when
+// that is fewer presses, Next otherwise; from Vs. 2P either button first
+// lands on an ordinary end value): the ordinary values cycle Stand →
+// Guard → … → Vs. CPU → Stand, and a step that changes the mode (Vs. 2P,
+// or into/out of Vs. CPU) restarts the match, so each press waits for the
+// displayed value to actually change before the next — a press racing the
+// restart would step past the pick.
+export const setOpponent = async (
+  dialog: Locator,
+  target: string,
+): Promise<void> => {
+  const value = opponentValue(dialog);
+  const shown = async () => (await value.textContent())?.trim();
+  const at = OPPONENT_LABELS.indexOf(
+    target as (typeof OPPONENT_LABELS)[number],
+  );
+  const first = await shown();
+  if (first === target) return;
+  const from = OPPONENT_LABELS.indexOf(
+    first as (typeof OPPONENT_LABELS)[number],
+  );
+  const count = OPPONENT_LABELS.length;
+  // Distances along the cycle; from Vs. 2P (not ordinary), Next reaches
+  // index 0 in one press and Previous the last index in one.
+  const nextSteps = from < 0 ? at + 1 : (at - from + count) % count;
+  const prevSteps = from < 0 ? count - at : (from - at + count) % count;
+  const usePrevious = at >= 0 && prevSteps < nextSteps;
+  const total = at < 0 ? 9 : usePrevious ? prevSteps : nextSteps;
+  const button = usePrevious ? 'Previous opponent' : 'Next opponent';
+  for (let steps = 0; steps < total; steps++) {
+    const before = await shown();
+    if (before === target) return;
+    await dialog.getByRole('button', { name: button }).click();
+    await expect.poll(shown, { timeout: 30_000 }).not.toBe(before);
+  }
+  if ((await shown()) !== target)
+    throw new Error(
+      `Opponent stepper never showed ${target} (last: ${await shown()})`,
+    );
+};
+
 export const startTrainingVsCpu = async (
   page: Page,
 ): Promise<TrainingArena> => {
@@ -25,16 +82,15 @@ export const startTrainingVsCpu = async (
   // The boot screen is still the title, where the fighter cards are
   // disabled. Picking Vs. CPU leaves it for the match, and the cards then
   // enable; the fighter pick keeps that requested mode.
-  const choice = dialog.getByLabel('Opponent');
-  await choice.selectOption('vsCpu');
-  await expect(choice).toHaveValue('vsCpu');
+  await setOpponent(dialog, 'Vs. CPU');
+  await expect(opponentValue(dialog)).toHaveText('Vs. CPU');
   const previous = dialog.getByRole('button', { name: 'Previous 1P fighter' });
   await expect(previous).toBeEnabled({ timeout: 90_000 });
   await previous.click();
   const seats = dialog.locator('.card .pickname');
   await expect(seats.nth(0)).toHaveText('TRAINING');
   await expect(seats.nth(1)).toHaveText('Zoma');
-  await expect(choice).toHaveValue('vsCpu');
+  await expect(opponentValue(dialog)).toHaveText('Vs. CPU');
   await dialog.getByRole('button', { name: 'Cheats', exact: true }).click();
   await expect(dialog.getByLabel('Cheat mode')).not.toBeChecked();
   await dialog.getByRole('button', { name: 'Match', exact: true }).click();

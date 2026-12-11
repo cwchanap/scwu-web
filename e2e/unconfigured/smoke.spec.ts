@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { SUMMONABLE } from '../roster';
-import { startTrainingVsCpu, winRoundWithPunch } from '../training';
+import {
+  opponentValue,
+  setOpponent,
+  startTrainingVsCpu,
+  winRoundWithPunch,
+} from '../training';
 
 // The one journey that must never break: the built app boots, loads its data
 // and art from the asset base, and hands the player a ready arena. Match rules
@@ -72,13 +77,14 @@ test('boots into a ready arena', async ({ page }) => {
   await covers();
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  const opponent = dialog.getByLabel('Opponent');
-  await expect(opponent).toBeEnabled();
+  // The Opponent stepper (HPA-1220): Next is enabled and the row shows the
+  // running practice partner.
   await expect(
-    opponent.locator('option', { hasText: 'Vs. CPU' }),
-  ).toBeAttached();
+    dialog.getByRole('button', { name: 'Next opponent' }),
+  ).toBeEnabled();
+  await expect(opponentValue(dialog)).toHaveText('Stand');
   // A partner pick while practice runs doesn't reset, keeping 'walk'.
-  await opponent.selectOption('guard');
+  await setOpponent(dialog, 'Guard');
 
   // The Cheats live on their own tab (HPA-972): a master switch, the ten
   // values it keeps but disables while off, and the hint that nothing
@@ -156,8 +162,8 @@ test('boots into a ready arena', async ({ page }) => {
   // scene.reset('cpu') — the select then reports the CPU match's mode.
   await menu.click();
   await expect(dialog).toBeVisible();
-  await opponent.selectOption('vsCpu');
-  await expect(opponent).toHaveValue('vsCpu');
+  await setOpponent(dialog, 'Vs. CPU');
+  await expect(opponentValue(dialog)).toHaveText('Vs. CPU');
   // That pick starts a new match, whose begin installs the saved cheats:
   // the doubled player maximum reports at once, before its intro ends.
   await expect(player).toHaveText('1020', { timeout: 30_000 });
@@ -240,6 +246,12 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
   expect(await focusName()).toBe('Cheat mode');
   await page.keyboard.press('ArrowRight');
   await expect(dialog.getByLabel('Cheat mode')).toBeChecked();
+  // Reset all is its own row inside the master band (HPA-1220): the walk
+  // lands on it between Cheat mode and the first value row.
+  await page.keyboard.press('ArrowDown');
+  expect(
+    await page.evaluate(() => document.activeElement?.textContent?.trim()),
+  ).toBe('Reset all');
   await page.keyboard.press('ArrowDown');
   expect(await focusName()).toBe('Decrease HP ×');
   await page.keyboard.press('ArrowRight');
@@ -259,10 +271,15 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
   await expect(dialog).toBeVisible();
   const tiles = dialog.getByRole('option');
   await expect(tiles).toHaveCount(SUMMONABLE);
-  // Even with another button focused — the side switch — the first arrow
-  // hands focus to the cursor's tile, so Enter confirms the highlight,
-  // not the focused button.
+  // Even with another button focused — the side switch — ↓ returns to the
+  // remembered cursor tile without moving (HPA-1220), so focus rides back
+  // to the highlight; the next ↓ then walks the grid as before.
   await dialog.getByRole('button', { name: 'Partner' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(tiles.nth(0)).toHaveAttribute('aria-selected', 'true');
+  expect(
+    await tiles.nth(0).evaluate((el) => document.activeElement === el),
+  ).toBe(true);
   await page.keyboard.press('ArrowDown');
   await expect(tiles.nth(8)).toHaveAttribute('aria-selected', 'true');
   expect(
@@ -310,6 +327,9 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
 test('↑/↓ past the Opponent row leave the Vs. CPU match running', async ({
   page,
 }) => {
+  // Four match boots (practice, Vs. CPU, then the ←/→ steps' restarts) —
+  // the same explicit budget the other multi-restart journeys carry.
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
@@ -333,94 +353,62 @@ test('↑/↓ past the Opponent row leave the Vs. CPU match running', async ({
     await expect(health).toContainText('510 510', { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
 
-  // From practice into a Vs. CPU match: the Opponent row's chooser
-  // reports the running mode.
+  // From practice into a Vs. CPU match: the Opponent stepper reports the
+  // running mode.
   await menu.click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(dialog).toBeVisible();
-  const opponent = dialog.getByLabel('Opponent');
-  await opponent.selectOption('vsCpu');
-  await expect(opponent).toHaveValue('vsCpu');
-  await expect(opponent).toBeEnabled();
+  await setOpponent(dialog, 'Vs. CPU');
+  await expect(opponentValue(dialog)).toHaveText('Vs. CPU');
+  const previousOpponent = dialog.getByRole('button', {
+    name: 'Previous opponent',
+  });
+  await expect(previousOpponent).toBeEnabled();
 
-  // ↑/↓ navigate rows, never the select: landing on Opponent focuses the
-  // row itself — a focused closed select would read ↑ as a pick, and
-  // resetModeOf would replace the paused match with free practice
-  // (HPA-972 review). Walk past it both ways and back.
+  // ↑/↓ navigate rows, never the stepper: landing on Opponent focuses its
+  // first step button, and walking past it both ways leaves the value —
+  // and the paused Vs. CPU match behind it — exactly as it was. Asserted
+  // after every vertical move, so a stray step (or one later reversed by
+  // another) cannot pass hiding behind the final read. (A stray step
+  // would flip the mode and restart as practice.)
+  const stillVsCpu = async (after: string) => {
+    await expect(opponentValue(dialog), after).toHaveText('Vs. CPU');
+  };
   await dialog.getByRole('checkbox', { name: 'Music' }).focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
-  const fieldRow = dialog.locator('label.field');
-  expect(await fieldRow.evaluate((row) => document.activeElement === row)).toBe(
-    true,
-  );
+  await stillVsCpu('unchanged before the walk');
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('ArrowUp');
+    await stillVsCpu(`unchanged after ArrowUp ${i + 1} of 4`);
+  }
+  await expect(previousOpponent).toBeFocused();
   await page.keyboard.press('ArrowUp'); // wraps to Character select
   await expect(
     dialog.getByRole('button', { name: 'Character select', exact: true }),
   ).toBeFocused();
+  await stillVsCpu('unchanged after wrapping ArrowUp');
   await page.keyboard.press('ArrowDown'); // back to the Opponent row
-  expect(await fieldRow.evaluate((row) => document.activeElement === row)).toBe(
-    true,
-  );
+  await expect(previousOpponent).toBeFocused();
+  await stillVsCpu('unchanged after ArrowDown back');
   await page.keyboard.press('ArrowDown'); // the 1P card
   await expect(
     dialog.getByRole('button', { name: /1P .* open character select/ }),
   ).toBeFocused();
+  await stillVsCpu('unchanged after ArrowDown past');
   await page.keyboard.press('ArrowUp'); // Opponent row again
-  expect(await fieldRow.evaluate((row) => document.activeElement === row)).toBe(
-    true,
-  );
-  // The mode and the match behind it never moved: the select still reads
-  // the CPU match — a stray pick would have flipped it to a partner and
-  // restarted as practice.
-  await expect(opponent).toHaveValue('vsCpu');
-  // Enter is the row's chooser key: it opens the picker (and nothing
-  // commits until the picker's own Enter).
-  await page.keyboard.press('Enter');
-  await expect(opponent).toHaveValue('vsCpu');
-  expect(errors).toEqual([]);
-});
+  await expect(previousOpponent).toBeFocused();
+  await stillVsCpu('unchanged after ArrowUp back');
 
-test('the Opponent chooser still focuses without showPicker', async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  // Stable Safari lacks HTMLSelectElement.showPicker; Enter on the row
-  // must still hand the select focus for its native keys rather than
-  // throwing and stranding it (Tab skips the tabindex=-1 select).
-  await page.addInitScript(() => {
-    delete (HTMLSelectElement.prototype as Partial<HTMLSelectElement>)
-      .showPicker;
+  // ←/→ on the row deliberately step it instead, both ways: ← from
+  // Vs. CPU takes the previous ordinary value (CPU partner, ending the
+  // CPU match for practice), and → from there steps back to Vs. CPU.
+  await page.keyboard.press('ArrowLeft');
+  await expect(opponentValue(dialog)).toHaveText('CPU partner', {
+    timeout: 30_000,
   });
-  await page.goto('/');
-  const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
-  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-    timeout: 60_000,
+  await page.keyboard.press('ArrowRight');
+  await expect(opponentValue(dialog)).toHaveText('Vs. CPU', {
+    timeout: 30_000,
   });
-  await expect(failed).toBeHidden();
-  const health = page.locator('[aria-label="Match health"]');
-  await expect(async () => {
-    await page.reload();
-    await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-      timeout: 30_000,
-    });
-    for (const key of ['g', 's', 'g', 'g', 'g']) {
-      await page.keyboard.press(key, { delay: 50 });
-      await page.waitForTimeout(90);
-    }
-    await expect(health).toContainText('510 510', { timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
-
-  await menu.click();
-  const dialog = page.getByRole('dialog', { name: 'Menu' });
-  await expect(dialog).toBeVisible();
-  const opponent = dialog.getByLabel('Opponent');
-  // As the ↑/↓ walk leaves it: focus on the row itself, then Enter.
-  const fieldRow = dialog.locator('label.field');
-  await fieldRow.focus();
-  await page.keyboard.press('Enter');
-  await expect(opponent).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -464,17 +452,20 @@ test('clamped summon navigation still hands focus to the highlight', async ({
   const tiles = dialog.getByRole('option');
   await expect(tiles).toHaveCount(SUMMONABLE);
 
-  // Boundary case (HPA-972 review round 2): the cursor rests on tile 0,
-  // so ←/↑ are clamped — the cursor cannot move, but focus must still
-  // ride to the highlight, or Enter would activate whichever button
-  // focus sat on instead of summoning.
+  // Boundary case (HPA-972 review round 2, HPA-1220 side rules): the
+  // cursor rests on tile 0. ← on a side button selects and focuses the
+  // other side without moving the cursor; then ↓ returns focus to the
+  // remembered tile without moving the cursor, or Enter would activate
+  // whichever side button focus sat on instead of summoning.
   await dialog.getByRole('button', { name: 'Partner' }).focus();
   await page.keyboard.press('ArrowLeft');
+  await expect(dialog.getByRole('button', { name: 'Partner' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(dialog.getByRole('button', { name: 'Partner' })).toBeFocused();
   await expect(tiles.nth(0)).toHaveAttribute('aria-selected', 'true');
-  expect(
-    await tiles.nth(0).evaluate((el) => document.activeElement === el),
-  ).toBe(true);
-  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowDown');
   await expect(tiles.nth(0)).toHaveAttribute('aria-selected', 'true');
   expect(
     await tiles.nth(0).evaluate((el) => document.activeElement === el),

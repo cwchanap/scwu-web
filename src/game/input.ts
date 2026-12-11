@@ -8,6 +8,9 @@ import type { Control, Input } from './match';
 export interface PadSnapshot {
   readonly index: number;
   readonly mapping: string;
+  // The device's own name where the browser gives one (HPA-1220); an absent
+  // or empty id still reads as connected in the metadata tuple.
+  readonly id?: string;
   // Real pads carry connected; test snapshots may omit it.
   readonly connected?: boolean;
   readonly buttons: readonly { readonly pressed: boolean }[];
@@ -74,23 +77,528 @@ const P2_KEYS: Record<string, Control> = {
 };
 
 export interface Binding {
-  // The native Gamepad.index this player's pad sits in: 0 for 1P, 1 for 2P.
-  readonly slot: number;
+  // The native Gamepad.index this player's pad sits in (0 for 1P, 1 for 2P
+  // by default), or null when no pad is assigned (HPA-1220).
+  readonly slot: number | null;
   readonly keys: Readonly<Record<string, Control>>;
   readonly pad: readonly PadControl[];
 }
 
-// Exactly two players: 1P's keyboard, touch and Pad 1, 2P's keyboard and
-// Pad 2. Indexes are never compacted or reassigned.
-export const BINDINGS: readonly [Binding, Binding] = [
+// ---- The rebindable configuration (HPA-1220) ----
+// One serializable two-player record, derived from the single default
+// table below and converted back to runtime Binding maps by toBindings.
+// Keyboard identity is KeyboardEvent.code; pad buttons are the standard
+// mapping's 0–7; the slot is a native Gamepad.index, never compacted.
+
+// The eleven actions a player may bind: the four Move controls plus the
+// seven attacks. Narrower than match.ts's Control (no guard/drill/supers).
+export type AttackControl =
+  'punch' | 'kick' | 'throw' | 'hitUp' | 'iori' | 'ex' | 'dash';
+export type BindableControl =
+  'left' | 'right' | 'jump' | 'crouch' | AttackControl;
+
+export const ATTACK_CONTROLS: readonly AttackControl[] = [
+  'punch',
+  'kick',
+  'throw',
+  'hitUp',
+  'iori',
+  'ex',
+  'dash',
+];
+export const BINDABLE_CONTROLS: readonly BindableControl[] = [
+  'left',
+  'right',
+  'jump',
+  'crouch',
+  ...ATTACK_CONTROLS,
+];
+export const MOVE_CONTROLS: readonly BindableControl[] = [
+  'left',
+  'right',
+  'jump',
+  'crouch',
+];
+
+// Spoken names for the bindable actions, shared by every labels surface
+// (the Controls tab's rows and the Menu's displacement notes).
+export const ACTION_NAMES: Record<BindableControl, string> = {
+  left: 'Left',
+  right: 'Right',
+  jump: 'Up',
+  crouch: 'Down',
+  punch: 'Punch',
+  kick: 'Kick',
+  throw: 'Throw',
+  hitUp: 'Hit Up',
+  iori: 'Special',
+  ex: 'EX mode',
+  dash: 'Dash',
+};
+
+// One player's bindings: a native pad slot (or None), one keyboard code per
+// bindable action, one standard button per attack. Null leaves it unbound.
+export interface PlayerControls {
+  slot: 0 | 1 | null;
+  keys: Record<BindableControl, string | null>;
+  buttons: Record<AttackControl, number | null>;
+}
+export type Controls = readonly [PlayerControls, PlayerControls];
+
+// Codes that can never drive gameplay: system/Menu keys, the clear keys
+// (Backspace/Delete clear a binding rather than bind), the bare
+// Ctrl/Alt/Meta modifiers, Unidentified (no physical key identified) and
+// __proto__ (which toBindings would silently drop). ShiftLeft/Right stay legal.
+export const RESERVED_KEYS: ReadonlySet<string> = new Set([
+  'Escape',
+  'Enter',
+  'Tab',
+  'KeyP',
+  'KeyR',
+  'Backquote',
+  'Backspace',
+  'Delete',
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'MetaLeft',
+  'MetaRight',
+  'Unidentified',
+  '__proto__',
+]);
+
+// Exactly two players; by default 1P's keyboard, touch and Pad 1, 2P's
+// keyboard and Pad 2. Each player's slot is reassignable in Menu →
+// Controls, but indexes are never compacted. This single table is the
+// source of the default Controls; toBindings(defaultControls()) is it. A
+// lone pad plays solo only through the player it is assigned to (the two
+// players' words OR outside a joined VS); an unassigned pad drives nobody.
+export const DEFAULT_BINDINGS: readonly [Binding, Binding] = [
   { slot: 0, keys: P1_KEYS, pad: STANDARD_PAD },
   { slot: 1, keys: P2_KEYS, pad: STANDARD_PAD },
 ];
 
-// Whether either player's keys bind this code, so the scene can take a
-// bound key's default without a second copy of the tables.
-export function boundKey(code: string): boolean {
-  return BINDINGS.some(({ keys }) => Object.hasOwn(keys, code));
+// A fresh action-keyed copy of the defaults, derived from
+// DEFAULT_BINDINGS: inverting its code→control keys, reading each attack's
+// standard button off its pad list.
+export function defaultControls(): Controls {
+  const from = (binding: Binding): PlayerControls => {
+    const keys = {} as Record<BindableControl, string | null>;
+    for (const [code, control] of Object.entries(binding.keys))
+      keys[control as BindableControl] = code;
+    const buttons = {} as Record<AttackControl, number | null>;
+    for (const action of ATTACK_CONTROLS)
+      buttons[action] =
+        binding.pad.find((entry) => entry.control === action)?.buttons[0] ??
+        null;
+    return { slot: binding.slot as 0 | 1, keys, buttons };
+  };
+  return [from(DEFAULT_BINDINGS[0]), from(DEFAULT_BINDINGS[1])];
+}
+
+const clonePlayer = (player: PlayerControls): PlayerControls => ({
+  slot: player.slot,
+  keys: { ...player.keys },
+  buttons: { ...player.buttons },
+});
+const cloneControls = (config: Controls): Controls => [
+  clonePlayer(config[0]),
+  clonePlayer(config[1]),
+];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const exactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
+  Object.keys(value).length === keys.length &&
+  keys.every((key) => Object.hasOwn(value, key));
+
+// Whether a value is a complete, conflict-free configuration: exactly two
+// players, the eleven actions and seven buttons, one owner per keyboard
+// code across both players, one owner per pad button within a player, and
+// exclusive slots. Explicit nulls are valid unbound entries.
+export function validControls(value: unknown): value is Controls {
+  if (!Array.isArray(value) || value.length !== 2) return false;
+  const keyOwners = new Set<string>();
+  const slots = new Set<number>();
+  for (const player of value as unknown[]) {
+    if (!isRecord(player) || !exactKeys(player, ['slot', 'keys', 'buttons']))
+      return false;
+    const { slot, keys, buttons } = player;
+    if (slot !== null && slot !== 0 && slot !== 1) return false;
+    if (slot !== null) {
+      if (slots.has(slot)) return false;
+      slots.add(slot);
+    }
+    if (!isRecord(keys) || !exactKeys(keys, BINDABLE_CONTROLS)) return false;
+    for (const code of Object.values(keys)) {
+      if (code !== null && (typeof code !== 'string' || code === ''))
+        return false;
+      if (typeof code === 'string') {
+        if (RESERVED_KEYS.has(code) || keyOwners.has(code)) return false;
+        keyOwners.add(code);
+      }
+    }
+    if (!isRecord(buttons) || !exactKeys(buttons, ATTACK_CONTROLS))
+      return false;
+    const buttonsSeen = new Set<number>();
+    for (const button of Object.values(buttons)) {
+      if (button === null) continue;
+      if (
+        typeof button !== 'number' ||
+        !Number.isInteger(button) ||
+        button < 0 ||
+        button > 7 ||
+        buttonsSeen.has(button)
+      )
+        return false;
+      buttonsSeen.add(button);
+    }
+  }
+  return true;
+}
+
+// Fixed movement pad entries, from the one standard table.
+const MOVEMENT_PAD: readonly PadControl[] = STANDARD_PAD.filter((entry) =>
+  MOVE_CONTROLS.includes(entry.control as BindableControl),
+);
+
+// The runtime bindings for a configuration: bound codes only, the fixed
+// movement entries, one pad entry per bound attack, nullable slot.
+export function toBindings(controls: Controls): readonly [Binding, Binding] {
+  const from = (player: PlayerControls): Binding => {
+    const keys: Record<string, Control> = {};
+    for (const action of BINDABLE_CONTROLS) {
+      const code = player.keys[action];
+      if (code !== null && code !== undefined) keys[code] = action;
+    }
+    const pad: PadControl[] = [...MOVEMENT_PAD];
+    for (const action of ATTACK_CONTROLS) {
+      const button = player.buttons[action];
+      if (button !== null && button !== undefined)
+        pad.push({ control: action, buttons: [button] });
+    }
+    return { slot: player.slot, keys, pad };
+  };
+  return [from(controls[0]), from(controls[1])];
+}
+
+// What assign may change: a keyboard action, a controller attack, or the
+// pad slot. Null clears.
+export type AssignTarget =
+  | { device: 'keyboard'; action: BindableControl }
+  | { device: 'pad'; action: AttackControl }
+  | { device: 'slot' };
+
+export type AssignError =
+  | 'invalid-action'
+  | 'invalid-key'
+  | 'reserved-key'
+  | 'invalid-button'
+  | 'invalid-slot';
+
+// An action another assignment cleared: who lost it, what it was bound
+// through, and the value it held.
+export type Displacement =
+  | {
+      player: 0 | 1;
+      target: { device: 'keyboard'; action: BindableControl };
+      value: string;
+    }
+  | {
+      player: 0 | 1;
+      target: { device: 'pad'; action: AttackControl };
+      value: number;
+    }
+  | { player: 0 | 1; target: { device: 'slot' }; value: 0 | 1 };
+
+export interface AssignResult {
+  // The resulting configuration: a fresh value on a change, the input
+  // itself on a no-op or a refusal. The input is never mutated.
+  config: Controls;
+  displaced?: Displacement[];
+  error?: AssignError;
+}
+
+const PLAYERS = [0, 1] as const;
+
+// The one ownership rule, applied purely. A keyboard code has one owner
+// across both players (rebinding moves it and unbinds its old action); a
+// pad button conflicts only within its player; a slot is owned by at most
+// one player, and taking it sets the other to None.
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: { device: 'keyboard'; action: BindableControl },
+  value: string | null,
+): AssignResult;
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: { device: 'pad'; action: AttackControl },
+  value: number | null,
+): AssignResult;
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: { device: 'slot' },
+  value: 0 | 1 | null,
+): AssignResult;
+export function assign(
+  config: Controls,
+  player: 0 | 1,
+  target: AssignTarget,
+  value: string | number | null,
+): AssignResult {
+  const refused = (error: AssignError): AssignResult => ({ config, error });
+  if (target.device === 'keyboard') {
+    const { action } = target;
+    if (!BINDABLE_CONTROLS.includes(action)) return refused('invalid-action');
+    if (value !== null && (typeof value !== 'string' || value === ''))
+      return refused('invalid-key');
+    if (typeof value === 'string' && RESERVED_KEYS.has(value))
+      return refused('reserved-key');
+    if (config[player].keys[action] === value) return { config };
+    const next = cloneControls(config) as [PlayerControls, PlayerControls];
+    const displaced: Displacement[] = [];
+    if (value !== null)
+      for (const owner of PLAYERS)
+        for (const held of BINDABLE_CONTROLS)
+          if (
+            !(owner === player && held === action) &&
+            next[owner].keys[held] === value
+          ) {
+            next[owner].keys[held] = null;
+            displaced.push({
+              player: owner,
+              target: { device: 'keyboard', action: held },
+              value,
+            });
+          }
+    next[player].keys[action] = value;
+    return displaced.length ? { config: next, displaced } : { config: next };
+  }
+  if (target.device === 'pad') {
+    const { action } = target;
+    if (!ATTACK_CONTROLS.includes(action)) return refused('invalid-action');
+    if (
+      value !== null &&
+      (typeof value !== 'number' ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > 7)
+    )
+      return refused('invalid-button');
+    if (config[player].buttons[action] === value) return { config };
+    const next = cloneControls(config) as [PlayerControls, PlayerControls];
+    const displaced: Displacement[] = [];
+    if (value !== null)
+      for (const held of ATTACK_CONTROLS)
+        if (held !== action && next[player].buttons[held] === value) {
+          next[player].buttons[held] = null;
+          displaced.push({
+            player,
+            target: { device: 'pad', action: held },
+            value,
+          });
+        }
+    next[player].buttons[action] = value;
+    return displaced.length ? { config: next, displaced } : { config: next };
+  }
+  if (target.device === 'slot') {
+    if (value !== null && value !== 0 && value !== 1)
+      return refused('invalid-slot');
+    if (config[player].slot === value) return { config };
+    const next = cloneControls(config) as [PlayerControls, PlayerControls];
+    const displaced: Displacement[] = [];
+    if (value !== null)
+      for (const owner of PLAYERS)
+        if (owner !== player && next[owner].slot === value) {
+          next[owner].slot = null;
+          displaced.push({ player: owner, target: { device: 'slot' }, value });
+        }
+    next[player].slot = value;
+    return displaced.length ? { config: next, displaced } : { config: next };
+  }
+  return refused('invalid-action');
+}
+
+// Reset one player to their defaults through assign itself, so the
+// ownership rules apply once. Only displacements on the other player are
+// reported; the reset player's own transient swaps are not conflicts.
+export function resetControls(
+  config: Controls,
+  player: 0 | 1,
+): { config: Controls; displaced: Displacement[] } {
+  const defaults = defaultControls()[player];
+  let current = config;
+  const displaced: Displacement[] = [];
+  const apply = (result: AssignResult) => {
+    current = result.config;
+    for (const entry of result.displaced ?? [])
+      if (entry.player !== player) displaced.push(entry);
+  };
+  for (const action of BINDABLE_CONTROLS)
+    apply(
+      assign(
+        current,
+        player,
+        { device: 'keyboard', action },
+        defaults.keys[action],
+      ),
+    );
+  for (const action of ATTACK_CONTROLS)
+    apply(
+      assign(
+        current,
+        player,
+        { device: 'pad', action },
+        defaults.buttons[action],
+      ),
+    );
+  apply(assign(current, player, { device: 'slot' }, defaults.slot));
+  return { config: current, displaced };
+}
+
+// Whether one row differs from that player's defaults (the gold changed
+// rows in the Controls tab).
+export function isChangedControl(
+  config: Controls,
+  player: 0 | 1,
+  target: AssignTarget,
+): boolean {
+  const defaults = defaultControls()[player];
+  const current = config[player];
+  switch (target.device) {
+    case 'keyboard':
+      return current.keys[target.action] !== defaults.keys[target.action];
+    case 'pad':
+      return current.buttons[target.action] !== defaults.buttons[target.action];
+    case 'slot':
+      return current.slot !== defaults.slot;
+  }
+}
+
+// Spoken/cap labels for a physical code or standard button, shared by the
+// keycaps and the arena description. Unbound reads plainly as such.
+const KEY_LABELS: Record<string, string> = {
+  ArrowLeft: 'Left Arrow',
+  ArrowRight: 'Right Arrow',
+  ArrowUp: 'Up Arrow',
+  ArrowDown: 'Down Arrow',
+  ShiftLeft: 'Left Shift',
+  ShiftRight: 'Right Shift',
+  ControlLeft: 'Left Control',
+  ControlRight: 'Right Control',
+  AltLeft: 'Left Alt',
+  AltRight: 'Right Alt',
+  MetaLeft: 'Left Meta',
+  MetaRight: 'Right Meta',
+  Comma: 'Comma',
+  Period: 'Period',
+  Semicolon: 'Semicolon',
+  Slash: 'Slash',
+  Quote: 'Quote',
+  Backquote: 'Backquote',
+  BracketLeft: 'Left Bracket',
+  BracketRight: 'Right Bracket',
+  Backslash: 'Backslash',
+  Minus: 'Minus',
+  Equal: 'Equal',
+  Space: 'Space',
+  CapsLock: 'Caps Lock',
+  Escape: 'Escape',
+  Enter: 'Enter',
+  Tab: 'Tab',
+  Backspace: 'Backspace',
+  Delete: 'Delete',
+};
+export function keyLabel(code: string | null): string {
+  if (code === null) return 'unbound';
+  const known = KEY_LABELS[code];
+  if (known) return known;
+  if (/^Key.$/.test(code)) return code.slice(3);
+  if (/^Digit.$/.test(code)) return code.slice(5);
+  return code.replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+const BUTTON_LABELS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT'] as const;
+export function buttonLabel(button: number | null): string {
+  if (button === null) return 'unbound';
+  return BUTTON_LABELS[button] ?? 'unbound';
+}
+
+// The arena's accessible description from the live keyboard bindings (the
+// pad and touch wording stays out, as before). Defaults keep the App's
+// original phrasing; a remapped or unbound action reads as its new key.
+export function arenaControlsLabel(
+  controls: Controls,
+  versus: boolean,
+): string {
+  // Solo play merges both players' keys (mergeInput), so a cleared 1P key
+  // still plays through 2P's: describe that key rather than "unbound".
+  // Versus keeps the seats separate.
+  const describe = (
+    player: PlayerControls,
+    fallback: PlayerControls | null,
+    andMotion = false,
+  ) => {
+    const key = (action: BindableControl) =>
+      keyLabel(player.keys[action] ?? fallback?.keys[action] ?? null);
+    return (
+      `${key('left')} and ${key('right')} to move, ${key('jump')} to jump or double jump, ` +
+      `${key('crouch')} to crouch, hold back to guard, ${key('punch')} to punch, ` +
+      `${key('kick')} to kick, ${key('hitUp')} for Hit Up then ${key('jump')} to chase on hit, ` +
+      `${key('iori')} for IORI, tap again for each follow-up, ${key('dash')} to dash, ` +
+      `double-tap left or right to dash on the ground or in the air, ${key('throw')} to grab and throw, ` +
+      `${key('ex')} to switch EX mode,${andMotion ? ' and' : ''} motion commands for specials and supers.`
+    );
+  };
+  const first = `Training arena. ${describe(controls[0], versus ? null : controls[1])} P to pause.`;
+  return versus
+    ? `${first} Player 2 uses ${describe(controls[1], null, true)}`
+    : first;
+}
+
+// Where the one complete configuration value persists, device-local only.
+export const CONTROLS_KEY = 'scwu.controls';
+
+// Reads the saved configuration through an injected storage read (the
+// loadCheats pattern): missing, malformed, invalid or a throwing read all
+// yield fresh defaults. Nothing is written here.
+export const loadControls = (
+  read: (key: string) => string | null,
+): Controls => {
+  try {
+    const raw = read(CONTROLS_KEY);
+    if (raw === null) return defaultControls();
+    const parsed: unknown = JSON.parse(raw);
+    return validControls(parsed) ? cloneControls(parsed) : defaultControls();
+  } catch {
+    return defaultControls();
+  }
+};
+
+// Saves the whole configuration. A failed write is swallowed: the setting
+// stays usable for this visit, just not restored on a reload.
+export const saveControls = (
+  write: (key: string, value: string) => void,
+  controls: Controls,
+) => {
+  try {
+    write(CONTROLS_KEY, JSON.stringify(controls));
+  } catch {
+    // Nothing more can be done without storage.
+  }
+};
+
+// Whether any of the given bindings' keys bind this code, so the scene can
+// take a bound key's default without a second copy of the tables. The
+// defaults stand in until the scene holds live bindings.
+export function boundKey(
+  code: string,
+  bindings: readonly Binding[] = DEFAULT_BINDINGS,
+): boolean {
+  return bindings.some(({ keys }) => Object.hasOwn(keys, code));
 }
 
 export interface PadSample {
@@ -102,17 +610,12 @@ export interface PadSample {
   // Each pressed button or stick direction as its own source (`b2`, `a0-`),
   // so a stream can tell one release from a control another source holds.
   readonly sources: readonly (readonly [string, Control])[];
-  // Start (9) toggles the Menu; View (8) follows Escape. Not gameplay bits.
-  readonly start: boolean;
-  readonly view: boolean;
 }
 
 const NEUTRAL_PAD: PadSample = Object.freeze({
   standard: false,
   input: Object.freeze({}),
   sources: Object.freeze([]),
-  start: false,
-  view: false,
 });
 
 // A pure read of one pad snapshot: no history, no side effects.
@@ -135,13 +638,176 @@ export function samplePad(
   }
   const input: Input = {};
   for (const [, control] of sources) input[control] = true;
-  return {
-    standard: true,
-    input,
-    sources,
-    start: gamepad.buttons[9]?.pressed === true,
-    view: gamepad.buttons[8]?.pressed === true,
-  };
+  return { standard: true, input, sources };
+}
+
+// ---- Raw pad edges (HPA-1220) ----
+// One tracker owns every physical pad edge for the native slots 0–1,
+// independent of which player (if any) a slot is assigned to: rising edges
+// of every button (Start/View and the D-pad included) and merged direction
+// edges (D-pad OR stick, the stick with the usual press/release hysteresis),
+// so navigation sees one direction edge where a D-pad meets a held stick.
+// Held levels seed silently on (re)connect. The caller samples once per
+// poll and shares the same snapshots with the gameplay streams.
+export type PadDirection = 'left' | 'right' | 'up' | 'down';
+export type RawPadEdge =
+  | { slot: 0 | 1; kind: 'button'; button: number }
+  | { slot: 0 | 1; kind: 'direction'; direction: PadDirection };
+
+const DIRECTION_SOURCES: readonly {
+  direction: PadDirection;
+  button: number;
+  axis: readonly [number, number];
+}[] = [
+  { direction: 'left', button: 14, axis: [0, -1] },
+  { direction: 'right', button: 15, axis: [0, 1] },
+  { direction: 'up', button: 12, axis: [1, -1] },
+  { direction: 'down', button: 13, axis: [1, 1] },
+];
+
+interface PadSlotState {
+  standard: boolean;
+  buttons: Set<number>;
+  stick: Set<PadDirection>;
+  directions: Set<PadDirection>;
+}
+const freshSlot = (): PadSlotState => ({
+  standard: false,
+  buttons: new Set(),
+  stick: new Set(),
+  directions: new Set(),
+});
+
+export class RawPadTracker {
+  private readonly slots: [PadSlotState, PadSlotState] = [
+    freshSlot(),
+    freshSlot(),
+  ];
+  private queued: RawPadEdge[] = [];
+  // The last sampled metadata: a standard pad's id (empty when the browser
+  // names none), null for a disconnected or non-standard slot.
+  private idsTuple: [string | null, string | null] = [null, null];
+
+  get ids(): readonly [string | null, string | null] {
+    return [...this.idsTuple] as [string | null, string | null];
+  }
+
+  // The stick directions a slot's tracker currently holds, its press/release
+  // hysteresis included. Kept per physical slot, independent of assignment,
+  // so a slot transfer can seed the receiving stream from it.
+  heldStick(slot: 0 | 1): readonly PadDirection[] {
+    return [...this.slots[slot].stick];
+  }
+
+  sample(snapshots: readonly (PadSnapshot | null | undefined)[]) {
+    for (const slot of [0, 1] as const) this.sampleSlot(slot, snapshots[slot]);
+  }
+
+  // The edges queued since the last take, in slot order (buttons ascending,
+  // then directions in their fixed order).
+  takeEdges(): RawPadEdge[] {
+    const edges = this.queued;
+    this.queued = [];
+    return edges;
+  }
+
+  // Drop queued edges, retaining held levels: a modal boundary (HPA-1220).
+  discardEdges() {
+    this.queued = [];
+  }
+
+  private sampleSlot(slot: 0 | 1, gamepad: PadSnapshot | null | undefined) {
+    const state = this.slots[slot];
+    const present =
+      gamepad &&
+      gamepad.index === slot &&
+      gamepad.connected !== false &&
+      gamepad.mapping === 'standard'
+        ? gamepad
+        : null;
+    if (!present) {
+      state.standard = false;
+      state.buttons.clear();
+      state.stick.clear();
+      state.directions.clear();
+      this.idsTuple[slot] = null;
+      // A disconnected pad's queued edges must not dispatch after it: they
+      // were sampled while connected and can no longer be trusted.
+      this.queued = this.queued.filter((edge) => edge.slot !== slot);
+      return;
+    }
+    const id = present.id ?? '';
+    if (state.standard && this.idsTuple[slot] !== id) {
+      // Same native index, new device (the API reuses indexes): reseed the
+      // held levels and queue nothing, so an already-held button on the
+      // replacement cannot read as a fresh press. The old device's queued
+      // edges go too: a boundary sample may have queued one no poll has
+      // dispatched yet, and it must not act for the replacement.
+      this.queued = this.queued.filter((edge) => edge.slot !== slot);
+      state.buttons = new Set(
+        present.buttons.flatMap((button, index) =>
+          button?.pressed === true ? [index] : [],
+        ),
+      );
+      state.stick.clear();
+      state.directions.clear();
+      const reseedStick = (direction: PadDirection): boolean => {
+        const source = DIRECTION_SOURCES.find(
+          (entry) => entry.direction === direction,
+        )!;
+        const [index, sign] = source.axis;
+        return (present.axes[index] ?? 0) * sign >= STICK_PRESS;
+      };
+      for (const { direction, button } of DIRECTION_SOURCES) {
+        if (reseedStick(direction)) state.stick.add(direction);
+        if (state.stick.has(direction) || state.buttons.has(button))
+          state.directions.add(direction);
+      }
+      this.idsTuple[slot] = id;
+      return;
+    }
+    this.idsTuple[slot] = id;
+    const pressed = new Set<number>();
+    present.buttons.forEach((button, index) => {
+      if (button?.pressed === true) pressed.add(index);
+    });
+    const stickDown = (
+      direction: PadDirection,
+      axis: readonly [number, number],
+    ): boolean => {
+      const [index, sign] = axis;
+      const amount = (present.axes[index] ?? 0) * sign;
+      return (
+        amount >= (state.stick.has(direction) ? STICK_RELEASE : STICK_PRESS)
+      );
+    };
+    if (!state.standard) {
+      // (Re)connect seeds the held levels: not one reads as a press.
+      state.standard = true;
+      state.buttons = pressed;
+      state.stick.clear();
+      state.directions.clear();
+      for (const { direction, button, axis } of DIRECTION_SOURCES) {
+        if (stickDown(direction, axis)) state.stick.add(direction);
+        if (state.stick.has(direction) || pressed.has(button))
+          state.directions.add(direction);
+      }
+      return;
+    }
+    for (const button of [...pressed].sort((a, b) => a - b))
+      if (!state.buttons.has(button))
+        this.queued.push({ slot, kind: 'button', button });
+    state.buttons = pressed;
+    for (const { direction, button, axis } of DIRECTION_SOURCES) {
+      if (stickDown(direction, axis)) state.stick.add(direction);
+      else state.stick.delete(direction);
+      const down = state.stick.has(direction) || pressed.has(button);
+      if (down && !state.directions.has(direction))
+        this.queued.push({ slot, kind: 'direction', direction });
+      if (down) state.directions.add(direction);
+      else state.directions.delete(direction);
+    }
+  }
 }
 
 // Solo play's word: the OR of each player's positives. A missing or false bit
@@ -158,9 +824,9 @@ export function mergeInput(p1: Input, p2: Input): Input {
 // Each player ORs its keyboard, touch and pad sources before the edge, so an
 // action already held by one source cannot be pressed again by another.
 export class InputStream {
-  private readonly keys: Readonly<Record<string, Control>>;
-  private readonly padControls: readonly PadControl[];
-  private readonly slot: number;
+  private keys: Readonly<Record<string, Control>>;
+  private padControls: readonly PadControl[];
+  private slot: number | null;
   // Sources down now, and the control each holds: `key:<code>`,
   // `touch:<control>`, `pad:b<button>` and `pad:a<axis><sign>`.
   private down = new Map<string, Control>();
@@ -173,14 +839,10 @@ export class InputStream {
   private queued = new Map<Control, number>();
   // The word the last tick read, which a queued press needs low first.
   private last = new Set<Control>();
-  // This slot's last sample: whether it held a standard pad, and its Start
-  // and View states. System history outlives a gameplay clear, so a held
-  // Start can't retrigger across a menu or pause change.
+  // This slot's last sample: whether it held a standard pad. A (re)connect
+  // seeds its held sources blocked, so none reads as a press. (Start/View
+  // history lives in RawPadTracker now, HPA-1220.)
   private connected = false;
-  private startDown = false;
-  private viewDown = false;
-  private startEdge = false;
-  private viewEdge = false;
 
   constructor(binding: Binding) {
     this.keys = binding.keys;
@@ -188,13 +850,48 @@ export class InputStream {
     this.slot = binding.slot;
   }
 
+  // Live rebinding (HPA-1220): swap the binding in place so held and blocked
+  // sources — including a stick lingering in its release hysteresis — stay
+  // blocked until released, instead of a fresh stream re-arming them. A
+  // slot change is a different physical pad, though: the old pad's sources
+  // drop and the connection is forgotten, so the next sample of the new
+  // slot seeds what it holds (blocked) instead of pressing it, and no
+  // old-slot stick hysteresis carries over.
+  rebind(binding: Binding) {
+    if (binding.slot !== this.slot) {
+      this.connected = false;
+      for (const source of [...this.down.keys()])
+        if (source.startsWith('pad:')) this.down.delete(source);
+      for (const source of [...this.blocked])
+        if (source.startsWith('pad:')) this.blocked.delete(source);
+    }
+    this.keys = binding.keys;
+    this.padControls = binding.pad;
+    this.slot = binding.slot;
+  }
+
+  // Seed held stick directions (the raw tracker's per-slot state) as
+  // blocked: a slot transfer hands this stream a stick still inside its
+  // release band, which at the press threshold would otherwise read as a
+  // fresh press when it settles back to the press point.
+  seedStick(directions: readonly PadDirection[]) {
+    for (const { direction, axis } of DIRECTION_SOURCES) {
+      if (!directions.includes(direction)) continue;
+      const [index, sign] = axis;
+      this.blocked.add(`pad:a${index}${sign > 0 ? '+' : '-'}`);
+    }
+  }
+
   key(code: string, down: boolean, repeat = false) {
+    // A release always clears the source, even when a live rebind removed
+    // its binding: otherwise the held/blocked entry strands and swallows
+    // the next fresh press once the key is bound again.
+    if (!down) return this.release(`key:${code}`);
     const control = this.keys[code];
     if (!control) return;
-    if (!down) this.release(`key:${code}`);
     // A repeat is the same press still held. After a focus loss dropped the
     // key, only a fresh keydown may re-arm it.
-    else if (!repeat && !this.down.has(`key:${code}`))
+    if (!repeat && !this.down.has(`key:${code}`))
       this.hold(`key:${code}`, control);
   }
 
@@ -211,9 +908,9 @@ export class InputStream {
   }
 
   // One frame's poll of this player's pad slot. A slot that appears (or
-  // reconnects) seeds what it holds as blocked, and Start/View history, so
-  // not one of them reads as a press; a missing, disconnected, non-standard
-  // or other slot's pad is neutral and is never promoted in.
+  // reconnects) seeds what it holds as blocked, so not one reads as a press;
+  // a missing, disconnected, non-standard or other slot's pad is neutral and
+  // is never promoted in.
   pad(gamepad: PadSnapshot | null) {
     const sample =
       gamepad && gamepad.index === this.slot
@@ -228,8 +925,6 @@ export class InputStream {
       if (sample.standard)
         for (const [source] of sample.sources)
           this.blocked.add(`pad:${source}`);
-      this.startDown = sample.start;
-      this.viewDown = sample.view;
       return;
     }
     if (!sample.standard) return;
@@ -247,12 +942,6 @@ export class InputStream {
     for (const source of [...this.blocked])
       if (source.startsWith('pad:') && !active.has(source))
         this.blocked.delete(source);
-    // Gameplay state was diffed first: a Start or View edge in this same
-    // sample that opens the Menu still blocks an attack held beside it.
-    if (sample.start && !this.startDown) this.startEdge = true;
-    if (sample.view && !this.viewDown) this.viewEdge = true;
-    this.startDown = sample.start;
-    this.viewDown = sample.view;
   }
 
   // The tick's word, consumed once per 10 ms tick: the sources held plus the
@@ -315,15 +1004,6 @@ export class InputStream {
     const input: Input = {};
     for (const [, control] of sources) input[control] = true;
     return { ...sample, input, sources };
-  }
-
-  // Start and View edges since the last call, which the scene dispatches
-  // once per frame after sampling both pads.
-  system() {
-    const edges = { start: this.startEdge, view: this.viewEdge };
-    this.startEdge = false;
-    this.viewEdge = false;
-    return edges;
   }
 
   private hold(source: string, control: Control) {

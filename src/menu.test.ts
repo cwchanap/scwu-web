@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ProfileUser } from './auth/api';
 import { AUTHORED_SETTINGS } from './game/authored';
 import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
 import { CHARACTERS } from './game/characters';
 import type { CheatOptions } from './game/cheats';
+import { DUMMY_BEHAVIORS } from './game/dummy';
+import type { PadDirection, RawPadEdge } from './game/input';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
 import {
@@ -13,14 +16,18 @@ import {
   CHEAT_ROWS,
   identityRefresher,
   loadCheats,
+  MENU_TABS,
   opponentChoiceOf,
-  opponentChoiceValue,
+  OPPONENT_CHOICES,
+  opponentStep,
   PARTNER_LABELS,
   profileConfigured,
   resetCheats,
   resetModeOf,
+  resolvePadMenu,
   saveCheats,
   stepCheat,
+  tabStep,
   SUMMON_COLUMNS,
   summonStep,
   summonables,
@@ -42,18 +49,6 @@ describe('opponent select', () => {
     expect(opponentChoiceOf('story', 'stand', true)).toBe('versus');
   });
 
-  it('narrows the native select’s string to the closed choice set', () => {
-    for (const value of Object.keys(PARTNER_LABELS))
-      expect(opponentChoiceValue(value)).toBe(value);
-    expect(opponentChoiceValue('vsCpu')).toBe('vsCpu');
-    expect(opponentChoiceValue('story')).toBe('story');
-    expect(opponentChoiceValue('versus')).toBe('versus');
-    // Nothing else names a choice, so nothing else can reset a match.
-    expect(opponentChoiceValue('')).toBeNull();
-    expect(opponentChoiceValue('Vs. 2P')).toBeNull();
-    expect(opponentChoiceValue('practice')).toBeNull();
-  });
-
   it('resets to the picked mode, live partner changes aside', () => {
     expect(resetModeOf('vsCpu', 'practice')).toBe('cpu');
     expect(resetModeOf('vsCpu', 'story')).toBe('cpu');
@@ -73,6 +68,253 @@ describe('opponent select', () => {
     expect(resetModeOf('vsCpu', 'cpu', true)).toBe('cpu');
     // An ordinary practice pick still leaves the live match alone.
     expect(resetModeOf('guard', 'practice', false)).toBeNull();
+  });
+});
+
+describe('opponent stepper (HPA-1220)', () => {
+  it('cycles the partners in dummy order, then Vs. CPU, with wraparound', () => {
+    // The runtime dummy order is pinned here (test-only import) so menu.ts
+    // stays type-only for the profile bundle.
+    expect(Object.keys(PARTNER_LABELS)).toEqual([...DUMMY_BEHAVIORS]);
+    expect(OPPONENT_CHOICES).toEqual([...DUMMY_BEHAVIORS, 'vsCpu']);
+    for (let i = 0; i < OPPONENT_CHOICES.length; i++) {
+      const current = OPPONENT_CHOICES[i]!;
+      expect(opponentStep(current, 1)).toBe(
+        OPPONENT_CHOICES[(i + 1) % OPPONENT_CHOICES.length],
+      );
+      expect(opponentStep(current, -1)).toBe(
+        OPPONENT_CHOICES[
+          (i - 1 + OPPONENT_CHOICES.length) % OPPONENT_CHOICES.length
+        ],
+      );
+    }
+  });
+
+  it('never steps into a special state from an ordinary one', () => {
+    for (const choice of OPPONENT_CHOICES) {
+      expect(opponentStep(choice, 1)).not.toBe('story');
+      expect(opponentStep(choice, 1)).not.toBe('versus');
+      expect(opponentStep(choice, -1)).not.toBe('story');
+      expect(opponentStep(choice, -1)).not.toBe('versus');
+    }
+    expect(OPPONENT_CHOICES).not.toContain('story');
+    expect(OPPONENT_CHOICES).not.toContain('versus');
+  });
+
+  it('steps off joined VS to the nearest ordinary end, deterministically', () => {
+    expect(opponentStep('versus', 1)).toBe(OPPONENT_CHOICES[0]);
+    expect(opponentStep('versus', -1)).toBe(
+      OPPONENT_CHOICES[OPPONENT_CHOICES.length - 1],
+    );
+    expect(opponentStep('versus', 1)).toBe('stand');
+    expect(opponentStep('versus', -1)).toBe('vsCpu');
+  });
+
+  it('keeps Story fixed and a disabled row still', () => {
+    expect(opponentStep('story', 1)).toBeNull();
+    expect(opponentStep('story', -1)).toBeNull();
+    expect(opponentStep('stand', 1, false)).toBeNull();
+    expect(opponentStep('vsCpu', -1, false)).toBeNull();
+    expect(opponentStep('versus', 1, false)).toBeNull();
+  });
+});
+
+describe('tabStep (HPA-1220)', () => {
+  it('cycles the three tabs with wraparound', () => {
+    expect(MENU_TABS).toEqual(['match', 'cheats', 'controls']);
+    expect(tabStep('match', 1)).toBe('cheats');
+    expect(tabStep('cheats', 1)).toBe('controls');
+    expect(tabStep('controls', 1)).toBe('match');
+    expect(tabStep('match', -1)).toBe('controls');
+    expect(tabStep('controls', -1)).toBe('cheats');
+    expect(tabStep('cheats', -1)).toBe('match');
+  });
+});
+
+describe('resolvePadMenu (HPA-1220)', () => {
+  const b = (slot: 0 | 1, button: number): RawPadEdge => ({
+    slot,
+    kind: 'button',
+    button,
+  });
+  const d = (slot: 0 | 1, direction: PadDirection): RawPadEdge => ({
+    slot,
+    kind: 'direction',
+    direction,
+  });
+  const none = { capture: null } as const;
+  const keyboard = { capture: { device: 'keyboard', slot: null } } as const;
+  const pad = (slot: 0 | 1 | null) =>
+    ({ capture: { device: 'pad', slot } }) as const;
+
+  it('takes Start, then View/B, then shoulders, then A, then directions', () => {
+    expect(resolvePadMenu([], none)).toBeNull();
+    // Start beats everything else in the batch, from either pad.
+    expect(
+      resolvePadMenu([d(0, 'left'), b(1, 0), b(0, 8), b(1, 9)], none),
+    ).toEqual({ type: 'close' });
+    // View and B both close, ahead of tabs and activation.
+    expect(resolvePadMenu([b(0, 5), b(1, 8)], none)).toEqual({
+      type: 'close',
+    });
+    expect(resolvePadMenu([b(0, 4), b(0, 1)], none)).toEqual({
+      type: 'close',
+    });
+    // Shoulders beat A and directions; RB is next, LB previous.
+    expect(resolvePadMenu([d(0, 'down'), b(1, 0), b(0, 5)], none)).toEqual({
+      type: 'tab',
+      delta: 1,
+    });
+    expect(resolvePadMenu([b(0, 0), b(0, 4)], none)).toEqual({
+      type: 'tab',
+      delta: -1,
+    });
+    // A beats a direction, whatever the slot.
+    expect(resolvePadMenu([d(0, 'right'), b(1, 0)], none)).toEqual({
+      type: 'activate',
+    });
+    expect(resolvePadMenu([d(1, 'up')], none)).toEqual({
+      type: 'dir',
+      direction: 'up',
+    });
+    // Other buttons are no command at all.
+    expect(
+      resolvePadMenu([b(0, 2), b(1, 3), b(0, 6), b(1, 10)], none),
+    ).toBeNull();
+  });
+
+  it('breaks same-priority ties by slot, then fixed button/direction order', () => {
+    // Both shoulders on one pad: LB (the lower button) decides, any order.
+    expect(resolvePadMenu([b(0, 5), b(0, 4)], none)).toEqual({
+      type: 'tab',
+      delta: -1,
+    });
+    // Shoulders on two pads: the native slot order decides first.
+    expect(resolvePadMenu([b(1, 4), b(0, 5)], none)).toEqual({
+      type: 'tab',
+      delta: 1,
+    });
+    // Directions: slot first, then left/right/up/down.
+    expect(resolvePadMenu([d(1, 'left'), d(0, 'down')], none)).toEqual({
+      type: 'dir',
+      direction: 'down',
+    });
+    expect(resolvePadMenu([d(0, 'down'), d(0, 'left')], none)).toEqual({
+      type: 'dir',
+      direction: 'left',
+    });
+    expect(resolvePadMenu([d(0, 'up'), d(0, 'right')], none)).toEqual({
+      type: 'dir',
+      direction: 'right',
+    });
+  });
+
+  it('lets only View escape a keyboard capture, from any pad', () => {
+    expect(resolvePadMenu([b(1, 8)], keyboard)).toEqual({
+      type: 'captureCancel',
+    });
+    // Everything else is ignored while listening, Start included.
+    expect(
+      resolvePadMenu([b(0, 9), b(0, 0), b(1, 4), d(0, 'left')], keyboard),
+    ).toBeNull();
+    expect(resolvePadMenu([b(0, 9), b(1, 8)], keyboard)).toEqual({
+      type: 'captureCancel',
+    });
+  });
+
+  it('filters a controller capture to the assigned slot', () => {
+    // The other pad cannot swallow or cancel the capture.
+    expect(resolvePadMenu([b(0, 2), d(0, 'right')], pad(1))).toBeNull();
+    expect(resolvePadMenu([b(0, 8)], pad(1))).toBeNull();
+    expect(resolvePadMenu([b(0, 8), b(1, 3)], pad(1))).toEqual({
+      type: 'captureAssign',
+      button: 3,
+    });
+    // No assigned pad listens nowhere.
+    expect(resolvePadMenu([b(0, 8), b(0, 0)], pad(null))).toBeNull();
+  });
+
+  it('cancels a controller capture before assigning or refusing', () => {
+    expect(resolvePadMenu([b(0, 0), b(0, 8)], pad(0))).toEqual({
+      type: 'captureCancel',
+    });
+    expect(resolvePadMenu([d(0, 'left'), b(0, 8)], pad(0))).toEqual({
+      type: 'captureCancel',
+    });
+  });
+
+  it('assigns assignable buttons and refuses the rest in fixed order', () => {
+    // Buttons ascend; a button beats a direction in the same batch.
+    expect(resolvePadMenu([b(0, 3), b(0, 1)], pad(0))).toEqual({
+      type: 'captureAssign',
+      button: 1,
+    });
+    expect(resolvePadMenu([d(0, 'down'), b(0, 7)], pad(0))).toEqual({
+      type: 'captureAssign',
+      button: 7,
+    });
+    // Reserved buttons and directions refuse, naming the heard edge.
+    expect(resolvePadMenu([b(0, 12)], pad(0))).toEqual({
+      type: 'captureRefuse',
+      edge: b(0, 12),
+    });
+    expect(resolvePadMenu([b(0, 9)], pad(0))).toEqual({
+      type: 'captureRefuse',
+      edge: b(0, 9),
+    });
+    expect(resolvePadMenu([d(0, 'up')], pad(0))).toEqual({
+      type: 'captureRefuse',
+      edge: d(0, 'up'),
+    });
+    // A reserved button ahead of a direction in fixed order refuses first.
+    expect(resolvePadMenu([d(0, 'left'), b(0, 15)], pad(0))).toEqual({
+      type: 'captureRefuse',
+      edge: b(0, 15),
+    });
+  });
+});
+
+// The unit environment is node (vite.config test.environment), so the
+// Menu's DOM journeys run in Task 5's browser suite. These source
+// contracts pin the three fix-round regressions at the seam they broke:
+// the panel's data attribute vs the dataset property navigation reads,
+// the close guard's capture clear, and the link suppression guard.
+describe('Menu/ControlsPanel source contracts (fix round 1)', () => {
+  const menu = readFileSync(new URL('./Menu.svelte', import.meta.url), 'utf8');
+  const panel = readFileSync(
+    new URL('./ControlsPanel.svelte', import.meta.url),
+    'utf8',
+  );
+
+  it('reads the bind-cell dataset property the panel actually declares', () => {
+    expect(panel).toContain('data-bind-cell="keyboard"');
+    expect(panel).toContain('data-bind-cell="pad"');
+    // data-bind-cell surfaces as dataset.bindCell; dataset.device was the
+    // absent property that kept the Controller preference from recording.
+    expect(menu).not.toContain('dataset.device');
+    expect(menu.match(/dataset\??\.bindCell/g)?.length).toBeGreaterThanOrEqual(
+      5,
+    );
+  });
+
+  it('clears capture only inside the stale-close guard', () => {
+    const closeHandler = menu.slice(
+      menu.indexOf('onclose={() => {'),
+      menu.indexOf('oncancel='),
+    );
+    const guard = closeHandler.indexOf('if (!dialog?.open)');
+    const clear = closeHandler.indexOf('capture = null', guard);
+    expect(guard).toBeGreaterThanOrEqual(0);
+    expect(clear).toBeGreaterThan(guard);
+    expect(closeHandler.indexOf('capture = null')).toBe(clear);
+  });
+
+  it('suppresses both external links while a capture listens', () => {
+    expect(menu.match(/onclick=\{onLinkClick\}/g)).toHaveLength(2);
+    // A middle-click activates through auxclick, not click: both links
+    // suppress that path too, or the href still opens while listening.
+    expect(menu.match(/onauxclick=\{onLinkClick\}/g)).toHaveLength(2);
+    expect(menu).toContain('if (capture) event.preventDefault();');
   });
 });
 
@@ -339,6 +581,34 @@ describe('cheat groups (HPA-972)', () => {
     for (const row of CHEAT_ROWS) {
       if (row.field === 'brHpPerKill' || row.field === 'brEnPerKill')
         expect(row.kind, row.field).toBe('input');
+    }
+  });
+
+  it('steps the nullable B.R. awards coarsely around null (HPA-1220)', () => {
+    for (const field of ['brHpPerKill', 'brEnPerKill'] as const) {
+      const row = CHEAT_ROWS.find((entry) => entry.field === field);
+      // Typed precise input, coarse pad step.
+      expect(row, field).toMatchObject({ kind: 'input', step: 50 });
+      const at = (value: number | null) => ({
+        ...DEFAULT_CHEATS,
+        [field]: value,
+      });
+      // Null is below the minimum: right enters at 0, left stays null.
+      expect(stepCheat(at(null), field, 1)[field]).toBe(0);
+      expect(stepCheat(at(null), field, -1)[field]).toBeNull();
+      // Zero leaves back to null, and steps up coarsely.
+      expect(stepCheat(at(0), field, -1)[field]).toBeNull();
+      expect(stepCheat(at(0), field, 1)[field]).toBe(50);
+      // Positive values clamp at 0 before they can return to null.
+      expect(stepCheat(at(30), field, -1)[field]).toBe(0);
+      expect(stepCheat(at(30), field, 1)[field]).toBe(80);
+      // Non-multiples keep their offset.
+      expect(stepCheat(at(123), field, 1)[field]).toBe(173);
+      expect(stepCheat(at(123), field, -1)[field]).toBe(73);
+      // The maximum holds under a further step.
+      expect(stepCheat(at(1000), field, 1)[field]).toBe(1000);
+      expect(stepCheat(at(1000), field, -1)[field]).toBe(950);
+      expect(stepCheat(at(980), field, 1)[field]).toBe(1000);
     }
   });
 

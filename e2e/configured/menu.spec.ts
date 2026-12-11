@@ -626,6 +626,80 @@ test('a 401 achievement post shows no toast and leaves the match running', async
   expect(errors).toEqual([]);
 });
 
+test('external links stay suppressed while a binding capture listens', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/me', (route) => route.fulfill(json({ user: USER })));
+
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const failed = page.getByText('Couldn’t enter the arena.');
+  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(failed).toBeHidden();
+  await menu.click();
+  const dialog = page.getByRole('dialog', { name: 'Menu' });
+  await expect(dialog).toBeVisible();
+  const profile = dialog.getByRole('link', { name: 'Profile ↗' });
+  const moveList = dialog.getByRole('link', { name: 'Move list ↗' });
+  await expect(profile).toBeVisible();
+  await expect(moveList).toBeVisible();
+
+  // While a Controls capture listens, a middle-click on either external
+  // link opens nothing and the capture still waits (auxclick, not just
+  // click, is suppressed — HPA-1220 fix round 2).
+  await dialog.getByRole('button', { name: 'Controls', exact: true }).click();
+  const cell = dialog.locator(
+    '[data-bind-cell="keyboard"][data-action="kick"]',
+  );
+  await cell.click();
+  await expect(cell).toHaveText('Press a key…');
+  const pages = page.context().pages().length;
+  await profile.click({ button: 'middle' });
+  await moveList.click({ button: 'middle' });
+  await page.waitForTimeout(500);
+  expect(page.context().pages().length).toBe(pages);
+  await expect(dialog).toBeVisible();
+  await expect(cell).toHaveText('Press a key…');
+
+  // Esc cancels the capture; both links open normally again (middle-click
+  // and left-click).
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(cell).not.toHaveText('Press a key…');
+  // A middle-click opens its tab through the browser UI rather than a
+  // renderer popup, so the new page is read off the context's page list.
+  const openPopup = async (
+    link: typeof profile,
+    activate: () => Promise<void>,
+    urlPart: string,
+  ) => {
+    const beforePages = page.context().pages();
+    await activate();
+    await expect
+      .poll(() => page.context().pages().length, { timeout: 15_000 })
+      .toBeGreaterThan(beforePages.length);
+    const popup = page
+      .context()
+      .pages()
+      .find((p) => !beforePages.includes(p))!;
+    await expect.poll(() => popup.url()).toContain(urlPart);
+    await popup.close();
+    await expect(link).toBeVisible();
+  };
+  await openPopup(
+    profile,
+    () => profile.click({ button: 'middle' }),
+    'profile.html',
+  );
+  await openPopup(moveList, () => moveList.click(), 'instructions.html');
+  expect(errors).toEqual([]);
+});
+
 test('the toast keeps a long title and stays off the fight on short layouts', async ({
   page,
 }) => {

@@ -6,6 +6,7 @@ import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { createHud } from './hud';
+import { assign, defaultControls, toBindings } from './input';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
 import { fighterPose, GROUND, Match } from './match';
@@ -349,9 +350,10 @@ const controls = (view: { [key: string]: unknown }) =>
   [...(view.controls as () => Set<string>)()].sort();
 // A standard-mapping pad snapshot for the scene's own poll (HPA-1219), and
 // the navigator stub whose getGamepads returns the given native slots.
-const pad = (pressed: number[], index: number) => ({
+const pad = (pressed: number[], index: number, id?: string) => ({
   index,
   mapping: 'standard',
+  ...(id !== undefined ? { id } : {}),
   buttons: Array.from({ length: 17 }, (_, button) => ({
     pressed: pressed.includes(button),
   })),
@@ -1202,6 +1204,297 @@ it('drops a same-frame View when Start closes the Menu over a joined select', ()
   poll(view);
   expect(menu).toHaveBeenCalledTimes(1);
   expect(view.select).toBeInstanceOf(CharacterSelect);
+});
+
+// HPA-1220: live rebinding replaces both streams, modal only, and a key or
+// pad held through the change stays neutral until released and pressed
+// afresh — repeats cannot arm a fresh stream.
+it('plays a rebound key at once and leaves its old code neutral', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view } = boot();
+  const key = keys(view);
+  const config = assign(
+    defaultControls(),
+    0,
+    { device: 'keyboard', action: 'punch' },
+    'KeyZ',
+  ).config;
+  // The setter is modal-only: outside the Menu it refuses, live bindings
+  // unchanged.
+  expect(() => scene.setBindings(toBindings(config))).toThrow();
+  key.down('KeyZ');
+  expect(controls(view)).toEqual([]);
+  key.up('KeyZ');
+  scene.setModal(true);
+  scene.setBindings(toBindings(config));
+  scene.setModal(false);
+  // The old code binds nothing; the rebound code is the arena's now.
+  expect(key.down('KeyG')).toBe(false);
+  expect(controls(view)).toEqual([]);
+  expect(key.down('KeyZ')).toBe(true);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('keeps a key held through capture, rebind and close neutral until a fresh press', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view } = boot();
+  const key = keys(view);
+  expect(() => scene.sealMenuCapture()).toThrow();
+  // 1P's old punch key is held as the Menu opens; the capture seal blocks it.
+  key.down('KeyG');
+  scene.setModal(true);
+  scene.sealMenuCapture();
+  // The dialog consumes the capturing KeyZ keydown; App then rebinds and
+  // seals the capture's exit.
+  const config = assign(
+    defaultControls(),
+    0,
+    { device: 'keyboard', action: 'punch' },
+    'KeyZ',
+  ).config;
+  scene.setBindings(toBindings(config));
+  scene.sealMenuCapture();
+  // The still-held capturing key's repeats arm nothing, in or out of the Menu.
+  key.down('KeyZ', {}, true);
+  expect(controls(view)).toEqual([]);
+  scene.setModal(false);
+  key.down('KeyZ', {}, true);
+  expect(controls(view)).toEqual([]);
+  key.up('KeyG');
+  key.up('KeyZ');
+  key.down('KeyZ');
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('keeps a pad held through slot swap, None and reassignment neutral until a fresh press from the new slot', () => {
+  const { scene, view } = boot();
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  slots[0] = pad([2], 0);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+  scene.setModal(true);
+  scene.sealMenuCapture();
+  // Native slot 1's punch is held before any reassignment — and both pads'
+  // punches stay held through the swap, None, reassignment and close.
+  slots[1] = pad([2], 1);
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  // 1P's slot swaps to native 1 (2P's becomes None), then to None, then back
+  // to 1 — the held slot-1 punch is the newly assigned pad's own source.
+  const swapped = assign(defaultControls(), 0, { device: 'slot' }, 1).config;
+  scene.setBindings(toBindings(swapped));
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  const none = assign(swapped, 0, { device: 'slot' }, null).config;
+  scene.setBindings(toBindings(none));
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  const back = assign(none, 0, { device: 'slot' }, 1).config;
+  scene.setBindings(toBindings(back));
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  scene.sealMenuCapture();
+  scene.setModal(false);
+  // Still held through the close: neutral until released.
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  // Released, a fresh press from the newly assigned native slot plays; the
+  // held Pad 1 punch beside it never did.
+  slots[1] = pad([], 1);
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  slots[1] = pad([2], 1);
+  poll(view);
+  expect(controls(view)).toEqual(['punch']);
+});
+
+it('keeps a transferred pad’s stick in its release band blocked for the receiving player', () => {
+  const { scene, view } = boot();
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  // Pad 2's stick crosses to Right for 2P, then the Menu boundary blocks
+  // it and it eases into the release band (0.4: above release, below press).
+  slots[1] = { ...pad([], 1), axes: [0.6, 0] };
+  poll(view);
+  scene.setModal(true);
+  scene.sealMenuCapture();
+  slots[1] = { ...pad([], 1), axes: [0.4, 0] };
+  poll(view);
+  // Pad 2 moves to 1P (2P left on None) while the stick sits at 0.4: the
+  // receiving stream inherits the tracker's held stick, blocked.
+  const swapped = assign(defaultControls(), 0, { device: 'slot' }, 1).config;
+  scene.setBindings(toBindings(swapped));
+  poll(view);
+  scene.setModal(false);
+  // Back at the press point it is still the same hold, not a fresh press.
+  slots[1] = { ...pad([], 1), axes: [0.5, 0] };
+  poll(view);
+  expect(controls(view)).toEqual([]);
+  // Below the release threshold it unblocks; a fresh crossing presses.
+  slots[1] = { ...pad([], 1), axes: [0.3, 0] };
+  poll(view);
+  slots[1] = { ...pad([], 1), axes: [0.5, 0] };
+  poll(view);
+  expect(controls(view)).toEqual(['right']);
+});
+
+it('does not dispatch a replacement pad’s first edges beside its identity report while the result stands', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  const slots = [pad([], 0, 'old pad'), null];
+  pads(slots);
+  poll(view); // the old pad connects neutral and reports
+  scene.setModal(true);
+  // The round has ended (the fields the resultReady getter reads): a blur
+  // boundary-samples a replacement pad without reporting its identity.
+  const finished = scene.match as unknown as {
+    calls: boolean;
+    winner: string | null;
+    wins: number[];
+    endingTicks: number;
+    roundEnd: number;
+  };
+  finished.calls = true;
+  finished.winner = 'opponent';
+  finished.wins = [3, 0];
+  finished.endingTicks = finished.roundEnd + 999;
+  expect(scene.match.resultReady).toBe(true);
+  slots[0] = pad([], 0, 'new pad');
+  view.blur();
+  // A fresh press on the replacement dispatches in the same poll that first
+  // reports its identity: it must not reach the Menu, where a capture it
+  // could bind is only cancelled after that dispatch.
+  slots[0] = pad([2], 0, 'new pad');
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  // Released and pressed afresh on the same (now reported) device, it flows.
+  slots[0] = pad([], 0, 'new pad');
+  poll(view);
+  slots[0] = pad([2], 0, 'new pad');
+  poll(view);
+  expect(menu).toHaveBeenCalledWith([{ slot: 0, kind: 'button', button: 2 }]);
+});
+
+// HPA-1220 seams: a raw edge crossing just before a modal boundary is
+// discarded (its held level retained), while an ordinary clear keeps a
+// pending Start/View for the next poll; pad metadata reports inside
+// pollInput even while loading.
+it('discards a View or B crossing just before a modal open or close, retaining its level', () => {
+  const menu = vi.fn();
+  const { scene, view } = boot(menu);
+  menu.mockImplementation(() => scene.setModal(view.modal !== true));
+  const slots = [pad([], 0), pad([], 1)];
+  pads(slots);
+  poll(view); // both pads connect neutral
+  // View crosses after the last poll, just before the Menu opens: the open's
+  // boundary sample finds it and setModal discards it.
+  slots[0] = pad([8], 0);
+  scene.setModal(true);
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  expect(view.modal).toBe(true);
+  // Held across later frames it is no fresh edge either.
+  poll(view);
+  expect(menu).not.toHaveBeenCalled();
+  // Released and pressed afresh while modal, View closes as before.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  // B crosses just before a close: discarded with the close's boundary, and
+  // its held level does not fire when the Menu reopens over it.
+  slots[0] = pad([], 0);
+  poll(view);
+  scene.setModal(true);
+  poll(view);
+  slots[0] = pad([1], 0);
+  scene.setModal(false);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(false);
+  scene.setModal(true);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(1);
+  expect(view.modal).toBe(true);
+  // Released and pressed afresh while modal, B reaches the Menu callback.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([1], 0);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(2);
+  expect(view.modal).toBe(false);
+  // View crosses just before a close too: it must not escape the screen the
+  // close exposed, and its held level stays spent until released.
+  slots[0] = pad([], 0);
+  poll(view);
+  scene.setModal(true);
+  slots[0] = pad([8], 0);
+  scene.setModal(false);
+  poll(view);
+  expect(menu).toHaveBeenCalledTimes(2);
+  expect(scene.paused).toBe(false);
+  poll(view);
+  expect(scene.paused).toBe(false);
+  // Released and pressed afresh outside the modal, View is Esc again.
+  slots[0] = pad([], 0);
+  poll(view);
+  slots[0] = pad([8], 0);
+  poll(view);
+  expect(scene.paused).toBe(true);
+});
+
+it('reports pad metadata changes during loading, including one first sampled at a clear', () => {
+  const { scene, view, statuses } = boot();
+  const slots: (ReturnType<typeof pad> | null)[] = [
+    pad([], 0, 'Pad A'),
+    pad([], 1, ''),
+  ];
+  pads(slots);
+  view.loading = true;
+  poll(view);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', '']);
+  const reported = statuses.length;
+  poll(view);
+  expect(statuses).toHaveLength(reported);
+  // A change first seen by a boundary sample is not reported there...
+  slots[0] = pad([], 0, 'Pad B');
+  scene.clearInput();
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', '']);
+  expect(statuses).toHaveLength(reported);
+  // ...but the next poll reports it, still loading.
+  poll(view);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad B', '']);
+  slots[0] = null;
+  slots[1] = null;
+  poll(view);
+  expect(statuses.at(-1)?.padIds).toEqual([null, null]);
+});
+
+it('corrects pad metadata a boundary report published ahead of the last poll', () => {
+  const { scene, view, statuses } = boot();
+  const slots = [pad([], 0, 'Pad A'), null];
+  pads(slots);
+  poll(view); // last polled tuple: Pad A
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', null]);
+  // A boundary sample sees Pad B and setModal's report publishes it, ahead
+  // of any poll.
+  slots[0] = pad([], 0, 'Pad B');
+  scene.setModal(true);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad B', null]);
+  const reported = statuses.length;
+  // The pad reads Pad A again at the next poll: the comparison is against
+  // the published B, so a correction is sent and the UI leaves B.
+  slots[0] = pad([], 0, 'Pad A');
+  poll(view);
+  expect(statuses).toHaveLength(reported + 1);
+  expect(statuses.at(-1)?.padIds).toEqual(['Pad A', null]);
 });
 
 it('treats a denied getGamepads as empty slots, still ticking the keyboard, but surfaces any other fault', () => {

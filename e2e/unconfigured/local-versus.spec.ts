@@ -1,22 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
+import { holdUntil, installPads, setPad, settleFrames, tapPad } from '../pad';
+import { opponentValue } from '../training';
 
 // HPA-1219: a local two-player VS through the shipped screens with a
-// test-side standard-pad snapshot. The snapshot is installed before boot in
-// the page's own navigator.getGamepads, so the scene polls it like a real pad.
-// The select's decision state has no shipped DOM; it is read through the E2E
-// bundle's existing `__scwuScene` surface (the same one br-chaos-refill uses;
-// `__SCWU_E2E__` is defined only for these bundles, so production has no such
-// global). Rules (edges, queues, boundaries) stay in the Vitest suite
+// test-side standard-pad snapshot (e2e/pad.ts). The select's decision state
+// has no shipped DOM; it is read through the E2E bundle's existing
+// `__scwuScene` surface (the same one br-chaos-refill uses; `__SCWU_E2E__`
+// is defined only for these bundles, so production has no such global).
+// Rules (edges, queues, boundaries) stay in the Vitest suite
 // (input.test.ts, select.test.ts, scene.test.ts).
-
-interface PadState {
-  buttons: number[];
-  axes: number[];
-}
-interface FakePads {
-  __fakePads: (PadState | null)[];
-  __fakePadSamples: number[];
-}
 
 // The select screen's decision state through the E2E bundle's existing scene
 // surface (`__scwuScene`, published only when __SCWU_E2E__ is defined; the
@@ -108,114 +100,6 @@ const metersFull = (page: Page) =>
     );
   });
 
-const installPads = (page: Page) =>
-  page.addInitScript(() => {
-    const slots: ({ buttons: number[]; axes: number[] } | null)[] = [
-      null,
-      null,
-    ];
-    const samples = [0, 0];
-    (
-      window as unknown as {
-        __fakePads: ({ buttons: number[]; axes: number[] } | null)[];
-        __fakePadSamples: number[];
-      }
-    ).__fakePads = slots;
-    (window as unknown as { __fakePadSamples: number[] }).__fakePadSamples =
-      samples;
-    Object.defineProperty(navigator, 'getGamepads', {
-      configurable: true,
-      value: () => {
-        samples[0]++;
-        samples[1]++;
-        return slots.map((pad, index) =>
-          pad
-            ? {
-                index,
-                id: `fake-pad-${index}`,
-                connected: true,
-                mapping: 'standard',
-                buttons: Array.from({ length: 17 }, (_, button) => ({
-                  pressed: pad.buttons.includes(button),
-                  touched: pad.buttons.includes(button),
-                  value: pad.buttons.includes(button) ? 1 : 0,
-                })),
-                axes: pad.axes,
-              }
-            : null,
-        );
-      },
-    });
-  });
-
-const setPad = (
-  page: Page,
-  slot: number,
-  state: { buttons?: number[]; axes?: number[] } | null,
-) =>
-  page.evaluate(
-    ({ slot, state }) => {
-      const fake = window as unknown as FakePads;
-      fake.__fakePads[slot] = state
-        ? { buttons: state.buttons ?? [], axes: state.axes ?? [0, 0] }
-        : null;
-      return fake.__fakePadSamples[slot]!;
-    },
-    { slot, state },
-  );
-
-// Wait for the app to sample the pressed level, then the released one, so a
-// skipped frame cannot swallow the tap or merge it into the next press.
-const tapPad = async (page: Page, slot: number, buttons: number[]) => {
-  const pressed = await setPad(page, slot, { buttons });
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          (slot) => (window as unknown as FakePads).__fakePadSamples[slot],
-          slot,
-        ),
-      { timeout: 10_000 },
-    )
-    .toBeGreaterThan(pressed);
-  const released = await setPad(page, slot, { buttons: [] });
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          (slot) => (window as unknown as FakePads).__fakePadSamples[slot],
-          slot,
-        ),
-      { timeout: 10_000 },
-    )
-    .toBeGreaterThan(released);
-};
-
-// Hold a pad's direction until the app's own frame samples it and the given
-// condition sees the effect, then release: a whole 300 ms tap can fall between
-// two frames at this VM's low frame rate and never be polled.
-const holdUntil = async (
-  page: Page,
-  slot: number,
-  buttons: number[],
-  until: () => Promise<boolean>,
-) => {
-  await setPad(page, slot, { buttons });
-  await expect.poll(until, { timeout: 10_000 }).toBe(true);
-  await setPad(page, slot, { buttons: [] });
-};
-
-// Two of the app's own frames: the select spends a direction pressed in the
-// tick right after a held horizontal (0x414770), so a pad arrow following key
-// presses in the same frame would read as the same held axis and do nothing.
-const settleFrames = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => done())),
-      ),
-  );
-
 const waitReady = async (page: Page) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
@@ -302,9 +186,11 @@ test('joins a local VS with Pad 2 and both sides play', async ({ page }) => {
   await page.goto('/');
   await waitReady(page);
   const health = await toJoinedMatch(page);
+  // The arena description reads the live bindings (HPA-1220): at the
+  // defaults it spells out 2P's own keys instead of "the arrow keys".
   await expect(page.getByRole('application')).toHaveAttribute(
     'aria-label',
-    /Player 2 uses the arrow keys/,
+    /Player 2 uses Left Arrow and Right Arrow to move/,
   );
 
   // The loaded round seats both humans at full life (the helper waited for
@@ -314,13 +200,15 @@ test('joins a local VS with Pad 2 and both sides play', async ({ page }) => {
   });
   await expect(page.getByLabel('Opponent health')).toHaveText('510');
 
-  // The Menu names the joined side and greys out practice-only settings.
+  // The Menu names the joined side on the Opponent stepper (current-only:
+  // the cycle never offers it back) and greys out practice-only settings.
   await page.getByRole('button', { name: 'Menu' }).click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(dialog).toBeVisible();
-  const opponent = dialog.getByLabel('Opponent');
-  await expect(opponent).toHaveValue('versus');
-  await expect(opponent.locator('option[value="versus"]')).toBeDisabled();
+  await expect(opponentValue(dialog)).toHaveText('Vs. 2P');
+  await expect(
+    dialog.getByRole('button', { name: 'Next opponent' }),
+  ).toBeEnabled();
   await expect(dialog.getByLabel('Max stock')).toBeDisabled();
   await expect(dialog.getByLabel('Low health')).toBeDisabled();
   await dialog.getByRole('button', { name: '◂ Back to game' }).click();
@@ -361,6 +249,21 @@ test('joins a local VS with Pad 2 and both sides play', async ({ page }) => {
     .poll(async () => Number(await playerHp.textContent()), { timeout: 20_000 })
     .toBeLessThan(510);
   await expect(health).toContainText('Versus: 2P');
+
+  // The stepper exits the join (HPA-1220): one Next from Vs. 2P takes the
+  // first ordinary value, Stand — the joined match is replaced by practice,
+  // and the practice-only settings enable again.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(dialog).toBeVisible();
+  await expect(opponentValue(dialog)).toHaveText('Vs. 2P');
+  await dialog.getByRole('button', { name: 'Next opponent' }).click();
+  await expect(opponentValue(dialog)).toHaveText('Stand', {
+    timeout: 30_000,
+  });
+  await expect(dialog.getByLabel('Max stock')).toBeEnabled();
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(health).not.toContainText('Versus: 2P', { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 

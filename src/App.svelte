@@ -18,6 +18,14 @@
   import type { Original, Stage, Who } from './game/characters';
   import { DUMMY_BEHAVIORS } from './game/dummy';
   import type { GameStatus, createGame } from './game/scene';
+  import {
+    arenaControlsLabel,
+    defaultControls,
+    loadControls,
+    saveControls,
+    toBindings,
+  } from './game/input';
+  import type { Controls, RawPadEdge } from './game/input';
   import Menu from './Menu.svelte';
   import {
     applyMe,
@@ -32,6 +40,9 @@
   } from './menu';
 
   let host: HTMLDivElement;
+  // The always-mounted Menu, bound so its modal pad batches forward
+  // synchronously into handlePad (HPA-1220).
+  let menu: { handlePad: (edges: readonly RawPadEdge[]) => void } | undefined;
   let session: ReturnType<typeof createGame> | undefined;
   let disposed = false;
   let practice = $state<PracticeOptions>({
@@ -41,6 +52,9 @@
     enemyBars: false,
   });
   let cheats = $state<CheatOptions>({ ...DEFAULT_CHEATS });
+  // HPA-1220: the device-local bindings, loaded in onMount before the scene
+  // exists so the first title input already honors them.
+  let controls = $state<Controls>(defaultControls());
   let fighter = $state<Who>('ryuko');
   let opponent = $state<Who>('zoma');
   let stage = $state<Stage>('court');
@@ -62,6 +76,7 @@
     versus: false,
     music: true,
     cheated: false,
+    padIds: [null, null],
   });
   let menuOpen = $state(false);
   // Which content the open dialog shows: the tabs, or the Summon grid its
@@ -330,6 +345,7 @@
     // the moment it exists; the initial title is not a played match.
     const saved = loadCheats((key) => localStorage.getItem(key));
     cheats = saved;
+    controls = loadControls((key) => localStorage.getItem(key));
     import('./game/scene')
       .then(({ createGame }) => {
         if (!disposed) {
@@ -341,8 +357,20 @@
               [fighter, opponent] = next.fighters;
               deliverFacts(achievementEvents);
             },
-            // HPA-1219: the pad's Start toggles this same dialog.
-            () => (menuOpen ? menuClosed() : openMenu()),
+            // HPA-1219/HPA-1220: raw pad batches. While the dialog is open
+            // they forward synchronously to the Menu's handlePad; outside
+            // it the scene has already gated Start-first (View escapes
+            // there), so only the Start that opens the Menu lands here.
+            (edges: readonly RawPadEdge[]) => {
+              if (menuOpen) menu?.handlePad(edges);
+              else if (
+                edges.some(
+                  (edge) => edge.kind === 'button' && edge.button === 9,
+                )
+              )
+                openMenu();
+            },
+            toBindings(controls),
           );
           session.scene.setCheats(saved);
         }
@@ -386,6 +414,20 @@
     practice = { ...practice, ...changes };
     session?.scene.setPractice(practice);
     focusArena();
+  }
+  // HPA-1220: the one reactive bindings value. An accepted Menu mutation
+  // reaches the scene's live streams first (modal-only setter), then the
+  // device-local save; a no-op identity writes nothing.
+  function setControls(next: Controls) {
+    if (next === controls) return;
+    controls = next;
+    if (menuOpen) session?.scene.setBindings(toBindings(next));
+    saveControls((key, value) => localStorage.setItem(key, value), next);
+  }
+  // Capture entry/exit (HPA-1220): the scene's one seal samples held
+  // levels and discards pending pad edges while the modal is open.
+  function sealMenuCapture() {
+    if (menuOpen) session?.scene.sealMenuCapture();
   }
   // The Cheats menu's settings: normalized, kept in one saved object and
   // pushed to the scene as pending values, which the next battle takes.
@@ -464,13 +506,10 @@
       : winner === 'player'
         ? 'Player 1 wins.'
         : 'Player 2 wins.';
-  const arena1PControls =
-    'Training arena. A and D to move, W to jump or double jump, S to crouch, hold back to guard, G to punch, H to kick, K for Hit Up then W to chase on hit, F for IORI, tap again for each follow-up, Shift to dash, double-tap left or right to dash on the ground or in the air, J to grab and throw, E to switch EX mode, motion commands for specials and supers. P to pause.';
-  const arena2PControls =
-    ' Player 2 uses the arrow keys to move, jump or double jump, and crouch, holds back to guard, the comma key to punch, the period key to kick, the semicolon key for Hit Up then Arrow Up to chase on hit, L for IORI, tap again for each follow-up, right Shift to dash, double-tap left or right to dash on the ground or in the air, the slash key to grab and throw, the quote key to switch EX mode, and motion commands for specials and supers.';
-  const arenaLabel = $derived(
-    arena1PControls + (status.versus ? arena2PControls : ''),
-  );
+  // The arena description follows the live keyboard bindings (HPA-1220):
+  // defaults keep their phrasing, a remapped or unbound action reads as its
+  // new key. Touch labels stay the defaults, as before.
+  const arenaLabel = $derived(arenaControlsLabel(controls, status.versus));
   function press(event: PointerEvent, control: Control) {
     if (!status.ready || status.paused || (status.winner && !status.selecting))
       return;
@@ -676,11 +715,13 @@
   </div>
 
   <Menu
+    bind:this={menu}
     open={menuOpen}
     view={menuView}
     {status}
     {practice}
     {cheats}
+    {controls}
     {fighter}
     {opponent}
     {stage}
@@ -691,6 +732,8 @@
     onopponentchoice={setOpponentChoice}
     onpractice={setPractice}
     oncheats={setCheats}
+    oncontrols={setControls}
+    onseal={sealMenuCapture}
     onfighter={setFighter}
     onopponent={setOpponent}
     onstage={setStage}
