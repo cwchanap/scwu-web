@@ -446,7 +446,7 @@ export class TrainingScene extends Phaser.Scene {
       if (fighter && !required) {
         if (
           evaluating === this.match &&
-          this.match.battle?.chaos &&
+          this.match.streamsReinforcements &&
           this.match.lookahead.includes(fighter)
         ) {
           const failure = this.lookaheadFailures.get(fighter) ?? {
@@ -927,9 +927,8 @@ export class TrainingScene extends Phaser.Scene {
     // left for its jumps — while the generated routes ('boss-br', HPA-858;
     // 'br-long', HPA-1251; 'br-chaos', HPA-770) are a fresh Story's own
     // run, whose first step is its opening loading screen (a demo) with no
-    // Chii-sign jumps to feed. STORY starts plain. The seed draws once
-    // here per pick, so a CHAOS run's lineup stays immutable through its
-    // retries and a fresh pick redraws.
+    // Chii-sign jumps to feed. STORY starts plain. A fresh Story draws
+    // the lineup seed for CHAOS and boss LONG and reuses it on Continue.
     if (select instanceof ModeSelect) {
       const { who, done } = select;
       const cheated = this.runCheated;
@@ -939,13 +938,7 @@ export class TrainingScene extends Phaser.Scene {
       this.teams = null;
       this.routeLoad = undefined;
       this.cheatedBeforeRoute = undefined;
-      this.story = new Story(
-        who,
-        isGeneratedRoute(done) ? done : null,
-        // The lineup seed draws for a CHAOS pick alone (HPA-770): STORY,
-        // ZERO, ANOTHER and LONG keep their existing RNG sequence.
-        done === 'br-chaos' ? randomSeed() : undefined,
-      );
+      this.story = new Story(who, isGeneratedRoute(done) ? done : null);
       if (done === 'story' || isGeneratedRoute(done)) {
         this.runStory(this.story.next());
       } else if (done) {
@@ -1368,7 +1361,7 @@ export class TrainingScene extends Phaser.Scene {
   // Free a defeated fighter's audio once no surviving voice of it is playing or
   // paused. A fighter whose pack is needed again keeps its keys; shutdown can
   // force the sweep because nothing will resume those voices.
-  private sweepRetiredSounds(keep = this.chaosPackKeep(), force = false) {
+  private sweepRetiredSounds(keep = this.streamedPackKeep(), force = false) {
     if (!this.retiredSounds.size) return;
     const busy = new Set<string>();
     for (const [id, voice] of this.voices) {
@@ -1996,7 +1989,7 @@ export class TrainingScene extends Phaser.Scene {
 
   // Every live or incoming pack, plus a retired pack only while its final
   // corpse pose still needs that art for the snapshot.
-  private chaosPackKeep() {
+  private streamedPackKeep() {
     const keep = new Set<Who>([
       ...this.match.packFighters.map((f) => f.who),
       ...this.match.lookahead,
@@ -2481,8 +2474,8 @@ export class TrainingScene extends Phaser.Scene {
           .setFlip(pose.flip_x, pose.flip_y);
       });
       const corpsesSettled = this.snapshotCorpses();
-      if (this.match.battle?.chaos) {
-        const keep = this.chaosPackKeep();
+      if (this.match.streamsReinforcements) {
+        const keep = this.streamedPackKeep();
         const reclaimable = this.match.corpses.some(
           (corpse) =>
             this.players.has(corpse.fighter.who) &&
