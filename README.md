@@ -11,7 +11,7 @@ bun install
 bun run test:fast
 ```
 
-`bun install` installs Husky's pre-commit hook. It runs formatting checks, ESLint and `test:fast` on every commit. The fast suite uses one Vitest worker and only the files listed in `vitest.fast.config.ts`. It covers input, cheats, pack parsing, achievement toasts, menu contrast, the hook and configuration.
+`bun install` installs Husky's pre-commit hook. It runs formatting checks, ESLint and `test:fast` on every commit. The fast suite uses one Vitest worker and only the files listed in `vitest.fast.config.ts`. It covers input, cheats, pack parsing, achievement toasts, menu contrast, the art storage guard, the hook and configuration.
 
 For development and full local validation, install Python 3.10+ and place the supplied `scwu-web-handoff/` directory beside `package.json`. The browser needs no Python, Windows runtime, original executable or backend.
 
