@@ -1,9 +1,21 @@
 # SCWU Web: remote-branch purge and `main` history rewrite — design
 
-Status: awaiting owner approval. Baseline: `main` @ `f4499230`
-(tree `113b7e2d40c305a9b34e2d2870e85b3dcf699c0d`,
-`scripts/fingerprint.sh` = `124ffbddb22ba0fffa2523f6f85439aac50208036a2c3fdec1cff74094f730b9`),
-measured 2026-12-12.
+Status: executed 2026-12-12 (owner waived approval gate). Baseline:
+`main` @ `506e139e` (tree `a1eb31860693915e3bb2ba0ccd5d37e15642bbeb`,
+`scripts/fingerprint.sh` = `124ffbddb22ba0fffa2523f6f85439aac50208036a2c3fdec1cff74094f730b9`).
+Executed result: rewritten `main` tip `0ebe62e7` (restore commit; tree and
+fingerprint identical to baseline), scoped-lease force-push, then 79
+non-`main` heads deleted — exactly one head as of 2026-12-12 (point-in-time:
+Dependabot's weekly Monday runs in `.github/dependabot.yml` will create new
+`dependabot/*` heads; disabling it was out of scope). Backups, both verified
+ref-for-ref before any deletion: local mirror/bundle/local-`.git` copy at
+`~/scwu-web-backup-2026-12-12/` (incl. local-only `chore/husky-no-assets`
+and unreachable commits via the `.git` copy) and private archive repo
+`cwchanap/scwu-web-pre-rewrite-backup-2026-12-12` (PR refs remapped to
+`refs/backup/pull/*`). Residual: GitHub `refs/pull/*` (88) still retain old
+objects server-side; fresh clones fetch only `main` (pack 11.07 MiB,
+measured 2026-12-12). Retire backups only after collaborators reclone and
+CI is green; suggested 2027-01-12.
 
 ## Intent and why
 
