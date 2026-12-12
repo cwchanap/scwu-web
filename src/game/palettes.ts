@@ -76,12 +76,12 @@ export const generatedColor = (color: number, palette: number) => {
   if (!color) return 0;
   const scheme = palette - GENERATED_PALETTE_BASE;
   const schemeHash = hash(scheme + 0x85ebca6b);
-  const hueShift = scheme * 137.508;
+  const hueShift = (scheme + 1) * 137.508;
   const saturationScale = 0.85 + ((schemeHash >>> 8) % 30) / 100;
   const saturationFloor = 0.18 + ((schemeHash >>> 14) % 22) / 100;
   const [hue, saturation, lightness] = rgbToHsl(color);
   return hslToRgb(
-    (hue + hueShift) % 360,
+    (((hue + hueShift) % 360) + 360) % 360,
     Math.min(1, Math.max(saturation * saturationScale, saturationFloor)),
     lightness,
   );
