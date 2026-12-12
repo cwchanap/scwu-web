@@ -6,7 +6,7 @@ import { commanded, entriesOf } from './commands';
 import { faceImage } from './hud';
 import { exMode, fighterPose, Match } from './match';
 import type { Fighter, Input } from './match';
-import { brIntro } from './testing';
+import { brIntro, lastPress, moveTicks, presses } from './testing';
 import { brLongBattle } from './br-another';
 
 // ZIRO as player 1, `gap` from a standing opponent as player 2.
@@ -20,7 +20,7 @@ function ziroPlayer(gap = 90, opponent: Who = 'ryuko', seed = 3) {
   return { match, ziro, other, steps };
 }
 const now = (f: Fighter) => (f.action === 'script' ? f.branch : f.action);
-// Inputs from `at(t)` for 3000 ticks: ZIRO's actions, the objects he spawned
+// Inputs from `at(t)` until recovery: ZIRO's actions, the objects he spawned
 // and the damage each took. `ex` starts him in EX mode (variable 0 at 100).
 function play(
   at: (t: number) => Input,
@@ -33,7 +33,7 @@ function play(
   steps({}, 2);
   const mine: unknown[] = [];
   const objects = new Set<unknown>();
-  for (let t = 0; t < 3000; t++) {
+  for (const t of moveTicks(match, 3000, lastPress(at))) {
     steps(at(t));
     if (mine.at(-1) !== now(ziro)) mine.push(now(ziro));
     for (const e of match.effects) if (e.owner === 0) objects.add(e.clip);
@@ -47,8 +47,7 @@ function play(
   };
 }
 const byKey = (key: Input, options: Parameters<typeof play>[1] = {}) =>
-  play((t) => (t ? {} : key), options);
-const presses = (keys: Record<number, Input>) => (t: number) => keys[t] ?? {};
+  play(presses({ 0: key }), options);
 const J = { punch: true };
 const K = { kick: true };
 
