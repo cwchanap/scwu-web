@@ -41,7 +41,7 @@ One-time setup:
 
 1. Create an R2 bucket with a public URL (a custom domain; `r2.dev` is rate-limited).
 2. Allow cross-origin reads for WebGL: `wrangler r2 bucket cors set <bucket> --file scripts/r2_cors.json`.
-3. Create an R2 API token with Object Read & Write, put its keys in the gitignored `.env` (or export them). CI publishes from then on; to publish by hand (needs the AWS CLI; `DRY_RUN=1` prints the plan only):
+3. Create an R2 API token with Object Read & Write, put its keys in the gitignored `.env` (or export them). CI publishes from then on; to publish by hand from a clean, committed checkout (needs the AWS CLI; `DRY_RUN=1` prints the plan only):
 
    ```sh
    printf '%s\n' R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... > .env

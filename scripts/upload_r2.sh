@@ -38,6 +38,12 @@ if [ ! -f src/game/generated/.inputs ]; then
   echo "src/game/generated/.inputs is missing; the last export did not finish — rerun bun run assets" >&2
   exit 1
 fi
+# generated.tar.gz's .commit names HEAD, so publish only what HEAD holds: a
+# dirty tree could export art or data the stamped commit does not have.
+if [ -z "${DRY_RUN:-}" ] && [ -n "$(git status --porcelain)" ]; then
+  echo "the working tree has uncommitted changes; commit or stash them, then rerun (DRY_RUN=1 still plans)" >&2
+  exit 1
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
