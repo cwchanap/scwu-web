@@ -30,7 +30,10 @@ jobs:
       - name: Pull the hand-off from DVC
         env:
           GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
+        # Without the secret (fork pull requests), DVC would wait for a browser
+        # sign-in until the job times out: fail at once instead.
         run: |
+          : "${GDRIVE_CREDENTIALS_DATA:?the GDRIVE_CREDENTIALS_DATA secret is not available to this run}"
           uv venv --python 3.12 "$RUNNER_TEMP/dvc"
           uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
           "$RUNNER_TEMP/dvc/bin/dvc" config --local core.analytics false
@@ -109,6 +112,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Copy research.tar.gz into DVC
         run: |
+          : "${GDRIVE_CREDENTIALS_DATA:?add the GDRIVE_CREDENTIALS_DATA secret}"
           uv venv --python 3.12 "$RUNNER_TEMP/dvc"
           uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
           dvc="$RUNNER_TEMP/dvc/bin/dvc"
