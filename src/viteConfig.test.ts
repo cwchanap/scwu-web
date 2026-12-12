@@ -26,6 +26,7 @@ describe('Vitest defaults', () => {
       testTimeout: 120000,
       include: [
         'src/achievements/toast.test.ts',
+        'src/art-storage.test.ts',
         'src/game/cheats.test.ts',
         'src/game/input.test.ts',
         'src/game/packData.test.ts',
