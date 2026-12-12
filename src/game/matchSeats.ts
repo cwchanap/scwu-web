@@ -83,8 +83,8 @@ export function seat(match: Match, battle: Battle, seed: number) {
 }
 
 // The fighter in a seat, if a slot seats one.
-export function bySeat(this: Match, seat: number): Fighter | undefined {
-  return this.fighters[this.seats.indexOf(seat)];
+export function bySeat(match: Match, seat: number): Fighter | undefined {
+  return match.fighters[match.seats.indexOf(seat)];
 }
 
 // Each player's story set-up (0x411d0a) at its first step: the 1P fights
@@ -129,7 +129,7 @@ export function storyFighters(match: Match) {
       match.waits[i] = slot;
       return f;
     }
-    match.takeSeat(i);
+    takeSeat(match, i);
     opening(match, f);
     if (entry === 1) {
       f.hitStop = slot!.delay * 100;
@@ -188,22 +188,22 @@ export function lookahead(match: Match): Who[] {
   return heads;
 }
 
-export function settleStreamedCorpses(this: Match) {
-  if (!this.streamsReinforcements) return;
-  for (const [i, f] of this.fighters.entries()) {
-    if (!f.present || !f.downed || f.hitStop !== 0 || !this.hostile(0, i))
+export function settleStreamedCorpses(match: Match) {
+  if (!match.streamsReinforcements) return;
+  for (const [i, f] of match.fighters.entries()) {
+    if (!f.present || !f.downed || f.hitStop !== 0 || !match.hostile(0, i))
       continue;
     if (!deathPresentationSettled(f)) continue;
     const corpse = {
       fighter: f,
-      palette: this.palettes[i]!,
+      palette: match.palettes[i]!,
       order: i - 0.5,
       color: { ...NORMAL_COLOR },
       poseDirty: true,
     };
     settleCorpse(corpse);
-    this.corpses.push(corpse);
-    clearDefeatedSeat(this, i, f);
+    match.corpses.push(corpse);
+    clearDefeatedSeat(match, i, f);
     // The fighter stays seated. Its frozen body has its own display.
     f.present = false;
     f.shown = false;
@@ -266,8 +266,8 @@ function releaseVictim(match: Match, f: Fighter) {
 }
 
 // A downed holder cannot keep its victim frozen at hitStop −1.
-export function releaseDownedHolds(this: Match) {
-  for (const f of this.fighters) {
+export function releaseDownedHolds(match: Match) {
+  for (const f of match.fighters) {
     const holder = f.held?.holder;
     if (
       holder &&
@@ -280,7 +280,7 @@ export function releaseDownedHolds(this: Match) {
           (holder.pending.action === 'down' ||
             holder.pending.action === 'koAgain')))
     )
-      releaseVictim(this, f);
+      releaseVictim(match, f);
   }
 }
 
@@ -293,7 +293,7 @@ function arrivalDue(match: Match, i: number) {
   // watched fighter's maximum; a seat no one holds keeps life 0, so a
   // positive mark enters at once and a zero one never (the source's
   // 0 >= below).
-  const watched = match.bySeat(slot.watch);
+  const watched = bySeat(match, slot.watch);
   // On streamed routes a defeated predecessor reads as no life while
   // its corpse settles.
   const watchedHp =
@@ -314,11 +314,11 @@ function arrivalDue(match: Match, i: number) {
 // Authored (HPA-770): whether a streamed reinforcement is due but its pack
 // is not ready. The scene holds fixed steps on this instead of letting
 // asset timing decide the simulation.
-export function packHold(this: Match, ready: (who: Who) => boolean) {
-  if (!this.streamsReinforcements) return false;
-  if (this.fighters[0]?.downed || this.enemiesOfOne.every((f) => f.downed))
+export function packHold(match: Match, ready: (who: Who) => boolean) {
+  if (!match.streamsReinforcements) return false;
+  if (match.fighters[0]?.downed || match.enemiesOfOne.every((f) => f.downed))
     return false;
-  return dueStreamedEntries(this).some(({ f }) => !ready(f.who));
+  return dueStreamedEntries(match).some(({ f }) => !ready(f.who));
 }
 
 // Authored (HPA-770): due streamed entries in seat order, with earlier
@@ -351,7 +351,7 @@ export function arrive(
   } else if (!arrivalDue(match, i)) return;
   match.waits[i] = null;
   f.present = true;
-  match.takeSeat(i);
+  takeSeat(match, i);
   opening(match, f);
 }
 
@@ -364,32 +364,32 @@ function whoAt(match: Match, i: number) {
 // enters with none (0x411edf), so palette 0, and every player moves on
 // from one any other seat holds, this battle's or one an earlier battle
 // seated, which keeps it.
-export function takeSeat(this: Match, i: number) {
-  const seat = this.seats[i];
-  if (seat) this.held[seat] = -1;
+export function takeSeat(match: Match, i: number) {
+  const seat = match.seats[i];
+  if (seat) match.held[seat] = -1;
   // Authored (HPA-972): a summon's palette is used too, so an arriving
   // native keeps off it; the summons sit past a seat-indexed copy.
-  const taken = [...this.held];
+  const taken = [...match.held];
   taken.length = Math.max(taken.length, seat + 1);
-  taken.push(...this.summonPalettes);
-  takePalette(taken, seat, Math.max(0, this.held[seat] ?? -1));
+  taken.push(...match.summonPalettes);
+  takePalette(taken, seat, Math.max(0, match.held[seat] ?? -1));
   let palette = taken[seat]!;
   // Authored: once repeats are unavoidable, a copy still moves off any
   // palette another copy of its own fighter holds.
-  const who = whoAt(this, i);
+  const who = whoAt(match, i);
   for (
     let tries = 0;
     tries < 8 &&
-    this.seats.some(
+    match.seats.some(
       (otherSeat, other) =>
         other !== i &&
-        this.held[otherSeat] === palette &&
-        whoAt(this, other) === who,
+        match.held[otherSeat] === palette &&
+        whoAt(match, other) === who,
     );
     tries++
   )
     palette = (palette + 1) % 8;
-  this.held[seat] = palette;
+  match.held[seat] = palette;
 }
 
 // Each fighter's palette: native seats read the session's held palettes,
