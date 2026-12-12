@@ -232,7 +232,19 @@ const blankCharge = (
 // sensor (37, 37+6). ZAKU's Black can still show its panel (55 -> 55+4).
 const blankOpeningLoop = (effect: Effect, fighter: Fighter) => {
   const { who } = fighter;
-  if (effect.who !== who || effect.pending !== undefined || effect.trail)
+  if (
+    effect.who !== who ||
+    effect.pending !== undefined ||
+    effect.trail ||
+    effect.resume ||
+    effect.mark ||
+    effect.onHit !== undefined ||
+    effect.onGuard !== undefined ||
+    effect.onLand !== undefined ||
+    effect.onClash !== undefined ||
+    effect.onSet !== undefined ||
+    effect.onClose !== undefined
+  )
     return false;
   const { start, charge } = CHARACTERS[who];
   const { clip } = effect;

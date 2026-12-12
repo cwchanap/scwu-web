@@ -5874,6 +5874,36 @@ describe('CHAOS pack loading', () => {
     expect(b.mine.has(b.keyOf(fighter.who))).toBe(false);
   });
 
+  it.each([
+    ['onHit', { onHit: 1 }],
+    ['onGuard', { onGuard: 1 }],
+    ['onClash', { onClash: 1 }],
+    ['onLand', { onLand: 1 }],
+    ['onSet', { onSet: 1 }],
+    ['onClose', { onClose: 1 }],
+    ['resume', { resume: { clip: 1, t: 0, skip: 0 } }],
+    ['mark', { mark: { x: 0 } }],
+  ] as const)(
+    'keeps a follower charge pack while %s is armed',
+    (_field, state) => {
+      const b = chaosBoot();
+      const match = b.begin();
+      const owner = 1;
+      const fighter = match.fighters[owner]!;
+      const { charge } = CHARACTERS[fighter.who];
+      match.effects = [];
+      const sensor = spawn(match, owner, charge, {
+        x: fighter.x,
+        y: fighter.y,
+      });
+      sensor.follow = { parent: fighter, x: 0, y: 0 };
+      Object.assign(sensor, state);
+      retire(match, fighter);
+      b.upd(0);
+      expect(b.mine.has(b.keyOf(fighter.who))).toBe(true);
+    },
+  );
+
   it.each(['cue sound', 'jump away'] as const)(
     'keeps a charge pack while its blank script can still %s',
     (risk) => {
