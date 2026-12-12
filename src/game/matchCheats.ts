@@ -1,12 +1,7 @@
 import { CHARACTERS, desperationOf, lifeOf, stocksOf } from './characters';
 import type { Who } from './characters';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
-import {
-  DEFAULT_CHEATS,
-  effectiveSummonCheats,
-  enGainOf,
-  normalizeCheats,
-} from './cheats';
+import { effectiveSummonCheats, enGainOf } from './cheats';
 import type { CheatOptions } from './cheats';
 import { openingLife } from './hud';
 import { takePalette } from './select';
@@ -46,22 +41,14 @@ function installSeat(
   match.cpus[index] = vm;
 }
 
-// Authored (HPA-767): installs the Cheats menu's settings as this battle's
-// snapshot, exactly once: normalized and frozen into a fresh copy, and
-// only ever the first call, which the scene makes before the battle's
-// first tick (step seals installation) — so no later call can seat or
-// disable cheats mid-battle (fresh values wait for the next battle).
 // Authored (HPA-972): a B.R. battle's No partner omits the native ally
 // here, at snapshot installation — the constructor had seated before the
 // scene could pass the pending values.
-export function useCheats(this: Match, options: CheatOptions) {
-  if (this.cheatsInstalled) return;
-  this.cheatsInstalled = true;
-  this.cheatsSnapshot = Object.freeze(normalizeCheats(options));
-  if (!this.cheatsSnapshot.enabled) return;
-  if (this.battle && this.br && this.cheatsSnapshot.brNoPartner)
-    reseatWithoutAlly(this);
-  this.fighters.forEach((f, i) => this.cheatSeat(f, i));
+export function useCheats(match: Match) {
+  if (!match.cheats.enabled) return;
+  if (match.battle && match.br && match.cheats.brNoPartner)
+    reseatWithoutAlly(match);
+  match.fighters.forEach((f, i) => cheatSeat(match, f, i));
 }
 
 // Authored (HPA-972): re-runs the constructor's seating once with every
@@ -103,31 +90,31 @@ function reseatWithoutAlly(match: Match) {
 // an enabled-off battle never passes here. Positive EN gain follows each
 // fighter's final cap (HPA-972), assigned — never multiplied onto a
 // route's own ×2.
-export function cheatSeat(this: Match, f: Fighter, i: number) {
+export function cheatSeat(match: Match, f: Fighter, i: number) {
   if (!i) {
     f.maxHp = Math.max(
       1,
-      Math.round(lifeOf(f.who) * this.cheats.playerHpMultiplier),
+      Math.round(lifeOf(f.who) * match.cheats.playerHpMultiplier),
     );
-    f.maxStock = this.cheats.playerMaxEn / 100;
-  } else if (this.hostile(0, i)) {
+    f.maxStock = match.cheats.playerMaxEn / 100;
+  } else if (match.hostile(0, i)) {
     // Authored (HPA-858): derive from the seat's route base — 2× life on
     // a tough seat with its five stocks, native otherwise.
-    const tough = toughSeat(this.slots[i]);
+    const tough = toughSeat(match.slots[i]);
     f.maxHp = Math.max(
       1,
       Math.round(
-        (tough ? 2 : 1) * lifeOf(f.who) * this.cheats.enemyHpMultiplier,
+        (tough ? 2 : 1) * lifeOf(f.who) * match.cheats.enemyHpMultiplier,
       ),
     );
     f.maxStock = Math.min(
       10,
-      (tough ? 5 : stocksOf(f.who)) * this.cheats.enemyStocksMultiplier,
+      (tough ? 5 : stocksOf(f.who)) * match.cheats.enemyStocksMultiplier,
     );
   } else {
     f.maxHp = Math.max(
       1,
-      Math.round(lifeOf(f.who) * this.cheats.partnerHpMultiplier),
+      Math.round(lifeOf(f.who) * match.cheats.partnerHpMultiplier),
     );
   }
   f.enGainMultiplier = enGainOf(f.maxStock);
@@ -156,21 +143,21 @@ export function canSummon(match: Match) {
 // per-fighter arrays keep their places; the summons leave at the next
 // native seating (nextRound, a battle's new Match).
 export function summon(
-  this: Match,
+  match: Match,
   who: Who,
   side: -1 | 1,
-  pendingCheats: CheatOptions = DEFAULT_CHEATS,
+  pendingCheats: CheatOptions,
 ): Fighter | null {
-  if (!this.canSummon) return null;
-  const index = this.fighters.length;
-  const [one] = this.fighters;
+  if (!match.canSummon) return null;
+  const index = match.fighters.length;
+  const [one] = match.fighters;
   // Each fighter's side: a native by its hostility to the 1P, an earlier
   // summon by its own mask's 1P bit (the natives' masks toward summons
   // move as the sides demand, so they cannot re-derive a side).
   const onOneSide = (i: number) =>
-    i < this.nativeCount ? !this.hostile(0, i) : !this.hostile(i, 0);
+    i < match.nativeCount ? !match.hostile(0, i) : !match.hostile(i, 0);
   const sameSide = (i: number) => onOneSide(i) === (side === 1);
-  const target = this.nearest(one);
+  const target = match.nearest(one);
   const dir: -1 | 1 = target
     ? one.x < target.x
       ? 1
@@ -183,7 +170,7 @@ export function summon(
   // falls back to 135 past the 1P. `downed` stays out of this: it holds
   // through a ZAKU or PAC-HELO revival for the brawl's elimination
   // count, and a hostile back on its feet is a living anchor again.
-  const far = this.fighters
+  const far = match.fighters
     .filter((n, i) => sameSide(i) && n.present && n.hp > 0)
     .map((n) => n.x);
   const anchor = far.length
@@ -200,36 +187,36 @@ export function summon(
   // past every battle slot, so a No-partner reseat's dropped ally seat,
   // every native scorer/watch seat and every native held-palette entry
   // keep their original identity in this and later battles. The summon's
-  // palette stays in `summonPalettes`, never mutating `this.held`.
-  const seat = this.battle
-    ? Math.max(this.battle.slots.length, ...this.seats) + 1
-    : Math.max(...this.seats) + 1;
+  // palette stays in `summonPalettes`, never mutating `match.held`.
+  const seat = match.battle
+    ? Math.max(match.battle.slots.length, ...match.seats) + 1
+    : Math.max(...match.seats) + 1;
   const vm = new CpuVM(
     CPU_TABLES[who],
     CPU_LEVEL,
-    this.seed,
+    match.seed,
     CPU_CONTROLS[who],
-    blockedCpuCommands(who, this.br),
+    blockedCpuCommands(who, match.br),
   );
   // Chain to the root that carries the sequence every CPU shares.
-  if (this.cpus[1]) vm.shared = this.cpus[1].shared;
-  installSeat(this, index, f, null, null, seat, vm);
+  if (match.cpus[1]) vm.shared = match.cpus[1].shared;
+  installSeat(match, index, f, null, null, seat, vm);
   // Hostility by side, both directions: the summon strikes the natives
   // across its side, and each native's mask gains or loses its bit.
-  f.enemies = this.fighters
+  f.enemies = match.fighters
     .slice(0, index)
     .reduce<number>((mask, _, i) => (sameSide(i) ? mask : mask + 2 ** i), 0);
-  this.fighters.forEach((n, i) => {
+  match.fighters.forEach((n, i) => {
     if (i === index) return;
     n.enemies +=
       (Number(!sameSide(i)) - seatBit(n.enemies, index)) * 2 ** index;
   });
-  if (this.battle) {
-    const taken = [...this.held, ...this.summonPalettes];
+  if (match.battle) {
+    const taken = [...match.held, ...match.summonPalettes];
     takePalette(taken, taken.length, 0);
-    this.summonPalettes.push(taken.at(-1)!);
+    match.summonPalettes.push(taken.at(-1)!);
   }
-  const summonCheats = effectiveSummonCheats(this.cheats, pendingCheats);
+  const summonCheats = effectiveSummonCheats(match.cheats, pendingCheats);
   if (summonCheats.enabled) {
     const enemy = side === -1;
     f.maxHp = Math.max(
@@ -249,7 +236,7 @@ export function summon(
   }
   // Its normal VS CHARGE, so the sensors reach its body (op 0x11's 9900
   // down, PC 410) as any seated player's does.
-  this.spawnObject(f, index, {
+  match.spawnObject(f, index, {
     flags: 0x24,
     action: CHARACTERS[f.who].charge,
     offset: 0,
@@ -258,7 +245,7 @@ export function summon(
     slot: 0,
     z: 0,
   });
-  this.summoned = true;
+  match.summoned = true;
   return f;
 }
 
@@ -290,8 +277,8 @@ export function outgoingDamage(
 // idle stance marks (a stance change, never the supers bypass) for every
 // fighter under the battle snapshot's cheats; the master off stays at
 // the native 30.
-export function idleLifeLine(this: Match): number {
-  return this.cheats.enabled ? this.cheats.lowHpLine : 30;
+export function idleLifeLine(match: Match): number {
+  return match.cheats.enabled ? match.cheats.lowHpLine : 30;
 }
 
 // Authored (HPA-972, HPA-1251): the low-life line in effective-HP units —
@@ -300,10 +287,10 @@ export function idleLifeLine(this: Match): number {
 // (desperationOf). A fighter reference outside this battle's seats reads
 // native, as `lossKeptPercent` does. Exposed read-only for the HUD and
 // arena displays.
-export function lifeLineMark(this: Match, f: Fighter): number {
-  if (!this.cheats.enabled || !this.fighters.includes(f))
+export function lifeLineMark(match: Match, f: Fighter): number {
+  if (!match.cheats.enabled || !match.fighters.includes(f))
     return lifeMark(f, desperationOf(f.who));
-  return lineScaledMark(this, f, lifeOf(f.who), 100);
+  return lineScaledMark(match, f, lifeOf(f.who), 100);
 }
 
 // Authored (HPA-972): `value` native HP scaled by the Low HP line over
@@ -338,18 +325,18 @@ export function lineScaledMark(
 // as `lifeLineMark` does. The cap's 99.9 maximum always leaves a positive
 // share, so hit damage keeps its whole-point floor. Exposed read-only for
 // damage and `lossCutPercent`'s HUD and arena displays.
-export function lossKeptPercent(this: Match, f: Fighter): number {
+export function lossKeptPercent(match: Match, f: Fighter): number {
   const scale = CHARACTERS[f.who].scale;
-  if (!this.cheats.enabled) return scale;
-  const index = this.fighters.indexOf(f);
+  if (!match.cheats.enabled) return scale;
+  const index = match.fighters.indexOf(f);
   if (index < 0) return scale;
-  const playerSide = !this.hostile(0, index);
+  const playerSide = !match.hostile(0, index);
   const cap = playerSide
-    ? this.cheats.playerDamageCutCap
-    : this.cheats.enemyDamageCutCap;
+    ? match.cheats.playerDamageCutCap
+    : match.cheats.enemyDamageCutCap;
   const multiplier = playerSide
-    ? this.cheats.playerDamageCutMultiplier
-    : this.cheats.enemyDamageCutMultiplier;
+    ? match.cheats.playerDamageCutMultiplier
+    : match.cheats.enemyDamageCutMultiplier;
   const cut = Math.min(cap, (100 - scale) * multiplier);
   // Decimal percent arithmetic must not turn the 0.1% kept at the 99.9%
   // cap into a lower floating-point residue before whole-HP truncation.
@@ -359,6 +346,6 @@ export function lossKeptPercent(this: Match, f: Fighter): number {
 
 // The effective cut shown by the HUD and arena labels, rounded back to
 // the cap's tenth-of-a-percent precision.
-export function lossCutPercent(this: Match, f: Fighter): number {
-  return Math.round((100 - this.lossKeptPercent(f)) * 10) / 10;
+export function lossCutPercent(match: Match, f: Fighter): number {
+  return Math.round((100 - match.lossKeptPercent(f)) * 10) / 10;
 }

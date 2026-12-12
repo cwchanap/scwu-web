@@ -47,13 +47,15 @@ import type { Binding, RawPadEdge } from './input';
 import { colorSwap, sunk } from './rules';
 import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
 import type { Color, Pose } from './animations';
+import { afterimageColor, drawnColor, fighterPose } from './matchActors';
 import {
-  afterimageColor,
-  drawnColor,
-  fighterPose,
+  FixedClock,
+  GROUND,
+  HEIGHT,
+  LIFE,
   stepShake,
-} from './matchActors';
-import { FixedClock, GROUND, HEIGHT, LIFE, WIDTH } from './matchWorld';
+  WIDTH,
+} from './matchWorld';
 import { Match } from './match';
 import type {
   Control,

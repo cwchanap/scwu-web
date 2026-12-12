@@ -48,7 +48,7 @@ import {
   scan,
 } from './commands';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
-import { DEFAULT_CHEATS } from './cheats';
+import { DEFAULT_CHEATS, normalizeCheats } from './cheats';
 import type { CheatOptions } from './cheats';
 import { lifeAmountOf } from './life';
 import { dummyInput } from './dummy';
@@ -308,6 +308,7 @@ export class Match {
   layers: Effect[];
   // Deleted objects, whose slots (state 1, 0x40e505) stay taken until their
   // own turn in a step pass frees them (0x4069a0).
+  /** @internal */
   freeing: Effect[] = [];
   // The round's KGT objects (0x4068e0), which hud.ts draws: KGT 13 and what
   // its first step spawns, DRESS n, SHOW TIME, the result's lettering, 1P or
@@ -317,6 +318,7 @@ export class Match {
   // the HUD manager with its faces (0x408c4a–0x408c69) hold theirs for the
   // round from before any player's object, which leaves the others' order
   // as it is, so they hold none here.
+  /** @internal */
   kgt: { e: Effect; until: number }[] = [];
   // The jumps chained in this step (branchTo).
   private jumps = 0;
@@ -348,14 +350,12 @@ export class Match {
     lowHealth: false,
     enemyBars: false,
   };
-  // Authored (HPA-767): this battle's Cheats settings, the frozen snapshot
-  // `useCheats` installs once, before the first step. With `enabled` off
-  // every rule below stays native; the getter exposes it without a setter,
-  // so a running battle cannot have its snapshot replaced or mutated.
-  cheatsSnapshot: Readonly<CheatOptions> = Object.freeze({
+  // Authored (HPA-767). Only useCheats installs the frozen snapshot.
+  // The first step closes installation even if no settings were supplied.
+  private cheatsSnapshot: Readonly<CheatOptions> = Object.freeze({
     ...DEFAULT_CHEATS,
   });
-  cheatsInstalled = false;
+  private cheatsInstalled = false;
 
   get cheats(): Readonly<CheatOptions> {
     return this.cheatsSnapshot;
@@ -364,7 +364,9 @@ export class Match {
   // original indices; a summon appends beyond this slice and every scoring
   // and outcome path reads only it. Refreshed whenever native fighters are
   // seated (the constructor, a round's or battle's reseating).
+  /** @internal */
   nativeCount = 0;
+  /** @internal */
   summoned = false;
 
   get natives() {
@@ -381,11 +383,16 @@ export class Match {
   // 1; an empty slot seats no one), each slot (waits, which entry keeps
   // until it enters), the results the round gave (+0xe007: 1 win, 2 lose, 3
   // draw), and the rounds the 1P lost or drew (0x424e64).
+  /** @internal */
   seats = [0, 1];
+  /** @internal */
   slots: (Slot | null)[] = [];
+  /** @internal */
   waits: (Slot | null)[] = [];
   private results: number[] = [];
+  /** @internal */
   readonly initialHeld: number[];
+  /** @internal */
   summonPalettes: number[] = [];
   corpses: Corpse[] = [];
   lost = 0;
@@ -397,33 +404,40 @@ export class Match {
   // met (0x40ed54), for the story HUD,
   // until 1000 ticks pass (0x4701c8, 0x409d00), or −1.
   enemy = -1;
+  /** @internal */
   enemyTicks = 0;
   // This tick's opponent input comes from the CPU (none was supplied, in Vs.
   // CPU or with the CPU practice partner).
   private cpuDriven = false;
+  /** @internal */
   previous: Input[] = [];
   // This tick's input, which op 0x16 reads.
+  /** @internal */
   inputs: Input[] = [];
+  /** @internal */
   history: number[][] = [];
   // Whether a command key's command waits in its player's history, and the
   // ticks recorded since one was entered (-1 for none).
+  /** @internal */
   keyed: boolean[] = [];
+  /** @internal */
   spent: number[] = [];
 
-  // These functions take Match as their TypeScript `this` parameter so callers
-  // keep the same methods without a wrapper or a per-instance bind.
-  bySeat = bySeat;
-  private settleStreamedCorpses = settleStreamedCorpses;
-  private releaseDownedHolds = releaseDownedHolds;
-  packHold = packHold;
-  takeSeat = takeSeat;
-  useCheats = useCheats;
-  cheatSeat = cheatSeat;
-  summon = summon;
-  idleLifeLine = idleLifeLine;
-  lifeLineMark = lifeLineMark;
-  lossKeptPercent = lossKeptPercent;
-  lossCutPercent = lossCutPercent;
+  private bySeat(seat: number): Fighter | undefined {
+    return bySeat(this, seat);
+  }
+  private settleStreamedCorpses() {
+    settleStreamedCorpses(this);
+  }
+  private releaseDownedHolds() {
+    releaseDownedHolds(this);
+  }
+  packHold(ready: (who: Who) => boolean) {
+    return packHold(this, ready);
+  }
+  private takeSeat(i: number) {
+    takeSeat(this, i);
+  }
 
   get enemiesOfOne() {
     return enemiesOfOne(this);
@@ -443,6 +457,40 @@ export class Match {
   get lifeBars() {
     return lifeBars(this);
   }
+
+  // Authored (HPA-767): installs the Cheats menu's settings as this battle's
+  // snapshot, exactly once: normalized and frozen into a fresh copy, and
+  // only ever the first call, which the scene makes before the battle's
+  // first tick (step seals installation) — so no later call can seat or
+  // disable cheats mid-battle (fresh values wait for the next battle).
+  useCheats(options: CheatOptions) {
+    if (this.cheatsInstalled) return;
+    this.cheatsInstalled = true;
+    this.cheatsSnapshot = Object.freeze(normalizeCheats(options));
+    useCheats(this);
+  }
+  private cheatSeat(f: Fighter, i: number) {
+    cheatSeat(this, f, i);
+  }
+  summon(
+    who: Who,
+    side: -1 | 1,
+    pendingCheats: CheatOptions = DEFAULT_CHEATS,
+  ): Fighter | null {
+    return summon(this, who, side, pendingCheats);
+  }
+  idleLifeLine(): number {
+    return idleLifeLine(this);
+  }
+  lifeLineMark(f: Fighter): number {
+    return lifeLineMark(this, f);
+  }
+  lossKeptPercent(f: Fighter): number {
+    return lossKeptPercent(this, f);
+  }
+  lossCutPercent(f: Fighter): number {
+    return lossCutPercent(this, f);
+  }
   get canSummon() {
     return canSummon(this);
   }
@@ -452,6 +500,7 @@ export class Match {
     intro = false,
     // Kept for the B.R. No partner re-seat (HPA-972): the CPUs rebuild on
     // the constructor's shared seed.
+    /** @internal */
     readonly seed = 0,
     // Player 1's and player 2's characters: in VS multi, the round's members.
     public characters: [Who, Who] = ['ryuko', 'ryuko'],
@@ -984,6 +1033,7 @@ export class Match {
   // player it fights. The test of +0x60 is the owner's: a player's first step
   // (in every mode, 0–2) and its object's copy +0x156 there (0x411cb7,
   // 0x411f0c, 0x412218); the KGT's and stage's objects, at 0, hold no box.
+  /** @internal */
   hostile(owner: number, other: number) {
     return (
       other >= 0 &&
@@ -1007,6 +1057,7 @@ export class Match {
 
   // 0x40e5f7: the nearest other player by x it fights (+0xdfb7), not KO'd,
   // entered and shown.
+  /** @internal */
   nearest(f: Fighter) {
     const self = this.fighters.indexOf(f);
     let [distance, target] = [Infinity, null as Fighter | null];
@@ -1213,6 +1264,7 @@ export class Match {
       : null;
   }
 
+  /** @internal */
   action(
     f: Fighter,
     action: Action,
@@ -2800,6 +2852,7 @@ export class Match {
       );
   }
 
+  /** @internal */
   spawnObject(
     parent: Spawner,
     owner: number,
@@ -4102,6 +4155,7 @@ export class Match {
 
   // A KGT object spawning, which holds a slot for `life` more steps (a
   // stand-in, whose clip nothing reads).
+  /** @internal */
   hold(z: number, life = Infinity) {
     const e = newEffect({ clip: 0, who: this.stage, z });
     e.index = firstFree(this.taken());

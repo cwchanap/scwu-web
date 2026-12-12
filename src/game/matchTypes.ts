@@ -9,19 +9,13 @@ import type {
 } from './animations';
 import type { Container, Who } from './characters';
 import type { DummyBehavior } from './dummy';
+import type { SUPER_CONTROLS } from './matchWorld';
 import type { Clock } from './rules/clock';
 import type { FormState } from './rules/giant';
 import type { Fuse, Mark } from './rules/marks';
 import type { Timed } from './rules/timed';
 import type { Charge } from './rules/charge';
 
-export const SUPER_CONTROLS = [
-  'getterBeam',
-  'musashi',
-  'changeAttack',
-  'blackRush',
-  'megaBeam',
-] as const;
 export type SuperControl = (typeof SUPER_CONTROLS)[number];
 export type Control =
   | 'left'

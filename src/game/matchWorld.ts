@@ -2,7 +2,15 @@ import { script } from './animations';
 import type { SourceEvent } from './animations';
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
-import type { Fighter } from './matchTypes';
+import type { Fighter, ShakeAxis } from './matchTypes';
+
+export const SUPER_CONTROLS = [
+  'getterBeam',
+  'musashi',
+  'changeAttack',
+  'blackRush',
+  'megaBeam',
+] as const;
 
 export const TICK_MS = 10;
 export const WIDTH = 960;
@@ -63,6 +71,25 @@ export function walkSpeed(who: Who, back: boolean) {
   const { events } = script(CHARACTERS[who].walks[Number(back)], who);
   const launch = events.find((event) => event.op === 'motion');
   return launch?.op === 'motion' ? launch.vx * SOURCE_VELOCITY_SCALE : 0;
+}
+
+export function stepShake(
+  axis: ShakeAxis,
+  frame: number,
+  random: () => number,
+) {
+  if (!axis.left) return;
+  if (!--axis.left) {
+    axis.offset = 0;
+    return;
+  }
+  const p = Math.trunc((axis.left * 100) / axis.frames);
+  const { type, amplitude } = axis;
+  if (type === 1) axis.offset = Math.trunc((amplitude * p) / 100);
+  else if (type === 2) axis.offset = Math.trunc((amplitude * (100 - p)) / 100);
+  else if (type === 3) axis.offset = amplitude;
+  else if (type === 4 && amplitude) axis.offset = random() % amplitude;
+  if (frame & 1) axis.offset = -axis.offset;
 }
 
 export class FixedClock {

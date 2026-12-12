@@ -1,14 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  addPower,
-  afterimageColor,
-  exMode,
-  fighterPose,
-  stepShake,
-} from './matchActors';
+import { addPower, afterimageColor, exMode, fighterPose } from './matchActors';
 import {
   FIGHTER_MARGIN,
   FixedClock,
+  stepShake,
   LIFE,
   WIDTH,
   STAGE_WIDTH,
