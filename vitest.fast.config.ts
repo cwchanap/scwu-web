@@ -26,5 +26,7 @@ export default defineConfig({
     include,
     maxWorkers: 1,
     isolate: false,
+    // Match the full suite. Loading Vite plugins can exceed 5s under load.
+    testTimeout: 120000,
   },
 });
