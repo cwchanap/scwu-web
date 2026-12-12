@@ -27,6 +27,9 @@ because his 182 px idle is the cast's closest to her 178. The guides come from y
 
 ## Clean-up
 
+On a clean clone, run `dvc pull -j 4` before these tools (and `tools/preview.py` below): the PNGs they open under `refs/`,
+`sprites/` and `fx/` are DVC-tracked, not Git payloads. Setup: `AGENTS.md` (repo root), "Authoring assets in DVC".
+
 ```sh
 python3 -I art/toppa/tools/toppa.py key                    # the committed refs/ -> sprites/ (rebuilds the accepted art)
 python3 -I art/toppa/tools/toppa.py key out/raw out/key    # new drawings, before any is accepted
@@ -124,7 +127,8 @@ themselves are not committed (about 2 MB each). On top of `tools/toppa.py`'s cle
 
 `tools/preview.py` builds the preview page: every clip at game size between CHUNG's and SHUWA's same clip (from the game's export),
 with zoom, speed and a stage behind, and every drawing on a contact sheet with its anchor. It holds their sprites, so it stays in
-`out/` and is never committed. It reads only committed files of hers (`sprites/`, `fx/` and the clips in `tools/clips.py`), so a
+`out/` and is never committed. It reads only tracked files of hers (`sprites/`, `fx/` and the clips in `tools/clips.py` — DVC-tracked
+PNGs, so `dvc pull` first on a clean clone, see Clean-up above), so a
 clean checkout with the game's export plays every animation without any drawing in `out/raw/`. The clips are for the preview: the
 game's own timing is the code tickets' work.
 

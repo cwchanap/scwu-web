@@ -21,8 +21,9 @@ Drafts, raw drawings, previews, docs and tools stay outside `game/`.
 PNG and WAV files anywhere under `art/` except `art/<subject>/game/**` are tracked by DVC pointers committed to Git,
 not as Git payloads; `game/` files and textual metadata (`anchors.json`, `frames.json`, specs) stay in Git, and
 `src/art-storage.test.ts` enforces the boundary. A fresh clone therefore lacks the reference PNGs until the pinned DVC
-tools are installed with uv, local credentials are set in the gitignored `.dvc/config.local` (a JSON file under
-`~/.config/dvc/`), and `dvc pull -j 4` runs — the full setup (incl. activating the venv, so `dvc` resolves on the
+tools are installed with uv, local auth is configured in the gitignored `.dvc/config.local` — which stores the credential
+file _path_ (a post-OAuth tokens JSON under `~/.config/dvc/`), not a token; on a first-ever login it instead holds the
+owner-provisioned OAuth client ID/secret and the first pull writes that tokens file — and `dvc pull -j 4` runs — the full setup (incl. activating the venv, so `dvc` resolves on the
 path), the `requirements-dvc.txt` pins and the `gdrive_storage` remote are in `AGENTS.md`, "Authoring assets in DVC". Ordinary gameplay development and `bun run validate` need none of
 this; the `itWithArt` full-art scan only sees the files present. In an active worktree, check `dvc status` before
 restoring, preserve pending edits and `dvc add` the changed targets (a new text file inside a DVC-tracked directory
