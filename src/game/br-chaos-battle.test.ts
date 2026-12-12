@@ -9,6 +9,7 @@ import type { Fighter } from './match';
 import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
+import type { Slot } from './story';
 import { RYUKO, spawn, strike } from './testing';
 
 const open = (who: Who = 'ryuko', seed = 7) =>
@@ -602,6 +603,17 @@ describe('CHAOS kill rewards', () => {
     return { one: one!, victim: victim!, ally: ally! };
   };
 
+  const setAward = (match: Match, f: Fighter, award: 0 | 1 | 2 | 3) => {
+    const slots = (match as unknown as { slots: (Slot | null)[] }).slots;
+    const index = match.fighters.indexOf(f);
+    const slot = slots[index];
+    if (!slot) throw new Error(`no slot for fighter ${index}`);
+    slots[index] = {
+      ...slot,
+      flags: (slot.flags & ~0x180) | (award << 7),
+    };
+  };
+
   it('pays no reward for a nonlethal hit', () => {
     const match = open();
     toFight(match);
@@ -665,6 +677,128 @@ describe('CHAOS kill rewards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
       150, 10, 150, 10,
     ]);
+  });
+
+  it('does not pay a waiting native ally', () => {
+    const match = open();
+    toFight(match);
+    const [one, victim] = match.fighters;
+    const ally = match.fighters.at(-1)!;
+    expect(ally.present).toBe(false);
+    for (const f of [one!, ally]) {
+      f.hp = 100;
+      f.power = 0;
+      f.stock = 0;
+    }
+    knockOut(match, victim!, one!);
+    expect([one!.hp, one!.power, ally.hp, ally.power]).toEqual([
+      150, 10, 100, 0,
+    ]);
+  });
+
+  it('does not pay a summoned player-side ally', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    const summon = match.summon('zaku', 1)!;
+    expect(summon).toBeTruthy();
+    summon.hp = 100;
+    summon.power = 0;
+    summon.stock = 0;
+    knockOut(match, victim, one);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      150, 10, 150, 10,
+    ]);
+    expect([summon.hp, summon.power, summon.stock]).toEqual([100, 0, 0]);
+  });
+
+  it('pays nothing for a lane-final no-award slot, even with cheats and an enemy striker', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 255,
+      brEnPerKill: 250,
+    });
+    toFight(match);
+    const { one, ally } = prepareReward(match);
+    const victim = match.fighters[30]!;
+    victim.present = true;
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    enemy.hp = 100;
+    enemy.power = 0;
+    enemy.stock = 0;
+    knockOut(match, victim, enemy);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+    expect([enemy.hp, enemy.power]).toEqual([100, 0]);
+  });
+
+  it('pays nothing when the victim award bits are 3', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    setAward(match, victim, 3);
+    knockOut(match, victim, one);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([100, 0, 100, 0]);
+  });
+
+  it.each(['player', 'companion', 'enemy'] as const)(
+    'applies positive cheat overrides only to 1P on a %s-striker KO',
+    (kind) => {
+      const match = open();
+      match.useCheats({
+        ...DEFAULT_CHEATS,
+        enabled: true,
+        brHpPerKill: 255,
+        brEnPerKill: 250,
+      });
+      toFight(match);
+      const { one, victim, ally } = prepareReward(match);
+      const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+      const striker =
+        kind === 'player' ? one : kind === 'companion' ? ally : enemy;
+      knockOut(match, victim, striker);
+      expect([one.hp, one.power, one.stock]).toEqual([355, 50, 2]);
+      expect([ally.hp, ally.power, ally.stock]).toEqual([150, 10, 0]);
+    },
+  );
+
+  it('lets zero cheat overrides suppress only 1P’s player-side share', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 0,
+      brEnPerKill: 0,
+    });
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    knockOut(match, victim, enemy);
+    expect([one.hp, one.power, one.stock]).toEqual([100, 0, 0]);
+    expect([ally.hp, ally.power, ally.stock]).toEqual([150, 10, 0]);
+  });
+
+  it('does not pay a downed native ally', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    ally.downed = true;
+    ally.hp = 0;
+    knockOut(match, victim, one);
+    expect([one.hp, one.power]).toEqual([150, 10]);
+    expect([ally.hp, ally.power, ally.stock]).toEqual([0, 0, 0]);
+  });
+
+  it('does not pay a downed 1P', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    one.downed = true;
+    one.hp = 0;
+    knockOut(match, victim, ally);
+    expect([one.hp, one.power, one.stock]).toEqual([0, 0, 0]);
+    expect([ally.hp, ally.power]).toEqual([150, 10]);
   });
 });
 

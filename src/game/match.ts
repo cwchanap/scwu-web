@@ -3492,20 +3492,24 @@ export class Match {
     if (!slot) return;
     const victim = this.fighters.indexOf(f);
     // Authored (owner, 11 Dec 2026): a CHAOS enemy's KO award belongs to the
-    // player side — the 1P and every present native ally — regardless of the
-    // striker.
+    // player side — the 1P and every present, standing native ally —
+    // regardless of the striker.
     const bonuses =
-      battle.chaos && award !== 0 && this.hostile(0, victim)
-        ? this.natives.filter((f, i) => f.present && !this.hostile(0, i))
+      battle.chaos && (award === 1 || award === 2) && this.hostile(0, victim)
+        ? this.natives.filter(
+            (recipient, i) =>
+              recipient.present && !recipient.downed && !this.hostile(0, i),
+          )
         : bonus
           ? [bonus]
           : [];
     if (!bonuses.length) return;
     const pay = (receiver: Fighter) => {
       // Authored (HPA-972): a B.R. battle's award the 1P itself receives —
-      // paid to it by the slot or struck by it as the striker — can be
-      // replaced by the per-kill overrides — null keeps the source amounts, a
-      // positive HP award scales by lifeAmount, and 0 skips the gain
+      // paid to it by the slot, struck by it as the striker, or shared to it
+      // player-side in CHAOS — can be replaced by the per-kill overrides —
+      // null keeps the source amounts, a positive HP award scales by
+      // lifeAmount, and 0 skips the gain
       // (lifeAmountOf(0) would force 1); the EN 0 skips addPower. Every other
       // recipient, every other battle and the master-off path keep the source
       // award.
