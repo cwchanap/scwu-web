@@ -13,6 +13,7 @@ type Outcome = 'load' | 'error' | 'stall';
 let outcomes: Outcome[] = [];
 let made: FakeImage[] = [];
 class FakeImage {
+  url = '';
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   private readonly outcome: Outcome = outcomes.shift() ?? 'load';
@@ -22,7 +23,9 @@ class FakeImage {
   }
 
   set src(url: string) {
-    if (!url.startsWith('blob:')) throw new Error(`not a blob URL: ${url}`);
+    this.url = url;
+    if (!url.startsWith('blob:') && !url.startsWith('data:image/png;base64,'))
+      throw new Error(`unexpected image URL: ${url}`);
     if (this.outcome === 'load') queueMicrotask(() => this.onload?.());
     if (this.outcome === 'error') queueMicrotask(() => this.onerror?.());
   }
@@ -90,6 +93,7 @@ const loader = ({
   textures?: string[];
   audio?: string[];
 } = {}) => ({
+  queue: new Set<PackFile>(),
   emit: vi.fn(),
   fileProcessComplete: vi.fn((file: PackFile) => {
     if (file.state === Phaser.Loader.FILE_COMPLETE) file.addToCache();
@@ -113,13 +117,16 @@ const fileWith = (
   fake: Fake,
   response: ArrayBuffer,
   resident = () => false,
+  streamImages?: (images: Map<string, HTMLImageElement>) => void,
 ) => {
   const file = new PackFile(
     fake as unknown as Phaser.Loader.LoaderPlugin,
     'fighter-yinan',
     resident,
+    streamImages,
   );
   file.xhrLoader = { response } as unknown as XMLHttpRequest;
+  fake.queue.add(file);
   return file;
 };
 
@@ -187,6 +194,157 @@ describe('PackFile', () => {
       loaded.cacheManager.audio.add.mock.calls.map(([key]) => key),
     ).toEqual(['fighter-yinan-sound-1']);
   });
+
+  it('prepares lookahead in batches and hands off the whole pack without uploading textures', async () => {
+    const keys = Array.from({ length: 100 }, (_, i) => `yinan-${i}`);
+    const images = Object.fromEntries(keys.map((key) => [key, [1]]));
+    const fake = loader();
+    const store = vi.fn();
+    const file = fileWith(
+      fake,
+      pack(images, { 'yinan-sound-1': [2] }),
+      undefined,
+      store,
+    );
+    const finished = file.onProcess();
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.length).toBeLessThan(keys.length);
+    expect(store).not.toHaveBeenCalled();
+    await finished;
+    expect(store).toHaveBeenCalledExactlyOnceWith(
+      new Map(keys.map((key, i) => [key, made[i]])),
+    );
+    expect(fake.textureManager.addImage).not.toHaveBeenCalled();
+    expect(fake.cacheManager.audio.add).toHaveBeenCalledOnce();
+    expect(revoked()).toEqual(blobs);
+  });
+
+  it.each([false, true])(
+    'limits lookahead sound decoding and publishes only complete packs (cancel = %s)',
+    async (cancel) => {
+      const context = decoder();
+      const fake = loader({ sound: { context } });
+      const sounds = Object.fromEntries(
+        Array.from({ length: 64 }, (_, i) => [`yinan-sound-${i}`, [i]]),
+      );
+      const store = vi.fn();
+      const file = fileWith(fake, pack({}, sounds), undefined, store);
+      const finished = file.onProcess();
+      expect(context.decodeAudioData).toHaveBeenCalledTimes(32);
+      expect(fake.cacheManager.audio.add).not.toHaveBeenCalled();
+      if (cancel) fake.queue.clear();
+      await finished;
+      expect(context.decodeAudioData).toHaveBeenCalledTimes(cancel ? 32 : 64);
+      expect(fake.cacheManager.audio.add).toHaveBeenCalledTimes(
+        cancel ? 0 : 64,
+      );
+      expect(store).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    },
+  );
+
+  it.each(['load', 'error'] as const)(
+    'clears image handlers once a lookahead image settles (%s)',
+    async (outcome) => {
+      outcomes = [outcome];
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await fileWith(
+        loader(),
+        pack({ 'yinan-1': [1] }),
+        undefined,
+        vi.fn(),
+      ).onProcess();
+      expect(made[0]?.onload).toBeNull();
+      expect(made[0]?.onerror).toBeNull();
+    },
+  );
+
+  it.each(['load', 'error'] as const)(
+    'drops a lookahead destroyed during an image %s',
+    async (outcome) => {
+      outcomes = [outcome];
+      const images = Object.fromEntries(
+        Array.from({ length: 100 }, (_, i) => [`yinan-${i}`, [1]]),
+      );
+      const fake = loader();
+      const store = vi.fn();
+      const file = fileWith(fake, pack(images), undefined, store);
+      const finished = file.onProcess();
+      const firstBatch = made.length;
+      // File.destroy() nulls the loader while a batch is still suspended.
+      (file as unknown as { loader: unknown }).loader = null;
+      await expect(finished).resolves.toBeUndefined();
+      expect(made).toHaveLength(firstBatch);
+      expect(file.xhrLoader).toBeNull();
+      expect(revoked()).toEqual(blobs);
+      expect(store).not.toHaveBeenCalled();
+      expect(fake.emit).not.toHaveBeenCalled();
+      expect(fake.fileProcessComplete).not.toHaveBeenCalled();
+    },
+  );
+
+  it('publishes no lookahead images if a later batch fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const images = Object.fromEntries(
+      Array.from({ length: 100 }, (_, i) => [`yinan-${i}`, [1]]),
+    );
+    outcomes = Array<Outcome>(99).fill('load').concat('error');
+    const fake = loader();
+    const store = vi.fn();
+    const file = fileWith(fake, pack(images), undefined, store);
+    await file.onProcess();
+    expect(file.state).toBe(Phaser.Loader.FILE_ERRORED);
+    expect(store).not.toHaveBeenCalled();
+    expect(fake.textureManager.addImage).not.toHaveBeenCalled();
+    expect(revoked()).toEqual(blobs);
+  });
+
+  it('uses only the PNG range for inline lookahead images', async () => {
+    vi.stubGlobal(
+      'Uint8Array',
+      class extends Uint8Array {
+        toBase64() {
+          return Buffer.from(this).toString('base64');
+        }
+      },
+    );
+    const file = fileWith(
+      loader(),
+      pack({ 'yinan-1': [1], 'yinan-2': [2, 3] }),
+      undefined,
+      vi.fn(),
+    );
+    await file.onProcess();
+    expect(made.map((image) => image.url)).toEqual([
+      'data:image/png;base64,AQ==',
+      'data:image/png;base64,AgM=',
+    ]);
+    expect(blobs).toHaveLength(0);
+  });
+
+  it.each(['load', 'error'] as const)(
+    'drops a lookahead removed from the loader during an image %s',
+    async (outcome) => {
+      outcomes = [outcome];
+      const images = Object.fromEntries(
+        Array.from({ length: 100 }, (_, i) => [`yinan-${i}`, [1]]),
+      );
+      const fake = loader();
+      const store = vi.fn();
+      const file = fileWith(fake, pack(images), undefined, store);
+      const finished = file.onProcess();
+      const firstBatch = made.length;
+      // Phaser resets its processing queue on shutdown. A later scene may
+      // already be loading the same pack when this batch finishes.
+      fake.queue.clear();
+      await finished;
+      expect(made).toHaveLength(firstBatch);
+      expect(file.xhrLoader).toBeNull();
+      expect(revoked()).toEqual(blobs);
+      expect(store).not.toHaveBeenCalled();
+      expect(fake.emit).not.toHaveBeenCalled();
+      expect(fake.fileProcessComplete).not.toHaveBeenCalled();
+    },
+  );
 
   it('skips the sounds, keeps the images, when the sound manager has no context', async () => {
     const fake = loader({ sound: {} });

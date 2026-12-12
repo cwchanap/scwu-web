@@ -50,6 +50,7 @@ class File {
 
 export default {
   Scene: class {},
+  Scenes: { Events: { ADDED_TO_SCENE: 'addedtoscene' } },
   GameObjects: { Image: class {} },
   // Phaser's BlendModes enum (blendmodes.js).
   BlendModes: { NORMAL: 0, ADD: 1 },
