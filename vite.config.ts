@@ -34,6 +34,7 @@ export default defineConfig({
         '**/.git/**',
         '**/.env*',
         '**/.dev.vars*',
+        '**/.dvc/**',
       ],
     },
     proxy: {
