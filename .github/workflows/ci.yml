@@ -103,40 +103,6 @@ jobs:
           fi
           bash scripts/upload_r2.sh
 
-  # TEMPORARY, removed before review: the DVC pointer of the hand-off in the
-  # private R2 bucket, hashed without a Drive sign-in (CI only reads Drive; the
-  # owner pushes the same files from their own checkout).
-  handoff-pointer:
-    if: ${{ github.ref == 'refs/heads/claude/project-thread-irsdad' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Hash research.tar.gz as DVC does
-        run: |
-          uv venv --python 3.12 "$RUNNER_TEMP/dvc"
-          uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
-          dvc="$RUNNER_TEMP/dvc/bin/dvc"
-          "$dvc" config --local core.analytics false
-          mkdir -p scwu-web-handoff
-          AWS_DEFAULT_REGION=auto AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
-            aws s3 cp s3://scwu-web-handoff/research.tar.gz - \
-            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors |
-            tar -xz -C scwu-web-handoff
-          du -sh scwu-web-handoff/research
-          find scwu-web-handoff/research -type f | wc -l
-          "$dvc" add scwu-web-handoff/research
-          echo '----- scwu-web-handoff/research.dvc'
-          cat scwu-web-handoff/research.dvc
-          echo '-----'
-
   # TEMPORARY, removed before review: the publish plan against the live bucket
   # (nothing written), and a probe that put-object's ETag is the MD5 and
   # delete-objects works on R2.
