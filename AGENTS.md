@@ -23,7 +23,7 @@ bun run lint                # ESLint
 bun run format              # Prettier write (format:check to verify)
 bun run validate            # assets + format:check + lint + check + test. Leave CI unset for the local art and Python handoff tests
 bun run build               # assets + check + vite build (on Workers Builds, WORKERS_CI: fetch the generated/ main's CI published to R2 with scripts/fetch-generated.sh — production waits for its own commit's — then vite build; export and check skipped)
-bun run upload:r2           # mirror the export into the R2 bucket: changed files of assets-version.json up to assets/ (no-cache), generated/ as generated.tar.gz, every other key deleted (DRY_RUN=1 prints the plan; needs R2_* and AWS_*, exported or in .env). CI's publish job runs it on every push to main; pull requests publish nothing
+bun run upload:r2           # mirror the export into the R2 bucket: changed files of assets-version.json up to assets/ (no-cache), generated/ as generated.tar.gz, every other key deleted (DRY_RUN=1 prints the plan; a real run refuses a dirty tree, since generated.tar.gz is stamped with HEAD; needs R2_* and AWS_*, exported or in .env). CI's publish job runs it on every push to main; pull requests publish nothing
 ```
 
 Pre-commit runs only `format:check`, `lint` and `test:fast` in every checkout.
