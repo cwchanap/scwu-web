@@ -5,7 +5,7 @@ import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { exMode, Match } from './match';
 import type { Fighter, Input } from './match';
-import { brIntro } from './testing';
+import { brIntro, lastPress, moveTicks, presses } from './testing';
 
 // SWW as player 1, `gap` from a standing opponent as player 2.
 function swwPlayer(gap = 90, opponent: Who = 'ryuko', seed = 3) {
@@ -18,13 +18,19 @@ function swwPlayer(gap = 90, opponent: Who = 'ryuko', seed = 3) {
   return { match, sww, other, steps };
 }
 const now = (f: Fighter) => (f.action === 'script' ? f.branch : f.action);
-const noInput: (t: number) => Input = () => ({});
-// Inputs from `at(t)` (and the opponent's from `theirs(t)`) for 3000 ticks:
+// Inputs from `at(t)` (and the opponent's from `theirs(t)`) until recovery:
 // SWW's actions, the objects he spawned and the damage each took. `ex`
 // starts him in EX mode (variable 0 at 100).
 function play(
   at: (t: number) => Input,
-  { gap = 90, stock = 3, hp = 0, ex = false, theirs = noInput } = {},
+  {
+    gap = 90,
+    stock = 3,
+    hp = 0,
+    ex = false,
+    theirs = presses({}),
+    ticks = 0,
+  } = {},
 ) {
   const { match, sww, other, steps } = swwPlayer(gap);
   sww.stock = stock;
@@ -33,7 +39,8 @@ function play(
   steps({}, 2);
   const mine: unknown[] = [];
   const objects = new Set<unknown>();
-  for (let t = 0; t < 3000; t++) {
+  const last = ticks ? undefined : lastPress(at, theirs);
+  for (const t of moveTicks(match, ticks || 3000, last)) {
     steps(at(t), 1, theirs(t));
     if (mine.at(-1) !== now(sww)) mine.push(now(sww));
     for (const e of match.effects) objects.add(e.clip);
@@ -48,8 +55,7 @@ function play(
   };
 }
 const byKey = (key: Input, options: Parameters<typeof play>[1] = {}) =>
-  play((t) => (t ? {} : key), options);
-const presses = (keys: Record<number, Input>) => (t: number) => keys[t] ?? {};
+  play(presses({ 0: key }), options);
 const J = { punch: true };
 const K = { kick: true };
 // ↓→ J from `at`, through ↘.
@@ -359,7 +365,7 @@ describe('SWW (26 SWW.PLAYER)', () => {
     expect(play(roll)).toMatchObject({ mine: [180, 181, 284, 'idle'] });
     // Roll Crash hit takes 1000 from both (PC 5957), then jumps to his HISA
     // (82, PC 5959); his own KO enters on the next step.
-    const crash = play(roll, { hp: 100 });
+    const crash = play(roll, { hp: 100, ticks: 3000 });
     expect(crash).toMatchObject({
       mine: [180, 181, 371, 373, '373+18', 'launchAway', 'down', 'koLand'],
       damage: 510,

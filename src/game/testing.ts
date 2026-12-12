@@ -223,6 +223,65 @@ export const fightObjects = (match: Match) =>
       base(e.clip) !== CHARACTERS[e.who as Who]?.charge,
   );
 
+// A sparse schedule has a known last press. Keep the full window for an
+// opaque callback, even if it supplies no buttons for many ticks.
+export const presses = (keys: Record<number, Input>) =>
+  Object.assign((t: number) => keys[t] ?? {}, {
+    last: Math.max(0, ...Object.keys(keys).map(Number)),
+  });
+
+type MoveInput = ((t: number) => Input) & { last?: number };
+
+export function lastPress(...inputs: MoveInput[]) {
+  let last = 0;
+  for (const input of inputs) {
+    if (input.last === undefined) return undefined;
+    last = Math.max(last, input.last);
+  }
+  return last;
+}
+
+// The caller steps and records each tick before we look for recovery.
+// With no known endpoint observe the entire window, including ongoing moves.
+export function* moveTicks(
+  match: Match,
+  limit: number,
+  lastInput: number | undefined,
+) {
+  for (let t = 0; t < limit; t++) {
+    yield t;
+    if (
+      lastInput !== undefined &&
+      t >= lastInput &&
+      !match.freeze &&
+      !match.winner &&
+      match.fighters.every(
+        (f) => f.action === 'idle' && !f.pending && !f.hitStop,
+      ) &&
+      !fightObjects(match).length
+    )
+      return;
+  }
+  if (lastInput === undefined) return;
+  const state = match.fighters.map((f) => ({
+    who: f.who,
+    action: f.action,
+    branch: f.branch,
+    pending: f.pending,
+    hitStop: f.hitStop,
+  }));
+  const effects = fightObjects(match).map((e) => [e.owner, e.clip]);
+  throw new Error(
+    `Move did not settle in ${limit} ticks (last input ${lastInput}): ` +
+      JSON.stringify({
+        state,
+        effects,
+        freeze: match.freeze,
+        winner: match.winner,
+      }),
+  );
+}
+
 // A fighter's objects of one source action, its branches included.
 export const objects = (match: Match, index: number, owner?: number) =>
   match.effects.filter(
