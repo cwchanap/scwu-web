@@ -1,0 +1,6 @@
+outs:
+- md5: 12332f1f3f2bf042f6ec8a0d12a6e4d9.dir
+  size: 1295757370
+  nfiles: 264
+  hash: md5
+  path: research
