@@ -1,8 +1,8 @@
 // Authored training partners for free practice. Each behavior only produces
 // input, so the partner plays through the same rules as the player.
 import { entriesOf } from './commands';
-import { firstStrike } from './match';
-import type { Fighter, Input } from './match';
+import { firstStrike } from './matchReactions';
+import type { Fighter, Input } from './matchTypes';
 
 export const DUMMY_BEHAVIORS = [
   'stand',

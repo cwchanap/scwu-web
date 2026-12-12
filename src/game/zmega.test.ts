@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
-import { fighterPose, Match } from './match';
-import type { Fighter, Input } from './match';
+import { fighterPose } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { base, brIntro, enter, fightObjects } from './testing';
 
 // Z-MEGA as player 1, `gap` from a standing Ryuko as player 2.

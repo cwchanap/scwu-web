@@ -1,4 +1,4 @@
-import type { Effect, Fighter } from '../match';
+import type { Effect, Fighter } from '../matchTypes';
 
 // Authored (HPA-1267): a floor mark, the first of the match rules TOPPA's
 // skills need, kept outside match.ts like the clock. It is written for any

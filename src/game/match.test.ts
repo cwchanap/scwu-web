@@ -4,16 +4,18 @@ import {
   afterimageColor,
   exMode,
   fighterPose,
+  stepShake,
+} from './matchActors';
+import {
   FIGHTER_MARGIN,
   FixedClock,
   LIFE,
-  firstStrike,
-  Match,
   WIDTH,
   STAGE_WIDTH,
-  stepShake,
-} from './match';
-import type { Effect, Fighter, Input } from './match';
+} from './matchWorld';
+import { firstStrike } from './matchReactions';
+import { Match } from './match';
+import type { Effect, Fighter, Input } from './matchTypes';
 import type { AchievementFact } from '../achievements/rules';
 import type { DummyBehavior } from './dummy';
 import { CpuVM } from './cpu';

@@ -1,4 +1,4 @@
-import type { Fighter } from '../match';
+import type { Fighter } from '../matchTypes';
 import { clockPips, clockSwap } from './clock';
 import { plantedSink } from './planted';
 import { timedSwap } from './timed';

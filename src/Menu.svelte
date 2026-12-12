@@ -68,7 +68,7 @@
     type Displacement,
     type RawPadEdge,
   } from './game/input';
-  import type { PracticeOptions } from './game/match';
+  import type { PracticeOptions } from './game/matchTypes';
   import type { GameStatus } from './game/scene';
   import { ROSTER } from './instructions/fighters';
   import {

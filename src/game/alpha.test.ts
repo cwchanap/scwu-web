@@ -3,7 +3,7 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage, FIGHT_TICK } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro, enter, named } from './testing';
 import { brAnotherStages, brLongBattle } from './br-another';
 

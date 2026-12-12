@@ -9,7 +9,7 @@ import {
 } from './animations';
 import { faceImage } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro, enter, spawn } from './testing';
 import { StoryDemo } from './select';
 import type { Demo } from './select';

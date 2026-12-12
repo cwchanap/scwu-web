@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Who } from '../characters';
-import { LIFE, Match } from '../match';
-import type { Effect, Fighter, Input } from '../match';
+import { LIFE } from '../matchWorld';
+import { Match } from '../match';
+import type { Effect, Fighter, Input } from '../matchTypes';
 import { enter, made, playing, scriptsOf } from '../testing';
 import {
   FUSE_VARIABLE,

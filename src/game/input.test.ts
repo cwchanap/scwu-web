@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Control } from './match';
+import type { Control } from './matchTypes';
 import {
   arenaControlsLabel,
   assign,

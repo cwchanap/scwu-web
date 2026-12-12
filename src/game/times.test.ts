@@ -3,7 +3,7 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro } from './testing';
 
 // 3-TIMES as player 1, `gap` from a standing Ryuko as player 2.

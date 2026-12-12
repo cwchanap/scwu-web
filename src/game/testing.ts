@@ -8,8 +8,10 @@ import { it } from 'vitest';
 import type { ObjectKey, Script, ScriptEvent } from './animations';
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
-import { fighterPose, firstStrike, HUD_FACES, Match } from './match';
-import type { Effect, Fighter, Input } from './match';
+import { fighterPose, HUD_FACES } from './matchActors';
+import { firstStrike } from './matchReactions';
+import { Match } from './match';
+import type { Effect, Fighter, Input } from './matchTypes';
 
 // For the tests that read the exported PNGs and WAVs in public/assets/. They
 // check what `bun run assets` wrote, so `bun run validate` is the local gate

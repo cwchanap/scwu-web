@@ -1,4 +1,4 @@
-import type { Effect, Fighter } from '../match';
+import type { Effect, Fighter } from '../matchTypes';
 import type { ObjectKey } from '../animations';
 
 // Authored (HPA-1267): the stuck charge, the second of the match rules TOPPA's

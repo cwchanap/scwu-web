@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { lampOf, lifeOf, swapsOf } from '../characters';
 import type { Who } from '../characters';
-import { LIFE, Match } from '../match';
-import type { Input } from '../match';
+import { LIFE } from '../matchWorld';
+import { Match } from '../match';
+import type { Input } from '../matchTypes';
 import { playing } from '../testing';
 import { colorSwap, readout } from './index';
 import { clockRead, lampState } from './clock';

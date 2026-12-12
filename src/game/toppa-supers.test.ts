@@ -4,7 +4,7 @@ import { CHARACTERS, desperationOf, lifeOf, swapsOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { Match } from './match';
-import type { Effect, Input } from './match';
+import type { Effect, Input } from './matchTypes';
 import { colorSwap } from './rules';
 import { FUSE_VARIABLE } from './rules/marks';
 import { PLANT_TICKS } from './rules/planted';

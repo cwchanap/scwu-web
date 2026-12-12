@@ -18,7 +18,7 @@ import {
 import type { Who } from './characters';
 import { brAnotherStages } from './br-another';
 import { Match } from './match';
-import type { Fighter } from './match';
+import type { Fighter } from './matchTypes';
 import { scenarioOf } from './story';
 import type { Battle, Slot } from './story';
 import { enter, named, playing, RYUKO, strike } from './testing';

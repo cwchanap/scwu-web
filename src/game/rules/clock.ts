@@ -1,6 +1,6 @@
 import { lampOf } from '../characters';
 import type { Lamp } from '../characters';
-import type { Effect, Fighter } from '../match';
+import type { Effect, Fighter } from '../matchTypes';
 
 // Authored (HPA-1356): SHUWA's lamp is a three-minute clock, the first match
 // rule kept outside match.ts. The match holds each fighter's clock

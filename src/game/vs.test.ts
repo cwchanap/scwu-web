@@ -7,8 +7,9 @@ import { DEFAULT_CHEATS, enGainOf } from './cheats';
 import type { CheatOptions } from './cheats';
 import { DUMMY_BEHAVIORS } from './dummy';
 import { FIGHT_TICK } from './hud';
-import { EX_MODE, exMode, Match } from './match';
-import type { Fighter, Input } from './match';
+import { EX_MODE, exMode } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { base, enter, moveTicks, named } from './testing';
 
 // A Vs. match the select screen started: global 3 is 50 (KGT PCs 541, 548,
