@@ -457,13 +457,6 @@ describe('exporter fingerprint', () => {
       'scripts/fingerprint.sh',
     );
     expect(read('src/game/testing.ts')).toContain('scripts/fingerprint.sh');
-    for (const name of [
-      'scripts/fetch-generated.sh',
-      'scripts/ensure-bundle.sh',
-      'scripts/upload_r2.sh',
-    ])
-      expect(read(name), name).toContain('fingerprint.sh');
-    expect(read('scripts/build.sh')).toContain('fetch-generated.sh');
   });
 
   it('builds every art/<key>/game/spec.json, and no dot-folder', () => {

@@ -28,7 +28,7 @@ because his 182 px idle is the cast's closest to her 178. The guides come from y
 ## Clean-up
 
 On a clean clone, run `dvc pull -j 4` before these tools (and `tools/preview.py` below): the PNGs they open under `refs/`,
-`sprites/` and `fx/` are DVC-tracked, not Git payloads. Setup: `AGENTS.md` (repo root), "Authoring assets in DVC".
+`sprites/` and `fx/` are DVC-tracked, not Git payloads. Setup: `AGENTS.md` (repo root), "Assets in DVC".
 
 ```sh
 python3 -I art/toppa/tools/toppa.py key                    # the committed refs/ -> sprites/ (rebuilds the accepted art)

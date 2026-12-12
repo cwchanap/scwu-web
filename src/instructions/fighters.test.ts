@@ -122,9 +122,9 @@ describe('instructions page', () => {
   );
 
   // The DOM loads these by path under ASSET_BASE, so the export must publish
-  // each one under the version (assets-version.json's files). Plain, not
+  // each one (assets-version.json's files, which R2 mirrors). Plain, not
   // itWithArt: CI runs this with the sources and the manifest, and no art.
-  it('publishes every art file the DOM names (on a miss, run bun run assets && bun run upload:r2)', () => {
+  it('publishes every art file the DOM names (on a miss, run bun run assets)', () => {
     const published: string[] = JSON.parse(
       readFileSync(here + '../game/generated/assets-version.json', 'utf8'),
     ).files;

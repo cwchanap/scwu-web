@@ -1,22 +1,23 @@
 #!/bin/bash
-# Upload the exported art/audio and the generated data to the R2 bucket that
-# the Cloudflare build and the deployed game read from. Run `bun run assets`
-# first. Needs the AWS CLI and an R2 S3 API token, exported or in .env:
+# Mirror the export into the public R2 bucket the deployed game reads from. CI's
+# publish job runs it on every push to main; run `bun run assets` first. Needs
+# the AWS CLI and an R2 S3 API token, exported or in .env:
 #
 #   R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
-#   scripts/upload_r2.sh
+#   scripts/upload_r2.sh             # DRY_RUN=1 prints the plan and changes nothing
 #
-# The files the game loads (the packs, the stage music and the DOM's art: the
-# `files` of src/game/generated/assets-version.json) go under the export's
-# version, `<version>/`, with `Cache-Control: public, max-age=31536000,
-# immutable`. A new export is a new prefix, and nothing is deleted, so a
-# deployed build or an open tab keeps the version it was built with. Old
-# versions and the legacy root-level objects are pruned by hand (README). The
-# two tarballs go under bundles/<fingerprint>/ (the export's .exporter, the
-# fingerprint scripts/fingerprint.sh computes from a checkout) with `no-cache`,
-# so builds of different commits never share or replace one; generated.tar.gz
-# goes up last. Uploading before pushing is safe: nothing another branch reads
-# changes.
+# Afterwards the bucket holds exactly:
+# - assets/<file> for each file src/game/generated/assets-version.json lists
+#   (the packs, the stage music and the DOM's art), with Cache-Control:
+#   no-cache, so browsers revalidate by ETag and take a changed file on their
+#   next load (assetBase.ts);
+# - generated.tar.gz, src/game/generated/ plus a .commit stamp ($COMMIT, or the
+#   checkout's HEAD), which Cloudflare's Workers Builds fetches
+#   (fetch-generated.sh).
+# Only files whose bytes changed go up: each is one PUT, so its ETag is the MD5
+# of its bytes, which the listing returns. Every other key is deleted, last:
+# files the export dropped, and whatever older layouts left (bundles/,
+# <version>/ folders, root-level art).
 set -euo pipefail
 # Read the keys from the gitignored .env (KEY=value lines) when the shell has
 # not exported them, so any shell can run `bun run upload:r2`.
@@ -28,7 +29,7 @@ export AWS_DEFAULT_REGION=auto
 # checksum types, so ask for one only where the API requires it.
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
 export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
-endpoint="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+export R2_BUCKET R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 
 # An export that did not finish leaves no .inputs (export_assets.py removes it
 # before writing and restores it after): the generated JSON could already be
@@ -38,69 +39,88 @@ if [ ! -f src/game/generated/.inputs ]; then
   exit 1
 fi
 
-# The bundle is named by the fingerprint of the export that made it. Refuse an
-# export this checkout would not reproduce (exporter or art edited since):
-# CI would look for the checkout's fingerprint and never find the upload.
-fingerprint=$(cat src/game/generated/.exporter 2>/dev/null || true)
-if [ "$fingerprint" != "$(bash "$(dirname "$0")/fingerprint.sh")" ]; then
-  echo "src/game/generated/ was exported from a different scripts/export_assets.py or art; rerun bun run assets" >&2
-  exit 1
-fi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+# The CLI follows every page of the listing and returns one document.
+aws s3api list-objects-v2 --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" --output json >"$work/remote.json"
 
-# The version and the published files come from the export's manifest, not
-# from a scan of the source: the same list the tests and the bucket use. One
-# pass prints the version, then the keys rehashed as assets_version() in
-# export_assets.py computes them (keep the two in step), then the keys.
-manifest=src/game/generated/assets-version.json
-if ! published=$(python3 - "$manifest" <<'PY'
-import hashlib, json, sys
+# The plan: the manifest's files whose MD5 the bucket lacks under assets/, and
+# every key the mirror does not hold. The manifest must still describe the bytes
+# on disk (assets_version() in export_assets.py; keep the two in step), or a
+# half-written export would go up.
+python3 - src/game/generated/assets-version.json "$work" <<'PY'
+import hashlib, json, mimetypes, sys
+from collections import Counter
+from pathlib import Path
+
 manifest = json.load(open(sys.argv[1]))
-digest = hashlib.sha256()
-missing = []
-for name in manifest["files"]:
-    digest.update(name.encode("utf8"))
+work = Path(sys.argv[2])
+files = manifest["files"]
+if not files:
+    sys.exit("assets-version.json lists no files; rerun bun run assets")
+version = hashlib.sha256()
+local = {}
+for name in files:
     try:
-        digest.update(open(f"public/assets/{name}", "rb").read())
+        data = Path("public/assets", name).read_bytes()
     except OSError:
-        missing.append(name)
-print(manifest["version"])
-print(digest.hexdigest()[:16])
-print("\n".join(manifest["files"]))
-if missing:
-    sys.exit("published files missing from public/assets: " + ", ".join(missing))
+        sys.exit(f"public/assets/{name} is missing; rerun bun run assets")
+    version.update(name.encode("utf8"))
+    version.update(data)
+    local[f"assets/{name}"] = (hashlib.md5(data).hexdigest(), len(data))
+if version.hexdigest()[:16] != manifest["version"]:
+    sys.exit(f"public/assets does not hash to {manifest['version']}; rerun bun run assets")
+
+listing = (work / "remote.json").read_text().strip()
+remote = {item["Key"]: item["ETag"].strip('"') for item in (json.loads(listing) if listing else {}).get("Contents") or []}
+upload = [key for key, (md5, _) in local.items() if remote.get(key) != md5]
+delete = sorted(key for key in remote if key not in local and key != "generated.tar.gz")
+
+with open(work / "upload", "wb") as out:
+    for key in upload:
+        kind = mimetypes.guess_type(key)[0] or "application/octet-stream"
+        out.write(f"{key.removeprefix('assets/')}\0{kind}\0".encode("utf8"))
+for n in range(0, len(delete), 1000):
+    batch = [dict(Key=key) for key in delete[n : n + 1000]]
+    (work / f"delete-{n // 1000:05}.json").write_text(json.dumps(dict(Objects=batch, Quiet=True)))
+
+size = sum(local[key][1] for key in upload)
+print(f"{len(local)} published files: {len(local) - len(upload)} unchanged, "
+      f"{len(upload)} to upload ({size / 2**20:.1f} MiB); {len(delete)} keys to delete")
+for key in upload[:20]:
+    print(f"  + {key}")
+for prefix, count in sorted(Counter(key.split("/")[0] + ("/" if "/" in key else "") for key in delete).items()):
+    print(f"  - {prefix}: {count}")
 PY
-); then
-  echo "rerun bun run assets before uploading" >&2
-  exit 1
-fi
-version=$(head -n1 <<<"$published")
-actual=$(sed -n 2p <<<"$published")
 
-# The version must still describe the bytes on disk: an export that stopped
-# after rewriting packs but before writing the manifest would otherwise put
-# files the version doesn't cover under an immutable prefix. Refuse to upload.
-if [ "$actual" != "$version" ]; then
-  echo "public/assets does not hash to $version; rerun bun run assets before uploading" >&2
-  exit 1
+if [ -n "${DRY_RUN:-}" ]; then
+  echo "DRY_RUN is set: nothing changed"
+  exit 0
 fi
 
-# Only the listed files, one PUT each, no --delete: `s3 sync`'s filters would
-# still walk and pattern-match all ~29k files under public/assets to find them.
-tail -n +3 <<<"$published" | xargs -P 8 -I {} aws s3 cp "public/assets/{}" \
-  "s3://$R2_BUCKET/$version/{}" --endpoint-url "$endpoint" --only-show-errors \
-  --cache-control "public, max-age=31536000, immutable"
+# One PUT each (put-object, never a multipart upload), so the ETag stays the MD5.
+if [ -s "$work/upload" ]; then
+  xargs -0 -n 2 -P 8 sh -c 'aws s3api put-object --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" \
+    --key "assets/$1" --body "public/assets/$1" --content-type "$2" --cache-control no-cache \
+    --output text --query ETag >/dev/null' _ <"$work/upload"
+fi
 
-# The generated JSON is the Cloudflare build's input and the fixtures are the
-# unit tests', since scwu-web-handoff/ is not in git (both fetched by
-# scripts/fetch-generated.sh). Upload generated last: once it exists, the art
-# and the fixtures are already there.
-tarball=$(mktemp)
-fixtures=$(mktemp)
-trap 'rm -f "$tarball" "$fixtures"' EXIT
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$fixtures" -C src/game/__fixtures__ .
-aws s3 cp "$fixtures" "s3://$R2_BUCKET/bundles/$fingerprint/fixtures.tar.gz" --endpoint-url "$endpoint" \
-  --cache-control no-cache
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$tarball" -C src/game/generated .
-aws s3 cp "$tarball" "s3://$R2_BUCKET/bundles/$fingerprint/generated.tar.gz" --endpoint-url "$endpoint" \
-  --cache-control no-cache
-echo "uploaded bundles/$fingerprint/ (assets version $version)"
+# The Workers build's input, once every file it names is up.
+stage="$work/generated"
+mkdir "$stage"
+cp -R src/game/generated/. "$stage"
+printf '%s\n' "${COMMIT:-$(git rev-parse HEAD)}" >"$stage/.commit"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$work/generated.tar.gz" -C "$stage" .
+aws s3 cp "$work/generated.tar.gz" "s3://$R2_BUCKET/generated.tar.gz" --endpoint-url "$R2_ENDPOINT" \
+  --cache-control no-cache --only-show-errors
+
+for batch in "$work"/delete-*.json; do
+  [ -e "$batch" ] || break
+  errors=$(aws s3api delete-objects --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" \
+    --delete "file://$batch" --query 'Errors' --output json)
+  if [ "$errors" != null ] && [ "$errors" != '[]' ]; then
+    echo "$errors" >&2
+    exit 1
+  fi
+done
+echo "R2 now mirrors this export (assets version $(python3 -c 'import json; print(json.load(open("src/game/generated/assets-version.json"))["version"])'))"

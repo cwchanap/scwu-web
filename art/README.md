@@ -24,8 +24,8 @@ not as Git payloads; `game/` files and textual metadata (`anchors.json`, `frames
 tools are installed with uv, local auth is configured in the gitignored `.dvc/config.local` — which stores the credential
 file _path_ (a post-OAuth tokens JSON under `~/.config/dvc/`), not a token; on a first-ever login it instead holds the
 owner-provisioned OAuth client ID/secret and the first pull writes that tokens file — and `dvc pull -j 4` runs — the full setup (incl. activating the venv, so `dvc` resolves on the
-path), the `requirements-dvc.txt` pins and the `gdrive_storage` remote are in `AGENTS.md`, "Authoring assets in DVC". Ordinary gameplay development and `bun run validate` need none of
-this; the `itWithArt` full-art scan only sees the files present. In an active worktree, check `dvc status` before
+path), the `requirements-dvc.txt` pins and the `gdrive_storage` remote are in `AGENTS.md`, "Assets in DVC". Ordinary gameplay development and `bun run validate` need none of
+the reference art (only the hand-off, which DVC keeps too); the `itWithArt` full-art scan only sees the files present. In an active worktree, check `dvc status` before
 restoring, preserve pending edits and `dvc add` the changed targets (a new text file inside a DVC-tracked directory
 needs the target split so the text stays in Git), then `dvc push -j 4` successfully before pushing changed pointers to
 Git. Never force a checkout over dirty DVC outputs, never commit credential material, and never run remote GC
@@ -55,10 +55,10 @@ What else a new fighter needs is its roster line in `src/game/characters.ts`, it
 
 ## The fingerprint
 
-The R2 bundle the deploy fetches is named by the exporter fingerprint. It covers the exporter's code (`scripts/*.py`)
+The exporter's up-to-date stamp (`.inputs`) takes in the exporter fingerprint. It covers the exporter's code (`scripts/*.py`)
 and every file under any `art/*/game/` folder, each list sorted by path bytes, dotfiles, files in a dot-folder and
 symlinks left out: one `<sha256>  <path>` line a file, and the sha256 of those lines, so a renamed file or folder moves
 it too. A dot-folder is no fighter either. `scripts/fingerprint.sh` is the one place it is worked out; `exporter()` in `export_assets.py` and
 `exporterSha` in `src/game/testing.ts` run it. So a new exporter file or a new `game/` folder joins with no list to edit,
-and a doc beside `game/` never moves it (no new bundle, no upload). A change under any `game/` folder moves it, even for
+and a doc beside `game/` never moves it (no re-export). A change under any `game/` folder moves it, even for
 a folder the exporter does not build yet (one with no `spec.json`).

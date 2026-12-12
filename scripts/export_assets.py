@@ -5192,14 +5192,14 @@ def export_packs():
     for path in packs.glob("*.bin"):
         if path.stem not in out:
             path.unlink()
-    # The bucket's version prefix: bun run upload:r2 publishes these files under it (upload_r2.sh).
+    # What the bucket serves under assets/: upload_r2.sh mirrors these files there.
     files = published_files()
     write_json(GENERATED / "assets-version.json", dict(version=assets_version(files), files=files))
 
 
 def exporter():
-    """The exporter fingerprint, which names this export's bundle in R2 (upload_r2.sh): scripts/fingerprint.sh, the one
-    place it is worked out, over the exporter's code (scripts/*.py) and every committed file under art/*/game/."""
+    """The exporter fingerprint, part of what inputs() stamps: scripts/fingerprint.sh, the one place it is worked out,
+    over the exporter's code (scripts/*.py) and every committed file under art/*/game/."""
     return subprocess.run(["bash", str(ROOT / "scripts/fingerprint.sh")], check=True, stdout=subprocess.PIPE,
                           text=True).stdout.strip()
 
@@ -5245,6 +5245,3 @@ if __name__ == "__main__":
         stamp.unlink(missing_ok=True)
         main()
         stamp.write_text(key)
-    # The bundle's name in R2: upload_r2.sh refuses an export whose .exporter is not
-    # the checkout's fingerprint.sh, and files it under bundles/<.exporter>/.
-    (GENERATED / ".exporter").write_text(exporter())

@@ -1,44 +1,44 @@
 #!/bin/bash
-# Fetch this commit's export from the public R2 bucket, for builds that have no
-# scwu-web-handoff/ and so cannot run `bun run assets`: CI (all of it) and
-# Cloudflare's Workers Builds (scripts/build.sh, generated only).
+# Fetch main's generated data from the public R2 bucket into
+# src/game/generated/, for Cloudflare's Workers Builds (scripts/build.sh), which
+# has no hand-off and so cannot run `bun run assets`. CI's publish job leaves it
+# there as generated.tar.gz on every push to main, stamped with the commit it
+# was exported from (.commit, upload_r2.sh).
 #
-#   scripts/fetch-generated.sh [generated] [fixtures]   # default: both
+#   scripts/fetch-generated.sh
 #
-# generated.tar.gz is src/game/generated/ (build, check, e2e) and
-# fixtures.tar.gz is src/game/__fixtures__/ (the unit tests' Python oracle
-# traces). upload_r2.sh puts each export's pair under bundles/<fingerprint>/,
-# so every commit fetches the one its own exporter and art made, and uploads
-# from different branches never replace each other. CI's assets job uploads
-# the bundle a commit lacks (ensure-bundle.sh). Needs VITE_ASSET_BASE, the
-# bucket's public URL. FETCH_WAIT_SECONDS (default 0) keeps retrying a missing
-# bundle that long: Workers Builds starts on the push, before CI has uploaded
-# (build.sh). Run from the repo root.
+# A production build (WORKERS_CI_BRANCH=main) needs the one its own commit
+# (WORKERS_CI_COMMIT_SHA) published and keeps retrying for FETCH_WAIT_SECONDS
+# (default 0; build.sh sets 900), since the build starts on the push, alongside
+# CI. Any other build takes main's latest: pull requests publish nothing, so a
+# preview runs its own code on main's data and art. Needs VITE_ASSET_BASE, the
+# bucket's public URL. Run from the repo root.
 set -euo pipefail
 : "${VITE_ASSET_BASE:?set VITE_ASSET_BASE to the public URL of the R2 bucket}"
-fingerprint=$(bash "$(dirname "$0")/fingerprint.sh")
-base="${VITE_ASSET_BASE%/}/bundles/$fingerprint"
-[ $# -gt 0 ] || set -- generated fixtures
+want=
+if [ "${WORKERS_CI_BRANCH:-}" = main ]; then
+  want=${WORKERS_CI_COMMIT_SHA:?set WORKERS_CI_COMMIT_SHA to the commit being built}
+fi
 
-for name in "$@"; do
-  case "$name" in
-    generated) dir=src/game/generated ;;
-    fixtures) dir=src/game/__fixtures__ ;;
-    *) echo "unknown bundle $name (generated or fixtures)" >&2; exit 2 ;;
-  esac
-  tarball=$(mktemp)
-  # The query string skips a 404 Cloudflare's cache may hold from a fetch made
-  # before the upload.
-  until curl -fsSL --retry 3 -o "$tarball" "$base/$name.tar.gz?t=$(date +%s)$RANDOM"; do
-    if [ "$SECONDS" -ge "${FETCH_WAIT_SECONDS:-0}" ]; then
-      rm -f "$tarball"
-      echo "No $name.tar.gz in R2 for fingerprint $fingerprint: CI's assets job uploads it for every pull request and push to main; if that job failed, re-run it (or run bun run assets && bun run upload:r2 from this commit), then re-run this." >&2
-      exit 1
-    fi
-    echo "waiting for CI's assets job to upload bundles/$fingerprint/$name.tar.gz"
-    sleep 20
-  done
-  mkdir -p "$dir"
-  tar -xzf "$tarball" -C "$dir"
-  rm -f "$tarball"
+tarball=$(mktemp)
+stage=$(mktemp -d)
+trap 'rm -rf "$tarball" "$stage"' EXIT
+while :; do
+  # The query string skips a copy Cloudflare's cache may hold from before the
+  # latest upload.
+  if curl -fsSL --retry 3 -o "$tarball" "${VITE_ASSET_BASE%/}/generated.tar.gz?t=$(date +%s)$RANDOM"; then
+    rm -rf "$stage" && mkdir "$stage"
+    tar -xzf "$tarball" -C "$stage"
+    got=$(cat "$stage/.commit" 2>/dev/null || true)
+    if [ -z "$want" ] || [ "$got" = "$want" ]; then break; fi
+    echo "generated.tar.gz in R2 is from ${got:-an unstamped export}, not $want"
+  fi
+  if [ "$SECONDS" -ge "${FETCH_WAIT_SECONDS:-0}" ]; then
+    echo "R2 has no generated.tar.gz for commit ${want:-(any)}: CI's publish job uploads it on every push to main. If that run failed, re-run it, then retry this build; if a later push to main replaced it, that push's build deploys instead." >&2
+    exit 1
+  fi
+  echo "waiting for CI's publish job to upload generated.tar.gz"
+  sleep 20
 done
+mkdir -p src/game/generated
+cp -R "$stage"/. src/game/generated
