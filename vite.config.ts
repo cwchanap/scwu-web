@@ -90,10 +90,9 @@ export default defineConfig({
         'src/game/phaserStub.ts',
       ],
     },
-    // Each file imports every fighter's export (44 MB of JSON); sharing a
-    // worker's modules across files saves importing it again for each. Only
-    // assetBase.test.ts changes module state, and it resets the registry
-    // after each test.
+    // Most game tests load the whole roster. Share it across files and
+    // bound the number of copies even on machines with many cores.
+    maxWorkers: 2,
     isolate: false,
     // The tests are deterministic simulations, so a slow one means a busy
     // machine, not a hang (the minute of every stage's objects takes 30 s

@@ -4,18 +4,22 @@ Browser fighting-game prototype rebuilt from reverse-engineered data of the Wind
 
 ## Run
 
-Use Bun 1.3.9+, Node 24.12+ for the tooling CLIs, and Python 3.10+. Keep the supplied `scwu-web-handoff/` directory beside `package.json`.
+Use Bun 1.3.9+ and Node 24.12+ for the tooling CLIs. A fresh checkout can run the fast checks without game data.
 
 ```sh
 bun install
-bun run dev      # exports the needed art, then serves on localhost
+bun run test:fast
 ```
 
-The browser needs no Python, Windows runtime, original executable or backend.
+`bun install` installs Husky's pre-commit hook. It runs formatting checks, ESLint and `test:fast` on every commit. The fast suite uses one Vitest worker and only the files listed in `vitest.fast.config.ts`. It covers input, cheats, achievement toasts, menu contrast, the hook and configuration.
+
+For development and full local validation, install Python 3.10+ and place the supplied `scwu-web-handoff/` directory beside `package.json`. The browser needs no Python, Windows runtime, original executable or backend.
 
 ```sh
-bun run assets   # export art/JSON/fixtures (needed once before test/check)
+bun run dev      # exports the needed art, then serves on localhost
+bun run assets   # export art/JSON/fixtures before full tests and type checking
 bun run test     # Vitest (not `bun test`, which runs Bun's own runner)
+bun run test:watch
 bun run check    # svelte-check + tsc
 bun run validate # assets, format, ESLint, types, Vitest
 bun run build    # assets, types, production build
@@ -23,7 +27,11 @@ bun run preview  # serve the production build
 bun run e2e      # Playwright suites; the web server builds dedicated dist-e2e-* bundles (run assets first)
 ```
 
-`bun run assets` skips the export while its script, the handoff and the DOM-named art paths are unchanged and its output is intact; a half-finished or modified export re-runs. `bun install` installs Husky's pre-commit hook. It always checks formatting and lint; when `src/game/generated/` and `src/game/__fixtures__/` are present it also type-checks and runs the unit tests with asset-dependent tests skipped, and otherwise prints why those data-dependent checks skip. CI fetches the bundle and enforces them; run `bun run validate` for the full export-backed gate.
+`bun run assets` skips the export while its script, the handoff and the DOM-named art paths are unchanged and its output is intact. A half-finished or modified export re-runs.
+
+Full tests, watch mode and coverage default to two workers because each game worker loads its own copy of the roster. When running several agents or short on memory, use `bun run test --maxWorkers=1` or `bun run test:watch --maxWorkers=1`.
+
+Run `bun run validate` with `CI` unset for the full local gate, including type checking and the pack, PNG and Python handoff tests. Without the handoff, set `VITE_ASSET_BASE` to the public bucket URL and run `bash scripts/fetch-generated.sh`, then `bun run check` and `CI=true bun run test:coverage`. This mirrors CI, which skips checks that need the original files.
 
 ## Deploy to Cloudflare
 
@@ -120,7 +128,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull
 
 Runners have no handoff, so the jobs download this commit's `bundles/<fingerprint>/generated.tar.gz` and `fixtures.tar.gz` from the R2 bucket (`scripts/fetch-generated.sh`). The `assets` job (`scripts/ensure-bundle.sh`) makes sure the bundle is there first: when R2 lacks it, the job downloads the handoff from the private `scwu-web-handoff` bucket (`bun run upload:handoff` put it there), runs `bun run assets` and `upload:r2`. On a pull request it does this for the merge with main, which the other jobs test, and for the head, which the Workers Preview builds. A miss costs about five minutes; a hit, a few seconds. It needs the repository variable `VITE_ASSET_BASE`, the bucket's public URL (Settings → Secrets and variables → Actions → Variables), and the secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Deploy to Cloudflare, step 4). Locally, `bun run build && bun run e2e` runs the browser test.
 
-The `test` job requires a nonempty LCOV report at `coverage/lcov.info` and uploads it to Codecov using GitHub Actions OIDC on main pushes and eligible same-repository pull requests. Fork and Dependabot pull requests still generate the report but skip the upload. Upload errors do not fail CI. With generated data and fixtures in place, use `bun run test:coverage` locally.
+The `test` job requires a nonempty LCOV report at `coverage/lcov.info` and uploads it to Codecov using GitHub Actions OIDC on main pushes and eligible same-repository pull requests. Fork and Dependabot pull requests still generate the report but skip the upload. Upload errors do not fail CI. With a full local export and handoff, use `bun run test:coverage` locally.
 
 ## Play
 
