@@ -120,6 +120,8 @@ jobs:
       - name: Copy research.tar.gz into DVC
         run: |
           : "${GDRIVE_CREDENTIALS_DATA:?add the GDRIVE_CREDENTIALS_DATA secret}"
+          # Shape only (key names, no values), to tell a tokens JSON from a client or service-account one.
+          python3 -c 'import json, os; v = os.environ["GDRIVE_CREDENTIALS_DATA"]; d = json.loads(v); print(len(v), type(d).__name__, sorted(d) if isinstance(d, dict) else "", sorted(d.get("installed", d.get("web", {}))) if isinstance(d, dict) else "")' || echo "not JSON"
           uv venv --python 3.12 "$RUNNER_TEMP/dvc"
           uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
           dvc="$RUNNER_TEMP/dvc/bin/dvc"
