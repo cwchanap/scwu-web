@@ -94,6 +94,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
       { ...delayedAlly(donor, who), enemies: 2 ** allySeat - 2 },
     ],
     chaos: { pairCount: pairs.length },
+    randomPalettes: true,
   };
   return deepFreeze(battle);
 };

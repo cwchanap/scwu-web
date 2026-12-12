@@ -45,6 +45,9 @@ export interface Battle {
   readonly streamReinforcements?: true;
   // The pair lane sits first, then the boss lane, then the delayed ally.
   readonly chaos?: { readonly pairCount: number };
+  // B.R. LONG and CHAOS recolour their CPU seats procedurally rather than
+  // exhausting the source data's eight fixed palettes.
+  readonly randomPalettes?: true;
 }
 export type Step =
   | Battle

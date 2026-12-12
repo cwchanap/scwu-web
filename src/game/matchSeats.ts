@@ -3,6 +3,7 @@ import { CHARACTERS, lifeOf, SEAT_GATES, twin } from './characters';
 import type { Who } from './characters';
 import { HISTORY_TICKS } from './commands';
 import { CPU_CONTROLS, CPU_TABLES, CpuVM } from './cpu';
+import { generatedPalette } from './palettes';
 import { ROSTER, takePalette } from './select';
 import type { Battle, Slot } from './story';
 import { MAX_FIGHTERS } from './matchWorld';
@@ -367,6 +368,13 @@ function whoAt(match: Match, i: number) {
 export function takeSeat(match: Match, i: number) {
   const seat = match.seats[i];
   if (seat) match.held[seat] = -1;
+  // B.R. LONG and CHAOS give every CPU's permanent story seat a generated
+  // scheme, stable for that match seed no matter when the seat enters. The
+  // 1P keeps the palette its select key chose.
+  if (i && match.battle?.randomPalettes) {
+    match.held[seat] = generatedPalette(match.seed, seat);
+    return;
+  }
   // Authored (HPA-972): a summon's palette is used too, so an arriving
   // native keeps off it; the summons sit past a seat-indexed copy.
   const taken = [...match.held];

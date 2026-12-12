@@ -371,6 +371,7 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
     return deepFreeze({
       ...assemble(roles, roles, players, true, 9),
       streamReinforcements: true,
+      randomPalettes: true,
     });
   }
   const row = BR_LONG_LINEUPS[who];
@@ -380,7 +381,10 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
   const allies: Slot[] = [];
   if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
   allies.push(onStageAlly(roles.slots[0]!, partner, 450));
-  return assemble(roles, roles, seats(row), true, 9, allies);
+  return {
+    ...assemble(roles, roles, seats(row), true, 9, allies),
+    randomPalettes: true,
+  };
 };
 
 // Authored (owner, 26 Nov 2026): B.R. LONG opens on demo 24 (Challenge

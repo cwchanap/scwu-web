@@ -43,6 +43,7 @@ import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
 import { itWithArt, scriptsOf, spawn } from './testing';
 import { placement } from './standing';
+import { generatedColor, generatedPalette } from './palettes';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
 // holds the surfaces the pause, reset and pack paths driven here touch.
@@ -3294,6 +3295,54 @@ describe('mode select (HPA-765)', () => {
       1,
     );
     expect(calls).toEqual(['zaku-8001']);
+  });
+
+  it('paints a generated B.R. palette through the recolour cache', () => {
+    const { view } = boot();
+    type Canvas = {
+      putData(data: { data: Uint8ClampedArray }): Canvas;
+      getData(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+      ): {
+        data: Uint8ClampedArray;
+      };
+    };
+    const textures = view.textures as {
+      exists(key: string): boolean;
+      createCanvas(key: string, width: number, height: number): Canvas;
+    };
+    textures.exists = () => false;
+    const source = CHARACTERS.ryuko.palettes[0]![0]!;
+    const made = new Map<string, Canvas>();
+    const createCanvas = textures.createCanvas;
+    textures.createCanvas = (key, width, height) => {
+      const canvas = createCanvas(key, width, height).putData({
+        data: new Uint8ClampedArray([
+          source >> 16,
+          (source >> 8) & 255,
+          source & 255,
+          255,
+        ]),
+      });
+      made.set(key, canvas);
+      return canvas;
+    };
+    const image = CHARACTERS.ryuko.images.find((i) => !i.own)!.index;
+    const palette = generatedPalette(11, 2);
+    const key = (
+      view.recolored as (image: number, who: Who, palette: number) => string
+    ).call(view, image, 'ryuko', palette);
+    expect(key).toBe(`ryuko-${image}@${palette}`);
+    const generated = generatedColor(source, palette);
+    expect([...made.get(key)!.getData(0, 0, 1, 1).data]).toEqual([
+      generated >> 16,
+      (generated >> 8) & 255,
+      generated & 255,
+      255,
+    ]);
   });
 
   it("paints SHUWA's drawings in his chest lamp's colour swap (HPA-1356)", () => {
