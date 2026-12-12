@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 // Keep the hook independent of the export, even through transitive imports.
 const include = [
   'src/achievements/toast.test.ts',
+  'src/art-storage.test.ts',
   'src/game/cheats.test.ts',
   'src/game/input.test.ts',
   'src/game/packData.test.ts',
