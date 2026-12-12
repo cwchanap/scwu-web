@@ -2,8 +2,7 @@ name: CI
 
 on:
   push:
-    # TEMPORARY: the second branch runs the jobs while the pull request is a draft.
-    branches: [main, claude/project-thread-irsdad]
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -102,51 +101,6 @@ jobs:
             exit 0
           fi
           bash scripts/upload_r2.sh
-
-  # TEMPORARY, removed before review: the publish plan against the live bucket
-  # (nothing written), and a probe that put-object's ETag is the MD5 and
-  # delete-objects works on R2.
-  r2-probe:
-    needs: assets
-    if: ${{ github.ref == 'refs/heads/claude/project-thread-irsdad' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-      R2_BUCKET: scwu-web
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: generated
-          path: ${{ runner.temp }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: published
-          path: ${{ runner.temp }}
-      - name: Unpack the export
-        run: |
-          tar -xf "$RUNNER_TEMP/generated.tar"
-          mkdir -p public/assets
-          tar -xf "$RUNNER_TEMP/published.tar" -C public/assets
-      - name: Plan against the live bucket
-        run: DRY_RUN=1 bash scripts/upload_r2.sh
-      - name: Probe put-object and delete-objects
-        run: |
-          export AWS_DEFAULT_REGION=auto AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
-          ep="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
-          key="ci-probe/$GITHUB_RUN_ID.bin"
-          head -c 20000000 /dev/urandom > "$RUNNER_TEMP/probe.bin"
-          aws s3api put-object --bucket "$R2_BUCKET" --endpoint-url "$ep" --key "$key" --body "$RUNNER_TEMP/probe.bin" --cache-control no-cache --output text --query ETag
-          md5sum "$RUNNER_TEMP/probe.bin"
-          aws s3api list-objects-v2 --bucket "$R2_BUCKET" --endpoint-url "$ep" --prefix ci-probe/ --output json
-          printf '{"Objects":[{"Key":"%s"}],"Quiet":true}' "$key" > "$RUNNER_TEMP/delete.json"
-          aws s3api delete-objects --bucket "$R2_BUCKET" --endpoint-url "$ep" --delete "file://$RUNNER_TEMP/delete.json" --query Errors --output json
-          aws s3api list-objects-v2 --bucket "$R2_BUCKET" --endpoint-url "$ep" --prefix ci-probe/ --output json
 
   build-and-lint:
     needs: assets
