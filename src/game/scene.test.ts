@@ -5100,6 +5100,15 @@ describe('CHAOS pack loading', () => {
 
   it('uploads only drawn lookahead frames and releases unused sources with the fighter', () => {
     const b = chaosBoot();
+    // Install the scene's real HUD callbacks, including the lazy portrait.
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('document', new EventTarget());
+    Object.assign(b.scene.events, { on: vi.fn() });
+    Object.assign(b.scene, {
+      game: { canvas: { setAttribute: vi.fn() } },
+      input: { on: vi.fn() },
+    });
+    b.scene.create();
     const match = b.begin();
     const [, first, next] = match.fighters;
     const { who } = next;
@@ -5129,6 +5138,11 @@ describe('CHAOS pack loading', () => {
     for (let i = 0; i < 100 && !added.length; i++) b.upd();
     expect(added.length).toBeGreaterThan(0);
     expect(added.length).toBeLessThan(keys.length);
+    const portrait = `${who}-2001`;
+    expect(added).not.toContain(portrait);
+    match.enemy = 2;
+    b.upd(0);
+    expect(added).toContain(portrait);
     const uploads = added.length;
     b.upd(0);
     expect(added).toHaveLength(uploads);
@@ -5840,6 +5854,35 @@ describe('CHAOS pack loading', () => {
     b.upd();
     expect(panel.clip).toBe('55+4');
     expect(b.mine.has('zaku-1011')).toBe(true);
+  });
+
+  it('keeps art for a queued display change and for an object with no exported opening', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const kiki = match.fighters[1];
+    const dora = match.fighters.find((f) => f.who === 'dora')!;
+    b.admit(dora.who);
+    for (const fighter of [kiki, dora]) {
+      fighter.present = false;
+      match.corpses.push({
+        fighter,
+        palette: 0,
+        order: match.fighters.indexOf(fighter) - 0.5,
+        color: { ...fighter.color },
+      });
+    }
+    // Kiki's normally blank Black has a handler waiting for the next tick.
+    const black = spawn(match, 1, 42, kiki);
+    black.age = 0;
+    black.pending = CHARACTERS.kiki.charge;
+    spawn(match, match.fighters.indexOf(dora), CHARACTERS.dora.charge, dora);
+    b.upd(0);
+    expect(b.mine.has(b.keyOf(kiki.who))).toBe(true);
+    expect(b.mine.has(b.keyOf(dora.who))).toBe(true);
+    black.pending = undefined;
+    b.upd(0);
+    expect(b.mine.has(b.keyOf(kiki.who))).toBe(false);
+    expect(b.mine.has(b.keyOf(dora.who))).toBe(true);
   });
 
   it('keeps a corpse pack while its object is in flight, then sweeps it when clear', () => {

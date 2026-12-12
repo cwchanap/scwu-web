@@ -219,6 +219,29 @@ describe('PackFile', () => {
     expect(revoked()).toEqual(blobs);
   });
 
+  it.each([false, true])(
+    'limits lookahead sound decoding and publishes only complete packs (cancel = %s)',
+    async (cancel) => {
+      const context = decoder();
+      const fake = loader({ sound: { context } });
+      const sounds = Object.fromEntries(
+        Array.from({ length: 64 }, (_, i) => [`yinan-sound-${i}`, [i]]),
+      );
+      const store = vi.fn();
+      const file = fileWith(fake, pack({}, sounds), undefined, store);
+      const finished = file.onProcess();
+      expect(context.decodeAudioData).toHaveBeenCalledTimes(32);
+      expect(fake.cacheManager.audio.add).not.toHaveBeenCalled();
+      if (cancel) fake.queue.clear();
+      await finished;
+      expect(context.decodeAudioData).toHaveBeenCalledTimes(cancel ? 32 : 64);
+      expect(fake.cacheManager.audio.add).toHaveBeenCalledTimes(
+        cancel ? 0 : 64,
+      );
+      expect(store).toHaveBeenCalledTimes(cancel ? 0 : 1);
+    },
+  );
+
   it('publishes no lookahead images if a later batch fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const images = Object.fromEntries(

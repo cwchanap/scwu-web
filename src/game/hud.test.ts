@@ -144,6 +144,27 @@ it('draws the Damage cut labels over the face strips and names', () => {
   ]);
 });
 
+it('hides the previous rival’s name without requesting a blank TRAINING name', () => {
+  const hud = hudScene();
+  const keys: string[] = [];
+  const update = createHud(
+    hud.as,
+    (key) => key,
+    (who, image) => {
+      const key = `${who}-${image}`;
+      keys.push(key);
+      return key;
+    },
+  );
+  update(new Match('practice', false, 0, ['ryuko', 'chung']), undefined);
+  expect(hud.names()[1]).toMatchObject({ visible: true, texture: 'chung-375' });
+  update(new Match('practice', false, 0, ['ryuko', 'training']), undefined);
+  expect(hud.names()[1].visible).toBe(false);
+  expect(keys.filter((key) => key.startsWith('training-'))).toEqual([
+    'training-2001',
+  ]);
+});
+
 it('shows the CHEAT tag only for a battle whose effective cheats are on', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
