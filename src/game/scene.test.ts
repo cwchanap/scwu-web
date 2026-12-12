@@ -4986,6 +4986,7 @@ describe('CHAOS pack loading', () => {
       begin,
       upd,
       accessed,
+      restImageKeysOf,
       keyOf: residentKeyOf,
       openWhenReady,
       openLongWhenReady,
@@ -5097,6 +5098,47 @@ describe('CHAOS pack loading', () => {
     expect(b.mine.has(b.keyOf(head))).toBe(false);
   });
 
+  it('uploads only drawn lookahead frames and releases unused sources with the fighter', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const [, first, next] = match.fighters;
+    const { who } = next;
+    const file = b.files.find((file) => file.key === `fighter-${who}`)!;
+    const keys = b.restImageKeysOf(who);
+    const added: string[] = [];
+    Object.assign(b.scene.textures, {
+      addImage(key: string) {
+        added.push(key);
+        b.mine.add(key);
+      },
+    });
+    file.data = {
+      images: new Map(keys.map((key) => [key, { key }])),
+      sounds: new Map(),
+    };
+    file.addToCache();
+    b.finishFile(file.key);
+    expect(file.hasCacheConflict()).toBe(true);
+    expect(b.view.players.has(who)).toBe(true);
+    expect(added).toEqual([]);
+
+    for (let i = 0; i <= match.fightTick; i++) b.upd();
+    first.hp = 1;
+    b.upd();
+    expect(next.present).toBe(true);
+    for (let i = 0; i < 100 && !added.length; i++) b.upd();
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.length).toBeLessThan(keys.length);
+    const uploads = added.length;
+    b.upd(0);
+    expect(added).toHaveLength(uploads);
+
+    b.mine.add(`court-${STAGES.court.images[0]!.index}`);
+    b.startVs(['ryuko', first.who]);
+    expect(file.hasCacheConflict()).toBe(false);
+    expect(added.some((key) => b.mine.has(key))).toBe(false);
+  });
+
   it('pauses fixed steps while a due successor pack loads, then resumes', () => {
     const b = chaosBoot();
     const match = b.begin();
@@ -5139,9 +5181,9 @@ describe('CHAOS pack loading', () => {
       key: expect.stringMatching(/^corpse-/),
       sourceKey: expect.stringMatching(new RegExp(`^${first!.who}-`)),
     });
-    match.effects = match.effects.filter((effect) => effect.owner !== 1);
-    b.upd();
-    expect(match.effects.some((effect) => effect.owner === 1)).toBe(false);
+    // Black and OP super Charge loop for the whole battle. Their blank
+    // displays can keep stepping without retaining the fallen fighter's art.
+    expect(match.effects.some((effect) => effect.owner === 1)).toBe(true);
     expect(b.mine.has(b.keyOf(first!.who))).toBe(false);
     expect(match.fighters[1]).toBe(first);
     expect(match.fighters[2]).toBe(waiting);
@@ -5769,6 +5811,35 @@ describe('CHAOS pack loading', () => {
     b.finishFile(`stage-${match.stage}`);
     expect(removedAudio).not.toContain(neededKey);
     expect(removedAudio).toContain(unneededKey);
+  });
+
+  it('keeps a blank opening object that can still switch to a visible display', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const owner = match.fighters.findIndex((f) => f.who === 'zaku');
+    const fighter = match.fighters[owner];
+    b.admit(match.fighters[owner + 1].who);
+    for (let i = 0; i <= match.fightTick; i++) b.upd();
+    const panel = match.effects.find(
+      (effect) => effect.owner === owner && effect.clip === 55,
+    )!;
+    expect(panel).toBeDefined();
+    Object.assign(fighter, {
+      hp: 0,
+      downed: true,
+      action: 'koLand',
+      branch: null,
+      age: animationDuration('koLand', fighter.who),
+      hitStop: 0,
+    });
+    b.upd();
+    expect(match.corpses[0]?.fighter).toBe(fighter);
+    // ZAKU's Black branches from its blank loop to image 1011 (PC 467)
+    // when its variable 13 is set. The owner's retirement doesn't stop it.
+    fighter.variables[13] = 100;
+    b.upd();
+    expect(panel.clip).toBe('55+4');
+    expect(b.mine.has('zaku-1011')).toBe(true);
   });
 
   it('keeps a corpse pack while its object is in flight, then sweeps it when clear', () => {

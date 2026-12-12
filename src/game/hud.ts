@@ -388,6 +388,7 @@ export const screenDepth = (z: number) => depthOf(z, HUD_ORDER);
 export function createHud(
   scene: Phaser.Scene,
   tint: (key: string, color: { r: number; g: number; b: number }) => string,
+  fighterImage = (who: Who, image: number) => `${who}-${image}`,
 ) {
   // SCWU.KGT actions 60, 71–77, 103, 106–112 use a 640 × 480 screen.
   // Keep the recovered screen positions and pixels at a uniform 1.5× scale.
@@ -647,11 +648,11 @@ export function createHud(
       );
       const face = faces[index]
         .setVisible(true)
-        .setTexture(`${f.who}-${faceImage(f.face, f.who)}`);
+        .setTexture(fighterImage(f.who, faceImage(f.face, f.who)));
       if (index) face.setX((609 - face.width) * scale);
       const name = NAMES[f.who];
       names[index].setVisible(name !== null);
-      if (name !== null) names[index].setTexture(`${f.who}-${name}`);
+      if (name !== null) names[index].setTexture(fighterImage(f.who, name));
       showReadout(index, readout(match, f) ?? []);
     });
     const dim = [0, -5, -10, -15, -20, -15, -10, -5][
