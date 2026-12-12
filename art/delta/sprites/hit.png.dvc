@@ -1,0 +1,5 @@
+outs:
+- md5: 4366c94fbb760b0244c352cc64172ffb
+  size: 10816
+  hash: md5
+  path: hit.png

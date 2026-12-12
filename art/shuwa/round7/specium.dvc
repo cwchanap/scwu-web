@@ -1,0 +1,6 @@
+outs:
+- md5: 1efe274817da4e267dcf9589933457ec.dir
+  size: 351534
+  nfiles: 31
+  hash: md5
+  path: specium

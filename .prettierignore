@@ -10,3 +10,5 @@ playwright-report
 test-results
 bun.lock
 .claude/worktrees
+.dvc/
+docs/superpowers/plans/2026-12-08-dvc-asset-migration.md

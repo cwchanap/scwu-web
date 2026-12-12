@@ -1,0 +1,5 @@
+outs:
+- md5: 3b89442d63120c5f95cbcc3a64609422
+  size: 9640
+  hash: md5
+  path: key-master-base.png
