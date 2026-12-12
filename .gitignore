@@ -4,10 +4,7 @@ dist-e2e-configured/
 dist-e2e-unconfigured/
 .DS_Store
 .husky/_/
-# The hand-off lives in DVC: only its pointer and DVC's own ignore file are in Git.
-/scwu-web-handoff/*
-!/scwu-web-handoff/research.dvc
-!/scwu-web-handoff/.gitignore
+# scwu-web-handoff/ is ignored by its own .gitignore, all but its DVC pointer.
 public/assets/
 public/assets
 src/game/generated/
