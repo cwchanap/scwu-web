@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isFileLoadingAllowed, resolveConfig } from 'vite';
 import fast from '../vitest.fast.config';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const loadConfig = () =>
   resolveConfig(
     { root, configFile: resolve(root, 'vite.config.ts'), logLevel: 'silent' },

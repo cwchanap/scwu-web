@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import version from './generated/assets-version.json';
+// Vitest needs a static dependency to rerun this file when assetBase changes.
+import './assetBase';
 
 // Give each env value its own module URL. A worker-wide vi.resetModules()
 // would make later game tests load the entire roster again.
