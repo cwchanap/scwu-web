@@ -1,8 +1,7 @@
 #!/bin/bash
 # Print the exporter fingerprint. This is the one place it is worked out:
-# export_assets.py's exporter() and testing.ts's exporterSha run this script,
-# and it names a commit's bundle in the R2 bucket (bundles/<fingerprint>/, see
-# upload_r2.sh, fetch-generated.sh and ensure-bundle.sh).
+# export_assets.py's exporter() (part of the export's up-to-date stamp,
+# .inputs) and testing.ts's exporterSha run this script.
 #
 # It covers the exporter's code (scripts/*.py) and every committed file under
 # a game/ folder of art/ (art/<name>/game/: what the exporter reads, as

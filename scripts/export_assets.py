@@ -1027,7 +1027,7 @@ def counter_records(p, index):
 def player(name, sha256):
     source = RESEARCH / f"extracted/{name}.PLAYER"
     if not source.exists():
-        sys.exit("Missing handoff. Place scwu-web-handoff/ beside package.json, then run bun run assets.")
+        sys.exit("Missing handoff. Run dvc pull scwu-web-handoff/research (AGENTS.md, \"Assets in DVC\"), then bun run assets.")
     data = source.read_bytes()
     if hashlib.sha256(data).hexdigest() != sha256:
         sys.exit(f"{name} source hash differs from the verified handoff; refusing to export.")
@@ -4497,7 +4497,7 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
 def main():
     source = RESEARCH / "extracted/01 RYUKO.PLAYER"
     if not source.exists():
-        sys.exit("Missing handoff. Place scwu-web-handoff/ beside package.json, then run bun run assets.")
+        sys.exit("Missing handoff. Run dvc pull scwu-web-handoff/research (AGENTS.md, \"Assets in DVC\"), then bun run assets.")
     data = source.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     if digest != "eebe0b11418c9576da84541a155d99ab6897c6bf3ababa0980b3ec2f5cd54640":
@@ -5117,7 +5117,7 @@ def dom_art():
 
 
 def published_files():
-    """The keys under PUBLIC that the bucket serves under the version, sorted: the packs, each stage's music
+    """The keys under PUBLIC that the bucket serves under assets/, sorted: the packs, each stage's music
     cues (playMusic fetches those one by one, not from a pack) and dom_art(). A listed file that is missing fails."""
     stages = json.loads((GENERATED / "stages.json").read_text(encoding="utf8"))
     packs = [f"packs/{path.name}" for path in (PUBLIC / "packs").glob("*.bin")]

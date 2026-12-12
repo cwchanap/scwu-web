@@ -41,6 +41,7 @@ jobs:
       - name: Export
         run: python3 scripts/export_assets.py
       - name: Pack the export
+        shell: bash
         run: |
           tar -cf "$RUNNER_TEMP/generated.tar" src/game/generated src/game/__fixtures__
           python3 -c 'import json; print("\n".join(json.load(open("src/game/generated/assets-version.json"))["files"]))' |
@@ -59,7 +60,8 @@ jobs:
   # On main only: mirror the export into the public R2 bucket the deployed game
   # and Cloudflare's Workers Builds read (scripts/upload_r2.sh): changed files
   # go up, removed ones are deleted, the rest is left alone. Pull requests
-  # publish nothing. One run at a time, in push order.
+  # publish nothing. One run at a time; a run whose commit is no longer main's
+  # tip (a slower run, or a re-run) leaves the newer commit's publish standing.
   publish:
     needs: assets
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -92,7 +94,12 @@ jobs:
           mkdir -p public/assets
           tar -xf "$RUNNER_TEMP/published.tar" -C public/assets
       - name: Mirror it into R2
-        run: bash scripts/upload_r2.sh
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$COMMIT" ]; then
+            echo "main has moved on from $COMMIT: its own run publishes"
+            exit 0
+          fi
+          bash scripts/upload_r2.sh
 
   # TEMPORARY, removed before review: copies the hand-off from the private R2
   # bucket into DVC and prints the pointer to commit.
