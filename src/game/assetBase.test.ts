@@ -1,20 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import version from './generated/assets-version.json';
 
-// ASSET_BASE is read at import, so each case loads the module afresh with its
-// own VITE_ASSET_BASE (undefined: unset).
+// Give each env value its own module URL. A worker-wide vi.resetModules()
+// would make later game tests load the entire roster again.
+let instance = 0;
 const assetBaseWith = async (remote: string | undefined) => {
   vi.stubEnv('VITE_ASSET_BASE', remote);
-  vi.resetModules();
-  return (await import('./assetBase')).ASSET_BASE;
+  const url = `./assetBase.ts?test=${instance++}`;
+  return (await import(/* @vite-ignore */ url)).ASSET_BASE;
 };
 
 describe('ASSET_BASE', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
-    // Otherwise the case's module stays in the registry, and a later file in
-    // this worker (isolate: false) would import an assetBase with its base.
-    vi.resetModules();
   });
 
   it('serves from /assets/ with no version when VITE_ASSET_BASE is unset', async () => {
