@@ -5,7 +5,7 @@ pose guides for the drawings, the script that asks the OpenAI Images API for the
 drawings into game-size sprite clips and a preview page.
 
 On a clean clone, run `dvc pull -j 4` before `draw.sh`, `build.sh` or the `tools/` builders: they open DVC-tracked PNGs under
-`refs/` and `round7/`, which a fresh clone holds only as pointers. Setup: `AGENTS.md` (repo root), "Authoring assets in DVC".
+`refs/` and `round7/`, which a fresh clone holds only as pointers. Setup: `AGENTS.md` (repo root), "Assets in DVC".
 
 ## Make the drawings
 

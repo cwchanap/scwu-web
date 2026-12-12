@@ -58,13 +58,11 @@ export default defineConfig({
             // Every fighter's export lands in the one bundle (82 MB), but a
             // Worker serves no file over 25 MiB: cut the data into ~15 MiB
             // chunks.
-            // assets-version.json is tiny, but assetBase.ts reads it on the
-            // Instructions page too: in a data chunk it would pull ~12 MiB in.
-            // Nor does authored.json (the authored fighters' names, seats
-            // and keys, authored.ts) belong in one: the Menu reads it too.
+            // authored.json (the authored fighters' names, seats and keys,
+            // authored.ts) does not belong in one: the Menu reads it too.
             {
               name: 'data',
-              test: /game\/generated\/(?!assets-version\.json|authored\.json).*\.json/,
+              test: /game\/generated\/(?!authored\.json).*\.json/,
               maxSize: 15 * 1024 * 1024,
             },
           ],

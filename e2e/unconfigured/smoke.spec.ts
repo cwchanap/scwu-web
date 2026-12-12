@@ -16,7 +16,8 @@ test('boots into a ready arena', async ({ page }) => {
 
   // Built with VITE_ASSET_BASE, every texture request is a real CORS read of
   // the R2 bucket (loader.crossOrigin 'anonymous'), so this also checks the
-  // bucket's policy (scripts/r2_cors.json) is live. Unset, art is same-origin.
+  // bucket's policy (scripts/r2_cors.json) is live. Unset, as in CI, art is
+  // same-origin.
   await page.goto('/');
 
   await expect(page.getByRole('application').locator('canvas')).toBeVisible();

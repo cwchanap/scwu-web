@@ -7,7 +7,6 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { exporterSha } from '../game/testing';
 
 const build = resolve('scripts/build.sh');
 const dirs: string[] = [];
@@ -67,11 +66,10 @@ describe('build client ID guard', () => {
 });
 
 // The Workers Builds fetch (scripts/build.sh under WORKERS_CI): a local server
-// stands in for R2 and holds one bundle, bundles/<fingerprint>/generated.tar.gz,
-// and stub bun/bunx skip the rest of the build. The build runs in the sandbox
-// with no art/ or scripts/ of its own: fingerprint.sh reads the checkout it
-// sits in, wherever it is run from.
-describe('Workers Builds bundle fetch', () => {
+// stands in for R2 and holds the generated.tar.gz CI's publish job leaves there,
+// stamped with the commit it came from, and stub bun/bunx skip the rest of the
+// build.
+describe('Workers Builds generated data fetch', () => {
   const sandbox = () => {
     const dir = mkdtempSync(join(tmpdir(), 'scwu-workers-'));
     mkdirSync(join(dir, 'bin'));
@@ -86,22 +84,27 @@ describe('Workers Builds bundle fetch', () => {
     return dir;
   };
 
-  // The generated.tar.gz upload:r2 leaves for one fingerprint.
-  const tarball = (fingerprint: string) => {
+  // The generated.tar.gz upload:r2 leaves for one commit of main.
+  const tarball = (commit: string) => {
     const www = mkdtempSync(join(tmpdir(), 'scwu-www-'));
-    writeFileSync(join(www, '.exporter'), `${fingerprint}\n`);
+    writeFileSync(join(www, '.commit'), `${commit}\n`);
+    writeFileSync(join(www, 'stages.json'), '{}');
     const out = join(www, 'generated.tar.gz');
-    spawnSync('tar', ['-czf', out, '-C', www, '.exporter']);
+    spawnSync('tar', ['-czf', out, '-C', www, '.commit', 'stages.json']);
     return { www, out };
   };
 
-  async function runWorkersBuild(uploaded: string) {
+  async function runWorkersBuild(
+    published: string,
+    branch: string,
+    commit: string,
+  ) {
     const dir = sandbox();
-    const { www, out } = tarball(uploaded);
+    const { www, out } = tarball(published);
     const server = createServer((request, response) => {
       // fetch-generated.sh adds a cache-busting query string.
       const path = new URL(request.url ?? '/', 'http://bucket').pathname;
-      if (path !== `/bundles/${uploaded}/generated.tar.gz`) {
+      if (path !== '/generated.tar.gz') {
         response.statusCode = 404;
         response.end();
         return;
@@ -125,9 +128,11 @@ describe('Workers Builds bundle fetch', () => {
           env: {
             PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
             WORKERS_CI: '1',
+            WORKERS_CI_BRANCH: branch,
+            WORKERS_CI_COMMIT_SHA: commit,
             VITE_ASSET_BASE: `http://127.0.0.1:${port}/`,
             VITE_GOOGLE_CLIENT_ID: 'client',
-            // Fail a missing bundle at once rather than wait for CI's upload.
+            // Fail a missing upload at once rather than wait for CI's.
             FETCH_WAIT_SECONDS: '0',
             no_proxy: '127.0.0.1,localhost',
             NO_PROXY: '127.0.0.1,localhost',
@@ -142,26 +147,40 @@ describe('Workers Builds bundle fetch', () => {
     }
   }
 
-  it("builds on the bundle uploaded for this commit's fingerprint", async () => {
-    const result = await runWorkersBuild(exporterSha());
+  const ours = 'a'.repeat(40);
+  const other = 'b'.repeat(40);
+  const generated = (dir: string, name: string) =>
+    readFileSync(join(dir, 'src/game/generated', name), 'utf8');
+
+  it("builds main on the data its own commit's CI published", async () => {
+    const result = await runWorkersBuild(ours, 'main', ours);
     try {
       expect(result.stderr).toBe('');
       expect(result.status).toBe(0);
-      expect(
-        readFileSync(join(result.dir, 'src/game/generated/.exporter'), 'utf8'),
-      ).toBe(`${exporterSha()}\n`);
+      expect(generated(result.dir, '.commit')).toBe(`${ours}\n`);
+      expect(generated(result.dir, 'stages.json')).toBe('{}');
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
     }
   });
 
-  it('fails with the upload step when this fingerprint has no bundle', async () => {
-    // Another branch's upload is in the bucket, not this commit's.
-    const result = await runWorkersBuild('0'.repeat(64));
+  it("fails main while R2 holds another commit's data", async () => {
+    const result = await runWorkersBuild(other, 'main', ours);
     try {
       expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain(exporterSha());
-      expect(result.stderr).toContain('upload:r2');
+      expect(result.stderr).toContain(ours);
+      expect(result.stderr).toContain('publish job');
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("builds a preview on main's latest data", async () => {
+    const result = await runWorkersBuild(other, 'feature', ours);
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(generated(result.dir, '.commit')).toBe(`${other}\n`);
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
     }

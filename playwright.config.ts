@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 // from VITE_ASSET_BASE when set, or the bundled assets otherwise.
 export default defineConfig({
   testDir: 'e2e',
-  // Booting loads the fighters' data and art, over the network from R2 in CI.
+  // Booting loads the fighters' data and art.
   timeout: 90_000,
   workers: process.env.GITHUB_ACTIONS === 'true' ? undefined : 1,
   forbidOnly: !!process.env.CI,

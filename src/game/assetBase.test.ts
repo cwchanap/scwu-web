@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import version from './generated/assets-version.json';
 // Vitest needs a static dependency to rerun this file when assetBase changes.
 import './assetBase';
 
@@ -17,19 +16,14 @@ describe('ASSET_BASE', () => {
     vi.unstubAllEnvs();
   });
 
-  it('serves from /assets/ with no version when VITE_ASSET_BASE is unset', async () => {
-    const base = await assetBaseWith(undefined);
-    expect(base.endsWith('assets/')).toBe(true);
-    expect(base).not.toContain(version.version);
+  it("serves from this site's /assets/ when VITE_ASSET_BASE is unset", async () => {
+    expect(await assetBaseWith(undefined)).toBe('/assets/');
   });
 
   it.each(['https://cdn.test', 'https://cdn.test/', 'https://cdn.test//'])(
-    'serves from %s under the export version',
+    "serves from %s's assets/ mirror",
     async (remote) => {
-      expect(version.version).toMatch(/^[0-9a-f]{16}$/);
-      expect(await assetBaseWith(remote)).toBe(
-        `https://cdn.test/${version.version}/`,
-      );
+      expect(await assetBaseWith(remote)).toBe('https://cdn.test/assets/');
     },
   );
 });
