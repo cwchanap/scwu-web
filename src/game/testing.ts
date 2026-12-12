@@ -21,9 +21,8 @@ export const itWithArt = it.skipIf(!!process.env.CI);
 
 const checkout = fileURLToPath(new URL('../../', import.meta.url));
 
-// The exporter fingerprint of the checkout at `root` (the name of its bundle
-// in R2), as scripts/fingerprint.sh, the one place it is worked out, prints
-// it. export_assets.py's exporter() runs the same script.
+// The exporter fingerprint of the checkout at `root`, as
+// scripts/fingerprint.sh, the one place it is worked out, prints it. export_assets.py's exporter() runs the same script.
 export const exporterSha = (root = checkout) =>
   execFileSync('bash', [join(root, 'scripts/fingerprint.sh')], {
     encoding: 'utf8',

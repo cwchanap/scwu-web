@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 // HPA-972 published the authored EN stock digits (en/7–10) and the Menu's
 // stage thumbnails: a production-like browser fetches each published path
 // under the asset base without a 404. The bundle serves the exported art
-// same-origin (CI fetches from R2 and has no art, so it skips — the render
-// that shows these is the Menu UI's, task 5).
+// same-origin (CI too, from the export's published files; without an export
+// it skips — the render that shows these is the Menu UI's, task 5).
 test.skip(
   !existsSync('public/assets/en/7.png'),
   'run bun run assets to export the art',
