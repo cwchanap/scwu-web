@@ -45,8 +45,7 @@ One-time setup:
 
    ```sh
    printf '%s\n' R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... > .env
-   bun run assets
-   bun run upload:r2
+   bun run upload:r2   # re-runs the export first if it is stale
    ```
 
 4. Let CI export and publish: add the repository secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Settings → Secrets and variables → Actions), the same values as step 3, and `GDRIVE_CREDENTIALS_DATA`, a Google service-account key (JSON) that CI's DVC uses to pull the hand-off; share the DVC Drive folder with its `client_email` as a viewer (`AGENTS.md`, "Assets in DVC"). A service account cannot write to a personal Drive, so pushes to DVC stay on a person's own sign-in. Add `GDRIVE_CREDENTIALS_DATA` to the Dependabot secrets too, or Dependabot's pull requests cannot export.

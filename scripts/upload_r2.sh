@@ -1,10 +1,13 @@
 #!/bin/bash
 # Mirror the export into the public R2 bucket the deployed game reads from. CI's
-# publish job runs it on every push to main; run `bun run assets` first. Needs
-# the AWS CLI and an R2 S3 API token, exported or in .env:
+# publish job runs it on every push to main, on the export it made. Needs the
+# AWS CLI and an R2 S3 API token, exported or in .env:
 #
 #   R2_ACCOUNT_ID=... R2_BUCKET=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
 #   scripts/upload_r2.sh             # DRY_RUN=1 prints the plan and changes nothing
+#
+# Run by hand it needs a clean, committed tree and the hand-off: it re-runs
+# the export first if anything it reads changed since the last one.
 #
 # Afterwards the bucket holds exactly:
 # - assets/<file> for each file src/game/generated/assets-version.json lists
@@ -31,17 +34,21 @@ export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
 export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 export R2_BUCKET R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 
+# CI's publish job hands over the export it made for $COMMIT. Run by hand, the
+# stamp is HEAD, so publish only what HEAD holds: refuse a dirty tree, then
+# bring the export up to date with it (a no-op when its .inputs still match).
+if [ -z "${COMMIT:-}" ]; then
+  if [ -z "${DRY_RUN:-}" ] && [ -n "$(git status --porcelain)" ]; then
+    echo "the working tree has uncommitted changes; commit or stash them, then rerun (DRY_RUN=1 still plans)" >&2
+    exit 1
+  fi
+  python3 scripts/export_assets.py
+fi
 # An export that did not finish leaves no .inputs (export_assets.py removes it
 # before writing and restores it after): the generated JSON could already be
 # new while the packs and the manifest are still old.
 if [ ! -f src/game/generated/.inputs ]; then
   echo "src/game/generated/.inputs is missing; the last export did not finish — rerun bun run assets" >&2
-  exit 1
-fi
-# generated.tar.gz's .commit names HEAD, so publish only what HEAD holds: a
-# dirty tree could export art or data the stamped commit does not have.
-if [ -z "${DRY_RUN:-}" ] && [ -n "$(git status --porcelain)" ]; then
-  echo "the working tree has uncommitted changes; commit or stash them, then rerun (DRY_RUN=1 still plans)" >&2
   exit 1
 fi
 
