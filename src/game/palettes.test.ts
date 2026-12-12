@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GENERATED_PALETTE_BASE,
   generatedColor,
+  generatedHueDistance,
   generatedPalette,
 } from './palettes';
 
@@ -45,6 +46,16 @@ describe('generated palettes', () => {
       generatedPalette(7, i + 1),
     );
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps neighbouring seat schemes visibly separated for every seed', () => {
+    for (let seed = 0; seed < 64; seed++)
+      expect(
+        generatedHueDistance(
+          generatedPalette(seed, 1),
+          generatedPalette(seed, 2),
+        ),
+      ).toBeGreaterThanOrEqual(45);
   });
 
   it('shifts every generated scheme away from palette 0 hue', () => {

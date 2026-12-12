@@ -1,18 +1,44 @@
 // Procedural colour schemes for the generated B.R. gauntlets. Their many
 // permanent seats need more variation than the source data's eight palettes;
-// the battle seed shuffles the schemes across the seats, and each scheme
-// hue-shifts palette 0 while preserving the drawing's shading.
+// the battle seed shuffles their starting schemes across the seats, and each
+// scheme hue-shifts palette 0 while preserving the drawing's shading.
 export const GENERATED_PALETTE_BASE = 8;
 // Enough schemes for CHAOS's permanent seats while keeping the recoloured
 // texture cache bounded across retries and fresh runs.
-const GENERATED_PALETTE_COUNT = 64;
+export const GENERATED_PALETTE_COUNT = 64;
+const GOLDEN_ANGLE = 137.508;
+
+const circularDistance = (a: number, b: number) => {
+  const distance = Math.abs(a - b) % 360;
+  return Math.min(distance, 360 - distance);
+};
+
+export const generatedHue = (palette: number) => {
+  const scheme = palette - GENERATED_PALETTE_BASE;
+  return ((((scheme + 1) * GOLDEN_ANGLE) % 360) + 360) % 360;
+};
+
+export const generatedHueDistance = (a: number, b: number) =>
+  circularDistance(generatedHue(a), generatedHue(b));
+
+// Odd steps are coprime with 64, so the permanent seats never share a scheme.
+// Keep only the ones whose hue jump keeps neighbouring seats visibly apart,
+// whether or not the modular id sequence wraps; steps 21, 34 and 55 otherwise
+// land within eight degrees.
+const GENERATED_PALETTE_STEPS = Array.from(
+  { length: GENERATED_PALETTE_COUNT / 2 },
+  (_, i) => 1 + 2 * i,
+).filter(
+  (step) =>
+    circularDistance(step * GOLDEN_ANGLE, 0) >= 45 &&
+    circularDistance((step - GENERATED_PALETTE_COUNT) * GOLDEN_ANGLE, 0) >= 45,
+);
 
 export const generatedPalette = (seed: number, seat: number) => {
   const seedHash = hash((seed >>> 0) + 0x9e3779b9);
   const start = seedHash % GENERATED_PALETTE_COUNT;
-  // Odd steps are coprime with 64, so the permanent seats never share a
-  // scheme; the seed shuffles which scheme each seat draws.
-  const step = 1 + 2 * ((seedHash >>> 6) % (GENERATED_PALETTE_COUNT / 2));
+  const step =
+    GENERATED_PALETTE_STEPS[(seedHash >>> 6) % GENERATED_PALETTE_STEPS.length]!;
   return (
     GENERATED_PALETTE_BASE + ((start + seat * step) % GENERATED_PALETTE_COUNT)
   );
@@ -76,7 +102,7 @@ export const generatedColor = (color: number, palette: number) => {
   if (!color) return 0;
   const scheme = palette - GENERATED_PALETTE_BASE;
   const schemeHash = hash(scheme + 0x85ebca6b);
-  const hueShift = (scheme + 1) * 137.508;
+  const hueShift = generatedHue(palette);
   const saturationScale = 0.85 + ((schemeHash >>> 8) % 30) / 100;
   const saturationFloor = 0.18 + ((schemeHash >>> 14) % 22) / 100;
   const [hue, saturation, lightness] = rgbToHsl(color);

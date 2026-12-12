@@ -43,7 +43,12 @@ import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
 import { itWithArt, scriptsOf, spawn } from './testing';
 import { placement } from './standing';
-import { generatedColor, generatedPalette } from './palettes';
+import {
+  GENERATED_PALETTE_BASE,
+  GENERATED_PALETTE_COUNT,
+  generatedColor,
+  generatedPalette,
+} from './palettes';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
 // holds the surfaces the pause, reset and pack paths driven here touch.
@@ -1720,11 +1725,14 @@ it('starts free practice on a stage picked over a finished story, not the battle
   view.story = story;
   view.match = Match.story('ryuko', first.battle, 0);
   // The battle was left for the select screen; the session is over, so a
-  // Menu pick can't restart it.
+  // Menu pick can't restart it. A generated scheme left in the displayed
+  // palettes resets too, while the fixed picks stay.
+  view.palettes = [GENERATED_PALETTE_BASE, 3];
   scene.openSelect();
   scene.setStage('park');
   expect(scene.match.mode).toBe('practice');
   expect(scene.match.battle).toBeNull();
+  expect((view.palettes as number[]).slice(0, 2)).toEqual([0, 3]);
 });
 
 it('drops a playing story demo once a menu pick’s match begins', async () => {
@@ -1944,6 +1952,61 @@ it('a fighter evicted by unloadPlayers is queued as a pack again', () => {
   scene.setFighter('kiki');
   expect(files.at(-1)).toBeInstanceOf(PackFile);
   expect(files.at(-1)?.key).toBe('fighter-kiki');
+});
+
+it('reclaims stale generated recolours at a match boundary', () => {
+  const { view, artIn } = boot();
+  artIn();
+  const battle = brLongBattle('ryuko');
+  const match = Match.story('ryuko', battle, 11, [], undefined, true);
+  for (let i = 1; i < match.fighters.length; i++)
+    (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+  const needed = match.held.find(
+    (palette) => palette >= GENERATED_PALETTE_BASE,
+  )!;
+  const stale = Array.from(
+    { length: GENERATED_PALETTE_COUNT },
+    (_, scheme) => GENERATED_PALETTE_BASE + scheme,
+  ).find((palette) => !match.held.includes(palette))!;
+  const image = CHARACTERS.ryuko.images.find((entry) => !entry.own)!.index;
+  const shuwaImage = [...selectAssets.shuwa.images][0]!;
+  const keys = new Set([
+    `ryuko-${image}`,
+    `ryuko-${image}@1`,
+    `ryuko-${image}@${needed}`,
+    `ryuko-${image}@${needed}:10,20,30`,
+    `ryuko-${image}@${stale}`,
+    `ryuko-${image}@${stale}:10,20,30`,
+    `shuwa-${shuwaImage}@${needed}`,
+  ]);
+  const removed: string[] = [];
+  const textures = view.textures as {
+    getTextureKeys(): string[];
+    remove(key: string): void;
+  };
+  textures.getTextureKeys = () => [...keys];
+  textures.remove = (key) => {
+    removed.push(key);
+    keys.delete(key);
+  };
+
+  (view.whenReady as (match: Match, then: () => void) => void).call(
+    view,
+    match,
+    () => {},
+  );
+
+  expect(keys.has(`ryuko-${image}`)).toBe(true);
+  expect(keys.has(`ryuko-${image}@1`)).toBe(true);
+  expect(keys.has(`ryuko-${image}@${needed}`)).toBe(true);
+  expect(keys.has(`ryuko-${image}@${needed}:10,20,30`)).toBe(true);
+  expect(removed).toEqual(
+    expect.arrayContaining([
+      `ryuko-${image}@${stale}`,
+      `ryuko-${image}@${stale}:10,20,30`,
+      `shuwa-${shuwaImage}@${needed}`,
+    ]),
+  );
 });
 
 it("the first match queues the boot stage's pack as already resident", () => {
@@ -3994,6 +4057,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     // The 1P falls: the battle's Continue flag (bit 0) opens the screen.
     first.fighters[0]!.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    const palettes = first.palettes;
     (view.matchOver as () => void)();
     await vi.waitFor(() => expect(completes).toHaveLength(1));
     finishLoad();
@@ -4008,6 +4072,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(second.battle).toEqual(brLongBattle('ryuko'));
     expect(second.fighters).toHaveLength(15);
     expect(second.fighters.at(-1)?.who).toBe('zmega');
+    expect(second.palettes).toEqual(palettes);
     expect(story.route).toBe('br-long');
   });
 
@@ -4262,6 +4327,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     // the screen.
     one.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+    const palettes = first.palettes;
     (view.matchOver as () => void)();
     await vi.waitFor(() => expect(completes).toHaveLength(1));
     finishLoad();
@@ -4279,6 +4345,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second.fighters).toHaveLength(44);
     expect(story.route).toBe('br-chaos');
     expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
+    expect(second.palettes).toEqual(palettes);
     expect(second.fighters[1]!.hp).toBe(second.fighters[1]!.maxHp);
     expect(second.fighters[2]!.present).toBe(false);
     expect(second.enemiesRemaining).toBe(42);
