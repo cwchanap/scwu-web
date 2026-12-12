@@ -1,0 +1,7 @@
+[core]
+    remote = gdrive_storage
+    autostage = true
+['remote "gdrive_storage"']
+    url = gdrive://1Mgzqfbb6B11KKUbNDhWPtxOBV-RdmPxg
+    gdrive_acknowledge_abuse = true
+    jobs = 4

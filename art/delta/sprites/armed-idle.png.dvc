@@ -1,0 +1,5 @@
+outs:
+- md5: 87f0feaaf25cb214ce1ed1b485404fb6
+  size: 11655
+  hash: md5
+  path: armed-idle.png

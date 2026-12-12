@@ -1,0 +1,5 @@
+outs:
+- md5: 299200cee8da3532b026cb0404e2af5e
+  size: 13226
+  hash: md5
+  path: stuck.png

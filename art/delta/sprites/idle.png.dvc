@@ -1,0 +1,5 @@
+outs:
+- md5: e378677476fdb7b4da457c5c1dec191e
+  size: 10700
+  hash: md5
+  path: idle.png

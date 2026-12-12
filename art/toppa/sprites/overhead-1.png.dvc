@@ -1,0 +1,5 @@
+outs:
+- md5: a256b1d842a0fad273c42d20cbe17180
+  size: 8204
+  hash: md5
+  path: overhead-1.png

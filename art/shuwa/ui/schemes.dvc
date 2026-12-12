@@ -1,0 +1,6 @@
+outs:
+- md5: 2dd641f1f72b0d99c0931898c1c66b6c.dir
+  size: 102310
+  nfiles: 14
+  hash: md5
+  path: schemes

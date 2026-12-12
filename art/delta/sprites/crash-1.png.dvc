@@ -1,0 +1,5 @@
+outs:
+- md5: d345cfeca73393c3137c91ada7bb096e
+  size: 11261
+  hash: md5
+  path: crash-1.png

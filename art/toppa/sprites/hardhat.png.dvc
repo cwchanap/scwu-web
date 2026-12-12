@@ -1,0 +1,5 @@
+outs:
+- md5: ab2b6be3a8d3acc0d8408089bfa21b60
+  size: 8080
+  hash: md5
+  path: hardhat.png

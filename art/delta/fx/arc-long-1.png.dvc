@@ -1,0 +1,5 @@
+outs:
+- md5: 4b70e6e4350cd2f86922888e285d55c9
+  size: 1330
+  hash: md5
+  path: arc-long-1.png

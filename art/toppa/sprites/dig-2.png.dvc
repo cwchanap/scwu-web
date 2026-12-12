@@ -1,0 +1,5 @@
+outs:
+- md5: 02bbefa0d492e293c8ad6a2000725f19
+  size: 7890
+  hash: md5
+  path: dig-2.png

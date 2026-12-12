@@ -1,0 +1,5 @@
+outs:
+- md5: 3c05fe4165094fbacbb54bb2ad3a3e2c
+  size: 12482
+  hash: md5
+  path: recall-1.png

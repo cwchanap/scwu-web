@@ -1,0 +1,5 @@
+outs:
+- md5: bbb4eae3a7cc3fc3213a9879cf968af5
+  size: 9748
+  hash: md5
+  path: win.png

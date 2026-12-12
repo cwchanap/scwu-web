@@ -1,0 +1,5 @@
+outs:
+- md5: 24bf48d5c1b013b6b2318fea20704fea
+  size: 360
+  hash: md5
+  path: beam-mid-2.png

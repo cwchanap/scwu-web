@@ -1,0 +1,6 @@
+outs:
+- md5: 3798f8d9b26808d57d9f0cdc30a85ea6.dir
+  size: 68502
+  nfiles: 9
+  hash: md5
+  path: henshin

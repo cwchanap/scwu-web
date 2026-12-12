@@ -1,0 +1,5 @@
+outs:
+- md5: 4e78a6ed776326fa468fcfffe0adc4b3
+  size: 547
+  hash: md5
+  path: spark-catch-2.png

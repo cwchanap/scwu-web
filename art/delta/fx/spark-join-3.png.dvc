@@ -1,0 +1,5 @@
+outs:
+- md5: 66790dc851d1f7c7c59aa8efc89671a7
+  size: 307
+  hash: md5
+  path: spark-join-3.png

@@ -1,0 +1,5 @@
+outs:
+- md5: b2a387a986c3314bbe6a670e7140e481
+  size: 10756
+  hash: md5
+  path: armed-crouch.png
