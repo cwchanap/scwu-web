@@ -45,7 +45,14 @@ import {
 } from './input';
 import type { Binding, RawPadEdge } from './input';
 import { colorSwap, sunk } from './rules';
-import { animationFrame, BLACK, isBlank, NORMAL_COLOR } from './animations';
+import {
+  animationFrame,
+  BLACK,
+  exported,
+  isBlank,
+  NORMAL_COLOR,
+  script,
+} from './animations';
 import type { Color, Pose } from './animations';
 import { afterimageColor, drawnColor, fighterPose } from './matchActors';
 import {
@@ -186,6 +193,40 @@ interface SummonRequest {
   shutdown: () => void;
 }
 
+// Black and OP super Charge (e.g. Kiki's 42 and 38) outlive their owner.
+// Release only loops that stay blank or branch to the invisible VS CHARGE
+// sensor (37, 37+6). ZAKU's Black can still show its panel (55 -> 55+4).
+const blankOpeningLoop = (effect: Effect, fighter: Fighter) => {
+  const { who } = fighter;
+  if (effect.who !== who || effect.pending !== undefined || effect.trail)
+    return false;
+  const { start, charge } = CHARACTERS[who];
+  const { clip } = effect;
+  if (
+    effect.follow?.parent === fighter &&
+    (clip === charge || String(clip).startsWith(`${charge}+`))
+  )
+    return script(clip, who).frames.every((frame) => isBlank(frame, who));
+  if (!exported(start, who)) return false;
+  const opening = script(start, who).events.some(
+    (e) => e.op === 'spawn' && !e.offset && e.action === clip,
+  );
+  if (!opening) return false;
+  const { end, frames, loop, events, loopEvent } = script(clip, who);
+  return (
+    end === 'loop' &&
+    loop >= 0 &&
+    loop === frames.length - 1 &&
+    effect.age >= frames[loop].t &&
+    isBlank(frames[loop], who) &&
+    events
+      .slice(loopEvent)
+      .every(
+        (e) => e.op === 'global' || (e.op === 'test' && e.action === charge),
+      )
+  );
+};
+
 export class TrainingScene extends Phaser.Scene {
   private fighter: Who = 'ryuko';
   private opponent: Who = 'zoma';
@@ -311,6 +352,12 @@ export class TrainingScene extends Phaser.Scene {
   // The players whose images and sounds are all in, and the match whenReady
   // last loaded for.
   private players = new Set<Who>();
+  // A lookahead can arrive during a live fight. Keep its sources together
+  // and let Phaser create only the textures the renderer actually asks for.
+  private readonly streamedImages = new Map<
+    Container,
+    Map<string, HTMLImageElement>
+  >();
   // Non-select audio dropped with settled CHAOS fighters but kept while an
   // already-started voice needs it. Swept once every such voice finishes.
   private retiredSounds = new Set<string>();
@@ -472,7 +519,11 @@ export class TrainingScene extends Phaser.Scene {
         object.setVertexRoundMode('fullAuto'),
     );
     this.growFighters(this.match.fighters.length);
-    this.updateHud = createHud(this, (key, color) => this.tint(key, color));
+    this.updateHud = createHud(
+      this,
+      (key, color) => this.tint(key, color),
+      (who, image) => this.imageKey(who, image),
+    );
     this.game.canvas.tabIndex = 0;
     this.game.canvas.setAttribute(
       'aria-label',
@@ -1282,7 +1333,7 @@ export class TrainingScene extends Phaser.Scene {
   // A player's images and sounds its select screens don't show, as one pack;
   // the select screens' own are in the boot pack, which preload loads, and
   // the mode select's seven Chii boards are in `mode-select`.
-  private loadPlayer(who: Who) {
+  private loadPlayer(who: Who, stream = false) {
     const { images, sounds } = CHARACTERS[who];
     const select = selectAssets[who];
     const signs = new Set(MODE_SELECT_SIGNS[who] ?? []);
@@ -1297,13 +1348,18 @@ export class TrainingScene extends Phaser.Scene {
     if (!restImages.length && !restSounds.length) return;
     if (this.residentPack(who)) return;
     this.load.addFile(
-      new PackFile(this.load, `fighter-${who}`, () => this.residentPack(who)),
+      new PackFile(
+        this.load,
+        `fighter-${who}`,
+        () => this.residentPack(who),
+        stream ? (images) => this.streamedImages.set(who, images) : undefined,
+      ),
     );
   }
-  // Whether the fighter's own pack is already in the caches: resident once
-  // its first non-select entry is in. A failed pack decodes nothing, so
-  // this stays false for one that never landed.
+  // A streamed pack is resident even before its first draw. Other packs
+  // register their textures together, so the first non-select entry suffices.
   private residentPack(who: Who): boolean {
+    if (this.streamedImages.has(who)) return true;
     const { images, sounds } = CHARACTERS[who];
     const select = selectAssets[who];
     const signs = new Set(MODE_SELECT_SIGNS[who] ?? []);
@@ -1326,6 +1382,7 @@ export class TrainingScene extends Phaser.Scene {
     for (const who of this.players) {
       if (keep.has(who)) continue;
       this.players.delete(who);
+      this.streamedImages.delete(who);
       const select = selectAssets[who];
       // Its recoloured and tinted copies too (`${key}@palette`, `${key}:rgb`).
       for (const key of this.textures.getTextureKeys()) {
@@ -1649,7 +1706,7 @@ export class TrainingScene extends Phaser.Scene {
       heads.push(who);
     }
     if (!heads.length) return;
-    for (const who of heads) this.loadPlayer(who);
+    for (const who of heads) this.loadPlayer(who, true);
     this.armBatch(heads);
     this.load.start();
   }
@@ -1950,7 +2007,7 @@ export class TrainingScene extends Phaser.Scene {
         dropSnapshot();
         continue;
       }
-      if (!this.textures.exists(`${f.who}-${pose.image}`)) {
+      if (!this.textures.exists(this.imageKey(f.who, pose.image))) {
         dropSnapshot();
         continue;
       }
@@ -1985,8 +2042,8 @@ export class TrainingScene extends Phaser.Scene {
     return settled;
   }
 
-  // Every live or incoming pack, plus a retired pack only while its final
-  // corpse pose still needs that art for the snapshot.
+  // Every live or incoming pack, plus a retired pack while the snapshot or
+  // an object still in flight needs it.
   private streamedPackKeep() {
     const keep = new Set<Who>([
       ...this.match.packFighters.map((f) => f.who),
@@ -1996,10 +2053,13 @@ export class TrainingScene extends Phaser.Scene {
     ]);
     for (const corpse of this.match.corpses) {
       const f = corpse.fighter;
+      if (keep.has(f.who) || !this.players.has(f.who)) continue;
       const owner = this.match.fighters.indexOf(f);
       if (
         corpse.poseDirty ||
-        this.match.effects.some((effect) => effect.owner === owner)
+        this.match.effects.some(
+          (effect) => effect.owner === owner && !blankOpeningLoop(effect, f),
+        )
       )
         keep.add(f.who);
     }
@@ -2055,8 +2115,20 @@ export class TrainingScene extends Phaser.Scene {
     return swap ? this.swapped(key, image, who as Who, swap) : key;
   }
 
-  private paletted(image: number, who: Container, palette: number) {
+  private imageKey(who: Container, image: number) {
     const key = `${who === 'kgt' ? 'ui' : who}-${image}`;
+    const pending = this.streamedImages.get(who);
+    if (!pending) return key;
+    const source = pending.get(key);
+    if (source) {
+      this.textures.addImage(key, source);
+      pending.delete(key);
+    }
+    return key;
+  }
+
+  private paletted(image: number, who: Container, palette: number) {
+    const key = this.imageKey(who, image);
     if (!palette || !(who in CHARACTERS)) return key;
     const recolored = `${key}@${palette}`;
     if (this.textures.exists(recolored)) return recolored;
