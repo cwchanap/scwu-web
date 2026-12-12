@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 const hook = fileURLToPath(new URL('../.husky/pre-commit', import.meta.url));
 
-const runHook = (directories: string[]) => {
+const runHook = (directories: string[], fail = '') => {
   const root = mkdtempSync(join(tmpdir(), 'scwu-pre-commit-'));
   try {
     const bin = join(root, 'bin');
@@ -24,7 +24,10 @@ const runHook = (directories: string[]) => {
     const bun = join(bin, 'bun');
     writeFileSync(
       bun,
-      '#!/bin/sh\nprintf \'%s CI=%s\\n\' "$*" "${CI-}" >> "$BUN_LOG"\n',
+      `#!/bin/sh
+printf '%s CI=%s\\n' "$*" "$CI" >> "$BUN_LOG"
+if [ "$*" = "$FAIL" ]; then exit 1; fi
+`,
     );
     chmodSync(bun, 0o755);
     for (const directory of directories)
@@ -35,6 +38,7 @@ const runHook = (directories: string[]) => {
       env: {
         ...process.env,
         BUN_LOG: log,
+        FAIL: fail,
         CI: '',
         PATH: `${bin}:${process.env.PATH ?? ''}`,
       },
@@ -49,27 +53,29 @@ const runHook = (directories: string[]) => {
 };
 
 describe('pre-commit hook', () => {
-  it.each([[[]], [['src/game/generated']], [['src/game/__fixtures__']]])(
-    'skips data-dependent checks with a clear message when export outputs are missing: %j',
+  const commands = ['run format:check', 'run lint', 'run test:fast'];
+  const log = (steps: string[]) =>
+    steps.map((step) => `${step} CI=\n`).join('');
+
+  it.each([
+    [[]],
+    [['src/game/generated']],
+    [['src/game/__fixtures__']],
+    [['src/game/generated', 'src/game/__fixtures__']],
+  ])(
+    'runs only formatting, lint and fast tests with directories %j',
     (directories) => {
       const run = runHook(directories);
       expect(run.status).toBe(0);
       expect(run.stderr).toBe('');
-      expect(run.log).toBe('run format:check CI=\nrun lint CI=\n');
-      expect(run.stdout).toContain('skipping');
-      expect(run.stdout).toContain('src/game/generated');
-      expect(run.stdout).toContain('src/game/__fixtures__');
-      expect(run.stdout).toContain('CI');
+      expect(run.stdout).toBe('');
+      expect(run.log).toBe(log(commands));
     },
   );
 
-  it('runs typecheck and CI-mode tests when generated data and fixtures are present', () => {
-    const run = runHook(['src/game/generated', 'src/game/__fixtures__']);
-    expect(run.status).toBe(0);
-    expect(run.stderr).toBe('');
-    expect(run.log).toBe(
-      'run format:check CI=\nrun lint CI=\nrun check CI=\nrun test CI=true\n',
-    );
-    expect(run.stdout).not.toContain('skipping');
+  it.each(commands)('stops when bun %s fails', (command) => {
+    const run = runHook([], command);
+    expect(run.status).toBe(1);
+    expect(run.log).toBe(log(commands.slice(0, commands.indexOf(command) + 1)));
   });
 });

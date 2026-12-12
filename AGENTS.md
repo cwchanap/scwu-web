@@ -10,20 +10,24 @@ Browser fighting-game prototype built from reverse-engineered data of the Window
 
 ```sh
 bun install                 # also installs the Husky pre-commit hook
-bun run assets              # export art/JSON/fixtures from scwu-web-handoff/ (run once before test/check)
+bun run test:fast           # one Vitest worker, explicit files in vitest.fast.config.ts, no export or handoff needed
+bun run assets              # export art/JSON/fixtures from scwu-web-handoff/ (run once before full test/check)
 bun run dev                 # predev runs assets, then Vite on 127.0.0.1
-bun run test                # Vitest. NOT `bun test`, which runs Bun's own runner
+bun run test                # Vitest. NOT `bun test`, which runs Bun's own runner. Full runs, watch and coverage default to two workers
+bun run test --maxWorkers=1 # lower memory for concurrent agents (also works with test:watch and test:coverage)
 bunx vitest run src/game/match.test.ts          # single file
 bunx vitest run src/game/match.test.ts -t "Hit Up"  # single test by name
 bun run check               # svelte-check + tsc --noEmit
 bun run e2e                 # Playwright (e2e/) against unconfigured and configured bundles the webServer command builds into dist-e2e-*/; `bun run assets` first. CI: .github/workflows/, fed by R2 (README, "CI")
 bun run lint                # ESLint
 bun run format              # Prettier write (format:check to verify)
-bun run validate            # assets + format:check + lint + check + test; the pre-commit hook omits assets, always runs format:check + lint, and runs check + tests with CI=true only when generated/ and the fixtures exist
+bun run validate            # assets + format:check + lint + check + test. Leave CI unset for the local art and Python handoff tests
 bun run build               # assets + check + vite build (on Workers Builds, WORKERS_CI: fetch generated/ for this commit's exporter fingerprint from R2 with scripts/fetch-generated.sh, then vite build — export and check skipped)
 bun run upload:r2           # sync the files assets-version.json lists to the R2 bucket's <version>/ (immutable), then generated/ and the fixtures as tarballs under bundles/<fingerprint>/ (no-cache; safe before a push, other branches keep theirs); deletes nothing (needs R2_* and AWS_*, exported or in .env). CI's assets job runs it for any commit whose bundle is missing, so an art or exporter change needs no manual upload
 bun run upload:handoff      # upload scwu-web-handoff/research/ as research.tar.gz to the private scwu-web-handoff bucket, where CI's assets job gets it (once, and after a handoff change; one that alters the export also needs a commit touching a `scripts/*.py` file, since the fingerprint does not cover the handoff)
 ```
+
+Pre-commit runs only `format:check`, `lint` and `test:fast` in every checkout. Without the handoff, set `VITE_ASSET_BASE` to the public bucket URL and run `bash scripts/fetch-generated.sh`, then `bun run check` and `CI=true bun run test:coverage` for the CI checks. That mode skips local art and handoff checks.
 
 ## Source data pipeline
 
