@@ -1,5 +1,4 @@
-import { deepStrictEqual } from 'node:assert';
-import { relative } from 'node:path';
+import { statSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 // Keep the hook independent of the export, even through transitive imports.
@@ -14,22 +13,18 @@ const include = [
   'src/worker/config.test.ts',
 ];
 
+// Vitest silently skips missing entries. Validate the list before CLI filters
+// narrow it, including when the full suite imports this config in CI.
+for (const file of include) {
+  const path = new URL(file, import.meta.url);
+  if (!statSync(path, { throwIfNoEntry: false })?.isFile())
+    throw new Error(`Missing fast test: ${file}`);
+}
+
 export default defineConfig({
   test: {
     include,
     maxWorkers: 1,
     isolate: false,
-    reporters: [
-      'default',
-      {
-        // Vitest otherwise silently ignores a missing file in a list.
-        onTestRunStart(specs) {
-          const paths = specs.map(({ moduleId }) =>
-            relative(process.cwd(), moduleId).replaceAll('\\', '/'),
-          );
-          deepStrictEqual(paths.sort(), [...include].sort());
-        },
-      },
-    ],
   },
 });

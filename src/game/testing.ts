@@ -225,12 +225,12 @@ export const fightObjects = (match: Match) =>
 
 // A sparse schedule has a known last press. Keep the full window for an
 // opaque callback, even if it supplies no buttons for many ticks.
-export const presses = (keys: Record<number, Input>) =>
+type MoveInput = ((t: number) => Input) & { last?: number };
+
+export const presses = (keys: Record<number, Input>): MoveInput =>
   Object.assign((t: number) => keys[t] ?? {}, {
     last: Math.max(0, ...Object.keys(keys).map(Number)),
   });
-
-type MoveInput = ((t: number) => Input) & { last?: number };
 
 export function lastPress(...inputs: MoveInput[]) {
   let last = 0;
