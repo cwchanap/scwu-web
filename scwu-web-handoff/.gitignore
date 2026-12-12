@@ -1,1 +1,7 @@
+# The hand-off is the original game's files: only its DVC pointer (and this
+# file) go in Git. A pattern here, not in the root .gitignore, so DVC still
+# walks this folder for research.dvc.
+/*
+!/.gitignore
+!/research.dvc
 /research
