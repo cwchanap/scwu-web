@@ -2,12 +2,4 @@ set -e
 
 bun run format:check
 bun run lint
-
-if [ -d src/game/generated ] && [ -d src/game/__fixtures__ ]; then
-  bun run check
-  CI=true bun run test
-else
-  echo "pre-commit: skipping bun run check and CI=true bun run test:"
-  echo "  src/game/generated/ or src/game/__fixtures__/ is missing."
-  echo "  CI fetches this commit's bundle and enforces both; run bun run validate when the export inputs are available."
-fi
+bun run test:fast

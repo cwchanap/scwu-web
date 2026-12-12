@@ -13,9 +13,8 @@ import type { Effect, Fighter, Input } from './match';
 
 // For the tests that read the exported PNGs and WAVs in public/assets/. They
 // check what `bun run assets` wrote, so `bun run validate` is the local gate
-// for them. The pre-commit hook does not export assets and GitHub Actions has
-// only the generated JSON (the art is published to R2; the export has about
-// 28,000 files), so both run tests with CI set and skip them.
+// for them. GitHub Actions has only the generated JSON and fixtures, so CI
+// skips these checks. The pre-commit suite does not import this module.
 export const itWithArt = it.skipIf(!!process.env.CI);
 
 const checkout = fileURLToPath(new URL('../../', import.meta.url));
