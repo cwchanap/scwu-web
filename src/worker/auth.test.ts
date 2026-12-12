@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { constants, DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   createLocalJWKSet,
   exportJWK,
@@ -25,7 +26,9 @@ import { ROSTER } from '../instructions/fighters';
 const CLIENT_ID = 'test.apps.googleusercontent.com';
 const SESSION_SECRET = 'local-test-session-secret-0123456789';
 const ORIGIN = 'https://scwu-web.test';
-const MIGRATIONS_DIR = new URL('../../migrations/', import.meta.url).pathname;
+const MIGRATIONS_DIR = fileURLToPath(
+  new URL('../../migrations/', import.meta.url),
+);
 const migrationFiles = (): string[] =>
   readdirSync(MIGRATIONS_DIR)
     .sort()
