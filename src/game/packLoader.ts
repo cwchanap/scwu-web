@@ -46,6 +46,11 @@ export class PackFile extends Phaser.Loader.File {
     return this.resident();
   }
 
+  // File.destroy() nulls `loader`; a batch suspended at an await can outlive it.
+  private isQueued() {
+    return Boolean(this.loader?.queue?.has(this));
+  }
+
   // Phaser ignores the promise; a test can await it.
   async onProcess() {
     this.state = Phaser.Loader.FILE_PROCESSING;
@@ -56,7 +61,7 @@ export class PackFile extends Phaser.Loader.File {
     } catch (error) {
       revoke(urls);
       this.xhrLoader = null;
-      if (!this.loader.queue?.has(this)) return;
+      if (!this.isQueued()) return;
       console.error(error);
       // onProcessError alone never emits loaderror (File.js), which the
       // scene's overlay listens for.
@@ -65,7 +70,7 @@ export class PackFile extends Phaser.Loader.File {
       return;
     }
     this.xhrLoader = null;
-    if (!decoded || !this.loader.queue?.has(this)) return;
+    if (!decoded || !this.isQueued()) return;
     this.data = decoded;
     this.onProcessComplete();
   }
@@ -120,9 +125,14 @@ export class PackFile extends Phaser.Loader.File {
       images.set(key, image);
       jobs.push(
         new Promise<void>((resolve, reject) => {
-          image.onload = () => resolve();
-          image.onerror = () =>
+          image.onload = () => {
+            image.onload = image.onerror = null;
+            resolve();
+          };
+          image.onerror = () => {
+            image.onload = image.onerror = null;
             reject(new Error(`image ${key} did not decode`));
+          };
           image.src = src;
         }),
       );
@@ -130,7 +140,7 @@ export class PackFile extends Phaser.Loader.File {
         await finishBatch();
         // Phaser clears its processing queue on reset and drops it on
         // destroy. A new load of the same key belongs to a different file.
-        if (!this.loader.queue?.has(this)) return;
+        if (!this.isQueued()) return;
       }
     }
     // ponytail: WebAudio only. Without a context (HTML5 audio) the sounds are
@@ -150,7 +160,7 @@ export class PackFile extends Phaser.Loader.File {
         );
         if (jobs.length === limit) {
           await finishBatch();
-          if (!this.loader.queue?.has(this)) return;
+          if (!this.isQueued()) return;
         }
       }
     if (jobs.length) await finishBatch();

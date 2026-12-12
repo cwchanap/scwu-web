@@ -242,6 +242,46 @@ describe('PackFile', () => {
     },
   );
 
+  it.each(['load', 'error'] as const)(
+    'clears image handlers once a lookahead image settles (%s)',
+    async (outcome) => {
+      outcomes = [outcome];
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await fileWith(
+        loader(),
+        pack({ 'yinan-1': [1] }),
+        undefined,
+        vi.fn(),
+      ).onProcess();
+      expect(made[0]?.onload).toBeNull();
+      expect(made[0]?.onerror).toBeNull();
+    },
+  );
+
+  it.each(['load', 'error'] as const)(
+    'drops a lookahead destroyed during an image %s',
+    async (outcome) => {
+      outcomes = [outcome];
+      const images = Object.fromEntries(
+        Array.from({ length: 100 }, (_, i) => [`yinan-${i}`, [1]]),
+      );
+      const fake = loader();
+      const store = vi.fn();
+      const file = fileWith(fake, pack(images), undefined, store);
+      const finished = file.onProcess();
+      const firstBatch = made.length;
+      // File.destroy() nulls the loader while a batch is still suspended.
+      (file as unknown as { loader: unknown }).loader = null;
+      await expect(finished).resolves.toBeUndefined();
+      expect(made).toHaveLength(firstBatch);
+      expect(file.xhrLoader).toBeNull();
+      expect(revoked()).toEqual(blobs);
+      expect(store).not.toHaveBeenCalled();
+      expect(fake.emit).not.toHaveBeenCalled();
+      expect(fake.fileProcessComplete).not.toHaveBeenCalled();
+    },
+  );
+
   it('publishes no lookahead images if a later batch fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const images = Object.fromEntries(

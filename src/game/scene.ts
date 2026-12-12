@@ -53,7 +53,7 @@ import {
   NORMAL_COLOR,
   script,
 } from './animations';
-import type { Color, Pose } from './animations';
+import type { Color, ObjectKey, Pose } from './animations';
 import { afterimageColor, drawnColor, fighterPose } from './matchActors';
 import {
   FixedClock,
@@ -193,8 +193,42 @@ interface SummonRequest {
   shutdown: () => void;
 }
 
+const sourceKey = (action: number, offset = 0): ObjectKey =>
+  offset ? `${action}+${offset}` : action;
+
+// A charge sensor is releasable only while every path it can take stays in
+// its own blank action family: a sound, spawn or branch anywhere else still
+// needs the owner's pack. Cycles are the sensor's ordinary wait loops.
+const blankCharge = (
+  key: ObjectKey,
+  who: Who,
+  charge: number,
+  seen = new Set<ObjectKey>(),
+): boolean => {
+  if (
+    !(key === charge || String(key).startsWith(`${charge}+`)) ||
+    !exported(key, who)
+  )
+    return false;
+  if (seen.has(key)) return true;
+  seen.add(key);
+  const { frames, events, end, next, offset = 0 } = script(key, who);
+  return (
+    frames.every((frame) => isBlank(frame, who)) &&
+    events.every(
+      (e) =>
+        e.op === 'global' ||
+        (e.op === 'test' &&
+          blankCharge(sourceKey(e.action, e.offset), who, charge, seen)),
+    ) &&
+    (end !== 'jump' ||
+      (next !== null &&
+        blankCharge(sourceKey(next, offset), who, charge, seen)))
+  );
+};
+
 // Black and OP super Charge (e.g. Kiki's 42 and 38) outlive their owner.
-// Release only loops that stay blank or branch to the invisible VS CHARGE
+// Release only loops that stay blank or branch to an invisible VS CHARGE
 // sensor (37, 37+6). ZAKU's Black can still show its panel (55 -> 55+4).
 const blankOpeningLoop = (effect: Effect, fighter: Fighter) => {
   const { who } = fighter;
@@ -206,7 +240,7 @@ const blankOpeningLoop = (effect: Effect, fighter: Fighter) => {
     effect.follow?.parent === fighter &&
     (clip === charge || String(clip).startsWith(`${charge}+`))
   )
-    return script(clip, who).frames.every((frame) => isBlank(frame, who));
+    return blankCharge(clip, who, charge);
   if (!exported(start, who)) return false;
   const opening = script(start, who).events.some(
     (e) => e.op === 'spawn' && !e.offset && e.action === clip,
@@ -222,7 +256,10 @@ const blankOpeningLoop = (effect: Effect, fighter: Fighter) => {
     events
       .slice(loopEvent)
       .every(
-        (e) => e.op === 'global' || (e.op === 'test' && e.action === charge),
+        (e) =>
+          e.op === 'global' ||
+          (e.op === 'test' &&
+            blankCharge(sourceKey(e.action, e.offset), who, charge)),
       )
   );
 };
@@ -545,6 +582,7 @@ export class TrainingScene extends Phaser.Scene {
       this.matchWait?.();
       this.screenWait?.();
       this.musicWait?.();
+      this.streamedImages.clear();
       this.sweepRetiredSounds(new Set(), true);
       this.clearCorpseTextures();
       window.removeEventListener('keydown', this.keydown);
