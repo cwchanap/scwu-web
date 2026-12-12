@@ -3,7 +3,14 @@ import { CHARACTERS, lifeOf, SEAT_GATES, twin } from './characters';
 import type { Who } from './characters';
 import { HISTORY_TICKS } from './commands';
 import { CPU_CONTROLS, CPU_TABLES, CpuVM } from './cpu';
-import { generatedPalette } from './palettes';
+import {
+  GENERATED_PALETTE_BASE,
+  GENERATED_PALETTE_COUNT,
+  generatedColor,
+  generatedHue,
+  generatedHueDistance,
+  generatedPalette,
+} from './palettes';
 import { ROSTER, takePalette } from './select';
 import type { Battle, Slot } from './story';
 import { MAX_FIGHTERS } from './matchWorld';
@@ -361,18 +368,104 @@ function whoAt(match: Match, i: number) {
   return slot ? ROSTER[slot.player]! : match.characters[0];
 }
 
+// A generated scheme is a hue rotation, so copies of one fighter need real
+// hue separation, not merely different ids. Thirty degrees is the coarse
+// colour-step the eye reads as another colour; the fixed palettes are not
+// rotations, so those compare by their recoloured rows instead.
+const MIN_GENERATED_HUE_DISTANCE = 30;
+const MIN_FIXED_PALETTE_DISTANCE = 0.06;
+
+const colorDistance = (a: number, b: number) =>
+  Math.sqrt(
+    (((a >> 16) & 255) - ((b >> 16) & 255)) ** 2 +
+      (((a >> 8) & 255) - ((b >> 8) & 255)) ** 2 +
+      ((a & 255) - (b & 255)) ** 2,
+  ) /
+  (255 * Math.sqrt(3));
+
+const fixedPaletteDistance = (who: Who, generated: number, fixed: number) => {
+  const rows = CHARACTERS[who].palettes;
+  const total = rows.reduce(
+    (total, row) =>
+      total +
+      colorDistance(generatedColor(row[0], generated), row[fixed] ?? row[0]),
+    0,
+  );
+  return rows.length ? total / rows.length : 0;
+};
+
+const generatedClose = (
+  who: Who,
+  candidate: number,
+  other: number,
+  compareFixed: boolean,
+) => {
+  if (other >= GENERATED_PALETTE_BASE)
+    return generatedHueDistance(candidate, other) < MIN_GENERATED_HUE_DISTANCE;
+  if (other < 0) return false;
+  if (!other) {
+    const hue = generatedHue(candidate);
+    return Math.min(hue, 360 - hue) < MIN_GENERATED_HUE_DISTANCE;
+  }
+  return (
+    compareFixed &&
+    fixedPaletteDistance(who, candidate, other) < MIN_FIXED_PALETTE_DISTANCE
+  );
+};
+
+const generatedSeatPalette = (match: Match, i: number, seat: number) => {
+  const who = whoAt(match, i);
+  const conflicts: { palette: number; compareFixed: boolean }[] = [];
+  const player = match.held[match.seats[0]];
+  if (player >= 0)
+    conflicts.push({ palette: player, compareFixed: whoAt(match, 0) === who });
+  match.seats.forEach((otherSeat, other) => {
+    const palette = match.held[otherSeat];
+    if (other && other !== i && palette >= 0 && whoAt(match, other) === who)
+      conflicts.push({ palette, compareFixed: true });
+  });
+  const used = new Set(
+    match.seats
+      .map((otherSeat, other) => (other === i ? -1 : match.held[otherSeat]))
+      .filter((palette) => palette >= GENERATED_PALETTE_BASE),
+  );
+  const first = generatedPalette(match.seed, seat);
+  let fallback: number | undefined;
+  for (let tries = 0; tries < GENERATED_PALETTE_COUNT; tries++) {
+    const candidate =
+      GENERATED_PALETTE_BASE +
+      ((first - GENERATED_PALETTE_BASE + tries) % GENERATED_PALETTE_COUNT);
+    if (used.has(candidate)) continue;
+    fallback ??= candidate;
+    if (
+      conflicts.every(
+        ({ palette, compareFixed }) =>
+          !generatedClose(who, candidate, palette, compareFixed),
+      )
+    )
+      return candidate;
+  }
+  return fallback ?? first;
+};
+
 // Each player's set-up takes its palette (0x412056): a slot's player
 // enters with none (0x411edf), so palette 0, and every player moves on
 // from one any other seat holds, this battle's or one an earlier battle
 // seated, which keeps it.
 export function takeSeat(match: Match, i: number) {
   const seat = match.seats[i];
+  const held = match.held[seat];
   if (seat) match.held[seat] = -1;
   // B.R. LONG and CHAOS give every CPU's permanent story seat a generated
-  // scheme, stable for that match seed no matter when the seat enters. The
-  // 1P keeps the palette its select key chose.
+  // scheme. The story's held array keeps that scheme on Continue, so a retry
+  // reuses its recoloured textures rather than rolling and caching another
+  // set; a seat entering for the first time draws from this attempt's seed.
+  // The 1P keeps the palette its select key chose.
   if (i && match.battle?.randomPalettes) {
-    match.held[seat] = generatedPalette(match.seed, seat);
+    match.held[seat] =
+      held !== undefined && held >= GENERATED_PALETTE_BASE
+        ? held
+        : generatedSeatPalette(match, i, seat);
     return;
   }
   // Authored (HPA-972): a summon's palette is used too, so an arriving

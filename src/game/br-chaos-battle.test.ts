@@ -7,7 +7,12 @@ import { letteringSounds, openingObjects } from './hud';
 import { fighterPose } from './matchActors';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
-import { GENERATED_PALETTE_BASE } from './palettes';
+import {
+  GENERATED_PALETTE_BASE,
+  generatedColor,
+  generatedHue,
+  generatedHueDistance,
+} from './palettes';
 import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
@@ -249,7 +254,7 @@ describe('CHAOS permanent fighters', () => {
     expect(corpse?.palette).toBe(match.palettes[index]);
   });
 
-  it('keeps mirror copies off the same fighter’s palette', () => {
+  it('keeps mirror copies visibly off the same fighter’s palette', () => {
     const match = open('zmega');
     const takeSeat = (i: number) =>
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
@@ -262,22 +267,63 @@ describe('CHAOS permanent fighters', () => {
     takeSeat(45);
     expect(match.palettes[40]).not.toBe(match.palettes[0]);
     expect(match.palettes[45]).not.toBe(match.palettes[37]);
+    const playerHue = generatedHue(match.palettes[40]);
+    expect(Math.min(playerHue, 360 - playerHue)).toBeGreaterThanOrEqual(30);
+    expect(
+      generatedHueDistance(match.palettes[37], match.palettes[45]),
+    ).toBeGreaterThanOrEqual(30);
   });
 
-  it('gives every CPU seat a stable generated palette for the match seed', () => {
-    const openSeeded = (seed: number) =>
+  it('keeps a mirror off the 1P’s nonzero fixed palette too', () => {
+    const match = Match.story(
+      'zmega',
+      brChaosBattle('zmega', 7),
+      12,
+      [4],
+      undefined,
+      true,
+    );
+    for (let i = 2; i <= 7; i++)
+      (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    (match as unknown as { takeSeat(i: number): void }).takeSeat(40);
+    const distance = (a: number, b: number) =>
+      Math.sqrt(
+        (((a >> 16) & 255) - ((b >> 16) & 255)) ** 2 +
+          (((a >> 8) & 255) - ((b >> 8) & 255)) ** 2 +
+          ((a & 255) - (b & 255)) ** 2,
+      ) /
+      (255 * Math.sqrt(3));
+    const rows = CHARACTERS.zmega.palettes;
+    const paletteDistance =
+      rows.reduce(
+        (total, row) =>
+          total +
+          distance(
+            generatedColor(row[0], match.palettes[40]),
+            row[4] ?? row[0],
+          ),
+        0,
+      ) / rows.length;
+    expect(paletteDistance).toBeGreaterThanOrEqual(0.06);
+  });
+
+  it('gives every CPU seat a generated palette a retry reuses', () => {
+    const openSeeded = (seed: number, held?: number[]) =>
       Match.story(
         'ryuko',
         brChaosBattle('ryuko', 7),
         seed,
-        undefined,
+        held,
         undefined,
         true,
       );
-    const match = openSeeded(11);
-    const takeSeat = (i: number) =>
-      (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
-    for (let i = 1; i < match.fighters.length; i++) takeSeat(i);
+    const seatAll = (match: Match) => {
+      for (let i = 1; i < match.fighters.length; i++)
+        (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    };
+    const held: number[] = [];
+    const match = openSeeded(11, held);
+    seatAll(match);
     const palettes = match.palettes;
     expect(palettes[0]).toBeLessThan(GENERATED_PALETTE_BASE);
     for (const palette of palettes.slice(1))
@@ -285,12 +331,13 @@ describe('CHAOS permanent fighters', () => {
     expect(new Set(palettes.slice(1)).size).toBe(palettes.length - 1);
 
     const again = openSeeded(11);
-    for (let i = 1; i < again.fighters.length; i++)
-      (again as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    seatAll(again);
     expect(again.palettes).toEqual(palettes);
+    const retry = openSeeded(12, held);
+    seatAll(retry);
+    expect(retry.palettes).toEqual(palettes);
     const reseeded = openSeeded(12);
-    for (let i = 1; i < reseeded.fighters.length; i++)
-      (reseeded as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    seatAll(reseeded);
     expect(reseeded.palettes.slice(1)).not.toEqual(palettes.slice(1));
   });
 

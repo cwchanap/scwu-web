@@ -1326,6 +1326,7 @@ export class TrainingScene extends Phaser.Scene {
         ...this.summonLoads.keys(),
       ]);
       this.sweepRetiredSounds(keep);
+      this.unloadGeneratedTextures(match, keep);
       this.unloadPlayers(keep);
       this.leaveScreen();
       then();
@@ -1426,6 +1427,29 @@ export class TrainingScene extends Phaser.Scene {
       ? this.cache.audio.exists(`${who}-sound-${restSounds[0].index}`)
       : true;
   }
+  // Generated recolours are canvas copies outside the pack keys. A match
+  // boundary drops every one the incoming seating cannot use; the source
+  // images, fixed variants and the retry's live schemes stay cached.
+  private unloadGeneratedTextures(match: Match, keep: Set<Who>) {
+    const palettes = new Set<number>();
+    if (match.battle?.randomPalettes)
+      for (const palette of match.held)
+        if (palette >= GENERATED_PALETTE_BASE) palettes.add(palette);
+    const textures = new Set<string>();
+    for (const key of this.textures.getTextureKeys()) {
+      const [, owner, palette] =
+        /^([a-z]+)-\d+@(\d+)(?=[:@]|$)/.exec(key) ?? [];
+      if (!owner || !palette) continue;
+      const generated = Number(palette);
+      if (
+        generated >= GENERATED_PALETTE_BASE &&
+        (!keep.has(owner as Who) || !palettes.has(generated))
+      )
+        textures.add(key);
+    }
+    this.unloadTextures(textures);
+  }
+
   private unloadPlayers(keep: Set<Who>, preserveSounds = false) {
     const textures = new Set<string>();
     const sounds = new Set<string>();
@@ -1723,7 +1747,10 @@ export class TrainingScene extends Phaser.Scene {
       this.palettes = battlePalettes(
         members.map((m, p) => this.teams![p][m].palette),
       );
-    }
+    } else
+      this.palettes = this.palettes.map((palette) =>
+        palette >= GENERATED_PALETTE_BASE ? 0 : palette,
+      );
   }
 
   // Each round's fighters start their idle programs afresh.
