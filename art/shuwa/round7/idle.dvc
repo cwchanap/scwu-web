@@ -1,0 +1,6 @@
+outs:
+- md5: f2a22075c4ef2902e08ffb10996dd3a1.dir
+  size: 35996
+  nfiles: 4
+  hash: md5
+  path: idle

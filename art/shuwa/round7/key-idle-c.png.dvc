@@ -1,0 +1,5 @@
+outs:
+- md5: 7623d0632a3ee0214b3bfb75d4f7bb77
+  size: 10203
+  hash: md5
+  path: key-idle-c.png

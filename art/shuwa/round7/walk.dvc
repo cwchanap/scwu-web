@@ -1,0 +1,6 @@
+outs:
+- md5: a4e368e5a3c33c22448622525a55074a.dir
+  size: 25315
+  nfiles: 3
+  hash: md5
+  path: walk
