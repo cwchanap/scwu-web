@@ -23,6 +23,7 @@ describe('Vitest defaults', () => {
   it('keeps the one-worker hook suite explicit and separate', () => {
     expect(fast.test).toMatchObject({
       maxWorkers: 1,
+      testTimeout: 120000,
       include: [
         'src/achievements/toast.test.ts',
         'src/game/cheats.test.ts',
