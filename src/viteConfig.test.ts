@@ -51,6 +51,7 @@ describe('dev server filesystem deny policy', () => {
       '.dev.vars.preview',
       '.dev.vars.production',
       '.env',
+      '.dvc/config.local',
     ]) {
       expect(isFileLoadingAllowed(client, resolve(root, file))).toBe(false);
     }
