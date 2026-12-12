@@ -3,8 +3,9 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import type { Action } from './animations';
-import { fighterPose, Match } from './match';
-import type { Input } from './match';
+import { fighterPose } from './matchActors';
+import { Match } from './match';
+import type { Input } from './matchTypes';
 import { enter, objects, pose, RYUKO, spawn, strike } from './testing';
 
 const KIKI_IMAGES = new Set(CHARACTERS.kiki.images.map(({ index }) => index));

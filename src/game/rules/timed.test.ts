@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CHARACTERS } from '../characters';
 import type { Who } from '../characters';
 import { Match } from '../match';
-import type { Fighter, Input } from '../match';
+import type { Fighter, Input } from '../matchTypes';
 import { enter, made, playing, scriptsOf } from '../testing';
 import { colorSwap } from './index';
 import {

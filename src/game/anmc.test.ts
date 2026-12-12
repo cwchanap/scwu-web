@@ -13,8 +13,9 @@ import {
   pushboxes,
 } from './animations';
 import type { Action, Color } from './animations';
-import { drawnColor, exMode, fighterPose, Match } from './match';
-import type { Fighter, Input } from './match';
+import { drawnColor, exMode, fighterPose } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { StandingVM } from './standing';
 import { enter } from './testing';
 

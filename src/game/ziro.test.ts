@@ -4,8 +4,9 @@ import type { Who } from './characters';
 import { animationFrame, BLACK } from './animations';
 import { commanded, entriesOf } from './commands';
 import { faceImage } from './hud';
-import { exMode, fighterPose, Match } from './match';
-import type { Fighter, Input } from './match';
+import { exMode, fighterPose } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro, lastPress, moveTicks, presses } from './testing';
 import { brLongBattle } from './br-another';
 

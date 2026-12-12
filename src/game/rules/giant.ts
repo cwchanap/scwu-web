@@ -2,7 +2,7 @@ import { animationDuration, script } from '../animations';
 import type { Action, ObjectKey } from '../animations';
 import { ART_SCALE, CHARACTERS, formOf } from '../characters';
 import type { Who } from '../characters';
-import type { Effect, Fighter, Input } from '../match';
+import type { Effect, Fighter, Input } from '../matchTypes';
 import { clockOut } from './clock';
 
 // Authored (HPA-1357): a fighter's second body, the second rule kept outside

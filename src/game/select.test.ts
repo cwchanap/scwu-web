@@ -26,7 +26,7 @@ import {
 } from './select';
 import type { Demo } from './select';
 import type { Authored, Who } from './characters';
-import type { Input } from './match';
+import type { Input } from './matchTypes';
 import { scenarioOf, TAKES } from './story';
 import type { Battle } from './story';
 import { itWithArt } from './testing';

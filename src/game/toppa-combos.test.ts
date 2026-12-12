@@ -4,7 +4,7 @@ import { CHARACTERS, formOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
-import type { Input } from './match';
+import type { Input } from './matchTypes';
 import { enter, playing } from './testing';
 import { CHARGE_TICKS } from './rules/charge';
 import { PLANT_COOLDOWN, PLANT_TICKS } from './rules/planted';

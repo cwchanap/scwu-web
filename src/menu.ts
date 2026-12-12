@@ -8,7 +8,7 @@ import {
 import type { CheatOptions } from './game/cheats';
 import type { DummyBehavior } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
-import type { Mode } from './game/match';
+import type { Mode } from './game/matchTypes';
 import type { Stage, Who } from './game/characters';
 import { GRID, NAMEPLATES, ROSTER, XS, YS } from './instructions/fighters';
 

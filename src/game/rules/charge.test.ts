@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Match } from '../match';
-import type { Fighter, Input } from '../match';
+import type { Fighter, Input } from '../matchTypes';
 import { enter, made, scriptsOf } from '../testing';
 import { CHARGE_TICKS, CHARGE_VARIABLE, chargeIn, chargeRead } from './charge';
 

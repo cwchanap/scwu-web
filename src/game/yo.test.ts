@@ -3,8 +3,10 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
-import { exMode, Match, STAGE_WIDTH } from './match';
-import type { Fighter, Input } from './match';
+import { exMode } from './matchActors';
+import { Match } from './match';
+import { STAGE_WIDTH } from './matchWorld';
+import type { Fighter, Input } from './matchTypes';
 import { enter } from './testing';
 
 const VELOCITY = (655 / 65536) * 1.5;

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { commanded, ENTRIES, NEAR, usesButton } from './commands';
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
-import { LIFE, Match } from './match';
-import type { Fighter, Input } from './match';
+import { LIFE } from './matchWorld';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { named, playing, RYUKO } from './testing';
 
 // Motions for player 1 on the left, facing right: f is right, b is left.

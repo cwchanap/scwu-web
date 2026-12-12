@@ -4,7 +4,7 @@ import type { Who } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { StandingVM } from './standing';
 import { brIntro, spawn } from './testing';
 

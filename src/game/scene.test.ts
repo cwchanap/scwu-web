@@ -9,8 +9,10 @@ import { createHud } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
-import { fighterPose, GROUND, Match } from './match';
-import type { Fighter, Input } from './match';
+import { fighterPose } from './matchActors';
+import { GROUND } from './matchWorld';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import {
   MODE_SELECT_SIGN_KEYS,
   MODE_SELECT_SIGNS,

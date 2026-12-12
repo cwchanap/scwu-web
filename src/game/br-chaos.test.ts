@@ -3,7 +3,7 @@ import { AUTHORED, CHARACTERS, desperationOf, lifeOf } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
-import type { Fighter } from './match';
+import type { Fighter } from './matchTypes';
 import { BOSSES, ROSTER } from './select';
 import { isGeneratedRoute, opensOnModeSelect, Story } from './story';
 import type { Battle, Slot } from './story';

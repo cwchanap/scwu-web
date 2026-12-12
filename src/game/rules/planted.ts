@@ -1,4 +1,4 @@
-import type { Fighter } from '../match';
+import type { Fighter } from '../matchTypes';
 import { formHolds } from './giant';
 
 // Authored (HPA-1267): the planted state, the third of the match rules TOPPA's

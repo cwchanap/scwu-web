@@ -22,8 +22,10 @@ import {
   brLongBattle,
 } from './br-another';
 import { faceImage, gaugeCrop } from './hud';
-import { addPower, fighterPose, firstStrike, Match } from './match';
-import type { Effect, Fighter, Input } from './match';
+import { addPower, fighterPose } from './matchActors';
+import { firstStrike } from './matchReactions';
+import { Match } from './match';
+import type { Effect, Fighter, Input } from './matchTypes';
 import { CharacterSelect, ROSTER, StoryDemo } from './select';
 import type { Demo } from './select';
 import { StandingVM } from './standing';

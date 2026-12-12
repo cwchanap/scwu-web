@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { animationDuration } from '../animations';
 import { formOf } from '../characters';
 import { Match } from '../match';
-import type { Effect, Fighter, Input } from '../match';
+import type { Effect, Fighter, Input } from '../matchTypes';
 import { enter, playing } from '../testing';
 import {
   formBrain,

@@ -1,0 +1,81 @@
+import { script } from './animations';
+import type { SourceEvent } from './animations';
+import { CHARACTERS } from './characters';
+import type { Who } from './characters';
+import type { Fighter } from './matchTypes';
+
+export const TICK_MS = 10;
+export const WIDTH = 960;
+// The source camera views 640 pixels of a 1280-pixel stage.
+export const STAGE_WIDTH = 1920;
+export const HEIGHT = 720;
+export const GROUND = 636;
+// ART_SCALE lives in characters.ts: the select screen needs it, and importing
+// it from here made select and match a two-way import cycle (HPA-770).
+// The walls with the camera at either end of the stage: 50 source pixels in.
+export const FIGHTER_MARGIN = 50 * 1.5;
+// Authored (HPA-972): the roster cap for summons, beyond which `summon`
+// refuses — the palette and bit-mask paths have no automatic safe cap.
+export const MAX_FIGHTERS = 10;
+// Opcode 1 uses 16.16 velocity scaled by floor(65536 / 100) at speed 10.
+// Convert the recovered source velocities to the web's 1.5-scale arena.
+export const SOURCE_VELOCITY_SCALE = (655 / 65536) * 1.5;
+// Opcode 1 acceleration uses floor(0x3c0000 / 100²) in the same 16.16 units.
+export const SOURCE_ACCELERATION_SCALE = (393 / 65536) * 1.5;
+// The same block's 510 life. Its 30% (153, desperationOf) selects desperation
+// branches and, in 0x40e7c0, shrinks every loss to 60%.
+export const LIFE = 510;
+// Vs. single play's rounds to win (0x470048, 0x4087da): GAME.INI's
+// Editor.TestPlay.VSSinglePlay, 3 (0x414afc).
+export const ROUNDS_TO_WIN = 3;
+// 0x4124c9 deletes an object that doesn't follow its parent once it leaves
+// x −50..1330 or y −50..1010 source pixels; the floor is y 920 (0x412247).
+export const inWorld = ({ x, y }: { x: number; y: number }) =>
+  x >= -50 * 1.5 && x <= 1330 * 1.5 && y >= -970 * 1.5 && y <= 90 * 1.5;
+export const clampStageX = (x: number) => Math.min(1845, Math.max(75, x));
+export const clampCamera = ({ x, y }: { x: number; y: number }) => ({
+  x: Math.max(0, Math.min(640, x)),
+  y: Math.max(0, Math.min(480, y)),
+});
+// Op 0x01: flag bit 0 adds; bits 1–4 keep vx, vy, ax and ay unchanged.
+export function motion(
+  actor: Pick<Fighter, 'vx' | 'vy' | 'ax' | 'gravity' | 'facing'>,
+  event: Extract<SourceEvent, { op: 'motion' }>,
+) {
+  const set = (current: number, value: number) =>
+    event.flags & 1 ? current + value : value;
+  if (!(event.flags & 2))
+    actor.vx = set(actor.vx, actor.facing * event.vx * SOURCE_VELOCITY_SCALE);
+  if (!(event.flags & 4))
+    actor.vy = set(actor.vy, event.vy * SOURCE_VELOCITY_SCALE);
+  if (!(event.flags & 8))
+    actor.ax = set(
+      actor.ax,
+      actor.facing * event.ax * SOURCE_ACCELERATION_SCALE,
+    );
+  if (!(event.flags & 16))
+    actor.gravity = set(actor.gravity, event.ay * SOURCE_ACCELERATION_SCALE);
+}
+// Forward enters the default-action table's walk and back its back walk
+// (+0x757c, 0x4111b3–0x411209), each moving at its own op 0x01: Ryuko's raw
+// 230 and −180 (PCs 32, 41), 3-TIMES's 350 and −300.
+export function walkSpeed(who: Who, back: boolean) {
+  const { events } = script(CHARACTERS[who].walks[Number(back)], who);
+  const launch = events.find((event) => event.op === 'motion');
+  return launch?.op === 'motion' ? launch.vx * SOURCE_VELOCITY_SCALE : 0;
+}
+
+export class FixedClock {
+  private remainder = 0;
+  advance(deltaMs: number, tick: () => void) {
+    // ponytail: discard long stalls after 250 ms; no background catch-up for a local match.
+    this.remainder += Math.max(0, Math.min(250, deltaMs));
+    while (this.remainder >= TICK_MS) {
+      this.remainder -= TICK_MS;
+      tick();
+    }
+  }
+  reset() {
+    this.remainder = 0;
+  }
+}

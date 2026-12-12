@@ -3,8 +3,9 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
-import { exMode, Match } from './match';
-import type { Fighter, Input } from './match';
+import { exMode } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro, lastPress, moveTicks, presses } from './testing';
 
 // SWW as player 1, `gap` from a standing opponent as player 2.

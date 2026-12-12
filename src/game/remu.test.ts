@@ -4,7 +4,7 @@ import type { Who } from './characters';
 import { animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro } from './testing';
 
 // REMU as player 1, `gap` from a standing opponent as player 2.

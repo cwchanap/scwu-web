@@ -10,7 +10,7 @@ import {
 } from './animations';
 import { faceImage, FIGHT_TICK } from './hud';
 import { Match } from './match';
-import type { Effect, Fighter, Input } from './match';
+import type { Effect, Fighter, Input } from './matchTypes';
 import { brIntro } from './testing';
 
 // ZENKA as player 1, `gap` from a standing Ryuko as player 2.

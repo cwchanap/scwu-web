@@ -11,7 +11,7 @@ import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { Match } from './match';
 import { brIntro, enter } from './testing';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import type { Action } from './animations';
 
 // ERUS as player 1, `gap` from a standing opponent as player 2.

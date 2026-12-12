@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { fromAuthored } from './authored';
 import { perStockOf } from './characters';
 import type { Original, Who } from './characters';
-import { LIFE, ROUNDS_TO_WIN } from './match';
+import { LIFE, ROUNDS_TO_WIN } from './matchWorld';
 import type { Match } from './match';
 import { readout } from './rules';
 import type { Pip } from './rules';

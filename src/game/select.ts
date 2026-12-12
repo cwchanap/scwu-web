@@ -9,7 +9,7 @@ import { ART_SCALE, CHARACTERS } from './characters';
 import type { Original, Who } from './characters';
 import { NORMAL_COLOR } from './animations';
 import type { Color } from './animations';
-import type { Input } from './match';
+import type { Input } from './matchTypes';
 import { rand } from './standing';
 import type { Frame } from './standing';
 import type { Route } from './story';

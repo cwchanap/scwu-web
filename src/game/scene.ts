@@ -51,14 +51,10 @@ import {
   afterimageColor,
   drawnColor,
   fighterPose,
-  FixedClock,
-  GROUND,
-  HEIGHT,
-  LIFE,
-  Match,
   stepShake,
-  WIDTH,
-} from './match';
+} from './matchActors';
+import { FixedClock, GROUND, HEIGHT, LIFE, WIDTH } from './matchWorld';
+import { Match } from './match';
 import type {
   Control,
   Effect,
@@ -67,7 +63,7 @@ import type {
   Mode,
   PracticeOptions,
   ShakeAxis,
-} from './match';
+} from './matchTypes';
 
 declare const __SCWU_E2E__: boolean;
 

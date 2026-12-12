@@ -5,7 +5,7 @@ import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { Match } from './match';
 import { StandingVM } from './standing';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro } from './testing';
 
 // OS FENG as player 1, `gap` from a standing opponent as player 2.

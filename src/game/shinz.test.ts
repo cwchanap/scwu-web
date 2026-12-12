@@ -3,7 +3,7 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage, FIGHT_TICK } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { brIntro } from './testing';
 
 // SHIN-Z as player 1, `gap` from a standing Ryuko as player 2.
