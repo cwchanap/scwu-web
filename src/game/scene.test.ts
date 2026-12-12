@@ -41,7 +41,7 @@ import { brChaosBattle } from './br-chaos';
 import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
-import { itWithArt, spawn } from './testing';
+import { itWithArt, scriptsOf, spawn } from './testing';
 import { placement } from './standing';
 
 // scene.ts imports Phaser at runtime, which a browser-only module; phaserStub.ts
@@ -5153,6 +5153,26 @@ describe('CHAOS pack loading', () => {
     expect(added.some((key) => b.mine.has(key))).toBe(false);
   });
 
+  it('clears streamed images on scene shutdown', () => {
+    const b = chaosBoot();
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('document', new EventTarget());
+    Object.assign(b.scene.events, { on: vi.fn() });
+    Object.assign(b.scene, {
+      game: { canvas: { setAttribute: vi.fn() } },
+      input: { on: vi.fn() },
+    });
+    b.scene.create();
+    const streamed = b.view.streamedImages as Map<unknown, unknown>;
+    const view = b.view as unknown as { residentPack(who: Who): boolean };
+    streamed.set('golf', new Map());
+    expect(view.residentPack('golf')).toBe(true);
+
+    for (const done of [...b.shutdowns]) done();
+    expect(streamed.size).toBe(0);
+    expect(view.residentPack('golf')).toBe(false);
+  });
+
   it('pauses fixed steps while a due successor pack loads, then resumes', () => {
     const b = chaosBoot();
     const match = b.begin();
@@ -5825,6 +5845,102 @@ describe('CHAOS pack loading', () => {
     b.finishFile(`stage-${match.stage}`);
     expect(removedAudio).not.toContain(neededKey);
     expect(removedAudio).toContain(unneededKey);
+  });
+
+  const retire = (match: Match, fighter: (typeof match.fighters)[number]) => {
+    fighter.present = false;
+    match.corpses.push({
+      fighter,
+      palette: 0,
+      order: match.fighters.indexOf(fighter) - 0.5,
+      color: { ...fighter.color },
+    });
+  };
+
+  it('releases a follower charge that stays in its blank family', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const owner = 1;
+    const fighter = match.fighters[owner]!;
+    const { charge } = CHARACTERS[fighter.who];
+    match.effects = [];
+    const sensor = spawn(match, owner, charge, {
+      x: fighter.x,
+      y: fighter.y,
+    });
+    sensor.follow = { parent: fighter, x: 0, y: 0 };
+    retire(match, fighter);
+    b.upd(0);
+    expect(b.mine.has(b.keyOf(fighter.who))).toBe(false);
+  });
+
+  it.each(['cue sound', 'jump away'] as const)(
+    'keeps a charge pack while its blank script can still %s',
+    (risk) => {
+      const b = chaosBoot();
+      const match = b.begin();
+      const owner = 1;
+      const fighter = match.fighters[owner]!;
+      const { charge } = CHARACTERS[fighter.who];
+      const key = `${charge}+99` as `${number}+${number}`;
+      const scripts = scriptsOf(fighter.who);
+      scripts[key] = structuredClone(scripts[String(charge)]);
+      if (risk === 'cue sound')
+        scripts[key].events.push({ t: 0, op: 'sound', index: 1 });
+      else {
+        scripts[key].end = 'jump';
+        scripts[key].next = charge + 1000;
+      }
+      try {
+        match.effects = [];
+        const sensor = spawn(match, owner, charge, {
+          x: fighter.x,
+          y: fighter.y,
+        });
+        sensor.clip = key;
+        sensor.follow = { parent: fighter, x: 0, y: 0 };
+        retire(match, fighter);
+        b.upd(0);
+        expect(b.mine.has(b.keyOf(fighter.who))).toBe(true);
+      } finally {
+        delete scripts[key];
+      }
+    },
+  );
+
+  it('checks a test jump’s charge branch before releasing an opening loop', () => {
+    const b = chaosBoot();
+    const match = b.begin();
+    const kiki = match.fighters.find((f) => f.who === 'kiki')!;
+    const owner = match.fighters.indexOf(kiki);
+    const { charge } = CHARACTERS.kiki;
+    const clip = 42; // Kiki's opening-spawned Black.
+    const key = `${charge}+99` as `${number}+${number}`;
+    const scripts = scriptsOf('kiki');
+    const opening = scripts[String(clip)];
+    scripts[key] = structuredClone(scripts[String(charge)]);
+    scripts[key].events.push({ t: 0, op: 'sound', index: 1 });
+    scripts[String(clip)] = structuredClone(opening);
+    scripts[String(clip)].events.push({
+      t: 0,
+      op: 'test',
+      selector: 0x8f,
+      compare: 2,
+      value: 99,
+      action: charge,
+      offset: 99,
+    });
+    try {
+      match.effects = [];
+      const black = spawn(match, owner, clip, { x: kiki.x, y: kiki.y });
+      black.age = 0;
+      retire(match, kiki);
+      b.upd(0);
+      expect(b.mine.has(b.keyOf('kiki'))).toBe(true);
+    } finally {
+      scripts[String(clip)] = opening;
+      delete scripts[key];
+    }
   });
 
   it('keeps a blank opening object that can still switch to a visible display', () => {
