@@ -37,6 +37,10 @@ jobs:
           uv venv --python 3.12 "$RUNNER_TEMP/dvc"
           uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
           "$RUNNER_TEMP/dvc/bin/dvc" config --local core.analytics false
+          # The secret is a service-account key (or a user's OAuth tokens JSON).
+          if grep -q '"service_account"' <<<"$GDRIVE_CREDENTIALS_DATA"; then
+            "$RUNNER_TEMP/dvc/bin/dvc" remote modify --local gdrive_storage gdrive_use_service_account true
+          fi
           "$RUNNER_TEMP/dvc/bin/dvc" pull scwu-web-handoff/research
       - name: Export
         run: python3 scripts/export_assets.py
@@ -126,6 +130,11 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
           dvc="$RUNNER_TEMP/dvc/bin/dvc"
           "$dvc" config --local core.analytics false
+          if grep -q '"service_account"' <<<"$GDRIVE_CREDENTIALS_DATA"; then
+            "$dvc" remote modify --local gdrive_storage gdrive_use_service_account true
+          fi
+          # Can it read the remote at all? One small authoring file.
+          "$dvc" pull art/delta/check.dvc
           mkdir -p scwu-web-handoff
           AWS_DEFAULT_REGION=auto AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
             aws s3 cp s3://scwu-web-handoff/research.tar.gz - \
