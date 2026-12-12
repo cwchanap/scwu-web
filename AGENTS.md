@@ -29,6 +29,23 @@ bun run upload:handoff      # upload scwu-web-handoff/research/ as research.tar.
 
 Pre-commit runs only `format:check`, `lint` and `test:fast` in every checkout. Without the handoff, set `VITE_ASSET_BASE` to the public bucket URL and run `bash scripts/fetch-generated.sh`, then `bun run check` and `CI=true bun run test:coverage` for the CI checks. That mode skips local art and handoff checks.
 
+## Authoring assets in DVC
+
+PNG and WAV files (case-insensitive) under `art/` except `art/<subject>/game/**` are authoring/reference binaries tracked by DVC pointers, not Git payloads; every `art/<subject>/game/**` file and all textual art metadata (`anchors.json`, `frames.json`, specs, docs, tools) stay in Git. `src/art-storage.test.ts` (in `test:fast`) enforces both directions against the Git index, so a runtime-covering pointer or a raw authoring binary in Git fails the fast suite.
+
+Ordinary build/deploy/CI, gameplay development and local `bun run validate` need no DVC or Drive access (the existing private handoff/export prerequisites still apply), and there is no predev/build auto-pull. The existing `itWithArt` full-art scan covers the files actually present; unhydrated reference PNGs are not scanned, but ordinary gameplay validation does not need them. Reference-art authoring/editing, or checking reference art against that scan, on a clean clone does: install the pinned tools with uv in an isolated venv outside the repo, point local auth at your credentials, then `dvc pull -j 4` first:
+
+```sh
+uv venv --python 3.12 "$DVC_VENV"
+uv pip install --python "$DVC_VENV/bin/python" -r requirements-dvc.txt
+dvc remote modify --local gdrive_storage gdrive_user_credentials_file "$HOME/.config/dvc/<credentials>.json"
+dvc pull -j 4
+```
+
+`requirements-dvc.txt` pins `dvc==3.67.1`, `dvc-gdrive==3.0.1`, `cryptography==43.0.3`, `pyOpenSSL==24.2.1` and `PyDrive2==1.21.3`. The committed `.dvc/config` sets remote `gdrive_storage` to `gdrive://1Mgzqfbb6B11KKUbNDhWPtxOBV-RdmPxg` (`gdrive_acknowledge_abuse = true`, `jobs = 4`); credentials live only in the gitignored `.dvc/config.local`, pointing at a JSON file under `~/.config/dvc/` — never commit `.dvc/config.local` or any credential/key material. This migration's acceptance runs one hydrated `bun run validate` after `dvc pull` to retain the original full-art scan coverage.
+
+In an active worktree, run `dvc status` before restoring/pulling and preserve pending asset edits: `dvc add` the relevant changed targets (a new text file inside a DVC-tracked directory needs the target split so the text stays in Git), never force a checkout over dirty DVC outputs, commit pointers and text/metadata normally, and run `dvc push -j 4` successfully before any `git push` carrying changed pointers. Uploaded revisions are retained — never run remote GC.
+
 ## Source data pipeline
 
 - `scwu-web-handoff/` (gitignored, must sit beside `package.json`) holds the original extracted containers, the Python parsers (`research/tools/scwu_images.py`, `scwu_animation.py`), research notes, and the engine disassembly (`reference/engine-disassembly.txt`). Treat it as read-only. Vite is configured to deny serving it.
