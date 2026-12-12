@@ -33,18 +33,31 @@ Pre-commit runs only `format:check`, `lint` and `test:fast` in every checkout. W
 
 PNG and WAV files (case-insensitive) under `art/` except `art/<subject>/game/**` are authoring/reference binaries tracked by DVC pointers, not Git payloads; every `art/<subject>/game/**` file and all textual art metadata (`anchors.json`, `frames.json`, specs, docs, tools) stay in Git. `src/art-storage.test.ts` (in `test:fast`) enforces both directions against the Git index, so a runtime-covering pointer or a raw authoring binary in Git fails the fast suite.
 
-Ordinary build/deploy/CI, gameplay development and local `bun run validate` need no DVC or Drive access (the existing private handoff/export prerequisites still apply), and there is no predev/build auto-pull. The existing `itWithArt` full-art scan covers the files actually present; unhydrated reference PNGs are not scanned, but ordinary gameplay validation does not need them. Reference-art authoring/editing, or checking reference art against that scan, on a clean clone does: install the pinned tools with uv in an isolated venv outside the repo, point local auth at your credentials, then `dvc pull -j 4` first:
+Ordinary build/deploy/CI, gameplay development and local `bun run validate` need no DVC or Drive access (the existing private handoff/export prerequisites still apply), and there is no predev/build auto-pull. The existing `itWithArt` full-art scan covers the files actually present; unhydrated reference PNGs are not scanned, but ordinary gameplay validation does not need them. Reference-art authoring/editing, or checking reference art against that scan, on a clean clone does: install the pinned tools with uv in an isolated venv outside the repo, set up local Drive auth (reuse or first login, below; replace every `<...>` placeholder with your chosen file name or the owner-provisioned values), then `dvc pull -j 4` first:
 
 ```sh
 export DVC_VENV="$HOME/.local/share/scwu-dvc-venv"
 uv venv --python 3.12 "$DVC_VENV"
 uv pip install --python "$DVC_VENV/bin/python" -r requirements-dvc.txt
 source "$DVC_VENV/bin/activate"
+# Reusing an existing authorization: point the remote at a post-OAuth tokens
+# JSON left by an earlier login (e.g. under ~/.config/dvc/), not at a
+# downloaded Desktop OAuth client JSON.
 dvc remote modify --local gdrive_storage gdrive_user_credentials_file "$HOME/.config/dvc/<credentials>.json"
 dvc pull -j 4
 ```
 
-`requirements-dvc.txt` pins `dvc==3.67.1`, `dvc-gdrive==3.0.1`, `cryptography==43.0.3`, `pyOpenSSL==24.2.1` and `PyDrive2==1.21.3`. The committed `.dvc/config` sets remote `gdrive_storage` to `gdrive://1Mgzqfbb6B11KKUbNDhWPtxOBV-RdmPxg` (`gdrive_acknowledge_abuse = true`, `jobs = 4`); credentials live only in the gitignored `.dvc/config.local`, pointing at a JSON file under `~/.config/dvc/` — never commit `.dvc/config.local` or any credential/key material. This migration's acceptance runs one hydrated `bun run validate` after `dvc pull` to retain the original full-art scan coverage.
+No such tokens file yet? That is the first-login path, not an error: the owner provisions the Desktop OAuth client ID/secret and Drive folder access (ask the owner; never invent values or commit them). Set them locally with `--local`, choose where the tokens file will be written, then the first `dvc pull -j 4` opens a browser to authorize you and writes that file, which later runs reuse via the command above:
+
+```sh
+mkdir -p "$HOME/.config/dvc"
+dvc remote modify --local gdrive_storage gdrive_client_id "<owner-provisioned-client-id>"
+dvc remote modify --local gdrive_storage gdrive_client_secret "<owner-provisioned-client-secret>"
+dvc remote modify --local gdrive_storage gdrive_user_credentials_file "$HOME/.config/dvc/<credentials>.json"
+dvc pull -j 4
+```
+
+`requirements-dvc.txt` pins `dvc==3.67.1`, `dvc-gdrive==3.0.1`, `cryptography==43.0.3`, `pyOpenSSL==24.2.1` and `PyDrive2==1.21.3`. The committed `.dvc/config` sets remote `gdrive_storage` to `gdrive://1Mgzqfbb6B11KKUbNDhWPtxOBV-RdmPxg` (`gdrive_acknowledge_abuse = true`, `jobs = 4`); the tokens JSON itself lives outside the repo under `~/.config/dvc/`, and the gitignored `.dvc/config.local` stores only the path to it (plus, on the first-login path, the client ID/secret) — never commit `.dvc/config.local` or any credential/key material. This migration's acceptance — a one-time gate for landing the migration, not a recurring duty for future authors — required one hydrated `bun run validate` after `dvc pull`, to retain the original full-art scan coverage.
 
 In an active worktree (with the venv activated as above — re-run the `export`/`source` lines once per shell so `dvc` resolves to the pinned install), run `dvc status` before restoring/pulling and preserve pending asset edits: `dvc add` the relevant changed targets (a new text file inside a DVC-tracked directory needs the target split so the text stays in Git), never force a checkout over dirty DVC outputs, commit pointers and text/metadata normally, and run `dvc push -j 4` successfully before any `git push` carrying changed pointers. Uploaded revisions are retained — never run remote GC.
 

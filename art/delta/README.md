@@ -39,6 +39,9 @@ and `key1` batches).
 
 ## Clean-up
 
+On a clean clone, run `dvc pull -j 4` before these tools: they open DVC-tracked PNGs under `refs/`, `sprites/` and `fx/`,
+which a fresh clone holds only as pointers. Setup: `AGENTS.md` (repo root), "Authoring assets in DVC".
+
 ```sh
 python3 -I art/delta/tools/delta.py key       # refs/key.png -> sprites/armed-idle.png, refs/plain.png -> sprites/idle.png
 python3 -I art/delta/tools/delta.py blaster   # sprites/armed-idle.png -> check/blaster-armed-idle.png, the BLASTER check
