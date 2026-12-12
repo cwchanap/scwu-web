@@ -26,7 +26,7 @@ const runHook = (directories: string[], fail = '') => {
       bun,
       `#!/bin/sh
 printf '%s CI=%s\\n' "$*" "$CI" >> "$BUN_LOG"
-if [ "$*" = "$FAIL" ]; then exit 1; fi
+if [ -n "$FAIL" ] && [ "$*" = "$FAIL" ]; then exit 1; fi
 `,
     );
     chmodSync(bun, 0o755);
