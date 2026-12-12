@@ -103,9 +103,10 @@ jobs:
           fi
           bash scripts/upload_r2.sh
 
-  # TEMPORARY, removed before review: copies the hand-off from the private R2
-  # bucket into DVC and prints the pointer to commit.
-  handoff-to-dvc:
+  # TEMPORARY, removed before review: the DVC pointer of the hand-off in the
+  # private R2 bucket, hashed without a Drive sign-in (CI only reads Drive; the
+  # owner pushes the same files from their own checkout).
+  handoff-pointer:
     if: ${{ github.ref == 'refs/heads/claude/project-thread-irsdad' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -113,25 +114,17 @@ jobs:
       R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-      # A service account has no Drive storage, so the push signs in as the
-      # owner (OAuth tokens JSON); the check after it reads back as CI does.
-      GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_USER_CREDENTIALS_DATA }}
-      SERVICE_ACCOUNT_KEY: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Copy research.tar.gz into DVC
+      - name: Hash research.tar.gz as DVC does
         run: |
-          : "${GDRIVE_CREDENTIALS_DATA:?add the GDRIVE_USER_CREDENTIALS_DATA secret}"
-          : "${SERVICE_ACCOUNT_KEY:?add the GDRIVE_CREDENTIALS_DATA secret}"
           uv venv --python 3.12 "$RUNNER_TEMP/dvc"
           uv pip install --python "$RUNNER_TEMP/dvc/bin/python" -r requirements-dvc.txt
           dvc="$RUNNER_TEMP/dvc/bin/dvc"
           "$dvc" config --local core.analytics false
-          # Signed in? One small authoring file before the 430 MB download.
-          "$dvc" pull art/delta/check.dvc
           mkdir -p scwu-web-handoff
           AWS_DEFAULT_REGION=auto AWS_RESPONSE_CHECKSUM_VALIDATION=when_required \
             aws s3 cp s3://scwu-web-handoff/research.tar.gz - \
@@ -140,15 +133,9 @@ jobs:
           du -sh scwu-web-handoff/research
           find scwu-web-handoff/research -type f | wc -l
           "$dvc" add scwu-web-handoff/research
-          "$dvc" push scwu-web-handoff/research
           echo '----- scwu-web-handoff/research.dvc'
           cat scwu-web-handoff/research.dvc
           echo '-----'
-          git status --short
-          rm -rf .dvc/cache scwu-web-handoff/research
-          "$dvc" remote modify --local gdrive_storage gdrive_use_service_account true
-          GDRIVE_CREDENTIALS_DATA="$SERVICE_ACCOUNT_KEY" "$dvc" pull scwu-web-handoff/research
-          "$dvc" status scwu-web-handoff/research.dvc
 
   # TEMPORARY, removed before review: the publish plan against the live bucket
   # (nothing written), and a probe that put-object's ETag is the MD5 and
