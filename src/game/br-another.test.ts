@@ -4,6 +4,7 @@ import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
+import { GENERATED_PALETTE_BASE } from './palettes';
 import { BOSSES, ROSTER } from './select';
 import { opensOnModeSelect, validateLineupCoverage } from './story';
 import type { Battle, Slot, Step } from './story';
@@ -1262,6 +1263,20 @@ describe('B.R. LONG route', () => {
     for (const who of ['ryuko', 'dora'] as Who[])
       for (const slot of longBattle(who).slots)
         expect(opener.slots).not.toContain(slot);
+  });
+
+  it('gives every CPU seat a generated palette instead of repeating the eight', () => {
+    const battle = longBattle('ryuko');
+    expect(battle.randomPalettes).toBe(true);
+    const match = Match.story('ryuko', battle, 11, undefined, undefined, true);
+    for (let i = 1; i < match.fighters.length; i++)
+      (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    expect(match.palettes[0]).toBeLessThan(GENERATED_PALETTE_BASE);
+    for (const palette of match.palettes.slice(1))
+      expect(palette).toBeGreaterThanOrEqual(GENERATED_PALETTE_BASE);
+    expect(new Set(match.palettes.slice(1)).size).toBe(
+      match.palettes.length - 1,
+    );
   });
 
   it('seats Ryuko’s approved row in order', () => {

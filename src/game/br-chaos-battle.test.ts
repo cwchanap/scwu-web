@@ -7,6 +7,7 @@ import { letteringSounds, openingObjects } from './hud';
 import { fighterPose } from './matchActors';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
+import { GENERATED_PALETTE_BASE } from './palettes';
 import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
@@ -248,7 +249,7 @@ describe('CHAOS permanent fighters', () => {
     expect(corpse?.palette).toBe(match.palettes[index]);
   });
 
-  it('keeps mirror copies off the same fighter’s palette after colours repeat', () => {
+  it('keeps mirror copies off the same fighter’s palette', () => {
     const match = open('zmega');
     const takeSeat = (i: number) =>
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
@@ -261,6 +262,36 @@ describe('CHAOS permanent fighters', () => {
     takeSeat(45);
     expect(match.palettes[40]).not.toBe(match.palettes[0]);
     expect(match.palettes[45]).not.toBe(match.palettes[37]);
+  });
+
+  it('gives every CPU seat a stable generated palette for the match seed', () => {
+    const openSeeded = (seed: number) =>
+      Match.story(
+        'ryuko',
+        brChaosBattle('ryuko', 7),
+        seed,
+        undefined,
+        undefined,
+        true,
+      );
+    const match = openSeeded(11);
+    const takeSeat = (i: number) =>
+      (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    for (let i = 1; i < match.fighters.length; i++) takeSeat(i);
+    const palettes = match.palettes;
+    expect(palettes[0]).toBeLessThan(GENERATED_PALETTE_BASE);
+    for (const palette of palettes.slice(1))
+      expect(palette).toBeGreaterThanOrEqual(GENERATED_PALETTE_BASE);
+    expect(new Set(palettes.slice(1)).size).toBe(palettes.length - 1);
+
+    const again = openSeeded(11);
+    for (let i = 1; i < again.fighters.length; i++)
+      (again as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    expect(again.palettes).toEqual(palettes);
+    const reseeded = openSeeded(12);
+    for (let i = 1; i < reseeded.fighters.length; i++)
+      (reseeded as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    expect(reseeded.palettes.slice(1)).not.toEqual(palettes.slice(1));
   });
 
   it('lets a defeated fighter’s object finish and play its cue after the corpse settles', () => {

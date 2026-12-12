@@ -45,6 +45,7 @@ import {
 } from './input';
 import type { Binding, RawPadEdge } from './input';
 import { colorSwap, sunk } from './rules';
+import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
 import {
   animationFrame,
   BLACK,
@@ -2184,7 +2185,14 @@ export class TrainingScene extends Phaser.Scene {
     if (this.textures.exists(recolored)) return recolored;
     const { images, palettes } = CHARACTERS[who as Who];
     if (images.find((i) => i.index === image)?.own) return key;
-    const colors = new Map(palettes.map((row) => [row[0], row[palette]]));
+    const colors = new Map(
+      palettes.map((row) => [
+        row[0],
+        palette >= GENERATED_PALETTE_BASE
+          ? generatedColor(row[0], palette)
+          : row[palette],
+      ]),
+    );
     const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
     const canvas = this.textures.createCanvas(
       recolored,

@@ -8,6 +8,7 @@ const include = [
   'src/game/cheats.test.ts',
   'src/game/input.test.ts',
   'src/game/packData.test.ts',
+  'src/game/palettes.test.ts',
   'src/menu-contrast.test.ts',
   'src/preCommit.test.ts',
   'src/viteConfig.test.ts',
