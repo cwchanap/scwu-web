@@ -19,14 +19,7 @@ import type {
 import { CHARACTERS, lifeOf, perStockOf, STAGES, stocksOf } from './characters';
 import type { Stage, Who } from './characters';
 import { lifeAmountOf, lifeMarkOf, lifeShareOf } from './life';
-import type {
-  Fighter,
-  Spawner,
-  Effect,
-  Trail,
-  ShakeAxis,
-  Fader,
-} from './matchTypes';
+import type { Fighter, Spawner, Effect, Trail, Fader } from './matchTypes';
 
 // 0x40e7c0: at 30% life or less, a loss shrinks to the loser's percentage
 // (+0x7ca7): 60, CHUNG's 65, ALPHA's 45 (at least 1). One
@@ -310,24 +303,6 @@ export function afterimageColor(trail: Trail, k: number, own: Color): Color {
     b: mix(spec.b, own.b),
     fade: mix(spec.fade, own.fade),
   };
-}
-export function stepShake(
-  axis: ShakeAxis,
-  frame: number,
-  random: () => number,
-) {
-  if (!axis.left) return;
-  if (!--axis.left) {
-    axis.offset = 0;
-    return;
-  }
-  const p = Math.trunc((axis.left * 100) / axis.frames);
-  const { type, amplitude } = axis;
-  if (type === 1) axis.offset = Math.trunc((amplitude * p) / 100);
-  else if (type === 2) axis.offset = Math.trunc((amplitude * (100 - p)) / 100);
-  else if (type === 3) axis.offset = amplitude;
-  else if (type === 4 && amplitude) axis.offset = random() % amplitude;
-  if (frame & 1) axis.offset = -axis.offset;
 }
 export function faderColor(
   { start, target, left, ticks }: Fader,
