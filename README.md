@@ -49,7 +49,7 @@ One-time setup:
    bun run upload:r2
    ```
 
-4. Let CI export and publish: add the repository secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Settings → Secrets and variables → Actions), the same values as step 3, and `GDRIVE_CREDENTIALS_DATA`, the Google Drive OAuth tokens JSON DVC reads to pull the hand-off (`AGENTS.md`, "Assets in DVC"). Add `GDRIVE_CREDENTIALS_DATA` to the Dependabot secrets too, or Dependabot's pull requests cannot export.
+4. Let CI export and publish: add the repository secrets `R2_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (Settings → Secrets and variables → Actions), the same values as step 3, and `GDRIVE_CREDENTIALS_DATA`, a Google service-account key (JSON) that CI's DVC uses to pull the hand-off; share the DVC Drive folder with its `client_email` as a viewer (`AGENTS.md`, "Assets in DVC"). A service account cannot write to a personal Drive, so pushes to DVC stay on a person's own sign-in. Add `GDRIVE_CREDENTIALS_DATA` to the Dependabot secrets too, or Dependabot's pull requests cannot export.
 
 5. In the Cloudflare dashboard, create a Worker named `scwu-web` from this repo. Keep the default build command (`bun run build`) and deploy command (`npx wrangler deploy`), and add the build variable `VITE_ASSET_BASE` set to the bucket's public URL.
 
