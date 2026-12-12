@@ -3297,7 +3297,7 @@ describe('mode select (HPA-765)', () => {
     expect(calls).toEqual(['zaku-8001']);
   });
 
-  it('paints a generated B.R. palette through the recolour cache', () => {
+  it('paints fixed and generated palettes through the recolour cache', () => {
     const { view } = boot();
     type Canvas = {
       putData(data: { data: Uint8ClampedArray }): Canvas;
@@ -3341,6 +3341,18 @@ describe('mode select (HPA-765)', () => {
       generated >> 16,
       (generated >> 8) & 255,
       generated & 255,
+      255,
+    ]);
+
+    const fixedKey = (
+      view.recolored as (image: number, who: Who, palette: number) => string
+    ).call(view, image, 'ryuko', 1);
+    expect(fixedKey).toBe(`ryuko-${image}@1`);
+    const fixed = CHARACTERS.ryuko.palettes[0]![1]!;
+    expect([...made.get(fixedKey)!.getData(0, 0, 1, 1).data]).toEqual([
+      fixed >> 16,
+      (fixed >> 8) & 255,
+      fixed & 255,
       255,
     ]);
   });

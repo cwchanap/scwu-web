@@ -1227,8 +1227,8 @@ describe('B.R. LONG route', () => {
     readonly LineupPair[],
   ][];
   const opener = sourceStep('ryuko', 63);
-  const longBattle = (who: Who): Battle => {
-    const steps = brLongStory(who);
+  const longBattle = (who: Who, seed?: number): Battle => {
+    const steps = brLongStory(who, seed);
     expect(
       steps.map((s) => s.type),
       who,
@@ -1277,6 +1277,20 @@ describe('B.R. LONG route', () => {
     expect(new Set(match.palettes.slice(1)).size).toBe(
       match.palettes.length - 1,
     );
+  });
+
+  it('gives every boss-route CPU seat a generated palette too', () => {
+    const battle = longBattle('dora', 7);
+    expect(battle.randomPalettes).toBe(true);
+    expect(battle.streamReinforcements).toBe(true);
+    const match = Match.story('dora', battle, 11, undefined, undefined, true);
+    expect(match.fighters).toHaveLength(33);
+    for (let i = 1; i < match.fighters.length; i++)
+      (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
+    expect(match.palettes[0]).toBeLessThan(GENERATED_PALETTE_BASE);
+    for (const palette of match.palettes.slice(1))
+      expect(palette).toBeGreaterThanOrEqual(GENERATED_PALETTE_BASE);
+    expect(new Set(match.palettes.slice(1)).size).toBe(32);
   });
 
   it('seats Ryuko’s approved row in order', () => {

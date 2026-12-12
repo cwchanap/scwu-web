@@ -5,6 +5,35 @@ import {
   generatedPalette,
 } from './palettes';
 
+const hueOf = (color: number) => {
+  const r = (color >> 16) & 255;
+  const g = (color >> 8) & 255;
+  const b = color & 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const delta = max - min;
+  if (!delta) return 0;
+  const hue =
+    max === r
+      ? 60 * (((g - b) / delta) % 6)
+      : max === g
+        ? 60 * ((b - r) / delta + 2)
+        : 60 * ((r - g) / delta + 4);
+  return (hue + 360) % 360;
+};
+
+const hueDistance = (a: number, b: number) => {
+  const distance = Math.abs(a - b) % 360;
+  return Math.min(distance, 360 - distance);
+};
+
+const expectSchemeHue = (palette: number) => {
+  const scheme = palette - GENERATED_PALETTE_BASE;
+  const expected = (((scheme + 1) * 137.508) % 360) + 360;
+  const actual = hueOf(generatedColor(0x808080, palette));
+  expect(hueDistance(actual, expected % 360)).toBeLessThan(4);
+};
+
 describe('generated palettes', () => {
   it('gives each permanent seat a stable scheme id for its match seed', () => {
     const first = generatedPalette(7, 1);
@@ -16,6 +45,15 @@ describe('generated palettes', () => {
       generatedPalette(7, i + 1),
     );
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('shifts every generated scheme away from palette 0 hue', () => {
+    for (let scheme = 0; scheme < 64; scheme++)
+      expectSchemeHue(GENERATED_PALETTE_BASE + scheme);
+  });
+
+  it('normalizes hue wraparound outside the generated id range', () => {
+    expectSchemeHue(GENERATED_PALETTE_BASE - 1);
   });
 
   it('recolours deterministically and varies the seats for one source colour', () => {
