@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { AUTHORED_SETTINGS, authoredOf } from '../game/authored';
 import { CHARACTERS } from '../game/characters';
@@ -7,7 +8,7 @@ import { itWithArt } from '../game/testing';
 import { NAMEPLATES, ROSTER } from './fighters';
 import { GRID, GUIDES_DATA, FACES, SHARED, STOCKS, XS, YS } from './moves';
 
-const here = new URL('.', import.meta.url).pathname;
+const here = fileURLToPath(new URL('.', import.meta.url));
 // `import type` lines are erased at build and so cannot pull the bundle in.
 const stripTypeImports = (text: string) =>
   text.replace(/^\s*import type [^;]+;/gm, '');
