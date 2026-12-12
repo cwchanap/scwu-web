@@ -1,7 +1,7 @@
 import { exported, script } from '../animations';
 import type { ObjectKey, ScriptEvent } from '../animations';
 import type { Container } from '../characters';
-import type { Effect, Fighter } from '../match';
+import type { Effect, Fighter } from '../matchTypes';
 
 // Authored (HPA-1267): an object bound to its owner's move. A script the
 // original wrote ends its objects itself, by a check of its player's

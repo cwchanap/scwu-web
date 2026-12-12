@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { animationDuration, animationFrame, isBlank } from '../animations';
 import { CHARACTERS, formOf } from '../characters';
 import type { Who } from '../characters';
-import { fighterPose, Match } from '../match';
-import type { Fighter, Input } from '../match';
+import { fighterPose } from '../matchActors';
+import { Match } from '../match';
+import type { Fighter, Input } from '../matchTypes';
 import { enter, made, playing, scriptsOf } from '../testing';
 import {
   PLANT_COOLDOWN,

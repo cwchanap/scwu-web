@@ -4,7 +4,7 @@
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { CONTROLS } from './commands';
-import type { Control, Fighter, Input } from './match';
+import type { Control, Fighter, Input } from './matchTypes';
 import { rand } from './standing';
 
 export interface CpuStep {

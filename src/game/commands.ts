@@ -7,7 +7,7 @@
 import { fromAuthored } from './authored';
 import { CHARACTERS } from './characters';
 import type { Original, Who } from './characters';
-import type { Control, Input } from './match';
+import type { Control, Input } from './matchTypes';
 
 export interface CommandEntry {
   name: string;

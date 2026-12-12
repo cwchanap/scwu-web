@@ -1,5 +1,5 @@
 import { swapsOf } from '../characters';
-import type { Fighter } from '../match';
+import type { Fighter } from '../matchTypes';
 
 // Authored (HPA-1267): a timed state, the fourth of the match rules TOPPA's
 // skills need, kept outside match.ts like the clock. It is written for any

@@ -5,8 +5,10 @@ import type { ObjectKey } from './animations';
 import { CHARACTERS, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
-import { exMode, fighterPose, LIFE, Match } from './match';
-import type { Fighter, Input } from './match';
+import { exMode, fighterPose } from './matchActors';
+import { LIFE } from './matchWorld';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { enter, playing, pose } from './testing';
 
 // TOPPA (authored: art/toppa/game) plays CHUNG's export with her drawings,

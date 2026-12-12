@@ -1,7 +1,7 @@
 // One input pipeline for keyboard, touch and standard-mapped gamepads
 // (HPA-1219). The scene owns the listeners, the polling and the clock; this
 // file owns the bindings and the per-player edge history.
-import type { Control, Input } from './match';
+import type { Control, Input } from './matchTypes';
 
 // The fields of a Gamepad the sampler reads: a real pad satisfies it, and the
 // tests pass plain snapshots.

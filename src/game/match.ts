@@ -1,59 +1,46 @@
 // New MVP rules. These are intentionally separate from recovered idle semantics.
+import ui from './generated/ui.json';
 import {
   animationDuration,
   animationFrame,
-  clipPose,
-  DORA_LANDING,
   entryColor,
   eventsAt,
-  scriptTick,
   exported,
-  heldFrame,
-  hurtboxes,
   idlePower,
   pushboxes,
-  NORMAL_COLOR,
   POSE_EVENTS,
   script,
   skippedBy,
   yowaiKey,
 } from './animations';
-import { authoredOf } from './authored';
 import type {
   Action,
   AnimatedAction,
   BodyBox,
   Color,
   ObjectKey,
-  Pose,
   Quake,
-  Shown,
   ScriptEvent,
   SourceEvent,
-  TrailSpec,
 } from './animations';
 import {
   CHARACTERS,
   countersOf,
-  desperationOf,
   superGateOf,
   twinOf,
   lifeOf,
   neutralTestsOf,
-  perStockOf,
   responseEffectsOf,
   responsesOf,
   SEAT_GATES,
   STAGES,
-  stocksOf,
   twin,
 } from './characters';
-import type { Container, Original, Stage, Who } from './characters';
+import type { Stage, Who } from './characters';
 import {
   BACK_DASH,
   commanded,
   entriesOf,
-  HISTORY_TICKS,
   inject,
   inputWord,
   KEYS,
@@ -61,16 +48,10 @@ import {
   scan,
 } from './commands';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
-import {
-  DEFAULT_CHEATS,
-  effectiveSummonCheats,
-  enGainOf,
-  normalizeCheats,
-} from './cheats';
+import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
-import { lifeAmountOf, lifeMarkOf, lifeShareOf } from './life';
+import { lifeAmountOf } from './life';
 import { dummyInput } from './dummy';
-import type { DummyBehavior } from './dummy';
 import {
   DRESS_TICK,
   dressLife,
@@ -94,7 +75,6 @@ import {
   clockStep,
   clockWrite,
 } from './rules/clock';
-import type { Clock } from './rules/clock';
 import {
   formBrain,
   formEnd,
@@ -105,7 +85,6 @@ import {
   formWhiffs,
   superPressed,
 } from './rules/giant';
-import type { FormState } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import {
@@ -122,7 +101,6 @@ import {
 } from './rules/marks';
 import type { Fuse, Mark } from './rules/marks';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
-import type { Timed } from './rules/timed';
 import {
   chargeAlter,
   chargeIn,
@@ -131,1711 +109,158 @@ import {
   chargeStep,
   chargeStick,
 } from './rules/charge';
-import type { Charge } from './rules/charge';
 import { plantable, plantBegin, plantedOut, rooted } from './rules/planted';
-import { ROSTER, takePalette } from './select';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
-import ui from './generated/ui.json';
 import type { Battle, Slot } from './story';
-const toughSeat = (slot: Slot | null | undefined) =>
-  Boolean(slot?.tough && !(slot.flags & 0x200));
-// JS shifts wrap at 32 seats. Number represents the wider B.R. masks
-// exactly, including sign extension for the native default mask (-1).
-const seatBit = (mask: number, i: number) =>
-  i < 32 ? (mask >>> i) & 1 : (Math.floor(mask / 2 ** 32) >>> (i - 32)) & 1;
-const EMPTY_COMMANDS: ReadonlySet<number> = new Set();
-const blockedCpuCommands = (who: Who, br: boolean) =>
-  br
-    ? (SEAT_GATES[who]?.enChargeCpuCommands ?? EMPTY_COMMANDS)
-    : EMPTY_COMMANDS;
-export const SUPER_CONTROLS = [
-  'getterBeam',
-  'musashi',
-  'changeAttack',
-  'blackRush',
-  'megaBeam',
-] as const;
-export type SuperControl = (typeof SUPER_CONTROLS)[number];
-export type Control =
-  | 'left'
-  | 'right'
-  | 'jump'
-  | 'crouch'
-  | 'punch'
-  | 'kick'
-  | 'hitUp'
-  | 'iori'
-  | 'guard'
-  | 'dash'
-  | 'drill'
-  | 'axe'
-  | 'throw'
-  | 'dst'
-  | 'cpuIori'
-  | 'ex'
-  | SuperControl;
-// The CPU's command entry, written as 0x4115e3 does (cpu.ts).
-export type Input = Partial<Record<Control, boolean>> & { command?: number };
-export type Mode = 'practice' | 'cpu' | 'story';
-// Free-practice settings (authored): the partner's behavior, stock topped up
-// to three whenever a fighter is idle, and Ryuko's health held at 30%.
-export interface PracticeOptions {
-  partner: DummyBehavior;
-  maxStock: boolean;
-  lowHealth: boolean;
-  // Live enemy HP bars (authored, HPA-972): a session option, off by
-  // default, applied through TrainingScene.setPractice in every mode.
-  enemyBars: boolean;
-}
-export const TICK_MS = 10;
-export const WIDTH = 960;
-// The source camera views 640 pixels of a 1280-pixel stage.
-export const STAGE_WIDTH = 1920;
-export const HEIGHT = 720;
-export const GROUND = 636;
-// ART_SCALE lives in characters.ts: the select screen needs it, and importing
-// it from here made select and match a two-way import cycle (HPA-770).
-// The walls with the camera at either end of the stage: 50 source pixels in.
-export const FIGHTER_MARGIN = 50 * 1.5;
-// Authored (HPA-972): the roster cap for summons, beyond which `summon`
-// refuses — the palette and bit-mask paths have no automatic safe cap.
-export const MAX_FIGHTERS = 10;
-const blankHistory = () => Array<number>(HISTORY_TICKS).fill(0);
-// Opcode 1 uses 16.16 velocity scaled by floor(65536 / 100) at speed 10.
-// Convert the recovered source velocities to the web's 1.5-scale arena.
-const SOURCE_VELOCITY_SCALE = (655 / 65536) * 1.5;
-// Opcode 1 acceleration uses floor(0x3c0000 / 100²) in the same 16.16 units.
-const SOURCE_ACCELERATION_SCALE = (393 / 65536) * 1.5;
-// Op 0x01 in each grounded reaction: raw velocity and acceleration from its
-// age, until `until` or its end.
-const slide = (start: number, velocity: number, acceleration = 0) => ({
-  start,
-  velocity,
-  acceleration,
-});
-const reactionSlides: Partial<
-  Record<Action, ReturnType<typeof slide> & { until?: number }>
-> = {
-  hit: { ...slide(5, -280), until: 25 }, // 73, PCs 758–760
-  hitHeavy: slide(9, -650, 10), // 75, PC 800
-  jumpHit: slide(9, -250, 10), // 77, PC 845
-  inatuma: slide(42, -650, 10), // 118, PC 1557
-  icePunch: slide(42, -650, 10), // 106, PC 1367
-  hisoStop: slide(42, -650, 10), // 113, PC 1470
-  hitPull: slide(9, 650, -10), // 121, PC 1602
-  block: slide(8, -320), // 149, PC 2019
-  crouchBlock: slide(8, -320), // 151, PC 2043
-  blockHeavy: slide(9, -650, 8), // 154, PC 2081
-  crouchBlockHeavy: slide(9, -650, 8), // 156, PC 2113
-  blockStop: slide(9, -250, 8), // 159, PC 2154
-  crouchBlockStop: slide(9, -250, 8), // 161, PC 2185
-  blockRapid: slide(9, -650, 8), // 163, PC 2215
-  crouchBlockRapid: slide(9, -650, 8), // 165, PC 2245
-  // Unclamped: the beam hit stops at its 25th moving tick, then drifts back in.
-  hitRapid: slide(0, -150, 10), // 83, PC 954
-};
-// The fighter whose reactions `who` plays: an authored fighter's donor
-// (authored.ts), else itself. The tables below keyed by the fighter taking a
-// hit (the guard slides, launch speeds, reaction power and KO shapes) are
-// looked up by it, so an authored fighter follows its donor's. EX_MODE is
-// not: an authored fighter has no EX mode (its donor's entry jumps are cut).
-const styleOf = (who: Who): Original =>
-  (authoredOf(who)?.donor ?? who) as Original;
-// KAY's and ASTROMAN's HISO stop hold 33 ticks (116, 112; PCs 1559, 1499)
-// to Ryuko's 36; GIGI's heavy and rapid crouching guards slide at raw −320
-// unslowed (160, PC 2251) and −250 (169, PC 2382).
-const OWN_SLIDES: Partial<Record<Original, typeof reactionSlides>> = {
-  kay: { hisoStop: slide(39, -650, 10) },
-  astroman: { hisoStop: slide(39, -650, 10) },
-  gigi: {
-    crouchBlockHeavy: slide(9, -320),
-    crouchBlockRapid: slide(9, -250, 8),
-  },
-};
-// ANMC P's time stop sit EX (195), which time stop sit (190) jumps to in EX
-// mode (PC 2499), spawns SMOKE (365) and slides as his heavy guards do (PCs
-// 2566–2567); the hidden super's guard alone reaches it.
-const EX_SLIDES: Partial<Record<Original, typeof reactionSlides>> = {
-  anmc: { crouchTimeStopGuard: slide(9, -650, 8) },
-};
-// Reactions whose op 0x16 enters their air form off the floor.
-const AIR_FORMS: Partial<Record<Action, Action>> = {
-  inatuma: 'airInatuma',
-  hisoStop: 'airHisoStop',
-};
-// Air reactions without a landing handler play the op 0x01 commands of their
-// flattened scripts; land() ends them (0x411810).
-const AIR_REACTIONS: Partial<Record<Action, number>> = {
-  airHit: 74, // PCs 774/778: rise at raw 100, then −300/−650, ax 1, gravity 66
-  airHitHeavy: 76, // PCs 816/823: the same, then −300/−850 at age 6
-  airInatuma: 120, // PC 1579: hangs still, without gravity
-  airIcePunch: 107, // PC 1381: as 120
-  airHisoStop: 114, // PC 1482: as 120
-  airHitRapid: 84, // PCs 979/990: drift at −100, then −400/−830, gravity 80
-  airBlock: 153, // PCs 2060/2063: −420, ax −15, gravity 70; vy 0 at age 3
-  airBlockHeavy: 158, // PCs 2133/2136: −450 and vy 0 at age 6
-  airBlockRapid: 167, // PCs 2263/2266: as 158
-  airTimeStopGuard: 172, // PC 2323: falls from rest at gravity 70
-};
-// Motion starts at the listed action age; landing enters the next action.
-const launchMotion: Partial<
-  Record<
-    Action,
-    {
-      tick: number;
-      vx: number;
-      vy: number;
-      gravity: number;
-      land: AnimatedAction;
-      // Raw horizontal velocity before the launch, with no fall.
-      drift?: number;
-      // The action a wall enters (op 0x02 slot 4).
-      wall?: AnimatedAction;
-    }
-  >
-> = {
-  launchUp: { tick: 25, vx: -160, vy: -1700, gravity: 60, land: 'knockdown' },
-  // Response 42 (Zoma's DRAGON) → action 96 (PC 1163), landing into 146.
-  uppercut: { tick: 5, vx: -200, vy: -1620, gravity: 70, land: 'knockdown' },
-  // Response 82 (Kiki's EN3) → action 126, rising straight up (PC 1715).
-  liftUp: { tick: 5, vx: 0, vy: -1620, gravity: 70, land: 'knockdown' },
-  // Responses 44 and 45 (Kiki's EN3 beam) → actions 99 and 100, hopping in
-  // and out from their first tick (PCs 1217, 1240).
-  tatumakiIn: { tick: 0, vx: 500, vy: -720, gravity: 90, land: 'knockdown' },
-  tatumakiOut: { tick: 0, vx: -500, vy: -720, gravity: 90, land: 'knockdown' },
-  // Response 48 (Chung's crouching kick and air fire) → action 104: HISA's
-  // flight (PC 1318).
-  fireLaunch: { tick: 6, vx: -600, vy: -1220, gravity: 90, land: 'knockdown' },
-  // Response 52 (Amiro's Coment chuck and scc) → action 134: thrown straight
-  // up after its first display (PC 1825), landing into 146 (PC 1824).
-  chuckUp: { tick: 1, vx: -160, vy: -2000, gravity: 80, land: 'knockdown' },
-  // Response 37 (Chung's chuck) → action 91: flat out with no fall (PC
-  // 1081) until a wall enters 95 (PC 1079), which drops at age 18 (PC 1141).
-  flySide: {
-    tick: 6,
-    vx: -1500,
-    vy: -500,
-    gravity: 0,
-    land: 'knockdown',
-    wall: 'flySideWall',
-  },
-  flySideWall: { tick: 18, vx: 0, vy: 0, gravity: 50, land: 'knockdown' },
-  // Response 73 (Yo's GIGA PRESS) → action 140: flat out at its first tick
-  // (PC 1907) with no fall until a wall enters 95 (PC 1906).
-  chuckYo: {
-    tick: 0,
-    vx: -1100,
-    vy: 0,
-    gravity: 0,
-    land: 'knockdown',
-    wall: 'flySideWall',
-  },
-  // Response 57 (Chung's EN300) → action 136, the same flight (PC 1862),
-  // spinning in 93 until a wall enters 94 (PC 1106), which bounces it back
-  // out (PC 1126) into 87.
-  twistSide: {
-    tick: 6,
-    vx: -1500,
-    vy: -500,
-    gravity: 0,
-    land: 'knockdown',
-    wall: 'twistWall',
-  },
-  // Response 38 → action 92, the same flight (PC 1103), whose wall handler
-  // (PC 1102) also enters 94.
-  twistSideHit: {
-    tick: 6,
-    vx: -1500,
-    vy: -500,
-    gravity: 0,
-    land: 'knockdown',
-    wall: 'twistWall',
-  },
-  twistWall: { tick: 8, vx: 700, vy: -800, gravity: 60, land: 'knockdown' },
-  // Response 61 (Chung's lee) → action 137, floating from its first tick
-  // (PC 1871) until its display ends (gonMiss).
-  gonMiss: { tick: 0, vx: -330, vy: -430, gravity: 0, land: 'knockdown' },
-  // Response 60 (Zoma's DST) → action 109: nine ticks of shaking, then PC
-  // 1434 drops it into 146 (PC 1433).
-  airStun: { tick: 9, vx: 0, vy: -830, gravity: 80, land: 'knockdown' },
-  launchAway: { tick: 6, vx: -600, vy: -1220, gravity: 90, land: 'knockdown' },
-  // Response 53 (SAKUYA's K3 Hit New, op 0x14) → action 105: pulled up
-  // toward the striker from its first tick (PC 1337), landing into 146 (PC
-  // 1341).
-  chainPull: { tick: 0, vx: 500, vy: -1520, gravity: 90, land: 'knockdown' },
-  // A chuck's response 41 → action 132 (PC 1793), landing into 146 (PC 1792).
-  chuckToss: { tick: 6, vx: -600, vy: -1920, gravity: 90, land: 'knockdown' },
-  // Crouching kick response 7 selects action 79: a lower pop into knockdown.
-  sweep: { tick: 6, vx: -300, vy: -1020, gravity: 90, land: 'knockdown' },
-  launchDown: { tick: 9, vx: -500, vy: 2000, gravity: 100, land: 'slamBounce' },
-  // Air Drill response 56 → action 135 (PC 1841); its landing branch enters 124.
-  drillDown: { tick: 0, vx: -800, vy: 2000, gravity: 100, land: 'slamBounce' },
-  slamBounce: { tick: 10, vx: -400, vy: -700, gravity: 70, land: 'bounceDown' },
-  // DST response 31 → action 129 (PC 1747); its landing branch at PC 1756.
-  dstToss: { tick: 0, vx: -200, vy: -3000, gravity: 90, land: 'tossBounce' },
-  tossBounce: { tick: 10, vx: -100, vy: -1000, gravity: 80, land: 'knockdown' },
-  // Missile response 32 → action 85 (PC 1002); its landing branch at PC 1011.
-  twist: { tick: 0, vx: -500, vy: -1700, gravity: 90, land: 'twistBounce' },
-  twistBounce: { tick: 5, vx: -200, vy: -1200, gravity: 90, land: 'knockdown' },
-  // Response 43 → action 97 (PC 1186), spinning in 98 until its landing → 146.
-  fly: { tick: 6, vx: -100, vy: -2400, gravity: 90, land: 'knockdown' },
-  // Response 76 → action 122 in the air: PC 1616 drifts, PC 1628 launches,
-  // and its landing handler (slot 1, PC 1627) enters 146.
-  rushAirHit: {
-    tick: 9,
-    vx: -400,
-    vy: -830,
-    gravity: 80,
-    land: 'knockdown',
-    drift: -100,
-  },
-};
-// The same block's 510 life. Its 30% (153, desperationOf) selects desperation
-// branches and, in 0x40e7c0, shrinks every loss to 60%.
-export const LIFE = 510;
-// Vs. single play's rounds to win (0x470048, 0x4087da): GAME.INI's
-// Editor.TestPlay.VSSinglePlay, 3 (0x414afc).
-export const ROUNDS_TO_WIN = 3;
-// The globals a match starts with when no screen has run: 0, as the title's
-// demos leave them, or as VS single's select screen leaves them (CHAR
-// SELECT's 2 at 50, its 2P cursor's 1 at 1000 and 3 at 50, KGT PCs 549,
-// 541) or VS multi's (TEAM VS's demo, 3 at 100).
-const selected = (global3: number) => {
-  const globals = Array<number>(64).fill(0);
-  if (global3) Object.assign(globals, { 1: 1000, 2: 50, 3: global3 });
-  return globals;
-};
-// Victim reaction scripts add opcode 0x15 power to themselves and the
-// attacker. Most play from the victim's own exported timeline (ownPower),
-// where 3-TIMES's, Z-MEGA's, SHIN-Z's, ZAKU's, PAC-HELO's, GOLF's, ASURA's,
-// TTRO's, ASTROMAN's, RARIO's and TRAINING's guards add 2, 5 and 3 (3-TIMES's
-// PCs 2176, 2209, 2275) for Ryuko's 1, 3 and 2; the rest take these.
-const REACTION_POWER: Partial<Record<Action, [number, number]>> = {
-  hit: [3, 2],
-  hitRapid: [1, 0],
-  rushAirHit: [1, 0],
-};
-for (const action of [
-  'hitHeavy',
-  'launchUp',
-  'launchAway',
-  'launchDown',
-  'twist',
-  'uppercut',
-  'fireLaunch',
-  'twistSide',
-  'inatuma',
-  'airInatuma',
-  'icePunch',
-  'hisoStop',
-  'airHisoStop',
-] as const)
-  REACTION_POWER[action] = [5, 3];
-// Action 135 credits only the victim, as does 134 (PC 1818).
-REACTION_POWER.drillDown = [5, 0];
-REACTION_POWER.chuckUp = [5, 0];
-// KAY's Fire HISA (107) gives the attacker 13 (PC 1324); YINAN's, AYA's and
-// DoraEmon's HISA Down (158, 154, 146) give it none (PCs 2389, 1775, 2037).
-const OWN_REACTION_POWER: Partial<
-  Record<Original, Partial<Record<Action, [number, number]>>>
-> = {
-  kay: { fireLaunch: [5, 13] },
-  yinan: { launchDown: [5, 0] },
-  aya: { launchDown: [5, 0] },
-  dora: { launchDown: [5, 0] },
-};
-const reactionPower = (who: Who, action: Action): [number, number] =>
-  OWN_REACTION_POWER[styleOf(who)]?.[action] ??
-  REACTION_POWER[action] ?? [0, 0];
-// DoraEmon's Br. intro's op 0x01 runs, as [ticks, raw vy, gravity] from the
-// clip's start: after 開始時 BR's 50-tick display (PC 365), Round 1 (34)
-// rises at −50 for 27 ticks (PC 381) after its first 100, stops (PC 393)
-// and falls under gravity 50 (PC 398) until he lands (DORA_LANDING).
-const DORA_MOTION = [
-  [150, 0, 0],
-  [27, -50, 0],
-  [81, 0, 0],
-  [DORA_LANDING - 258, 0, 50],
-];
-// The win's and draw's timelines when they roll, test or move
-// (export_fighter).
-const RESULT_SCRIPTS = Object.fromEntries(
-  Object.entries(CHARACTERS).map(([who, data]) => [
-    who,
-    'resultScripts' in data ? data.resultScripts : {},
-  ]),
-) as Record<Who, Partial<Record<'win' | 'draw', ObjectKey>>>;
-// His fall at `age`, its gravity added before each move.
-const doraFall = (age: number) => {
-  for (const [ticks, vy, ay] of DORA_MOTION) {
-    if (age < ticks)
-      return (
-        vy * SOURCE_VELOCITY_SCALE + (age + 1) * ay * SOURCE_ACCELERATION_SCALE
-      );
-    age -= ticks;
-  }
-  return 0;
-};
-// Ryuko's lose action (+0x75a0), which jumps into KO Normal (60).
-const LOSE = 59;
-// Ryuko's and LIZARD's HISA Down Down lands into Chuck DOWN DOWN (147, PC
-// 1664); every other player's into their Down normal (Zoma's 146, PC 1585),
-// which lies 30 ticks less.
-const BOUNCE_DOWN: readonly Original[] = ['ryuko', 'lizard'];
-// The KOs that launch straight up and sink without sliding (moveKO).
-const STRAIGHT_KO: readonly Original[] = ['rario', 'training'];
-// Ryuko's knockdown, 'DOWN normal', and its get-up, 'Down Get up': Z-MEGA's
-// GAISA FINAL ends in his (157) + 5 (PC 4137), at its roll.
-const KNOCKDOWN = 146;
-const GET_UP = 145;
-const HISA = 80;
-const GON_MISS = 137;
-// MASA's and 3-TIMES's Down Get up (190, 187) picks its voice by a chain of
-// rolls (PCs 2205–2226, 2114–2135); Z-MEGA's and SHIN-Z's (157, 159) roll
-// rand % 6 > 2 and > 4 (PCs 1937, 2013) past their hit and guard handlers,
-// into RAMDOM GET UP (156, 158), and a box 9869 and 9890 source pixels down
-// for their first display (PCs 1938–1940, 2014–2016), 30 ticks either way.
-// The box meets the opponent's VS CHARGE body, 9900 down (Ryuko's PC 410),
-// which the intro's OP super Charge follows its player with: an opponent in
-// front counters the get-up (objectHits). Each runs its first records as it
-// is entered (Match.action) and draws its clip, as every path does.
-const GET_UP_ROLLS = new Set(
-  (Object.keys(CHARACTERS) as Who[]).filter(
-    (who) =>
-      exported(twin(who, GET_UP), who) &&
-      script(twin(who, GET_UP), who).events.some((e) => e.op === 'random'),
-  ),
-);
-// 'fly side wall hit', which Chuck OGI BALL's wall handler enters (slot 4,
-// PC 1885), as Chung's chuck's does (PC 1079).
-const FLY_SIDE_WALL = 95;
-// Ryuko's reactions that only some players' moves reach, which each victim
-// plays from its own timeline (export_fighter's OWN_TIMELINES): Clothes off
-// and its 500 form (101, 103; ZENKA's en300 and en500 grabs), the RARIO
-// mushrooms' grow, YARA and 1UP (115–117), Chuck OGI BALL (138), and Chuck
-// Zmega and Chuck ShinZ (141, 142), which Z-MEGA's and SHIN-Z's GIGA presses
-// apply (op 0x14 responses 74, 75).
-const OWN_TIMELINES = new Set([101, 103, 115, 116, 117, 138, 141, 142]);
-// The victim's own timeline a response names, if it is one of those.
-const ownTimeline = (who: Who, response: number) =>
-  OWN_TIMELINES.has(responsesOf('ryuko')[response])
-    ? responsesOf(who)[response] || undefined
-    : undefined;
-// Victim actions reached through the response table, with their op 0x1a stops
-// for the victim and, where they differ, the attacker.
-const RESPONSE_REACTIONS: Record<
-  number,
-  { action: AnimatedAction; stop: number; attackerStop?: number }
-> = {
-  73: { action: 'hit', stop: 10 },
-  74: { action: 'airHit', stop: 10 },
-  75: { action: 'hitHeavy', stop: 15 },
-  76: { action: 'airHitHeavy', stop: 15 },
-  77: { action: 'jumpHit', stop: 15 },
-  // G Suneo's EX D Driver reaches 118 through response 68.
-  118: { action: 'inatuma', stop: 15 },
-  // DIDO's >HEN300 Hit reaches 'ICE Punch' and its air form through
-  // responses 54 and 55; both play as ERUS INATUMA's do (PCs 1355–1367).
-  106: { action: 'icePunch', stop: 15 },
-  107: { action: 'airIcePunch', stop: 15 },
-  // HISO's GUN SHOT reaches 'HISO stop' through response 64, whose op 0x16
-  // enters its air form off the floor (PC 1455); both play as ICE Punch's do.
-  113: { action: 'hisoStop', stop: 15 },
-  114: { action: 'airHisoStop', stop: 15 },
-  79: { action: 'sweep', stop: 13 },
-  80: { action: 'launchAway', stop: 13 },
-  // SAKUYA's K3 Hit New reaches 105 through response 53, with no op 0x1a.
-  105: { action: 'chainPull', stop: 0 },
-  96: { action: 'uppercut', stop: 13 },
-  // Kiki's ranbu reaches 'DRAGON Fireball' through response 63, which plays
-  // as 96 does, and her EN3 'DRAGON Yinan' through 82.
-  125: { action: 'uppercut', stop: 13 },
-  126: { action: 'liftUp', stop: 13 },
-  // Its beam reaches 99 and 100 through responses 44 and 45, with no op 0x1a.
-  99: { action: 'tatumakiIn', stop: 0 },
-  100: { action: 'tatumakiOut', stop: 0 },
-  // Chung's crouching kick and air fire reach 104 through response 48, his
-  // chuck 91 through 37, his EN300 136 through 57 and his lee 137 through 61;
-  // the last two have no op 0x1a.
-  104: { action: 'fireLaunch', stop: 13 },
-  91: { action: 'flySide', stop: 13 },
-  136: { action: 'twistSide', stop: 0 },
-  137: { action: 'gonMiss', stop: 0 },
-  // Amiro's Coment chuck and scc reach 134 through response 52 (op 0x14).
-  134: { action: 'chuckUp', stop: 0 },
-  // Giant's BASE BALL MISS ATT reaches 92 through response 38, which flies as
-  // 136 does with 91's stops (PC 1096), its first three displays' body boxes
-  // not pushing (kind 2, PC 1097) where 136's do (PC 1857).
-  92: { action: 'twistSideHit', stop: 13 },
-  // His chuck reaches 133 through response 49 and his counter hit 143
-  // through 81 (op 0x14), neither with an op 0x1a.
-  133: { action: 'musicAttack', stop: 0 },
-  143: { action: 'vanish', stop: 0 },
-  // Yo's GIGA PRESS reaches 140 through response 73 (op 0x14), with no op
-  // 0x1a.
-  140: { action: 'chuckYo', stop: 0 },
-  // Ryuko's DST missiles (218), Zoma's hatchets and Shin Spark reach it
-  // through response 32 (PC 1000: 13 stop ticks).
-  85: { action: 'twist', stop: 13 },
-  108: { action: 'stun', stop: 0 },
-  109: { action: 'airStun', stop: 0 },
-  // PC 932: ten ticks for the victim, 33 for the attacker.
-  81: { action: 'launchUp', stop: 10, attackerStop: 33 },
-  83: { action: 'hitRapid', stop: 0 },
-  84: { action: 'airHitRapid', stop: 0 },
-  88: { action: 'shock', stop: 0 },
-  97: { action: 'fly', stop: 13 },
-  121: { action: 'hitPull', stop: 15 },
-  123: { action: 'launchDown', stop: 15 },
-  135: { action: 'drillDown', stop: 0 },
-  149: { action: 'block', stop: 10 },
-  151: { action: 'crouchBlock', stop: 10 },
-  153: { action: 'airBlock', stop: 10 },
-  159: { action: 'blockStop', stop: 10 },
-  161: { action: 'crouchBlockStop', stop: 10 },
-  // FBB and FBH jump to 83 and 80; FBH first adds 10 power to the attacker.
-  // FB (110) does too (PC 1442), then enters 75 on the ground (PC 1444) or 76
-  // in the air (PC 1443): the EX ball's response 50.
-  110: { action: 'hitHeavy', stop: 15 },
-  111: { action: 'hitRapid', stop: 0 },
-  112: { action: 'launchAway', stop: 13 },
-  122: { action: 'rushAirHit', stop: 0 },
-  128: { action: 'superHeld', stop: 0 },
-  129: { action: 'dstToss', stop: 0 },
-  132: { action: 'chuckToss', stop: 0 },
-  154: { action: 'blockHeavy', stop: 10 },
-  156: { action: 'crouchBlockHeavy', stop: 10 },
-  158: { action: 'airBlockHeavy', stop: 10 },
-  163: { action: 'blockRapid', stop: 0 },
-  165: { action: 'crouchBlockRapid', stop: 0 },
-  167: { action: 'airBlockRapid', stop: 0 },
-  // The hidden super's 'time stop' guards have no op 0x1a and no slide.
-  168: { action: 'timeStopGuard', stop: 0 },
-  170: { action: 'crouchTimeStopGuard', stop: 0 },
-  172: { action: 'airTimeStopGuard', stop: 0 },
-};
-// Op 0x15 in FB (PC 1442) and FBH (PC 1448) credits the striker.
-const STRIKER_POWER: Partial<Record<number, number>> = { 110: 10, 112: 10 };
-// FB, FBB and FBH, which Ryuko's and most players' jump to hit heavy, BEAM
-// Stand and HISA (PCs 1444, 1446, 1449). Giant's, KAY's, SAKUYA's, ALEX's,
-// HISO's, ERUS's, GON's, KATE's, REMU's, GIGI's, SWW's, YINAN's and AYA's
-// copy those records instead, with their own smoke, sounds, rolls, displays
-// and power, as their UNCOUNTER DOWN and Air Fire copy DOWN and J Att
-// (aliases): the reaction plays the copy (export_fighter's `copies`).
-const FB = 110;
-const FIRE = new Set([FB, 111, 112]);
-const AIR_HIT_HEAVY = 76;
-// Each jump hit (J atttack, 77) counts in variable 5 (PC 831), which its
-// last record clears as it runs out (PC 849).
-const JUMP_HIT = 77;
-// DRAGON Fireball (125), which plays as the uppercut (96): FENG's, G
-// Suneo's, Yo's, YINAN's and AYA's, which draw or cry otherwise, are copies
-// (export_fighter).
-const DRAGON_FIREBALL = 125;
-const copyOf = (who: Who, own: number) => {
-  const victim = twinOf(who, own) ?? 0;
-  return exported(own, who) &&
-    (FIRE.has(victim) ||
-      victim === DRAGON_FIREBALL ||
-      own !== twin(who, victim))
-    ? own
-    : undefined;
-};
-// An exported reaction's or copy's op 0x15s before its first display, which
-// run as it is entered: YINAN's FB credits HISA's 13 after its 10 (PC
-// 2068), KAY's FBH only HISA's 3 (PC 1408). GON MISS's come after (gonMiss).
-const ownPower = (key: ObjectKey, who: Who) =>
-  script(key, who).events.reduce<[number, number]>(
-    ([self, other], e) =>
-      e.op === 'power' && !e.t
-        ? [self + e.selfPower, other + e.otherPower]
-        : [self, other],
-    [0, 0],
-  );
-// 0x40e7c0: at 30% life or less, a loss shrinks to the loser's percentage
-// (+0x7ca7): 60, CHUNG's 65, ALPHA's 45 (at least 1). One
-// that leaves life adds to what the life bar shows lost and holds it 20
-// steps (0x40ea79); one that empties it clears both (0x40e855).
-// +0xdf09, life per mille (0x408f68); a story's waiting slot keeps its full
-// life over a maximum of 1 (0x4089a3, 0x411e4c).
-const perMille = (f: Fighter) =>
-  f.present ? Math.trunc((f.hp * 1000) / f.maxHp) : f.hp * 1000;
+import {
+  seatBit,
+  blockedCpuCommands,
+  blankHistory,
+  selected,
+  seat,
+  storyFighters,
+  brawlEnemies,
+  brawlBeaten,
+  dueStreamedEntries,
+  arrive,
+  entrants,
+  bySeat,
+  settleStreamedCorpses,
+  releaseDownedHolds,
+  packHold,
+  takeSeat,
+  enemiesOfOne,
+  enemiesRemaining,
+  packFighters,
+  lookahead,
+  palettes,
+  lifeBars,
+} from './matchSeats';
+import type {
+  Input,
+  Mode,
+  PracticeOptions,
+  Fighter,
+  Corpse,
+  ScriptBox,
+  Spawner,
+  Effect,
+  Fader,
+} from './matchTypes';
+import {
+  GROUND,
+  SOURCE_VELOCITY_SCALE,
+  SOURCE_ACCELERATION_SCALE,
+  ROUNDS_TO_WIN,
+  inWorld,
+  clampCamera,
+  motion,
+  walkSpeed,
+} from './matchWorld';
+import {
+  reactionSlides,
+  styleOf,
+  OWN_SLIDES,
+  EX_SLIDES,
+  AIR_FORMS,
+  AIR_REACTIONS,
+  launchMotion,
+  reactionPower,
+  RESULT_SCRIPTS,
+  doraFall,
+  LOSE,
+  BOUNCE_DOWN,
+  STRAIGHT_KO,
+  KNOCKDOWN,
+  GET_UP,
+  HISA,
+  GON_MISS,
+  GET_UP_ROLLS,
+  FLY_SIDE_WALL,
+  ownTimeline,
+  RESPONSE_REACTIONS,
+  STRIKER_POWER,
+  FB,
+  AIR_HIT_HEAVY,
+  JUMP_HIT,
+  copyOf,
+  ownPower,
+  boxDamage,
+  responseSlot,
+  struck,
+  LAUNCH_VX,
+  darkening,
+  rolls,
+  KO_DOWN,
+  KO_TIMELINES,
+  KO_SCRIPTS,
+  REACTION_INDEX,
+  skips,
+  DORA_PIERCE,
+  DORA_PIERCE_TICKS,
+  blocks,
+  guards,
+  HIT_RESPONSES,
+  neutralActions,
+  reactions,
+  reactionTake,
+} from './matchReactions';
+import {
+  perMille,
+  lifeMark,
+  lifeAmount,
+  lifeShare,
+  gainLife,
+  stepBar,
+  markHeld,
+  loops,
+  settled,
+  sourceKey,
+  timeline,
+  exMode,
+  yowai,
+  clipEx,
+  JUMP_CLIPS,
+  shown,
+  NEUTRAL,
+  LEVELS,
+  CROUCH_ROLLS,
+  markActing,
+  toNeutral,
+  rearm,
+  guardsOne,
+  pairedTake,
+  FIGHTER_Z,
+  startTrail,
+  faderColor,
+  fighterPose,
+  vsIntroCutIn,
+  newEffect,
+  fighter,
+  addPower,
+  stageScroll,
+  firstFree,
+  stageObjects,
+  HUD_FACES,
+} from './matchActors';
+import {
+  outgoingDamage,
+  lineScaledMark,
+  useCheats,
+  cheatSeat,
+  summon,
+  idleLifeLine,
+  lifeLineMark,
+  lossKeptPercent,
+  lossCutPercent,
+  canSummon,
+} from './matchCheats';
 
-// Authored (HPA-767): a source threshold written in native HP units — the
-// desperation mark, op 0x11's life values, a watched slot's mark — read
-// against the fighter's effective maximum instead: every mark but the
-// literal 1-HP sentinel and marks at or below 0 scales with it, floored at
-// 1, so a shrunken maximum never turns a positive mark into an unreachable
-// 0. With Cheats off (maxHp native) this is the identity.
-const lifeMark = (f: Fighter, mark: number) =>
-  lifeMarkOf(mark, f.maxHp, lifeOf(f.who));
-// Authored (HPA-767): a scripted amount — a drain pass, a heal, a carryover —
-// reads as its share of the same maximum; a 1-point pass still moves one.
-const lifeAmount = (f: Fighter, amount: number) =>
-  lifeAmountOf(amount, f.maxHp, lifeOf(f.who));
-const lifeShare = (f: Fighter, amount: number) =>
-  lifeShareOf(amount, f.maxHp, lifeOf(f.who));
-
-// A gain, up to full life (0x40ea9f) — the effective maximum — takes from
-// what the bar shows lost, even one of 0.
-function gainLife(f: Fighter, life: number) {
-  f.hp = Math.min(f.maxHp, f.hp + life);
-  [f.lost, f.lostDelay] = [Math.max(0, f.lost - life), 20];
-}
-// 0x412522: each step a stop or a queued action doesn't skip counts the
-// hold down, then drains what the bar shows lost by 1, and keeps where the
-// player stands for the bar to draw from (+0xdf41, 0x412552), before the
-// motion pass moves it.
-function stepBar(f: Fighter) {
-  f.bar = { x: f.x, y: f.y };
-  if (!f.lost) return;
-  if (f.lostDelay) f.lostDelay--;
-  else f.lost--;
-}
-// 0x40f010: a guard takes the striker's chip percentage (+0x7ca5, 0x40f6be)
-// only from a box of kind bit 2. A hit loses the striker's decay (+0x7ca8)
-// percent per hit the victim has taken (+0xdf01, 0x40f795), then scales by
-// the struck body box's percentage `taken`.
-function boxDamage(
-  box: ScriptBox,
-  taken: number,
-  blocked: boolean,
-  striker: Who,
-  struck: number,
-) {
-  const { damage } = box;
-  const { chip, decay } = CHARACTERS[striker];
-  if (blocked)
-    return damage && box.kind & 4
-      ? Math.max(1, Math.trunc((damage * chip) / 100))
-      : 0;
-  if (!damage) return 0;
-  const decayed = Math.max(
-    1,
-    damage - Math.trunc((damage * decay * struck) / 100),
-  );
-  return Math.max(1, Math.trunc((decayed * taken) / 100));
-}
-// Op 0x17 lists six responses: standing, crouching and airborne, then the
-// same three guarding. This picks the victim's: airborne above the floor
-// (+0x58, 0x40f4a5), where the hit test, before the motion pass, finds it.
-const responseSlot = (target: Fighter, guarding: boolean, crouching: boolean) =>
-  (guarding ? 3 : 0) + (target.y < 0 ? 2 : crouching ? 1 : 0);
-// 0x4124c9 deletes an object that doesn't follow its parent once it leaves
-// x −50..1330 or y −50..1010 source pixels; the floor is y 920 (0x412247).
-const inWorld = ({ x, y }: { x: number; y: number }) =>
-  x >= -50 * 1.5 && x <= 1330 * 1.5 && y >= -970 * 1.5 && y <= 90 * 1.5;
-// 0x40f010: a box from `origin` hits the first of the target's body boxes it
-// overlaps on both axes, each mirrored by its owner's facing. 0x40eab0 puts
-// the contact at the centre of that overlap.
-function struck(
-  origin: { x: number; y: number },
-  facing: number,
-  box: ScriptBox,
-  target: Fighter,
-) {
-  const x = origin.x + facing * box.x * 1.5;
-  const y = origin.y + box.y * 1.5;
-  const mid = (a: number, r: number, b: number, s: number) =>
-    (Math.min(a + r, b + s) + Math.max(a - r, b - s)) / 2;
-  if (target.bare) return;
-  for (const body of hurtboxes(
-    shown(target),
-    target.age,
-    target.who,
-    yowai(target),
-  )) {
-    const bx = target.x + target.facing * body.x * 1.5;
-    const by = target.y + body.y * 1.5;
-    if (
-      Math.abs(x - bx) < (box.w + body.w) * 1.5 &&
-      Math.abs(y - by) < (box.h + body.h) * 1.5
-    )
-      return {
-        taken: body.taken,
-        x: mid(x, box.w * 1.5, bx, body.w * 1.5),
-        y: mid(y, box.h * 1.5, by, body.h * 1.5),
-        // Its centre in whole source pixels (0x40f1c8–0x40f21b).
-        centre: {
-          x: (Math.floor(target.x / 1.5) + target.facing * body.x) * 1.5,
-          y: (Math.floor(target.y / 1.5) + body.y) * 1.5,
-        },
-      };
-  }
-}
-// Ops 0x07 and 0x14 mark the player they hold or toss reeling and held
-// (+0x15e & ~5 | 0xa, 0x413020 and 0x41314a).
-// The twins whose op 0x01 flies at another raw vx: every HISA Down but
-// Ryuko's, Zoma's, YINAN's (158, PC 2398), AYA's (154, PC 1784) and
-// DoraEmon's (146, PC 2045) at −800 (Kiki's, Chung's,
-// Amiro's, ANMC P's, Giant's, G Suneo's, Yo's, SIN's, LIZARD's, KAY's,
-// DIDO's, SAKUYA's, ALEX's, SOU's and
-// HISO's 124, 127, 128, 125, 130, 135, 126, 128, 126, 128, 129, 143, 132, 133
-// and 131, PCs 1522, 1582, 1883, 1631, 1799, 1756, 1582, 1638, 1623, 1795,
-// 1818, 1938, 1848, 1725 and 1814; ZENKA's 144, PC 1880; Z-MEGA's 135,
-// PC 1624; ALPHA's 161, PC 2332; SHIN-Z's 137, PC 1702; ZAKU's 137, PC
-// 1536; PAC-HELO's 137, PC 1582; GOLF's 109, PC 1272; ASURA's 109, PC
-// 1283; TTRO's 124, PC 1494; ASTROMAN's 122, PC 1676; RARIO's 116, PC
-// 1337), Amiro's
-// Tatumaki >> (105) at −300 (PC 1398) and YINAN's and AYA's Chuck DOWN (170,
-// 166) at −1000 (PCs 2593, 1965).
-const LAUNCH_VX: Partial<Record<Original, Partial<Record<Action, number>>>> = {
-  kiki: { launchDown: -800 },
-  chung: { launchDown: -800 },
-  amiro: { launchDown: -800, tatumakiOut: -300 },
-  anmc: { launchDown: -800 },
-  giant: { launchDown: -800 },
-  suneo: { launchDown: -800 },
-  yo: { launchDown: -800 },
-  sin: { launchDown: -800 },
-  lizard: { launchDown: -800 },
-  kay: { launchDown: -800 },
-  dido: { launchDown: -800 },
-  sakuya: { launchDown: -800 },
-  alex: { launchDown: -800 },
-  sou: { launchDown: -800 },
-  hiso: { launchDown: -800 },
-  erus: { launchDown: -800 },
-  feng: { launchDown: -800 },
-  sean: { launchDown: -800 },
-  gon: { launchDown: -800 },
-  kate: { launchDown: -800 },
-  remu: { launchDown: -800 },
-  rear: { launchDown: -800 },
-  gigi: { launchDown: -800 },
-  sww: { launchDown: -800 },
-  ogi: { launchDown: -800 },
-  ziro: { launchDown: -800 },
-  masa: { launchDown: -800 },
-  times: { launchDown: -800 },
-  zenka: { launchDown: -800 },
-  zmega: { launchDown: -800 },
-  alpha: { launchDown: -800 },
-  shinz: { launchDown: -800 },
-  zaku: { launchDown: -800 },
-  pachelo: { launchDown: -800 },
-  golf: { launchDown: -800 },
-  asura: { launchDown: -800 },
-  ttro: { launchDown: -800 },
-  astroman: { launchDown: -800 },
-  rario: { launchDown: -800 },
-  training: { launchDown: -800 },
-  yinan: { drillDown: -1000 },
-  aya: { drillDown: -1000 },
-};
-// The darkening's variable: 14, or MASA's, 3-TIMES's, ZENKA's, ALPHA's,
-// ZAKU's and PAC-HELO's 13, which their Black (75, 75, 54, 59, 55, 55) tests
-// (PCs 664, 669; 573, 578; 602, 607; 816, 821; 463, 468; 471, 476) and
-// clears (PCs 670, 579, 608, 822, 469, 477) as Ryuko's does 14 (PCs
-// 428–434). An authored fighter's Black is its donor's (styleOf).
-const darkening = (who: Original) =>
-  who === 'masa' ||
-  who === 'times' ||
-  who === 'zenka' ||
-  who === 'alpha' ||
-  who === 'zaku' ||
-  who === 'pachelo'
-    ? 13
-    : 14;
-// Reactions whose script rolls op 0x20 on entry (PCs 794, 819, 909, 957, 982,
-// 1159, 1215, 1238, 1403, 1425, 1619, 1711, 1787): 75, 76, 80, 96, 99, 100,
-// 126 and 132 only skip a sound, while 83, 84, 108, 109 and 122 swap their
-// first three poses. Ryuko's jump hit (77) has none, but Zoma's and Kiki's
-// (78, PC 784) roll which displays play, Amiro's knockdown (84, PC 990)
-// and ANMC P's Chuck Twis (131, PC 1719, his DST toss) whether to skip
-// their sounds, as ASURA's KO NORMAL (46, PC 416) picks its voice.
-const ROLLED: Partial<Record<Action, number>> = {
-  down: 60,
-  sweep: 79,
-  uppercut: 96,
-  liftUp: 126,
-  tatumakiIn: 99,
-  tatumakiOut: 100,
-  stun: 108,
-  airStun: 109,
-  hitHeavy: 75,
-  airHitHeavy: 76,
-  launchAway: 80,
-  chainPull: 105,
-  chuckToss: 132,
-  hitRapid: 83,
-  airHitRapid: 84,
-  rushAirHit: 122,
-  jumpHit: 77,
-  flySide: 91,
-  dstToss: 129,
-  // KAY's Pull Back (126) and YO's and SIN's TWIS SIDE FLY (95, 96) roll
-  // rand % 3 > 1 past their sounds (PCs 1735, 1072, 1116).
-  hitPull: 121,
-  twistSideHit: 92,
-};
-// Each player's twins that roll in its own records: Zoma's chuck toss (133)
-// and Kiki's rises (97, 127) don't.
-const ROLLS = Object.fromEntries(
-  (Object.keys(CHARACTERS) as Who[]).map((who) => [
-    who,
-    Object.fromEntries(
-      Object.entries(ROLLED)
-        .map(([action, index]) => [action, twin(who, index)] as const)
-        .filter(([, index]) =>
-          script(index, who).events.some((e) => e.op === 'random'),
-        ),
-    ),
-  ]),
-) as Record<Who, Partial<Record<Action, number>>>;
-const rolls = (who: Who) => ROLLS[who];
-// The KO downs (62) that roll play from their timelines, as results do:
-// ZIRO's (70) slides back at raw −200 for ten ticks (PCs 822–824), rolls
-// its voice (PC 828) and Random lose (75, PC 834); otherwise it runs on
-// into ko DOWN2 (71), which stops both players 13 ticks (PC 858), bursts
-// and launches at raw 200/−2400 (PC 867) into ko down 2 fly (72), landing
-// into ko DOWN3 (73, slot 1, PC 871), which slides at 200 for 10 (PC 890)
-// and lies. ponytail: Random lose stands until struck, arming its box and
-// clash handler (75 + 20) only at age 758 (PCs 909–914); the round ends
-// first (resultReady), so neither runs.
-const KO_DOWN = 62;
-const KO_TIMELINES = new Set(
-  (Object.keys(CHARACTERS) as Who[]).filter((who) =>
-    script(twin(who, KO_DOWN), who).events.some((e) => e.op === 'random'),
-  ),
-);
-// ZAKU's and PAC-HELO's KO downs (61) play from their timelines too, as
-// their tests of variable 11 (PCs 535, 545), which their story rounds set
-// (Round BR 2, PCs 342, 344), take KO Down BR (62): at 2 at once, at 1 once
-// the 2000-tick pose has run (62 + 10). It lies 500 ticks, then, unless the
-// round is over (PC 559), spawns KO BR HP (63, PC 560), which gains 2 life
-// 101 times (PCs 565–566), and stands into neutral (PC 563).
-const KO_SCRIPTS = new Set(
-  (Object.keys(CHARACTERS) as Who[]).filter((who) =>
-    script(twin(who, KO_DOWN), who).events.some(
-      (e) => e.op === 'test' && e.selector >> 6 === 1,
-    ),
-  ),
-);
-const markHeld = (f: Fighter) => (f.reaction = (f.reaction & ~5) | 0xa);
-// A looping script never runs out, so its object lives until deleted.
-const loops = (e: Effect) => script(e.clip, e.who).end === 'loop';
-// A KO timeline has settled on the floor once it won't move again.
-const settled = (f: Fighter) => {
-  const { end, events } = script(f.branch!, f.who);
-  return (
-    end !== 'jump' &&
-    f.y === 0 &&
-    !events.some((e) => e.op === 'motion' && e.t > f.age)
-  );
-};
-// A jump target: an action, or "action+offset" entering mid-action.
-const sourceKey = (action: number, offset: number): ObjectKey =>
-  offset ? `${action}+${offset}` : action;
-// The timeline a scripted fighter runs.
-const timeline = (f: Fighter) => f.branch!;
-// Op 0x1f player variable 0 at 10: Ryuko's EX mode, which EX Ch (204, PC
-// 2867) sets and NOR Ch (205, PC 2880) clears; Chung's at 100, set by TO EX
-// (229, PC 3191) and cleared by TO NOR (230, PC 3204). Zoma's counts his
-// bombs. Each intro's op 0x16 jumps while down is held as it checks:
-// Ryuko's to 'Chage Character' (37), Chung's (PC 338) to Change EX (35),
-// which set it and jump back. Amiro's at 100 too, set by EX Ch (214, PC 3287)
-// and cleared by NOR Ch (215, PC 3300); her intro's (PC 382) enters EX
-// CHANGE (39) + 3, which jumps to the same displays in Round 1 (32 + 6).
-// ANMC P's at 100, set by to ex (242, PC 3299) and cleared by TO NOR (243,
-// PC 3312); his intro's (PC 363) enters 'Chage Character' (39), as Ryuko's.
-// Giant's at 100, set by TO EX (231, PC 3408) and cleared by TO NORMAL (232,
-// PC 3421); his intro's (PC 328) enters Chung Style (37), which jumps back to
-// Round 1 (33 + 18). G Suneo's at 100, set by TO EX (235, PC 3491) and
-// cleared by TO NORMAL (236, PC 3504); her intro's (PC 403) enters change
-// character (41), which sets it and jumps back (35 + 13, PC 464). SIN's at
-// 10, set by TO EX (208) and cleared by TO NORMAL (209); his intro's (PC
-// 403) enters hanshin change (40), which sets it and jumps back (33 + 26, PC
-// 449). KAY's at 100, set by EX (227, PC 3453) and cleared by NOR (228, PC
-// 3467); his intro's (PC 367) enters EX CH (36), which sets it (PC 407) and
-// jumps to the same calls of Demo stand (30 + 25, PC 408). SAKUYA's at 100,
-// set by TO EX (256, PC 3692) and cleared by TO NOR (257, PC 3705); her
-// intro's (PC 413) enters ex change (49), which sets it (PC 521) and jumps
-// to the same call of STAND DEMO (37 + 24, PC 522), which there jumps to
-// Skill1 (32, PC 296), her EX stance (animations.ts). ALEX's at 100, set by TO EX (225,
-// PC 3315) and cleared by TO NORMAL (226, PC 3328); his intro's (PC 356)
-// enters EX change (39), which sets it (PC 412) and jumps back (33 + 18, PC
-// 413). SOU's at 10, set by TYPE CHANGE to EX (222, PC 3006) and cleared by
-// TYPE CHANGE to NOR (223, PC 3019), which the first enters while it is set
-// (PC 3003); his intro's (PC 415) enters Change Character (41), which sets
-// it (PC 464) and jumps back (37 + 12, PC 465). OS FENG's at 100, set by
-// Type to EX (240, PC 3264) and cleared by Typpe to Normal (241, PC 3277),
-// which the first enters while it is set (PC 3261); his intro's (PC 393)
-// enters OP TYPE CHANGE (52), which sets it (PC 582) and jumps back (35 +
-// 19, PC 583). GON's at 100, set by Type to EX (247, PC 3701) and cleared
-// by Type to Normal (248, PC 3714), which the first enters while it is set
-// (PC 3698); his intro's (PC 466), as he lands, enters TYPE
-// CHANGE (49), which sets it (PC 542) and jumps back (39 + 28, PC 543).
-// GIGI's Change form at 100, set by Change (216, PC 3125) and cleared by
-// Change ex (217, PC 3137), which the first enters while it is set (PC
-// 3122); his intro's (PC 361) jumps to 開始時 2P (31) + 13, which sets it
-// (PC 345) before the same call of Demo stand (PC 346). SWW's at 100, set
-// by Chan (211, PC 3031) and cleared by EX Chan (212, PC 3043), which the
-// first enters while it is set (PC 3028); his intro's (PC 330) enters EX
-// CHANGE (37), which sets it (PC 374) and jumps back (33 + 8, PC 375).
-// ZIRO's at 100, set by TO EX (251, PC 3757) and cleared by TO NOR (252, PC
-// 3770), which the first enters while it is set (PC 3754); his intro's (PC
-// 486), 68 ticks after he lands, enters Change EX (43), which sets it (PC
-// 548) and jumps back (39 + 35, PC 549).
-export const EX_MODE: Partial<Record<Who, number>> = {
-  ryuko: 10,
-  chung: 100,
-  amiro: 100,
-  anmc: 100,
-  giant: 100,
-  suneo: 100,
-  sin: 10,
-  kay: 100,
-  sakuya: 100,
-  alex: 100,
-  sou: 10,
-  erus: 10,
-  feng: 100,
-  gon: 100,
-  gigi: 100,
-  sww: 100,
-  ziro: 100,
-  yinan: 100,
-};
-// Zoma, Kiki and Yo have none, whatever their variable 0 holds, nor has an
-// authored fighter, so this stays keyed by `who` and not styleOf: SHUWA's
-// export cuts Ryuko's intro jump to Chage Character (37, cutInputs).
-export const exMode = (f: Fighter) => {
-  const ex = EX_MODE[f.who];
-  return ex !== undefined && f.variables[0] === ex;
-};
-// ZENKA's and ALPHA's yowai forms (hurtboxes, yowaiKey): each round their
-// 開始時 enters 開始時 yowai at global 1 = 1000, as VS's select screen leaves
-// it, which sets variable 14 to 10 (PCs 478, 479), and nothing of theirs
-// clears it. Only their clips have yowai forms.
-const yowai = (f: Fighter) => f.variables[14] === 10;
-// The clips' EX forms follow the guards' and demo stands' tests of variable
-// 0: EX mode's, and Z-MEGA's Shin form, 100, whose DEMO stand plays DEMO
-// stand sp (31, PC 342) in his draw (PC 716), though no face of his reads it.
-const clipEx = (f: Fighter) =>
-  exMode(f) || (f.who === 'zmega' && f.variables[0] === 100);
-// What a fighter shows: under 'script', its source action's timeline.
-const JUMP_CLIPS = [
-  ['takeoff', 'jump'],
-  ['takeoffForward', 'jumpForward'],
-  ['takeoffBack', 'jumpBack'],
-  ['fall', 'fall'],
-] as const;
-const shown = (f: Fighter): Shown =>
-  f.action === 'script' || (f.action === 'koLand' && f.branch)
-    ? f.branch!
-    : f.action === 'takeoff' || f.action === 'jump'
-      ? JUMP_CLIPS[f.jump][Number(f.action === 'jump')]
-      : f.action;
-// Each player's engine states by number (the export's `neutral`), which a
-// handler enters as the port's actions, and their moves' levels (header r[2]).
-const NEUTRAL = Object.fromEntries(
-  Object.entries(CHARACTERS).map(([who, { neutral }]) => [who, neutral]),
-) as unknown as Record<Who, Record<string, Action>>;
-const LEVELS = Object.fromEntries(
-  Object.entries(CHARACTERS).map(([who, { levels }]) => [who, levels]),
-) as unknown as Record<Who, Record<string, number>>;
-// SOU's crouch (20) rolls rand % 6 > 3 as its last display runs out (PC
-// 290): past it, it blinks again from its start; otherwise it holds image
-// 126 another 100 ticks (20 + 5, PC 291), the loop its timeline keeps.
-const CROUCH_ROLLS = Object.fromEntries(
-  (Object.keys(CHARACTERS) as Who[]).flatMap((who) => {
-    const index = Number(
-      Object.keys(NEUTRAL[who]).find((k) => NEUTRAL[who][k] === 'crouch'),
-    );
-    if (!exported(index, who)) return [];
-    const { events, frames, loop } = script(index, who);
-    const roll = events.find((e) => e.op === 'random');
-    const hold = frames
-      .slice(0, Number(loop))
-      .reduce((t, frame) => t + frame.duration, 0);
-    return roll?.op === 'random' ? [[who, { ...roll, hold }]] : [];
-  }),
-) as Partial<Record<Who, { divisor: number; above: number; hold: number }>>;
-// Each victim action's source number (Ryuko's), for the guard reactions.
-const REACTION_INDEX = new Map(
-  Object.entries(RESPONSE_REACTIONS).map(([index, { action }]) => [
-    action as Action,
-    Number(index),
-  ]),
-);
-// A command entered free and a landing handler mark a player acting
-// (+0x15e & ~8 | 4, 0x411a41 and 0x4118f3); a cancel keeps the bits.
-const markActing = (f: Fighter) => (f.reaction = (f.reaction & ~8) | 4);
-// Returning to neutral (0x411a80) clears bits 4 and 8, on the ground 1 and 2
-// as well, and the striker (0x411abc–0x411b06).
-function toNeutral(f: Fighter) {
-  f.reaction &= f.y < 0 ? ~0xc : ~0xf;
-  f.striker = null;
-  f.window = null;
-}
-// A script step that starts a display first re-arms an object holding an
-// attack box of kind bit 1 (clears +0x15e bit 0x10, 0x41257d), its first
-// display and each pass of a loop too: ERUS's Cerb Att (243) strikes again
-// from its hit handler (PC 3573).
-function rearm(actor: Fighter | Effect, index: ObjectKey, age: number) {
-  const kinds = [actor.box, ...actor.boxes].reduce(
-    (kinds, box) => kinds | (box && !(box.kind & 0x100) ? box.kind : 0),
-    0,
-  );
-  const t = scriptTick(index, age, actor.who);
-  if (kinds & 2 && script(index, actor.who).frames.some((f) => f.t === t))
-    actor.connected = false;
-}
-// 0x40f010 skips a player victim by the box's kind (0x40f12d–0x40f18e): 0x10
-// one on the ground, 0x20 one in the air, 8 one in a guard reaction (+0x15e &
-// 0xc is 0xc) and 0x80 one reeling or held (8). Free and attacking fighters (0
-// and 4) meet every box. Ryuko's strikes carry none of these bits; Musashi's
-// grab (0x2a) and its super-cancel version (0x18) and the grabs (0xa8, 8) do.
-// Otherwise only body boxes protect: a lying fighter's sits below the floor, a
-// getting-up or held one has none.
-function skips(box: ScriptBox, target: Fighter) {
-  const airborne = target.y < 0 || target.vy !== 0;
-  if (box.kind & (airborne ? 0x20 : 0x10)) return true;
-  const bits = target.reaction & 0xc;
-  return (box.kind & 8 && bits === 0xc) || (box.kind & 0x80 && bits === 8);
-}
-// For the authored practice partners: when a move's first box opens, and the
-// farthest centre distance at which it meets an idle `victim` facing it.
-export function firstStrike(who: Who, index: number, victim: Who) {
-  const box = script(index, who).events.find((e) => e.op === 'box' && e.w);
-  if (box?.op !== 'box') throw new Error(`Source action ${index} has no box`);
-  const [body] = hurtboxes('idle', 0, victim);
-  return { from: box.t, reach: (box.x + box.w + body.w + body.x) * 1.5 };
-}
-// Authored (HPA-973): 突進's cast (338, 339) and the branches its handlers
-// reach (340–342, landing 270 excluded) share one guard on the match clock:
-// strike and grab contacts skip him for 100 ticks from the cast.
-const DORA_PIERCE = new Set([338, 339, 340, 341, 342]);
-const DORA_PIERCE_TICKS = 100;
-const blocks = new Set<Action>([
-  'block',
-  'blockHeavy',
-  'crouchBlock',
-  'crouchBlockHeavy',
-  'airBlock',
-  'airBlockHeavy',
-  'blockRapid',
-  'crouchBlockRapid',
-  'airBlockRapid',
-  'blockStop',
-  'crouchBlockStop',
-  'timeStopGuard',
-  'crouchTimeStopGuard',
-  'airTimeStopGuard',
-]);
-const guards = new Set<Action>(['guard', 'crouchGuard', 'airGuard', ...blocks]);
-// The KGT's responses flagged as hits (0x438694 bit 0).
-const HIT_RESPONSES = new Set(ui.hits);
-// What the free state enters through the neutral handler (0x410dc0, actions
-// 1–7 and 18–27) once a script ends in op 0x00, plus the authored guard poses.
-// The fall is left out: air attacks, air dashes and supers reach it through
-// op 0x0a, which keeps the bits, so only an air reaction's end clears them.
-const neutralActions = new Set<Action>([
-  'idle',
-  'walk',
-  'backwalk',
-  'turn',
-  'crouchTurn',
-  'crouch',
-  'crouchEnter',
-  'stand',
-  'takeoff',
-  'guard',
-  'crouchGuard',
-  'airGuard',
-]);
-const reactions = new Set<Action>([
-  'hit',
-  'hitHeavy',
-  'airHit',
-  'airHitHeavy',
-  'hitRapid',
-  'airHitRapid',
-  ...(Object.keys(launchMotion) as Action[]),
-  'jumpHit',
-  'inatuma',
-  'airInatuma',
-  'icePunch',
-  'airIcePunch',
-  'hisoStop',
-  'airHisoStop',
-  'hitPull',
-  'shock',
-  'stun',
-  ...blocks,
-]);
-// Each fighter's own response timelines (Ryuko's 101, 103, 115–117, 138,
-// 141, 142), by its own action numbers: KATE's YARA is 119, not 116.
-const ryukoResponses = responsesOf('ryuko');
-const ownReactionActions = new Map<Who, Set<number>>(
-  (Object.keys(CHARACTERS) as Who[]).map((who) => [
-    who,
-    new Set(
-      responsesOf(who).filter((_, response) =>
-        OWN_TIMELINES.has(ryukoResponses[response]),
-      ),
-    ),
-  ]),
-);
-// Authored (HPA-767): a negative op 0x15 inside a victim reaction is the
-// striker's damage, not the victim's own transfer — YARA's 29, Clothes off's
-// 260, a reaction copy's take. It runs the outgoing route, so an enemy's
-// take on the player never scales with Player HP.
-const reactionTake = (f: Fighter) =>
-  Boolean(f.copy) ||
-  (f.action === 'script'
-    ? (ownReactionActions
-        .get(f.who)
-        ?.has(Number(String(f.branch).split('+')[0])) ?? false)
-    : reactions.has(f.action) || blocks.has(f.action));
-// The source timeline an actor is playing, if one.
-const activeTimeline = (actor: Fighter | Effect) =>
-  'clip' in actor
-    ? actor.clip
-    : actor.action === 'script'
-      ? actor.branch
-      : null;
-// A scripted drain that checks for exactly 1 life — Z-MEGA's OBJ TO SHIN
-// HP0 (196) — stops there even when its scaled step is larger.
-const guardsOne = (actor: Fighter | Effect) => {
-  const key = activeTimeline(actor);
-  return (
-    key !== null &&
-    script(key, actor.who).events.some(
-      (e) => e.op === 'life' && e.below && e.value === 1,
-    )
-  );
-};
-// Whether the same timeline also gains life: ALPHA's 2-and-2 drain pair
-// keeps its net, while a take-only drain keeps a whole point.
-const pairedTake = (actor: Fighter | Effect) => {
-  const key = activeTimeline(actor);
-  return (
-    key !== null &&
-    script(key, actor.who).events.some(
-      (e) => e.op === 'power' && e.selfLife > 0,
-    )
-  );
-};
-export interface Fighter {
-  // Whose container the fighter plays: actions, art, sounds and tables.
-  who: Who;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  gravity: number;
-  hp: number;
-  // Authored (HPA-767 cheats): the fighter's maximum life — `lifeOf(who)`
-  // natively, scaled by the effective cheat snapshot — and its stock cap,
-  // `stocksOf(who)` natively, 1P's `playerMaxEn / 100` under cheats.
-  maxHp: number;
-  maxStock: number;
-  // Authored (HPA-858): the boss B.R. ANOTHER route's tough seats gain EN
-  // doubly (addPower); every native path is 1.
-  enGainMultiplier: number;
-  // +0xdf25: life a loss took that a story's life bar still shows in red,
-  // and +0xdf29, the steps before it drains (lifeBars).
-  lost: number;
-  lostDelay: number;
-  // +0xdf41: where the player stood as its last unstopped step began, which
-  // its life bar draws from (stepBar).
-  bar: { x: number; y: number };
-  facing: -1 | 1;
-  action: Action;
-  age: number;
-  airAge: number;
-  // The jump the takeoff entered: 0 up, 1 forward, 2 back (jumpClips); 3
-  // the fall.
-  jump: 0 | 1 | 2 | 3;
-  hitStop: number;
-  // The input word op 0x1a's stop saved (+0x4dfd83), while its flag
-  // (+0x4dfd7f) holds.
-  stopInput: Input | null;
-  connected: boolean;
-  // Damaging hits taken (+0xdf01, 0x40f807), which a run-out (0x412719) and
-  // round set-up (0x411f35) clear.
-  struck: number;
-  hits: number;
-  damage: number;
-  power: number;
-  stock: number;
-  // Scripted (super) state: the last age whose events ran, op 0x01 horizontal
-  // acceleration, the active op 0x18 box and op 0x17 responses, the op 0x02 hit
-  // handler.
-  fired: number;
-  ax: number;
-  box: ScriptBox | null;
-  // Op 0x18 slots 1–7, by slot: Ryuko's repeat a box 2000 pixels down, for
-  // objects' bodies.
-  boxes: (ScriptBox | null)[];
-  responses: number[];
-  onHit: ObjectKey;
-  // Op 0x02 slots 3 (guard) and 1 (landing): each a jump target, 0 for none.
-  onGuard: ObjectKey;
-  onLand: ObjectKey;
-  // Slot 4 (+0x70): what a wall enters.
-  onWall: ObjectKey;
-  // Slot 5 (+0x74): what another side's box meeting one of its own enters
-  // (clashBoxes).
-  onClash: ObjectKey;
-  // Op 0x1e's cancel window (+0xdf91): action changes keep it, and the
-  // return to neutral clears it (0x411b0c). Zoma's moves read it.
-  window: Window | null;
-  // Op 0x23 and 0x25: action changes (0x410cf0) keep them. `entered` is the
-  // display whose events last ran.
-  color: Color;
-  trail: Trail | null;
-  entered: Pose | null;
-  fader: Fader | null;
-  // Action 43 'Black', which the round intro spawns for each player (PCs
-  // 300/325): showing nothing, its panel opaque, or its panel at 50%, for
-  // `left` more ticks.
-  black: { shown: 'none' | 'opaque' | 'half'; left: number };
-  // Set on a fighter held by a super: op 0x07's pose, flags, holder offset,
-  // and (for CHAOS retirement cleanup) the holding fighter.
-  held: {
-    pose: number;
-    flags: number;
-    x: number;
-    y: number;
-    holder?: Fighter;
-  } | null;
-  // Op 0x07 cleared its body boxes (0x40e550), which only its own op 0x19s
-  // set again, as the next action it enters runs them.
-  bare: boolean;
-  // The cancel counter (+0xdf85): op 0x18 arms it with r[10] bit 0 or
-  // disarms it (0x412d2b, 0x412d37), and a contact by any of the player's
-  // boxes, its objects' too, raises an armed one to 2 (0x40f384), which an
-  // op 0x1e mode 1 window needs (0x41194d). A run-out (0x412713, runOut
-  // and the free state's) and a window's cancel (0x4119f7) clear it; other
-  // action changes keep it: the free state's moves (0x411a01), an air
-  // reaction's landing (0x4124c3) and op 0x0a jumps, until the next op 0x18.
-  contact: number;
-  // The op 0x20 branch this reaction rolled on entry, drawn instead of its
-  // clip, or the op 0x16 branch EX Fire's charge took, run instead of its
-  // timeline.
-  branch: ObjectKey | null;
-  // Authored (HPA-973): the match tick DoraEmon's 突進 cast (338 or 339)
-  // entered, while its 100-tick strike-and-grab guard still runs; the
-  // follow-up handler branches keep it and any other action drops it.
-  pierceCastTick?: number;
-  // The victim's own copy this reaction plays (copyOf): drawn, rolled and
-  // entered in place of its clip.
-  copy: number | null;
-  // Raw velocity J atttack 2's op 0x01 sets the jump hit sliding at, which
-  // its slide adds to (enterPending).
-  slideBase: number;
-  // Where a result branch's check that jumped out of a call returns, as an
-  // object's does (Effect's resume).
-  resume?: { clip: ObjectKey; t: number; skip: number };
-  // The cycle of the HUD face (action 70's object variable 0) from EX mode's
-  // first tick, or −1.
-  face: number;
-  // Op 0x1f's player variables by number (0x4dfa75 + player). Ryuko's: 0 is
-  // EX mode (exMode), 1 is 10 after a double jump and 20 in an air dash, 6 is
-  // 100 through an IORI stage, 12 is 10 from EX Fire 2 (232, PC 3364) until
-  // EX Fire (231, PC 3341) or its shot's hit (235, PC 3438) clears it, and
-  // 14 (selector 0x4e) is 100 through a super, which darkens the stage
-  // (MASA's, 3-TIMES's and ZENKA's 13, darkening).
-  // Zoma's 0 counts his bombs, ten each, and 6 marks DRAGON.
-  variables: Record<number, number>;
-  // Authored (HPA-1356): SHUWA's three-minute clock (rules/clock.ts).
-  clock: Clock;
-  // Authored (HPA-1357): SHUWA's giant form (rules/giant.ts).
-  form: FormState;
-  // Authored (HPA-1267): the floor marks it owns, oldest first, the one its
-  // move last took its position from, and the x that `place` has put it at
-  // from there, kept inside the walls (rules/marks.ts).
-  marks: Mark[];
-  markAt: Mark | null;
-  markExit: number | null;
-  // Authored (HPA-1267): the charge it has stuck to an opponent
-  // (rules/charge.ts), and the planted state's: the tick it last began and how
-  // long it lasts (rules/planted.ts).
-  charge: Charge | null;
-  plantedAt: number | null;
-  plantTicks: number;
-  // Authored (HPA-1267): the fuse it has lit (rules/marks.ts), which blasts
-  // every mark it owns when it burns down, and the timed state it is in
-  // (rules/timed.ts).
-  fuse: Fuse | null;
-  timed: Timed | null;
-  // Authored (HPA-1357): whether the fighter is in a super, from the command
-  // that entered one until he leaves `script`; a hit of his on a giant reads it.
-  super: boolean;
-  // The object's own variables (+0x131, op 0x1f below selector 0x40):
-  // YINAN's Fist S and p90 count their passes in 0.
-  locals: Record<number, number>;
-  // +0x15e bits 0–3: a hit sets 8 and a guard 12 (0x40f7a8, 0x40f6a2), a
-  // hold 0xa (0x413020). Action changes (0x410cf0) keep them until the
-  // fighter returns to neutral. `striker` (+0xdefd): the opponent's own box
-  // ('body', 0x40f8a4) or an object following it ('object', 0x40f8ac).
-  reaction: number;
-  striker: 'body' | 'object' | null;
-  // +0xdef9: what a contact of a player's own box last joined this one to
-  // (0x40f2da, 0x40f2e0): the other player, or the object whose body its box
-  // met. Only the round's setup clears it (0x411f7c), so ops 0x07 and 0x14
-  // reach it long after.
-  caught: Fighter | Effect | null;
-  // +0xdefd's player: whose box, or object following it, last struck this
-  // one (0x40f8a4, 0x40f8ac).
-  struckBy: Fighter | null;
-  // +0xdf69: the nearest player it fights, which it faces, measures its
-  // commands' near and far from and plays its CPU against (retarget); and
-  // the players it fights (+0xdfb7, a bit each): every other one in VS
-  // (0x411cc0 clears only its own bit, which no check reads).
-  target: Fighter | null;
-  enemies: number;
-  // +0xdf51: which way the target lies, which the input word and the free
-  // state's facing take.
-  toward: -1 | 1;
-  // +0x2238 and +0xe00f: whether the player has entered, which a story's
-  // waiting slot hasn't, and whether it has shown a display since, which one
-  // stopped for its entry's seconds hasn't. Neither is targeted (0x40e5f7),
-  // struck, pushed or drawn before.
-  present: boolean;
-  shown: boolean;
-  // +0xdfbb: a story's points, which KOs (knockOut) and a time-up
-  // (storyResult) score; 100 ends the round (0x408ef1).
-  points: number;
-  // Authored: this fighter has fallen to 0 life — knockOut marks it even
-  // when its lose action revives it before the run loop can read the 0; a
-  // brawl's win counts a revived hostile once it has fallen, not while it
-  // stands again.
-  downed: boolean;
-  // Priority (+4): the step and the draw take it at the tick's start. Each
-  // contact and ops 0x07/0x14 set it about its plane's base (0x41f130), and
-  // a KO drops it to 0x3c (0x40e8cd).
-  z: number;
-  // Distance the walls stopped this tick, and player +0xdf49: x the next
-  // motion step adds (0x40fa09).
-  stopped: number;
-  transfer: number;
-  // What the motion pass (travel) does with an engine action this tick: add
-  // its velocity, or move it so far along the ground. Scripts add theirs.
-  moving: 'velocity' | number;
-  // The next action (+0x38), which the next step enters (enterPending).
-  pending: Pending | null;
-}
-// What a contact, an op 0x14 or a loss queues: a reaction, with its op 0x1a
-// stops for the victim and the striker, the striker's op 0x15 power and the
-// victim's own action its response named; or the striker's own hit or guard
-// handler.
-type Pending =
-  | {
-      action: Action;
-      stop: number;
-      attackerStop: number;
-      power: number;
-      own?: number;
-    }
-  | { key: ObjectKey };
-type Window = Extract<SourceEvent, { op: 'window' }>;
-// A settled fighter keeps its seat while the scene retains its final art.
-export interface Corpse {
-  fighter: Fighter;
-  palette: number;
-  order: number;
-  color: Color;
-  poseDirty?: boolean;
-}
-// Check when a streamed KO can use a frozen pose. A branched KO down is not
-// its canonical corpse pose yet: ZIRO's first timeline branches into the rest
-// of his DOWN2/DOWN3 presentation, so only the current branch's full motionless
-// pass completes it.
-const deathPresentationSettled = (f: Fighter) => {
-  if (f.y !== 0 || f.vy !== 0 || f.held?.pose) return false;
-  if (f.action === 'koLand') {
-    if (!f.branch) return f.age >= animationDuration('koLand', f.who);
-    return settled(f) && f.age >= animationDuration(f.branch, f.who);
-  }
-  return (
-    f.action === 'script' &&
-    f.hp === 0 &&
-    !!f.branch &&
-    settled(f) &&
-    f.age >= animationDuration(f.branch, f.who)
-  );
-};
-export interface ScriptBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  damage: number;
-  kind: number;
-}
-// What spawns an object: a fighter or another object.
-type Spawner = {
-  x: number;
-  y: number;
-  facing: -1 | 1;
-  screen?: boolean;
-  z?: number;
-  who?: Container;
-  stage?: Effect['stage'];
-  super?: boolean;
-  mark?: Mark;
-  burst?: boolean;
-};
-// The players' priority at creation (0x408a38) and their plane's base
-// (0x41f130 by +0x14 bit 0, set at the first step, 0x411c83): 80 for plane
-// 0, where both play, since only a debug toggle moves one to plane 1 (70,
-// 0x411262), which the hit test keeps apart (0x40f0e4).
-export const FIGHTER_Z = 0x50;
-// Spawned source objects, positioned like characters by the renderer, each
-// running its flattened timeline: spawns, motion, boxes.
-export interface Effect {
-  clip: ObjectKey;
-  // The owner's container, which holds the object's action.
-  who: Container;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  ax: number;
-  gravity: number;
-  facing: -1 | 1;
-  age: number;
-  // Priority (+4, 10–127): the step pass (0x404d4c) and the draw (0x404df1)
-  // take objects by it, lowest first, the fighters at 0x50.
-  z: number;
-  // Owning fighter, and the owner's object slot (r[12]) it holds, or −1.
-  owner: number;
-  slot: number;
-  // Its place in the object table (0x4701e0), past the players' 0 and 1.
-  index: number;
-  // Op 0x04 flag 0x40: viewport coordinates instead of the stage.
-  screen: boolean;
-  // Op 0x04 flag 0x20 (+0x28 bit 0x20000000): the parent it keeps to, at the
-  // op's offset (+0x12d/+0x12f).
-  follow: { parent: Spawner; x: number; y: number } | null;
-  box: ScriptBox | null;
-  boxes: (ScriptBox | null)[];
-  responses: number[];
-  connected: boolean;
-  // Op 0x1a's stop ticks (+0x40) for an object following a stopped player.
-  hitStop: number;
-  color: Color;
-  trail: Trail | null;
-  // Its own variables (+0x131), zeroed as it spawns.
-  locals: Record<number, number>;
-  // Op 0x02 handlers: what a hit (slot 2) or a guard (slot 3) enters.
-  onHit?: ObjectKey;
-  onGuard?: ObjectKey;
-  // Slot 1: what landing on the floor enters (0x41241c).
-  onLand?: ObjectKey;
-  // Slot 5 (+0x74): what another side's box meeting one of its own enters
-  // (clashBoxes).
-  onClash?: ObjectKey;
-  // Authored (HPA-1267): what its owner setting its charge off enters (slot 7,
-  // rules/charge.ts).
-  onSet?: ObjectKey;
-  // The handler a contact queued (+0x38), which the next step enters.
-  pending?: ObjectKey;
-  // Authored (HPA-1360): what holding through a super's freeze took off it
-  // (rules/freeze.ts), given back when the freeze ends.
-  held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
-  // Authored (HPA-1357): whether a super made it, as a hit by it ends a giant
-  // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
-  // an object's own).
-  super?: boolean;
-  // Authored (HPA-1267): the floor mark it draws (its spawner's, or the one a
-  // mark event made it for), and the closing script (handler slot 6) it
-  // enters when that mark closes (rules/marks.ts).
-  mark?: Mark;
-  onClose?: ObjectKey;
-  // Authored (HPA-1267): it came of a fuse, so its mark closing does not end
-  // it (rules/marks.ts); and the move of its owner it ends with, once a
-  // `bind` event set it (rules/bound.ts).
-  burst?: boolean;
-  bound?: ObjectKey | null;
-  // Where a check that jumped out of a call returns once its target runs
-  // out (0x4125ea): the timeline, its tick and the events to pass over.
-  resume?: { clip: ObjectKey; t: number; skip: number };
-  // A stage object: the action it restarts and its scroll percentages.
-  stage?: { home: number; x: number; y: number };
-  // Object type 7 (0x40ab10), a victim's hit count: the count it shows
-  // (+0x156), whose count it watches (+0x15e) and its steps (+0x15a).
-  counter?: { count: number; victim: Fighter; steps: number };
-}
-// Op 0x25's slot (+0x151; 100 samples at 0x447f80 + 0x650 each): the
-// countdown and the samples to draw, oldest first.
-export interface Trail {
-  spec: TrailSpec;
-  counter: number;
-  samples: { x: number; y: number; facing: -1 | 1; pose: Pose }[];
-}
-// 0x413a9a: a record with no count or interval frees the slot; any other
-// starts it afresh.
-const startTrail = ({
-  count,
-  interval,
-  mode,
-  tint,
-  r,
-  g,
-  b,
-  fade,
-}: TrailSpec): Trail | null =>
-  count && interval
-    ? {
-        spec: { count, interval, mode, tint, r, g, b, fade },
-        counter: 0,
-        samples: [],
-      }
-    : null;
-// 0x40ce8e: the k-th of `count` images (oldest 0) keeps the object's colour
-// (tint 0), takes the record's (1), or blends from the record's toward the
-// object's as k and the countdown grow (2). Each draws in the record's mode.
-export function afterimageColor(trail: Trail, k: number, own: Color): Color {
-  const { spec } = trail;
-  if (spec.tint === 1)
-    return {
-      mode: spec.mode,
-      r: spec.r,
-      g: spec.g,
-      b: spec.b,
-      fade: spec.fade,
-    };
-  if (spec.tint !== 2) return { ...own, mode: spec.mode };
-  const p = Math.trunc(
-    (100 * (k * spec.interval + trail.counter)) / (spec.count * spec.interval),
-  );
-  const mix = (from: number, to: number) =>
-    Math.trunc((from * (100 - p) + to * p) / 100);
-  return {
-    mode: spec.mode,
-    r: mix(spec.r, own.r),
-    g: mix(spec.g, own.g),
-    b: mix(spec.b, own.b),
-    fade: mix(spec.fade, own.fade),
-  };
-}
-// One axis of op 0x0e's shake (0x447da9 x, 0x447dbd y), which 0x40c9e0
-// steps once per drawn frame (0x404dd0, after the frame's ticks): `left`
-// counts down from `frames`, and the offset decays (type 1), grows (2),
-// holds (3) or is rand() % amplitude (4), then flips sign on odd frames
-// (0x4456fc counts them). The last frame zeroes it.
-export type ShakeAxis = Quake & { offset: number; left: number };
-export function stepShake(
-  axis: ShakeAxis,
-  frame: number,
-  random: () => number,
-) {
-  if (!axis.left) return;
-  if (!--axis.left) {
-    axis.offset = 0;
-    return;
-  }
-  const p = Math.trunc((axis.left * 100) / axis.frames);
-  const { type, amplitude } = axis;
-  if (type === 1) axis.offset = Math.trunc((amplitude * p) / 100);
-  else if (type === 2) axis.offset = Math.trunc((amplitude * (100 - p)) / 100);
-  else if (type === 3) axis.offset = amplitude;
-  else if (type === 4 && amplitude) axis.offset = random() % amplitude;
-  if (frame & 1) axis.offset = -axis.offset;
-}
-// Op 0x0e's fader for one player (0x4dfd93 + player × 0xe03f): 0x40ca90
-// writes r, g, b and fade over the colour of every object of that player
-// while `left` runs. Type 1 blends from `start` toward the target as `left`
-// falls; type 2 also shows `start` on odd drawn frames, and type 3 draws at
-// a random point between the two (scene.ts).
-export interface Fader {
-  type: number;
-  start: Omit<Color, 'mode'>;
-  target: Omit<Color, 'mode'>;
-  left: number;
-  ticks: number;
-}
-export function faderColor(
-  { start, target, left, ticks }: Fader,
-  p = Math.trunc((left * 100) / ticks),
-) {
-  const mix = (to: number, from: number) =>
-    Math.trunc((to * (100 - p) + from * p) / 100);
-  return {
-    r: mix(target.r, start.r),
-    g: mix(target.g, start.g),
-    b: mix(target.b, start.b),
-    fade: mix(target.fade, start.fade),
-  };
-}
-// What an object draws with, from the colour the match holds and the
-// `kept` pair of that colour and what it drew last (0x40d596). A running
-// type-1 or type-2 fader draws the match's blend, a type-2 one its start on
-// odd drawn frames (0x40cb72; 0x4456fc counts them), and a type-3 one a
-// blend at `roll`, rand() % 100, each draw (0x40cacf): ANMC P's K 2 (210, PC
-// 2774). Each draw writes it over the object's colour (+0x44–0x50), so once
-// the fader runs out the last stays until the match sets another: K 2's op
-// 0x23 at age 55.
-export function drawnColor(
-  color: Color,
-  fader: Fader | null,
-  frame: number,
-  roll: number,
-  kept?: [Color, Color],
-): [Color, Color] {
-  const type = fader?.left ? fader.type : 0;
-  if (type === 2 && frame & 1) return [color, { ...color, ...fader!.start }];
-  if (type === 3) return [color, { ...color, ...faderColor(fader!, roll) }];
-  if (type || kept?.[0] !== color) return [color, color];
-  return kept;
-}
-// The display a fighter shows.
-export function fighterPose(f: Fighter): Pose {
-  // Op 0x07 replaces a held player's display, whatever its action: Giant's
-  // counter hit holds a vanished victim (PC 4334).
-  if (f.held?.pose) return heldFrame(f.held.pose, f.held.flags, f.who);
-  // A rolled branch that jumps on draws its reaction's clip past its own
-  // displays: ANMC P's Chuck Twis + 12 enters his spin (132, PC 1722).
-  if (
-    f.branch &&
-    !(
-      f.action !== 'script' &&
-      script(f.branch, f.who).end === 'jump' &&
-      f.age >= animationDuration(f.branch, f.who)
-    )
-  )
-    return animationFrame(f.branch, f.age, f.who);
-  return clipPose(
-    shown(f),
-    f.action === 'jump' ? f.airAge : f.age,
-    f.who,
-    clipEx(f),
-    yowai(f),
-  );
-}
-// The VS opening cut-in's screen-space 1P banner anchor and z planes. A
-// story/B.R. round spawns no 2P face, so variable 2 never picks that intro.
-const vsIntroCutIn = (event: {
-  flags: number;
-  x: number;
-  y: number;
-  z: number;
-}) =>
-  (event.flags & 0x40) !== 0 &&
-  (event.flags & 4) !== 0 &&
-  (event.flags & 3) === 2 &&
-  event.z >= 124 &&
-  event.z <= 127 &&
-  event.x === 0 &&
-  event.y === 270;
-const newEffect = (
-  fields: Partial<Effect> & Pick<Effect, 'clip' | 'who'>,
-): Effect => ({
-  x: 0,
-  y: 0,
-  vx: 0,
-  vy: 0,
-  ax: 0,
-  gravity: 0,
-  facing: 1,
-  age: 0,
-  z: FIGHTER_Z + 1,
-  owner: 0,
-  slot: -1,
-  index: 2,
-  screen: false,
-  follow: null,
-  box: null,
-  boxes: [],
-  responses: [],
-  connected: false,
-  hitStop: 0,
-  color: NORMAL_COLOR,
-  trail: null,
-  locals: {},
-  ...fields,
-});
-const fighter = (x: number, facing: -1 | 1, who: Who = 'ryuko'): Fighter => ({
-  who,
-  x,
-  y: 0,
-  vx: 0,
-  vy: 0,
-  gravity: 0.24,
-  hp: lifeOf(who),
-  maxHp: lifeOf(who),
-  maxStock: stocksOf(who),
-  enGainMultiplier: 1,
-  lost: 0,
-  lostDelay: 0,
-  bar: { x, y: 0 },
-  facing,
-  action: 'idle',
-  age: 0,
-  airAge: 0,
-  jump: 0,
-  hitStop: 0,
-  stopInput: null,
-  connected: false,
-  struck: 0,
-  hits: 0,
-  damage: 0,
-  power: 0,
-  stock: 0,
-  fired: -1,
-  ax: 0,
-  box: null,
-  boxes: [],
-  responses: [],
-  onHit: 0,
-  onGuard: 0,
-  onLand: 0,
-  onWall: 0,
-  onClash: 0,
-  window: null,
-  color: NORMAL_COLOR,
-  trail: null,
-  entered: null,
-  fader: null,
-  black: { shown: 'none', left: 1 },
-  held: null,
-  bare: false,
-  contact: 0,
-  reaction: 0,
-  striker: null,
-  caught: null,
-  struckBy: null,
-  target: null,
-  enemies: -1,
-  toward: facing,
-  present: true,
-  shown: true,
-  points: 0,
-  downed: false,
-  z: FIGHTER_Z,
-  branch: null,
-  copy: null,
-  slideBase: 0,
-  face: -1,
-  variables: {},
-  clock: null,
-  form: null,
-  marks: [],
-  markAt: null,
-  markExit: null,
-  charge: null,
-  plantedAt: null,
-  plantTicks: 0,
-  fuse: null,
-  timed: null,
-  super: false,
-  locals: {},
-  stopped: 0,
-  transfer: 0,
-  moving: 0,
-  pending: null,
-});
 // Camera scroll (0x447f2c) in source pixels, which the walls read this tick,
 // and whether they stand at the stage's ends instead.
 let cameraLeft = 0;
 let stageWalls = false;
-const clampStageX = (x: number) => Math.min(1845, Math.max(75, x));
 
 // In the Vs. modes (0x470058 1 or 2) a player's motion step clamps x to 50
 // and 590 source pixels from the camera (0x40fba2–0x40fca2). A story without
@@ -1861,108 +286,6 @@ function placeX(f: Fighter, x: number) {
     f.x > x ? Math.max(0, (50 - wallsOf(f).left) * 1.5 - x) : f.x - x;
   return f.x !== x;
 }
-const clampCamera = ({ x, y }: { x: number; y: number }) => ({
-  x: Math.max(0, Math.min(640, x)),
-  y: Math.max(0, Math.min(480, y)),
-});
-// Op 0x01: flag bit 0 adds; bits 1–4 keep vx, vy, ax and ay unchanged.
-function motion(
-  actor: Pick<Fighter, 'vx' | 'vy' | 'ax' | 'gravity' | 'facing'>,
-  event: Extract<SourceEvent, { op: 'motion' }>,
-) {
-  const set = (current: number, value: number) =>
-    event.flags & 1 ? current + value : value;
-  if (!(event.flags & 2))
-    actor.vx = set(actor.vx, actor.facing * event.vx * SOURCE_VELOCITY_SCALE);
-  if (!(event.flags & 4))
-    actor.vy = set(actor.vy, event.vy * SOURCE_VELOCITY_SCALE);
-  if (!(event.flags & 8))
-    actor.ax = set(
-      actor.ax,
-      actor.facing * event.ax * SOURCE_ACCELERATION_SCALE,
-    );
-  if (!(event.flags & 16))
-    actor.gravity = set(actor.gravity, event.ay * SOURCE_ACCELERATION_SCALE);
-}
-// Forward enters the default-action table's walk and back its back walk
-// (+0x757c, 0x4111b3–0x411209), each moving at its own op 0x01: Ryuko's raw
-// 230 and −180 (PCs 32, 41), 3-TIMES's 350 and −300.
-function walkSpeed(who: Who, back: boolean) {
-  const { events } = script(CHARACTERS[who].walks[Number(back)], who);
-  const launch = events.find((event) => event.op === 'motion');
-  return launch?.op === 'motion' ? launch.vx * SOURCE_VELOCITY_SCALE : 0;
-}
-
-// Routine 0x40e6f0 carries full gauges into stock, up to the fighter's
-// cap (its effective `maxStock`, HPA-767), and borrows stock back; none at
-// the start (+0x7cc2).
-export function addPower(f: Fighter, amount: number) {
-  // Authored (HPA-858): a route-tough seat's positive gain doubles; costs
-  // and drains pass through native, as do the direct op-0x10 stock adds
-  // that never come through here.
-  f.power += amount > 0 ? amount * f.enGainMultiplier : amount;
-  while (f.power < 0) {
-    if (f.stock === 0) f.power = 0;
-    else {
-      f.stock--;
-      f.power += perStockOf(f.who);
-    }
-  }
-  while (f.power >= perStockOf(f.who) && f.stock < f.maxStock) {
-    f.power -= perStockOf(f.who);
-    f.stock++;
-  }
-  if (f.stock >= f.maxStock) {
-    f.stock = f.maxStock;
-    f.power = 0;
-  }
-}
-
-// A stage object restarts the action it began in, and scrolls by that
-// action's start record (0x41221d).
-const stageScroll = (stage: Stage, home: number) => {
-  const [x, y] = (STAGES[stage].scroll as Record<number, number[]>)[home];
-  return { home, x, y };
-};
-// Round setup (0x408c3f) makes each stage object (0x406610) at the stage's
-// top left, owned by no player; it first steps in the tick's pass.
-// 0x406570: the first slot no live object holds.
-const firstFree = (objects: Effect[]) => {
-  const taken = new Set(objects.map((e) => e.index));
-  let index = 2;
-  while (taken.has(index)) index++;
-  return index;
-};
-const stageObjects = (stage: Stage) =>
-  STAGES[stage].objects.map(({ action, z }, i) =>
-    newEffect({
-      clip: action,
-      who: stage,
-      age: -1,
-      y: -920 * 1.5,
-      z,
-      owner: -1,
-      index: 2 + i,
-      stage: stageScroll(stage, action),
-    }),
-  );
-
-// The HUD faces' points in viewport coordinates, KGT 72's and 73's (31, 36)
-// and (609, 36) (0x409f84, 0x409ff6), which their objects keep to.
-export const HUD_FACES: Spawner[] = [31, 609].map((x) => ({
-  x: x * 1.5,
-  y: 36 * 1.5,
-  facing: 1,
-  screen: true,
-  z: 0x65,
-}));
-
-// Every round set-up places the players at 390 and 890 source pixels
-// (0x408a2e, 0x408ac3), and their Br. intros move them from there.
-const introFighters = ([a, b]: [Who, Who]): [Fighter, Fighter] => [
-  { ...fighter(390 * 1.5, 1, a), action: 'intro' },
-  { ...fighter(890 * 1.5, -1, b), action: 'intro' },
-];
 
 export class Match {
   // The players by slot: 1P, then the CPU or 2P.
@@ -1985,7 +308,7 @@ export class Match {
   layers: Effect[];
   // Deleted objects, whose slots (state 1, 0x40e505) stay taken until their
   // own turn in a step pass frees them (0x4069a0).
-  private freeing: Effect[] = [];
+  freeing: Effect[] = [];
   // The round's KGT objects (0x4068e0), which hud.ts draws: KGT 13 and what
   // its first step spawns, DRESS n, SHOW TIME, the result's lettering, 1P or
   // 2P WIN, PERFECT, and KGT 14 with what it spawns. Each holds a slot until
@@ -1994,7 +317,7 @@ export class Match {
   // the HUD manager with its faces (0x408c4a–0x408c69) hold theirs for the
   // round from before any player's object, which leaves the others' order
   // as it is, so they hold none here.
-  private kgt: { e: Effect; until: number }[] = [];
+  kgt: { e: Effect; until: number }[] = [];
   // The jumps chained in this step (branchTo).
   private jumps = 0;
   // Global 6 (0x4456bc): supers and COUNTER HIT add their freeze to it (op
@@ -2029,10 +352,10 @@ export class Match {
   // `useCheats` installs once, before the first step. With `enabled` off
   // every rule below stays native; the getter exposes it without a setter,
   // so a running battle cannot have its snapshot replaced or mutated.
-  private cheatsSnapshot: Readonly<CheatOptions> = Object.freeze({
+  cheatsSnapshot: Readonly<CheatOptions> = Object.freeze({
     ...DEFAULT_CHEATS,
   });
-  private cheatsInstalled = false;
+  cheatsInstalled = false;
 
   get cheats(): Readonly<CheatOptions> {
     return this.cheatsSnapshot;
@@ -2041,8 +364,8 @@ export class Match {
   // original indices; a summon appends beyond this slice and every scoring
   // and outcome path reads only it. Refreshed whenever native fighters are
   // seated (the constructor, a round's or battle's reseating).
-  private nativeCount = 0;
-  private summoned = false;
+  nativeCount = 0;
+  summoned = false;
 
   get natives() {
     return this.fighters.slice(0, this.nativeCount);
@@ -2058,12 +381,12 @@ export class Match {
   // 1; an empty slot seats no one), each slot (waits, which entry keeps
   // until it enters), the results the round gave (+0xe007: 1 win, 2 lose, 3
   // draw), and the rounds the 1P lost or drew (0x424e64).
-  private seats = [0, 1];
-  private slots: (Slot | null)[] = [];
-  private waits: (Slot | null)[] = [];
+  seats = [0, 1];
+  slots: (Slot | null)[] = [];
+  waits: (Slot | null)[] = [];
   private results: number[] = [];
-  private readonly initialHeld: number[];
-  private summonPalettes: number[] = [];
+  readonly initialHeld: number[];
+  summonPalettes: number[] = [];
   corpses: Corpse[] = [];
   lost = 0;
   // VS multi's teams (0x47006c) and the member each side fights with
@@ -2074,25 +397,62 @@ export class Match {
   // met (0x40ed54), for the story HUD,
   // until 1000 ticks pass (0x4701c8, 0x409d00), or −1.
   enemy = -1;
-  private enemyTicks = 0;
+  enemyTicks = 0;
   // This tick's opponent input comes from the CPU (none was supplied, in Vs.
   // CPU or with the CPU practice partner).
   private cpuDriven = false;
-  private previous: Input[] = [];
+  previous: Input[] = [];
   // This tick's input, which op 0x16 reads.
-  private inputs: Input[] = [];
-  private history: number[][] = [];
+  inputs: Input[] = [];
+  history: number[][] = [];
   // Whether a command key's command waits in its player's history, and the
   // ticks recorded since one was entered (-1 for none).
-  private keyed: boolean[] = [];
-  private spent: number[] = [];
+  keyed: boolean[] = [];
+  spent: number[] = [];
+
+  // These functions take Match as their TypeScript `this` parameter so callers
+  // keep the same methods without a wrapper or a per-instance bind.
+  bySeat = bySeat;
+  private settleStreamedCorpses = settleStreamedCorpses;
+  private releaseDownedHolds = releaseDownedHolds;
+  packHold = packHold;
+  takeSeat = takeSeat;
+  useCheats = useCheats;
+  cheatSeat = cheatSeat;
+  summon = summon;
+  idleLifeLine = idleLifeLine;
+  lifeLineMark = lifeLineMark;
+  lossKeptPercent = lossKeptPercent;
+  lossCutPercent = lossCutPercent;
+
+  get enemiesOfOne() {
+    return enemiesOfOne(this);
+  }
+  get enemiesRemaining(): number | undefined {
+    return enemiesRemaining(this);
+  }
+  get packFighters(): Fighter[] {
+    return packFighters(this);
+  }
+  get lookahead(): Who[] {
+    return lookahead(this);
+  }
+  get palettes() {
+    return palettes(this);
+  }
+  get lifeBars() {
+    return lifeBars(this);
+  }
+  get canSummon() {
+    return canSummon(this);
+  }
 
   constructor(
     public mode: Mode = 'practice',
     intro = false,
     // Kept for the B.R. No partner re-seat (HPA-972): the CPUs rebuild on
     // the constructor's shared seed.
-    private readonly seed = 0,
+    readonly seed = 0,
     // Player 1's and player 2's characters: in VS multi, the round's members.
     public characters: [Who, Who] = ['ryuko', 'ryuko'],
     readonly stage: Stage = 'court',
@@ -2146,14 +506,14 @@ export class Match {
     ];
     this.calls = intro;
     if (battle) {
-      this.seat(battle, seed);
+      seat(this, battle, seed);
       while (this.held.length < battle.slots.length + 1) this.held.push(-1);
     }
     this.initialHeld = [...this.held];
     this.fighters = battle
-      ? this.storyFighters()
+      ? storyFighters(this)
       : intro
-        ? this.entrants()
+        ? entrants(this)
         : [fighter(300, 1, characters[0]), fighter(660, -1, characters[1])];
     this.nativeCount = this.fighters.length;
     // The Vs. modes seat no slot data: nulls, so every per-fighter array
@@ -2228,88 +588,6 @@ export class Match {
     return match;
   }
 
-  // State 100 spawns a story's 1P, then each slot's player (0x408b14), every
-  // slot a CPU of its level (0x408bb0, 0–100). Authored: they roll the
-  // first one's rand, as the engine's CPUs share one.
-  private seat(battle: Battle, seed: number) {
-    this.seats = [0];
-    this.slots = [null];
-    battle.slots.forEach((slot, i) => {
-      if (!slot) return;
-      const who = ROSTER[slot.player]!;
-      const level = Math.max(0, Math.min(100, slot.level));
-      const vm = new CpuVM(
-        CPU_TABLES[who],
-        level,
-        seed,
-        CPU_CONTROLS[who],
-        blockedCpuCommands(who, this.br),
-      );
-      if (this.seats.length > 1) vm.shared = this.cpus[1]!;
-      this.cpus[this.seats.length] = vm;
-      this.seats.push(i + 1);
-      this.slots.push(slot);
-    });
-  }
-
-  // The fighter in a seat, if a slot seats one.
-  private bySeat(seat: number): Fighter | undefined {
-    return this.fighters[this.seats.indexOf(seat)];
-  }
-
-  // Each player's story set-up (0x411d0a) at its first step: the 1P fights
-  // every player but its allies (a slot's flag bit 9), a slot those its +6
-  // names (a bit per seat), and faces left unless an ally. A slot enters at
-  // once (bits 1–2 0); after its seconds (+0xb, plus rand % +0xc), stopped
-  // that long as +0x40 (1); or once its watched player's (+0xd) life falls
-  // below its mark (+0xe), retrying each step until then (2).
-  private storyFighters() {
-    const battle = this.battle!;
-    // Masks by seat, as fighter indices.
-    const bits = (mask: number) =>
-      this.seats.reduce(
-        (bits, seat, i) => bits + seatBit(mask, seat) * 2 ** i,
-        0,
-      );
-    const allies = this.slots.reduce(
-      (mask, slot, i) =>
-        slot && slot.flags & 0x200 ? mask + 2 ** this.seats[i] : mask,
-      0,
-    );
-    this.waits = this.slots.map(() => null);
-    return this.slots.map((slot, i) => {
-      const who = slot ? ROSTER[slot.player]! : this.characters[0];
-      const ally = !slot || slot.flags & 0x200;
-      const f = fighter((slot ?? battle).x * 1.5, ally ? 1 : -1, who);
-      // Authored (HPA-858): the boss B.R. ANOTHER route marks its regular
-      // enemy seats tough — twice the life, five 100-EN stocks and doubled
-      // positive EN gain. The stats seat on every rebuild of the round's
-      // fighters (nextRound shares this path), never accumulating, and
-      // compose with the Cheats snapshot in cheatSeat.
-      if (toughSeat(slot)) {
-        f.maxHp = 2 * lifeOf(f.who);
-        f.hp = f.maxHp;
-        f.maxStock = 5;
-        f.enGainMultiplier = 2;
-      }
-      f.enemies = bits(slot ? slot.enemies : -2 - allies);
-      const entry = slot ? (slot.flags >> 1) & 3 : 0;
-      if (entry === 2) {
-        Object.assign(f, { present: false, shown: false });
-        this.waits[i] = slot;
-        return f;
-      }
-      this.takeSeat(i);
-      this.opening(f);
-      if (entry === 1) {
-        f.hitStop = slot!.delay * 100;
-        if (slot!.random) f.hitStop += (this.cpu.random() % slot!.random) * 100;
-        f.shown = f.hitStop === 0;
-      }
-      return f;
-    });
-  }
-
   // The tick phase 1 begins: FIGHT's, or a story's without ROUND n or FIGHT
   // (letterings bits 0, 1) a tick after each skipped one (0x408d4b,
   // 0x408dde).
@@ -2328,173 +606,8 @@ export class Match {
     );
   }
 
-  // The fighters hostile to the 1P, by seat — never the 1P itself.
-  // Authored (HPA-972): only the natives — a summon never decides whether
-  // the native hostiles are beaten. Authored (HPA-771): exposed read-only,
-  // so the scene's br-another defeated-enemy fact reads the same native
-  // hostility the brawl does.
-  get enemiesOfOne() {
-    return this.natives.filter((_, i) => this.hostile(0, i));
-  }
-
-  // Authored: all hostile seats count.
-  private get brawlEnemies() {
-    if (!this.battle) return null;
-    const enemies = this.enemiesOfOne;
-    return enemies.length > 1 ? enemies : null;
-  }
-
-  private get brawlBeaten() {
-    return this.enemiesOfOne.every((f) => f.downed);
-  }
-
-  get enemiesRemaining(): number | undefined {
-    if (!this.battle?.chaos) return undefined;
-    return this.enemiesOfOne.filter((f) => !f.downed).length;
-  }
-
   get streamsReinforcements(): boolean {
     return Boolean(this.battle?.chaos || this.battle?.streamReinforcements);
-  }
-
-  // Streamed battles load their opening fighters and delayed partner first.
-  get packFighters(): Fighter[] {
-    if (!this.streamsReinforcements) return this.fighters;
-    return this.fighters.filter(
-      (f, i) => f.present || this.waits[i]?.watch === 0,
-    );
-  }
-
-  get lookahead(): Who[] {
-    if (!this.streamsReinforcements) return [];
-    const pairCount = this.battle?.chaos?.pairCount ?? this.waits.length;
-    const heads: Who[] = [];
-    const pair = this.waits.findIndex(
-      (slot, i) => slot && i <= pairCount && slot.watch !== 0,
-    );
-    const boss = this.waits.findIndex(
-      (slot, i) => slot && i > pairCount && slot.watch !== 0,
-    );
-    if (pair !== -1) heads.push(this.fighters[pair].who);
-    if (boss !== -1) heads.push(this.fighters[boss].who);
-    return heads;
-  }
-
-  private settleStreamedCorpses() {
-    if (!this.streamsReinforcements) return;
-    for (const [i, f] of this.fighters.entries()) {
-      if (!f.present || !f.downed || f.hitStop !== 0 || !this.hostile(0, i))
-        continue;
-      if (!deathPresentationSettled(f)) continue;
-      const corpse = {
-        fighter: f,
-        palette: this.palettes[i]!,
-        order: i - 0.5,
-        color: { ...NORMAL_COLOR },
-        poseDirty: true,
-      };
-      this.settleCorpse(corpse);
-      this.corpses.push(corpse);
-      this.clearDefeatedSeat(i, f);
-      // The fighter stays seated. Its frozen body has its own display.
-      f.present = false;
-      f.shown = false;
-      f.trail = null;
-    }
-  }
-
-  private settleCorpse(corpse: Corpse) {
-    const f = corpse.fighter;
-    f.y = 0;
-    f.vx = f.vy = f.ax = f.gravity = 0;
-    f.moving = 0;
-    f.held = null;
-    f.copy = null;
-    f.action = 'koLand';
-    // ZIRO's ordinary B.R. terminal lies in his own KO DOWN3 frame, not the
-    // shared clip's standing final image.
-    f.branch = KO_TIMELINES.has(f.who) ? twin(f.who, KO_DOWN) : null;
-    f.age = f.branch
-      ? animationDuration(f.branch, f.who) - 1
-      : animationDuration('koLand', f.who);
-    f.z = 0x3c;
-    f.color = { ...NORMAL_COLOR };
-    corpse.color = { ...NORMAL_COLOR };
-    corpse.poseDirty = true;
-  }
-
-  // Release actor references once the body freezes. Its permanent index owns
-  // any objects already in flight and this tick's cues until they end naturally.
-  private clearDefeatedSeat(index: number, old: Fighter) {
-    if (this.enemy === index) {
-      this.enemy = -1;
-      this.enemyTicks = 0;
-    }
-    for (const f of this.fighters) {
-      if (f === old) continue;
-      if (f.target === old) f.target = null;
-      if (f.struckBy === old) f.struckBy = null;
-      const caught = f.caught;
-      const caughtOld =
-        caught === old ||
-        !!(caught && 'clip' in caught && caught.owner === index);
-      if (caughtOld) f.caught = null;
-      // When held.holder names another active holder, a stale caught alone
-      // must not cut its grab.
-      const holder = f.held?.holder;
-      if (holder ? holder === old : caughtOld) this.releaseVictim(f);
-    }
-  }
-
-  private releaseVictim(f: Fighter) {
-    if (f.hp <= 0 || f.downed) return;
-    if (f.action !== 'superHeld' && !f.held?.pose) return;
-    f.hitStop = 0;
-    f.held = null;
-    f.bare = false;
-    if (f.pending && !('key' in f.pending) && f.pending.action === 'superHeld')
-      f.pending = null;
-    this.action(f, 'idle', true);
-  }
-
-  // A downed holder cannot keep its victim frozen at hitStop −1.
-  private releaseDownedHolds() {
-    for (const f of this.fighters) {
-      const holder = f.held?.holder;
-      if (
-        holder &&
-        (holder.hp <= 0 ||
-          holder.action === 'down' ||
-          holder.action === 'koAgain' ||
-          holder.action === 'koLand' ||
-          (holder.pending &&
-            !('key' in holder.pending) &&
-            (holder.pending.action === 'down' ||
-              holder.pending.action === 'koAgain')))
-      )
-        this.releaseVictim(f);
-    }
-  }
-
-  // Append the summon's aligned fighter, CPU and input state.
-  private installSeat(
-    index: number,
-    f: Fighter,
-    slot: Slot | null,
-    wait: Slot | null,
-    seat: number,
-    vm: CpuVM,
-  ) {
-    this.fighters[index] = f;
-    this.previous[index] = {};
-    this.inputs[index] = {};
-    this.history[index] = blankHistory();
-    this.keyed[index] = false;
-    this.spent[index] = -1;
-    this.slots[index] = slot;
-    this.waits[index] = wait;
-    this.seats[index] = seat;
-    this.cpus[index] = vm;
   }
 
   // State 300 in a story (0x409062). At a time-up, seat 1 scores the step's
@@ -2528,11 +641,11 @@ export class Match {
       if (ally(i)) ours = Math.max(ours, f.points);
       else theirs = Math.max(theirs, f.points);
     });
-    const enemies = this.brawlEnemies;
+    const enemies = brawlEnemies(this);
     // Authored: combat brawls resolve by survival — a wipe-out on the last
     // tick still wins and a knockout on it still loses, not the time-up's
     // points. A fallen hostile stays defeated for the result even risen.
-    if (enemies && (!timeUp || !one.hp || this.brawlBeaten)) {
+    if (enemies && (!timeUp || !one.hp || brawlBeaten(this))) {
       ours = one.hp > 0 ? 1 : 0;
       theirs = enemies.some((f) => !f.downed) ? 1 : 0;
       // Authored (HPA-770): on the CHAOS route the 1P's KO is the loss,
@@ -2559,151 +672,12 @@ export class Match {
     );
     return winner;
   }
-
-  // A waiting slot's entry condition (0x411e7e): it enters once its
-  // watched seat's life is below the mark, an empty seat's being 0.
-  private arrivalDue(i: number) {
-    const slot = this.waits[i];
-    if (!slot) return false;
-    // Authored (HPA-767): the watched seat's mark (below) scales with the
-    // watched fighter's maximum; a seat no one holds keeps life 0, so a
-    // positive mark enters at once and a zero one never (the source's
-    // 0 >= below).
-    const watched = this.bySeat(slot.watch);
-    // On streamed routes a defeated predecessor reads as no life while
-    // its corpse settles.
-    const watchedHp =
-      this.streamsReinforcements && watched?.downed ? 0 : (watched?.hp ?? 0);
-    const below = watched ? lifeMark(watched, slot.below) : slot.below;
-    // Authored (HPA-770): permanent seats count the whole gauntlet; this
-    // cap bounds only lane reinforcements — and therefore their fighter
-    // packs — in play at once. The 1P's delayed ally is outside it.
-    if (
-      this.streamsReinforcements &&
-      !(slot.flags & 0x200) &&
-      this.fighters.filter((fighter) => fighter.present).length >= MAX_FIGHTERS
-    )
-      return false;
-    return watchedHp < below;
-  }
-
-  // Authored (HPA-770): whether a streamed reinforcement is due but its pack
-  // is not ready. The scene holds fixed steps on this instead of letting
-  // asset timing decide the simulation.
-  packHold(ready: (who: Who) => boolean) {
-    if (!this.streamsReinforcements) return false;
-    if (this.fighters[0]?.downed || this.enemiesOfOne.every((f) => f.downed))
-      return false;
-    return this.dueStreamedEntries().some(({ f }) => !ready(f.who));
-  }
-
-  // Authored (HPA-770): due streamed entries in seat order, with earlier
-  // entries consuming the lane reinforcement cap before later ones.
-  private dueStreamedEntries() {
-    const due: { i: number; f: Fighter }[] = [];
-    let open = MAX_FIGHTERS - this.fighters.filter((f) => f.present).length;
-    for (const [i, f] of this.fighters.entries()) {
-      if (f.present || !this.arrivalDue(i)) continue;
-      const lane = !(this.waits[i]!.flags & 0x200);
-      if (lane && open <= 0) continue;
-      due.push({ i, f });
-      if (lane) open--;
-    }
-    return due;
-  }
-
-  private arrive(
-    f: Fighter,
-    i: number,
-    packReady: (who: Who) => boolean,
-    arrivals?: Set<number>,
-  ) {
-    if (this.streamsReinforcements) {
-      // Authored (HPA-770): sample the watch and pack state at the
-      // tick boundary. A mid-tick life crossing enters on the next tick,
-      // ready or not, so streaming cannot move the entry tick.
-      if (!arrivals?.has(i) || !packReady(f.who)) return;
-    } else if (!this.arrivalDue(i)) return;
-    this.waits[i] = null;
-    f.present = true;
-    this.takeSeat(i);
-    this.opening(f);
-  }
-
-  private whoAt(i: number) {
-    const slot = this.slots[i];
-    return slot ? ROSTER[slot.player]! : this.characters[0];
-  }
-
-  // Each player's set-up takes its palette (0x412056): a slot's player
-  // enters with none (0x411edf), so palette 0, and every player moves on
-  // from one any other seat holds, this battle's or one an earlier battle
-  // seated, which keeps it.
-  private takeSeat(i: number) {
-    const seat = this.seats[i];
-    if (seat) this.held[seat] = -1;
-    // Authored (HPA-972): a summon's palette is used too, so an arriving
-    // native keeps off it; the summons sit past a seat-indexed copy.
-    const taken = [...this.held];
-    taken.length = Math.max(taken.length, seat + 1);
-    taken.push(...this.summonPalettes);
-    takePalette(taken, seat, Math.max(0, this.held[seat] ?? -1));
-    let palette = taken[seat]!;
-    // Authored: once repeats are unavoidable, a copy still moves off any
-    // palette another copy of its own fighter holds.
-    const who = this.whoAt(i);
-    for (
-      let tries = 0;
-      tries < 8 &&
-      this.seats.some(
-        (otherSeat, other) =>
-          other !== i &&
-          this.held[otherSeat] === palette &&
-          this.whoAt(other) === who,
-      );
-      tries++
-    )
-      palette = (palette + 1) % 8;
-    this.held[seat] = palette;
-  }
-
-  // Each fighter's palette: native seats read the session's held palettes,
-  // while story summons keep their own per-round palettes so a departed
-  // summon never leaks into later rounds or battles (HPA-972).
-  get palettes() {
-    return this.seats.map((seat, i) =>
-      i < this.nativeCount
-        ? Math.max(0, this.held[seat] ?? -1)
-        : (this.summonPalettes[i - this.nativeCount] ?? 0),
-    );
-  }
   get cpu() {
     return this.cpus[1]!;
   }
 
   set cpu(vm: CpuVM) {
     this.cpus[1] = vm;
-  }
-
-  // Each set-up enters each player's 開始時 (+0x759c, 0x412180), which plays
-  // as a script from the round's first step: VS single's intro for global 3
-  // = 50, and otherwise its jump to 開始時 BR, the Br. intro. DoraEmon's
-  // exports none (his BR first jumps into a scene with SEAN), so he plays
-  // the authored Br. intro clip, whatever the mode.
-  private entrants() {
-    const fighters = introFighters(this.characters);
-    fighters.forEach((f) => this.opening(f));
-    return fighters;
-  }
-
-  private opening(f: Fighter) {
-    const start = CHARACTERS[f.who].start;
-    if (!exported(start, f.who)) {
-      f.action = 'intro';
-      return;
-    }
-    this.action(f, 'script', true, start);
-    f.age = -1;
   }
 
   // Round set-up makes the HUD manager (type 15, 0x408c4a), whose first
@@ -2744,24 +718,6 @@ export class Match {
   // size (0x408797), or three.
   get rounds() {
     return this.battle?.rounds ?? this.teams?.[0].length ?? ROUNDS_TO_WIN;
-  }
-
-  // 0x404e2d: in a story, a life bar under each player past the 1P whose
-  // slot sets bit 0 (+0xdf0d), the allies, once it has entered and shown a
-  // display, while it has life. Authored (HPA-972): the Enemy HP bars
-  // option adds the present, shown living hostiles in every mode — a
-  // session option, no cheats needed; a summoned ally always keeps one
-  // too, holding no slot and no hostile mask toward the 1P.
-  get lifeBars() {
-    return this.fighters.filter(
-      (f, i) =>
-        ((this.slots[i]?.flags ?? 0) & 1 ||
-          (this.practice.enemyBars && this.hostile(0, i)) ||
-          (i >= this.nativeCount && !this.hostile(0, i))) &&
-        f.present &&
-        f.shown &&
-        f.hp,
-    );
   }
 
   // State 902 (0x40970a) ends a Vs. match once either side has won enough
@@ -2827,7 +783,7 @@ export class Match {
     this.seats.length = this.nativeCount;
     this.cpus.length = this.nativeCount;
     this.summonPalettes = [];
-    const fighters = this.battle ? this.storyFighters() : this.entrants();
+    const fighters = this.battle ? storyFighters(this) : entrants(this);
     fighters.forEach((f, i) => {
       f.stock = this.fighters[i].stock;
       f.power = this.fighters[i].power;
@@ -2909,243 +865,6 @@ export class Match {
     this.history = seats.map(blankHistory);
     this.keyed = seats.map(() => false);
     this.spent = seats.map(() => -1);
-  }
-
-  // Authored (HPA-767): installs the Cheats menu's settings as this battle's
-  // snapshot, exactly once: normalized and frozen into a fresh copy, and
-  // only ever the first call, which the scene makes before the battle's
-  // first tick (step seals installation) — so no later call can seat or
-  // disable cheats mid-battle (fresh values wait for the next battle).
-  // Authored (HPA-972): a B.R. battle's No partner omits the native ally
-  // here, at snapshot installation — the constructor had seated before the
-  // scene could pass the pending values.
-  useCheats(options: CheatOptions) {
-    if (this.cheatsInstalled) return;
-    this.cheatsInstalled = true;
-    this.cheatsSnapshot = Object.freeze(normalizeCheats(options));
-    if (!this.cheatsSnapshot.enabled) return;
-    if (this.battle && this.br && this.cheatsSnapshot.brNoPartner)
-      this.reseatWithoutAlly();
-    this.fighters.forEach((f, i) => this.cheatSeat(f, i));
-  }
-
-  // Authored (HPA-972): re-runs the constructor's seating once with every
-  // ally slot (bit 9) left empty on the existing null-slot path, then
-  // rebuilds the seat's CPUs, inputs and opening objects so none of the old
-  // seating's pre-fight objects remain. The story's slot indices keep
-  // their places — a slot is dropped, not renumbered — and the session's
-  // held palettes stay as asset loading left them.
-  private reseatWithoutAlly() {
-    const battle = this.battle!;
-    this.held.splice(0, this.held.length, ...this.initialHeld);
-    this.summonPalettes = [];
-    this.cpus = [null];
-    this.seat(
-      {
-        ...battle,
-        slots: battle.slots.map((slot) =>
-          slot && slot.flags & 0x200 ? null : slot,
-        ),
-      },
-      this.seed,
-    );
-    this.effects = [];
-    this.freeing = [];
-    this.kgt = [];
-    this.fighters = this.storyFighters();
-    this.nativeCount = this.fighters.length;
-    if (this.calls) this.hold(0x65, openingLife(this));
-    this.clearInput();
-  }
-
-  // Authored (HPA-767): seats a fighter under the effective snapshot: the 1P
-  // by the Player HP multiplier and the EN limit, every hostile of the 1P
-  // (the passive practice partner included) by the Enemy HP multiplier and
-  // the Enemy EN stocks × cap, and every other ally by the Partner HP
-  // multiplier (HPA-972) — each derived from the seat's route base, so
-  // re-seating never compounds. Freshly created fighters start native, so
-  // an enabled-off battle never passes here. Positive EN gain follows each
-  // fighter's final cap (HPA-972), assigned — never multiplied onto a
-  // route's own ×2.
-  private cheatSeat(f: Fighter, i: number) {
-    if (!i) {
-      f.maxHp = Math.max(
-        1,
-        Math.round(lifeOf(f.who) * this.cheats.playerHpMultiplier),
-      );
-      f.maxStock = this.cheats.playerMaxEn / 100;
-    } else if (this.hostile(0, i)) {
-      // Authored (HPA-858): derive from the seat's route base — 2× life on
-      // a tough seat with its five stocks, native otherwise.
-      const tough = toughSeat(this.slots[i]);
-      f.maxHp = Math.max(
-        1,
-        Math.round(
-          (tough ? 2 : 1) * lifeOf(f.who) * this.cheats.enemyHpMultiplier,
-        ),
-      );
-      f.maxStock = Math.min(
-        10,
-        (tough ? 5 : stocksOf(f.who)) * this.cheats.enemyStocksMultiplier,
-      );
-    } else {
-      f.maxHp = Math.max(
-        1,
-        Math.round(lifeOf(f.who) * this.cheats.partnerHpMultiplier),
-      );
-    }
-    f.enGainMultiplier = enGainOf(f.maxStock);
-    f.hp = f.maxHp;
-  }
-
-  get canSummon() {
-    // Keep the summon allowance CHAOS had with four enemy seats.
-    const hasPartner = Boolean(
-      (this.slots[this.nativeCount - 1]?.flags ?? 0) & 0x200,
-    );
-    const limit = this.battle?.chaos
-      ? this.nativeCount + MAX_FIGHTERS - 5 - Number(hasPartner)
-      : MAX_FIGHTERS;
-    return this.fighters.length < limit;
-  }
-
-  // Authored (HPA-972): appends one CPU fighter beyond the native seats for
-  // the rest of this battle, up to the battle's summon limit. `side` 1
-  // joins the 1P's side (behind the 1P, facing toward the enemies), −1 the
-  // enemies' (past the farthest present, living same-side fighter).
-  // `pendingCheats` combines with the battle's snapshot through
-  // `effectiveSummonCheats` to scale the new fighter alone — full HP by its
-  // side, the enemy EN cap included — leaving the frozen battle snapshot
-  // and every seated fighter as they are. Native indices and all
-  // per-fighter arrays keep their places; the summons leave at the next
-  // native seating (nextRound, a battle's new Match).
-  summon(
-    who: Who,
-    side: -1 | 1,
-    pendingCheats: CheatOptions = DEFAULT_CHEATS,
-  ): Fighter | null {
-    if (!this.canSummon) return null;
-    const index = this.fighters.length;
-    const [one] = this.fighters;
-    // Each fighter's side: a native by its hostility to the 1P, an earlier
-    // summon by its own mask's 1P bit (the natives' masks toward summons
-    // move as the sides demand, so they cannot re-derive a side).
-    const onOneSide = (i: number) =>
-      i < this.nativeCount ? !this.hostile(0, i) : !this.hostile(i, 0);
-    const sameSide = (i: number) => onOneSide(i) === (side === 1);
-    const target = this.nearest(one);
-    const dir: -1 | 1 = target
-      ? one.x < target.x
-        ? 1
-        : one.x > target.x
-          ? -1
-          : one.facing
-      : one.facing;
-    // ponytail: with no present, living same-side fighter to stand past (an
-    // all-ally battle, or all hostiles fallen or waiting), the far side
-    // falls back to 135 past the 1P. `downed` stays out of this: it holds
-    // through a ZAKU or PAC-HELO revival for the brawl's elimination
-    // count, and a hostile back on its feet is a living anchor again.
-    const far = this.fighters
-      .filter((n, i) => sameSide(i) && n.present && n.hp > 0)
-      .map((n) => n.x);
-    const anchor = far.length
-      ? dir === 1
-        ? Math.max(...far)
-        : Math.min(...far)
-      : one.x;
-    const f = fighter(
-      clampStageX(side === 1 ? one.x - dir * 135 : anchor + dir * 135),
-      side === 1 ? dir : (-dir as -1 | 1),
-      who,
-    );
-    // Authored (HPA-972): a seat no native of this battle can ever hold —
-    // past every battle slot, so a No-partner reseat's dropped ally seat,
-    // every native scorer/watch seat and every native held-palette entry
-    // keep their original identity in this and later battles. The summon's
-    // palette stays in `summonPalettes`, never mutating `this.held`.
-    const seat = this.battle
-      ? Math.max(this.battle.slots.length, ...this.seats) + 1
-      : Math.max(...this.seats) + 1;
-    const vm = new CpuVM(
-      CPU_TABLES[who],
-      CPU_LEVEL,
-      this.seed,
-      CPU_CONTROLS[who],
-      blockedCpuCommands(who, this.br),
-    );
-    // Chain to the root that carries the sequence every CPU shares.
-    if (this.cpus[1]) vm.shared = this.cpus[1].shared;
-    this.installSeat(index, f, null, null, seat, vm);
-    // Hostility by side, both directions: the summon strikes the natives
-    // across its side, and each native's mask gains or loses its bit.
-    f.enemies = this.fighters
-      .slice(0, index)
-      .reduce<number>((mask, _, i) => (sameSide(i) ? mask : mask + 2 ** i), 0);
-    this.fighters.forEach((n, i) => {
-      if (i === index) return;
-      n.enemies +=
-        (Number(!sameSide(i)) - seatBit(n.enemies, index)) * 2 ** index;
-    });
-    if (this.battle) {
-      const taken = [...this.held, ...this.summonPalettes];
-      takePalette(taken, taken.length, 0);
-      this.summonPalettes.push(taken.at(-1)!);
-    }
-    const summonCheats = effectiveSummonCheats(this.cheats, pendingCheats);
-    if (summonCheats.enabled) {
-      const enemy = side === -1;
-      f.maxHp = Math.max(
-        1,
-        Math.round(
-          lifeOf(who) *
-            (enemy
-              ? summonCheats.enemyHpMultiplier
-              : summonCheats.partnerHpMultiplier),
-        ),
-      );
-      f.maxStock = enemy
-        ? Math.min(10, stocksOf(who) * summonCheats.enemyStocksMultiplier)
-        : stocksOf(who);
-      f.enGainMultiplier = enGainOf(f.maxStock);
-      f.hp = f.maxHp;
-    }
-    // Its normal VS CHARGE, so the sensors reach its body (op 0x11's 9900
-    // down, PC 410) as any seated player's does.
-    this.spawnObject(f, index, {
-      flags: 0x24,
-      action: CHARACTERS[f.who].charge,
-      offset: 0,
-      x: 0,
-      y: 0,
-      slot: 0,
-      z: 0,
-    });
-    this.summoned = true;
-    return f;
-  }
-
-  // Authored (HPA-767): the 1P's positive outgoing damage to a hostile
-  // victim under the snapshot's multiplier — whole HP, floored at 1.
-  // Everything else (an ally's or the opponent's strikes, the 1P's own
-  // self-damage, a heal) and a zero or negative strength passes through
-  // unchanged, so the multiplier never creates damage from nothing.
-  private outgoingDamage(
-    striker: Fighter | null | undefined,
-    victim: Fighter,
-    strength: number,
-  ) {
-    if (
-      !this.cheats.enabled ||
-      strength <= 0 ||
-      striker !== this.fighters[0] ||
-      !this.hostile(0, this.fighters.indexOf(victim))
-    )
-      return strength;
-    return Math.max(
-      1,
-      Math.round(strength * this.cheats.playerDamageMultiplier),
-    );
   }
 
   // Where the camera object (0x40af30, state 3) aims: 320 source pixels up
@@ -3265,7 +984,7 @@ export class Match {
   // player it fights. The test of +0x60 is the owner's: a player's first step
   // (in every mode, 0–2) and its object's copy +0x156 there (0x411cb7,
   // 0x411f0c, 0x412218); the KGT's and stage's objects, at 0, hold no box.
-  private hostile(owner: number, other: number) {
+  hostile(owner: number, other: number) {
     return (
       other >= 0 &&
       owner !== other &&
@@ -3288,7 +1007,7 @@ export class Match {
 
   // 0x40e5f7: the nearest other player by x it fights (+0xdfb7), not KO'd,
   // entered and shown.
-  private nearest(f: Fighter) {
+  nearest(f: Fighter) {
     const self = this.fighters.indexOf(f);
     let [distance, target] = [Infinity, null as Fighter | null];
     this.fighters.forEach((o, i) => {
@@ -3340,14 +1059,6 @@ export class Match {
     return facts;
   }
 
-  // Authored (HPA-972, HPA-1251): the Low HP line moves SIN's and SOU's
-  // idle stance marks (a stance change, never the supers bypass) for every
-  // fighter under the battle snapshot's cheats; the master off stays at
-  // the native 30.
-  idleLifeLine(): number {
-    return this.cheats.enabled ? this.cheats.lowHpLine : 30;
-  }
-
   // The free state's program (action 1), which reads the fighter's variable 0
   // (EX mode) and, for SIN and SOU, its life: SOU's on its first tick (PC 8).
   // The life reads in scaled units against the seat's effective maximum and
@@ -3366,70 +1077,6 @@ export class Match {
         lifeLine: this.idleLifeLine(),
       },
     );
-  }
-
-  // Authored (HPA-972, HPA-1251): the low-life line in effective-HP units —
-  // under the battle snapshot's cheats every fighter reads the Low HP line
-  // percent off its own effective maximum, the master off the native 30%
-  // (desperationOf). A fighter reference outside this battle's seats reads
-  // native, as `lossKeptPercent` does. Exposed read-only for the HUD and
-  // arena displays.
-  lifeLineMark(f: Fighter): number {
-    if (!this.cheats.enabled || !this.fighters.includes(f))
-      return lifeMark(f, desperationOf(f.who));
-    return this.lineScaledMark(f, lifeOf(f.who), 100);
-  }
-
-  // Authored (HPA-972): `value` native HP scaled by the Low HP line over
-  // the native share it replaces (`lineOver`: 100 for the percent line, 30
-  // for a 30% gate). The percent keeps full precision through the
-  // effective-maximum scaling and truncates once, at the threshold — 1% of
-  // a ×100 bar reads 510, not the 500 a mark truncated before scaling
-  // gives — while the native sentinels (nonpositive, exact 1) stay
-  // un-scaled, exactly as lifeMark treats them.
-  private lineScaledMark(f: Fighter, value: number, lineOver: number): number {
-    const native = (value * this.cheats.lowHpLine) / lineOver;
-    if (native <= 0 || native === 1) return native;
-    return Math.max(
-      1,
-      Math.trunc(
-        (value * this.cheats.lowHpLine * f.maxHp) / (lineOver * lifeOf(f.who)),
-      ),
-    );
-  }
-
-  // Authored (HPA-972, HPA-1251): the percent a loss keeps under the line —
-  // under the battle snapshot's cheats every fighter keeps its native
-  // reduction (100 − scale) scaled by its side's Damage cut ×, capped by
-  // that side's Damage cut cap. 1P and every fighter not hostile to it —
-  // a B.R. partner included — read the player values, hostiles the enemy
-  // values. A fighter reference outside this battle's seats reads native,
-  // as `lifeLineMark` does. The cap's 99.9 maximum always leaves a positive
-  // share, so hit damage keeps its whole-point floor. Exposed read-only for
-  // damage and `lossCutPercent`'s HUD and arena displays.
-  lossKeptPercent(f: Fighter): number {
-    const scale = CHARACTERS[f.who].scale;
-    if (!this.cheats.enabled) return scale;
-    const index = this.fighters.indexOf(f);
-    if (index < 0) return scale;
-    const playerSide = !this.hostile(0, index);
-    const cap = playerSide
-      ? this.cheats.playerDamageCutCap
-      : this.cheats.enemyDamageCutCap;
-    const multiplier = playerSide
-      ? this.cheats.playerDamageCutMultiplier
-      : this.cheats.enemyDamageCutMultiplier;
-    const cut = Math.min(cap, (100 - scale) * multiplier);
-    // Decimal percent arithmetic must not turn the 0.1% kept at the 99.9%
-    // cap into a lower floating-point residue before whole-HP truncation.
-    const kept = Math.round((100 - cut) * 10) / 10;
-    return Math.max(0, Math.min(100, kept));
-  }
-
-  // The effective cut shown by the HUD and arena labels, rounded back to
-  // the cap's tenth-of-a-percent precision.
-  lossCutPercent(f: Fighter): number {
-    return Math.round((100 - this.lossKeptPercent(f)) * 10) / 10;
   }
 
   // Authored (HPA-1251): on a B.R. route a downed fighter's KO stands — a
@@ -3566,7 +1213,7 @@ export class Match {
       : null;
   }
 
-  private action(
+  action(
     f: Fighter,
     action: Action,
     restart = false,
@@ -4037,7 +1684,7 @@ export class Match {
       if (event.op !== 'power') continue;
       const damage = this.loseLife(
         f,
-        this.outgoingDamage(striker, f, -event.selfLife),
+        outgoingDamage(this, striker, f, -event.selfLife),
       );
       if (striker) striker.damage += damage;
       addPower(f, event.selfPower);
@@ -4807,7 +2454,7 @@ export class Match {
           this.loseLife(
             self,
             take
-              ? this.outgoingDamage(striker, self, -event.selfLife)
+              ? outgoingDamage(this, striker, self, -event.selfLife)
               : lifeAmount(self, -event.selfLife),
             floor,
             !take && guardsOne(actor),
@@ -4826,7 +2473,7 @@ export class Match {
         if (event.otherLife < 0) {
           const damage = this.loseLife(
             other,
-            this.outgoingDamage(self, other, -event.otherLife),
+            outgoingDamage(this, self, other, -event.otherLife),
           );
           self.hits++;
           self.damage += damage;
@@ -4905,7 +2552,7 @@ export class Match {
           break;
         }
         const mark = gate
-          ? this.lineScaledMark(self, gate.value, 30)
+          ? lineScaledMark(this, self, gate.value, 30)
           : lifeMark(self, event.value);
         if (
           ('clip' in actor || actor.action === 'script') &&
@@ -5153,7 +2800,7 @@ export class Match {
       );
   }
 
-  private spawnObject(
+  spawnObject(
     parent: Spawner,
     owner: number,
     event: Omit<
@@ -6408,7 +4055,7 @@ export class Match {
     }
     const arrivals = this.streamsReinforcements
       ? new Set(
-          this.dueStreamedEntries()
+          dueStreamedEntries(this)
             .filter(({ f }) => packReady(f.who))
             .map(({ i }) => i),
         )
@@ -6455,7 +4102,7 @@ export class Match {
 
   // A KGT object spawning, which holds a slot for `life` more steps (a
   // stand-in, whose clip nothing reads).
-  private hold(z: number, life = Infinity) {
+  hold(z: number, life = Infinity) {
     const e = newEffect({ clip: 0, who: this.stage, z });
     e.index = firstFree(this.taken());
     this.kgt.push({ e, until: this.roundTicks + 1 + life });
@@ -6694,7 +4341,7 @@ export class Match {
         const f = this.fighters[i];
         this.stepObjects(below[k]);
         if (!f.present) {
-          this.arrive(f, i, packReady, arrivals);
+          arrive(this, f, i, packReady, arrivals);
           continue;
         }
         // The step enters a queued action whatever the phase (0x412327):
@@ -6828,7 +4475,7 @@ export class Match {
       const f = this.fighters[i];
       this.stepObjects(below[k]);
       if (!f.present) {
-        this.arrive(f, i, packReady, arrivals);
+        arrive(this, f, i, packReady, arrivals);
         continue;
       }
       this.move(f, inputs[i], this.previous[i], this.history[i]);
@@ -6879,7 +4526,7 @@ export class Match {
     // 0x40966b), gives the players their results (+0xe007) and spawns its
     // lettering.
     const [one, two] = this.fighters;
-    const enemies = this.brawlEnemies;
+    const enemies = brawlEnemies(this);
     // A hostile that has fallen counts for the brawl even after it rises:
     // ZAKU and PAC-HELO get back up about 5 s after a KO (global 4 = 70,
     // ZAKU also 50), so all-dead-at-once barely happens in those brawls.
@@ -6888,7 +4535,9 @@ export class Match {
     for (const f of this.fighters) f.downed ||= !f.hp;
     const over = this.battle
       ? !one.hp ||
-        (enemies ? this.brawlBeaten : this.natives.some((f) => f.points >= 100))
+        (enemies
+          ? brawlBeaten(this)
+          : this.natives.some((f) => f.points >= 100))
       : !one.hp || !two.hp;
     if (this.picking?.winner) {
       this.winner = this.picking.winner;
@@ -7012,7 +4661,8 @@ export class Match {
       // Authored (HPA-1357): a super's hit ends a giant's form before it
       // lands, so he takes it as himself (rules/giant.ts).
       formHit(target, source);
-      const strength = this.outgoingDamage(
+      const strength = outgoingDamage(
+        this,
         f,
         target,
         boxDamage(box, taken, blocked, f.who, target.struck),
@@ -7171,20 +4821,5 @@ export class Match {
       if ('clip' in striker) this.handle(striker, false);
     }
     this.holdVictims();
-  }
-}
-
-export class FixedClock {
-  private remainder = 0;
-  advance(deltaMs: number, tick: () => void) {
-    // ponytail: discard long stalls after 250 ms; no background catch-up for a local match.
-    this.remainder += Math.max(0, Math.min(250, deltaMs));
-    while (this.remainder >= TICK_MS) {
-      this.remainder -= TICK_MS;
-      tick();
-    }
-  }
-  reset() {
-    this.remainder = 0;
   }
 }

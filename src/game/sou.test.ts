@@ -3,8 +3,9 @@ import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
-import { exMode, fighterPose, Match } from './match';
-import type { Fighter, Input } from './match';
+import { exMode, fighterPose } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { StandingVM } from './standing';
 import { brIntro } from './testing';
 

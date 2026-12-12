@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
-import { exMode, Match } from './match';
-import type { Fighter, Input } from './match';
+import { exMode } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { StandingVM } from './standing';
 import { brIntro } from './testing';
 

@@ -14,7 +14,7 @@
   import { buttonsOf, KEYS, usesButton } from './game/commands';
   import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
   import type { CheatOptions } from './game/cheats';
-  import type { Control, Mode, PracticeOptions } from './game/match';
+  import type { Control, Mode, PracticeOptions } from './game/matchTypes';
   import type { Original, Stage, Who } from './game/characters';
   import { DUMMY_BEHAVIORS } from './game/dummy';
   import type { GameStatus, createGame } from './game/scene';

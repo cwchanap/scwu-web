@@ -8,7 +8,7 @@
 // instructions page read it (src/instructions/fighters.ts) without any
 // fighter's data: this module imports no code at runtime, and must stay so.
 import type { Authored, Original } from './characters';
-import type { Control } from './match';
+import type { Control } from './matchTypes';
 import light from './generated/authored.json';
 
 // The select screens a seat opens in (select.ts selectable): VS single only,

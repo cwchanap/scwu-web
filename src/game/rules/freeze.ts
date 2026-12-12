@@ -1,5 +1,5 @@
 import { exported, script } from '../animations';
-import type { Effect } from '../match';
+import type { Effect } from '../matchTypes';
 
 // Authored (HPA-1360): an object of an authored move whose script says
 // `freeze: 'hold'` (SHUWA's ULTRA SLASH ring, moves.json 227 and 227+100)

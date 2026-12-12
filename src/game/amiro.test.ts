@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
 import { animationDuration, animationFrame, BLACK, script } from './animations';
 import type { Action } from './animations';
-import { exMode, Match } from './match';
-import type { Fighter, Input } from './match';
+import { exMode } from './matchActors';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
 import { enter } from './testing';
 
 const VELOCITY = (655 / 65536) * 1.5;

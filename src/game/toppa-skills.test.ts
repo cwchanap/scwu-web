@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { script } from './animations';
 import { CHARACTERS, lifeOf } from './characters';
 import { entriesOf, KEYS } from './commands';
-import { fighterPose, FIGHTER_Z, Match } from './match';
-import type { Input } from './match';
+import { fighterPose, FIGHTER_Z } from './matchActors';
+import { Match } from './match';
+import type { Input } from './matchTypes';
 import { playing } from './testing';
 import { TIE_BEHIND } from './rules/marks';
 
