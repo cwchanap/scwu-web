@@ -5,7 +5,7 @@ import { faceImage } from './hud';
 import { exMode, fighterPose, Match } from './match';
 import type { Fighter, Input } from './match';
 import { StandingVM } from './standing';
-import { base, brIntro } from './testing';
+import { base, brIntro, lastPress, moveTicks, presses } from './testing';
 
 // YINAN as player 1, `gap` from Ryuko as player 2, who plays `theirs`.
 function yinanPlayer(gap = 90) {
@@ -18,7 +18,7 @@ function yinanPlayer(gap = 90) {
   return { match, yinan, other, steps };
 }
 const now = (f: Fighter) => (f.action === 'script' ? f.branch : f.action);
-// Inputs from `at(t)` for 1500 ticks: her actions, the damage Ryuko took, her
+// Inputs from `at(t)` until recovery: her actions, the damage Ryuko took, her
 // stock and the life she gained from `hp`. `ex` starts her in EX mode.
 function play(
   at: (t: number) => Input,
@@ -27,17 +27,18 @@ function play(
     stock = 3,
     hp = lifeOf('yinan'),
     ex = false,
-    ticks = 1500,
-    theirs = (() => ({})) as (t: number) => Input,
+    ticks = 0,
+    theirs = presses({}),
   } = {},
 ) {
-  const { yinan, other, steps } = yinanPlayer(gap);
+  const { match, yinan, other, steps } = yinanPlayer(gap);
   yinan.stock = stock;
   yinan.hp = hp;
   if (ex) yinan.variables[0] = 100;
   steps({}, 2);
   const mine: unknown[] = [];
-  for (let t = 0; t < ticks; t++) {
+  const last = ticks ? undefined : lastPress(at, theirs);
+  for (const t of moveTicks(match, ticks || 1500, last)) {
     steps(at(t), 1, theirs(t));
     if (mine.at(-1) !== now(yinan)) mine.push(now(yinan));
   }
@@ -50,8 +51,7 @@ function play(
 }
 type Options = Parameters<typeof play>[1];
 const byKey = (key: Input, options: Options = {}) =>
-  play((t) => (t ? {} : key), options);
-const presses = (keys: Record<number, Input>) => (t: number) => keys[t] ?? {};
+  play(presses({ 0: key }), options);
 const P = { punch: true };
 const K = { kick: true };
 // Her Driver's follow-ups, back or forward then a button within 20 ticks.
@@ -118,10 +118,7 @@ describe('YINAN (41 YINAN.PLAYER)', () => {
     // 30 ticks (PCs 5552–5565): a punch inside it is countered, one after
     // it lands.
     expect(
-      play((t) => (t ? {} : { iori: true }), {
-        ex: true,
-        theirs: (t) => (t === 6 ? P : {}),
-      }),
+      byKey({ iori: true }, { ex: true, theirs: presses({ 6: P }) }),
     ).toEqual({
       mine: [314, 315, 316, '316+17', 317, 'idle'],
       damage: 41,
@@ -129,10 +126,7 @@ describe('YINAN (41 YINAN.PLAYER)', () => {
       healed: -3,
     });
     expect(
-      play((t) => (t ? {} : { iori: true }), {
-        ex: true,
-        theirs: (t) => (t === 40 ? P : {}),
-      }).mine,
+      byKey({ iori: true }, { ex: true, theirs: presses({ 40: P }) }).mine,
     ).toEqual([314, 'hit', 'idle']);
   });
 
@@ -683,7 +677,7 @@ describe('YINAN (41 YINAN.PLAYER)', () => {
     expect(
       byKey(
         { changeAttack: true },
-        { hp: 100, theirs: (t) => (t === 55 ? { jump: true } : {}) },
+        { hp: 100, theirs: presses({ 55: { jump: true } }) },
       ),
     ).toEqual({
       mine: [519, 523, 524, 'idle'],
@@ -704,9 +698,10 @@ describe('YINAN (41 YINAN.PLAYER)', () => {
   });
 
   it('cancels Driver into her supers’ SC forms for two stocks', () => {
-    const cancel = (key: Input) =>
-      play(presses({ 0: { drill: true }, 25: key }));
-    expect(cancel({ getterBeam: true })).toMatchObject({
+    const cancel = (key: Input, ticks?: number) =>
+      play(presses({ 0: { drill: true }, 25: key }), { ticks });
+    // With no follow-up, she stays in the aiming action (352).
+    expect(cancel({ getterBeam: true }, 1500)).toMatchObject({
       mine: [268, '268+14', 269, 352],
       stock: 1,
     });

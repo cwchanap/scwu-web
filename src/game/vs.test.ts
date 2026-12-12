@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { animationFrame } from './animations';
 import type { Action, ObjectKey } from './animations';
 import { CHARACTERS, lifeOf, stocksOf } from './characters';
@@ -9,7 +9,7 @@ import { DUMMY_BEHAVIORS } from './dummy';
 import { FIGHT_TICK } from './hud';
 import { EX_MODE, exMode, Match } from './match';
 import type { Fighter, Input } from './match';
-import { base, enter, named } from './testing';
+import { base, enter, moveTicks, named } from './testing';
 
 // A Vs. match the select screen started: global 3 is 50 (KGT PCs 541, 548,
 // 585), global 10 is 0 (PC 542), so each 開始時 takes its VS path.
@@ -2111,6 +2111,7 @@ function finish(
     victim,
     press,
     air,
+    ticks,
   }: FinishOptions = {},
 ) {
   const match = new Match('practice', false, 0, [who, 'ryuko'], 'court', vs);
@@ -2136,7 +2137,14 @@ function finish(
   const branches = new Set<string>();
   // The striker's objects, by clip.
   const fx = new Set<string>();
-  for (let t = 0; t < 3000; t++) {
+  const last = Math.max(
+    held,
+    ...(press ?? []).map(([at]) => at),
+    air ?? 0,
+    victim ? victim[0] + 1 : 0,
+  );
+  const lastInput = ticks === undefined ? last : undefined;
+  for (const t of moveTicks(match, ticks ?? 3000, lastInput)) {
     // An air move, entered `air` ticks into a jump.
     if (t === air) enter(match, striker, input as number);
     match.step(
@@ -2154,19 +2162,12 @@ function finish(
     if (seen.at(-1) !== target.action) seen.push(target.action);
     if (striker.action === 'script') branches.add(String(striker.branch));
     for (const e of match.effects) if (!e.owner) fx.add(String(e.clip));
-    // Both back in neutral, the striker's objects gone and no press to come:
-    // nothing more happens.
-    if (
-      t >= Math.max(held, ...(press ?? []).map(([at]) => at), air ?? 0) &&
-      striker.action === 'idle' &&
-      target.action === 'idle' &&
-      !match.effects.some((e) => !e.owner)
-    )
-      break;
   }
-  return { seen, hp: target.hp, branches, fx };
+  return { seen, hp: target.hp, branches, fx, strikerHp: striker.hp };
 }
 type FinishOptions = {
+  // An explicit observation window for moves that don't settle.
+  ticks?: number;
   held?: number;
   who?: Who;
   ex?: boolean | number;
@@ -2177,6 +2178,37 @@ type FinishOptions = {
   // Presses at their ticks, for a follow-up's op 0x24.
   press?: readonly (readonly [number, Input])[];
 };
+
+describe('finisher observation window', () => {
+  it('waits for both ticks of a late victim input even in neutral', () => {
+    const step = vi.spyOn(Match.prototype, 'step');
+    try {
+      // Releasing punch leaves both idle, so only the schedule keeps us here.
+      const release = { punch: false };
+      finish(false, 90, {}, { victim: [60, release] });
+      expect(step.mock.calls.slice(59).map(([, input]) => input)).toEqual([
+        undefined,
+        release,
+        release,
+      ]);
+    } finally {
+      step.mockRestore();
+    }
+  });
+
+  it('waits for a distant victim axe after both fighters return to idle', () => {
+    // Both idle at tick 115. The axe reaches the striker at 119.
+    const result = finish(false, 760, {}, { victim: [60, { axe: true }] });
+    expect(result.strikerHp).toBe(480);
+  });
+
+  it('reports the fighters and active effects when a move outlasts its bound', () => {
+    const match = new Match();
+    expect(() => {
+      for (const t of moveTicks(match, 17, 0)) match.step({ axe: t === 0 });
+    }).toThrow(/17 ticks.*ryuko.*script.*226.*effects.*227/);
+  });
+});
 
 describe("Ryuko's ZA finishers (global 3 > 0)", () => {
   // Each ZA form swaps its op 0x15 life loss for an attack box (op 0x18),
@@ -2436,7 +2468,14 @@ describe("SIN's ZA finishers (global 3 > 0)", () => {
     ['RUN CHUCK SUPER ZA (267, PC 3781)', 272, 267, { ex: true }, [390, 390]],
     ['new src down ZA (278, PC 3991)', 272, 278, {}, [390, 390]],
     ['new en300 hit ZA (299, PC 4323)', 296, 299, {}, [280, 280]],
-    ['NOZAN FIN ZA (321, PC 4785)', 310, 321, { life: 100 }, [260, 260]],
+    // NOZAN keeps the target in knockdown through the entire window.
+    [
+      'NOZAN FIN ZA (321, PC 4785)',
+      310,
+      321,
+      { life: 100, ticks: 3000 },
+      [260, 260],
+    ],
   ] as const)('%s', (_, move, za, options, hp) => {
     const br = finish(false, 80, move, { held: 9, who: 'sin', ...options });
     const vs = finish(true, 80, move, { held: 9, who: 'sin', ...options });
@@ -2449,7 +2488,9 @@ describe("SIN's ZA finishers (global 3 > 0)", () => {
 
   it('takes nozan SF BR (318) outside VS and nozan SF2 in VS (PC 4682)', () => {
     const sf = (vs: boolean) =>
-      finish(vs, 80, 310, { who: 'sin', life: 100 }).branches.has('318');
+      finish(vs, 80, 310, { who: 'sin', life: 100, ticks: 3000 }).branches.has(
+        '318',
+      );
     expect([sf(false), sf(true)]).toEqual([true, false]);
   });
 });
