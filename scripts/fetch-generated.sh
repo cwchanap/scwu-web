@@ -40,5 +40,7 @@ while :; do
   echo "waiting for CI's publish job to upload generated.tar.gz"
   sleep 20
 done
+# Replace, not merge: a file an older export left there must not survive.
+rm -rf src/game/generated
 mkdir -p src/game/generated
 cp -R "$stage"/. src/game/generated
