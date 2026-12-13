@@ -456,13 +456,16 @@ def missing_targets(scripts, targets):
 FORM_FIELDS = ("grow", "stance", "walk", "back", "punch", "kick", "shrink")
 
 
-def armour_data(who, spec, anchors, drawings, scripts):
+def armour_data(who, spec, anchors, drawings, moves):
     """A fighter's armour (HPA-1008, spec.json `armour`, src/game/rules/armour.ts): it shows while he shows a drawing that is
     neither a plain body drawing (a key of `twins`) nor a hurt one (`hurt`), and while it does, each plain drawing is drawn as
     its twin. The twin drawings that no move shows take the next image numbers after the moves' own (and join `drawings`);
     each image of a plain drawing gets its twin's image, the twin's size and what moves the twin's anchor onto the plain one's
     (the three numbers a draw adds to a frame's dx, unflipped and flipped, and dy), so the swap lands where the plain
-    drawing stood whichever way the frame is drawn (placement, standing.ts). Returns None without a block."""
+    drawing stood whichever way the frame is drawn (placement, standing.ts). The `flash` is two of his own moves (`moves`,
+    moves.json), the drawings that play over him as it goes on and off, with the point they take on a drawing with no
+    crystal; each image whose drawing has a `crystal` (anchors.json: the pixel of the crystal on his cord, from the drawing's
+    top left) gives it in `crystals`, which the flash goes to. Returns None without a block."""
     block = spec.get("armour")
     if not block:
         return None
@@ -471,8 +474,8 @@ def armour_data(who, spec, anchors, drawings, scripts):
         sys.exit(f"{who}'s armour names {lost}, which have no anchor; refusing to export.")
     if clash := sorted(set(block["twins"]) & set(block["hurt"])):
         sys.exit(f"{who}'s armour has {clash} both plain and hurt; refusing to export.")
-    if lost := sorted(str(block["flash"][k]) for k in ("on", "off") if str(block["flash"][k]) not in scripts):
-        sys.exit(f"{who}'s armour flash names {lost}, which are not his scripts; refusing to export.")
+    if lost := sorted(str(block["flash"][k]) for k in ("on", "off") if str(block["flash"][k]) not in moves):
+        sys.exit(f"{who}'s armour flash names {lost}, which are not moves of his (moves.json); refusing to export.")
     numbers = {}
     for image, d in sorted(drawings.items()):
         numbers.setdefault(d, image)
@@ -489,7 +492,8 @@ def armour_data(who, spec, anchors, drawings, scripts):
             swaps[str(image)] = [numbers[twin], v // 2 - bx - (w // 2 - ax), (u - by) - (h - ay),
                                  (bx - (v - v // 2)) - (ax - (w - w // 2)), v, u]
     hurt = sorted(image for image, d in drawings.items() if d in block["hurt"])
-    return dict(twins=swaps, hurt=hurt, linger=block["linger"], flash=block["flash"])
+    crystals = {str(image): anchors[d]["crystal"] for image, d in sorted(drawings.items()) if "crystal" in anchors[d]}
+    return dict(twins=swaps, hurt=hurt, linger=block["linger"], flash=block["flash"], crystals=crystals)
 
 
 def drawings_next(drawings):
@@ -671,7 +675,7 @@ def export_authored(fighter, folder, donors):
         sys.exit(f"{who}'s grafted images {clash} are numbers its image swaps (scriptImages, clipImages) take; "
                  "refusing to export.")
     drawings.update(move_images)
-    armour = armour_data(who, spec, anchors, drawings, scripts)
+    armour = armour_data(who, spec, anchors, drawings, written)
 
     def place(f, m, image):
         placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[m], refs[m])

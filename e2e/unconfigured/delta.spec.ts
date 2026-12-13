@@ -8,11 +8,11 @@ import { expect, test, type Page } from '@playwright/test';
 // exporter.test.ts); here only the browser path.
 
 // The e2e bundle's hook on the running scene (scene.ts, __SCWU_E2E__): his
-// armour value and the objects of the match.
+// armour value and the flash he shows with it (the fighter's own state, which
+// the screen draws; it is no object of the match's).
 type E2EScene = {
   match: {
-    fighters: { armour: number }[];
-    effects: { clip: number | string; owner: number }[];
+    fighters: { armour: number; armourFlash: { on: boolean } | null }[];
   };
 };
 const scene = (page: Page) =>
@@ -20,14 +20,10 @@ const scene = (page: Page) =>
     const { match } = (
       globalThis as typeof globalThis & { __scwuScene?: E2EScene }
     ).__scwuScene!;
+    const { armour, armourFlash } = match.fighters[0];
     return {
-      armour: match.fighters[0].armour,
-      flashes: match.effects
-        .filter(
-          (effect) =>
-            effect.owner === 0 && ['17001', '17002'].includes(`${effect.clip}`),
-        )
-        .map((effect) => `${effect.clip}`),
+      armour,
+      flash: armourFlash ? (armourFlash.on ? 'on' : 'off') : null,
     };
   });
 
@@ -102,9 +98,21 @@ test('DELTA’s armour goes on with his first attack and off again after it', as
   page,
 }) => {
   const { errors } = await bootDelta(page);
-  expect(await scene(page)).toEqual({ armour: 0, flashes: [] });
+  expect(await scene(page)).toEqual({ armour: 0, flash: null });
+  // Each flash he plays, noted every few milliseconds (one lasts 90).
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(globalThis, { __flashes: seen });
+    setInterval(() => {
+      const { armourFlash } = (
+        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
+      ).__scwuScene!.match.fighters[0];
+      const way = armourFlash ? (armourFlash.on ? 'on' : 'off') : null;
+      if (way && seen.at(-1) !== way) seen.push(way);
+    }, 5);
+  });
   // A press the game drops is pressed again: the first thrust puts the armour
-  // on with its flash (set-1 to 3), which the screen draws as an object.
+  // on with its flash (set-1 to 3), which the screen draws over his chest.
   await expect(async () => {
     await page.keyboard.press('g');
     await expect
@@ -117,5 +125,17 @@ test('DELTA’s armour goes on with his first attack and off again after it', as
     .poll(async () => (await scene(page)).armour, { timeout: 15_000 })
     .toBe(0);
   await page.screenshot({ path: test.info().outputPath('delta-plain.png') });
+  // The flash went on with the armour and played backward as it went off.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (globalThis as typeof globalThis & { __flashes: string[] })
+              .__flashes,
+        ),
+      { timeout: 2_000 },
+    )
+    .toEqual(['on', 'off']);
   expect(errors).toEqual([]);
 });

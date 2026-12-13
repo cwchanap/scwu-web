@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { script } from './animations';
@@ -11,7 +12,8 @@ import { LIFE } from './matchWorld';
 import { Match } from './match';
 import type { Fighter, Input, Trail } from './matchTypes';
 import { armourPose } from './rules/armour';
-import { base, enter, playing, RYUKO } from './testing';
+import type { ArmourFlash } from './rules/armour';
+import { enter, playing, RYUKO } from './testing';
 
 // DELTA (authored: art/delta/game) plays RYUKO's export with his drawings,
 // RYUKO's sounds and his own basic attacks (moves.json, a lance and a pry
@@ -884,16 +886,29 @@ describe('DELTA (authored, donor RYUKO)', () => {
   });
 });
 
+// Whether a flash began this tick: there was none before, or it is the other
+// way, or its age began again. Call it with each tick's `armourFlash`.
+function flashWatch() {
+  let last: ArmourFlash | null = null;
+  return (now: ArmourFlash | null) => {
+    const began = !!now && (!last || last.on !== now.on || now.age < last.age);
+    last = now;
+    return began;
+  };
+}
+
 // His armour (rules/armour.ts, spec.json `armour`): on while he shows an
 // armoured drawing (anything but a plain body drawing), and for 40 ticks
-// after; a flash on his chest as it goes on (set-1 to 3, three ticks each)
-// and played backward as it goes off; a hit turns it off at once. The rule is
-// authored, never recovered, and only changes what the screen shows.
+// after; a flash on his chest crystal as it goes on (set-1 to 3, three ticks
+// each) and played backward as it goes off; a hit (a KO's too) turns it off at
+// once. The rule is authored, never recovered, and only changes what the
+// screen shows: the flash is the fighter's own state, no object of the match.
 describe('DELTA’s armour', () => {
-  const FLASH = { on: 17001, off: 17002 };
   // `input` for `ticks` on side `side`: his armour value after each tick
-  // (0 off, else 1 + the linger left) and each flash as it starts, `[tick,
-  // action, ticks it lives]`. `before(t, duel)` runs ahead of each tick (to
+  // (0 off, else 1 + the linger left), each flash as it starts, `[tick, way,
+  // ticks it showed]` (it holds while he is stopped by a hit) and the flash
+  // itself then (`starts`), the drawing he shows and the one he is drawn
+  // with. `before(t, duel)` runs ahead of each tick (to
   // move RYUKO in).
   function wear(
     input: (t: number) => Input,
@@ -913,25 +928,25 @@ describe('DELTA’s armour', () => {
   ) {
     const d = duel('delta', side, gap);
     const armour: number[] = [];
-    const flashes: [number, number, number][] = [];
-    const alive = new Map<object, [number, number, number]>();
+    const flashes: [number, 'on' | 'off', number][] = [];
+    const starts: ArmourFlash[] = [];
     const drawn: number[] = [];
+    const shown: number[] = [];
+    const began = flashWatch();
     for (let t = 0; t < ticks; t++) {
       before?.(t, d);
       d.step(input(t), theirs(t));
       armour.push(d.f.armour);
+      shown.push(fighterPose(d.f).image);
       drawn.push(armourPose(d.f, fighterPose(d.f)).image);
-      for (const e of d.match.effects) {
-        const action = base(e.clip);
-        if (e.owner !== side || ![FLASH.on, FLASH.off].includes(action))
-          continue;
-        const seen = alive.get(e) ?? [t, action, 0];
-        seen[2]++;
-        if (!alive.has(e)) flashes.push(seen);
-        alive.set(e, seen);
+      const now = d.f.armourFlash;
+      if (began(now)) {
+        flashes.push([t, now!.on ? 'on' : 'off', 0]);
+        starts.push({ ...now! });
       }
+      if (now) flashes.at(-1)![2]++;
     }
-    return { ...d, armour, flashes, drawn };
+    return { ...d, armour, flashes, starts, drawn, shown };
   }
   const press = (t: number): Input => ({ punch: t === 0 });
   // The first tick a whiffed THRUST (38 ticks) shows a plain drawing: its last
@@ -944,9 +959,13 @@ describe('DELTA’s armour', () => {
       const { armour, flashes, drawn, f } = wear(press, { side, ticks: 60 });
       expect(armour[0]).toBe(0);
       expect(armour[1]).toBe(41);
-      expect(flashes).toEqual([[1, FLASH.on, 10]]);
-      // The flash is his own object, three drawings of three ticks each.
-      const frames = script(FLASH.on as unknown as ObjectKey, 'delta').frames;
+      // Nine ticks, from the tick the armour is on.
+      expect(flashes).toEqual([[1, 'on', 9]]);
+      // The flash is his own drawing, three of them of three ticks each.
+      const frames = script(
+        armourOf('delta')!.flash.on as unknown as ObjectKey,
+        'delta',
+      ).frames;
       expect(frames.map((fr) => fr.duration)).toEqual([3, 3, 3]);
       expect(foreignOf(frames.map((fr) => fr.image))).toEqual([]);
       expect(new Set(frames.map((fr) => fr.image)).size).toBe(3);
@@ -964,17 +983,18 @@ describe('DELTA’s armour', () => {
     expect(armour[THRUST_LAST]).toBe(40);
     expect(armour.indexOf(0, 1)).toBe(THRUST_LAST + 40);
     expect(flashes).toEqual([
-      [1, FLASH.on, 10],
-      [THRUST_LAST + 40, FLASH.off, 10],
+      [1, 'on', 9],
+      [THRUST_LAST + 40, 'off', 9],
     ]);
     expect(drawn[THRUST_LAST + 39]).toBe(armourOf('delta')!.twins[3][0]);
     expect(drawn[THRUST_LAST + 40]).toBe(3);
     // The off flash is the on flash's three drawings in reverse.
+    const { on, off } = armourOf('delta')!.flash;
     const images = (action: number) =>
       script(action as unknown as ObjectKey, 'delta').frames.map(
         (fr) => fr.image,
       );
-    expect(images(FLASH.off)).toEqual(images(FLASH.on).reverse());
+    expect(images(off)).toEqual(images(on).reverse());
   });
 
   it('stays on through a chain, no flash between its steps', () => {
@@ -988,10 +1008,9 @@ describe('DELTA’s armour', () => {
       // frame, idle, starts the count at tick 113), off 41 ticks on.
       expect(armour.slice(1, 113).every((value) => value === 41)).toBe(true);
       expect(armour[113]).toBe(40);
-      // (The hits' pauses hold the first flash on its last drawing.)
-      expect(flashes.map(([tick, action]) => [tick, action])).toEqual([
-        [1, FLASH.on],
-        [153, FLASH.off],
+      expect(flashes.map(([tick, way]) => [tick, way])).toEqual([
+        [1, 'on'],
+        [153, 'off'],
       ]);
       expect(armour[152]).toBe(1);
       expect(armour[153]).toBe(0);
@@ -1012,10 +1031,12 @@ describe('DELTA’s armour', () => {
     expect(armour[59]).toBe(14);
     expect(armour[60]).toBe(13);
     expect(armour[61]).toBe(0);
-    expect(flashes).toEqual([
-      [1, FLASH.on, 10],
-      [61, FLASH.off, 10],
+    // The flash waits out his hit's pause on its first drawing.
+    expect(flashes.map(([tick, way]) => [tick, way])).toEqual([
+      [1, 'on'],
+      [61, 'off'],
     ]);
+    expect(flashes[1][2]).toBeGreaterThan(9);
     // His hit drawing (RYUKO's 47) is plain and has no twin: the same one
     // armed or not.
     const { hurt, twins } = armourOf('delta')!;
@@ -1039,10 +1060,216 @@ describe('DELTA’s armour', () => {
     // block action holds its drawing 137 ticks here).
     expect(f.hp).toBe(500);
     expect(armour.slice(1, 137).every((value) => value === 41)).toBe(true);
-    expect(flashes.filter(([, action]) => action === FLASH.off)).toEqual([
-      [137 + 41, FLASH.off, 10],
+    expect(flashes.filter(([, way]) => way === 'off').map(([t]) => t)).toEqual([
+      137 + 41,
     ]);
-    expect(flashes[0]).toEqual([1, FLASH.on, 10]);
+    expect(flashes[0]).toEqual([1, 'on', 9]);
+  });
+
+  it('comes off with the flash when a hit knocks him out', () => {
+    // A KO is a hit like any other: the tick after its reaction shows he is
+    // plain, with the flash over it, and the round is decided a tick after.
+    const { match, armour, flashes, f } = wear(press, {
+      ticks: 120,
+      before: (t, { other, f }) => {
+        if (t === 50) {
+          other.x = f.x + 60 * f.facing;
+          f.hp = 5;
+        }
+      },
+      theirs: (t) => ({ punch: t === 52 }),
+    });
+    expect(f.hp).toBe(0);
+    expect(match.winner).toBe('opponent');
+    expect(armour[59]).toBe(14);
+    expect(armour[61]).toBe(0);
+    expect(flashes.map(([tick, way]) => [tick, way])).toEqual([
+      [1, 'on'],
+      [61, 'off'],
+    ]);
+    expect(armour.slice(61).every((value) => value === 0)).toBe(true);
+  });
+
+  // The armour rule steps on every tick the fighters do, the round decided
+  // too: it is his win that shows it.
+  const { twins, hurt } = armourOf('delta')!;
+  const armoured = (image: number) =>
+    !(image in twins) && !hurt.includes(image);
+
+  it('counts down and comes off while his win plays, after a blow that decides the round', () => {
+    // RYUKO has 5 life: THRUST knocks him out on tick 10, the round is
+    // decided on tick 13, his move plays on, armoured, and he wins 6 ticks
+    // after its end.
+    let won = -1;
+    const { match, armour, flashes, drawn, shown } = wear(press, {
+      gap: 130,
+      ticks: 200,
+      before: (t, { other, f }) => {
+        if (t === 0) other.hp = 5;
+        if (f.action === 'win' && won < 0) won = t;
+      },
+    });
+    expect(match.winner).toBe('player');
+    const last = shown.map(armoured).lastIndexOf(true);
+    // Armoured through his last armoured drawing, then plain 40 ticks on
+    // (the drawing shown at the top of a tick is the last one's).
+    expect(armour.slice(1, last + 2).every((value) => value === 41)).toBe(true);
+    expect(armour[last + 2]).toBe(40);
+    expect(armour.indexOf(0, 1)).toBe(last + 42);
+    expect(won).toBeGreaterThan(0);
+    expect(won).toBeLessThan(last + 42);
+    expect(flashes.map(([tick, way]) => [tick, way])).toEqual([
+      [1, 'on'],
+      [last + 42, 'off'],
+    ]);
+    expect(flashes[1][2]).toBe(9);
+    // The win pose he shows is armoured through the count, plain after it.
+    expect(drawn[last + 41]).not.toBe(shown[last + 41]);
+    expect(drawn[last + 42]).toBe(shown[last + 42]);
+  });
+
+  it('comes off in a round decided while he wears it, as the win begins', () => {
+    // Vs. CPU, DELTA the CPU: the round's time runs out in the middle of his
+    // play (seed 17: a move) or just after (seed 5: 25 ticks left), and he
+    // takes the round with 500 life.
+    for (const seed of [5, 17]) {
+      const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
+      const f = match.fighters[1];
+      const armour: number[] = [];
+      const shown: number[] = [];
+      const offs: number[] = [];
+      const began = flashWatch();
+      let decided = -1;
+      for (
+        let t = 0;
+        t < 7000 && !match.resultReady && (decided < 0 || t < decided + 120);
+        t++
+      ) {
+        match.step({});
+        if (match.winner && decided < 0) decided = t;
+        armour.push(f.armour);
+        shown.push(fighterPose(f).image);
+        if (began(f.armourFlash) && !f.armourFlash!.on) offs.push(t);
+      }
+      const label = `seed ${seed}`;
+      expect(match.winner, label).toBe('opponent');
+      // He wears it as the round is decided ...
+      expect(armour[decided], label).toBeGreaterThan(0);
+      // ... and it runs out 40 ticks after his last armoured drawing,
+      // however far past the decision that is.
+      const last = shown.map(armoured).lastIndexOf(true);
+      expect(last + 42, label).toBeGreaterThan(decided);
+      expect(armour.indexOf(0, last + 1), label).toBe(last + 42);
+      expect(
+        armour.slice(last + 42).every((value) => value === 0),
+        label,
+      ).toBe(true);
+      expect(
+        offs.filter((tick) => tick > decided),
+        label,
+      ).toEqual([last + 42]);
+    }
+  });
+
+  it('plays the flash on the crystal of the drawing he shows as it goes on', () => {
+    // Where it starts, in source px from him along his facing, for each
+    // opener's first armoured drawing: the crystal of his cord moves with
+    // the pose (the idle's is the one his flash goes off over).
+    const openers: [string, (t: number) => Input, number, number, number][] = [
+      ['THRUST', press, 1, -17, -151],
+      ['a crouching JAB', crouching('punch'), 3, 6, -90],
+      [
+        'an air punch',
+        (t) => ({ jump: t === 0, punch: t === 26 }),
+        27,
+        44,
+        -141,
+      ],
+    ];
+    for (const side of [0, 1]) {
+      for (const [name, input, tick, x, y] of openers) {
+        const { flashes, starts } = wear(input, { side, ticks: 60 });
+        expect(flashes[0].slice(0, 2), name).toEqual([tick, 'on']);
+        expect([starts[0].x, starts[0].y], name).toEqual([x, y]);
+      }
+      const { starts } = wear(press, { side, ticks: 120 });
+      expect([starts[1].on, starts[1].x, starts[1].y]).toEqual([
+        false,
+        3,
+        -116,
+      ]);
+    }
+  });
+
+  it('changes nothing but the drawings and the flash', () => {
+    // Whole Vs. CPU rounds with DELTA as the CPU (his armour on from his first
+    // blow), with the rule and without: each tick's fighters, objects (in
+    // order, slots and all), layers, round state and sounds, hashed, are the
+    // same but for the fighters' armour and flash and their afterimages (which
+    // sample the drawing they show).
+    const trace = (seed: number) => {
+      const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
+      const f = match.fighters[1];
+      const rows: string[] = [];
+      let wore = 0;
+      let flashed = 0;
+      for (let t = 0; t < 14000 && !match.resultReady; t++) {
+        match.step({});
+        if (f.armour) wore++;
+        if (f.armourFlash) flashed++;
+        const seen = new Set<unknown>();
+        const text = JSON.stringify(
+          [
+            match.ticks,
+            match.winner,
+            match.round,
+            match.wins,
+            match.freeze,
+            match.quake,
+            match.sounds,
+            match.fighters,
+            match.effects,
+            match.layers,
+            match.kgt,
+          ],
+          (key, value) => {
+            if (key === 'armour' || key === 'armourFlash' || key === 'trail')
+              return undefined;
+            // An object met twice (an owner, a holder) is written once.
+            if (value && typeof value === 'object') {
+              if (seen.has(value)) return '~';
+              seen.add(value);
+            }
+            return value;
+          },
+        );
+        rows.push(createHash('sha1').update(text).digest('base64'));
+      }
+      expect(match.resultReady, `seed ${seed}`).toBe(true);
+      return { rows, wore, flashed };
+    };
+    const { delta } = CHARACTERS;
+    const own = delta.armour;
+    for (const seed of [5, 17]) {
+      const armoured = trace(seed);
+      try {
+        delta.armour = undefined;
+        const plain = trace(seed);
+        expect(plain.rows.length, `seed ${seed}`).toBe(armoured.rows.length);
+        expect(
+          plain.rows.findIndex((row, t) => row !== armoured.rows[t]),
+          `seed ${seed}: the first tick that differs`,
+        ).toBe(-1);
+        expect([plain.wore, plain.flashed]).toEqual([0, 0]);
+      } finally {
+        delta.armour = own;
+      }
+      // The armoured run did wear it, with its flashes, over a long, busy
+      // trace.
+      expect(new Set(armoured.rows).size, `seed ${seed}`).toBeGreaterThan(2000);
+      expect(armoured.wore, `seed ${seed}`).toBeGreaterThan(50);
+      expect(armoured.flashed, `seed ${seed}`).toBeGreaterThan(18);
+    }
   });
 
   it('draws his afterimages armoured as he is', () => {
@@ -1066,45 +1293,5 @@ describe('DELTA’s armour', () => {
       armourOf('delta')!.twins[3][0],
       armourOf('delta')!.twins[3][0],
     ]);
-  });
-
-  // Only the screen changes: with the armour taken out of his data, the same
-  // CPU round plays tick for tick the same, every fighter, move and object but
-  // the flashes.
-  it('changes nothing but the drawings and the flash', () => {
-    const trace = () => {
-      const match = new Match('cpu', false, 5, ['delta', 'ryuko']);
-      const rows: unknown[] = [];
-      for (let t = 0; t < 1500 && !match.resultReady; t++) {
-        match.step({});
-        rows.push([
-          match.fighters.map((f) => [
-            f.x,
-            f.y,
-            f.hp,
-            f.action,
-            f.branch,
-            f.age,
-            f.hitStop,
-            f.vx,
-            f.vy,
-          ]),
-          match.effects
-            .filter((e) => ![FLASH.on, FLASH.off].includes(base(e.clip)))
-            .map((e) => [e.clip, e.x, e.y, e.age]),
-        ]);
-      }
-      return rows;
-    };
-    const armoured = trace();
-    const { delta } = CHARACTERS;
-    const own = delta.armour;
-    try {
-      delta.armour = undefined;
-      expect(trace()).toEqual(armoured);
-    } finally {
-      delta.armour = own;
-    }
-    expect(armoured.length).toBe(1500);
   });
 });

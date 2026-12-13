@@ -435,11 +435,15 @@ cut from the game.
   his body drawings), hurt if it is in `hurt` (the reactions to a hit), and armoured otherwise (his attacks, guards and the
   rest). The armour is on while he shows an armoured drawing and for `linger` ticks after, and each plain drawing is drawn as
   its twin while it is on; a hurt drawing turns it off at once. `flash` is `{on, off, x, y}`: two moves of his `moves.json`
-  (`own` objects) the match spawns on him, `x` and `y` source px from his position, as it goes on and as it goes off. The
-  exporter numbers the twin drawings no move shows after the moves' own (from 20000) and writes the block as
-  `{twins: {image: [twin image, dx, dy, dxFlipped, width, height]}, hurt: [images], linger, flash}`: the three numbers
-  a draw adds to the frame's placement so the twin's anchors land on the plain drawing's, unflipped and flipped. The rule only
-  changes what the screen shows.
+  (keys the exporter checks against it: it refuses a flash that names others), the flash as it goes on and as it goes off, which
+  the scene plays on him and the match never sees (no object, no slot); only their drawings and times are read. `x` and `y`
+  are the fixed point, source px from his position, a flash takes when the drawing he shows has no crystal (or is a held pose).
+  A drawing's own point is its `crystal` in `anchors.json`, `[x, y]` pixels from its top left (the game-art tool of DELTA finds
+  it); the flash starts on it, placed as the drawing is. The exporter numbers the twin drawings no move shows after the moves'
+  own (from 20000) and writes the block as
+  `{twins: {image: [twin image, dx, dy, dxFlipped, width, height]}, hurt: [images], linger, flash, crystals: {image: [x, y]}}`:
+  the three numbers a draw adds to the frame's placement so the twin's anchors land on the plain drawing's, unflipped and flipped.
+  The rule only changes what the screen shows.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -645,5 +649,6 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   CPU entry carries `stocks` of its own;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
   `punch` and `kick`;
-- an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own scripts;
+- an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
+  (`moves.json` keys);
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

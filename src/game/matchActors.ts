@@ -482,6 +482,7 @@ export const fighter = (
   fuse: null,
   timed: null,
   armour: 0,
+  armourFlash: null,
   super: false,
   locals: {},
   stopped: 0,

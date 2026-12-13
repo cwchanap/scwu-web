@@ -35,7 +35,10 @@ on a palette of its own (so adding an effect never moves a body drawing's file),
 - The same sprites make the same files every time (nothing is random or dated). A drawing whose file already holds the same
   pixels on the same palette is left as it is, so a rebuild changes only the files whose drawing changed; a drawing the
   folder no longer uses is removed.
-- `anchors.json` lists each drawing's anchor and size, one entry to a line (the layout prettier gives the file).
+- `anchors.json` lists each drawing's anchor and size, one entry to a line (the layout prettier gives the file: an entry over 80 columns takes a line a key). A fighter
+  whose game code wants a point of each body drawing (DELTA's armour flash, on his cord crystal) gives `main` a `crystal`
+  function, which turns a drawing's RGBA pixels into that point `[x, y]` (pixels from the drawing's top left) or None, and the
+  drawing's entry then has it as `"crystal"`: `{ "anchor": [..], "size": [..], "crystal": [x, y] }`.
 """
 import json
 import os
@@ -87,7 +90,7 @@ def hovers(spec):
     return out
 
 
-def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD):
+def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None):
     game, sprite_dir, fx_dir = root / "game", root / "sprites", root / "fx"
     spec = json.loads((game / "spec.json").read_text(encoding="utf8"))
     sprite_anchors = json.loads((sprite_dir / "anchors.json").read_text(encoding="utf8"))
@@ -160,8 +163,17 @@ def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD):
         image = Image.fromarray(pixels, "P")
         image.putpalette(palette)
         image.save(path, transparency=0, optimize=True)
-    lines = [f'  "{n}": {{ "anchor": [{anchors[n]["anchor"][0]}, {anchors[n]["anchor"][1]}], '
-             f'"size": [{anchors[n]["size"][0]}, {anchors[n]["size"][1]}] }}' for n in names]
+    points = {n: crystal(s) for n, s in sprites.items() if crystal and n not in effects}
+    lines = []
+    for i, n in enumerate(names):
+        a = anchors[n]
+        parts = [f'"anchor": [{a["anchor"][0]}, {a["anchor"][1]}]', f'"size": [{a["size"][0]}, {a["size"][1]}]']
+        if points.get(n):
+            parts.append(f'"crystal": [{points[n][0]}, {points[n][1]}]')
+        line = f'  "{n}": {{ ' + ", ".join(parts) + " }"
+        if len(line) + (i < len(names) - 1) > 80:  # prettier breaks an entry that does not fit in 80 columns
+            line = f'  "{n}": {{\n' + ",\n".join("    " + p for p in parts) + "\n  }"
+        lines.append(line)
     (game / "anchors.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf8")
     print(f"{len(names)} drawings ({len(effects)} effects), {len(palettes[False][0])} + {len(palettes[True][0])} colours")
 
