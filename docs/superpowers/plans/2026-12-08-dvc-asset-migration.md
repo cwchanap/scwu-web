@@ -2,6 +2,8 @@
 
 Status: implemented on this PR. Baseline reviewed: [main @ 9e2521b](https://github.com/cwchanap/scwu-web/commit/9e2521bdb9c2bdcb6b9a3123579c3e03f8b81e44), 2026-12-11. Implement on this same PR; no second implementation PR.
 
+Superseded in part (13 Dec 2026, owner): once CI pulled the hand-off from DVC (PR #89), the `art/*/game/**` exemption below was dropped. Every PNG/WAV under `art/`, runtime game art included, is now a DVC payload; CI pulls the game art with the hand-off (`scripts/pull_assets.sh`). `AGENTS.md`, "Assets in DVC", is the current rule.
+
 Sources: [central Game Repo Slimming & DVC Migration Plan v2](https://docs.google.com/document/d/1MKEc9hkkty_HKuxxFdxRgTguSHZXxXJA0EsLyZBUUxI/edit?tab=t.0#heading=h.jqvxb0yc6ziv), [repository-specific design review](https://github.com/cwchanap/scwu-web/pull/78#pullrequestreview-6294341315), [follow-up review](https://github.com/cwchanap/scwu-web/pull/78#pullrequestreview-6302648357). This narrower, non-destructive rollout intentionally defers v2's runtime asset CI integration and history rewrite for this repository. It retains v2's Google Drive default, pinned tools, preservation of text, local auth, clean restoration, and remote retention rules.
 
 ## 1. Motivation and revised boundary
