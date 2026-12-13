@@ -61,23 +61,30 @@ function duel() {
   other.x = f.x + 400;
   const count = (clip: number) =>
     match.effects.filter((e) => e.clip === clip).length;
-  return { match, f, count, step: () => match.step({}, {}) };
+  const step = () => match.step({}, {});
+  // Steps until `done`, failing rather than hanging when it never comes.
+  const until = (done: () => boolean, ticks = 1000) => {
+    for (let t = 0; t < ticks && !done(); t++) step();
+    expect(done()).toBe(true);
+  };
+  return { match, f, count, step, until };
 }
 
 describe('an object bound to its owner (HPA-1267, HPA-1269)', () => {
   it("bound to the state with `state` 1: lives while its owner's state runs, past the move, and goes the step after it ends", () => {
     const d = duel();
     enter(d.match, d.f, GLOW);
-    while (!d.count(TIED)) d.step();
+    d.until(() => d.count(TIED) > 0);
     expect(d.f.timed).not.toBeNull();
     // The move is over after three ticks, the state is not.
     for (let t = 0; t < 10; t++) d.step();
     expect(playing(d.f)).not.toBe(GLOW);
     expect(d.count(TIED)).toBe(1);
-    while (d.f.timed) {
+    for (let t = 0; t < 1000 && d.f.timed; t++) {
       expect(d.count(TIED)).toBe(1);
       d.step();
     }
+    expect(d.f.timed).toBeNull();
     d.step();
     expect(d.count(TIED)).toBe(0);
   });
@@ -85,7 +92,7 @@ describe('an object bound to its owner (HPA-1267, HPA-1269)', () => {
   it('bound to the state while its owner has none: gone at its first step', () => {
     const d = duel();
     enter(d.match, d.f, BARE);
-    while (!d.count(TIED)) d.step();
+    d.until(() => d.count(TIED) > 0);
     expect(d.f.timed).toBeNull();
     d.step();
     d.step();
@@ -95,7 +102,7 @@ describe('an object bound to its owner (HPA-1267, HPA-1269)', () => {
   it('bound to the move without `state`: lives while its owner plays the move, gone once it plays another', () => {
     const d = duel();
     enter(d.match, d.f, LONG);
-    while (!d.count(HELD)) d.step();
+    d.until(() => d.count(HELD) > 0);
     for (let t = 0; t < 20; t++) d.step();
     expect(playing(d.f)).toBe(LONG);
     expect(d.count(HELD)).toBe(1);
