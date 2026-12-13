@@ -161,6 +161,57 @@
     "16150": 41,
     "16152": 41
   },
+  "cpu": [
+    {
+      "flags": 0,
+      "probability": 35,
+      "min": 10,
+      "max": 150,
+      "steps": [
+        { "direction": 0, "command": 19, "duration": 12 },
+        { "direction": 0, "command": 19, "duration": 1 },
+        { "direction": 0, "command": 0, "duration": 20 },
+        { "direction": 0, "command": 19, "duration": 1 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 5,
+      "min": 200,
+      "max": 450,
+      "steps": [{ "direction": 0, "command": 6, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "probability": 60,
+      "min": 30,
+      "max": 140,
+      "steps": [
+        { "direction": 0, "command": 4, "duration": 1 },
+        { "direction": 0, "command": 18, "duration": 40 },
+        { "direction": 0, "command": 18, "duration": 40 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 30,
+      "min": 40,
+      "max": 150,
+      "steps": [
+        { "direction": 0, "command": 5, "duration": 1 },
+        { "direction": 0, "command": 19, "duration": 40 },
+        { "direction": 0, "command": 19, "duration": 40 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 15,
+      "min": 40,
+      "max": 230,
+      "steps": [{ "direction": 0, "command": 1, "duration": 1 }]
+    }
+  ],
+  "cpuStocks": { "1": 1 },
   "swaps": { "spiral": { "78d8f0": "e82030", "2890c0": "a81020" } },
   "stateSwap": "spiral",
   "sounds": {
