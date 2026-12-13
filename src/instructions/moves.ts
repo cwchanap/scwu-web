@@ -5180,7 +5180,7 @@ export const GUIDES_DATA = {
     art: FACES.toppa,
     nameplate: 'toppa/375.png',
     role: 'New fighter with 440 life',
-    tag: 'A new fighter with 440 life and her own voice: wrench and drill basic attacks, holes in the floor to dive through and blast, a stuck bit, a screw-in throw that plants, two three-step combos and three supers.',
+    tag: 'A new fighter with 440 life and her own voice: wrench and drill basic attacks, holes in the floor to dive through and blast, a stuck bit, a screw-in throw that plants, three specials of three steps each (MOLE RUN, DRILL · PACK · BLAST, DIG · DIG · TOPPA!) and three supers.',
     ex: false,
     sections: [
       {
