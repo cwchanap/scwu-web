@@ -132,7 +132,8 @@ async function bootToppa(page: Page, pick = 'g') {
     });
     for (const key of ['g', 's', 'g', 'w', 'd', 'd', 'd', 'hover', pick, 'g']) {
       if (key === 'hover')
-        // The cursor on her cell: her portrait and name plate.
+        // A screenshot artifact only, not a check: the cursor on her cell.
+        // select.test.ts covers her portrait and name.
         await page.screenshot({
           path: test.info().outputPath('toppa-select.png'),
         });
