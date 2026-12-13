@@ -206,17 +206,18 @@ describe('character select (object type 10, VS single)', () => {
         expect(pixel(file, 78, 408)).toEqual([118, 118, 118, 255]);
       }
       expect(pixel('demo11/13.png', 95, 359)).toEqual([254, 254, 254, 255]);
-      // DELTA's (art/delta/game/ui/tile.png, HPA-1008) fills seat 44's cell,
-      // its (x, y) at the sheet's (104 + x, 344 + y): his hair, his gold eye,
-      // his cheek, a shadow under the brow and the tile's blue behind him. The
-      // corner the cell's slant cuts stays clear, and TEAM VS's grid keeps the
-      // GATE LOCK lettering.
+      // DELTA's (art/delta/game/ui/tile.png, HPA-1006) fills seat 44's cell,
+      // its (x, y) at the sheet's (104 + x, 344 + y): his helmet's white, its
+      // red brow band and green brow crystal, his gold eye, his cheek and the
+      // tile's blue behind him. The corner the cell's slant cuts stays clear,
+      // and TEAM VS's grid keeps the GATE LOCK lettering.
       for (const file of ['select/13.png', 'select/30.png']) {
-        expect(pixel(file, 106, 346)).toEqual([48, 40, 56, 255]);
-        expect(pixel(file, 109, 374)).toEqual([216, 160, 56, 255]);
-        expect(pixel(file, 112, 378)).toEqual([248, 216, 192, 255]);
-        expect(pixel(file, 125, 384)).toEqual([16, 8, 16, 255]);
-        expect(pixel(file, 124, 400)).toEqual([40, 88, 152, 255]);
+        expect(pixel(file, 106, 348)).toEqual([240, 232, 232, 255]);
+        expect(pixel(file, 106, 354)).toEqual([200, 32, 48, 255]);
+        expect(pixel(file, 121, 351)).toEqual([56, 224, 104, 255]);
+        expect(pixel(file, 115, 374)).toEqual([216, 160, 56, 255]);
+        expect(pixel(file, 114, 384)).toEqual([248, 216, 192, 255]);
+        expect(pixel(file, 124, 389)).toEqual([40, 88, 152, 255]);
         expect(pixel(file, 120, 347)).toEqual([0, 0, 0, 0]);
       }
       expect(pixel('demo11/13.png', 110, 380)).toEqual([254, 254, 254, 255]);

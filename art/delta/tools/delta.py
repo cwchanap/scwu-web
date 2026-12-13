@@ -101,17 +101,18 @@ def two_tone(rgb, ramps=("black", "skin"), rivals=(), near=16, floor=0.7):
     return out
 
 
-def pixel(rgb, height=HEIGHT, scale=None, armour=True):
+def pixel(rgb, height=HEIGHT, scale=None, armour=True, area=1.0):
     """His black and skin to two steady tones first (two_tone()). armour=False: a plain drawing (no helmet, plates or
     lance): no blob is a vent. On an armoured drawing the vents are found on the drawing as drawn: two_tone() can turn a
-    vent drawn in the black's shadow into black and join it to the black round it."""
+    vent drawn in the black's shadow into black and join it to the black round it. area: how many times his sprites' area
+    a body part covers here (tools/ui.py's portraits, about four), which the vent rule's blob sizes grow by."""
     kw = dict(ramps=RAMPS, keep_small=KEEP_SMALL, iris="eye", bg_thr=BG_THR)
     # the irises and the steel are rivals everywhere, so two_tone() never takes them for hair or skin
     rivals = ("eye", "steel", "vent") if armour else ("eye", "steel")
     spr, s, corner = crisp.sprite(two_tone(rgb, rivals=rivals), BG, height=height, scale=scale, **kw)
-    spr = fix(spr, armour)
+    spr = fix(spr, armour, area)
     if armour:
-        drawn = fix(crisp.sprite(rgb, BG, scale=s, **kw)[0])
+        drawn = fix(crisp.sprite(rgb, BG, scale=s, **kw)[0], area=area)
         if drawn.shape == spr.shape:
             v = is_col(drawn, tones("vent")[:2])
             spr[v] = drawn[v]
@@ -130,11 +131,11 @@ def is_col(spr, cols):
     return m & (spr[..., 3] > 0)
 
 
-def fix(spr, armour=True):
+def fix(spr, armour=True, area=1.0):
     """Vent colours only on the shoulder vents (none on a plain drawing), both crystal tones on each crystal (see vents()
-    and shade())."""
+    and shade()); area scales the vents' blob sizes (pixel())."""
     spr = spr.copy()
-    vents(spr, most=400 if armour else 0)
+    vents(spr, most=round(400 * area) if armour else 0, least=round(6 * area))
     shade(spr, tones("crystal")[:2])
     return spr
 

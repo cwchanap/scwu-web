@@ -1,5 +1,5 @@
 """Select-screen and HUD art shared by the authored fighters' ui.py (SHUWA's tools/ui.py, HPA-1306; TOPPA's
-art/toppa/tools/ui.py, HPA-1263; DELTA's art/delta/tools/ui.py, HPA-1008, uses only the lettering): the cast's nameplate
+art/toppa/tools/ui.py, HPA-1263; DELTA's art/delta/tools/ui.py, HPA-1006): the cast's nameplate
 lettering, a colour scheme applied to a drawing, and the face tile and HUD face cut from a head close-up.
 """
 import numpy as np
@@ -71,10 +71,11 @@ def recolour(path, rows, n):
 # --- Face tile and HUD face ---------------------------------------------------------------------------------------
 # A head close-up is pixelled twice: so the face fills the 60 px tile, and a quarter larger for the 70 px HUD strip
 # across the eyes. A frame says, per drawing: the skin's height in the tile (brow to neck), the tile's centre as a share
-# of the face's width (0 = the face's left edge), the eye line's share of the tile's height, and the HUD's scale against
-# the tile's (the cast's HUD eyes are about 12 px tall).
+# of the face's width (0 = the face's left edge), the eye line's share of the tile's height, the HUD's scale against
+# the tile's (the cast's HUD eyes are about 12 px tall) and the eye line's share of the HUD strip's height (raised to show
+# more above the eyes, as DELTA's brow crystal).
 TILE, HUD = (24, 60), (70, 21)
-DEFAULT_FRAME = dict(face=50, left=0.42, eyes=0.5, hud=1.25)
+DEFAULT_FRAME = dict(face=50, left=0.42, eyes=0.5, hud=1.25, hud_eyes=0.6)
 
 
 def skin_and_eyes(rgba, skin, iris):
@@ -118,7 +119,7 @@ def face_pieces(rgb, pixel, skin, iris, tile_bg, frame=None):
         else:
             w, h = HUD
             left = round(sum(e[1] for e in eyes) / 2 * k - w / 2)
-            top = round(eye_y * k - h * 0.6)
+            top = round(eye_y * k - h * f["hud_eyes"])
         cut = Image.fromarray(spr, "RGBA").crop((left, top, left + w, top + h))
         if piece == "tile":  # on the background after the cut, so a window past the drawing's edge is filled too
             cut = Image.alpha_composite(Image.new("RGBA", TILE, (*tile_bg, 255)), cut)
