@@ -115,24 +115,25 @@ Notes on the others:
 `sounds` swaps one of CHUNG's sounds for a clip everywhere that sound is cued (the first table). A `cues` entry puts a
 clip at one tick of one script, keeping or replacing what was there (the second). Her own scripts (16000 and up) have
 no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav`. A cue of
-a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-toppa` 4), so
+a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-hit` 24, `voice-toppa` 4), so
 no clip is packed twice for a cue; the other 17 cues' clips are published as `sounds/toppa-20000.wav` to `-20016.wav`,
 in the order they first appear in `cues`.
 
-| Clip           | CHUNG's sound (`sounds`) | Plays on                                                            |
-| -------------- | ------------------------ | ------------------------------------------------------------------- |
-| `voice-light`  | 9, 20                    | Her intro's shout (9), HARD HAT (20)                                |
-| `voice-medium` | 28                       | WRENCH BACKHAND, TOE STOMP, BOOT BOUNCE                             |
-| `voice-heavy`  | 19, 21                   | SCREW-IN's throw (19), TOP SPIN (21)                                |
-| `voice-toppa`  | 4                        | Her entrance in TEAM VS ("Coming now!", not open to her yet)        |
-| `voice-hit`    | 24, 25, 26               | Every hit reaction and launch, and the refused super (NO SUPER, 26) |
-| `voice-ko`     | 27                       | KO                                                                  |
-| `voice-win`    | 7                        | Her win                                                             |
+| Clip           | CHUNG's sound (`sounds`) | Plays on                                                                                                                  |
+| -------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `voice-light`  | 9, 20                    | Her intro's shout (9), HARD HAT (20)                                                                                      |
+| `voice-medium` | 28                       | WRENCH BACKHAND, TOE STOMP, BOOT BOUNCE                                                                                   |
+| `voice-heavy`  | 19, 21                   | SCREW-IN's throw (19), TOP SPIN (21)                                                                                      |
+| `voice-toppa`  | 4                        | Her entrance in TEAM VS ("Coming now!", not open to her yet)                                                              |
+| `voice-hit`    | 24, 25, 26               | His heavy hit reactions, every launch (his launch up included), the fire launch (24) and the refused super (NO SUPER, 26) |
+| `voice-ko`     | 27                       | KO                                                                                                                        |
+| `voice-win`    | 7                        | Her win                                                                                                                   |
 
 | Clip               | Cue (script, tick)                                    | Plays on                                                          |
 | ------------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
 | `voice-light`      | 181: 1, 192: 7, 204: 15, 206: 11, 208-210: 16         | WRENCH TAP, SHIN KICK, ANKLE DRILL, SLIDE TACKLE, WRENCH OVERHEAD |
 | `voice-heavy`      | 185: 13                                               | HAND DRILL JAB                                                    |
+| `voice-hit`        | `clip:hit`, `clip:airHit`, `clip:jumpHit`: frame 0    | Her light hit reactions, which CHUNG leaves silent (plays 24)     |
 | `wrench-clank`     | 181: 6, 183: 16, 208-210: 18, 16033: 10               | WRENCH TAP, WRENCH BACKHAND, WRENCH OVERHEAD, PACK                |
 | `drill-hand`       | 185: 13, 204: 15, 16050: 10, 16106: 0                 | HAND DRILL JAB, ANKLE DRILL, DIG, GIGA DRILL (one stock)          |
 | `hardhat-bonk`     | 215: 15, 16052: 12                                    | HARD HAT, DIG's headbutt                                          |
