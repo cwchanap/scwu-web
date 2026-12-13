@@ -19,6 +19,8 @@ const NO_SUPER = 276;
 
 // A whole CPU match, `who` in seat `side`, both seats driven by a CPU of
 // their table (the first seat's takes the second's rolls, as a story's do).
+// `toppa()` reads her seat afresh: each new round seats new fighters
+// (`nextRound`), so a fighter kept from the first round stops playing.
 function cpuMatch(
   who: Who,
   versus: Who,
@@ -43,7 +45,7 @@ function cpuMatch(
   }
   inner.driven = (f) =>
     inner.cpuDriven && Boolean(inner.cpus[match.fighters.indexOf(f)]);
-  return { match, toppa: match.fighters[side] };
+  return { match, toppa: () => match.fighters[side] };
 }
 
 // The action a script plays, without its chain suffix (16030+5 is 16030).
@@ -59,7 +61,8 @@ describe('CPU TOPPA (HPA-1269)', () => {
         const { match, toppa } = cpuMatch('toppa', 'ryuko', seed, side);
         for (let t = 0; t < 80000 && !match.resultReady; t++) {
           match.step({});
-          if (toppa.action === 'script') played.add(keyOf(toppa));
+          const f = toppa();
+          if (f.action === 'script') played.add(keyOf(f));
         }
         expect(match.resultReady, `seed ${seed} seat ${side}`).toBe(true);
       }
@@ -98,9 +101,10 @@ describe('CPU TOPPA (HPA-1269)', () => {
       const { match, toppa } = cpuMatch('toppa', 'ryuko', 1, 1, table);
       for (let t = 0; t < ticks && !match.resultReady; t++) {
         // Held at none however she earns them.
-        toppa.stock = 0;
+        toppa().stock = 0;
         match.step({});
-        if (toppa.action === 'script') played.add(keyOf(toppa));
+        const f = toppa();
+        if (f.action === 'script') played.add(keyOf(f));
       }
       return played;
     };
@@ -126,10 +130,11 @@ describe('CPU TOPPA (HPA-1269)', () => {
       const played = new Set<number>();
       for (let t = 0; t < 20000 && !match.resultReady; t++) {
         // Her stocks held until her first GIGA DRILL: it takes them all.
-        if (!played.size) toppa.stock = stocks;
+        if (!played.size) toppa().stock = stocks;
         match.step({});
-        const key = keyOf(toppa);
-        if (toppa.action === 'script' && key >= 16100 && key <= 16103)
+        const f = toppa();
+        const key = keyOf(f);
+        if (f.action === 'script' && key >= 16100 && key <= 16103)
           played.add(key);
         if (played.has(GIGA[stocks])) break;
       }
