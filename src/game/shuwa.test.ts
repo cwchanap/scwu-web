@@ -1365,13 +1365,31 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   });
 
   it('grunts when hit, cries when knocked down or KOd, speaks when he wins', () => {
+    // RYUKO's three-punch chain lands three light hits (her punch 3 hits
+    // twice) and one heavy: a yelp on each light hit, the grunt on the heavy.
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(his(heard(() => ({}), punches, { gap: 80, ticks: 200 }))).toEqual([
+      'voice-hit-light',
+      'voice-hit-light',
+      'voice-hit-light',
       'voice-hit',
     ]);
     expect(
       his(heard(() => ({}), punches, { gap: 80, ticks: 200, hp: 5 })),
     ).toEqual(['voice-ko']);
+    // The light reactions RYUKO's clips play nothing on (the whole cast is
+    // silent there): his yelp, a clip cue on each one's first frame.
+    for (const action of ['hit', 'airHit', 'jumpHit', 'launchUp']) {
+      const { match, f, step } = duel('shuwa');
+      pose(match, f, action, 0);
+      step({});
+      expect(
+        match.sounds
+          .filter((s) => s.owner === 0)
+          .map((s) => names.get(s.index)),
+        action,
+      ).toEqual(['voice-hit-light']);
+    }
     // The launched falls RYUKO's clips play her cry on.
     for (const action of ['twist', 'twistSide', 'launchDown']) {
       const { match, f, step } = duel('shuwa');

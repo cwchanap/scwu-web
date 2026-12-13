@@ -304,7 +304,7 @@ cut from the game.
 | `ui/tile.png`      | His 24 x 60 face, painted over his seat's cell (42) of the select sheets                                        |
 | `ui/hud-face.png`  | The HUD face (donor images 2000 to 2002 show it)                                                                |
 | `ui/palettes.json` | His eight colour schemes                                                                                        |
-| `sound/<clip>`     | His 31 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
+| `sound/<clip>`     | His 32 sounds (HPA-1307; `art/shuwa/sound/README.md`), which `spec.json` `sounds`, `cues` and `lamp.beep` place |
 | `spec.json`        | Stats, command table, which drawing stands in for each donor image (below)                                      |
 | `moves.json`       | His own moves: frames, timing, hits and movement written for him (below)                                        |
 
