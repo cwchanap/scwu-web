@@ -406,10 +406,10 @@ hit box spans his body to the tip of the lance or boot, measured from the drawin
 | Key        | Attack                  | Ticks          | Strike, ticks | Recovery | Damage | Reach | On a hit                                                             |
 | ---------- | ----------------------- | -------------- | ------------- | -------- | ------ | ----- | -------------------------------------------------------------------- |
 | 178 (179)  | THRUST (P)              | 38             | 10, for 6     | 22       | 14     | 293   | hit; 179 takes the chain                                             |
-| 180        | OTHER TIP               | 38             | 10, for 6     | 22       | 14     | 338   | steps in (400 for 8 ticks); hit                                      |
+| 180        | OTHER TIP               | 38             | 10, for 6     | 22       | 14     | 338   | steps in (400 for 8 ticks); hit; on contact `180+100`, one tick more |
 | 181        | OVERHEAD SLAM           | 54             | 16, for 8     | 30       | 24     | 308   | launched down behind his lance; ends the punch chain                 |
 | 186 (187)  | LOW CUT (K)             | 23             | 4, for 5      | 14       | 10     | 214   | hit; 187 takes the chain                                             |
-| 188        | HIGH CUT                | 24             | 5, for 5      | 14       | 10     | 194   | hit; 189 takes the chain                                             |
+| 188        | HIGH CUT                | 24             | 5, for 5      | 14       | 10     | 194   | hit; 189 takes the chain; on contact `188+100`, one tick more        |
 | 189        | SMALL JOIN              | 26             | 6, for 6      | 14       | 16     | 197   | ends the kick chain                                                  |
 | 185        | BUTT-END JAB (down P)   | 28 (+2)        | 8, for 6      | 14       | 20     | 257   | heavy hit; every guard works against it                              |
 | 194        | LOW SWEEP (down K)      | 27 (+2)        | 5, for 6      | 16       | 24     | 253   | swept down                                                           |
@@ -439,7 +439,7 @@ in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 
   HIGH CUT's 21 is the only window that fits both its pauses (15 on a hit, 10 on a block): one tick longer reads the press that
   began HIGH CUT on a block, one tick shorter leaves the contact tick of a hit out.
 - **Script keys.** His own scripts replace RYUKO's under her numbers (his basic attacks, 178 to 201) or take a number her
-  export lacks: a contact stage is its step's number +100 (180+100, 188+100; her offsets stop at 31, and SHUWA's `181+100`,
+  export lacks: a contact stage is its step's number +100 (180+100, 188+100; her offsets stay under 100, +54 at most, and SHUWA's `181+100`,
   `227+100` and TOPPA's `211+100` are the same kind of key), and the armour's flash is 17001 and 17002. His skills (HPA-1009,
   HPA-1010) number from 17010. `src/exporter.test.ts` checks that none replaces a script of hers by mistake.
 - **Speed.** Every punch strikes later than the kick of its place (THRUST 10 against LOW CUT 4, OTHER TIP 10 against 5, SLAM 16
@@ -451,8 +451,8 @@ in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 
   lance 160, against "about 150" for the whole one; the drawings set both. HIGH CUT's box (and the body extension it shows with
   it) is x 56, y -165, w 38, h 20, the height of the raised blade: it reaches 194 from a standing RYUKO and 185 from a crouching
   one, so it lands on both. LOW SWEEP's is y -32, h 30, DOWNWARD THRUST's y -10, h 70 and SCISSOR's x 34, y -29, w 51, h 61 (the
-  front blade's tip at (48, 31) and as far back as his body: the rear blade is drawn but does not hit, as the cast's air kicks
-  do not hit behind them, so an opponent an air dash carries him past is not struck, nor pulled after him).
+  front blade's tip at (48, 31) and back to just behind his centre: the rear blade is drawn but does not hit past his back, so an
+  opponent an air dash carries him past is not struck, nor pulled after him).
 - **PRY** is RYUKO's Chuck written for him: the grab (a kind 168 box, response 30 for all six postures) and the lever (`hold`
   poses and an `apply` of 36 damage at tick 40 with response 77, which drops the opponent right behind him). The sides are
   swapped when he lands, and he turns to face the opponent (`turn`).
