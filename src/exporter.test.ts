@@ -931,7 +931,11 @@ interface Export {
 const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
 type Anchors = Record<
   string,
-  { anchor: [number, number]; size: [number, number] }
+  {
+    anchor: [number, number];
+    size: [number, number];
+    crystal?: [number, number];
+  }
 >;
 // A move's frames (HPA-1359): the drawings they show, in order. An object's
 // frame (SHUWA's ULTRA SLASH ring, HPA-1360) shows one of the donor's images
@@ -1618,6 +1622,7 @@ describe("DELTA's authored export", () => {
       hurt: number[];
       linger: number;
       flash: { on: number; off: number; x: number; y: number };
+      crystals: Record<string, [number, number]>;
     };
   }>('src/game/generated/delta.json');
 
@@ -1700,6 +1705,36 @@ describe("DELTA's authored export", () => {
     expect(exported.armour.hurt.length).toBeGreaterThan(8);
   });
 
+  it('gives the crystal of every drawing that has one, by image, for the flash to play on', () => {
+    const { crystals } = exported.armour;
+    // The anchors' point (pixels from the drawing's top left, so inside its
+    // size) for each image of a drawing, and the twins' images too.
+    let found = 0;
+    for (const [image, drawing] of Object.entries(spec.images)) {
+      const point = anchors[drawing].crystal;
+      expect(crystals[image], `${image} ${drawing}`).toEqual(point);
+      if (!point) continue;
+      found++;
+      const [w, h] = anchors[drawing].size;
+      expect(
+        [point[0] >= 0 && point[0] < w, point[1] >= 0 && point[1] < h],
+        `${image} ${drawing}`,
+      ).toEqual([true, true]);
+    }
+    expect(found).toBeGreaterThan(60);
+    for (const [twin] of Object.values(exported.armour.twins))
+      expect(crystals[twin], `${twin}`).toBeDefined();
+    // The flash's own frames are no body: no crystal.
+    const flash = [armour.flash.on, armour.flash.off].flatMap((key) =>
+      (own.scripts[`${key}`].frames as unknown as { image: number }[]).map(
+        (frame) => frame.image,
+      ),
+    );
+    expect(flash.length).toBeGreaterThan(0);
+    for (const image of flash)
+      expect(crystals[image], `${image}`).toBeUndefined();
+  });
+
   it('passes the linger and the flash through, the flash being two of his own objects', () => {
     expect(exported.armour.linger).toBe(40);
     expect(exported.armour.flash).toEqual(armour.flash);
@@ -1716,7 +1751,7 @@ describe("DELTA's authored export", () => {
     }
   });
 
-  it('refuses an armour that names a drawing it lacks, a drawing both plain and hurt and a flash that is no script of his', () => {
+  it('refuses an armour that names a drawing it lacks, a drawing both plain and hurt and a flash that is no move of his', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'armour-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -1747,7 +1782,8 @@ describe("DELTA's authored export", () => {
             'def lost(b): b["twins"]["idle"] = "no-such-drawing"',
             'def clash(b): b["hurt"].append("idle")',
             'def flash(b): b["flash"]["on"] = 99999',
-            'print(json.dumps(dict(good=run(lambda b: None), lost=run(lost), clash=run(clash), flash=run(flash))))',
+            'def donors(b): b["flash"]["off"] = 174',
+            'print(json.dumps(dict(good=run(lambda b: None), lost=run(lost), clash=run(clash), flash=run(flash), donors=run(donors))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -1756,6 +1792,10 @@ describe("DELTA's authored export", () => {
       expect(refused.clash).toContain('both plain and hurt');
       expect(refused.flash).toContain('flash names');
       expect(refused.flash).toContain('99999');
+      // A script of the donor's (Counter Hit, 174) is a script of his, but no
+      // move of his: the flash is his own.
+      expect(refused.donors).toContain('not moves of his');
+      expect(refused.donors).toContain('174');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

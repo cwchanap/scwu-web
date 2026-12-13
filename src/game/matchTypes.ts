@@ -10,6 +10,7 @@ import type {
 import type { Container, Who } from './characters';
 import type { DummyBehavior } from './dummy';
 import type { SUPER_CONTROLS } from './matchWorld';
+import type { ArmourFlash } from './rules/armour';
 import type { Clock } from './rules/clock';
 import type { FormState } from './rules/giant';
 import type { Fuse, Mark } from './rules/marks';
@@ -193,8 +194,10 @@ export interface Fighter {
   fuse: Fuse | null;
   timed: Timed | null;
   // Authored (HPA-1008): whether his armour is on, as 0 (off) or 1 + the ticks
-  // it has left to linger (rules/armour.ts).
+  // it has left to linger, and the flash that shows it going on or off, which
+  // only the screen draws (rules/armour.ts).
   armour: number;
+  armourFlash: ArmourFlash | null;
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;

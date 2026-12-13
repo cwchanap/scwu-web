@@ -44,7 +44,7 @@ import {
   RawPadTracker,
 } from './input';
 import type { Binding, RawPadEdge } from './input';
-import { armourPose } from './rules/armour';
+import { armourFlashFrame, armourPose } from './rules/armour';
 import { colorSwap, sunk } from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
 import {
@@ -337,6 +337,7 @@ export class TrainingScene extends Phaser.Scene {
   private corpseTextures: (string | null | undefined)[] = [];
   private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
+  private flashSprites: Phaser.GameObjects.Image[] = [];
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
   // A story's life bars (lifeBars) and their digits.
@@ -2799,6 +2800,35 @@ export class TrainingScene extends Phaser.Scene {
           this.paletteOf(effect.who, effect.owner),
         );
       });
+      // His armour's flash (HPA-1008, rules/armour.ts) is no object of the
+      // match's: the frame the fighter's own state gives, over him (in front
+      // of the fighters, one plane up as a spawn flagged "in front" is),
+      // following him on the crystal it started on.
+      this.pool(this.flashSprites, this.match.fighters.length).forEach(
+        (sprite, i) => {
+          const f = this.match.fighters[i];
+          const flash = f?.present && f.shown ? armourFlashFrame(f) : undefined;
+          sprite.setVisible(!!flash);
+          if (!f || !flash) return;
+          this.place(
+            sprite
+              .setDepth(depthOf(Math.min(127, f.z + 1), HUD_ORDER))
+              .setScrollFactor(1),
+            f.who,
+            flash.pose,
+            f.x + f.facing * flash.x * ART_SCALE,
+            GROUND + f.y + flash.y * ART_SCALE,
+            f.facing,
+            drawnColor(
+              NORMAL_COLOR,
+              f.fader,
+              this.frame,
+              Math.floor(Math.random() * 100),
+            )[1],
+            this.paletteOf(f.who, i),
+          );
+        },
+      );
       // Each object draws its afterimages, oldest first, just before itself
       // (0x40cd15–0x40d4cf).
       const afterimages = [...this.match.fighters, ...effects].flatMap(

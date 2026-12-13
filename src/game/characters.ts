@@ -196,12 +196,16 @@ export type Form = {
 // unflipped, dy, dx flipped) and its width and height; `hurt` the images of his
 // reactions to a hit, which put it off; `linger` the ticks it stays on after
 // the last tick he shows anything else; `flash` the two objects (set flash,
-// closing and opening) that play as it goes on and off, at (x, y) on his chest.
+// closing and opening) whose drawings play over him as it goes on and off, and
+// the point (x, y, source px from him) they take when the drawing he shows has
+// no crystal; `crystals` for each image its crystal's pixel (x, y from the
+// image's top left), which the flash goes to.
 export type Armour = {
   twins: Record<string, [number, number, number, number, number, number]>;
   hurt: number[];
   linger: number;
   flash: { on: number; off: number; x: number; y: number };
+  crystals: Record<string, [number, number]>;
 };
 // An op 0x1f test of a global.
 export type GlobalTest = {

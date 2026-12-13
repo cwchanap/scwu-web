@@ -379,8 +379,10 @@ python3 -I art/delta/tools/ui.py         # the stand-in select and HUD art -> ga
 bun run assets                           # the exporter builds src/game/generated/delta.json from the folder
 ```
 
-`tools/game_art.py` is TOPPA's tool (`art/toppa/tools/game_art.py`) with DELTA's `COPIES` and hover spread; its docstring has the
-details. It writes the 76 drawings the folder uses (the body set, the attacks and the three effect frames of the set
+`tools/game_art.py` is TOPPA's tool (`art/toppa/tools/game_art.py`) with DELTA's `COPIES` and hover spread, and his `cord_crystal`
+(the armour's flash goes on his cord crystal, which moves with the pose): for each body drawing it finds the point of the crystal's
+green (`38e068` and `18a048`; the lowest cluster, since an armoured drawing has the brow crystal above it) and writes it as
+`crystal` in `anchors.json`, from the drawing's top left. Its docstring has the details. It writes the 76 drawings the folder uses (the body set, the attacks and the three effect frames of the set
 flash) as shared-palette PNGs, the same pixels as `sprites/` and `fx/`, and their anchors. RYUKO's air and flight images hover
 above her position point, so a drawing that stands in for one takes its anchor lifted by that hover. Where the images one
 drawing stands in for hover more than 12 px apart, a copy with its own anchor stands in for the others (`air-hit-up`,
@@ -452,23 +454,30 @@ the readings the rule makes of them, authored and not recovered:
 - **On** while he shows an armoured drawing: any drawing but a plain body drawing (`armour.twins`: idle, walk, jump, fall,
   crouch, get-up, dash, win and time over) or a hurt one (`armour.hurt`: the hit, air hit, launch, tumble, fly and down
   drawings and the KO's lie). So his attacks, his three guards, his blocks and his Counter Hit are armoured.
-- **Off to on** plays the set flash forward on his chest (`fx/set-1`, `-2`, `-3`, 3 ticks each), the tick he first shows an
-  armoured drawing: one tick into an attack from idle.
+- **Off to on** plays the set flash forward (`fx/set-1`, `-2`, `-3`, 3 ticks each), the tick after he first shows an armoured
+  drawing: tick 1 of an attack from idle. It is on the cord crystal of the drawing he shows then (`crystal` in `anchors.json`),
+  in front of him and held still with him in a hit pause. THRUST puts it at (-17, -151) from his anchor, a crouching JAB at
+  (6, -90), an air punch at (44, -141) and the idle's crystal, where it goes off, at (3, -116): source px, x along his facing.
 - **Chaining** one move into the next keeps it on, with no flash between them: the armour counts as on through every step.
 - **While it is on**, each plain drawing with an `armed-` twin is drawn as the twin, at the same place (the exporter works out
   the shift that puts the twin's anchors on the plain drawing's, `authored.py` `armour_data`): his idle, his walk, the rest.
   An attack that ends on his idle drawing draws the armed one.
 - **Linger.** After his last armoured drawing the armour stays on for 40 ticks (`linger`), then goes off with the flash
   played backward (`set-3`, `-2`, `-1`).
-- **A hit** turns it off at once, the tick his hit drawing shows, with the backward flash over the plain hit drawing.
-  Blocking keeps it on: the guard and the blocks are armoured drawings.
-- **Only the picture changes.** A box, a damage, a timing or an input is the same with the armour out of his data
-  (`delta.test.ts` plays a whole CPU round both ways). The afterimages and the KO's corpse draw what the screen does.
+- **A hit** (a KO too) turns it off at once: the tick after his hit drawing shows, with the backward flash over the plain hit
+  drawing. Blocking keeps it on: the guard and the blocks are armoured drawings.
+- **A decided round** does not stop the count: the rule runs on every tick the fighters step, so after a blow that wins the
+  round he is plain 41 ticks after his last armoured drawing, in his win.
+- **Only the picture changes.** Nothing of the match depends on it, the flash included: it is no object of the match's, only
+  state on the fighter that the scene draws, so no slot or object order changes (`delta.test.ts` plays whole CPU rounds, with DELTA
+  as the CPU, both ways and compares every tick). The afterimages and the KO's corpse draw what the screen does.
 - **BLASTER** (the crack at 30% life, with the armour on for good) is HPA-1010's and is not built: nothing here treats low life
   differently.
 
-The match keeps one number for it (`Fighter.armour`: 0 off, else 1 plus the ticks of linger left) and spawns the flash through
-its object path (`own` moves 17001 and 17002 at `armour.flash.x` and `y`, followed to his position as every effect on him).
+The match keeps two values for it (`Fighter.armour`: 0 off, else 1 plus the ticks of linger left, and `Fighter.armourFlash`, the
+flash that plays) and steps them at the top of every tick the fighters step in, reading the drawing each showed at the end of
+the last (so it runs after the hit that turned a drawing, not in it). The flash is two moves of his (`own` 17001 and 17002) read
+only for their drawings and times; `armour.flash.x` and `y` are the fixed point a drawing with no crystal (or a held pose) takes.
 
 ### Select and HUD art
 
