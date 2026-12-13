@@ -787,7 +787,8 @@ def export_authored(fighter, folder, donors):
     # Its voice and sounds (HPA-1307): spec.json's `sounds` maps one of the donor's sound numbers (or a graft's
     # renumbered one) to a clip in sound/, which every cue of that number then plays. A number it shares with moves
     # that keep it is a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip,
-    # "clip:<name>"), in place of the sound it names or on top of the tick's own. Its own sounds are numbered from
+    # "clip:<name>"), in place of the sound it names or on top of the tick's own. A cue of a clip `sounds` already
+    # maps plays that number (its first), so no clip is packed twice; the rest are its own sounds, numbered from
     # OWN_SOUNDS; a lamp's beep, which the clock cues on each red blink (rules/clock.ts), comes last.
     (PUBLIC / "sounds").mkdir(exist_ok=True)
     sounds = spec.get("sounds", {})
@@ -797,9 +798,12 @@ def export_authored(fighter, folder, donors):
         if clip := sounds.get(str(sound["index"])):
             sound["filename"] = f"sounds/{fighter}-{sound['index']}.wav"
             write_if_changed(PUBLIC / sound["filename"], (folder / "sound" / clip).read_bytes())
+    mapped = {clip: int(n) for n, clip in reversed(sounds.items())}
     own_sounds = {}
 
     def own_sound(clip):
+        if clip in mapped:
+            return mapped[clip]
         if clip not in own_sounds:
             index = own_sounds[clip] = OWN_SOUNDS + len(own_sounds)
             data["sounds"].append({"index": index, "filename": f"sounds/{fighter}-{index}.wav"})

@@ -1212,16 +1212,17 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
   // The clip behind each of his sounds: spec.sounds' own numbers, then the
   // cues' and the lamp's clips from OWN_SOUNDS (20000) on, in the order the
-  // exporter meets them.
+  // exporter meets them (a cue of a clip spec.sounds maps plays its number).
   const names = new Map<number, string>(
     Object.entries(spec.sounds).map(([index, clip]) => [
       Number(index),
       clip.replace('.wav', ''),
     ]),
   );
-  [...new Set([...spec.cues.map((c) => c.clip), spec.lamp.beep])].forEach(
-    (clip, n) => names.set(20000 + n, clip.replace('.wav', '')),
-  );
+  const mapped = new Set(Object.values(spec.sounds));
+  [...new Set([...spec.cues.map((c) => c.clip), spec.lamp.beep])]
+    .filter((clip) => !mapped.has(clip))
+    .forEach((clip, n) => names.set(20000 + n, clip.replace('.wav', '')));
   // What he sounds like through `ticks`: the clip of each cue of his, or
   // `#<n>` for one of RYUKO's or a donor's that he keeps.
   function heard(
@@ -1365,15 +1366,34 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   });
 
   it('grunts when hit, cries when knocked down or KOd, speaks when he wins', () => {
+    // RYUKO's three-punch chain lands three light hits (her punch 3 hits
+    // twice) and one heavy: a yelp on each light hit, the grunt on the heavy.
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(his(heard(() => ({}), punches, { gap: 80, ticks: 200 }))).toEqual([
+      'voice-hit-light',
+      'voice-hit-light',
+      'voice-hit-light',
       'voice-hit',
     ]);
     expect(
       his(heard(() => ({}), punches, { gap: 80, ticks: 200, hp: 5 })),
     ).toEqual(['voice-ko']);
-    // The launched falls RYUKO's clips play her cry on.
-    for (const action of ['twist', 'twistSide', 'launchDown']) {
+    // The light reactions RYUKO's clips play nothing on (the whole cast is
+    // silent there): his yelp, a clip cue on each one's first frame.
+    for (const action of ['hit', 'airHit', 'jumpHit']) {
+      const { match, f, step } = duel('shuwa');
+      pose(match, f, action, 0);
+      step({});
+      expect(
+        match.sounds
+          .filter((s) => s.owner === 0)
+          .map((s) => names.get(s.index)),
+        action,
+      ).toEqual(['voice-hit-light']);
+    }
+    // The launched falls RYUKO's clips play her cry on, and the upward launch
+    // they leave silent (his cue plays the same cry, sound 15, there).
+    for (const action of ['twist', 'twistSide', 'launchDown', 'launchUp']) {
       const { match, f, step } = duel('shuwa');
       pose(match, f, action, 0);
       step({});

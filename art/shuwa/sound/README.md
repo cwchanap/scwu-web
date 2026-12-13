@@ -1,7 +1,7 @@
 # SHUWA's voice and sounds
 
-His own voice and sound effects (HPA-1307): 22 one-shot clips made with ElevenLabs (24 until HPA-1356 removed SWING's two), so nothing here is cut from the
-game, and nine Japanese voice lines for his moves (29 Nov, "Japanese lines" below). The WAVs live in `../game/sound/`, inside the assets fingerprint, so the exporter can read them (the ticket named
+His own voice and sound effects (HPA-1307): 22 one-shot clips made with ElevenLabs (24 until HPA-1356 removed SWING's two and HPA-1357 the THREE MINUTES beam; the light-hit yelp added 13 Dec), so nothing here is cut from the
+game, and nine Japanese voice lines for his moves (29 Nov, "Japanese lines" below). Every voice clip was redone in a sillier voice on 13 Dec ("The voice"). The WAVs live in `../game/sound/`, inside the assets fingerprint, so the exporter can read them (the ticket named
 `art/shuwa/sound/`, which only holds this README, outside the fingerprint, so a doc edit never forces an upload).
 
 They are wired in (HPA-1307, second PR): `../game/spec.json` `sounds` maps a donor sound index to a clip, `cues` retargets
@@ -14,53 +14,58 @@ below keeps the loudest clips there). RYUKO's 46 sounds have a median RMS of -13
 
 ## The voice
 
-One voice for every shout and grunt: **`z2hYA8a6EspcB5AmD2Zg`** ("SHUWA (SCWU fighter)"), picked by the owner from
-four designed candidates (the first two, a deep calm man and a mid-pitched heroic man, were turned down for a young
-anime style). It was made with ElevenLabs voice design from this description, then saved:
+One voice for every shout and grunt: **`lkX4EFK6o7aZ1u44oL1D`** ("SHUWA v2 goofy (SCWU fighter)"), since 13 Dec 2026.
+The first voice (`z2hYA8a6EspcB5AmD2Zg`, designed "cool, calm and quiet") sounded flat: measured with Praat, its
+lines swung a median 10 semitones in pitch, among the calmest in the cast (cast median 14; the loudest male voices,
+SOU, ASTROMAN, ZOMA and ZAKU, 22 to 26). The owner asked for something more exaggerated and a bit ridiculous, with the
+cast as the reference, and picked this one from six designed candidates (`eleven_ttv_v3`, Japanese, loudness 0.8,
+each speaking his 16 lines; the candidates and measures are in the project files, `shuwa-voice-v2/`):
 
-> Young anime-style male, early twenties. Cool, calm and quiet, a stoic anime hero who says little. Soft and smooth
-> normally, but his shouts come out sharp, focused and youthful.
+> Young adult Japanese man in his twenties, a goofy comedic anime hero from a gag manga. Wildly exaggerated delivery:
+> voice cracks from squeaky to booming, cartoonish over-acting, yelps and long stretched vowels on every shout. Loud,
+> energetic, cheeky and a bit silly, a hero who shouts his attack names like a kid playing pretend.
 
-Each line is spoken by model `eleven_v4`, whose audio tags set how it is said; two takes per prompt, one kept.
+Each line is spoken by model `eleven_v4`, `[shouting]` plus one emotion tag; two takes per prompt, one kept (ElevenLabs
+flow "SHUWA voice v2, goofy (B2)", `PCeNYmNN3bpyYM9V8Teu`, holds both). **Owner rule: no whisper, no soft tags; game
+voice is exaggerated, even for a loss.** The grunts are Japanese kiai now, in the cast's style (どりゃー, うわぁ), and the
+KO and win are short lines, as most of the cast's are.
 
-| Clip                  | Used for            | Prompt                                      | Length | RMS / peak (dBFS) |
-| --------------------- | ------------------- | ------------------------------------------- | ------ | ----------------- |
-| `voice-light.wav`     | Light attack shout  | `[shouting] Hah!`                           | 0.62 s | -14.0 / -2.0      |
-| `voice-medium.wav`    | Medium attack shout | `[shouting] Hyah!`                          | 0.71 s | -14.0 / -2.2      |
-| `voice-heavy.wav`     | Heavy attack shout  | `[shouting] [intense] Haaaah!`              | 1.24 s | -13.5 / -1.6      |
-| `voice-shuwa.wav`     | His call, "Shuwa!"  | `[shouting] Shuwa!`                         | 0.87 s | -14.0 / -2.4      |
-| `voice-super.wav`     | Long "Shuwaaa!"     | `[shouting] [intense] Shuwaaaaa!`           | 1.41 s | -13.6 / -1.7      |
-| `voice-hit.wav`       | Hit grunt           | `[pained grunt] Ugh!`                       | 0.75 s | -15.0 / -2.1      |
-| `voice-knockdown.wav` | Knockdown cry       | `[pained cry] Aaagh!`                       | 0.93 s | -14.5 / -2.9      |
-| `voice-ko.wav`        | KO cry              | `[defeated] [long pained cry] Aaaaaaagh...` | 1.47 s | -15.0 / -2.0      |
-| `voice-win.wav`       | Win line, "Shuwa."  | `[calm] [satisfied] Shuwa.`                 | 0.91 s | -17.0 / -4.8      |
+| Clip                  | Used for             | Line                                        | Prompt                                             | Length |
+| --------------------- | -------------------- | ------------------------------------------- | -------------------------------------------------- | ------ |
+| `voice-light.wav`     | Light attack shout   | ハッ "Hah!"                                 | `[shouting] [playful] ハッ！`                      | 0.54 s |
+| `voice-medium.wav`    | Medium attack shout  | とりゃっ "Torya!"                           | `[shouting] [excited] とりゃっ！`                  | 0.77 s |
+| `voice-heavy.wav`     | Heavy attack shout   | どりゃあああ "Doryaaa!"                     | `[shouting] [dramatically] どりゃあああっ！`       | 1.47 s |
+| `voice-shuwa.wav`     | His call, "Shuwa!"   | シュワッ "Shuwa!"                           | `[shouting] [excited] シュワッ！`                  | 0.93 s |
+| `voice-super.wav`     | Long "Shuwaaa!"      | シュワァァァ                                | `[shouting] [dramatically] シュワァァァァァッ！`   | 1.82 s |
+| `voice-hit.wav`       | Heavy hit grunt      | ぐわっ "Gwah!"                              | `[shouting] [surprised] ぐわっ！`                  | 0.63 s |
+| `voice-hit-light.wav` | Light hit yelp (new) | いてっ "Ow!"                                | `[shouting] [surprised] いてっ！`                  | 0.70 s |
+| `voice-knockdown.wav` | Knockdown cry        | うわぁぁぁ "Waaah!"                         | `[shouting] [dramatically] うわぁぁぁぁっ！`       | 1.64 s |
+| `voice-ko.wav`        | KO cry               | そんなバカな "No way!"                      | `[shouting] [dramatically] そんなバカなぁぁぁっ！` | 1.96 s |
+| `voice-win.wav`       | Win line             | 正義は勝つ！シュワッ "Justice wins! Shuwa!" | `[shouting] [happy] 正義は勝つ！ シュワッ！`       | 2.06 s |
 
 ## Japanese lines for the moves
 
-The voice clips above mostly say "Shuwa!" or a grunt, which made every move sound the same. The cast's casting
-voices were transcribed with ElevenLabs (all 619 are Japanese; the study is in the project files, `voice-study/`), and
-nine lines were written in that style for his moves, the same voice and model, flagged `voice-jp-*`. The owner chose the
-language and the set, then listened to the previews. **Direction: no whisper, no soft tags. Game voice is exaggerated,
-even for a loss** (the first take of three lines, with `[whispers]` and `[softly]`, sounded exhausted once the level was
-raised to -14 dBFS, so every line is `[shouting]` plus an intensity tag). SPECIUM RAY and GIANT STEP were approved on
-their first take.
+The cast's casting voices were transcribed with ElevenLabs (29 Nov; all 619 are Japanese; the study is in the project
+files, `voice-study/`), and nine lines were written in that style for his moves; the owner chose the language and the
+set. Since 13 Dec they are spoken by the v2 voice, with stretched endings; SHUWATCH now shouts its own name (シュワッチ,
+was とぉーうっ).
 
-| Clip                         | Used for                 | Line                              | Prompt                                     | Length |
-| ---------------------------- | ------------------------ | --------------------------------- | ------------------------------------------ | ------ |
-| `voice-jp-specium-ray.wav`   | SPECIUM RAY's shout      | スペシウム光線 "Specium Ray"      | `[shouting] [intense] スペシウム光線！`    | 1.33 s |
-| `voice-jp-giant-step.wav`    | GIANT STEP's shout       | ジャイアントステップ "Giant Step" | `[firmly] ジャイアントステップ！`          | 1.26 s |
-| `voice-jp-three-minutes.wav` | THREE MINUTES' shout     | 三分だ "Three minutes"            | `[shouting] [dramatically] 三分だ！`       | 1.14 s |
-| `voice-jp-counter-hit.wav`   | The Hit Up counter (174) | 甘い "Too soft"                   | `[shouting] [cocky] 甘いっ！`              | 0.86 s |
-| `voice-jp-ring.wav`          | ULTRA SLASH's throw      | いけっ "Go!"                      | `[shouting] [intense] いけーっ！`          | 1.12 s |
-| `voice-jp-recharge.wav`      | RECHARGE                 | はぁぁぁぁぁ a power-up cry       | `[shouting] [intense] はぁぁぁぁぁっ！`    | 1.46 s |
-| `voice-jp-shuwatch.wav`      | SHUWATCH's take-off      | とぉーうっ a hero's jump cry      | `[shouting] [intense] とぉーうっ！`        | 0.95 s |
-| `voice-jp-barrier.wav`       | BARRIER deflecting a hit | させないっ "I won't allow it"     | `[shouting] [fiercely] させないっ！`       | 0.97 s |
-| `voice-jp-chuck.wav`         | CHUCK's grab             | つかまえたぁっ "Caught you"       | `[shouting] [triumphant] つかまえたぁっ！` | 1.22 s |
+| Clip                         | Used for                 | Line                              | Prompt                                               | Length |
+| ---------------------------- | ------------------------ | --------------------------------- | ---------------------------------------------------- | ------ |
+| `voice-jp-specium-ray.wav`   | SPECIUM RAY's shout      | スペシウム光線 "Specium Ray"      | `[shouting] [dramatically] スペシウム光線ーっ！`     | 1.79 s |
+| `voice-jp-giant-step.wav`    | GIANT STEP's shout       | ジャイアントステップ "Giant Step" | `[shouting] [dramatically] ジャイアントステーップ！` | 1.80 s |
+| `voice-jp-three-minutes.wav` | THREE MINUTES' shout     | 三分だ "Three minutes"            | `[shouting] [dramatically] 三分だーっ！`             | 1.23 s |
+| `voice-jp-counter-hit.wav`   | The Hit Up counter (174) | 甘い "Too soft"                   | `[shouting] [mischievously] 甘いっ！`                | 0.92 s |
+| `voice-jp-ring.wav`          | ULTRA SLASH's throw      | いっけー "Go!"                    | `[shouting] [excited] いっけーっ！`                  | 1.21 s |
+| `voice-jp-recharge.wav`      | RECHARGE                 | はぁぁぁぁぁぁ a power-up cry     | `[shouting] [dramatically] はぁぁぁぁぁぁっ！`       | 1.78 s |
+| `voice-jp-shuwatch.wav`      | SHUWATCH's take-off      | シュワッチ "Shuwatch!"            | `[shouting] [excited] シュワッチ！`                  | 0.91 s |
+| `voice-jp-barrier.wav`       | BARRIER deflecting a hit | させないっ "I won't allow it"     | `[shouting] [angry] させないっ！`                    | 1.00 s |
+| `voice-jp-chuck.wav`         | CHUCK's grab             | つかまえたぁっ "Caught you"       | `[shouting] [mischievously] つかまえたぁっ！`        | 1.43 s |
 
-All nine were processed as the section below says (RMS about -14 dBFS, peak at or under -1 dBFS). Two takes per prompt,
-the louder and steadier kept, picked by measurement (raw level about -16 to -19 dB, pitch 250 to 420 Hz) because nobody
-could listen while generating. The Japanese and its glosses have not been checked by a native speaker. SWING and ULTRA SWING
-have no line: HPA-1356 removed them.
+Every clip was processed as "How a take becomes a clip" says, to about -14 dBFS RMS (peaks -1 to -3.8 dBFS). Takes
+were picked by measurement (the louder raw level, the wider pitch swing, more voiced frames), since the picker could
+not listen; the owner approves the set by ear. Neither the Japanese nor its glosses have been checked by a native
+speaker.
 
 ## The effects
 
@@ -110,9 +115,9 @@ Every ElevenLabs take (an mp3) was converted the same way, with a short numpy an
 
 Nobody listened to these clips before they were wired: the picks were made by measurement, and the wiring below is from
 RYUKO's own cues (which move plays which sound) and each sound's spectrogram (harmonic stripes are a voice). **Listen to
-all of them in the game** (the nine Japanese lines were auditioned as previews, not in the game); a clip that is wrong for its place is one line in `spec.json`. Everything was generated in two
-ElevenLabs flows, "SHUWA sound effects (HPA-1307)" (`GQqoA00LHnVgssl5WRSQ`) and "SHUWA voice (HPA-1307)"
-(`bMTYJ0DNcUdwOrhMGt0d`), where the other takes are still on the canvas.
+all of them in the game**; a clip that is wrong for its place is one line in `spec.json`. The effects come from the
+ElevenLabs flow "SHUWA sound effects (HPA-1307)" (`GQqoA00LHnVgssl5WRSQ`) and every voice clip, the nine Japanese lines
+included, from "SHUWA voice v2, goofy (B2)" (`PCeNYmNN3bpyYM9V8Teu`); the other takes are still on both canvases.
 
 ## Where each clip plays
 
@@ -120,40 +125,41 @@ ElevenLabs flows, "SHUWA sound effects (HPA-1307)" (`GQqoA00LHnVgssl5WRSQ`) and 
 sound is shared by moves that need different clips, a `cues` entry retargets it at one tick of one script, or adds a clip
 there (the second part). Indices above 11000 are the grafts' (donor's number plus 11000 SHUWATCH, 12000 BARRIER, 13000
 RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.wav`, and the cues' and the lamp's as
-`sounds/shuwa-2000x.wav` (`OWN_SOUNDS` in the exporter).
+`sounds/shuwa-2000x.wav` (`OWN_SOUNDS` in the exporter); a cue of a clip `sounds` already maps plays that number instead.
 
-| Clip                     | Donor sound (`sounds`)                              | Plays on                                              |
-| ------------------------ | --------------------------------------------------- | ----------------------------------------------------- |
-| `voice-light`            | 12                                                  | Punch 2, kick 2 and Hit Up                            |
-| `voice-medium`           | 6                                                   | Punch 3 and a few specials                            |
-| `voice-heavy`            | 8                                                   | Kick 3                                                |
-| `voice-super`            | 7                                                   | The shout of the moves RYUKO's 7 cues that he keeps   |
-| `voice-hit`              | 1, 14                                               | Every hit reaction, and a refused super (1, no stock) |
-| `voice-knockdown`        | 15                                                  | Knocked down or launched                              |
-| `voice-ko`               | 16                                                  | KO                                                    |
-| `voice-shuwa`            | `cues`: adds it at 231 tick 18                      | SPECIUM's "Shuwa!"                                    |
-| `voice-win`              | `cues`: the win clip, frame 1 (was 39)              | His win                                               |
-| `transform`              | 22, 14056                                           | The sparkle opening every super, GIANT STEP's change  |
-| `shuwatch-takeoff`       | 11021                                               | SHUWATCH's take-off                                   |
-| `barrier-rise`           | 12038                                               | BARRIER going up                                      |
-| `barrier-reflect`        | 12041                                               | BARRIER deflecting                                    |
-| `recharge-hum`           | 13009                                               | RECHARGE                                              |
-| `giant-fall`             | 14051                                               | GIANT STEP's dive                                     |
-| `giant-stomp`            | 14062                                               | GIANT STEP's landing, the giant's steps and stomp     |
-| `ring-spin`              | `cues`: replaces 41 at 226 tick 16                  | ULTRA SLASH's throw                                   |
-| `specium-shot`           | `cues`: replaces 26 at 231 tick 18                  | SPECIUM's shot                                        |
-| `specium-ray`            | `cues`: replaces 20 at 263, 264, 265, 278, 279, 280 | SPECIUM RAY's beam                                    |
-| `chuck-whoosh`           | `cues`: replaces 37 at 197 and 198 tick 5           | CHUCK's throw                                         |
-| `lamp-beep`              | `lamp.beep`                                         | The lamp blinking red, once a blink (`clockStep`)     |
-| `voice-jp-specium-ray`   | 2, 9                                                | SPECIUM RAY's shout (scripts 263 to 265, 278 to 280)  |
-| `voice-jp-giant-step`    | 14014                                               | GIANT STEP's shout                                    |
-| `voice-jp-shuwatch`      | 11008                                               | SHUWATCH's take-off                                   |
-| `voice-jp-barrier`       | 12021                                               | BARRIER deflecting a hit (script 12267)               |
-| `voice-jp-three-minutes` | `cues`: replaces 7 at 292 tick 10                   | THREE MINUTES' shout, as the giant grows              |
-| `voice-jp-chuck`         | `cues`: replaces 10 at 197 and 198 tick 0           | CHUCK's grab                                          |
-| `voice-jp-ring`          | `cues`: adds it at 226 tick 16                      | ULTRA SLASH's throw                                   |
-| `voice-jp-recharge`      | `cues`: adds it at 13229 tick 0                     | RECHARGE (the hum follows at tick 13)                 |
-| `voice-jp-counter-hit`   | `cues`: adds it at 174 tick 0                       | The Hit Up counter, after the sparkle (`transform`)   |
+| Clip                     | Donor sound (`sounds`)                                                            | Plays on                                              |
+| ------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `voice-light`            | 12                                                                                | Punch 2, kick 2 and Hit Up                            |
+| `voice-medium`           | 6                                                                                 | Punch 3 and a few specials                            |
+| `voice-heavy`            | 8                                                                                 | Kick 3                                                |
+| `voice-super`            | 7                                                                                 | The shout of the moves RYUKO's 7 cues that he keeps   |
+| `voice-hit`              | 1, 14                                                                             | Heavy and launched hit reactions, a refused super (1) |
+| `voice-knockdown`        | 15; `cues`: adds it at frame 0 of the clip `launchUp` (RYUKO's cue nothing there) | Knocked down or launched                              |
+| `voice-ko`               | 16                                                                                | KO                                                    |
+| `voice-shuwa`            | `cues`: adds it at 231 tick 18                                                    | SPECIUM's "Shuwa!"                                    |
+| `voice-win`              | `cues`: the win clip, frame 1 (was 39)                                            | His win                                               |
+| `transform`              | 22, 14056                                                                         | The sparkle opening every super, GIANT STEP's change  |
+| `shuwatch-takeoff`       | 11021                                                                             | SHUWATCH's take-off                                   |
+| `barrier-rise`           | 12038                                                                             | BARRIER going up                                      |
+| `barrier-reflect`        | 12041                                                                             | BARRIER deflecting                                    |
+| `recharge-hum`           | 13009                                                                             | RECHARGE                                              |
+| `giant-fall`             | 14051                                                                             | GIANT STEP's dive                                     |
+| `giant-stomp`            | 14062                                                                             | GIANT STEP's landing, the giant's steps and stomp     |
+| `ring-spin`              | `cues`: replaces 41 at 226 tick 16                                                | ULTRA SLASH's throw                                   |
+| `specium-shot`           | `cues`: replaces 26 at 231 tick 18                                                | SPECIUM's shot                                        |
+| `specium-ray`            | `cues`: replaces 20 at 263, 264, 265, 278, 279, 280                               | SPECIUM RAY's beam                                    |
+| `chuck-whoosh`           | `cues`: replaces 37 at 197 and 198 tick 5                                         | CHUCK's throw                                         |
+| `lamp-beep`              | `lamp.beep`                                                                       | The lamp blinking red, once a blink (`clockStep`)     |
+| `voice-jp-specium-ray`   | 2, 9                                                                              | SPECIUM RAY's shout (scripts 263 to 265, 278 to 280)  |
+| `voice-jp-giant-step`    | 14014                                                                             | GIANT STEP's shout                                    |
+| `voice-jp-shuwatch`      | 11008                                                                             | SHUWATCH's take-off                                   |
+| `voice-jp-barrier`       | 12021                                                                             | BARRIER deflecting a hit (script 12267)               |
+| `voice-jp-three-minutes` | `cues`: replaces 7 at 292 tick 10                                                 | THREE MINUTES' shout, as the giant grows              |
+| `voice-jp-chuck`         | `cues`: replaces 10 at 197 and 198 tick 0                                         | CHUCK's grab                                          |
+| `voice-jp-ring`          | `cues`: adds it at 226 tick 16                                                    | ULTRA SLASH's throw                                   |
+| `voice-jp-recharge`      | `cues`: adds it at 13229 tick 0                                                   | RECHARGE (the hum follows at tick 13)                 |
+| `voice-jp-counter-hit`   | `cues`: adds it at 174 tick 0                                                     | The Hit Up counter, after the sparkle (`transform`)   |
+| `voice-hit-light`        | `cues`: adds it at frame 0 of the clips `hit`, `airHit`, `jumpHit`                | Every light hit (RYUKO's cue nothing there)           |
 
 His own voice is on every move he shares with RYUKO. RYUKO's MUSASHI cries (4 and 5) are unreachable in his table.
 
