@@ -359,3 +359,111 @@ The rules above, measured again on the new look's sprites:
 - Crystals: both on every armoured sprite, the cord crystal on every plain one (the build checks). Vents: on the shoulder
   plates only; a turned or lying body hides them on about a dozen drawings.
 - Specks: 38 to 92 per 1000 px, median 69 (cast 5 to 52), about as before.
+
+## In the game (HPA-1008)
+
+`game/` is what the game's exporter reads to make DELTA playable in free practice: `spec.json`, `moves.json`, `anchors.json`,
+`drawings/` and `ui/`. `art/shuwa/README.md`, "The game's spec", is the contract for the spec, with `armour` (below) added
+for him. He is the third authored fighter and the first new boss, on RYUKO's export as SHUWA is: her command table
+(jump 2 and its F and B, dash and back dash, Chuck, Hit Up, P and K), her reactions as a victim, her walk, jumps, guards,
+knockdown and get-up on his drawings, her sounds (his own are HPA-1011's) and her shared Counter Hit (174), which shows his
+`tip-2` drawings (images 304 to 306). Life 500, five stocks, guard chip 40 (percent, as every fighter's), walk 230 and the
+double jump and air dash she has: all through the spec's `stats` or her export, nothing new in the engine. Seat 44, the last
+GATE LOCK cell (VS single only: `modes: ["single"]`).
+
+```sh
+bun run assets                           # first on a clean checkout: game_art.py reads RYUKO's export (generated/assets.json)
+python3 -I art/delta/tools/game_art.py   # sprites/ and fx/ -> game/drawings/*.png and game/anchors.json
+python3 -I art/delta/tools/ui.py         # the stand-in select and HUD art -> game/ui/ (needs moves.json)
+bun run assets                           # the exporter builds src/game/generated/delta.json from the folder
+```
+
+`tools/game_art.py` is TOPPA's tool (`art/toppa/tools/game_art.py`) with DELTA's `COPIES` and hover spread; its docstring has the
+details. It writes the 76 drawings the folder uses (the body set, the attacks and the three effect frames of the set
+flash) as shared-palette PNGs, the same pixels as `sprites/` and `fx/`, and their anchors. RYUKO's air and flight images hover
+above her position point, so a drawing that stands in for one takes its anchor lifted by that hover. Where the images one
+drawing stands in for hover more than 12 px apart, a copy with its own anchor stands in for the others (`air-hit-up`,
+`tip-2-up`, `air-dash-back`, `fall-low`, `jump-3-low`, `tumble-low`, and the `armed-` twins of the last four).
+
+**No EX mode.** The intro's down-held jump into Chage Character (37) is cut (`cutInputs: [37]`), RYUKO's EX entry is not kept,
+and nothing of hers that spends a stock is kept either (the specials and supers are HPA-1009 and HPA-1010): `commands.keep` is
+her jump 2 (10 to 12), the dashes (13, 14), Hit Up (17, VAULT), Chuck (18, PRY), P (19) and K (20); `lowLifeSupers` is empty.
+
+**What the spec maps.** `images` maps each of 68 RYUKO images to a drawing; image 63 is shared by her knockdown's lie and her
+KO's, so `clipImages` gives `down` (the KO's lie) his `ko`, numbered 10063 (the knockdown clips keep `down`). His `dash` and
+`armed-dash` drawings stay unused: RYUKO's ground dash is a short hop, shown with her jump drawings.
+
+### His basic attacks (`moves.json`)
+
+His own move data, under RYUKO's keys, with the chains, cancels and CPU as the cast's (P and K cross). Ticks are 10 ms. Strike
+is the tick the hit box comes out and the ticks it stays; recovery is what follows, up to the move's length (a whiff). Reach is
+the farthest web px gap from a standing RYUKO a hit still lands, both facings (`src/game/delta.test.ts` measures it). Each
+hit box spans his body to the tip of the lance or boot, measured from the drawings (source px, drawn at 1.5).
+
+| Key        | Attack                  | Ticks          | Strike, ticks | Recovery | Damage | Reach | On a hit                                                             |
+| ---------- | ----------------------- | -------------- | ------------- | -------- | ------ | ----- | -------------------------------------------------------------------- |
+| 178 (179)  | THRUST (P)              | 38             | 10, for 6     | 22       | 14     | 293   | hit; 179 takes the chain                                             |
+| 180        | OTHER TIP               | 38             | 10, for 6     | 22       | 14     | 338   | steps in (400 for 8 ticks); hit                                      |
+| 181        | OVERHEAD SLAM           | 54             | 16, for 8     | 30       | 24     | 308   | launched down behind his lance; ends the punch chain                 |
+| 186 (187)  | LOW CUT (K)             | 23             | 4, for 5      | 14       | 10     | 214   | hit; goes on into 188 by itself when it lands                        |
+| 188        | HIGH CUT                | 24             | 5, for 5      | 14       | 10     | 209   | hit; 189 takes the chain                                             |
+| 189        | SMALL JOIN              | 26             | 6, for 6      | 14       | 16     | 197   | ends the kick chain                                                  |
+| 185        | BUTT-END JAB (down P)   | 28 (+2)        | 8, for 6      | 14       | 20     | 257   | heavy hit; every guard works against it                              |
+| 194        | LOW SWEEP (down K)      | 27 (+2)        | 5, for 6      | 16       | 24     | 253   | swept down                                                           |
+| 182 to 184 | DOWNWARD THRUST (air P) | 36, then falls | 16, for 12    | 8        | 16     | 166   | air hit; from a jump, an air dash, a double jump                     |
+| 191 to 193 | SCISSOR (air K)         | 34, then falls | 12, for 14    | 8        | 14     | 181   | air hit; from a jump, an air dash, a double jump                     |
+| 200 (201)  | VAULT (Hit Up)          | 67             | 6, for 10     | 51       | 15     | 275   | launched up; carries him forward; 201's window takes the chase (202) |
+| 196, 197   | PRY (Chuck)             | 47 (miss)      | grab at 7     | n/a      | 36     | 211   | a plain throw, even through guard: levered over, put down behind him |
+
+The air reaches are for a press 26 ticks into a neutral jump against a standing opponent; the crouching moves start two ticks
+in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 in all; the kick chain 10, 10 and 16, 36 in all.
+
+- **The chain** is the cast's: the first step must hit or be blocked to open it (its contact enters 179 or 187, whose `command`
+  reads the next press), and the second step reads the press for the third as its strike ends. A press 14 and 50 ticks into
+  the punch chain, or 10 and 40 into the kick chain, reaches all three steps, hit or blocked. LOW CUT is RYUKO's kick: when it
+  lands, HIGH CUT follows by itself.
+- **PRY** is RYUKO's Chuck written for him: the grab (a kind 168 box, response 30 for all six postures) and the lever (`hold`
+  poses and an `apply` of 36 damage at tick 40 with response 77, which drops the opponent right behind him). The sides are
+  swapped when he lands, and he turns to face the opponent (`turn`).
+- **VAULT** drives forward (vx 250 over 40 ticks) with the lance planted; the chase is the cast's shared rule.
+- His hit reactions are RYUKO's (`styleOf` keys by the donor).
+
+### The armour (HPA-1008)
+
+The spec's `armour` block turns the armour of Step 6 into a rule the match runs (`src/game/rules/armour.ts`; the contract in
+`art/shuwa/README.md`). The owner's words (5 Dec 2026) are that the armour shows while he attacks, defends or uses a skill;
+the readings the rule makes of them, authored and not recovered:
+
+- **On** while he shows an armoured drawing: any drawing but a plain body drawing (`armour.twins`: idle, walk, jump, fall,
+  crouch, get-up, dash, win and time over) or a hurt one (`armour.hurt`: the hit, air hit, launch, tumble, fly and down
+  drawings and the KO's lie). So his attacks, his three guards, his blocks and his Counter Hit are armoured.
+- **Off to on** plays the set flash forward on his chest (`fx/set-1`, `-2`, `-3`, 3 ticks each), the tick he first shows an
+  armoured drawing: one tick into an attack from idle.
+- **Chaining** one move into the next keeps it on, with no flash between them: the armour counts as on through every step.
+- **While it is on**, each plain drawing with an `armed-` twin is drawn as the twin, at the same place (the exporter works out
+  the shift that puts the twin's anchors on the plain drawing's, `authored.py` `armour_data`): his idle, his walk, the rest.
+  An attack that ends on his idle drawing draws the armed one.
+- **Linger.** After his last armoured drawing the armour stays on for 40 ticks (`linger`), then goes off with the flash
+  played backward (`set-3`, `-2`, `-1`).
+- **A hit** turns it off at once, the tick his hit drawing shows, with the backward flash over the plain hit drawing.
+  Blocking keeps it on: the guard and the blocks are armoured drawings.
+- **Only the picture changes.** A box, a damage, a timing or an input is the same with the armour out of his data
+  (`delta.test.ts` plays a whole CPU round both ways). The afterimages and the KO's corpse draw what the screen does.
+- **BLASTER** (the crack at 30% life, with the armour on for good) is HPA-1010's and is not built: nothing here treats low life
+  differently.
+
+The match keeps one number for it (`Fighter.armour`: 0 off, else 1 plus the ticks of linger left) and spawns the flash through
+its object path (`own` moves 17001 and 17002 at `armour.flash.x` and `y`, followed to his position as every effect on him).
+
+### Select and HUD art
+
+Stand-ins, cut from his own drawings by `tools/ui.py` (HPA-1011 draws the real ones): his tile (24 x 60, the idle drawing's head
+on the cast's tile blue), his HUD face (70 x 21 across the eyes), his portrait (the idle drawing at 1.5 times, nearest
+neighbour) and the name in the cast's lettering, with eight colour schemes that are all his own colours (`palettes.json`
+holds the idle drawings' 27). The same pixels every run.
+
+### Limitations
+
+His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
+and pries, and never uses a skill. His supers, skills and shards (HPA-1009, HPA-1010), his real seat art and sounds (HPA-1011),
+story mode, B.R. and team modes are later tickets.
