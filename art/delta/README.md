@@ -373,11 +373,16 @@ double jump and air dash she has: all through the spec's `stats` or her export, 
 GATE LOCK cell (VS single only: `modes: ["single"]`).
 
 ```sh
-bun run assets                           # first on a clean checkout: game_art.py reads RYUKO's export (generated/assets.json)
+bun run assets:pull                      # first on a clean checkout: the hand-off and every game/ pointer
+bun run assets                           # game_art.py reads RYUKO's export (generated/assets.json)
 python3 -I art/delta/tools/game_art.py   # sprites/ and fx/ -> game/drawings/*.png and game/anchors.json
 python3 -I art/delta/tools/ui.py         # the stand-in select and HUD art -> game/ui/ (needs moves.json)
 bun run assets                           # the exporter builds src/game/generated/delta.json from the folder
+dvc add art/delta/game/drawings art/delta/game/ui/*.png && dvc push   # after a redraw: the PNGs live in DVC, commit the pointers
 ```
+
+The PNGs of `game/` are DVC payloads, as every fighter's (`art/README.md`, "Binaries in DVC"): `drawings/` is one directory
+target (`game/drawings.dvc`) and each `ui/*.png` its own file target; the JSON stays in Git.
 
 `tools/game_art.py` is TOPPA's tool (`art/toppa/tools/game_art.py`) with DELTA's `COPIES` and hover spread, and his `cord_crystal`
 (the armour's flash goes on his cord crystal, which moves with the pose): for each body drawing it finds the point of the crystal's
