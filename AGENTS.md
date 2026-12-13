@@ -116,7 +116,7 @@ A new fighter with no original file (SHUWA, TOPPA, DELTA ...) takes these and no
    - It has no EX mode (`EX_MODE`, like Z-MEGA's Shin form, is keyed by the fighter itself), so every way into its donor's EX mode must go: the intro's down-held jump (`cutInputs`, as SHUWA's Chage Character 37 is; CHUNG's Change EX 35) and any EX command (left out of `commands.keep`; CHUNG's `--TYPE--`, entry 13).
 3. One roster line in `src/game/characters.ts`: its `import <key> from './generated/<key>.json'` and its key in `AUTHORED`.
 4. Its tests (`src/game/<key>.test.ts`; `authored.test.ts` checks the roster against the folders and the settings against the specs; `src/exporter.test.ts` runs the shared export checks for every folder, and a block of the fighter's own export pins follows them).
-5. Its guide page in `src/instructions/moves.ts` (the `FACES` entry and the `GUIDES_DATA` block), written by hand.
+5. Its guide page in `src/instructions/moves.ts` (the `FACES` entry and the `GUIDES_DATA` block), written by hand, and, if its spec's stocks are not three, its entry in `STOCKS` in the same file (the guide's gauge reads it, and `src/instructions/fighters.test.ts` checks it against the roster).
 
 Then `bun run assets`. No other file names the fighter but its export pins in `src/exporter.test.ts` and the sampled pixels of its tile in `select.test.ts` (the art's own, so a block of them there): the shared tests (the select grid and its locks, the menu and guide grids, the story exclusions, the KO and slam checks) derive every authored fighter from the roster and its spec.
 
