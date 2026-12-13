@@ -200,6 +200,20 @@
         },
         {
           "t": 10,
+          "op": "handler",
+          "slot": 2,
+          "action": 180,
+          "offset": 100
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 3,
+          "action": 180,
+          "offset": 100
+        },
+        {
+          "t": 10,
           "op": "sound",
           "index": 38
         },
@@ -240,6 +254,54 @@
         {
           "t": 16,
           "op": "box"
+        }
+      ]
+    },
+    "180+100": {
+      "name": "OTHER TIP, on contact",
+      "frames": [
+        {
+          "draw": "tip-2",
+          "ticks": 14,
+          "body": ["stand", [70, -120, 70, 8, 2, 120]]
+        },
+        {
+          "draw": "tip-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window",
+          "mode": 2,
+          "min": 30,
+          "max": 50
+        },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 181,
+          "window": 19,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 189,
+          "window": 19,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 5,
+          "op": "variable",
+          "index": 2
         }
       ]
     },
@@ -515,6 +577,20 @@
         },
         {
           "t": 5,
+          "op": "handler",
+          "slot": 2,
+          "action": 188,
+          "offset": 100
+        },
+        {
+          "t": 5,
+          "op": "handler",
+          "slot": 3,
+          "action": 188,
+          "offset": 100
+        },
+        {
+          "t": 5,
           "op": "sound",
           "index": 37
         },
@@ -555,6 +631,54 @@
         {
           "t": 10,
           "op": "box"
+        }
+      ]
+    },
+    "188+100": {
+      "name": "HIGH CUT, on contact",
+      "frames": [
+        {
+          "draw": "highcut-2",
+          "ticks": 8,
+          "body": ["stand", [56, -165, 38, 20, 2, 120]]
+        },
+        {
+          "draw": "highcut-1",
+          "ticks": 6,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 5,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window",
+          "mode": 2,
+          "min": 30,
+          "max": 50
+        },
+        {
+          "t": 4,
+          "op": "command",
+          "action": 181,
+          "window": 21,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 4,
+          "op": "command",
+          "action": 189,
+          "window": 21,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 4,
+          "op": "variable",
+          "index": 2
         }
       ]
     },
@@ -1194,9 +1318,9 @@
         {
           "t": 12,
           "op": "box",
-          "x": 16,
+          "x": 34,
           "y": -29,
-          "w": 69,
+          "w": 51,
           "h": 61,
           "kind": 3,
           "damage": 14
@@ -1313,9 +1437,9 @@
         {
           "t": 12,
           "op": "box",
-          "x": 16,
+          "x": 34,
           "y": -29,
-          "w": 69,
+          "w": 51,
           "h": 61,
           "kind": 3,
           "damage": 14
@@ -1421,9 +1545,9 @@
         {
           "t": 12,
           "op": "box",
-          "x": 16,
+          "x": 34,
           "y": -29,
-          "w": 69,
+          "w": 51,
           "h": 61,
           "kind": 3,
           "damage": 14

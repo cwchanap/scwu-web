@@ -7,7 +7,9 @@ import { authoredOf } from './authored';
 import { armourOf, CHARACTERS, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
+import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
 import { exMode, fighterPose } from './matchActors';
+import { blocks, guards } from './matchReactions';
 import { LIFE } from './matchWorld';
 import { Match } from './match';
 import type { Fighter, Input, Trail } from './matchTypes';
@@ -164,6 +166,23 @@ function chain(
   return played;
 }
 
+// How a chain's steps touch RYUKO standing 130 away (who holds `theirs`): for
+// each contact the tick it lands on and how many ticks it pauses him (a hit's
+// or a block's, from that tick on).
+function touches(pressed: Press[], theirs: Input = {}, ticks = 200) {
+  const { f, step } = duel('delta');
+  const found: { tick: number; stop: number }[] = [];
+  for (let t = 0; t < ticks; t++) {
+    const input: Input = {};
+    for (const [at, button] of pressed) if (at === t) input[button] = true;
+    const paused = f.hitStop;
+    step(input, theirs);
+    if (f.hitStop > 0 && !(paused > 0)) found.push({ tick: t, stop: 0 });
+    if (f.hitStop > 0) found.at(-1)!.stop++;
+  }
+  return found;
+}
+
 // What RYUKO plays on a side's path, in order.
 function victim(input: (t: number) => Input, ticks = 400) {
   const { other, step } = duel('delta');
@@ -306,19 +325,13 @@ describe('DELTA (authored, donor RYUKO)', () => {
   // A hit box reaches the tip of the weapon its drawing shows (the farthest
   // point of the lance's blade, the boot's lance, the blades' ends: source px
   // from his anchor, measured on the drawings), and so does the body extension
-  // HIGH CUT shows with it. SCISSOR's blades cross, so both its tips.
+  // HIGH CUT shows with it. SCISSOR's blades cross, but only the front one
+  // hits (its rear tip, (-48, 32), is checked not to, below).
   it.each([
     ['HIGH CUT', [188], [[92, -181]]],
     ['LOW SWEEP', [194], [[129, -60]]],
     ['DOWNWARD THRUST', [182, 183, 184], [[1, 58]]],
-    [
-      'SCISSOR',
-      [191, 192, 193],
-      [
-        [48, 31],
-        [-48, 32],
-      ],
-    ],
+    ['SCISSOR', [191, 192, 193], [[48, 31]]],
   ] as const)(
     'reaches the tips of %s with its hit box',
     (_name, keys, tips) => {
@@ -408,7 +421,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
     ['DOWNWARD THRUST after an air dash', 'punch', 183, 0],
     ['SCISSOR after a neutral jump', 'kick', 191, 14],
     ['SCISSOR after a double jump', 'kick', 193, 14],
-    ['SCISSOR after an air dash', 'kick', 192, 14],
+    ['SCISSOR after an air dash', 'kick', 192, 0],
   ] as const)('plays %s', (name, button, action, damage) => {
     const input = (t: number): Input => ({
       jump: t === 0 || (name.includes('double') && t === 14),
@@ -416,12 +429,50 @@ describe('DELTA (authored, donor RYUKO)', () => {
       [button]: t === 40,
     });
     for (const side of [0, 1]) {
-      // The air dash carries him past RYUKO at this gap: DOWNWARD THRUST
-      // (the lance's front) misses, SCISSOR's rear blade catches her.
+      // The air dash carries him past RYUKO at this gap, so both air attacks
+      // miss: DOWNWARD THRUST's lance is in front of him, and SCISSOR's rear
+      // blade, which once caught her behind him, is drawn but does not hit.
       const air = run(input, { side, gap: 100, ticks: 170 });
       expect(actions(air.path)).toContain(action);
       expect(air).toMatchObject({ damage, foreign: [] });
     }
+  });
+
+  // SCISSOR's rear blade is drawn and does not hit, as the cast's air kicks do
+  // not hit behind them (and its push follows his facing, so a victim it struck
+  // behind him was pulled after him). His air dash carries him over RYUKO, who
+  // stays on his side of it, behind him by the time he kicks: she is neither hit
+  // nor moved (she only turns to face him), from any gap the dash passes her
+  // from.
+  it('hits nothing behind him with SCISSOR: the rear blade is only drawn', () => {
+    for (const side of [0, 1])
+      for (const gap of [60, 100, 140]) {
+        const { f, other, step } = duel('delta', side, gap);
+        let struck = -1;
+        let behind = 0;
+        const stood = new Set<unknown>();
+        let moved = 0;
+        for (let t = 0; t < 150; t++) {
+          const x = other.x;
+          step({ jump: t === 0, dash: t === 14, kick: t === 40 });
+          if (f.action === 'script' && f.branch === 192) {
+            if ((other.x - f.x) * f.facing < 0) behind++;
+            moved += Math.abs(other.x - x);
+          }
+          stood.add(playing(other));
+          if (other.hp < LIFE && struck < 0) struck = t;
+        }
+        const label = `side ${side}, gap ${gap}`;
+        expect(behind, label).toBeGreaterThan(10);
+        expect(
+          [
+            struck,
+            moved,
+            [...stood].filter((a) => a !== 'idle' && a !== 'turn'),
+          ],
+          label,
+        ).toEqual([-1, 0, []]);
+      }
   });
 
   it('double jumps (10 to 12) and air dashes (16) as RYUKO does', () => {
@@ -452,6 +503,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
           [0, 178],
           [11, 179],
           [27, 180],
+          [38, '180+100'],
           [53, 181],
           [122, 'idle'],
         ],
@@ -470,6 +522,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
           [0, 186],
           [5, 187],
           [20, 188],
+          [26, '188+100'],
           [45, 189],
           [86, 'idle'],
         ],
@@ -484,8 +537,16 @@ describe('DELTA (authored, donor RYUKO)', () => {
         foreign: [],
       });
       const crossed = [
-        [punches('punch', 'kick', 'kick'), [178, 179, 188, 189], 14 + 10 + 16],
-        [kicks('kick', 'punch', 'punch'), [186, 187, 180, 181], 10 + 14 + 24],
+        [
+          punches('punch', 'kick', 'kick'),
+          [178, 179, 188, '188+100', 189],
+          14 + 10 + 16,
+        ],
+        [
+          kicks('kick', 'punch', 'punch'),
+          [186, 187, 180, '180+100', 181],
+          10 + 14 + 24,
+        ],
       ] as const;
       for (const [input, steps, damage] of crossed) {
         const chained = run(input, { side });
@@ -499,15 +560,22 @@ describe('DELTA (authored, donor RYUKO)', () => {
     'chains them on a block too, each step touching once (side %i)',
     (side) => {
       const guard = { guard: true };
-      for (const [input, steps] of [
-        [punches('punch', 'punch', 'punch'), [178, 179, 180, 181]],
-        [kicks('kick', 'kick', 'kick'), [186, 187, 188, 189]],
-        [punches('punch', 'kick', 'kick'), [178, 179, 188]],
+      // Each step that touches is followed by its contact stage (the second
+      // steps' are 180+100 and 188+100): one touch for each of the first
+      // two steps, and the third's.
+      for (const [input, steps, touches] of [
+        [
+          punches('punch', 'punch', 'punch'),
+          [178, 179, 180, '180+100', 181],
+          3,
+        ],
+        [kicks('kick', 'kick', 'kick'), [186, 187, 188, '188+100', 189], 3],
+        [punches('punch', 'kick', 'kick'), [178, 179, 188, '188+100'], 2],
       ] as const) {
         const blocked = run(input, { side, theirs: guard });
         expect(actions(blocked.path)).toEqual([...steps, 'idle']);
         expect(blocked).toMatchObject({ damage: 0, hits: 0 });
-        expect(blocked.contacts).toBe(steps.length === 4 ? 3 : 2);
+        expect(blocked.contacts).toBe(touches);
       }
     },
   );
@@ -537,8 +605,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
 
   // Each press is the step's: dropping any one ends the chain a step earlier,
   // and a press made before the step began (the one that began the one before)
-  // does not count for it. The gates' windows (moves.json) are as long as the
-  // step has played: the longest that reads no earlier press.
+  // does not count for it. The gates' windows (moves.json) are the longest that
+  // read no earlier press.
   it('needs a fresh press for each step, on a hit and on a block', () => {
     const cases = [
       [PUNCHES, 'punch', [178, 179, 180, 181]],
@@ -574,6 +642,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
   it.each([
     ['a hit', {}, Infinity],
     ['a block', { guard: true }, Infinity],
+    ['a crouching block', { guard: true, crouch: true }, Infinity],
     ['a miss after the first contact', {}, 1],
     ['a miss after the second contact', {}, 2],
   ] as const)(
@@ -582,7 +651,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
       for (const first of ['punch', 'kick'] as const) {
         expect(chain([[0, first]], { theirs, away })).toHaveLength(1);
         for (const second of ['punch', 'kick'] as const)
-          for (let q = 1; q <= 70; q += 2) {
+          for (let q = 1; q <= 70; q++) {
             const played = chain(
               [
                 [0, first],
@@ -599,13 +668,66 @@ describe('DELTA (authored, donor RYUKO)', () => {
     },
   );
 
+  // The second step has a contact stage of its own for the third's gate
+  // (180+100, 188+100), entered at the contact as the first step enters 179 and
+  // 187, so the press is read from the tick the strike lands. A gate inside
+  // the strike read only the tail of the pause (HIGH CUT's: on a hit the last
+  // 9 ticks of 14, on a block 9 of 9 from the sixth, and a press as it landed
+  // did nothing).
+  it.each([
+    ['punches', 'punch', PUNCHES, [178, 180, 181]],
+    ['kicks', 'kick', KICKS, [186, 188, 189]],
+  ] as const)(
+    'plays the third step from a press on the second step’s contact tick and on each tick of its pause: %s',
+    (_name, button, at, steps) => {
+      for (const theirs of [{}, { guard: true }]) {
+        const pressed: Press[] = [
+          [0, button],
+          [at[1], button],
+        ];
+        const { tick, stop } = touches(pressed, theirs)[1];
+        expect(stop, JSON.stringify(theirs)).toBeGreaterThanOrEqual(10);
+        // From the contact tick to the tick after the last of its pause.
+        for (let t = tick; t <= tick + stop; t++)
+          expect(
+            chain([...pressed, [t, button]], { theirs }),
+            `${JSON.stringify(theirs)}: press ${t - tick} on from the contact (tick ${tick})`,
+          ).toEqual(steps);
+      }
+    },
+  );
+
+  // A second step that misses never enters its stage: its own gate, at the end
+  // of the strike, reads the third press as it always did (the presses that
+  // play the third step, counted from the first: 22 to 30 for kicks and 29 to
+  // 43 for punches).
+  it('keeps the second step’s own gate for a miss', () => {
+    for (const [button, steps, second, from, to] of [
+      ['punch', [178, 180, 181], PUNCHES[1], 29, 43],
+      ['kick', [186, 188, 189], KICKS[1], 22, 30],
+    ] as const) {
+      for (let t = from - 2; t <= to + 2; t++)
+        expect(
+          chain(
+            [
+              [0, button],
+              [second, button],
+              [t, button],
+            ],
+            { away: 1 },
+          ),
+          `${button} at ${t}`,
+        ).toEqual(t >= from && t <= to ? steps : steps.slice(0, 2));
+    }
+  });
+
   it('ends each chain on its third step: no fourth step', () => {
     // Presses all through OVERHEAD SLAM and SMALL JOIN (and a hit's pause)
     // start nothing.
     const slam = run((t) => ({ punch: [0, 14, 50, 70, 80].includes(t) }));
-    expect(actions(slam.path)).toEqual([178, 179, 180, 181, 'idle']);
+    expect(actions(slam.path)).toEqual([178, 179, 180, '180+100', 181, 'idle']);
     const join = run((t) => ({ kick: [0, 10, 40, 55, 65].includes(t) }));
-    expect(actions(join.path)).toEqual([186, 187, 188, 189, 'idle']);
+    expect(actions(join.path)).toEqual([186, 187, 188, '188+100', 189, 'idle']);
   });
 
   // The slam launches him down at RYUKO's feet; the sweep and VAULT knock
@@ -932,10 +1054,15 @@ describe('DELTA’s armour', () => {
     const starts: ArmourFlash[] = [];
     const drawn: number[] = [];
     const shown: number[] = [];
+    // His pause each tick (-1 while a throw holds him) and whether a flash plays.
+    const stops: number[] = [];
+    const flashing: boolean[] = [];
     const began = flashWatch();
     for (let t = 0; t < ticks; t++) {
       before?.(t, d);
       d.step(input(t), theirs(t));
+      stops.push(d.f.hitStop);
+      flashing.push(!!d.f.armourFlash);
       armour.push(d.f.armour);
       shown.push(fighterPose(d.f).image);
       drawn.push(armourPose(d.f, fighterPose(d.f)).image);
@@ -946,7 +1073,7 @@ describe('DELTA’s armour', () => {
       }
       if (now) flashes.at(-1)![2]++;
     }
-    return { ...d, armour, flashes, starts, drawn, shown };
+    return { ...d, armour, flashes, starts, drawn, shown, stops, flashing };
   }
   const press = (t: number): Input => ({ punch: t === 0 });
   // The first tick a whiffed THRUST (38 ticks) shows a plain drawing: its last
@@ -1045,6 +1172,33 @@ describe('DELTA’s armour', () => {
     expect(drawn[61]).toBe(47);
     // The off flash is not played twice: the armour stays off.
     expect(armour.slice(61).every((value) => value === 0)).toBe(true);
+  });
+
+  it('plays the flash out while a throw holds him', () => {
+    // RYUKO's Chuck takes him armoured: the armour drops at the grab and the
+    // hold keeps him at -1 for 60 ticks. Only a hit's pause (above 0) holds
+    // the flash, so it plays its 9 ticks and ends well inside the hold, where
+    // it once froze on its fifth drawing until he was put down.
+    const { flashes, stops, flashing, armour, f } = wear(press, {
+      ticks: 160,
+      before: (t, { other, f }) => {
+        if (t === 20) other.x = f.x + 60 * f.facing;
+      },
+      theirs: (t) => ({ throw: t === 22 }),
+    });
+    expect(f.hp).toBeLessThan(500);
+    const held = stops.flatMap((stop, t) => (stop < 0 ? [t] : []));
+    expect(held).toHaveLength(60);
+    const off = flashes.find(([, way]) => way === 'off')!;
+    // He was armoured when the grab came, and plain from it on.
+    expect(armour[off[0] - 1]).toBeGreaterThan(0);
+    expect(armour[off[0]]).toBe(0);
+    expect(off[2]).toBe(9);
+    const end = flashing.indexOf(false, off[0]);
+    expect(end - off[0]).toBe(9);
+    expect(stops[end]).toBe(-1);
+    expect(held.at(-1)! - end).toBeGreaterThan(30);
+    expect(flashing.slice(end).includes(true)).toBe(false);
   });
 
   it('stays on while he guards and blocks, then counts down from the last block', () => {
@@ -1202,22 +1356,95 @@ describe('DELTA’s armour', () => {
   });
 
   it('changes nothing but the drawings and the flash', () => {
-    // Whole Vs. CPU rounds with DELTA as the CPU (his armour on from his first
-    // blow), with the rule and without: each tick's fighters, objects (in
-    // order, slots and all), layers, round state and sounds, hashed, are the
-    // same but for the fighters' armour and flash and their afterimages (which
-    // sample the drawing they show).
-    const trace = (seed: number) => {
-      const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
-      const f = match.fighters[1];
+    // Whole rounds with the rule and without, RYUKO playing him for real: each
+    // tick's fighters, objects (in order, slots and all), layers, round state
+    // and sounds, hashed, are the same but for the fighters' armour and flash
+    // and the pictures their afterimages sample (`trail.samples[].pose`; the
+    // rest of a trail, its counter and positions, is compared). The rounds are
+    // two Vs. CPU rounds (DELTA plays his own table) and two where he plays a
+    // script of chains and a guard. RYUKO is a second CPU, her own table (so
+    // she strikes, guards, throws and dashes), and while he wears the armour,
+    // judged by what he plays and never by the armour, every so often she
+    // steps up beside him and throws her Chuck or, late in the round, lands a
+    // punch that finds him on one life. What each blow found him doing, with
+    // the armour on, is counted: a hit, a block, a throw and the KO.
+    const trace = (seed: number, scripted: boolean) => {
+      const match = new Match(
+        scripted ? 'practice' : 'cpu',
+        false,
+        seed,
+        scripted ? ['delta', 'ryuko'] : ['ryuko', 'delta'],
+      );
+      const [f, rival] = scripted
+        ? [match.fighters[0], match.fighters[1]]
+        : [match.fighters[1], match.fighters[0]];
+      if (scripted) f.stock = 3;
+      const brain = new CpuVM(
+        CPU_TABLES.ryuko,
+        CPU_LEVEL,
+        seed,
+        CPU_CONTROLS.ryuko,
+      );
+      const script = (c: number): Input => ({
+        punch: c === 0 || c === 14 || c === 50,
+        kick: c === 140 || c === 150 || c === 180,
+        guard: c >= 100 && c < 130,
+      });
+      let last = -999;
+      let plan = -999;
+      let planned = 0;
+      const rivalInput = (t: number): Input => {
+        if (f.action === 'script' || guards.has(f.action)) last = t;
+        const input = brain.input(rival, f);
+        const free = rival.action === 'idle' || rival.action === 'walk';
+        if (free && f.y === 0 && t - last < 25 && t - plan > 150) {
+          plan = t;
+          planned++;
+        }
+        if (t - plan > 1) return input;
+        const punch = planned % 2 === 0;
+        if (t === plan) {
+          rival.x = f.x - rival.facing * 60;
+          if (punch && t > 3000) f.hp = 1;
+        }
+        return punch ? { punch: t === plan + 1 } : { throw: t === plan + 1 };
+      };
       const rows: string[] = [];
-      let wore = 0;
-      let flashed = 0;
+      const seen = {
+        wore: 0,
+        flashed: 0,
+        hit: 0,
+        blocked: 0,
+        thrown: 0,
+        ko: 0,
+      };
+      let hp = f.hp;
+      let armour = 0;
+      let held = false;
+      let blocked = false;
+      let armedAt = -999;
       for (let t = 0; t < 14000 && !match.resultReady; t++) {
-        match.step({});
-        if (f.armour) wore++;
-        if (f.armourFlash) flashed++;
-        const seen = new Set<unknown>();
+        if (scripted) match.step(script(t % 240), rivalInput(t));
+        else match.step(rivalInput(t));
+        if (f.armour) seen.wore++;
+        if (f.armourFlash) seen.flashed++;
+        // Counted from what the tick before showed (the armour drops with the
+        // hit's drawing, a few ticks before a throw's hold begins).
+        if (armour) armedAt = t;
+        if (f.hp < hp && armour) seen.hit++;
+        if (f.hp === 0 && hp > 0 && armour) seen.ko++;
+        const blocks_ = blocks.has(f.action);
+        if (blocks_ && !blocked && armour) seen.blocked++;
+        const holding = f.hitStop < 0;
+        if (holding && !held && t - armedAt < 8) seen.thrown++;
+        [hp, armour, held, blocked] = [f.hp, f.armour, holding, blocks_];
+        // The pictures an afterimage samples are the armour's and nothing else.
+        const sampled = new Set<unknown>(
+          [...match.fighters, ...match.effects].flatMap(
+            (actor) => actor.trail?.samples ?? [],
+          ),
+        );
+        const walked = new Set<unknown>();
         const text = JSON.stringify(
           [
             match.ticks,
@@ -1232,13 +1459,13 @@ describe('DELTA’s armour', () => {
             match.layers,
             match.kgt,
           ],
-          (key, value) => {
-            if (key === 'armour' || key === 'armourFlash' || key === 'trail')
-              return undefined;
+          function (this: unknown, key, value) {
+            if (key === 'armour' || key === 'armourFlash') return undefined;
+            if (key === 'pose' && sampled.has(this)) return undefined;
             // An object met twice (an owner, a holder) is written once.
             if (value && typeof value === 'object') {
-              if (seen.has(value)) return '~';
-              seen.add(value);
+              if (walked.has(value)) return '~';
+              walked.add(value);
             }
             return value;
           },
@@ -1246,30 +1473,42 @@ describe('DELTA’s armour', () => {
         rows.push(createHash('sha1').update(text).digest('base64'));
       }
       expect(match.resultReady, `seed ${seed}`).toBe(true);
-      return { rows, wore, flashed };
+      return { rows, ...seen };
     };
     const { delta } = CHARACTERS;
     const own = delta.armour;
-    for (const seed of [5, 17]) {
-      const armoured = trace(seed);
+    const met = { hit: 0, blocked: 0, thrown: 0, ko: 0 };
+    for (const [seed, scripted] of [
+      [5, false],
+      [17, false],
+      [5, true],
+      [17, true],
+    ] as const) {
+      const label = `seed ${seed}${scripted ? ' (scripted)' : ''}`;
+      const armoured = trace(seed, scripted);
       try {
         delta.armour = undefined;
-        const plain = trace(seed);
-        expect(plain.rows.length, `seed ${seed}`).toBe(armoured.rows.length);
+        const plain = trace(seed, scripted);
+        expect(plain.rows.length, label).toBe(armoured.rows.length);
         expect(
           plain.rows.findIndex((row, t) => row !== armoured.rows[t]),
-          `seed ${seed}: the first tick that differs`,
+          `${label}: the first tick that differs`,
         ).toBe(-1);
-        expect([plain.wore, plain.flashed]).toEqual([0, 0]);
+        expect([plain.wore, plain.flashed], label).toEqual([0, 0]);
       } finally {
         delta.armour = own;
       }
       // The armoured run did wear it, with its flashes, over a long, busy
       // trace.
-      expect(new Set(armoured.rows).size, `seed ${seed}`).toBeGreaterThan(2000);
-      expect(armoured.wore, `seed ${seed}`).toBeGreaterThan(50);
-      expect(armoured.flashed, `seed ${seed}`).toBeGreaterThan(18);
+      expect(armoured.rows.length, label).toBeGreaterThan(2000);
+      expect(armoured.wore, label).toBeGreaterThan(50);
+      expect(armoured.flashed, label).toBeGreaterThan(18);
+      for (const key of Object.keys(met) as (keyof typeof met)[])
+        met[key] += armoured[key];
     }
+    // He was hit, blocked, thrown and knocked out while he wore it.
+    for (const [key, count] of Object.entries(met))
+      expect(count, key).toBeGreaterThan(0);
   });
 
   it('draws his afterimages armoured as he is', () => {
