@@ -2710,6 +2710,16 @@ export class TrainingScene extends Phaser.Scene {
         // A planted fighter's drawing sinks into the floor and is cut off at
         // the floor line (HPA-1267, rules/planted.ts).
         const sink = sunk(f, pose.height);
+        // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
+        // once for the crop and once for the flip, so a left-facing sunk
+        // fighter lands a pose width to the right of its hole (HPA-1269).
+        // Neither the order of setFlip and setCrop nor the crop's x changes
+        // it; WebGL mirrors once and needs no shift. Drop this when Phaser's
+        // batchSprite stops mirroring twice.
+        const back =
+          sink && p.flip_x && this.game.renderer.type === Phaser.CANVAS
+            ? pose.width
+            : 0;
         // SHUWA's chest lamp shows his clock (HPA-1356).
         this.paint(
           sprite,
@@ -2720,7 +2730,7 @@ export class TrainingScene extends Phaser.Scene {
           colorSwap(this.match, f),
         )
           .setDepth(depthOf(f.z, i))
-          .setPosition(p.left * ART_SCALE, (p.top + sink) * ART_SCALE)
+          .setPosition((p.left - back) * ART_SCALE, (p.top + sink) * ART_SCALE)
           .setFlip(p.flip_x, p.flip_y);
         if (sink)
           sprite.setCrop(

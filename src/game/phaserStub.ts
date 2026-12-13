@@ -52,6 +52,9 @@ export default {
   Scene: class {},
   Scenes: { Events: { ADDED_TO_SCENE: 'addedtoscene' } },
   GameObjects: { Image: class {} },
+  // Phaser's renderer types (const.js).
+  CANVAS: 1,
+  WEBGL: 2,
   // Phaser's BlendModes enum (blendmodes.js).
   BlendModes: { NORMAL: 0, ADD: 1 },
   Loader: {
