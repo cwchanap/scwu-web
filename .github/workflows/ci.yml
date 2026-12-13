@@ -69,6 +69,9 @@ jobs:
     concurrency:
       group: r2-publish
       cancel-in-progress: false
+      # Queue every waiting run: by default a newly queued run replaces the
+      # pending one, so an older commit's late run could drop the tip's publish.
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
