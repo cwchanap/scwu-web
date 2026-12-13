@@ -1637,8 +1637,8 @@ describe("DELTA's authored export", () => {
   // His own scripts replace RYUKO's under the same key, or sit under a key her
   // export lacks, so none of hers is lost to them: his basic attacks (178 to
   // 201) are her numbers; the contact stage of a chain's second step is its
-  // key +100 (her offsets stop at 31, and SHUWA's and TOPPA's stages are +100
-  // too), 180+100 for OTHER TIP and 188+100 for HIGH CUT, which the strike's
+  // key +100 (her offsets stay under 100, +54 at most, and SHUWA's and TOPPA's
+  // stages are +100 too), 180+100 for OTHER TIP and 188+100 for HIGH CUT, which the strike's
   // handlers (slots 2 and 3) enter; the armour's flash is 17001 and 17002, and
   // his later skills' numbers are 17010 up.
   it('numbers his own scripts clear of RYUKO’s: the stages +100, the flash from 17001', () => {
@@ -1674,6 +1674,31 @@ describe("DELTA's authored export", () => {
       ).toEqual([181, 189]);
     }
   });
+
+  // A stage is written out by hand as the rest of its step from the strike
+  // (OTHER TIP's from tick 10, HIGH CUT's from 5), so it looks and ends as the
+  // step would: its frames must stay the step's, moved to start at 0.
+  it.each([
+    ['180+100', '180', 10],
+    ['188+100', '188', 5],
+  ])(
+    'keeps stage %s showing %s’s frames from its strike',
+    (stage, step, from) => {
+      // A frame without its timeline position (pc), its tick moved by `shift`.
+      const rest = (frame: object, shift = 0) => {
+        const { t, ...other } = Object.fromEntries(
+          Object.entries(frame).filter(([key]) => key !== 'pc'),
+        ) as { t: number };
+        return { ...other, t: t - shift };
+      };
+      const tail = own.scripts[step].frames
+        .map((frame) => rest(frame, from))
+        .filter((frame) => frame.t >= 0);
+      expect(own.scripts[stage].frames.map((frame) => rest(frame))).toEqual(
+        tail,
+      );
+    },
+  );
 
   it('keeps Counter Hit (174) and cuts Chage Character (37), the EX entry and the specials', () => {
     expect('174' in ryuko.scripts).toBe(true);
