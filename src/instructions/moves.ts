@@ -5284,7 +5284,7 @@ export const GUIDES_DATA = {
             name: 'DIG · DIG · TOPPA!',
             input:
               '<span class="motion">↓←</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
-            desc: 'A low drill jab, a hard hat headbutt, then TOPPA!, which bores the floor out from under the opponent and plants them over a new hole. Each step carries her forward and may be blocked; a blocked TOPPA! plants nothing and leaves her drill stuck in the floor, open to a hit.',
+            desc: 'A low drill jab, a hard hat headbutt, then TOPPA!, which bores the floor out from under the opponent and plants them over a new hole. Both DIGs carry her forward (TOPPA! does not) and each step may be blocked; a blocked TOPPA! plants nothing and leaves her drill stuck in the floor, open to a hit.',
             cost: 0,
           },
           {
@@ -5321,7 +5321,7 @@ export const GUIDES_DATA = {
           {
             name: 'FIRE IN THE HOLE',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
-            desc: 'She drops dynamite down her nearest hole and is free at once. A second later a column of fire comes out of every hole she has open, for 90 and a launch, and the holes close. The fuse burns whatever she does. With no hole she lobs the stick ahead instead.',
+            desc: 'She drops dynamite down her nearest hole and is free again 0.7 seconds after the press, before it goes off. A second after the press a column of fire comes out of every hole she has open, for 90 and a launch, and the holes close. The fuse burns whatever she does. With no hole she lobs the stick ahead instead.',
             cost: 1,
           },
           {
