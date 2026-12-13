@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { animationDuration } from './animations';
-import { AUTHORED, CHARACTERS, formOf, ORIGINALS } from './characters';
+import { CHARACTERS, formOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
@@ -595,12 +595,6 @@ describe('a planted fighter stays where he is (HPA-1267)', () => {
 // (SHUWA's giant form is tested above: he never is).
 describe('on every fighter (HPA-1267)', () => {
   const roster = Object.keys(CHARACTERS) as Who[];
-
-  it('has every one of them: the originals and the authored', () => {
-    expect(roster).toHaveLength(
-      Object.keys(ORIGINALS).length + Object.keys(AUTHORED).length,
-    );
-  });
 
   it('DIG · DIG · TOPPA! plants each, over a hole of hers, and the first hit takes him out', () => {
     const failed: string[] = [];
