@@ -2,11 +2,11 @@
 
 Each folder art/<key>/game/ that holds a spec.json is one. The exporter builds it from its donor's export (spec.json
 `donor`, one of the `donors` export_assets.py's main() registers) with the folder's own drawings, effects, stats, moves,
-select and HUD art, colour schemes and sounds; export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get
-its face tile at its seat. The settings the game's code reads of it (spec.json `game`: command keys, back dash, button
-labels, the modes its seat opens in, its low-life supers) go, with what the export derives, to generated/authored.json
-(game_settings). No script names an authored fighter: adding a folder with a spec adds the fighter. Standard library
-only.
+select and HUD art, colour schemes and sounds (and, for a spec with an `armour` block, the table the match's armour rule
+reads: armour_data); export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get its face tile at its seat.
+The settings the game's code reads of it (spec.json `game`: command keys, back dash, button labels, the modes its seat
+opens in, its low-life supers) go, with what the export derives, to generated/authored.json (game_settings). No script
+names an authored fighter: adding a folder with a spec adds the fighter. Standard library only.
 """
 import json
 import struct
@@ -456,6 +456,47 @@ def missing_targets(scripts, targets):
 FORM_FIELDS = ("grow", "stance", "walk", "back", "punch", "kick", "shrink")
 
 
+def armour_data(who, spec, anchors, drawings, scripts):
+    """A fighter's armour (HPA-1008, spec.json `armour`, src/game/rules/armour.ts): it shows while he shows a drawing that is
+    neither a plain body drawing (a key of `twins`) nor a hurt one (`hurt`), and while it does, each plain drawing is drawn as
+    its twin. The twin drawings that no move shows take the next image numbers after the moves' own (and join `drawings`);
+    each image of a plain drawing gets its twin's image, the twin's size and what moves the twin's anchor onto the plain one's
+    (the three numbers a draw adds to a frame's dx, unflipped and flipped, and dy), so the swap lands where the plain
+    drawing stood whichever way the frame is drawn (placement, standing.ts). Returns None without a block."""
+    block = spec.get("armour")
+    if not block:
+        return None
+    named = [*block["twins"], *block["twins"].values(), *block["hurt"]]
+    if lost := sorted({d for d in named if d not in anchors}):
+        sys.exit(f"{who}'s armour names {lost}, which have no anchor; refusing to export.")
+    if clash := sorted(set(block["twins"]) & set(block["hurt"])):
+        sys.exit(f"{who}'s armour has {clash} both plain and hurt; refusing to export.")
+    if lost := sorted(str(block["flash"][k]) for k in ("on", "off") if str(block["flash"][k]) not in scripts):
+        sys.exit(f"{who}'s armour flash names {lost}, which are not his scripts; refusing to export.")
+    numbers = {}
+    for image, d in sorted(drawings.items()):
+        numbers.setdefault(d, image)
+    for twin in block["twins"].values():
+        if twin not in numbers:
+            numbers[twin] = drawings_next(drawings)
+            drawings[numbers[twin]] = twin
+    swaps = {}
+    for image, d in sorted(drawings.items()):
+        if d in block["twins"]:
+            twin = block["twins"][d]
+            (ax, ay), (w, h) = anchors[d]["anchor"], anchors[d]["size"]
+            (bx, by), (v, u) = anchors[twin]["anchor"], anchors[twin]["size"]
+            swaps[str(image)] = [numbers[twin], v // 2 - bx - (w // 2 - ax), (u - by) - (h - ay),
+                                 (bx - (v - v // 2)) - (ax - (w - w // 2)), v, u]
+    hurt = sorted(image for image, d in drawings.items() if d in block["hurt"])
+    return dict(twins=swaps, hurt=hurt, linger=block["linger"], flash=block["flash"])
+
+
+def drawings_next(drawings):
+    """The next image number a fighter's own drawing takes: after the moves' own numbers, from OWN_IMAGES."""
+    return max([OWN_IMAGES - 1, *(m for m in drawings if m >= OWN_IMAGES)]) + 1
+
+
 def form_keys(form):
     """The scripts a giant form plays (spec.json `form`), which only the runtime enters once `grow` has run."""
     return [form["grow"], form["stance"], *form["walk"], *form["back"], form["punch"], form["kick"], form["shrink"]]
@@ -630,6 +671,7 @@ def export_authored(fighter, folder, donors):
         sys.exit(f"{who}'s grafted images {clash} are numbers its image swaps (scriptImages, clipImages) take; "
                  "refusing to export.")
     drawings.update(move_images)
+    armour = armour_data(who, spec, anchors, drawings, scripts)
 
     def place(f, m, image):
         placed(f, anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"], sizes[m], refs[m])
@@ -838,6 +880,8 @@ def export_authored(fighter, folder, donors):
     if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {portrait, name}:
         sys.exit(f"{who}'s select programs show {donor}'s images {sorted(shown)}; refusing to export.")
     # No story (an empty scenario): an authored fighter has no story or B.R. seat yet.
+    if armour:
+        data["armour"] = armour
     data.update(spec["stats"], select=dict(source["select"], actions=select), scenario=[], resultScripts={}, aliases={},
                 counters={}, neutralTests={}, twins=twins)
     write_json(GENERATED / f"{fighter}.json", data)
