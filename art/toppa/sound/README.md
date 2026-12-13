@@ -5,8 +5,10 @@ prompts below, so nothing is cut from the game or from any show (she nods to Gur
 reuses its audio). The WAVs live in `../game/sound/`, beside where her exported art will sit, like SHUWA's; this folder
 only holds the README.
 
-Nothing plays them yet. The select screen and voice ticket (HPA-1269) maps her moves to clips by file name; the "Used
-for" columns below are the ticket's.
+They are wired in (HPA-1269): `../game/spec.json` `sounds` maps one of CHUNG's sound numbers to a clip, `cues` adds or
+retargets a clip at a tick of one script. "Where each clip plays" below lists them. Her "Used for" columns here are the
+ticket's plan; that section is what the game does. CHUNG's own effects (swishes, impacts, dust) still play beside her
+clips, but never his voice.
 
 Each clip is 22050 Hz, mono, 16-bit PCM, like the game's own sounds, with a peak at or under -1 dBFS and an RMS of about
 -14 to -17 dBFS, the same as SHUWA's (RYUKO's 46 sounds have a median RMS of -13.4 dBFS), so she is no louder than the
@@ -108,6 +110,72 @@ Notes on the others:
 - `fuse-hiss` came out quiet (about -46 dBFS RMS) but steady, so the gain raises it about 29 dB and it fades out over 40
   ms. It sits at -17 dBFS so the hiss stays under the blast that follows.
 
+## Where each clip plays
+
+`sounds` swaps one of CHUNG's sounds for a clip everywhere that sound is cued (the first table). A `cues` entry puts a
+clip at one tick of one script, keeping or replacing what was there (the second). Her own scripts (16000 and up) have
+no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav` and the
+cues' clips as `sounds/toppa-20000.wav` and up, in the order they first appear in `cues`.
+
+| Clip           | CHUNG's sound (`sounds`) | Plays on                                                            |
+| -------------- | ------------------------ | ------------------------------------------------------------------- |
+| `voice-light`  | 20                       | HARD HAT                                                            |
+| `voice-medium` | 28                       | WRENCH BACKHAND, TOE STOMP, BOOT BOUNCE                             |
+| `voice-heavy`  | 19, 21                   | SCREW-IN's throw (19), TOP SPIN (21)                                |
+| `voice-hit`    | 24, 25, 26               | Every hit reaction and launch, and the refused super (NO SUPER, 26) |
+| `voice-ko`     | 27                       | KO                                                                  |
+| `voice-win`    | 7                        | Her win                                                             |
+
+| Clip               | Cue (script, tick)                                    | Plays on                                                          |
+| ------------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| `voice-light`      | 181: 1, 192: 7, 204: 15, 206: 11, 208-210: 16         | WRENCH TAP, SHIN KICK, ANKLE DRILL, SLIDE TACKLE, WRENCH OVERHEAD |
+| `voice-heavy`      | 185: 13                                               | HAND DRILL JAB                                                    |
+| `wrench-clank`     | 181: 6, 183: 16, 208-210: 18, 16033: 10               | WRENCH TAP, WRENCH BACKHAND, WRENCH OVERHEAD, PACK                |
+| `drill-hand`       | 185: 13, 204: 15, 16050: 10, 16106: 0                 | HAND DRILL JAB, ANKLE DRILL, DIG, GIGA DRILL (one stock)          |
+| `hardhat-bonk`     | 215: 15, 16052: 12                                    | HARD HAT, DIG's headbutt                                          |
+| `screw-in`         | 222: 0                                                | SCREW-IN (the plant)                                              |
+| `mole-dive`        | 16020: 0                                              | MOLE RUN going down                                               |
+| `mole-burst`       | 16020: 40, 16023: 30, 16025: 30, 16134: 30, 16136: 30 | MOLE RUN coming up, each pop (with and without SPIRAL ON)         |
+| `voice-toppa`      | 16025: 0, 16060: 0                                    | The last pop of MOLE RUN, TOPPA!                                  |
+| `bore`             | 16001: 12, 16130: 6, 16060: 14                        | BORE (with and without SPIRAL ON), TOPPA!                         |
+| `drill-big`        | 16030: 0, 16107: 0                                    | DRILL, GIGA DRILL (two stocks)                                    |
+| `drill-glance`     | 16032: 0                                              | A blocked DRILL, after `drill-big`                                |
+| `voice-bakuha`     | 16040: 0, 16110: 0, 16120: 0                          | BLAST, FIRE IN THE HOLE (with and without a hole)                 |
+| `blast-small`      | 16072: 0, 16073: 0, 16132: 0, 16122: 0                | BLAST (plain, packed, with SPIRAL ON), the lobbed stick           |
+| `fuse-hiss`        | 16110: 0                                              | FIRE IN THE HOLE with a hole                                      |
+| `blast-big`        | 16114: 4, 16108: 78                                   | FIRE IN THE HOLE's columns, the last blow of GIGA DRILL BREAK     |
+| `voice-giga-drill` | 16100: 0, 16102: 0, 16103: 0                          | GIGA DRILL, at its start                                          |
+| `drill-giant`      | 16108: 0                                              | GIGA DRILL BREAK (three stocks)                                   |
+| `spiral-on`        | 16150: 0, 16152: 0                                    | SPIRAL ON                                                         |
+| `voice-spiral-on`  | 16150: 0, 16152: 0                                    | SPIRAL ON                                                         |
+
+All 24 clips are used. She never plays CHUNG's male voice: 18 of his sounds are voice (3, 4, 7, 8, 9, 11, 15, 17,
+19 to 28), and every one a script of hers can reach is swapped for a clip above. The others (3, 4, 8, 9, 11, 15, 17, 22
+and 23) only belong to moves she lacks. `toppa.test.ts` walks every script she can reach and fails if one cues a CHUNG
+voice she has no clip for.
+
+What she keeps of CHUNG's: the swishes of her attacks (30, 32, 33, 38), his impact sound (41), the dust and landing
+sounds of her jumps, dashes and knockdowns (40, 42 to 45), the thump of a grab (36), a crumble in SCREW-IN (51), COUNTER
+HIT's sparkle (14) and one more sound of a reaction (6). A clip of hers replaces one of these only where it plays
+exactly that role.
+
+### Doubtful
+
+- **No clip for some moves.** The jumps, dashes and COUNTER HIT, the boot tap of a MOLE RUN with no hole to go to, the
+  hat wedged in the rim after a blocked MOLE RUN pop and the drill stuck in the floor after a blocked TOPPA! have no
+  clip of hers, only CHUNG's effects beside them, and no voice. The ticket names no clip for them.
+- **Each move has one whirr.** DRILL plays `drill-big`, the hand jabs `drill-hand`, GIGA DRILL one of the three by its
+  size. The ticket gave the three drills one use together, so the split by sound is a suggestion; `drill-hand` and
+  `drill-big` are the pair that sound alike.
+- **`voice-heavy` on SCREW-IN and TOP SPIN.** CHUNG's 19 is the shout of his Chuck throw and his 21 that of his third
+  kick; both are shouts of effort, so they take her heavy cry ("Doryaa!"). The grind in `screw-in` has its thud at about 0.55 s,
+  so it lands about 15 ticks after the plant, since a cue cannot start before the throw's first tick.
+- **Voices at the first tick of a super.** `voice-giga-drill`, `voice-bakuha` and `voice-spiral-on` start with the move,
+  not with the pause of its flash.
+- **`fuse-hiss` only with a hole.** The lobbed stick has no fuse of its own, so it plays `voice-bakuha` and
+  `blast-small` only.
+- **Listen to them in the game.** No clip was heard in play before it was wired.
+
 ## How a take becomes a clip
 
 Every ElevenLabs take (an mp3) was converted the way SHUWA's were (`../../shuwa/sound/README.md`), with a short numpy and
@@ -124,7 +192,7 @@ ffmpeg script that is not committed:
 ## Choosing the takes
 
 Nobody listened to these clips: the picks were made by measurement (level, envelope, spectrogram and pitch; for the
-voice, the louder and steadier take). **Listen to all of them before wiring.** Everything was generated in two ElevenLabs
+voice, the louder and steadier take). **Listen to all of them in the game.** Everything was generated in two ElevenLabs
 flows, effects `fWKkNU2T1mz71zjHRY8W` and voice `VT8qJwCQzsV7wWHe982J`, where the other takes are still on the
 canvas.
 

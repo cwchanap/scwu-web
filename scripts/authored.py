@@ -788,6 +788,7 @@ def export_authored(fighter, folder, donors):
     # that keep it is a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip,
     # "clip:<name>"), in place of the sound it names or on top of the tick's own. Its own sounds are numbered from
     # OWN_SOUNDS; a lamp's beep, which the clock cues on each red blink (rules/clock.ts), comes last.
+    (PUBLIC / "sounds").mkdir(exist_ok=True)
     sounds = spec.get("sounds", {})
     if unknown := sorted(int(n) for n in sounds if int(n) not in {s["index"] for s in data["sounds"]}):
         sys.exit(f"{who}'s sounds name {unknown}, which no sound of its has; refusing to export.")
