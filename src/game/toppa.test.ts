@@ -1214,15 +1214,27 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
   });
 
   it('grunts when hit, cries when knocked down or KOd, speaks when she wins', () => {
+    // RYUKO's three-punch chain lands three light hits (her punch 3 hits
+    // twice) and one heavy: her grunt on each.
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(heard([], punches, { gap: 80, ticks: 200 }).played).toEqual([
+      'voice-hit',
+      'voice-hit',
+      'voice-hit',
       'voice-hit',
     ]);
     expect(heard([], punches, { gap: 80, ticks: 200, hp: 5 }).played).toEqual([
       'voice-ko',
     ]);
-    // The launched falls and heavy hits CHUNG cried on, and his fire launch.
+    // The light reactions, which cue nothing of CHUNG's (the whole cast is
+    // silent there): her grunt, a clip cue on each one's first frame, as
+    // SHUWA's yelp is. Then the launches (his launch up included, unlike
+    // RYUKO's) and heavy hits CHUNG cried on, and his fire launch.
     for (const action of [
+      'hit',
+      'airHit',
+      'jumpHit',
+      'launchUp',
       'twist',
       'twistSide',
       'launchDown',

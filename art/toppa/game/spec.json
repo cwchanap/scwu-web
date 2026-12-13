@@ -242,6 +242,14 @@
     },
     { "clip": "voice-heavy.wav", "at": { "185": 13 } },
     {
+      "clip": "voice-hit.wav",
+      "at": {
+        "clip:hit": 0,
+        "clip:airHit": 0,
+        "clip:jumpHit": 0
+      }
+    },
+    {
       "clip": "wrench-clank.wav",
       "at": {
         "181": 6,

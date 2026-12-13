@@ -128,18 +128,20 @@ describe('CPU TOPPA (HPA-1269)', () => {
     (stocks) => {
       const { match, toppa } = cpuMatch('toppa', 'ryuko', 1, 1);
       const played = new Set<number>();
+      let refused = false;
       for (let t = 0; t < 20000 && !match.resultReady; t++) {
         // Her stocks held until her first GIGA DRILL: it takes them all.
         if (!played.size) toppa().stock = stocks;
         match.step({});
         const f = toppa();
+        if (f.action !== 'script') continue;
         const key = keyOf(f);
-        if (f.action === 'script' && key >= 16100 && key <= 16103)
-          played.add(key);
+        if (key >= 16100 && key <= 16103) played.add(key);
+        if (key === NO_SUPER) refused = true;
         if (played.has(GIGA[stocks])) break;
       }
       expect([...played][0]).toBe(GIGA[stocks]);
-      expect(played.has(NO_SUPER)).toBe(false);
+      expect(refused).toBe(false);
     },
   );
 });
