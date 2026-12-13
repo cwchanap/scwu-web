@@ -1183,6 +1183,39 @@ describe('SPIRAL ON (HPA-1267)', () => {
     ).toEqual([]);
   });
 
+  it('is gone with the state even through the opponent’s super freeze, which holds its drawing still, as the lenses are (HPA-1269)', () => {
+    const r = rig();
+    cast(r);
+    r.idle(60);
+    expect(r.clips(AURA)).toHaveLength(1);
+    // The 8 s run out 3 ticks into a freeze of the opponent's super (global
+    // 6, as his flash sets it): the lenses are off at once.
+    r.f.timed = { ticks: 3 };
+    r.match.freeze = 50;
+    r.idle(3);
+    expect(on(r)).toBe(false);
+    expect(colorSwap(r.match, r.f)).toBeUndefined();
+    // The aura goes with them, a tick or two on as when it steps, and not
+    // when the freeze lets it.
+    r.idle(2);
+    expect(r.match.freeze).toBeGreaterThan(40);
+    expect(r.clips(AURA)).toEqual([]);
+    expect(r.clips(AURA_HIDDEN)).toEqual([]);
+    r.idle(60);
+    expect(r.clips(AURA)).toEqual([]);
+    // Held through it, while it runs: the same freeze stops it still.
+    const lit = rig();
+    cast(lit);
+    lit.idle(60);
+    const frame = lit.clips(AURA)[0].age;
+    lit.match.freeze = 20;
+    lit.idle(10);
+    expect(lit.clips(AURA)).toHaveLength(1);
+    expect(lit.clips(AURA)[0].age).toBe(frame);
+    lit.idle(40);
+    expect(lit.clips(AURA)[0].age).not.toBe(frame);
+  });
+
   it('turns her goggle lenses red by a colour swap while it runs, on every drawing of hers, and not otherwise', () => {
     const swaps = swapsOf('toppa')!;
     expect(swaps.state).toBe('spiral');
