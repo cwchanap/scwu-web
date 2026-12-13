@@ -1,6 +1,6 @@
 """Select-screen and HUD art shared by the authored fighters' ui.py (SHUWA's tools/ui.py, HPA-1306; TOPPA's
-art/toppa/tools/ui.py, HPA-1263): the cast's nameplate lettering, a colour scheme applied to a drawing, and the face tile
-and HUD face cut from a head close-up.
+art/toppa/tools/ui.py, HPA-1263; DELTA's art/delta/tools/ui.py, HPA-1008, uses only the lettering): the cast's nameplate
+lettering, a colour scheme applied to a drawing, and the face tile and HUD face cut from a head close-up.
 """
 import numpy as np
 from PIL import Image
@@ -22,6 +22,9 @@ GLYPHS = {
          + ["#####...#####", "#############", ".###########."],
     "P": ["############.", "#############"] + ["####.....####"] * 5 + ["#############", "############."]
          + ["####........."] * 7,
+    "D": ["############.", "#############"] + ["####.....####"] * 12 + ["#############", "############."],
+    "E": ["#############"] * 2 + ["####........."] * 5 + ["###########.."] * 2 + ["####........."] * 5 + ["#############"] * 2,
+    "L": ["####........."] * 14 + ["#############"] * 2,
 }
 FACE, EDGE = (255, 255, 255), (199, 206, 209)  # the cast's plate colours
 SPACING = 4  # letter to letter: inset, outline, outline, inset
