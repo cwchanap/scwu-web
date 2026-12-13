@@ -501,8 +501,8 @@ only for their drawings and times; `armour.flash.x` and `y` are the fixed point 
 ### Select and HUD art
 
 Stand-ins, cut from his own drawings by `tools/ui.py` (HPA-1011 draws the real ones): his tile (24 x 60, the idle drawing's head
-on the cast's tile blue), his HUD face (70 x 21 across the eyes), his portrait (the idle drawing at 1.5 times, nearest
-neighbour) and the name in the cast's lettering, with eight colour schemes that are all his own colours (`palettes.json`
+on the cast's tile blue), his HUD face (70 x 21 across the eyes), his portrait (the idle drawing at twice its size, nearest
+neighbour, 220 x 440: as tall as the cast's, RYUKO's 447, with his back arm and coat tail cut at the screen's edge) and the name in the cast's lettering, with eight colour schemes that are all his own colours (`palettes.json`
 holds the idle drawings' 27). The same pixels every run.
 
 ### Limitations
