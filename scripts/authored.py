@@ -789,6 +789,7 @@ def export_authored(fighter, folder, donors):
     # "clip:<name>"), in place of the sound it names or on top of the tick's own. A cue of a clip `sounds` already
     # maps plays that number (its first), so no clip is packed twice; the rest are its own sounds, numbered from
     # OWN_SOUNDS; a lamp's beep, which the clock cues on each red blink (rules/clock.ts), comes last.
+    (PUBLIC / "sounds").mkdir(exist_ok=True)
     sounds = spec.get("sounds", {})
     if unknown := sorted(int(n) for n in sounds if int(n) not in {s["index"] for s in data["sounds"]}):
         sys.exit(f"{who}'s sounds name {unknown}, which no sound of its has; refusing to export.")
