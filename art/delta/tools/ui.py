@@ -6,7 +6,8 @@ The real select art, colour schemes and sounds are HPA-1011's. Until then everyt
 this script, the same pixels every run:
 
 - name: "DELTA" in the cast's nameplate lettering (art/shuwa/tools/select_art.py), 20 px high.
-- portrait: his idle drawing at 1.5 times its size (nearest neighbour), 216 x 330, inside the 220 x 450 the select screen has room for.
+- portrait: his idle drawing at twice its size (nearest neighbour), 440 high as the cast's (RYUKO 447), cut to the 220 px
+  width the select screen has room for: the 68 px cut is his back arm and coat tail, at the screen's left edge.
 - tile and HUD face: his idle drawing's face, enlarged by whole pixels (none for the tile, twice for the HUD strip) and
   cut to 24 x 60 on the tile background and 70 x 21 across the eyes, framed by TILE_AT and HUD_AT below.
 - palettes.json: every colour of the drawings the game uses, in eight schemes that are all his own colours (HPA-1011 gives him
@@ -35,7 +36,7 @@ TILE_BG = (40, 88, 152)  # the cast's tile background: SHUWA's and TOPPA's drawi
 # TILE px of the drawing big (hair, brow, eye and cheek), the HUD strip's starts at HUD_AT and is HUD / 2 px big.
 TILE_AT, TILE_SCALE = (74, 30), 1
 HUD_AT, HUD_SCALE = (64, 52), 2
-PORTRAIT_SCALE = 1.5
+PORTRAIT_AT, PORTRAIT_SCALE, PORTRAIT = (34, 0), 2, (220, 440)
 SCHEMES = ["Plain"] + [f"Plain {n}" for n in range(2, 9)]
 
 
@@ -71,7 +72,7 @@ def pieces():
     UI.mkdir(parents=True, exist_ok=True)
     idle = sprite("idle")
     lettering("DELTA").save(UI / "name.png", optimize=True)
-    scaled(idle, PORTRAIT_SCALE).save(UI / "portrait.png", optimize=True)
+    window(idle, PORTRAIT_AT, PORTRAIT_SCALE, PORTRAIT).save(UI / "portrait.png", optimize=True)
     tile = Image.alpha_composite(Image.new("RGBA", TILE, (*TILE_BG, 255)), window(idle, TILE_AT, TILE_SCALE, TILE))
     tile.save(UI / "tile.png", optimize=True)
     window(idle, HUD_AT, HUD_SCALE, HUD).save(UI / "hud-face.png", optimize=True)
