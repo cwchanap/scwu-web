@@ -376,7 +376,7 @@ GATE LOCK cell (VS single only: `modes: ["single"]`).
 bun run assets:pull                      # first on a clean checkout: the hand-off and every game/ pointer
 bun run assets                           # game_art.py reads RYUKO's export (generated/assets.json)
 python3 -I art/delta/tools/game_art.py   # sprites/ and fx/ -> game/drawings/*.png and game/anchors.json
-python3 -I art/delta/tools/ui.py         # the stand-in select and HUD art -> game/ui/ (needs moves.json)
+python3 -I art/delta/tools/ui.py name schemes   # the lettering and colour schemes -> game/ui/ (portrait, tile, HUD: ui/README.md)
 bun run assets                           # the exporter builds src/game/generated/delta.json from the folder
 dvc add art/delta/game/drawings art/delta/game/ui/*.png && dvc push   # after a redraw: the PNGs live in DVC, commit the pointers
 ```
@@ -500,13 +500,11 @@ only for their drawings and times; `armour.flash.x` and `y` are the fixed point 
 
 ### Select and HUD art
 
-Stand-ins, cut from his own drawings by `tools/ui.py` (HPA-1011 draws the real ones): his tile (24 x 60, the idle drawing's head
-on the cast's tile blue), his HUD face (70 x 21 across the eyes), his portrait (the idle drawing at twice its size, nearest
-neighbour, 220 x 440: as tall as the cast's, RYUKO's 447, with his back arm and coat tail cut at the screen's edge) and the name in the cast's lettering, with eight colour schemes that are all his own colours (`palettes.json`
-holds the idle drawings' 27). The same pixels every run.
+His own, drawn for him (HPA-1006): `ui/README.md` has the pieces, how each was made and his eight colour schemes. They replaced
+HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the same files.
 
 ### Limitations
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers, skills and shards (HPA-1009, HPA-1010), his real seat art and sounds (HPA-1011),
+and pries, and never uses a skill. His supers, skills and shards (HPA-1009, HPA-1010), his own seat and sounds (HPA-1011),
 story mode, B.R. and team modes are later tickets.
