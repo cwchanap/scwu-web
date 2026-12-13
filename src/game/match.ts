@@ -24,6 +24,7 @@ import type {
   SourceEvent,
 } from './animations';
 import {
+  armourOf,
   CHARACTERS,
   countersOf,
   superGateOf,
@@ -100,6 +101,8 @@ import {
   TIE_BEHIND,
 } from './rules/marks';
 import type { Fuse, Mark } from './rules/marks';
+import { armourPose, armourStep } from './rules/armour';
+import type { ArmourFlash } from './rules/armour';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import {
   chargeAlter,
@@ -2852,6 +2855,28 @@ export class Match {
       );
   }
 
+  // Authored (HPA-1008): the flash on his chest as his armour goes on or off,
+  // which follows him; it replaces the other one if that still plays.
+  private flash(f: Fighter, owner: number, which: ArmourFlash | undefined) {
+    const set = armourOf(f.who)?.flash;
+    if (!which || !set) return;
+    for (const e of this.effects)
+      if (
+        e.owner === owner &&
+        [sourceKey(set.on, 0), sourceKey(set.off, 0)].includes(e.clip)
+      )
+        this.delete(e);
+    this.spawnObject(f, owner, {
+      flags: 0x25,
+      action: set[which],
+      offset: 0,
+      x: set.x,
+      y: set.y,
+      slot: 0,
+      z: 0,
+    });
+  }
+
   /** @internal */
   spawnObject(
     parent: Spawner,
@@ -4086,7 +4111,7 @@ export class Match {
         pose:
           'clip' in actor
             ? animationFrame(actor.clip, actor.age, actor.who)
-            : fighterPose(actor),
+            : armourPose(actor, fighterPose(actor)),
       });
       if (trail.samples.length > trail.spec.count) trail.samples.shift();
     }
@@ -4466,6 +4491,9 @@ export class Match {
         chargeStep(f, this.effects, (e) => this.delete(e));
         timedStep(f);
         this.blast(f, owner, fuseStep(f));
+        // Authored (HPA-1008): his armour goes on and off with the drawing
+        // he shows (rules/armour.ts), a flash on his chest each time.
+        if (f.present) this.flash(f, owner, armourStep(f, fighterPose));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
       // starting EN — one stock under the cap and no stored power — after

@@ -66,6 +66,7 @@ import rario from './generated/rario.json';
 import training from './generated/training.json';
 import shuwa from './generated/shuwa.json';
 import toppa from './generated/toppa.json';
+import delta from './generated/delta.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
 
@@ -125,6 +126,7 @@ export const ORIGINALS = {
 export const AUTHORED = {
   shuwa,
   toppa,
+  delta,
 };
 export type Original = keyof typeof ORIGINALS;
 export type Authored = keyof typeof AUTHORED;
@@ -148,6 +150,9 @@ export type FighterData = typeof ryuko & {
   swaps?: Swaps;
   // Authored (HPA-1357): a second body, which the match plays by rules/giant.ts.
   form?: Form;
+  // Authored (HPA-1008): an armour he wears while he attacks or defends
+  // (rules/armour.ts).
+  armour?: Armour;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -184,6 +189,19 @@ export type Form = {
   punch: number;
   kick: number;
   shrink: number;
+};
+// A fighter's armour (rules/armour.ts; spec.json `armour`): `twins` has, for each
+// image of a plain body drawing, the image of the twin it is drawn as while the
+// armour is on and what moves the twin onto the plain drawing's place (dx
+// unflipped, dy, dx flipped) and its width and height; `hurt` the images of his
+// reactions to a hit, which put it off; `linger` the ticks it stays on after
+// the last tick he shows anything else; `flash` the two objects (set flash,
+// closing and opening) that play as it goes on and off, at (x, y) on his chest.
+export type Armour = {
+  twins: Record<string, [number, number, number, number, number, number]>;
+  hurt: number[];
+  linger: number;
+  flash: { on: number; off: number; x: number; y: number };
 };
 // An op 0x1f test of a global.
 export type GlobalTest = {
@@ -269,6 +287,9 @@ export const lampOf = (who: Who): Lamp | undefined =>
 // SHUWA's giant form (HPA-1357); no other fighter has one.
 export const formOf = (who: Who): Form | undefined =>
   (CHARACTERS[who] as { form?: Form } | undefined)?.form;
+// DELTA's armour (HPA-1008); no other fighter has one.
+export const armourOf = (who: Who): Armour | undefined =>
+  (CHARACTERS[who] as { armour?: Armour } | undefined)?.armour;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;
