@@ -894,6 +894,7 @@ interface Frame {
 }
 interface Event {
   op: string;
+  slot?: number;
   action?: number;
   offset?: number;
   busy?: number;
@@ -1631,6 +1632,47 @@ describe("DELTA's authored export", () => {
     expect([exported.life, exported.stocks, exported.chip]).toEqual([
       500, 5, 40,
     ]);
+  });
+
+  // His own scripts replace RYUKO's under the same key, or sit under a key her
+  // export lacks, so none of hers is lost to them: his basic attacks (178 to
+  // 201) are her numbers; the contact stage of a chain's second step is its
+  // key +100 (her offsets stop at 31, and SHUWA's and TOPPA's stages are +100
+  // too), 180+100 for OTHER TIP and 188+100 for HIGH CUT, which the strike's
+  // handlers (slots 2 and 3) enter; the armour's flash is 17001 and 17002, and
+  // his later skills' numbers are 17010 up.
+  it('numbers his own scripts clear of RYUKO’s: the stages +100, the flash from 17001', () => {
+    const { moves } = delta;
+    const stages = Object.keys(moves).filter((key) => key.includes('+'));
+    expect(stages).toEqual(['180+100', '188+100']);
+    for (const key of Object.keys(moves)) {
+      const taken = key in ryuko.scripts;
+      expect(taken, key).toBe(!stages.includes(key) && Number(key) < 17000);
+    }
+    expect(Object.keys(moves).filter((key) => Number(key) >= 17000)).toEqual([
+      '17001',
+      '17002',
+    ]);
+    // Each stage is entered from the strike it follows, on a hit and on a
+    // block, and reads the third step's press (181 and 189).
+    for (const [stage, step] of [
+      ['180+100', '180'],
+      ['188+100', '188'],
+    ]) {
+      const slots = own.scripts[step].events
+        .filter((e) => e.op === 'handler')
+        .map((e) => [e.slot, e.action, e.offset]);
+      expect(slots, step).toEqual([
+        [2, Number(step), 100],
+        [3, Number(step), 100],
+      ]);
+      expect(
+        own.scripts[stage].events
+          .filter((e) => e.op === 'command')
+          .map((e) => e.action),
+        stage,
+      ).toEqual([181, 189]);
+    }
   });
 
   it('keeps Counter Hit (174) and cuts Chage Character (37), the EX entry and the specials', () => {

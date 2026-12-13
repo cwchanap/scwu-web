@@ -422,13 +422,26 @@ The air reaches are for a press 26 ticks into a neutral jump against a standing 
 in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 in all; the kick chain 10, 10 and 16, 36 in all.
 
 - **The chain** has the cast's shape: the first step must hit or be blocked to open it (its contact enters 179 or 187, whose
-  `command` reads the next press), and the second step reads the press for the third as its strike ends. One press plays one
+  `command` reads the next press), and the second step does the same for the third: its strike's handlers (slots 2 and 3)
+  enter its own contact stage, `180+100` for OTHER TIP and `188+100` for HIGH CUT, the rest of the move with a gate for
+  the third step (so the press is read from the tick the strike lands, and a hit's pause is inside it). One press plays one
   step: a `command` reads the presses of the last `window` ticks, counted in match ticks (a hit's pause too), so a window that
   reaches back past its step's entry counts the press that began the step before and plays the next step on its own. RYUKO's
   windows did that to his quicker strikes (one press of H played LOW CUT, HIGH CUT and SMALL JOIN), so his are the longest that
-  played no step a press did not ask for: 179 from tick 6 for 20, 187 from 5 for 19, 180 from 16 for 16, 188 from 10 for 10. A
-  press 14 and 50 ticks into the punch chain, or 10 and 40 into the kick chain, reaches all three steps, hit or blocked;
-  one press plays only the first (THRUST, LOW CUT) and its contact stage, then he stands.
+  played no step a press did not ask for: the contact stages 179 from tick 6 for 20 and 187 from 5 for 19, and the second
+  steps' stages 180+100 from 5 for 19 and 188+100 from 4 for 21. The second steps' own gates, which read the third press
+  when the strike misses and no stage is entered, are 180 from 16 for 16 and 188 from 10 for 10. A press 14 and 50 ticks
+  into the punch chain, or 10 and 40 into the kick chain, reaches all three steps, hit or blocked; one press plays only the
+  first (THRUST, LOW CUT) and its contact stage, then he stands.
+  Third presses, in ticks from the second step's contact (c): punches c-2 to c+15 (18 ticks), hit or blocked; kicks c to c+19
+  on a hit and c-5 to c+14 on a block (20 ticks); a miss takes the strike's own gate, 29 to 43 ticks after the first press for
+  punches and 22 to 30 for kicks. The cast's third steps take 29 ticks, c-4 to c+24 on a hit and c-9 to c+19 on a block.
+  HIGH CUT's 21 is the only window that fits both its pauses (15 on a hit, 10 on a block): one tick longer reads the press that
+  began HIGH CUT on a block, one tick shorter leaves the contact tick of a hit out.
+- **Script keys.** His own scripts replace RYUKO's under her numbers (his basic attacks, 178 to 201) or take a number her
+  export lacks: a contact stage is its step's number +100 (180+100, 188+100; her offsets stop at 31, and SHUWA's `181+100`,
+  `227+100` and TOPPA's `211+100` are the same kind of key), and the armour's flash is 17001 and 17002. His skills (HPA-1009,
+  HPA-1010) number from 17010. `src/exporter.test.ts` checks that none replaces a script of hers by mistake.
 - **Speed.** Every punch strikes later than the kick of its place (THRUST 10 against LOW CUT 4, OTHER TIP 10 against 5, SLAM 16
   against 6, BUTT-END JAB 8 against LOW SWEEP 5, DOWNWARD THRUST 16 against SCISSOR 12) and than RYUKO's jab (7). Her other
   punches strike at 14 (crouching), 18 (second, air) and later (third), so the ticket's "the whole lance slower than RYUKO's
@@ -437,8 +450,9 @@ in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 
   LOW CUT's blade reaches 107 art px from his anchor, against the ticket's "about 80" for a half of the lance, and THRUST's
   lance 160, against "about 150" for the whole one; the drawings set both. HIGH CUT's box (and the body extension it shows with
   it) is x 56, y -165, w 38, h 20, the height of the raised blade: it reaches 194 from a standing RYUKO and 185 from a crouching
-  one, so it lands on both. LOW SWEEP's is y -32, h 30, DOWNWARD THRUST's y -10, h 70 and SCISSOR's x 16, y -29, w 69, h 61 (it
-  covers both crossed tips, so the rear blade also hits an opponent an air dash carries him past).
+  one, so it lands on both. LOW SWEEP's is y -32, h 30, DOWNWARD THRUST's y -10, h 70 and SCISSOR's x 34, y -29, w 51, h 61 (the
+  front blade's tip at (48, 31) and as far back as his body: the rear blade is drawn but does not hit, as the cast's air kicks
+  do not hit behind them, so an opponent an air dash carries him past is not struck, nor pulled after him).
 - **PRY** is RYUKO's Chuck written for him: the grab (a kind 168 box, response 30 for all six postures) and the lever (`hold`
   poses and an `apply` of 36 damage at tick 40 with response 77, which drops the opponent right behind him). The sides are
   swapped when he lands, and he turns to face the opponent (`turn`).

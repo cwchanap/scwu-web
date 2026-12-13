@@ -5392,7 +5392,7 @@ export const GUIDES_DATA = {
             name: 'Kick chain',
             input:
               '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
-            desc: 'LOW CUT, HIGH CUT with the lance split in two, then SMALL JOIN, which ends the chain. The cuts are quick but short.',
+            desc: 'LOW CUT, HIGH CUT with the lance split in two, then SMALL JOIN, which ends the chain. The cuts are quick but short. Tap again once LOW CUT hits or is blocked, then again as HIGH CUT lands.',
             cost: 0,
           },
           {
