@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { animationDuration } from './animations';
-import { CHARACTERS, formOf } from './characters';
+import { AUTHORED, CHARACTERS, formOf, ORIGINALS } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
@@ -596,8 +596,10 @@ describe('a planted fighter stays where he is (HPA-1267)', () => {
 describe('on every fighter (HPA-1267)', () => {
   const roster = Object.keys(CHARACTERS) as Who[];
 
-  it('has the 48 of them', () => {
-    expect(roster).toHaveLength(48);
+  it('has every one of them: the originals and the authored', () => {
+    expect(roster).toHaveLength(
+      Object.keys(ORIGINALS).length + Object.keys(AUTHORED).length,
+    );
   });
 
   it('DIG · DIG · TOPPA! plants each, over a hole of hers, and the first hit takes him out', () => {
