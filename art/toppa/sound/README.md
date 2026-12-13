@@ -114,8 +114,10 @@ Notes on the others:
 
 `sounds` swaps one of CHUNG's sounds for a clip everywhere that sound is cued (the first table). A `cues` entry puts a
 clip at one tick of one script, keeping or replacing what was there (the second). Her own scripts (16000 and up) have
-no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav` and the
-cues' clips as `sounds/toppa-20000.wav` and up, in the order they first appear in `cues`.
+no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav`. A cue of
+a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-toppa` 4), so
+no clip is packed twice for a cue; the other 17 cues' clips are published as `sounds/toppa-20000.wav` to `-20016.wav`,
+in the order they first appear in `cues`.
 
 | Clip           | CHUNG's sound (`sounds`) | Plays on                                                            |
 | -------------- | ------------------------ | ------------------------------------------------------------------- |
@@ -175,6 +177,9 @@ exactly that role.
 - **`voice-heavy` on SCREW-IN and TOP SPIN.** CHUNG's 19 is the shout of his Chuck throw and his 21 that of his third
   kick; both are shouts of effort, so they take her heavy cry ("Doryaa!"). The grind in `screw-in` has its thud at about 0.55 s,
   so it lands about 15 ticks after the plant, since a cue cannot start before the throw's first tick.
+- **GIGA DRILL's shout on every size.** `voice-giga-drill` ("Giga doriru… bureiku!") plays on the one-, two- and
+  three-stock drills, but the design names only the three-stock GIGA DRILL BREAK, so whether the smaller sizes keep
+  it is the owner's call after listening.
 - **Voices at the first tick of a super.** `voice-giga-drill`, `voice-bakuha` and `voice-spiral-on` start with the move,
   not with the pause of its flash.
 - **`fuse-hiss` only with a hole.** The lobbed stick has no fuse of its own, so it plays `voice-bakuha` and
