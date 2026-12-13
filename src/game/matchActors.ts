@@ -481,6 +481,7 @@ export const fighter = (
   plantTicks: 0,
   fuse: null,
   timed: null,
+  armour: 0,
   super: false,
   locals: {},
   stopped: 0,

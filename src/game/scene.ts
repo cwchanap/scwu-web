@@ -44,6 +44,7 @@ import {
   RawPadTracker,
 } from './input';
 import type { Binding, RawPadEdge } from './input';
+import { armourPose } from './rules/armour';
 import { colorSwap, sunk } from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
 import {
@@ -2068,7 +2069,7 @@ export class TrainingScene extends Phaser.Scene {
       const oldKey = this.corpseTextures[index];
       if (oldKey !== undefined && !corpse.poseDirty) continue;
       const f = corpse.fighter;
-      const pose = fighterPose(f);
+      const pose = armourPose(f, fighterPose(f));
       const dropSnapshot = () => {
         if (oldKey && corpse.poseDirty) {
           this.corpseSprites[index]?.setTexture('__DEFAULT');
@@ -2485,9 +2486,13 @@ export class TrainingScene extends Phaser.Scene {
       const image = CHARACTERS[f.who].images.find(
         (image) => image.index === frame.image,
       )!;
-      return { ...frame, width: image.width, height: image.height };
+      return armourPose(f, {
+        ...frame,
+        width: image.width,
+        height: image.height,
+      });
     }
-    return fighterPose(f);
+    return armourPose(f, fighterPose(f));
   }
 
   update(_time: number, delta: number) {
@@ -2652,7 +2657,7 @@ export class TrainingScene extends Phaser.Scene {
           this.corpseShadows[index]?.setVisible(Boolean(corpse && texture));
           if (!corpse || !texture) return;
           const f = corpse.fighter;
-          const pose = fighterPose(f);
+          const pose = armourPose(f, fighterPose(f));
           const p = (pose.held ? heldPlacement : placement)(
             pose,
             pose.width,

@@ -192,6 +192,9 @@ export interface Fighter {
   // (rules/timed.ts).
   fuse: Fuse | null;
   timed: Timed | null;
+  // Authored (HPA-1008): whether his armour is on, as 0 (off) or 1 + the ticks
+  // it has left to linger (rules/armour.ts).
+  armour: number;
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;
