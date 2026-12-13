@@ -430,6 +430,16 @@ cut from the game.
   scene recolours; `rules/index.ts` picks the set each frame (`colorSwap`).
   A spec may also name one of them in `stateSwap` (TOPPA's `spiral`): the set shown on the fighter's drawings that the swaps recolour
   (`swaps.images`: not its `own` effects, as her aura) while its timed state runs (`state` events, HPA-1267 Part 3), which the clock's sets take precedence over.
+- `armour`: the armour a fighter wears while he fights, a match rule (`src/game/rules/armour.ts`, DELTA's, HPA-1008):
+  `{twins, hurt, linger, flash}`. A drawing he shows is plain if it is a key of `twins` (`{plain drawing: its armed twin}`:
+  his body drawings), hurt if it is in `hurt` (the reactions to a hit), and armoured otherwise (his attacks, guards and the
+  rest). The armour is on while he shows an armoured drawing and for `linger` ticks after, and each plain drawing is drawn as
+  its twin while it is on; a hurt drawing turns it off at once. `flash` is `{on, off, x, y}`: two moves of his `moves.json`
+  (`own` objects) the match spawns on him, `x` and `y` source px from his position, as it goes on and as it goes off. The
+  exporter numbers the twin drawings no move shows after the moves' own (from 20000) and writes the block as
+  `{twins: {image: [twin image, dx, dy, dxFlipped, width, height]}, hurt: [images], linger, flash}`: the three numbers
+  a draw adds to the frame's placement so the twin's anchors land on the plain drawing's, unflipped and flipped. The rule only
+  changes what the screen shows.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -635,4 +645,5 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   CPU entry carries `stocks` of its own;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
   `punch` and `kick`;
+- an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own scripts;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).
