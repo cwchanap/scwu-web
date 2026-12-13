@@ -215,7 +215,9 @@
   "swaps": { "spiral": { "78d8f0": "e82030", "2890c0": "a81020" } },
   "stateSwap": "spiral",
   "sounds": {
+    "4": "voice-toppa.wav",
     "7": "voice-win.wav",
+    "9": "voice-light.wav",
     "19": "voice-heavy.wav",
     "20": "voice-light.wav",
     "21": "voice-heavy.wav",
