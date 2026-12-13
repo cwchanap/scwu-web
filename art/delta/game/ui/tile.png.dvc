@@ -1,0 +1,5 @@
+outs:
+- md5: 985a14d7bc4c4810be1fa8bcd0e0d94d
+  size: 936
+  hash: md5
+  path: tile.png

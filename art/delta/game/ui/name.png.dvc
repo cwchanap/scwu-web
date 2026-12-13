@@ -1,0 +1,5 @@
+outs:
+- md5: 59a95181048744c4c3caa376ef12f61b
+  size: 386
+  hash: md5
+  path: name.png
