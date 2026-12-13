@@ -934,7 +934,7 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
   });
 
   // Her intro is the script her `start` enters (30), which tests into
-  // 32, 32+2, 32+3 (the Menu's Vs. CPU's, global 3 = 0) and 33 (VS single's,
+  // 32 and its branches 32+2 and 32+3 (the Menu's Vs. CPU's, global 3 = 0) and 33 (VS single's,
   // global 3 = 50), each with a shout at tick 50 ("Haa", CHUNG's 9), and 34
   // (TEAM VS's, "Coming now!", 4). Played from tick 0 through the intro and
   // the first blows, none of what she sounds is a file of CHUNG's voice.

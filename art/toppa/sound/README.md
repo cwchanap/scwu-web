@@ -153,7 +153,7 @@ cues' clips as `sounds/toppa-20000.wav` and up, in the order they first appear i
 All 24 clips are used. She never plays CHUNG's male voice: 18 of his sounds are voice (3, 4, 7, 8, 9, 11, 15, 17,
 19 to 28), and every one she can reach is swapped for a clip above: 4, 7, 9, 19, 20, 21 and 24 to 28. The others (3, 8,
 11, 15, 17, 22 and 23) only belong to moves she lacks. The two the round's opening cues are CHUNG's "Haa" (9, at tick 50
-of the intro scripts 32 and 33, VS single's and the Menu's Vs. CPU's) and his "Coming now!" (4, script 34, TEAM VS's), so
+of the intro scripts 33, VS single's, and 32, the Menu's Vs. CPU's) and his "Coming now!" (4, script 34, TEAM VS's), so
 they take her "Hah!" (`voice-light`, the same shout) and her "Toppa!" (`voice-toppa`, a breakthrough for an entrance).
 `toppa.test.ts` walks every script she can reach, her opening and reactions' twins among them, and fails if one cues a
 CHUNG voice she has no clip for; it also plays a round of VS single and of the Menu's Vs. CPU from tick 0 and fails if
