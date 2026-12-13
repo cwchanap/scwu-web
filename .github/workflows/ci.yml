@@ -96,7 +96,11 @@ jobs:
           tar -xf "$RUNNER_TEMP/published.tar" -C public/assets
       - name: Mirror it into R2
         run: |
-          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$COMMIT" ]; then
+          # Read the tip outside the if: a failed ls-remote there would read as
+          # "main moved on" and skip the publish green.
+          tip=$(git ls-remote origin refs/heads/main | cut -f1)
+          : "${tip:?could not read origin refs/heads/main}"
+          if [ "$tip" != "$COMMIT" ]; then
             echo "main has moved on from $COMMIT: its own run publishes"
             exit 0
           fi

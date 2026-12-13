@@ -4,3 +4,5 @@
 
 # The exporter imports the hand-off's parsers, which leaves bytecode beside them.
 __pycache__/
+# Finder metadata, so opening a tracked folder on a Mac does not change its hash.
+.DS_Store

@@ -7,7 +7,8 @@
 #   scripts/upload_r2.sh             # DRY_RUN=1 prints the plan and changes nothing
 #
 # Run by hand it needs a clean, committed tree and the hand-off: it re-runs
-# the export first if anything it reads changed since the last one.
+# the export first if anything it reads changed since the last one (a dry run
+# skips both and plans from the export on disk).
 #
 # Afterwards the bucket holds exactly:
 # - assets/<file> for each file src/game/generated/assets-version.json lists
@@ -37,8 +38,9 @@ export R2_BUCKET R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 # CI's publish job hands over the export it made for $COMMIT. Run by hand, the
 # stamp is HEAD, so publish only what HEAD holds: refuse a dirty tree, then
 # bring the export up to date with it (a no-op when its .inputs still match).
-if [ -z "${COMMIT:-}" ]; then
-  if [ -z "${DRY_RUN:-}" ] && [ -n "$(git status --porcelain)" ]; then
+# A dry run touches nothing and plans from the export as it is.
+if [ -z "${COMMIT:-}" ] && [ -z "${DRY_RUN:-}" ]; then
+  if [ -n "$(git status --porcelain)" ]; then
     echo "the working tree has uncommitted changes; commit or stash them, then rerun (DRY_RUN=1 still plans)" >&2
     exit 1
   fi
