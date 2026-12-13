@@ -4499,10 +4499,14 @@ def main():
     if not source.exists():
         sys.exit("Missing handoff. Run bun run assets:pull (AGENTS.md, \"Assets in DVC\"), then bun run assets.")
     # The game art's PNGs and WAVs are DVC payloads too: a clean clone holds only their pointers.
+    # A directory target left with only dotfiles (a Finder .DS_Store) after its files went counts as missing.
+    def pulled(target):
+        return target.is_file() or (target.is_dir() and any(not c.name.startswith(".") for c in target.iterdir()))
     if missing := [str(p.relative_to(ROOT).with_suffix("")) for p in sorted(ROOT.glob("art/*/game/**/*.dvc"))
-                   if not p.with_suffix("").exists()]:
-        sys.exit(f"Missing game art ({missing[0]} and {len(missing) - 1} more). Run bun run assets:pull (AGENTS.md, "
-                 "\"Assets in DVC\"), then bun run assets.")
+                   if not pulled(p.with_suffix(""))]:
+        more = f" and {len(missing) - 1} more" if len(missing) > 1 else ""
+        sys.exit(f"Missing game art ({missing[0]}{more}). Run bun run assets:pull (AGENTS.md, \"Assets in DVC\"), "
+                 "then bun run assets.")
     data = source.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     if digest != "eebe0b11418c9576da84541a155d99ab6897c6bf3ababa0980b3ec2f5cd54640":

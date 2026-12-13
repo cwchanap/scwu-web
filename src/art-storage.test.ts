@@ -4,14 +4,17 @@ import { describe, expect, it } from 'vitest';
 
 // Every PNG and WAV under art/ is a DVC payload, the game/ files the exporter
 // reads included; Git holds their pointers and all text. A pointer may not
-// cover text: not art/ or a subject as a whole, nor a whole game/ folder,
-// which holds the spec and the other JSON the exporter reads.
+// cover text: not art/ or a subject as a whole, nor a whole game/ folder or
+// its ui/ (the spec, palettes.json and the other JSON the exporter reads),
+// nor a single file other than a PNG or WAV.
 export function findArtStorageViolations(tracked: string[]): string[] {
   return tracked.filter(
     (path) =>
       /\.(png|wav)$/i.test(path) ||
       /^art\.dvc$/i.test(path) ||
-      /^art\/[^/]+\/game\.dvc$/i.test(path) ||
+      /^art\/[^/]+\/game(\/ui)?\.dvc$/i.test(path) ||
+      (/^art\/.*\.[^./]+\.dvc$/i.test(path) &&
+        !/\.(png|wav)\.dvc$/i.test(path)) ||
       (/^art\/[^/]+\.dvc$/i.test(path) && !/\.(png|wav)\.dvc$/i.test(path)),
   );
 }
@@ -25,6 +28,10 @@ describe('findArtStorageViolations', () => {
     'art/hud/game/en-700.PNG',
     'art/shuwa/game/sound/voice-ko.wav',
     'art/shuwa/game.dvc',
+    'art/shuwa/game/ui.dvc',
+    'art/shuwa/game/spec.json.dvc',
+    'art/toppa/game/ui/palettes.json.dvc',
+    'art/shuwa/README.md.dvc',
     'art.dvc',
     'art.DVC',
     'art/shuwa.dvc',
