@@ -596,8 +596,8 @@ describe('a planted fighter stays where he is (HPA-1267)', () => {
 describe('on every fighter (HPA-1267)', () => {
   const roster = Object.keys(CHARACTERS) as Who[];
 
-  it('has the 47 of them', () => {
-    expect(roster).toHaveLength(47);
+  it('has the 48 of them', () => {
+    expect(roster).toHaveLength(48);
   });
 
   it('DIG · DIG · TOPPA! plants each, over a hole of hers, and the first hit takes him out', () => {
