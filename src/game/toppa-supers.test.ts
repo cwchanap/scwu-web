@@ -32,6 +32,7 @@ const LOB = 16120;
 const LOB_BOOM = 16122;
 const COLUMN = 16114;
 const FALLING = 16113;
+const DUST = 16015;
 const HOLE = 16010;
 const SPIRAL = 16150;
 const SPIRAL_FREE = 16152;
@@ -880,6 +881,43 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     r.press(motion(FIRE_KEYS));
     expect(r.now()).toBe(LOB);
     expect(r.f.fuse).toBeNull();
+  });
+
+  it('MOLE RUN started before the fuse burns down still comes up where it announced, though its column closes the hole first (HPA-1269)', () => {
+    // RYUKO stands in the hole 1000, the one nearest him, as her fuse burns
+    // down. MOLE RUN picked that hole as it started; the column that hits
+    // him stops her for 32 ticks and closes the hole before she comes up. She
+    // comes up there all the same, with her dust and her blow, and turns to
+    // him where he comes down: the other side of the hole.
+    const r = rig();
+    holes(r, 1040, 750);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    r.until(() => r.now() === 'idle', 100);
+    r.until(() => r.f.fuse!.ticks === 20);
+    const hp = r.other.hp;
+    r.step({ iori: true });
+    expect(r.now()).toBe(MOLE[0]);
+    const dust: number[] = [];
+    let closed = -1;
+    let popped = -1;
+    for (let t = 0; t < 140 && popped < 0; t++) {
+      r.step();
+      if (closed < 0 && r.f.marks.length === 0) {
+        closed = t;
+        r.other.x = 900;
+      }
+      for (const puff of r.clips(DUST)) if (puff.age === 0) dust.push(puff.x);
+      if (r.f.box && r.now() === MOLE[0]) popped = t;
+    }
+    // The hole closed under her, before she came up and after she went in.
+    expect(closed).toBeGreaterThan(0);
+    expect(popped).toBeGreaterThan(closed);
+    expect(r.f.marks).toEqual([]);
+    expect(dust).toEqual([1000]);
+    expect([r.f.x, r.f.facing]).toEqual([1000, -1]);
+    // The column's 90 and her pop's 18.
+    expect(hp - r.other.hp).toBe(90 + 18);
   });
 
   it('with no stock it is refused: no stick, no fuse', () => {
