@@ -793,10 +793,8 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
   const published = new Map(
     CHARACTERS.toppa.sounds.map((s) => [s.index, s.filename]),
   );
-  // The clip behind each of her sounds, read off her export rather than
-  // counted out by the exporter's rule: the file she publishes as
-  // sounds/toppa-<n>.wav is the committed WAV of one clip. (A file that is
-  // none of them is named by its path, which the test below fails on.)
+  // No two clips are one file: the byte checks below could not tell them
+  // apart.
   const digest = (bytes: Buffer) =>
     createHash('sha256').update(bytes).digest('hex');
   const clipOf = new Map(
@@ -805,25 +803,33 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       clip,
     ]),
   );
+  // The clip behind each of her sounds, numbered as export_authored does:
+  // each `sounds` entry is its clip; a cue of a clip `sounds` already maps
+  // plays that clip's first number; the cues' other clips take numbers of
+  // their own from OWN_SOUNDS (20000) on, in the order the cues first name
+  // them. The tests below check that her export publishes exactly these
+  // numbers as her files and, with the art, that her pack holds each clip's
+  // bytes under its number (public/assets is not in CI's test job, so the
+  // numbering is worked out from the spec, not read off the files).
+  const OWN_SOUNDS = 20000;
   const names = new Map<number, string>(
-    [...published]
-      .filter(([, filename]) => filename.startsWith('sounds/toppa-'))
-      .map(([index, filename]) => [
-        index,
-        clipOf.get(
-          digest(
-            readFileSync(
-              new URL(`../../public/assets/${filename}`, import.meta.url),
-            ),
-          ),
-        ) ?? filename,
-      ]),
+    Object.entries(spec.sounds).map(([index, clip]) => [
+      Number(index),
+      clip.replace('.wav', ''),
+    ]),
   );
+  for (const { clip } of spec.cues) {
+    const name = clip.replace('.wav', '');
+    if (![...names.values()].includes(name))
+      names.set(
+        OWN_SOUNDS + [...names.keys()].filter((n) => n >= OWN_SOUNDS).length,
+        name,
+      );
+  }
 
   itWithArt('packs every clip byte for byte under its number', () => {
-    // The tests below trust `names`, read off the files the export publishes;
-    // this is the one that the pack a player downloads holds the same
-    // committed WAV behind each number.
+    // The tests below trust `names`; this is the one that the pack a player
+    // downloads holds the committed WAV of that clip behind each number.
     const file = new URL(
       '../../public/assets/packs/fighter-toppa.bin',
       import.meta.url,
@@ -861,6 +867,16 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     }
     for (const { clip } of spec.cues)
       expect([...names.values()], clip).toContain(clip.replace('.wav', ''));
+    // Her export publishes exactly these numbers as her own files.
+    const own = (indexes: Iterable<number>) =>
+      [...indexes].sort((a, b) => a - b);
+    expect(
+      own(
+        [...published]
+          .filter(([, filename]) => filename.startsWith('sounds/toppa-'))
+          .map(([index]) => index),
+      ),
+    ).toEqual(own(names.keys()));
     for (const index of names.keys())
       expect(published.get(index), `${index}`).toBe(
         `sounds/toppa-${index}.wav`,
