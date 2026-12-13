@@ -144,6 +144,19 @@ describe('the armour rule', () => {
     expect(copy.armourFlash?.age).toBe(0);
   });
 
+  it('plays the flash on while a throw holds him: only a hit’s pause, above 0, holds it', () => {
+    const f = wearer();
+    armourStep(f, showing(ARMOURED));
+    armourStep(f, showing(ARMOURED));
+    expect(f.armourFlash?.age).toBe(1);
+    // A holder's op 0x07 keeps its victim at -1 until it lets him go.
+    f.hitStop = -1;
+    armourStep(f, showing(ARMOURED));
+    expect(f.armourFlash?.age).toBe(2);
+    for (let t = 0; t < 20; t++) armourStep(f, showing(ARMOURED));
+    expect(f.armourFlash).toBeNull();
+  });
+
   it('puts the flash on the crystal of the drawing he shows, in source px from him', () => {
     // The flash that goes off when the linger runs out, over the plain drawing
     // `image` shown with `extra`, or that goes on over an armoured one.

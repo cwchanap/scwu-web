@@ -45,7 +45,8 @@ export interface ArmourFlash {
 export function armourStep(f: Fighter, pose: (f: Fighter) => Pose) {
   const armour = armourOf(f.who);
   if (!armour) return;
-  if (f.armourFlash && !f.hitStop) {
+  // A hit's pause holds it; a hold's -1 (a throw's victim) does not.
+  if (f.armourFlash && f.hitStop <= 0) {
     const { on, age } = f.armourFlash;
     f.armourFlash =
       age + 1 < animationDuration(armour.flash[on ? 'on' : 'off'], f.who)
