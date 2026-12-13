@@ -2,11 +2,13 @@
 
 usage: python3 -I art/toppa/tools/game_art.py
 
+DELTA's (art/delta/tools/game_art.py) runs the same code on his own folder: `main(root, copies, max_spread)`.
+
 The game's exporter takes her drawings from `game/drawings/<name>.png` and `game/anchors.json`, which this makes from her
 committed sprites (`sprites/<name>.png`, `sprites/anchors.json`) and effects (`fx/<name>.png`, `fx/anchors.json`): the same
 pixels, nothing redrawn. It writes only the drawings the game folder uses, those `game/spec.json` maps to the donor's images
-(`images`, `scriptImages`, `clipImages`) and `game/moves.json` shows (`draw`); a drawing the game does not use stays in
-`sprites/` or `fx/`. An effect's drawing (the hole, the dirt, the dust) is the same as a sprite's but for its colours: it is
+(`images`, `scriptImages`, `clipImages`), `game/moves.json` shows (`draw`) and the spec's `armour` block gives a twin; a
+drawing the game does not use stays in `sprites/` or `fx/`. An effect's drawing (the hole, the dirt, the dust) is the same as a sprite's but for its colours: it is
 on a palette of its own (so adding an effect never moves a body drawing's file), and it need not use the colours
 `game/ui/palettes.json` lists, since the move that shows it says `own` and no colour scheme touches it.
 
@@ -23,6 +25,8 @@ on a palette of its own (so adding an effect never moves a body drawing's file),
   most (`MAX_SPREAD`); the tool stops on a drawing whose images hover further apart. The spec maps the odd image to a second
   drawing name instead, which `COPIES` makes from the same sprite with its own anchor (`air-hit-up` for the launch pose
   203, which hovers 20 px where the air hit 202 hovers 35; `fly-low` for 206, 8 px where the flight 205 hovers 35).
+  A twin drawing (the spec's `armour.twins`: the drawing the armour shows in place of a plain one) hovers as the
+  plain drawing does, so the two land on the same spot.
 
 - Every drawing is an 8-bit palette PNG on one shared palette (her effects' on theirs): index 0 is transparent, then each
   colour of all the drawings, sorted, from index 1. The engine reads black as clear, so none may be black; the edges are
@@ -42,7 +46,6 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-GAME, SPRITES, FX = ROOT / "game", ROOT / "sprites", ROOT / "fx"
 GENERATED = Path(os.environ.get("GENERATED", ROOT.parent.parent / "src/game/generated"))
 # The drawings made from another one's sprite, each with its own anchor: {drawing: sprite}.
 COPIES = {"air-hit-up": "air-hit", "fly-low": "fly"}
@@ -58,11 +61,11 @@ def donor_images(spec):
     return pairs
 
 
-def used(spec):
-    """The drawings the game folder shows: spec.json's mapped images, moves.json's frames."""
-    names = {d for _, d in donor_images(spec)}
+def used(spec, game):
+    """The drawings the game folder shows: spec.json's mapped images, moves.json's frames and the armour's twins."""
+    names = {d for _, d in donor_images(spec)} | set(spec.get("armour", {}).get("twins", {}).values())
     if "moves" in spec:
-        moves = json.loads((GAME / spec["moves"]).read_text(encoding="utf8"))
+        moves = json.loads((game / spec["moves"]).read_text(encoding="utf8"))
         names |= {f["draw"] for move in moves["moves"].values() for f in move["frames"] if "draw" in f}
     return sorted(names)
 
@@ -70,7 +73,8 @@ def used(spec):
 def hovers(spec):
     """{donor image: dy of its first placement} in the order the exporter takes a reference placement (authored.py): the
     scripts spec.json's `placedFirst` names, the donor's other scripts, its clips, then its idle program's displays."""
-    donor = json.loads((GENERATED / f"{spec['donor']}.json").read_text(encoding="utf8"))
+    # RYUKO's export is assets.json, every other donor's its own file.
+    donor = json.loads((GENERATED / f"{'assets' if spec['donor'] == 'ryuko' else spec['donor']}.json").read_text(encoding="utf8"))
     out = {}
     for s in [donor["scripts"][k] for k in spec.get("placedFirst", [])] + list(donor["scripts"].values()) + list(
             donor["clips"].values()):
@@ -83,22 +87,28 @@ def hovers(spec):
     return out
 
 
-def main():
-    spec = json.loads((GAME / "spec.json").read_text(encoding="utf8"))
-    sprite_anchors = json.loads((SPRITES / "anchors.json").read_text(encoding="utf8"))
+def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD):
+    game, sprite_dir, fx_dir = root / "game", root / "sprites", root / "fx"
+    spec = json.loads((game / "spec.json").read_text(encoding="utf8"))
+    sprite_anchors = json.loads((sprite_dir / "anchors.json").read_text(encoding="utf8"))
     donor_dy = hovers(spec)
     stands_in = {}  # drawing -> the lowest-numbered donor image it stands in for that the donor places
     for image, drawing in sorted(donor_images(spec), key=lambda p: -p[0]):
         if image in donor_dy:
             stands_in[drawing] = image
+    for plain, twin in spec.get("armour", {}).get("twins", {}).items():
+        if plain in stands_in:
+            stands_in[twin] = stands_in[plain]
     for n in stands_in:
         spread = sorted({donor_dy[i] for i, d in donor_images(spec) if d == n and i in donor_dy})
-        if spread[-1] - spread[0] > MAX_SPREAD:
-            sys.exit(f"{n} stands in for donor images whose hovers are {spread}, more than {MAX_SPREAD} px apart: "
+        if not spread:  # a twin: its plain drawing's
+            continue
+        if spread[-1] - spread[0] > max_spread:
+            sys.exit(f"{n} stands in for donor images whose hovers are {spread}, more than {max_spread} px apart: "
                      "map the odd one to a second drawing (COPIES); nothing written")
-    names = used(spec)
-    fx_anchors = json.loads((FX / "anchors.json").read_text(encoding="utf8"))
-    sprite = lambda n: COPIES.get(n, n)  # the sprite a drawing is made from
+    names = used(spec, game)
+    fx_anchors = json.loads((fx_dir / "anchors.json").read_text(encoding="utf8"))
+    sprite = lambda n: copies.get(n, n)  # the sprite a drawing is made from
     effects = [n for n in names if sprite(n) not in sprite_anchors and n in fx_anchors]  # her fx/ drawings
 
     def anchor(n):
@@ -107,11 +117,11 @@ def main():
         a = sprite_anchors[sprite(n)]
         return dict(a, anchor=[a["anchor"][0], a["anchor"][1] - (donor_dy[stands_in[n]] if n in stands_in else 0)])
 
-    source = lambda n: (FX if n in effects else SPRITES) / f"{sprite(n)}.png"
+    source = lambda n: (fx_dir if n in effects else sprite_dir) / f"{sprite(n)}.png"
     if lost := [n for n in names if not source(n).exists() or (n not in effects and sprite(n) not in sprite_anchors)]:
         sys.exit(f"the game folder shows {lost}, which sprites/ and fx/ lack; nothing written")
     anchors = {n: anchor(n) for n in names}
-    schemes = json.loads((GAME / "ui/palettes.json").read_text(encoding="utf8"))["colors"]
+    schemes = json.loads((game / "ui/palettes.json").read_text(encoding="utf8"))["colors"]
     allowed = {tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) for c in schemes}
     sprites = {n: np.asarray(Image.open(source(n)).convert("RGBA")) for n in names}
     for n, s in sprites.items():
@@ -132,8 +142,8 @@ def main():
         if len(colours) > 255:
             sys.exit(f"the {'effect' if group else 'body'} drawings have {len(colours)} colours, 255 at most; nothing written")
         palettes[group] = ({c: i + 1 for i, c in enumerate(colours)}, [0, 0, 0] + [v for c in colours for v in c])
-    (GAME / "drawings").mkdir(exist_ok=True)
-    for stale in sorted((GAME / "drawings").glob("*.png")):
+    (game / "drawings").mkdir(exist_ok=True)
+    for stale in sorted((game / "drawings").glob("*.png")):
         if stale.stem not in sprites:
             stale.unlink()
     for n, s in sprites.items():
@@ -141,7 +151,7 @@ def main():
         pixels = np.zeros(s.shape[:2], np.uint8)
         ys, xs = np.nonzero(s[..., 3] > 0)
         pixels[ys, xs] = [index[tuple(int(v) for v in c)] for c in s[ys, xs, :3]]
-        path = GAME / "drawings" / f"{n}.png"
+        path = game / "drawings" / f"{n}.png"
         if path.exists():
             with Image.open(path) as old:
                 if (old.mode == "P" and old.getpalette()[:len(palette)] == palette and not any(old.getpalette()[len(palette):])
@@ -152,7 +162,7 @@ def main():
         image.save(path, transparency=0, optimize=True)
     lines = [f'  "{n}": {{ "anchor": [{anchors[n]["anchor"][0]}, {anchors[n]["anchor"][1]}], '
              f'"size": [{anchors[n]["size"][0]}, {anchors[n]["size"][1]}] }}' for n in names]
-    (GAME / "anchors.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf8")
+    (game / "anchors.json").write_text("{\n" + ",\n".join(lines) + "\n}\n", encoding="utf8")
     print(f"{len(names)} drawings ({len(effects)} effects), {len(palettes[False][0])} + {len(palettes[True][0])} colours")
 
 
