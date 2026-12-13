@@ -1,0 +1,5 @@
+outs:
+- md5: ef5dae58dc0bc47b8af23e67d0d627c2
+  size: 874
+  hash: md5
+  path: hud-face.png

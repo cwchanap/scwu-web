@@ -2,8 +2,8 @@
 
 Everything under `art/` is drawn or recorded for this port; nothing here may be cut from the game (the exporter test
 compares hashes with `public/assets`). Each folder holds one subject: its tools, prompts and notes, and a `game/` folder
-with the files the exporter reads. Runtime inputs under `game/` and all text stay in Git; PNG/WAV outside `game/` are
-DVC-tracked (below), so a fresh clone holds only their pointers until `dvc pull`.
+with the files the exporter reads. Every PNG/WAV, in `game/` or not, is DVC-tracked (below) and all text stays in Git,
+so a fresh clone holds only the binaries' pointers until `bun run assets:pull` (game art) or `dvc pull -j 4` (all).
 
 ## What the exporter reads
 
@@ -16,16 +16,17 @@ Only `game/` folders. `scripts/export_assets.py` and `scripts/authored.py` read:
 
 Drafts, raw drawings, previews, docs and tools stay outside `game/`.
 
-## Authoring binaries outside `game/` (DVC)
+## Binaries in DVC
 
-PNG and WAV files anywhere under `art/` except `art/<subject>/game/**` are tracked by DVC pointers committed to Git,
-not as Git payloads; `game/` files and textual metadata (`anchors.json`, `frames.json`, specs) stay in Git, and
-`src/art-storage.test.ts` enforces the boundary. A fresh clone therefore lacks the reference PNGs until the pinned DVC
+PNG and WAV files anywhere under `art/`, `game/` included, are tracked by DVC pointers committed to Git, not as Git
+payloads; textual metadata (`anchors.json`, `frames.json`, specs) stays in Git, and `src/art-storage.test.ts` enforces
+the boundary. In `game/`, a binaries-only folder (`drawings/`, `fx/`, `sound/`) is one directory target and a binary
+beside text (`ui/*.png`) a file target; the exporter names any it finds missing. A fresh clone therefore lacks the reference PNGs until the pinned DVC
 tools are installed with uv, local auth is configured in the gitignored `.dvc/config.local` — which stores the credential
 file _path_ (a post-OAuth tokens JSON under `~/.config/dvc/`), not a token; on a first-ever login it instead holds the
 owner-provisioned OAuth client ID/secret and the first pull writes that tokens file — and `dvc pull -j 4` runs — the full setup (incl. activating the venv, so `dvc` resolves on the
 path), the `requirements-dvc.txt` pins and the `gdrive_storage` remote are in `AGENTS.md`, "Assets in DVC". Ordinary gameplay development and `bun run validate` need none of
-the reference art (only the hand-off, which DVC keeps too); the `itWithArt` full-art scan only sees the files present. In an active worktree, check `dvc status` before
+the reference art (only the hand-off and the game art, `bun run assets:pull`); the `itWithArt` full-art scan only sees the files present. In an active worktree, check `dvc status` before
 restoring, preserve pending edits and `dvc add` the changed targets (a new text file inside a DVC-tracked directory
 needs the target split so the text stays in Git), then `dvc push -j 4` successfully before pushing changed pointers to
 Git. Never force a checkout over dirty DVC outputs, never commit credential material, and never run remote GC

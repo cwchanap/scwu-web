@@ -1,0 +1,6 @@
+outs:
+- md5: 5c9e8c63b292833555dca6044f6e079f.dir
+  size: 28419
+  nfiles: 17
+  hash: md5
+  path: fx
