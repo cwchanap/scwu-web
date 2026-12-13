@@ -179,10 +179,9 @@ describe('character select (object type 10, VS single)', () => {
         return [...rows.subarray(row + 1 + 4 * x, row + 5 + 4 * x)];
       };
       for (const file of ['select/13.png', 'select/30.png', 'demo11/13.png']) {
-        // His yellow eye and red nose, and cell 44's GATE LOCK untouched.
+        // His yellow eye and red nose.
         expect(pixel(file, 130, 366)).toEqual([240, 192, 0, 255]);
         expect(pixel(file, 146, 370)).toEqual([224, 0, 0, 255]);
-        expect(pixel(file, 110, 380)).toEqual([254, 254, 254, 255]);
       }
       // SHUWA's tile (art/shuwa/game/ui/tile.png, HPA-1308) fills seat 42's
       // cell in VS single's and story's grids, its (x, y) at the sheet's
@@ -207,6 +206,20 @@ describe('character select (object type 10, VS single)', () => {
         expect(pixel(file, 78, 408)).toEqual([118, 118, 118, 255]);
       }
       expect(pixel('demo11/13.png', 95, 359)).toEqual([254, 254, 254, 255]);
+      // DELTA's (art/delta/game/ui/tile.png, HPA-1008) fills seat 44's cell,
+      // its (x, y) at the sheet's (104 + x, 344 + y): his hair, his gold eye,
+      // his cheek, a shadow under the brow and the tile's blue behind him. The
+      // corner the cell's slant cuts stays clear, and TEAM VS's grid keeps the
+      // GATE LOCK lettering.
+      for (const file of ['select/13.png', 'select/30.png']) {
+        expect(pixel(file, 106, 346)).toEqual([48, 40, 56, 255]);
+        expect(pixel(file, 109, 374)).toEqual([216, 160, 56, 255]);
+        expect(pixel(file, 112, 378)).toEqual([248, 216, 192, 255]);
+        expect(pixel(file, 125, 384)).toEqual([16, 8, 16, 255]);
+        expect(pixel(file, 124, 400)).toEqual([40, 88, 152, 255]);
+        expect(pixel(file, 120, 347)).toEqual([0, 0, 0, 0]);
+      }
+      expect(pixel('demo11/13.png', 110, 380)).toEqual([254, 254, 254, 255]);
     },
   );
 

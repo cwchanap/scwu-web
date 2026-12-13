@@ -960,6 +960,13 @@ interface Spec {
   };
   grafts?: { base: number; images: Record<string, string> }[];
   swaps?: Record<string, Record<string, string>>;
+  stats?: { life: number; stocks: number; chip: number };
+  armour?: {
+    twins: Record<string, string>;
+    hurt: string[];
+    linger: number;
+    flash: { on: number; off: number; x: number; y: number };
+  };
   moves: string;
 }
 interface Authored {
@@ -1591,6 +1598,174 @@ describe("SHUWA's authored export", () => {
     // Images his frames do not place: 422, which she only shows held, and
     // p1-33 (33), which only her punch 1 frames show since his own punches
     // (HPA-1359) show his own drawings.
+    expect(unplaced).toEqual([422, 33]);
+  });
+});
+
+// DELTA's export against his moves and RYUKO's, his donor (HPA-1008): his
+// stats, what he keeps of RYUKO and the armour block, which the exporter turns
+// into the table the match rule reads (authored.py armour_data).
+describe("DELTA's authored export", () => {
+  const delta = fighter('delta');
+  const { spec, dir, anchors, own, donor: ryuko } = delta;
+  const armour = spec.armour!;
+  const exported = json<{
+    life: number;
+    stocks: number;
+    chip: number;
+    armour: {
+      twins: Record<string, number[]>;
+      hurt: number[];
+      linger: number;
+      flash: { on: number; off: number; x: number; y: number };
+    };
+  }>('src/game/generated/delta.json');
+
+  it('takes his life, stocks and guard chip from the spec: 500, five and 40', () => {
+    expect(spec.stats).toEqual({ life: 500, stocks: 5, chip: 40 });
+    expect([exported.life, exported.stocks, exported.chip]).toEqual([
+      500, 5, 40,
+    ]);
+  });
+
+  it('keeps Counter Hit (174) and cuts Chage Character (37), the EX entry and the specials', () => {
+    expect('174' in ryuko.scripts).toBe(true);
+    const keep = playable(delta);
+    expect(keep.has('174')).toBe(true);
+    // The input checks into RYUKO's EX mode are cut; his specials' scripts
+    // (MUSASHI 256, DRILL 207, DST 214, IORI 246) are not his.
+    expect(spec.cutInputs).toEqual([37]);
+    for (const action of ['256', '207', '214', '246', '204'])
+      expect(keep.has(action), action).toBe(false);
+  });
+
+  it('turns every plain drawing into an image with its twin, the twins numbered after the moves', () => {
+    const { twins } = exported.armour;
+    // Every image that shows a plain drawing, and no other (the clips'
+    // swapped images, 10000 on, are hurt or armoured ones).
+    const plain = Object.entries(spec.images)
+      .filter(([, drawing]) => drawing in armour.twins)
+      .map(([image]) => Number(image))
+      .sort((a, b) => a - b);
+    expect(
+      Object.keys(twins)
+        .map(Number)
+        .sort((a, b) => a - b),
+    ).toEqual(plain);
+    expect(plain.length).toBe(49);
+    // Each twin is an image of his own (20000 on: the moves' drawings in
+    // order of first appearance, then the twins no move shows, which take the
+    // next numbers), one per twin drawing, of the twin's size.
+    const images = new Map(own.images.map((image) => [image.index, image]));
+    const numbers = new Set(Object.values(twins).map(([image]) => image));
+    expect(numbers.size).toBe(new Set(Object.values(armour.twins)).size);
+    expect(Math.min(...numbers)).toBeGreaterThanOrEqual(20000);
+    expect(Math.max(...numbers)).toBe(
+      Math.max(...[...images.keys()].filter((index) => index < 30000)),
+    );
+    // The shift puts the twin's ground and facing anchors on the plain
+    // drawing's: the exporter's rule, worked out again from the anchors.
+    for (const image of plain) {
+      const [twin, dx, dy, dxFlipped, width, height] = twins[image];
+      const name = spec.images[image];
+      const [ax, ay] = anchors[name].anchor;
+      const [w, h] = anchors[name].size;
+      const [bx, by] = anchors[armour.twins[name]].anchor;
+      const [v, u] = anchors[armour.twins[name]].size;
+      const half = (n: number) => Math.floor(n / 2);
+      expect([dx, dy, dxFlipped, width, height], `${image} ${name}`).toEqual([
+        half(v) - bx - (half(w) - ax),
+        u - by - (h - ay),
+        bx - (v - half(v)) - (ax - (w - half(w))),
+        v,
+        u,
+      ]);
+      expect(images.get(twin), `${image}`).toMatchObject({ width, height });
+    }
+  });
+
+  it('lists as hurt the images of his hit, air, tumble, fly, down and KO drawings, the KO lie too', () => {
+    const named = new Set(armour.hurt);
+    const expected = [
+      ...Object.entries(spec.images).filter(([, d]) => named.has(d)),
+      ...Object.values(spec.clipImages!).flatMap((images) =>
+        Object.entries(images)
+          .filter(([, d]) => named.has(d))
+          .map(([image, d]) => [`${10000 + Number(image)}`, d]),
+      ),
+    ].map(([image]) => Number(image));
+    expect(exported.armour.hurt).toEqual(expected.sort((a, b) => a - b));
+    // The KO lie (63, shown by the knockdown too) is its own image: 10063.
+    expect(exported.armour.hurt).toContain(10063);
+    expect(exported.armour.hurt.length).toBeGreaterThan(8);
+  });
+
+  it('passes the linger and the flash through, the flash being two of his own objects', () => {
+    expect(exported.armour.linger).toBe(40);
+    expect(exported.armour.flash).toEqual(armour.flash);
+    for (const key of [armour.flash.on, armour.flash.off]) {
+      const script = own.scripts[`${key}`];
+      expect(script, `${key}`).toBeDefined();
+      // Three drawings of three ticks, no events: an effect on his chest.
+      expect(
+        (script.frames as unknown as { duration: number }[]).map(
+          (f) => f.duration,
+        ),
+      ).toEqual([3, 3, 3]);
+      expect(script.events).toEqual([]);
+    }
+  });
+
+  it('refuses an armour that names a drawing it lacks, a drawing both plain and hurt and a flash that is no script of his', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'armour-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            'import export_assets as ex',
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ex.ZOMA_TWINS.values()}',
+            'base = json.loads((tmp / "game/spec.json").read_text(encoding="utf8"))',
+            'def run(change):',
+            '    block = json.loads(json.dumps(base["armour"]))',
+            '    change(block)',
+            '    (tmp / "game/spec.json").write_text(json.dumps(dict(base, armour=block)), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def lost(b): b["twins"]["idle"] = "no-such-drawing"',
+            'def clash(b): b["hurt"].append("idle")',
+            'def flash(b): b["flash"]["on"] = 99999',
+            'print(json.dumps(dict(good=run(lambda b: None), lost=run(lost), clash=run(clash), flash=run(flash))))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.lost).toContain("armour names ['no-such-drawing']");
+      expect(refused.clash).toContain('both plain and hurt');
+      expect(refused.flash).toContain('flash names');
+      expect(refused.flash).toContain('99999');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('holds his drawings where RYUKO’s held poses held his', () => {
+    const { held, unplaced } = placedHeld(delta);
+    expect(held.length).toBeGreaterThan(5);
+    // The images his frames do not place: 422, shown only held, and 33, which
+    // only RYUKO's punch 1 frames show (his punches show his own drawings).
     expect(unplaced).toEqual([422, 33]);
   });
 });
@@ -2603,17 +2778,20 @@ describe("authored.py's clipImages", () => {
             'import json, pathlib, sys',
             'sys.path.insert(0, "scripts")',
             'import authored',
+            'import export_assets as ex',
             `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
             'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
             'authored.PUBLIC.mkdir()',
             'authored.GENERATED.mkdir()',
             `donor = json.loads(pathlib.Path("src/game/generated/${spec.donor === 'ryuko' ? 'assets' : spec.donor}.json").read_text(encoding="utf8"))`,
             'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            // Ryuko's export keeps no twins table: main() derives hers from ZOMA_TWINS.
+            'twins = donor["twins"] if "twins" in donor else {str(r): r for r, _ in ex.ZOMA_TWINS.values()}',
             'base = json.loads((tmp / "game/spec.json").read_text(encoding="utf8"))',
             'def run(clips):',
             '    (tmp / "game/spec.json").write_text(json.dumps(dict(base, clipImages=clips)), encoding="utf8")',
             '    try:',
-            `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {base["donor"]: (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+            `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {base["donor"]: (json.loads(json.dumps(donor)), roots, twins)})`,
             '    except SystemExit as exit:',
             '        return str(exit)',
             '    return "exported"',

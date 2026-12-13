@@ -9,7 +9,7 @@ export { GRID, XS, YS } from './fighters';
 
 // Stocks on a full power gauge when it differs from three (characters.ts
 // stocksOf): one for ZAKU and PAC-HELO, two for GOLF and ASURA, five for
-// ZENKA, Z-MEGA, ALPHA and DoraEmon, six for SHIN-Z.
+// ZENKA, Z-MEGA, ALPHA, DoraEmon and DELTA, six for SHIN-Z.
 export const STOCKS: Partial<Record<Who, number>> = {
   zaku: 1,
   pachelo: 1,
@@ -19,6 +19,7 @@ export const STOCKS: Partial<Record<Who, number>> = {
   zmega: 5,
   alpha: 5,
   dora: 5,
+  delta: 5,
   shinz: 6,
 };
 
@@ -96,6 +97,8 @@ export const FACES: Record<Who, string> = {
   shuwa: 'shuwa/419.png',
   // Her select portrait: CHUNG's 116, her drawing of it (HPA-1265).
   toppa: 'toppa/116.png',
+  // His select portrait: RYUKO's 419, his drawing of it (HPA-1008).
+  delta: 'delta/419.png',
   dora: 'dora/140.png',
   rario: 'rario/234.png',
   training: 'training/234.png',
@@ -5331,6 +5334,100 @@ export const GUIDES_DATA = {
             desc: 'Red goggles and a green aura for 8 seconds: BLAST launches unpacked, TOPPA! plants for 1.6 seconds, MOLE RUN comes up five times and BORE takes half the time. At 30% life or less it is free and lasts until the round ends.',
             cost: 1,
           },
+          {
+            name: 'Counter Hit',
+            input: '<kbd>K</kbd> while blocking',
+            desc: 'Spend a stock while guarding.',
+            cost: 1,
+          },
+        ],
+      },
+    ],
+  },
+  delta: {
+    art: FACES.delta,
+    nameplate: 'delta/464.png',
+    role: 'New fighter with 500 life',
+    tag: 'A new fighter with 500 life and five stocks, a lance fighter whose helmet and armour show only while he attacks or guards. His own lance basic attacks, a vaulting Hit Up and a levering throw, still on RYUKO’s sounds. His full guide page is still to come.',
+    ex: false,
+    sections: [
+      {
+        title: 'Movement & basics',
+        note: '',
+        cost: false,
+        rows: [
+          {
+            name: 'Walk / Crouch',
+            input:
+              '<kbd>A</kbd><kbd>D</kbd><span class="sep">/</span><kbd>S</kbd>',
+            desc: 'Solo play lets the arrow keys move too; in a two-player VS they are player 2’s directions. Hold <kbd>S</kbd> or ↓ to crouch.',
+            cost: 0,
+          },
+          {
+            name: 'Guard',
+            input: 'hold away',
+            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. A guarded hit costs him 40% of its damage in chip.',
+            cost: 0,
+          },
+          {
+            name: 'Jump / Double Jump',
+            input: '<kbd>W</kbd><span class="sep">,</span> <kbd>W</kbd> in air',
+            desc: 'In the air, release every direction then press jump again; steer with left or right.',
+            cost: 0,
+          },
+          {
+            name: 'Dash / Backdash',
+            input: '<kbd>⇧</kbd> or <span class="motion">→→</span>',
+            desc: 'Double-tap a direction, letting go in between. Hold away with <kbd>⇧</kbd> to backdash. In the air it is an air dash.',
+            cost: 0,
+          },
+          {
+            name: 'Punch chain',
+            input:
+              '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
+            desc: 'THRUST with the whole lance, OTHER TIP, then OVERHEAD SLAM, which ends the chain and knocks down, and a crouching guard does not stop it. Tap again once THRUST hits or is blocked, then again as OTHER TIP strikes; <kbd>H</kbd> takes the kick chain’s next step instead.',
+            cost: 0,
+          },
+          {
+            name: 'Kick chain',
+            input:
+              '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'LOW CUT, HIGH CUT with the lance split in two, then SMALL JOIN, which ends the chain. The cuts are quick but short.',
+            cost: 0,
+          },
+          {
+            name: 'Crouch punch / kick',
+            input:
+              '<span class="motion">↓</span><kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
+            desc: 'BUTT-END JAB, a heavy low hit. LOW SWEEP knocks them down.',
+            cost: 0,
+          },
+          {
+            name: 'Air punch / kick',
+            input: 'in air <kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
+            desc: 'DOWNWARD THRUST stabs the lance down. SCISSOR cuts with both halves. An air dash or a double jump changes both.',
+            cost: 0,
+          },
+          {
+            name: 'Hit Up <em>+ chase</em>',
+            input:
+              '<kbd>K</kbd><span class="sep">,</span> then <kbd>W</kbd> on hit',
+            desc: 'VAULT, a leap off the planted lance that launches. Press Jump near the end of the impact pause to chase into the air.',
+            cost: 0,
+          },
+          {
+            name: 'Chuck',
+            input: '<kbd>J</kbd> close',
+            desc: 'PRY: a grab, even through guard, that levers the opponent over his head so they land behind him.',
+            cost: 0,
+          },
+        ],
+      },
+      {
+        title: 'Supers & system',
+        note: 'Power gauge: hits, blocking and taking damage fill it — up to five stocks. He has no EX mode.',
+        cost: true,
+        rows: [
           {
             name: 'Counter Hit',
             input: '<kbd>K</kbd> while blocking',
