@@ -41,6 +41,7 @@ const SHUT_NONE = 99007; // a close of its own, with no mark's object about it
 const LIGHT = 99008; // lights a fuse of 20 ticks that starts a BLOW at each mark
 const BLOW = 99013; // what a fuse starts at a mark: it closes that mark as it ends
 const SEEN = 99014; // jumps to NONE at once while a fuse burns
+const LATE = 99015; // picks the nearest, and places only 40 ticks on
 const SCRIPTS = [
   MAKE,
   GO,
@@ -55,6 +56,7 @@ const SCRIPTS = [
   LIGHT,
   BLOW,
   SEEN,
+  LATE,
 ];
 
 beforeAll(() => {
@@ -132,6 +134,14 @@ beforeAll(() => {
       [{ t: 0, op: 'fuse', ticks: 20, action: BLOW, offset: 0, z: 83 }],
     );
     data[BLOW] = made(who, [10], [{ t: 9, op: 'close' }]);
+    data[LATE] = made(
+      who,
+      [50],
+      [
+        { t: 0, op: 'pick', which: NEAREST, action: NONE, offset: 0 },
+        { t: 40, op: 'place' },
+      ],
+    );
     // A move that reads the fuse as a script reads its variable.
     data[SEEN] = made(
       who,
@@ -612,6 +622,43 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
     expect(d.match.effects.some((e) => e.mark)).toBe(false);
   });
 
+  it('still takes a picker to the mark it picked when the mark closes before the place (HPA-1269: the announced exit outlives its mark)', () => {
+    // A move that picks as it starts and places 40 ticks on (MOLE RUN's
+    // shape), a fuse lit just before it, whose BLOW closes the mark about 30
+    // ticks on: the hole is gone as the place runs, and she goes where it
+    // was.
+    for (const facing of [1, -1] as const) {
+      const d = duel();
+      d.f.x = 600;
+      d.play(MAKE);
+      const [mark] = d.f.marks;
+      d.f.x = 300;
+      d.other.x = 600 + facing * 200;
+      enter(d.match, d.f, LIGHT);
+      d.step();
+      enter(d.match, d.f, LATE);
+      const from = d.f.x;
+      let closed = 0;
+      while (d.f.marks.length && closed < 40) {
+        d.step();
+        closed++;
+      }
+      // The mark is gone with her still where she picked it, before the
+      // place; she keeps it, and where it let her out is not set yet.
+      expect(closed).toBeGreaterThan(20);
+      expect(closed).toBeLessThan(38);
+      expect([d.f.x, d.f.markAt, d.f.markExit]).toEqual([from, mark, null]);
+      d.idle(40 - closed + 1);
+      expect([d.f.x, d.f.facing]).toEqual([600, facing]);
+      expect([d.f.markAt, d.f.markExit]).toEqual([mark, 600]);
+      // The next pick is the one that forgets it: with no mark left, it
+      // jumps to its fallback and leaves what she took as it was.
+      enter(d.match, d.f, GO);
+      d.step();
+      expect(playing(d.f)).toBe(NONE);
+    }
+  });
+
   it('burns on whatever the owner does and whatever stops it', () => {
     const d = duel();
     holes(d);
@@ -722,7 +769,8 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
       expect(markEnd(f, a, [object], (e) => removed.push(e))).toBe(true);
       expect(removed).toEqual([object]);
       expect(f.marks).toEqual([b]);
-      expect(f.markAt).toBeNull();
+      // It still holds the one it took, unlike a third mark's closing.
+      expect(f.markAt).toBe(a);
       // One it does not own is none of its to close.
       expect(markEnd(f, a, [], () => undefined)).toBe(false);
     });
