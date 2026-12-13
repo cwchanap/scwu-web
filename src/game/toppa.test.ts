@@ -860,22 +860,39 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     'fuse',
   ];
   // Every sound number cued by what she can play: the scripts her command
-  // entries enter, her reactions' (the response table) and her neutral
-  // actions', the scripts and objects they reach (the exporter's edges,
-  // authored.py script_edges: a jump's next and the action of a handler,
-  // random, input, test, command, pick, call, spawn, mark, stick, alter, fuse,
-  // stock or life event, with a spawn's busy action), and every clip's.
+  // entries enter, her reactions' (the response table) and its twins, her
+  // neutral actions', jumps', walks', charge, fall, face helper and result
+  // scripts, the one the round opens with (`start`, which tests into the
+  // intros of VS single, the Menu's Vs. CPU and TEAM VS), the scripts and
+  // objects they reach (the exporter's edges, authored.py script_edges: a
+  // jump's next and the action of a handler, random, input, test, command,
+  // pick, call, spawn, mark, stick, alter, fuse, stock or life event, with a
+  // spawn's busy action), and every clip's.
   function cued() {
     const seen = new Set<ObjectKey>();
     const todo: ObjectKey[] = [];
     const enters = (action?: number | null, offset = 0) => {
       if (action) todo.push(sourceKey(action, offset));
     };
+    const { start, twins, jumps, walks, charge, fall, faceHelper } =
+      CHARACTERS.toppa;
     for (const e of entriesOf('toppa'))
       for (const action of [e.air, e.near, e.far, e.crouch]) enters(action);
     for (const action of responsesOf('toppa')) enters(action);
     for (const action of Object.keys(CHARACTERS.toppa.neutral))
       enters(Number(action));
+    for (const action of [
+      start,
+      charge,
+      fall,
+      ...jumps,
+      ...walks,
+      ...Object.values(twins),
+    ])
+      enters(action);
+    enters(faceHelper[0], faceHelper[1]);
+    for (const key of Object.values(CHARACTERS.toppa.resultScripts))
+      todo.push(key as ObjectKey);
     const sounds = new Set<number>();
     while (todo.length) {
       const key = todo.pop()!;
@@ -904,16 +921,44 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
   it("plays none of CHUNG's voice: every one of his voice sounds she can reach is her own clip", () => {
     const sounds = cued();
     const reached = CHUNG_VOICES.filter((index) => sounds.has(index));
-    // The voices her scripts, reactions and clips cue: the win quip (7), the
+    // The voices her scripts, reactions and clips cue: the intro's shouts
+    // (9 in VS single's and the Menu's, 4 in TEAM VS's), the win quip (7), the
     // laugh of his Chuck (19), HARD HAT's and TOP SPIN's shouts (20, 21), the
     // launch and hit cries (24 to 26), the KO cry (27) and the kiai of her
     // chain's second steps and BOOT BOUNCE (28). The rest are moves she lacks.
-    expect(reached).toEqual([7, 19, 20, 21, 24, 25, 26, 27, 28]);
+    expect(reached).toEqual([4, 7, 9, 19, 20, 21, 24, 25, 26, 27, 28]);
     for (const index of reached)
       expect(published.get(index), `sound ${index}`).toBe(
         `sounds/toppa-${index}.wav`,
       );
   });
+
+  // Her intro is the script her `start` enters (30), which tests into
+  // 32, 32+2, 32+3 (the Menu's Vs. CPU's, global 3 = 0) and 33 (VS single's,
+  // global 3 = 50), each with a shout at tick 50 ("Haa", CHUNG's 9), and 34
+  // (TEAM VS's, "Coming now!", 4). Played from tick 0 through the intro and
+  // the first blows, none of what she sounds is a file of CHUNG's voice.
+  it.each([
+    ['VS single', true],
+    ["the Menu's Vs. CPU", false],
+  ])(
+    "plays none of CHUNG's voice through a round of %s, her intro shout included",
+    (_, vs) => {
+      const match = new Match('cpu', true, 0, ['toppa', 'ryuko'], 'court', vs);
+      const files = new Set(
+        CHUNG_VOICES.map((index) => `sounds/chung-${index}.wav`),
+      );
+      const played = new Set<string>();
+      for (let t = 0; t < 700; t++) {
+        match.step({});
+        for (const { owner, index } of match.sounds)
+          if (owner === 0) played.add(published.get(index)!);
+      }
+      expect([...played].filter((file) => files.has(file))).toEqual([]);
+      // The shout is there, as her own: sounds/toppa-9.wav.
+      expect(played).toContain('sounds/toppa-9.wav');
+    },
+  );
 
   // A motion as the other TOPPA tests type it: each token two ticks, `f`
   // toward the opponent, `b` away from it, `d` down, `.` nothing.
