@@ -603,6 +603,15 @@
         "198": 0
       },
       "replace": 10
+    },
+    {
+      "clip": "voice-hit-light.wav",
+      "at": {
+        "clip:hit": 0,
+        "clip:airHit": 0,
+        "clip:jumpHit": 0,
+        "clip:launchUp": 0
+      }
     }
   ]
 }

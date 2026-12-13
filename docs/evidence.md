@@ -315,6 +315,8 @@ Authored: no recovered data changes. His 24 clips (`art/shuwa/game/sound/`, the 
 - **Select.** RYUKO's select programs (66 and 67) cue no sound, so there is no select voice to fill.
 - **Unmapped sounds.** Each keeps its donor's file in his table, since a sound his export lacked would stop every sound (`scene.ts`).
 - **Upload.** The WAVs and the exporter changed the fingerprint: `bun run upload:r2` after the merge.
+- **Light hits (2026-12-13).** RYUKO's light reactions (`hit`, `airHit`, `jumpHit`, `launchUp`) cue no sound, like every recovered fighter's (only the heavy and launched ones do: her 14), so he was silent on most hits. A cue on each clip's first frame (`clip:<name>` 0) adds his own yelp, `voice-hit-light`; a chain's light hit and heavy hit can overlap for a moment, since each clip restarts only itself (`scene.ts` `play`). Authored.
+- **Voice v2 (2026-12-13).** Every voice clip was redone in a louder, sillier voice (owner's ask; `art/shuwa/sound/README.md`), the same file names, so no cue changed.
 
 ## SHUWA's three-minute clock (HPA-1356, 2026-12-04)
 
