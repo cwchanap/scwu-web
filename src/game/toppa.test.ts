@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { exported, script } from './animations';
@@ -777,6 +778,9 @@ describe('TOPPA (authored, donor CHUNG)', () => {
 // HPA-1269: her own voice and sounds. spec.json's `sounds` maps one of
 // CHUNG's sound numbers to a clip wherever it is cued, `cues` puts a clip on
 // one tick of one script; the exporter publishes each as sounds/toppa-<n>.wav.
+// A cue of a clip `sounds` already maps plays that number (the first), so no
+// clip is packed twice; the cues' other clips are numbered from OWN_SOUNDS
+// (20000) on.
 describe("TOPPA's voice and sounds (HPA-1269)", () => {
   const spec = JSON.parse(
     readFileSync(
@@ -786,26 +790,40 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
   ) as { sounds: Record<string, string>; cues: { clip: string }[] };
   const SOUNDS = new URL('../../art/toppa/game/sound/', import.meta.url);
   const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
-  // The clip behind each of her sounds: spec.sounds' own numbers, then the
-  // cues' clips from OWN_SOUNDS (20000) on, in the order the exporter meets
-  // them.
-  const names = new Map<number, string>(
-    Object.entries(spec.sounds).map(([index, clip]) => [
-      Number(index),
-      clip.replace('.wav', ''),
-    ]),
-  );
-  [...new Set(spec.cues.map((c) => c.clip))].forEach((clip, n) =>
-    names.set(20000 + n, clip.replace('.wav', '')),
-  );
   const published = new Map(
     CHARACTERS.toppa.sounds.map((s) => [s.index, s.filename]),
   );
+  // The clip behind each of her sounds, read off her export rather than
+  // counted out by the exporter's rule: the file she publishes as
+  // sounds/toppa-<n>.wav is the committed WAV of one clip. (A file that is
+  // none of them is named by its path, which the test below fails on.)
+  const digest = (bytes: Buffer) =>
+    createHash('sha256').update(bytes).digest('hex');
+  const clipOf = new Map(
+    clips.map((clip) => [
+      digest(readFileSync(new URL(`${clip}.wav`, SOUNDS))),
+      clip,
+    ]),
+  );
+  const names = new Map<number, string>(
+    [...published]
+      .filter(([, filename]) => filename.startsWith('sounds/toppa-'))
+      .map(([index, filename]) => [
+        index,
+        clipOf.get(
+          digest(
+            readFileSync(
+              new URL(`../../public/assets/${filename}`, import.meta.url),
+            ),
+          ),
+        ) ?? filename,
+      ]),
+  );
 
   itWithArt('packs every clip byte for byte under its number', () => {
-    // The tests below trust `names`; this is the one that the pack a player
-    // downloads holds the committed WAV behind each number (two clips copied
-    // under each other's names would pass them all).
+    // The tests below trust `names`, read off the files the export publishes;
+    // this is the one that the pack a player downloads holds the same
+    // committed WAV behind each number.
     const file = new URL(
       '../../public/assets/packs/fighter-toppa.bin',
       import.meta.url,
@@ -823,9 +841,26 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     }
   });
 
-  it('has every one of her 24 clips behind one of her sounds, published as her own', () => {
+  it('has every one of her 24 clips behind one of her sounds, each packed once, published as her own', () => {
     expect(clips).toHaveLength(24);
+    // No two clips are one file, which `names` would not tell apart.
+    expect(clipOf.size).toBe(24);
     expect([...new Set(names.values())].sort()).toEqual(clips.sort());
+    // `sounds` puts each clip it names on every number it maps; a clip only
+    // the cues name has one number of its own. A cue adds no second copy of a
+    // clip `sounds` maps: it plays the first number.
+    const mapped = Object.entries(spec.sounds);
+    for (const [index, clip] of mapped)
+      expect(names.get(Number(index)), `sound ${index}`).toBe(
+        clip.replace('.wav', ''),
+      );
+    for (const clip of clips) {
+      const numbers = [...names].filter(([, name]) => name === clip);
+      const maps = mapped.filter(([, name]) => name === `${clip}.wav`);
+      expect(numbers.length, clip).toBe(Math.max(maps.length, 1));
+    }
+    for (const { clip } of spec.cues)
+      expect([...names.values()], clip).toContain(clip.replace('.wav', ''));
     for (const index of names.keys())
       expect(published.get(index), `${index}`).toBe(
         `sounds/toppa-${index}.wav`,
