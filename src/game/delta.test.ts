@@ -87,14 +87,20 @@ const actions = (path: [number, unknown][]) => path.map(([, action]) => action);
 // A move entered as a command does, `gap` from RYUKO and left to play with no
 // press: how long it plays before he stands, the ticks and damage of its
 // hits.
-function play(key: number, gap: number, side = 0, ticks = 120) {
+function play(
+  key: number,
+  gap: number,
+  side = 0,
+  ticks = 120,
+  theirs: Input = {},
+) {
   const { match, f, other, step } = duel('delta', side, gap);
   enter(match, f, key);
   let length = -1;
   const struck: [number, number][] = [];
   for (let t = 0; t < ticks; t++) {
     const before = other.hp;
-    step({});
+    step({}, theirs);
     if (length < 0 && playing(f) === 'idle') length = t + 1;
     if (other.hp !== before) struck.push([t, before - other.hp]);
   }
@@ -109,9 +115,9 @@ const crouching =
     [button]: t === 2,
   });
 
-// Buttons pressed at `at`, one each: the chains' gates read a press in the
-// 20 ticks after a step touches. The punches are pressed at 0, 14 and 50, the
-// kicks at 0, 10 and 40.
+// Buttons pressed at `at`, one each: each of the chains' gates reads the
+// presses made since its step began (never the one that began it), so the
+// punches are pressed at 0, 14 and 50, the kicks at 0, 10 and 40.
 const PUNCHES = [0, 14, 50];
 const KICKS = [0, 10, 40];
 const presses =
@@ -123,6 +129,38 @@ const presses =
 const punches = (...buttons: ('punch' | 'kick')[]) =>
   presses(PUNCHES, ...buttons);
 const kicks = (...buttons: ('punch' | 'kick')[]) => presses(KICKS, ...buttons);
+
+// The chain's steps (the first, second and third punch and kick), not the
+// stages that follow a contact (179, 187).
+const CHAIN = new Set([178, 180, 181, 186, 188, 189]);
+type Press = [number, 'punch' | 'kick'];
+// The steps `presses` play on a standing RYUKO 130 away (who holds `theirs`),
+// in order. After the `away`th contact RYUKO is moved out of reach, so the
+// steps after it miss.
+function chain(
+  pressed: Press[],
+  { theirs = {} as Input, away = Infinity, ticks = 260 } = {},
+) {
+  const { f, other, step } = duel('delta');
+  const played: number[] = [];
+  let contacts = 0;
+  for (let t = 0; t < ticks; t++) {
+    const input: Input = {};
+    for (const [at, button] of pressed) if (at === t) input[button] = true;
+    const paused = f.hitStop;
+    step(input, theirs);
+    if (f.hitStop && !paused && ++contacts === away)
+      other.x = f.x + 900 * f.facing;
+    const action = playing(f);
+    if (
+      typeof action === 'number' &&
+      CHAIN.has(action) &&
+      played.at(-1) !== action
+    )
+      played.push(action);
+  }
+  return played;
+}
 
 // What RYUKO plays on a side's path, in order.
 function victim(input: (t: number) => Input, ticks = 400) {
@@ -263,12 +301,53 @@ describe('DELTA (authored, donor RYUKO)', () => {
     },
   );
 
+  // A hit box reaches the tip of the weapon its drawing shows (the farthest
+  // point of the lance's blade, the boot's lance, the blades' ends: source px
+  // from his anchor, measured on the drawings), and so does the body extension
+  // HIGH CUT shows with it. SCISSOR's blades cross, so both its tips.
+  it.each([
+    ['HIGH CUT', [188], [[92, -181]]],
+    ['LOW SWEEP', [194], [[129, -60]]],
+    ['DOWNWARD THRUST', [182, 183, 184], [[1, 58]]],
+    [
+      'SCISSOR',
+      [191, 192, 193],
+      [
+        [48, 31],
+        [-48, 32],
+      ],
+    ],
+  ] as const)(
+    'reaches the tips of %s with its hit box',
+    (_name, keys, tips) => {
+      for (const key of keys) {
+        const { events, frames } = script(key as unknown as ObjectKey, 'delta');
+        const boxes = events.flatMap((e) =>
+          e.op === 'box' && e.w ? [[e.x, e.y, e.w, e.h]] : [],
+        );
+        // Its extension too (kind 2), where it shows one.
+        const reach = frames.flatMap((f) =>
+          (f.body ?? [])
+            .filter((b) => b.kind === 2)
+            .map((b) => [b.x, b.y, b.w, b.h]),
+        );
+        expect(boxes, `${key}`).toHaveLength(1);
+        for (const [tx, ty] of tips)
+          for (const [x, y, w, h] of key === 188 ? [...boxes, ...reach] : boxes)
+            expect(
+              [Math.abs(tx - x) <= w, Math.abs(ty - y) <= h],
+              `${key}: (${tx}, ${ty}) in ${[x, y, w, h]}`,
+            ).toEqual([true, true]);
+      }
+    },
+  );
+
   // The chain's later steps, entered as the gates enter them (a whiff's
   // length: a hit adds its contact pause): the lance's tip again for each.
   it.each([
     ['OTHER TIP', 180, 38, 9, 14, 338],
     ['OVERHEAD SLAM', 181, 54, 15, 24, 308],
-    ['HIGH CUT', 188, 24, 4, 10, 209],
+    ['HIGH CUT', 188, 24, 4, 10, 194],
     ['SMALL JOIN', 189, 26, 5, 16, 197],
   ] as const)(
     'plays %s: its length, its hit for its damage, its reach',
@@ -289,7 +368,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
   // held last frame until the landing. Pressed 26 ticks after the jump.
   it.each([
     ['DOWNWARD THRUST', 'punch', 182, 16, 42, 166],
-    ['SCISSOR', 'kick', 191, 14, 47, 181],
+    ['SCISSOR', 'kick', 191, 14, 38, 181],
   ] as const)(
     'plays %s in the air: one hit within its reach',
     (_name, button, action, damage, tick, reach) => {
@@ -327,7 +406,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
     ['DOWNWARD THRUST after an air dash', 'punch', 183, 0],
     ['SCISSOR after a neutral jump', 'kick', 191, 14],
     ['SCISSOR after a double jump', 'kick', 193, 14],
-    ['SCISSOR after an air dash', 'kick', 192, 0],
+    ['SCISSOR after an air dash', 'kick', 192, 14],
   ] as const)('plays %s', (name, button, action, damage) => {
     const input = (t: number): Input => ({
       jump: t === 0 || (name.includes('double') && t === 14),
@@ -335,7 +414,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
       [button]: t === 40,
     });
     for (const side of [0, 1]) {
-      // The air dash carries him past RYUKO at this gap.
+      // The air dash carries him past RYUKO at this gap: DOWNWARD THRUST
+      // (the lance's front) misses, SCISSOR's rear blade catches her.
       const air = run(input, { side, gap: 100, ticks: 170 });
       expect(actions(air.path)).toContain(action);
       expect(air).toMatchObject({ damage, foreign: [] });
@@ -360,9 +440,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
   });
 
   // The chains stay the cast's: a press while a standing punch or kick hits
-  // or is blocked takes the next step, up to three, and P and K cross. LOW
-  // CUT goes on into HIGH CUT by itself when it lands, as RYUKO's kick does,
-  // and a hit's pause adds to the steps' times.
+  // or is blocked takes the next step, up to three, and P and K cross. A hit's
+  // pause adds to the steps' times.
   it.each([0, 1])(
     'chains his punches and kicks three steps on a hit (side %i)',
     (side) => {
@@ -407,9 +486,9 @@ describe('DELTA (authored, donor RYUKO)', () => {
         [kicks('kick', 'punch', 'punch'), [186, 187, 180, 181], 10 + 14 + 24],
       ] as const;
       for (const [input, steps, damage] of crossed) {
-        const chain = run(input, { side });
-        expect(actions(chain.path)).toEqual([...steps, 'idle']);
-        expect(chain.damage).toBe(damage);
+        const chained = run(input, { side });
+        expect(actions(chained.path)).toEqual([...steps, 'idle']);
+        expect(chained.damage).toBe(damage);
       }
     },
   );
@@ -427,6 +506,93 @@ describe('DELTA (authored, donor RYUKO)', () => {
         expect(actions(blocked.path)).toEqual([...steps, 'idle']);
         expect(blocked).toMatchObject({ damage: 0, hits: 0 });
         expect(blocked.contacts).toBe(steps.length === 4 ? 3 : 2);
+      }
+    },
+  );
+
+  // One press plays one step: LOW CUT and THRUST go into their contact stages
+  // (187, 179) and stand, on a hit or a block, whichever side, and the stage's
+  // gate does not take the press that began the move for a press of its own.
+  // (LOW CUT once rolled into HIGH CUT by itself.)
+  it.each([0, 1])('plays one step for one press (side %i)', (side) => {
+    for (const [button, steps, damage] of [
+      ['punch', [178, 179], 14],
+      ['kick', [186, 187], 10],
+    ] as const) {
+      for (const [theirs, dealt] of [
+        [{}, damage],
+        [{ guard: true }, 0],
+      ] as const) {
+        const one = run(presses([0], button), { side, theirs });
+        expect(
+          actions(one.path),
+          `${button} ${JSON.stringify(theirs)}`,
+        ).toEqual([...steps, 'idle']);
+        expect(one).toMatchObject({ damage: dealt, contacts: 1 });
+      }
+    }
+  });
+
+  // Each press is the step's: dropping any one ends the chain a step earlier,
+  // and a press made before the step began (the one that began the one before)
+  // does not count for it. The gates' windows (moves.json) are as long as the
+  // step has played: the longest that reads no earlier press.
+  it('needs a fresh press for each step, on a hit and on a block', () => {
+    const cases = [
+      [PUNCHES, 'punch', [178, 179, 180, 181]],
+      [KICKS, 'kick', [186, 187, 188, 189]],
+    ] as const;
+    for (const theirs of [{}, { guard: true }]) {
+      for (const [at, button, steps] of cases) {
+        const press = (...kept: number[]): Press[] =>
+          kept.map((t) => [at[t], button]);
+        // Presses 0, 1 and 2 play the three steps; without the last, two, and
+        // without the second (or without the first) the first step alone.
+        expect(chain(press(0, 1, 2), { theirs })).toEqual(
+          steps.filter((s) => CHAIN.has(s)),
+        );
+        expect(chain(press(0, 1), { theirs })).toEqual(
+          steps.filter((s) => CHAIN.has(s)).slice(0, 2),
+        );
+        expect(chain(press(0, 2), { theirs })).toEqual(
+          steps.filter((s) => CHAIN.has(s)).slice(0, 1),
+        );
+        expect(chain(press(1, 2), { theirs })).toEqual(
+          steps.filter((s) => CHAIN.has(s)).slice(0, 1),
+        );
+      }
+    }
+  });
+
+  // No press history plays more steps than it has presses: two presses (each
+  // button, any tick up to 70 after the first) play at most two steps, hit,
+  // blocked, or with RYUKO out of reach from the first or the second contact on
+  // (the steps then miss), so a press a gate reads is never read twice by the
+  // next step's gate either.
+  it.each([
+    ['a hit', {}, Infinity],
+    ['a block', { guard: true }, Infinity],
+    ['a miss after the first contact', {}, 1],
+    ['a miss after the second contact', {}, 2],
+  ] as const)(
+    'never plays a step more than it has presses: %s',
+    (_name, theirs, away) => {
+      for (const first of ['punch', 'kick'] as const) {
+        expect(chain([[0, first]], { theirs, away })).toHaveLength(1);
+        for (const second of ['punch', 'kick'] as const)
+          for (let q = 1; q <= 70; q += 2) {
+            const played = chain(
+              [
+                [0, first],
+                [q, second],
+              ],
+              { theirs, away },
+            );
+            expect(
+              played.length,
+              `${first} at 0, ${second} at ${q}: ${played}`,
+            ).toBeLessThanOrEqual(2);
+          }
       }
     },
   );
@@ -552,6 +718,17 @@ describe('DELTA (authored, donor RYUKO)', () => {
 
   // Counter Hit (K while blocking, one stock, on RYUKO's timing) is the
   // cast's shared move, and shows his tip-2 drawings.
+  // HIGH CUT's box is at the height of his raised blade (y -185 to -145) and
+  // still lands on a crouching RYUKO, whose body tops out at -154, though 9 px
+  // nearer (185) than on a standing one (194).
+  it('lands HIGH CUT on a crouching RYUKO as well as a standing one', () => {
+    for (const side of [0, 1]) {
+      const crouch = { crouch: true };
+      expect(play(188, 185, side, 120, crouch).damage).toBe(10);
+      expect(play(188, 200, side, 120, crouch).damage).toBe(0);
+    }
+  });
+
   it('counters a blocked punch with Counter Hit, spending a stock (174)', () => {
     // As SHUWA's: punch 1 blocked at tick 7, block 149's age-8 check reading
     // the press at tick 19.

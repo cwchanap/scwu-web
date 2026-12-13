@@ -195,7 +195,8 @@ put the front tip about 150 px from his body, as the ticket asks.
 `tools/build.py attacks` builds them as it builds the body set. The anchor is the middle of a drawing's lowest rows, so on
 `airthrust-2` and the scissor it is the blade tips under his feet, and on `vault-2` and `vault-3` the planted blade;
 `tools/clips.py` moves those frames so his feet stay at the jump's top and the planted blade stays on one spot. The attack
-timing is a first guess: the whole lance slower than RYUKO's punches, the halves faster than her kicks. The preview plays
+timing is a first guess: the whole lance slower than RYUKO's punches (read in the game as slower than her fastest, the jab: see
+"In the game"), the halves faster than her kicks. The preview plays
 each beside RYUKO's and SHUWA's own move on the same button.
 
 ## Step 4: the skills and supers
@@ -405,8 +406,8 @@ hit box spans his body to the tip of the lance or boot, measured from the drawin
 | 178 (179)  | THRUST (P)              | 38             | 10, for 6     | 22       | 14     | 293   | hit; 179 takes the chain                                             |
 | 180        | OTHER TIP               | 38             | 10, for 6     | 22       | 14     | 338   | steps in (400 for 8 ticks); hit                                      |
 | 181        | OVERHEAD SLAM           | 54             | 16, for 8     | 30       | 24     | 308   | launched down behind his lance; ends the punch chain                 |
-| 186 (187)  | LOW CUT (K)             | 23             | 4, for 5      | 14       | 10     | 214   | hit; goes on into 188 by itself when it lands                        |
-| 188        | HIGH CUT                | 24             | 5, for 5      | 14       | 10     | 209   | hit; 189 takes the chain                                             |
+| 186 (187)  | LOW CUT (K)             | 23             | 4, for 5      | 14       | 10     | 214   | hit; 187 takes the chain                                             |
+| 188        | HIGH CUT                | 24             | 5, for 5      | 14       | 10     | 194   | hit; 189 takes the chain                                             |
 | 189        | SMALL JOIN              | 26             | 6, for 6      | 14       | 16     | 197   | ends the kick chain                                                  |
 | 185        | BUTT-END JAB (down P)   | 28 (+2)        | 8, for 6      | 14       | 20     | 257   | heavy hit; every guard works against it                              |
 | 194        | LOW SWEEP (down K)      | 27 (+2)        | 5, for 6      | 16       | 24     | 253   | swept down                                                           |
@@ -418,10 +419,24 @@ hit box spans his body to the tip of the lance or boot, measured from the drawin
 The air reaches are for a press 26 ticks into a neutral jump against a standing opponent; the crouching moves start two ticks
 in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 in all; the kick chain 10, 10 and 16, 36 in all.
 
-- **The chain** is the cast's: the first step must hit or be blocked to open it (its contact enters 179 or 187, whose `command`
-  reads the next press), and the second step reads the press for the third as its strike ends. A press 14 and 50 ticks into
-  the punch chain, or 10 and 40 into the kick chain, reaches all three steps, hit or blocked. LOW CUT is RYUKO's kick: when it
-  lands, HIGH CUT follows by itself.
+- **The chain** has the cast's shape: the first step must hit or be blocked to open it (its contact enters 179 or 187, whose
+  `command` reads the next press), and the second step reads the press for the third as its strike ends. One press plays one
+  step: a `command` reads the presses of the last `window` ticks, counted in match ticks (a hit's pause too), so a window that
+  reaches back past its step's entry counts the press that began the step before and plays the next step on its own. RYUKO's
+  windows did that to his quicker strikes (one press of H played LOW CUT, HIGH CUT and SMALL JOIN), so his are the longest that
+  played no step a press did not ask for: 179 from tick 6 for 20, 187 from 5 for 19, 180 from 16 for 16, 188 from 10 for 10. A
+  press 14 and 50 ticks into the punch chain, or 10 and 40 into the kick chain, reaches all three steps, hit or blocked;
+  one press plays only the first (THRUST, LOW CUT) and its contact stage, then he stands.
+- **Speed.** Every punch strikes later than the kick of its place (THRUST 10 against LOW CUT 4, OTHER TIP 10 against 5, SLAM 16
+  against 6, BUTT-END JAB 8 against LOW SWEEP 5, DOWNWARD THRUST 16 against SCISSOR 12) and than RYUKO's jab (7). Her other
+  punches strike at 14 (crouching), 18 (second, air) and later (third), so the ticket's "the whole lance slower than RYUKO's
+  punches" is read as slower than her fastest punch, the jab. The timings stand.
+- **Reach.** The hit boxes follow the drawn tips (their positions are in `delta.test.ts`, which checks each against its box):
+  LOW CUT's blade reaches 107 art px from his anchor, against the ticket's "about 80" for a half of the lance, and THRUST's
+  lance 160, against "about 150" for the whole one; the drawings set both. HIGH CUT's box (and the body extension it shows with
+  it) is x 56, y -165, w 38, h 20, the height of the raised blade: it reaches 194 from a standing RYUKO and 185 from a crouching
+  one, so it lands on both. LOW SWEEP's is y -32, h 30, DOWNWARD THRUST's y -10, h 70 and SCISSOR's x 16, y -29, w 69, h 61 (it
+  covers both crossed tips, so the rear blade also hits an opponent an air dash carries him past).
 - **PRY** is RYUKO's Chuck written for him: the grab (a kind 168 box, response 30 for all six postures) and the lever (`hold`
   poses and an `apply` of 36 damage at tick 40 with response 77, which drops the opponent right behind him). The sides are
   swapped when he lands, and he turns to face the opponent (`turn`).
