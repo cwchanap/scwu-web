@@ -9,5 +9,5 @@ here=${BASH_SOURCE[0]%/*}
 if [ "$here" = "${BASH_SOURCE[0]}" ]; then here=.; fi
 CDPATH='' cd -- "$here/.."
 targets=(scwu-web-handoff/research.dvc)
-while IFS= read -r -d '' file; do targets+=("$file"); done < <(git ls-files -z -- 'art/*/game/*.dvc')
+while IFS= read -r -d '' file; do targets+=("$file"); done < <(git ls-files -z -- ':(glob)art/*/game/**/*.dvc')
 exec "${DVC:-dvc}" pull "$@" "${targets[@]}"
