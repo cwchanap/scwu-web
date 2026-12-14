@@ -39,28 +39,33 @@ describe('stage width (HPA-1227)', () => {
     expect(story.stageWidth).toBe(STAGE_CATALOG[STAGE_ORDER[1]].width);
   });
 
-  it('clamps the camera to 0..width − 640 source pixels, from the first lazy view (0x40b2cc–0x40b314)', () => {
-    // The camera is lazy: the first view reads the field, not a stored clamp
-    // — resting on 0 at the left edge, travelling with the pair mid-arena,
-    // clamped at the wide right end.
+  it('clamps the camera to 0..width − 640 source pixels through the stepped tick (0x40b2cc–0x40b314)', () => {
+    // The camera stores itself on the tick (0x40b022–0x40b080), moving
+    // halfway to its aim each step: station the pair and step, so the
+    // stepped travel is what every assertion reads.
     const match = wide();
     const [a, b] = match.fighters;
+    // Left edge: the first step stores the camera on the left clamp.
     a.x = 50 * ART_SCALE;
     b.x = 150 * ART_SCALE;
+    match.step();
     expect(match.cameraX).toBe(0);
-    a.x = 600 * ART_SCALE;
-    b.x = 700 * ART_SCALE;
-    expect(match.cameraX).toBe((650 - 320) * ART_SCALE);
+    // Mid-arena: the camera follows during play, past the court's 960
+    // maximum, and settles in the wide range's unclamped middle.
+    a.x = 1100 * ART_SCALE;
+    b.x = 1200 * ART_SCALE;
+    for (let i = 0; i < 12; i++) match.step();
+    expect(match.cameraX).toBeGreaterThan((1280 - 640) * ART_SCALE);
+    expect(match.cameraX).toBeLessThan((1920 - 640) * ART_SCALE);
+    // Far right edge: stepping settles the camera on the wide clamp.
     a.x = 2805;
     b.x = 2700;
-    expect(match.cameraX).toBe((1920 - 640) * ART_SCALE);
-    match.step();
+    for (let i = 0; i < 5; i++) match.step();
     expect(match.cameraX).toBe((1920 - 640) * ART_SCALE);
     // The court width from the catalog stops the same pair at 640.
     const court = new Match();
     court.fighters[0].x = 2805;
     court.fighters[1].x = 2700;
-    expect(court.cameraX).toBe((1280 - 640) * ART_SCALE);
     court.step();
     expect(court.cameraX).toBe((1280 - 640) * ART_SCALE);
   });
