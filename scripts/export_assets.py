@@ -4636,7 +4636,15 @@ def main():
     (GENERATED / "demos").mkdir(exist_ok=True)
     for index, sha256 in STORY_DEMOS.items():
         export_demo(f"demo{index}", demo_name(index), sha256, GENERATED / f"demos/{index}.json")
-    write_json(GENERATED / "stages.json", {key: export_stage(key, *stage) for key, stage in STAGES.items()})
+    stages = {key: export_stage(key, *stage) for key, stage in STAGES.items()}
+    write_json(GENERATED / "stages.json", stages)
+    # The display catalog beside the full records (HPA-1227): each stage's name, the recovered world
+    # width in source pixels (not an image dimension), and its thumbnail, the lowest-indexed exported
+    # image (images are sorted by index; streetnight's is 4, the rest 0). The full records keep no
+    # width or thumbnail; the catalog is the one source of the display metadata.
+    write_json(GENERATED / "stage-catalog.json",
+               {key: dict(name=record["name"], width=1280, thumbnail=record["images"][0]["filename"])
+                for key, record in stages.items()})
     # Python is an independent oracle. Keep fixtures out of the browser bundle.
     cases = []
     for speed, seeds in [(10, range(12)), (0, [0, 1, 42]), (7, [0, 1, 42]), (20, [0, 1, 42])]:
@@ -5114,10 +5122,9 @@ def export_demo(key, name, sha256, out):
 
 def dom_art():
     """The art the DOM names by path under ASSET_BASE, sorted and unique: App.svelte's pause icon,
-    Menu.svelte's cheat digits and stage thumbnails, the Instructions sources' select and gauge art,
-    moves.ts's guide art and nameplates, and the shared page.ts backdrop the profile page reuses. The
-    literal paths are the one source, so this scans the same text; the regex takes whole nested paths
-    (a stage thumbnail is stages/<stage>/<image>.png)."""
+    Menu.svelte's cheat digits, the Instructions sources' select and gauge art, moves.ts's guide art
+    and nameplates, and the shared page.ts backdrop the profile page reuses. The literal paths are
+    the one source, so this scans the same text; the regex takes whole nested paths."""
     sources = [ROOT / "src/App.svelte", ROOT / "src/Menu.svelte",
                *sorted((ROOT / "src/instructions").glob("*.svelte")),
                ROOT / "src/instructions/moves.ts", ROOT / "src/instructions/page.ts",
@@ -5127,11 +5134,13 @@ def dom_art():
 
 def published_files():
     """The keys under PUBLIC that the bucket serves under assets/, sorted: the packs, each stage's music
-    cues (playMusic fetches those one by one, not from a pack) and dom_art(). A listed file that is missing fails."""
+    cues (playMusic fetches those one by one, not from a pack), the stage catalog's thumbnails
+    (stage-catalog.json) and dom_art(). A listed file that is missing fails."""
     stages = json.loads((GENERATED / "stages.json").read_text(encoding="utf8"))
+    catalog = json.loads((GENERATED / "stage-catalog.json").read_text(encoding="utf8"))
     packs = [f"packs/{path.name}" for path in (PUBLIC / "packs").glob("*.bin")]
     music = [sound["filename"] for stage in stages.values() for sound in stage["sounds"]]
-    files = sorted({*packs, *music, *dom_art()})
+    files = sorted({*packs, *music, *(entry["thumbnail"] for entry in catalog.values()), *dom_art()})
     missing = [name for name in files if not (PUBLIC / name).is_file()]
     if missing:
         sys.exit(f"Published files missing from public/assets; refusing to export: {', '.join(missing)}")

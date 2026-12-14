@@ -59,10 +59,12 @@ export default defineConfig({
             // Worker serves no file over 25 MiB: cut the data into ~15 MiB
             // chunks.
             // authored.json (the authored fighters' names, seats and keys,
-            // authored.ts) does not belong in one: the Menu reads it too.
+            // authored.ts) and stage-catalog.json (the stages' names, widths
+            // and thumbnails, stages.ts) do not belong in one: the Menu reads
+            // them too.
             {
               name: 'data',
-              test: /game\/generated\/(?!authored\.json).*\.json/,
+              test: /game\/generated\/(?!authored\.json|stage-catalog\.json).*\.json/,
               maxSize: 15 * 1024 * 1024,
             },
           ],

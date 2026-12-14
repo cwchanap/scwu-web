@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { STAGES } from './game/characters';
+import { STAGE_CATALOG, STAGE_ORDER } from './game/stages';
 import { bytesOf, parsePack } from './game/packs';
 import {
   heldPlacement,
@@ -224,21 +225,11 @@ const expectAgreement = (d: ReturnType<typeof digests>) => {
 };
 
 // The literal paths Menu.svelte names — the same broadened scan dom_art() runs
-// (whole nested paths: a stage thumbnail is stages/<stage>/<image>.png).
+// (whole nested paths).
 const menuArt = () =>
   readFileSync(new URL('./Menu.svelte', import.meta.url), 'utf8').match(
     /(?:[a-z0-9]+\/)+[0-9]+\.png/g,
   ) ?? [];
-
-// Each stage's thumbnail: its lowest-indexed frame; streetnight's is 4, the
-// rest begin at 0 (generated stages.json).
-const stageThumbnails = () =>
-  Object.values(STAGES).map(
-    (stage) =>
-      stage.images.reduce((first, image) =>
-        image.index < first.index ? image : first,
-      ).filename,
-  );
 
 // The EN stock digits the Menu and HUD show: 100–600 from the source word
 // (ui 18–23), 700–1000 the authored HPA-971 art (published en/7–10).
@@ -843,18 +834,68 @@ describe('exporter fingerprint', () => {
   });
 });
 
-describe('DOM art publication', () => {
-  it('publishes the EN digits and every stage thumbnail in the manifest', () => {
-    const published = manifest.files;
-    for (const name of EN_DIGITS) expect(published, name).toContain(name);
-    for (const name of stageThumbnails())
-      expect(published, name).toContain(name);
+// The stage catalog (generated stage-catalog.json, src/game/stages.ts): the
+// pinned 18-stage order, each stage's name and recovered width, and the
+// thumbnail derived from its lowest-indexed exported frame.
+describe('stage catalog', () => {
+  it('pins the 18 stages in export order', () => {
+    expect(STAGE_ORDER).toEqual([
+      'court',
+      'train',
+      'sakuranight',
+      'trainnight',
+      'dojin',
+      'japan',
+      'park',
+      'parknight',
+      'sakura',
+      'greek',
+      'space',
+      'boss',
+      'office',
+      'office2',
+      'brboss',
+      'gi',
+      'spacenight',
+      'streetnight',
+    ]);
   });
 
-  it('names the digits and thumbnails from Menu.svelte’s literal table', () => {
+  it('keeps each full record’s name and recovers the 1280-source-pixel width', () => {
+    for (const stage of STAGE_ORDER) {
+      expect(STAGE_CATALOG[stage].name, stage).toBe(STAGES[stage].name);
+      expect(STAGE_CATALOG[stage].width, stage).toBe(1280);
+    }
+  });
+
+  it('derives each thumbnail from the lowest-indexed exported frame (streetnight 4, the rest 0)', () => {
+    expect(STAGE_CATALOG.court.thumbnail, 'court').toBe('stages/court/0.png');
+    expect(STAGE_CATALOG.streetnight.thumbnail, 'streetnight').toBe(
+      'stages/streetnight/4.png',
+    );
+    for (const stage of STAGE_ORDER) {
+      const first = STAGES[stage].images.reduce((low, image) =>
+        image.index < low.index ? image : low,
+      );
+      expect(STAGE_CATALOG[stage].thumbnail, stage).toBe(first.filename);
+    }
+  });
+
+  it('publishes every catalog thumbnail in the manifest', () => {
+    for (const stage of STAGE_ORDER)
+      expect(manifest.files, stage).toContain(STAGE_CATALOG[stage].thumbnail);
+  });
+});
+
+describe('DOM art publication', () => {
+  it('publishes the EN digits in the manifest', () => {
+    const published = manifest.files;
+    for (const name of EN_DIGITS) expect(published, name).toContain(name);
+  });
+
+  it('names the digits from Menu.svelte’s literal table', () => {
     const named = menuArt();
     for (const name of EN_DIGITS) expect(named, name).toContain(name);
-    for (const name of stageThumbnails()) expect(named, name).toContain(name);
   });
 
   itWithArt(
