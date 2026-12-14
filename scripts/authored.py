@@ -474,6 +474,10 @@ def armour_data(who, spec, anchors, drawings, moves):
         sys.exit(f"{who}'s armour names {lost}, which have no anchor; refusing to export.")
     if clash := sorted(set(block["twins"]) & set(block["hurt"])):
         sys.exit(f"{who}'s armour has {clash} both plain and hurt; refusing to export.")
+    if clash := sorted(set(block["twins"].values()) & set(block["hurt"])):
+        sys.exit(f"{who}'s armour has {clash} both a twin and hurt; refusing to export.")
+    if not isinstance(block["linger"], int) or isinstance(block["linger"], bool) or block["linger"] < 0:
+        sys.exit(f"{who}'s armour linger {block['linger']!r} is not a whole number of ticks of 0 or more; refusing to export.")
     if lost := sorted(str(block["flash"][k]) for k in ("on", "off") if str(block["flash"][k]) not in moves):
         sys.exit(f"{who}'s armour flash names {lost}, which are not moves of his (moves.json); refusing to export.")
     numbers = {}

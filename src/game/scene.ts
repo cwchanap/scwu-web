@@ -337,6 +337,9 @@ export class TrainingScene extends Phaser.Scene {
   private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
   private flashSprites: Phaser.GameObjects.Image[] = [];
+  // How far each fighter's drawing sank this frame (rules/planted.ts), so
+  // what draws over him (his armour's flash) sinks with him.
+  private sinks: number[] = [];
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
   // A story's life bars (lifeBars) and their digits.
@@ -2510,6 +2513,9 @@ export class TrainingScene extends Phaser.Scene {
             this.stepSelect(one, two);
           });
         if (this.select) {
+          // The arena's frame stays under a screen, but a flash (drawn over
+          // the fighters, outside the match's objects) never outlives it.
+          for (const sprite of this.flashSprites) sprite.setVisible(false);
           this.drawSelect();
           this.report();
           return;
@@ -2715,6 +2721,7 @@ export class TrainingScene extends Phaser.Scene {
         // A planted fighter's drawing sinks into the floor and is cut off at
         // the floor line (HPA-1267, rules/planted.ts).
         const sink = sunk(f, pose.height);
+        this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
         // once for the crop and once for the flip, so a left-facing sunk
         // fighter lands a pose width to the right of its hole (HPA-1269).
@@ -2816,7 +2823,7 @@ export class TrainingScene extends Phaser.Scene {
             f.who,
             flash.pose,
             f.x + f.facing * flash.x * ART_SCALE,
-            GROUND + f.y + flash.y * ART_SCALE,
+            GROUND + f.y + (flash.y + (this.sinks[i] ?? 0)) * ART_SCALE,
             f.facing,
             drawnColor(
               NORMAL_COLOR,
