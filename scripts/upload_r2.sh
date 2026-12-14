@@ -38,7 +38,7 @@ export R2_BUCKET R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
 
 # CI's publish job hands over the export it made for $COMMIT. Run by hand, the
 # stamp is HEAD, so publish only what HEAD holds: refuse a dirty tree and a
-# hand-off that differs from HEAD's DVC pointer (it is gitignored, so git
+# hand-off or game art that differs from HEAD's DVC pointers (gitignored, so git
 # cannot see it), then bring the export up to date with them (a no-op when its
 # .inputs still match). A dry run touches nothing and plans from the export as
 # it is.
@@ -51,10 +51,12 @@ if [ -z "${COMMIT:-}" ] && [ -z "${DRY_RUN:-}" ]; then
     echo "dvc not found: activate the pinned DVC venv (AGENTS.md, \"Assets in DVC\"), then rerun" >&2
     exit 1
   fi
-  handoff=$(dvc status --json scwu-web-handoff/research.dvc)
+  pointers=(scwu-web-handoff/research.dvc)
+  while IFS= read -r -d '' file; do pointers+=("$file"); done < <(git ls-files -z -- ':(glob)art/*/game/**/*.dvc')
+  handoff=$(dvc status --json "${pointers[@]}")
   if [ "$handoff" != "{}" ]; then
-    echo "scwu-web-handoff/research does not match HEAD's scwu-web-handoff/research.dvc: $handoff" >&2
-    echo "run dvc pull scwu-web-handoff/research (or dvc add, dvc push and commit an edited hand-off), then rerun" >&2
+    echo "the hand-off or the game art does not match HEAD's DVC pointers: $handoff" >&2
+    echo "run bun run assets:pull (or dvc add, dvc push and commit what you edited), then rerun" >&2
     exit 1
   fi
   python3 scripts/export_assets.py

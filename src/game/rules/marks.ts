@@ -37,7 +37,11 @@ import type { Effect, Fighter } from '../matchTypes';
 //   arrive later (MOLE RUN picks as the press lands and comes up out of the
 //   floor a moment after).
 // - close: a mark closes, by the same closing as a third mark's (above). An
-//   object of a mark closes that mark; any other actor closes nothing.
+//   object of a mark closes that mark; any other actor closes nothing. The
+//   owner keeps the mark it took, and where it let her out, though it
+//   closes: a pick made before the hole closed (MOLE RUN's) still places her
+//   at the exit it announced, with its dust and its blow, and only the next
+//   pick changes it.
 // - fuse: a fuse is lit, and after its ticks the match spawns the event's
 //   object at every mark the owner has then, one each, an object of that mark
 //   (so it can close it, above) that plays out whatever happens to the mark
@@ -137,7 +141,11 @@ export function markClose(
 }
 
 // The owner's mark closes by itself: it goes, and each object of it closes as a
-// third mark closes the oldest. True when it was one of the owner's.
+// third mark closes the oldest. True when it was one of the owner's. Unlike a
+// third mark's, it does not make the owner forget the one it took: a move that
+// picked it (MOLE RUN) is under the floor on its way there when a column
+// closes the hole, and still comes up at the exit it announced; the next pick
+// sets the new one.
 export function markEnd(
   f: Fighter,
   mark: Mark,
@@ -147,7 +155,6 @@ export function markEnd(
   const at = f.marks.indexOf(mark);
   if (at < 0) return false;
   f.marks.splice(at, 1);
-  if (f.markAt === mark) [f.markAt, f.markExit] = [null, null];
   markClose(effects, mark, remove);
   return true;
 }

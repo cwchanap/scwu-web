@@ -2741,6 +2741,7 @@
         { "draw": "aura-4", "ticks": 1, "body": [] }
       ],
       "events": [
+        { "t": 0, "op": "bind", "state": 1 },
         {
           "t": 0,
           "op": "test",

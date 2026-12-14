@@ -8,6 +8,7 @@
   },
   "scripts": {
     "assets": "python3 scripts/export_assets.py",
+    "assets:pull": "bash scripts/pull_assets.sh",
     "predev": "bun run assets",
     "dev": "vite --host 127.0.0.1",
     "build": "bash scripts/build.sh",

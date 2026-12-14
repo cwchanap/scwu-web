@@ -5180,7 +5180,7 @@ export const GUIDES_DATA = {
     art: FACES.toppa,
     nameplate: 'toppa/375.png',
     role: 'New fighter with 440 life',
-    tag: 'A new fighter with 440 life, her own wrench and drill basic attacks and a screw-in throw that plants, holes and three-step combos, and three supers, still on CHUNG’s sounds. Her full guide page is still to come.',
+    tag: 'A new fighter with 440 life and her own voice: wrench and drill basic attacks, holes in the floor to dive through and blast, a stuck bit, a screw-in throw that plants, three specials of three steps each (MOLE RUN, DRILL · PACK · BLAST, DIG · DIG · TOPPA!) and three supers.',
     ex: false,
     sections: [
       {
@@ -5256,10 +5256,81 @@ export const GUIDES_DATA = {
         ],
       },
       {
+        title: 'Specials',
+        note: 'No stock cost',
+        cost: false,
+        rows: [
+          {
+            name: 'BORE',
+            input: '<span class="motion">↓↓</span><kbd>G</kbd>',
+            desc: 'She digs a hole in the floor where she stands, about half a second, and can be hit while she digs. It stays until the round ends.',
+            cost: 0,
+          },
+          {
+            name: 'MOLE RUN',
+            input:
+              '<kbd>F</kbd> or <span class="motion">↓↓</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'She dives and comes up at the hole nearest the opponent, a blow where she lands; tap <kbd>H</kbd> again after each hit to come up at her other hole, then the first again for the last pop, which launches. Dust marks the exit 0.25 seconds ahead. With one hole the second press only taps the floor; with none, the first does.',
+            cost: 0,
+          },
+          {
+            name: 'DRILL · PACK · BLAST',
+            input:
+              '<span class="motion">↓→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
+            desc: 'DRILL sticks a spinning bit in the opponent, PACK hammers it deeper and BLAST sets it off from anywhere: 18, or 32 and a launch when packed. Tap again after each hit. With her bit in, ↓→ <kbd>G</kbd> is BLAST at once. A blocked DRILL sticks nothing.',
+            cost: 0,
+          },
+          {
+            name: 'DIG · DIG · TOPPA!',
+            input:
+              '<span class="motion">↓←</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'A low drill jab, a hard hat headbutt, then TOPPA!, which bores the floor out from under the opponent and plants them over a new hole. Both DIGs carry her forward (TOPPA! does not) and each step may be blocked; a blocked TOPPA! plants nothing and leaves her drill stuck in the floor, open to a hit.',
+            cost: 0,
+          },
+          {
+            name: 'Holes',
+            input: 'BORE, TOPPA!',
+            desc: 'BORE and a TOPPA! hit leave holes in the floor. She keeps two at most (a third closes the oldest) and they stay until FIRE IN THE HOLE or the round ends; nothing the opponent does closes them. MOLE RUN comes up through them.',
+            cost: 0,
+          },
+          {
+            name: 'Stuck bit',
+            input: 'DRILL',
+            desc: 'A bit that DRILL sticks in the opponent rides them wherever they go for 3 seconds, then falls out harmless unless BLAST sets it off first. One bit at a time.',
+            cost: 0,
+          },
+          {
+            name: 'Planted',
+            input: 'SCREW-IN, TOPPA!',
+            desc: 'A planted opponent is sunk to the waist for 1 second: no input, no guard, and nobody can push them along the floor. The first hit on them lands free and frees them. Not twice within 3 seconds, and not in the air.',
+            cost: 0,
+          },
+        ],
+      },
+      {
         title: 'Supers & system',
         note: 'Power gauge: hits, blocking and taking damage fill it — up to three stocks. She has no EX mode.',
         cost: true,
         rows: [
+          {
+            name: 'GIGA DRILL',
+            input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
+            desc: 'Spends every stock she holds, one at least. She raises a drill and charges with it spinning out in front, hitting every few ticks before a last launching blow. The drill grows with the stocks: her own height with one, twice that with two, which carries the opponent to the wall, and with three the GIGA DRILL BREAK, as tall as the screen.',
+            cost: 1,
+          },
+          {
+            name: 'FIRE IN THE HOLE',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'She drops dynamite down her nearest hole and is free again 0.7 seconds after the press, before it goes off. A second after the press a column of fire comes out of every hole she has open, for 90 and a launch, and the holes close. The fuse burns whatever she does. With no hole she lobs the stick ahead instead.',
+            cost: 1,
+          },
+          {
+            name: 'SPIRAL ON',
+            input:
+              '<kbd>E</kbd> or <span class="motion">↓→↓→</span><kbd>H</kbd>',
+            desc: 'Red goggles and a green aura for 8 seconds: BLAST launches unpacked, TOPPA! plants for 1.6 seconds, MOLE RUN comes up five times and BORE takes half the time. At 30% life or less it is free and lasts until the round ends.',
+            cost: 1,
+          },
           {
             name: 'Counter Hit',
             input: '<kbd>K</kbd> while blocking',

@@ -161,6 +161,136 @@
     "16150": 41,
     "16152": 41
   },
+  "cpu": [
+    {
+      "flags": 0,
+      "probability": 35,
+      "min": 10,
+      "max": 150,
+      "steps": [
+        { "direction": 0, "command": 19, "duration": 12 },
+        { "direction": 0, "command": 19, "duration": 1 },
+        { "direction": 0, "command": 0, "duration": 20 },
+        { "direction": 0, "command": 19, "duration": 1 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 5,
+      "min": 200,
+      "max": 450,
+      "steps": [{ "direction": 0, "command": 6, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "probability": 60,
+      "min": 30,
+      "max": 140,
+      "steps": [
+        { "direction": 0, "command": 4, "duration": 1 },
+        { "direction": 0, "command": 18, "duration": 40 },
+        { "direction": 0, "command": 18, "duration": 40 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 30,
+      "min": 40,
+      "max": 150,
+      "steps": [
+        { "direction": 0, "command": 5, "duration": 1 },
+        { "direction": 0, "command": 19, "duration": 40 },
+        { "direction": 0, "command": 19, "duration": 40 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 15,
+      "min": 40,
+      "max": 230,
+      "steps": [{ "direction": 0, "command": 1, "duration": 1 }]
+    }
+  ],
+  "cpuStocks": { "1": 1 },
   "swaps": { "spiral": { "78d8f0": "e82030", "2890c0": "a81020" } },
-  "stateSwap": "spiral"
+  "stateSwap": "spiral",
+  "sounds": {
+    "4": "voice-toppa.wav",
+    "7": "voice-win.wav",
+    "9": "voice-light.wav",
+    "19": "voice-heavy.wav",
+    "20": "voice-light.wav",
+    "21": "voice-heavy.wav",
+    "24": "voice-hit.wav",
+    "25": "voice-hit.wav",
+    "26": "voice-hit.wav",
+    "27": "voice-ko.wav",
+    "28": "voice-medium.wav"
+  },
+  "cues": [
+    {
+      "clip": "voice-light.wav",
+      "at": {
+        "181": 1,
+        "192": 7,
+        "204": 15,
+        "206": 11,
+        "208": 16,
+        "209": 16,
+        "210": 16
+      }
+    },
+    { "clip": "voice-heavy.wav", "at": { "185": 13 } },
+    {
+      "clip": "voice-hit.wav",
+      "at": {
+        "clip:hit": 0,
+        "clip:airHit": 0,
+        "clip:jumpHit": 0
+      }
+    },
+    {
+      "clip": "wrench-clank.wav",
+      "at": {
+        "181": 6,
+        "183": 16,
+        "208": 18,
+        "209": 18,
+        "210": 18,
+        "16033": 10
+      }
+    },
+    {
+      "clip": "drill-hand.wav",
+      "at": { "185": 13, "204": 15, "16050": 10, "16106": 0 }
+    },
+    { "clip": "hardhat-bonk.wav", "at": { "215": 15, "16052": 12 } },
+    { "clip": "screw-in.wav", "at": { "222": 0 } },
+    { "clip": "mole-dive.wav", "at": { "16020": 0 } },
+    {
+      "clip": "mole-burst.wav",
+      "at": { "16020": 40, "16023": 30, "16025": 30, "16134": 30, "16136": 30 }
+    },
+    { "clip": "voice-toppa.wav", "at": { "16025": 0, "16060": 0 } },
+    { "clip": "bore.wav", "at": { "16001": 12, "16130": 6, "16060": 14 } },
+    { "clip": "drill-big.wav", "at": { "16030": 0, "16107": 0 } },
+    { "clip": "drill-glance.wav", "at": { "16032": 0 } },
+    {
+      "clip": "voice-bakuha.wav",
+      "at": { "16040": 0, "16110": 0, "16120": 0 }
+    },
+    {
+      "clip": "blast-small.wav",
+      "at": { "16072": 0, "16073": 0, "16132": 0, "16122": 0 }
+    },
+    { "clip": "fuse-hiss.wav", "at": { "16110": 0 } },
+    { "clip": "blast-big.wav", "at": { "16114": 4, "16108": 78 } },
+    {
+      "clip": "voice-giga-drill.wav",
+      "at": { "16100": 0, "16102": 0, "16103": 0 }
+    },
+    { "clip": "drill-giant.wav", "at": { "16108": 0 } },
+    { "clip": "spiral-on.wav", "at": { "16150": 0, "16152": 0 } },
+    { "clip": "voice-spiral-on.wav", "at": { "16150": 0, "16152": 0 } }
+  ]
 }

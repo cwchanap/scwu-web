@@ -56,6 +56,7 @@ vi.mock('phaser', async () => ({
   default: (await import('./phaserStub')).default,
 }));
 
+import phaserStub from './phaserStub';
 import { TrainingScene } from './scene';
 
 // Tests share globals between files (isolate: false), so every stubbed one
@@ -162,6 +163,7 @@ const boot = (onMenu?: () => void) => {
         // What the object is cropped to, as setCrop was last called: nothing
         // for a bare call, which clears the crop.
         if (method === 'setCrop') o.crop = args.length ? args : undefined;
+        if (method === 'setFlip') o.flip = args;
         if (method === 'setPosition') {
           o.x = args[0] as number;
           o.y = args[1] as number;
@@ -175,6 +177,9 @@ const boot = (onMenu?: () => void) => {
     return o;
   };
   Object.assign(view, {
+    // WebGL unless a test boots the Canvas renderer (Phaser's AUTO picks
+    // WebGL where the browser has it).
+    game: { renderer: { type: phaserStub.WEBGL } },
     sound,
     load: {
       // Stage music is the one individual file left (playMusic).
@@ -4465,13 +4470,20 @@ describe('mode select (HPA-770 CHAOS route)', () => {
 });
 
 describe('scene planted fighter (HPA-1267)', () => {
-  const draw = () => {
+  const draw = (renderer = phaserStub.WEBGL) => {
     const { scene, view, artIn } = boot();
     artIn();
     scene.setModal(false);
+    Object.assign(view, { game: { renderer: { type: renderer } } });
     const sprites = (
       scene as unknown as {
-        sprites: { y: number; crop?: number[]; visible: boolean }[];
+        sprites: {
+          x: number;
+          y: number;
+          crop?: number[];
+          flip?: boolean[];
+          visible: boolean;
+        }[];
       }
     ).sprites;
     const update = () => (view.update as (t: number, d: number) => void)(0, 10);
@@ -4518,6 +4530,52 @@ describe('scene planted fighter (HPA-1267)', () => {
     update();
     expect(sprites[1].crop).toBeUndefined();
     expect(sprites[1].y).toBeCloseTo(standing.y, 3);
+  });
+
+  // Phaser's Canvas renderer mirrors a cropped, flipped image twice, so the
+  // drawing lands a pose width right of where it was placed (HPA-1269): one
+  // frame off the hole the fighter is planted in. WebGL has no such offset,
+  // and neither has a fighter facing right. The stub has no renderer: the
+  // shift is what the scene places the sprite by, worked out from Phaser's
+  // CanvasRenderer.batchSprite (see docs/evidence.md).
+  const planted = (renderer: number, index: number) => {
+    const { scene, sprites, update } = draw(renderer);
+    const victim = scene.match.fighters[index];
+    (
+      scene.match as unknown as { plant(f: Fighter, ticks: number): void }
+    ).plant(victim, 0);
+    update();
+    const pose = fighterPose(victim);
+    const drawn = placement(
+      pose,
+      pose.width,
+      pose.height,
+      victim.x / ART_SCALE,
+      GROUND / ART_SCALE,
+      victim.facing === -1,
+    );
+    return { sprite: sprites[index], drawn, pose };
+  };
+
+  it('draws a sunk fighter facing left a pose width back on the Canvas renderer', () => {
+    const { sprite, drawn, pose } = planted(phaserStub.CANVAS, 1);
+    expect(drawn.flip_x).toBe(true);
+    expect(sprite.flip).toEqual([true, false]);
+    expect(sprite.crop).toBeDefined();
+    expect(sprite.x).toBeCloseTo((drawn.left - pose.width) * ART_SCALE, 3);
+  });
+
+  it('draws a sunk fighter facing left in its place on WebGL', () => {
+    const { sprite, drawn } = planted(phaserStub.WEBGL, 1);
+    expect(sprite.flip).toEqual([true, false]);
+    expect(sprite.x).toBeCloseTo(drawn.left * ART_SCALE, 3);
+  });
+
+  it('draws a sunk fighter facing right in its place on the Canvas renderer', () => {
+    const { sprite, drawn } = planted(phaserStub.CANVAS, 0);
+    expect(drawn.flip_x).toBe(false);
+    expect(sprite.crop).toBeDefined();
+    expect(sprite.x).toBeCloseTo(drawn.left * ART_SCALE, 3);
   });
 });
 

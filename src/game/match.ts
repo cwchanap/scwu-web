@@ -2922,9 +2922,10 @@ export class Match {
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     // Authored (HPA-1267): one that `bind`s is tied to the move its owner
-    // plays now, not the one it plays when the object first steps
-    // (rules/bound.ts).
-    if (!stage && binds(clip, who)) child.bound = boundTo(this.fighters[owner]);
+    // plays now, not the one it plays when the object first steps, or to its
+    // timed state (rules/bound.ts).
+    const bind = stage ? null : binds(clip, who);
+    if (bind) child.bound = boundTo(this.fighters[owner], bind);
     this.take(child);
     return child;
   }

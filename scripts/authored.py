@@ -366,10 +366,11 @@ MOVE_EVENTS = {
     # (HPA-1267, src/game/rules/marks.ts) `close` closes the mark of the object that runs it (an actor of no mark closes
     # none); `fuse` lights a fuse that, after `ticks`, starts the object `action` (priority `z`) on each mark its owner
     # has; `pick` with `which` 2 chooses the mark nearest the actor. (src/game/rules/bound.ts) `bind` ties the object
-    # that runs it to the move its owner plays, which it ends with. (src/game/rules/timed.ts) `state` puts the
+    # that runs it to the move its owner plays, which it ends with, or with `state` 1 to the owner's timed state, which
+    # it ends with even through a freeze. (src/game/rules/timed.ts) `state` puts the
     # owner in its timed state for `ticks` ticks, or with 0 until the round ends.
     "close": dict(),
-    "bind": dict(),
+    "bind": dict(state=0),
     "fuse": dict(ticks=0, action=0, offset=0, z=0),
     "state": dict(ticks=0),
 }
@@ -789,6 +790,7 @@ def export_authored(fighter, folder, donors):
     # "clip:<name>"), in place of the sound it names or on top of the tick's own. A cue of a clip `sounds` already
     # maps plays that number (its first), so no clip is packed twice; the rest are its own sounds, numbered from
     # OWN_SOUNDS; a lamp's beep, which the clock cues on each red blink (rules/clock.ts), comes last.
+    (PUBLIC / "sounds").mkdir(exist_ok=True)
     sounds = spec.get("sounds", {})
     if unknown := sorted(int(n) for n in sounds if int(n) not in {s["index"] for s in data["sounds"]}):
         sys.exit(f"{who}'s sounds name {unknown}, which no sound of its has; refusing to export.")

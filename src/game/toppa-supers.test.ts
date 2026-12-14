@@ -32,6 +32,7 @@ const LOB = 16120;
 const LOB_BOOM = 16122;
 const COLUMN = 16114;
 const FALLING = 16113;
+const DUST = 16015;
 const HOLE = 16010;
 const SPIRAL = 16150;
 const SPIRAL_FREE = 16152;
@@ -882,6 +883,43 @@ describe('FIRE IN THE HOLE (HPA-1267)', () => {
     expect(r.f.fuse).toBeNull();
   });
 
+  it('MOLE RUN started before the fuse burns down still comes up where it announced, though its column closes the hole first (HPA-1269)', () => {
+    // RYUKO stands in the hole 1000, the one nearest him, as her fuse burns
+    // down. MOLE RUN picked that hole as it started; the column that hits
+    // him stops her for 32 ticks and closes the hole before she comes up. She
+    // comes up there all the same, with her dust and her blow, and turns to
+    // him where he comes down: the other side of the hole.
+    const r = rig();
+    holes(r, 1040, 750);
+    r.press(motion(FIRE_KEYS));
+    lit(r);
+    r.until(() => r.now() === 'idle', 100);
+    r.until(() => r.f.fuse!.ticks === 20);
+    const hp = r.other.hp;
+    r.step({ iori: true });
+    expect(r.now()).toBe(MOLE[0]);
+    const dust: number[] = [];
+    let closed = -1;
+    let popped = -1;
+    for (let t = 0; t < 140 && popped < 0; t++) {
+      r.step();
+      if (closed < 0 && r.f.marks.length === 0) {
+        closed = t;
+        r.other.x = 900;
+      }
+      for (const puff of r.clips(DUST)) if (puff.age === 0) dust.push(puff.x);
+      if (r.f.box && r.now() === MOLE[0]) popped = t;
+    }
+    // The hole closed under her, before she came up and after she went in.
+    expect(closed).toBeGreaterThan(0);
+    expect(popped).toBeGreaterThan(closed);
+    expect(r.f.marks).toEqual([]);
+    expect(dust).toEqual([1000]);
+    expect([r.f.x, r.f.facing]).toEqual([1000, -1]);
+    // The column's 90 and her pop's 18.
+    expect(hp - r.other.hp).toBe(90 + 18);
+  });
+
   it('with no stock it is refused: no stick, no fuse', () => {
     const r = rig();
     holes(r);
@@ -1143,6 +1181,39 @@ describe('SPIRAL ON (HPA-1267)', () => {
         (e) => Number(e.clip) >= AURA && Number(e.clip) <= AURA_HIDDEN,
       ),
     ).toEqual([]);
+  });
+
+  it('is gone with the state even through the opponent’s super freeze, which holds its drawing still, as the lenses are (HPA-1269)', () => {
+    const r = rig();
+    cast(r);
+    r.idle(60);
+    expect(r.clips(AURA)).toHaveLength(1);
+    // The 8 s run out 3 ticks into a freeze of the opponent's super (global
+    // 6, as his flash sets it): the lenses are off at once.
+    r.f.timed = { ticks: 3 };
+    r.match.freeze = 50;
+    r.idle(3);
+    expect(on(r)).toBe(false);
+    expect(colorSwap(r.match, r.f)).toBeUndefined();
+    // The aura goes with them, a tick or two on as when it steps, and not
+    // when the freeze lets it.
+    r.idle(2);
+    expect(r.match.freeze).toBeGreaterThan(40);
+    expect(r.clips(AURA)).toEqual([]);
+    expect(r.clips(AURA_HIDDEN)).toEqual([]);
+    r.idle(60);
+    expect(r.clips(AURA)).toEqual([]);
+    // Held through it, while it runs: the same freeze stops it still.
+    const lit = rig();
+    cast(lit);
+    lit.idle(60);
+    const frame = lit.clips(AURA)[0].age;
+    lit.match.freeze = 20;
+    lit.idle(10);
+    expect(lit.clips(AURA)).toHaveLength(1);
+    expect(lit.clips(AURA)[0].age).toBe(frame);
+    lit.idle(40);
+    expect(lit.clips(AURA)[0].age).not.toBe(frame);
   });
 
   it('turns her goggle lenses red by a colour swap while it runs, on every drawing of hers, and not otherwise', () => {

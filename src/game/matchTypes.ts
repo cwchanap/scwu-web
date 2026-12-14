@@ -355,10 +355,10 @@ export interface Effect {
   mark?: Mark;
   onClose?: ObjectKey;
   // Authored (HPA-1267): it came of a fuse, so its mark closing does not end
-  // it (rules/marks.ts); and the move of its owner it ends with, once a
-  // `bind` event set it (rules/bound.ts).
+  // it (rules/marks.ts); and the move of its owner it ends with, or `state`
+  // for its owner's timed state, once a `bind` event set it (rules/bound.ts).
   burst?: boolean;
-  bound?: ObjectKey | null;
+  bound?: ObjectKey | 'state' | null;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };

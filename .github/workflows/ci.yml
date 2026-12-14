@@ -11,9 +11,11 @@ permissions:
 
 jobs:
   # Exports the game's data and art (scripts/export_assets.py) from the
-  # hand-off, which DVC keeps on Google Drive (scwu-web-handoff/research.dvc),
-  # and hands the export to the jobs below as two artifacts: `generated`
-  # (src/game/generated/ and the unit tests' fixtures) and `published` (the
+  # hand-off and the game art, which DVC keeps on Google Drive
+  # (scwu-web-handoff/research.dvc and the pointers under art/*/game/), and
+  # hands the export to the jobs below as two artifacts: `generated`
+  # (src/game/generated/, the unit tests' fixtures and the game art, which
+  # tests read too) and `published` (the
   # files assets-version.json lists, which the game loads). The hand-off itself
   # never leaves this job: the repository is public and the hand-off is the
   # original game's files. Skipped on drafts, and so are the jobs that need it.
@@ -26,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Pull the hand-off from DVC
+      - name: Pull the hand-off and the game art from DVC
         env:
           GDRIVE_CREDENTIALS_DATA: ${{ secrets.GDRIVE_CREDENTIALS_DATA }}
         # Without the secret (fork pull requests), DVC would wait for a browser
@@ -38,13 +40,13 @@ jobs:
           "$RUNNER_TEMP/dvc/bin/dvc" config --local core.analytics false
           # The secret is a Google service-account key that can read the DVC folder.
           "$RUNNER_TEMP/dvc/bin/dvc" remote modify --local gdrive_storage gdrive_use_service_account true
-          "$RUNNER_TEMP/dvc/bin/dvc" pull scwu-web-handoff/research
+          DVC="$RUNNER_TEMP/dvc/bin/dvc" bash scripts/pull_assets.sh
       - name: Export
         run: python3 scripts/export_assets.py
       - name: Pack the export
         shell: bash
         run: |
-          tar -cf "$RUNNER_TEMP/generated.tar" src/game/generated src/game/__fixtures__
+          tar -cf "$RUNNER_TEMP/generated.tar" src/game/generated src/game/__fixtures__ art/*/game
           python3 -c 'import json; print("\n".join(json.load(open("src/game/generated/assets-version.json"))["files"]))' |
             tar -cf "$RUNNER_TEMP/published.tar" -C public/assets -T -
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
