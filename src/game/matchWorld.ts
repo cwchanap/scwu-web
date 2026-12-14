@@ -14,8 +14,6 @@ export const SUPER_CONTROLS = [
 
 export const TICK_MS = 10;
 export const WIDTH = 960;
-// The source camera views 640 pixels of a 1280-pixel stage.
-export const STAGE_WIDTH = 1920;
 export const HEIGHT = 720;
 export const GROUND = 636;
 // ART_SCALE lives in characters.ts: the select screen needs it, and importing
@@ -37,12 +35,21 @@ export const LIFE = 510;
 // Editor.TestPlay.VSSinglePlay, 3 (0x414afc).
 export const ROUNDS_TO_WIN = 3;
 // 0x4124c9 deletes an object that doesn't follow its parent once it leaves
-// x −50..1330 or y −50..1010 source pixels; the floor is y 920 (0x412247).
-export const inWorld = ({ x, y }: { x: number; y: number }) =>
-  x >= -50 * 1.5 && x <= 1330 * 1.5 && y >= -970 * 1.5 && y <= 90 * 1.5;
-export const clampStageX = (x: number) => Math.min(1845, Math.max(75, x));
-export const clampCamera = ({ x, y }: { x: number; y: number }) => ({
-  x: Math.max(0, Math.min(640, x)),
+// x −50..width + 50 (−50..1330 on the recovered 1280 stage) or y −50..1010
+// source pixels; the floor is y 920 (0x412247).
+export const inWorld = ({ x, y }: { x: number; y: number }, width: number) =>
+  x >= -50 * 1.5 && x <= (width + 50) * 1.5 && y >= -970 * 1.5 && y <= 90 * 1.5;
+// The summon seat keeps 50 source pixels from each stage end (50..1230 on
+// the recovered 1280 stage).
+export const clampStageX = (x: number, width: number) =>
+  Math.min((width - 50) * 1.5, Math.max(50 * 1.5, x));
+// The camera views 640 source pixels and clamps to 0..width − 640
+// (0x40b2cc–0x40b314; 0..640 on the recovered 1280 stage).
+export const clampCamera = (
+  { x, y }: { x: number; y: number },
+  width: number,
+) => ({
+  x: Math.max(0, Math.min(width - 640, x)),
   y: Math.max(0, Math.min(480, y)),
 });
 // Op 0x01: flag bit 0 adds; bits 1–4 keep vx, vy, ax and ay unchanged.

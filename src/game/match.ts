@@ -33,10 +33,10 @@ import {
   responseEffectsOf,
   responsesOf,
   SEAT_GATES,
-  STAGES,
   twin,
 } from './characters';
 import type { Stage, Who } from './characters';
+import { STAGE_CATALOG, STAGE_ORDER } from './stages';
 import {
   BACK_DASH,
   commanded,
@@ -270,27 +270,32 @@ let stageWalls = false;
 // settle hands on the distance stopped. The camera's left wall measures it
 // as (50 − camera) − x (0x40fbdd), not from the wall. True when a wall
 // stopped it.
-function wallsOf(f: Fighter) {
+function wallsOf(f: Fighter, width: number) {
   const handler =
     launchMotion[f.action]?.wall || (f.action === 'script' && f.onWall);
   const left = stageWalls && !handler ? 0 : cameraLeft;
-  const right = stageWalls && !handler ? 1180 : cameraLeft + 540;
+  // The stage-end right wall's base is width − 100: wallX adds the 50 back
+  // (50..1230 on the recovered 1280 stage, 0x40fac3).
+  const right = stageWalls && !handler ? width - 100 : cameraLeft + 540;
   return { left, right };
 }
-const wallX = (f: Fighter, x: number) => {
-  const { left, right } = wallsOf(f);
+const wallX = (f: Fighter, x: number, width: number) => {
+  const { left, right } = wallsOf(f, width);
   return Math.max((left + 50) * 1.5, Math.min((right + 50) * 1.5, x));
 };
-function placeX(f: Fighter, x: number) {
-  f.x = wallX(f, x);
+function placeX(f: Fighter, x: number, width: number) {
+  f.x = wallX(f, x, width);
   f.stopped +=
-    f.x > x ? Math.max(0, (50 - wallsOf(f).left) * 1.5 - x) : f.x - x;
+    f.x > x ? Math.max(0, (50 - wallsOf(f, width).left) * 1.5 - x) : f.x - x;
   return f.x !== x;
 }
 
 export class Match {
   // The players by slot: 1P, then the CPU or 2P.
   fighters: Fighter[];
+  // The stage's world width in source pixels, read from the catalog at
+  // construction (HPA-1227); 1280 for every original stage.
+  stageWidth: number;
   ticks = 0;
   winner: 'player' | 'opponent' | 'draw' | null = null;
   endingTicks = 0;
@@ -542,6 +547,10 @@ export class Match {
     // distinct from `vs` (the select's intro/global flag).
     readonly versus = false,
   ) {
+    // The stage's world width in source pixels (HPA-1227), from the catalog
+    // before any setup; runtime never writes it, so a test may set it
+    // before the first view/step to widen the arena.
+    this.stageWidth = STAGE_CATALOG[stage].width;
     this.layers = stageObjects(stage);
     const cpu = characters[1];
     this.cpus = [
@@ -611,7 +620,7 @@ export class Match {
       true,
       seed,
       [who, who],
-      (Object.keys(STAGES) as Stage[])[battle.stage - 1],
+      STAGE_ORDER[battle.stage - 1],
       false,
       battle,
       held,
@@ -934,10 +943,10 @@ export class Match {
   // 300 and 660, and it starts on their aim too.
   private view() {
     if (this.camera) return this.camera;
-    if (!this.battle) return clampCamera(this.aim());
+    if (!this.battle) return clampCamera(this.aim(), this.stageWidth);
     const xs = this.fighters.map((f) => Math.trunc(f.x / 1.5));
     const x = Math.trunc(xs.reduce((a, b) => a + b) / xs.length) - 320;
-    return clampCamera({ x, y: this.aim().y });
+    return clampCamera({ x, y: this.aim().y }, this.stageWidth);
   }
 
   // The camera in a story (0x40b08a) follows the 1P's y halfway. With
@@ -2186,7 +2195,11 @@ export class Match {
         // showed. She faces her target; on a tie (it stands on the mark, or
         // within TIE_BEHIND of it, as one TOPPA! planted does) she keeps her
         // facing and stands behind it, so its push puts it ahead of her.
-        const x = (self.markExit ??= wallX(actor, self.markAt.x));
+        const x = (self.markExit ??= wallX(
+          actor,
+          self.markAt.x,
+          this.stageWidth,
+        ));
         const at = self.target?.x;
         const tied = at !== undefined && Math.abs(at - x) < TIE_BEHIND;
         actor.x = tied ? x - actor.facing * TIE_BEHIND : x;
@@ -2967,7 +2980,7 @@ export class Match {
       (other.held?.flags ?? 0) & 0x10
     )
       this.placeHeld(f, other);
-    walled = placeX(f, f.x) || walled;
+    walled = placeX(f, f.x, this.stageWidth) || walled;
     // 0x40fcab: stopped by a wall, a player with a wall handler (op 0x02 slot
     // 4, +0x70) queues its action (+0x38), over a reaction this tick's
     // contacts queued: a flight's, or a move's, as Yo's Press Hit carrying
@@ -2994,9 +3007,9 @@ export class Match {
       if (f.action === 'script' || f.moving === 'velocity') {
         f.vx += f.ax;
         f.vy += f.gravity;
-        walled = placeX(f, f.x + f.vx);
+        walled = placeX(f, f.x + f.vx, this.stageWidth);
         f.y += f.vy;
-      } else if (f.moving) walled = placeX(f, f.x + f.moving);
+      } else if (f.moving) walled = placeX(f, f.x + f.moving, this.stageWidth);
     }
     this.settle(f, walled);
   }
@@ -4211,7 +4224,10 @@ export class Match {
           !(
             running &&
             (e.follow !== null ||
-              inWorld(e.screen ? { x: e.x, y: e.y - 920 * 1.5 } : e))
+              inWorld(
+                e.screen ? { x: e.x, y: e.y - 920 * 1.5 } : e,
+                this.stageWidth,
+              ))
           ))
       )
         this.delete(e);
@@ -4344,6 +4360,7 @@ export class Match {
             x: Math.trunc((view.x + aim.x) / 2),
             y: Math.trunc((view.y + aim.y) / 2),
           },
+      this.stageWidth,
     );
     cameraLeft = this.camera.x;
     stageWalls = Boolean(this.battle && !(this.battle.letterings & 4));

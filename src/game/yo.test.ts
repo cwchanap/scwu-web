@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
+import {
+  ART_SCALE,
+  CHARACTERS,
+  desperationOf,
+  lifeOf,
+  responsesOf,
+} from './characters';
 import type { Who } from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { exMode } from './matchActors';
 import { Match } from './match';
-import { STAGE_WIDTH } from './matchWorld';
 import type { Fighter, Input } from './matchTypes';
 import { enter } from './testing';
 
@@ -127,7 +132,7 @@ describe('Yo (09 YO.PLAYER)', () => {
         flight.push([other.vx / other.facing / VELOCITY, other.y]);
     }
     expect(new Set(flight.map(String))).toEqual(new Set(['-1100,-75']));
-    expect(other.x).toBeLessThan(STAGE_WIDTH);
+    expect(other.x).toBeLessThan(match.stageWidth * ART_SCALE);
   });
 
   it('plays HIDDEN only below 144 life, entering TOFU (225) at or above it (PC 3361)', () => {

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { animationDuration, animationFrame, script } from './animations';
-import { CHARACTERS, desperationOf, lifeOf, swapsOf } from './characters';
+import {
+  ART_SCALE,
+  CHARACTERS,
+  desperationOf,
+  lifeOf,
+  swapsOf,
+} from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { Match } from './match';
@@ -110,7 +116,7 @@ function rig(side = 0, gap = 150, at = 900, who: Who = 'ryuko') {
   const other = match.fighters[1 - side];
   const dir = side ? -1 : 1;
   f.stock = 3;
-  f.x = side ? 1920 - at : at;
+  f.x = side ? match.stageWidth * ART_SCALE - at : at;
   other.x = f.x + dir * gap;
   const step = (mine: Input = {}, theirs: Input = {}) =>
     side ? match.step(theirs, mine) : match.step(mine, theirs);
@@ -140,7 +146,7 @@ function rig(side = 0, gap = 150, at = 900, who: Who = 'ryuko') {
   // She bores where she stands (at `x`), the opponent out of the way, and
   // stands again.
   const bore = (x: number) => {
-    f.x = side ? 1920 - x : x;
+    f.x = side ? match.stageWidth * ART_SCALE - x : x;
     other.x = f.x + dir * 700;
     step();
     press(

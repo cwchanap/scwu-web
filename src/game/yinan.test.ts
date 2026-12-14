@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, desperationOf, lifeOf, responsesOf } from './characters';
+import {
+  ART_SCALE,
+  CHARACTERS,
+  desperationOf,
+  lifeOf,
+  responsesOf,
+} from './characters';
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage } from './hud';
 import { exMode, fighterPose } from './matchActors';
@@ -552,7 +558,7 @@ describe('YINAN (41 YINAN.PLAYER)', () => {
   it('bounces her flashbang off the stage’s end, as Flash Att tests its own x (PCs 5785–5786)', () => {
     const { match, yinan, other, steps } = yinanPlayer();
     yinan.x = 1150 * 1.5;
-    other.x = 1230 * 1.5;
+    other.x = (match.stageWidth - 50) * ART_SCALE;
     yinan.variables[0] = 100;
     steps({}, 2);
     // Each action the flash enters, and its source x there.
