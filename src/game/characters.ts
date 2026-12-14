@@ -69,6 +69,7 @@ import toppa from './generated/toppa.json';
 import delta from './generated/delta.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
+import type { Stage } from './stages';
 
 // The roster, the one list of fighters: every fighter's export, imported
 // once, which commands.ts, cpu.ts and animations.ts read their tables from. The
@@ -216,7 +217,9 @@ export type GlobalTest = {
   action: number;
   offset: number;
 };
-export type Stage = keyof typeof stages;
+// The catalog (stages.ts) names the stage keys; STAGES stays the full
+// simulation data.
+export type { Stage };
 export const STAGES = stages;
 // The source art is drawn at 1.5× the source pixel grid: canvas pixels are
 // source pixels × ART_SCALE (the 960-wide canvas views 640 source pixels).

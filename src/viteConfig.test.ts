@@ -40,6 +40,29 @@ describe('Vitest defaults', () => {
   });
 });
 
+describe('build data chunk group', () => {
+  it('keeps the light JSON modules out of the data chunks and the big data in', async () => {
+    const config = await loadConfig();
+    const rolldown = config.build.rolldownOptions;
+    const output = (Array.isArray(rolldown) ? rolldown[0] : rolldown)
+      .output as {
+      codeSplitting?: {
+        groups?: { name?: string; test?: RegExp }[];
+      };
+    };
+    const group = output.codeSplitting?.groups?.find(
+      (candidate) => candidate.name === 'data',
+    );
+    expect(group, 'the data group').toBeDefined();
+    const { test } = group!;
+    expect(test).toBeInstanceOf(RegExp);
+    expect(test!.test('src/game/generated/authored.json')).toBe(false);
+    expect(test!.test('src/game/generated/stage-catalog.json')).toBe(false);
+    expect(test!.test('src/game/generated/stages.json')).toBe(true);
+    expect(test!.test('src/game/generated/zoma.json')).toBe(true);
+  });
+});
+
 describe('dev server filesystem deny policy', () => {
   it('denies .dev.vars secret files while serving project files', async () => {
     const config = await loadConfig();
