@@ -157,19 +157,29 @@ describe('stageStep (HPA-1227)', () => {
     'streetnight',
   ] as const;
 
-  it('uses the catalog order, which is the original one', () => {
-    expect(STAGE_ORDER).toEqual([...ORDER]);
+  it('keeps the original entries as a prefix of the catalog order', () => {
+    // Appended stages (HPA-1236) extend the order without editing this test.
+    expect(STAGE_ORDER.slice(0, ORDER.length)).toEqual([...ORDER]);
   });
 
   it('steps next and previous through every stage, wrapping at both ends', () => {
-    expect(stageStep('court', -1)).toBe('streetnight');
-    expect(stageStep('streetnight', 1)).toBe('court');
-    for (let i = 0; i < ORDER.length; i++) {
-      expect(stageStep(ORDER[i], 1)).toBe(ORDER[(i + 1) % ORDER.length]);
-      expect(stageStep(ORDER[i], -1)).toBe(
-        ORDER[(i - 1 + ORDER.length) % ORDER.length],
+    for (let i = 0; i < STAGE_ORDER.length; i++) {
+      expect(stageStep(STAGE_ORDER[i]!, 1)).toBe(
+        STAGE_ORDER[(i + 1) % STAGE_ORDER.length],
+      );
+      expect(stageStep(STAGE_ORDER[i]!, -1)).toBe(
+        STAGE_ORDER[(i - 1 + STAGE_ORDER.length) % STAGE_ORDER.length],
       );
     }
+    expect(stageStep(STAGE_ORDER.at(-1)!, 1)).toBe(STAGE_ORDER[0]);
+    expect(stageStep(STAGE_ORDER[0]!, -1)).toBe(STAGE_ORDER.at(-1));
+  });
+
+  it('steps between adjacent original entries', () => {
+    expect(stageStep('court', 1)).toBe('train');
+    expect(stageStep('train', -1)).toBe('court');
+    expect(stageStep('spacenight', 1)).toBe('streetnight');
+    expect(stageStep('streetnight', -1)).toBe('spacenight');
   });
 });
 
