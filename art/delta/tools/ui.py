@@ -2,8 +2,8 @@
 art/delta/ui/schemes/. It runs on SHUWA's shared select-art code (art/shuwa/tools/select_art.py) and his own clean-up
 (tools/delta.py).
 
-    python3 -I art/delta/tools/ui.py variants          # out/raw/{portrait,face}-<v>.png -> out/ui/ (needs draw.sh ui)
-    python3 -I art/delta/tools/ui.py pick a a          # portrait a and face a -> game/ui/portrait.png, tile.png, hud-face.png
+    python3 -I art/delta/tools/ui.py variants          # out/raw/{portrait,face}-<v>.png -> out/ui/ (inputs: see art/delta/ui/README.md)
+    python3 -I art/delta/tools/ui.py pick k a          # portrait k and face a -> game/ui/portrait.png, tile.png, hud-face.png
     python3 -I art/delta/tools/ui.py name schemes      # drawn in code (schemes after pick: it previews game/ui/portrait.png)
 
 - name: the "DELTA" lettering in the cast's nameplate style, 20 px high (game/ui/name.png).
@@ -131,7 +131,8 @@ PORTRAIT_W, PORTRAIT_H = 220, 450
 TILE_BG = (40, 88, 152)  # the drawings' background, snapped to the cast's multiples of 8, like SHUWA's and TOPPA's tiles
 # The variants drawn before (no new drawing): his win drawings of HPA-1005 (out/raw/, which tools/build.py reads too) are
 # full-height portraits as they are, lance and crystal in hand, and his two key drawings hold his face large enough for the
-# tile and the HUD. Drawings of the ui batch (draw.sh ui, out/raw/{portrait,face}-<v>.png) join them.
+# tile and the HUD. Any new drawing saved as out/raw/{portrait,face}-<v>.png joins them, and wins over a built-in source of
+# the same name.
 SOURCES = {"portrait-a": OUT / "raw/armed-win.png", "portrait-b": OUT / "raw/win.png", "portrait-k": ART / "refs/key.png",
            "face-a": ART / "refs/key.png", "face-b": ART / "refs/plain.png"}
 PLAIN = {"portrait-b", "face-b"}  # in his own clothes, no helmet
@@ -145,7 +146,8 @@ FRAMES = {"face-b": dict(hud=1.25, hud_eyes=0.6)}
 
 
 def raw(name):
-    return np.asarray(Image.open(SOURCES.get(name, OUT / f"raw/{name}.png")).convert("RGB"))
+    path = OUT / f"raw/{name}.png"
+    return np.asarray(Image.open(path if path.exists() else SOURCES[name]).convert("RGB"))
 
 
 def drawn(kind):
