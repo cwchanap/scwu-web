@@ -21,6 +21,10 @@ test('serves the published EN digits and stage thumbnails', async ({
   const catalog = JSON.parse(
     readFileSync('src/game/generated/stage-catalog.json', 'utf8'),
   ) as Record<string, { thumbnail: string }>;
+  const thumbnails = Object.values(catalog).map(
+    (entry) => `/assets/${entry.thumbnail}`,
+  );
+  expect(thumbnails.length).toBeGreaterThan(0);
 
   for (const path of [
     '/assets/en/7.png',
@@ -29,7 +33,7 @@ test('serves the published EN digits and stage thumbnails', async ({
     '/assets/en/10.png',
     '/assets/ui/18.png',
     '/assets/ui/23.png',
-    ...Object.values(catalog).map((entry) => `/assets/${entry.thumbnail}`),
+    ...thumbnails,
   ]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);

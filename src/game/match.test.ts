@@ -47,6 +47,7 @@ import {
 import { lifeAmountOf } from './life';
 import type { Original, Stage, Who } from './characters';
 import { AUTHORED_SETTINGS, authoredOf } from './authored';
+import { STAGE_CATALOG } from './stages';
 import {
   base,
   brIntro,
@@ -8438,7 +8439,7 @@ describe('prototype training rules', () => {
         const open = run(facing === 1 ? 900 : 700);
         const corner = run(
           facing === 1
-            ? new Match().stageWidth * ART_SCALE - FIGHTER_MARGIN
+            ? STAGE_CATALOG.court.width * ART_SCALE - FIGHTER_MARGIN
             : FIGHTER_MARGIN,
         );
         expect(open[0]).toBeCloseTo(0, 3);
@@ -8495,7 +8496,7 @@ describe('prototype training rules', () => {
       const open = run(facing === 1 ? 900 : 1000);
       const corner = run(
         facing === 1
-          ? new Match().stageWidth * ART_SCALE - FIGHTER_MARGIN
+          ? STAGE_CATALOG.court.width * ART_SCALE - FIGHTER_MARGIN
           : FIGHTER_MARGIN,
       );
       expect(open[0]).toBe(0);
