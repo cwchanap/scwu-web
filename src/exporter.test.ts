@@ -53,6 +53,14 @@ const python = (expression: string) =>
 // so the fingerprint tests run everywhere and add Python where they can.
 const withHandoff = !process.env.CI;
 
+// export_assets.py's ZOMA_TWINS (RYUKO's twins, which her export keeps no
+// table of), read from the script's source: importing it pulls in the
+// handoff's parsers, which CI lacks.
+const ZOMA_TWINS_PY = [
+  'import ast',
+  'ZOMA_TWINS = ast.literal_eval(next(n for n in ast.parse(pathlib.Path("scripts/export_assets.py").read_text(encoding="utf8")).body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", None) == "ZOMA_TWINS").value)',
+];
+
 // A fingerprint copy of the checkout: the exporter's scripts and all of art/
 // (its game/ folders and the authoring files beside them, which are no
 // input), plus, for Python, the sources dom_art() scans and the handoff
@@ -1828,14 +1836,14 @@ describe("DELTA's authored export", () => {
             'import json, pathlib, sys',
             'sys.path.insert(0, "scripts")',
             'import authored',
-            'import export_assets as ex',
+            ...ZOMA_TWINS_PY,
             `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
             'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
             'authored.PUBLIC.mkdir()',
             'authored.GENERATED.mkdir()',
             'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
             'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
-            'twins = {str(r): r for r, _ in ex.ZOMA_TWINS.values()}',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
             'base = json.loads((tmp / "game/spec.json").read_text(encoding="utf8"))',
             'def run(change):',
             '    block = json.loads(json.dumps(base["armour"]))',
@@ -2885,7 +2893,7 @@ describe("authored.py's clipImages", () => {
             'import json, pathlib, sys',
             'sys.path.insert(0, "scripts")',
             'import authored',
-            'import export_assets as ex',
+            ...ZOMA_TWINS_PY,
             `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
             'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
             'authored.PUBLIC.mkdir()',
@@ -2893,7 +2901,7 @@ describe("authored.py's clipImages", () => {
             `donor = json.loads(pathlib.Path("src/game/generated/${spec.donor === 'ryuko' ? 'assets' : spec.donor}.json").read_text(encoding="utf8"))`,
             'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
             // Ryuko's export keeps no twins table: main() derives hers from ZOMA_TWINS.
-            'twins = donor["twins"] if "twins" in donor else {str(r): r for r, _ in ex.ZOMA_TWINS.values()}',
+            'twins = donor["twins"] if "twins" in donor else {str(r): r for r, _ in ZOMA_TWINS.values()}',
             'base = json.loads((tmp / "game/spec.json").read_text(encoding="utf8"))',
             'def run(clips):',
             '    (tmp / "game/spec.json").write_text(json.dumps(dict(base, clipImages=clips)), encoding="utf8")',
