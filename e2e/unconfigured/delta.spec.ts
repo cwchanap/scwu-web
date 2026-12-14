@@ -99,17 +99,27 @@ test('DELTA’s armour goes on with his first attack and off again after it', as
 }) => {
   const { errors } = await bootDelta(page);
   expect(await scene(page)).toEqual({ armour: 0, flash: null });
-  // Each flash he plays, noted every few milliseconds (one lasts 90).
+  // Each flash he plays, noted after every tick the match steps: a loaded
+  // runner plays a dozen ticks a frame, so a timer between frames could miss
+  // a nine-tick flash whole.
   await page.evaluate(() => {
     const seen: string[] = [];
     Object.assign(globalThis, { __flashes: seen });
-    setInterval(() => {
-      const { armourFlash } = (
-        globalThis as typeof globalThis & { __scwuScene?: E2EScene }
-      ).__scwuScene!.match.fighters[0];
+    const { match } = (
+      globalThis as typeof globalThis & {
+        __scwuScene?: E2EScene & {
+          match: { step: (...args: unknown[]) => unknown };
+        };
+      }
+    ).__scwuScene!;
+    const step = match.step;
+    match.step = function (this: unknown, ...args: unknown[]) {
+      const result = step.apply(this, args);
+      const { armourFlash } = match.fighters[0];
       const way = armourFlash ? (armourFlash.on ? 'on' : 'off') : null;
       if (way && seen.at(-1) !== way) seen.push(way);
-    }, 5);
+      return result;
+    };
   });
   // A press the game drops is pressed again: the first thrust puts the armour
   // on with its flash (set-1 to 3), which the screen draws over his chest.
