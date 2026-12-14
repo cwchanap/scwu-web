@@ -6,14 +6,14 @@ already names them, so they replaced HPA-1008's stand-ins in place.
 
 | File                       | Size    | What it is                                                                         |
 | -------------------------- | ------- | ---------------------------------------------------------------------------------- |
-| `../game/ui/portrait.png`  | 194×450 | Select portrait, beside the grid while his cell is hovered, and his guide's hero   |
+| `../game/ui/portrait.png`  | 312×450 | Select portrait, beside the grid while his cell is hovered, and his guide's hero   |
 | `../game/ui/tile.png`      | 24×60   | Grid face tile, filled edge to edge (his cell, seat 44; the Menu and summon grids) |
 | `../game/ui/hud-face.png`  | 70×21   | HUD face beside his life bar, see-through outside his head                         |
 | `../game/ui/name.png`      | 84×20   | "DELTA" name lettering                                                             |
 | `../game/ui/palettes.json` |         | His eight colour schemes: each colour his art uses, in all eight                   |
 | `schemes/armed-<n>.png`    | 148×214 | Schemes 2 to 8 on his armoured key sprite (`../sprites/armed-idle.png`)            |
 | `schemes/plain-<n>.png`    | 144×220 | Schemes 2 to 8 on his plain key sprite (`../sprites/idle.png`)                     |
-| `schemes/portrait-<n>.png` | 194×450 | Schemes 2 to 8 on his portrait (`../game/ui/portrait.png`)                         |
+| `schemes/portrait-<n>.png` | 312×450 | Schemes 2 to 8 on his portrait (`../game/ui/portrait.png`)                         |
 
 All of it is made by `../tools/ui.py` (python3 with numpy, scipy and pillow), on his sprites' clean-up (`../tools/delta.py`) and
 the select-art code he shares with SHUWA and TOPPA (`art/shuwa/tools/select_art.py`: the lettering, a scheme applied to a
@@ -23,25 +23,23 @@ drawing, and the tile and HUD cut from a drawing of his head):
 dvc pull -j 4 art/delta/refs.dvc               # his key drawings (the faces' source)
 # out/raw/armed-win.png and win.png: HPA-1005's drawings (not committed; copies in the project files, delta/hpa-1006/raw/)
 python3 -I art/delta/tools/ui.py variants     # every variant cleaned up, into out/ui/, and out/ui/picks.png (not committed)
-python3 -I art/delta/tools/ui.py pick a a     # the picked portrait and face, into game/ui/
+python3 -I art/delta/tools/ui.py pick k a     # the picked portrait and face, into game/ui/
 python3 -I art/delta/tools/ui.py name schemes # the lettering and the colour schemes, drawn in code
 dvc add art/delta/game/ui/*.png art/delta/ui/schemes && dvc push   # then commit the pointers
 ```
 
 ## Portrait
 
-The portrait is his win drawing in the cosplay (`armed-win`, HPA-1005's batch `armed`, `../prompts/armed-win.txt`): standing
-upright, the lance planted upright in his right hand, his left lifting the crystal on its cord to his chin as he looks down at it,
-puzzled, as if he does not know what it is: the ticket's brief, already drawn. The image API had no credit left when new
-portraits were to be drawn (HPA-1006, 13 Dec 2026), and his two win drawings, pixelled at the cast's height, came out at the cast's
-size and detail, so they were offered as variants A and B: B is his plain win drawing (`win`, the same pose in his own clothes,
-no lance). A is in `../game/ui/`, with face A.
+The portrait is his key fighting stance in the cosplay (`../refs/key.png`, variant K): the owner found the win drawings
+(variants A and B, HPA-1005's `armed-win` and `win`, standing upright with the crystal) too tame for a boss and picked his own
+stance (13 Dec 2026). The image API had no credit left when new portraits were to be drawn (HPA-1006), so all three come from
+drawings he already had. K is in `../game/ui/`, with face A.
 
 Size: the cast's select portraits are 219×453 at the median (`FACES` in `src/instructions/moves.ts`, RYUKO's 195×447), and the
-select screen pins a portrait's right edge, so a wider one runs off the screen's left (the 220 px stand-in lost his back arm and
-coat tail there). His fits inside 220×450 (`PORTRAIT_W`, `PORTRAIT_H` in `ui.py`): pixelled at 450 px high, or lower until it is
-no wider than 220. Standing upright with the lance upright beside him, his win drawing is 194 wide at 450, so it keeps the cast's
-full height.
+select screen pins a portrait's right edge, so a wider one runs off the screen's left. Portraits are pixelled at 450 px high
+(`PORTRAIT_H` in `ui.py`), or lower until they are no wider than 220 (`PORTRAIT_W`), except the ones in `FULL_HEIGHT`: the
+stance is 312 wide at 450, and the owner chose to keep it full height with his rear hand, ponytail and back blade cut at the
+screen's left edge over shrinking it to about 318 high. `out/ui/picks.png` shows each in the 220 px slot as the screen cuts it.
 
 Cleanup: `delta.pixel` at that height, the same pixel step as his sprites (his ramps, `two_tone()`, the vent and crystal rules),
 with the vent rule's blob sizes grown by the portrait's area against his sprites' (`area`, about four): with his sprites' 400 px
