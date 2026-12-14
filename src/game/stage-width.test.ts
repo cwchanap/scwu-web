@@ -97,6 +97,18 @@ describe('stage width (HPA-1227)', () => {
     expect(alive(1400 * ART_SCALE)).toBe(true);
   });
 
+  it('keeps a wide stage’s screen-space objects on the recovered 1330 edge', () => {
+    const match = wide();
+    const alive = (x: number) => {
+      const e = spawn(match, 0, 273, { x, y: 0 });
+      e.screen = true;
+      match.step();
+      return match.effects.includes(e);
+    };
+    expect(alive((1280 + 50) * ART_SCALE)).toBe(true);
+    expect(alive((1280 + 50) * ART_SCALE + 1.5)).toBe(false);
+  });
+
   it('seats a wide stage’s summons at most width − 50 source pixels in', () => {
     const match = wide();
     match.fighters[1].x = 3000 * ART_SCALE;
