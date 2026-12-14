@@ -43,14 +43,14 @@ There is no authored stage input in this ticket. No custom metadata validators, 
 
 Set a public numeric `Match.stageWidth` in the constructor from `STAGE_CATALOG[stage].width`, before any setup. Runtime does not reassign it; a test can set the instance field before the first step/view to exercise a wide arena without modifying shared module data or adding a production override API. Default Match still uses court. All modes keep their existing stage argument. Viewport width, margins, vertical bounds and scale remain fixed: `WIDTH = 960` is the canvas viewport, not the arena; `ART_SCALE = 1.5`.
 
-| Quantity                  | Formula (source pixels)   | Existing 1280 | Test stage 1920 |
-| ------------------------- | ------------------------- | ------------: | --------------: |
-| Camera x                  | clamp to 0 .. width - 640 |      0 .. 640 |       0 .. 1280 |
-| Stage-end fighter walls   | 50 .. width - 50          |    50 .. 1230 |      50 .. 1870 |
-| Object cull x (inclusive) | -50 .. width + 50         |   -50 .. 1330 |     -50 .. 1970 |
-| Summon seat x             | clamp to 50 .. width - 50 |    50 .. 1230 |      50 .. 1870 |
+| Quantity                        | Formula (source pixels)   | Existing 1280 | Test stage 1920 |
+| ------------------------------- | ------------------------- | ------------: | --------------: |
+| Camera x                        | clamp to 0 .. width - 640 |      0 .. 640 |       0 .. 1280 |
+| Stage-end fighter walls         | 50 .. width - 50          |    50 .. 1230 |      50 .. 1870 |
+| World-object cull x (inclusive) | -50 .. width + 50         |   -50 .. 1330 |     -50 .. 1970 |
+| Summon seat x                   | clamp to 50 .. width - 50 |    50 .. 1230 |      50 .. 1870 |
 
-Canvas positions are these values multiplied by 1.5; wide right wall 2805, camera max 1920, object cull edge 2955. Camera helpers use source coordinates; actor/object helpers use canvas coordinates and convert bounds once. Keep source camera x and canvas `cameraX` distinct.
+Canvas positions are these values multiplied by 1.5; wide right wall 2805, camera max 1920, object cull edge 2955. Camera helpers use source coordinates; actor/object helpers use canvas coordinates and convert bounds once. Keep source camera x and canvas `cameraX` distinct. Screen-space object culling stays on the recovered fixed -50..1330 edge: a viewport x does not widen with the arena.
 
 Pass width explicitly to `inWorld`, `clampCamera`, `clampStageX` and `wallsOf` / `wallX` / `placeX`. Update all callers, including markExit, motion, initial and tick camera clamps, object cleanup and summon. Remove `STAGE_WIDTH`; no new module global. Keep the existing per-tick wall context and stopped-distance calculation: the stage-end right-wall base becomes width - 100 (the code adds 50 later). VS and story wall handlers still use camera-local 50..590. Vertical bounds, screen-space conversion, follow-parent exemptions, spawning, seats, camera follow and rendering stay unchanged. Summons still clamp to the full arena.
 

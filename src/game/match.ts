@@ -4226,7 +4226,7 @@ export class Match {
             (e.follow !== null ||
               inWorld(
                 e.screen ? { x: e.x, y: e.y - 920 * 1.5 } : e,
-                this.stageWidth,
+                e.screen ? 1280 : this.stageWidth,
               ))
           ))
       )
