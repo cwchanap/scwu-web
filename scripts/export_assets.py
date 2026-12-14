@@ -4640,10 +4640,11 @@ def main():
     write_json(GENERATED / "stages.json", stages)
     # The display catalog beside the full records (HPA-1227): each stage's name, the recovered world
     # width in source pixels (not an image dimension), and its thumbnail, the lowest-indexed exported
-    # image (images are sorted by index; streetnight's is 4, the rest 0). The full records keep no
+    # image (streetnight's is 4, the rest 0). The full records keep no
     # width or thumbnail; the catalog is the one source of the display metadata.
     write_json(GENERATED / "stage-catalog.json",
-               {key: dict(name=record["name"], width=1280, thumbnail=record["images"][0]["filename"])
+               {key: dict(name=record["name"], width=1280,
+                          thumbnail=min(record["images"], key=lambda image: image["index"])["filename"])
                 for key, record in stages.items()})
     # Python is an independent oracle. Keep fixtures out of the browser bundle.
     cases = []
