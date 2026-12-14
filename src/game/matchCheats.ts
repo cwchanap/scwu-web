@@ -179,7 +179,10 @@ export function summon(
       : Math.min(...far)
     : one.x;
   const f = fighter(
-    clampStageX(side === 1 ? one.x - dir * 135 : anchor + dir * 135),
+    clampStageX(
+      side === 1 ? one.x - dir * 135 : anchor + dir * 135,
+      match.stageWidth,
+    ),
     side === 1 ? dir : (-dir as -1 | 1),
     who,
   );

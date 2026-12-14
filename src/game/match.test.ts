@@ -6,7 +6,6 @@ import {
   stepShake,
   LIFE,
   WIDTH,
-  STAGE_WIDTH,
 } from './matchWorld';
 import { firstStrike } from './matchReactions';
 import { Match } from './match';
@@ -37,6 +36,7 @@ import {
 } from './animations';
 import { rand } from './standing';
 import {
+  ART_SCALE,
   CHARACTERS,
   desperationOf,
   lifeOf,
@@ -4742,7 +4742,7 @@ describe('recovered supers', () => {
 
   it("hands a cornered beam victim's slide to Ryuko, and her beam follows her (0x40f8ac, 0x40f992)", () => {
     const { match, ryuko, target } = superMatch(400);
-    target.x = STAGE_WIDTH - FIGHTER_MARGIN;
+    target.x = match.stageWidth * ART_SCALE - FIGHTER_MARGIN;
     ryuko.x = target.x - 400;
     match.step({ getterBeam: true });
     while (ryuko.age < 96) match.step();
@@ -4751,7 +4751,7 @@ describe('recovered supers', () => {
     const hitbox = match.effects.find((e) => e.clip === 269);
     expect(target.striker).toBe('object');
     ticks(match, 40);
-    expect(target.x).toBe(STAGE_WIDTH - FIGHTER_MARGIN);
+    expect(target.x).toBe(match.stageWidth * ART_SCALE - FIGHTER_MARGIN);
     expect(ryuko.x).toBeLessThan(target.x - 400);
     expect(hitbox).toMatchObject({ x: ryuko.x + 26 * 1.5, y: -115 * 1.5 });
   });
@@ -5339,14 +5339,19 @@ describe('IORI chain', () => {
     (facing) => {
       const match = new Match();
       const [f, target] = match.fighters;
-      target.x = facing === 1 ? STAGE_WIDTH - FIGHTER_MARGIN : FIGHTER_MARGIN;
+      target.x =
+        facing === 1
+          ? match.stageWidth * ART_SCALE - FIGHTER_MARGIN
+          : FIGHTER_MARGIN;
       f.x = target.x - facing * 130;
       for (let tick = 0; tick < 220; tick++) {
         match.step({
           iori: tick === 0 || followUp(f),
         });
         expect(f.x).toBeGreaterThanOrEqual(FIGHTER_MARGIN);
-        expect(f.x).toBeLessThanOrEqual(STAGE_WIDTH - FIGHTER_MARGIN);
+        expect(f.x).toBeLessThanOrEqual(
+          match.stageWidth * ART_SCALE - FIGHTER_MARGIN,
+        );
       }
       expect(f.hits).toBe(3);
     },
@@ -6102,10 +6107,9 @@ describe('prototype training rules', () => {
     expect(at([900, -600, 1260, 0])).toEqual([600, -120]);
     expect(at([900, -2000, 1260, -2000])).toEqual([600, -720]);
     expect(at([FIGHTER_MARGIN, 0, 885, 0])).toEqual([0, 0]);
-    expect(at([1035, 0, STAGE_WIDTH - FIGHTER_MARGIN, 0])).toEqual([
-      STAGE_WIDTH - WIDTH,
-      0,
-    ]);
+    expect(
+      at([1035, 0, match.stageWidth * ART_SCALE - FIGHTER_MARGIN, 0]),
+    ).toEqual([match.stageWidth * ART_SCALE - WIDTH, 0]);
   });
 
   it('holds both fighters inside walls 50 and 590 source pixels from the camera (0x40fba2)', () => {
@@ -6448,7 +6452,10 @@ describe('prototype training rules', () => {
     (facing) => {
       const match = new Match();
       const [f, target] = match.fighters;
-      target.x = facing === 1 ? STAGE_WIDTH - FIGHTER_MARGIN : FIGHTER_MARGIN;
+      target.x =
+        facing === 1
+          ? match.stageWidth * ART_SCALE - FIGHTER_MARGIN
+          : FIGHTER_MARGIN;
       f.x = target.x - facing * 110;
       match.step({ jump: true }, {});
       ticks(match, 32);
@@ -7046,7 +7053,10 @@ describe('prototype training rules', () => {
       for (const airborne of [false, true]) {
         const match = new Match();
         const [f, target] = match.fighters;
-        target.x = facing === 1 ? STAGE_WIDTH - FIGHTER_MARGIN : FIGHTER_MARGIN;
+        target.x =
+          facing === 1
+            ? match.stageWidth * ART_SCALE - FIGHTER_MARGIN
+            : FIGHTER_MARGIN;
         f.x = target.x - facing * 100;
         f.facing = facing;
         if (airborne) f.y = -80;
@@ -7055,7 +7065,9 @@ describe('prototype training rules', () => {
         for (let tick = 0; tick < 210; tick++) {
           match.step({}, { guard: true });
           expect(f.x).toBeGreaterThanOrEqual(FIGHTER_MARGIN);
-          expect(f.x).toBeLessThanOrEqual(STAGE_WIDTH - FIGHTER_MARGIN);
+          expect(f.x).toBeLessThanOrEqual(
+            match.stageWidth * ART_SCALE - FIGHTER_MARGIN,
+          );
           // Pressed into the cornered body's push box, never through it.
           expect((target.x - f.x) * facing).toBeGreaterThan(75);
         }
@@ -7297,7 +7309,7 @@ describe('prototype training rules', () => {
       for (const guarded of [false, true]) {
         const match = new Match();
         const [f, target] = match.fighters;
-        f.x = facing === 1 ? 185 : STAGE_WIDTH - 185;
+        f.x = facing === 1 ? 185 : match.stageWidth * ART_SCALE - 185;
         target.x = f.x + facing * 270;
         const targetX = target.x;
         const contacts: number[] = [];
@@ -7332,7 +7344,8 @@ describe('prototype training rules', () => {
             : ['hitHeavy', 'launchAway', 'knockdown'],
         );
         expect(
-          (f.x - (facing === 1 ? 185 : STAGE_WIDTH - 185)) * facing,
+          (f.x - (facing === 1 ? 185 : match.stageWidth * ART_SCALE - 185)) *
+            facing,
         ).toBeGreaterThan(390);
         // Boxes of 5, 5, 5, 5, 7 and 8, or six chips of 1.
         expect(target.hp).toBe(LIFE - (guarded ? 6 : 35));
@@ -7537,7 +7550,7 @@ describe('prototype training rules', () => {
     const match = new Match();
     const [f] = match.fighters;
     f.x = FIGHTER_MARGIN;
-    match.fighters[1].x = STAGE_WIDTH - FIGHTER_MARGIN;
+    match.fighters[1].x = match.stageWidth * ART_SCALE - FIGHTER_MARGIN;
     match.step({ axe: true });
     ticks(match, animationDuration(RYUKO.axeThrow));
     const [axe] = axes(match);
@@ -8424,7 +8437,9 @@ describe('prototype training rules', () => {
         const slide = facing * (guard ? 95.947 : 83.954);
         const open = run(facing === 1 ? 900 : 700);
         const corner = run(
-          facing === 1 ? STAGE_WIDTH - FIGHTER_MARGIN : FIGHTER_MARGIN,
+          facing === 1
+            ? new Match().stageWidth * ART_SCALE - FIGHTER_MARGIN
+            : FIGHTER_MARGIN,
         );
         expect(open[0]).toBeCloseTo(0, 3);
         expect(open[1]).toBeCloseTo(slide, 3);
@@ -8479,7 +8494,9 @@ describe('prototype training rules', () => {
       };
       const open = run(facing === 1 ? 900 : 1000);
       const corner = run(
-        facing === 1 ? STAGE_WIDTH - FIGHTER_MARGIN : FIGHTER_MARGIN,
+        facing === 1
+          ? new Match().stageWidth * ART_SCALE - FIGHTER_MARGIN
+          : FIGHTER_MARGIN,
       );
       expect(open[0]).toBe(0);
       expect(open[1] * facing).toBeGreaterThan(0);
@@ -8493,7 +8510,10 @@ describe('prototype training rules', () => {
     (facing) => {
       const match = new Match();
       const [thrower, victim] = match.fighters;
-      const wall = facing === 1 ? FIGHTER_MARGIN : STAGE_WIDTH - FIGHTER_MARGIN;
+      const wall =
+        facing === 1
+          ? FIGHTER_MARGIN
+          : match.stageWidth * ART_SCALE - FIGHTER_MARGIN;
       Object.assign(thrower, { x: wall, facing });
       Object.assign(victim, { x: wall + facing * 111, facing: -facing });
       for (let tick = 0; tick < 100 && victim.action !== 'dstToss'; tick++)
@@ -8518,7 +8538,7 @@ describe('prototype training rules', () => {
     victim.x = 1700;
     striker.x = 1800;
     match.step();
-    expect(match.cameraX).toBe(STAGE_WIDTH - WIDTH);
+    expect(match.cameraX).toBe(match.stageWidth * ART_SCALE - WIDTH);
     // The camera moves halfway to the pair's aim of 110, to 375, so the left
     // wall is at source 425 and stops the reeling victim 25 pixels.
     Object.assign(victim, {

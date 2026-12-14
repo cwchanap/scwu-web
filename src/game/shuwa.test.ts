@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, formOf, lifeOf, perStockOf } from './characters';
+import {
+  ART_SCALE,
+  CHARACTERS,
+  formOf,
+  lifeOf,
+  perStockOf,
+} from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
@@ -725,12 +731,12 @@ describe("SHUWA's kick chain (HPA-1114)", () => {
     gap: number,
     { side = 0, theirs = {} as Input, corner = false } = {},
   ) {
-    const { f, other, step } = duel('shuwa', side, gap);
+    const { match, f, other, step } = duel('shuwa', side, gap);
     if (corner)
       // In stages, as the view pans to the pair (as "his front leg" does):
       // the opponent ends at the stage's end, 75 from the left or the right.
-      for (const far of [1000, 1300, 1600, 1845]) {
-        other.x = side ? 1920 - far : far;
+      for (const far of [1000, 1300, 1600, match.stageWidth * ART_SCALE - 75]) {
+        other.x = side ? match.stageWidth * ART_SCALE - far : far;
         f.x = other.x - gap * f.facing;
         for (let t = 0; t < 60; t++) step();
       }
@@ -745,7 +751,7 @@ describe("SHUWA's kick chain (HPA-1114)", () => {
       if (Math.sign(other.x - f.x) !== f.facing) crossed.push(t);
       nearest = Math.min(nearest, (other.x - f.x) * f.facing);
     }
-    return { dealt, crossed, nearest, other };
+    return { dealt, crossed, nearest, other, match };
   }
   const chain = (...args: Parameters<typeof mash>) => mash(...args).dealt;
 
@@ -775,12 +781,14 @@ describe("SHUWA's kick chain (HPA-1114)", () => {
     // (vx 1600, 77) trips it.
     for (const side of [0, 1])
       for (const gap of [60, 150, 250, 278]) {
-        const { dealt, crossed, nearest, other } = mash('kick', gap, {
+        const { dealt, crossed, nearest, other, match } = mash('kick', gap, {
           side,
           corner: true,
         });
         const name = `side ${side}, gap ${gap}`;
-        expect(other.x, name).toBe(side ? 75 : 1845);
+        expect(other.x, name).toBe(
+          side ? 75 : (match.stageWidth - 50) * ART_SCALE,
+        );
         expect(dealt, name).toEqual([8, 20, 30]);
         expect(crossed, name).toEqual([]);
         expect(nearest, name).toBeGreaterThan(80);
@@ -1846,24 +1854,25 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         // walking at them for good: both stay in the stage and the giant
         // keeps his distance, not stepping through or pushing them out.
         const duelled = grown(300, { side });
-        const { f, other, step } = duelled;
+        const { match, f, other, step } = duelled;
+        const end = match.stageWidth * ART_SCALE;
         for (const [near, far] of [
           [700, 1000],
           [1000, 1300],
           [1300, 1600],
-          [1545, 1845],
+          [1545, end - 75],
         ]) {
-          f.x = side ? 1920 - near : near;
-          other.x = side ? 1920 - far : far;
+          f.x = side ? end - near : near;
+          other.x = side ? end - far : far;
           for (let t = 0; t < 60; t++) step();
         }
-        expect(other.x).toBe(side ? 75 : 1845);
+        expect(other.x).toBe(side ? 75 : end - 75);
         for (let t = 0; t < 300; t++)
           step(side ? { left: true } : { right: true });
         const gap = Math.abs(other.x - f.x) / 1.5;
         expect(gap, `side ${side}`).toBeGreaterThan(146);
         expect(gap, `side ${side}`).toBeLessThan(151);
-        expect(other.x).toBe(side ? 75 : 1845);
+        expect(other.x).toBe(side ? 75 : end - 75);
         expect(Math.sign(other.x - f.x)).toBe(f.facing);
         expect(f.form).toBe(0);
       }
