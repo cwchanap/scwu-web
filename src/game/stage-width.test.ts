@@ -40,9 +40,17 @@ describe('stage width (HPA-1227)', () => {
   });
 
   it('clamps the camera to 0..width − 640 source pixels, from the first lazy view (0x40b2cc–0x40b314)', () => {
-    // The camera is lazy: the first view reads the field, not a stored clamp.
+    // The camera is lazy: the first view reads the field, not a stored clamp
+    // — resting on 0 at the left edge, travelling with the pair mid-arena,
+    // clamped at the wide right end.
     const match = wide();
     const [a, b] = match.fighters;
+    a.x = 50 * ART_SCALE;
+    b.x = 150 * ART_SCALE;
+    expect(match.cameraX).toBe(0);
+    a.x = 600 * ART_SCALE;
+    b.x = 700 * ART_SCALE;
+    expect(match.cameraX).toBe((650 - 320) * ART_SCALE);
     a.x = 2805;
     b.x = 2700;
     expect(match.cameraX).toBe((1920 - 640) * ART_SCALE);

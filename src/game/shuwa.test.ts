@@ -1860,7 +1860,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
           [700, 1000],
           [1000, 1300],
           [1300, 1600],
-          [1545, end - 75],
+          [end - 375, end - 75],
         ]) {
           f.x = side ? end - near : near;
           other.x = side ? end - far : far;
