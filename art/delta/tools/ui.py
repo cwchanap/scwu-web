@@ -125,15 +125,17 @@ def name():
 # The cast's select portraits (FACES in src/instructions/moves.ts) are 219x453 at the median (RYUKO's 195x447), and the
 # select screen pins a portrait's right edge, so a wider one runs off the screen's left: his fits inside 220x450, pixelled
 # at 450 high, or lower until it is no wider than 220. The prompts ask for a figure under half as wide as it is tall, so it
-# keeps the full height.
+# keeps the full height. FULL_HEIGHT portraits skip the fit: the owner picked his key fighting stance (13 Dec, "he is a
+# boss") at the full 450 high, 312 wide, so the screen cuts his rear hand, ponytail and back blade at its left edge.
 PORTRAIT_W, PORTRAIT_H = 220, 450
 TILE_BG = (40, 88, 152)  # the drawings' background, snapped to the cast's multiples of 8, like SHUWA's and TOPPA's tiles
 # The variants drawn before (no new drawing): his win drawings of HPA-1005 (out/raw/, which tools/build.py reads too) are
 # full-height portraits as they are, lance and crystal in hand, and his two key drawings hold his face large enough for the
 # tile and the HUD. Drawings of the ui batch (draw.sh ui, out/raw/{portrait,face}-<v>.png) join them.
-SOURCES = {"portrait-a": OUT / "raw/armed-win.png", "portrait-b": OUT / "raw/win.png",
+SOURCES = {"portrait-a": OUT / "raw/armed-win.png", "portrait-b": OUT / "raw/win.png", "portrait-k": ART / "refs/key.png",
            "face-a": ART / "refs/key.png", "face-b": ART / "refs/plain.png"}
 PLAIN = {"portrait-b", "face-b"}  # in his own clothes, no helmet
+FULL_HEIGHT = {"portrait-k"}  # kept at PORTRAIT_H however wide
 # His face framing (select_art.DEFAULT_FRAME's keys): his skin, brow to neck, is 38 px of the tile (SHUWA's 50, TOPPA's 46:
 # his face is long and narrow), centred halfway across it so the scar on his nose shows, the eyes halfway down. In the
 # helmet the HUD strip is at the tile's scale with the eyes 85% down it, so the brow crystal (one of the colours the game
@@ -170,9 +172,9 @@ def face_pieces(name):
 
 
 def portrait(rgb, name):
-    """The portrait drawing pixelled at PORTRAIT_H high, or lower until it fits PORTRAIT_W."""
+    """The portrait drawing pixelled at PORTRAIT_H high, or lower until it fits PORTRAIT_W (FULL_HEIGHT ones never shrink)."""
     height = PORTRAIT_H
-    while (spr := pixel(rgb, height, name, True)).shape[1] > PORTRAIT_W:
+    while (spr := pixel(rgb, height, name, True)).shape[1] > PORTRAIT_W and name not in FULL_HEIGHT:
         height = height * PORTRAIT_W // spr.shape[1]
     return spr
 
@@ -205,7 +207,8 @@ def sheet(zoom=2, face_zoom=3):
         x = pad + i * (PORTRAIT_W + pad)
         draw.rectangle((x, label, x + PORTRAIT_W - 1, label + PORTRAIT_H - 1), outline=(24, 40, 80, 255))
         im = Image.open(OUT / f"ui/{name}.png")
-        out.alpha_composite(im, (x + PORTRAIT_W - im.width, label + PORTRAIT_H - im.height))
+        cut = max(0, im.width - PORTRAIT_W)  # the screen cuts a wider one at its left edge
+        out.alpha_composite(im.crop((cut, 0, im.width, im.height)), (x + PORTRAIT_W - im.width + cut, label + PORTRAIT_H - im.height))
         draw.text((x + 2, 1), f"portrait {name[-1].upper()}  {im.width}x{im.height}", fill=(255, 255, 255, 255))
     y = label + PORTRAIT_H + pad
     big = lambda im: im.resize((im.width * face_zoom, im.height * face_zoom), Image.NEAREST)
