@@ -57,9 +57,14 @@ def window(im, at, scale, size):
 def schemes():
     spec = json.loads((GAME / "spec.json").read_text(encoding="utf8"))
     colours = set()
+    sprite_anchors = json.loads((ART / "sprites/anchors.json").read_text(encoding="utf8"))
+    fx_anchors = json.loads((ART / "fx/anchors.json").read_text(encoding="utf8"))
     for name in game_art.shared.used(spec, GAME):
-        path = ART / "sprites" / f"{game_art.COPIES.get(name, name)}.png"
-        if path.exists() and name not in json.loads((ART / "fx/anchors.json").read_text(encoding="utf8")):
+        sprite = game_art.COPIES.get(name, name)
+        path = ART / "sprites" / f"{sprite}.png"
+        # game_art's own test for an effect drawing (fx/), not his body's.
+        effect = sprite not in sprite_anchors and name in fx_anchors
+        if path.exists() and not effect:
             a = np.asarray(Image.open(path).convert("RGBA"))
             colours |= {"%02x%02x%02x" % tuple(int(v) for v in c) for c in a[a[..., 3] > 0][:, :3]}
     table = {"schemes": SCHEMES, "colors": {c: [c] * len(SCHEMES) for c in sorted(colours)}}

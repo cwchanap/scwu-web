@@ -7387,3 +7387,25 @@ describe('achievement fact delivery (HPA-771)', () => {
     );
   });
 });
+
+it('draws an armour flash over its fighter and hides it under a screen', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  scene.reset('practice');
+  view.match = new Match('cpu', true, 0, ['delta', 'ryuko']);
+  const f = scene.match.fighters[0];
+  f.armourFlash = { on: true, age: 0, x: 10, y: -120 };
+  // Paused: the frame draws without a tick ageing or ending the flash.
+  (view as unknown as { paused: boolean }).paused = true;
+  const draw = () => (view.update as (t: number, d: number) => void)(0, 10);
+  draw();
+  const flashes = view.flashSprites as { visible: boolean }[];
+  expect(flashes[0].visible).toBe(true);
+  expect(flashes[1].visible).toBe(false);
+  // A screen opened mid-flash never shows it.
+  view.select = new CharacterSelect();
+  draw();
+  expect(flashes.every((sprite) => !sprite.visible)).toBe(true);
+});

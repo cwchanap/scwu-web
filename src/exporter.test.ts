@@ -1826,7 +1826,7 @@ describe("DELTA's authored export", () => {
     }
   });
 
-  it('refuses an armour that names a drawing it lacks, a drawing both plain and hurt and a flash that is no move of his', () => {
+  it('refuses an armour that names a drawing it lacks, a plain or twin drawing that is hurt too, a negative linger and a flash that is no move of his', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'armour-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -1858,7 +1858,9 @@ describe("DELTA's authored export", () => {
             'def clash(b): b["hurt"].append("idle")',
             'def flash(b): b["flash"]["on"] = 99999',
             'def donors(b): b["flash"]["off"] = 174',
-            'print(json.dumps(dict(good=run(lambda b: None), lost=run(lost), clash=run(clash), flash=run(flash), donors=run(donors))))',
+            'def twin(b): b["hurt"].append(next(iter(b["twins"].values())))',
+            'def linger(b): b["linger"] = -1',
+            'print(json.dumps(dict(good=run(lambda b: None), lost=run(lost), clash=run(clash), flash=run(flash), donors=run(donors), twin=run(twin), linger=run(linger))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -1871,6 +1873,9 @@ describe("DELTA's authored export", () => {
       // move of his: the flash is his own.
       expect(refused.donors).toContain('not moves of his');
       expect(refused.donors).toContain('174');
+      expect(refused.twin).toContain('both a twin and hurt');
+      // -1 would make the rule's linger count end at once: no armour at all.
+      expect(refused.linger).toContain('linger -1');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

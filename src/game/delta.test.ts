@@ -853,6 +853,17 @@ describe('DELTA (authored, donor RYUKO)', () => {
     }
   });
 
+  // OVERHEAD SLAM comes down from over his head: a crouching guard does not
+  // stop it, a standing one does.
+  it('hits a crouching guard with OVERHEAD SLAM, and a standing guard stops it', () => {
+    for (const side of [0, 1]) {
+      const low = play(181, 250, side, 120, { guard: true, crouch: true });
+      const high = play(181, 250, side, 120, { guard: true });
+      expect(low.damage).toBe(24);
+      expect(high.damage).toBe(0);
+    }
+  });
+
   it('counters a blocked punch with Counter Hit, spending a stock (174)', () => {
     // As SHUWA's: punch 1 blocked at tick 7, block 149's age-8 check reading
     // the press at tick 19.
