@@ -5405,7 +5405,7 @@ export const GUIDES_DATA = {
           {
             name: 'Air punch / kick',
             input: 'in air <kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
-            desc: 'DOWNWARD THRUST stabs the lance down. SCISSOR cuts with both halves. An air dash or a double jump changes both.',
+            desc: 'DOWNWARD THRUST stabs the lance down. SCISSOR shows both halves, but only the front blade hits. An air dash or a double jump changes both.',
             cost: 0,
           },
           {
