@@ -557,7 +557,7 @@ describe('YINAN (41 YINAN.PLAYER)', () => {
 
   it('bounces her flashbang off the stage’s end, as Flash Att tests its own x (PCs 5785–5786)', () => {
     const { match, yinan, other, steps } = yinanPlayer();
-    yinan.x = 1150 * 1.5;
+    yinan.x = (match.stageWidth - 130) * ART_SCALE;
     other.x = (match.stageWidth - 50) * ART_SCALE;
     yinan.variables[0] = 100;
     steps({}, 2);
