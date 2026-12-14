@@ -1179,7 +1179,7 @@ describe('DELTA’s armour', () => {
     // hold keeps him at -1 for 60 ticks. Only a hit's pause (above 0) holds
     // the flash, so it plays its 9 ticks and ends well inside the hold, where
     // it once froze on its fifth drawing until he was put down.
-    const { flashes, stops, flashing, armour, f } = wear(press, {
+    const { flashes, stops, flashing, armour, shown, f } = wear(press, {
       ticks: 160,
       before: (t, { other, f }) => {
         if (t === 20) other.x = f.x + 60 * f.facing;
@@ -1190,6 +1190,12 @@ describe('DELTA’s armour', () => {
     const held = stops.flatMap((stop, t) => (stop < 0 ? [t] : []));
     expect(held).toHaveLength(60);
     const off = flashes.find(([, way]) => way === 'off')!;
+    // The grab shows his hit drawing (RYUKO's 47) first: the armour drops the
+    // tick after it, as for a hit, before the hold even starts.
+    const grab = shown.indexOf(47);
+    expect(grab).toBeGreaterThan(20);
+    expect(off[0]).toBe(grab + 1);
+    expect(off[0]).toBeLessThan(held[0]);
     // He was armoured when the grab came, and plain from it on.
     expect(armour[off[0] - 1]).toBeGreaterThan(0);
     expect(armour[off[0]]).toBe(0);
