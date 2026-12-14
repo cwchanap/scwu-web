@@ -3,7 +3,6 @@
   // publishes exactly the literal paths written in this file, so every
   // entry stays a whole literal path (no template strings) and the paths
   // keep existing in the export.
-  import type { Stage } from './game/characters';
 
   // The Max EN stock digits, 100–1000: the source's own digits for 100–600
   // (KGT images 18–23), then HPA-971's authored art for 700–1000.
@@ -19,30 +18,6 @@
     'en/9.png',
     'en/10.png',
   ] as const;
-
-  // The Match tab's stage preview: each stage's lowest-indexed frame. Every
-  // stage's first frame is 0 except streetnight's, which is 4 (generated
-  // stages.json).
-  export const STAGE_THUMBNAILS: Record<Stage, string> = {
-    boss: 'stages/boss/0.png',
-    brboss: 'stages/brboss/0.png',
-    court: 'stages/court/0.png',
-    dojin: 'stages/dojin/0.png',
-    gi: 'stages/gi/0.png',
-    greek: 'stages/greek/0.png',
-    japan: 'stages/japan/0.png',
-    office: 'stages/office/0.png',
-    office2: 'stages/office2/0.png',
-    park: 'stages/park/0.png',
-    parknight: 'stages/parknight/0.png',
-    sakura: 'stages/sakura/0.png',
-    sakuranight: 'stages/sakuranight/0.png',
-    space: 'stages/space/0.png',
-    spacenight: 'stages/spacenight/0.png',
-    streetnight: 'stages/streetnight/4.png',
-    train: 'stages/train/0.png',
-    trainnight: 'stages/trainnight/0.png',
-  };
 </script>
 
 <script lang="ts">
@@ -70,6 +45,7 @@
   } from './game/input';
   import type { PracticeOptions } from './game/matchTypes';
   import type { GameStatus } from './game/scene';
+  import { STAGE_CATALOG, type Stage } from './game/stages';
   import { ROSTER } from './instructions/fighters';
   import {
     CHEAT_GROUPS,
@@ -80,7 +56,7 @@
     PARTNER_LABELS,
     resetCheats,
     resolvePadMenu,
-    STAGE_LABELS,
+    stageStep,
     stepCheat,
     summonables,
     summonStep,
@@ -432,10 +408,6 @@
     const at = ROSTER.findIndex((entry) => entry.id === who);
     return ROSTER[(at + delta + ROSTER.length) % ROSTER.length]!.id;
   };
-  const stages = Object.keys(STAGE_LABELS) as Stage[];
-  const stageStep = (at: Stage, delta: 1 | -1): Stage =>
-    stages[(stages.indexOf(at) + delta + stages.length) % stages.length]!;
-
   const opponentChoice = $derived(
     opponentChoiceOf(status.mode, practice.partner, status.versus),
   );
@@ -1424,12 +1396,12 @@
                   <span class="seat">Stage</span>
                   <img
                     class="thumb"
-                    src={ASSET_BASE + STAGE_THUMBNAILS[stage]}
+                    src={ASSET_BASE + STAGE_CATALOG[stage].thumbnail}
                     alt=""
                     width="128"
                     height="96"
                   />
-                  <strong class="pickname">{STAGE_LABELS[stage]}</strong>
+                  <strong class="pickname">{STAGE_CATALOG[stage].name}</strong>
                   <span class="step" data-step>
                     <button
                       data-minus
