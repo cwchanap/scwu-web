@@ -18,6 +18,7 @@
   import type { Original, Stage, Who } from './game/characters';
   import { DUMMY_BEHAVIORS } from './game/dummy';
   import type { GameStatus, createGame } from './game/scene';
+  import { STAGE_CATALOG } from './game/stages';
   import {
     arenaControlsLabel,
     defaultControls,
@@ -33,7 +34,6 @@
     loadCheats,
     profileConfigured,
     resetModeOf,
-    STAGE_LABELS,
     saveCheats,
     type MenuIdentity,
     type OpponentChoice,
@@ -606,7 +606,7 @@
         {:else if !status.ready}
           <div class="stage-overlay">
             <h2>Loading SCWU…</h2>
-            <p>Opening {STAGE_LABELS[stage]}.</p>
+            <p>Opening {STAGE_CATALOG[stage].name}.</p>
           </div>
         {:else if status.paused && !menuOpen}
           <!-- status.paused includes the modal's freeze; the open dialog

@@ -9,7 +9,8 @@ import type { CheatOptions } from './game/cheats';
 import type { DummyBehavior } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
 import type { Mode } from './game/matchTypes';
-import type { Stage, Who } from './game/characters';
+import { STAGE_ORDER, type Stage } from './game/stages';
+import type { Who } from './game/characters';
 import { GRID, NAMEPLATES, ROSTER, XS, YS } from './instructions/fighters';
 
 // The Cheats menu's settings persist as one JSON object under this key,
@@ -126,27 +127,11 @@ export const identityRefresher = <T = ProfileUser | null>(
 // ---- HPA-972: the pause Menu's data, kept out of Menu.svelte so it stays
 // unit-testable and the component renders only ----
 
-// The Match tab's stage picker, with each stage's display name (App's
-// loading overlay reads it too).
-export const STAGE_LABELS: Record<Stage, string> = {
-  court: 'Sport Court',
-  train: 'Train Morning',
-  sakuranight: 'Sakura Night',
-  trainnight: 'Train Night',
-  dojin: 'Dojin BKG',
-  japan: 'Japan Street',
-  park: 'Park Morning',
-  parknight: 'Park Night',
-  sakura: 'Sakura Street',
-  greek: 'Greek',
-  space: 'Space',
-  boss: 'Boss Base',
-  office: 'ZM Office',
-  office2: 'ZM Office T2',
-  brboss: 'BR Boss Base',
-  gi: 'GI Stage',
-  spacenight: 'Space Night',
-  streetnight: 'Street Night',
+// One ◀/▶ press on the Match tab's stage picker: the next/previous stage
+// in the catalog's shared order, wrapping at both ends.
+export const stageStep = (current: Stage, delta: 1 | -1): Stage => {
+  const at = STAGE_ORDER.indexOf(current);
+  return STAGE_ORDER[(at + delta + STAGE_ORDER.length) % STAGE_ORDER.length]!;
 };
 
 // The Opponent select's practice partners.

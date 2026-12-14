@@ -7,6 +7,7 @@ import { CHARACTERS } from './game/characters';
 import type { CheatOptions } from './game/cheats';
 import { DUMMY_BEHAVIORS } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
+import { STAGE_ORDER } from './game/stages';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
 import {
@@ -26,6 +27,7 @@ import {
   resetModeOf,
   resolvePadMenu,
   saveCheats,
+  stageStep,
   stepCheat,
   tabStep,
   SUMMON_COLUMNS,
@@ -128,6 +130,46 @@ describe('tabStep (HPA-1220)', () => {
     expect(tabStep('match', -1)).toBe('controls');
     expect(tabStep('controls', -1)).toBe('cheats');
     expect(tabStep('cheats', -1)).toBe('match');
+  });
+});
+
+describe('stageStep (HPA-1227)', () => {
+  // The original export/story order, pinned so the catalog's shared order
+  // never drifts under the Menu's steppers.
+  const ORDER = [
+    'court',
+    'train',
+    'sakuranight',
+    'trainnight',
+    'dojin',
+    'japan',
+    'park',
+    'parknight',
+    'sakura',
+    'greek',
+    'space',
+    'boss',
+    'office',
+    'office2',
+    'brboss',
+    'gi',
+    'spacenight',
+    'streetnight',
+  ] as const;
+
+  it('uses the catalog order, which is the original one', () => {
+    expect(STAGE_ORDER).toEqual([...ORDER]);
+  });
+
+  it('steps next and previous through every stage, wrapping at both ends', () => {
+    expect(stageStep('court', -1)).toBe('streetnight');
+    expect(stageStep('streetnight', 1)).toBe('court');
+    for (let i = 0; i < ORDER.length; i++) {
+      expect(stageStep(ORDER[i], 1)).toBe(ORDER[(i + 1) % ORDER.length]);
+      expect(stageStep(ORDER[i], -1)).toBe(
+        ORDER[(i - 1 + ORDER.length) % ORDER.length],
+      );
+    }
   });
 });
 
