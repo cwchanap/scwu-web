@@ -378,7 +378,7 @@ bun run assets                           # game_art.py reads RYUKO's export (gen
 python3 -I art/delta/tools/game_art.py   # sprites/ and fx/ -> game/drawings/*.png and game/anchors.json
 python3 -I art/delta/tools/ui.py name schemes   # the lettering and colour schemes -> game/ui/ (portrait, tile, HUD: ui/README.md)
 bun run assets                           # the exporter builds src/game/generated/delta.json from the folder
-dvc add art/delta/game/drawings art/delta/game/ui/*.png && dvc push   # after a redraw: the PNGs live in DVC, commit the pointers
+dvc add art/delta/game/drawings art/delta/game/ui/*.png art/delta/ui/schemes && dvc push   # after a redraw: the PNGs live in DVC, commit the pointers
 ```
 
 The PNGs of `game/` are DVC payloads, as every fighter's (`art/README.md`, "Binaries in DVC"): `drawings/` is one directory

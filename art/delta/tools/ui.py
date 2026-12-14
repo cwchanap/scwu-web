@@ -188,7 +188,7 @@ def variants():
         Image.fromarray(spr, "RGBA").save(OUT / f"ui/{name}.png")
         print(f"out/ui/{name}.png", spr.shape[1::-1])
     for name in drawn("face"):
-        v = name.split("-")[1]
+        v = name.split("-", 1)[1]
         for piece, im in face_pieces(name).items():
             im.save(OUT / f"ui/{piece}-{v}.png")
             print(f"out/ui/{piece}-{v}.png", im.size)
@@ -199,7 +199,7 @@ def sheet(zoom=2, face_zoom=3):
     """out/ui/picks.png: each portrait in its 220x450 slot, right edge pinned as the select screen does, and each face's
     tile and HUD strip `face_zoom` times bigger, all at `zoom`, on the tile blue."""
     ports = drawn("portrait")
-    faces = [n.split("-")[1] for n in drawn("face")]
+    faces = [n.split("-", 1)[1] for n in drawn("face")]
     pad, label, fw = 12, 14, (24 + 6 + 70) * face_zoom
     w = max(len(ports) * (PORTRAIT_W + pad), len(faces) * (fw + pad)) + pad
     h = label + PORTRAIT_H + pad + label + 60 * face_zoom + pad
@@ -211,7 +211,7 @@ def sheet(zoom=2, face_zoom=3):
         im = Image.open(OUT / f"ui/{name}.png")
         cut = max(0, im.width - PORTRAIT_W)  # the screen cuts a wider one at its left edge
         out.alpha_composite(im.crop((cut, 0, im.width, im.height)), (x + PORTRAIT_W - im.width + cut, label + PORTRAIT_H - im.height))
-        draw.text((x + 2, 1), f"portrait {name[-1].upper()}  {im.width}x{im.height}", fill=(255, 255, 255, 255))
+        draw.text((x + 2, 1), f"portrait {name.split('-', 1)[1].upper()}  {im.width}x{im.height}", fill=(255, 255, 255, 255))
     y = label + PORTRAIT_H + pad
     big = lambda im: im.resize((im.width * face_zoom, im.height * face_zoom), Image.NEAREST)
     for i, v in enumerate(faces):
