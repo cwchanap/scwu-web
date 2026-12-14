@@ -44,8 +44,7 @@ import {
   RawPadTracker,
 } from './input';
 import type { Binding, RawPadEdge } from './input';
-import { armourFlashFrame, armourPose } from './rules/armour';
-import { colorSwap, sunk } from './rules';
+import { colorSwap, drawnPose, overlay, sunk } from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
 import {
   animationFrame,
@@ -2070,7 +2069,7 @@ export class TrainingScene extends Phaser.Scene {
       const oldKey = this.corpseTextures[index];
       if (oldKey !== undefined && !corpse.poseDirty) continue;
       const f = corpse.fighter;
-      const pose = armourPose(f, fighterPose(f));
+      const pose = drawnPose(f, fighterPose(f));
       const dropSnapshot = () => {
         if (oldKey && corpse.poseDirty) {
           this.corpseSprites[index]?.setTexture('__DEFAULT');
@@ -2487,13 +2486,13 @@ export class TrainingScene extends Phaser.Scene {
       const image = CHARACTERS[f.who].images.find(
         (image) => image.index === frame.image,
       )!;
-      return armourPose(f, {
+      return drawnPose(f, {
         ...frame,
         width: image.width,
         height: image.height,
       });
     }
-    return armourPose(f, fighterPose(f));
+    return drawnPose(f, fighterPose(f));
   }
 
   update(_time: number, delta: number) {
@@ -2658,7 +2657,7 @@ export class TrainingScene extends Phaser.Scene {
           this.corpseShadows[index]?.setVisible(Boolean(corpse && texture));
           if (!corpse || !texture) return;
           const f = corpse.fighter;
-          const pose = armourPose(f, fighterPose(f));
+          const pose = drawnPose(f, fighterPose(f));
           const p = (pose.held ? heldPlacement : placement)(
             pose,
             pose.width,
@@ -2807,7 +2806,7 @@ export class TrainingScene extends Phaser.Scene {
       this.pool(this.flashSprites, this.match.fighters.length).forEach(
         (sprite, i) => {
           const f = this.match.fighters[i];
-          const flash = f?.present && f.shown ? armourFlashFrame(f) : undefined;
+          const flash = f?.present && f.shown ? overlay(f) : undefined;
           sprite.setVisible(!!flash);
           if (!f || !flash) return;
           this.place(

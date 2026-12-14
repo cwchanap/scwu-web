@@ -63,7 +63,11 @@ export function armourStep(f: Fighter, pose: (f: Fighter) => Pose) {
   } else if (!(image in armour.twins)) {
     f.armour = armour.linger + 1;
     if (!on) flash(f, shown, true);
-  } else if (on && --f.armour === 0) flash(f, shown, false);
+  } else if (on && f.hitStop <= 0 && --f.armour === 0) {
+    // A pause holds the count too (a hit's, or an opponent's super stop), so
+    // the armour never comes off mid-freeze.
+    flash(f, shown, false);
+  }
 }
 
 // Starts a flash, in place of one that still plays, on the crystal of the drawing

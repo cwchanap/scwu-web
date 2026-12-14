@@ -83,6 +83,23 @@ describe('the armour rule', () => {
     expect(f.armourFlash).toBeNull();
   });
 
+  it('holds the linger while a pause holds him, so it never goes off mid-freeze', () => {
+    const f = wearer();
+    armourStep(f, showing(ARMOURED));
+    for (let t = 0; t < 39; t++) armourStep(f, showing(PLAIN));
+    expect(f.armour).toBe(2);
+    // An opponent's super stop (hitStop above 0) with one tick of linger left.
+    f.hitStop = 30;
+    for (let t = 0; t < 30; t++) armourStep(f, showing(PLAIN));
+    expect(f.armour).toBe(2);
+    expect(armourPose(f, posing(PLAIN)).image).toBe(delta.twins[PLAIN][0]);
+    f.hitStop = 0;
+    armourStep(f, showing(PLAIN));
+    armourStep(f, showing(PLAIN));
+    expect(f.armour).toBe(0);
+    expect(f.armourFlash).toMatchObject({ on: false, age: 0 });
+  });
+
   it('goes off at once on a hurt drawing, flashing only if it was on', () => {
     const f = wearer();
     armourStep(f, showing(ARMOURED));
