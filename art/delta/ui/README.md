@@ -20,7 +20,7 @@ the select-art code he shares with SHUWA and TOPPA (`art/shuwa/tools/select_art.
 drawing, and the tile and HUD cut from a drawing of his head):
 
 ```sh
-dvc pull -j 4 art/delta/refs.dvc               # his key drawings (the faces' source)
+dvc pull -j 4 art/delta/refs.dvc art/delta/sprites/armed-idle.png.dvc art/delta/sprites/idle.png.dvc   # key drawings, preview sprites
 # out/raw/armed-win.png and win.png: HPA-1005's drawings (not committed; copies in the project files, delta/hpa-1006/raw/)
 python3 -I art/delta/tools/ui.py variants     # every variant cleaned up, into out/ui/, and out/ui/picks.png (not committed)
 python3 -I art/delta/tools/ui.py pick k a     # the picked portrait and face, into game/ui/
