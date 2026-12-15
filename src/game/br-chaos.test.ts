@@ -8,6 +8,7 @@ import { BOSSES, ROSTER } from './select';
 import { isGeneratedRoute, opensOnModeSelect, Story } from './story';
 import type { Battle, Slot } from './story';
 import { BR_CHAOS_DEMO, brChaosBattle, brChaosStory } from './br-chaos';
+import { parseSeed } from './runSeed';
 import {
   BOSS_SEATS,
   STAGE_ONE_POOL,
@@ -462,6 +463,29 @@ describe('Story on the br-chaos route', () => {
       throw new Error('expected battles');
     expect(a.battle.slots.map((s) => s!.player)).not.toEqual(
       b.battle.slots.map((s) => s!.player),
+    );
+  });
+
+  // HPA-1223: the lineup seed the scene passes is parseSeed's — the
+  // pinned 7 (and 0) reproduce exactly; an invalid value parses to
+  // undefined, so the Story draws its own and still seats the full pool.
+  it('takes its lineup seed from parseSeed, zero included', () => {
+    for (const search of ['?seed=7', '?seed=0']) {
+      const seed = parseSeed(search);
+      if (seed === undefined) throw new Error(`expected a seed from ${search}`);
+      const story = new Story('ryuko', 'br-chaos', seed);
+      story.next();
+      expect(story.next(), search).toEqual({
+        kind: 'battle',
+        battle: brChaosBattle('ryuko', seed),
+      });
+    }
+    const unseeded = new Story('ryuko', 'br-chaos', parseSeed('?seed=oops'));
+    unseeded.next();
+    const next = unseeded.next();
+    if (next.kind !== 'battle') throw new Error('expected the battle');
+    expect([...allEnemiesOf(next.battle)].sort((a, b) => a - b)).toEqual(
+      [...allEnemiesOf(brChaosBattle('ryuko', 7))].sort((a, b) => a - b),
     );
   });
 

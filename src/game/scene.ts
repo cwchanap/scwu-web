@@ -286,15 +286,14 @@ export class TrainingScene extends Phaser.Scene {
   private chosen = false;
   private teams: { who: Who; palette: number }[][] | null = null;
   private stage: Stage = 'court';
-  match = new Match(
-    'practice',
-    false,
-    randomSeed(),
-    [this.fighter, this.opponent],
-    this.stage,
-  );
+  // HPA-1223: the run seed from `?seed=`, or undefined to draw afresh at
+  // each seed draw. The constructor sets it and builds the boot match
+  // (then practice and idle, in that order) — a field initializer here
+  // would run before the constructor argument is stored.
+  private readonly seed?: number;
+  match: Match;
   // Kept across resets and mode changes; only free practice reads them.
-  private practice: PracticeOptions = { ...this.match.practice };
+  private practice: PracticeOptions;
   // The Cheats menu's pending settings (authored, HPA-767): begin seats
   // them as the next battle's one snapshot, so a live battle never sees a
   // change — only the next battle does.
@@ -352,7 +351,7 @@ export class TrainingScene extends Phaser.Scene {
   private shake: Record<'x' | 'y', ShakeAxis> = { x: still(), y: still() };
   private quake: Match['quake'] = { x: null, y: null };
   private frame = 0;
-  private idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
+  private idle: ReturnType<Match['idleVM']>[];
   // Whether each fighter's idle program ran on the last unfrozen step.
   private idling = [true, true];
   private seatLoad?: { whos: Set<Who> };
@@ -463,10 +462,22 @@ export class TrainingScene extends Phaser.Scene {
     // batch inside it (App forwards those to the Menu).
     private onMenu?: (edges: readonly RawPadEdge[]) => void,
     bindings: readonly [Binding, Binding] = DEFAULT_BINDINGS,
+    // HPA-1223: App's parsed `?seed=` (runSeed.ts); undefined draws afresh.
+    seed?: number,
   ) {
     super('training');
     this.bindings = bindings;
     this.inputs = bindings.map((binding) => new InputStream(binding));
+    this.seed = seed;
+    this.match = new Match(
+      'practice',
+      false,
+      seed ?? randomSeed(),
+      [this.fighter, this.opponent],
+      this.stage,
+    );
+    this.practice = { ...this.match.practice };
+    this.idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
   }
 
   preload() {
@@ -1042,7 +1053,11 @@ export class TrainingScene extends Phaser.Scene {
       this.teams = null;
       this.routeLoad = undefined;
       this.cheatedBeforeRoute = undefined;
-      this.story = new Story(who, isGeneratedRoute(done) ? done : null);
+      this.story = new Story(
+        who,
+        isGeneratedRoute(done) ? done : null,
+        this.seed,
+      );
       if (done === 'story' || isGeneratedRoute(done)) {
         this.runStory(this.story.next());
       } else if (done) {
@@ -1064,7 +1079,7 @@ export class TrainingScene extends Phaser.Scene {
       // A story route picked starts a fresh run for its cheated mark.
       this.runCheated = false;
       this.routeWon = false;
-      this.story = new Story(select.done[0]);
+      this.story = new Story(select.done[0], null, this.seed);
       this.storyHeld = [...select.drawn];
       this.teams = null;
       return this.runStory(this.story.next());
@@ -1125,7 +1140,7 @@ export class TrainingScene extends Phaser.Scene {
     if (next.kind === 'demo')
       return this.openDemo(
         next.demo,
-        (demo) => new StoryDemo(next.demo, demo, randomSeed()),
+        (demo) => new StoryDemo(next.demo, demo, this.seed ?? randomSeed()),
       );
     this.startBattle(next.battle);
   }
@@ -1181,7 +1196,7 @@ export class TrainingScene extends Phaser.Scene {
     const match = Match.story(
       this.story!.who,
       battle,
-      randomSeed(),
+      this.seed ?? randomSeed(),
       this.storyHeld,
       this.globals,
       this.story!.br,
@@ -1681,13 +1696,13 @@ export class TrainingScene extends Phaser.Scene {
         ? Match.team(
             this.teams.map((team) => team.map(({ who }) => who)),
             this.stage,
-            randomSeed(),
+            this.seed ?? randomSeed(),
             this.globals,
           )
         : new Match(
             mode,
             mode === 'cpu',
-            randomSeed(),
+            this.seed ?? randomSeed(),
             [this.fighter, this.opponent],
             this.stage,
             vs,
@@ -3010,8 +3025,10 @@ export function createGame(
   onStatus: (status: GameStatus) => void,
   onMenu?: (edges: readonly RawPadEdge[]) => void,
   bindings: readonly [Binding, Binding] = DEFAULT_BINDINGS,
+  // HPA-1223: App's parsed `?seed=` (runSeed.ts); undefined draws afresh.
+  seed?: number,
 ) {
-  const scene = new TrainingScene(onStatus, onMenu, bindings);
+  const scene = new TrainingScene(onStatus, onMenu, bindings, seed);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
