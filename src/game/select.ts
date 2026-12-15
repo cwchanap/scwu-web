@@ -979,6 +979,17 @@ export class ModeSelect extends Screen {
     this.who = background.done![0];
   }
 
+  // Authored (HPA-1223): the sign under the arrow, named — the mode on
+  // stage 0, the route on stage 1. Keeping the remembered mode private
+  // here distinguishes routes sharing an index across boards.
+  get highlighted(): 'story' | 'br' | Route {
+    return this.stage
+      ? routeBoards(this.who, modePlace ? 'br' : 'story')[this.choice].route
+      : this.choice
+        ? 'br'
+        : 'story';
+  }
+
   protected control(input: Input) {
     this.background.step();
     this.sounds.push(...this.background.sounds);

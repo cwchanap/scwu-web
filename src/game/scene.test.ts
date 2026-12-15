@@ -738,6 +738,60 @@ it('reports the loading match’s versus over a still-visible joined select', ()
   expect(statuses.at(-1)?.versus).toBe(true);
 });
 
+it('publishes seats only for the live match, clears them stale, and dedups unchanged reports', () => {
+  const { scene, view, statuses } = boot();
+  const report = (events?: AchievementFact[]) =>
+    (view.report as (events?: AchievementFact[]) => void)(events);
+  report();
+  expect(statuses.at(-1)).toMatchObject({
+    screen: 'battle',
+    loading: false,
+    seatWait: false,
+  });
+  expect(statuses.at(-1)?.seats?.map((seat) => seat.key)).toEqual([
+    'ryuko',
+    'zoma',
+  ]);
+  expect(statuses.at(-1)?.choice).toBeUndefined();
+  // An unchanged snapshot is not republished, seats and all.
+  const delivered = statuses.length;
+  report();
+  expect(statuses).toHaveLength(delivered);
+  // A fact batch still delivers once, and is never replayed.
+  const fact: AchievementFact = { type: 'round-won', perfect: true };
+  report([fact]);
+  expect(statuses).toHaveLength(delivered + 1);
+  expect(statuses.at(-1)?.achievementEvents).toEqual([fact]);
+  report();
+  expect(statuses).toHaveLength(delivered + 1);
+
+  // A superseding match on the wire hides the seats and the wait.
+  type WhenReady = (m: Match, then: () => void) => void;
+  (view.whenReady as WhenReady)(
+    new Match('cpu', false, 0, ['ryuko', 'kiki'], 'park'),
+    () => {},
+  );
+  expect(statuses.at(-1)).toMatchObject({ loading: true });
+  expect(statuses.at(-1)?.seats).toBeUndefined();
+  expect(statuses.at(-1)?.seatWait).toBeUndefined();
+
+  // A screen over the match clears them too, naming its own screen.
+  scene.openSelect();
+  expect(statuses.at(-1)).toMatchObject({
+    screen: 'character select',
+    loading: false,
+  });
+  expect(statuses.at(-1)?.seats).toBeUndefined();
+  expect(statuses.at(-1)?.seatWait).toBeUndefined();
+
+  // Back on the live match they return.
+  view.select = null;
+  view.wanted = undefined;
+  report();
+  expect(statuses.at(-1)?.screen).toBe('battle');
+  expect(statuses.at(-1)?.seats).toHaveLength(2);
+});
+
 it('steps solo play as one merged word with no second seat', () => {
   vi.stubGlobal('HTMLElement', class {});
   vi.stubGlobal('HTMLButtonElement', class {});
@@ -3139,22 +3193,35 @@ describe('mode select (HPA-765)', () => {
 
   it('Escape after the route pick cancels the start still loading', async () => {
     vi.stubGlobal('HTMLElement', class {});
-    const { view, finishLoad } = boot();
+    const { view, finishLoad, statuses } = boot();
     const mode = openMode(view);
     mode.stage = 1;
     mode.done = 'story-easy';
     stepSelect(view);
     expect(view.loading).toBe(true);
+    // No cheat value needs restoring (HPA-1223): the cancellation still
+    // reports at once, with the mode sign and cleared loading.
+    view.cheatedBeforeRoute = undefined;
+    const reported = statuses.length;
     esc(view);
     expect(view.loading).toBe(false);
     expect(view.select).toBe(mode);
     expect(mode.stage).toBe(0);
     expect(mode.done).toBeNull();
-    // The demo's module and art land cancelled: the menu stays.
+    expect(statuses.length).toBeGreaterThan(reported);
+    expect(statuses.at(-1)).toMatchObject({
+      screen: 'mode select',
+      loading: false,
+      choice: mode.highlighted,
+    });
+    expect(statuses.at(-1)?.seats).toBeUndefined();
+    // The demo's module and art land cancelled: the menu stays, and the
+    // late completion reports nothing that reopens the route.
     await vi.dynamicImportSettled();
     await new Promise((resolve) => setTimeout(resolve));
     finishLoad();
     expect(view.select).toBe(mode);
+    expect(statuses.at(-1)?.loading).toBe(false);
   });
 
   it('blocks an attack sampled with the View that cancels a route load', async () => {
@@ -3774,6 +3841,39 @@ describe('mode select (HPA-765)', () => {
     (view.openTitle as () => void)();
     expect(removed).toEqual([...MODE_SELECT_SIGN_KEYS]);
     expect(loaded.size).toBe(0);
+  });
+
+  it('reports character select loading through update() while the sign pack loads, then mode select clear', () => {
+    const { view, statuses, finishLoad } = boot();
+    view.drawSelect = () => {};
+    const loaded = new Set<string>();
+    (view.textures as { exists: (key: string) => boolean }).exists = (key) =>
+      loaded.has(key);
+    const select = new CharacterSelect(undefined, true);
+    view.select = select;
+    select.done = ['ryuko', 'ryuko'];
+    (view.update as (t: number, d: number) => void)(0, 10);
+
+    // The frame that starts the request already reports it: character
+    // select still up, loading, no choice or seats yet.
+    expect(view.select).toBe(select);
+    expect(view.loading).toBe(true);
+    expect(statuses.at(-1)).toMatchObject({
+      screen: 'character select',
+      loading: true,
+    });
+    expect(statuses.at(-1)?.choice).toBeUndefined();
+    expect(statuses.at(-1)?.seats).toBeUndefined();
+
+    for (const key of MODE_SELECT_SIGN_KEYS) loaded.add(key);
+    finishLoad();
+    const mode = view.select as ModeSelect;
+    expect(mode).toBeInstanceOf(ModeSelect);
+    expect(statuses.at(-1)).toMatchObject({
+      screen: 'mode select',
+      loading: false,
+      choice: mode.highlighted,
+    });
   });
 });
 
@@ -5566,6 +5666,17 @@ describe('CHAOS pack loading', () => {
     for (let i = 0; i < 160; i++) b.upd(20);
     expect(match.roundTicks).toBe(before);
     expect(waiting!.present).toBe(false);
+    // The hold publishes as seatWait over the live roster: the downed
+    // opener and its pending successor keep their seats.
+    expect(b.statuses.at(-1)).toMatchObject({
+      screen: 'battle',
+      seatWait: true,
+    });
+    expect(b.statuses.at(-1)?.seats?.slice(0, 3)).toEqual([
+      expect.objectContaining({ key: one!.who, state: 'present' }),
+      expect.objectContaining({ key: first!.who, state: 'down' }),
+      expect.objectContaining({ key: waiting!.who, state: 'pending' }),
+    ]);
     expect(b.accessed.some((key) => key.startsWith(`${pairHead}-`))).toBe(
       false,
     );
@@ -5579,6 +5690,11 @@ describe('CHAOS pack loading', () => {
     b.upd();
     expect(match.roundTicks).toBe(before + 1);
     expect(waiting!.present).toBe(true);
+    expect(b.statuses.at(-1)?.seatWait).toBe(false);
+    expect(b.statuses.at(-1)?.seats?.[2]).toMatchObject({
+      key: waiting!.who,
+      state: 'present',
+    });
     for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
     expect(match.enemiesRemaining).toBe(41);
     expect(match.corpses[0]?.fighter).toBe(first);

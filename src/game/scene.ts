@@ -25,7 +25,9 @@ import {
 } from './select';
 import type { Demo, SelectObject } from './select';
 import { hasModeSelect, isGeneratedRoute, routeLife, Story } from './story';
-import type { Battle, Next } from './story';
+import type { Battle, Next, Route } from './story';
+import { seatsOf } from './matchSeats';
+import type { Seat } from './matchSeats';
 import { canonicalRoute } from '../achievements/rules';
 import type { AchievementFact } from '../achievements/rules';
 import {
@@ -56,14 +58,7 @@ import {
 } from './animations';
 import type { Color, ObjectKey, Pose } from './animations';
 import { afterimageColor, drawnColor, fighterPose } from './matchActors';
-import {
-  FixedClock,
-  GROUND,
-  HEIGHT,
-  LIFE,
-  stepShake,
-  WIDTH,
-} from './matchWorld';
+import { FixedClock, GROUND, HEIGHT, stepShake, WIDTH } from './matchWorld';
 import { Match } from './match';
 import type {
   Control,
@@ -120,30 +115,29 @@ export interface GameStatus {
   // the route and whenever the match it belongs to is not the live one:
   // a screen sits over it or a newer match is loading.
   enemiesRemaining?: number;
+  // Authored (HPA-1223): the screen up, or the battle when none is. The
+  // new fields are optional so App's pre-boot literal needs none of them.
+  screen?:
+    | 'title'
+    | 'character select'
+    | 'mode select'
+    | 'route select'
+    | 'story demo'
+    | 'continue'
+    | 'battle';
+  // The mode-select sign under the arrow, on those screens only.
+  choice?: 'story' | 'br' | Route;
+  // A load in flight, independent of the screen still visible during it.
+  loading?: boolean;
+  // The live match's seat rows, absent while a screen, a screen load or a
+  // superseding match hides the battle.
+  seats?: Seat[];
+  // The reinforcement hold (seatWait), with the seats it belongs to.
+  seatWait?: boolean;
   // Authored (HPA-771): this report's clean achievement facts, delivered
   // once and never stored or replayed; absent when it carries none.
   achievementEvents?: AchievementFact[];
 }
-export const initialStatus: GameStatus = {
-  ready: false,
-  paused: false,
-  hp: [LIFE, LIFE],
-  life: [LIFE, LIFE],
-  seconds: Infinity,
-  action: 'idle',
-  roundActive: false,
-  winner: null,
-  matchWinner: null,
-  error: '',
-  selecting: true,
-  fighters: ['ryuko', 'zoma'],
-  story: false,
-  mode: 'practice',
-  versus: false,
-  music: true,
-  cheated: false,
-  padIds: [null, null],
-};
 const DEMOS = { select: selectData, t2 };
 // Select demo (CHAR SELECT, `select.json`) action 13: once KGT's decided
 // cursor adds 5 to global 7 (`0x407a94`) while global 3 remains <= 40
@@ -710,10 +704,11 @@ export class TrainingScene extends Phaser.Scene {
           // (Esc after a keydown, or between pad polls) must not fire on
           // the menu's next tick.
           this.clearInput();
-          if (this.cheatedBeforeRoute !== undefined) {
+          if (this.cheatedBeforeRoute !== undefined)
             this.runCheated = this.cheatedBeforeRoute;
-            this.report();
-          }
+          // The restored selection and cleared loading publish at once,
+          // cheat restoration or not (HPA-1223).
+          this.report();
         }
         this.routeLoad = undefined;
         this.cheatedBeforeRoute = undefined;
@@ -2924,12 +2919,26 @@ export class TrainingScene extends Phaser.Scene {
   // match is on the wire. Every transition below re-reads it, so both
   // outputs hide together; report()'s value and the updateHud call's are
   // the same expression.
-  private get liveEnemiesRemaining() {
-    return !this.select &&
+  private get liveBattle() {
+    return (
+      !this.select &&
       !this.demoRequest &&
       (!this.wanted || this.wanted === this.match)
-      ? this.match.enemiesRemaining
-      : undefined;
+    );
+  }
+  private get liveEnemiesRemaining() {
+    return this.liveBattle ? this.match.enemiesRemaining : undefined;
+  }
+
+  // The screen up (HPA-1223): the battle when no screen sits over it.
+  private get screen(): NonNullable<GameStatus['screen']> {
+    if (!this.select) return 'battle';
+    if (this.select instanceof Title) return 'title';
+    if (this.select instanceof CharacterSelect) return 'character select';
+    if (this.select instanceof ModeSelect)
+      return this.select.stage ? 'route select' : 'mode select';
+    if (this.select instanceof StoryDemo) return 'story demo';
+    return 'continue';
   }
 
   // Playwright-only scene access; production builds leave this undeclared
@@ -2984,6 +2993,15 @@ export class TrainingScene extends Phaser.Scene {
       // Only the live battle's own count — a screen over the old match or
       // a newer match mid-load announces nothing (HPA-770).
       enemiesRemaining: this.liveEnemiesRemaining,
+      screen: this.screen,
+      choice:
+        this.select instanceof ModeSelect ? this.select.highlighted : undefined,
+      loading: this.loading,
+      // Seats and the reinforcement hold belong to the live match alone
+      // (HPA-1223): a screen, a screen load or a superseding match hides
+      // both with the count above.
+      seats: this.liveBattle ? seatsOf(this.match) : undefined,
+      seatWait: this.liveBattle ? this.seatWait : undefined,
     };
     // HPA-771: the events are transient — the ordinary snapshot alone is
     // remembered, so an unchanged report never replays them and a batch

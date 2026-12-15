@@ -1437,6 +1437,73 @@ describe('mode select (HPA-1251 generated routes)', () => {
   });
 });
 
+describe('mode select highlighted (HPA-1223)', () => {
+  const picked = (who: Who = 'ryuko') => {
+    const background = new CharacterSelect(undefined, true);
+    background.done = [who, who];
+    return background;
+  };
+  const press = (mode: ModeSelect, input: Input) => run(mode, [{}, input]);
+  // Arm the screen, choose the mode sign at `index` and confirm it onto the
+  // route step (a boss's STORY at index 0 confirms outright instead).
+  const toRoutes = (mode: ModeSelect, index: number) => {
+    mode.step();
+    mode.choice = index;
+    press(mode, { punch: true });
+    expect(mode.stage).toBe(1);
+  };
+
+  it('names both mode signs on the first step', () => {
+    const mode = new ModeSelect(picked());
+    mode.step();
+    mode.choice = 0;
+    expect(mode.highlighted).toBe('story');
+    mode.choice = 1;
+    expect(mode.highlighted).toBe('br');
+  });
+
+  it('reads the same index by route on STORY, regular B.R. and boss B.R. boards', () => {
+    const story = new ModeSelect(picked());
+    toRoutes(story, 0);
+    story.choice = 1;
+    expect(story.highlighted).toBe('story-hard');
+
+    const regular = new ModeSelect(picked());
+    toRoutes(regular, 1);
+    regular.choice = 1;
+    expect(regular.highlighted).toBe('br-another');
+
+    const boss = new ModeSelect(picked('zenka'));
+    toRoutes(boss, 1);
+    boss.choice = 1;
+    expect(boss.highlighted).toBe('br-long');
+    boss.choice = 0;
+    expect(boss.highlighted).toBe('boss-br');
+  });
+
+  it('follows wrapping and the remembered route, and Back returns to the mode sign', () => {
+    const mode = new ModeSelect(picked());
+    toRoutes(mode, 1);
+    mode.choice = 3;
+    expect(mode.highlighted).toBe('br-long');
+    press(mode, { right: true });
+    expect(mode.choice).toBe(0);
+    expect(mode.highlighted).toBe('br-zero');
+    press(mode, { left: true });
+    expect(mode.highlighted).toBe('br-long');
+    press(mode, { punch: true });
+    expect(mode.done).toBe('br-long');
+
+    // The remembered route resolves by value on the next visit, boss boards
+    // included, and Back hands back the confirmed mode sign.
+    const boss = new ModeSelect(picked('shinz'));
+    toRoutes(boss, 1);
+    expect(boss.highlighted).toBe('br-long');
+    boss.back();
+    expect([boss.stage, boss.highlighted]).toEqual([0, 'br']);
+  });
+});
+
 describe('continue screen (object type 13, 0x4084f0)', () => {
   const opened = () => {
     const screen = new Continue(continueDemo as Demo);

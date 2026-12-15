@@ -5,7 +5,7 @@ import { AUTHORED_SETTINGS, authoredOf } from '../game/authored';
 import { CHARACTERS } from '../game/characters';
 import type { Who } from '../game/characters';
 import { itWithArt } from '../game/testing';
-import { NAMEPLATES, ROSTER } from './fighters';
+import { fighterName, NAMEPLATES, ROSTER } from './fighters';
 import { GRID, GUIDES_DATA, FACES, SHARED, STOCKS, XS, YS } from './moves';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -236,6 +236,31 @@ describe('instructions page', () => {
   it('never pulls the guide data into the game page', () => {
     expect(readFileSync(here + '../App.svelte', 'utf8')).not.toMatch(
       /instructions\/(guides|moves)/,
+    );
+  });
+
+  it('names a fighter for display apart from its asset key', () => {
+    expect(fighterName('pachelo')).toBe('PAC-HELO');
+    for (const entry of ROSTER)
+      expect(fighterName(entry.id), entry.id).toBe(entry.name);
+  });
+
+  it('renders the game-status roster in App with the asset key on each row, outside any live region', () => {
+    const app = readFileSync(here + '../App.svelte', 'utf8');
+    const section = app.match(
+      /<section[^>]*aria-label="Game status">([\s\S]*?)<\/section>/,
+    )?.[1];
+    expect(section).toBeDefined();
+    expect(section).toContain('data-fighter={seat.key}');
+    expect(section).toContain('fighterName(seat.key)');
+    expect(section).not.toContain('aria-live');
+    expect(section).not.toContain('role="status"');
+    // It sits next to Match health, before the winner live region below it.
+    expect(app.indexOf('aria-label="Game status"')).toBeGreaterThan(
+      app.indexOf('aria-label="Match health"'),
+    );
+    expect(app.indexOf('aria-label="Game status"')).toBeLessThan(
+      app.indexOf('aria-live="polite"'),
     );
   });
 

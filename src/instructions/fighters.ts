@@ -55,6 +55,9 @@ const NAMES: Record<Who, string> = {
   ...ORIGINAL_NAMES,
   ...fromAuthored((settings) => settings.name),
 };
+// Authored (HPA-1223): a fighter's display name by its asset key, shared by
+// the game status roster (App) and the Menu's pickers.
+export const fighterName = (who: Who) => NAMES[who];
 
 // Grid order of the select screen (src/game/select.ts ROSTER); null = GATE
 // LOCK. The Menu's face tiles and summon grid read it with XS/YS. Each
