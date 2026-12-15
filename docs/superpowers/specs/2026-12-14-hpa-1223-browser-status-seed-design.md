@@ -1,6 +1,6 @@
 # HPA-1223 — Browser-readable game status and reproducible run seeds
 
-[Linear issue](https://linear.app/cwchanap/issue/HPA-1223/browser-tests-read-the-games-status-text-and-a-run-can-take-its-seed) · [Implementation plan](../plans/2026-12-14-hpa-1223-browser-status-seed.md) · [Design review](https://github.com/cwchanap/scwu-web/pull/100#pullrequestreview-6342157978)
+[Linear issue](https://linear.app/cwchanap/issue/HPA-1223/browser-tests-read-the-games-status-text-and-a-run-can-take-its-seed) · [Implementation plan](../plans/2026-12-14-hpa-1223-browser-status-seed.md) · [Design review](https://github.com/cwchanap/scwu-web/pull/100#pullrequestreview-6342489554)
 
 ## Scope and baseline
 
@@ -14,12 +14,17 @@ At `e5851180`, #48 is merged. The old twelve-minute body search is already gone.
 
 Extend the existing `GameStatus` in `src/game/scene.ts` with optional fields so `App.svelte` can keep its pre-boot literal and type-only import. Remove the unused `initialStatus` export after checking references. Keep the existing menu pair, health tuples, round, pause and winner semantics.
 
-- `screen` is a closed union of title, character select, mode select, route select, story demo, continue and battle. `loading` is independent because the previous screen may stay visible during a request. On sign screens expose the highlighted choice using public `ModeSelect.stage`, `choice` and the existing board mapping. Clear the choice on exit.
-- `seats` comes from a pure `seatsOf(match)` beside `enemiesRemaining` in `src/game/matchSeats.ts`. Return scalar rows in fighter order, including summons and scheduled entrants. Each has `key` (fighter asset key), `name`, `side` (player, ally or hostile), `hp`, `maxHp` and `state`. Use `Match.hostile(0, i)` for non-player sides. Keep every row in order through retirement so repeated fighter keys remain distinguishable by position. On CHAOS the first two rows after 1P are the first two pair-lane seats.
+- `screen` is a closed union of title, character select, mode select, route select, story demo, continue and battle. `loading` is independent because the previous screen may stay visible during a request.
+- Set `choice?: 'story' | 'br' | Route` from a read-only `ModeSelect.highlighted` getter in `select.ts`. At stage 0 return `this.choice ? 'br' : 'story'`. At stage 1 return `routeBoards(this.who, modePlace ? 'br' : 'story')[this.choice].route`. This keeps the remembered mode private and correctly distinguishes routes that share an index. Omit choice outside ModeSelect.
+- `seats` comes from a pure `seatsOf(match)` beside `enemiesRemaining` in `src/game/matchSeats.ts`. Return scalar rows in fighter order, including summons and scheduled entrants. Each has `key` (fighter asset key), `side` (player, ally or hostile), `hp`, `maxHp` and `state`. Use `Match.hostile(0, i)` for non-player sides. Keep every row in order through retirement so repeated fighter keys remain distinguishable by position. On CHAOS the first two rows after 1P are the first two pair-lane seats.
 - Derive `state` from `present` and `downed` on each report. A present fighter is `present` or `down`. An absent fighter is `pending` or, if downed, `out`. A retired body adds no second row. HP alone cannot identify a KO. Stocks, EN gain, toughness, positions and ticks stay private.
 - `seatWait` reports the actual reinforcement hold, separate from loading and pause. Use the same live-match predicate as `liveEnemiesRemaining` to omit seats and wait while a screen, demo request or superseding match hides the battle. Apply the predicate itself, since the enemy count is undefined in ordinary battles too. Clear stale state on cancellation or replacement. The hold returns inside `clock.advance`, so the existing end-of-frame `report()` already runs. Keep a single publication path.
 
-Render a labelled, screen-reader-only section next to Match health, with readable screen, choice and wait text and an ordered roster. Keep it outside explicit and implicit live regions. Leave existing health meters, enemy count, winner, pause and achievement announcements intact. Use ordinary text locators. Keep JSON snapshot deduplication and delivery of transient `achievementEvents` even when the snapshot is unchanged. Do not copy simulation objects or introduce a status clock.
+When the sign pack is missing, `openModeSelect` leaves character select visible. The frame that starts the request already calls `report()` after `clock.advance` in the select branch. The loading guard applies to subsequent frames. Verify that first report through `update()`. On Escape canceling a route request, publish the restored selection and cleared loading flag after any cheat restoration, even when no cheat value needs restoring.
+
+Resolve names in the UI with `fighterName(who)` from `src/instructions/fighters.ts`, shared by App and Menu. Render a labelled, screen-reader-only section next to Match health. Include readable screen, choice and wait text and an ordered roster. Each `<li data-fighter={seat.key}>` shows the display name, side, HP, maximum HP and state. Use text for state and the attribute for exact pack and native-stat keys. For example, `pachelo` displays as PAC-HELO. Identify repeated fighters by row position.
+
+Keep the section outside explicit and implicit live regions. Leave health meters, enemy count, winner, pause and achievement announcements intact. Preserve snapshot deduplication and transient `achievementEvents`. Keep display names out of the per-frame JSON snapshot.
 
 ## Run seed
 
@@ -35,11 +40,11 @@ Extend `e2e/training.ts` with the shared ready/error wait, key cadence, screen a
 
 ### CHAOS delayed reinforcement
 
-1. Start with Ryuko at `?seed=7`. The existing seed-7 case in `br-chaos.test.ts` starts with roster indices 2 and 3, Kiki and Chung. Check one pinned successor key (`chung`) to catch broken URL wiring. Discover the held key from the actual request, without importing the lineup builder or duplicating a fixture.
-2. Retain the existing opening-batch guard and boss exclusions. Hold the first eligible fighter pack after the batch and always release in `finally`. Verify 42 enemies, a present pair opener, and a pending second pair row whose key matches the held request and the pin. Save the opener's identity.
-3. Enable the existing 100× player HP and damage settings before navigation. Reuse the in-page idle punch cadence from `winRoundWithPunch` once the round is live. Stop on the reinforcement wait, with a bounded failure timeout. The training helper's counted timer and opponent-meter completion checks belong to Vs. CPU. CHAOS has unlimited time and multiple targets.
-4. Verify the saved first seat went down and the held second seat is still pending. The lane watches a life threshold, so the wait alone cannot prove this KO. If the opener crosses the threshold alive, fail the scenario. Check stable health, action, roster and count over the held interval while sending input.
-5. Release, verify wait clears, the same successor enters, the opener retains its identity, the enemy count reflects the defeats and a fresh action or damage shows progress. Fail on page errors. Keep exact tick, buffered-input and corpse checks in the tests listed in the plan.
+1. First verify a bounded input sequence in Vitest with Ryuko, seed 7, demo 23 globals and the same 100× player HP and damage settings as the browser. Use actual inputs and the match's pack gate with only Chung unavailable. Check that the sequence reaches the intended wait and resumes on release. Include movement if idle punches alone cannot reach the target.
+2. Set those cheats before navigating to `/?seed=7`. Keep the opening-batch guard and boss exclusions. Hold the first eligible fighter pack after the batch and guarantee release in `finally`. Verify 42 enemies and check the seed-7 pair from `br-chaos.test.ts`. Seat 1 is Kiki and seat 2 is pending Chung. The held request must match seat 2's `data-fighter` key, `chung`.
+3. Drive the verified input sequence once the round is live. Reuse the in-page idle punch cadence from `winRoundWithPunch` without its Vs. CPU clock or rival-meter assumptions. Both lanes prefetch. During an unrelated boss-lane wait, pause input and continue observing under the same deadline. Resume input when the wait clears.
+4. Accept the hold only when `seatWait` is true, Chung is still pending and Kiki is down or strictly below her desperation mark. With native enemy HP the mark is `Math.trunc(maxHp * 30 / 100)`. Equality does not trigger entry. Check that the wait, pending successor, health, action, roster and enemy count stay stable for 500 ms under input.
+5. Release the request and check that the wait clears, Chung enters, Kiki keeps her seat and a fresh action or damage shows progress. Read the roster and counter together. In this run without summons, count all hostile rows except `down` and `out`, including pending ones. A living Kiki still counts. Require the counter to reflect an actual defeat during the run, independently of what triggered entry. Fail on page errors.
 
 ### Mode select and summon
 
@@ -49,4 +54,4 @@ Boss LONG must show 32 scheduled hostile rows, no ally, no CHAOS count and the o
 
 ## Acceptance
 
-Use the [assertion inventory and end-to-end checklist](../plans/2026-12-14-hpa-1223-browser-status-seed.md#5-end-to-end-acceptance) on the same draft. Require validation, both browser bundles, ten consecutive delayed-pack passes without retries, and one Chromium MCP journey with a screenshot comparison. The implementation and measured timings are pending.
+Use the [assertion inventory and end-to-end checklist](../plans/2026-12-14-hpa-1223-browser-status-seed.md#5-end-to-end-acceptance) on the same draft. Require validation, both browser bundles, ten consecutive delayed-pack passes without retries, and one Chromium MCP journey with a visual check of the route-board and HUD screenshots. The implementation and measured timings are pending.
