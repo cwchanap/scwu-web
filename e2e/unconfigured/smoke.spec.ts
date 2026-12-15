@@ -51,6 +51,27 @@ test('boots into a ready arena', async ({ page }) => {
     }
     await expect(health).toContainText('510 510', { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
+  // HPA-1223: the named Game status region is accessible in the live
+  // page with no explicit or implicit live-region ancestor (aria-live,
+  // or a status/log/alert role) — it changes too often to announce.
+  const gameStatus = page.getByRole('region', { name: 'Game status' });
+  await expect(gameStatus).toBeAttached();
+  expect(
+    await gameStatus.evaluate((el) => {
+      const liveRoles = new Set(['status', 'log', 'alert']);
+      const offenders: string[] = [];
+      for (let node: Element | null = el; node; node = node.parentElement) {
+        if (
+          node.getAttribute('aria-live') !== null ||
+          liveRoles.has(node.getAttribute('role') ?? '')
+        )
+          offenders.push(
+            `${node.tagName.toLowerCase()} aria-live=${node.getAttribute('aria-live')} role=${node.getAttribute('role')}`,
+          );
+      }
+      return offenders;
+    }),
+  ).toEqual([]);
   // begin() clears the held keys, so the direction goes down only now — a
   // held key walks her, taking the action off 'idle'; the menu's modal then
   // freezes it mid-walk, so an R that reached the window handler would show

@@ -23,12 +23,29 @@ const bootIntoBattle = async (page: Page) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   await expectArenaReady(page);
   const health = page.locator('[aria-label="Match health"]');
-  await expect(async () => {
-    await page.reload();
-    await expectArenaReady(page, 30_000);
-    for (const key of ['g', 's', 'g', 'g', 'g']) await pressKey(page, key);
-    await expect(health).toContainText('510 510', { timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  // One navigation, discovered by public status: skip T2, down to VS
+  // single and choose it, wait on the character select, then both
+  // cursors rest on Ryuko and start. The life meters stay an
+  // independent health assertion on the battle.
+  for (const key of ['g', 's', 'g']) await pressKey(page, key);
+  await waitForStatus(
+    page,
+    (s) => s.screen === 'character select' && s.loading === false,
+    30_000,
+    'VS single never opened the character select',
+  );
+  for (const key of ['g', 'g']) await pressKey(page, key);
+  await waitForStatus(
+    page,
+    (s) =>
+      s.screen === 'battle' &&
+      s.loading === false &&
+      s.seats.length >= 2 &&
+      s.seats[0]?.state === 'present',
+    30_000,
+    'the practice battle never showed live seats',
+  );
+  await expect(health).toContainText('510 510', { timeout: 10_000 });
   return { menu, dialog: page.getByRole('dialog', { name: 'Menu' }), health };
 };
 

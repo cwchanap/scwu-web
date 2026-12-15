@@ -27,49 +27,85 @@ const B4_ANOTHER: SceneRect = { x: 325, y: 310, w: 130, h: 80 };
 const VIEW = { timeout: 15_000 };
 
 const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
+  // One navigation, discovered by public status: the title's presses
+  // land on the character select (or straight on the mode select when
+  // the pick's closing wait already ran), each step waited on its
+  // screen/choice; the board pixels stay independent visual asserts.
   await expectArenaReady(page);
-  let attempts = 0;
-  await expect(async () => {
-    if (attempts++) {
-      await page.reload();
-      await expectArenaReady(page, 30_000);
-    }
-    for (const key of ['g', 'g', 'g']) await pressKey(page, key);
-    await expect
-      .poll(() => sceneLuminance(page, MODE_LEFT), VIEW)
-      .toBeGreaterThan(170);
-    await expect
-      .poll(() => sceneBoardDiff(page, MODE_LEFT, MODE_RIGHT), VIEW)
-      .toBeGreaterThan(40);
-  }).toPass({ timeout: 90_000 });
-  await pressKey(page, 'd');
-  await expect
-    .poll(() => sceneBoardDiff(page, MODE_RIGHT, MODE_LEFT), VIEW)
-    .toBeGreaterThan(30);
+  await pressKey(page, 'g');
+  await pressKey(page, 'g');
+  const onSelect = await waitForStatus(
+    page,
+    (s) =>
+      (s.screen === 'character select' || s.screen === 'mode select') &&
+      s.loading === false,
+    30_000,
+    'the title never reached a select screen',
+  );
+  if (onSelect.screen === 'character select') await pressKey(page, 'g');
   await waitForStatus(
     page,
-    (s) => s.choice === 'br',
+    (s) =>
+      s.screen === 'mode select' && s.choice === 'story' && s.loading === false,
+    30_000,
+    'Ryuko’s pick never opened the mode select',
+  );
+  await expect
+    .poll(() => sceneLuminance(page, MODE_LEFT), VIEW)
+    .toBeGreaterThan(170);
+  await expect
+    .poll(() => sceneBoardDiff(page, MODE_LEFT, MODE_RIGHT), VIEW)
+    .toBeGreaterThan(40);
+  await pressKey(page, 'd');
+  await waitForStatus(
+    page,
+    (s) =>
+      s.screen === 'mode select' && s.choice === 'br' && s.loading === false,
     15_000,
     'the mode step never showed Choice: br',
   );
+  await expect
+    .poll(() => sceneBoardDiff(page, MODE_RIGHT, MODE_LEFT), VIEW)
+    .toBeGreaterThan(30);
   await pressKey(page, 'Enter');
+  await waitForStatus(
+    page,
+    (s) =>
+      s.screen === 'route select' &&
+      s.choice === 'br-zero' &&
+      s.loading === false,
+    15_000,
+    'the mode confirm never opened the route select on br-zero',
+  );
   await expect
     .poll(() => sceneLuminance(page, HEADER), VIEW)
     .toBeGreaterThan(160);
   await pressKey(page, 'd');
+  await waitForStatus(
+    page,
+    (s) =>
+      s.screen === 'route select' &&
+      s.choice === 'br-another' &&
+      s.loading === false,
+    15_000,
+    'the route step never showed Choice: br-another',
+  );
   await expect
     .poll(() => sceneBoardDiff(page, B4_ANOTHER, B4_CHAOS), VIEW)
     .toBeGreaterThan(30);
   await pressKey(page, 'd');
-  await expect
-    .poll(() => sceneBoardDiff(page, B4_CHAOS, B4_ANOTHER), VIEW)
-    .toBeGreaterThan(30);
   await waitForStatus(
     page,
-    (s) => s.choice === 'br-chaos',
+    (s) =>
+      s.screen === 'route select' &&
+      s.choice === 'br-chaos' &&
+      s.loading === false,
     15_000,
     'the route step never showed Choice: br-chaos',
   );
+  await expect
+    .poll(() => sceneBoardDiff(page, B4_CHAOS, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
   beforeConfirm?.();
   await pressKey(page, 'Enter');
 };
@@ -195,6 +231,16 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     });
     console.log(`CHAOS seed=7 lineup (${lineup.length}): ${lineup.join(',')}`);
 
+    // The drive starts only on a live round (roundLive alone — no
+    // Vs. CPU clock/meter gates), and the loop re-checks it before
+    // its first punch, so the hold below can only be reached by a
+    // live-round player attack, never by CPU attrition alone.
+    await waitForStatus(
+      page,
+      (s) => s.screen === 'battle' && s.roundLive,
+      30_000,
+      'the CHAOS round never went live',
+    );
     // The verified sequence drives Kiki down (or below her mark)
     // under one deadline. Transient boss-lane waits pause the loop
     // and resume as they clear; only the pair-lane hold stops it.
@@ -204,6 +250,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
       punchCode: 'KeyG',
       walkKey: 'd',
       walkCode: 'KeyD',
+      gateOnRoundLive: true,
       pauseOnSeatWait: true,
       stopOnSeatWait: {
         pendingIndex: 2,
@@ -216,6 +263,10 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
       throw new Error(
         `CHAOS pair wait never held after ${drive.presses} punches (last: ${formatGameStatus(drive.snapshot)})`,
       );
+    expect(
+      drive.presses,
+      `CHAOS drive dispatched no punch before the held snapshot (last: ${formatGameStatus(drive.snapshot)})`,
+    ).toBeGreaterThanOrEqual(1);
     const frozen = drive.snapshot;
     console.log(
       `CHAOS drive: ${drive.presses} punches; actions=${drive.actionsSeen.join('|')}; kiki ${frozen.seats[1].state} ${frozen.seats[1].hp}/${frozen.seats[1].maxHp}; boss ${frozen.seats[31].key} ${frozen.seats[31].state} ${frozen.seats[31].hp}/${frozen.seats[31].maxHp}; enemies ${frozen.enemiesLeft}`,
@@ -248,12 +299,17 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     expect(resumed.seats[1].key).toBe('kiki');
     expect(resumed.seats.map((s) => s.key)).toEqual(lineup);
 
+    // Renewed play is a changed action or changed HP on a still-live
+    // battle snapshot — a roster-state change alone (down→out) never
+    // proves it. Retirement and seat identity stay the separate
+    // assertions above (Chung present, Kiki's seat, the lineup).
     await waitForStatus(
       page,
       (s) =>
-        s.action !== frozen.action ||
-        s.seats[1]?.state !== frozen.seats[1].state ||
-        s.seats.some((r, i) => r.hp !== frozen.seats[i]?.hp),
+        s.screen === 'battle' &&
+        s.loading === false &&
+        (s.action !== frozen.action ||
+          s.seats.some((r, i) => r.hp !== frozen.seats[i]?.hp)),
       30_000,
       'no renewed action or damage after Chung entered',
     );
@@ -284,6 +340,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
         punchCode: 'KeyG',
         walkKey: 'd',
         walkCode: 'KeyD',
+        gateOnRoundLive: true,
         pauseOnSeatWait: true,
         stopOnDefeat: true,
       });
