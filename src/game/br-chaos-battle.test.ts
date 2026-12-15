@@ -449,6 +449,108 @@ describe('CHAOS permanent fighters', () => {
     expect(second!.present).toBe(false);
   });
 
+  // HPA-1223: the browser CHAOS spec drives this exact bounded input
+  // sequence (walk right, punch whenever idle) with only Chung's pack
+  // unavailable, checking packHold before each step as the scene does.
+  // Positions and HP are never written.
+  it('reaches the pair-lane seat wait by bounded inputs and enters on release', () => {
+    const match = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      7,
+      undefined,
+      demo23Globals(),
+      true,
+    );
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerHpMultiplier: 100,
+      playerDamageMultiplier: 100,
+    });
+    const ready = (who: Who) => who !== 'chung';
+    const [one, kiki, chung] = match.fighters as [
+      Fighter,
+      Fighter,
+      Fighter,
+      ...Fighter[],
+    ];
+    const lineup = match.fighters.map((f) => f.who);
+    expect([kiki.who, chung.who, chung.present]).toEqual([
+      'kiki',
+      'chung',
+      false,
+    ]);
+    const mark = Math.trunc((kiki.maxHp * 30) / 100);
+    expect(mark).toBe(desperationOf('kiki'));
+
+    let waitedAt = -1;
+    for (let t = 0; t < 20_000; t++) {
+      if (match.packHold(ready)) {
+        waitedAt = t;
+        break;
+      }
+      match.step(
+        one.action === 'idle' ? { right: true, punch: true } : {},
+        undefined,
+        ready,
+      );
+    }
+    expect(waitedAt).toBe(682);
+    expect(chung.present).toBe(false);
+    expect(kiki.who).toBe('kiki');
+    expect(kiki.downed || kiki.hp < mark).toBe(true);
+    expect(match.enemiesRemaining).toBe(41);
+    expect(one.hp).toBeGreaterThan(0);
+
+    const readyAll = () => true;
+    for (let t = 0; t < 100 && !chung.present; t++)
+      match.step({}, undefined, readyAll);
+    expect(chung.present).toBe(true);
+    expect(match.fighters[1]).toBe(kiki);
+    expect(match.fighters[2]).toBe(chung);
+    expect(match.fighters.map((f) => f.who)).toEqual(lineup);
+    for (let t = 0; t < 5_000 && !match.corpses.length; t++)
+      match.step({}, undefined, readyAll);
+    expect(match.corpses[0]?.fighter).toBe(kiki);
+    expect(match.fighters[1]).toBe(kiki);
+  });
+
+  it('holds the pair successor at the mark exactly and is due below it', () => {
+    const match = Match.story(
+      'ryuko',
+      brChaosBattle('ryuko', 7),
+      7,
+      undefined,
+      demo23Globals(),
+      true,
+    );
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerHpMultiplier: 100,
+      playerDamageMultiplier: 100,
+    });
+    const ready = (who: Who) => who !== 'chung';
+    toFight(match);
+    const [, kiki, chung] = match.fighters as [
+      Fighter,
+      Fighter,
+      Fighter,
+      ...Fighter[],
+    ];
+    const mark = Math.trunc((kiki.maxHp * 30) / 100);
+    expect(mark).toBe(desperationOf('kiki'));
+    kiki.hp = mark;
+    match.step({}, undefined, ready);
+    expect(chung.present).toBe(false);
+    expect(match.packHold(ready)).toBe(false);
+    kiki.hp = mark - 1;
+    expect(match.packHold(ready)).toBe(true);
+    match.step({}, undefined, () => true);
+    expect(chung.present).toBe(true);
+  });
+
   it('lets the delayed ally enter at ten present lane fighters', () => {
     const match = open();
     toFight(match);

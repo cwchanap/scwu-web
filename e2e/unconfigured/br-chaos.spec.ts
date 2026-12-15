@@ -1,150 +1,98 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  expectArenaReady,
+  formatGameStatus,
+  pressKey,
+  readGameStatus,
+  runPunchLoop,
+  sceneBoardDiff,
+  sceneLuminance,
+  skipDemoToBattle,
+  waitForStatus,
+  type GameStatusSnapshot,
+  type SceneRect,
+} from '../training';
 
-interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-const MODE_LEFT: Rect = { x: 160, y: 320, w: 180, h: 140 };
-const MODE_RIGHT: Rect = { x: 620, y: 320, w: 180, h: 140 };
-const HEADER: Rect = { x: 440, y: 65, w: 80, h: 65 };
-const B4_CHAOS: Rect = { x: 505, y: 310, w: 130, h: 80 };
-const B4_ANOTHER: Rect = { x: 325, y: 310, w: 130, h: 80 };
+// HPA-1223: the delayed-reinforcement regression reads the game's
+// accessible status (screens, seat rows, the seat-wait hold) and
+// drives the verified bounded input sequence — walk right, punch
+// whenever idle, the same sequence br-chaos-battle.test.ts pins in
+// Vitest — with only Chung's pack held at the network gate. No scene
+// reads or writes: Kiki falls to real punches at x100 player damage.
+const MODE_LEFT: SceneRect = { x: 160, y: 320, w: 180, h: 140 };
+const MODE_RIGHT: SceneRect = { x: 620, y: 320, w: 180, h: 140 };
+const HEADER: SceneRect = { x: 440, y: 65, w: 80, h: 65 };
+const B4_CHAOS: SceneRect = { x: 505, y: 310, w: 130, h: 80 };
+const B4_ANOTHER: SceneRect = { x: 325, y: 310, w: 130, h: 80 };
 const VIEW = { timeout: 15_000 };
-// Hold each real key across several recovered 10 ms ticks.
-const press = async (page: Page, key: string) => {
-  await page.keyboard.press(key, { delay: 50 });
-  await page.waitForTimeout(90);
-};
 
-// Mean luminance of a canvas rect through the composited page screenshot,
-// the same probe shape as mode-select.spec.ts.
-const sample = async (page: Page, rects: Record<string, Rect>) => {
-  const canvas = page.locator('.arena canvas');
-  const box = (await canvas.boundingBox())!;
-  const shot = await page.screenshot();
-  return page.evaluate(
-    async ({ data, rects, box, ratio }) => {
-      const img = new Image();
-      img.src = data;
-      await img.decode();
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const ctx = c.getContext('2d')!;
-      ctx.drawImage(img, 0, 0);
-      const out: Record<string, { lum: number; gold: number }> = {};
-      for (const [name, rect] of Object.entries(rects)) {
-        const x = Math.round((box.x + (rect.x / 960) * box.width) * ratio);
-        const y = Math.round((box.y + (rect.y / 720) * box.height) * ratio);
-        const w = Math.max(1, Math.round((rect.w / 960) * box.width * ratio));
-        const h = Math.max(1, Math.round((rect.h / 720) * box.height * ratio));
-        const d = ctx.getImageData(x, y, w, h).data;
-        let lum = 0,
-          gold = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          lum += d[i] + d[i + 1] + d[i + 2];
-          if (d[i] > 240 && d[i + 1] > 180 && d[i + 1] < 230 && d[i + 2] < 120)
-            gold++;
-        }
-        out[name] = { lum: lum / (3 * (d.length / 4)), gold };
-      }
-      return out;
-    },
-    {
-      data: 'data:image/png;base64,' + shot.toString('base64'),
-      rects,
-      box,
-      ratio: await page.evaluate(() => devicePixelRatio),
-    },
-  );
-};
-const lum = async (page: Page, rect: Rect) =>
-  (await sample(page, { r: rect })).r.lum;
-const boards = async (page: Page, left: Rect, right: Rect) => {
-  const s = await sample(page, { left, right });
-  return s.left.lum - s.right.lum;
-};
 const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
-  const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
-  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(failed).toBeHidden();
+  await expectArenaReady(page);
   let attempts = 0;
   await expect(async () => {
     if (attempts++) {
       await page.reload();
-      await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-        timeout: 30_000,
-      });
-      await expect(failed).toBeHidden();
+      await expectArenaReady(page, 30_000);
     }
-    for (const key of ['g', 'g', 'g']) await press(page, key);
-    await expect.poll(() => lum(page, MODE_LEFT), VIEW).toBeGreaterThan(170);
+    for (const key of ['g', 'g', 'g']) await pressKey(page, key);
     await expect
-      .poll(() => boards(page, MODE_LEFT, MODE_RIGHT), VIEW)
+      .poll(() => sceneLuminance(page, MODE_LEFT), VIEW)
+      .toBeGreaterThan(170);
+    await expect
+      .poll(() => sceneBoardDiff(page, MODE_LEFT, MODE_RIGHT), VIEW)
       .toBeGreaterThan(40);
   }).toPass({ timeout: 90_000 });
-  await press(page, 'd');
+  await pressKey(page, 'd');
   await expect
-    .poll(() => boards(page, MODE_RIGHT, MODE_LEFT), VIEW)
+    .poll(() => sceneBoardDiff(page, MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
-  await press(page, 'Enter');
-  await expect.poll(() => lum(page, HEADER), VIEW).toBeGreaterThan(160);
-  await press(page, 'd');
+  await waitForStatus(
+    page,
+    (s) => s.choice === 'br',
+    15_000,
+    'the mode step never showed Choice: br',
+  );
+  await pressKey(page, 'Enter');
   await expect
-    .poll(() => boards(page, B4_ANOTHER, B4_CHAOS), VIEW)
-    .toBeGreaterThan(30);
-  await press(page, 'd');
+    .poll(() => sceneLuminance(page, HEADER), VIEW)
+    .toBeGreaterThan(160);
+  await pressKey(page, 'd');
   await expect
-    .poll(() => boards(page, B4_CHAOS, B4_ANOTHER), VIEW)
+    .poll(() => sceneBoardDiff(page, B4_ANOTHER, B4_CHAOS), VIEW)
     .toBeGreaterThan(30);
+  await pressKey(page, 'd');
+  await expect
+    .poll(() => sceneBoardDiff(page, B4_CHAOS, B4_ANOTHER), VIEW)
+    .toBeGreaterThan(30);
+  await waitForStatus(
+    page,
+    (s) => s.choice === 'br-chaos',
+    15_000,
+    'the route step never showed Choice: br-chaos',
+  );
   beforeConfirm?.();
-  await press(page, 'Enter');
+  await pressKey(page, 'Enter');
 };
 
-const skipToBattle = async (page: Page) => {
-  const pad = page.locator('.touch-controls button');
-  const deadline = Date.now() + 90_000;
-  while ((await pad.count()) <= 8 && Date.now() < deadline) {
-    await press(page, 'g');
-    try {
-      // Bounded condition wait: it returns as soon as the arena's own pad
-      // appears, and a timeout only means this skip press was dropped while
-      // the demo or packs were still loading.
-      await expect.poll(() => pad.count(), { timeout: 500 }).toBeGreaterThan(8);
-    } catch {
-      // Send the next real key press.
+// Dispatch the verified inputs under the hold for at least the probe
+// span, then take the after-read: a real hold keeps wait, pending
+// seat, health, action, roster and count frozen under input.
+const probeWithInput = async (
+  page: Page,
+  ms = 500,
+): Promise<GameStatusSnapshot> => {
+  const end = Date.now() + ms;
+  await page.keyboard.down('d');
+  try {
+    while (Date.now() < end) {
+      await page.keyboard.press('g', { delay: 50 });
+      await page.waitForTimeout(60);
     }
+  } finally {
+    await page.keyboard.up('d');
   }
-  await expect.poll(() => pad.count(), { timeout: 30_000 }).toBeGreaterThan(8);
+  return readGameStatus(page);
 };
-
-type ChaosScene = {
-  match: {
-    roundTicks: number;
-    fightTick: number;
-    fighters: { who: string; hp: number; present: boolean }[];
-  };
-};
-
-const readBattle = (page: Page) =>
-  page.evaluate(() => {
-    const scene = (globalThis as { __scwuScene?: ChaosScene }).__scwuScene;
-    const match = scene?.match;
-    if (!match || match.fighters.length < 44) return null;
-    const [, first, next] = match.fighters;
-    return {
-      ticks: match.roundTicks,
-      fightTick: match.fightTick,
-      first: first.who,
-      next: next.who,
-      nextPresent: next.present,
-    };
-  });
 
 test('CHAOS pauses while a due reinforcement pack is held, then resumes', async ({
   page,
@@ -155,7 +103,11 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   await page.addInitScript(() => {
     localStorage.setItem(
       'scwu.cheats',
-      JSON.stringify({ enabled: true, playerHpMultiplier: 100 }),
+      JSON.stringify({
+        enabled: true,
+        playerHpMultiplier: 100,
+        playerDamageMultiplier: 100,
+      }),
     );
   });
 
@@ -202,54 +154,129 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   });
 
   try {
-    await page.goto('/');
+    await page.goto('/?seed=7');
     await enterChaos(page, () => {
       confirm = true;
     });
-    await skipToBattle(page);
-    const health = page.locator('[aria-label="Match health"]');
-    await expect(health).toContainText('Enemies left: 42');
-    await expect.poll(() => held).not.toBe('');
-    await expect
-      .poll(
-        async () => {
-          const battle = await readBattle(page);
-          return !!battle && battle.ticks > battle.fightTick;
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-    const opening = (await readBattle(page))!;
-    expect(opening.next).toBe(held);
-    expect(opening.nextPresent).toBe(false);
-
-    // Drive the KO deterministically. The loader, clock and entry all run in
-    // the real scene, with the reinforcement's network request still held.
-    await page.evaluate(() => {
-      const scene = (globalThis as { __scwuScene?: ChaosScene }).__scwuScene!;
-      scene.match.fighters[1].hp = 0;
+    await skipDemoToBattle(page);
+    await expect.poll(() => held, { timeout: 30_000 }).not.toBe('');
+    expect(held).toBe('chung');
+    const opening = await waitForStatus(
+      page,
+      (s) =>
+        s.screen === 'battle' && s.seats.length === 44 && s.enemiesLeft === 42,
+      30_000,
+      'CHAOS never showed the live battle with 42 enemies',
+    );
+    expect(opening.seats[0]).toMatchObject({
+      key: 'ryuko',
+      side: 'player',
+      state: 'present',
     });
-    await page.waitForTimeout(200);
-    const frozen = (await readBattle(page))!;
-    const frozenHealth = await health.textContent();
-    await page.waitForTimeout(500);
-    expect((await readBattle(page))?.ticks).toBe(frozen.ticks);
-    expect((await readBattle(page))?.nextPresent).toBe(false);
-    expect(await health.textContent()).toBe(frozenHealth);
+    expect(opening.seats[1]).toMatchObject({
+      key: 'kiki',
+      side: 'hostile',
+      state: 'present',
+    });
+    expect(opening.seats[2]).toMatchObject({
+      key: 'chung',
+      side: 'hostile',
+      state: 'pending',
+    });
+    expect(held).toBe(opening.seats[2].key);
+    // Kiki's row carries her native life; the trigger mark below is
+    // computed from it (no enemy-HP cheat scales it).
+    expect(opening.seats[1].maxHp).toBe(490);
+    const lineup = opening.seats.map((s) => s.key);
+    test.info().annotations.push({
+      type: 'chaos-lineup-seed7',
+      description: lineup.join(','),
+    });
+    console.log(`CHAOS seed=7 lineup (${lineup.length}): ${lineup.join(',')}`);
+
+    // The verified sequence drives Kiki down (or below her mark)
+    // under one deadline. Transient boss-lane waits pause the loop
+    // and resume as they clear; only the pair-lane hold stops it.
+    const drive = await runPunchLoop(page, {
+      deadlineMs: 120_000,
+      punchKey: 'g',
+      punchCode: 'KeyG',
+      walkKey: 'd',
+      walkCode: 'KeyD',
+      pauseOnSeatWait: true,
+      stopOnSeatWait: {
+        pendingIndex: 2,
+        pendingKey: 'chung',
+        watchedIndex: 1,
+        watchedKey: 'kiki',
+      },
+    });
+    if (drive.timedOut)
+      throw new Error(
+        `CHAOS pair wait never held after ${drive.presses} punches (last: ${formatGameStatus(drive.snapshot)})`,
+      );
+    const frozen = drive.snapshot;
+    console.log(
+      `CHAOS drive: ${drive.presses} punches; actions=${drive.actionsSeen.join('|')}; kiki ${frozen.seats[1].state} ${frozen.seats[1].hp}/${frozen.seats[1].maxHp}; boss ${frozen.seats[31].key} ${frozen.seats[31].state} ${frozen.seats[31].hp}/${frozen.seats[31].maxHp}; enemies ${frozen.enemiesLeft}`,
+    );
+    const mark = Math.trunc((frozen.seats[1].maxHp * 30) / 100);
+    expect(frozen.seatWait).toBe(true);
+    expect(frozen.seats[2]).toMatchObject({ key: 'chung', state: 'pending' });
+    expect(frozen.seats[1].key).toBe('kiki');
+    expect(
+      frozen.seats[1].state === 'down' ||
+        frozen.seats[1].state === 'out' ||
+        frozen.seats[1].hp < mark,
+    ).toBe(true);
+
+    const probed = await probeWithInput(page);
+    expect(probed.seatWait).toBe(true);
+    expect(probed.seats[2]).toMatchObject({ key: 'chung', state: 'pending' });
+    expect(probed.seats).toEqual(frozen.seats);
+    expect(probed.action).toBe(frozen.action);
+    expect(probed.playerHp).toBe(frozen.playerHp);
+    expect(probed.enemiesLeft).toBe(frozen.enemiesLeft);
 
     release();
-    await expect(health).toContainText(/Enemies left: (?:4[01]|3[89])/);
-    await expect
-      .poll(async () => (await readBattle(page))?.ticks ?? 0, {
-        timeout: 30_000,
-      })
-      .toBeGreaterThan(frozen.ticks);
-    await expect
-      .poll(async () => (await readBattle(page))?.nextPresent, {
-        timeout: 30_000,
-      })
-      .toBe(true);
-    expect((await readBattle(page))?.first).toBe(opening.first);
+    const resumed = await waitForStatus(
+      page,
+      (s) => s.seatWait === false && s.seats[2]?.state === 'present',
+      30_000,
+      'the seat wait never cleared and Chung never entered after release',
+    );
+    expect(resumed.seats[1].key).toBe('kiki');
+    expect(resumed.seats.map((s) => s.key)).toEqual(lineup);
+
+    await waitForStatus(
+      page,
+      (s) =>
+        s.action !== frozen.action ||
+        s.seats[1]?.state !== frozen.seats[1].state ||
+        s.seats.some((r, i) => r.hp !== frozen.seats[i]?.hp),
+      30_000,
+      'no renewed action or damage after Chung entered',
+    );
+
+    // One DOM read: the counter against every hostile row still in
+    // play (pending or present; down/out are defeats, Kiki's entry
+    // trigger alive or not). No summons joined this run.
+    const final = await readGameStatus(page);
+    const hostileAlive = final.seats.filter(
+      (r) =>
+        r.side === 'hostile' &&
+        (r.state === 'pending' || r.state === 'present'),
+    ).length;
+    expect(final.enemiesLeft).toBe(hostileAlive);
+    expect(final.seats.map((s) => s.key)).toEqual(lineup);
+    expect(final.seats[1].key).toBe('kiki');
+    if (
+      final.seats.some(
+        (r) =>
+          r.side === 'hostile' && (r.state === 'down' || r.state === 'out'),
+      )
+    )
+      expect(final.enemiesLeft).toBeLessThan(42);
+    else expect(final.enemiesLeft).toBe(42);
     expect(errors).toEqual([]);
   } finally {
     release();
