@@ -45,13 +45,13 @@ One draft PR covers design, implementation and evidence. The checklist below is 
 
 Baseline references are to `e5851180`. Copy the final mapping into the PR with any further changes and their reasons.
 
-| Existing check | Evidence after migration |
-| --- | --- |
-| Old refill screenshot body search | Already removed before this PR. The current delayed-pack test remains the target. |
+| Existing check                                   | Evidence after migration                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Old refill screenshot body search                | Already removed before this PR. The current delayed-pack test remains the target.                                                                                                                                                                                                                                                                                                               |
 | CHAOS scene tick comparisons and direct KO setup | Browser checks the real request, Kiki's KO or strict low-life trigger, stable hold, release, Chung's entry and progress. Verify the count against defeats separately because entry can precede a KO. `scene.test.ts` covers “pauses fixed steps while a due successor pack loads, then resumes” (5362), buffered steps (5476), blocked pad attack (5864) and pause/Menu during the wait (5906). |
-| Corpse and seat ordering | `br-chaos-battle.test.ts` checks the original fighter stays seated as its successor enters (223) and the ten-fighter cap (367). `scene.test.ts` checks snapshots after release (5362) and pack lifetime (6220). |
-| Boss LONG native stats and tough flag | Browser checks route, roster and native meter maximum. `br-another.test.ts` checks HP, max HP, stocks and EN gain for every boss in “seats every regular pair at native stats for %s LONG” (1512), plus the new explicit slot check. The next test covers all 32 KOs (1546). |
-| Screen and side discovery by pixels or pad count | Status drives navigation and seat checks. Keep board highlights, cursor, demo-23 red artwork, gold counter, partner bar present and absent, and gold CHEAT pixels. |
+| Corpse and seat ordering                         | `br-chaos-battle.test.ts` checks the original fighter stays seated as its successor enters (223) and the ten-fighter cap (367). `scene.test.ts` checks snapshots after release (5362) and pack lifetime (6220).                                                                                                                                                                                 |
+| Boss LONG native stats and tough flag            | Browser checks route, roster and native meter maximum. `br-another.test.ts` checks HP, max HP, stocks and EN gain for every boss in “seats every regular pair at native stats for %s LONG” (1512), plus the new explicit slot check. The next test covers all 32 KOs (1546).                                                                                                                    |
+| Screen and side discovery by pixels or pad count | Status drives navigation and seat checks. Keep board highlights, cursor, demo-23 red artwork, gold counter, partner bar present and absent, and gold CHEAT pixels.                                                                                                                                                                                                                              |
 
 ## 5. End-to-end acceptance
 
@@ -63,5 +63,6 @@ Baseline references are to `e5851180`. Copy the final mapping into the PR with a
   ```
 
   Require ten passes within the 180,000 ms per-test limit. Record each duration and compare the ordered lineup keys from two independent repetitions to prove same-seed reproducibility without extra navigations.
+
 - [ ] Run one Chromium journey via Browser MCP from title through Ryuko → B.R. → CHAOS to a live attack. Check for page errors. With no mockup, inspect screenshots from this journey for correct board highlight, unclipped controls and HUD placement, and confirm the new status stays off the visible canvas. Reuse these captures as evidence. Leave network interception and detailed pixel checks to Playwright.
 - [ ] Attach commands, results, timings, screenshot evidence and the assertion inventory to this PR. Keep incomplete checks open and report any blockers. No additional platform or manual acceptance step is required.
