@@ -98,6 +98,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   page,
 }) => {
   test.setTimeout(180_000);
+  const startedAt = Date.now();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -257,9 +258,47 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
       'no renewed action or damage after Chung entered',
     );
 
+    // The counter must reflect an actual defeat during the run,
+    // independently of what triggered entry. If Kiki crossed her
+    // mark alive (entry preceded any KO), no hostile is down/out
+    // yet: keep driving the verified inputs under the remaining
+    // 180 s budget until a real defeat lands, then assert the drop.
+    const hasDefeat = (s: GameStatusSnapshot) =>
+      s.seats.some(
+        (r) =>
+          r.side === 'hostile' && (r.state === 'down' || r.state === 'out'),
+      );
+    const beforeFinal = await readGameStatus(page);
+    if (!hasDefeat(beforeFinal)) {
+      console.log(
+        'CHAOS: no defeat yet after entry; continuing drive until a hostile falls',
+      );
+      const remainingMs = 180_000 - (Date.now() - startedAt) - 15_000;
+      if (remainingMs <= 0)
+        throw new Error(
+          `no budget left to drive to a defeat (last: ${formatGameStatus(beforeFinal)})`,
+        );
+      const drive2 = await runPunchLoop(page, {
+        deadlineMs: remainingMs,
+        punchKey: 'g',
+        punchCode: 'KeyG',
+        walkKey: 'd',
+        walkCode: 'KeyD',
+        pauseOnSeatWait: true,
+        stopOnDefeat: true,
+      });
+      console.log(
+        `CHAOS defeat drive: ${drive2.presses} punches; actions=${drive2.actionsSeen.join('|')}`,
+      );
+      if (drive2.timedOut)
+        throw new Error(
+          `no hostile defeat before the deadline (last: ${formatGameStatus(drive2.snapshot)})`,
+        );
+    }
+
     // One DOM read: the counter against every hostile row still in
-    // play (pending or present; down/out are defeats, Kiki's entry
-    // trigger alive or not). No summons joined this run.
+    // play (pending or present; down/out are defeats). No summons
+    // joined this run, and a defeat must have landed by now.
     const final = await readGameStatus(page);
     const hostileAlive = final.seats.filter(
       (r) =>
@@ -267,16 +306,10 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
         (r.state === 'pending' || r.state === 'present'),
     ).length;
     expect(final.enemiesLeft).toBe(hostileAlive);
+    expect(final.enemiesLeft).toBeLessThan(42);
+    expect(hasDefeat(final)).toBe(true);
     expect(final.seats.map((s) => s.key)).toEqual(lineup);
     expect(final.seats[1].key).toBe('kiki');
-    if (
-      final.seats.some(
-        (r) =>
-          r.side === 'hostile' && (r.state === 'down' || r.state === 'out'),
-      )
-    )
-      expect(final.enemiesLeft).toBeLessThan(42);
-    else expect(final.enemiesLeft).toBe(42);
     expect(errors).toEqual([]);
   } finally {
     release();
