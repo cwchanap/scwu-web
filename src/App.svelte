@@ -17,6 +17,7 @@
   import type { Control, Mode, PracticeOptions } from './game/matchTypes';
   import type { Original, Stage, Who } from './game/characters';
   import { DUMMY_BEHAVIORS } from './game/dummy';
+  import { parseSeed } from './game/runSeed';
   import type { GameStatus, createGame } from './game/scene';
   import { STAGE_CATALOG } from './game/stages';
   import {
@@ -371,6 +372,8 @@
                 openMenu();
             },
             toBindings(controls),
+            // HPA-1223: the run's `?seed=`, parsed once here.
+            parseSeed(window.location.search),
           );
           session.scene.setCheats(saved);
         }

@@ -38,6 +38,7 @@ import {
   brLongBattle,
 } from './br-another';
 import { brChaosBattle } from './br-chaos';
+import { parseSeed } from './runSeed';
 import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
@@ -66,9 +67,14 @@ afterEach(() => vi.unstubAllGlobals());
 // A TrainingScene mid-match (no screen) with the systems a Phaser boot
 // injects stubbed; `load.once(COMPLETE)` captures the callback so a test
 // finishes a fighter's load when it chooses.
-const boot = (onMenu?: () => void) => {
+const boot = (onMenu?: () => void, seed?: number) => {
   const statuses: GameStatus[] = [];
-  const scene = new TrainingScene((status) => statuses.push(status), onMenu);
+  const scene = new TrainingScene(
+    (status) => statuses.push(status),
+    onMenu,
+    undefined,
+    seed,
+  );
   const view = scene as unknown as {
     ready: boolean;
     loading: boolean;
@@ -4463,6 +4469,186 @@ describe('mode select (HPA-770 CHAOS route)', () => {
       }
       // Own seed per pick: the two controlled lineups differ.
       expect(lineups[0]).not.toEqual(lineups[1]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // HPA-1223: a supplied seed (zero included — nullish, never truthy)
+  // replaces every scene draw; an omitted or invalid parse
+  // (parseSeed undefined) keeps the one-draw-per-site fallback.
+  it('uses seed 0 for the boot match and ordinary and team resets without drawing', () => {
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const { scene, view, artIn } = boot(undefined, 0);
+      expect(spy).not.toHaveBeenCalled();
+      expect(scene.match.seed).toBe(0);
+      artIn();
+      scene.reset('practice');
+      expect(spy).not.toHaveBeenCalled();
+      expect(scene.match).toMatchObject({ mode: 'practice', seed: 0 });
+      scene.reset('cpu');
+      expect(spy).not.toHaveBeenCalled();
+      expect(scene.match).toMatchObject({ mode: 'cpu', seed: 0 });
+      (view as unknown as { teams: unknown }).teams = [
+        [{ who: 'ryuko', palette: 0 }],
+        [{ who: 'kiki', palette: 0 }],
+      ];
+      scene.reset('cpu');
+      expect(spy).not.toHaveBeenCalled();
+      expect(scene.match.seed).toBe(0);
+      expect(scene.match.teams).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('draws in order for omitted and invalid seeds at boot and reset', () => {
+    const spy = vi.spyOn(Math, 'random');
+    let draws = 0;
+    spy.mockImplementation(() => ++draws / 2 ** 32);
+    try {
+      const omitted = boot();
+      expect(omitted.scene.match.seed).toBe(1);
+      const invalid = boot(undefined, parseSeed('?seed=-1'));
+      expect(invalid.scene.match.seed).toBe(2);
+      omitted.artIn();
+      omitted.scene.reset('practice');
+      expect(omitted.scene.match.seed).toBe(3);
+      expect(draws).toBe(3);
+      expect(spy).toHaveBeenCalledTimes(3);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('seeds the CHAOS demo, battle and Continue retry with 7 and never draws', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 7);
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const mode = openPick(view, 'ryuko');
+      confirmRoute(mode, 'br-chaos');
+      spy.mockClear();
+      stepSelect(view);
+      expect(spy).not.toHaveBeenCalled();
+      const story = view.story as Story;
+      expect(story.route).toBe('br-chaos');
+      await vi.waitFor(() => expect(completes).toHaveLength(1));
+      spy.mockClear();
+      finishLoad();
+      const demo = view.select as StoryDemo;
+      expect(demo).toBeInstanceOf(StoryDemo);
+      expect((demo as unknown as { seed: number }).seed).toBe(7);
+      expect(spy).not.toHaveBeenCalled();
+      demo.done = true;
+      stepSelect(view);
+      expect(spy).not.toHaveBeenCalled();
+      const first = scene.match;
+      expect(first.battle).toEqual(brChaosBattle('ryuko', 7));
+      expect(first.seed).toBe(7);
+      // Continue replays the same Story steps: the same battle object
+      // reseeded with the run seed, still without a draw.
+      first.fighters[0]!.hp = 0;
+      for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
+      (view.matchOver as () => void)();
+      await vi.waitFor(() => expect(completes).toHaveLength(1));
+      finishLoad();
+      expect(view.select).toBeInstanceOf(Continue);
+      spy.mockClear();
+      stepSelect(view); // the arm tick
+      (view.stepSelect as (input: object) => void)({ kick: true });
+      expect(spy).not.toHaveBeenCalled();
+      const second = scene.match;
+      expect(second).not.toBe(first);
+      expect(second.battle).toBe(first.battle);
+      expect(second.battle).toEqual(brChaosBattle('ryuko', 7));
+      expect(second.seed).toBe(7);
+      expect(story.route).toBe('br-chaos');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('seeds the boss LONG demo and battle with 7 and never draws', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 7);
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const mode = openPick(view, 'shinz');
+      confirmRoute(mode, 'br-long');
+      expect(mode.done).toBe('br-long');
+      spy.mockClear();
+      stepSelect(view);
+      expect(spy).not.toHaveBeenCalled();
+      expect((view.story as Story).route).toBe('br-long');
+      await vi.waitFor(() => expect(completes).toHaveLength(1));
+      spy.mockClear();
+      finishLoad();
+      const demo = view.select as StoryDemo;
+      expect(demo).toBeInstanceOf(StoryDemo);
+      expect((demo as unknown as { seed: number }).seed).toBe(7);
+      expect(spy).not.toHaveBeenCalled();
+      demo.done = true;
+      stepSelect(view);
+      expect(spy).not.toHaveBeenCalled();
+      expect(scene.match.battle).toEqual(brLongBattle('shinz', 7));
+      expect(scene.match.seed).toBe(7);
+      expect(scene.match.enemiesOfOne).toHaveLength(32);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('seeds an ordinary route demo without a lineup draw', async () => {
+    const { view, artIn, completes, finishLoad } = boot(undefined, 7);
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const mode = openPick(view, 'ryuko');
+      mode.stage = 1;
+      mode.done = 'story-easy';
+      spy.mockClear();
+      stepSelect(view);
+      expect(spy).not.toHaveBeenCalled();
+      expect((view.story as Story).route).toBe('story-easy');
+      await vi.waitFor(() => expect(completes).toHaveLength(1));
+      spy.mockClear();
+      finishLoad();
+      const demo = view.select as StoryDemo;
+      expect(demo).toBeInstanceOf(StoryDemo);
+      expect((demo as unknown as { seed: number }).seed).toBe(7);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('seeds an ordinary story demo through the plain Story pick', async () => {
+    const { view, artIn, completes, finishLoad } = boot(undefined, 7);
+    artIn();
+    const spy = vi.spyOn(Math, 'random');
+    try {
+      const select = new CharacterSelect(undefined, true);
+      view.select = select;
+      select.done = ['golf', 'golf'];
+      spy.mockClear();
+      stepSelect(view);
+      expect(spy).not.toHaveBeenCalled();
+      expect((view.story as Story).route).toBeNull();
+      await vi.waitFor(() => expect(completes).toHaveLength(1));
+      spy.mockClear();
+      finishLoad();
+      const demo = view.select as StoryDemo;
+      expect(demo).toBeInstanceOf(StoryDemo);
+      expect((demo as unknown as { seed: number }).seed).toBe(7);
+      expect(spy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
     }
