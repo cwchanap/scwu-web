@@ -363,6 +363,9 @@ export interface PunchLoopOptions {
   // Pause dispatch while any seat wait holds; resume as it clears.
   pauseOnSeatWait?: boolean;
   stopOnSeatWait?: PunchSeatWaitStop;
+  // Stop as soon as any hostile seat reads down/out: a real defeat
+  // has entered the roster (the counter must then show the drop).
+  stopOnDefeat?: boolean;
 }
 
 export interface PunchLoopResult {
@@ -541,7 +544,15 @@ export const runPunchLoop = async (
             return;
           }
         }
-        if (seatWaitMet(snap)) {
+        if (
+          seatWaitMet(snap) ||
+          (opts.stopOnDefeat &&
+            snap.seats.some(
+              (r) =>
+                r.side === 'hostile' &&
+                (r.state === 'down' || r.state === 'out'),
+            ))
+        ) {
           finish(snap, false);
           return;
         }
