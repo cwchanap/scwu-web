@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { bytesOf, parsePack } from '../../src/game/packData';
 import {
   expectArenaReady,
+  formatGameStatus,
   pressKey,
   readGameStatus,
   skipDemoToBattle,
@@ -367,39 +368,60 @@ const openArena = async (page: Page) => {
       // timeout must not out-race the status poll — only a seen pack cuts
       // it short, so a rejection stays pending.
       .catch(() => new Promise<never>(() => {}));
-    let settled = false;
-    let sending = false;
-    await send();
-    await Promise.race([
-      waitForStatus(
-        page,
-        (st) => {
-          if (settled) return true;
-          // The B.R. header can draw before the previous tap's cooldown
-          // expires. Retry only while confirmation has not been observed:
-          // Choice still up and the selector still showing, and no retry
-          // send still in flight (the predicate is sync; sends are not).
-          if (
-            retry &&
-            !sending &&
-            st.choice !== undefined &&
-            (st.screen === 'mode select' || st.screen === 'route select')
-          ) {
-            sending = true;
-            void send().finally(() => {
-              sending = false;
-            });
-          }
-          return st.choice === undefined;
-        },
-        30_000,
-        'route confirm never left the selector',
-      ).then(() => {
-        settled = true;
-      }),
-      loaded,
-    ]);
-    settled = true;
+    // Bounded async confirmation: every send (retries included) is
+    // awaited before the next status read, so a retry can neither
+    // overlap the next send nor the input after this returns, and a
+    // failed send rejects here instead of vanishing. Retries fire
+    // only while confirmation is unobserved and the selector still
+    // shows with nothing loading — once loading starts or the Choice
+    // drops, the loop only polls for the exit.
+    let done = false;
+    let inFlight: Promise<void> | null = null;
+    const sendTracked = async () => {
+      const pending = send();
+      inFlight = pending;
+      try {
+        await pending;
+      } finally {
+        if (inFlight === pending) inFlight = null;
+      }
+    };
+    const confirmation = (async () => {
+      await sendTracked();
+      const deadline = Date.now() + 30_000;
+      let last = await readGameStatus(page);
+      while (!done && Date.now() < deadline) {
+        if (last.choice === undefined) return;
+        const retryNow =
+          retry &&
+          last.loading === false &&
+          (last.screen === 'mode select' || last.screen === 'route select');
+        if (retryNow) await sendTracked();
+        if (done) return;
+        await page.waitForTimeout(100);
+        if (done) return;
+        last = await readGameStatus(page);
+      }
+      if (!done)
+        throw new Error(
+          `route confirm never left the selector (last: ${formatGameStatus(last)})`,
+        );
+    })();
+    // The race below still receives a rejection; this only keeps a
+    // failure that lands after the shortcut won from going unhandled.
+    confirmation.catch(() => {});
+    // The network shortcut still wins from inside a stalled status
+    // read; it only returns once any in-flight send has settled, so
+    // no retry is left running behind the caller's next input.
+    const shortcut = loaded.then(async () => {
+      done = true;
+      await inFlight;
+    });
+    try {
+      await Promise.race([confirmation, shortcut]);
+    } finally {
+      done = true;
+    }
   };
   // A boss's STORY confirm starts her story itself, so the route step's
   // small header sign must never light. The band is read dark before the
@@ -1181,8 +1203,9 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   expect(bossLong.seats.some((r) => r.side === 'ally')).toBe(false);
   expect(bossLong.enemiesLeft).toBeUndefined();
   const exported = nativeStats(hostiles[0].key);
+  // Native maximum only: the opening hostile's current HP is
+  // time-dependent by the time this read lands, so it proves nothing.
   expect(hostiles[0].maxHp).toBe(exported.life);
-  expect(hostiles[0].hp).toBe(exported.life);
   await expect(opponent).toHaveAttribute(
     'aria-valuemax',
     String(exported.life),

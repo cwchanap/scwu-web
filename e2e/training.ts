@@ -122,68 +122,75 @@ export interface GameStatusSnapshot {
   healthText: string;
 }
 
-export const readGameStatus = async (page: Page): Promise<GameStatusSnapshot> =>
-  page.evaluate(() => {
-    const section = document.querySelector('[aria-label="Game status"]');
-    let screen: string | undefined;
-    let choice: string | undefined;
-    let loading: boolean | undefined;
-    let seatWait: boolean | undefined;
-    for (const span of section?.querySelectorAll('span') ?? []) {
-      const text = span.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-      if (text.startsWith('Screen: ')) screen = text.slice('Screen: '.length);
-      else if (text.startsWith('Choice: '))
-        choice = text.slice('Choice: '.length);
-      else if (text.startsWith('Loading: '))
-        loading = text.slice('Loading: '.length) === 'true';
-      else if (text.startsWith('Seat wait: '))
-        seatWait = text.slice('Seat wait: '.length) === 'true';
-    }
-    const seats = [...(section?.querySelectorAll('li') ?? [])].map((li) => {
-      const m = /:\s*(\w+),\s*(-?\d+)\/(-?\d+),\s*(\w+)/.exec(
-        li.textContent?.replace(/\s+/g, ' ') ?? '',
-      );
-      return {
-        key: li.getAttribute('data-fighter') ?? '',
-        side: m?.[1] ?? '',
-        hp: Number(m?.[2]),
-        maxHp: Number(m?.[3]),
-        state: m?.[4] ?? '',
-      };
-    });
-    const healthText =
-      document.querySelector('[aria-label="Match health"]')?.textContent ?? '';
-    const meter = (label: string) => {
-      const el = document.querySelector(`[aria-label="${label}"]`);
-      return {
-        value: Number(el?.textContent?.trim() ?? NaN),
-        max: Number(el?.getAttribute('aria-valuemax') ?? NaN),
-      };
-    };
-    const player = meter('Player health');
-    const opponent = meter('Opponent health');
-    const enemies = /Enemies left: (\d+)/.exec(healthText);
+// The one browser-evaluated status parser, shared by the single
+// snapshot read and runPunchLoop's timed loop: Playwright serializes
+// page functions by source, so the loop revives this same function's
+// source in-page per call — no copy to keep in sync, no persistent
+// test hook and no production API. It touches only the public DOM.
+const readStatusInBrowser = (): GameStatusSnapshot => {
+  const section = document.querySelector('[aria-label="Game status"]');
+  let screen: string | undefined;
+  let choice: string | undefined;
+  let loading: boolean | undefined;
+  let seatWait: boolean | undefined;
+  for (const span of section?.querySelectorAll('span') ?? []) {
+    const text = span.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    if (text.startsWith('Screen: ')) screen = text.slice('Screen: '.length);
+    else if (text.startsWith('Choice: '))
+      choice = text.slice('Choice: '.length);
+    else if (text.startsWith('Loading: '))
+      loading = text.slice('Loading: '.length) === 'true';
+    else if (text.startsWith('Seat wait: '))
+      seatWait = text.slice('Seat wait: '.length) === 'true';
+  }
+  const seats = [...(section?.querySelectorAll('li') ?? [])].map((li) => {
+    const m = /:\s*(\w+),\s*(-?\d+)\/(-?\d+),\s*(\w+)/.exec(
+      li.textContent?.replace(/\s+/g, ' ') ?? '',
+    );
     return {
-      screen,
-      choice,
-      loading,
-      seatWait,
-      seats,
-      enemiesLeft: enemies ? Number(enemies[1]) : undefined,
-      action:
-        (/Action:\s*([^\n]*)/.exec(healthText)?.[1]?.trim() ?? '')
-          .replace(/\s+Enemies left:.*$/, '')
-          .replace(/\s+Cheat mode is on for this run\.$/, '')
-          .replace(/\s+Versus:.*$/, '')
-          .trim() || undefined,
-      roundLive: /\bRound: live\b/.test(healthText),
-      playerHp: player.value,
-      opponentHp: opponent.value,
-      playerMax: player.max,
-      opponentMax: opponent.max,
-      healthText,
+      key: li.getAttribute('data-fighter') ?? '',
+      side: m?.[1] ?? '',
+      hp: Number(m?.[2]),
+      maxHp: Number(m?.[3]),
+      state: m?.[4] ?? '',
     };
   });
+  const healthText =
+    document.querySelector('[aria-label="Match health"]')?.textContent ?? '';
+  const meter = (label: string) => {
+    const el = document.querySelector(`[aria-label="${label}"]`);
+    return {
+      value: Number(el?.textContent?.trim() ?? NaN),
+      max: Number(el?.getAttribute('aria-valuemax') ?? NaN),
+    };
+  };
+  const player = meter('Player health');
+  const opponent = meter('Opponent health');
+  const enemies = /Enemies left: (\d+)/.exec(healthText);
+  return {
+    screen,
+    choice,
+    loading,
+    seatWait,
+    seats,
+    enemiesLeft: enemies ? Number(enemies[1]) : undefined,
+    action:
+      (/Action:\s*([^\n]*)/.exec(healthText)?.[1]?.trim() ?? '')
+        .replace(/\s+Enemies left:.*$/, '')
+        .replace(/\s+Cheat mode is on for this run\.$/, '')
+        .replace(/\s+Versus:.*$/, '')
+        .trim() || undefined,
+    roundLive: /\bRound: live\b/.test(healthText),
+    playerHp: player.value,
+    opponentHp: opponent.value,
+    playerMax: player.max,
+    opponentMax: opponent.max,
+    healthText,
+  };
+};
+
+export const readGameStatus = async (page: Page): Promise<GameStatusSnapshot> =>
+  page.evaluate(readStatusInBrowser);
 
 // One-line diagnostics for bounded-wait failures: the last observed
 // screen and seats, as positions are the roster's identity.
@@ -213,22 +220,40 @@ export const waitForStatus = async (
   return last;
 };
 
-// Skip a story demo (confirm presses) until the battle's own touch
-// pad appears — screens show the eight select controls, Ryuko's
-// battle pad more. A press dropped during demo/pack loading only
-// costs one cadence tick.
-export const skipDemoToBattle = async (page: Page, timeoutMs = 90_000) => {
-  const pad = page.locator('.touch-controls button');
+// Skip a story demo (confirm pulses) until the battle itself is up,
+// read from public status under one bounded deadline: pulses go only
+// while the demo shows and nothing is loading (never on a selector,
+// never into a loading screen, where the scene drops them), and the
+// return waits for a loaded battle with live seats — the player seat
+// present and a hostile present. Pad-count assertions stay with the
+// journeys that test the controls themselves.
+export const skipDemoToBattle = async (
+  page: Page,
+  timeoutMs = 90_000,
+): Promise<GameStatusSnapshot> => {
   const deadline = Date.now() + timeoutMs;
-  while ((await pad.count()) <= 8 && Date.now() < deadline) {
-    await pressKey(page, 'g');
-    try {
-      await expect.poll(() => pad.count(), { timeout: 500 }).toBeGreaterThan(8);
-    } catch {
-      // Send the next real key press.
-    }
+  let last = await readGameStatus(page);
+  while (Date.now() < deadline) {
+    if (
+      last.screen === 'battle' &&
+      last.loading === false &&
+      last.seats.length >= 2 &&
+      last.seats[0]?.state === 'present' &&
+      last.seats.some((r) => r.side === 'hostile' && r.state === 'present')
+    )
+      return last;
+    if (
+      last.screen === 'story demo' &&
+      last.loading === false &&
+      last.choice === undefined
+    )
+      await pressKey(page, 'g');
+    else await page.waitForTimeout(150);
+    last = await readGameStatus(page);
   }
-  await expect.poll(() => pad.count(), { timeout: 30_000 }).toBeGreaterThan(8);
+  throw new Error(
+    `demo skip never reached a loaded battle (last: ${formatGameStatus(last)})`,
+  );
 };
 
 // HPA-771's acceptance journey, driven only by the shipped Menu: TRAINING as
@@ -359,6 +384,10 @@ export interface PunchLoopOptions {
   // counted clock, fight phase, empty result announcement) and stop
   // on either meter emptying; a missing announcement region rejects.
   requireLiveRound?: boolean;
+  // CHAOS only: arm the first press on roundLive alone (no Vs. CPU
+  // clock/meter gates), so a seat-wait stop reached on CPU attrition
+  // before any live-round player attack cannot pass as a drive.
+  gateOnRoundLive?: boolean;
   recordFirstPress?: boolean;
   // Pause dispatch while any seat wait holds; resume as it clears.
   pauseOnSeatWait?: boolean;
@@ -381,211 +410,159 @@ export interface PunchLoopResult {
 export const runPunchLoop = async (
   page: Page,
   options: PunchLoopOptions,
-): Promise<PunchLoopResult> =>
-  page.evaluate((opts) => {
-    const punchKey = opts.punchKey ?? 'g';
-    const punchCode = opts.punchCode ?? 'KeyG';
-    return new Promise<PunchLoopResult>((resolve, reject) => {
-      const start = Date.now();
-      // Mirrors readGameStatus's single DOM read, kept self-contained
-      // for serialization into the page.
-      const read = (): GameStatusSnapshot => {
-        const section = document.querySelector('[aria-label="Game status"]');
-        let screen: string | undefined;
-        let choice: string | undefined;
-        let loading: boolean | undefined;
-        let seatWait: boolean | undefined;
-        for (const span of section?.querySelectorAll('span') ?? []) {
-          const text = span.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-          if (text.startsWith('Screen: '))
-            screen = text.slice('Screen: '.length);
-          else if (text.startsWith('Choice: '))
-            choice = text.slice('Choice: '.length);
-          else if (text.startsWith('Loading: '))
-            loading = text.slice('Loading: '.length) === 'true';
-          else if (text.startsWith('Seat wait: '))
-            seatWait = text.slice('Seat wait: '.length) === 'true';
-        }
-        const seats = [...(section?.querySelectorAll('li') ?? [])].map((li) => {
-          const m = /:\s*(\w+),\s*(-?\d+)\/(-?\d+),\s*(\w+)/.exec(
-            li.textContent?.replace(/\s+/g, ' ') ?? '',
+): Promise<PunchLoopResult> => {
+  const readerSource = readStatusInBrowser.toString();
+  return page.evaluate(
+    (opts) => {
+      const punchKey = opts.punchKey ?? 'g';
+      const punchCode = opts.punchCode ?? 'KeyG';
+      // The shared status parser (readStatusInBrowser), revived from
+      // its source for this call only — see its declaration.
+      const read = new Function(
+        `return (${opts.readerSource})`,
+      )() as () => GameStatusSnapshot;
+      return new Promise<PunchLoopResult>((resolve, reject) => {
+        const start = Date.now();
+        const health = () => read().healthText;
+        const roundActive = () => /\bRound: live\b/.test(health());
+        // The winner announcement must exist and be empty for a live
+        // Vs. CPU round. A missing region rejects instead of waiting
+        // out the deadline, so the journey names the regression.
+        const winnerRegion = () =>
+          document.querySelector(
+            '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
           );
-          return {
-            key: li.getAttribute('data-fighter') ?? '',
-            side: m?.[1] ?? '',
-            hp: Number(m?.[2]),
-            maxHp: Number(m?.[3]),
-            state: m?.[4] ?? '',
-          };
-        });
-        const healthText =
-          document.querySelector('[aria-label="Match health"]')?.textContent ??
-          '';
-        const meter = (label: string) => {
-          const el = document.querySelector(`[aria-label="${label}"]`);
-          return {
-            value: Number(el?.textContent?.trim() ?? NaN),
-            max: Number(el?.getAttribute('aria-valuemax') ?? NaN),
-          };
+        const roundLive = (region: Element, snap: GameStatusSnapshot) =>
+          snap.roundLive &&
+          snap.playerHp === snap.playerMax &&
+          snap.opponentHp === snap.opponentMax &&
+          /Time: \d+/.test(snap.healthText) &&
+          (region.textContent ?? '').trim() === '';
+        // Record the live phase at the first punch keydown the loop
+        // dispatches; the caller asserts it was already live.
+        let firstPressRoundActive: boolean | undefined;
+        const onKeyDown = (event: KeyboardEvent) => {
+          if (event.code !== punchCode || firstPressRoundActive !== undefined)
+            return;
+          firstPressRoundActive = roundActive();
+          window.removeEventListener('keydown', onKeyDown, true);
         };
-        const player = meter('Player health');
-        const opponent = meter('Opponent health');
-        const enemies = /Enemies left: (\d+)/.exec(healthText);
-        return {
-          screen,
-          choice,
-          loading,
-          seatWait,
-          seats,
-          enemiesLeft: enemies ? Number(enemies[1]) : undefined,
-          action:
-            (/Action:\s*([^\n]*)/.exec(healthText)?.[1]?.trim() ?? '')
-              .replace(/\s+Enemies left:.*$/, '')
-              .replace(/\s+Cheat mode is on for this run\.$/, '')
-              .replace(/\s+Versus:.*$/, '')
-              .trim() || undefined,
-          roundLive: /\bRound: live\b/.test(healthText),
-          playerHp: player.value,
-          opponentHp: opponent.value,
-          playerMax: player.max,
-          opponentMax: opponent.max,
-          healthText,
+        const stopListening = () =>
+          window.removeEventListener('keydown', onKeyDown, true);
+        if (opts.recordFirstPress)
+          window.addEventListener('keydown', onKeyDown, true);
+        const pressPunch = () => {
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: punchKey, code: punchCode }),
+          );
+          window.dispatchEvent(
+            new KeyboardEvent('keyup', { key: punchKey, code: punchCode }),
+          );
         };
-      };
-      const health = () => read().healthText;
-      const roundActive = () => /\bRound: live\b/.test(health());
-      // The winner announcement must exist and be empty for a live
-      // Vs. CPU round. A missing region rejects instead of waiting
-      // out the deadline, so the journey names the regression.
-      const winnerRegion = () =>
-        document.querySelector(
-          '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
-        );
-      const roundLive = (region: Element, snap: GameStatusSnapshot) =>
-        snap.roundLive &&
-        snap.playerHp === snap.playerMax &&
-        snap.opponentHp === snap.opponentMax &&
-        /Time: \d+/.test(snap.healthText) &&
-        (region.textContent ?? '').trim() === '';
-      // Record the live phase at the first punch keydown the loop
-      // dispatches; the caller asserts it was already live.
-      let firstPressRoundActive: boolean | undefined;
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (event.code !== punchCode || firstPressRoundActive !== undefined)
-          return;
-        firstPressRoundActive = roundActive();
-        window.removeEventListener('keydown', onKeyDown, true);
-      };
-      const stopListening = () =>
-        window.removeEventListener('keydown', onKeyDown, true);
-      if (opts.recordFirstPress)
-        window.addEventListener('keydown', onKeyDown, true);
-      const pressPunch = () => {
-        window.dispatchEvent(
-          new KeyboardEvent('keydown', { key: punchKey, code: punchCode }),
-        );
-        window.dispatchEvent(
-          new KeyboardEvent('keyup', { key: punchKey, code: punchCode }),
-        );
-      };
-      let walkDown = false;
-      const setWalk = (down: boolean) => {
-        if (!opts.walkCode || down === walkDown) return;
-        walkDown = down;
-        window.dispatchEvent(
-          new KeyboardEvent(down ? 'keydown' : 'keyup', {
-            key: opts.walkKey ?? 'd',
-            code: opts.walkCode,
-          }),
-        );
-      };
-      let pressed = false;
-      let presses = 0;
-      const actionsSeen = new Set<string>();
-      const finish = (snap: GameStatusSnapshot, timedOut: boolean) => {
-        stopListening();
-        setWalk(false);
-        resolve({
-          player: snap.playerHp,
-          opponent: snap.opponentHp,
-          firstPressRoundActive,
-          timedOut,
-          presses,
-          actionsSeen: [...actionsSeen],
-          snapshot: snap,
-        });
-      };
-      const seatWaitMet = (snap: GameStatusSnapshot) => {
-        const stop = opts.stopOnSeatWait;
-        if (!stop || snap.seatWait !== true) return false;
-        const pending = snap.seats[stop.pendingIndex];
-        const watched = snap.seats[stop.watchedIndex];
-        return (
-          pending?.key === stop.pendingKey &&
-          pending.state === 'pending' &&
-          watched?.key === stop.watchedKey &&
-          (watched.state === 'down' ||
-            watched.state === 'out' ||
-            watched.hp < Math.trunc((watched.maxHp * 30) / 100))
-        );
-      };
-      const tick = () => {
-        const snap = read();
-        if (snap.action) actionsSeen.add(snap.action);
-        let region: Element | null = null;
-        if (opts.requireLiveRound) {
-          region = winnerRegion();
-          if (!region) {
-            stopListening();
-            setWalk(false);
-            reject(
-              new Error('the round-result announcement region is missing'),
-            );
+        let walkDown = false;
+        const setWalk = (down: boolean) => {
+          if (!opts.walkCode || down === walkDown) return;
+          walkDown = down;
+          window.dispatchEvent(
+            new KeyboardEvent(down ? 'keydown' : 'keyup', {
+              key: opts.walkKey ?? 'd',
+              code: opts.walkCode,
+            }),
+          );
+        };
+        let pressed = false;
+        let presses = 0;
+        const actionsSeen = new Set<string>();
+        const finish = (snap: GameStatusSnapshot, timedOut: boolean) => {
+          stopListening();
+          setWalk(false);
+          resolve({
+            player: snap.playerHp,
+            opponent: snap.opponentHp,
+            firstPressRoundActive,
+            timedOut,
+            presses,
+            actionsSeen: [...actionsSeen],
+            snapshot: snap,
+          });
+        };
+        const seatWaitMet = (snap: GameStatusSnapshot) => {
+          const stop = opts.stopOnSeatWait;
+          if (!stop || snap.seatWait !== true) return false;
+          const pending = snap.seats[stop.pendingIndex];
+          const watched = snap.seats[stop.watchedIndex];
+          return (
+            pending?.key === stop.pendingKey &&
+            pending.state === 'pending' &&
+            watched?.key === stop.watchedKey &&
+            (watched.state === 'down' ||
+              watched.state === 'out' ||
+              watched.hp < Math.trunc((watched.maxHp * 30) / 100))
+          );
+        };
+        const tick = () => {
+          const snap = read();
+          if (snap.action) actionsSeen.add(snap.action);
+          let region: Element | null = null;
+          if (opts.requireLiveRound) {
+            region = winnerRegion();
+            if (!region) {
+              stopListening();
+              setWalk(false);
+              reject(
+                new Error('the round-result announcement region is missing'),
+              );
+              return;
+            }
+          }
+          if (
+            seatWaitMet(snap) ||
+            (opts.stopOnDefeat &&
+              snap.seats.some(
+                (r) =>
+                  r.side === 'hostile' &&
+                  (r.state === 'down' || r.state === 'out'),
+              ))
+          ) {
+            finish(snap, false);
             return;
           }
-        }
-        if (
-          seatWaitMet(snap) ||
-          (opts.stopOnDefeat &&
-            snap.seats.some(
-              (r) =>
-                r.side === 'hostile' &&
-                (r.state === 'down' || r.state === 'out'),
-            ))
-        ) {
-          finish(snap, false);
-          return;
-        }
-        if (
-          opts.requireLiveRound &&
-          (snap.opponentHp === 0 || snap.playerHp === 0)
-        ) {
-          finish(snap, false);
-          return;
-        }
-        if (Date.now() - start > opts.deadlineMs) {
-          finish(snap, true);
-          return;
-        }
-        if (opts.pauseOnSeatWait && snap.seatWait) {
-          setWalk(false);
-        } else if (snap.action === 'idle') {
-          const gate =
-            !opts.requireLiveRound ||
-            pressed ||
-            (region !== null && roundLive(region, snap));
-          if (gate) {
-            setWalk(true);
-            pressPunch();
-            presses++;
-            pressed = true;
+          if (
+            opts.requireLiveRound &&
+            (snap.opponentHp === 0 || snap.playerHp === 0)
+          ) {
+            finish(snap, false);
+            return;
+          }
+          if (Date.now() - start > opts.deadlineMs) {
+            finish(snap, true);
+            return;
+          }
+          if (opts.pauseOnSeatWait && snap.seatWait) {
+            setWalk(false);
+          } else if (snap.action === 'idle') {
+            const gate =
+              pressed ||
+              (!opts.requireLiveRound &&
+                (!opts.gateOnRoundLive || snap.roundLive)) ||
+              (opts.requireLiveRound &&
+                region !== null &&
+                roundLive(region, snap));
+            if (gate) {
+              setWalk(true);
+              pressPunch();
+              presses++;
+              pressed = true;
+            } else setWalk(false);
           } else setWalk(false);
-        } else setWalk(false);
-        setTimeout(tick, 25);
-      };
-      tick();
-    });
-  }, options);
+          setTimeout(tick, 25);
+        };
+        tick();
+      });
+    },
+    { ...options, readerSource },
+  );
+};
 
 // One P-HP from idle costs Zoma 100 (60 under his low-life cut).
 export const winRoundWithPunch = async (page: Page) => {
