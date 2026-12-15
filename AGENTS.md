@@ -29,6 +29,10 @@ bun run upload:r2           # mirror the export into the R2 bucket: changed file
 
 Pre-commit runs only `format:check`, `lint` and `test:fast` in every checkout.
 
+## Browser tests
+
+Use the page’s accessible game status for screens, route choices, seats and reinforcement waits. Drive gameplay through player input. Keep pixel checks for visible artwork and HUD behavior. The existing Playwright-only `__scwuScene` hook is reserved for internal timing and mechanics in `controls`, `local-versus`, `delta` and `toppa`. Keep it guarded by `__SCWU_E2E__`. Do not add scene access or new test flags for browser navigation or roster checks.
+
 ## Assets in DVC
 
 The hand-off, `scwu-web-handoff/research/` (what `bun run assets` reads), is one DVC directory target: its pointer `scwu-web-handoff/research.dvc` and the folder's own `.gitignore` (which ignores the rest; a root `.gitignore` pattern would hide the pointer from DVC) are the only files of `scwu-web-handoff/` in Git. Exporting (so `bun run dev`, `validate` and a local `build`) needs it and the game art: set up the tools and Drive auth below, then `bun run assets:pull` (`scripts/pull_assets.sh`: the hand-off plus every pointer under `art/*/game/`). CI pulls them as a Google service account (the `GDRIVE_CREDENTIALS_DATA` secret, read-only: a service account cannot push to a personal Drive). A hand-off change is `dvc add scwu-web-handoff/research`, `dvc push`, then a commit of the pointer: the next push exports from it.
