@@ -1,5 +1,236 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+// Shared browser helpers (HPA-1223): the arena-ready wait, real key
+// cadence, canvas sampling and the readable Game status section
+// (App.svelte's sr-only roster). Route-specific assertions stay in
+// their specs; these only read public status and drive real input.
+
+// The Menu button enabled (or the arena error shown) once the boot pack
+// landed; a missing arena is named by the error overlay, never waited
+// out silently.
+export const expectArenaReady = async (page: Page, timeout = 60_000) => {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const failed = page.getByText('Couldn’t enter the arena.');
+  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
+    timeout,
+  });
+  await expect(failed).toBeHidden();
+};
+
+// Hold each real key across several recovered 10 ms ticks so presses
+// landing on one tick do not merge (smoke/mode-select cadence).
+export const pressKey = async (page: Page, key: string) => {
+  await page.keyboard.press(key, { delay: 50 });
+  await page.waitForTimeout(90);
+};
+
+export interface SceneRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// Mean luminance (and strict-gold pixel count) of canvas rects in
+// 960x720 scene pixels, through the composited page screenshot —
+// canvas.toDataURL is blank for this WebGL context. Visual thresholds
+// stay with the specs that sample.
+export const sampleScene = async (
+  page: Page,
+  rects: Record<string, SceneRect>,
+) => {
+  const canvas = page.locator('.arena canvas');
+  const box = (await canvas.boundingBox())!;
+  const shot = await page.screenshot();
+  return page.evaluate(
+    async ({ data, rects, box, ratio }) => {
+      const img = new Image();
+      img.src = data;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const out: Record<string, { lum: number; gold: number }> = {};
+      for (const [name, rect] of Object.entries(rects)) {
+        const x = Math.round((box.x + (rect.x / 960) * box.width) * ratio);
+        const y = Math.round((box.y + (rect.y / 720) * box.height) * ratio);
+        const w = Math.max(1, Math.round((rect.w / 960) * box.width * ratio));
+        const h = Math.max(1, Math.round((rect.h / 720) * box.height * ratio));
+        const d = ctx.getImageData(x, y, w, h).data;
+        let lum = 0,
+          gold = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          lum += d[i] + d[i + 1] + d[i + 2];
+          if (d[i] > 240 && d[i + 1] > 180 && d[i + 1] < 230 && d[i + 2] < 120)
+            gold++;
+        }
+        out[name] = { lum: lum / (3 * (d.length / 4)), gold };
+      }
+      return out;
+    },
+    {
+      data: 'data:image/png;base64,' + shot.toString('base64'),
+      rects,
+      box,
+      ratio: await page.evaluate(() => devicePixelRatio),
+    },
+  );
+};
+
+export const sceneLuminance = async (page: Page, rect: SceneRect) =>
+  (await sampleScene(page, { r: rect })).r.lum;
+
+// Left board brighter than right when positive: the sign-board probe
+// the select screens' pixel checks share.
+export const sceneBoardDiff = async (
+  page: Page,
+  left: SceneRect,
+  right: SceneRect,
+) => {
+  const s = await sampleScene(page, { left, right });
+  return s.left.lum - s.right.lum;
+};
+
+// One roster row of the readable status: fighter asset key from
+// data-fighter (pachelo, not PAC-HELO), side, life and state text.
+export interface SeatRow {
+  key: string;
+  side: string;
+  hp: number;
+  maxHp: number;
+  state: string;
+}
+
+// A single DOM read of the public status: screen/choice/loading/seat
+// wait, the ordered seat rows, the enemy counter and the 1P action
+// and health meters. Absent fields stay undefined (no live battle).
+export interface GameStatusSnapshot {
+  screen?: string;
+  choice?: string;
+  loading?: boolean;
+  seatWait?: boolean;
+  seats: SeatRow[];
+  enemiesLeft?: number;
+  action?: string;
+  roundLive: boolean;
+  playerHp: number;
+  opponentHp: number;
+  playerMax: number;
+  opponentMax: number;
+  healthText: string;
+}
+
+export const readGameStatus = async (page: Page): Promise<GameStatusSnapshot> =>
+  page.evaluate(() => {
+    const section = document.querySelector('[aria-label="Game status"]');
+    let screen: string | undefined;
+    let choice: string | undefined;
+    let loading: boolean | undefined;
+    let seatWait: boolean | undefined;
+    for (const span of section?.querySelectorAll('span') ?? []) {
+      const text = span.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      if (text.startsWith('Screen: ')) screen = text.slice('Screen: '.length);
+      else if (text.startsWith('Choice: '))
+        choice = text.slice('Choice: '.length);
+      else if (text.startsWith('Loading: '))
+        loading = text.slice('Loading: '.length) === 'true';
+      else if (text.startsWith('Seat wait: '))
+        seatWait = text.slice('Seat wait: '.length) === 'true';
+    }
+    const seats = [...(section?.querySelectorAll('li') ?? [])].map((li) => {
+      const m = /:\s*(\w+),\s*(-?\d+)\/(-?\d+),\s*(\w+)/.exec(
+        li.textContent?.replace(/\s+/g, ' ') ?? '',
+      );
+      return {
+        key: li.getAttribute('data-fighter') ?? '',
+        side: m?.[1] ?? '',
+        hp: Number(m?.[2]),
+        maxHp: Number(m?.[3]),
+        state: m?.[4] ?? '',
+      };
+    });
+    const healthText =
+      document.querySelector('[aria-label="Match health"]')?.textContent ?? '';
+    const meter = (label: string) => {
+      const el = document.querySelector(`[aria-label="${label}"]`);
+      return {
+        value: Number(el?.textContent?.trim() ?? NaN),
+        max: Number(el?.getAttribute('aria-valuemax') ?? NaN),
+      };
+    };
+    const player = meter('Player health');
+    const opponent = meter('Opponent health');
+    const enemies = /Enemies left: (\d+)/.exec(healthText);
+    return {
+      screen,
+      choice,
+      loading,
+      seatWait,
+      seats,
+      enemiesLeft: enemies ? Number(enemies[1]) : undefined,
+      action:
+        (/Action:\s*([^\n]*)/.exec(healthText)?.[1]?.trim() ?? '')
+          .replace(/\s+Enemies left:.*$/, '')
+          .replace(/\s+Cheat mode is on for this run\.$/, '')
+          .replace(/\s+Versus:.*$/, '')
+          .trim() || undefined,
+      roundLive: /\bRound: live\b/.test(healthText),
+      playerHp: player.value,
+      opponentHp: opponent.value,
+      playerMax: player.max,
+      opponentMax: opponent.max,
+      healthText,
+    };
+  });
+
+// One-line diagnostics for bounded-wait failures: the last observed
+// screen and seats, as positions are the roster's identity.
+export const formatGameStatus = (s: GameStatusSnapshot) =>
+  `screen=${s.screen ?? '?'} choice=${s.choice ?? '-'} loading=${s.loading} ` +
+  `seatWait=${s.seatWait} enemies=${s.enemiesLeft ?? '-'} ` +
+  `action=${s.action ?? '-'} seats=[${s.seats
+    .map((r, i) => `${i}:${r.key}/${r.side}/${r.state}/${r.hp}/${r.maxHp}`)
+    .join(' ')}]`;
+
+// Poll the readable status until the predicate holds, bounded by the
+// caller's deadline; a timeout names the last observed screen/seats.
+export const waitForStatus = async (
+  page: Page,
+  until: (s: GameStatusSnapshot) => boolean,
+  timeoutMs: number,
+  label: string,
+): Promise<GameStatusSnapshot> => {
+  const deadline = Date.now() + timeoutMs;
+  let last = await readGameStatus(page);
+  while (!until(last)) {
+    if (Date.now() >= deadline)
+      throw new Error(`${label} (last: ${formatGameStatus(last)})`);
+    await page.waitForTimeout(100);
+    last = await readGameStatus(page);
+  }
+  return last;
+};
+
+// Skip a story demo (confirm presses) until the battle's own touch
+// pad appears — screens show the eight select controls, Ryuko's
+// battle pad more. A press dropped during demo/pack loading only
+// costs one cadence tick.
+export const skipDemoToBattle = async (page: Page, timeoutMs = 90_000) => {
+  const pad = page.locator('.touch-controls button');
+  const deadline = Date.now() + timeoutMs;
+  while ((await pad.count()) <= 8 && Date.now() < deadline) {
+    await pressKey(page, 'g');
+    try {
+      await expect.poll(() => pad.count(), { timeout: 500 }).toBeGreaterThan(8);
+    } catch {
+      // Send the next real key press.
+    }
+  }
+  await expect.poll(() => pad.count(), { timeout: 30_000 }).toBeGreaterThan(8);
+};
+
 // HPA-771's acceptance journey, driven only by the shipped Menu: TRAINING as
 // 1P (one roster step back from Ryuko), the default Zoma in 2P, Vs. CPU and
 // cheats off. No debug hook and no injected achievement event.
@@ -71,11 +302,7 @@ export const startTrainingVsCpu = async (
 ): Promise<TrainingArena> => {
   await page.goto('/');
   const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
-  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(failed).toBeHidden();
+  await expectArenaReady(page);
   await menu.click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(dialog).toBeVisible();
@@ -109,116 +336,255 @@ export const startTrainingVsCpu = async (
   return { health, player, opponent };
 };
 
-// One P-HP from idle costs Zoma 100 (60 under his low-life cut). The page
-// dispatches G whenever TRAINING reports idle, at a fixed input cadence,
-// so the presses do not spend Playwright round trips while the CPU is
-// pressuring him; the loop stops on the round's two health outcomes. These
-// are the same keydown/keyup events the scene already listens for — no
-// debug hook and no adaptive opponent logic.
-export const winRoundWithPunch = async (page: Page) => {
-  const result = await page.evaluate(
-    () =>
-      new Promise<{
-        player: number;
-        opponent: number;
-        firstPressRoundActive?: boolean;
-      }>((resolve, reject) => {
-        const start = Date.now();
-        const health = () =>
+// The in-page idle punch loop, shared by the Vs. CPU journey and the
+// CHAOS reinforcement drive: the page dispatches real keydown/keyup
+// events at a fixed 25 ms cadence whenever the 1P reports idle, so the
+// presses do not spend Playwright round trips while a CPU pressures
+// the player. No debug hook and no adaptive opponent logic: the
+// caller supplies only the stop descriptor read from public status.
+export interface PunchSeatWaitStop {
+  pendingIndex: number;
+  pendingKey: string;
+  watchedIndex: number;
+  watchedKey: string;
+}
+
+export interface PunchLoopOptions {
+  deadlineMs: number;
+  punchKey?: string;
+  punchCode?: string;
+  walkKey?: string;
+  walkCode?: string;
+  // Vs. CPU only: arm the first press on a live round (full meters,
+  // counted clock, fight phase, empty result announcement) and stop
+  // on either meter emptying; a missing announcement region rejects.
+  requireLiveRound?: boolean;
+  recordFirstPress?: boolean;
+  // Pause dispatch while any seat wait holds; resume as it clears.
+  pauseOnSeatWait?: boolean;
+  stopOnSeatWait?: PunchSeatWaitStop;
+}
+
+export interface PunchLoopResult {
+  player: number;
+  opponent: number;
+  firstPressRoundActive?: boolean;
+  timedOut: boolean;
+  presses: number;
+  actionsSeen: string[];
+  snapshot: GameStatusSnapshot;
+}
+
+export const runPunchLoop = async (
+  page: Page,
+  options: PunchLoopOptions,
+): Promise<PunchLoopResult> =>
+  page.evaluate((opts) => {
+    const punchKey = opts.punchKey ?? 'g';
+    const punchCode = opts.punchCode ?? 'KeyG';
+    return new Promise<PunchLoopResult>((resolve, reject) => {
+      const start = Date.now();
+      // Mirrors readGameStatus's single DOM read, kept self-contained
+      // for serialization into the page.
+      const read = (): GameStatusSnapshot => {
+        const section = document.querySelector('[aria-label="Game status"]');
+        let screen: string | undefined;
+        let choice: string | undefined;
+        let loading: boolean | undefined;
+        let seatWait: boolean | undefined;
+        for (const span of section?.querySelectorAll('span') ?? []) {
+          const text = span.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+          if (text.startsWith('Screen: '))
+            screen = text.slice('Screen: '.length);
+          else if (text.startsWith('Choice: '))
+            choice = text.slice('Choice: '.length);
+          else if (text.startsWith('Loading: '))
+            loading = text.slice('Loading: '.length) === 'true';
+          else if (text.startsWith('Seat wait: '))
+            seatWait = text.slice('Seat wait: '.length) === 'true';
+        }
+        const seats = [...(section?.querySelectorAll('li') ?? [])].map((li) => {
+          const m = /:\s*(\w+),\s*(-?\d+)\/(-?\d+),\s*(\w+)/.exec(
+            li.textContent?.replace(/\s+/g, ' ') ?? '',
+          );
+          return {
+            key: li.getAttribute('data-fighter') ?? '',
+            side: m?.[1] ?? '',
+            hp: Number(m?.[2]),
+            maxHp: Number(m?.[3]),
+            state: m?.[4] ?? '',
+          };
+        });
+        const healthText =
           document.querySelector('[aria-label="Match health"]')?.textContent ??
           '';
-        const meter = (label: string) =>
-          Number(
-            document
-              .querySelector(`[aria-label="${label}"]`)
-              ?.textContent?.trim() ?? NaN,
-          );
-        // App's sr-only Match health region reports "Round: live" only from
-        // the fight phase (Match.roundActive), so an idle intro that already
-        // shows full meters and a numeric Time cannot arm the first press.
-        const roundActive = () => /\bRound: live\b/.test(health());
-        // The winner announcement must exist and be empty. A missing region
-        // rejects the evaluate in tick(), so the journey names the regression
-        // instead of waiting out its timeout.
-        const winnerRegion = () =>
-          document.querySelector(
-            '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
-          );
-        // A live round: both meters at the life their aria-valuemax reports,
-        // the counted Vs. CPU clock, the fight phase (Round: live), and an
-        // empty result announcement. The round's first press waits for this
-        // and for idle, so it never lands on the previous round's frozen
-        // result or on the Vs. CPU intro.
-        const roundLive = (region: Element) => {
-          const full = (label: string) => {
-            const element = document.querySelector(`[aria-label="${label}"]`);
-            return (
-              !!element &&
-              Number(element.textContent?.trim()) ===
-                Number(element.getAttribute('aria-valuemax'))
-            );
+        const meter = (label: string) => {
+          const el = document.querySelector(`[aria-label="${label}"]`);
+          return {
+            value: Number(el?.textContent?.trim() ?? NaN),
+            max: Number(el?.getAttribute('aria-valuemax') ?? NaN),
           };
-          return (
-            roundActive() &&
-            full('Player health') &&
-            full('Opponent health') &&
-            /Time: \d+/.test(health()) &&
-            (region.textContent ?? '').trim() === ''
-          );
         };
-        // Record the live phase at the first G keydown the loop dispatches;
-        // the caller asserts it was already live.
-        let firstPressRoundActive: boolean | undefined;
-        const onKeyDown = (event: KeyboardEvent) => {
-          if (event.code !== 'KeyG' || firstPressRoundActive !== undefined)
-            return;
-          firstPressRoundActive = roundActive();
-          window.removeEventListener('keydown', onKeyDown, true);
+        const player = meter('Player health');
+        const opponent = meter('Opponent health');
+        const enemies = /Enemies left: (\d+)/.exec(healthText);
+        return {
+          screen,
+          choice,
+          loading,
+          seatWait,
+          seats,
+          enemiesLeft: enemies ? Number(enemies[1]) : undefined,
+          action:
+            (/Action:\s*([^\n]*)/.exec(healthText)?.[1]?.trim() ?? '')
+              .replace(/\s+Enemies left:.*$/, '')
+              .replace(/\s+Cheat mode is on for this run\.$/, '')
+              .replace(/\s+Versus:.*$/, '')
+              .trim() || undefined,
+          roundLive: /\bRound: live\b/.test(healthText),
+          playerHp: player.value,
+          opponentHp: opponent.value,
+          playerMax: player.max,
+          opponentMax: opponent.max,
+          healthText,
         };
-        const stopListening = () =>
-          window.removeEventListener('keydown', onKeyDown, true);
+      };
+      const health = () => read().healthText;
+      const roundActive = () => /\bRound: live\b/.test(health());
+      // The winner announcement must exist and be empty for a live
+      // Vs. CPU round. A missing region rejects instead of waiting
+      // out the deadline, so the journey names the regression.
+      const winnerRegion = () =>
+        document.querySelector(
+          '[aria-label="SCWU training match"] .sr-only[aria-live="polite"]',
+        );
+      const roundLive = (region: Element, snap: GameStatusSnapshot) =>
+        snap.roundLive &&
+        snap.playerHp === snap.playerMax &&
+        snap.opponentHp === snap.opponentMax &&
+        /Time: \d+/.test(snap.healthText) &&
+        (region.textContent ?? '').trim() === '';
+      // Record the live phase at the first punch keydown the loop
+      // dispatches; the caller asserts it was already live.
+      let firstPressRoundActive: boolean | undefined;
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.code !== punchCode || firstPressRoundActive !== undefined)
+          return;
+        firstPressRoundActive = roundActive();
+        window.removeEventListener('keydown', onKeyDown, true);
+      };
+      const stopListening = () =>
+        window.removeEventListener('keydown', onKeyDown, true);
+      if (opts.recordFirstPress)
         window.addEventListener('keydown', onKeyDown, true);
-        const action = () =>
-          /Action:\s*([^\n]*)/
-            .exec(
-              document.querySelector('[aria-label="Match health"]')
-                ?.textContent ?? '',
-            )?.[1]
-            ?.trim();
-        const press = () => {
-          window.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'g', code: 'KeyG' }),
-          );
-          window.dispatchEvent(
-            new KeyboardEvent('keyup', { key: 'g', code: 'KeyG' }),
-          );
-        };
-        let pressed = false;
-        const tick = () => {
-          const region = winnerRegion();
+      const pressPunch = () => {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: punchKey, code: punchCode }),
+        );
+        window.dispatchEvent(
+          new KeyboardEvent('keyup', { key: punchKey, code: punchCode }),
+        );
+      };
+      let walkDown = false;
+      const setWalk = (down: boolean) => {
+        if (!opts.walkCode || down === walkDown) return;
+        walkDown = down;
+        window.dispatchEvent(
+          new KeyboardEvent(down ? 'keydown' : 'keyup', {
+            key: opts.walkKey ?? 'd',
+            code: opts.walkCode,
+          }),
+        );
+      };
+      let pressed = false;
+      let presses = 0;
+      const actionsSeen = new Set<string>();
+      const finish = (snap: GameStatusSnapshot, timedOut: boolean) => {
+        stopListening();
+        setWalk(false);
+        resolve({
+          player: snap.playerHp,
+          opponent: snap.opponentHp,
+          firstPressRoundActive,
+          timedOut,
+          presses,
+          actionsSeen: [...actionsSeen],
+          snapshot: snap,
+        });
+      };
+      const seatWaitMet = (snap: GameStatusSnapshot) => {
+        const stop = opts.stopOnSeatWait;
+        if (!stop || snap.seatWait !== true) return false;
+        const pending = snap.seats[stop.pendingIndex];
+        const watched = snap.seats[stop.watchedIndex];
+        return (
+          pending?.key === stop.pendingKey &&
+          pending.state === 'pending' &&
+          watched?.key === stop.watchedKey &&
+          (watched.state === 'down' ||
+            watched.state === 'out' ||
+            watched.hp < Math.trunc((watched.maxHp * 30) / 100))
+        );
+      };
+      const tick = () => {
+        const snap = read();
+        if (snap.action) actionsSeen.add(snap.action);
+        let region: Element | null = null;
+        if (opts.requireLiveRound) {
+          region = winnerRegion();
           if (!region) {
             stopListening();
+            setWalk(false);
             reject(
               new Error('the round-result announcement region is missing'),
             );
             return;
           }
-          const player = meter('Player health');
-          const opponent = meter('Opponent health');
-          if (opponent === 0 || player === 0 || Date.now() - start > 120_000) {
-            stopListening();
-            resolve({ player, opponent, firstPressRoundActive });
-            return;
-          }
-          if (action() === 'idle' && (pressed || roundLive(region))) {
-            press();
+        }
+        if (seatWaitMet(snap)) {
+          finish(snap, false);
+          return;
+        }
+        if (
+          opts.requireLiveRound &&
+          (snap.opponentHp === 0 || snap.playerHp === 0)
+        ) {
+          finish(snap, false);
+          return;
+        }
+        if (Date.now() - start > opts.deadlineMs) {
+          finish(snap, true);
+          return;
+        }
+        if (opts.pauseOnSeatWait && snap.seatWait) {
+          setWalk(false);
+        } else if (snap.action === 'idle') {
+          const gate =
+            !opts.requireLiveRound ||
+            pressed ||
+            (region !== null && roundLive(region, snap));
+          if (gate) {
+            setWalk(true);
+            pressPunch();
+            presses++;
             pressed = true;
-          }
-          setTimeout(tick, 25);
-        };
-        tick();
-      }),
-  );
+          } else setWalk(false);
+        } else setWalk(false);
+        setTimeout(tick, 25);
+      };
+      tick();
+    });
+  }, options);
+
+// One P-HP from idle costs Zoma 100 (60 under his low-life cut).
+export const winRoundWithPunch = async (page: Page) => {
+  const result = await runPunchLoop(page, {
+    deadlineMs: 120_000,
+    punchKey: 'g',
+    punchCode: 'KeyG',
+    requireLiveRound: true,
+    recordFirstPress: true,
+  });
   if (result.firstPressRoundActive !== true)
     throw new Error(
       `TRAINING’s first P-HP press landed before the round was live (${String(
