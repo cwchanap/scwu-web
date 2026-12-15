@@ -227,7 +227,24 @@ test('the first summon marks the run cheated at once and the CPU fights', async 
   // GameStatus.cheated flips the moment the summon lands, with the
   // canvas HUD's CHEAT badge drawing from the same mark.
   await expect(health).toContainText('Cheat mode is on for this run.');
-  await summonedSeat(page, 'ryuko', 'hostile');
+  // The boot CPU is already a hostile Ryuko at full life (the dialog
+  // pauses the fight), so presence alone proves nothing here: require
+  // the second hostile Ryuko row, as the first summon test does.
+  const afterSummon = await waitForStatus(
+    page,
+    (st) =>
+      st.screen === 'battle' &&
+      st.seats.filter(
+        (r) =>
+          r.key === 'ryuko' &&
+          r.side === 'hostile' &&
+          r.state === 'present' &&
+          r.hp === r.maxHp,
+      ).length >= 2,
+    30_000,
+    'no second hostile Ryuko seat after the summon',
+  );
+  expect(afterSummon.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

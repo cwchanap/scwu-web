@@ -368,6 +368,7 @@ const openArena = async (page: Page) => {
       // it short, so a rejection stays pending.
       .catch(() => new Promise<never>(() => {}));
     let settled = false;
+    let sending = false;
     await send();
     await Promise.race([
       waitForStatus(
@@ -376,13 +377,19 @@ const openArena = async (page: Page) => {
           if (settled) return true;
           // The B.R. header can draw before the previous tap's cooldown
           // expires. Retry only while confirmation has not been observed:
-          // Choice still up and the selector still showing.
+          // Choice still up and the selector still showing, and no retry
+          // send still in flight (the predicate is sync; sends are not).
           if (
             retry &&
+            !sending &&
             st.choice !== undefined &&
             (st.screen === 'mode select' || st.screen === 'route select')
-          )
-            void send();
+          ) {
+            sending = true;
+            void send().finally(() => {
+              sending = false;
+            });
+          }
           return st.choice === undefined;
         },
         30_000,
