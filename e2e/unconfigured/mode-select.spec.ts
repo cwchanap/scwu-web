@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import type { Match } from '../../src/game/match';
 import { bytesOf, parsePack } from '../../src/game/packData';
+import {
+  expectArenaReady,
+  pressKey,
+  readGameStatus,
+  skipDemoToBattle,
+  waitForStatus,
+} from '../training';
 
 // The quick mode select (HPA-765): SINGLE's story pick opens the authored
 // two-step selector — STORY/B.R. sign boards, then the mode's routes — and a
@@ -73,7 +79,7 @@ const nativeStats = (who: string) =>
       `src/game/generated/${who === 'ryuko' ? 'assets' : who}.json`,
       'utf8',
     ),
-  ) as { life: number; stocks: number };
+  ) as { life: number };
 // A board lighting means a whole screen chain ran — several opens and the
 // picked select's hundred-tick wait — so the pixel polls share the slack
 // the route check already gives confirmRoute, not the five-second default.
@@ -90,7 +96,6 @@ const openArena = async (page: Page) => {
 
   const canvas = page.locator('.arena canvas');
   const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
   let cursor = '';
   const boot = async () => {
     const bootPack = page.waitForResponse(
@@ -105,10 +110,7 @@ const openArena = async (page: Page) => {
     const glyph = pack.images['ui-170'];
     if (!glyph) throw new Error('boot pack lacks the ui-170 cursor');
     cursor = Buffer.from(bytesOf(pack, glyph)).toString('base64');
-    await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(failed).toBeHidden();
+    await expectArenaReady(page);
   };
   await boot();
   // While a select screen is up the pad is the eight select controls —
@@ -120,11 +122,21 @@ const openArena = async (page: Page) => {
   const health = page.locator('[aria-label="Match health"]');
 
   // Presses 90 ms apart: keys landing on one 10 ms tick merge, so each key
-  // gets ticks of its own (smoke.spec.ts).
-  const press = async (key: string) => {
-    await page.keyboard.press(key);
-    await page.waitForTimeout(90);
-  };
+  // gets ticks of its own (training.ts's pressKey).
+  const press = async (key: string) => pressKey(page, key);
+
+  // Bounded readable-status wait for a screen (and its highlighted
+  // choice, when a ModeSelect is up); failures name the last status.
+  const shown = async (screen: string, choice?: string) =>
+    waitForStatus(
+      page,
+      (st) =>
+        st.screen === screen &&
+        (choice === undefined || st.choice === choice) &&
+        st.loading === false,
+      30_000,
+      `never showed ${screen}${choice ? ` / ${choice}` : ''}`,
+    );
 
   // Mean r/g/b/luminance of a scene-pixel rect, sampled from a composited
   // screenshot — canvas.toDataURL is blank for this WebGL context, but the
@@ -328,28 +340,22 @@ const openArena = async (page: Page) => {
     );
   };
 
-  // A route-confirming key or tap must leave the selector on its own,
-  // proven where highlighting can't reach: the mode's small header sign
-  // draws only while the route step is up, and it holds fixed opaque
-  // values there — flipping the pick (a direction, or a tap that
-  // selected without confirming) dims a board but never touches it.
-  // Read it before confirmation, then require it to change with no skip
-  // input: a dropped Enter or tap, or an input that only moved the highlight,
-  // leaves it fixed. Otherwise skipToBattle's 'g' could mask the miss.
+  // A route-confirming key or tap must leave the selector on its own:
+  // the readable status drops its Choice the moment ModeSelect is gone,
+  // proven with no skip input — a dropped Enter or tap, or an input that
+  // only moved the highlight, leaves the Choice up. Otherwise
+  // skipToBattle's 'g' could mask the miss. The route's own pack request
+  // stays a parallel proof (HPA-1251): a confirmed route starts loading
+  // its stage and fighters, while a dropped input queues neither. The
+  // generated routes' first battle queues up to fourteen fighter packs
+  // over R2 — a load whose decode jams the page, so the status poll's own
+  // calls can stall past its window while the battle comes up; the
+  // request event reaches the test process with no page round-trip, so
+  // the race lets it win from inside a stalled read. A route whose
+  // players are all resident queues no pack either, but it begins at
+  // once, and the status poll catches it on a next read. Boot and demo
+  // packs are not route proof and do not count.
   const confirmRoute = async (send: () => Promise<void>, retry = false) => {
-    const s0 = await sample({ h: HEADER });
-    const h0 = s0.h.lum;
-    // The route's own packs are the confirm's earliest proof (HPA-1251):
-    // a confirmed route starts loading its stage and fighters, while a
-    // dropped input queues neither and still times the poll out. Boot and
-    // demo packs are not route proof and do not count. The
-    // generated routes' first battle queues up to fourteen fighter packs
-    // over R2 — a load whose decode jams the page, so the pixel watch's
-    // own calls can stall past its window while the battle comes up; the
-    // request event reaches the test process with no page round-trip, so
-    // the race lets it win from inside a stalled sample. A route whose
-    // players are all resident queues no pack either, but it begins at
-    // once, and the pixel watch catches it on a next sample.
     const loaded = page
       .waitForRequest(
         (req) => /\/packs\/(fighter|stage)-[^/]+\.bin/.test(req.url()),
@@ -358,48 +364,43 @@ const openArena = async (page: Page) => {
         },
       )
       // A route whose players are all resident fires no request: its
-      // timeout must not out-race the pixel watch — only a seen pack cuts
+      // timeout must not out-race the status poll — only a seen pack cuts
       // it short, so a rejection stays pending.
       .catch(() => new Promise<never>(() => {}));
     let settled = false;
     await send();
     await Promise.race([
-      expect
-        .poll(
-          async () => {
-            if (settled) return true;
-            const s = await sample({ h: HEADER });
-            // The flip's other proof (HPA-1251): should the screen that
-            // replaces the selector — a route's opening demo, or the arena
-            // once it loads — read as bright under the header band as the
-            // sign did, the battle's own pad (more than the screens' eight
-            // controls, which a story demo keeps) says the selector left.
-            if (Math.abs(s.h.lum - h0) > 25 || (await pad.count()) > 8)
-              return true;
-            // The B.R. header can draw before the previous tap's cooldown
-            // expires. Retry only while confirmation has not been observed.
-            if (retry && !settled) await send();
-            return false;
-          },
-          {
-            timeout: 30_000,
-          },
-        )
-        .toBe(true),
+      waitForStatus(
+        page,
+        (st) => {
+          if (settled) return true;
+          // The B.R. header can draw before the previous tap's cooldown
+          // expires. Retry only while confirmation has not been observed:
+          // Choice still up and the selector still showing.
+          if (
+            retry &&
+            st.choice !== undefined &&
+            (st.screen === 'mode select' || st.screen === 'route select')
+          )
+            void send();
+          return st.choice === undefined;
+        },
+        30_000,
+        'route confirm never left the selector',
+      ).then(() => {
+        settled = true;
+      }),
       loaded,
     ]);
     settled = true;
   };
   // A boss's STORY confirm starts her story itself, so the route step's
   // small header sign must never light. The band is read dark before the
-  // confirm and then sampled with no blind gap after it. A story keeps the
-  // eight controls through its demo, so the mode boards are the selector's
-  // trace instead: while they draw the band must stay dark — a buggy route
-  // step lights the band and holds its own boards lit over the left one's
-  // spot, so it fails the check without reaching the exit. Once the boards
-  // leave the band reads the demo's own art (a story's panels fill the top
-  // of the screen), so only their leaving proves the direct exit. Demo-skip
-  // presses wait for all of that.
+  // confirm and stays guarded on every poll while the readable status
+  // still shows a ModeSelect; a buggy route step lights the band and
+  // holds its own boards lit over the left one's spot, so it fails the
+  // check without reaching the exit. Demo-skip presses wait for the
+  // Choice to drop — the selector's own exit signal.
   const confirmDirect = async (send: () => Promise<void>) => {
     expect(await lum('h', HEADER), 'boss header before confirm').toBeLessThan(
       160,
@@ -414,18 +415,15 @@ const openArena = async (page: Page) => {
       await send();
       let exited = false;
       while (Date.now() < deadline) {
-        if (demoLoaded) {
+        const st = await readGameStatus(page);
+        if (demoLoaded || st.choice === undefined) {
           exited = true;
           break;
         }
-        const s = await sample({ h: HEADER, l: MODE_LEFT });
-        if (demoLoaded || s.l.lum <= 170) {
-          exited = true;
-          break;
-        }
-        expect(s.h.lum, 'boss header while the mode boards draw').toBeLessThan(
-          160,
-        );
+        expect(
+          await lum('h', HEADER),
+          'boss header while the mode boards draw',
+        ).toBeLessThan(160);
         await page.waitForTimeout(150);
       }
       expect(exited, 'mode boards leave after a boss STORY confirm').toBe(true);
@@ -564,27 +562,10 @@ const openArena = async (page: Page) => {
   };
 
   // A route's opening demo skips on a fresh button once armed; keep
-  // pressing until the battle's own pad shows. The window must outlast
-  // the whole load — confirmRoute can return at the first pack request,
-  // and the scene drops every key sent before it finishes.
-  const skipToBattle = async () => {
-    const deadline = Date.now() + 90_000;
-    while ((await pad.count()) <= 8 && Date.now() < deadline) {
-      // The key hold spans several recovered 10 ms ticks; the pad predicate
-      // gates the next skip attempt rather than a fixed synchronization sleep.
-      await page.keyboard.press('g', { delay: 50 });
-      try {
-        await expect
-          .poll(() => pad.count(), { timeout: 500 })
-          .toBeGreaterThan(8);
-      } catch {
-        // The demo or pack load is still in progress; retry the real input.
-      }
-    }
-    await expect
-      .poll(() => pad.count(), { timeout: 30_000 })
-      .toBeGreaterThan(8);
-  };
+  // pressing until the battle's own pad shows (training.ts). The window
+  // must outlast the whole load — confirmRoute can return at the first
+  // pack request, and the scene drops every key sent before it finishes.
+  const skipToBattle = async () => skipDemoToBattle(page);
 
   // From a live story battle back to the selector: Menu's Character select
   // opens the VS form, Escape the title, then SINGLE → the pick again.
@@ -608,6 +589,7 @@ const openArena = async (page: Page) => {
     await press('g');
     await press('g');
     await press('g');
+    await shown('mode select');
   };
 
   return {
@@ -629,6 +611,7 @@ const openArena = async (page: Page) => {
     tap,
     confirmRoute,
     confirmDirect,
+    shown,
     skipToBattle,
     backToModeSelect,
     watchAlly,
@@ -650,6 +633,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
     boards,
     tap,
     confirmRoute,
+    shown,
     skipToBattle,
     backToModeSelect,
   } = await openArena(page);
@@ -659,6 +643,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   await press('g');
   await press('g');
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
@@ -677,7 +662,9 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // selector up — the 'g' would confirm STORY and the next checks would
   // meet a lit header and, later, ROUTE 1's battle (500, not 200/470).
   await press('Escape');
+  await shown('character select');
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
@@ -686,8 +673,10 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // Enter confirms STORY MODE; the route step heads its boards with the
   // mode's small sign, lighting a band the mode step leaves dark.
   await press('Enter');
+  await shown('route select', 'story-easy');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await press('d');
+  await shown('route select', 'story-hard');
   await expect
     .poll(() => boards(ROUTE_RIGHT, ROUTE_LEFT), VIEW)
     .toBeGreaterThan(30);
@@ -696,14 +685,17 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // and the pick flips to B.R. MODE. If the Escape had done nothing the
   // same keys would land ROUTE 1's battle (500), not B.R. ZERO's (200).
   await press('Escape');
+  await shown('mode select', 'story');
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
   await press('d');
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await press('Enter');
+  await shown('route select', 'br-zero');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   // B.R.'s routes rest on ZERO, ANOTHER dimmed.
   await confirmRoute(() => press('Enter'));
@@ -718,18 +710,22 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // Session memory: the selector reopens on the last mode, B.R. lit —
   // and a B.R. remembered while STORY's route still defaults to ROUTE 1.
   await backToModeSelect();
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   // Back to STORY; ROUTE 2 (Hard) reaches the Sakuya duel (470), a timed
   // battle — a lapsed memory would land ROUTE 1's KAY duel (500) instead.
   await press('a');
+  await shown('mode select', 'story');
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
   await press('Enter');
+  await shown('route select', 'story-easy');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await press('d');
+  await shown('route select', 'story-hard');
   await expect
     .poll(() => boards(ROUTE_RIGHT, ROUTE_LEFT), VIEW)
     .toBeGreaterThan(30);
@@ -744,6 +740,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
   // Direct canvas taps: a tap in the boards' gap is ignored, a tap on a
   // sign picks and confirms it like a button — B.R. then B.R. ANOTHER.
   await backToModeSelect();
+  await shown('mode select', 'story');
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
@@ -772,7 +769,10 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
   expect(await lum('h', HEADER)).toBeLessThan(160);
+  // And the readable status agrees: still the mode step, STORY picked.
+  expect((await readGameStatus(page)).choice).toBe('story');
   await tap(720, 300);
+  await shown('route select', 'br-zero');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   // Four boards now (HPA-770): ANOTHER is the second, its box centred on
   // 390 at top 285 — CHAOS and LONG stand behind it.
@@ -810,23 +810,28 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
     routeCursorOver,
     tap,
     confirmRoute,
+    shown,
     skipToBattle,
   } = await openArena(page);
 
   await press('g');
   await press('g');
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(40);
   await press('d');
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await press('Enter');
+  await shown('route select', 'br-zero');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await press('d');
+  await shown('route select', 'br-another');
   await expect
     .poll(() => boards(B4_ANOTHER, B4_CHAOS), VIEW)
     .toBeGreaterThan(30);
@@ -861,6 +866,19 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
   await expect(health).toContainText('Enemies left: 42', { timeout: 30_000 });
+  const chaos = await waitForStatus(
+    page,
+    (st) =>
+      st.screen === 'battle' &&
+      st.seats.filter((r) => r.side === 'hostile').length === 42,
+    30_000,
+    'CHAOS never showed 42 hostile seat rows',
+  );
+  expect(chaos.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
+  // CHAOS still seats its prefetched partner: one ally row (Zoma).
+  expect(
+    chaos.seats.filter((r) => r.side === 'ally').map((r) => r.key),
+  ).toEqual(['zoma']);
   await expect.poll(() => counterGold(), VIEW).toBeGreaterThan(20);
   expect(errors).toEqual([]);
 });
@@ -889,6 +907,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
     routeCursorOver,
     tap,
     confirmRoute,
+    shown,
     skipToBattle,
     backToModeSelect,
     watchAlly,
@@ -901,15 +920,18 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   await press('g');
   await press('g');
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(40);
   await press('d');
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await press('Enter');
+  await shown('route select', 'br-zero');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(B4_ZERO, B4_ANOTHER), VIEW)
@@ -920,22 +942,27 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   // under the arrow as the previous dims; one more right wraps to ZERO
   // and left wraps back to LONG — the row's two ends.
   await press('d');
+  await shown('route select', 'br-another');
   await expect
     .poll(() => boards(B4_ANOTHER, B4_ZERO), VIEW)
     .toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'b'), VIEW).toBeGreaterThan(70);
   await press('d');
+  await shown('route select', 'br-chaos');
   await expect
     .poll(() => boards(B4_CHAOS, B4_ANOTHER), VIEW)
     .toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'c'), VIEW).toBeGreaterThan(70);
   await press('d');
+  await shown('route select', 'br-long');
   await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
   await press('d');
+  await shown('route select', 'br-zero');
   await expect.poll(() => boards(B4_ZERO, B4_LONG), VIEW).toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'a'), VIEW).toBeGreaterThan(70);
   await press('a');
+  await shown('route select', 'br-long');
   await expect.poll(() => boards(B4_LONG, B4_ZERO), VIEW).toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
 
@@ -972,6 +999,19 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
     timeout: 30_000,
   });
   await expect(health).toContainText('Time: Unlimited');
+  // The partner the bar probe saw is also a seat: one ally row, present.
+  const longBattle = await waitForStatus(
+    page,
+    (st) =>
+      st.screen === 'battle' &&
+      st.seats.some((r) => r.side === 'ally' && r.state === 'present'),
+    30_000,
+    'regular LONG never showed a present ally seat',
+  );
+  // Two ally seats: Zoma prefetched pending, Z-MEGA in from the first tick.
+  const allies = longBattle.seats.filter((r) => r.side === 'ally');
+  expect(allies).toHaveLength(2);
+  expect(allies.find((r) => r.state === 'present')?.key).toBe('zmega');
   // LONG is not CHAOS: neither the sr-only status nor the canvas tag
   // announces an enemies-left count.
   await expect(health).not.toContainText('Enemies left:');
@@ -985,8 +1025,10 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   // input, and ONE Enter then opens the route step. A tap on the middle
   // board confirms ANOTHER through the same geometry the walk used.
   await backToModeSelect();
+  await shown('mode select', 'br');
   await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
   await press('Enter');
+  await shown('route select', 'br-long');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
   await expect.poll(() => routeCursorOver(ROW4, 'd'), VIEW).toBeGreaterThan(70);
@@ -1021,6 +1063,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     routeCursorOver,
     tap,
     confirmRoute,
+    shown,
     skipToBattle,
     backToModeSelect,
     watchAlly,
@@ -1033,19 +1076,23 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await press('g');
   await press('g');
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(40);
   await press('d');
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await press('Enter');
+  await shown('route select', 'br-zero');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await press('d');
   await press('d');
   await press('d');
+  await shown('route select', 'br-long');
   await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
   await confirmRoute(() => press('Enter'));
   await skipToBattle();
@@ -1059,10 +1106,12 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   // anything else is pressed); Escape to the grid and walk to ZENKA
   // (cell 6,3), whose pick opens the boss selector on the same session.
   await backToModeSelect();
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await press('Escape');
+  await shown('character select');
   for (const key of ['d', 'd', 'd', 'd', 'd', 'd', 's', 's', 's'])
     await press(key);
   await press('g');
@@ -1072,7 +1121,9 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   // still be draining input), so the ONE Enter below always lands on the
   // mode step. Her route step then opens on the remembered LONG.
   await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
+  await shown('mode select', 'br');
   await press('Enter');
+  await shown('route select', 'br-long');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   // The boss step resolves the remembered LONG onto its own second
   // board — lit under the arrow, ANOTHER dimmed beside it.
@@ -1102,33 +1153,32 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     `no partner bar in ${opening.length} opening frames (tail ms, flip at ${flip}): ${JSON.stringify(tail.frames)}`,
   ).toBe(true);
   await expect(player).toHaveAttribute('aria-valuemax', '480');
-  const lineup = await page.evaluate(() => {
-    const match = (globalThis as { __scwuScene?: { match: Match } }).__scwuScene
-      ?.match;
-    if (!match?.battle) throw new Error('Expected the live LONG match');
-    const opening = match.enemiesOfOne[0];
-    return {
-      count: match.enemiesOfOne.length,
-      hasToughSeats: match.battle.slots.some((slot) => slot?.tough),
-      openingEnemy: {
-        who: opening.who,
-        maxHp: opening.maxHp,
-        maxStock: opening.maxStock,
-        enGainMultiplier: opening.enGainMultiplier,
-      },
-    };
+  // The boss LONG roster from readable status: ZENKA plus 32 scheduled
+  // hostile rows, no ally, no CHAOS count — and the opening opponent's
+  // meter maximum is her native life (stocks/EN/tough stay in
+  // br-another.test.ts, which pins every seat native and tough-free).
+  const bossLong = await waitForStatus(
+    page,
+    (st) => st.screen === 'battle' && st.seats.length === 33,
+    30_000,
+    'boss LONG never showed 33 seat rows',
+  );
+  expect(bossLong.seats[0]).toMatchObject({
+    key: 'zenka',
+    side: 'player',
+    state: 'present',
   });
-  expect(lineup.count).toBe(32);
-  expect(lineup.hasToughSeats).toBe(false);
-  const exported = nativeStats(lineup.openingEnemy.who);
-  expect(lineup.openingEnemy).toMatchObject({
-    maxHp: exported.life,
-    maxStock: exported.stocks,
-    enGainMultiplier: 1,
-  });
+  const hostiles = bossLong.seats.slice(1);
+  expect(hostiles).toHaveLength(32);
+  expect(hostiles.every((r) => r.side === 'hostile')).toBe(true);
+  expect(bossLong.seats.some((r) => r.side === 'ally')).toBe(false);
+  expect(bossLong.enemiesLeft).toBeUndefined();
+  const exported = nativeStats(hostiles[0].key);
+  expect(hostiles[0].maxHp).toBe(exported.life);
+  expect(hostiles[0].hp).toBe(exported.life);
   await expect(opponent).toHaveAttribute(
     'aria-valuemax',
-    String(lineup.openingEnemy.maxHp),
+    String(exported.life),
     {
       timeout: 30_000,
     },
@@ -1157,6 +1207,7 @@ test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 tw
     cursorOver,
     tap,
     confirmRoute,
+    shown,
     skipToBattle,
   } = await openArena(page);
 
@@ -1167,6 +1218,7 @@ test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 tw
   for (const key of ['d', 'd', 'd', 'd', 'd', 'd', 's', 's', 's'])
     await press(key);
   await press('g');
+  await shown('mode select', 'story');
   // STORY lit left over the dimmed B.R. board, the 1P cursor over it.
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
@@ -1180,6 +1232,7 @@ test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 tw
   // three. The header lighting after the tap proves the step, and Enter
   // then confirms ANOTHER off it.
   await tap(720, 300);
+  await shown('route select', 'boss-br');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)
@@ -1214,6 +1267,7 @@ test('bosses: STORY MODE keeps the boss’s own story at native seats', async ({
     boards,
     cursorOver,
     confirmDirect,
+    shown,
     skipToBattle,
   } = await openArena(page);
 
@@ -1222,6 +1276,7 @@ test('bosses: STORY MODE keeps the boss’s own story at native seats', async ({
   await press('g');
   for (const key of ['s', 's', 's', 's']) await press(key);
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
@@ -1232,11 +1287,13 @@ test('bosses: STORY MODE keeps the boss’s own story at native seats', async ({
   // cursor bob follows each flip; a boss's STORY confirm starts her story
   // itself; skipToBattle then only skips the story's own opening demo.
   await press('d');
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await expect.poll(() => cursorOver('r'), VIEW).toBeGreaterThan(70);
   await press('a');
+  await shown('mode select', 'story');
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);
@@ -1279,6 +1336,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
     tap,
     confirmDirect,
     confirmRoute,
+    shown,
     skipToBattle,
   } = await openArena(page);
 
@@ -1288,6 +1346,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   await press('d');
   for (const key of ['s', 's', 's', 's']) await press(key);
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
@@ -1299,6 +1358,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   // first fighter feng at twice her native 470 — 940 — the donor
   // header's time 0 running untimed.
   await tap(720, 300);
+  await shown('route select', 'boss-br');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
     .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)
@@ -1322,6 +1382,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   for (const key of ['d', 'd', 'd', 'd', 'd', 's', 's', 's', 's', 's'])
     await press(key);
   await press('g');
+  await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
@@ -1330,10 +1391,12 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   // Set the pick explicitly instead of trusting the fresh-page default —
   // right to B.R., back to STORY, lit again — then Enter confirms.
   await press('d');
+  await shown('mode select', 'br');
   await expect
     .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
     .toBeGreaterThan(30);
   await press('a');
+  await shown('mode select', 'story');
   await expect
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(30);

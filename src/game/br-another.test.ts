@@ -1521,6 +1521,9 @@ describe('B.R. LONG route', () => {
         [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS].map(String).sort(),
       );
       const match = Match.story(who, battle);
+      // HPA-1223: no boss LONG slot is tough — every seat stays native
+      // (the browser journey reads the roster and opening meter instead).
+      for (const slot of battle.slots) expect(slot!.tough).toBeUndefined();
       expect(match.enemiesOfOne).toEqual(match.fighters.slice(1));
       expect(match.fighters.filter((fighter) => fighter.present)).toEqual(
         match.fighters.slice(0, 2),
