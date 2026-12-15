@@ -1,73 +1,63 @@
 # HPA-1223 — Implementation plan
 
-- [Design spec](../specs/2026-12-14-hpa-1223-browser-status-seed-design.md)
-- [Linear ticket](https://linear.app/cwchanap/issue/HPA-1223/browser-tests-read-the-games-status-text-and-a-run-can-take-its-seed)
-- One PR, same branch from design through implementation and verification. Do not add new fighter work or art/SFX.
+[Design spec](../specs/2026-12-14-hpa-1223-browser-status-seed-design.md) · [Linear issue](https://linear.app/cwchanap/issue/HPA-1223/browser-tests-read-the-games-status-text-and-a-run-can-take-its-seed)
 
-## 0. Establish the current baseline
+One draft PR covers design, implementation and evidence. The checklist below is pending.
 
-- [ ] Re-read AGENTS.md and confirm main hasn't moved materially. Record base SHA. Search for `__scwuScene`, `__SCWU_E2E__`, all GameStatus literals and all scene/start RNG sites; note existing unit tests covering ticks, gates, corpses and seeded route construction.
-- [ ] Hydrate runtime DVC data following AGENTS.md (pinned uv venv, configured Drive auth; `bun install`, `bun run assets:pull`, `bun run assets`). Do not commit generated data, runtime asset payloads or credentials. No new art or remote writes. If credentials are unavailable, report the blocker, don't claim acceptance.
-- [ ] Run current CHAOS and mode-select/summon specs if environment permits; collect elapsed times and main screenshots for stable screens. Inventory each state and visual assertion in the existing files. Current main has br-chaos.spec.ts, not br-chaos-refill.spec.ts; current 180-second budget is the baseline. Identify a fixed seed and player input/cheat configuration that actually brings the held pair-lane predecessor to KO in time. Do not use scene mutation as final verification.
+## 0. Establish the baseline
 
-## 1. Add the URL seed contract
+- [ ] Compare current main with `e5851180`. Check `AGENTS.md`, seed draws, `initialStatus` imports and all `__scwuScene` consumers. Preserve the existing guarded publisher and `__SCWU_E2E__` for controls, local-versus, Delta and Toppa. The scoped exception to Linear is documented in the design.
+- [ ] Follow `AGENTS.md` for the pinned uv environment and Drive authorization. Run `bun install`, `bun run assets:pull` and `bun run assets`. Keep credentials, generated assets and runtime payloads out of Git.
+- [ ] Run the affected specs on main and record the delayed-pack duration. Capture a baseline of the B.R. route board and live HUD at a fixed Chromium viewport for step 5.
 
-Files: small pure parser (e.g. src/game/runSeed.ts and test), src/App.svelte, src/game/scene.ts, existing scene/story tests.
+## 1. Wire the seed
 
-- [ ] Write parser tests for absent/empty, zero, ordinary number, uint32 maximum, overflow, sign/fraction/exponent/non-number. Implement parsing once at game creation, without a new UI option or global RNG.
-- [ ] Add optional seed argument to createGame/TrainingScene at the end of the current signature; keep existing call sites and scene test setup straightforward. Initialize the boot Match with the option in scope (constructor ordering). Route selection passes it to Story; use it at existing Match/story/demo seed calls. Preserve no-seed draw sites/count and avoid calling random when a seed is present. Render randomness stays separate.
-- [ ] Extend existing tests (scene.test.ts's fresh CHAOS/seed spy and boss LONG/Continue cases; use existing story tests as appropriate). Verify fixed seed 0 and two different seed fixtures, fresh-run vs retry, and default random behavior. Do not reseed generated steps when Continue advances.
-- [ ] Run focused tests and type check. Capture a simple browser run with same seed twice once status work is ready.
+- [ ] Test `parseSeed(search)` in `src/game/runSeed.ts` with absent, blank, zero, ordinary, maximum uint32, overflow, signed, fractional, exponent and malformed input. Parse once in `src/App.svelte` and pass the optional seed through `createGame` to `TrainingScene`.
+- [ ] In `src/game/scene.ts` move boot Match construction and the dependent practice and idle initializers into the constructor in that order. Use the supplied seed with a nullish fallback at the five existing draws (baseline lines 292, 1128, 1184, 1684 and 1690). Pass it to both Story constructors (1045 and 1067). Keep cosmetic RNG independent.
+- [ ] Extend `scene.test.ts` seed spies for zero, omitted and invalid input, generated CHAOS and boss LONG lineups, ordinary routes, reset, demos and retry. Verify unseeded draw order and counts. Continue must reuse the same steps. Keep same-seed and different-seed permutations in `br-chaos.test.ts`, including the pinned Ryuko runs at 7 and 8.
 
-## 2. Extend GameStatus and render accessible read-only state
+## 2. Publish accessible game state
 
-Files: src/game/scene.ts, src/game/select.ts if a read-only choice getter is needed, src/App.svelte, src/game/scene.test.ts (and existing typed fixtures).
+- [ ] Add pure `seatsOf(match)` to `src/game/matchSeats.ts`. Test with plain matches including `Match.story(...)`. Check player, ally and hostile sides, stable ordering, repeated keys, summons, HP, max HP and the four states from the design. Preserve pending and retired rows.
+- [ ] Extend `GameStatus` and `report()` with optional screen, choice, loading, seats and seatWait fields. Use a closed screen union, existing `ModeSelect.stage` and `choice` and the live-match predicate from `liveEnemiesRemaining`. Test screen transitions, superseded loads, wait entry and release, stale-state clearing, JSON deduplication and one-off achievement delivery. Keep the existing report after `clock.advance`.
+- [ ] Delete the unused `initialStatus` export and remove any import left unused by that deletion. Keep App's initial literal and lazy Phaser loading. Render readable, labelled screen and roster text next to Match health. In Playwright assert the new section is accessible and outside `aria-live` and implicit live regions such as `role="status"`. Keep health, enemy count, winner and pause announcements unchanged.
 
-- [ ] Test snapshots for title, select, mode/route selection and its actual choice, demo, continue, active battle; distinguish displayed screen from in-flight load. Use actual ModeSelect stage/choice/route board mapping. Preserve existing selecting, fighters and mode fields used by App/Menu.
-- [ ] Test stable roster projection: player/ally/hostile, live HP/max HP, pending vs present/downed, retired corpse, native and summoned actors, LONG native-stat facts, old state cleared for canceled or superseding loads. Derive side using Match.hostile(0, index), use existing seat identity, not who alone. Report scheduled rows distinctly; no mutable data references.
-- [ ] Expose the real seatWait as meaningful non-announced status; test wait entry, steady hold, release, screen transition/replacement. Ensure report is called at relevant transition even with a loading/update guard. Keep exact frozen tick assertions in existing CHAOS pack loading tests, with existing scene unit harness. Do not expose ticks as a second status clock.
-- [ ] Update both initial status literals and all typed fixtures. Render plain sr-only screen and roster text with stable labels. Keep existing live regions unchanged. Verify existing JSON dedup and transient achievement events (test unchanged snapshot and event-bearing report); don't allocate large copies or add per-tick counters to the status. No new gameplay or changes to Match.
-- [ ] Run focused scene/select tests and type check, including achievement and load cancellation regressions.
+## 3. Reuse the browser helpers and migrate CHAOS
 
-## 3. Consolidate browser helpers and replace CHAOS global access
+- [ ] Extend `e2e/training.ts`. Share the ready/error wait, real key input, semantic waits and common canvas sampling. Reuse `e2e/pad.ts` for gamepad holds and frame settling. Preserve the existing Vs. CPU assertions when sharing the in-page idle punch loop. Keep waits bounded and report the last observed screen and seats on failure.
+- [ ] In `e2e/unconfigured/br-chaos.spec.ts` set `enabled: true`, `playerHpMultiplier: 100` and `playerDamageMultiplier: 100` before loading `/?seed=7`. Enter Ryuko → B.R. → CHAOS with real keys. Preserve the network gate after the opening batch, skip boss-lane packs and guarantee release in `finally`.
+- [ ] Assert 42 enemies and a live round. Save the present pair opener and the pending next row. Match the held pack key to that second row and the single expected key `chung`. Record ordered lineup keys for comparison across existing repetitions. Remove `readBattle`, the scene type and HP write.
+- [ ] Send G from idle in the page until the reinforcement wait starts. Use a bounded loop independent of the training timer and rival meter. Confirm the original opener is down and the held successor is still pending. A low-life threshold or another fighter's KO alone fails this check. Keep the 500 ms unchanged health, action, roster and count check under input.
+- [ ] Release and require the wait to clear, the same successor to enter, the original opener's identity to persist, the enemy count to drop consistently and fresh action or damage to occur. Check page errors. Verify the actual KO sequence with assets loaded. If it misses the target, adjust real input timing or movement and rerun the full gate. Keep the 180,000 ms ceiling.
 
-Files: e2e/arena.ts (or a single equivalent helper), e2e/unconfigured/br-chaos.spec.ts; existing scene and match unit tests for exact-tick/corpse behavior.
+## 4. Migrate mode-select and summon
 
-- [ ] Extract common readiness/error, real key hold/press and status-wait helpers. Keep composited screenshots for visual checks; extract a single sampler that supports existing region/threshold options without changing visual acceptance or introducing another visual framework. Use bounded condition waits and diagnostics; no repeated reload just to infer readiness.
-- [ ] In current CHAOS spec, navigate with a selected URL seed and verify the actual opening/queued pair lane seats using stable status and expected fixture. Hold the identified successor's real pack request (guard opening load; always release in finally). Confirm correct pending seat and round-active status.
-- [ ] Use existing cheat settings and real game controls (e.g. 1P HP and damage multiplier, optional unlimited EN, zero enemy cut). Confirm first pair-lane predecessor actually loses HP/gets KO'd, hold engages due to the expected missing pack, pending successor has not entered, and game state remains unchanged across a bounded held window even with real input. Release, assert same successor enters, wait clears, HP/action or another real observable progression resumes, expected enemy count reflects actual KO; no page errors. Check no unrelated KO/seat can satisfy the target assertions. Verify exact freeze/resume and corpse-retirement assertions still covered by existing deterministic scene/match tests; preserve a representative corpse/HUD visual screenshot where relevant.
-- [ ] Keep current 180,000 ms or lower timeout. Do not weaken the held-pack scenario to a simple route smoke test. Do not inject a test-only API or set HP directly. Iterate real control sequence and fixed seed if necessary; if blocked, leave draft and explain.
+- [ ] In `e2e/unconfigured/mode-select.spec.ts` use screen, choice and loading for readiness, route selection and exit. Preserve keyboard, tap, Enter, Escape, remembered choice, wrap, stage, timer and demo behavior. Use seats for partner discovery. Keep bounded opening-frame evidence for the actual partner bar, including absence on boss LONG.
+- [ ] Replace the boss LONG scene read with 32 scheduled hostiles, no ally, no CHAOS count and the opening opponent's native max HP and `aria-valuemax`. Add a direct assertion that no boss LONG slot is tough to the existing `br-another.test.ts` native-stats case. Remove unused browser-only types and fixture fields.
+- [ ] In `e2e/unconfigured/summon.spec.ts` use shared helpers and assert side, presence and life after successful summons. Check canceled and late requests add no unintended fighter, including re-pick and reopened dialog paths. Preserve focus, settings, phone viewport, CPU damage, pack gating and gold CHEAT checks.
+- [ ] Run the affected specs. Verify all three and their shared helpers are free of scene access. Keep the existing hook available to the other four specs. Leave both build configurations, SHUWA and published-art coverage unchanged.
 
-## 4. Migrate mode-select and summon specs, preserving visual intent
+### Assertion inventory
 
-Files: e2e/unconfigured/mode-select.spec.ts, e2e/unconfigured/summon.spec.ts, shared helper; do not change shuwa.spec.ts or published-art.spec.ts.
+Baseline references are to `e5851180`. Copy the final mapping into the PR with any further changes and their reasons.
 
-- [ ] Replace state-only luminance/pad-count polling with screen and mode/route choice locators, including screen exit, demo skip and ready battle. Keep keyboard/Enter/Escape/touch scenarios and remembered route/wrap behavior. Retain actual mode/route board lit/dim, cursor/art and demo-23/counter gold probes where these test visible pixels rather than solely waiting.
-- [ ] Replace regular/boss LONG partner state discovery with roster status, preserving a bounded positive/negative actual partner-bar visual check. Delete the continuous CDP screenshot ring if no longer needed for that visual assertion. Replace boss LONG global read with scheduled 32 hostile rows and native stats (compare existing nativeStats fixture; retain max HP, stocks and EN gain multiplier checks; exact tough flag is covered by route/scene unit tests). Assert same seed and opening stats, no CHAOS count in LONG. Keep existing stage, timer, demo and route assertions.
-- [ ] Summon uses shared boot/status and visual sample helper. Preserve gold CHEAT test separately from text, focus, cancellation/re-pick, phone viewport, persisted settings, CPU damage and pack gating. Assert correct ally/hostile seat appears or does not after canceled/late load using same public status, not just a toast.
-- [ ] Verify all tests reading global are migrated. Remove publishE2EChaos and its per-frame call in scene.ts, the __SCWU_E2E__ define in scripts/build-e2e.ts, and any corresponding declarations. Search repo to verify no runtime test-only flag/global or mutable scene access remains; keep existing auth defines. No changes to e2e job topology/time budgets except the targeted test timeout if safely reduced.
-- [ ] Run targeted specs and fix regressions; compare assertion inventory against baseline. Do not drop or weaken visual assertions merely because status is now available.
+| Existing check | Evidence after migration |
+| --- | --- |
+| Old refill screenshot body search | Already removed before this PR. The current delayed-pack test remains the target. |
+| CHAOS scene tick comparisons and direct KO setup | Browser checks the real request, predecessor KO, stable hold, release, entry and progress. `scene.test.ts` covers “pauses fixed steps while a due successor pack loads, then resumes” (5362), buffered steps (5476), blocked pad attack (5864) and pause/Menu during the wait (5906). |
+| Corpse and seat ordering | `br-chaos-battle.test.ts` checks the original fighter stays seated as its successor enters (223) and the ten-fighter cap (367). `scene.test.ts` checks snapshots after release (5362) and pack lifetime (6220). |
+| Boss LONG native stats and tough flag | Browser checks route, roster and native meter maximum. `br-another.test.ts` checks HP, max HP, stocks and EN gain for every boss in “seats every regular pair at native stats for %s LONG” (1512), plus the new explicit slot check. The next test covers all 32 KOs (1546). |
+| Screen and side discovery by pixels or pad count | Status drives navigation and seat checks. Keep board highlights, cursor, demo-23 red artwork, gold counter, partner bar present and absent, and gold CHEAT pixels. |
 
-## 5. End-to-end acceptance (single PR)
+## 5. End-to-end acceptance
 
-- [ ] Run `bun run validate` and `bun run e2e` with runtime assets hydrated. Run the actual delayed-pack test ten consecutive times on one worker with retries disabled:
-  
+- [ ] Run `bun run validate` and `bun run e2e` with hydrated assets. Require both configured and unconfigured suites to pass.
+- [ ] Run the actual delayed-pack spec ten consecutive times on one worker with retries disabled.
+
   ```sh
   bun run e2e --project=unconfigured e2e/unconfigured/br-chaos.spec.ts --repeat-each=10 --workers=1 --retries=0
   ```
-  
-  Each repetition must pass with test timeout <= 180,000 ms, no retry or test mutation. Record all ten durations, environment and any baseline comparison (not just timeout).
-- [ ] Use browser/Playwright MCP against a real locally served game with hydrated assets (Chromium, one platform is sufficient). Start two separate sessions at the same fixed seed; navigate title → Ryuko → B.R. → CHAOS using real controls, verify same scheduled lineup; compare a different seed. Observe a real attack, held successor pack, freeze status and resumed action/entry on release using MCP network interception if supported; if not, run the real Playwright network-gated spec through the test runner and use MCP for the unblocked public journey, accessible status and screenshots. Do not use the old hook, inject HP, or claim a held-pack MCP run if interception is unavailable. Run the ordinary keyboard/tap mode/route and regular/boss LONG scenarios, summon ally/enemy and canceled load, and verify no JS errors. Verify exact gate behavior separately in unit tests.
-- [ ] Browser MCP inspect accessibility tree/DOM: new status is readable and not live-announced; existing Match health meters, enemies-left, winner and pause announcements retain the same accessible values/roles. Test one-off achievement event delivery via existing scene tests.
-- [ ] Browser MCP screenshot visual check (no mockup on HPA-1223): compare current-main vs implementation screenshots at the same viewport and stable screen/state, including title, mode/route signs, battle/HUD, LONG partner bar present/absent and summon/CHEAT badge. Compare layout/art/controls rather than random render effects. Capture actual CHAOS entry/HUD and a representative corpse if applicable; report screenshot differences and attach evidence. No human sign-off.
-- [ ] Record actual commands, test outputs, timing and screenshot evidence, plus before/after browser assertion mapping in PR body. Explain anything moved into existing scene/match tests or superseded before this PR (old body scan). No assertion loss, no new art, no backend or native/platform gate. Leave incomplete acceptance unchecked; report blockers rather than declaring success.
-- [ ] Self-review for default random behavior, screen/loading stale state, status update cost (bounded roster and unchanged snapshot dedup), live region and achievement regressions, existing asset pipeline and no test global. All changes and review fixes land on this same draft PR.
 
-## Suggested commit sequence (one PR)
-
-1. Seed parser and game wiring with focused tests.
-2. Read-only status and accessible DOM with transition tests.
-3. Shared browser helpers, CHAOS/route/summon test migration and removal of the old test-only scene access.
-4. Verification evidence and any small docs corrections.
-
-No code, tests, screenshots or timing results have been produced by this planning-only draft.
+  Require ten passes within the 180,000 ms per-test limit. Record each duration and compare the ordered lineup keys from two independent repetitions to prove same-seed reproducibility without extra navigations.
+- [ ] Run one end-to-end Chromium journey via Browser MCP on the served game. Use real controls from title through Ryuko → B.R. → CHAOS to a live battle and an attack. Check for page errors. No mockup is attached. Compare route-board and HUD screenshots with main at the same viewport, checking artwork, layout, controls and meter placement. Allow different fighters and cosmetic effects on unseeded main. Network interception stays in Playwright.
+- [ ] Attach commands, results, timings, screenshot evidence and the assertion inventory to this PR. Keep incomplete checks open and report any blockers. No additional platform or manual acceptance step is required.
