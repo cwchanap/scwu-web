@@ -1,5 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { SUMMONABLE } from '../roster';
+import {
+  expectArenaReady,
+  pressKey,
+  sampleScene,
+  waitForStatus,
+} from '../training';
 
 // HPA-972's summon journey the repeatable suite must never lose: both
 // sides summon through the real pack loader, the close restores the
@@ -13,27 +19,37 @@ import { SUMMONABLE } from '../roster';
 
 // Into a practice battle, as the smoke journeys: buttons skip T2, pick
 // VS single, both cursors rest on Ryuko and start.
-const bootIntoBattle = async (page: import('@playwright/test').Page) => {
+const bootIntoBattle = async (page: Page) => {
   const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
-  await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-    timeout: 60_000,
-  });
-  await expect(failed).toBeHidden();
+  await expectArenaReady(page);
   const health = page.locator('[aria-label="Match health"]');
   await expect(async () => {
     await page.reload();
-    await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-      timeout: 30_000,
-    });
-    for (const key of ['g', 's', 'g', 'g', 'g']) {
-      await page.keyboard.press(key, { delay: 50 });
-      await page.waitForTimeout(90);
-    }
+    await expectArenaReady(page, 30_000);
+    for (const key of ['g', 's', 'g', 'g', 'g']) await pressKey(page, key);
     await expect(health).toContainText('510 510', { timeout: 10_000 });
   }).toPass({ timeout: 60_000 });
   return { menu, dialog: page.getByRole('dialog', { name: 'Menu' }), health };
 };
+
+// One present seat row by key and side, at full native life — the
+// readable roster's proof a summon landed where the dialog said.
+const summonedSeat = async (page: Page, key: string, side: string) =>
+  waitForStatus(
+    page,
+    (st) =>
+      st.screen === 'battle' &&
+      st.seats.some(
+        (r) =>
+          r.key === key &&
+          r.side === side &&
+          r.state === 'present' &&
+          r.hp === r.maxHp &&
+          r.hp > 0,
+      ),
+    30_000,
+    `no present full-life ${side} seat for ${key}`,
+  );
 
 // The authored canvas CHEAT badge (hud.ts): gold italic text centred at
 // (480, 66) of the 960×720 scene, a region the HUD's other art — timer box
@@ -44,39 +60,8 @@ const bootIntoBattle = async (page: import('@playwright/test').Page) => {
 // (0 gold pixels) through the VS splash and letterings and full (≈190)
 // once the badge draws, so the count splits hard: 0 hidden, >20 shown.
 const CHEAT_BADGE = { x: 445, y: 50, w: 70, h: 32 };
-const cheatBadgeGold = async (page: import('@playwright/test').Page) => {
-  const box = (await page.locator('.arena canvas').boundingBox())!;
-  const shot = await page.screenshot();
-  return page.evaluate(
-    async ({ data, badge, box, ratio }) => {
-      const img = new Image();
-      img.src = data;
-      await img.decode();
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const ctx = c.getContext('2d')!;
-      ctx.drawImage(img, 0, 0);
-      const x = Math.round((box.x + (badge.x / 960) * box.width) * ratio);
-      const y = Math.round((box.y + (badge.y / 720) * box.height) * ratio);
-      const w = Math.max(1, Math.round((badge.w / 960) * box.width * ratio));
-      const h = Math.max(1, Math.round((badge.h / 720) * box.height * ratio));
-      const d = ctx.getImageData(x, y, w, h).data;
-      let gold = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const [r, g, b] = [d[i], d[i + 1], d[i + 2]];
-        if (r > 200 && g > 150 && g < 240 && b < 160 && r - b > 70) gold++;
-      }
-      return gold;
-    },
-    {
-      badge: CHEAT_BADGE,
-      data: 'data:image/png;base64,' + shot.toString('base64'),
-      box,
-      ratio: await page.evaluate(() => devicePixelRatio),
-    },
-  );
-};
+const cheatBadgeGold = async (page: Page) =>
+  (await sampleScene(page, { badge: CHEAT_BADGE })).badge.gold;
 
 test('summons an enemy and a partner, then the fight resumes', async ({
   page,
@@ -125,6 +110,23 @@ test('summons an enemy and a partner, then the fight resumes', async ({
     'Ryuko joined the fight.',
     { timeout: 30_000 },
   );
+  // The roster agrees: a second hostile Ryuko beside the CPU's own,
+  // at full life (the boot opponent is the first hostile Ryuko).
+  const afterEnemy = await waitForStatus(
+    page,
+    (st) =>
+      st.screen === 'battle' &&
+      st.seats.filter(
+        (r) =>
+          r.key === 'ryuko' &&
+          r.side === 'hostile' &&
+          r.state === 'present' &&
+          r.hp === r.maxHp,
+      ).length >= 2,
+    30_000,
+    'no second hostile Ryuko seat after the summon',
+  );
+  expect(afterEnemy.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
 
   // Partner side: ↓ from the side button returns focus to the remembered
   // tile (Ryuko's, just summoned), and one → moves the cursor onto Zoma,
@@ -139,6 +141,8 @@ test('summons an enemy and a partner, then the fight resumes', async ({
     'Zoma joined the fight.',
     { timeout: 30_000 },
   );
+  const afterPartner = await summonedSeat(page, 'zoma', 'ally');
+  expect(afterPartner.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
 
   // And a second enemy, SHUWA (HPA-1304): the authored fighter's pack
   // comes from the same store as the source roster's.
@@ -148,6 +152,14 @@ test('summons an enemy and a partner, then the fight resumes', async ({
     'SHUWA joined the fight.',
     { timeout: 30_000 },
   );
+  const afterShuwa = await summonedSeat(page, 'shuwa', 'hostile');
+  expect(afterShuwa.seats.map((r) => r.key)).toEqual([
+    'ryuko',
+    'ryuko',
+    'ryuko',
+    'zoma',
+    'shuwa',
+  ]);
 
   // Esc closes; the modal pause lifts with it, focus returns to the
   // arena and the fight plays on — a held direction walks.
@@ -215,6 +227,7 @@ test('the first summon marks the run cheated at once and the CPU fights', async 
   // GameStatus.cheated flips the moment the summon lands, with the
   // canvas HUD's CHEAT badge drawing from the same mark.
   await expect(health).toContainText('Cheat mode is on for this run.');
+  await summonedSeat(page, 'ryuko', 'hostile');
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -307,6 +320,15 @@ test('Escape during a slow pack load cancels without a late spawn', async ({
     .toContain('The match moved on before the fighter loaded.');
   await expect.poll(() => loaded).toBe(1);
   await expect(health).not.toContainText('Cheat mode is on for this run.');
+  // Adopted, not spawned: the roster is still the boot pair, no Zoma row.
+  const afterCancel = await waitForStatus(
+    page,
+    (st) => st.screen === 'battle' && st.seats.length === 2,
+    30_000,
+    'battle seats never settled after the canceled summon',
+  );
+  expect(afterCancel.seats.map((r) => r.key)).toEqual(['ryuko', 'ryuko']);
+  expect(afterCancel.seats.some((r) => r.key === 'zoma')).toBe(false);
   // A fresh summon of the same fighter joins at once off the adopted
   // pack — no second download — and only now marks the run cheated.
   await page.keyboard.press('Control+Backquote');
@@ -318,6 +340,8 @@ test('Escape during a slow pack load cancels without a late spawn', async ({
   );
   expect(loaded).toBe(1);
   await expect(health).toContainText('Cheat mode is on for this run.');
+  const afterRepicks = await summonedSeat(page, 'zoma', 'hostile');
+  expect(afterRepicks.seats.filter((r) => r.key === 'zoma')).toHaveLength(1);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   expect(errors).toEqual([]);
@@ -372,6 +396,8 @@ test('a re-pick while its pack is still landing keeps the loading note', async (
     'Zoma joined the fight.',
     { timeout: 30_000 },
   );
+  const afterRepicks = await summonedSeat(page, 'zoma', 'hostile');
+  expect(afterRepicks.seats.filter((r) => r.key === 'zoma')).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 
@@ -427,6 +453,14 @@ test('a summon settled after reopening writes nothing into the new visit', async
     'Pick a fighter to join the enemy side.',
   );
   await expect(tiles.nth(0)).toBeFocused();
+  // Nor into the roster: the stale settle spawned nobody.
+  const afterReopen = await waitForStatus(
+    page,
+    (st) => st.screen === 'battle' && st.seats.length === 2,
+    30_000,
+    'battle seats never settled after the reopened visit',
+  );
+  expect(afterReopen.seats.some((r) => r.key === 'zoma')).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -473,6 +507,8 @@ test.describe('at a phone size', () => {
       'Ryuko joined the fight.',
       { timeout: 30_000 },
     );
+    await summonedSeat(page, 'zoma', 'hostile');
+    await summonedSeat(page, 'ryuko', 'ally');
 
     await dialog.getByRole('button', { name: '◂ Back to game' }).tap();
     await expect(dialog).toBeHidden();
