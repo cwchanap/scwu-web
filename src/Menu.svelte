@@ -46,7 +46,7 @@
   import type { PracticeOptions } from './game/matchTypes';
   import type { GameStatus } from './game/scene';
   import { STAGE_CATALOG, type Stage } from './game/stages';
-  import { ROSTER } from './instructions/fighters';
+  import { fighterName, ROSTER } from './instructions/fighters';
   import {
     CHEAT_GROUPS,
     changedCheats,
@@ -402,7 +402,6 @@
     cell?.scrollIntoView({ block: 'nearest' });
   }
 
-  const nameOf = (who: Who) => ROSTER.find((entry) => entry.id === who)!.name;
   // Left/right roster stepping wraps; the seat keeps a fighter always.
   const rosterStep = (who: Who, delta: 1 | -1): Who => {
     const at = ROSTER.findIndex((entry) => entry.id === who);
@@ -1329,7 +1328,7 @@
                     <span class="seat">1P</span>
                     <button
                       class="tilebtn"
-                      aria-label={`1P ${nameOf(fighter)} — open character select`}
+                      aria-label={`1P ${fighterName(fighter)} — open character select`}
                       disabled={pairDisabled}
                       onclick={() => {
                         dialog?.close();
@@ -1338,7 +1337,7 @@
                     >
                       <i class="tile" style={tileStyle(fighter)}></i>
                     </button>
-                    <strong class="pickname">{nameOf(fighter)}</strong>
+                    <strong class="pickname">{fighterName(fighter)}</strong>
                     <span class="step" data-step>
                       <button
                         data-minus
@@ -1362,7 +1361,7 @@
                     <span class="seat">2P</span>
                     <button
                       class="tilebtn"
-                      aria-label={`2P ${nameOf(opponent)} — open character select`}
+                      aria-label={`2P ${fighterName(opponent)} — open character select`}
                       disabled={pairDisabled}
                       onclick={() => {
                         dialog?.close();
@@ -1371,7 +1370,7 @@
                     >
                       <i class="tile" style={tileStyle(opponent)}></i>
                     </button>
-                    <strong class="pickname">{nameOf(opponent)}</strong>
+                    <strong class="pickname">{fighterName(opponent)}</strong>
                     <span class="step" data-step>
                       <button
                         data-minus

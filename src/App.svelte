@@ -28,6 +28,7 @@
     toBindings,
   } from './game/input';
   import type { Controls, RawPadEdge } from './game/input';
+  import { fighterName } from './instructions/fighters';
   import Menu from './Menu.svelte';
   import {
     applyMe,
@@ -595,6 +596,32 @@
               : ''}
           </span>
         </div>
+        <!-- HPA-1223: the game's readable state next to Match health —
+             screen, choice, loading, the reinforcement hold and the seat
+             roster, each row keyed by its fighter asset key. It stays
+             outside every live region: it changes too often to announce,
+             and the health, count, winner and pause announcements above
+             and below keep their own regions. -->
+        <section class="sr-only" aria-label="Game status">
+          {#if status.screen}<span>Screen: {status.screen}</span>{/if}
+          {#if status.choice}<span>Choice: {status.choice}</span>{/if}
+          {#if status.loading !== undefined}<span>
+              Loading: {status.loading}
+            </span>{/if}
+          {#if status.seatWait !== undefined}<span>
+              Seat wait: {status.seatWait}
+            </span>{/if}
+          {#if status.seats}
+            <ol>
+              {#each status.seats as seat, i (i)}
+                <li data-fighter={seat.key}>
+                  {fighterName(seat.key)}: {seat.side}, {seat.hp}/{seat.maxHp},
+                  {seat.state}
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </section>
         {#if status.error}
           <div class="stage-overlay">
             <h2>Couldn’t enter the arena.</h2>

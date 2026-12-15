@@ -173,6 +173,34 @@ export function enemiesRemaining(match: Match): number | undefined {
   return match.enemiesOfOne.filter((f) => !f.downed).length;
 }
 
+// Authored (HPA-1223): one scalar row per seated fighter, in fighter order
+// — summons and scheduled entrants included, a retired body keeping its
+// single row. The 1P is the player; every other seat is an ally unless the
+// 1P fights it. State reads present+downed: present is present or down,
+// absent is pending or, once downed, out.
+export interface Seat {
+  key: Who;
+  side: 'player' | 'ally' | 'hostile';
+  hp: number;
+  maxHp: number;
+  state: 'present' | 'down' | 'pending' | 'out';
+}
+export function seatsOf(match: Match): Seat[] {
+  return match.fighters.map((f, i) => ({
+    key: f.who,
+    side: i === 0 ? 'player' : match.hostile(0, i) ? 'hostile' : 'ally',
+    hp: f.hp,
+    maxHp: f.maxHp,
+    state: f.present
+      ? f.downed
+        ? 'down'
+        : 'present'
+      : f.downed
+        ? 'out'
+        : 'pending',
+  }));
+}
+
 // Streamed battles load their opening fighters and delayed partner first.
 export function packFighters(match: Match): Fighter[] {
   if (!match.streamsReinforcements) return match.fighters;
