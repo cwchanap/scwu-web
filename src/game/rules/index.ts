@@ -2,10 +2,11 @@ import type { Pose } from '../animations';
 import type { Fighter } from '../matchTypes';
 import { armourFlashFrame, armourPose } from './armour';
 import { clockPips, clockSwap } from './clock';
-import { memorySwap } from './memory';
+import { memoryRow, memorySwap } from './memory';
 import { plantedSink } from './planted';
 import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
+import type { ShardState, ShardView } from './memory';
 
 // Authored (HPA-1356): the match rules kept outside match.ts, as the screen
 // reads them. Each rule module is plain functions over state the match holds
@@ -15,7 +16,7 @@ import type { ClockMatch, Pip } from './clock';
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
-export type { Pip };
+export type { Pip, ShardState, ShardView };
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
 // this tick, if any (scene.ts): its lamp's, else its timed state's, else its
@@ -23,10 +24,13 @@ export type { Pip };
 export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
   clockSwap(match, f) ?? timedSwap(f) ?? memorySwap(f);
 
-// The read-out under the fighter's name plate (hud.ts): a row of pips,
-// nearest the face first, or none.
+// The read-out under the fighter's name plate (hud.ts) is one of two, a fighter
+// having at most one: a row of pips, nearest the face first (SHUWA's clock), or
+// a row of shards, nearest the face first (DELTA's memory, as the shards show
+// now); none for any other fighter.
 export const readout = (match: ClockMatch, f: Fighter): Pip[] | undefined =>
   clockPips(match, f);
+export const shards = (f: Fighter): ShardView[] | undefined => memoryRow(f);
 
 // How far the fighter's drawing sinks into the floor, in source pixels, for
 // a drawing `height` tall, cut off at the floor line (scene.ts): a planted

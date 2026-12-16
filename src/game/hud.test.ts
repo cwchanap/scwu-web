@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import type Phaser from 'phaser';
+import { CHARACTERS } from './characters';
+import type { MoveMemory } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { itWithArt } from './testing';
 import ui from './generated/ui.json';
@@ -22,6 +24,7 @@ import {
   screenDepth,
 } from './hud';
 import { Match } from './match';
+import { memoryBurn, memoryRecall } from './rules/memory';
 import { scenarioOf } from './story';
 import type { Battle } from './story';
 import { brChaosBattle } from './br-chaos';
@@ -72,6 +75,11 @@ const hudScene = () => {
       setDepth(depth: number) {
         this.depth = depth;
         return s;
+      },
+      color: '',
+      setColor(color: string) {
+        this.color = color;
+        return this;
       },
       setAlpha: () => s,
       setBlendMode: () => s,
@@ -129,6 +137,8 @@ const hudScene = () => {
     // read-out's pips come after the rest, as a fighter first needs them.
     names: () => [images[11], images[12]],
     images: () => [...images],
+    // Every text made so far: the shards' names come after the four above.
+    texts: () => [...texts],
   };
 };
 
@@ -282,6 +292,204 @@ it("lines a lamp fighter's read-out up under its name plate, mirrored for 2P", (
     true,
     true,
   ]);
+});
+
+// Authored (HPA-1009): DELTA's shards sit in the same slot, 8 game pixels
+// under his name plate, 16 × 24 each and 40 apart, a name under each, from the
+// plate's face-side edge: leftward from the right side's, rightward from the
+// left's. Only his HUD has them, and no other fighter's changes.
+it("lines DELTA's row of shards up under his name plate, mirrored for the left", () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  for (const plate of hud.names())
+    Object.assign(plate, { displayWidth: 91 * 1.05, displayHeight: 20 * 1.05 });
+  const built = [hud.images().length, 4];
+  const match = new Match('practice', false, 0, ['delta', 'delta']);
+  const [one, two] = match.fighters;
+  // 1P has met PUNCH twice and KICK once; 2P is empty.
+  one.memory = {
+    slots: [
+      { who: 'ryuko', entry: 19, count: 2, met: 2 },
+      { who: 'ryuko', entry: 20, count: 1, met: 1 },
+    ],
+    met: 2,
+    burnt: 0,
+    recall: false,
+  };
+  update(match, undefined);
+  const shards = () =>
+    hud
+      .images()
+      .slice(built[0])
+      .map((s) => [s.texture, +s.x.toFixed(2), +s.y.toFixed(2), s.visible]);
+  const names = () =>
+    hud
+      .texts()
+      .slice(built[1])
+      .map((t) => [t.text, +t.x.toFixed(2), +t.y.toFixed(2), t.visible]);
+  const [left, right] = [106 * 1.5, 474 * 1.5 + 91 * 1.05];
+  // The centre of the nth shard: 8 in from the plate's edge, then 40 each.
+  const at = (side: number, n: number) =>
+    +(side ? right - (8 + 40 * n) * 1.5 : left + (8 + 40 * n) * 1.5).toFixed(2);
+  const [y, nameY] = [38 * 1.5 + 21 + 20 * 1.5, 38 * 1.5 + 21 + 33 * 1.5];
+  expect(shards()).toEqual([
+    ['hud-shard-learned', at(0, 0), y, true],
+    ['hud-shard-seen', at(0, 1), y, true],
+    ['hud-shard-empty', at(0, 2), y, true],
+    ['hud-shard-empty', at(1, 0), y, true],
+    ['hud-shard-empty', at(1, 1), y, true],
+    ['hud-shard-empty', at(1, 2), y, true],
+  ]);
+  expect(names()).toEqual([
+    ['PUNCH', at(0, 0), nameY, true],
+    ['KICK', at(0, 1), nameY, true],
+    ['', at(0, 2), nameY, false],
+    ['', at(1, 0), nameY, false],
+    ['', at(1, 1), nameY, false],
+    ['', at(1, 2), nameY, false],
+  ]);
+  // A learned move's name is white, a seen one's pale green.
+  expect(hud.texts()[built[1]].color).toBe('#ffffff');
+  expect(hud.texts()[built[1] + 1].color).toBe('#cfe9d6');
+  expect(hud.images()[built[0]].depth).toBe(screenDepth(0x19));
+  // The five states, from the page's hooks: burnt (every shard he holds), then
+  // full recall (every shard of the row, ALL under each).
+  memoryBurn(one);
+  memoryRecall(two, true);
+  update(match, undefined);
+  expect(shards().map(([texture]) => texture)).toEqual([
+    'hud-shard-burnt',
+    'hud-shard-burnt',
+    'hud-shard-empty',
+    'hud-shard-full',
+    'hud-shard-full',
+    'hud-shard-full',
+  ]);
+  expect(names().map(([text]) => text)).toEqual([
+    '',
+    '',
+    '',
+    'ALL',
+    'ALL',
+    'ALL',
+  ]);
+  // Another fighter on the side takes the row away.
+  update(new Match('practice', false, 0, ['ryuko', 'delta']), undefined);
+  expect(shards().map(([, , , visible]) => visible)).toEqual([
+    false,
+    false,
+    false,
+    true,
+    true,
+    true,
+  ]);
+});
+
+it('holds five shards where the spec has five slots, 40 game pixels apart', () => {
+  const own = CHARACTERS.delta as { memory?: MoveMemory };
+  const three = own.memory;
+  own.memory = { ...three!, slots: 5 };
+  try {
+    const hud = hudScene();
+    const update = createHud(hud.as, (key) => key);
+    const built = hud.images().length;
+    update(new Match('practice', false, 0, ['delta', 'ryuko']), undefined);
+    const xs = hud
+      .images()
+      .slice(built)
+      .map((s) => s.x);
+    expect(xs).toHaveLength(5);
+    expect(xs.slice(1).map((x, i) => +(x - xs[i]).toFixed(2))).toEqual(
+      Array(4).fill(60),
+    );
+  } finally {
+    own.memory = three;
+  }
+});
+
+it('adds nothing to any other fighter’s HUD', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const [images, texts] = [hud.images().length, hud.texts().length];
+  for (const who of ['ryuko', 'kiki', 'giant'] as const) {
+    update(new Match('practice', false, 0, [who, who]), undefined);
+    update(new Match('cpu', true), undefined);
+  }
+  expect(hud.images().length).toBe(images);
+  expect(hud.texts().length).toBe(texts);
+  // SHUWA's lamps still sit in the slot, and no shard beside them.
+  update(new Match('practice', false, 0, ['shuwa', 'shuwa']), undefined);
+  expect(hud.images().slice(images).length).toBe(6);
+  expect(
+    hud
+      .images()
+      .slice(images)
+      .every((s) => s.texture.startsWith('hud-pip-')),
+  ).toBe(true);
+  expect(hud.texts().length).toBe(texts);
+});
+
+it('draws each shard state once, at the screen’s scale', () => {
+  const hud = hudScene();
+  const made = new Map<string, { size: number[]; calls: string[] }>();
+  (hud.as as unknown as { textures: unknown }).textures = {
+    exists: (key: string) => made.has(key),
+    createCanvas: (key: string, width: number, height: number) => {
+      const calls: string[] = [];
+      // A context that records what it is told, and has no pixels of its own.
+      const context = new Proxy(
+        { fillStyle: '', strokeStyle: '', lineWidth: 0 },
+        {
+          get: (target, name: string) =>
+            name in target
+              ? target[name as keyof typeof target]
+              : (...args: unknown[]) =>
+                  name === 'createRadialGradient'
+                    ? { addColorStop: () => {} }
+                    : void calls.push(`${name}(${args.join(',')})`),
+        },
+      );
+      made.set(key, { size: [width, height], calls });
+      return { context, refresh: () => {} };
+    },
+  };
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('practice', false, 0, ['delta', 'delta']);
+  const [one, two] = match.fighters;
+  one.memory = {
+    slots: [
+      { who: 'ryuko', entry: 19, count: 2, met: 2 },
+      { who: 'ryuko', entry: 20, count: 1, met: 1 },
+    ],
+    met: 2,
+    burnt: 0,
+    recall: false,
+  };
+  update(match, undefined);
+  memoryBurn(one);
+  memoryRecall(two, true);
+  update(match, undefined);
+  update(match, undefined);
+  expect([...made.keys()].sort()).toEqual([
+    'hud-shard-burnt',
+    'hud-shard-empty',
+    'hud-shard-full',
+    'hud-shard-learned',
+    'hud-shard-seen',
+  ]);
+  // 34 game pixels square at 1.5×, drawn once each: a diamond 16 × 24 about
+  // the middle (25.5, 25.5), and a glow only the lit states have.
+  for (const [key, { size, calls }] of made) {
+    expect(size).toEqual([51, 51]);
+    expect(calls, key).toContain('moveTo(0,-12)');
+    expect(calls, key).toContain('lineTo(8,0)');
+    expect(calls.includes('arc(0,0,17,0,6.283185307179586)'), key).toBe(
+      key.endsWith('learned') || key.endsWith('full'),
+    );
+  }
+  // The seen shard's edge is dashed, the burnt one's cracked.
+  expect(made.get('hud-shard-seen')!.calls).toContain('setLineDash(3,2)');
+  expect(made.get('hud-shard-burnt')!.calls).toContain('lineTo(0,-1)');
 });
 
 it('draws each pip state once, 9 × 9 in its own colours', () => {
