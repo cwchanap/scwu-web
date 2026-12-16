@@ -1,14 +1,25 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { hurtboxes } from '../animations';
 import type { Script } from '../animations';
 import { CHARACTERS, memoryOf } from '../characters';
-import type { MoveMemory, Who } from '../characters';
+import type { GuardWalk, MoveMemory, Who } from '../characters';
 import { basicOf, entriesOf } from '../commands';
 import { Match } from '../match';
 import { fighter, newEffect } from '../matchActors';
 import type { Effect, Fighter, Input } from '../matchTypes';
 import { filled, made, playing, scriptsOf } from '../testing';
+import { guardWalkUp } from './guardwalk';
 import {
   CATCH_FREEZE,
+  caughtBodies,
   memoryFree,
   BURN_TICKS,
   memoryBurn,
@@ -30,12 +41,14 @@ import type { Meeting, MemoryMatch } from './memory';
 const RIPOSTE = 99040; // a lance's thrust, 35, that reaches 150 ahead and knocks down
 const SPARK = 99041;
 const SWIPE = 99042;
-const SCRIPTS = [RIPOSTE, SPARK, SWIPE];
+const SLASH = 99043;
+const SCRIPTS = [RIPOSTE, SPARK, SWIPE, SLASH];
 const MEMORY: MoveMemory = {
   slots: 3,
   learnAt: 2,
   riposte: RIPOSTE,
   spark: SPARK,
+  slash: SLASH,
   swipe: SWIPE,
   chime: 45,
   clang: 30,
@@ -86,6 +99,7 @@ beforeAll(() => {
   );
   data[SPARK] = made(OWNER, [6], []);
   data[SWIPE] = made(OWNER, [6], []);
+  data[SLASH] = made(OWNER, [6], []);
   (CHARACTERS[OWNER] as { memory?: MoveMemory }).memory = MEMORY;
 });
 
@@ -119,7 +133,6 @@ function meeting(entry: number, gap = 200, over: Partial<Meeting> = {}) {
     blocked: false,
     x: 300,
     y: -100,
-    facing: 1,
     ...over,
   };
   // Meets again, with `entry` (a different move) and whatever `over` changes.
@@ -151,7 +164,6 @@ describe('the move memory (HPA-1009)', () => {
           blocked: false,
           x: 0,
           y: 0,
-          facing: 1,
         },
         cut,
       ),
@@ -391,13 +403,13 @@ describe('the move memory (HPA-1009)', () => {
       memoryBurn(target);
       expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
       expect(memoryRow(target)!.map((s) => s.label)).toEqual(['', '', '']);
-      for (let t = 1; t < BURN_TICKS; t++) memoryStep(target);
+      for (let t = 1; t < BURN_TICKS; t++) memoryStep(target, {});
       expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
-      memoryStep(target);
+      memoryStep(target, {});
       expect(states(target)).toEqual(['empty', 'empty', 'empty']);
       expect(filled(target)).toEqual([]);
       // It counts down no further, and what he meets next is noted afresh.
-      memoryStep(target);
+      memoryStep(target, {});
       meet(ENTRY.punch);
       expect(memoryRow(target)![0]).toEqual({ state: 'seen', label: 'PUNCH' });
     });
@@ -489,7 +501,7 @@ describe('the move memory (HPA-1009)', () => {
           // He turns to the attacker, and the riposte is no move of his list.
           expect(m.target.facing).toBe(behind ? 1 : -1);
           expect(m.target.entry).toBe(0);
-          expect(m.target.memory!.caught).toBe(m.attacker);
+          expect(m.target.memory!.riposteTarget).toBe(m.attacker);
           expect(m.sounds).toEqual([{ owner: 1, index: MEMORY.clang }]);
         }
         expect(
@@ -527,19 +539,41 @@ describe('the move memory (HPA-1009)', () => {
       expect(m.target.pending).toEqual({ key: 5 });
     });
 
-    it('measures the riposte’s reach along the floor between their places, whatever the attacker’s body or height', () => {
+    it('measures the riposte’s reach along the floor between their places, whatever the attacker’s height', () => {
       // The riposte's box ends 150 source px (225 canvas px) ahead of him.
       const near = learned(225);
       expect(near.meet()).toBe(true);
       expect(near.attacker.hitStop).toBe(CATCH_FREEZE);
       expect(near.target.pending).toEqual({ key: RIPOSTE });
-      // Nor does his body or his height matter: a strike from a body with no
-      // box, up in the air, is caught the same.
+      // Nor does his height matter: a strike from up in the air is caught the
+      // same (the body the riposte meets is the next test's).
       const high = learned(100);
-      high.attacker.bare = true;
       high.attacker.y = -300;
       expect(high.meet()).toBe(true);
       expect(high.target.pending).toEqual({ key: RIPOSTE });
+    });
+
+    it('gives the caught attacker a body on the floor in front of the lance, however high he is', () => {
+      const m = learned(100);
+      const { attacker, target } = m;
+      expect(m.meet()).toBe(true);
+      target.action = 'script';
+      target.branch = RIPOSTE;
+      const idle = hurtboxes('idle', 0, 'ryuko');
+      // The bodies' places on the canvas (target.y + y * 1.5) are the same on
+      // the floor as at any height, so no height lifts him out of the box.
+      const places = (y: number) => {
+        attacker.y = y;
+        return caughtBodies(target, target, attacker)!.map(
+          (b) => attacker.y + b.y * 1.5,
+        );
+      };
+      const floor = idle.map((b) => b.y * 1.5);
+      for (const y of [0, -150, -600, -2000])
+        expect(places(y), `${y}`).toEqual(floor);
+      // Only his own riposte meets him so, and only the one he holds.
+      expect(caughtBodies(target, attacker, attacker)).toBeUndefined();
+      expect(caughtBodies(target, target, target)).toBeUndefined();
     });
 
     it('turns a strike aside, with no riposte, when it comes from beyond the riposte’s reach: the swipe, nothing held', () => {
@@ -547,11 +581,11 @@ describe('the move memory (HPA-1009)', () => {
       expect(far.meet()).toBe(true);
       expect(far.attacker.hitStop).toBe(0);
       expect(far.target.pending).toEqual({ key: SWIPE });
-      expect(far.target.memory!.caught).toBeUndefined();
+      expect(far.target.memory!.riposteTarget).toBeUndefined();
       expect(far.target.facing).toBe(-1);
       expect(far.target.entry).toBe(0);
-      // No spark: the swipe makes the slash.
-      expect(far.spawned).toEqual([]);
+      // No spark: the slash.
+      expect(far.spawned).toEqual([{ action: SLASH, owner: 1 }]);
       expect(far.sounds).toEqual([{ owner: 1, index: MEMORY.clang }]);
       expect(far.cut).not.toHaveBeenCalled();
       // The strike is over: it enters nothing on a hit.
@@ -573,7 +607,7 @@ describe('the move memory (HPA-1009)', () => {
         expect(m.attacker.hitStop).toBe(0);
         expect(m.target.pending).toEqual({ key: SWIPE });
         expect(m.target.facing).toBe(-1);
-        expect(m.spawned).toEqual([]);
+        expect(m.spawned).toEqual([{ action: SLASH, owner: 1 }]);
       }
     });
 
@@ -595,6 +629,155 @@ describe('the move memory (HPA-1009)', () => {
       // Any other script is not free.
       m.target.branch = 178;
       expect(memoryFree(m.target)).toBe(false);
+    });
+
+    // The swipe is the flick that follows the slash, played from a plain stand:
+    // a volley is cut shot by shot with a slash each, and the swipe never
+    // restarts under the next shot, so it cannot keep him from acting; nor does
+    // it stand a crouching fighter up or lower a guard.
+    it('plays the swipe only from a plain stand, and cuts with the slash alone anywhere else', () => {
+      const shot = () =>
+        newEffect({ owner: 0, who: 'ryuko', clip: 1, entry: ENTRY.punch });
+      const stands = ['idle', 'walk', 'backwalk', 'turn'];
+      for (const action of FREE) {
+        const m = learned(100);
+        m.target.action = action;
+        expect(m.meet(ENTRY.punch, { source: shot() }), action).toBe(true);
+        expect(m.target.pending, action).toEqual(
+          stands.includes(action) ? { key: SWIPE } : null,
+        );
+        expect(m.spawned, action).toEqual([{ action: SLASH, owner: 1 }]);
+        expect(m.cut).toHaveBeenCalledTimes(1);
+        expect(m.sounds, action).toEqual([{ owner: 1, index: MEMORY.clang }]);
+        // Turned aside is the same.
+        const far = learned(300);
+        far.target.action = action;
+        expect(far.meet(), action).toBe(true);
+        expect(far.target.pending, action).toEqual(
+          stands.includes(action) ? { key: SWIPE } : null,
+        );
+        expect(far.spawned, action).toEqual([{ action: SLASH, owner: 1 }]);
+      }
+    });
+
+    it('does not restart the swipe under the next shot of a volley: another slash, nothing more', () => {
+      const m = learned(100);
+      Object.assign(m.target, { action: 'script', branch: SWIPE, age: 9 });
+      m.target.entry = 0;
+      for (let n = 1; n <= 4; n++) {
+        const shot = newEffect({
+          owner: 0,
+          who: 'ryuko',
+          clip: 1,
+          entry: ENTRY.punch,
+        });
+        expect(m.meet(ENTRY.punch, { source: shot })).toBe(true);
+        expect(m.target.pending).toBeNull();
+        expect(m.target.age).toBe(9);
+        expect(m.spawned).toHaveLength(n);
+        expect(m.cut).toHaveBeenCalledTimes(n);
+      }
+    });
+
+    describe('behind a walking guard', () => {
+      const GUARD = {
+        key: 'ex',
+        raise: 99050,
+        stance: 99051,
+        walk: 99052,
+        drop: 99053,
+      };
+      const guarded = (gap = 100) => {
+        (CHARACTERS[OWNER] as { guardWalk?: GuardWalk }).guardWalk = GUARD;
+        const m = learned(gap);
+        Object.assign(m.target, {
+          action: 'script',
+          branch: GUARD.stance,
+          entry: 16,
+        });
+        expect(guardWalkUp(m.target)).toBe(true);
+        return m;
+      };
+      afterEach(() => {
+        delete (CHARACTERS[OWNER] as { guardWalk?: GuardWalk }).guardWalk;
+      });
+
+      it('cuts a shot or turns a strike aside with the slash alone: he stays behind the guard, as he faces', () => {
+        const shot = () =>
+          newEffect({ owner: 0, who: 'ryuko', clip: 1, entry: ENTRY.punch });
+        for (const gap of [100, 300, -100]) {
+          const m = guarded(gap);
+          const hit =
+            gap === 300 ? m.meet() : m.meet(ENTRY.punch, { source: shot() });
+          expect(hit, `${gap}`).toBe(true);
+          // No answer to enter, no turn, and his entry is the guard's still.
+          expect(m.target.pending, `${gap}`).toBeNull();
+          expect(m.target.facing, `${gap}`).toBe(-1);
+          expect(m.target.entry, `${gap}`).toBe(16);
+          expect(m.target.branch, `${gap}`).toBe(GUARD.stance);
+          expect(m.spawned, `${gap}`).toEqual([{ action: SLASH, owner: 1 }]);
+          expect(m.sounds, `${gap}`).toEqual([
+            { owner: 1, index: MEMORY.clang },
+          ]);
+          expect(m.target.memory!.walled).toBeFalsy();
+        }
+      });
+
+      it('leaves it for the riposte when it catches, and takes it up again, without a new press, when the riposte is over and the key is still held', () => {
+        const m = guarded();
+        expect(m.meet()).toBe(true);
+        expect(m.target.pending).toEqual({ key: RIPOSTE });
+        expect(m.target.entry).toBe(0);
+        expect(m.target.memory!.walled).toBe(true);
+        const f = m.target;
+        const E = { ex: true };
+        // While the riposte is queued or plays, nothing yet.
+        memoryStep(f, E);
+        expect(f.pending).toEqual({ key: RIPOSTE });
+        f.pending = null;
+        Object.assign(f, { action: 'script', branch: RIPOSTE });
+        memoryStep(f, E);
+        expect(f.pending).toBeNull();
+        expect(f.memory!.walled).toBe(true);
+        // Over, on his feet, E held: the guard is raised, once.
+        f.action = 'idle';
+        memoryStep(f, E);
+        expect(f.pending).toEqual({ key: GUARD.raise });
+        expect(f.memory!.walled).toBe(false);
+        f.pending = null;
+        memoryStep(f, E);
+        expect(f.pending).toBeNull();
+      });
+
+      it.each([
+        ['let go', 'idle', {}],
+        ['struck in the riposte', 'hit', { ex: true }],
+        ['knocked down', 'knockdown', { ex: true }],
+      ])('does not take it up again when E is %s', (_, action, input) => {
+        const m = guarded();
+        m.meet();
+        const f = m.target;
+        f.pending = null;
+        Object.assign(f, { action: 'script', branch: RIPOSTE });
+        f.action = action as Fighter['action'];
+        memoryStep(f, input);
+        expect(f.pending).toBeNull();
+        expect(f.memory!.walled).toBe(false);
+      });
+
+      it('has no guard to take up again when he was not behind one, or his fighter has none', () => {
+        const m = learned();
+        expect(m.meet()).toBe(true);
+        expect(m.target.memory!.walled).toBe(false);
+        m.target.pending = null;
+        m.target.action = 'idle';
+        memoryStep(m.target, { ex: true });
+        expect(m.target.pending).toBeNull();
+        // Behind a guard that was taken from him, with the key held, but none in his spec.
+        m.target.memory!.walled = true;
+        memoryStep(m.target, { ex: true });
+        expect(m.target.pending).toBeNull();
+      });
     });
 
     it('notes a shot as the move that threw it, and lets an unlearned one land', () => {

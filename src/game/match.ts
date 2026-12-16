@@ -4519,10 +4519,11 @@ export class Match {
         if (beep !== undefined) this.sounds.push({ owner, index: beep });
         // Authored (HPA-1267): a charge it stuck falls off after 3 s, its
         // timed state runs down, and a fuse it lit burns down on its marks;
-        // (HPA-1009) a burnt memory counts down to empty.
+        // (HPA-1009) a burnt memory counts down to empty, and a riposte begun
+        // behind a walking guard raises it again.
         chargeStep(f, this.effects, (e) => this.delete(e));
         timedStep(f);
-        memoryStep(f);
+        memoryStep(f, this.inputs[owner]);
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its

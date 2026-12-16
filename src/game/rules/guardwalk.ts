@@ -32,7 +32,9 @@ import type { Fighter, Input, ScriptBox } from '../matchTypes';
 // blocked hit does to him, as a giant's. Grabs get through (their guard
 // response is a hit), and anything from behind does: a hit that is not a
 // guard enters its reaction as usual, which ends the guard, and the key must
-// be pressed again.
+// be pressed again. A rule that takes a fighter out of his guard without a hit
+// (the move memory's riposte, rules/memory.ts) gives it back through
+// guardWalkRaise, which needs no new press.
 //
 // The match holds nothing of it: the state is the script the fighter plays. It
 // calls in at the fighter's step (guardWalkStep) and at a contact
@@ -53,6 +55,16 @@ export function guardWalkUp(f: Fighter) {
     f.action === 'script' &&
     (f.branch === guard.stance || f.branch === guard.walk)
   );
+}
+
+// The script that raises the fighter's guard if its key is held now, for a rule
+// that took him out of the guard and gives it back (rules/memory.ts).
+export function guardWalkRaise(
+  f: Fighter,
+  input: Input,
+): ObjectKey | undefined {
+  const guard = guardWalkOf(f.who);
+  return guard && input[guard.key as keyof Input] ? guard.raise : undefined;
 }
 
 // The response slot (op 0x17's six: standing, crouching, air, then the same
