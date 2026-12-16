@@ -31,7 +31,7 @@ export interface SceneRect {
   h: number;
 }
 
-// Mean luminance (and strict-gold pixel count) of canvas rects in
+// Mean luminance (and gold-fill pixel count) of canvas rects in
 // 960x720 scene pixels, through the composited page screenshot —
 // canvas.toDataURL is blank for this WebGL context. Visual thresholds
 // stay with the specs that sample.
@@ -63,7 +63,13 @@ export const sampleScene = async (
           gold = 0;
         for (let i = 0; i < d.length; i += 4) {
           lum += d[i] + d[i + 1] + d[i + 2];
-          if (d[i] > 240 && d[i + 1] > 180 && d[i + 1] < 230 && d[i + 2] < 120)
+          if (
+            d[i] > 200 &&
+            d[i + 1] > 150 &&
+            d[i + 1] < 240 &&
+            d[i + 2] < 160 &&
+            d[i] - d[i + 2] > 70
+          )
             gold++;
         }
         out[name] = { lum: lum / (3 * (d.length / 4)), gold };
@@ -155,8 +161,14 @@ const readStatusInBrowser = (): GameStatusSnapshot => {
       state: m?.[4] ?? '',
     };
   });
-  const healthText =
-    document.querySelector('[aria-label="Match health"]')?.textContent ?? '';
+  const health = document.querySelector('[aria-label="Match health"]');
+  const healthText = health?.textContent ?? '';
+  let action: string | undefined;
+  for (const span of health?.querySelectorAll('span') ?? []) {
+    const text = span.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    if (text.startsWith('Action:'))
+      action = text.slice('Action:'.length).trim() || undefined;
+  }
   const meter = (label: string) => {
     const el = document.querySelector(`[aria-label="${label}"]`);
     return {
@@ -174,12 +186,7 @@ const readStatusInBrowser = (): GameStatusSnapshot => {
     seatWait,
     seats,
     enemiesLeft: enemies ? Number(enemies[1]) : undefined,
-    action:
-      (/Action:\s*([^\n]*)/.exec(healthText)?.[1]?.trim() ?? '')
-        .replace(/\s+Enemies left:.*$/, '')
-        .replace(/\s+Cheat mode is on for this run\.$/, '')
-        .replace(/\s+Versus:.*$/, '')
-        .trim() || undefined,
+    action,
     roundLive: /\bRound: live\b/.test(healthText),
     playerHp: player.value,
     opponentHp: opponent.value,

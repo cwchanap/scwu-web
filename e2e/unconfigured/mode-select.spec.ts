@@ -432,10 +432,12 @@ const openArena = async (page: Page) => {
   // A boss's STORY confirm starts her story itself, so the route step's
   // small header sign must never light. The band is read dark before the
   // confirm and stays guarded on every poll while the readable status
-  // still shows a ModeSelect; a buggy route step lights the band and
-  // holds its own boards lit over the left one's spot, so it fails the
-  // check without reaching the exit. Demo-skip presses wait for the
-  // Choice to drop — the selector's own exit signal.
+  // still shows a ModeSelect. Header and left board share one screenshot, so
+  // the demo opening between the status and pixel reads cannot false-fail; a
+  // buggy route step lights the band and holds its own boards lit over the
+  // left one's spot, so it fails the check without reaching the exit.
+  // Demo-skip presses wait for the Choice to drop — the selector's own exit
+  // signal.
   const confirmDirect = async (send: () => Promise<void>) => {
     expect(await lum('h', HEADER), 'boss header before confirm').toBeLessThan(
       160,
@@ -451,14 +453,21 @@ const openArena = async (page: Page) => {
       let exited = false;
       while (Date.now() < deadline) {
         const st = await readGameStatus(page);
+        expect(st.screen, 'boss STORY never opened the route step').not.toBe(
+          'route select',
+        );
         if (demoLoaded || st.choice === undefined) {
           exited = true;
           break;
         }
-        expect(
-          await lum('h', HEADER),
-          'boss header while the mode boards draw',
-        ).toBeLessThan(160);
+        const s = await sample({ h: HEADER, l: MODE_LEFT });
+        if (demoLoaded || s.l.lum <= 170) {
+          exited = true;
+          break;
+        }
+        expect(s.h.lum, 'boss header while the mode boards draw').toBeLessThan(
+          160,
+        );
         await page.waitForTimeout(150);
       }
       expect(exited, 'mode boards leave after a boss STORY confirm').toBe(true);
@@ -1155,8 +1164,8 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   // reads that bright, and while it holds the pick's closing wait may
   // still be draining input), so the ONE Enter below always lands on the
   // mode step. Her route step then opens on the remembered LONG.
-  await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
   await shown('mode select', 'br');
+  await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
   await press('Enter');
   await shown('route select', 'br-long');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
