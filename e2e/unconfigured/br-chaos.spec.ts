@@ -269,10 +269,13 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
       throw new Error(
         `CHAOS pair wait never held after ${drive.presses} punches (last: ${formatGameStatus(drive.snapshot)})`,
       );
+    // Dispatched keys prove nothing (an ignored press still counts, and
+    // the boss lane can drop Kiki alone): the 1P public Action text the
+    // loop recorded must show Ryuko's punch (source action 178).
     expect(
-      drive.presses,
-      `CHAOS drive dispatched no punch before the held snapshot (last: ${formatGameStatus(drive.snapshot)})`,
-    ).toBeGreaterThanOrEqual(1);
+      drive.actionsSeen.some((a) => /^action 178(\+|$)/.test(a)),
+      `CHAOS drive never showed Ryuko punching (actions=${drive.actionsSeen.join('|')}; last: ${formatGameStatus(drive.snapshot)})`,
+    ).toBe(true);
     const frozen = drive.snapshot;
     console.log(
       `CHAOS drive: ${drive.presses} punches; actions=${drive.actionsSeen.join('|')}; kiki ${frozen.seats[1].state} ${frozen.seats[1].hp}/${frozen.seats[1].maxHp}; boss ${frozen.seats[31].key} ${frozen.seats[31].state} ${frozen.seats[31].hp}/${frozen.seats[31].maxHp}; enemies ${frozen.enemiesLeft}`,
