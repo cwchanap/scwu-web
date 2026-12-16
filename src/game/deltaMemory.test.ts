@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Script } from './animations';
 import { CHARACTERS, memoryOf } from './characters';
 import type { Who } from './characters';
 import { basicOf, entriesOf, usesButton } from './commands';
@@ -7,7 +8,7 @@ import type { Input } from './matchTypes';
 import { colorSwap } from './rules';
 import { guardWalkUp } from './rules/guardwalk';
 import { moveLabel } from './rules/memory';
-import { filled, playing } from './testing';
+import { enter, filled, playing, RYUKO, scriptsOf } from './testing';
 
 // DELTA's move memory, his catch and his tell (HPA-1009, Part 2): the rule is
 // rules/memory.ts, tested apart from him in rules/memory.test.ts; here it is
@@ -18,11 +19,14 @@ import { filled, playing } from './testing';
 // placed `gap` web px away.
 const RIPOSTE = 17060;
 const SPARK = 17061;
-// The slash across a learned shot or strike, which his swipe spawns.
+// The slash across a learned shot or strike, which the rule spawns where it
+// met him, and the swipe he plays after it from a plain stand.
 const CUT = 17062;
 const SWIPE = 17063;
 const MEMORY = memoryOf('delta')!;
-const WALL_STANCE = 17041;
+const WALL = { raise: 17040, stance: 17041 };
+const WALL_STANCE = WALL.stance;
+const E: Input = { ex: true };
 
 interface Meeting {
   // The life he lost, and the life he had when the riposte began (nothing of
@@ -45,6 +49,12 @@ interface Meeting {
   swiped: boolean;
   swipeArmoured: boolean;
   slashTicks: number;
+  // What DELTA played, each key as it began, the slashes spawned (each one
+  // object), how many swipes he began and the most ticks one ran.
+  played: unknown[];
+  slashes: number;
+  swipes: number;
+  longestSwipe: number;
 }
 
 function arena(opponent: Who = 'ryuko', gap = 100) {
@@ -107,8 +117,14 @@ function arena(opponent: Who = 'ryuko', gap = 100) {
       swiped: false,
       swipeArmoured: false,
       slashTicks: 0,
+      played: [],
+      slashes: 0,
+      swipes: 0,
+      longestSwipe: 0,
     };
     let slash = 0;
+    let swipe = 0;
+    const slashed = new Set<unknown>();
     const opponentLife = o.hp;
     for (let t = 0; t < ticks; t++) {
       match.step(mine(t), t === at ? theirs : {});
@@ -121,6 +137,12 @@ function arena(opponent: Who = 'ryuko', gap = 100) {
         ? slash + 1
         : 0;
       meeting.slashTicks = Math.max(meeting.slashTicks, slash);
+      for (const e of match.effects)
+        if (e.owner === 0 && e.clip === CUT && !slashed.has(e)) {
+          slashed.add(e);
+          meeting.slashes++;
+        }
+      if (meeting.played.at(-1) !== playing(f)) meeting.played.push(playing(f));
       meeting.held = Math.max(meeting.held, o.hitStop);
       meeting.actions.add(playing(o) as string);
       if (f.action === 'script' && f.branch === RIPOSTE) {
@@ -131,7 +153,9 @@ function arena(opponent: Who = 'ryuko', gap = 100) {
       if (f.action === 'script' && f.branch === SWIPE) {
         meeting.swiped = true;
         if (f.armour > 0) meeting.swipeArmoured = true;
-      }
+        if (!swipe++) meeting.swipes++;
+        meeting.longestSwipe = Math.max(meeting.longestSwipe, swipe);
+      } else swipe = 0;
     }
     meeting.lost = meeting.start - f.hp;
     meeting.dealt = opponentLife - o.hp;
@@ -308,7 +332,6 @@ describe('DELTA’s catch (HPA-1009)', () => {
 
   it('catches it behind LANCE WALL, which he does not leave to be struck', () => {
     const a = learned();
-    const E: Input = { ex: true };
     const caught = a.meet(PUNCH, { mine: () => E, at: 30, ticks: 90 });
     expect([caught.lost, caught.riposte]).toEqual([0, true]);
     // He was behind the wall when it arrived (the rule's own test).
@@ -333,6 +356,199 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(caught.dealt).toBeGreaterThanOrEqual(35);
     expect(a.f.entry).toBe(0);
     expect(a.o.memory).toBeNull();
+  });
+
+  // LANCE WALL stands for as long as E is held (the ticket): a cut or a strike
+  // turned aside leaves it up, and a catch, which he answers with the riposte,
+  // gives it back when the riposte is over.
+  describe('behind LANCE WALL', () => {
+    it('cuts a learned shot and stays behind the wall, the slash alone, so the next unlearned blow is guarded', () => {
+      const a = arena('ryuko', 300);
+      a.meet({ axe: true });
+      a.meet({ axe: true });
+      expect(filled(a.f)).toEqual([{ state: 'learned', label: 'FIRE' }]);
+      const hp = a.f.hp;
+      const cut = a.meet({ axe: true }, { mine: () => E, at: 30, ticks: 100 });
+      // No swipe, no riposte: the wall rises and stands; the shot is gone.
+      expect(cut.played).toEqual([WALL.raise, WALL.stance]);
+      expect([cut.lost, cut.swiped, cut.riposte]).toEqual([0, false, false]);
+      expect(cut.effects).toEqual(new Set([CUT]));
+      expect(cut.slashes).toBe(1);
+      expect(cut.sounds).toContain(MEMORY.clang);
+      expect(a.f.hp).toBe(hp);
+      expect(guardWalkUp(a.f)).toBe(true);
+      expect(a.match.effects.some((e) => e.owner === 1 && e.entry)).toBe(false);
+      // E held on: a blow he has not learned is guarded by the wall.
+      a.o.x = a.f.x + 100;
+      for (let t = 0; t < 60; t++) {
+        a.match.step(E, t === 0 ? PUNCH : {});
+        expect(guardWalkUp(a.f), `${t}`).toBe(true);
+      }
+      expect(a.f.hp).toBe(hp);
+    });
+
+    it('turns a learned strike from beyond the lance aside the same way, and cuts a shot from behind without turning', () => {
+      const far = arena('delta', 330);
+      far.meet({ command: 6 });
+      far.meet({ command: 6 });
+      const aside = far.meet(
+        { command: 6 },
+        { mine: () => E, at: 30, ticks: 100 },
+      );
+      expect(aside.played).toEqual([WALL.raise, WALL.stance]);
+      expect([aside.swiped, aside.riposte, aside.slashes]).toEqual([
+        false,
+        false,
+        1,
+      ]);
+      expect(guardWalkUp(far.f)).toBe(true);
+      // A shot that comes from behind him is cut, and he does not turn: the
+      // wall never turns to anyone (she comes round once it is up).
+      const back = arena('ryuko', 300);
+      back.meet({ axe: true });
+      back.meet({ axe: true });
+      // Mid-stage, so that there is room behind him.
+      back.f.x = 700;
+      const facing = back.f.facing;
+      const cut = back.meet(
+        { axe: true },
+        {
+          mine: (t) => {
+            if (t === 25) {
+              back.o.x = back.f.x - 300 * facing;
+              back.o.facing = facing;
+            }
+            return E;
+          },
+          at: 30,
+          ticks: 100,
+        },
+      );
+      expect(cut.played).toEqual([WALL.raise, WALL.stance]);
+      expect([cut.lost, cut.swiped, cut.slashes]).toEqual([0, false, 1]);
+      expect(back.f.facing).toBe(facing);
+      expect(guardWalkUp(back.f)).toBe(true);
+    });
+
+    it('catches with the riposte and raises the wall again when it is over, E still held, with no new press', () => {
+      const a = learned();
+      const caught = a.meet(PUNCH, { mine: () => E, at: 30, ticks: 170 });
+      expect([caught.lost, caught.riposte]).toEqual([0, true]);
+      expect(caught.dealt).toBeGreaterThanOrEqual(35);
+      expect(caught.played).toEqual([
+        WALL.raise,
+        WALL.stance,
+        RIPOSTE,
+        'idle',
+        WALL.raise,
+        WALL.stance,
+      ]);
+      expect(guardWalkUp(a.f)).toBe(true);
+      expect(a.f.memory!.walled).toBe(false);
+      // The next blow, one he has not learned, is guarded by it.
+      const hp = a.f.hp;
+      a.o.x = a.f.x + 100;
+      for (let t = 0; t < 40; t++)
+        a.match.step(E, t === 0 ? { kick: true } : {});
+      expect(a.f.hp).toBe(hp);
+      expect(guardWalkUp(a.f)).toBe(true);
+    });
+
+    it('does not raise it again when E is let go before the riposte is over, nor after a catch he made standing', () => {
+      const a = learned();
+      const released = a.meet(PUNCH, {
+        mine: (t) => (t < 50 ? E : {}),
+        at: 30,
+        ticks: 170,
+      });
+      expect(released.played).toEqual([
+        WALL.raise,
+        WALL.stance,
+        RIPOSTE,
+        'idle',
+      ]);
+      expect(guardWalkUp(a.f)).toBe(false);
+      // Standing, E held only after the riposte began: nothing raises it (it
+      // was not up when the blow came), the key must be pressed.
+      const b = learned();
+      const standing = b.meet(PUNCH, {
+        mine: (t) => (t >= 45 ? E : {}),
+        at: 30,
+        ticks: 170,
+      });
+      expect(standing.played).toEqual(['idle', RIPOSTE, 'idle']);
+      expect(b.f.memory!.walled).toBe(false);
+    });
+
+    it('is still ended by a blow he takes from behind: E must be pressed again', () => {
+      const a = learned();
+      // He is struck in the riposte's last ticks by a blow he has not learned.
+      const hit = a.meet(PUNCH, {
+        mine: () => E,
+        at: 30,
+        ticks: 40,
+      });
+      expect(hit.riposte).toBe(true);
+      a.f.pending = null;
+      a.f.action = 'hit';
+      for (let t = 0; t < 10; t++) a.match.step(E, {});
+      expect(a.f.memory!.walled).toBe(false);
+      expect(guardWalkUp(a.f)).toBe(false);
+    });
+  });
+
+  describe('a volley', () => {
+    it('is cut shot by shot with a slash each, and the swipe is not restarted: it holds him 18 ticks at a time and he acts between', () => {
+      const a = arena('astroman', 400);
+      a.meet({ command: 8 });
+      a.meet({ command: 8 });
+      expect(filled(a.f)).toEqual([{ state: 'learned', label: 'ASS GUN' }]);
+      // His own punch pressed all the while, for the free ticks between.
+      const volley = a.meet({ command: 8 }, { ticks: 200, mine: () => PUNCH });
+      expect(volley.slashes).toBeGreaterThanOrEqual(3);
+      expect(volley.longestSwipe).toBeLessThanOrEqual(18);
+      expect(volley.played.some((k) => String(k).startsWith('178'))).toBe(true);
+    });
+
+    it('never holds him in the swipe for more than its own 18 ticks, however many shots arrive', () => {
+      const a = arena('astroman', 400);
+      a.meet({ command: 8 });
+      a.meet({ command: 8 });
+      const volley = a.meet({ command: 8 }, { ticks: 200 });
+      expect(volley.lost).toBe(0);
+      expect(volley.swipes).toBeGreaterThanOrEqual(1);
+      expect(volley.longestSwipe).toBe(18);
+      expect(volley.slashes).toBeGreaterThan(volley.swipes);
+      expect(a.match.effects.some((e) => e.owner === 1 && e.entry)).toBe(false);
+    });
+  });
+
+  it('does not stand a crouching DELTA up to cut a learned shot, or lower a guard: the slash alone', () => {
+    const a = arena('ryuko', 300);
+    a.meet({ axe: true });
+    a.meet({ axe: true });
+    const cut = a.meet(
+      { axe: true },
+      { mine: () => ({ crouch: true }), at: 30, ticks: 100 },
+    );
+    expect([cut.lost, cut.swiped, cut.riposte, cut.slashes]).toEqual([
+      0,
+      false,
+      false,
+      1,
+    ]);
+    expect(cut.effects).toEqual(new Set([CUT]));
+    expect(String(a.f.action).startsWith('crouch')).toBe(true);
+    expect(cut.played.every((k) => String(k).startsWith('crouch'))).toBe(true);
+    // A guard held back is kept the same way.
+    const guard = arena('ryuko', 300);
+    guard.meet({ axe: true });
+    guard.meet({ axe: true });
+    const kept = guard.meet(
+      { axe: true },
+      { mine: () => ({ guard: true }), at: 30, ticks: 100 },
+    );
+    expect([kept.lost, kept.swiped, kept.slashes]).toEqual([0, false, 1]);
   });
 
   // What a caught, turned-aside or cut move would have entered on a hit never
@@ -424,6 +640,47 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(caught.held).toBe(30);
     expect(caught.dealt).toBeGreaterThanOrEqual(35);
   });
+
+  // Nothing avoids the riposte: the attacker it holds has a body on the floor
+  // in front of the lance, however high he was when it caught him. RYUKO's
+  // punch with its box moved down to where DELTA stands, from the heights at
+  // which the lance's own box (375 canvas px) no longer reaches the body his
+  // idle stance has at his place.
+  it.each([-250, -450, -900, -2000])(
+    'lands the riposte on an attacker caught %i canvas px up',
+    (height) => {
+      const a = arena('ryuko', 100);
+      a.settle();
+      const high = JSON.parse(
+        JSON.stringify(scriptsOf('ryuko')[RYUKO.punch]),
+      ) as Script;
+      for (const e of high.events)
+        if (e.op === 'box' && e.w) e.y += (-100 - height) / 1.5 + 77;
+      scriptsOf('ryuko')[99001] = high;
+      try {
+        a.f.memory = {
+          slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
+          met: 1,
+          burnt: 0,
+          recall: 0,
+        };
+        a.o.x = a.f.x + 100;
+        a.o.y = height;
+        enter(a.match, a.o, 99001);
+        a.o.entry = 19;
+        const hp = [a.f.hp, a.o.hp];
+        let riposted = false;
+        for (let t = 0; t < 120; t++) {
+          a.match.step({}, {});
+          riposted ||= a.f.action === 'script' && a.f.branch === RIPOSTE;
+        }
+        expect(riposted).toBe(true);
+        expect([a.f.hp, hp[1] - a.o.hp]).toEqual([hp[0], 35]);
+      } finally {
+        delete scriptsOf('ryuko')[99001];
+      }
+    },
+  );
 
   it('turns a learned strike from beyond the lance aside, with no riposte: the swipe, the slash and nothing else', () => {
     // DELTA's own LUNGE (the 6th entry) reaches 330 web px; the riposte's lance

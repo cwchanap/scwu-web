@@ -564,20 +564,20 @@ def guard_data(who, spec, scripts, entries):
     return {k: guard[k] for k in GUARD_WALK_FIELDS}
 
 
-MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "swipe", "chime", "clang")
+MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chime", "clang")
 
 
 def memory_keys(memory):
     """The scripts a move memory plays (spec.json `memory`), which only the runtime enters: the riposte it answers with,
-    the spark it shows at a catch and the swipe it plays at a cut or turned-aside move."""
-    return [memory[k] for k in ("riposte", "spark", "swipe")]
+    the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there."""
+    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")]
 
 
 def memory_data(who, spec, scripts, sounds):
     """A move memory (HPA-1009, spec.json `memory`, src/game/rules/memory.ts): how many moves it keeps (`slots`) and how many
     times one must open it to be learned (`learnAt`), whole numbers from 1; the scripts it answers a learned move with
-    (`riposte`, whose first box is how far it reaches, so it must have one), the effect it shows at a catch (`spark`) and
-    the move it plays at a cut or turned-aside one (`swipe`), each one of the fighter's; and the donor's sound numbers it plays as a move is
+    (`riposte`, whose first box is how far it reaches, so it must have one), the effect it shows at a catch (`spark`),
+    the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the donor's sound numbers it plays as a move is
     learned (`chime`) and caught (`clang`), which must be among `sounds`, the numbers it has (a sound it lacks is an empty
     one, which stops every sound). `tell`, if there, names one of its `swaps`, which its drawings wear while it is not
     free. Passed through as written, once it is whole. None without a block."""
@@ -703,7 +703,7 @@ def export_authored(fighter, folder, donors):
         script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
-    memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark and the swipe are entered by the rule
+    memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):

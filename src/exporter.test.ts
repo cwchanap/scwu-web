@@ -1034,6 +1034,7 @@ interface Spec {
     learnAt: number;
     riposte: number;
     spark: number;
+    slash: number;
     swipe: number;
     chime: number;
     clang: number;
@@ -1731,8 +1732,8 @@ describe("DELTA's authored export", () => {
         17010, 17011, 17012, 17013, 17014, 17015, 17020, 17021, 17022, 17023,
         17024, 17025, 17030, 17031, 17032, 17033, 17040, 17041, 17042, 17043,
         17050, 17051, 17052,
-        // His move memory's RIPOSTE, the spark of a catch, the slash and the
-        // swipe that spawns it (HPA-1009).
+        // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
+        // and the swipe after it (HPA-1009).
         17060, 17061, 17062, 17063,
       ].map(String),
     );
@@ -2078,19 +2079,20 @@ describe("DELTA's authored export", () => {
   // HPA-1009: the move memory (authored.py memory_data; the rule is
   // src/game/rules/memory.ts) and the tell, the colour swap his crystals take
   // while he is not free.
-  it('passes his move memory through: three moves, learned the second time, the riposte, the spark and the swipe his own', () => {
+  it('passes his move memory through: three moves, learned the second time, the riposte, the spark, the slash and the swipe his own', () => {
     expect(spec.memory).toEqual({
       slots: 3,
       learnAt: 2,
       riposte: 17060,
       spark: 17061,
+      slash: 17062,
       swipe: 17063,
       chime: 45,
       clang: 30,
       tell: 'dark',
     });
     expect(exported.memory).toEqual(spec.memory);
-    for (const key of ['riposte', 'spark', 'swipe'] as const)
+    for (const key of ['riposte', 'spark', 'slash', 'swipe'] as const)
       expect(own.scripts[`${spec.memory![key]}`], key).toBeDefined();
     // The riposte's first box is how far it reaches (150 ahead: 75 + 75 wide),
     // 35 damage, kind 0x43: no guard (0x40), chip and a hit that knocks down.
@@ -2098,16 +2100,14 @@ describe("DELTA's authored export", () => {
     expect(box).toMatchObject({ x: 75, w: 75, kind: 67, damage: 35 });
     // The spark and the slash are his own objects, like the armour's flash;
     // the swipe is a move of his, on his armoured drawings `cut-1` and `cut-2`,
-    // which spawns the slash.
+    // that the rule plays: it spawns nothing, since the rule spawns the slash.
     expect(delta.moves['17061'].own).toBe(true);
     expect(delta.moves['17062'].own).toBe(true);
     expect(delta.moves['17063'].own).toBeUndefined();
     expect(
       delta.moves['17063'].frames.flatMap((f) => ('draw' in f ? [f.draw] : [])),
     ).toEqual(['cut-1', 'cut-2']);
-    expect(
-      own.scripts['17063'].events.filter((e) => e.op === 'spawn'),
-    ).toMatchObject([{ action: 17062 }]);
+    expect(own.scripts['17063'].events).toEqual([]);
     // No other fighter's export has a memory.
     expect(
       json<{ memory?: unknown }>('src/game/generated/assets.json').memory,
@@ -2221,11 +2221,12 @@ describe("DELTA's authored export", () => {
             'def zero(m): m["slots"] = 0',
             'def fraction(m): m["learnAt"] = 1.5',
             'def lost(m): m["spark"] = 99999',
+            'def no_slash(m): del m["slash"]',
             'def sound(m): m["clang"] = 99999',
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), zero=run(zero), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box))))',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), zero=run(zero), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -2235,6 +2236,7 @@ describe("DELTA's authored export", () => {
       expect(refused.zero).toContain('not whole numbers from 1');
       expect(refused.fraction).toContain("['learnAt']");
       expect(refused.lost).toContain('99999');
+      expect(refused.slash).toContain("memory lacks ['slash']");
       expect(refused.sound).toContain('plays the sounds [99999]');
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.extra).toContain("['reach']");

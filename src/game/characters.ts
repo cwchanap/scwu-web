@@ -216,15 +216,16 @@ export type Armour = {
 // many moves it keeps (`slots`), how many times one must open it to count as
 // learned (`learnAt`), the scripts of what it answers a learned move with
 // (`riposte`, whose first box is how far it reaches), the effect it shows at a
-// catch (`spark`) and the move it plays at a cut or turned-aside one
-// (`swipe`), the sounds of a move learned (`chime`) and of a catch (`clang`)
-// and, if its drawings show it, the swap its drawings wear while it is not
-// free (`tell`).
+// catch (`spark`) and the one at a cut or turned-aside one (`slash`), the move
+// it plays there from a plain stand (`swipe`), the sounds of a move learned
+// (`chime`) and of a catch (`clang`) and, if its drawings show it, the swap
+// its drawings wear while it is not free (`tell`).
 export type MoveMemory = {
   slots: number;
   learnAt: number;
   riposte: number;
   spark: number;
+  slash: number;
   swipe: number;
   chime: number;
   clang: number;

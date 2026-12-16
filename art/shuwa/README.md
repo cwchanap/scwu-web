@@ -452,12 +452,13 @@ cut from the game.
   height, with the striker's chip and no reaction; a throw and anything from behind get through and end the guard. The export
   passes the block as written, and the engine reads it from `CHARACTERS[who].guardWalk` (`guardWalkOf`).
 - `memory`: a move memory, a match rule (`src/game/rules/memory.ts`, DELTA's, HPA-1009), written for any fighter whose spec asks:
-  `{slots, learnAt, riposte, spark, swipe, chime, clang, tell?}`, whole numbers from 1 except `tell`. It keeps `slots` of the moves
+  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, tell?}`, whole numbers from 1 except `tell`. It keeps `slots` of the moves
   that open on him and learns one the `learnAt`-th time (the second, with three slots). A learned move that reaches him while he is
   free (standing, walking, crouching, guarding, behind a guard that walks) does nothing to him: `riposte` is the move he answers
   with and the far edge of its first box is how far it reaches, along the floor from him to the attacker (a learned strike from beyond it is turned aside instead), `spark` the effect shown
-  at a catch and `swipe` the move he plays where a learned object is cut or a strike is turned aside (these three are scripts of his
-  `moves.json`; the spark, and any effect the swipe spawns, with `own: true`), `chime` the sound played when a move is learned and `clang` the one at a catch, cut
+  at a catch, `slash` the one shown where a learned object is cut or a strike is turned aside, at the contact, and `swipe` the move he plays
+  there from a plain stand (standing, walking, turning: not crouching, guarding, behind a guard that walks or in the swipe already; these four are scripts of his
+  `moves.json`; the spark and the slash with `own: true`, the swipe spawns nothing), `chime` the sound played when a move is learned and `clang` the one at a catch, cut
   or turned-aside move (numbers of the donor's sounds, which he has: the exporter refuses one he lacks, as it refuses any script it
   does not find, a riposte with no box, a number that is not a whole number from 1 and a key that is none of these). `tell`, if
   there, names one of the fighter's `swaps`, which the scene paints over his drawings while he is not free (DELTA's crystals); the

@@ -213,7 +213,7 @@ and rays, the crack's ring, the aura and CRASH INTRUDE's lane lines are step 5's
 | CRASH INTRUDE        | `crash-1` crouch, `crash-2` leap, `crash-3` flying flat, `crash-4`/`5` the dive, `crash-6`/`7`                                                                         |
 | LANCE WALL           | `wall-1` raise; `wall-2` level, `wall-3` slanted, `wall-4` upright; `wall-5` walking, slanted                                                                          |
 | RIPOSTE              | `riposte-1` the catch, one eye shut; `riposte-2` turning; `riposte-3` the far end thrust                                                                               |
-| Shot cut             | `cut-1`, `cut-2`: one half flicked down; the swipe he plays (17063) when he cuts a shot or turns a strike aside                                                        |
+| Shot cut             | `cut-1`, `cut-2`: one half flicked down; the swipe he plays (17063) when he cuts a shot or turns a strike aside from a plain stand                                     |
 | The crack (30% life) | the clutch (step 2), then `burst`: plates open, a shout                                                                                                                |
 | VOLTEKKA             | `volt-1` brace, `volt-2` plates open, `volt-3` firing, `volt-4` plates closing                                                                                         |
 | FLASHBACK            | `flash-1` low start, `flash-2` dash, `flash-3` the dashing cut, `flash-4` the stop                                                                                     |
@@ -514,10 +514,11 @@ objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which
 ### His memory, the catch and the tell (`moves.json` and `spec.json`, HPA-1009 part 2)
 
 The rule is `src/game/rules/memory.ts`, written for any fighter, and its readings and numbers are `docs/evidence.md`, "DELTA's move
-memory"; the spec contract is `art/shuwa/README.md`, "The game's spec". His `memory` block names three scripts: RIPOSTE 17060
+memory"; the spec contract is `art/shuwa/README.md`, "The game's spec". His `memory` block names four scripts: RIPOSTE 17060
 (44 ticks: `riposte-1` and `-2` 8 each, `riposte-3` 16, `idle` 12; the lance box, kind 0x43, 35 damage, opens at tick 16 and is gone
 at 26), the spark where a catch met 17061 (`spark-catch-1` to `-3`, 3 ticks each) and the swipe 17063 (his `cut-1`, 5 ticks, and
-`cut-2`, 13, which he plays when a shot is cut or a strike is turned aside, spawning the slash 17062 on its 5th tick: `arc-short-1` to
+`cut-2`, 13, which he plays after a shot is cut or a strike is turned aside, from a plain stand: standing, walking or turning, not crouching,
+guarding, behind LANCE WALL or in the swipe already) and the slash 17062 that the rule spawns at the contact for each cut (`arc-short-1` to
 `-3`, 5, 5 and 6 ticks); the spark and the slash are `own` objects so they draw from his own pack. The tell is `swaps.dark`, which maps the cord crystal
 `38e068` to `2a4838` and the brow crystal `18a048` to `182c20`: neither is in any drawing of his or in any of his eight schemes, and
 both greens map to themselves in every scheme, so the swap touches the crystals alone. A name that is both a sprite and an fx

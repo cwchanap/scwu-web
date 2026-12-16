@@ -4557,7 +4557,7 @@
       "events": []
     },
     "17062": {
-      "name": "RIPOSTE: the slash across a learned shot or strike, which the swipe spawns",
+      "name": "RIPOSTE: the slash where a learned shot is cut or a strike turned aside",
       "own": true,
       "frames": [
         {
@@ -4579,7 +4579,7 @@
       "events": []
     },
     "17063": {
-      "name": "RIPOSTE: the swipe, an armoured flick of the lance where a learned shot is cut or a strike turned aside",
+      "name": "RIPOSTE: the swipe, an armoured flick of the lance after a learned shot is cut or a strike turned aside, from a plain stand",
       "frames": [
         {
           "draw": "cut-1",
@@ -4592,17 +4592,7 @@
           "body": ["stand"]
         }
       ],
-      "events": [
-        {
-          "t": 5,
-          "op": "spawn",
-          "flags": 6,
-          "action": 17062,
-          "x": 20,
-          "y": -100,
-          "z": 93
-        }
-      ]
+      "events": []
     }
   }
 }
