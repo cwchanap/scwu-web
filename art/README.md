@@ -47,7 +47,9 @@ fighter's shown-image and `cutInputs` checks walk from) and its twins. The roots
 GATE LOCK cells (42 to 44), each for one fighter.
 
 The game side is in the spec too: its `game` block (command keys, back dash, button labels, the select screens its seat
-opens in, its low-life supers) travels in the export. The exporter is the one check of it: it refuses a spec that lacks a
+opens in, its low-life supers) travels in the export, and a `story` block (the fighter whose route its story mode runs and
+the authored partner who takes that fighter's partner's place) makes its story: the exporter builds the scenario from the
+route fighter's own. The exporter is the one check of it: it refuses a spec that lacks a
 setting (naming it), copies the spec's `name`, `donor` and `seat` beside the block, adds the name image its lettering
 replaces (found in the donor's select programs) and writes each fighter's entry to `generated/authored.json`, which
 `src/game/authored.ts` reads as it is. The game takes the fighter's reactions from its donor (`styleOf` in `match.ts`).

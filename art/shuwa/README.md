@@ -271,7 +271,7 @@ can read them without the raw drawings or the game's files):
   code by `tools/game_fx.py` at the size of the donor image each one replaces.
 - `game/ui/`: his select portrait, select-sheet face tile, HUD face, name lettering and colour schemes (HPA-1306, made by
   `tools/ui.py`; see `ui/README.md`).
-- `game/spec.json`: his stats, command table, the settings the game's code reads (`game`: keys, back dash, labels, select modes, low-life supers), which drawing stands in for each donor image, the images he shows as
+- `game/spec.json`: his stats, command table, the settings the game's code reads (`game`: keys, back dash, labels, select modes, low-life supers), the route his story mode runs (`story`), which drawing stands in for each donor image, the images he shows as
   nothing, his chest lamp's clock and colour swaps, and the moves grafted from other fighters. The exporter (`export_authored` in `scripts/authored.py`, which builds every
   folder with a `game/spec.json`, `art/README.md`) builds `generated/shuwa.json` and the `fighter-shuwa` pack from it and the donor's own export.
 
@@ -326,10 +326,10 @@ cut from the game.
   - `backDash`: the command entry of his back dash (DASH B), taken for the dash key while back is held (`BACK_DASH`).
   - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
     Recharge).
-  - `modes`: the select screens his seat opens in. The exporter takes `["single"]` (VS single) alone, and refuses `team`
-    and `story`: TEAM VS needs a card of his (the exporter cuts the donor's) and a tile on its grid (which keeps his cell
-    GATE LOCK), and story mode, the only way into B.R., needs a scenario (his `scenario` is empty). Another mode waits
-    for that work.
+  - `modes`: the select screens his seat opens in: `["single"]` (VS single), and `["single", "story"]` when the spec has a
+    `story` block (below), which the exporter then requires. It refuses `team`: TEAM VS needs a card of his (the exporter cuts
+    the donor's) and a tile on its grid (which keeps his cell GATE LOCK). A spec with a `story` block and `["single"]`, or
+    `["single", "story"]` and no block, is refused, naming the modes it must have.
   - `lowLifeSupers`: the scripts of his supers whose op 0x11 jumps into the desperation form at his desperation mark, 30% of
     his life (`desperationOf`, 144 of 480), where the Low HP line and the cheats' at-any-HP bypass act on them
     (`SUPER_GATES`). His are SPECIUM RAY's three (263, 264, 265). The exporter checks each holds that one jump at that mark.
@@ -338,6 +338,20 @@ cut from the game.
     fighter taking a hit (guard slides, launch speeds, reaction power, KO shapes, the bounce after HISA Down) as his
     `donor` (`styleOf`; RYUKO's, for the bounce). It does not look EX mode up so: an authored fighter has none, so a
     donor's entry jumps into EX mode must be cut (`cutInputs`, as his Chage Character 37 is).
+- `story`: the route his story mode runs (HPA-1072), required when `game.modes` has `story` and read by the exporter alone:
+  `{route, mate, partner, skipDemos}`. The exporter builds his `scenario` (the story the game's runner plays, which is empty
+  without this block) from the export of the fighter named by `route`, SHUWA's RYUKO, which it copies step by step, with four
+  changes. `mate` is the seat number of that fighter's own partner (ZOMA's 1 for RYUKO), and `partner` the authored fighter who
+  takes it in every slot that seats it (TOPPA, a fighter with a seat of its own): the brawls' allies, B.R. ZERO's, ANOTHER's
+  and LONG's usual partner, and the partner duel (step 54). A delayed ally that watches the 1P enters when his life falls
+  below a mark (`below`, the route fighter's 30% of its life); that mark scales by his life over the route's (153 of RYUKO's
+  510 is 144 of his 480), so it stays his own desperation mark. The `skipDemos` of the route fighter's own endings (RYUKO's 30
+  and 31) become demo 0, which the runner skips (so every other step keeps its offset); the staff roll (25) and DoraEmon's
+  secret battle stay. And every jump on the 1P's life (condition 2) moves by his life less the route fighter's: steps 1 to 3
+  read the life the Chii sign leaves (the 1P's less 1 and the sign's take, 100, 346, 347 or 348) against 162, 163 and 250, which
+  tell the signs apart at RYUKO's 510 and, left alone, would send three of the four signs of a fighter 30 life lighter to
+  B.R. ANOTHER (his are 132, 133 and 220). The B.R. ANOTHER, LONG and CHAOS routes read this scenario's steps too
+  (`br-another.ts`), and each of his own seatings is a row of `br-lineups.ts`.
 - `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
   drawings were drawn against (`tools/donor_data.py`'s order).
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
@@ -669,6 +683,9 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
+- `game.modes` is `["single", "story"]` with a `story` block and `["single"]` without one (never `team`); the block's `route`
+  is a fighter whose export has a story, its `partner` another authored fighter with a seat, its `mate` a seat the route
+  seats and every `skipDemos` entry a demo the route plays, and none of its keys is unknown or of the wrong type;
 - `cpuStocks` is an object (not `null`), each key a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
   CPU entry carries `stocks` of its own;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in

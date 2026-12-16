@@ -5041,7 +5041,7 @@ export const GUIDES_DATA = {
     art: FACES.shuwa,
     nameplate: 'shuwa/464.png',
     role: 'New fighter with 480 life',
-    tag: 'A new fighter with 480 life and basic attacks of his own, still on RYUKO’s throw, with moves borrowed from DoraEmon, ALEX, ZOMA and REMU. His chest lamp is a three-minute clock that every skill hangs on.',
+    tag: 'A new fighter with 480 life and basic attacks of his own, still on RYUKO’s throw, with moves borrowed from DoraEmon, ALEX, ZOMA and REMU. His chest lamp is a three-minute clock that every skill hangs on. In story mode and B.R. he runs RYUKO’s route with TOPPA at his side.',
     ex: false,
     sections: [
       {
@@ -5183,7 +5183,7 @@ export const GUIDES_DATA = {
     art: FACES.toppa,
     nameplate: 'toppa/375.png',
     role: 'New fighter with 440 life',
-    tag: 'A new fighter with 440 life and her own voice: wrench and drill basic attacks, holes in the floor to dive through and blast, a stuck bit, a screw-in throw that plants, three specials of three steps each (MOLE RUN, DRILL · PACK · BLAST, DIG · DIG · TOPPA!) and three supers.',
+    tag: 'A new fighter with 440 life and her own voice: wrench and drill basic attacks, holes in the floor to dive through and blast, a stuck bit, a screw-in throw that plants, three specials of three steps each (MOLE RUN, DRILL · PACK · BLAST, DIG · DIG · TOPPA!) and three supers. In story mode and B.R. she runs CHUNG’s route with SHUWA at her side.',
     ex: false,
     sections: [
       {
