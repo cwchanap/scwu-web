@@ -1080,6 +1080,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       gap = 130,
       ticks = 200,
       side = 0,
+      opponent = 'ryuko' as Who,
       before,
     }: {
       presses?: Record<number, Input>;
@@ -1087,10 +1088,11 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       gap?: number;
       ticks?: number;
       side?: number;
+      opponent?: Who;
       before?: (t: number, d: ReturnType<typeof duel>) => void;
     } = {},
   ) {
-    const d = duel('delta', side, gap);
+    const d = duel('delta', side, gap, opponent);
     // A move entered between steps has aimed at its opponent, as the step
     // that began it would have.
     d.f.target = d.other;
@@ -1111,6 +1113,8 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         x: d.f.x,
         ox: d.other.x,
         stop: d.f.hitStop,
+        // The opponent's pause: a strike that landed on his guard stops her.
+        otherStop: d.other.hitStop,
         hp: d.f.hp,
         struck: d.f.struck,
         y: d.f.y,
@@ -1521,6 +1525,116 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       }
     });
 
+    // A super's pause holds him (his script stops) but not an object that
+    // does not hold: the lines hold through it (freeze: "hold"), and each is
+    // up to the tick before its pass shows, as without a pause.
+    it('keeps each lane line up through the opponent’s super, until its pass shows', () => {
+      for (const [key, line] of [
+        [CRASH[0], 'line'],
+        [CRASH[1], 'line'],
+        [CRASH[2], 'dive'],
+      ] as const) {
+        for (const side of [0, 1]) {
+          const beam = (t: number, d: ReturnType<typeof duel>) => {
+            if (t !== 30) return;
+            d.other.power = 3000;
+            d.other.stock = 3;
+            enter(d.match, d.other, RYUKO.megaBeam);
+          };
+          const calm = skill(key, { side, ticks: 100 }).rows;
+          const paused = skill(key, { side, ticks: 300, before: beam }).rows;
+          const label = `${line} of ${key}, side ${side}`;
+          for (const rows of [calm, paused]) {
+            const shown = rows.findIndex(
+              (r, i) => i > 24 && !r.blank && rows[i - 1].blank,
+            );
+            const last = rows.map((r) => r[line] > 0).lastIndexOf(true);
+            expect(last, label).toBe(shown - 1);
+          }
+          // The pause was long (the beam's 75 ticks), and the line went on
+          // through it, whole tiles and all.
+          const held = paused.filter((r) => r[line] > 0);
+          expect(held.length, label).toBeGreaterThan(100);
+          expect(
+            held.every((r) => r[line] === (line === 'line' ? 20 : 1)),
+            label,
+          ).toBe(true);
+        }
+      }
+    });
+
+    // The press for the next pass is read for 20 ticks from the end of the
+    // pass; a round decided before then, by the pass itself or on the clock,
+    // plays none: he drops back in (17033).
+    it('plays no further pass once the round is decided', () => {
+      for (const side of [0, 1]) {
+        // Her one life point leaves the first pass a KO.
+        const kill = (t: number, d: ReturnType<typeof duel>) => {
+          if (t === 0) d.other.hp = 1;
+        };
+        const ko = skill(CRASH[0], {
+          side,
+          presses: { 100: H },
+          ticks: 300,
+          before: kill,
+        });
+        expect(ko.match.winner).not.toBeNull();
+        expect(played(ko.rows).slice(0, 2)).toEqual([CRASH[0], 17033]);
+        expect(played(ko.rows)).not.toContain(CRASH[1]);
+        // Each pass takes a press when the round goes on.
+        expect(
+          played(skill(CRASH[0], { side, presses: { 100: H } }).rows),
+        ).toContain(CRASH[1]);
+        // The same for the second pass's press.
+        const second = skill(CRASH[1], {
+          side,
+          presses: { 80: H },
+          ticks: 300,
+          before: kill,
+        });
+        expect(played(second.rows).slice(0, 2)).toEqual([CRASH[1], 17033]);
+        expect(played(second.rows)).not.toContain(CRASH[2]);
+        expect(
+          played(skill(CRASH[1], { side, presses: { 80: H } }).rows),
+        ).toContain(CRASH[2]);
+      }
+    });
+
+    // Reading (HPA-1009 review): a guard holds back from the nearest fighter,
+    // his body, which stays where he leapt for all three passes; so pass 2,
+    // which flies in from the far side, is held the way pass 1 is (away from
+    // where he leapt, which is toward where pass 2 comes from). His position
+    // does not travel with a pass.
+    it('guards both passes by holding back from where he leapt', () => {
+      for (const side of [0, 1]) {
+        const away = side ? 'left' : 'right';
+        const toward = side ? 'right' : 'left';
+        for (const key of [CRASH[0], CRASH[1]]) {
+          const lost = (held: Input) => {
+            // She stands her ground, whichever way she holds.
+            let x = 0;
+            const { rows } = skill(key, {
+              side,
+              ticks: 140,
+              theirs: () => held,
+              before: (t, d) => {
+                if (t === 0) x = d.other.x;
+                d.other.x = x;
+              },
+            });
+            return losses(rows);
+          };
+          expect(lost({ [away]: true }), `${key} away, side ${side}`).toEqual([
+            9,
+          ]);
+          expect(
+            lost({ [toward]: true }),
+            `${key} toward, side ${side}`,
+          ).toEqual([24]);
+        }
+      }
+    });
+
     it('hits at his head and a duck misses; hits along the floor and a jump misses', () => {
       for (const side of [0, 1]) {
         // The first pass (the lance at his head) passes over a crouching RYUKO.
@@ -1831,19 +1945,27 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         const chip = (damage: number) =>
           Math.max(1, Math.trunc((damage * CHARACTERS.ryuko.chip) / 100));
         const forward = side ? 'left' : 'right';
-        for (const [name, key, from, lose] of [
+        // [name, the script, web px away, the life it takes, whose]: the
+        // sweeps are ones whose standing guard answers with a hit (the guard
+        // is the crouching one's then), 30 of the roster's fighters have them.
+        const strikes: [string, number, number, number, Who?][] = [
           ['punch', RYUKO.punch, 70, 0],
           ['crouching kick', RYUKO.crouchKick, 70, 0],
           ['hit up', RYUKO.hitUp, 70, 0],
           ['IORI', RYUKO.iori, 70, chip(15)],
           ['axe thrown', RYUKO.axeThrow, 200, 6],
-        ] as const) {
+          ['ZOMA’s sweep', 189, 70, 0, 'zoma'],
+          ['GIGI’s sweep', 194, 70, 0, 'gigi'],
+          ['SOU’s sweep', 199, 70, 0, 'sou'],
+        ];
+        for (const [name, key, from, lose, opponent] of strikes) {
           for (const walks of [false, true]) {
             const { rows } = hold(
               100,
               walks ? { [forward]: true } : {},
               {
                 side,
+                opponent,
                 gap: from * 1.5,
                 ticks: 100,
                 before: (t, d) => {
@@ -1863,6 +1985,11 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
             );
             expect(rows.at(-1)!.hp, label).toBe(500 - lose);
             expect(rows.at(-1)!.struck, label).toBe(0);
+            // The strike did land, on his guard: it stopped the striker.
+            expect(
+              rows.some((r) => r.otherStop > 0),
+              label,
+            ).toBe(true);
           }
         }
       },

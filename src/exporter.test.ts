@@ -1725,11 +1725,12 @@ describe("DELTA's authored export", () => {
         17001, 17002,
         // His lance skills (HPA-1009): LUNGE, SPLIT and JOIN with the stage
         // that gates each press and JOIN's blocked end, PASS, BACK and ROUND
-        // the same, CRASH INTRUDE's three passes, LANCE WALL's four scripts
-        // and the objects that draw a lane line.
+        // the same, CRASH INTRUDE's three passes and its landing once the
+        // round is decided, LANCE WALL's four scripts and the objects that
+        // draw a lane line.
         17010, 17011, 17012, 17013, 17014, 17015, 17020, 17021, 17022, 17023,
-        17024, 17025, 17030, 17031, 17032, 17040, 17041, 17042, 17043, 17050,
-        17051, 17052,
+        17024, 17025, 17030, 17031, 17032, 17033, 17040, 17041, 17042, 17043,
+        17050, 17051, 17052,
         // His move memory's RIPOSTE and the two effects it shows (HPA-1009).
         17060, 17061, 17062,
       ].map(String),
@@ -1780,6 +1781,58 @@ describe("DELTA's authored export", () => {
       );
     },
   );
+
+  // CRASH INTRUDE's passes wait for a press of H, and drop to 17033 once the
+  // round is decided (global 15, which the last of a pass's checks reads
+  // before each press), so its landing must be the landing they end in.
+  it('lands CRASH INTRUDE decided as its passes land, and gates each press on the round', () => {
+    type Landing = {
+      image: number;
+      duration: number;
+      dx: number;
+      dy: number;
+      flip_x?: boolean;
+    };
+    type Check = Record<string, number | string>;
+    // What each frame draws and for how long, not where in its move.
+    const frames = (key: string) =>
+      (own.scripts[key].frames as unknown as Landing[]).map(
+        ({ image, duration, dx, dy, flip_x }) => ({
+          image,
+          duration,
+          dx,
+          dy,
+          flip_x,
+        }),
+      );
+    const events = (key: string) =>
+      own.scripts[key].events as unknown as Check[];
+    const tail = frames('17033');
+    for (const [key, from] of [
+      ['17030', 21],
+      ['17031', 18],
+    ] as const) {
+      expect(tail, key).toEqual(frames(key).slice(from));
+      // Each of the 20 presses it reads is gated by a check that the round
+      // is over (global 15 at 100), ahead of it on the same tick.
+      const its = events(key);
+      const presses = its.filter((e) => e.op === 'command');
+      expect(presses, key).toHaveLength(20);
+      for (const press of presses) {
+        expect(its[its.indexOf(press) - 1], `${key} ${press.t}`).toMatchObject({
+          op: 'test',
+          t: press.t,
+          selector: 0x8f,
+          compare: 1,
+          value: 100,
+          action: 17033,
+        });
+      }
+    }
+    expect(
+      events('17033').filter((e) => e.op === 'command' || e.op === 'box'),
+    ).toEqual([]);
+  });
 
   it('keeps Counter Hit (174) and cuts Chage Character (37), the EX entry and the specials', () => {
     expect('174' in ryuko.scripts).toBe(true);
@@ -1934,6 +1987,37 @@ describe("DELTA's authored export", () => {
     expect(flips('17032')).toEqual([]);
     // The second pass comes back the other way: its 16 flight frames only.
     expect(flips('17031')).toHaveLength(16);
+  });
+
+  // A mirrored frame is placed so its anchor stays on the point it would
+  // stand on unmirrored (the image mirrors about its anchor, not about its
+  // centre), and `at` is not mirrored: x is forward either way. Its dx is
+  // `at.x + ax - (w - w // 2)`, where an unmirrored frame's is
+  // `w // 2 - ax + at.x`.
+  it('places a mirrored frame by its anchor, `at` unmirrored', () => {
+    const { moves } = delta;
+    const frames = own.scripts['17031'].frames as unknown as {
+      flip_x?: boolean;
+      dx: number;
+      t: number;
+    }[];
+    let flipped = 0;
+    moves['17031'].frames.forEach((frame, i) => {
+      if (!('draw' in frame)) return;
+      const {
+        anchor: [ax],
+        size: [w],
+      } = anchors[frame.draw];
+      const x = frame.at?.[0] ?? 0;
+      expect(frames[i].flip_x ?? false, `${i}`).toBe(!!frame.flip);
+      expect(frames[i].dx, `${i}`).toBe(
+        frame.flip
+          ? x + ax - (w - Math.floor(w / 2))
+          : Math.floor(w / 2) - ax + x,
+      );
+      if (frame.flip) flipped++;
+    });
+    expect(flipped).toBe(16);
   });
 
   it('refuses a guard that walks that lacks a field, names a script he lacks or has a key that does not enter its raise, and a mirrored frame that is no drawing', () => {

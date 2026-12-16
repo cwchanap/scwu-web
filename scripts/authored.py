@@ -381,8 +381,8 @@ def own_moves(spec, anchors, images, sizes, who, donor):
     """The fighter's own moves (moves.json; the spec's contract, "His own moves"): each a script written for it, in
     place of the donor's script under the same key or under a key of its own. Its frames show the fighter's drawings,
     each placed by its anchor (`at` moves the anchor off the position point: x forward, y down, source px; `flip`
-    draws it mirrored, about its own centre) with the body boxes it names; its events are its own, in the export's
-    shape. `images` {drawing: image} are the numbers its drawings already show under; a drawing no donor image
+    draws it mirrored about its anchor, which stays where it would stand unmirrored: `at` is not mirrored) with the
+    body boxes it names; its events are its own, in the export's shape. `images` {drawing: image} are the numbers its drawings already show under; a drawing no donor image
     shows takes the next number from OWN_IMAGES. An object's frame (a thrown ring, HPA-1360) shows `image`, one of
     the donor's image numbers (`fx` redraws keep their size, `sizes`), placed by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a
     super's freeze, `own: true` one whose drawings keep their own colours (an effect's: no colour scheme touches
@@ -410,7 +410,7 @@ def own_moves(spec, anchors, images, sizes, who, donor):
                     ids[d] = OWN_IMAGES + len(new)
                     new[ids[d]] = d
                 (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
-                # a `flip`ped frame is drawn mirrored about its own centre, and its anchor with it
+                # a `flip`ped frame is drawn mirrored about its anchor: the image flips and is placed so the anchor stays put
                 image, dy = ids[d], h - ay + y
                 dx = x + ax - (w - w // 2) if f.get("flip") else w // 2 - ax + x
             if move.get("own") and "draw" in f:
