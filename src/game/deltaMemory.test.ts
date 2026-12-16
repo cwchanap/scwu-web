@@ -1431,6 +1431,7 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
   it('lets the later hit of TIMES’s DASH land in his riposte', () => {
     const caught = caughtMany('times', 6, 'DASH');
     expect(caught.riposte).toBe(true);
+    expect(caught.atRiposte).toBe(caught.start);
     expect(caught.lost).toBeGreaterThan(0);
   });
 
