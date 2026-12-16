@@ -4223,8 +4223,8 @@ describe('mode select (HPA-1251 LONG route)', () => {
     await passRouteDemo(view, completes, finishLoad, 24);
     expect(scene.match.br).toBe(true);
     expect(scene.match.battle).toEqual(brLongBattle('shinz', 7));
-    expect(scene.match.fighters).toHaveLength(33);
-    expect(scene.match.enemiesOfOne).toHaveLength(32);
+    expect(scene.match.fighters).toHaveLength(35);
+    expect(scene.match.enemiesOfOne).toHaveLength(34);
     const first = scene.match.fighters[1];
     expect(first).toMatchObject({
       maxHp: lifeOf(first.who),
@@ -4262,7 +4262,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(view.select).toBeNull();
     expect(second.battle).toBe(first.battle);
     expect(second.battle!.slots.map((slot) => slot!.player)).toEqual(lineup);
-    expect(second.fighters).toHaveLength(33);
+    expect(second.fighters).toHaveLength(35);
     expect(story.route).toBe('br-long');
   });
 
@@ -4396,11 +4396,11 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(scene.match.battle?.type).toBe(1);
     expect(scene.match.battle?.rounds).toBe(1);
     expect(scene.match.battle?.time).toBe(0);
-    expect(scene.match.fighters).toHaveLength(44);
+    expect(scene.match.fighters).toHaveLength(46);
     expect(scene.match.fighters[0]!.who).toBe('ryuko');
     expect(
       scene.match.fighters.flatMap((f, i) => (f.present ? [i] : [])),
-    ).toEqual([0, 1, 31]);
+    ).toEqual([0, 1, 33]);
     // Native stats on the route: no boss toughness, no cheat snapshot.
     expect(scene.match.cheats).toEqual(DEFAULT_CHEATS);
     for (const f of scene.match.fighters.slice(1))
@@ -4420,7 +4420,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
     // The live battle announces its full derived count.
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(42);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(44);
     const originalLineup = first.fighters.map((f) => f.who);
     const one = first.fighters[0]!;
     const foe = first.fighters[1]!;
@@ -4431,9 +4431,9 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     for (let t = 0; t < 120 && !successor.present; t++) first.step();
     expect(first.fighters[1]).toBe(foe);
     expect(successor.present).toBe(true);
-    expect(first.enemiesRemaining).toBe(41);
+    expect(first.enemiesRemaining).toBe(43);
     (view.report as () => void)();
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(41);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(43);
     // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
     // the screen.
     one.hp = 0;
@@ -4453,15 +4453,15 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toBe(first.battle);
-    expect(second.fighters).toHaveLength(44);
+    expect(second.fighters).toHaveLength(46);
     expect(story.route).toBe('br-chaos');
     expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
     expect(second.palettes).toEqual(palettes);
     expect(second.fighters[1]!.hp).toBe(second.fighters[1]!.maxHp);
     expect(second.fighters[2]!.present).toBe(false);
-    expect(second.enemiesRemaining).toBe(42);
+    expect(second.enemiesRemaining).toBe(44);
     expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(42);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(44);
   });
 
   it('a lost CHAOS battle’s Continue NO exits to the title with the count gone', async () => {
@@ -4474,7 +4474,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     stepSelect(view);
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(42);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(44);
     first.fighters[0]!.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
     (view.matchOver as () => void)();
@@ -4698,7 +4698,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
       expect(spy).not.toHaveBeenCalled();
       expect(scene.match.battle).toEqual(brLongBattle('shinz', 7));
       expect(scene.match.seed).toBe(7);
-      expect(scene.match.enemiesOfOne).toHaveLength(32);
+      expect(scene.match.enemiesOfOne).toHaveLength(34);
     } finally {
       spy.mockRestore();
     }
@@ -5465,6 +5465,13 @@ describe('CHAOS pack loading', () => {
       startVs,
     };
   };
+  // A seed whose first opening pair is KIKI's (seat 2), which the two tests
+  // below spawn the Black of; the pool's seeded order moves with its pairs.
+  const kikiOpens = () => {
+    let seed = 0;
+    while (brChaosBattle('ryuko', seed).slots[0]!.player !== 2) seed++;
+    return seed;
+  };
   const unrelated = (match: Match) => {
     const who = ROSTER.find(
       (candidate) =>
@@ -5696,7 +5703,7 @@ describe('CHAOS pack loading', () => {
       state: 'present',
     });
     for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
-    expect(match.enemiesRemaining).toBe(41);
+    expect(match.enemiesRemaining).toBe(43);
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(b.view.corpseTextures).toEqual([expect.stringMatching(/^corpse-/)]);
     expect(b.canvasCopies).toContainEqual({
@@ -6428,7 +6435,7 @@ describe('CHAOS pack loading', () => {
 
   it('checks a test jump’s charge branch before releasing an opening loop', () => {
     const b = chaosBoot();
-    const match = b.begin();
+    const match = b.begin('ryuko', kikiOpens());
     const kiki = match.fighters.find((f) => f.who === 'kiki')!;
     const owner = match.fighters.indexOf(kiki);
     const { charge } = CHARACTERS.kiki;
@@ -6492,7 +6499,7 @@ describe('CHAOS pack loading', () => {
 
   it('keeps art for a queued display change and for an object with no exported opening', () => {
     const b = chaosBoot();
-    const match = b.begin();
+    const match = b.begin('ryuko', kikiOpens());
     const kiki = match.fighters[1];
     const dora = match.fighters.find((f) => f.who === 'dora')!;
     b.admit(dora.who);
@@ -6718,7 +6725,7 @@ describe('CHAOS pack loading', () => {
   it('reports enemiesRemaining while its CHAOS battle is live, falling on each KO', () => {
     const b = chaosBoot();
     const match = b.begin();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(42);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(44);
     // A real KO drops the announced count.
     const one = match.fighters[0]!;
     const first = match.fighters[1]!;
@@ -6729,7 +6736,7 @@ describe('CHAOS pack loading', () => {
     ).knockOut(first, false);
     match.step({});
     (b.view.report as () => void)();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(41);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(43);
   });
 
   it('reports zero, then hides the count over a screen or a newer load', () => {
@@ -6795,8 +6802,8 @@ describe('CHAOS pack loading', () => {
     const match = b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 42');
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(42);
+    expect(counter().text).toBe('ENEMIES LEFT: 44');
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(44);
     tinted.length = 0;
     // The 1P falls: matchOver's Continue load is itself the transition —
     // both outputs are gone before the screen even exists.
@@ -6824,7 +6831,7 @@ describe('CHAOS pack loading', () => {
     b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 42');
+    expect(counter().text).toBe('ENEMIES LEFT: 44');
     tinted.length = 0;
     (b.view.openTitle as () => void)();
     expect(counter().visible).toBe(false);

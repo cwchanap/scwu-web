@@ -837,7 +837,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
 // on BR Boss Base with the canvas counter and the accessible status both
-// reading the same 42 enemies for Ryuko.
+// reading the same 44 enemies for Ryuko.
 test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with the counter', async ({
   page,
 }) => {
@@ -909,14 +909,14 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   await expect.poll(() => brbossOk, { timeout: 30_000 }).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
-  await expect(health).toContainText('Enemies left: 42', { timeout: 30_000 });
+  await expect(health).toContainText('Enemies left: 44', { timeout: 30_000 });
   const chaos = await waitForStatus(
     page,
     (st) =>
       st.screen === 'battle' &&
-      st.seats.filter((r) => r.side === 'hostile').length === 42,
+      st.seats.filter((r) => r.side === 'hostile').length === 44,
     30_000,
-    'CHAOS never showed 42 hostile seat rows',
+    'CHAOS never showed 44 hostile seat rows',
   );
   expect(chaos.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
   // CHAOS still seats its prefetched partner: one ally row (Zoma).
@@ -1085,10 +1085,104 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   expect(errors).toEqual([]);
 });
 
+// The seventeenth pair (HPA-1072): SHUWA, on the select screen's seat 42,
+// opens the story-mode selector like any regular fighter. His Chii signs
+// read his own life (480), so each lands on its own route: B.R. ZERO's
+// brawl seats ZAKU first (200), not ANOTHER's, with TOPPA as his partner,
+// and ANOTHER then starts his own approved first stage (SOU first).
+test('pair 17: SHUWA is picked in story mode, and each B.R. sign reaches its own route', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const {
+    errors,
+    player,
+    opponent,
+    health,
+    press,
+    lum,
+    boards,
+    confirmRoute,
+    shown,
+    skipToBattle,
+    backToModeSelect,
+  } = await openArena(page);
+
+  // Title → SINGLE → the grid: up from Ryuko's cell wraps to the bottom
+  // row and two rights reach seat 42, whose pick opens the selector (a
+  // seat without a story would refuse it).
+  await press('g');
+  await press('g');
+  await shown('character select');
+  for (const key of ['w', 'd', 'd']) await press(key);
+  await press('g');
+  await shown('mode select', 'story');
+  await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
+  await press('d');
+  await shown('mode select', 'br');
+  await expect
+    .poll(() => boards(MODE_RIGHT, MODE_LEFT), VIEW)
+    .toBeGreaterThan(30);
+  await press('Enter');
+  await shown('route select', 'br-zero');
+  await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
+  await confirmRoute(() => press('Enter'));
+  await skipToBattle();
+  await expect(player).toHaveAttribute('aria-valuemax', '480');
+  await expect(opponent).toHaveAttribute('aria-valuemax', '200', {
+    timeout: 30_000,
+  });
+  await expect(health).toContainText('Time: Unlimited');
+  const zero = await waitForStatus(
+    page,
+    (st) => st.screen === 'battle' && st.seats.length > 2,
+    30_000,
+    'B.R. ZERO never showed its seats',
+  );
+  expect(zero.seats[0]).toMatchObject({ key: 'shuwa', side: 'player' });
+  expect(zero.seats[1]).toMatchObject({ key: 'zaku', side: 'hostile' });
+  expect(zero.seats.filter((r) => r.side === 'ally').map((r) => r.key)).toEqual(
+    ['toppa'],
+  );
+
+  // The selector reopens on B.R. with ZERO remembered; right to ANOTHER.
+  await backToModeSelect();
+  await shown('mode select', 'br');
+  await expect.poll(() => lum('r', MODE_RIGHT), VIEW).toBeGreaterThan(170);
+  await press('Enter');
+  await shown('route select', 'br-zero');
+  await press('d');
+  await shown('route select', 'br-another');
+  await expect
+    .poll(() => boards(B4_ANOTHER, B4_ZERO), VIEW)
+    .toBeGreaterThan(30);
+  await confirmRoute(() => press('Enter'));
+  await skipToBattle();
+  await expect(player).toHaveAttribute('aria-valuemax', '480');
+  await expect(opponent).toHaveAttribute(
+    'aria-valuemax',
+    String(nativeStats('sou').life),
+    { timeout: 30_000 },
+  );
+  await expect(health).toContainText('Time: Unlimited');
+  const another = await waitForStatus(
+    page,
+    (st) => st.screen === 'battle' && st.seats.length > 2,
+    30_000,
+    'B.R. ANOTHER never showed its seats',
+  );
+  expect(another.seats[0]).toMatchObject({ key: 'shuwa', side: 'player' });
+  expect(another.seats[1]).toMatchObject({ key: 'sou', side: 'hostile' });
+  expect(
+    another.seats.filter((r) => r.side === 'ally').map((r) => r.key),
+  ).toEqual(['toppa']);
+  expect(errors).toEqual([]);
+});
+
 // Remembered routes ride value, not index (HPA-1251): a regular LONG
 // remembered on the four-sign step resolves to the boss route step's own
 // second board — the same two signs ANOTHER shares — instead of an
-// out-of-range index. Confirming there starts the boss's 32-enemy LONG.
+// out-of-range index. Confirming there starts the boss's 34-enemy LONG.
 test('regular→boss: the remembered LONG lands on the boss route step', async ({
   page,
 }) => {
@@ -1176,7 +1270,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   // A tap on LONG's drawn box — the right board's centre at 660,
   // the spot the arrow sits over — confirms it: the boss step's touch
   // route start (the keyboard confirms on this step take ANOTHER in the
-  // bosses' own tests). ZENKA's LONG brawl seats 32 regular enemies
+  // bosses' own tests). ZENKA's LONG brawl seats 34 regular enemies
   // at native stats and is untimed. The opening has no partner bar.
   const tail = await watchAlly();
   let flip: number;
@@ -1194,15 +1288,15 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     `no partner bar in ${opening.length} opening frames (tail ms, flip at ${flip}): ${JSON.stringify(tail.frames)}`,
   ).toBe(true);
   await expect(player).toHaveAttribute('aria-valuemax', '480');
-  // The boss LONG roster from readable status: ZENKA plus 32 scheduled
+  // The boss LONG roster from readable status: ZENKA plus 34 scheduled
   // hostile rows, no ally, no CHAOS count — and the opening opponent's
   // meter maximum is her native life (stocks/EN/tough stay in
   // br-another.test.ts, which pins every seat native and tough-free).
   const bossLong = await waitForStatus(
     page,
-    (st) => st.screen === 'battle' && st.seats.length === 33,
+    (st) => st.screen === 'battle' && st.seats.length === 35,
     30_000,
-    'boss LONG never showed 33 seat rows',
+    'boss LONG never showed 35 seat rows',
   );
   expect(bossLong.seats[0]).toMatchObject({
     key: 'zenka',
@@ -1210,7 +1304,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     state: 'present',
   });
   const hostiles = bossLong.seats.slice(1);
-  expect(hostiles).toHaveLength(32);
+  expect(hostiles).toHaveLength(34);
   expect(hostiles.every((r) => r.side === 'hostile')).toBe(true);
   expect(bossLong.seats.some((r) => r.side === 'ally')).toBe(false);
   expect(bossLong.enemiesLeft).toBeUndefined();

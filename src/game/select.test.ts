@@ -64,7 +64,8 @@ describe('character select (object type 10, VS single)', () => {
     // Bit 1 lets VS single rest on a player: not SHIN-Z (story only), nor
     // the blank templates. DoraEmon (45) has none, but the port lets him,
     // and each authored fighter in its seat (a GATE LOCK cell, 42 to 44) in
-    // VS single alone; the cells no spec seats stay locked.
+    // VS single, and in story mode where its spec has one (HPA-1072); the
+    // cells no spec seats stay locked.
     const seats = Object.entries(AUTHORED_SETTINGS).map(
       ([who, { seat }]) => [who, seat] as const,
     );
@@ -80,7 +81,9 @@ describe('character select (object type 10, VS single)', () => {
     for (const [who, seat] of seats) {
       expect(ROSTER[seat], who).toBe(who);
       expect(selectable(seat, 2, true), who).toBe(false);
-      expect(selectable(seat, 1), who).toBe(false);
+      expect(selectable(seat, 1), who).toBe(
+        AUTHORED_SETTINGS[who as Authored].modes.includes('story'),
+      );
     }
     expect(ROSTER[47]).toBe('training');
   });
@@ -283,15 +286,15 @@ describe('character select (object type 10, VS single)', () => {
     },
   );
 
-  it('keeps every authored fighter out of story mode and TEAM VS (HPA-1308, HPA-1265)', () => {
-    for (const { seat } of Object.values(AUTHORED_SETTINGS)) {
+  it('opens an authored fighter in story mode only where its spec has a story, and never in TEAM VS (HPA-1308, HPA-1265, HPA-1072)', () => {
+    for (const { seat, modes } of Object.values(AUTHORED_SETTINGS)) {
       const cell: [number, number] = [
         seat % LAYOUT.cols,
         Math.floor(seat / LAYOUT.cols),
       ];
       const story = new CharacterSelect([cell], true);
       story.step();
-      expect(story.hover[0]).toBe(-1);
+      expect(story.hover[0]).toBe(modes.includes('story') ? seat : -1);
       const team = new CharacterSelect([cell, [0, 0]], false, teamDemo as Demo);
       team.step();
       expect(team.hover[0]).toBe(-1);
@@ -717,11 +720,16 @@ describe('story select (object type 10, story mode)', () => {
       ['shinz', 'shinz'],
       0,
     ]);
-    // Bit 0 locks out the blank templates and the authored fighters' GATE LOCK
-    // cells (42 to 44), who have no story scenario; DoraEmon (45) is let in
-    // (authored).
+    // Bit 0 locks out the blank templates and the GATE LOCK cells (42 to 44)
+    // of the authored fighters with no story scenario (HPA-1072: SHUWA's and
+    // TOPPA's open); DoraEmon (45) is let in (authored).
+    const storySeats = Object.values(AUTHORED_SETTINGS)
+      .filter(({ modes }) => modes.includes('story'))
+      .map(({ seat }) => seat);
     const locked = ROSTER.flatMap((_, i) => (selectable(i, 1) ? [] : [i]));
-    expect(locked).toEqual([42, 43, 44, 47, 48, 49]);
+    expect(locked).toEqual(
+      [42, 43, 44, 47, 48, 49].filter((cell) => !storySeats.includes(cell)),
+    );
   });
 
   it('lets story mode choose DoraEmon (authored)', () => {
@@ -732,6 +740,25 @@ describe('story select (object type 10, story mode)', () => {
     while (!select.done) select.step();
     expect(select.done).toEqual(['dora', 'dora']);
   });
+
+  it.each(
+    Object.entries(AUTHORED_SETTINGS).filter(([, { modes }]) =>
+      modes.includes('story'),
+    ),
+  )(
+    'lets story mode choose %s, whose spec has a story (HPA-1072)',
+    (who, { seat }) => {
+      const select = new CharacterSelect(
+        [[seat % LAYOUT.cols, Math.floor(seat / LAYOUT.cols)]],
+        true,
+      );
+      select.step();
+      expect(select.hover).toEqual([seat, -1]);
+      run(select, tap({ punch: true }));
+      while (!select.done) select.step();
+      expect(select.done).toEqual([who, who]);
+    },
+  );
 
   it('lands its cursor on tick 1 without choosing (0x407782)', () => {
     // Tick 1 puts the cursor down via rest() (0x407782); a pick waits for

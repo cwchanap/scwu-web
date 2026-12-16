@@ -9,6 +9,7 @@ import {
   STAGES,
 } from './characters';
 import type { Who } from './characters';
+import { authoredOf } from './authored';
 import { Match } from './match';
 import { BOSSES, ROSTER } from './select';
 import {
@@ -155,8 +156,9 @@ describe('story runner', () => {
       '4/21/47/62',
       '6/23/49/64',
     ]);
-    // Stories without the Chii opener never open this menu, nor does an
-    // authored fighter's empty one (export_authored).
+    // Stories without the Chii opener never open this menu, nor does the
+    // empty one of an authored fighter with no story (DELTA; SHUWA's and
+    // TOPPA's open it, HPA-1072).
     expect(excluded.sort()).toEqual(
       [
         'alpha',
@@ -170,7 +172,9 @@ describe('story runner', () => {
         'ttro',
         'zaku',
         'zenka',
-        ...Object.keys(AUTHORED),
+        ...Object.keys(AUTHORED).filter(
+          (who) => !authoredOf(who)?.modes.includes('story'),
+        ),
       ].sort(),
     );
     // Ryuko's Hard take lands on step 21's demo; its battle follows, and
@@ -187,15 +191,16 @@ describe('story runner', () => {
     expect(story.retry()).toEqual(battle);
   });
 
-  it('keeps the mode-select predicate to its 34 regular fighters', () => {
+  it('keeps the mode-select predicate to its 34 regular fighters and the seventeenth pair', () => {
     // The bosses (30, 32, 33, 45) join the selector through BOSSES in
     // scene.ts, never through this predicate, whose callers build the
-    // source-specific B.R. stories (authored, HPA-858).
+    // source-specific B.R. stories (authored, HPA-858). SHUWA and TOPPA
+    // (HPA-1072) open on the Chii battle of the route they run.
     expect(
       (Object.keys(CHARACTERS) as Who[]).filter((who) =>
         opensOnModeSelect(who),
       ),
-    ).toHaveLength(34);
+    ).toHaveLength(36);
   });
 
   it('records the active route: null on an ordinary story, a picked sign route, or boss-br', () => {
@@ -457,8 +462,8 @@ describe('source route reachability', () => {
   };
 
   it('pins each eligible fighter’s BR Another-only and shared steps', () => {
-    expect(eligible).toHaveLength(34);
-    expect(regulars).toHaveLength(28);
+    expect(eligible).toHaveLength(36);
+    expect(regulars).toHaveLength(30);
     const entry = {
       regulars: [4, 21, 47, 62],
       twins: [6, 23, 49, 64],
@@ -1099,7 +1104,10 @@ describe('source route reachability', () => {
         slots.map((s) => s?.scorer),
         who,
       ).toEqual(
-        who === 'ryuko' ? [1, 0, 0, 0, 0, 1, 0] : [0, 0, 0, 0, 0, 1, 0],
+        // RYUKO's, and SHUWA's, which runs his route, score for the first.
+        who === 'ryuko' || who === 'shuwa'
+          ? [1, 0, 0, 0, 0, 1, 0]
+          : [0, 0, 0, 0, 0, 1, 0],
       );
       const below = [
         0,
@@ -1527,17 +1535,17 @@ describe('B.R. LONG route', () => {
         return next.battle.slots.map((slot) => slot!.player);
       };
       const lineup = start(7);
-      expect(new Set(lineup).size).toBe(32);
+      expect(new Set(lineup).size).toBe(34);
       expect(start(7)).toEqual(lineup);
       expect(start(8)).not.toEqual(lineup);
     },
   );
 
-  it('keys a fixed row for each of the 34 ordinary players', () => {
+  it('keys a fixed row for each of the 34 ordinary players and the seventeenth pair', () => {
     const ordinary = (Object.keys(CHARACTERS) as Who[]).filter(
       opensOnModeSelect,
     );
-    expect(ordinary).toHaveLength(34);
+    expect(ordinary).toHaveLength(36);
     expect([...rows].sort(), 'LONG rows').toEqual(ordinary.sort());
   });
 

@@ -498,21 +498,26 @@ describe('exporter fingerprint', () => {
           'sys.path.insert(0, "scripts")',
           'import authored',
           `game = json.loads(${JSON.stringify(JSON.stringify(game))})`,
-          'spec = dict(name="NEWBIE", seat=43, donor="lender")',
-          'def refusal(block):',
+          'story = dict(route="ryuko", mate=1, partner="toppa", skipDemos=[30, 31])',
+          'spec = dict(name="NEWBIE", seat=43, donor="lender", story=story)',
+          'def refusal(block, of=spec):',
           '    try:',
-          '        authored.game_settings("NEWBIE", dict(spec, game=block), 7)',
+          '        authored.game_settings("NEWBIE", dict(of, game=block), 7)',
           '    except SystemExit as exit:',
           '        return str(exit)',
+          'single = {k: v for k, v in spec.items() if k != "story"}',
           'print(json.dumps(dict(',
           '    all=authored.game_settings("NEWBIE", dict(spec, game=game), 7),',
+          '    singleOnly=authored.game_settings("NEWBIE", dict(single, game=dict(game, modes=["single"])), 7)["modes"],',
           '    none=refusal(None),',
           '    unknown=refusal(dict(game, speed=1)),',
           '    invalid=refusal(dict(game, backDash="14")),',
           '    flag=refusal(dict(game, backDash=True)),',
           '    flagKey=refusal(dict(game, keys=[["dash", True]])),',
-          '    team=refusal(dict(game, modes=["single", "team"])),',
-          '    story=refusal(dict(game, modes=["story"])),',
+          '    team=refusal(dict(game, modes=["single", "story", "team"])),',
+          '    storyOnly=refusal(dict(game, modes=["story"])),',
+          '    noStoryBlock=refusal(game, single),',
+          '    noStoryMode=refusal(dict(game, modes=["single"])),',
           '    **{k: refusal({n: v for n, v in game.items() if n != k}) for k in game})))',
         ].join('\n'),
       ),
@@ -534,11 +539,98 @@ describe('exporter fingerprint', () => {
     // A JSON true is a Python int too, but no entry number.
     expect(refused.flag).toContain('game.backDash');
     expect(refused.flagKey).toContain('game.keys');
-    // Only VS single opens an authored seat yet: TEAM VS needs a card and a
-    // tile, story mode a scenario, which the export does not make.
-    for (const mode of [refused.team, refused.story])
+    // VS single opens an authored seat, and story mode when the spec has a
+    // story block (HPA-1072), no more: TEAM VS needs a card and a tile,
+    // which the export does not make.
+    expect(refused.singleOnly).toEqual(['single']);
+    for (const mode of [
+      refused.team,
+      refused.storyOnly,
+      refused.noStoryBlock,
+      refused.noStoryMode,
+    ])
       expect(mode).toContain('TEAM VS needs a card and a tile');
-    expect(refused.story).toContain('story mode a scenario');
+    expect(refused.noStoryBlock).toContain("must be ['single']");
+    expect(refused.noStoryMode).toContain("must be ['single', 'story']");
+  });
+
+  it("builds an authored fighter's story from its route's scenario, and refuses a spec that cannot", () => {
+    // authored.story_scenario (HPA-1072, art/shuwa/README.md's `story`): the
+    // standard library only, so this runs on CI too. The route is a
+    // registered donor with a mate (seat 1) in a brawl's slot, a delayed
+    // partner (watching the 1P at its mark, 153) beside a delayed enemy, the
+    // Chii sign picks' life jump (condition 2) beside an unconditional one
+    // with a stale value, an ending demo and a shared one.
+    const out = JSON.parse(
+      python(
+        [
+          'import copy, json, sys',
+          'sys.path.insert(0, "scripts")',
+          'import authored',
+          'slot = lambda player, flags=0, watch=0, below=0: dict(player=player, flags=flags, watch=watch, below=below)',
+          'route = dict(life=510, scenario=[',
+          '    dict(type=1, slots=[slot(34), slot(35, 0x104, 1, 10), None, slot(1, 0x305, 0, 153)]),',
+          '    dict(type=3, condition=2, value=162, offset=61),',
+          '    dict(type=3, condition=0, value=250, offset=17), dict(type=2, demo=30), dict(type=2, demo=25)])',
+          'donors = dict(lender=(route, [], {}), bare=(dict(life=510, scenario=[]), [], {}))',
+          'story = dict(route="lender", mate=1, partner="toppa", skipDemos=[30])',
+          'spec = dict(name="NEWBIE", stats=dict(life=480), story=story)',
+          'def build(drop=(), **changes):',
+          '    block = {k: v for k, v in dict(story, **changes).items() if k not in drop}',
+          '    try:',
+          '        return authored.story_scenario("shuwa", dict(spec, story=block), donors)',
+          '    except SystemExit as exit:',
+          '        return str(exit)',
+          'print(json.dumps(dict(',
+          '    built=build(),',
+          '    route=route["scenario"][0]["slots"][3],',
+          '    ghost=build(route="ghost"), bare=build(route="bare"), self=build(partner="shuwa"),',
+          '    nobody=build(partner="ghost"), absent=build(mate=7), unplayed=build(skipDemos=[31]),',
+          '    flag=build(mate=True), unknown=build(speed=1), invalid=build(skipDemos=None), lacking=build(drop=["skipDemos"]))))',
+        ].join('\n'),
+      ),
+    );
+    // The mate is replaced by TOPPA's seat in every slot, and its entry mark,
+    // which watches the 1P, scales 153 of 510 to 144 of 480 (the delayed
+    // enemy's stays), the ending demo is demo 0 (the shared one stays), the
+    // life jump moves by 480 less 510 and the unconditional jump keeps its
+    // value.
+    expect(out.built).toEqual([
+      {
+        type: 1,
+        slots: [
+          { player: 34, flags: 0, watch: 0, below: 0 },
+          { player: 35, flags: 0x104, watch: 1, below: 10 },
+          null,
+          { player: 43, flags: 0x305, watch: 0, below: 144 },
+        ],
+      },
+      { type: 3, condition: 2, value: 132, offset: 61 },
+      { type: 3, condition: 0, value: 250, offset: 17 },
+      { type: 2, demo: 0 },
+      { type: 2, demo: 25 },
+    ]);
+    // The route's own export is untouched.
+    expect(out.route).toEqual({
+      player: 1,
+      flags: 0x305,
+      watch: 0,
+      below: 153,
+    });
+    expect(out.ghost).toContain('story route ghost is no fighter');
+    expect(out.bare).toContain('story route bare is no fighter');
+    expect(out.self).toContain('story partner shuwa is no other authored');
+    expect(out.nobody).toContain('story partner ghost is no other authored');
+    expect(out.absent).toContain('story mate 7 is no seat');
+    expect(out.unplayed).toContain('skips demos [31]');
+    expect(out.flag).toContain('story.mate');
+    expect(out.unknown).toContain("['speed']");
+    // The spec's `story` is checked as `game` is: a missing setting is
+    // named, one of the wrong kind refused.
+    expect(out.lacking).toBe(
+      "NEWBIE's spec lacks story.skipDemos; refusing to export.",
+    );
+    expect(out.invalid).toContain('story.skipDemos');
   });
 
   it('grafts from a registered donor as from its generated file', () => {

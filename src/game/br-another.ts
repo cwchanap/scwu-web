@@ -35,8 +35,12 @@ export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
   [40, 41],
   [26, 27],
 ];
-// CHAOS and boss LONG draw from the same canonical 16 pairs in pool order.
-export const BR_PAIR_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS];
+// Authored (HPA-1072): SHUWA and TOPPA, the seventeenth pair. They join
+// CHAOS and the bosses' LONG only: the bosses' ANOTHER and the 34 fighters'
+// approved rows stay on the 16 pairs above.
+const PAIR_17: readonly [number, number] = [42, 43];
+// CHAOS and boss LONG draw from the same canonical 17 pairs in pool order.
+export const BR_PAIR_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17];
 export const BOSS_SEATS: readonly number[] = BOSSES.map((who) =>
   ROSTER.indexOf(who),
 );

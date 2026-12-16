@@ -197,7 +197,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   });
 
   try {
-    await page.goto('/?seed=7');
+    await page.goto('/?seed=13');
     await enterChaos(page, () => {
       confirm = true;
     });
@@ -207,9 +207,9 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     const opening = await waitForStatus(
       page,
       (s) =>
-        s.screen === 'battle' && s.seats.length === 44 && s.enemiesLeft === 42,
+        s.screen === 'battle' && s.seats.length === 46 && s.enemiesLeft === 44,
       30_000,
-      'CHAOS never showed the live battle with 42 enemies',
+      'CHAOS never showed the live battle with 44 enemies',
     );
     expect(opening.seats[0]).toMatchObject({
       key: 'ryuko',
@@ -232,10 +232,10 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     expect(opening.seats[1].maxHp).toBe(490);
     const lineup = opening.seats.map((s) => s.key);
     test.info().annotations.push({
-      type: 'chaos-lineup-seed7',
+      type: 'chaos-lineup-seed13',
       description: lineup.join(','),
     });
-    console.log(`CHAOS seed=7 lineup (${lineup.length}): ${lineup.join(',')}`);
+    console.log(`CHAOS seed=13 lineup (${lineup.length}): ${lineup.join(',')}`);
 
     // The drive starts only on a live round (roundLive alone — no
     // Vs. CPU clock/meter gates), and the loop re-checks it before
@@ -278,7 +278,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     ).toBe(true);
     const frozen = drive.snapshot;
     console.log(
-      `CHAOS drive: ${drive.presses} punches; actions=${drive.actionsSeen.join('|')}; kiki ${frozen.seats[1].state} ${frozen.seats[1].hp}/${frozen.seats[1].maxHp}; boss ${frozen.seats[31].key} ${frozen.seats[31].state} ${frozen.seats[31].hp}/${frozen.seats[31].maxHp}; enemies ${frozen.enemiesLeft}`,
+      `CHAOS drive: ${drive.presses} punches; actions=${drive.actionsSeen.join('|')}; kiki ${frozen.seats[1].state} ${frozen.seats[1].hp}/${frozen.seats[1].maxHp}; boss ${frozen.seats[33].key} ${frozen.seats[33].state} ${frozen.seats[33].hp}/${frozen.seats[33].maxHp}; enemies ${frozen.enemiesLeft}`,
     );
     const mark = Math.trunc((frozen.seats[1].maxHp * 30) / 100);
     expect(frozen.seatWait).toBe(true);
@@ -372,7 +372,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
         (r.state === 'pending' || r.state === 'present'),
     ).length;
     expect(final.enemiesLeft).toBe(hostileAlive);
-    expect(final.enemiesLeft).toBeLessThan(42);
+    expect(final.enemiesLeft).toBeLessThan(44);
     expect(hasDefeat(final)).toBe(true);
     expect(final.seats.map((s) => s.key)).toEqual(lineup);
     expect(final.seats[1].key).toBe('kiki');

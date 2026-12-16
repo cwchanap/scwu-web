@@ -3,7 +3,7 @@
   "donor": "ryuko",
   "seat": 42,
   "game": {
-    "modes": ["single"],
+    "modes": ["single", "story"],
     "keys": [
       ["getterBeam", 4],
       ["musashi", 3],
@@ -17,6 +17,12 @@
     "backDash": 14,
     "labels": { "iori": "Barrier", "ex": "Recharge" },
     "lowLifeSupers": ["263", "264", "265"]
+  },
+  "story": {
+    "route": "ryuko",
+    "mate": 1,
+    "partner": "toppa",
+    "skipDemos": [30, 31]
   },
   "placedFirst": [
     "178",
