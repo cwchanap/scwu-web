@@ -444,6 +444,13 @@ cut from the game.
   `{twins: {image: [twin image, dx, dy, dxFlipped, width, height]}, hurt: [images], linger, flash, crystals: {image: [x, y]}}`:
   the three numbers a draw adds to the frame's placement so the twin's anchors land on the plain drawing's, unflipped and flipped.
   The rule only changes what the screen shows.
+- `guardWalk`: a guard that walks, a match rule (`src/game/rules/guardwalk.ts`, DELTA's LANCE WALL, HPA-1009): `{key, raise, stance, walk, drop}`.
+  `key` is the control that holds it up, one of the spec's `game.keys`, whose command entry enters `raise` (the exporter refuses a key
+  that does not); `raise`, `stance`, `walk` and `drop` are moves of his `moves.json`. Pressing the key plays `raise`; once it has
+  played out the rule picks `stance` (a loop) while the key is held, `walk` (a loop whose motion is the walk) while forward is held,
+  and `drop` when the key is let go or the round is decided. In `stance` and `walk` a strike or shot from in front is guarded at any
+  height, with the striker's chip and no reaction; a throw and anything from behind get through and end the guard. The export
+  passes the block as written, and the engine reads it from `CHARACTERS[who].guardWalk` (`guardWalkOf`).
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -492,7 +499,9 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
   them out of the colour-scheme swap (an effect, not a body).
   - A frame: `draw` (a drawing in `anchors.json`, placed by its anchor), `ticks` (10 ms each), `body` (names from `bodies`,
     and boxes of its own: the striking limb is a kind 2 box) and `at`, `[x, y]` that moves the anchor off his position point
-    (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor). An object's frame (the ring)
+    (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor) and `flip: true` (HPA-1009) to draw it
+    mirrored, about its own centre, with its anchor and `at` mirrored with it (DELTA's second pass of CRASH INTRUDE comes back
+    the other way). An object's frame (the ring)
     shows an effect image instead: `image` (one of the donor's images, the ring's 424 to 428, which `fx` redraws) with the
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
@@ -651,4 +660,5 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `punch` and `kick`;
 - an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
   (`moves.json` keys);
+- a `guardWalk` has all five fields, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

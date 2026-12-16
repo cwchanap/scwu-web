@@ -1,0 +1,80 @@
+import { animationDuration } from '../animations';
+import type { ObjectKey } from '../animations';
+import { guardWalkOf } from '../characters';
+import type { Fighter, Input } from '../matchTypes';
+
+// Authored (HPA-1009): a guard that walks, a match rule kept outside match.ts
+// like the clock. It is written for any fighter whose spec has a `guardWalk`
+// block (spec.json, art/README.md): nothing in it knows whose it is (DELTA's
+// LANCE WALL is the first). Until now a guard was a pose a fighter stood in,
+// and a fighter who guarded could not move.
+//
+// The guard is a held key. Pressing it is an ordinary command (the key's entry
+// enters the `raise` script, which the spec's `keys` and `commands` give it);
+// from then on the rule picks the fighter's script each tick from the keys held,
+// as rules/giant.ts picks a form's:
+//
+// - `raise` plays out, then the guard is up (`stance`) while the key is held,
+//   else `drop` follows at once;
+// - up, it walks (`walk`) while forward is held and stands (`stance`) otherwise;
+//   back, up and attack keys do nothing, because no script of the guard reads
+//   them, and the fighter keeps the way he faces, so he never turns to an
+//   opponent who crosses over him;
+// - letting go of the key, or a decided round, plays `drop`, which runs out
+//   into neutral.
+//
+// While the guard is up (`stance` or `walk`: not while it is raised or dropped)
+// it guards any strike or shot that comes from in front of the fighter at any
+// height, with the guard response of a standing guard, and the fighter takes
+// no reaction from it, so he stands his ground and walks on: the striker's stop
+// and the chip the striker's own chip gives (the box's kind bit 4) are all a
+// blocked hit does to him, as a giant's. Grabs get through (their guard
+// response is a hit), and anything from behind does: a hit that is not a
+// guard enters its reaction as usual, which ends the guard, and the key must
+// be pressed again.
+//
+// The match holds nothing of it: the state is the script the fighter plays. It
+// calls in at the fighter's step (guardWalkStep) and at a contact
+// (guardWalkHolds).
+
+// What the rule reads of the match: whether the round has been decided.
+export interface GuardWalkMatch {
+  winner: unknown;
+}
+
+// Whether the fighter's guard is up now: he plays its `stance` or `walk`.
+// Rules that ask whether a fighter is free (the move memory, HPA-1009 Part 2)
+// count a fighter behind his guard as free.
+export function guardWalkUp(f: Fighter) {
+  const guard = guardWalkOf(f.who);
+  return (
+    !!guard &&
+    f.action === 'script' &&
+    (f.branch === guard.stance || f.branch === guard.walk)
+  );
+}
+
+// Whether the fighter's guard holds a box that reaches him from `from` (the
+// striker's x, canvas px): his guard is up and the striker is in front of him.
+export const guardWalkHolds = (f: Fighter, from: number) =>
+  guardWalkUp(f) && Math.sign(from - f.x) === f.facing;
+
+// The fighter's step, before his scripts run: the script of the guard to enter,
+// or undefined to let the one he plays go on.
+export function guardWalkStep(
+  match: GuardWalkMatch,
+  f: Fighter,
+  input: Input,
+): ObjectKey | undefined {
+  const guard = guardWalkOf(f.who);
+  if (!guard || f.action !== 'script') return undefined;
+  const here = f.branch as ObjectKey;
+  if (here === guard.raise && f.age < animationDuration(here, f.who))
+    return undefined;
+  if (here !== guard.raise && here !== guard.stance && here !== guard.walk)
+    return undefined;
+  if (!input[guard.key as keyof Input] || match.winner) return guard.drop;
+  const forward = f.facing === 1 ? input.right : input.left;
+  const next = forward ? guard.walk : guard.stance;
+  return here === next ? undefined : next;
+}

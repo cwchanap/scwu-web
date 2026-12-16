@@ -154,6 +154,8 @@ export type FighterData = typeof ryuko & {
   // Authored (HPA-1008): an armour he wears while he attacks or defends
   // (rules/armour.ts).
   armour?: Armour;
+  // Authored (HPA-1009): a guard that walks (rules/guardwalk.ts).
+  guardWalk?: GuardWalk;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -207,6 +209,17 @@ export type Armour = {
   linger: number;
   flash: { on: number; off: number; x: number; y: number };
   crystals: Record<string, [number, number]>;
+};
+// A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
+// `guardWalk`): the control that holds it up, and the keys of the scripts it
+// plays as it goes up (`raise`), stands (`stance`), walks forward (`walk`) and
+// drops.
+export type GuardWalk = {
+  key: string;
+  raise: number;
+  stance: number;
+  walk: number;
+  drop: number;
 };
 // An op 0x1f test of a global.
 export type GlobalTest = {
@@ -297,6 +310,9 @@ export const formOf = (who: Who): Form | undefined =>
 // DELTA's armour (HPA-1008); no other fighter has one.
 export const armourOf = (who: Who): Armour | undefined =>
   (CHARACTERS[who] as { armour?: Armour } | undefined)?.armour;
+// DELTA's LANCE WALL (HPA-1009); no other fighter has one yet.
+export const guardWalkOf = (who: Who): GuardWalk | undefined =>
+  (CHARACTERS[who] as { guardWalk?: GuardWalk } | undefined)?.guardWalk;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;

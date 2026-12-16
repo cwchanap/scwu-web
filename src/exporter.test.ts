@@ -991,7 +991,7 @@ type Anchors = Record<
 // frame (SHUWA's ULTRA SLASH ring, HPA-1360) shows one of the donor's images
 // at the export's own offsets instead.
 type MoveFrame = { ticks: number } & (
-  | { draw: string; at?: [number, number] }
+  | { draw: string; at?: [number, number]; flip?: boolean }
   | { image: number; dx: number; dy: number }
 );
 interface Spec {
@@ -1015,6 +1015,14 @@ interface Spec {
   grafts?: { base: number; images: Record<string, string> }[];
   swaps?: Record<string, Record<string, string>>;
   stats?: { life: number; stocks: number; chip: number };
+  game?: { keys?: [string, number][] };
+  guardWalk?: {
+    key: string;
+    raise: number;
+    stance: number;
+    walk: number;
+    drop: number;
+  };
   armour?: {
     twins: Record<string, string>;
     hurt: string[];
@@ -1667,6 +1675,7 @@ describe("DELTA's authored export", () => {
     life: number;
     stocks: number;
     chip: number;
+    guardWalk?: Record<string, unknown>;
     armour: {
       twins: Record<string, number[]>;
       hurt: number[];
@@ -1689,7 +1698,7 @@ describe("DELTA's authored export", () => {
   // key +100 (her offsets stay under 100, +54 at most, and SHUWA's and TOPPA's
   // stages are +100 too), 180+100 for OTHER TIP and 188+100 for HIGH CUT, which the strike's
   // handlers (slots 2 and 3) enter; the armour's flash is 17001 and 17002, and
-  // his later skills' numbers are 17010 up.
+  // his skills' numbers are 17010 up (HPA-1009).
   it('numbers his own scripts clear of RYUKO’s: the stages +100, the flash from 17001', () => {
     const { moves } = delta;
     const stages = Object.keys(moves).filter((key) => key.includes('+'));
@@ -1698,10 +1707,19 @@ describe("DELTA's authored export", () => {
       const taken = key in ryuko.scripts;
       expect(taken, key).toBe(!stages.includes(key) && Number(key) < 17000);
     }
-    expect(Object.keys(moves).filter((key) => Number(key) >= 17000)).toEqual([
-      '17001',
-      '17002',
-    ]);
+    expect(Object.keys(moves).filter((key) => Number(key) >= 17000)).toEqual(
+      [
+        // The armour's flash.
+        17001, 17002,
+        // His lance skills (HPA-1009): LUNGE, SPLIT and JOIN with the stage
+        // that gates each press and JOIN's blocked end, PASS, BACK and ROUND
+        // the same, CRASH INTRUDE's three passes, LANCE WALL's four scripts
+        // and the objects that draw a lane line.
+        17010, 17011, 17012, 17013, 17014, 17015, 17020, 17021, 17022, 17023,
+        17024, 17025, 17030, 17031, 17032, 17040, 17041, 17042, 17043, 17050,
+        17051, 17052,
+      ].map(String),
+    );
     // Each stage is entered from the strike it follows, on a hit and on a
     // block, and reads the third step's press (181 and 189).
     for (const [stage, step] of [
@@ -1864,6 +1882,95 @@ describe("DELTA's authored export", () => {
         ),
       ).toEqual([3, 3, 3]);
       expect(script.events).toEqual([]);
+    }
+  });
+
+  // HPA-1009: the guard that walks (authored.py guard_data; the rule is
+  // src/game/rules/guardwalk.ts) and the mirrored frames of CRASH INTRUDE's
+  // second pass.
+  it('passes his guard that walks through: LANCE WALL, on E, four scripts of his', () => {
+    expect(spec.guardWalk).toEqual({
+      key: 'ex',
+      raise: 17040,
+      stance: 17041,
+      walk: 17042,
+      drop: 17043,
+    });
+    expect(exported.guardWalk).toEqual(spec.guardWalk);
+    // E is a command key, and its entry (LANCE WALL, the 16th) enters the
+    // raise: the rule only picks the scripts from there.
+    expect(spec.game!.keys).toContainEqual(['ex', 16]);
+    expect(new Set(actionsOf(own.commands.entries[15]))).toEqual(
+      new Set([17040]),
+    );
+    for (const key of ['raise', 'stance', 'walk', 'drop'] as const)
+      expect(own.scripts[`${spec.guardWalk![key]}`], key).toBeDefined();
+    // No other fighter's export has one.
+    expect(
+      json<{ guardWalk?: unknown }>('src/game/generated/assets.json').guardWalk,
+    ).toBeUndefined();
+  });
+
+  it('mirrors the frames of his second pass and no others of CRASH INTRUDE’s', () => {
+    const flips = (key: string) =>
+      (own.scripts[key].frames as unknown as { flip_x?: boolean; t: number }[])
+        .filter((frame) => frame.flip_x)
+        .map(({ t }) => t);
+    expect(flips('17030')).toEqual([]);
+    expect(flips('17032')).toEqual([]);
+    // The second pass comes back the other way: its 16 flight frames only.
+    expect(flips('17031')).toHaveLength(16);
+  });
+
+  it('refuses a guard that walks that lacks a field, names a script he lacks or has a key that does not enter its raise, and a mirrored frame that is no drawing', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'guard-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'spec_path, moves_path = tmp / "game/spec.json", tmp / "game/moves.json"',
+            'base = json.loads(spec_path.read_text(encoding="utf8"))',
+            'moves = json.loads(moves_path.read_text(encoding="utf8"))',
+            'def run(change_spec=lambda b: None, change_moves=lambda m: None):',
+            '    spec, mv = json.loads(json.dumps(base)), json.loads(json.dumps(moves))',
+            '    change_spec(spec["guardWalk"])',
+            '    change_moves(mv["moves"])',
+            '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    moves_path.write_text(json.dumps(mv), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def lacks(g): del g["walk"]',
+            'def lost(g): g["drop"] = 99999',
+            'def key(g): g["key"] = "dash"',
+            'def image(m): m["17010"]["frames"][0]["flip"] = True; m["17010"]["frames"][0]["image"] = 8191',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), lost=run(lost), key=run(key), image=run(change_moves=image))))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.lacks).toContain("guardWalk lacks ['walk']");
+      expect(refused.lost).toContain('99999');
+      expect(refused.key).toContain(
+        "key 'dash' does not press a command entry that enters its raise",
+      );
+      expect(refused.image).toContain('move 17010');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
     }
   });
 

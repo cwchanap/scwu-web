@@ -498,6 +498,19 @@ flash that plays) and steps them at the top of every tick the fighters step in, 
 the last (so it runs after the hit that turned a drawing, not in it). The flash is two moves of his (`own` 17001 and 17002) read
 only for their drawings and times; `armour.flash.x` and `y` are the fixed point a drawing with no crystal (or a held pose) takes.
 
+### His lance skills (`moves.json`, HPA-1009 part 1)
+
+Scripts 17010 up, each its own move; the numbers, windows and readings are `docs/evidence.md`, "DELTA's lance skills", and the rules
+`docs/gameplay.md`, "DELTA". LUNGE, SPLIT and JOIN are 17010, 17012 and 17014 (ticks 38, 36, 44; strikes at 10, 8, 16) and their contact stages
+17011 and 17013, which read the next G; JOIN blocked is 17015. PASS, BACK and ROUND are 17020, 17022, 17024 (36, 40, 42; strikes at 8,
+10, 14), stages 17021 and 17023, ROUND blocked 17025. CRASH INTRUDE is 17030 to 17032 (175, 151 and 115 ticks) with the lane line's
+objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which closes its mark); LANCE WALL is 17040 (raise), 17041
+(up), 17042 (walking) and 17043 (drop), with the spinning disc 17051. The drawings (`game_art.py` copies them from `sprites/` and
+`fx/`, the same pixels): `lunge-1`/`-2`, `split-1`/`-2`, `shears-1` to `-3` (JOIN), `stuck`, `pass-1`/`-2`, `back-1` to `-3`,
+`round-1` to `-3`, `crash-1` to `-7`, `lane-level`, `lane-dive`, `wall-1` to `-5` and `disc-1` to `-4`. `spec.json` adds
+`commands.new` entries 6, 9, 15 and 16, `game.keys` for F (CRASH INTRUDE) and E (LANCE WALL, held), their `levels` and the `guardWalk` block
+(`art/shuwa/README.md`, "The game's spec"). His CPU still plays only RYUKO's rows for the entries he keeps.
+
 ### Select and HUD art
 
 His own, drawn for him (HPA-1006): `ui/README.md` has the pieces, how each was made and his eight colour schemes. They replaced
@@ -506,5 +519,5 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 ### Limitations
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers, skills and shards (HPA-1009, HPA-1010), his own seat and sounds (HPA-1011),
+and pries, and never uses a skill. His supers and shards (HPA-1010), the move memory (HPA-1009, parts 2 and 3), his own seat and sounds (HPA-1011),
 story mode, B.R. and team modes are later tickets.

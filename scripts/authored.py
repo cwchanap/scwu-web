@@ -380,11 +380,11 @@ BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 def own_moves(spec, anchors, images, sizes, who, donor):
     """The fighter's own moves (moves.json; the spec's contract, "His own moves"): each a script written for it, in
     place of the donor's script under the same key or under a key of its own. Its frames show the fighter's drawings,
-    each placed by its anchor (`at` moves the anchor off the position point: x forward, y down, source px) with the
-    body boxes it names; its events are its own, in the export's shape. `images` {drawing: image} are the numbers its
-    drawings already show under; a drawing no donor image shows takes the next number from OWN_IMAGES. An object's
-    frame (a thrown ring, HPA-1360) shows `image`, one of the donor's image numbers (`fx` redraws keep their size,
-    `sizes`), placed by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a
+    each placed by its anchor (`at` moves the anchor off the position point: x forward, y down, source px; `flip`
+    draws it mirrored, about its own centre) with the body boxes it names; its events are its own, in the export's
+    shape. `images` {drawing: image} are the numbers its drawings already show under; a drawing no donor image
+    shows takes the next number from OWN_IMAGES. An object's frame (a thrown ring, HPA-1360) shows `image`, one of
+    the donor's image numbers (`fx` redraws keep their size, `sizes`), placed by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a
     super's freeze, `own: true` one whose drawings keep their own colours (an effect's: no colour scheme touches
     them, as an `fx` file's do), and `loop` (a frame number) one that plays on from that frame for ever (a hole that
     stays open). Returns (scripts, {image: drawing} for the new numbers, the image numbers that keep their colours)."""
@@ -395,7 +395,7 @@ def own_moves(spec, anchors, images, sizes, who, donor):
         for f in move["frames"]:
             body = [b for name in f["body"] for b in (spec["bodies"][name] if isinstance(name, str) else [name])]
             if "image" in f:
-                if f["image"] not in sizes or "draw" in f or "at" in f or not {"dx", "dy"} <= set(f):
+                if f["image"] not in sizes or "draw" in f or "at" in f or "flip" in f or not {"dx", "dy"} <= set(f):
                     sys.exit(f"{who}'s move {key} shows image {f['image']}, which is not one of {donor}'s images, "
                              "also names a drawing or lacks its dx and dy; refusing to export.")
                 image, (w, h), dx, dy = f["image"], sizes[f["image"]], f["dx"], f["dy"]
@@ -410,10 +410,12 @@ def own_moves(spec, anchors, images, sizes, who, donor):
                     ids[d] = OWN_IMAGES + len(new)
                     new[ids[d]] = d
                 (ax, ay), (w, h), (x, y) = anchors[d]["anchor"], anchors[d]["size"], f.get("at", (0, 0))
-                image, dx, dy = ids[d], w // 2 - ax + x, h - ay + y
+                # a `flip`ped frame is drawn mirrored about its own centre, and its anchor with it
+                image, dy = ids[d], h - ay + y
+                dx = x + ax - (w - w // 2) if f.get("flip") else w // 2 - ax + x
             if move.get("own") and "draw" in f:
                 effects.add(image)
-            frames.append(dict(pc=0, image=image, packed_image=image, duration=f["ticks"], dx=dx, dy=dy, flip_x=False,
+            frames.append(dict(pc=0, image=image, packed_image=image, duration=f["ticks"], dx=dx, dy=dy, flip_x=bool(f.get("flip")),
                                flip_y=False, ignore_facing=False, extra_bytes="", width=w, height=h, t=t,
                                body=[dict(zip(BODY_FIELDS, b)) for b in body]))
             t += f["ticks"]
@@ -535,6 +537,33 @@ def form_data(who, spec, scripts):
     return form
 
 
+GUARD_WALK_FIELDS = ("key", "raise", "stance", "walk", "drop")
+
+
+def guard_keys(guard):
+    """The scripts a guard that walks plays (spec.json `guardWalk`), which only the runtime enters once `raise` has run."""
+    return [guard[k] for k in GUARD_WALK_FIELDS[1:]]
+
+
+def guard_data(who, spec, scripts, entries):
+    """A guard that walks (HPA-1009, spec.json `guardWalk`, src/game/rules/guardwalk.ts): the control that holds it up
+    (`key`, one of the spec's `game.keys`, whose command entry must enter `raise`) and the scripts it plays as it goes up
+    (`raise`), stands (`stance`), walks forward (`walk`) and drops (`drop`), each one of the fighter's. Passed through as
+    written, once it is whole. None without a block."""
+    guard = spec.get("guardWalk")
+    if not guard:
+        return None
+    if lost := [k for k in GUARD_WALK_FIELDS if k not in guard]:
+        sys.exit(f"{who}'s guardWalk lacks {lost}; refusing to export.")
+    if lost := sorted(k for k in guard_keys(guard) if str(k) not in scripts):
+        sys.exit(f"{who}'s guardWalk names {lost}, which it lacks; refusing to export.")
+    pressed = [n for control, n in spec.get("game", {}).get("keys", []) if control == guard["key"]]
+    if not any(guard["raise"] in (entries[n - 1][k] for k in ("near", "far", "crouch")) for n in pressed):
+        sys.exit(f"{who}'s guardWalk key {guard['key']!r} does not press a command entry that enters its raise "
+                 f"{guard['raise']}; refusing to export.")
+    return {k: guard[k] for k in GUARD_WALK_FIELDS}
+
+
 def gate_cpu(who, spec, cpu, commands, donor_stocks):
     """The stocks his CPU must hold before it picks an entry (`stocks`, cpu.ts), so it never presses a super it cannot pay
     for (HPA-1114). spec.json `cpuStocks` is `{command: stocks}`, the only way to set a gate: it gates every entry
@@ -636,7 +665,8 @@ def export_authored(fighter, folder, donors):
     for script in scripts.values():
         script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
-    own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else [])])
+    guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
+    own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
@@ -890,6 +920,8 @@ def export_authored(fighter, folder, donors):
     # No story (an empty scenario): an authored fighter has no story or B.R. seat yet.
     if armour:
         data["armour"] = armour
+    if guard:
+        data["guardWalk"] = guard
     data.update(spec["stats"], select=dict(source["select"], actions=select), scenario=[], resultScripts={}, aliases={},
                 counters={}, neutralTests={}, twins=twins)
     write_json(GENERATED / f"{fighter}.json", data)
