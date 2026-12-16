@@ -18,7 +18,9 @@ import { playing } from './testing';
 // placed `gap` web px away.
 const RIPOSTE = 17060;
 const SPARK = 17061;
+// The slash across a learned shot or strike, which his swipe spawns.
 const CUT = 17062;
+const SWIPE = 17063;
 const MEMORY = memoryOf('delta')!;
 const WALL_STANCE = 17041;
 
@@ -30,15 +32,19 @@ interface Meeting {
   atRiposte: number | null;
   riposte: boolean;
   // The sounds he played (sound numbers of his export), his effects seen (the
-  // spark and the cut), the longest the opponent was held, the life the
-  // opponent lost, the actions the opponent played and whether his armour
-  // was on while he riposted.
+  // spark and the slash), the longest the opponent was held, the life the
+  // opponent lost, the actions the opponent played, whether his armour was on
+  // while he riposted and while he swiped (the swipe played), and the most
+  // ticks the slash was on screen.
   sounds: number[];
   effects: Set<number>;
   held: number;
   dealt: number;
   actions: Set<string>;
   armoured: boolean;
+  swiped: boolean;
+  swipeArmoured: boolean;
+  slashTicks: number;
 }
 
 function arena(opponent: Who = 'ryuko', gap = 100) {
@@ -98,7 +104,11 @@ function arena(opponent: Who = 'ryuko', gap = 100) {
       dealt: 0,
       actions: new Set(),
       armoured: false,
+      swiped: false,
+      swipeArmoured: false,
+      slashTicks: 0,
     };
+    let slash = 0;
     const opponentLife = o.hp;
     for (let t = 0; t < ticks; t++) {
       match.step(mine(t), t === at ? theirs : {});
@@ -107,12 +117,20 @@ function arena(opponent: Who = 'ryuko', gap = 100) {
       for (const e of match.effects)
         if (e.owner === 0 && (e.clip === SPARK || e.clip === CUT))
           meeting.effects.add(e.clip as number);
+      slash = match.effects.some((e) => e.owner === 0 && e.clip === CUT)
+        ? slash + 1
+        : 0;
+      meeting.slashTicks = Math.max(meeting.slashTicks, slash);
       meeting.held = Math.max(meeting.held, o.hitStop);
       meeting.actions.add(playing(o) as string);
       if (f.action === 'script' && f.branch === RIPOSTE) {
         if (!meeting.riposte) meeting.atRiposte = f.hp;
         meeting.riposte = true;
         if (f.armour > 0) meeting.armoured = true;
+      }
+      if (f.action === 'script' && f.branch === SWIPE) {
+        meeting.swiped = true;
+        if (f.armour > 0) meeting.swipeArmoured = true;
       }
     }
     meeting.lost = meeting.start - f.hp;
@@ -153,9 +171,9 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     expect(third.sounds).not.toContain(MEMORY.chime);
     expect(third.held).toBe(30);
     expect(third.effects).toEqual(new Set([SPARK]));
-    // RIPOSTE: 35 damage (more against a body that takes more) and a
+    // RIPOSTE: 35 damage on the stand-in body he strikes (100% for RYUKO) and a
     // knockdown, never a guard reaction.
-    expect(third.dealt).toBeGreaterThanOrEqual(35);
+    expect(third.dealt).toBe(35);
     expect(third.actions.has('knockdown')).toBe(true);
     expect([...third.actions].some((a) => /guard|block/i.test(a))).toBe(false);
     expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: true }]);
@@ -216,6 +234,26 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     }
     expect(thrown.f.memory).toBeNull();
   });
+
+  // The command grabs: a hold that lands is no opener, whatever the entry
+  // (a throw's own entry is the basic one the first test checks).
+  it.each([
+    ['sin', 5],
+    ['kate', 13],
+    ['rear', 7],
+    ['yinan', 9],
+  ] as [Who, number][])(
+    'never notes %s’s command grab #%i, however often it lands',
+    (who, entry) => {
+      const a = arena(who, 40);
+      for (let n = 0; n < 3; n++) {
+        const meeting = a.meet({ command: entry });
+        expect(meeting.lost, `${who} #${entry} grab ${n}`).toBeGreaterThan(0);
+        expect(meeting.riposte, `${who} ${n}`).toBe(false);
+      }
+      expect(a.f.memory, `${who} #${entry}`).toBeNull();
+    },
+  );
 
   it('replaces the move he has gone longest without meeting with a fourth, and a catch counts as meeting it', () => {
     const { f, meet } = arena();
@@ -290,6 +328,81 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(playing(b.f)).toBe(WALL_STANCE);
   });
 
+  it('does not make his riposte a move of his list: from behind LANCE WALL it is not noted as LANCE WALL by the other DELTA', () => {
+    // A mirror: the riposte he starts behind the wall (entry 16) lands on the
+    // other DELTA, whose memory must stay empty.
+    const a = learned('delta');
+    const caught = a.meet(PUNCH, {
+      mine: () => ({ ex: true }),
+      at: 30,
+      ticks: 90,
+    });
+    expect([caught.lost, caught.riposte]).toEqual([0, true]);
+    expect(caught.dealt).toBeGreaterThanOrEqual(35);
+    expect(a.f.entry).toBe(0);
+    expect(a.o.memory).toBeNull();
+  });
+
+  // What a caught, turned-aside or cut move would have entered on a hit never
+  // starts: DELTA's LUNGE enters its contact stage (17011), which reads the next
+  // G, and G then plays SPLIT (17012). Met a third time and turned aside, G
+  // finds nothing. The first two meetings are the same sequence unlearned.
+  it('ends a strike it turns aside: what it would have entered on a hit never starts', () => {
+    const a = arena('delta', 330);
+    const lunge = () => {
+      a.settle();
+      a.o.x = a.f.x + 330;
+      const played = new Set<unknown>();
+      for (let t = 0; t < 140; t++) {
+        a.match.step(
+          {},
+          t === 0 ? { command: 6 } : t > 12 ? { punch: t % 2 === 0 } : {},
+        );
+        if (a.o.action === 'script') played.add(a.o.branch);
+      }
+      return played;
+    };
+    for (let n = 0; n < 2; n++) {
+      const played = lunge();
+      expect(played, `unlearned ${n}`).toContain(17011);
+      expect(played, `unlearned ${n}`).toContain(17012);
+    }
+    expect(memoryShards(a.f)).toEqual([{ label: 'LUNGE', learned: true }]);
+    const played = lunge();
+    expect(played).toContain(17010);
+    expect(played).not.toContain(17011);
+    expect(played).not.toContain(17012);
+  });
+
+  it('counts a caught or turned-aside strike as meeting nothing: it opens no cancel window', () => {
+    // The cancel counter (Fighter.contact) is armed by the strike's own box
+    // and raised to 2 by a contact, which opens its chain's window.
+    const raised = (
+      a: ReturnType<typeof arena>,
+      theirs: Input,
+      gap: number,
+    ) => {
+      a.settle();
+      a.o.x = a.f.x + gap;
+      let most = 0;
+      for (let t = 0; t < 30; t++) {
+        a.match.step({}, t === 0 ? theirs : {});
+        most = Math.max(most, a.o.contact);
+      }
+      return most;
+    };
+    // RYUKO's punch caught, and DELTA's own LUNGE turned aside.
+    for (const [who, theirs, gap] of [
+      ['ryuko', PUNCH, 100],
+      ['delta', { command: 6 }, 330],
+    ] as [Who, Input, number][]) {
+      const a = arena(who, gap);
+      expect(raised(a, theirs, gap), `${who} lands`).toBe(2);
+      expect(raised(a, theirs, gap), `${who} learned`).toBe(2);
+      expect(raised(a, theirs, gap), `${who} answered`).toBeLessThan(2);
+    }
+  });
+
   it('plays the riposte armoured, 150 reach, unguardable and with the attacker held through its blow', () => {
     const a = learned();
     const caught = a.meet(PUNCH);
@@ -320,9 +433,10 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(caught.dealt).toBeGreaterThanOrEqual(35);
   });
 
-  it('turns a learned strike from beyond the lance aside, with no riposte', () => {
+  it('turns a learned strike from beyond the lance aside, with no riposte: the swipe, the slash and nothing else', () => {
     // DELTA's own LUNGE (the 6th entry) reaches 330 web px; the riposte's lance
-    // does not, so a learned one is turned aside.
+    // reaches 225 canvas px (150 source px) along the floor, so a learned one
+    // from there is turned aside.
     const a = arena('delta', 330);
     const [first, second, third] = [
       a.meet({ command: 6 }),
@@ -335,15 +449,48 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(third.riposte).toBe(false);
     expect(third.held).toBe(0);
     expect(third.sounds[0]).toBe(MEMORY.clang);
+    expect(third.swiped).toBe(true);
     expect(third.effects).toEqual(new Set([CUT]));
     // The same strike up close is caught.
     const near = arena('delta', 130);
     for (let n = 0; n < 2; n++) near.meet({ command: 6 });
     const caught = near.meet({ command: 6 });
     expect([caught.lost, caught.riposte]).toEqual([0, true]);
+    expect(caught.swiped).toBe(false);
   });
 
-  it('cuts a learned shot in two: nothing happens to him, and the shot is gone', () => {
+  it('reads the giant as one move: THREE MINUTES is one entry, and the riposte hurts him for 35 and never knocks him down', () => {
+    // SHUWA's giant form keeps the entry of the command that grew it, so its
+    // chop and its stomp are the same move to DELTA, and a giant is held by
+    // nothing (rules/giant.ts, formHolds): the blow lands, he stays standing.
+    const a = arena('shuwa', 150);
+    a.settle();
+    a.o.stock = 3;
+    // ↓→↓→K, read toward DELTA (the opponent faces left).
+    const keys: Input[] = [
+      { crouch: true },
+      { left: true },
+      { crouch: true },
+      { left: true },
+      { left: true, kick: true },
+    ];
+    for (let t = 0; a.o.form === null && t < 300; t++)
+      a.match.step({}, t < 2 ? {} : (keys[(t - 2) >> 1] ?? {}));
+    expect(a.o.form).not.toBeNull();
+    const [first, second, third] = [
+      a.meet(PUNCH),
+      a.meet(PUNCH),
+      a.meet(PUNCH),
+    ];
+    expect([first.lost > 0, second.lost > 0]).toEqual([true, true]);
+    expect(memoryShards(a.f)).toEqual([{ label: 'THREE M', learned: true }]);
+    expect([third.lost, third.riposte]).toEqual([0, true]);
+    expect(third.dealt).toBe(35);
+    expect(third.actions.has('knockdown')).toBe(false);
+    expect(a.o.form).not.toBeNull();
+  });
+
+  it('cuts a learned shot in two: nothing happens to him, the shot is gone and he swipes', () => {
     const a = arena('ryuko', 300);
     a.meet({ axe: true });
     a.meet({ axe: true });
@@ -352,11 +499,44 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(cut.lost).toBe(0);
     expect(cut.riposte).toBe(false);
     expect(cut.held).toBe(0);
+    expect(cut.swiped).toBe(true);
     expect(cut.effects).toEqual(new Set([CUT]));
     expect(cut.sounds).toContain(MEMORY.clang);
     expect(a.match.effects.some((e) => e.owner === 1 && e.entry === 6)).toBe(
       false,
     );
+  });
+
+  it('shows the cut: an armoured swipe in his own drawings with the crystals lit, and a slash that stays up long enough to see', () => {
+    const a = arena('ryuko', 300);
+    for (let n = 0; n < 2; n++) a.meet({ axe: true });
+    a.settle();
+    expect(a.f.armour).toBe(0);
+    a.o.x = a.f.x + 300;
+    const shown: string[] = [];
+    const swaps = new Set<string | undefined>();
+    let armoured = false;
+    let slash = 0;
+    let longest = 0;
+    for (let t = 0; t < 120; t++) {
+      a.match.step({}, t === 0 ? { axe: true } : {});
+      if (a.f.action === 'script' && a.f.branch === SWIPE) {
+        shown.push(`${playing(a.f)}`);
+        armoured ||= a.f.armour > 0;
+        swaps.add(colorSwap(a.match, a.f));
+      }
+      slash = a.match.effects.some((e) => e.owner === 0 && e.clip === CUT)
+        ? slash + 1
+        : 0;
+      longest = Math.max(longest, slash);
+    }
+    // He plays the swipe, whole: a flick long enough to read.
+    expect(shown.length).toBeGreaterThanOrEqual(12);
+    expect(armoured).toBe(true);
+    // His crystals read lit on the armoured drawing: he is free in the swipe.
+    expect(swaps).toEqual(new Set([undefined]));
+    // The slash: more than the old 8 ticks of a thin mark.
+    expect(longest).toBeGreaterThanOrEqual(12);
   });
 
   it('lets a learned move land while he attacks', () => {
@@ -570,13 +750,10 @@ const SHOTS: Partial<Record<Who, Pick>> = {
   zaku: [2, 'Super K'],
   ttro: [3, 'EN300'],
   astroman: [8, 'ASS GUN'],
-  yinan: [4, 'EN Driver'],
   aya: [9, 'FB'],
-  dora: [15, '(HP) 機猫神双槌'],
   rario: [6, 'HADO'],
   shuwa: [6, 'ULTRA SLASH'],
   toppa: [1, 'GIGA DRILL'],
-  delta: [15, 'CRASH INTRUDE'],
 };
 // The fighters whose basic attack throws an object (their kick is a shot), and
 // the one whose kick only reaches from farther.
@@ -614,6 +791,8 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       expect(third.atRiposte, `${name} no damage`).toBe(third.start);
       expect(third.sounds[0], name).toBe(MEMORY.clang);
       expect(third.held, name).toBe(30);
+      // The riposte lands on the held attacker, whatever his drawing shows.
+      expect(third.dealt, `${name} answered`).toBeGreaterThan(0);
     } else {
       expect(third.lost, `${name} cut`).toBe(0);
       expect(third.riposte, name).toBe(false);
@@ -656,8 +835,65 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
     60_000,
   );
 
-  it('meets a skill of every fighter but the practice dummy, and a shot of all but six that throw none', () => {
+  // The strikes that, at a 60 px gap, land 30 to 170 px away with a body that
+  // has no hurtbox at that tick or only one at the feet (ZENKA's DRAGON has
+  // none, DORA's #13 and SHIN-Z's SAMA only the feet): the review's sweep of
+  // every entry of every fighter. All are inside the lance's reach, so each is
+  // caught and the riposte lands on the held attacker; only one entry of the
+  // whole roster (AYA's #6, which lands 247 px away) lands from beyond it. The
+  // last three are caught as well but would not be answered without the
+  // rule's other care: REMU's THUNDER P is pushed through him while held (he
+  // keeps turned to the attacker), DORA's blow keeps boxes that would clash
+  // with the riposte's (they go), and his rush's own guard against strikes
+  // (HPA-973) does not hold against the riposte. A
+  // move is met until it is learned (a many-hit move may be noted twice at
+  // once), and then it is caught.
+  it.each([
+    ['zenka', 6, 'DRAGON'],
+    ['kiki', 3, 'EN3 majic dance'],
+    ['yinan', 4, 'EN Driver'],
+    ['shinz', 12, 'SAMA'],
+    ['asura', 1, 'Shinku TATU'],
+    ['aya', 1, 'EN3'],
+    ['dora', 13, '機猫神天翔 HP'],
+    ['dora', 16, '(LP) 機猫神双槌'],
+    ['dora', 8, '鬼神双乱槌 HP'],
+    ['dora', 4, '覇神極突貫 HK'],
+    ['dora', 15, '(HP) 機猫神双槌'],
+    ['delta', 15, 'CRASH INTRUDE'],
+    ['remu', 5, 'Thander p'],
+    ['sww', 6, 'GOD DRAGON'],
+    ['lizard', 3, 'dragon sp'],
+    ['yo', 3, 'snake'],
+    ['sakuya', 2, 'en300'],
+    ['hiso', 3, 'en300'],
+    ['sww', 3, 'EN300'],
+    ['astroman', 2, 'SUPER P'],
+  ] as [Who, number, string][])(
+    'catches %s’s #%i %s at point blank, whatever body it has',
+    (who, entry, name) => {
+      expect(entriesOf(who)[entry - 1].name).toBe(name);
+      const a = arena(who, 60);
+      for (let n = 0; n < 3 && !memoryShards(a.f)[0]?.learned; n++)
+        expect(
+          a.meet({ command: entry }).lost,
+          `${name} lands`,
+        ).toBeGreaterThan(0);
+      expect(memoryShards(a.f)[0]).toMatchObject({ learned: true });
+      const caught = a.meet({ command: entry });
+      expect(caught.riposte, `${name} caught`).toBe(true);
+      expect(caught.atRiposte, `${name} no damage`).toBe(caught.start);
+      expect(caught.held, name).toBeGreaterThanOrEqual(30);
+      expect(caught.dealt, `${name} answered`).toBeGreaterThan(0);
+    },
+    30_000,
+  );
+
+  it('meets a skill of every fighter but the practice dummy, and a shot of all but nine', () => {
     expect(FIGHTERS.filter((who) => !SKILLS[who])).toEqual([]);
+    // Six throw none; YINAN's, DORA's and DELTA's entries once taken for shots
+    // are strikes of the body (turned aside only while the lance was tested
+    // against hurtboxes), and are met at point blank below.
     expect(FIGHTERS.filter((who) => !SHOTS[who])).toEqual([
       'sin',
       'gigi',
@@ -665,6 +901,9 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       'pachelo',
       'golf',
       'asura',
+      'yinan',
+      'dora',
+      'delta',
     ]);
   });
 
@@ -701,36 +940,40 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
 
   // A counter stance strikes back when it is struck: while DELTA attacks him
   // he is not free, so the counter-strike lands as usual however well he
-  // knows it (the stance's entry is the strike's), and the riposte, which only
-  // answers a move that reaches him free, never starts: nothing loops.
+  // knows it, and the riposte, which only answers a move that reaches him
+  // free, never starts: nothing loops. DELTA's punch is pressed at tick 12,
+  // while the stance is up: all but GIANT's and SWW's strike back at it (theirs
+  // answers nothing of his, and is met all the same). Where the counter-strike
+  // carries the stance's entry (KAY's, ALEX's, HISO's, KATE's and ERUS's) it
+  // is noted and learned like any move; SAKUYA's and GON's are grabs, which
+  // are never noted.
   it.each([
-    ['giant', 6],
-    ['kay', 6],
-    ['sakuya', 7],
-    ['alex', 12],
-    ['hiso', 9],
-    ['erus', 9],
-    ['gon', 9],
-    ['kate', 9],
-    ['sww', 5],
-  ] as [Who, number][])(
+    ['giant', 6, false, false],
+    ['kay', 6, true, true],
+    ['sakuya', 7, true, false],
+    ['alex', 12, true, true],
+    ['hiso', 9, true, true],
+    ['erus', 9, true, true],
+    ['gon', 9, true, false],
+    ['kate', 9, true, true],
+    ['sww', 5, false, false],
+  ] as [Who, number, boolean, boolean][])(
     'lets %s’s counter stance (#%i) strike back as it does against any fighter, with no loop',
-    (who, entry) => {
+    (who, entry, strikes, noted) => {
       expect(entriesOf(who)[entry - 1].name).toMatch(/counter/i);
       const a = arena(who, 100);
       for (let n = 0; n < 4; n++) {
         const m = a.meet(
           { command: entry },
-          {
-            mine: (t) => (t === 30 ? PUNCH : {}),
-            ticks: 260,
-          },
+          { mine: (t) => (t === 12 ? PUNCH : {}), ticks: 260 },
         );
-        // The stance is struck at 30 and strikes back, or is broken: either
-        // way no riposte and no catch.
+        // The stance is struck and strikes back, whatever DELTA knows of it
+        // by the third and fourth time, and he never answers.
+        expect(m.lost > 0, `${who} ${n} strikes back`).toBe(strikes);
         expect(m.riposte, `${who} ${n}`).toBe(false);
         expect(m.effects.size, `${who} ${n}`).toBe(0);
       }
+      expect(memoryShards(a.f).some((s) => s.learned)).toBe(noted);
     },
   );
 });

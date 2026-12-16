@@ -215,16 +215,17 @@ export type Armour = {
 // A fighter's move memory (HPA-1009, rules/memory.ts; spec.json `memory`): how
 // many moves it keeps (`slots`), how many times one must open it to count as
 // learned (`learnAt`), the scripts of what it answers a learned move with
-// (`riposte`, whose first box is how far it reaches) and the effects it shows
-// at a catch (`spark`) and at a cut or turned-aside move (`cut`), the sounds
-// of a move learned (`chime`) and of a catch (`clang`) and, if its drawings
-// show it, the swap its drawings wear while it is not free (`tell`).
+// (`riposte`, whose first box is how far it reaches), the effect it shows at a
+// catch (`spark`) and the move it plays at a cut or turned-aside one
+// (`swipe`), the sounds of a move learned (`chime`) and of a catch (`clang`)
+// and, if its drawings show it, the swap its drawings wear while it is not
+// free (`tell`).
 export type MoveMemory = {
   slots: number;
   learnAt: number;
   riposte: number;
   spark: number;
-  cut: number;
+  swipe: number;
   chime: number;
   clang: number;
   tell?: string;

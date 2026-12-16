@@ -1,9 +1,9 @@
-import { script } from '../animations';
+import { hurtboxes, script } from '../animations';
 import type { Who } from '../characters';
 import { memoryOf } from '../characters';
 import { basicOf, entriesOf } from '../commands';
-import { neutralActions, struck } from '../matchReactions';
-import type { Effect, Fighter, ScriptBox, Spawner } from '../matchTypes';
+import { neutralActions } from '../matchReactions';
+import type { Effect, Fighter, Spawner } from '../matchTypes';
 import { guardWalkUp } from './guardwalk';
 import type { MoveMemory } from '../characters';
 
@@ -34,24 +34,29 @@ import type { MoveMemory } from '../characters';
 // has gone longest without meeting: a move is met when it is noted or answered
 // (the slot keeps the number of its last meeting, from a count the memory
 // makes). The state is `Fighter.memory`, so a round (which seats new fighters)
-// starts it empty, replays and tests stay exact, and a fighter copy carries
-// its own.
+// starts it empty, and replays and tests stay exact.
 //
 // The answer. A learned move that reaches him while he is free (standing,
-// walking, crouching, guarding or behind a walking guard, rules/guardwalk.ts:
-// not while he attacks, is in the air, is reeling, is down or gets up) is
-// answered, from either side, and does no damage:
+// walking, crouching, guarding, behind a walking guard, rules/guardwalk.ts, or
+// in the swipe below: not while he attacks, is in the air, is reeling, is down
+// or gets up) is answered, from either side, and does no damage. The move
+// meets nothing: it opens no cancel window and enters nothing it would on a
+// hit. He turns to the attacker, and:
 //
 // - cut: it is not the attacker's own body but an object he owns (a shot, a
-//   beam, a helper): the object goes, in a flash, and nothing more happens;
-// - turned aside: the attacker's own strike from beyond the riposte's reach: a
-//   flash, nothing more;
+//   beam, a helper): the object goes, and he plays his `swipe` (an armoured
+//   flick of the lance, which spawns the slash);
+// - turned aside: the attacker's own strike from beyond the riposte's reach:
+//   the swipe too, nothing more;
 // - caught: the attacker's own strike within the riposte's reach: the attacker
-//   freezes for CATCH_FREEZE ticks and he turns to him and enters the
-//   `riposte`, whose box is the reach (its first box, placed from him toward
-//   the attacker, must meet the attacker's body: the attacker is frozen, so
-//   the box that is its reach is never dodged, and it carries the unguardable
-//   kind bit, which nothing guards).
+//   freezes for CATCH_FREEZE ticks and he enters the `riposte`. Nothing avoids
+//   it: for the riposte the caught attacker has a body whatever his drawing
+//   shows (caughtBodies), and its box carries the unguardable kind bit.
+//
+// Reach is measured along the floor: the distance between his position and the
+// attacker's (whatever the attacker's height or body, which may be none at that
+// tick) against how far the riposte's first box reaches from his position, the
+// lance's length: 150 source px, 225 canvas px for DELTA.
 //
 // The match calls in where a contact applies (memoryMeets), and the screen
 // reads the tell through rules/index.ts: the swap the fighter's spec names
@@ -81,12 +86,14 @@ export interface Slot {
 
 // The slots, in the order they were filled (a replacement takes its
 // predecessor's place), the count of meetings, the ticks the burn has left (0:
-// not burning) and whether the full recall is on.
+// not burning), whether the full recall is on and the attacker he last caught,
+// whom his riposte meets.
 export interface Memory {
   slots: Slot[];
   met: number;
   burnt: number;
   recall: boolean;
+  caught?: Fighter;
 }
 
 // What the match gives the rule: the fighters (the sounds name their owners by
@@ -109,14 +116,16 @@ export interface MemoryMatch {
   ): unknown;
 }
 
-// A contact as it applies: `attacker` strikes `target` with `source`, his own
-// body or an object of his, with a damaging box that is not a grab (`counts`),
-// guarded or not (`blocked`), at (x, y) in canvas px, facing as the box does.
+// A contact as the match has it: `f` strikes `target` with `source`, his own
+// body or an object of his, with a box that has damage or not (`damaging`),
+// which may be a grab (`grab`), guarded or not (`blocked`), at (x, y) in canvas
+// px, facing as the box does.
 export interface Meeting {
-  attacker: Fighter;
+  f: Fighter;
   target: Fighter;
   source: Fighter | Effect;
-  counts: boolean;
+  damaging: boolean;
+  grab: boolean;
   blocked: boolean;
   x: number;
   y: number;
@@ -158,10 +167,12 @@ export function moveLabel(who: Who, entry: number): string | undefined {
 }
 
 // Whether the fighter is free: on his feet in neutral (standing, walking,
-// turning, crouching or guarding) or behind a walking guard. He is not while
-// he attacks (a script), jumps, falls or reels.
+// turning, crouching or guarding), behind a walking guard or in the swipe he
+// plays as he cuts or turns a move aside (so a volley is cut shot by shot). He
+// is not while he attacks (a script), jumps, falls or reels.
 export const memoryFree = (f: Fighter) =>
   guardWalkUp(f) ||
+  (f.action === 'script' && f.branch === memoryOf(f.who)?.swipe) ||
   (f.y === 0 && f.action !== 'takeoff' && neutralActions.has(f.action));
 
 // The swap the fighter's drawings wear now (its spec's `tell`): while he is
@@ -213,13 +224,20 @@ export function memoryRecall(f: Fighter, on: boolean) {
   held(f).recall = on;
 }
 
-// One active tick: a burn counts down, and the memory is empty as it ends.
+// Whether the fighter is in his riposte.
+const riposting = (f: Fighter) =>
+  f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
+
+// One active tick: a burn counts down, and the memory is empty as it ends; in
+// his riposte he keeps turned to the attacker he caught, whom the bodies'
+// push may carry past him while the attacker is held.
 export function memoryStep(f: Fighter) {
   const memory = f.memory;
   if (memory?.burnt && !--memory.burnt) {
     memory.slots = [];
     memory.met = 0;
   }
+  if (memory?.caught && riposting(f)) f.facing = toward(f, memory.caught);
 }
 
 const slotOf = (f: Fighter, who: Who, entry: number) =>
@@ -244,20 +262,30 @@ function note(f: Fighter, spec: MoveMemory, who: Who, entry: number) {
   return ++slot.count === spec.learnAt;
 }
 
-// Whether the riposte, from the fighter turned to the attacker, meets the
-// attacker's body: its first box is how far the lance reaches.
+const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
+
+// Whether the riposte reaches the attacker: the floor distance between their
+// positions is within the far edge of the riposte's first box from his own,
+// the lance's length (in canvas px).
 function reaches(f: Fighter, attacker: Fighter, riposte: number) {
   const hit = script(riposte, f.who).events.find((e) => e.op === 'box' && e.w);
   if (hit?.op !== 'box') throw new Error(`Script ${riposte} has no box`);
-  return !!struck(
-    f,
-    toward(f, attacker),
-    hit as unknown as ScriptBox,
-    attacker,
-  );
+  return Math.abs(attacker.x - f.x) <= (hit.x + hit.w) * 1.5;
 }
 
-const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
+// The body the fighter's riposte meets on `target`, if `source` is it and he is
+// holding `target` by a catch: the target's idle stance, at his own place,
+// whatever his drawing shows (a move with no body at that tick, or one only at
+// his feet, is caught all the same). The match gives them to the hit test.
+export function caughtBodies(
+  f: Fighter,
+  source: Fighter | Effect,
+  target: Fighter,
+) {
+  return source === f && riposting(f) && f.memory?.caught === target
+    ? hurtboxes('idle', 0, target.who)
+    : undefined;
+}
 
 // A contact applies. A learned move that reaches him while he is free is
 // answered (the contact does nothing more: true); any other that lands clean
@@ -265,12 +293,28 @@ const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
 // from the match.
 export function memoryMeets(
   match: MemoryMatch,
-  { attacker, target, source, counts, blocked, x, y, facing }: Meeting,
+  {
+    f: attacker,
+    target,
+    source,
+    damaging,
+    grab,
+    blocked,
+    x,
+    y,
+    facing,
+  }: Meeting,
   cut: (e: Effect) => void,
 ) {
   const spec = memoryOf(target.who);
   const { entry } = source;
-  if (!spec || !entry || !counts || !moveLabel(attacker.who, entry))
+  if (
+    !spec ||
+    !entry ||
+    !damaging ||
+    grab ||
+    basicOf(attacker.who, entry) === 'throw'
+  )
     return false;
   const owner = match.fighters.indexOf(target);
   const slot = slotOf(target, attacker.who, entry);
@@ -278,30 +322,41 @@ export function memoryMeets(
     slot &&
     slot.count >= spec.learnAt &&
     memoryFree(target) &&
-    !target.pending
+    (!target.pending ||
+      ('key' in target.pending && target.pending.key === spec.swipe))
   ) {
     slot.met = ++target.memory!.met;
     const caught =
       source === attacker && reaches(target, attacker, spec.riposte);
-    match.spawnObject({ x, y, facing }, owner, {
-      flags: 6,
-      action: caught ? spec.spark : spec.cut,
-      offset: 0,
-      x: 0,
-      y: 0,
-      slot: 0,
-      z: 0x5d,
-    });
+    if (caught)
+      match.spawnObject({ x, y, facing }, owner, {
+        flags: 6,
+        action: spec.spark,
+        offset: 0,
+        x: 0,
+        y: 0,
+        slot: 0,
+        z: 0x5d,
+      });
     match.sounds.push({ owner, index: spec.clang });
+    // An object goes; a strike is over: nothing it would have entered on a hit
+    // follows, and its boxes are gone (a held attacker's would clash with the
+    // riposte's, and strip it).
     if (source !== attacker) cut(source as Effect);
-    else {
-      // The strike is over: nothing it would have entered on a hit follows.
-      attacker.onHit = attacker.onGuard = 0;
-      if (caught) {
-        attacker.hitStop = CATCH_FREEZE;
-        target.facing = toward(target, attacker);
-        target.pending = { key: spec.riposte };
-      }
+    else
+      Object.assign(attacker, {
+        onHit: 0,
+        onGuard: 0,
+        box: null,
+        boxes: [],
+      });
+    // He turns to the attacker and answers; the answer is no move of his list.
+    target.entry = 0;
+    target.facing = toward(target, attacker);
+    target.pending = { key: caught ? spec.riposte : spec.swipe };
+    if (caught) {
+      attacker.hitStop = CATCH_FREEZE;
+      target.memory!.caught = attacker;
     }
     return true;
   }

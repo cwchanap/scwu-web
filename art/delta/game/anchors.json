@@ -26,6 +26,9 @@
     "size": [138, 311],
     "crystal": [82, 103]
   },
+  "arc-short-1": { "anchor": [-19, 70], "size": [61, 147] },
+  "arc-short-2": { "anchor": [-20, 24], "size": [60, 101] },
+  "arc-short-3": { "anchor": [-20, -27], "size": [55, 50] },
   "armed-air-dash": {
     "anchor": [133, 231],
     "size": [269, 191],
@@ -128,8 +131,8 @@
     "size": [160, 178],
     "crystal": [73, 99]
   },
-  "cutmark-1": { "anchor": [35, 20], "size": [70, 40] },
-  "cutmark-2": { "anchor": [26, 15], "size": [52, 30] },
+  "cut-1": { "anchor": [84, 230], "size": [158, 230], "crystal": [82, 108] },
+  "cut-2": { "anchor": [68, 233], "size": [168, 233], "crystal": [65, 105] },
   "disc-1": { "anchor": [110, 110], "size": [220, 220] },
   "disc-2": { "anchor": [110, 92], "size": [220, 183] },
   "disc-3": { "anchor": [110, 110], "size": [220, 220] },
