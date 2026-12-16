@@ -38,7 +38,6 @@ const SIGNS = Object.keys(TAKES) as SignRoute[];
 
 interface StorySpec {
   route: Who;
-  mate: number;
   partner: Who;
   skipDemos: number[];
 }
@@ -58,6 +57,9 @@ const STORY = Object.fromEntries(
 ) as Record<Pair, StorySpec>;
 
 const raw = (who: Who) => CHARACTERS[who].scenario as readonly Step[];
+// The route fighter's own partner: its finale's ally (step 65 of a regular
+// fighter), which the exporter swaps and the B.R. routes seat.
+const mateOf = (route: Who) => (raw(route)[65] as Battle).slots[6]!.player;
 const demosOf = (steps: readonly Step[]) =>
   steps.flatMap((step) => (step.type === 2 ? [step.demo] : []));
 const seatsOf = (battle: Battle) =>
@@ -74,13 +76,15 @@ describe('the seventeenth pair’s settings', () => {
       expect(authoredOf(who)!.modes, who).toEqual(['single', 'story']);
       expect(opensOnModeSelect(who), who).toBe(true);
       expect(hasModeSelect(who), who).toBe(true);
-      // The route is the fighter's donor's, the mate its own partner's seat
-      // (ZOMA for RYUKO, KIKI for CHUNG), the partner the other of the pair.
+      // The route is the fighter's donor's, the partner the other of the
+      // pair.
       expect(STORY[who].route, who).toBe(authoredOf(who)!.donor);
       expect(STORY[who].partner, who).toBe(OTHER[who]);
     }
-    expect(ROSTER[STORY.shuwa.mate]).toBe('zoma');
-    expect(ROSTER[STORY.toppa.mate]).toBe('kiki');
+    // The route fighter's own partner, whom the exporter swaps out: ZOMA
+    // for RYUKO, KIKI for CHUNG.
+    expect(ROSTER[mateOf(STORY.shuwa.route)]).toBe('zoma');
+    expect(ROSTER[mateOf(STORY.toppa.route)]).toBe('kiki');
   });
 });
 
@@ -88,7 +92,8 @@ describe('the route a pair-17 fighter runs, from its route fighter’s scenario'
   it.each(PAIR)(
     '%s: swaps the route fighter’s partner for the other of the pair, in every battle that seats it',
     (who) => {
-      const { route, mate, partner } = STORY[who];
+      const { route, partner } = STORY[who];
+      const mate = mateOf(route);
       const donor = raw(route);
       const own = raw(who);
       expect(own).toHaveLength(donor.length);
@@ -97,14 +102,14 @@ describe('the route a pair-17 fighter runs, from its route fighter’s scenario'
         const was = donor[i];
         expect(step.type, `${who} step ${i}`).toBe(was.type);
         if (step.type !== 1 || was.type !== 1) continue;
-        // The header and every slot field but the seat and the entry mark
-        // are the route fighter's.
+        // The header and every slot field but the seat are the route
+        // fighter's.
         expect({ ...step, slots: [] }).toEqual({ ...was, slots: [] });
         step.slots.forEach((slot, j) => {
           const from = was.slots[j];
           if (!slot || !from) return expect(slot).toBe(from);
-          const { player, below, ...rest } = slot;
-          const { player: seat, below: mark, ...kept } = from;
+          const { player, ...rest } = slot;
+          const { player: seat, ...kept } = from;
           expect(rest).toEqual(kept);
           if (seat === mate) {
             swapped++;
@@ -112,13 +117,6 @@ describe('the route a pair-17 fighter runs, from its route fighter’s scenario'
               ROSTER.indexOf(partner),
             );
           } else expect(player).toBe(seat);
-          // A late entrant that watches the 1P keeps its share of the 1P's
-          // life: the mark scales from the route fighter's life to its own.
-          expect(below).toBe(
-            delayed(from)
-              ? Math.trunc((mark * lifeOf(who)) / lifeOf(route))
-              : mark,
-          );
         });
       }
       // The route fighter's mate is nowhere left, and was in the sign
@@ -135,19 +133,6 @@ describe('the route a pair-17 fighter runs, from its route fighter’s scenario'
     (who) => {
       const duel = raw(who)[54] as Battle;
       expect(seatsOf(duel)).toEqual([ROSTER.indexOf(STORY[who].partner)]);
-    },
-  );
-
-  it.each(PAIR)(
-    '%s: gives the late entrant a mark at its own desperation point, strictly below which it enters',
-    (who) => {
-      const lates = raw(who).flatMap((step) =>
-        step.type === 1 ? step.slots.filter(delayed) : [],
-      );
-      // Steps 63 and 65 seat the route's delayed ally (B.R. ANOTHER's own).
-      expect(lates.length).toBeGreaterThanOrEqual(2);
-      expect(lates.map((slot) => slot.below)).toContain(desperationOf(who));
-      expect(desperationOf(who)).toBe(Math.trunc((lifeOf(who) * 30) / 100));
     },
   );
 
@@ -310,7 +295,7 @@ describe('walking the pair’s stories with the runner', () => {
               `${who} ${sign} step ${step} seat ${seat}`,
             ).toBe(false);
           const mates = seatsOf(donor.battles.get(step)!).filter(
-            (seat) => seat === STORY[who].mate,
+            (seat) => seat === mateOf(route),
           );
           if (sign !== 'br-another')
             expect(
@@ -452,9 +437,6 @@ describe('the pair’s partner on B.R. routes', () => {
       ...Object.entries(stages(who)),
       ['LONG', brLongBattle(who)],
       ['CHAOS', brChaosBattle(who, 7)],
-      // ANOTHER's own source steps, which carry the scaled mark.
-      ['step 63', raw(who)[63] as Battle],
-      ['step 65', raw(who)[65] as Battle],
     ] as const;
 
   it.each(PAIR)(

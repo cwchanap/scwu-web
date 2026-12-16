@@ -364,7 +364,7 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 };
 
 // LONG uses the header and roles of Ryuko's stage-9 opener (63). Bosses
-// fight all 16 seeded pairs alone. The ordinary route keeps its six
+// fight all 17 seeded pairs alone. The ordinary route keeps its six
 // approved pairs and seats its delayed and immediate partners.
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';

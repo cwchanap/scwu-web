@@ -339,13 +339,14 @@ cut from the game.
     `donor` (`styleOf`; RYUKO's, for the bounce). It does not look EX mode up so: an authored fighter has none, so a
     donor's entry jumps into EX mode must be cut (`cutInputs`, as his Chage Character 37 is).
 - `story`: the route his story mode runs (HPA-1072), required when `game.modes` has `story` and read by the exporter alone:
-  `{route, mate, partner, skipDemos}`. The exporter builds his `scenario` (the story the game's runner plays, which is empty
-  without this block) from the export of the fighter named by `route`, SHUWA's RYUKO, which it copies step by step, with four
-  changes. `mate` is the seat number of that fighter's own partner (ZOMA's 1 for RYUKO), and `partner` the authored fighter who
-  takes it in every slot that seats it (TOPPA, a fighter with a seat of its own): the brawls' allies, B.R. ZERO's, ANOTHER's
-  and LONG's usual partner, and the partner duel (step 54). A delayed ally that watches the 1P enters when his life falls
-  below a mark (`below`, the route fighter's 30% of its life); that mark scales by his life over the route's (153 of RYUKO's
-  510 is 144 of his 480), so it stays his own desperation mark. The `skipDemos` of the route fighter's own endings (RYUKO's 30
+  `{route, partner, skipDemos}`. The exporter builds his `scenario` (the story the game's runner plays, which is empty
+  without this block) from the export of the fighter named by `route`, SHUWA's RYUKO, which it copies step by step, with three
+  changes. The route must be a regular fighter's (never MASA, 3-TIMES, Z-MEGA, RARIO, YINAN or AYA, whose B.R. steps the game
+  finds by the fighter's own key, not by the route he runs). `partner`, the authored fighter (TOPPA, a fighter with a seat of its
+  own), takes the seat of that fighter's own partner (ZOMA's 1 for RYUKO: the ally of its finale, step 65, which the exporter
+  reads) in every slot that seats it: the brawls' allies, B.R. ZERO's, ANOTHER's and LONG's usual partner, and the partner duel
+  (step 54). A delayed ally's entry mark stays the route fighter's in the export: the ANOTHER, LONG and CHAOS routes rebuild it
+  at his own desperation mark (`delayedAlly`) and never read it. The `skipDemos` of the route fighter's own endings (RYUKO's 30
   and 31) become demo 0, which the runner skips (so every other step keeps its offset); the staff roll (25) and DoraEmon's
   secret battle stay. And every jump on the 1P's life (condition 2) moves by his life less the route fighter's: steps 1 to 3
   read the life the Chii sign leaves (the 1P's less 1 and the sign's take, 100, 346, 347 or 348) against 162, 163 and 250, which
@@ -684,8 +685,9 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
 - `game.modes` is `["single", "story"]` with a `story` block and `["single"]` without one (never `team`); the block's `route`
-  is a fighter whose export has a story, its `partner` another authored fighter with a seat, its `mate` a seat the route
-  seats and every `skipDemos` entry a demo the route plays, and none of its keys is unknown or of the wrong type;
+  is a regular fighter whose export has a story (not MASA, 3-TIMES, Z-MEGA, RARIO, YINAN or AYA), its `partner` another
+  authored fighter with a seat and every `skipDemos` entry a demo the route plays, and none of its keys is unknown or of the
+  wrong type;
 - `cpuStocks` is an object (not `null`), each key a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
   CPU entry carries `stocks` of its own;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in

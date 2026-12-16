@@ -15,7 +15,6 @@
   },
   "story": {
     "route": "chung",
-    "mate": 2,
     "partner": "shuwa",
     "skipDemos": [40, 41]
   },

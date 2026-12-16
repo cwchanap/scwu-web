@@ -25,15 +25,15 @@ import type { Boss, BrAnotherStages } from './br-another';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import type { LineupPair } from './br-lineups';
 
-// The seventeenth pair (HPA-1072): the authored fighters whose story opens on
-// the mode select. Their rows are their own; the approved §7 rows and the
-// spreads below are the 34 original fighters'.
+const ELIGIBLE = (Object.keys(CHARACTERS) as Who[]).filter((who) =>
+  opensOnModeSelect(who),
+);
+// The seventeenth pair (HPA-1072): authored, with rows of their own; the §7
+// spread rules bound the 34 original fighters' rows.
 const PAIR_17 = (Object.keys(AUTHORED) as Who[]).filter((who) =>
   opensOnModeSelect(who),
 );
-const ELIGIBLE = (Object.keys(CHARACTERS) as Who[]).filter(
-  (who) => opensOnModeSelect(who) && !PAIR_17.includes(who),
-);
+const SPREAD = ELIGIBLE.filter((who) => !PAIR_17.includes(who));
 const FOLDED: readonly Who[] = ['masa', 'times', 'zmega', 'rario'];
 const TWINS: readonly Who[] = ['yinan', 'aya'];
 const OWN_PAIR: readonly Who[] = [
@@ -333,8 +333,8 @@ describe('BR Another approved lineups', () => {
   // The one table-driven check: every constructed battle equals its approved
   // HPA-1035 §7 row — pairs with their leader, the ordered boss sequence and
   // the last boss's arena — with the family's own role/header donors.
-  it('constructs each approved §7 row for all 34 fighters', () => {
-    expect(ELIGIBLE).toHaveLength(34);
+  it('constructs each approved §7 row for all 36 fighters', () => {
+    expect(ELIGIBLE).toHaveLength(36);
     for (const who of ELIGIBLE) {
       const row = BR_ANOTHER_LINEUPS[who];
       if (!row) throw new Error(`${who} has no approved row`);
@@ -419,7 +419,7 @@ describe('BR Another approved lineups', () => {
     const combos = new Map<string, number>();
     const lineups = new Map<string, Who>();
     const sets = new Map<string, Who>();
-    for (const who of ELIGIBLE) {
+    for (const who of SPREAD) {
       const players = brAnotherStages(who)
         .stage1.slots.slice(0, 6)
         .map((s) => s!.player);
@@ -455,7 +455,7 @@ describe('BR Another approved lineups', () => {
     const perSlot = Array.from({ length: 3 }, () => new Map<string, number>());
     const combos = new Map<string, number>();
     const orders = new Map<string, Who[]>();
-    for (const who of ELIGIBLE) {
+    for (const who of SPREAD) {
       const players = brAnotherStages(who)
         .stage2.slots.slice(0, 6)
         .map((s) => s!.player);
@@ -522,7 +522,7 @@ describe('BR Another approved lineups', () => {
     const perPos = Array.from({ length: 4 }, () => new Map<string, number>());
     const orders = new Map<string, Who[]>();
     const arenas = new Map<number, number>();
-    for (const who of ELIGIBLE) {
+    for (const who of SPREAD) {
       const { stage3 } = brAnotherStages(who);
       const bosses = stage3.slots.slice(0, 4).map((s) => s!.player);
       expect(
@@ -561,21 +561,19 @@ describe('BR Another approved lineups', () => {
 
   it('preserves the spread of the 34 approved ordinary LONG rows', () => {
     const keys = Object.keys(BR_LONG_LINEUPS) as Who[];
-    expect([...keys].sort(), 'LONG rows').toEqual(
-      [...ELIGIBLE, ...PAIR_17].sort(),
-    );
+    expect([...keys].sort(), 'LONG rows').toEqual([...ELIGIBLE].sort());
     const perPair = new Map<string, number>();
     const perSlot = Array.from({ length: 6 }, () => new Map<string, number>());
     const combos = new Map<string, number>();
     const lineups = new Map<string, string>();
     const sets = new Map<string, string>();
-    for (const [who, row] of Object.entries(BR_LONG_LINEUPS)) {
-      if (PAIR_17.includes(who as Who)) continue;
+    for (const who of SPREAD) {
+      const row = BR_LONG_LINEUPS[who]!;
       const players = seatsOf(row);
       const names = row.flat();
       lineups.set(names.join(','), who);
       sets.set([...names].sort().join(','), who);
-      expect(players, who).not.toContain(ROSTER.indexOf(who as Who));
+      expect(players, who).not.toContain(ROSTER.indexOf(who));
       expect(new Set(players).size, who).toBe(12);
       pairsOf(players).forEach(([a, b], pos) => {
         const key = pairKey([a, b]);
@@ -598,33 +596,31 @@ describe('BR Another approved lineups', () => {
   });
 
   it('validates the lineup tables against the eligible roster at load (authored, HPA-1251)', () => {
-    // Both fixed tables cover the 34 ordinary mode-select fighters and the
-    // seventeenth pair (HPA-1072).
-    const covered = [...ELIGIBLE, ...PAIR_17];
+    // Both fixed tables cover every mode-select fighter.
     expect(() =>
       validateLineupCoverage(
         'B.R. ANOTHER',
         new Set(Object.keys(BR_ANOTHER_LINEUPS)),
-        covered,
+        ELIGIBLE,
       ),
     ).not.toThrow();
     expect(() =>
       validateLineupCoverage(
         'B.R. LONG',
         new Set(Object.keys(BR_LONG_LINEUPS)),
-        covered,
+        ELIGIBLE,
       ),
     ).not.toThrow();
     // A doctored map is named: a missing row would silently start the
     // native story with Story.br set; an extra one would never run.
     const missing = new Set(Object.keys(BR_LONG_LINEUPS));
     missing.delete('kay');
-    expect(() => validateLineupCoverage('B.R. LONG', missing, covered)).toThrow(
-      /B\.R\. LONG lineups[\s\S]*missing: kay/,
-    );
+    expect(() =>
+      validateLineupCoverage('B.R. LONG', missing, ELIGIBLE),
+    ).toThrow(/B\.R\. LONG lineups[\s\S]*missing: kay/);
     const extra = new Set([...Object.keys(BR_ANOTHER_LINEUPS), 'zenka']);
     expect(() =>
-      validateLineupCoverage('B.R. ANOTHER', extra, covered),
+      validateLineupCoverage('B.R. ANOTHER', extra, ELIGIBLE),
     ).toThrow(/B\.R\. ANOTHER lineups[\s\S]*extra: zenka/);
   });
 
