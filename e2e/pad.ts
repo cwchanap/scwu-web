@@ -123,6 +123,9 @@ export const holdUntil = async (
 // Two of the app's own frames: the select spends a direction pressed in the
 // tick right after a held horizontal (0x414770), so a pad arrow following key
 // presses in the same frame would read as the same held axis and do nothing.
+// The character select likewise reports its screen before its first tick
+// rests a cursor (select.ts), so a press in that gap would rest instead of
+// choose.
 export const settleFrames = (page: Page) =>
   page.evaluate(
     () =>

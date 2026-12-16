@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { settleFrames } from '../pad';
 import { SUMMONABLE } from '../roster';
 import {
   expectArenaReady,
@@ -34,6 +35,10 @@ const bootIntoBattle = async (page: Page) => {
     30_000,
     'VS single never opened the character select',
   );
+  // open() reports the select before its first tick rests a cursor
+  // (select.ts tick 1): a press in that gap is spent resting, so let
+  // Phaser's update run two frames before either side picks.
+  await settleFrames(page);
   for (const key of ['g', 'g']) await pressKey(page, key);
   await waitForStatus(
     page,

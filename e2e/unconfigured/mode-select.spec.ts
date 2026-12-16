@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { bytesOf, parsePack } from '../../src/game/packData';
+import { settleFrames } from '../pad';
 import {
   expectArenaReady,
   formatGameStatus,
@@ -128,8 +129,8 @@ const openArena = async (page: Page) => {
 
   // Bounded readable-status wait for a screen (and its highlighted
   // choice, when a ModeSelect is up); failures name the last status.
-  const shown = async (screen: string, choice?: string) =>
-    waitForStatus(
+  const shown = async (screen: string, choice?: string) => {
+    const status = await waitForStatus(
       page,
       (st) =>
         st.screen === screen &&
@@ -138,6 +139,11 @@ const openArena = async (page: Page) => {
       30_000,
       `never showed ${screen}${choice ? ` / ${choice}` : ''}`,
     );
+    // The character select reports from open(), before tick 1 rests its
+    // cursor: settle two frames so the next press chooses, not rests.
+    if (screen === 'character select') await settleFrames(page);
+    return status;
+  };
 
   // Mean r/g/b/luminance of a scene-pixel rect, sampled from a composited
   // screenshot — canvas.toDataURL is blank for this WebGL context, but the
