@@ -609,8 +609,8 @@ describe('the move memory (HPA-1009)', () => {
     });
 
     // No fighter's idle stance ends at or above the floor (they end 9 to 14
-    // source px below it), so the case is made: a stance 100 source px tall
-    // whose lowest edge is 50 above it. Brought down to put its feet at the
+    // source px below it), so the case is made: a stance 200 source px tall
+    // (h is a half height) whose lowest edge is 50 above it. Brought down to put its feet at the
     // box's top, it would be 50 above the box's top, and miss.
     it('meets an attacker caught high whose stance ends above the floor: the box reaches the lowest edge, and one in range keeps his height', () => {
       const m = learned(100);
@@ -622,7 +622,7 @@ describe('the move memory (HPA-1009)', () => {
         (e) => e.op === 'box' && e.w,
       ) as ScriptBox;
       const floating = [{ x: 0, y: -150, w: 40, h: 100, kind: 3, taken: 100 }];
-      vi.spyOn(animations, 'hurtboxes').mockReturnValue(floating);
+      const spy = vi.spyOn(animations, 'hurtboxes').mockReturnValue(floating);
       try {
         const reaches = (y: number) => {
           attacker.y = y;
@@ -642,7 +642,7 @@ describe('the move memory (HPA-1009)', () => {
         for (const y of [-300, -1000, -5000])
           expect(reaches(y).at[0] + 100 * 1.5, `${y}`).toBeCloseTo(-249 * 1.5);
       } finally {
-        vi.restoreAllMocks();
+        spy.mockRestore();
       }
     });
 
