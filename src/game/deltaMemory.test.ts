@@ -993,12 +993,19 @@ describe('DELTA’s catch (HPA-1009)', () => {
     a.o.x = a.f.x + 300;
     const shown: string[] = [];
     const swaps = new Set<string | undefined>();
+    // The acting bits he has from the tick the swipe is queued through it: it
+    // is no attack of his (only a catch marks him acting), so none.
+    const acting = new Set<number>();
     let armoured = false;
     let slash = 0;
     let longest = 0;
     for (let t = 0; t < 120; t++) {
       a.match.step({}, t === 0 ? { axe: true } : {});
+      const { pending } = a.f;
+      if (pending && 'key' in pending && pending.key === SWIPE)
+        acting.add(a.f.reaction & 0xc);
       if (a.f.action === 'script' && a.f.branch === SWIPE) {
+        acting.add(a.f.reaction & 0xc);
         shown.push(`${playing(a.f)}`);
         armoured ||= a.f.armour > 0;
         swaps.add(colorSwap(a.match, a.f));
@@ -1010,6 +1017,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     }
     // He plays the swipe, whole: a flick long enough to read.
     expect(shown.length).toBeGreaterThanOrEqual(12);
+    expect(acting).toEqual(new Set([0]));
     expect(armoured).toBe(true);
     // His crystals read lit on the armoured drawing: he is free in the swipe.
     expect(swaps).toEqual(new Set([undefined]));
@@ -1404,11 +1412,28 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
   // A hit that lands while he is free is caught only the first time: the
   // objects and later hits of the move reach him in his riposte (not free)
   // and land as usual.
-  const caughtMany = (who: Who, entry: number, name: string) => {
+  // `holdBack` has DELTA (on the left, so back is left) hold back from the tick
+  // the catch queued RIPOSTE on.
+  const caughtMany = (
+    who: Who,
+    entry: number,
+    name: string,
+    holdBack = false,
+  ) => {
     expect(entriesOf(who)[entry - 1].name).toBe(name);
     const a = arena(who, 100);
     for (let n = 0; n < 2; n++) a.meet({ command: entry });
-    return a.meet({ command: entry });
+    let caught = false;
+    return a.meet(
+      { command: entry },
+      {
+        mine: () => {
+          const { pending } = a.f;
+          caught ||= !!pending && 'key' in pending && pending.key === RIPOSTE;
+          return holdBack && caught ? { left: true } : {};
+        },
+      },
+    );
   };
   it.each([
     ['times', 6, 'DASH'],
@@ -1427,13 +1452,20 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
   // TIMES's DASH has a later hit that reaches him (6 life, 50 ticks in, while he
   // ripostes). DORA's SP2 6LK and KIKI's K' have none in this setup: met
   // unlearned they take 12 or 30 and 20 from one hit, nothing after, so the
-  // catch leaves nothing to land.
-  it('lets the later hit of TIMES’s DASH land in his riposte', () => {
-    const caught = caughtMany('times', 6, 'DASH');
-    expect(caught.riposte).toBe(true);
-    expect(caught.atRiposte).toBe(caught.start);
-    expect(caught.lost).toBeGreaterThan(0);
-  });
+  // catch leaves nothing to land. He is acting in the riposte (a catch marks
+  // him so), so holding back through it does not guard: the hit is a real one
+  // (6 and the hit reaction, not the guard's chip).
+  it.each([false, true])(
+    'lets the later hit of TIMES’s DASH land in his riposte, holding back %s',
+    (holdBack) => {
+      const caught = caughtMany('times', 6, 'DASH', holdBack);
+      expect(caught.riposte).toBe(true);
+      expect(caught.atRiposte).toBe(caught.start);
+      expect(caught.lost).toBe(6);
+      expect(caught.played).toContain('hitRapid');
+      expect(caught.played).not.toContain('blockRapid');
+    },
+  );
 
   // The objects of a move are the move's (Effect.entry), also the two that are
   // not made as its other objects are: a fuse's columns, which burn out a

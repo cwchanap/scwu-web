@@ -9,7 +9,7 @@ import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
 import { exMode, fighterPose } from './matchActors';
-import { blocks, guards } from './matchReactions';
+import { blocks, guards, skips } from './matchReactions';
 import { LIFE } from './matchWorld';
 import { Match } from './match';
 import type { Fighter, Input, Trail } from './matchTypes';
@@ -1679,6 +1679,53 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           ).toEqual([24]);
         }
       }
+    });
+
+    // Reading (HPA-1009 review): the first pass is one authored box kind
+    // (0x200) that passes over a crouching fighter, whatever the height of
+    // his crouching boxes (SIN, REMU, Z-MEGA, SHIN-Z, TTRO and ASTROMAN
+    // crouch with boxes as high as a standing RYUKO's head), and its strip
+    // reaches every standing fighter, KAY's idle head included.
+    it('first pass: costs 24 to any standing fighter, nothing to one holding down', () => {
+      // Every fighter the game seats (the practice dummy and his own mirror
+      // included), on both sides, at a 300 px gap: the ones it got wrong.
+      const wrong: string[] = [];
+      for (const opponent of Object.keys(CHARACTERS) as Who[]) {
+        for (const side of [0, 1]) {
+          const first = (theirs: Input) =>
+            losses(
+              skill(CRASH[0], {
+                side,
+                gap: 300,
+                ticks: 100,
+                opponent,
+                theirs: () => theirs,
+              }).rows,
+            );
+          if (first({}).join() !== '24')
+            wrong.push(`${opponent} ${side} stands`);
+          if (first({ crouch: true }).length)
+            wrong.push(`${opponent} ${side} holds down`);
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
+    it('0x200 passes over a fighter crouching on the ground only', () => {
+      const { f } = duel('delta');
+      const box = { x: 0, y: 0, w: 1, h: 1, damage: 1, kind: 0x200 };
+      const passes = (kind: number, down: boolean) =>
+        Boolean(skips({ ...box, kind }, f, down));
+      expect(passes(0x200, true), 'crouching').toBe(true);
+      expect(passes(0x200, false), 'standing').toBe(false);
+      // A box without the bit meets a crouching fighter.
+      expect(passes(5, true), 'no bit').toBe(false);
+      // Down held in the air (or still rising) is no crouch to pass over.
+      f.y = -40;
+      expect(passes(0x200, true), 'airborne with down held').toBe(false);
+      f.y = 0;
+      f.vy = -5;
+      expect(passes(0x200, true), 'rising with down held').toBe(false);
     });
 
     it('hits at his head and a duck misses; hits along the floor and a jump misses', () => {

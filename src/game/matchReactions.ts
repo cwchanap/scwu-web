@@ -675,9 +675,13 @@ export const REACTION_INDEX = new Map(
 // grab (0x2a) and its super-cancel version (0x18) and the grabs (0xa8, 8) do.
 // Otherwise only body boxes protect: a lying fighter's sits below the floor, a
 // getting-up or held one has none.
-export function skips(box: ScriptBox, target: Fighter) {
+// Authored (HPA-1009): 0x200 passes over a crouching fighter on the ground
+// (`crouching`, as the response slot reads it), DELTA's CRASH INTRUDE first
+// pass, which a duck avoids whatever the height of his crouching boxes.
+export function skips(box: ScriptBox, target: Fighter, crouching: boolean) {
   const airborne = target.y < 0 || target.vy !== 0;
   if (box.kind & (airborne ? 0x20 : 0x10)) return true;
+  if (box.kind & 0x200 && crouching && !airborne) return true;
   const bits = target.reaction & 0xc;
   return (box.kind & 8 && bits === 0xc) || (box.kind & 0x80 && bits === 8);
 }
