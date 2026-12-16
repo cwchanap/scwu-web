@@ -19,7 +19,16 @@ import { ROSTER } from './select';
 import type { Slot } from './story';
 import { RYUKO, spawn, strike } from './testing';
 
-const open = (who: Who = 'ryuko', seed = 7) =>
+// A seed whose pair lane opens on KIKI and CHUNG (seats 2 and 3), the pair
+// the lane tests below were written against; the pool's seeded order moves
+// with its pairs (HPA-1072).
+const KIKI_SEED = (() => {
+  let seed = 0;
+  while (brChaosBattle('ryuko', seed).slots[0]!.player !== 2) seed++;
+  return seed;
+})();
+
+const open = (who: Who = 'ryuko', seed = KIKI_SEED) =>
   Match.story(who, brChaosBattle(who, seed), 0, undefined, undefined, true);
 
 const toFight = (match: Match) => {
@@ -225,7 +234,7 @@ describe('CHAOS permanent fighters', () => {
     toFight(match);
     const [one, first, second] = match.fighters;
     knockOut(match, first!, one!);
-    expect(match.enemiesRemaining).toBe(41);
+    expect(match.enemiesRemaining).toBe(43);
     let airborne = false;
     for (let i = 0; i < 500 && !match.corpses.length; i++) {
       airborne ||= first!.y < 0;
@@ -238,7 +247,7 @@ describe('CHAOS permanent fighters', () => {
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
-    expect(match.enemiesRemaining).toBe(41);
+    expect(match.enemiesRemaining).toBe(43);
   });
 
   it('keeps a defeated enemy summon’s own palette on its corpse', () => {
@@ -258,19 +267,19 @@ describe('CHAOS permanent fighters', () => {
     const match = open('zmega');
     const takeSeat = (i: number) =>
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
-    expect(match.fighters[37]!.who).toBe('rario');
-    expect(match.fighters[40]!.who).toBe('zmega');
-    expect(match.fighters[45]!.who).toBe('rario');
+    expect(match.fighters[39]!.who).toBe('rario');
+    expect(match.fighters[42]!.who).toBe('zmega');
+    expect(match.fighters[47]!.who).toBe('rario');
     for (let i = 2; i <= 7; i++) takeSeat(i);
-    takeSeat(37);
-    takeSeat(40);
-    takeSeat(45);
-    expect(match.palettes[40]).not.toBe(match.palettes[0]);
-    expect(match.palettes[45]).not.toBe(match.palettes[37]);
-    const playerHue = generatedHue(match.palettes[40]);
+    takeSeat(39);
+    takeSeat(42);
+    takeSeat(47);
+    expect(match.palettes[42]).not.toBe(match.palettes[0]);
+    expect(match.palettes[47]).not.toBe(match.palettes[39]);
+    const playerHue = generatedHue(match.palettes[42]);
     expect(Math.min(playerHue, 360 - playerHue)).toBeGreaterThanOrEqual(30);
     expect(
-      generatedHueDistance(match.palettes[37], match.palettes[45]),
+      generatedHueDistance(match.palettes[39], match.palettes[47]),
     ).toBeGreaterThanOrEqual(30);
   });
 
@@ -285,7 +294,7 @@ describe('CHAOS permanent fighters', () => {
     );
     for (let i = 2; i <= 7; i++)
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
-    (match as unknown as { takeSeat(i: number): void }).takeSeat(40);
+    (match as unknown as { takeSeat(i: number): void }).takeSeat(42);
     const distance = (a: number, b: number) =>
       Math.sqrt(
         (((a >> 16) & 255) - ((b >> 16) & 255)) ** 2 +
@@ -299,7 +308,7 @@ describe('CHAOS permanent fighters', () => {
         (total, row) =>
           total +
           distance(
-            generatedColor(row[0], match.palettes[40]),
+            generatedColor(row[0], match.palettes[42]),
             row[4] ?? row[0],
           ),
         0,
@@ -452,12 +461,14 @@ describe('CHAOS permanent fighters', () => {
   // HPA-1223: the browser CHAOS spec drives this exact bounded input
   // sequence (walk right, punch whenever idle) with only Chung's pack
   // unavailable, checking packHold before each step as the scene does.
+  // Seed 13 opens the pair lane on KIKI and CHUNG with the seventeenth
+  // pair in the pool (HPA-1072), as seed 7 did before it.
   // Positions and HP are never written.
   it('reaches the pair-lane seat wait by bounded inputs and enters on release', () => {
     const match = Match.story(
       'ryuko',
-      brChaosBattle('ryuko', 7),
-      7,
+      brChaosBattle('ryuko', 13),
+      13,
       undefined,
       demo23Globals(),
       true,
@@ -500,7 +511,7 @@ describe('CHAOS permanent fighters', () => {
     expect(chung.present).toBe(false);
     expect(kiki.who).toBe('kiki');
     expect(kiki.downed || kiki.hp < mark).toBe(true);
-    expect(match.enemiesRemaining).toBe(41);
+    expect(match.enemiesRemaining).toBe(43);
     expect(one.hp).toBeGreaterThan(0);
 
     const readyAll = () => true;
@@ -519,8 +530,8 @@ describe('CHAOS permanent fighters', () => {
   it('holds the pair successor at the mark exactly and is due below it', () => {
     const match = Match.story(
       'ryuko',
-      brChaosBattle('ryuko', 7),
-      7,
+      brChaosBattle('ryuko', 13),
+      13,
       undefined,
       demo23Globals(),
       true,
@@ -668,10 +679,10 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', false, 44, 4, 48],
-    ['ryuko', true, 43, 5, 48],
-    ['zmega', false, 46, 4, 50],
-    ['zmega', true, 45, 5, 50],
+    ['ryuko', false, 46, 4, 50],
+    ['ryuko', true, 45, 5, 50],
+    ['zmega', false, 48, 4, 52],
+    ['zmega', true, 47, 5, 52],
   ] as const)(
     'allows %s %i summons with brNoPartner %s',
     (who, brNoPartner, natives, summons, total) => {
@@ -706,30 +717,36 @@ describe('CHAOS permanent fighters', () => {
       const match = open('zmega');
       match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
       const { fighters } = match;
+      // Z-MEGA's 17 pairs, then the 8 prelude seats, the 4 bosses and the
+      // mate (RARIO) on the 1P's side.
+      const pairs = match.battle!.chaos!.pairCount;
+      const mate = pairs + 13;
+      expect(pairs).toBe(34);
       for (const i of fighters.keys())
         for (const j of fighters.keys()) {
-          const ally = (seat: number) => seat === 0 || seat === 45;
+          const ally = (seat: number) => seat === 0 || seat === mate;
           const mates =
-            i >= 1 && i <= 32 && j === (i % 2 === 1 ? i + 1 : i - 1);
+            i >= 1 && i <= pairs && j === (i % 2 === 1 ? i + 1 : i - 1);
+          const prelude = (seat: number) => seat > pairs && seat <= pairs + 8;
           expect(match['hostile'](i, j), `${i} → ${j}`).toBe(
             i !== j &&
               !mates &&
               !(ally(i) && ally(j)) &&
-              !(i >= 33 && i <= 40 && j >= 33 && j <= 40),
+              !(prelude(i) && prelude(j)),
           );
         }
       const hostile = fighters.length;
       expect(match.summon('zaku', -1)).toBeTruthy();
       expect(match['hostile'](0, hostile)).toBe(true);
-      expect(match['hostile'](hostile, 44)).toBe(false);
-      expect(match['hostile'](44, 0)).toBe(true);
-      expect(match['hostile'](44, hostile)).toBe(false);
+      expect(match['hostile'](hostile, mate - 1)).toBe(false);
+      expect(match['hostile'](mate - 1, 0)).toBe(true);
+      expect(match['hostile'](mate - 1, hostile)).toBe(false);
     }
   });
 
   it.each([
-    ['ryuko', 42],
-    ['zmega', 44],
+    ['ryuko', 44],
+    ['zmega', 46],
   ] as const)(
     'wins %s’s full %i-enemy battle with stable seat identities',
     (who, total) => {
@@ -903,7 +920,7 @@ describe('CHAOS kill rewards', () => {
     });
     toFight(match);
     const { one, ally } = prepareReward(match);
-    const victim = match.fighters[30]!;
+    const victim = match.fighters[match.battle!.chaos!.pairCount]!;
     victim.present = true;
     const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
     enemy.hp = 100;

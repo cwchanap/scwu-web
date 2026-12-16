@@ -57,13 +57,14 @@ def game_settings(who, spec, name_image):
             sys.exit(f"{who}'s game.{setting} is {game[setting]!r}, which is not a valid setting; refusing to export.")
     if unknown := sorted(set(game) - set(checks)):
         sys.exit(f"{who}'s game block has {unknown}, which the exporter does not know; refusing to export.")
-    # The screens its seat opens in (select.ts selectable). TEAM VS needs a card of the fighter's and a tile on its
-    # grid (export_authored cuts the donor's card, paint_tiles paints no TEAM VS cell), and story mode a scenario
-    # (it has none), so only VS single can open an authored seat yet.
-    if game["modes"] != ["single"]:
-        sys.exit(f"{who}'s game.modes is {game['modes']!r}, but only ['single'] (VS single) can open an authored seat "
-                 "yet: TEAM VS needs a card and a tile of the fighter's, story mode a scenario, which the export does "
-                 "not make; refusing to export.")
+    # The screens its seat opens in (select.ts selectable): VS single, and story mode when the spec names the story it
+    # runs (`story`, story_scenario). TEAM VS needs a card of the fighter's and a tile on its grid (export_authored cuts
+    # the donor's card, paint_tiles paints no TEAM VS cell), so no seat opens there yet.
+    modes = ["single", "story"] if "story" in spec else ["single"]
+    if game["modes"] != modes:
+        sys.exit(f"{who}'s game.modes is {game['modes']!r}, but it must be {modes!r}: VS single, and story mode when "
+                 "the spec has a story block naming the route it runs; TEAM VS needs a card and a tile of the "
+                 "fighter's, which the export does not make; refusing to export.")
     return dict(name=spec["name"], seat=spec["seat"], donor=spec["donor"], nameImage=name_image,
                 **{setting: game[setting] for setting in checks})
 
@@ -222,18 +223,71 @@ def scale_life(script, life, donor_life):
             e["value"] = e["value"] * life // donor_life
 
 
+def donor_export(key, donors):
+    """A fighter's export as its file reads: from `donors` when it is registered there (its file may be named otherwise;
+    the registry holds the export before JSON writes it, with int keys where its file has strings, `levels`), else
+    from generated/<key>.json. None when it has no file."""
+    if key in donors:
+        return json.loads(json.dumps(donors[key][0]))
+    file = GENERATED / f"{key}.json"
+    return json.loads(file.read_text(encoding="utf8")) if file.exists() else None
+
+
+def story_scenario(key, spec, donors):
+    """The scenario of an authored fighter's story (spec.json `story`, the spec's contract, "The game's spec"): the
+    exported scenario of the fighter whose route it runs (`route`), with that fighter's own mate (`mate`, its seat)
+    replaced by `partner`, another authored fighter, in every slot of every battle (the brawls' allies, B.R. ZERO's and
+    ANOTHER's, the partner duel), the demos in `skipDemos` (the route fighter's own endings) turned to demo 0, which the
+    runner skips, so every jump offset stays true, and the life thresholds that read the 1P's life: the life jumps
+    (condition 2, steps 1 to 3 in every route: the Chii sign picks, which read the life left after the sign's take) move by the
+    fighter's life less the route fighter's, since the takes are the same whoever picks them, and a delayed partner's
+    entry mark (a slot watching the 1P, the 1P's desperation mark) scales with the life, as scale_life's thresholds do."""
+    who, story = spec["name"], spec["story"]
+    kinds = dict(route=str, mate=int, partner=str, skipDemos=list)
+    for setting, kind in kinds.items():
+        if setting not in story:
+            sys.exit(f"{who}'s spec lacks story.{setting}; refusing to export.")
+        if type(story[setting]) is not kind:  # not a bool, which is an int in Python
+            sys.exit(f"{who}'s story.{setting} is {story[setting]!r}, which is not a valid setting; refusing to export.")
+    if unknown := sorted(set(story) - set(kinds)):
+        sys.exit(f"{who}'s story block has {unknown}, which the exporter does not know; refusing to export.")
+    route = donor_export(story["route"], donors)
+    if not route or not route["scenario"]:
+        sys.exit(f"{who}'s story route {story['route']} is no fighter the export has a story of; refusing to export.")
+    seats = {k: json.loads((folder / "spec.json").read_text(encoding="utf8"))["seat"] for k, folder in fighters()}
+    if story["partner"] == key or story["partner"] not in seats:
+        sys.exit(f"{who}'s story partner {story['partner']} is no other authored fighter with a seat; refusing to "
+                 "export.")
+    steps, life = route["scenario"], spec["stats"]["life"]
+    seated = {slot["player"] for step in steps if step["type"] == 1 for slot in step["slots"] if slot}
+    if story["mate"] not in seated:
+        sys.exit(f"{who}'s story mate {story['mate']} is no seat {story['route']}'s story fights beside or against; "
+                 "refusing to export.")
+    if lost := sorted(set(story["skipDemos"]) - {step["demo"] for step in steps if step["type"] == 2}):
+        sys.exit(f"{who}'s story skips demos {lost}, which {story['route']}'s story does not play; refusing to export.")
+    for step in steps:
+        if step["type"] == 1:
+            for slot in filter(None, step["slots"]):
+                if slot["player"] == story["mate"]:
+                    slot["player"] = seats[story["partner"]]
+                if (slot["flags"] >> 1) & 3 == 2 and slot["watch"] == 0:  # enters when the 1P falls below a mark
+                    slot["below"] = slot["below"] * life // route["life"]
+        elif step["type"] == 2 and step["demo"] in story["skipDemos"]:
+            step["demo"] = 0
+        elif step["type"] == 3 and step["condition"] == 2:
+            step["value"] += life - route["life"]
+    return steps
+
+
 def graft(g, life, anchors, host_keys, who, donors):
     """One move grafted from another fighter (spec.json `grafts`; the spec's contract, "Grafts"): the donor's scripts
     from its roots, renumbered into the fighter's tables (actions, images and sounds at `base` + the donor's number), with its
     patches, cut jumps, host actions and variables applied, its drawings placed against the donor's own images, and its
     levels and CPU entries. Returns (scripts, drawings {image: drawing}, donor images, sounds, levels, cpu). A donor
     in `donors` is read from there (its file may be named otherwise), any other from generated/<key>.json."""
-    if g["donor"] in donors:
-        # The registry holds the export before JSON writes it, with int keys where its file has strings (`levels`):
-        # read it as its file reads.
-        donor = json.loads(json.dumps(donors[g["donor"]][0]))
-    else:
-        donor = json.loads((GENERATED / f"{g['donor']}.json").read_text(encoding="utf8"))
+    donor = donor_export(g["donor"], donors)
+    if donor is None:
+        sys.exit(f"{who}'s {g['move']} takes from {g['donor']}, which the export has no file of; refusing to export.")
     base, roots = g["base"], [str(r) for r in g["actions"]]
     host = {int(a): b for a, b in g.get("host", {}).items()}
     cut = set(g.get("cut", []))
@@ -968,15 +1022,17 @@ def export_authored(fighter, folder, donors):
             r[1:3] = [0, 0]
     if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {portrait, name}:
         sys.exit(f"{who}'s select programs show {donor}'s images {sorted(shown)}; refusing to export.")
-    # No story (an empty scenario): an authored fighter has no story or B.R. seat yet.
     if armour:
         data["armour"] = armour
     if guard:
         data["guardWalk"] = guard
     if memory:
         data["memory"] = memory
-    data.update(spec["stats"], select=dict(source["select"], actions=select), scenario=[], resultScripts={}, aliases={},
-                counters={}, neutralTests={}, twins=twins)
+    # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a fighter
+    # that opens only in VS single.
+    data.update(spec["stats"], select=dict(source["select"], actions=select),
+                scenario=story_scenario(fighter, spec, donors) if "story" in spec else [],
+                resultScripts={}, aliases={}, counters={}, neutralTests={}, twins=twins)
     write_json(GENERATED / f"{fighter}.json", data)
     write_if_changed(GENERATED / f"{fighter}.d.json.ts",
                      b"declare const data: import('../characters').FighterData;\nexport default data;\n")

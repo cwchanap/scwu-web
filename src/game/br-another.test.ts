@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, desperationOf, lifeOf, stocksOf } from './characters';
+import {
+  AUTHORED,
+  CHARACTERS,
+  desperationOf,
+  lifeOf,
+  stocksOf,
+} from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
@@ -19,8 +25,14 @@ import type { Boss, BrAnotherStages } from './br-another';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import type { LineupPair } from './br-lineups';
 
-const ELIGIBLE = (Object.keys(CHARACTERS) as Who[]).filter((who) =>
+// The seventeenth pair (HPA-1072): the authored fighters whose story opens on
+// the mode select. Their rows are their own; the approved §7 rows and the
+// spreads below are the 34 original fighters'.
+const PAIR_17 = (Object.keys(AUTHORED) as Who[]).filter((who) =>
   opensOnModeSelect(who),
+);
+const ELIGIBLE = (Object.keys(CHARACTERS) as Who[]).filter(
+  (who) => opensOnModeSelect(who) && !PAIR_17.includes(who),
 );
 const FOLDED: readonly Who[] = ['masa', 'times', 'zmega', 'rario'];
 const TWINS: readonly Who[] = ['yinan', 'aya'];
@@ -54,6 +66,7 @@ const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
   [40, 41],
   [26, 27],
 ];
+const PAIR_17_SEATS = PAIR_17.map((who) => ROSTER.indexOf(who));
 const BOSS_SEATS = BOSSES.map((who) => ROSTER.indexOf(who));
 const ARENAS: ReadonlyMap<number, number> = new Map([
   [30, 12],
@@ -548,13 +561,16 @@ describe('BR Another approved lineups', () => {
 
   it('preserves the spread of the 34 approved ordinary LONG rows', () => {
     const keys = Object.keys(BR_LONG_LINEUPS) as Who[];
-    expect([...keys].sort(), 'LONG rows').toEqual([...ELIGIBLE].sort());
+    expect([...keys].sort(), 'LONG rows').toEqual(
+      [...ELIGIBLE, ...PAIR_17].sort(),
+    );
     const perPair = new Map<string, number>();
     const perSlot = Array.from({ length: 6 }, () => new Map<string, number>());
     const combos = new Map<string, number>();
     const lineups = new Map<string, string>();
     const sets = new Map<string, string>();
     for (const [who, row] of Object.entries(BR_LONG_LINEUPS)) {
+      if (PAIR_17.includes(who as Who)) continue;
       const players = seatsOf(row);
       const names = row.flat();
       lineups.set(names.join(','), who);
@@ -582,31 +598,33 @@ describe('BR Another approved lineups', () => {
   });
 
   it('validates the lineup tables against the eligible roster at load (authored, HPA-1251)', () => {
-    // Both fixed tables cover the 34 ordinary mode-select fighters.
+    // Both fixed tables cover the 34 ordinary mode-select fighters and the
+    // seventeenth pair (HPA-1072).
+    const covered = [...ELIGIBLE, ...PAIR_17];
     expect(() =>
       validateLineupCoverage(
         'B.R. ANOTHER',
         new Set(Object.keys(BR_ANOTHER_LINEUPS)),
-        ELIGIBLE,
+        covered,
       ),
     ).not.toThrow();
     expect(() =>
       validateLineupCoverage(
         'B.R. LONG',
         new Set(Object.keys(BR_LONG_LINEUPS)),
-        ELIGIBLE,
+        covered,
       ),
     ).not.toThrow();
     // A doctored map is named: a missing row would silently start the
     // native story with Story.br set; an extra one would never run.
     const missing = new Set(Object.keys(BR_LONG_LINEUPS));
     missing.delete('kay');
-    expect(() =>
-      validateLineupCoverage('B.R. LONG', missing, ELIGIBLE),
-    ).toThrow(/B\.R\. LONG lineups[\s\S]*missing: kay/);
+    expect(() => validateLineupCoverage('B.R. LONG', missing, covered)).toThrow(
+      /B\.R\. LONG lineups[\s\S]*missing: kay/,
+    );
     const extra = new Set([...Object.keys(BR_ANOTHER_LINEUPS), 'zenka']);
     expect(() =>
-      validateLineupCoverage('B.R. ANOTHER', extra, ELIGIBLE),
+      validateLineupCoverage('B.R. ANOTHER', extra, covered),
     ).toThrow(/B\.R\. ANOTHER lineups[\s\S]*extra: zenka/);
   });
 
@@ -1246,8 +1264,8 @@ describe('B.R. LONG route', () => {
     ).knockOut(f, false);
   };
 
-  it('builds the approved one-battle route for all 34 rows on Sakura Street', () => {
-    expect(rows).toHaveLength(34);
+  it('builds the approved one-battle route for all 36 rows on Sakura Street', () => {
+    expect(rows).toHaveLength(36);
     for (const [who, row] of rows) {
       const battle = longBattle(who);
       expect(battle.stage, who).toBe(9);
@@ -1284,13 +1302,13 @@ describe('B.R. LONG route', () => {
     expect(battle.randomPalettes).toBe(true);
     expect(battle.streamReinforcements).toBe(true);
     const match = Match.story('dora', battle, 11, undefined, undefined, true);
-    expect(match.fighters).toHaveLength(33);
+    expect(match.fighters).toHaveLength(35);
     for (let i = 1; i < match.fighters.length; i++)
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
     expect(match.palettes[0]).toBeLessThan(GENERATED_PALETTE_BASE);
     for (const palette of match.palettes.slice(1))
       expect(palette).toBeGreaterThanOrEqual(GENERATED_PALETTE_BASE);
-    expect(new Set(match.palettes.slice(1)).size).toBe(32);
+    expect(new Set(match.palettes.slice(1)).size).toBe(34);
   });
 
   it('seats Ryuko’s approved row in order', () => {
@@ -1310,7 +1328,7 @@ describe('B.R. LONG route', () => {
     ]);
   });
 
-  it('opens on the HERE COMES A NEW CHALLENGER screen for all 38 fighters', () => {
+  it('opens on the HERE COMES A NEW CHALLENGER screen for all 40 fighters', () => {
     expect(BR_LONG_DEMO).toBe(24);
     for (const who of [...rows.map(([who]) => who), ...BOSSES])
       expect(brLongStory(who)[0], who).toEqual({ type: 2, demo: 24 });
@@ -1518,7 +1536,9 @@ describe('B.R. LONG route', () => {
       for (const key of HEADER_KEYS) expect(battle[key]).toBe(opener[key]);
       const players = battle.slots.map((slot) => slot!.player);
       expect(pairsOf(players).map(String).sort()).toEqual(
-        [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS].map(String).sort(),
+        [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17_SEATS]
+          .map(String)
+          .sort(),
       );
       const match = Match.story(who, battle);
       // HPA-1223: no boss LONG slot is tough — every seat stays native
@@ -1546,7 +1566,7 @@ describe('B.R. LONG route', () => {
     },
   );
 
-  it('streams one boss LONG reinforcement at a time and needs all 32 KOs', () => {
+  it('streams one boss LONG reinforcement at a time and needs all 34 KOs', () => {
     const match = Match.story(
       'dora',
       longBattle('dora'),
@@ -1563,14 +1583,14 @@ describe('B.R. LONG route', () => {
     first.hp = desperationOf(first.who) - 1;
     expect(match.packHold((who) => who !== second.who)).toBe(true);
     expect(match.packHold(() => true)).toBe(false);
-    for (let i = 1; i <= 32; i++) {
+    for (let i = 1; i <= 34; i++) {
       const enemy = match.fighters[i]!;
       // Rapid KOs can fill the active-seat cap until earlier bodies settle.
       for (let t = 0; t < 1_200 && !enemy.present; t++) match.step();
       expect(enemy.present, `enemy ${i} in place`).toBe(true);
       knockOut(match, enemy, one);
       for (let t = 0; t < 3; t++) match.step();
-      expect(match.winner, `after ${i} KOs`).toBe(i === 32 ? 'player' : null);
+      expect(match.winner, `after ${i} KOs`).toBe(i === 34 ? 'player' : null);
     }
     expect(match.corpses.length).toBeGreaterThan(0);
   });

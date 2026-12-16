@@ -10,8 +10,14 @@
     ],
     "backDash": 15,
     "labels": { "iori": "Mole run", "ex": "Spiral on" },
-    "modes": ["single"],
+    "modes": ["single", "story"],
     "lowLifeSupers": ["16150"]
+  },
+  "story": {
+    "route": "chung",
+    "mate": 2,
+    "partner": "shuwa",
+    "skipDemos": [40, 41]
   },
   "stats": { "life": 440, "stocks": 3, "chip": 20 },
   "commands": {

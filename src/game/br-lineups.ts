@@ -15,6 +15,34 @@ export interface BrAnotherLineup {
 }
 
 export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
+  // Authored (HPA-1072): the seventeenth pair's own rows, drawn apart from
+  // the 34 approved ones, which stay as they were.
+  shuwa: {
+    stage1: [
+      ['sou', 'alex'],
+      ['rear', 'remu'],
+      ['yo', 'sin'],
+    ],
+    stage2: [
+      ['sww', 'gigi'],
+      ['masa', 'times'],
+      ['ziro', 'ogi'],
+    ],
+    stage3: ['zenka', 'dora', 'alpha', 'shinz'],
+  },
+  toppa: {
+    stage1: [
+      ['zoma', 'ryuko'],
+      ['amiro', 'anmc'],
+      ['erus', 'hiso'],
+    ],
+    stage2: [
+      ['masa', 'times'],
+      ['sww', 'gigi'],
+      ['yinan', 'aya'],
+    ],
+    stage3: ['dora', 'alpha', 'shinz', 'zenka'],
+  },
   ryuko: {
     stage1: [
       ['suneo', 'giant'],
@@ -461,6 +489,23 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
 
 // B.R. LONG's twelve enemies in entering order for each mode-select fighter.
 export const BR_LONG_LINEUPS: Partial<Record<Who, readonly LineupPair[]>> = {
+  // Authored (HPA-1072): the seventeenth pair's own rows.
+  shuwa: [
+    ['erus', 'hiso'],
+    ['sakuya', 'dido'],
+    ['giant', 'suneo'],
+    ['times', 'masa'],
+    ['feng', 'sean'],
+    ['aya', 'yinan'],
+  ],
+  toppa: [
+    ['kiki', 'chung'],
+    ['lizard', 'kay'],
+    ['masa', 'times'],
+    ['ryuko', 'zoma'],
+    ['kate', 'gon'],
+    ['alex', 'sou'],
+  ],
   ryuko: [
     ['sww', 'gigi'],
     ['feng', 'sean'],

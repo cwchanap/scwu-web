@@ -97,14 +97,18 @@ export const ROSTER: readonly (Who | null)[] = seatAuthored(ORIGINAL_SEATS);
 // (0x4079a0); SHIN-Z's has only bit 0 (story), DoraEmon's and the blanks'
 // none. Story mode asks for bit 0 (0x407c5c). Authored: nothing writes
 // those flags (0x4452cc), so the original never offers DoraEmon; the port
-// lets his cell (45) through for both. An authored fighter's seat (SHUWA's
-// 42, HPA-1308) opens for VS single alone (`game.modes`): TEAM VS has no
-// card of his (her 465/466), and story mode, the only way into B.R., needs
-// a scenario, which no authored fighter has.
+// lets his cell (45) through for both. An authored fighter's seat (42 to 44,
+// HPA-1308) opens for the screens its `game.modes` names: VS single always,
+// and story mode when its spec names the route it runs (HPA-1072, the
+// export's scenario). TEAM VS has no card of theirs (her 465/466), so it
+// stays closed to them.
 const opensFor = (index: number, bit: number, team: boolean) =>
-  bit === 2 &&
   !team &&
-  Boolean(authoredOf(ROSTER[index] ?? '')?.modes.includes('single'));
+  Boolean(
+    authoredOf(ROSTER[index] ?? '')?.modes.includes(
+      bit === 2 ? 'single' : 'story',
+    ),
+  );
 export const selectable = (index: number, bit = 2, team = false) =>
   index >= 0 &&
   index < 50 &&

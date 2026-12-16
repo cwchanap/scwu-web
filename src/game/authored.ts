@@ -11,10 +11,11 @@ import type { Authored, Original } from './characters';
 import type { Control } from './matchTypes';
 import light from './generated/authored.json';
 
-// The select screens a seat opens in (select.ts selectable): VS single only,
-// since TEAM VS needs a card and a tile of the fighter's and story mode a
-// scenario, which the export does not make (game_settings).
-export type SeatMode = 'single';
+// The select screens a seat opens in (select.ts selectable): VS single, and
+// story mode when the spec names the route it runs (the export's scenario,
+// game_settings). TEAM VS needs a card and a tile of the fighter's, which the
+// export does not make.
+export type SeatMode = 'single' | 'story';
 
 export interface AuthoredSettings {
   // Its name as the Menu and the guide show it.
