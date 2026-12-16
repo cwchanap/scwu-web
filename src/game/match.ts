@@ -3226,10 +3226,11 @@ export class Match {
       DORA_PIERCE.has(Number(String(target.branch).split('+')[0]))
     )
       return [];
+    const crouching = this.crouching(target);
     const box = [source.box, ...source.boxes].find(
       (box) =>
         box &&
-        !skips(box, target) &&
+        !skips(box, target, crouching) &&
         struck(this.origin(source), source.facing, box, target, bodies),
     );
     if (!box) return [];
@@ -3249,7 +3250,7 @@ export class Match {
       source.responses,
     );
     const guarding = wall !== undefined || this.guarding(target, box);
-    let slot = wall ?? responseSlot(target, guarding, this.crouching(target));
+    let slot = wall ?? responseSlot(target, guarding, crouching);
     // 0x40f4c9, 0x40f4fa: a CPU guarding on its feet whose guard response
     // is a hit takes the other height's, so it guards Ryuko's punch 3 (25,
     // 77) crouching too.

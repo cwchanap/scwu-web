@@ -401,9 +401,12 @@ export function memoryMeets(
       target.entry = 0;
       target.pending = { key: answer };
     }
+    // A catch is an attack he begins, not a free stance: he is acting for the
+    // riposte, and no hold-back guard works in it. The swipe leaves him free.
     if (caught) {
       attacker.hitStop = CATCH_FREEZE;
       Object.assign(target.memory!, { riposteTarget: attacker, walled });
+      markActing(target);
     }
     return true;
   }
