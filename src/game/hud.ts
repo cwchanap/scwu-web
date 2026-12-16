@@ -4,7 +4,7 @@ import { perStockOf } from './characters';
 import type { Original, Who } from './characters';
 import { LIFE, ROUNDS_TO_WIN } from './matchWorld';
 import type { Match } from './match';
-import { readout, shards } from './rules';
+import { readout } from './rules';
 import type { Pip, ShardState, ShardView } from './rules';
 import ui from './generated/ui.json';
 
@@ -386,7 +386,11 @@ const SHARD_STEP = 40;
 const SHARD_GAP = 8;
 const SHARD_REACH = 17;
 // The name under a shard: seven letters in 40 px, the HUD's own stroked
-// lettering (the CHEAT tag's) in a smaller size.
+// lettering (the CHEAT tag's) in a smaller size. A name wider than the room
+// between two shards (a CJK letter is twice as wide) is squeezed to it less a
+// gap of 4 canvas px, so that no two ever touch; its height stays, which reads
+// better than a smaller size.
+const SHARD_NAME_GAP = 4;
 const SHARD_TEXT = {
   fontFamily: 'monospace',
   fontSize: '12px',
@@ -605,9 +609,15 @@ export function createHud(
         .setTexture(shardTexture(scene, state, scale))
         .setPosition(x, y)
         .setVisible(true);
+      // Setting a colour draws the text again, so only a change does.
+      const color = state === 'seen' ? SEEN_NAME : '#ffffff';
+      if (part.name.style.color !== color) part.name.setColor(color);
       part.name
         .setText(label)
-        .setColor(state === 'seen' ? SEEN_NAME : '#ffffff')
+        .setScale(
+          Math.min(1, (SHARD_STEP * scale - SHARD_NAME_GAP) / part.name.width),
+          1,
+        )
         .setPosition(x, y + (SHARD_H / 2 + 1) * scale)
         .setVisible(!!label);
     });
@@ -794,8 +804,9 @@ export function createHud(
       const name = NAMES[f.who];
       names[index].setVisible(name !== null);
       if (name !== null) names[index].setTexture(fighterImage(f.who, name));
-      showReadout(index, readout(match, f) ?? []);
-      showShards(index, shards(f) ?? []);
+      const read = readout(match, f);
+      showReadout(index, read?.pips ?? []);
+      showShards(index, read?.shards ?? []);
     });
     const dim = [0, -5, -10, -15, -20, -15, -10, -5][
       Math.floor(match.ticks / 10) % 8

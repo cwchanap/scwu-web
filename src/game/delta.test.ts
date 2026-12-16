@@ -1567,39 +1567,42 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     });
 
     // The press for the next pass is read for 20 ticks from the end of the
-    // pass; a round decided before then, by the pass itself or on the clock,
-    // plays none: he drops back in (17033).
+    // pass (the stop of a blow that ends the round holds those ticks still, so
+    // that press is made after it); a round decided before then, by the pass
+    // itself or on the clock, plays none: the pass entered on a press checks the
+    // round first and he drops back in (17033), with no lane line. Without a
+    // press he drops in as the window ends, up to 0.2 s later.
     it('plays no further pass once the round is decided', () => {
       for (const side of [0, 1]) {
-        // Her one life point leaves the first pass a KO.
+        // Her one life point leaves the pass a KO.
         const kill = (t: number, d: ReturnType<typeof duel>) => {
           if (t === 0) d.other.hp = 1;
         };
-        const ko = skill(CRASH[0], {
-          side,
-          presses: { 100: H },
-          ticks: 300,
-          before: kill,
-        });
-        expect(ko.match.winner).not.toBeNull();
-        expect(played(ko.rows).slice(0, 2)).toEqual([CRASH[0], 17033]);
-        expect(played(ko.rows)).not.toContain(CRASH[1]);
-        // Each pass takes a press when the round goes on.
-        expect(
-          played(skill(CRASH[0], { side, presses: { 100: H } }).rows),
-        ).toContain(CRASH[1]);
-        // The same for the second pass's press.
-        const second = skill(CRASH[1], {
-          side,
-          presses: { 80: H },
-          ticks: 300,
-          before: kill,
-        });
-        expect(played(second.rows).slice(0, 2)).toEqual([CRASH[1], 17033]);
-        expect(played(second.rows)).not.toContain(CRASH[2]);
-        expect(
-          played(skill(CRASH[1], { side, presses: { 80: H } }).rows),
-        ).toContain(CRASH[2]);
+        // Each pass, the pass its press enters, and the press: after the stop
+        // of the KO, and in the window when the round goes on.
+        for (const [key, next, at, early] of [
+          [CRASH[0], CRASH[1], 150, 100],
+          [CRASH[1], CRASH[2], 125, 80],
+        ] as const) {
+          const label = `${key}, side ${side}`;
+          const ko = skill(key, {
+            side,
+            presses: { [at]: H },
+            ticks: 300,
+            before: kill,
+          });
+          expect(ko.match.winner, label).not.toBeNull();
+          expect(played(ko.rows).slice(0, 2), label).toEqual([key, 17033]);
+          expect(played(ko.rows), label).not.toContain(next);
+          expect(
+            ko.rows.slice(at).every((r) => !r.line && !r.dive),
+            label,
+          ).toBe(true);
+          expect(
+            played(skill(key, { side, presses: { [early]: H } }).rows),
+            label,
+          ).toContain(next);
+        }
       }
     });
 

@@ -1549,7 +1549,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         form.stance,
       ]);
       expect(lampState(match, f)).toBe('lit');
-      expect(readout(match, f)).toEqual(['lit', 'lit', 'lit']);
+      expect(readout(match, f)?.pips).toEqual(['lit', 'lit', 'lit']);
     });
 
     it('relights a lamp that was red when he pressed', () => {
@@ -1561,7 +1561,11 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       for (let t = 0; t < 200 && duelled.f.form === null; t++)
         duelled.step(keys(t));
       expect([duelled.f.form, duelled.f.clock]).toEqual([0, 0]);
-      expect(readout(duelled.match, duelled.f)).toEqual(['lit', 'lit', 'lit']);
+      expect(readout(duelled.match, duelled.f)?.pips).toEqual([
+        'lit',
+        'lit',
+        'lit',
+      ]);
     });
 
     it('grows in a Vs. CPU match from VS single, and from either side', () => {
@@ -2671,7 +2675,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       let last = '';
       for (let t = 0; f.form !== null && t < CLOCK + 100; t++) {
         step();
-        const pips = readout(match, f) ?? [];
+        const pips = readout(match, f)?.pips ?? [];
         const swap = colorSwap(match, f);
         // The red minute blinks, so read lit for a blue and red for a red.
         const now = pips.map((p) => (p === 'red' ? 'lit' : p)).join(' ');

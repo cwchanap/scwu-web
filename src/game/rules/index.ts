@@ -18,19 +18,27 @@ import type { ShardState, ShardView } from './memory';
 
 export type { Pip, ShardState, ShardView };
 
+// What the slot shows: one of two reads, a fighter having at most one.
+export type Readout =
+  | { pips: Pip[]; shards?: undefined }
+  | { shards: ShardView[]; pips?: undefined };
+
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
 // this tick, if any (scene.ts): its lamp's, else its timed state's, else its
 // memory's tell (DELTA's crystals, dark while he is not free).
 export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
   clockSwap(match, f) ?? timedSwap(f) ?? memorySwap(f);
 
-// The read-out under the fighter's name plate (hud.ts) is one of two, a fighter
-// having at most one: a row of pips, nearest the face first (SHUWA's clock), or
-// a row of shards, nearest the face first (DELTA's memory, as the shards show
-// now); none for any other fighter.
-export const readout = (match: ClockMatch, f: Fighter): Pip[] | undefined =>
-  clockPips(match, f);
-export const shards = (f: Fighter): ShardView[] | undefined => memoryRow(f);
+// The read-out under the fighter's name plate (hud.ts), the one slot of the
+// HUD: a row of pips, nearest the face first (SHUWA's clock), else a row of
+// shards, nearest the face first (DELTA's memory), else none.
+export function readout(match: ClockMatch, f: Fighter): Readout | undefined {
+  const pips = clockPips(match, f);
+  if (pips) return { pips };
+  const shards = memoryRow(f);
+  if (shards) return { shards };
+  return undefined;
+}
 
 // How far the fighter's drawing sinks into the floor, in source pixels, for
 // a drawing `height` tall, cut off at the floor line (scene.ts): a planted

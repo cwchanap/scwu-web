@@ -69,8 +69,10 @@ import type { MoveMemory } from '../characters';
 // recall (HPA-1010), which calls memoryBurn and memoryRecall; nothing in play
 // does yet. Burnt: every shard he holds shows cracked for BURN_TICKS ticks, and
 // the memory is empty after them (what he answers and notes in those ticks is
-// that ticket's to say). Full recall: every shard of the row is white and reads
-// ALL while the flag is set.
+// that ticket's to say). Full recall: `recall` is the count of shards still
+// lit, from his face outward, each white and reading ALL, the rest empty; the
+// far end goes out first (the mockup's two lit shards are the two by his face)
+// and the later ticket only counts it down.
 
 // How long an attacker the riposte catches is held: 0.3 s.
 export const CATCH_FREEZE = 30;
@@ -86,13 +88,13 @@ export interface Slot {
 
 // The slots, in the order they were filled (a replacement takes its
 // predecessor's place), the count of meetings, the ticks the burn has left (0:
-// not burning), whether the full recall is on and the attacker he last caught,
-// whom his riposte meets.
+// not burning), the shards the full recall still lights (0: off) and the
+// attacker he last caught, whom his riposte meets.
 export interface Memory {
   slots: Slot[];
   met: number;
   burnt: number;
-  recall: boolean;
+  recall: number;
   caught?: Fighter;
 }
 
@@ -132,13 +134,6 @@ export interface Meeting {
   facing: -1 | 1;
 }
 
-// A shard of the HUD (Part 3): the label of a move he has met and whether he
-// has learned it.
-export interface Shard {
-  label: string;
-  learned: boolean;
-}
-
 // What a shard of the row shows, and the name under it (none when it is empty
 // or burnt, the move's when it is seen or learned, ALL on a full recall).
 export type ShardState = 'empty' | 'seen' | 'learned' | 'burnt' | 'full';
@@ -156,14 +151,18 @@ export const RECALL_LABEL = 'ALL';
 const BASICS = { punch: 'PUNCH', kick: 'KICK', hitUp: 'HIT UP' } as const;
 
 // The label of `who`'s command entry: PUNCH, KICK or HIT UP for the basics,
-// whatever their entries are called, else the entry's name cut to seven
-// letters; none for a throw, which is never noted.
+// whatever their entries are called, else the entry's name in capitals, cut to
+// seven letters; none for a throw, which is never noted. (The HUD fits what is
+// wider than its place, as the CJK names are.)
 export function moveLabel(who: Who, entry: number): string | undefined {
   const basic = basicOf(who, entry);
   if (basic === 'throw') return undefined;
   return basic
     ? BASICS[basic]
-    : [...entriesOf(who)[entry - 1].name.trim()].slice(0, 7).join('').trimEnd();
+    : [...entriesOf(who)[entry - 1].name.trim().toUpperCase()]
+        .slice(0, 7)
+        .join('')
+        .trimEnd();
 }
 
 // Whether the fighter is free: on his feet in neutral (standing, walking,
@@ -182,35 +181,28 @@ export function memorySwap(f: Fighter): string | undefined {
   return tell && !memoryFree(f) ? tell : undefined;
 }
 
-// The moves he has met, in the order they were filled.
-export function memoryShards(f: Fighter): Shard[] {
-  const spec = memoryOf(f.who);
-  return (f.memory?.slots ?? []).map(({ who, entry, count }) => ({
-    label: moveLabel(who, entry)!,
-    learned: count >= spec!.learnAt,
-  }));
-}
+const EMPTY: ShardView = { state: 'empty', label: '' };
 
 // The row of shards under his name, from his face outward: a shard for each
-// slot his spec gives, the moves he has met first, in the order he met them;
-// none for a fighter with no memory. A full recall shows every shard white; a
+// slot his spec gives, the moves he has met first, in the order he met them,
+// then empty ones; none for a fighter with no memory. A full recall shows its
+// count of shards white from his face and the rest empty, whatever he holds; a
 // burn, the moves he holds cracked.
 export function memoryRow(f: Fighter): ShardView[] | undefined {
   const spec = memoryOf(f.who);
   if (!spec) return undefined;
-  const { recall, burnt } = f.memory ?? { recall: false, burnt: 0 };
-  if (recall)
-    return Array.from({ length: spec.slots }, () => ({
-      state: 'full',
-      label: RECALL_LABEL,
-    }));
-  const row = memoryShards(f).map(({ label, learned }): ShardView =>
-    burnt
-      ? { state: 'burnt', label: '' }
-      : { state: learned ? 'learned' : 'seen', label },
-  );
-  while (row.length < spec.slots) row.push({ state: 'empty', label: '' });
-  return row;
+  const memory = f.memory;
+  return Array.from({ length: spec.slots }, (_, i): ShardView => {
+    if (memory?.recall)
+      return i < memory.recall ? { state: 'full', label: RECALL_LABEL } : EMPTY;
+    const slot = memory?.slots[i];
+    if (!slot) return EMPTY;
+    if (memory!.burnt) return { state: 'burnt', label: '' };
+    return {
+      state: slot.count >= spec.learnAt ? 'learned' : 'seen',
+      label: moveLabel(slot.who, slot.entry)!,
+    };
+  });
 }
 
 // Burns what he holds (HPA-1010 calls it, nothing in play yet): every shard he
@@ -219,9 +211,11 @@ export function memoryBurn(f: Fighter) {
   held(f).burnt = BURN_TICKS;
 }
 
-// Turns the full recall on or off (HPA-1010 calls it, nothing in play yet).
-export function memoryRecall(f: Fighter, on: boolean) {
-  held(f).recall = on;
+// Lights the first `lit` shards of the row white, reading ALL, for a full
+// recall (HPA-1010 calls it, nothing in play yet); 0 ends it. It counts down by
+// being called again with one fewer.
+export function memoryRecall(f: Fighter, lit: number) {
+  held(f).recall = lit;
 }
 
 // Whether the fighter is in his riposte.
@@ -244,7 +238,7 @@ const slotOf = (f: Fighter, who: Who, entry: number) =>
   f.memory?.slots.find((s) => s.who === who && s.entry === entry);
 
 const held = (f: Fighter) =>
-  (f.memory ??= { slots: [], met: 0, burnt: 0, recall: false });
+  (f.memory ??= { slots: [], met: 0, burnt: 0, recall: 0 });
 
 // Notes a move he met clean; whether that made it learned.
 function note(f: Fighter, spec: MoveMemory, who: Who, entry: number) {

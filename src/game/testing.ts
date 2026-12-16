@@ -12,6 +12,7 @@ import { fighterPose, HUD_FACES } from './matchActors';
 import { firstStrike } from './matchReactions';
 import { Match } from './match';
 import type { Effect, Fighter, Input } from './matchTypes';
+import { memoryRow } from './rules/memory';
 
 // For the tests that read the exported PNGs and WAVs in public/assets/. They
 // check what `bun run assets` wrote, so `bun run validate` is the local gate
@@ -27,6 +28,11 @@ export const exporterSha = (root = checkout) =>
   execFileSync('bash', [join(root, 'scripts/fingerprint.sh')], {
     encoding: 'utf8',
   }).trim();
+
+// The shards a fighter with a move memory holds, in the order he met them: its
+// row without the empty places.
+export const filled = (f: Fighter) =>
+  memoryRow(f)!.filter((shard) => shard.state !== 'empty');
 
 export const RYUKO = {
   fall: 7,

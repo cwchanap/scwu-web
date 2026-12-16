@@ -6,7 +6,7 @@ import { basicOf, entriesOf } from '../commands';
 import { Match } from '../match';
 import { fighter, newEffect } from '../matchActors';
 import type { Effect, Fighter, Input } from '../matchTypes';
-import { made, playing, scriptsOf } from '../testing';
+import { filled, made, playing, scriptsOf } from '../testing';
 import {
   CATCH_FREEZE,
   memoryFree,
@@ -15,7 +15,6 @@ import {
   memoryMeets,
   memoryRecall,
   memoryRow,
-  memoryShards,
   memoryStep,
   memorySwap,
   moveLabel,
@@ -177,11 +176,13 @@ describe('the move memory (HPA-1009)', () => {
       expect(moveLabel('dora', 30)).toBeUndefined();
     });
 
-    it('is the entry’s name cut to seven letters for any other entry', () => {
-      expect(moveLabel('ryuko', 8)).toBe('Drill P');
+    it('is the entry’s name in capitals, cut to seven letters, for any other entry', () => {
+      expect(moveLabel('ryuko', 8)).toBe('DRILL P');
       expect(moveLabel('ryuko', 3)).toBe('MUSASHI');
       expect(moveLabel('ryuko', 1)).toBe('CGA');
       expect(moveLabel('kiki', 2)).toBe('MAGIC F');
+      // Letters that have no capitals stay as they are.
+      expect(moveLabel('dora', 4)).toBe('覇神極突貫 H');
       // Every name is cut to seven letters at most, and none ends in a space.
       for (const who of Object.keys(CHARACTERS) as Who[])
         for (let n = 1; n <= entriesOf(who).length; n++) {
@@ -208,12 +209,10 @@ describe('the move memory (HPA-1009)', () => {
     it('notes a clean opener once as seen and the second time as learned, with the chime', () => {
       const { target, meet, sounds } = meeting(ENTRY.punch);
       expect(meet()).toBe(false);
-      expect(memoryShards(target)).toEqual([
-        { label: 'PUNCH', learned: false },
-      ]);
+      expect(filled(target)).toEqual([{ state: 'seen', label: 'PUNCH' }]);
       expect(sounds).toEqual([]);
       expect(meet()).toBe(false);
-      expect(memoryShards(target)).toEqual([{ label: 'PUNCH', learned: true }]);
+      expect(filled(target)).toEqual([{ state: 'learned', label: 'PUNCH' }]);
       // The chime, once, from the one who learned it (seat 1).
       expect(sounds).toEqual([{ owner: 1, index: MEMORY.chime }]);
     });
@@ -224,10 +223,10 @@ describe('the move memory (HPA-1009)', () => {
       meet(ENTRY.punch);
       meet(ENTRY.hitUp);
       meet(ENTRY.punch);
-      expect(memoryShards(target)).toEqual([
-        { label: 'KICK', learned: false },
-        { label: 'PUNCH', learned: true },
-        { label: 'HIT UP', learned: false },
+      expect(filled(target)).toEqual([
+        { state: 'seen', label: 'KICK' },
+        { state: 'learned', label: 'PUNCH' },
+        { state: 'seen', label: 'HIT UP' },
       ]);
     });
 
@@ -283,7 +282,7 @@ describe('the move memory (HPA-1009)', () => {
       meet(ENTRY.hitUp); // 3
       meet(ENTRY.kick); // 4: the punch is the longest unmet
       meet(ENTRY.axe);
-      expect(memoryShards(target).map((s) => s.label)).toEqual([
+      expect(filled(target).map((s) => s.label)).toEqual([
         moveLabel('ryuko', ENTRY.axe),
         'KICK',
         'HIT UP',
@@ -292,7 +291,7 @@ describe('the move memory (HPA-1009)', () => {
       expect(counts(target)).toEqual([1, 2, 1]);
       // The hit up has gone longest now, then the kick, then the axe's turn.
       meet(ENTRY.drill);
-      expect(memoryShards(target).map((s) => s.label)).toEqual([
+      expect(filled(target).map((s) => s.label)).toEqual([
         moveLabel('ryuko', ENTRY.axe),
         'KICK',
         moveLabel('ryuko', ENTRY.drill),
@@ -307,7 +306,7 @@ describe('the move memory (HPA-1009)', () => {
       meet(ENTRY.hitUp); // 4: the punch is the longest unmet...
       expect(meet(ENTRY.punch)).toBe(true); // ...but this catch meets it (5)
       meet(ENTRY.axe); // so the kick goes
-      expect(memoryShards(target).map((s) => s.label)).toEqual([
+      expect(filled(target).map((s) => s.label)).toEqual([
         'PUNCH',
         moveLabel('ryuko', ENTRY.axe),
         'HIT UP',
@@ -322,11 +321,11 @@ describe('the move memory (HPA-1009)', () => {
         slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
         met: 1,
         burnt: 0,
-        recall: false,
+        recall: 0,
       };
       (match as unknown as { nextRound(): void }).nextRound();
       expect(match.fighters[0].memory).toBeNull();
-      expect(memoryShards(match.fighters[0])).toEqual([]);
+      expect(filled(match.fighters[0])).toEqual([]);
     });
   });
 
@@ -396,26 +395,32 @@ describe('the move memory (HPA-1009)', () => {
       expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
       memoryStep(target);
       expect(states(target)).toEqual(['empty', 'empty', 'empty']);
-      expect(memoryShards(target)).toEqual([]);
+      expect(filled(target)).toEqual([]);
       // It counts down no further, and what he meets next is noted afresh.
       memoryStep(target);
       meet(ENTRY.punch);
       expect(memoryRow(target)![0]).toEqual({ state: 'seen', label: 'PUNCH' });
     });
 
-    it('shows every shard of the row white and reading ALL on a full recall, empty or not', () => {
+    it('lights as many shards white, reading ALL, as the full recall counts, from his face, the far end going out first', () => {
       const { target, meet } = meeting(ENTRY.punch);
-      memoryRecall(target, true);
-      expect(memoryRow(target)).toEqual(
-        Array(3).fill({ state: 'full', label: 'ALL' }),
-      );
+      const full = { state: 'full', label: 'ALL' };
+      const out = { state: 'empty', label: '' };
+      memoryRecall(target, 3);
+      expect(memoryRow(target)).toEqual([full, full, full]);
+      // What he holds does not show through it.
       meet();
-      expect(states(target)).toEqual(['full', 'full', 'full']);
-      memoryRecall(target, false);
+      expect(memoryRow(target)).toEqual([full, full, full]);
+      memoryRecall(target, 2);
+      expect(memoryRow(target)).toEqual([full, full, out]);
+      memoryRecall(target, 1);
+      expect(memoryRow(target)).toEqual([full, out, out]);
+      // None lit is no recall: the memory shows again.
+      memoryRecall(target, 0);
       expect(memoryRow(target)).toEqual([
         { state: 'seen', label: 'PUNCH' },
-        { state: 'empty', label: '' },
-        { state: 'empty', label: '' },
+        out,
+        out,
       ]);
     });
 
@@ -423,7 +428,7 @@ describe('the move memory (HPA-1009)', () => {
       const match = new Match('practice', false, 3, [OWNER, 'ryuko']);
       const [f] = match.fighters;
       memoryBurn(f);
-      memoryRecall(f, true);
+      memoryRecall(f, 3);
       (match as unknown as { nextRound(): void }).nextRound();
       expect(states(match.fighters[0])).toEqual(['empty', 'empty', 'empty']);
       // The match counts a burn down with its own steps.
@@ -602,8 +607,8 @@ describe('the move memory (HPA-1009)', () => {
       });
       m.meet(ENTRY.axe, { source: shot });
       m.meet(ENTRY.axe, { source: shot });
-      expect(memoryShards(m.target)).toEqual([
-        { label: moveLabel('ryuko', ENTRY.axe)!, learned: true },
+      expect(filled(m.target)).toEqual([
+        { state: 'learned', label: moveLabel('ryuko', ENTRY.axe)! },
       ]);
       // An object with no entry (a hit spark, a stage's) is no move at all.
       const none = meeting(ENTRY.punch);
@@ -723,11 +728,11 @@ describe('the move memory in a match (HPA-1009)', () => {
   it('notes a clean opener, learns on the second with the chime, and catches the third: no damage, a riposte', () => {
     const { match, f, other, blow } = duel();
     expect(blow({ punch: true }).lost).toBeGreaterThan(0);
-    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: false }]);
+    expect(filled(f)).toEqual([{ state: 'seen', label: 'PUNCH' }]);
     const second = blow({ punch: true });
     expect(second.lost).toBeGreaterThan(0);
     expect(second.sounds).toContain(MEMORY.chime);
-    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: true }]);
+    expect(filled(f)).toEqual([{ state: 'learned', label: 'PUNCH' }]);
     const hp = other.hp;
     const third = blow({ punch: true }, 14);
     // Caught as the blow lands: no damage, the clang, the attacker held.
@@ -785,8 +790,8 @@ describe('the move memory in a match (HPA-1009)', () => {
     const { match, f, other, blow } = duel(300);
     blow({ axe: true }, 150);
     blow({ axe: true }, 150);
-    expect(memoryShards(f)).toEqual([
-      { label: moveLabel('ryuko', ENTRY.axe)!, learned: true },
+    expect(filled(f)).toEqual([
+      { state: 'learned', label: moveLabel('ryuko', ENTRY.axe)! },
     ]);
     const hp = f.hp;
     const third = blow({ axe: true }, 150);

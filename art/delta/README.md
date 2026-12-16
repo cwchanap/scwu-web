@@ -503,7 +503,7 @@ only for their drawings and times; `armour.flash.x` and `y` are the fixed point 
 Scripts 17010 up, each its own move; the numbers, windows and readings are `docs/evidence.md`, "DELTA's lance skills", and the rules
 `docs/gameplay.md`, "DELTA". LUNGE, SPLIT and JOIN are 17010, 17012 and 17014 (ticks 38, 36, 44; strikes at 10, 8, 16) and their contact stages
 17011 and 17013, which read the next G; JOIN blocked is 17015. PASS, BACK and ROUND are 17020, 17022, 17024 (36, 40, 42; strikes at 8,
-10, 14), stages 17021 and 17023, ROUND blocked 17025. CRASH INTRUDE is 17030 to 17032 (175, 151 and 115 ticks), and 17033 its landing once the round is decided (63), with the lane line's
+10, 14), stages 17021 and 17023, ROUND blocked 17025. CRASH INTRUDE is 17030 to 17032 (175, 151 and 115 ticks), and 17033 its landing (63), which 17031 and 17032 enter on their first tick once the round is decided, with the lane line's
 objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which closes its mark), both `freeze: "hold"`; LANCE WALL is 17040 (raise), 17041
 (up), 17042 (walking) and 17043 (drop), with the spinning disc 17051. The drawings (`game_art.py` copies them from `sprites/` and
 `fx/`, the same pixels): `lunge-1`/`-2`, `split-1`/`-2`, `shears-1` to `-3` (JOIN), `stuck`, `pass-1`/`-2`, `back-1` to `-3`,
@@ -528,7 +528,7 @@ that is in one folder only.
 
 No art: the row of shards under his name is drawn by the game (`src/game/hud.ts`, `shardTexture`), one shard for each of the `memory.slots`
 in his spec (three), and `docs/evidence.md`, "DELTA's shards on the HUD", has its numbers and readings. A new `slots` is a new row length,
-up to five.
+up to five. A move's name is its entry's name in capitals, cut to seven letters, and `hud.ts` squeezes a wider one (a Japanese name) to fit.
 
 ### Select and HUD art
 
