@@ -1684,7 +1684,8 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     // Reading (HPA-1009 review): the first pass is one authored box kind
     // (0x200) that passes over a crouching fighter, whatever the height of
     // his crouching boxes (SIN, REMU, Z-MEGA, SHIN-Z, TTRO and ASTROMAN
-    // crouch with boxes as high as a standing RYUKO's head), and its strip
+    // crouch with boxes topping out at -175 to -285, a crouching RYUKO's at
+    // -154), and its strip
     // reaches every standing fighter, KAY's idle head included.
     it('first pass: costs 24 to any standing fighter, nothing to one holding down', () => {
       // Every fighter the game seats (the practice dummy and his own mirror
