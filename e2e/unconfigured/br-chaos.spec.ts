@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { settleFrames } from '../pad';
 import {
   expectArenaReady,
   formatGameStatus,
@@ -42,7 +43,12 @@ const enterChaos = async (page: Page, beforeConfirm?: () => void) => {
     30_000,
     'the title never reached a select screen',
   );
-  if (onSelect.screen === 'character select') await pressKey(page, 'g');
+  if (onSelect.screen === 'character select') {
+    // open() reports the select before tick 1 rests its cursor: settle
+    // two frames so this pick chooses instead of being spent resting.
+    await settleFrames(page);
+    await pressKey(page, 'g');
+  }
   await waitForStatus(
     page,
     (s) =>
