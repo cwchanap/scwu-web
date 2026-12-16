@@ -7,7 +7,12 @@ import { HIT_RESPONSES } from '../matchReactions';
 import type { Input, ScriptBox } from '../matchTypes';
 import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
 import { enter, made, playing, scriptsOf } from '../testing';
-import { guardWalkSlot, guardWalkStep, guardWalkUp } from './guardwalk';
+import {
+  guardWalkRaise,
+  guardWalkSlot,
+  guardWalkStep,
+  guardWalkUp,
+} from './guardwalk';
 
 // HPA-1009: the guard that walks (rules/guardwalk.ts), played through tiny
 // moves that only these tests give KIKI and RYUKO, so the rule is checked on its
@@ -140,6 +145,21 @@ describe('the guard that walks (HPA-1009)', () => {
       expect(playing(f)).not.toBe(STANCE);
       expect(guardWalkUp(f)).toBe(false);
       expect(guardWalkStep(match, f, { ex: true })).toBeUndefined();
+    } finally {
+      (CHARACTERS.kiki as { guardWalk?: GuardWalk }).guardWalk = guard;
+    }
+  });
+
+  it('gives the raise back to a rule that took the guard from him, only while its key is held and he has one', () => {
+    const { f } = duel();
+    expect(guardWalkRaise(f, { ex: true })).toBe(RAISE);
+    expect(guardWalkRaise(f, { ex: true, right: true })).toBe(RAISE);
+    expect(guardWalkRaise(f, {})).toBeUndefined();
+    expect(guardWalkRaise(f, { right: true, punch: true })).toBeUndefined();
+    const guard = (CHARACTERS.kiki as { guardWalk?: GuardWalk }).guardWalk;
+    delete (CHARACTERS.kiki as { guardWalk?: GuardWalk }).guardWalk;
+    try {
+      expect(guardWalkRaise(f, { ex: true })).toBeUndefined();
     } finally {
       (CHARACTERS.kiki as { guardWalk?: GuardWalk }).guardWalk = guard;
     }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { hurtboxes } from './animations';
 import type { Script } from './animations';
-import { CHARACTERS, memoryOf } from './characters';
+import { CHARACTERS, memoryOf, responseEffectsOf } from './characters';
 import type { Who } from './characters';
 import { basicOf, entriesOf, usesButton } from './commands';
 import { Match } from './match';
@@ -23,8 +24,10 @@ const SPARK = 17061;
 // met him, and the swipe he plays after it from a plain stand.
 const CUT = 17062;
 const SWIPE = 17063;
+// The hit effect of the riposte's blow (its response 7, effect 340).
+const HIT = responseEffectsOf('delta')[7];
 const MEMORY = memoryOf('delta')!;
-const WALL = { raise: 17040, stance: 17041 };
+const WALL = { raise: 17040, stance: 17041, walk: 17042 };
 const WALL_STANCE = WALL.stance;
 const E: Input = { ex: true };
 
@@ -454,6 +457,30 @@ describe('DELTA’s catch (HPA-1009)', () => {
       expect(guardWalkUp(a.f)).toBe(true);
     });
 
+    // How the wall is played: the match reads the keys on the tick the riposte
+    // ends, so with forward or back held with E he is already walking by then.
+    it.each([
+      ['forward', { ex: true, right: true }, 'walk', WALL.walk],
+      ['back', { ex: true, left: true }, 'backwalk', WALL.stance],
+    ])(
+      'raises the wall again when the riposte is over with E and %s held',
+      (_, keys, walking, up) => {
+        const a = learned();
+        const caught = a.meet(PUNCH, { mine: () => keys, at: 30, ticks: 170 });
+        expect([caught.lost, caught.riposte]).toEqual([0, true]);
+        expect(caught.played).toEqual([
+          WALL.raise,
+          up,
+          RIPOSTE,
+          walking,
+          WALL.raise,
+          up,
+        ]);
+        expect(guardWalkUp(a.f)).toBe(true);
+        expect(a.f.memory!.walled).toBe(false);
+      },
+    );
+
     it('does not raise it again when E is let go before the riposte is over, nor after a catch he made standing', () => {
       const a = learned();
       const released = a.meet(PUNCH, {
@@ -641,46 +668,79 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(caught.dealt).toBeGreaterThanOrEqual(35);
   });
 
-  // Nothing avoids the riposte: the attacker it holds has a body on the floor
-  // in front of the lance, however high he was when it caught him. RYUKO's
-  // punch with its box moved down to where DELTA stands, from the heights at
-  // which the lance's own box (375 canvas px) no longer reaches the body his
-  // idle stance has at his place.
+  // Nothing avoids the riposte: the attacker it holds has a body in front of
+  // the lance, however high he was when it caught him. RYUKO's punch with its
+  // box moved down to where DELTA stands, from the heights at which the lance's
+  // own box (375 canvas px up) no longer reaches the body his idle stance has
+  // at his place. Returns whether DELTA riposted, the life he lost, the life the
+  // attacker lost, and where the blow's hit effect appeared and the attacker was
+  // then.
+  const caughtAt = (height: number) => {
+    const a = arena('ryuko', 100);
+    a.settle();
+    const high = JSON.parse(
+      JSON.stringify(scriptsOf('ryuko')[RYUKO.punch]),
+    ) as Script;
+    for (const e of high.events)
+      if (e.op === 'box' && e.w) e.y += (-100 - height) / 1.5 + 77;
+    scriptsOf('ryuko')[99001] = high;
+    try {
+      a.f.memory = {
+        slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
+        met: 1,
+        burnt: 0,
+        recall: 0,
+      };
+      a.o.x = a.f.x + 100;
+      a.o.y = height;
+      enter(a.match, a.o, 99001);
+      a.o.entry = 19;
+      const hp = [a.f.hp, a.o.hp];
+      let riposted = false;
+      let hit: { y: number; at: number } | undefined;
+      for (let t = 0; t < 120; t++) {
+        a.match.step({}, {});
+        riposted ||= a.f.action === 'script' && a.f.branch === RIPOSTE;
+        const shown = a.match.effects.find(
+          (e) => e.owner === 0 && e.clip === HIT,
+        );
+        if (shown && !hit) hit = { y: shown.y, at: a.o.y };
+      }
+      return {
+        riposted,
+        lost: hp[0] - a.f.hp,
+        dealt: hp[1] - a.o.hp,
+        hit,
+      };
+    } finally {
+      delete scriptsOf('ryuko')[99001];
+    }
+  };
+
   it.each([-250, -450, -900, -2000])(
     'lands the riposte on an attacker caught %i canvas px up',
     (height) => {
-      const a = arena('ryuko', 100);
-      a.settle();
-      const high = JSON.parse(
-        JSON.stringify(scriptsOf('ryuko')[RYUKO.punch]),
-      ) as Script;
-      for (const e of high.events)
-        if (e.op === 'box' && e.w) e.y += (-100 - height) / 1.5 + 77;
-      scriptsOf('ryuko')[99001] = high;
-      try {
-        a.f.memory = {
-          slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
-          met: 1,
-          burnt: 0,
-          recall: 0,
-        };
-        a.o.x = a.f.x + 100;
-        a.o.y = height;
-        enter(a.match, a.o, 99001);
-        a.o.entry = 19;
-        const hp = [a.f.hp, a.o.hp];
-        let riposted = false;
-        for (let t = 0; t < 120; t++) {
-          a.match.step({}, {});
-          riposted ||= a.f.action === 'script' && a.f.branch === RIPOSTE;
-        }
-        expect(riposted).toBe(true);
-        expect([a.f.hp, hp[1] - a.o.hp]).toEqual([hp[0], 35]);
-      } finally {
-        delete scriptsOf('ryuko')[99001];
-      }
+      const caught = caughtAt(height);
+      expect(caught.riposted).toBe(true);
+      expect([caught.lost, caught.dealt]).toEqual([0, 35]);
     },
   );
+
+  // He keeps his own height as far as the lance's box reaches, so the blow's
+  // spark is on him; it was at DELTA's waist, 130 px below a jump-in's feet,
+  // when every attacker was brought down to the floor.
+  it('shows the blow’s spark on a jump-in the lance reaches, not below him at the floor', () => {
+    const caught = caughtAt(-270);
+    expect(caught.riposted).toBe(true);
+    const idle = hurtboxes('idle', 0, 'ryuko');
+    const [top, bottom] = [
+      Math.min(...idle.map((b) => (b.y - b.h) * 1.5)),
+      Math.max(...idle.map((b) => (b.y + b.h) * 1.5)),
+    ];
+    const { y, at } = caught.hit!;
+    expect(y).toBeGreaterThan(at + top);
+    expect(y).toBeLessThan(at + bottom);
+  });
 
   it('turns a learned strike from beyond the lance aside, with no riposte: the swipe, the slash and nothing else', () => {
     // DELTA's own LUNGE (the 6th entry) reaches 330 web px; the riposte's lance
