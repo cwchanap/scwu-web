@@ -161,13 +161,15 @@ export function markEnd(
 
 // A lit fuse: the object it spawns at each mark when it burns down (`action`
 // and `offset` name it, `z` is its priority), and whether the move that lit it
-// was a super, which the objects are too.
+// was a super and which command entry it was in (HPA-1009: the move memory's),
+// which the objects are too.
 export interface Fuse {
   ticks: number;
   action: number;
   offset: number;
   z: number;
   super: boolean;
+  entry?: number;
 }
 
 // The owner lights a fuse of `ticks` ticks, and one already burning goes out.

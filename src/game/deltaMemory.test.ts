@@ -457,6 +457,58 @@ describe('DELTA’s catch (HPA-1009)', () => {
       expect(guardWalkUp(a.f)).toBe(true);
     });
 
+    // The raise the rule queues is a pressed wall's: he is acting in it
+    // (markActing, as a free state's command marks him), so the hold-back guard
+    // of a fighter free in neutral does not work there, and a blow from behind
+    // lands.
+    it('raises it again as a pressed one is raised, acting: no hold-back guard in the raise, and a blow from behind lands', () => {
+      const a = learned();
+      a.settle();
+      a.o.x = a.f.x + 100;
+      let riposted = false;
+      for (let t = 0; t < 300; t++) {
+        a.match.step(E, t === 30 ? PUNCH : {});
+        riposted ||= playing(a.f) === RIPOSTE;
+        if (riposted && playing(a.f) === WALL.raise) break;
+      }
+      expect(playing(a.f)).toBe(WALL.raise);
+      // As when E is pressed from a stand.
+      const b = arena();
+      b.settle();
+      b.match.step(E, {});
+      expect(playing(b.f)).toBe(WALL.raise);
+      expect(a.f.reaction & 0xc).toBe(b.f.reaction & 0xc);
+      expect(a.f.reaction & 0xc).toBe(4);
+      // He holds back from the opponent, who stands up behind him and kicks.
+      const hp = a.f.hp;
+      Object.assign(a.o, {
+        x: a.f.x - 100,
+        facing: 1,
+        action: 'idle',
+        age: 0,
+        reaction: 0,
+      });
+      enter(a.match, a.o, RYUKO.kick);
+      for (let t = 0; t < 20; t++) a.match.step({ ex: true, right: true }, {});
+      expect(a.f.hp).toBeLessThan(hp);
+    });
+
+    // The match reads E on the tick the riposte ends, not the tick before: let
+    // go that tick, the wall does not rise (it would play out and drop).
+    it('does not raise it again when E is let go on the tick the riposte is over', () => {
+      const a = learned();
+      let riposted = false;
+      const mine = () => {
+        riposted ||= playing(a.f) === RIPOSTE;
+        return riposted && playing(a.f) === 'idle' ? {} : E;
+      };
+      const caught = a.meet(PUNCH, { mine, at: 30, ticks: 170 });
+      expect([caught.lost, caught.riposte]).toEqual([0, true]);
+      expect(caught.played).toEqual([WALL.raise, WALL.stance, RIPOSTE, 'idle']);
+      expect(a.f.memory!.walled).toBe(false);
+      expect(guardWalkUp(a.f)).toBe(false);
+    });
+
     // How the wall is played: the match reads the keys on the tick the riposte
     // ends, so with forward or back held with E he is already walking by then.
     it.each([
@@ -1235,22 +1287,78 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
   // A hit that lands while he is free is caught only the first time: the
   // objects and later hits of the move reach him in his riposte (not free)
   // and land as usual.
+  const caughtMany = (who: Who, entry: number, name: string) => {
+    expect(entriesOf(who)[entry - 1].name).toBe(name);
+    const a = arena(who, 100);
+    for (let n = 0; n < 2; n++) a.meet({ command: entry });
+    return a.meet({ command: entry });
+  };
   it.each([
     ['times', 6, 'DASH'],
     ['dora', 33, 'SP2 6LK'],
     ['kiki', 4, "K'"],
   ] as [Who, number, string][])(
-    'catches the first of %s’s many-hit %s #%i and lets the rest land in his riposte',
+    'catches the first of %s’s many-hit %s #%i',
     (who, entry, name) => {
-      expect(entriesOf(who)[entry - 1].name).toBe(name);
-      const a = arena(who, 100);
-      for (let n = 0; n < 2; n++) a.meet({ command: entry });
-      const caught = a.meet({ command: entry });
+      const caught = caughtMany(who, entry, name);
       expect(caught.riposte).toBe(true);
       expect(caught.atRiposte).toBe(caught.start);
       expect(caught.sounds[0]).toBe(MEMORY.clang);
     },
   );
+
+  // TIMES's DASH has a later hit that reaches him (6 life, 50 ticks in, while he
+  // ripostes). DORA's SP2 6LK and KIKI's K' have none in this setup: met
+  // unlearned they take 12 or 30 and 20 from one hit, nothing after, so the
+  // catch leaves nothing to land.
+  it('lets the later hit of TIMES’s DASH land in his riposte', () => {
+    const caught = caughtMany('times', 6, 'DASH');
+    expect(caught.riposte).toBe(true);
+    expect(caught.lost).toBeGreaterThan(0);
+  });
+
+  // The objects of a move are the move's (Effect.entry), also the two that are
+  // not made as its other objects are: a fuse's columns, which burn out a
+  // second after the cast, and the bit that sticks in him, whose spawner is
+  // the victim.
+  describe('TOPPA’s FIRE IN THE HOLE and DRILL', () => {
+    const FIRE = 2;
+    const DRILL = 4;
+    const BIT = 16070;
+
+    it('learns FIRE IN THE HOLE from its column, which carries the cast’s entry, and cuts it the third time', () => {
+      expect(entriesOf('toppa')[FIRE - 1].name).toBe('FIRE IN THE HOLE');
+      const a = arena('toppa', 100);
+      // A hole under him: the fuse burns a column out of every hole she has.
+      const cast = () => {
+        a.settle();
+        a.o.marks = [{ x: a.f.x }];
+        return a.meet({ command: FIRE }, { ticks: 220 });
+      };
+      const [first, second] = [cast(), cast()];
+      expect(first.lost).toBeGreaterThan(0);
+      expect(first.riposte).toBe(false);
+      expect(filled(a.f)).toEqual([
+        { state: 'learned', label: moveLabel('toppa', FIRE) },
+      ]);
+      expect(second.sounds).toContain(MEMORY.chime);
+      expect(first.sounds).not.toContain(MEMORY.chime);
+      const third = cast();
+      expect([third.lost, third.riposte]).toEqual([0, false]);
+      expect(third.effects).toEqual(new Set([CUT]));
+      expect(third.sounds).toContain(MEMORY.clang);
+    });
+
+    it('gives the bit that sticks in him the attacker’s entry, not his own', () => {
+      const a = arena('toppa', 100);
+      a.settle();
+      a.f.entry = 7;
+      a.meet({ command: DRILL }, { ticks: 60 });
+      const bit = a.match.effects.find((e) => e.clip === BIT);
+      expect(bit).toBeDefined();
+      expect(bit!.entry).toBe(DRILL);
+    });
+  });
 
   // A counter stance strikes back when it is struck: while DELTA attacks him
   // he is not free, so the counter-strike lands as usual however well he

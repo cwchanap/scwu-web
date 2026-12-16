@@ -1606,6 +1606,46 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       }
     });
 
+    // The check at the start of a pass sees the round only as the pass begins:
+    // one decided during the warning (the clock runs out, as it does here;
+    // practice has none, so the match plays Vs. CPU's) is seen again as the
+    // warning ends, at the tick of the sweep's first box and before the dive's
+    // place. He drops in where he left (17033) and takes the result (a draw),
+    // with no box made and no one struck.
+    it('plays no sweep or dive when the clock runs out during its warning', () => {
+      for (const side of [0, 1]) {
+        // Pass 1's warning is ticks 24 to 75, the others' 0 to 51: the round
+        // is decided (global 15 reads 100, 3 ticks after the clock) at 40 and 20.
+        for (const [key, out] of [
+          [CRASH[0], 37],
+          [CRASH[1], 17],
+          [CRASH[2], 17],
+        ] as const) {
+          const label = `${key}, side ${side}`;
+          let boxed = false;
+          let x = 0;
+          const run = skill(key, {
+            side,
+            before: (t, d) => {
+              if (t === 0) {
+                d.match.mode = 'cpu';
+                d.match.ticks = 6000 - out;
+                x = d.f.x;
+              }
+              boxed ||= !!d.f.box || d.f.boxes.some(Boolean);
+            },
+          });
+          expect(run.match.winner, label).toBe('draw');
+          expect(played(run.rows), label).toEqual([key, 17033, 'draw']);
+          expect(boxed, label).toBe(false);
+          expect(losses(run.rows), label).toEqual([]);
+          // Where he left, but for the landing's skid of 20 source px.
+          expect(run.f.y, label).toBe(0);
+          expect((run.f.x - x) * run.f.facing, label).toBeCloseTo(30, 0);
+        }
+      }
+    });
+
     // Reading (HPA-1009 review): a guard holds back from the nearest fighter,
     // his body, which stays where he leapt for all three passes; so pass 2,
     // which flies in from the far side, is held the way pass 1 is (away from

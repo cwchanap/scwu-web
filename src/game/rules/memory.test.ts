@@ -27,6 +27,7 @@ import {
   memoryRecall,
   memoryRow,
   memoryStep,
+  memoryWall,
   memorySwap,
   moveLabel,
 } from './memory';
@@ -149,7 +150,13 @@ describe('the move memory (HPA-1009)', () => {
     expect(memoryOf(OWNER)).toEqual(MEMORY);
     expect(memoryOf('ryuko')).toBeUndefined();
     const { target, meet } = meeting(ENTRY.punch);
-    // RYUKO has none of his own: a meeting that finds him is not one.
+    // RYUKO has none of his own: a meeting that finds him is not one. The
+    // striker is in a move of his own that would be noted (his punch), so it
+    // is the missing memory that makes it none.
+    target.entry =
+      entriesOf(OWNER).findIndex((_, i) => basicOf(OWNER, i + 1) === 'punch') +
+      1;
+    expect(target.entry).toBeGreaterThan(0);
     const { attacker, match, cut } = meeting(ENTRY.punch);
     const other = match.fighters[0];
     expect(
@@ -403,13 +410,13 @@ describe('the move memory (HPA-1009)', () => {
       memoryBurn(target);
       expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
       expect(memoryRow(target)!.map((s) => s.label)).toEqual(['', '', '']);
-      for (let t = 1; t < BURN_TICKS; t++) memoryStep(target, {});
+      for (let t = 1; t < BURN_TICKS; t++) memoryStep(target);
       expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
-      memoryStep(target, {});
+      memoryStep(target);
       expect(states(target)).toEqual(['empty', 'empty', 'empty']);
       expect(filled(target)).toEqual([]);
       // It counts down no further, and what he meets next is noted afresh.
-      memoryStep(target, {});
+      memoryStep(target);
       meet(ENTRY.punch);
       expect(memoryRow(target)![0]).toEqual({ state: 'seen', label: 'PUNCH' });
     });
@@ -739,25 +746,28 @@ describe('the move memory (HPA-1009)', () => {
         const f = m.target;
         const E = { ex: true };
         // While the riposte is queued or plays, nothing yet.
-        memoryStep(f, E);
+        memoryWall(f, E);
         expect(f.pending).toEqual({ key: RIPOSTE });
         f.pending = null;
         Object.assign(f, { action: 'script', branch: RIPOSTE });
-        memoryStep(f, E);
+        memoryWall(f, E);
         expect(f.pending).toBeNull();
         expect(f.memory!.walled).toBe(true);
-        // Over, on his feet, E held: the guard is raised, once.
+        // Over, on his feet, E held: the guard is raised, once, with him
+        // acting as a pressed key's raise has him.
         f.action = 'idle';
-        memoryStep(f, E);
+        f.reaction = 0;
+        memoryWall(f, E);
         expect(f.pending).toEqual({ key: GUARD.raise });
+        expect(f.reaction & 0xc).toBe(4);
         expect(f.memory!.walled).toBe(false);
         f.pending = null;
-        memoryStep(f, E);
+        memoryWall(f, E);
         expect(f.pending).toBeNull();
       });
 
       // The match reads the keys as the riposte ends: forward held, he is
-      // already walking (or backing, or turning) by the next memoryStep.
+      // already walking (or backing, or turning) by the next memoryWall.
       it.each(['walk', 'backwalk', 'turn'])(
         'takes it up again from %s too, and not from a crouch',
         (action) => {
@@ -766,13 +776,13 @@ describe('the move memory (HPA-1009)', () => {
           const f = m.target;
           f.pending = null;
           f.action = action as Fighter['action'];
-          memoryStep(f, { ex: true, right: true });
+          memoryWall(f, { ex: true, right: true });
           expect(f.pending).toEqual({ key: GUARD.raise });
           const crouch = guarded();
           crouch.meet();
           crouch.target.pending = null;
           crouch.target.action = 'crouch';
-          memoryStep(crouch.target, { ex: true });
+          memoryWall(crouch.target, { ex: true });
           expect(crouch.target.pending).toBeNull();
         },
       );
@@ -788,7 +798,7 @@ describe('the move memory (HPA-1009)', () => {
         f.pending = null;
         Object.assign(f, { action: 'script', branch: RIPOSTE });
         f.action = action as Fighter['action'];
-        memoryStep(f, input);
+        memoryWall(f, input);
         expect(f.pending).toBeNull();
         expect(f.memory!.walled).toBe(false);
       });
@@ -799,11 +809,11 @@ describe('the move memory (HPA-1009)', () => {
         expect(m.target.memory!.walled).toBe(false);
         m.target.pending = null;
         m.target.action = 'idle';
-        memoryStep(m.target, { ex: true });
+        memoryWall(m.target, { ex: true });
         expect(m.target.pending).toBeNull();
         // Behind a guard that was taken from him, with the key held, but none in his spec.
         m.target.memory!.walled = true;
-        memoryStep(m.target, { ex: true });
+        memoryWall(m.target, { ex: true });
         expect(m.target.pending).toBeNull();
       });
     });
@@ -987,12 +997,13 @@ describe('the move memory in a match (HPA-1009)', () => {
     const { match, f, other, blow } = duel();
     blow({ punch: true });
     blow({ punch: true });
+    const hp = f.hp;
     // His skill (entry 3) is under way when the punch arrives.
     for (let t = 0; t < 12; t++) {
       match.step(t === 0 ? { command: 3 } : {}, t === 2 ? { punch: true } : {});
       if (t < 8) expect(f.action).toBe('script');
     }
-    expect(f.hp).toBeLessThan(500 - 20);
+    expect(f.hp).toBeLessThan(hp);
     expect(f.branch).not.toBe(RIPOSTE);
     expect(other.hitStop).toBeGreaterThanOrEqual(0);
   });

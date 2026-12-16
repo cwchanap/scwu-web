@@ -452,7 +452,7 @@ cut from the game.
   height, with the striker's chip and no reaction; a throw and anything from behind get through and end the guard. The export
   passes the block as written, and the engine reads it from `CHARACTERS[who].guardWalk` (`guardWalkOf`).
 - `memory`: a move memory, a match rule (`src/game/rules/memory.ts`, DELTA's, HPA-1009), written for any fighter whose spec asks:
-  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, tell?}`, whole numbers from 1 except `tell`. It keeps `slots` of the moves
+  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, tell?}`, whole numbers from 1 except `tell`, and `slots` from 1 to 5. It keeps `slots` of the moves
   that open on him and learns one the `learnAt`-th time (the second, with three slots). A learned move that reaches him while he is
   free (standing, walking, crouching, guarding, behind a guard that walks) does nothing to him: `riposte` is the move he answers
   with and the far edge of its first box is how far it reaches, along the floor from him to the attacker (a learned strike from beyond it is turned aside instead), `spark` the effect shown
@@ -675,7 +675,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `punch` and `kick`;
 - an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
   (`moves.json` keys);
-- a `memory` has all seven fields as whole numbers from 1, names only scripts of his (the riposte with a box that has a width)
-  and sounds the donor has, a `tell` that is one of its `swaps`, and no other setting;
-- a `guardWalk` has all five fields, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
+- a `memory` (only an omitted key is none: `{}` or a non-object is refused) has all eight fields (`slots`, `learnAt`, `riposte`, `spark`, `slash`, `swipe`, `chime`,
+  `clang`) as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
+  and sounds the donor has, a `tell` (optional) that is one of its `swaps`, and no other setting;
+- a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

@@ -3,6 +3,7 @@ import type { Action } from '../animations';
 import type { Who } from '../characters';
 import { memoryOf } from '../characters';
 import { basicOf, entriesOf } from '../commands';
+import { markActing } from '../matchActors';
 import { neutralActions } from '../matchReactions';
 import type { Effect, Fighter, Input, Spawner } from '../matchTypes';
 import { guardWalkRaise, guardWalkUp } from './guardwalk';
@@ -236,14 +237,10 @@ export function memoryRecall(f: Fighter, lit: number) {
 const riposting = (f: Fighter) =>
   f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
 
-// One active tick (`input` is what the fighter held last tick): a burn counts
-// down, and the memory is empty as it ends; in his riposte he keeps turned to
-// the attacker he caught, whom the bodies' push may carry past him while the
-// attacker is held; a riposte that began behind a walking guard, once over,
-// raises it again if its key is still held and he is on a plain stand (the
-// swipe's: as the riposte ends the match reads the keys, so with forward held
-// he is already walking).
-export function memoryStep(f: Fighter, input: Input) {
+// One active tick: a burn counts down, and the memory is empty as it ends; in
+// his riposte he keeps turned to the attacker he caught, whom the bodies' push
+// may carry past him while the attacker is held.
+export function memoryStep(f: Fighter) {
   const memory = f.memory;
   if (memory?.burnt && !--memory.burnt) {
     memory.slots = [];
@@ -251,13 +248,25 @@ export function memoryStep(f: Fighter, input: Input) {
   }
   if (memory?.riposteTarget && riposting(f))
     f.facing = toward(f, memory.riposteTarget);
-  if (memory?.walled && !f.pending && !riposting(f)) {
-    memory.walled = false;
-    const raise = SWIPES_FROM.has(f.action)
-      ? guardWalkRaise(f, input)
-      : undefined;
-    if (raise !== undefined) f.pending = { key: raise };
-  }
+}
+
+// A riposte that began behind a walking guard, once over, raises it again if
+// its key is held now and he is on a plain stand (the swipe's: as the riposte
+// ends the match reads the keys, so with forward held he is already walking).
+// The match calls it with this tick's keys, as the fighter's step is about to
+// enter what is queued for it, which is the raise, queued as a pressed key's is,
+// with the fighter acting (markActing): no hold-back guard works in it, as in a
+// raise he pressed.
+export function memoryWall(f: Fighter, input: Input) {
+  const memory = f.memory;
+  if (!memory?.walled || f.pending || riposting(f)) return;
+  memory.walled = false;
+  const raise = SWIPES_FROM.has(f.action)
+    ? guardWalkRaise(f, input)
+    : undefined;
+  if (raise === undefined) return;
+  f.pending = { key: raise };
+  markActing(f);
 }
 
 const slotOf = (f: Fighter, who: Who, entry: number) =>
