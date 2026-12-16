@@ -482,18 +482,16 @@ export function struck(
   facing: number,
   box: ScriptBox,
   target: Fighter,
+  // Authored (HPA-1009): the target's body boxes, which his drawing's by
+  // default (a caught attacker has others for the riposte, rules/memory.ts).
+  bodies = hurtboxes(shown(target), target.age, target.who, yowai(target)),
 ) {
   const x = origin.x + facing * box.x * 1.5;
   const y = origin.y + box.y * 1.5;
   const mid = (a: number, r: number, b: number, s: number) =>
     (Math.min(a + r, b + s) + Math.max(a - r, b - s)) / 2;
   if (target.bare) return;
-  for (const body of hurtboxes(
-    shown(target),
-    target.age,
-    target.who,
-    yowai(target),
-  )) {
+  for (const body of bodies) {
     const bx = target.x + target.facing * body.x * 1.5;
     const by = target.y + body.y * 1.5;
     if (

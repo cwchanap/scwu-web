@@ -30,14 +30,14 @@ import type { Meeting, MemoryMatch } from './memory';
 // moves against his in deltaMemory.test.ts.
 const RIPOSTE = 99040; // a lance's thrust, 35, that reaches 150 ahead and knocks down
 const SPARK = 99041;
-const CUT = 99042;
-const SCRIPTS = [RIPOSTE, SPARK, CUT];
+const SWIPE = 99042;
+const SCRIPTS = [RIPOSTE, SPARK, SWIPE];
 const MEMORY: MoveMemory = {
   slots: 3,
   learnAt: 2,
   riposte: RIPOSTE,
   spark: SPARK,
-  cut: CUT,
+  swipe: SWIPE,
   chime: 45,
   clang: 30,
   tell: 'dark',
@@ -86,7 +86,7 @@ beforeAll(() => {
     ),
   );
   data[SPARK] = made(OWNER, [6], []);
-  data[CUT] = made(OWNER, [6], []);
+  data[SWIPE] = made(OWNER, [6], []);
   (CHARACTERS[OWNER] as { memory?: MoveMemory }).memory = MEMORY;
 });
 
@@ -112,10 +112,11 @@ function meeting(entry: number, gap = 200, over: Partial<Meeting> = {}) {
   };
   const cut = vi.fn();
   const contact: Meeting = {
-    attacker,
+    f: attacker,
     target,
     source: attacker,
-    counts: true,
+    damaging: true,
+    grab: false,
     blocked: false,
     x: 300,
     y: -100,
@@ -143,10 +144,11 @@ describe('the move memory (HPA-1009)', () => {
       memoryMeets(
         match,
         {
-          attacker: target,
+          f: target,
           target: other,
           source: target,
-          counts: true,
+          damaging: true,
+          grab: false,
           blocked: false,
           x: 0,
           y: 0,
@@ -235,16 +237,17 @@ describe('the move memory (HPA-1009)', () => {
       );
       meet();
       attacker.who = 'zoma';
-      memoryMeets(match, { ...contact, attacker }, cut);
+      memoryMeets(match, { ...contact, f: attacker }, cut);
       expect(counts(target)).toEqual([1, 1]);
     });
 
-    it('does not note a hit he guards, a throw, a command grab, or a move with no entry', () => {
+    it('does not note a hit he guards, a throw, a command grab, a box with no damage or a move with no entry', () => {
       const { target, meet } = meeting(ENTRY.punch);
       meet(ENTRY.punch, { blocked: true });
-      // A throw by its own entry, and a grab whichever entry it is (counts).
+      // A throw by its own entry, and a grab whichever entry it is.
       meet(ENTRY.throw);
-      meet(ENTRY.drill, { counts: false });
+      meet(ENTRY.drill, { grab: true });
+      meet(ENTRY.drill, { damaging: false });
       meet(0);
       expect(target.memory).toBeNull();
     });
@@ -478,8 +481,10 @@ describe('the move memory (HPA-1009)', () => {
           expect(m.meet(), action).toBe(true);
           expect(m.attacker.hitStop).toBe(CATCH_FREEZE);
           expect(m.target.pending).toEqual({ key: RIPOSTE });
-          // He turns to the attacker.
+          // He turns to the attacker, and the riposte is no move of his list.
           expect(m.target.facing).toBe(behind ? 1 : -1);
+          expect(m.target.entry).toBe(0);
+          expect(m.target.memory!.caught).toBe(m.attacker);
           expect(m.sounds).toEqual([{ owner: 1, index: MEMORY.clang }]);
         }
         expect(
@@ -517,25 +522,39 @@ describe('the move memory (HPA-1009)', () => {
       expect(m.target.pending).toEqual({ key: 5 });
     });
 
-    it('turns a strike aside, with no riposte, when the riposte does not reach the attacker’s body', () => {
-      // The riposte's box ends 150 source px (225 web px) ahead of him, and
-      // the attacker's body starts nearer than its centre: 270 centre to
-      // centre still meets it, 300 does not.
-      const near = learned(270);
+    it('measures the riposte’s reach along the floor between their places, whatever the attacker’s body or height', () => {
+      // The riposte's box ends 150 source px (225 canvas px) ahead of him.
+      const near = learned(225);
       expect(near.meet()).toBe(true);
       expect(near.attacker.hitStop).toBe(CATCH_FREEZE);
-      const far = learned(300);
+      expect(near.target.pending).toEqual({ key: RIPOSTE });
+      // Nor does his body or his height matter: a strike from a body with no
+      // box, up in the air, is caught the same.
+      const high = learned(100);
+      high.attacker.bare = true;
+      high.attacker.y = -300;
+      expect(high.meet()).toBe(true);
+      expect(high.target.pending).toEqual({ key: RIPOSTE });
+    });
+
+    it('turns a strike aside, with no riposte, when it comes from beyond the riposte’s reach: the swipe, nothing held', () => {
+      const far = learned(226);
       expect(far.meet()).toBe(true);
       expect(far.attacker.hitStop).toBe(0);
-      expect(far.target.pending).toBeNull();
-      expect(far.spawned.at(-1)).toEqual({ action: CUT, owner: 1 });
+      expect(far.target.pending).toEqual({ key: SWIPE });
+      expect(far.target.memory!.caught).toBeUndefined();
+      expect(far.target.facing).toBe(-1);
+      expect(far.target.entry).toBe(0);
+      // No spark: the swipe makes the slash.
+      expect(far.spawned).toEqual([]);
       expect(far.sounds).toEqual([{ owner: 1, index: MEMORY.clang }]);
       expect(far.cut).not.toHaveBeenCalled();
       // The strike is over: it enters nothing on a hit.
       expect(far.attacker.onHit).toBe(0);
+      expect(far.attacker.onGuard).toBe(0);
     });
 
-    it('cuts a shot, a beam or a helper in two: it is gone, with no riposte whatever the distance', () => {
+    it('cuts a shot, a beam or a helper in two: it is gone, with no riposte whatever the distance, and he swipes toward its owner', () => {
       for (const gap of [100, 900]) {
         const m = learned(gap);
         const shot: Effect = newEffect({
@@ -547,9 +566,30 @@ describe('the move memory (HPA-1009)', () => {
         expect(m.meet(ENTRY.punch, { source: shot })).toBe(true);
         expect(m.cut).toHaveBeenCalledWith(shot);
         expect(m.attacker.hitStop).toBe(0);
-        expect(m.target.pending).toBeNull();
-        expect(m.spawned.at(-1)).toEqual({ action: CUT, owner: 1 });
+        expect(m.target.pending).toEqual({ key: SWIPE });
+        expect(m.target.facing).toBe(-1);
+        expect(m.spawned).toEqual([]);
       }
+    });
+
+    it('is free in his swipe, so a volley is cut shot by shot, and a catch in it replaces it', () => {
+      const m = learned(100);
+      const shot = () =>
+        newEffect({ owner: 0, who: 'ryuko', clip: 1, entry: ENTRY.punch });
+      expect(m.meet(ENTRY.punch, { source: shot() })).toBe(true);
+      // The swipe is waiting to enter, and then it plays.
+      expect(m.meet(ENTRY.punch, { source: shot() })).toBe(true);
+      m.target.pending = null;
+      Object.assign(m.target, { action: 'script', branch: SWIPE });
+      expect(memoryFree(m.target)).toBe(true);
+      expect(m.meet(ENTRY.punch, { source: shot() })).toBe(true);
+      expect(m.cut).toHaveBeenCalledTimes(3);
+      // A strike in reach is caught from it.
+      expect(m.meet()).toBe(true);
+      expect(m.target.pending).toEqual({ key: RIPOSTE });
+      // Any other script is not free.
+      m.target.branch = 178;
+      expect(memoryFree(m.target)).toBe(false);
     });
 
     it('notes a shot as the move that threw it, and lets an unlearned one land', () => {
@@ -579,7 +619,8 @@ describe('the move memory (HPA-1009)', () => {
 
     it('does not answer a damage-free box or a grab, and never learned a throw', () => {
       const m = learned();
-      expect(m.meet(ENTRY.punch, { counts: false })).toBe(false);
+      expect(m.meet(ENTRY.punch, { damaging: false })).toBe(false);
+      expect(m.meet(ENTRY.punch, { grab: true })).toBe(false);
       expect(m.meet(ENTRY.throw)).toBe(false);
     });
   });

@@ -943,8 +943,10 @@ describe('DELTA (authored, donor RYUKO)', () => {
         const shown = new Set<unknown>();
         for (let t = 0; t < 9000 && !match.resultReady; t++) {
           match.step({});
-          // An idle DELTA would learn RYUKO's moves and catch them
-          // (deltaMemory.test.ts); here he remembers nothing.
+          // An idle DELTA would learn the CPU's moves and catch them (it
+          // attacks into his catch, so it loses; its awareness of the catch is
+          // HPA-1011's), and the round would never reach the end these tests
+          // measure: here he remembers nothing.
           delta.memory = null;
           for (const image of foreignOf([fighterPose(delta).image]))
             foreign.add(image);
@@ -1021,7 +1023,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
       const f = match.fighters[0];
       for (let t = 0; t < 9000 && !match.resultReady; t++) {
         match.step({});
-        // He remembers nothing, so RYUKO's moves land (see above).
+        // He remembers nothing, so the CPU's moves land (see above: an idle
+        // DELTA beating the CPU is HPA-1011's, not this test's).
         f.memory = null;
         const set = shown.get(String(f.action)) ?? new Set<string>();
         shown.set(String(f.action), set.add(drawn(f)));

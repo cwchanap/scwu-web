@@ -89,7 +89,7 @@ import {
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
-import { memoryMeets, memoryStep } from './rules/memory';
+import { caughtBodies, memoryMeets, memoryStep } from './rules/memory';
 import {
   fuseLight,
   fuseRead,
@@ -3203,9 +3203,14 @@ export class Match {
 
   private contact(source: Fighter | Effect, owner: number, target: Fighter) {
     const attacker = this.fighters[owner];
+    // Authored (HPA-1009): the attacker a catch holds has a body for the
+    // riposte whatever his drawing shows, and no guard of his move holds
+    // against it (rules/memory.ts).
+    const bodies = caughtBodies(attacker, source, target);
     // Authored (HPA-973): 突進's guard is timed by the match clock, so its
     // hit-stop ticks count too — strike and grab boxes never reach him.
     if (
+      !bodies &&
       target.who === 'dora' &&
       target.action === 'script' &&
       target.pierceCastTick !== undefined &&
@@ -3217,10 +3222,16 @@ export class Match {
       (box) =>
         box &&
         !skips(box, target) &&
-        struck(this.origin(source), source.facing, box, target),
+        struck(this.origin(source), source.facing, box, target, bodies),
     );
     if (!box) return [];
-    const body = struck(this.origin(source), source.facing, box, target)!;
+    const body = struck(
+      this.origin(source),
+      source.facing,
+      box,
+      target,
+      bodies,
+    )!;
     // Authored (HPA-1009): a strike that reaches a fighter behind his walking
     // guard from the front is guarded at any height (rules/guardwalk.ts).
     const wall = guardWalkSlot(
@@ -4731,30 +4742,34 @@ export class Match {
     // bits a contact sets. It queues the victim's reaction (+0x38, 0x40f541),
     // which its next step enters (enterPending), so no stop that reaction
     // adds holds this motion pass.
-    for (const {
-      f,
-      target,
-      box,
-      taken,
-      damaging,
-      effect,
-      hitStop,
-      attackerStop,
-      reaction,
-      timeline,
-      facing,
-      x,
-      y,
-      centre,
-      blocked,
-      walled,
-      grab,
-      source,
-      bonus,
-      own,
-      error,
-    } of contacts) {
+    for (const contact of contacts) {
+      const {
+        f,
+        target,
+        box,
+        taken,
+        damaging,
+        effect,
+        hitStop,
+        attackerStop,
+        reaction,
+        timeline,
+        facing,
+        x,
+        y,
+        centre,
+        blocked,
+        walled,
+        source,
+        bonus,
+        own,
+        error,
+      } = contact;
       source.connected = true;
+      // Authored (HPA-1009): a learned move that reaches a free fighter is
+      // caught, cut or turned aside: it meets nothing and does nothing, and any
+      // other clean opener is noted (rules/memory.ts).
+      if (!error && memoryMeets(this, contact, (e) => this.delete(e))) continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
       if (f.contact) f.contact = 2;
@@ -4766,26 +4781,6 @@ export class Match {
           target.facing = facing === 1 ? -1 : 1;
         continue;
       }
-      // Authored (HPA-1009): a learned move that reaches a free fighter is
-      // caught, cut or turned aside, and does nothing; any other clean opener
-      // is noted (rules/memory.ts).
-      if (
-        memoryMeets(
-          this,
-          {
-            attacker: f,
-            target,
-            source,
-            counts: damaging && !grab,
-            blocked,
-            x,
-            y,
-            facing,
-          },
-          (e) => this.delete(e),
-        )
-      )
-        continue;
       const body = source === f;
       if (damaging) source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it

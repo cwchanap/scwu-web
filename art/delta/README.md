@@ -213,7 +213,7 @@ and rays, the crack's ring, the aura and CRASH INTRUDE's lane lines are step 5's
 | CRASH INTRUDE        | `crash-1` crouch, `crash-2` leap, `crash-3` flying flat, `crash-4`/`5` the dive, `crash-6`/`7`                                                                         |
 | LANCE WALL           | `wall-1` raise; `wall-2` level, `wall-3` slanted, `wall-4` upright; `wall-5` walking, slanted                                                                          |
 | RIPOSTE              | `riposte-1` the catch, one eye shut; `riposte-2` turning; `riposte-3` the far end thrust                                                                               |
-| Shot cut             | `cut-1`, `cut-2`: one half flicked down                                                                                                                                |
+| Shot cut             | `cut-1`, `cut-2`: one half flicked down; the swipe he plays (17063) when he cuts a shot or turns a strike aside                                                        |
 | The crack (30% life) | the clutch (step 2), then `burst`: plates open, a shout                                                                                                                |
 | VOLTEKKA             | `volt-1` brace, `volt-2` plates open, `volt-3` firing, `volt-4` plates closing                                                                                         |
 | FLASHBACK            | `flash-1` low start, `flash-2` dash, `flash-3` the dashing cut, `flash-4` the stop                                                                                     |
@@ -248,22 +248,22 @@ same code makes the same pixels every time, so nothing is drawn by hand and noth
 green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WALL disc uses the lance's own white and red.
 `fx/anchors.json` gives each one's anchor, the point the game places:
 
-| Effect                | Sprites                                          | Anchor                                 | Notes                                                                                                                   |
-| --------------------- | ------------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Slash arcs            | `arc-long-1` to `-3`, `arc-short-1` to `-3`      | the swing's centre                     | Radius 150 (the whole lance's reach) and 80 (a half). A front sweep from high to low: the swing, thinning, breaking up  |
-| SPLIT's crossed pair  | `arc-cross-1` to `-3`                            | where the two cross                    | Two short arcs crossing in an X, both bowed toward the opponent                                                         |
-| JOIN spark            | `spark-join-1` to `-3`                           | its middle                             | Eight points, shrinking and flying apart                                                                                |
-| Catch spark           | `spark-catch-1` to `-3`                          | its middle                             | A hard white and green four-point cross where a caught move stops on the lance                                          |
-| Cut mark              | `cutmark-1`, `cutmark-2`                         | its middle                             | The thin green slash over a shot as it is cut (the shot itself just goes; its drawing is not split)                     |
-| LANCE WALL disc       | `disc-1` to `-4`                                 | the middle, his hand                   | Loops: the blades' trails round the rim, the rings' trails, a sparse screen across the disc. The lance is his drawing's |
-| Lane line             | `lane-level`, `lane-dive`                        | left end / lower end, on the line      | Green dashes with a soft band. The level piece is 32 px and tiles across the screen; the dive's is 70 degrees, 380 px   |
-| VOLTEKKA beam         | `beam-start-1/2`, `beam-mid-1/2`, `beam-end-1/2` | the flare's middle / left end, on line | The start is 64 px with its flare 30 px in, so the first middle piece goes 34 px after it; middles tile every 32 px     |
-| BLASTER VOLTEKKA rays | `rays-1`, `rays-2`                               | his middle                             | A beam every 30 degrees but straight down, from 44 px out to 380 px; two frames flicker                                 |
-| Crack ring and burst  | `ring-1` to `-4`, `burst-1` to `-3`              | the middle, his body                   | The ring (a 14 px band) closes from 150 to 50 px over 0.8 s; the burst flashes, reaches 220 px each way, breaks up      |
-| BLASTER aura          | `aura-1` to `-4`                                 | bottom middle, his feet                | Green flame round him, open at his feet and in the middle, drawn behind him; loops                                      |
-| Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars (16 to 28 px) on a flat ring 88 px across; loops                                                      |
-| PAYBACK trail         | `trail-1` to `-3`                                | right end, his back                    | A white and green wedge of speed lines 220 to 250 px long behind him                                                    |
-| Set flash (step 6)    | `set-1` to `-3`                                  | his chest crystal, 114 px up           | A crystal outline round his body closing on his chest crystal as the armour comes; played backwards as it goes          |
+| Effect                | Sprites                                          | Anchor                                 | Notes                                                                                                                      |
+| --------------------- | ------------------------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Slash arcs            | `arc-long-1` to `-3`, `arc-short-1` to `-3`      | the swing's centre                     | Radius 150 (the whole lance's reach) and 80 (a half). A front sweep from high to low: the swing, thinning, breaking up     |
+| SPLIT's crossed pair  | `arc-cross-1` to `-3`                            | where the two cross                    | Two short arcs crossing in an X, both bowed toward the opponent                                                            |
+| JOIN spark            | `spark-join-1` to `-3`                           | its middle                             | Eight points, shrinking and flying apart                                                                                   |
+| Catch spark           | `spark-catch-1` to `-3`                          | its middle                             | A hard white and green four-point cross where a caught move stops on the lance                                             |
+| Cut mark              | `cutmark-1`, `cutmark-2`                         | its middle                             | Unused: a thin green slash, first tried over a shot as it was cut; the swipe's slash is `arc-short` and the shot just goes |
+| LANCE WALL disc       | `disc-1` to `-4`                                 | the middle, his hand                   | Loops: the blades' trails round the rim, the rings' trails, a sparse screen across the disc. The lance is his drawing's    |
+| Lane line             | `lane-level`, `lane-dive`                        | left end / lower end, on the line      | Green dashes with a soft band. The level piece is 32 px and tiles across the screen; the dive's is 70 degrees, 380 px      |
+| VOLTEKKA beam         | `beam-start-1/2`, `beam-mid-1/2`, `beam-end-1/2` | the flare's middle / left end, on line | The start is 64 px with its flare 30 px in, so the first middle piece goes 34 px after it; middles tile every 32 px        |
+| BLASTER VOLTEKKA rays | `rays-1`, `rays-2`                               | his middle                             | A beam every 30 degrees but straight down, from 44 px out to 380 px; two frames flicker                                    |
+| Crack ring and burst  | `ring-1` to `-4`, `burst-1` to `-3`              | the middle, his body                   | The ring (a 14 px band) closes from 150 to 50 px over 0.8 s; the burst flashes, reaches 220 px each way, breaks up         |
+| BLASTER aura          | `aura-1` to `-4`                                 | bottom middle, his feet                | Green flame round him, open at his feet and in the middle, drawn behind him; loops                                         |
+| Daze stars            | `daze-1` to `-4`                                 | the ring's middle, over the head       | Three green stars (16 to 28 px) on a flat ring 88 px across; loops                                                         |
+| PAYBACK trail         | `trail-1` to `-3`                                | right end, his back                    | A white and green wedge of speed lines 220 to 250 px long behind him                                                       |
+| Set flash (step 6)    | `set-1` to `-3`                                  | his chest crystal, 114 px up           | A crystal outline round his body closing on his chest crystal as the armour comes; played backwards as it goes             |
 
 Each clip in `tools/clips.py` lists the effects a frame shows, where they go from where he starts the move, and whether they
 are drawn behind the fighters or in front; the preview plays them in place. The slash arcs, JOIN spark and crossed pair also
@@ -516,11 +516,12 @@ objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which
 The rule is `src/game/rules/memory.ts`, written for any fighter, and its readings and numbers are `docs/evidence.md`, "DELTA's move
 memory"; the spec contract is `art/shuwa/README.md`, "The game's spec". His `memory` block names three scripts: RIPOSTE 17060
 (44 ticks: `riposte-1` and `-2` 8 each, `riposte-3` 16, `idle` 12; the lance box, kind 0x43, 35 damage, opens at tick 16 and is gone
-at 26), the spark where a catch met 17061 (`spark-catch-1` to `-3`, 3 ticks each) and the cut mark 17062 (`cutmark-1` and `-2`, 4
-ticks each); both effects are `own` objects so they draw from his own pack. The tell is `swaps.dark`, which maps the cord crystal
+at 26), the spark where a catch met 17061 (`spark-catch-1` to `-3`, 3 ticks each) and the swipe 17063 (his `cut-1`, 5 ticks, and
+`cut-2`, 13, which he plays when a shot is cut or a strike is turned aside, spawning the slash 17062 on its 5th tick: `arc-short-1` to
+`-3`, 5, 5 and 6 ticks); the spark and the slash are `own` objects so they draw from his own pack. The tell is `swaps.dark`, which maps the cord crystal
 `38e068` to `2a4838` and the brow crystal `18a048` to `182c20`: neither is in any drawing of his or in any of his eight schemes, and
 both greens map to themselves in every scheme, so the swap touches the crystals alone. A name that is both a sprite and an fx
-resolves to the sprite in `game_art.py` (the cut mark was first `cut-1` and showed FULL RECALL's pose), so a new effect needs a name
+resolves to the sprite in `game_art.py` (the thin cut mark was first called `cut-1` and showed his pose), so a new effect needs a name
 that is in one folder only.
 
 ### The shards on the HUD (HPA-1009 part 3)
