@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { commanded, ENTRIES, NEAR, usesButton } from './commands';
+import {
+  basicOf,
+  buttonsOf,
+  commanded,
+  ENTRIES,
+  entriesOf,
+  NEAR,
+  usesButton,
+} from './commands';
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { LIFE } from './matchWorld';
@@ -79,6 +87,29 @@ describe('recovered command recognizer', () => {
       Object.assign(f, { stock: 3, power: 50, hp }),
     );
     expect(named(f)).toBe(action);
+  });
+
+  it('names a basic only by a button the fighter has: a blank entry is no basic, whatever button is missing', () => {
+    // Entry 16 is one of the blank ones the table is padded with: a press of
+    // no button.
+    expect(entriesOf('ryuko')[15].steps).toEqual([0x2000]);
+    expect(basicOf('ryuko', 16)).toBeUndefined();
+    expect(basicOf('ryuko', 17)).toBe('hitUp');
+    expect(basicOf('ryuko', 18)).toBe('throw');
+    expect(basicOf('ryuko', 19)).toBe('punch');
+    expect(basicOf('ryuko', 20)).toBe('kick');
+    // Every fighter has the four buttons, so one is taken from the table (the
+    // shared one RYUKO and the rest read) for the length of the check.
+    const buttons = buttonsOf('ryuko');
+    const { throw: chuck } = buttons;
+    delete buttons.throw;
+    try {
+      expect(basicOf('ryuko', 16)).toBeUndefined();
+      expect(basicOf('ryuko', 18)).toBeUndefined();
+      expect(basicOf('ryuko', 19)).toBe('punch');
+    } finally {
+      buttons.throw = chuck;
+    }
   });
 
   it('knows which button keys enter a one-step command', () => {

@@ -227,10 +227,11 @@ export function memoryBurn(f: Fighter) {
 }
 
 // Lights the first `lit` shards of the row white, reading ALL, for a full
-// recall (HPA-1010 calls it, nothing in play yet); 0 ends it. It counts down by
-// being called again with one fewer.
+// recall (HPA-1010 calls it, nothing in play yet); 0 ends it, and so does less
+// (the count may go below it). It counts down by being called again with one
+// fewer.
 export function memoryRecall(f: Fighter, lit: number) {
-  held(f).recall = lit;
+  held(f).recall = Math.max(0, lit);
 }
 
 // Whether the fighter is in his riposte.
@@ -313,8 +314,10 @@ function reaches(f: Fighter, attacker: Fighter, riposte: number) {
 // the floor, whatever his drawing shows and however high he is (a move with no
 // body at that tick, or one only at his feet, or an attacker high in the air,
 // is caught all the same). He keeps his own height as far as the riposte's box
-// reaches, so the spark is on him; above the box's top he is brought down to
-// it. The match gives them to the hit test.
+// reaches, so the spark is on him; above the box's top he is brought down until
+// the lowest edge of the stance is a pixel inside it, whatever that stance's
+// feet are (a body that ends above the floor is met as well). The match gives
+// them to the hit test.
 export function caughtBodies(
   f: Fighter,
   source: Fighter | Effect,
@@ -323,11 +326,10 @@ export function caughtBodies(
   if (source !== f || !riposting(f) || f.memory?.riposteTarget !== target)
     return undefined;
   const hit = lance(f, memoryOf(f.who)!.riposte);
-  const lower = Math.max(0, hit.y - hit.h - target.y / 1.5);
-  return hurtboxes('idle', 0, target.who).map((b) => ({
-    ...b,
-    y: b.y + lower,
-  }));
+  const idle = hurtboxes('idle', 0, target.who);
+  const bottom = Math.max(...idle.map((b) => b.y + b.h));
+  const lower = Math.max(0, hit.y - hit.h - bottom + 1 - target.y / 1.5);
+  return idle.map((b) => ({ ...b, y: b.y + lower }));
 }
 
 // A contact applies. A learned move that reaches him while he is free is

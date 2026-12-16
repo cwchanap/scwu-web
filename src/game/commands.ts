@@ -141,7 +141,8 @@ export function basicOf(who: Who, entry: number): Basic | undefined {
   const buttons = buttonsOf(who);
   return steps.length === 1
     ? (['punch', 'kick', 'hitUp', 'throw'] as const).find(
-        (basic) => steps[0] === (0x2000 | (buttons[basic] ?? 0)),
+        (basic) =>
+          Boolean(buttons[basic]) && steps[0] === (0x2000 | buttons[basic]!),
       )
     : undefined;
 }
