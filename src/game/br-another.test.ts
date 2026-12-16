@@ -9,11 +9,11 @@ import {
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
-import type { Fighter } from './matchTypes';
 import { GENERATED_PALETTE_BASE } from './palettes';
 import { BOSSES, ROSTER } from './select';
 import { opensOnModeSelect, validateLineupCoverage } from './story';
 import type { Battle, Slot, Step } from './story';
+import { knockOut } from './testing';
 import {
   BR_LONG_DEMO,
   brAnotherStages,
@@ -1252,14 +1252,6 @@ describe('B.R. LONG route', () => {
   const toFight = (match: Match) => {
     while (match.roundTicks <= match.fightTick) match.step();
   };
-  const knockOut = (match: Match, f: Fighter, by: Fighter) => {
-    f.hp = 0;
-    f.caught = by;
-    (
-      match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
-    ).knockOut(f, false);
-  };
-
   it('builds the approved one-battle route for all 36 rows on Sakura Street', () => {
     expect(rows).toHaveLength(36);
     for (const [who, row] of rows) {

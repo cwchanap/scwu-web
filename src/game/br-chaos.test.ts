@@ -3,10 +3,10 @@ import { AUTHORED, CHARACTERS, desperationOf, lifeOf } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
-import type { Fighter } from './matchTypes';
 import { BOSSES, ROSTER } from './select';
 import { isGeneratedRoute, opensOnModeSelect, Story } from './story';
 import type { Battle, Slot } from './story';
+import { knockOut } from './testing';
 import { BR_CHAOS_DEMO, brChaosBattle, brChaosStory } from './br-chaos';
 import { parseSeed } from './runSeed';
 import {
@@ -49,14 +49,6 @@ const bitOf = (mask: number, seat: number) => Math.floor(mask / 2 ** seat) % 2;
 const toFight = (match: Match) => {
   while (match.roundTicks <= match.fightTick) match.step();
 };
-const knockOut = (match: Match, f: Fighter, by: Fighter) => {
-  f.hp = 0;
-  f.caught = by;
-  (
-    match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
-  ).knockOut(f, false);
-};
-
 describe('B.R. CHAOS donor pool (HPA-770)', () => {
   it('pins the canonical 17-pair pool in exact stage-pool order, SHUWA and TOPPA last', () => {
     expect(CANONICAL_POOL).toHaveLength(17);
