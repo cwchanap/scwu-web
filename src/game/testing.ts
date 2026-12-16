@@ -391,3 +391,12 @@ export function chuckKO(side: number, victim: Who) {
   }
   return { match, path, entry };
 }
+
+// A fighter's KO as a blow of `by` ends it, through the match's own KO path.
+export const knockOut = (match: Match, f: Fighter, by: Fighter) => {
+  f.hp = 0;
+  f.caught = by;
+  (
+    match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
+  ).knockOut(f, false);
+};

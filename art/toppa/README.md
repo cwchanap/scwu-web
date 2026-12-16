@@ -250,7 +250,7 @@ from the `ui` batch of `poses.txt`. `ui/README.md` has how each piece was drawn 
 `anchors.json`, `drawings/` and `ui/` (above). `art/shuwa/README.md`, "The game's spec", is the contract for the spec; what is
 TOPPA's own is below. She is the second authored fighter, on CHUNG's export: his command table (jump 2 and its F and B, dash and
 back dash, Chuck, Hit Up, P and K), his reactions, his sound effects (her voice and her own effects replace his voice and add to his effects, HPA-1269: `sound/README.md`, "Where each clip plays") and his shared Counter Hit (177,
-which shows her backhand drawings, 283 to 285); life 440, three stocks, chip 20, seat 43 (GATE LOCK, VS single only).
+which shows her backhand drawings, 283 to 285); life 440, three stocks, chip 20, seat 43 (a GATE LOCK cell; VS single and, since HPA-1072, story mode).
 
 ```sh
 bun run assets                           # first on a clean checkout: game_art.py reads CHUNG's export (generated/chung.json)

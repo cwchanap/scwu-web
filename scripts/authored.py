@@ -235,15 +235,14 @@ def donor_export(key, donors):
 
 def story_scenario(key, spec, donors):
     """The scenario of an authored fighter's story (spec.json `story`, the spec's contract, "The game's spec"): the
-    exported scenario of the fighter whose route it runs (`route`), with that fighter's own mate (`mate`, its seat)
-    replaced by `partner`, another authored fighter, in every slot of every battle (the brawls' allies, B.R. ZERO's and
-    ANOTHER's, the partner duel), the demos in `skipDemos` (the route fighter's own endings) turned to demo 0, which the
-    runner skips, so every jump offset stays true, and the life thresholds that read the 1P's life: the life jumps
-    (condition 2, steps 1 to 3 in every route: the Chii sign picks, which read the life left after the sign's take) move by the
-    fighter's life less the route fighter's, since the takes are the same whoever picks them, and a delayed partner's
-    entry mark (a slot watching the 1P, the 1P's desperation mark) scales with the life, as scale_life's thresholds do."""
+    exported scenario of the fighter whose route it runs (`route`), with that fighter's own partner (the seat of its
+    finale's ally, step 65) replaced by `partner`, another authored fighter, in every slot of every battle (the brawls'
+    allies, B.R. ZERO's and ANOTHER's, the partner duel), the demos in `skipDemos` (the route fighter's own endings)
+    turned to demo 0, which the runner skips, so every jump offset stays true, and the life jumps (condition 2, steps 1
+    to 3 in every route: the Chii sign picks, which read the life left after the sign's take) moved by the fighter's
+    life less the route fighter's, since the takes are the same whoever picks them."""
     who, story = spec["name"], spec["story"]
-    kinds = dict(route=str, mate=int, partner=str, skipDemos=list)
+    kinds = dict(route=str, partner=str, skipDemos=list)
     for setting, kind in kinds.items():
         if setting not in story:
             sys.exit(f"{who}'s spec lacks story.{setting}; refusing to export.")
@@ -251,6 +250,9 @@ def story_scenario(key, spec, donors):
             sys.exit(f"{who}'s story.{setting} is {story[setting]!r}, which is not a valid setting; refusing to export.")
     if unknown := sorted(set(story) - set(kinds)):
         sys.exit(f"{who}'s story block has {unknown}, which the exporter does not know; refusing to export.")
+    if story["route"] in ("masa", "times", "zmega", "rario", "yinan", "aya"):  # br-another.ts FOLDED and TWINS
+        sys.exit(f"{who}'s story route {story['route']} is a folded or twin fighter, whose B.R. steps the game finds by "
+                 "the fighter's own key, not its route's; refusing to export.")
     route = donor_export(story["route"], donors)
     if not route or not route["scenario"]:
         sys.exit(f"{who}'s story route {story['route']} is no fighter the export has a story of; refusing to export.")
@@ -259,19 +261,14 @@ def story_scenario(key, spec, donors):
         sys.exit(f"{who}'s story partner {story['partner']} is no other authored fighter with a seat; refusing to "
                  "export.")
     steps, life = route["scenario"], spec["stats"]["life"]
-    seated = {slot["player"] for step in steps if step["type"] == 1 for slot in step["slots"] if slot}
-    if story["mate"] not in seated:
-        sys.exit(f"{who}'s story mate {story['mate']} is no seat {story['route']}'s story fights beside or against; "
-                 "refusing to export.")
+    mate = steps[65]["slots"][6]["player"]  # the route fighter's own partner: its finale's ally, which B.R. reads too
     if lost := sorted(set(story["skipDemos"]) - {step["demo"] for step in steps if step["type"] == 2}):
         sys.exit(f"{who}'s story skips demos {lost}, which {story['route']}'s story does not play; refusing to export.")
     for step in steps:
         if step["type"] == 1:
             for slot in filter(None, step["slots"]):
-                if slot["player"] == story["mate"]:
+                if slot["player"] == mate:
                     slot["player"] = seats[story["partner"]]
-                if (slot["flags"] >> 1) & 3 == 2 and slot["watch"] == 0:  # enters when the 1P falls below a mark
-                    slot["below"] = slot["below"] * life // route["life"]
         elif step["type"] == 2 and step["demo"] in story["skipDemos"]:
             step["demo"] = 0
         elif step["type"] == 3 and step["condition"] == 2:

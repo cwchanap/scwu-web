@@ -17,7 +17,7 @@ import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
 import type { Slot } from './story';
-import { RYUKO, spawn, strike } from './testing';
+import { RYUKO, knockOut, spawn, strike } from './testing';
 
 // A seed whose pair lane opens on KIKI and CHUNG (seats 2 and 3), the pair
 // the lane tests below were written against; the pool's seeded order moves
@@ -33,14 +33,6 @@ const open = (who: Who = 'ryuko', seed = KIKI_SEED) =>
 
 const toFight = (match: Match) => {
   while (match.roundTicks <= match.fightTick) match.step();
-};
-
-const knockOut = (match: Match, f: Fighter, by: Fighter) => {
-  f.hp = 0;
-  f.caught = by;
-  (
-    match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
-  ).knockOut(f, false);
 };
 
 const openWithPairLeader = (who: Who) => {

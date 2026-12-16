@@ -6,15 +6,21 @@ import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
 import { ROSTER } from './select';
 import type { Battle, Step } from './story';
+import { knockOut } from './testing';
 
 // HPA-1072: the seventeenth pair in a crowd, with no Phaser. A scripted 1P
-// (SHUWA or TOPPA) holds its own against the CPU seats of a story brawl and
-// of B.R. CHAOS for a long stretch, pressing the moves a crowd is hardest on
-// — SHUWA's THREE MINUTES (the giant), TOPPA's BORE (the holes) — and the
-// CPU fighters of the pair play out their own seats. The match must step
-// through all of it without a throw or a lost coordinate.
+// (SHUWA or TOPPA) plays a story brawl and a B.R. CHAOS from the first tick
+// to the result, pressing the moves a crowd is hardest on — SHUWA's THREE
+// MINUTES (the giant), TOPPA's BORE (the holes) — and the CPU fighters of the
+// pair play out their own seats. The match must step through all of it
+// without a throw or a lost coordinate, and the player wins.
 
-const TICKS = 4000;
+// The most ticks a run may take; the longest, a CHAOS, ends in about 13,000.
+const LIMIT = 30_000;
+// A present enemy is knocked out this often once the fight has begun, so the
+// battle is won: the CPU seats alone never get through a crowd the 1P cannot
+// lose to.
+const BEAT = 300;
 const PAIR = ['shuwa', 'toppa'] as const;
 type Pair = (typeof PAIR)[number];
 const OTHER: Record<Pair, Pair> = { shuwa: 'toppa', toppa: 'shuwa' };
@@ -105,23 +111,34 @@ interface Report {
   ticks: number;
   present: number;
   actions: Set<string>;
-  down: number;
 }
-// Steps `match` for TICKS, or until its result is in, the 1P kept alive (a
-// crowd's CPU seats would end the run in a few hundred ticks), `watch` each
-// tick, finite positions checked as it goes.
+// Every BEAT ticks of the fight one present enemy of the 1P is knocked out,
+// the fighters in `last` after the others.
+const fell = (match: Match, last: readonly Who[]) => {
+  const fought = match.roundTicks - match.fightTick;
+  if (fought <= 0 || fought % BEAT) return;
+  const present = match.enemiesOfOne.filter((f) => f.present && !f.downed);
+  const enemy = present.find((f) => !last.includes(f.who)) ?? present[0];
+  if (enemy) knockOut(match, enemy, match.fighters[0]);
+};
+// Steps `match` until its result is in, the 1P kept alive (a crowd's CPU
+// seats would end the run in a few hundred ticks) and the enemies knocked
+// out one by one (`fell`), `watch` each tick, finite positions checked as it
+// goes.
 const run = (
   match: Match,
   input: (t: number) => Input,
   watch: (t: number) => void,
   of: Who[],
+  last: readonly Who[] = [],
 ): Report => {
-  const report: Report = { ticks: 0, present: 0, actions: new Set(), down: 0 };
-  for (let t = 0; t < TICKS && !match.resultReady; t++) {
-    const one = match.fighters[0];
-    one.hp = Math.max(one.hp, one.maxHp - 1);
+  const report: Report = { ticks: 0, present: 0, actions: new Set() };
+  for (let t = 0; t < LIMIT && !match.resultReady; t++) {
     match.step(input(t));
     report.ticks++;
+    const one = match.fighters[0];
+    one.hp = Math.max(one.hp, one.maxHp - 1);
+    fell(match, last);
     watch(t);
     for (const f of match.fighters) {
       if (!f.present) continue;
@@ -140,14 +157,13 @@ const run = (
       report.present,
       match.fighters.filter((f) => f.present).length,
     );
-    report.down += match.fighters.filter((f) => f.present && f.downed).length;
   }
   return report;
 };
 
 describe('the pair in a crowd', () => {
   it.each(PAIR)(
-    '%s as the 1P: a story brawl with its partner as the CPU ally runs without a throw',
+    '%s as the 1P: a story brawl with its partner as the CPU ally is played to a win',
     (who) => {
       const battle = brawl(who);
       const match = Match.story(who, battle, 3, undefined, undefined, false);
@@ -173,6 +189,7 @@ describe('the pair in a crowd', () => {
         },
         [who, OTHER[who]],
       );
+      expect(match.matchWinner).toBe('player');
       expect(report.ticks).toBeGreaterThan(1500);
       expect(report.present).toBeGreaterThanOrEqual(5);
       // The crowd was fought in: the partner played its seat too.
@@ -184,13 +201,15 @@ describe('the pair in a crowd', () => {
   );
 
   it.each(PAIR)(
-    '%s as the 1P: B.R. CHAOS, against the pairs and bosses, runs without a throw',
+    '%s as the 1P: B.R. CHAOS, against the pairs and bosses, is played to a win with the partner joining',
     (who) => {
       const battle = brChaosBattle(who, 7);
       const match = Match.story(who, battle, 7, undefined, undefined, true);
       const [one] = match.fighters;
+      const partner = match.fighters.find((f) => f.who === OTHER[who])!;
       let grown = 0;
       let holes = 0;
+      let joined = 0;
       const special = (t: number, f: Fighter) =>
         who === 'shuwa'
           ? t % 200 < 20 && f.form === null
@@ -205,11 +224,18 @@ describe('the pair in a crowd', () => {
         player(match, 9, special),
         (t) => {
           pressure(match, t);
+          // The 1P falls below its desperation mark once, which calls its
+          // partner in; the run holds the 1P up again from the next tick.
+          if (t === 400) one.hp = desperationOf(who) - 1;
+          if (partner.present) joined++;
           if (one.form !== null) grown++;
           holes = Math.max(holes, one.marks.length);
         },
-        [who],
+        [who, OTHER[who]],
       );
+      expect(match.matchWinner).toBe('player');
+      expect(match.enemiesRemaining).toBe(0);
+      expect(joined).toBeGreaterThan(1000);
       expect(report.ticks).toBeGreaterThan(1500);
       expect(report.present).toBeGreaterThanOrEqual(6);
       if (who === 'shuwa') expect(grown).toBeGreaterThan(200);
@@ -228,7 +254,7 @@ describe('the pair in a crowd', () => {
     throw new Error('no seed opens CHAOS on the seventeenth pair');
   };
 
-  it('as CPU enemies: the pair opens a CHAOS and fights the crowd without a throw', () => {
+  it('as CPU enemies: the pair opens a CHAOS and fights the crowd, the player winning', () => {
     const seed = pairFirst();
     const battle = brChaosBattle('ryuko', seed);
     const match = Match.story(
@@ -247,10 +273,16 @@ describe('the pair in a crowd', () => {
       player(match, 11, () => null),
       (t) => {
         pressure(match, t);
+        // SHUWA's CPU holds the three stocks THREE MINUTES takes, as the
+        // player's SHUWA is given them, at every beat while he is not a giant.
+        if (t % 400 === 0 && shuwa.form === null) shuwa.stock = 3;
         if (shuwa.form !== null) grown++;
       },
       ['shuwa', 'toppa'],
+      // The pair opens the lane, so it is left to fight the crowd.
+      ['shuwa', 'toppa'],
     );
+    expect(match.matchWinner).toBe('player');
     expect(report.ticks).toBeGreaterThan(1500);
     // Both CPUs played: several of each one's own moves, in the crowd.
     for (const who of ['shuwa', 'toppa'])

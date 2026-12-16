@@ -133,7 +133,7 @@ describe('B.R. CHAOS donor pool (HPA-770)', () => {
 
 describe('brChaosBattle seeded lineup', () => {
   // Independent oracle: the same LCG (rand) and Fisher–Yates the seeded
-  // shuffle ships, run here on the canonical 16-pair pool then the bosses,
+  // shuffle ships, run here on the canonical 17-pair pool then the bosses,
   // pinning the exact stream — pairs first, bosses after, one seed.
   it('pins seed 7’s ordered pair, prelude and boss permutation for Z-MEGA (46 enemies)', () => {
     const battle = brChaosBattle('zmega', 7);

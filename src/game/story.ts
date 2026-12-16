@@ -150,11 +150,11 @@ export const isModeSelectBattle = (step: Step | undefined) =>
   step.slots.filter((s) => s !== null && !(s.flags & 0x200)).length >= 2;
 
 // Whether the story opens on its mode select: the first step is the Chii
-// battle (the 34 regular fighters).
+// battle (the 34 regular fighters, and SHUWA and TOPPA, HPA-1072).
 export const opensOnModeSelect = (who: Who) =>
   isModeSelectBattle(scenarioOf(who)[0]);
 
-// Whether picking the fighter in story mode opens ModeSelect (the 34 Chii
+// Whether picking the fighter in story mode opens ModeSelect (the 36 Chii
 // fighters plus the four bosses).
 export const hasModeSelect = (who: Who) =>
   opensOnModeSelect(who) || (BOSSES as readonly Who[]).includes(who);
@@ -223,7 +223,7 @@ export class Story {
     route: Route | null = null,
     seed?: number,
   ) {
-    // Authored (HPA-770): only the 34 mode-select fighters route CHAOS —
+    // Authored (HPA-770): only the 36 mode-select fighters route CHAOS —
     // the four bosses and the non-mode-select fighters never do, however
     // the constructor is reached.
     if (route === 'br-chaos') {

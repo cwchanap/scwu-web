@@ -20,7 +20,6 @@
   },
   "story": {
     "route": "ryuko",
-    "mate": 1,
     "partner": "toppa",
     "skipDemos": [30, 31]
   },

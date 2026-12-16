@@ -1104,8 +1104,9 @@ describe('source route reachability', () => {
         slots.map((s) => s?.scorer),
         who,
       ).toEqual(
-        // RYUKO's, and SHUWA's, which runs his route, score for the first.
-        who === 'ryuko' || who === 'shuwa'
+        // RYUKO's, and the route of an authored fighter on his, score for
+        // the first.
+        (authoredOf(who)?.donor ?? who) === 'ryuko'
           ? [1, 0, 0, 0, 0, 1, 0]
           : [0, 0, 0, 0, 0, 1, 0],
       );
@@ -1115,10 +1116,14 @@ describe('source route reachability', () => {
         desperationOf(who),
       ];
       if (who === 'alex') below[2] = 142;
-      expect(
-        slots.map((s) => s?.below),
-        who,
-      ).toEqual(below);
+      // The original fighters' source data; an authored fighter's delayed
+      // ally is always rebuilt by delayedAlly, so its source mark is its
+      // route fighter's.
+      if (!(who in AUTHORED))
+        expect(
+          slots.map((s) => s?.below),
+          who,
+        ).toEqual(below);
       expect(ROSTER[slots[6]!.player], who).toBe(allyOf(who));
       const open = battles[0]!;
       expect(
