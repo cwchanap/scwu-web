@@ -170,7 +170,7 @@ def cutmarks():
         put(c, m, GREEN[1])
         put(c, m & (np.abs(across) <= 0.6) & (taper > 0.2), WHITE)
         put(c, edge(m) & ~(np.abs(across) <= 0.6), GREEN[3])
-        out[f"cut-{f}"] = trim(c, (50, 35))
+        out[f"cutmark-{f}"] = trim(c, (50, 35))
     return out
 
 

@@ -156,6 +156,8 @@ export type FighterData = typeof ryuko & {
   armour?: Armour;
   // Authored (HPA-1009): a guard that walks (rules/guardwalk.ts).
   guardWalk?: GuardWalk;
+  // Authored (HPA-1009): a move memory, and the catch it gives (rules/memory.ts).
+  memory?: MoveMemory;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -209,6 +211,23 @@ export type Armour = {
   linger: number;
   flash: { on: number; off: number; x: number; y: number };
   crystals: Record<string, [number, number]>;
+};
+// A fighter's move memory (HPA-1009, rules/memory.ts; spec.json `memory`): how
+// many moves it keeps (`slots`), how many times one must open it to count as
+// learned (`learnAt`), the scripts of what it answers a learned move with
+// (`riposte`, whose first box is how far it reaches) and the effects it shows
+// at a catch (`spark`) and at a cut or turned-aside move (`cut`), the sounds
+// of a move learned (`chime`) and of a catch (`clang`) and, if its drawings
+// show it, the swap its drawings wear while it is not free (`tell`).
+export type MoveMemory = {
+  slots: number;
+  learnAt: number;
+  riposte: number;
+  spark: number;
+  cut: number;
+  chime: number;
+  clang: number;
+  tell?: string;
 };
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it
@@ -313,6 +332,9 @@ export const armourOf = (who: Who): Armour | undefined =>
 // DELTA's LANCE WALL (HPA-1009); no other fighter has one yet.
 export const guardWalkOf = (who: Who): GuardWalk | undefined =>
   (CHARACTERS[who] as { guardWalk?: GuardWalk } | undefined)?.guardWalk;
+// DELTA's muscle memory (HPA-1009); no other fighter has one.
+export const memoryOf = (who: Who): MoveMemory | undefined =>
+  (CHARACTERS[who] as { memory?: MoveMemory } | undefined)?.memory;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;

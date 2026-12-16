@@ -130,6 +130,21 @@ export const usesButton = (who: Who, control: Control) => {
     )
   );
 };
+// Which basic a command entry (1-based) is, if it is one: its one step is the
+// press of a single button, the punch's, the kick's, Hit Up's or the throw's,
+// whatever the entry is called (RYUKO's 19, 20, 17 and 18; DoraEmon's HP, LK,
+// HK and Chuck). Authored (HPA-1009): the move memory counts every attack of
+// a basic's button as that one move (rules/memory.ts).
+export type Basic = 'punch' | 'kick' | 'hitUp' | 'throw';
+export function basicOf(who: Who, entry: number): Basic | undefined {
+  const { steps } = entriesOf(who)[entry - 1];
+  const buttons = buttonsOf(who);
+  return steps.length === 1
+    ? (['punch', 'kick', 'hitUp', 'throw'] as const).find(
+        (basic) => steps[0] === (0x2000 | (buttons[basic] ?? 0)),
+      )
+    : undefined;
+}
 // Entries (1-based) as the port's controls, with the direction a jump or
 // dash carries.
 export const CONTROLS: Record<number, [Control, string?]> = {

@@ -145,7 +145,7 @@ SKILLS = {
                 + [("riposte-2", 8, 0, 0), ("riposte-3", 16, 30, 0), ("idle", 12, 30, 0)]),
     # FULL RECALL cuts every shot: the half in his left hand, and the cut mark over the shot (the game splits the shot)
     "cut": (False, [("cut-1", 6, 0, 0)]
-            + over("cut-2", 12, 0, 0, 4, lambda i: fx(f"arc-short-{i + 1}", 40, -110) + fx(f"cut-{min(i + 1, 2)}", 130, -105))
+            + over("cut-2", 12, 0, 0, 4, lambda i: fx(f"arc-short-{i + 1}", 40, -110) + fx(f"cutmark-{min(i + 1, 2)}", 130, -105))
             + [("idle", 8, 0, 0)]),
     # the crack at 30% life: the clutch (body set) while the ring closes on him for 0.8 s, the burst, and from then on the
     # BLASTER aura behind him; RYUKO, in reach and not guarding, is dazed (stars over her head)

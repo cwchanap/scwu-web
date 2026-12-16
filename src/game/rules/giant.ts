@@ -89,15 +89,17 @@ export function formHit(f: Fighter, source: Fighter | Effect) {
 // 74 and 75 do it with op 0x14, which formSpares ends.
 const GRAB_RESPONSES = [46, 47];
 
-// Whether a hit is a grab (a hold, or a response in GRAB_RESPONSES), which
-// whiffs on a giant, whoever's and whether or not it is a super.
+// Whether a hit is a grab (a hold, or a response in GRAB_RESPONSES): it whiffs
+// on a giant, whoever's and whether or not it is a super, and the move memory
+// (HPA-1009, rules/memory.ts) never notes one.
+export const isGrab = (reaction: string | undefined, response: number) =>
+  reaction === 'superHeld' || GRAB_RESPONSES.includes(response);
+
 export const formWhiffs = (
   f: Fighter,
   reaction: string | undefined,
   response: number,
-) =>
-  f.form !== null &&
-  (reaction === 'superHeld' || GRAB_RESPONSES.includes(response));
+) => f.form !== null && isGrab(reaction, response);
 
 // A fighter's step, before his scripts run: the script of the form to enter,
 // or undefined to let the one he plays go on. A fighter whose grow has run

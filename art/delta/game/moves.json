@@ -4397,6 +4397,111 @@
           "op": "close"
         }
       ]
+    },
+    "17060": {
+      "name": "RIPOSTE: the answer to a learned move that reaches him free, 35, knocks down, nothing guards it (rules/memory.ts)",
+      "frames": [
+        {
+          "draw": "riposte-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "riposte-2",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "riposte-3",
+          "ticks": 16,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 12,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 16,
+          "op": "sound",
+          "index": 37
+        },
+        {
+          "t": 16,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 16,
+          "op": "box",
+          "x": 75,
+          "y": -125,
+          "w": 75,
+          "h": 125,
+          "kind": 67,
+          "damage": 35
+        },
+        {
+          "t": 26,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 26,
+          "op": "box"
+        }
+      ]
+    },
+    "17061": {
+      "name": "RIPOSTE: the spark where a learned move is caught",
+      "own": true,
+      "frames": [
+        {
+          "draw": "spark-catch-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "spark-catch-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "spark-catch-3",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17062": {
+      "name": "RIPOSTE: the cut through a learned shot, or a strike turned aside",
+      "own": true,
+      "frames": [
+        {
+          "draw": "cutmark-1",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "cutmark-2",
+          "ticks": 4,
+          "body": []
+        }
+      ],
+      "events": []
     }
   }
 }

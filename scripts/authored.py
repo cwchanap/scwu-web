@@ -564,6 +564,43 @@ def guard_data(who, spec, scripts, entries):
     return {k: guard[k] for k in GUARD_WALK_FIELDS}
 
 
+MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "cut", "chime", "clang")
+
+
+def memory_keys(memory):
+    """The scripts a move memory plays (spec.json `memory`), which only the runtime enters: the riposte it answers with
+    and the two effects it shows."""
+    return [memory[k] for k in ("riposte", "spark", "cut")]
+
+
+def memory_data(who, spec, scripts, sounds):
+    """A move memory (HPA-1009, spec.json `memory`, src/game/rules/memory.ts): how many moves it keeps (`slots`) and how many
+    times one must open it to be learned (`learnAt`), whole numbers from 1; the scripts it answers a learned move with
+    (`riposte`, whose first box is how far it reaches, so it must have one) and the effects it shows at a catch (`spark`)
+    and a cut or turned-aside move (`cut`), each one of the fighter's; and the donor's sound numbers it plays as a move is
+    learned (`chime`) and caught (`clang`), which must be among `sounds`, the numbers it has (a sound it lacks is an empty
+    one, which stops every sound). `tell`, if there, names one of its `swaps`, which its drawings wear while it is not
+    free. Passed through as written, once it is whole. None without a block."""
+    memory = spec.get("memory")
+    if not memory:
+        return None
+    if lost := [k for k in MEMORY_FIELDS if k not in memory]:
+        sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
+    if bad := [k for k in MEMORY_FIELDS if type(memory[k]) is not int or memory[k] < 1]:
+        sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
+    if lost := sorted(k for k in memory_keys(memory) if str(k) not in scripts):
+        sys.exit(f"{who}'s memory names {lost}, which it lacks; refusing to export.")
+    if not any(e["op"] == "box" and e["w"] for e in scripts[str(memory["riposte"])]["events"]):
+        sys.exit(f"{who}'s memory riposte {memory['riposte']} has no box, which is how far it reaches; refusing to export.")
+    if lost := sorted(memory[k] for k in ("chime", "clang") if memory[k] not in sounds):
+        sys.exit(f"{who}'s memory plays the sounds {lost}, which it lacks; refusing to export.")
+    if "tell" in memory and memory["tell"] not in spec.get("swaps", {}):
+        sys.exit(f"{who}'s memory tell {memory['tell']!r} is not one of its swaps; refusing to export.")
+    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell"}):
+        sys.exit(f"{who}'s memory has {extra}, which are not memory settings; refusing to export.")
+    return dict(memory)
+
+
 def gate_cpu(who, spec, cpu, commands, donor_stocks):
     """The stocks his CPU must hold before it picks an entry (`stocks`, cpu.ts), so it never presses a super it cannot pay
     for (HPA-1114). spec.json `cpuStocks` is `{command: stocks}`, the only way to set a gate: it gates every entry
@@ -666,7 +703,9 @@ def export_authored(fighter, folder, donors):
         script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
-    own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else [])])
+    memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte and its effects are entered by the rule
+    own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
+                                    *(memory_keys(memory) if memory else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
@@ -922,6 +961,8 @@ def export_authored(fighter, folder, donors):
         data["armour"] = armour
     if guard:
         data["guardWalk"] = guard
+    if memory:
+        data["memory"] = memory
     data.update(spec["stats"], select=dict(source["select"], actions=select), scenario=[], resultScripts={}, aliases={},
                 counters={}, neutralTests={}, twins=twins)
     write_json(GENERATED / f"{fighter}.json", data)
