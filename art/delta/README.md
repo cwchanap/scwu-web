@@ -254,7 +254,7 @@ green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WAL
 | SPLIT's crossed pair  | `arc-cross-1` to `-3`                            | where the two cross                    | Two short arcs crossing in an X, both bowed toward the opponent                                                         |
 | JOIN spark            | `spark-join-1` to `-3`                           | its middle                             | Eight points, shrinking and flying apart                                                                                |
 | Catch spark           | `spark-catch-1` to `-3`                          | its middle                             | A hard white and green four-point cross where a caught move stops on the lance                                          |
-| Cut mark              | `cut-1`, `cut-2`                                 | its middle                             | The thin green slash over a shot as it is cut (the game splits the shot's own drawing)                                  |
+| Cut mark              | `cutmark-1`, `cutmark-2`                         | its middle                             | The thin green slash over a shot as it is cut (the shot itself just goes; its drawing is not split)                     |
 | LANCE WALL disc       | `disc-1` to `-4`                                 | the middle, his hand                   | Loops: the blades' trails round the rim, the rings' trails, a sparse screen across the disc. The lance is his drawing's |
 | Lane line             | `lane-level`, `lane-dive`                        | left end / lower end, on the line      | Green dashes with a soft band. The level piece is 32 px and tiles across the screen; the dive's is 70 degrees, 380 px   |
 | VOLTEKKA beam         | `beam-start-1/2`, `beam-mid-1/2`, `beam-end-1/2` | the flare's middle / left end, on line | The start is 64 px with its flare 30 px in, so the first middle piece goes 34 px after it; middles tile every 32 px     |
@@ -511,6 +511,18 @@ objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which
 `commands.new` entries 6, 9, 15 and 16, `game.keys` for F (CRASH INTRUDE) and E (LANCE WALL, held), their `levels` and the `guardWalk` block
 (`art/shuwa/README.md`, "The game's spec"). His CPU still plays only RYUKO's rows for the entries he keeps.
 
+### His memory, the catch and the tell (`moves.json` and `spec.json`, HPA-1009 part 2)
+
+The rule is `src/game/rules/memory.ts`, written for any fighter, and its readings and numbers are `docs/evidence.md`, "DELTA's move
+memory"; the spec contract is `art/shuwa/README.md`, "The game's spec". His `memory` block names three scripts: RIPOSTE 17060
+(44 ticks: `riposte-1` and `-2` 8 each, `riposte-3` 16, `idle` 12; the lance box, kind 0x43, 35 damage, opens at tick 16 and is gone
+at 26), the spark where a catch met 17061 (`spark-catch-1` to `-3`, 3 ticks each) and the cut mark 17062 (`cutmark-1` and `-2`, 4
+ticks each); both effects are `own` objects so they draw from his own pack. The tell is `swaps.dark`, which maps the cord crystal
+`38e068` to `2a4838` and the brow crystal `18a048` to `182c20`: neither is in any drawing of his or in any of his eight schemes, and
+both greens map to themselves in every scheme, so the swap touches the crystals alone. A name that is both a sprite and an fx
+resolves to the sprite in `game_art.py` (the cut mark was first `cut-1` and showed FULL RECALL's pose), so a new effect needs a name
+that is in one folder only.
+
 ### Select and HUD art
 
 His own, drawn for him (HPA-1006): `ui/README.md` has the pieces, how each was made and his eight colour schemes. They replaced
@@ -519,5 +531,5 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 ### Limitations
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers and shards (HPA-1010), the move memory (HPA-1009, parts 2 and 3), his own seat and sounds (HPA-1011),
+and pries, and never uses a skill. His supers and shards (HPA-1010), the memory's HUD row (HPA-1009, part 3), his own seat and sounds (HPA-1011),
 story mode, B.R. and team modes are later tickets.

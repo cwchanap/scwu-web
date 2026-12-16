@@ -14,6 +14,7 @@ import type { ArmourFlash } from './rules/armour';
 import type { Clock } from './rules/clock';
 import type { FormState } from './rules/giant';
 import type { Fuse, Mark } from './rules/marks';
+import type { Memory } from './rules/memory';
 import type { Timed } from './rules/timed';
 import type { Charge } from './rules/charge';
 
@@ -201,6 +202,13 @@ export interface Fighter {
   // Authored (HPA-1357): whether the fighter is in a super, from the command
   // that entered one until he leaves `script`; a hit of his on a giant reads it.
   super: boolean;
+  // Authored (HPA-1009): the command entry (1-based, commands.ts) he is in,
+  // from the command that entered it until he leaves `script` (a chain's and a
+  // three-step skill's later steps keep the first's), or 0; the objects he
+  // spawns take it (`Effect.entry`). And the moves that opened him up, if his
+  // spec asks for a memory (rules/memory.ts).
+  entry: number;
+  memory: Memory | null;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -295,6 +303,8 @@ export type Spawner = {
   who?: Container;
   stage?: Effect['stage'];
   super?: boolean;
+  // Authored (HPA-1009): the command entry its spawner was in.
+  entry?: number;
   mark?: Mark;
   burst?: boolean;
 };
@@ -355,6 +365,9 @@ export interface Effect {
   // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
   // an object's own).
   super?: boolean;
+  // Authored (HPA-1009): the command entry its owner was in when it was made,
+  // which the move memory reads as the move it belongs to.
+  entry?: number;
   // Authored (HPA-1267): the floor mark it draws (its spawner's, or the one a
   // mark event made it for), and the closing script (handler slot 6) it
   // enters when that mark closes (rules/marks.ts).

@@ -1,0 +1,649 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Script } from '../animations';
+import { CHARACTERS, memoryOf } from '../characters';
+import type { MoveMemory, Who } from '../characters';
+import { basicOf, entriesOf } from '../commands';
+import { Match } from '../match';
+import { fighter, newEffect } from '../matchActors';
+import type { Effect, Fighter, Input } from '../matchTypes';
+import { made, playing, scriptsOf } from '../testing';
+import {
+  CATCH_FREEZE,
+  memoryFree,
+  memoryMeets,
+  memoryShards,
+  memorySwap,
+  moveLabel,
+} from './memory';
+import type { Meeting, MemoryMatch } from './memory';
+
+// HPA-1009: the move memory (rules/memory.ts), played on KIKI against RYUKO's
+// own moves, so the rule is checked on its own, for any fighter, with nothing of
+// DELTA in it. The rule reads the fighter's `memory` data (spec.json), which
+// these tests write for KIKI, with a riposte and two effects of their own that
+// only they give her. DELTA's own is in delta.test.ts, and every fighter's
+// moves against his in deltaMemory.test.ts.
+const RIPOSTE = 99040; // a lance's thrust, 35, that reaches 150 ahead and knocks down
+const SPARK = 99041;
+const CUT = 99042;
+const SCRIPTS = [RIPOSTE, SPARK, CUT];
+const MEMORY: MoveMemory = {
+  slots: 3,
+  learnAt: 2,
+  riposte: RIPOSTE,
+  spark: SPARK,
+  cut: CUT,
+  chime: 45,
+  clang: 30,
+  tell: 'dark',
+};
+const OWNER: Who = 'kiki';
+// RYUKO's command entries (the donor of the cast's tables), by what they are.
+const ENTRY = { hitUp: 17, throw: 18, punch: 19, kick: 20, axe: 6, drill: 8 };
+
+const standing = (script: Script): Script => {
+  for (const frame of script.frames)
+    frame.body = [{ x: -20, y: -100, w: 40, h: 100, kind: 3, taken: 100 }];
+  return script;
+};
+
+beforeAll(() => {
+  const data = scriptsOf(OWNER);
+  data[RIPOSTE] = standing(
+    made(
+      OWNER,
+      [10, 30],
+      [
+        { t: 0, op: 'responses', ids: [7, 7, 7, 25, 26, 7] },
+        {
+          t: 4,
+          op: 'box',
+          slot: 0,
+          x: 75,
+          y: -125,
+          w: 75,
+          h: 125,
+          kind: 0x43,
+          damage: 35,
+        },
+        {
+          t: 14,
+          op: 'box',
+          slot: 0,
+          x: 0,
+          y: 0,
+          w: 0,
+          h: 0,
+          kind: 0,
+          damage: 0,
+        },
+      ],
+    ),
+  );
+  data[SPARK] = made(OWNER, [6], []);
+  data[CUT] = made(OWNER, [6], []);
+  (CHARACTERS[OWNER] as { memory?: MoveMemory }).memory = MEMORY;
+});
+
+afterAll(() => {
+  // The test files share one module graph (isolate is off).
+  for (const key of SCRIPTS) delete scriptsOf(OWNER)[key];
+  delete (CHARACTERS[OWNER] as { memory?: MoveMemory }).memory;
+});
+
+// A meeting of `target` (a standing KIKI, facing left at x 400) with RYUKO's
+// `entry` at `gap` canvas px from him, made by his own body unless `source` is
+// another. No match: `sounds` and `spawned` are what the rule asks of one.
+function meeting(entry: number, gap = 200, over: Partial<Meeting> = {}) {
+  const attacker = fighter(400 - gap, 1, 'ryuko');
+  const target = fighter(400, -1, OWNER);
+  attacker.entry = entry;
+  const sounds: { owner: number; index: number }[] = [];
+  const spawned: { action: number; owner: number }[] = [];
+  const match: MemoryMatch = {
+    fighters: [attacker, target],
+    sounds,
+    spawnObject: (_, owner, { action }) => spawned.push({ action, owner }),
+  };
+  const cut = vi.fn();
+  const contact: Meeting = {
+    attacker,
+    target,
+    source: attacker,
+    counts: true,
+    blocked: false,
+    x: 300,
+    y: -100,
+    facing: 1,
+    ...over,
+  };
+  // Meets again, with `entry` (a different move) and whatever `over` changes.
+  const meet = (next = entry, change: Partial<Meeting> = {}) => {
+    attacker.entry = next;
+    return memoryMeets(match, { ...contact, ...change }, cut);
+  };
+  return { attacker, target, match, sounds, spawned, cut, meet, contact };
+}
+const counts = (f: Fighter) => f.memory?.slots.map((s) => s.count);
+
+describe('the move memory (HPA-1009)', () => {
+  it("reads a fighter's memory, and one without it notes and answers nothing", () => {
+    expect(memoryOf(OWNER)).toEqual(MEMORY);
+    expect(memoryOf('ryuko')).toBeUndefined();
+    const { target, meet } = meeting(ENTRY.punch);
+    // RYUKO has none of his own: a meeting that finds him is not one.
+    const { attacker, match, cut } = meeting(ENTRY.punch);
+    const other = match.fighters[0];
+    expect(
+      memoryMeets(
+        match,
+        {
+          attacker: target,
+          target: other,
+          source: target,
+          counts: true,
+          blocked: false,
+          x: 0,
+          y: 0,
+          facing: 1,
+        },
+        cut,
+      ),
+    ).toBe(false);
+    expect(attacker.memory).toBeNull();
+    expect(meet()).toBe(false);
+  });
+
+  describe('what a move is, and its label', () => {
+    it('is PUNCH, KICK or HIT UP for each fighter’s basics, whatever they are called, and a throw has none', () => {
+      expect(moveLabel('ryuko', ENTRY.punch)).toBe('PUNCH');
+      expect(moveLabel('ryuko', ENTRY.kick)).toBe('KICK');
+      expect(moveLabel('ryuko', ENTRY.hitUp)).toBe('HIT UP');
+      expect(moveLabel('ryuko', ENTRY.throw)).toBeUndefined();
+      // 3-TIMES's throw is the entry called HP; DoraEmon's punch is his HP,
+      // his kick his LK and his Hit Up the HK that plays SP3's launch.
+      expect(basicOf('times', 12)).toBe('throw');
+      expect(moveLabel('times', 12)).toBeUndefined();
+      expect(moveLabel('dora', 35)).toBe('PUNCH');
+      expect(moveLabel('dora', 38)).toBe('KICK');
+      expect(moveLabel('dora', 36)).toBe('HIT UP');
+      expect(moveLabel('dora', 30)).toBeUndefined();
+    });
+
+    it('is the entry’s name cut to seven letters for any other entry', () => {
+      expect(moveLabel('ryuko', 8)).toBe('Drill P');
+      expect(moveLabel('ryuko', 3)).toBe('MUSASHI');
+      expect(moveLabel('ryuko', 1)).toBe('CGA');
+      expect(moveLabel('kiki', 2)).toBe('MAGIC F');
+      // Every name is cut to seven letters at most, and none ends in a space.
+      for (const who of Object.keys(CHARACTERS) as Who[])
+        for (let n = 1; n <= entriesOf(who).length; n++) {
+          const label = moveLabel(who, n);
+          if (label === undefined) continue;
+          expect([...label].length).toBeLessThanOrEqual(7);
+          expect(label).toBe(label.trimEnd());
+        }
+    });
+
+    it('has each basic once in every fighter’s command list', () => {
+      for (const who of Object.keys(CHARACTERS) as Who[]) {
+        const basics = entriesOf(who).map((_, i) => basicOf(who, i + 1));
+        for (const basic of ['punch', 'kick', 'hitUp', 'throw'] as const)
+          expect(
+            basics.filter((b) => b === basic).length,
+            `${who} ${basic}`,
+          ).toBe(1);
+      }
+    });
+  });
+
+  describe('noting', () => {
+    it('notes a clean opener once as seen and the second time as learned, with the chime', () => {
+      const { target, meet, sounds } = meeting(ENTRY.punch);
+      expect(meet()).toBe(false);
+      expect(memoryShards(target)).toEqual([
+        { label: 'PUNCH', learned: false },
+      ]);
+      expect(sounds).toEqual([]);
+      expect(meet()).toBe(false);
+      expect(memoryShards(target)).toEqual([{ label: 'PUNCH', learned: true }]);
+      // The chime, once, from the one who learned it (seat 1).
+      expect(sounds).toEqual([{ owner: 1, index: MEMORY.chime }]);
+    });
+
+    it('counts every attack of a button as the one move, and keeps the shards in the order filled', () => {
+      const { target, meet } = meeting(ENTRY.kick);
+      meet();
+      meet(ENTRY.punch);
+      meet(ENTRY.hitUp);
+      meet(ENTRY.punch);
+      expect(memoryShards(target)).toEqual([
+        { label: 'KICK', learned: false },
+        { label: 'PUNCH', learned: true },
+        { label: 'HIT UP', learned: false },
+      ]);
+    });
+
+    it('keeps the same entry of another fighter apart', () => {
+      const { target, meet, attacker, contact, match, cut } = meeting(
+        ENTRY.punch,
+      );
+      meet();
+      attacker.who = 'zoma';
+      memoryMeets(match, { ...contact, attacker }, cut);
+      expect(counts(target)).toEqual([1, 1]);
+    });
+
+    it('does not note a hit he guards, a throw, a command grab, or a move with no entry', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      meet(ENTRY.punch, { blocked: true });
+      // A throw by its own entry, and a grab whichever entry it is (counts).
+      meet(ENTRY.throw);
+      meet(ENTRY.drill, { counts: false });
+      meet(0);
+      expect(target.memory).toBeNull();
+    });
+
+    it('does not note a hit while he is already reeling: a combo’s later hits, one that finds him down', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      target.reaction = 8;
+      meet();
+      expect(target.memory).toBeNull();
+      // Guarding is reeling too (a block sets 0xc).
+      target.reaction = 0xc;
+      meet();
+      expect(target.memory).toBeNull();
+      // Attacking, a hit does not reel him (bit 8 clear): an opener.
+      target.reaction = 4;
+      meet();
+      expect(counts(target)).toEqual([1]);
+    });
+
+    it('notes an opener whatever he is doing: attacking, in the air', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      Object.assign(target, { action: 'script', branch: 178 });
+      meet();
+      Object.assign(target, { action: 'jump', y: -100 });
+      meet(ENTRY.kick);
+      expect(counts(target)).toEqual([1, 1]);
+    });
+
+    it('takes the place of the move he has gone longest without meeting when all the slots are taken', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      meet(ENTRY.punch); // met 1
+      meet(ENTRY.kick); // 2
+      meet(ENTRY.hitUp); // 3
+      meet(ENTRY.kick); // 4: the punch is the longest unmet
+      meet(ENTRY.axe);
+      expect(memoryShards(target).map((s) => s.label)).toEqual([
+        moveLabel('ryuko', ENTRY.axe),
+        'KICK',
+        'HIT UP',
+      ]);
+      // Seen once: the axe is new, the kick learned.
+      expect(counts(target)).toEqual([1, 2, 1]);
+      // The hit up has gone longest now, then the kick, then the axe's turn.
+      meet(ENTRY.drill);
+      expect(memoryShards(target).map((s) => s.label)).toEqual([
+        moveLabel('ryuko', ENTRY.axe),
+        'KICK',
+        moveLabel('ryuko', ENTRY.drill),
+      ]);
+    });
+
+    it('counts a catch as meeting the move for the replacement', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      meet(ENTRY.punch); // met 1
+      meet(ENTRY.punch); // 2: learned
+      meet(ENTRY.kick); // 3
+      meet(ENTRY.hitUp); // 4: the punch is the longest unmet...
+      expect(meet(ENTRY.punch)).toBe(true); // ...but this catch meets it (5)
+      meet(ENTRY.axe); // so the kick goes
+      expect(memoryShards(target).map((s) => s.label)).toEqual([
+        'PUNCH',
+        moveLabel('ryuko', ENTRY.axe),
+        'HIT UP',
+      ]);
+    });
+
+    it('starts empty with each round, which seats new fighters', () => {
+      const match = new Match('practice', false, 3, [OWNER, 'ryuko']);
+      const [f] = match.fighters;
+      expect(f.memory).toBeNull();
+      f.memory = {
+        slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
+        met: 1,
+      };
+      (match as unknown as { nextRound(): void }).nextRound();
+      expect(match.fighters[0].memory).toBeNull();
+      expect(memoryShards(match.fighters[0])).toEqual([]);
+    });
+  });
+
+  describe('answering a learned move', () => {
+    const learned = (gap = 200, over: Partial<Meeting> = {}) => {
+      const m = meeting(ENTRY.punch, gap, over);
+      m.meet();
+      m.meet();
+      m.sounds.length = 0;
+      return m;
+    };
+    const FREE = [
+      'idle',
+      'walk',
+      'backwalk',
+      'turn',
+      'crouchTurn',
+      'crouch',
+      'crouchEnter',
+      'stand',
+      'guard',
+      'crouchGuard',
+    ] as const;
+    const NOT_FREE = [
+      'script',
+      'takeoff',
+      'jump',
+      'land',
+      'airGuard',
+      'block',
+      'hit',
+      'airHit',
+      'launchUp',
+      'knockdown',
+      'getUp',
+      'shock',
+    ] as const;
+
+    it('catches it while he is free, from either side: no damage taken, the attacker held, the riposte entered', () => {
+      for (const behind of [false, true]) {
+        const m = learned(behind ? -200 : 200);
+        for (const action of FREE) {
+          m.target.action = action;
+          m.target.pending = null;
+          m.attacker.hitStop = 0;
+          m.sounds.length = 0;
+          expect(m.meet(), action).toBe(true);
+          expect(m.attacker.hitStop).toBe(CATCH_FREEZE);
+          expect(m.target.pending).toEqual({ key: RIPOSTE });
+          // He turns to the attacker.
+          expect(m.target.facing).toBe(behind ? 1 : -1);
+          expect(m.sounds).toEqual([{ owner: 1, index: MEMORY.clang }]);
+        }
+        expect(
+          m.spawned.every((s) => s.action === SPARK && s.owner === 1),
+        ).toBe(true);
+        expect(m.cut).not.toHaveBeenCalled();
+      }
+      expect(CATCH_FREEZE).toBe(30);
+    });
+
+    it('lets it land as usual while he attacks, jumps, reels, is down or gets up', () => {
+      const m = learned();
+      for (const action of NOT_FREE) {
+        m.target.action = action;
+        if (action === 'jump' || action === 'airGuard') m.target.y = -100;
+        m.sounds.length = 0;
+        expect(m.meet(), action).toBe(false);
+        expect(m.attacker.hitStop).toBe(0);
+        expect(m.target.pending).toBeNull();
+        expect(m.sounds).toEqual([]);
+        m.target.y = 0;
+      }
+      expect(m.spawned).toEqual([]);
+    });
+
+    it('is free in neutral only on the floor, and not while a reaction waits to enter', () => {
+      const m = learned();
+      expect(memoryFree(m.target)).toBe(true);
+      m.target.y = -1;
+      expect(memoryFree(m.target)).toBe(false);
+      m.target.y = 0;
+      // A reaction an earlier contact of this tick queued: he is reeling.
+      m.target.pending = { key: 5 };
+      expect(m.meet()).toBe(false);
+      expect(m.target.pending).toEqual({ key: 5 });
+    });
+
+    it('turns a strike aside, with no riposte, when the riposte does not reach the attacker’s body', () => {
+      // The riposte's box ends 150 source px (225 web px) ahead of him, and
+      // the attacker's body starts nearer than its centre: 270 centre to
+      // centre still meets it, 300 does not.
+      const near = learned(270);
+      expect(near.meet()).toBe(true);
+      expect(near.attacker.hitStop).toBe(CATCH_FREEZE);
+      const far = learned(300);
+      expect(far.meet()).toBe(true);
+      expect(far.attacker.hitStop).toBe(0);
+      expect(far.target.pending).toBeNull();
+      expect(far.spawned.at(-1)).toEqual({ action: CUT, owner: 1 });
+      expect(far.sounds).toEqual([{ owner: 1, index: MEMORY.clang }]);
+      expect(far.cut).not.toHaveBeenCalled();
+      // The strike is over: it enters nothing on a hit.
+      expect(far.attacker.onHit).toBe(0);
+    });
+
+    it('cuts a shot, a beam or a helper in two: it is gone, with no riposte whatever the distance', () => {
+      for (const gap of [100, 900]) {
+        const m = learned(gap);
+        const shot: Effect = newEffect({
+          owner: 0,
+          who: 'ryuko',
+          clip: 1,
+          entry: ENTRY.punch,
+        });
+        expect(m.meet(ENTRY.punch, { source: shot })).toBe(true);
+        expect(m.cut).toHaveBeenCalledWith(shot);
+        expect(m.attacker.hitStop).toBe(0);
+        expect(m.target.pending).toBeNull();
+        expect(m.spawned.at(-1)).toEqual({ action: CUT, owner: 1 });
+      }
+    });
+
+    it('notes a shot as the move that threw it, and lets an unlearned one land', () => {
+      const m = meeting(ENTRY.axe);
+      const shot = newEffect({
+        owner: 0,
+        who: 'ryuko',
+        clip: 1,
+        entry: ENTRY.axe,
+      });
+      m.meet(ENTRY.axe, { source: shot });
+      m.meet(ENTRY.axe, { source: shot });
+      expect(memoryShards(m.target)).toEqual([
+        { label: moveLabel('ryuko', ENTRY.axe)!, learned: true },
+      ]);
+      // An object with no entry (a hit spark, a stage's) is no move at all.
+      const none = meeting(ENTRY.punch);
+      none.meet(0, { source: newEffect({ owner: 0, who: 'ryuko', clip: 1 }) });
+      expect(none.target.memory).toBeNull();
+    });
+
+    it('answers a guarded learned move too: the guard changes nothing', () => {
+      const m = learned();
+      expect(m.meet(ENTRY.punch, { blocked: true })).toBe(true);
+      expect(m.target.pending).toEqual({ key: RIPOSTE });
+    });
+
+    it('does not answer a damage-free box or a grab, and never learned a throw', () => {
+      const m = learned();
+      expect(m.meet(ENTRY.punch, { counts: false })).toBe(false);
+      expect(m.meet(ENTRY.throw)).toBe(false);
+    });
+  });
+
+  describe('the tell', () => {
+    it('is the spec’s swap while he is not free, and none while he is, or for a fighter without one', () => {
+      const f = fighter(0, 1, OWNER);
+      expect(memorySwap(f)).toBeUndefined();
+      f.action = 'script';
+      expect(memorySwap(f)).toBe('dark');
+      f.action = 'knockdown';
+      expect(memorySwap(f)).toBe('dark');
+      expect(memorySwap(fighter(0, 1, 'ryuko'))).toBeUndefined();
+      const bare = { ...MEMORY, tell: undefined };
+      (CHARACTERS[OWNER] as { memory?: MoveMemory }).memory = bare;
+      f.action = 'script';
+      expect(memorySwap(f)).toBeUndefined();
+      (CHARACTERS[OWNER] as { memory?: MoveMemory }).memory = MEMORY;
+    });
+  });
+});
+
+// The same, through a match: KIKI on the left, RYUKO 150 px away, both past the
+// intro. Each blow is one of RYUKO's own moves, pressed as a player presses it.
+function duel(gap = 130) {
+  const match = new Match('practice', false, 3, [OWNER, 'ryuko']);
+  while (match.roundTicks <= match.fightTick) match.step({}, {});
+  const [f, other] = match.fighters;
+  other.x = f.x + gap;
+  const step = (mine: Input = {}, theirs: Input = {}) =>
+    match.step(mine, theirs);
+  // Lets both settle in neutral, then RYUKO presses `input` once and `ticks`
+  // pass; what each lost and the sounds it played.
+  const blow = (input: Input, ticks = 200, mine: Input = {}) => {
+    for (let t = 0; t < 200; t++) {
+      if (
+        playing(f) === 'idle' &&
+        playing(other) === 'idle' &&
+        !f.pending &&
+        !(f.reaction & 8) &&
+        !(other.reaction & 8)
+      )
+        break;
+      step({}, {});
+    }
+    other.x = f.x + gap;
+    const [hp, otherHp] = [f.hp, other.hp];
+    const sounds: number[] = [];
+    for (let t = 0; t < ticks; t++) {
+      step(mine, t === 0 ? input : {});
+      for (const s of match.sounds) if (s.owner === 0) sounds.push(s.index);
+    }
+    return { lost: hp - f.hp, dealt: otherHp - other.hp, sounds };
+  };
+  return { match, f, other, step, blow };
+}
+
+describe('the move memory in a match (HPA-1009)', () => {
+  it('records the entry each fighter enters, keeps it through a chain, and drops it when he is free again', () => {
+    const { f, other, step } = duel();
+    expect(other.entry).toBe(0);
+    step({}, { punch: true });
+    expect(other.entry).toBe(ENTRY.punch);
+    // The chain's later steps keep the first's entry.
+    const seen = new Set<number>();
+    for (let t = 0; t < 300; t++) {
+      step({ guard: true }, t === 6 || t === 20 ? { punch: true } : {});
+      if (other.action === 'script') seen.add(other.entry);
+    }
+    expect([...seen]).toEqual([ENTRY.punch]);
+    expect(other.entry).toBe(0);
+    expect(f.entry).toBe(0);
+    // A skill is its own entry: the drill.
+    step({}, { drill: true });
+    expect(other.entry).toBe(ENTRY.drill);
+    // A jumping punch is the same entry as a standing one, a kick another.
+    const air = duel();
+    air.step({}, { jump: true });
+    for (let t = 0; t < 60 && air.other.y === 0; t++) air.step({}, {});
+    air.step({}, { punch: true });
+    expect(air.other.y).toBeLessThan(0);
+    expect(air.other.entry).toBe(ENTRY.punch);
+    const crouch = duel();
+    crouch.step({}, { crouch: true });
+    crouch.step({}, { crouch: true, kick: true });
+    expect(crouch.other.entry).toBe(ENTRY.kick);
+  });
+
+  it('gives an object the entry its owner was in when it was made', () => {
+    const { other, step, match } = duel(400);
+    step({}, { axe: true });
+    for (let t = 0; t < 40; t++) step({}, {});
+    const shots = match.effects.filter((e) => e.owner === 1 && e.entry);
+    expect(shots.length).toBeGreaterThan(0);
+    expect(shots.every((e) => e.entry === ENTRY.axe)).toBe(true);
+    // He is free again by now; the shot keeps the entry.
+    expect(other.entry === 0 || other.entry === ENTRY.axe).toBe(true);
+  });
+
+  it('notes a clean opener, learns on the second with the chime, and catches the third: no damage, a riposte', () => {
+    const { match, f, other, blow } = duel();
+    expect(blow({ punch: true }).lost).toBeGreaterThan(0);
+    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: false }]);
+    const second = blow({ punch: true });
+    expect(second.lost).toBeGreaterThan(0);
+    expect(second.sounds).toContain(MEMORY.chime);
+    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: true }]);
+    const hp = other.hp;
+    const third = blow({ punch: true }, 14);
+    // Caught as the blow lands: no damage, the clang, the attacker held.
+    expect(third.lost).toBe(0);
+    expect(third.sounds[0]).toBe(MEMORY.clang);
+    expect(other.hitStop).toBeGreaterThan(0);
+    expect(f.action).toBe('script');
+    expect(f.branch).toBe(RIPOSTE);
+    // It hits him wherever it finds him, for its damage and a knockdown.
+    const seen = new Set<string>();
+    for (let t = 0; t < 160; t++) {
+      match.step({}, {});
+      seen.add(`${other.action}`);
+    }
+    expect(hp - other.hp).toBeGreaterThanOrEqual(35);
+    expect(seen).toContain('getUp');
+  });
+
+  it('notes only the opener of a combo, and nothing he guards', () => {
+    const duelled = duel();
+    // A chain: three punches, the later ones landing while he reels.
+    const { f, other, step } = duelled;
+    for (let t = 0; t < 80; t++)
+      step({}, t === 0 || t === 14 || t === 50 ? { punch: true } : {});
+    expect(other.hits).toBeGreaterThan(1);
+    expect(counts(f)).toEqual([1]);
+    // Guarding: held back, RYUKO's punch is blocked and not noted.
+    const guarded = duel();
+    guarded.blow({ punch: true }, 100, { guard: true });
+    expect(guarded.f.memory).toBeNull();
+  });
+
+  it('never notes a throw', () => {
+    const { f, other, blow } = duel(60);
+    for (let n = 0; n < 3; n++) blow({ throw: true }, 160);
+    expect(other.hits).toBeGreaterThan(0);
+    expect(f.memory).toBeNull();
+  });
+
+  it('lets a learned move land while he attacks', () => {
+    const { match, f, other, blow } = duel();
+    blow({ punch: true });
+    blow({ punch: true });
+    // His skill (entry 3) is under way when the punch arrives.
+    for (let t = 0; t < 12; t++) {
+      match.step(t === 0 ? { command: 3 } : {}, t === 2 ? { punch: true } : {});
+      if (t < 8) expect(f.action).toBe('script');
+    }
+    expect(f.hp).toBeLessThan(500 - 20);
+    expect(f.branch).not.toBe(RIPOSTE);
+    expect(other.hitStop).toBeGreaterThanOrEqual(0);
+  });
+
+  it('cuts a learned shot: it is gone, nothing happens to him', () => {
+    const { match, f, other, blow } = duel(300);
+    blow({ axe: true }, 150);
+    blow({ axe: true }, 150);
+    expect(memoryShards(f)).toEqual([
+      { label: moveLabel('ryuko', ENTRY.axe)!, learned: true },
+    ]);
+    const hp = f.hp;
+    const third = blow({ axe: true }, 150);
+    expect(f.hp).toBe(hp);
+    expect(third.sounds).toContain(MEMORY.clang);
+    // No riposte, no hold on the thrower, and the axe is not still flying.
+    expect(f.branch).not.toBe(RIPOSTE);
+    expect(other.hitStop).toBe(0);
+    expect(
+      match.effects.some((e) => e.owner === 1 && e.entry === ENTRY.axe),
+    ).toBe(false);
+  });
+});

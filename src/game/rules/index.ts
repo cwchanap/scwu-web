@@ -2,6 +2,7 @@ import type { Pose } from '../animations';
 import type { Fighter } from '../matchTypes';
 import { armourFlashFrame, armourPose } from './armour';
 import { clockPips, clockSwap } from './clock';
+import { memorySwap } from './memory';
 import { plantedSink } from './planted';
 import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
@@ -17,9 +18,10 @@ import type { ClockMatch, Pip } from './clock';
 export type { Pip };
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
-// this tick, if any (scene.ts): its lamp's, else its timed state's.
+// this tick, if any (scene.ts): its lamp's, else its timed state's, else its
+// memory's tell (DELTA's crystals, dark while he is not free).
 export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
-  clockSwap(match, f) ?? timedSwap(f);
+  clockSwap(match, f) ?? timedSwap(f) ?? memorySwap(f);
 
 // The read-out under the fighter's name plate (hud.ts): a row of pips,
 // nearest the face first, or none.

@@ -1029,6 +1029,16 @@ interface Spec {
     linger: number;
     flash: { on: number; off: number; x: number; y: number };
   };
+  memory?: {
+    slots: number;
+    learnAt: number;
+    riposte: number;
+    spark: number;
+    cut: number;
+    chime: number;
+    clang: number;
+    tell?: string;
+  };
   moves: string;
 }
 interface Authored {
@@ -1676,6 +1686,8 @@ describe("DELTA's authored export", () => {
     stocks: number;
     chip: number;
     guardWalk?: Record<string, unknown>;
+    memory?: Record<string, unknown>;
+    swaps?: { images: number[]; colors: Record<string, [number, number][]> };
     armour: {
       twins: Record<string, number[]>;
       hurt: number[];
@@ -1718,6 +1730,8 @@ describe("DELTA's authored export", () => {
         17010, 17011, 17012, 17013, 17014, 17015, 17020, 17021, 17022, 17023,
         17024, 17025, 17030, 17031, 17032, 17040, 17041, 17042, 17043, 17050,
         17051, 17052,
+        // His move memory's RIPOSTE and the two effects it shows (HPA-1009).
+        17060, 17061, 17062,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
@@ -1969,6 +1983,166 @@ describe("DELTA's authored export", () => {
         "key 'dash' does not press a command entry that enters its raise",
       );
       expect(refused.image).toContain('move 17010');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  // HPA-1009: the move memory (authored.py memory_data; the rule is
+  // src/game/rules/memory.ts) and the tell, the colour swap his crystals take
+  // while he is not free.
+  it('passes his move memory through: three moves, learned the second time, the riposte and its effects his own', () => {
+    expect(spec.memory).toEqual({
+      slots: 3,
+      learnAt: 2,
+      riposte: 17060,
+      spark: 17061,
+      cut: 17062,
+      chime: 45,
+      clang: 30,
+      tell: 'dark',
+    });
+    expect(exported.memory).toEqual(spec.memory);
+    for (const key of ['riposte', 'spark', 'cut'] as const)
+      expect(own.scripts[`${spec.memory![key]}`], key).toBeDefined();
+    // The riposte's first box is how far it reaches (150 ahead: 75 + 75 wide),
+    // 35 damage, kind 0x43: no guard (0x40), chip and a hit that knocks down.
+    const box = own.scripts['17060'].events.find((e) => e.op === 'box')!;
+    expect(box).toMatchObject({ x: 75, w: 75, kind: 67, damage: 35 });
+    // The effects are his own objects, like the armour's flash.
+    expect(delta.moves['17061'].own).toBe(true);
+    expect(delta.moves['17062'].own).toBe(true);
+    // No other fighter's export has a memory.
+    expect(
+      json<{ memory?: unknown }>('src/game/generated/assets.json').memory,
+    ).toBeUndefined();
+    for (const other of ['shuwa', 'toppa'])
+      expect(
+        json<{ memory?: unknown }>(`src/game/generated/${other}.json`).memory,
+        other,
+      ).toBeUndefined();
+  });
+
+  it('swaps both crystals dark, from the drawings’ own colours, and no other colour of his', () => {
+    expect(spec.swaps).toEqual({
+      dark: { '38e068': '2a4838', '18a048': '182c20' },
+    });
+    // The export reads them as numbers (0xrrggbb), from the colour to the
+    // colour: the cord's and the helmet brow's, the only two he turns.
+    expect(exported.swaps!.colors.dark).toEqual([
+      [0x38e068, 0x2a4838],
+      [0x18a048, 0x182c20],
+    ]);
+    // The swap lists the drawings that wear one of the two (HPA-1009's tell
+    // is checked against the drawings themselves in deltaMemory.test.ts).
+    expect(exported.swaps!.images.length).toBeGreaterThan(100);
+  });
+
+  it('keeps the crystals’ greens in every colour scheme and picks dark colours no scheme and no drawing of his has', () => {
+    const { colors } = json<{ colors: Record<string, string[]> }>(
+      'art/delta/game/ui/palettes.json',
+    );
+    // The schemes recolour the drawings; the swap reads the colour a drawing
+    // shows then, so the greens must be the same in all eight.
+    for (const green of Object.keys(spec.swaps!.dark))
+      expect(new Set(colors[green]), green).toEqual(new Set([green]));
+    const taken = new Set([
+      ...Object.keys(colors),
+      ...Object.values(colors).flat(),
+    ]);
+    for (const dark of Object.values(spec.swaps!.dark))
+      expect(taken.has(dark), dark).toBe(false);
+  });
+
+  itWithArt(
+    'wears the crystals in his drawings and the dark colours in none',
+    () => {
+      const dark = Object.values(spec.swaps!.dark).map((c) => parseInt(c, 16));
+      const green = Object.keys(spec.swaps!.dark).map((c) => parseInt(c, 16));
+      const files = own.images
+        .filter((image) => image.filename.startsWith('delta/'))
+        .map((image) => image.filename);
+      // The pixels of each exported image (PIL, as the exporter writes them).
+      const seen = JSON.parse(
+        python(
+          [
+            'import json, sys',
+            'from PIL import Image',
+            `files = ${JSON.stringify(files)}`,
+            'out = {}',
+            'for f in files:',
+            '    im = Image.open("public/assets/" + f).convert("RGBA")',
+            '    out[f] = sorted({(r << 16) | (g << 8) | b for _, (r, g, b, a) in im.getcolors(1 << 24) if a == 255})',
+            'print(json.dumps(out))',
+          ].join('\n'),
+        ),
+      ) as Record<string, number[]>;
+      for (const [file, colours] of Object.entries(seen))
+        for (const colour of dark)
+          expect(colours.includes(colour), `${file} ${colour}`).toBe(false);
+      // Many of his drawings show the cord or the brow.
+      expect(
+        Object.values(seen).filter((colours) =>
+          green.some((colour) => colours.includes(colour)),
+        ).length,
+      ).toBeGreaterThan(50);
+    },
+  );
+
+  it('refuses a memory that lacks a field, has one that is no whole number, names a script or a sound he lacks, a riposte with no box, a tell that is no swap and a setting that is none', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'memory-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'spec_path, moves_path = tmp / "game/spec.json", tmp / "game/moves.json"',
+            'base = json.loads(spec_path.read_text(encoding="utf8"))',
+            'moves = json.loads(moves_path.read_text(encoding="utf8"))',
+            'def run(change_memory=lambda m: None, change_moves=lambda m: None):',
+            '    spec, mv = json.loads(json.dumps(base)), json.loads(json.dumps(moves))',
+            '    change_memory(spec["memory"])',
+            '    change_moves(mv["moves"])',
+            '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    moves_path.write_text(json.dumps(mv), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def lacks(m): del m["learnAt"]',
+            'def zero(m): m["slots"] = 0',
+            'def fraction(m): m["learnAt"] = 1.5',
+            'def lost(m): m["spark"] = 99999',
+            'def sound(m): m["clang"] = 99999',
+            'def swap(m): m["tell"] = "no-such-swap"',
+            'def extra(m): m["reach"] = 150',
+            'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), zero=run(zero), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box))))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.lacks).toContain("memory lacks ['learnAt']");
+      expect(refused.zero).toContain("['slots']");
+      expect(refused.zero).toContain('not whole numbers from 1');
+      expect(refused.fraction).toContain("['learnAt']");
+      expect(refused.lost).toContain('99999');
+      expect(refused.sound).toContain('plays the sounds [99999]');
+      expect(refused.swap).toContain('not one of its swaps');
+      expect(refused.extra).toContain("['reach']");
+      expect(refused.box).toContain('has no box');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

@@ -83,11 +83,13 @@ import {
   formSpares,
   formStep,
   formWhiffs,
+  isGrab,
   superPressed,
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { guardWalkHolds, guardWalkStep } from './rules/guardwalk';
+import { memoryMeets } from './rules/memory';
 import {
   fuseLight,
   fuseRead,
@@ -1329,8 +1331,10 @@ export class Match {
     if (action !== 'script') {
       f.color = entryColor(action, f.who) ?? f.color;
       f.window = null;
-      // Authored (HPA-1357): leaving `script` leaves a super.
+      // Authored (HPA-1357): leaving `script` leaves a super (HPA-1009: and
+      // the entry he entered).
       f.super = false;
+      f.entry = 0;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -2929,8 +2933,10 @@ export class Match {
       slot: registers ? event.slot : -1,
       screen,
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
-      // Authored (HPA-1357): a super's objects are known for one.
+      // Authored (HPA-1357): a super's objects are known for one (HPA-1009:
+      // and for the move it was, which the move memory reads).
       super: parent.super,
+      entry: parent.entry,
       // Authored (HPA-1267): so are a floor mark's.
       mark: parent.mark,
       burst: parent.burst,
@@ -3282,6 +3288,8 @@ export class Match {
         blocked,
         // He stands his ground behind a guard he holds (rules/guardwalk.ts).
         walled: walled && blocked,
+        // A throw or a command grab, which the move memory never notes.
+        grab: isGrab(reaction?.action, response),
         source,
         bonus: STRIKER_POWER[victim] ?? 0,
         own,
@@ -3529,6 +3537,9 @@ export class Match {
     // Authored (HPA-1357): marked first, as the move's first tick spawns its
     // objects, and an entry into another action clears it.
     superPressed(f, index);
+    // Authored (HPA-1009): so is the entry, which his objects take as they
+    // are made (rules/memory.ts).
+    f.entry = found.entry;
     this.enterSource(f, index);
     clockPressed(f, index);
     const i = this.fighters.indexOf(f);
@@ -4737,6 +4748,7 @@ export class Match {
       centre,
       blocked,
       walled,
+      grab,
       source,
       bonus,
       own,
@@ -4754,6 +4766,26 @@ export class Match {
           target.facing = facing === 1 ? -1 : 1;
         continue;
       }
+      // Authored (HPA-1009): a learned move that reaches a free fighter is
+      // caught, cut or turned aside, and does nothing; any other clean opener
+      // is noted (rules/memory.ts).
+      if (
+        memoryMeets(
+          this,
+          {
+            attacker: f,
+            target,
+            source,
+            counts: damaging && !grab,
+            blocked,
+            x,
+            y,
+            facing,
+          },
+          (e) => this.delete(e),
+        )
+      )
+        continue;
       const body = source === f;
       if (damaging) source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it

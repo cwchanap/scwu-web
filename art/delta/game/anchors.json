@@ -128,6 +128,8 @@
     "size": [160, 178],
     "crystal": [73, 99]
   },
+  "cutmark-1": { "anchor": [35, 20], "size": [70, 40] },
+  "cutmark-2": { "anchor": [26, 15], "size": [52, 30] },
   "disc-1": { "anchor": [110, 110], "size": [220, 220] },
   "disc-2": { "anchor": [110, 92], "size": [220, 183] },
   "disc-3": { "anchor": [110, 110], "size": [220, 220] },
@@ -187,6 +189,21 @@
   "pry-1": { "anchor": [88, 208], "size": [241, 208], "crystal": [122, 103] },
   "pry-2": { "anchor": [120, 323], "size": [217, 323], "crystal": [115, 130] },
   "pry-3": { "anchor": [119, 262], "size": [240, 262], "crystal": [113, 98] },
+  "riposte-1": {
+    "anchor": [76, 221],
+    "size": [159, 221],
+    "crystal": [78, 109]
+  },
+  "riposte-2": {
+    "anchor": [132, 249],
+    "size": [166, 249],
+    "crystal": [75, 103]
+  },
+  "riposte-3": {
+    "anchor": [112, 230],
+    "size": [284, 230],
+    "crystal": [135, 116]
+  },
   "round-1": {
     "anchor": [114, 257],
     "size": [261, 257],
@@ -216,6 +233,9 @@
   "shears-3": { "anchor": [83, 234], "size": [201, 234], "crystal": [79, 118] },
   "slam-1": { "anchor": [95, 301], "size": [207, 301], "crystal": [109, 122] },
   "slam-2": { "anchor": [90, 199], "size": [267, 199], "crystal": [120, 101] },
+  "spark-catch-1": { "anchor": [40, 40], "size": [80, 80] },
+  "spark-catch-2": { "anchor": [30, 30], "size": [60, 60] },
+  "spark-catch-3": { "anchor": [11, 11], "size": [22, 22] },
   "split-1": { "anchor": [66, 214], "size": [139, 214], "crystal": [67, 101] },
   "split-2": { "anchor": [68, 214], "size": [150, 214], "crystal": [71, 100] },
   "stuck": { "anchor": [89, 241], "size": [174, 241], "crystal": [84, 99] },

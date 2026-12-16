@@ -212,6 +212,22 @@
     "walk": 17042,
     "drop": 17043
   },
+  "memory": {
+    "slots": 3,
+    "learnAt": 2,
+    "riposte": 17060,
+    "spark": 17061,
+    "cut": 17062,
+    "chime": 45,
+    "clang": 30,
+    "tell": "dark"
+  },
+  "swaps": {
+    "dark": {
+      "38e068": "2a4838",
+      "18a048": "182c20"
+    }
+  },
   "ui": {
     "portrait": "ui/portrait.png",
     "name": "ui/name.png",

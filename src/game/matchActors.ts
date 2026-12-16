@@ -484,6 +484,8 @@ export const fighter = (
   armour: 0,
   armourFlash: null,
   super: false,
+  entry: 0,
+  memory: null,
   locals: {},
   stopped: 0,
   transfer: 0,

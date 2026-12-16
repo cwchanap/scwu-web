@@ -943,6 +943,9 @@ describe('DELTA (authored, donor RYUKO)', () => {
         const shown = new Set<unknown>();
         for (let t = 0; t < 9000 && !match.resultReady; t++) {
           match.step({});
+          // An idle DELTA would learn RYUKO's moves and catch them
+          // (deltaMemory.test.ts); here he remembers nothing.
+          delta.memory = null;
           for (const image of foreignOf([fighterPose(delta).image]))
             foreign.add(image);
           shown.add(delta.action);
@@ -1018,6 +1021,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
       const f = match.fighters[0];
       for (let t = 0; t < 9000 && !match.resultReady; t++) {
         match.step({});
+        // He remembers nothing, so RYUKO's moves land (see above).
+        f.memory = null;
         const set = shown.get(String(f.action)) ?? new Set<string>();
         shown.set(String(f.action), set.add(drawn(f)));
       }

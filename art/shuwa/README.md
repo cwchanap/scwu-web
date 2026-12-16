@@ -451,6 +451,19 @@ cut from the game.
   and `drop` when the key is let go or the round is decided. In `stance` and `walk` a strike or shot from in front is guarded at any
   height, with the striker's chip and no reaction; a throw and anything from behind get through and end the guard. The export
   passes the block as written, and the engine reads it from `CHARACTERS[who].guardWalk` (`guardWalkOf`).
+- `memory`: a move memory, a match rule (`src/game/rules/memory.ts`, DELTA's, HPA-1009), written for any fighter whose spec asks:
+  `{slots, learnAt, riposte, spark, cut, chime, clang, tell?}`, whole numbers from 1 except `tell`. It keeps `slots` of the moves
+  that open on him and learns one the `learnAt`-th time (the second, with three slots). A learned move that reaches him while he is
+  free (standing, walking, crouching, guarding, behind a guard that walks) does nothing to him: `riposte` is the move he answers
+  with and its first box is how far it reaches (a learned strike from beyond it is turned aside instead), `spark` the effect shown
+  at a catch and `cut` the one shown where a learned object is cut in two or a strike is turned aside (these three are scripts of his
+  `moves.json`, the effects with `own: true`), `chime` the sound played when a move is learned and `clang` the one at a catch, cut
+  or turned-aside move (numbers of the donor's sounds, which he has: the exporter refuses one he lacks, as it refuses any script it
+  does not find, a riposte with no box, a number that is not a whole number from 1 and a key that is none of these). `tell`, if
+  there, names one of the fighter's `swaps`, which the scene paints over his drawings while he is not free (DELTA's crystals); the
+  swap maps the drawings' own colours, so it must not use a colour that any other swap or colour scheme of his produces. The
+  export passes the block as written, and the engine reads it from `CHARACTERS[who].memory` (`memoryOf`); a fighter whose spec
+  has none remembers nothing and is never caught or cut.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -660,5 +673,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `punch` and `kick`;
 - an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
   (`moves.json` keys);
+- a `memory` has all seven fields as whole numbers from 1, names only scripts of his (the riposte with a box that has a width)
+  and sounds the donor has, a `tell` that is one of its `swaps`, and no other setting;
 - a `guardWalk` has all five fields, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).
