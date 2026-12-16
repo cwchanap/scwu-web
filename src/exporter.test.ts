@@ -1783,10 +1783,10 @@ describe("DELTA's authored export", () => {
     },
   );
 
-  // CRASH INTRUDE's passes wait for a press of H, and drop to 17033 once the
-  // round is decided (global 15, which the last of a pass's checks reads
-  // before each press), so its landing must be the landing they end in.
-  it('lands CRASH INTRUDE decided as its passes land, and gates each press on the round', () => {
+  // CRASH INTRUDE's passes wait for a press of H, and a pass entered once the
+  // round is decided drops to 17033 (global 15, which its first check reads),
+  // so its landing must be the landing they end in.
+  it('lands CRASH INTRUDE decided as its passes land, and has each pass check the round first', () => {
     type Landing = {
       image: number;
       duration: number;
@@ -1812,24 +1812,26 @@ describe("DELTA's authored export", () => {
     for (const [key, from] of [
       ['17030', 21],
       ['17031', 18],
-    ] as const) {
+    ] as const)
       expect(tail, key).toEqual(frames(key).slice(from));
-      // Each of the 20 presses it reads is gated by a check that the round
-      // is over (global 15 at 100), ahead of it on the same tick.
-      const its = events(key);
-      const presses = its.filter((e) => e.op === 'command');
-      expect(presses, key).toHaveLength(20);
-      for (const press of presses) {
-        expect(its[its.indexOf(press) - 1], `${key} ${press.t}`).toMatchObject({
-          op: 'test',
-          t: press.t,
-          selector: 0x8f,
-          compare: 1,
-          value: 100,
-          action: 17033,
-        });
-      }
-    }
+    // The first event of the two passes a press enters is a check that the
+    // round is over (global 15 at 100); a branch ends the tick's events, so a
+    // decided round plays none of the pass. The first pass is the move's own
+    // start, and has none.
+    for (const key of ['17031', '17032'])
+      expect(events(key)[0], key).toMatchObject({
+        op: 'test',
+        t: 0,
+        selector: 0x8f,
+        compare: 1,
+        value: 100,
+        action: 17033,
+      });
+    for (const key of ['17030', '17031', '17032'])
+      expect(
+        events(key).filter((e) => e.op === 'test'),
+        key,
+      ).toHaveLength(key === '17030' ? 0 : 1);
     expect(
       events('17033').filter((e) => e.op === 'command' || e.op === 'box'),
     ).toEqual([]);

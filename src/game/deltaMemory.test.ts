@@ -6,8 +6,8 @@ import { Match } from './match';
 import type { Input } from './matchTypes';
 import { colorSwap } from './rules';
 import { guardWalkUp } from './rules/guardwalk';
-import { memoryShards, moveLabel } from './rules/memory';
-import { playing } from './testing';
+import { moveLabel } from './rules/memory';
+import { filled, playing } from './testing';
 
 // DELTA's move memory, his catch and his tell (HPA-1009, Part 2): the rule is
 // rules/memory.ts, tested apart from him in rules/memory.test.ts; here it is
@@ -154,13 +154,13 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     const first = meet(PUNCH);
     expect(first.lost).toBeGreaterThan(0);
     expect(first.riposte).toBe(false);
-    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: false }]);
+    expect(filled(f)).toEqual([{ state: 'seen', label: 'PUNCH' }]);
     expect(first.sounds).not.toContain(MEMORY.chime);
     const second = meet(PUNCH);
     expect(second.lost).toBeGreaterThan(0);
     expect(second.riposte).toBe(false);
     expect(second.sounds).toContain(MEMORY.chime);
-    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: true }]);
+    expect(filled(f)).toEqual([{ state: 'learned', label: 'PUNCH' }]);
     // The third meets it learned: no damage, the clang, the attacker held
     // for 0.3 s, and RIPOSTE.
     const third = meet(PUNCH);
@@ -176,16 +176,16 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     expect(third.dealt).toBe(35);
     expect(third.actions.has('knockdown')).toBe(true);
     expect([...third.actions].some((a) => /guard|block/i.test(a))).toBe(false);
-    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: true }]);
+    expect(filled(f)).toEqual([{ state: 'learned', label: 'PUNCH' }]);
     expect(o.entry).toBe(0);
   });
 
   it('is empty at the start of each round', () => {
     const { match, f, meet } = arena();
     meet(PUNCH);
-    expect(memoryShards(f)).toHaveLength(1);
+    expect(filled(f)).toHaveLength(1);
     (match as unknown as { nextRound(): void }).nextRound();
-    expect(memoryShards(match.fighters[0])).toEqual([]);
+    expect(filled(match.fighters[0])).toEqual([]);
   });
 
   it('counts PUNCH, KICK and HIT UP as one move each, however the basic attack was done', () => {
@@ -194,20 +194,16 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     // A crouching punch and the opponent's own entry for it are the same move.
     meet({ punch: true, crouch: true });
     meet({ command: 19 });
-    expect(memoryShards(f)).toEqual([{ label: 'PUNCH', learned: true }]);
+    expect(filled(f)).toEqual([{ state: 'learned', label: 'PUNCH' }]);
     meet({ kick: true });
     meet({ hitUp: true });
-    expect(memoryShards(f).map((s) => s.label)).toEqual([
-      'PUNCH',
-      'KICK',
-      'HIT UP',
-    ]);
+    expect(filled(f).map((s) => s.label)).toEqual(['PUNCH', 'KICK', 'HIT UP']);
   });
 
   it('shows a skill as its name cut to seven letters', () => {
     const { f, meet } = arena();
     meet({ drill: true });
-    expect(memoryShards(f)).toEqual([{ label: 'Drill P', learned: false }]);
+    expect(filled(f)).toEqual([{ state: 'seen', label: 'DRILL P' }]);
   });
 
   it('notes only the opener of a combo, nothing he guards, and never a throw', () => {
@@ -220,7 +216,7 @@ describe('DELTA’s move memory (HPA-1009)', () => {
       chain.match.step({}, t === 0 || t === 14 || t === 50 ? PUNCH : {});
     // Two hits landed (8, then the chain's 5 while he reeled), one is noted.
     expect(life - chain.f.hp).toBeGreaterThan(10);
-    expect(memoryShards(chain.f)).toEqual([{ label: 'PUNCH', learned: false }]);
+    expect(filled(chain.f)).toEqual([{ state: 'seen', label: 'PUNCH' }]);
     // A blocked blow, any number of times.
     const guard = arena();
     for (let n = 0; n < 3; n++)
@@ -262,8 +258,8 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     meet({ hitUp: true });
     // A fourth takes the place of the punch (met longest ago).
     meet({ drill: true });
-    expect(memoryShards(f).map((s) => s.label)).toEqual([
-      'Drill P',
+    expect(filled(f).map((s) => s.label)).toEqual([
+      'DRILL P',
       'KICK',
       'HIT UP',
     ]);
@@ -272,11 +268,7 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     meet({ kick: true });
     expect(meet({ kick: true }).riposte).toBe(true);
     meet({ command: 9 });
-    expect(memoryShards(f).map((s) => s.label)).toEqual([
-      'Drill P',
-      'KICK',
-      'IORI',
-    ]);
+    expect(filled(f).map((s) => s.label)).toEqual(['DRILL P', 'KICK', 'IORI']);
   });
 });
 
@@ -367,7 +359,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
       expect(played, `unlearned ${n}`).toContain(17011);
       expect(played, `unlearned ${n}`).toContain(17012);
     }
-    expect(memoryShards(a.f)).toEqual([{ label: 'LUNGE', learned: true }]);
+    expect(filled(a.f)).toEqual([{ state: 'learned', label: 'LUNGE' }]);
     const played = lunge();
     expect(played).toContain(17010);
     expect(played).not.toContain(17011);
@@ -444,7 +436,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
       a.meet({ command: 6 }),
     ];
     expect([first.lost > 0, second.lost > 0]).toEqual([true, true]);
-    expect(memoryShards(a.f)).toEqual([{ label: 'LUNGE', learned: true }]);
+    expect(filled(a.f)).toEqual([{ state: 'learned', label: 'LUNGE' }]);
     expect(third.lost).toBe(0);
     expect(third.riposte).toBe(false);
     expect(third.held).toBe(0);
@@ -483,7 +475,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
       a.meet(PUNCH),
     ];
     expect([first.lost > 0, second.lost > 0]).toEqual([true, true]);
-    expect(memoryShards(a.f)).toEqual([{ label: 'THREE M', learned: true }]);
+    expect(filled(a.f)).toEqual([{ state: 'learned', label: 'THREE M' }]);
     expect([third.lost, third.riposte]).toEqual([0, true]);
     expect(third.dealt).toBe(35);
     expect(third.actions.has('knockdown')).toBe(false);
@@ -494,7 +486,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     const a = arena('ryuko', 300);
     a.meet({ axe: true });
     a.meet({ axe: true });
-    expect(memoryShards(a.f)).toEqual([{ label: 'fire', learned: true }]);
+    expect(filled(a.f)).toEqual([{ state: 'learned', label: 'FIRE' }]);
     const cut = a.meet({ axe: true });
     expect(cut.lost).toBe(0);
     expect(cut.riposte).toBe(false);
@@ -782,7 +774,7 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
     expect(first.lost, `${name} lands`).toBeGreaterThan(0);
     expect(first.riposte, name).toBe(false);
     expect(first.effects.size, name).toBe(0);
-    expect(memoryShards(a.f)).toEqual([{ label, learned: true }]);
+    expect(filled(a.f)).toEqual([{ state: 'learned', label }]);
     expect(second.sounds, `${name} learned`).toContain(MEMORY.chime);
     expect(first.sounds, `${name} seen only`).not.toContain(MEMORY.chime);
     if (how === 'body') {
@@ -829,7 +821,12 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
         if (!pick) continue;
         const [entry, name] = pick;
         expect(entriesOf(who)[entry - 1].name).toBe(name);
-        meetings(who, entry, [...name].slice(0, 7).join('').trimEnd(), how);
+        meetings(
+          who,
+          entry,
+          [...name.toUpperCase()].slice(0, 7).join('').trimEnd(),
+          how,
+        );
       }
     },
     60_000,
@@ -874,12 +871,12 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
     (who, entry, name) => {
       expect(entriesOf(who)[entry - 1].name).toBe(name);
       const a = arena(who, 60);
-      for (let n = 0; n < 3 && !memoryShards(a.f)[0]?.learned; n++)
+      for (let n = 0; n < 3 && filled(a.f)[0]?.state !== 'learned'; n++)
         expect(
           a.meet({ command: entry }).lost,
           `${name} lands`,
         ).toBeGreaterThan(0);
-      expect(memoryShards(a.f)[0]).toMatchObject({ learned: true });
+      expect(filled(a.f)[0]).toMatchObject({ state: 'learned' });
       const caught = a.meet({ command: entry });
       expect(caught.riposte, `${name} caught`).toBe(true);
       expect(caught.atRiposte, `${name} no damage`).toBe(caught.start);
@@ -973,7 +970,7 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
         expect(m.riposte, `${who} ${n}`).toBe(false);
         expect(m.effects.size, `${who} ${n}`).toBe(0);
       }
-      expect(memoryShards(a.f).some((s) => s.learned)).toBe(noted);
+      expect(filled(a.f).some((s) => s.state === 'learned')).toBe(noted);
     },
   );
 });

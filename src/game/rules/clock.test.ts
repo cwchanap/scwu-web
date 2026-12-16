@@ -49,7 +49,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     const { match, f, idle } = duelled;
     idle(3 * MINUTE + 50);
     expect([f.clock, clockRead(match, f, LAMP)]).toEqual([null, 0]);
-    expect(readout(match, f)).toEqual(['lit', 'lit', 'lit']);
+    expect(readout(match, f)?.pips).toEqual(['lit', 'lit', 'lit']);
     expect(colorSwap(match, f)).toBeUndefined();
     // Basics and movement leave it still.
     press(duelled, { punch: true });
@@ -69,7 +69,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     let shown = '';
     for (let t = 1; t <= 3 * MINUTE + 10; t++) {
       step(t % 97 === 0 ? { punch: true } : {});
-      const now = (readout(match, f) ?? [])
+      const now = (readout(match, f)?.pips ?? [])
         .map((pip) => (pip === 'red' ? 'lit' : pip))
         .join(' ');
       if (now !== shown) changes.push([f.clock, (shown = now)]);
@@ -167,7 +167,7 @@ describe('the three-minute clock (HPA-1356)', () => {
       f.clock = clock;
       expect(press(duelled, { ex: true })).toBe(13229);
       expect([f.clock, clockRead(match, f, LAMP)]).toEqual([null, 0]);
-      expect(readout(match, f)).toEqual(['lit', 'lit', 'lit']);
+      expect(readout(match, f)?.pips).toEqual(['lit', 'lit', 'lit']);
     }
   });
 
@@ -247,7 +247,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     let beeps = 0;
     for (let t = 0; t < 100; t++) {
       swaps.push(colorSwap(match, f));
-      pips.push(readout(match, f)!.join(' '));
+      pips.push(readout(match, f)!.pips!.join(' '));
       step();
       beeps += match.sounds.filter((s) => s.owner === 0).length;
     }
@@ -267,7 +267,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     const { match, f, step } = duel();
     f.clock = 3 * MINUTE;
     step();
-    expect([colorSwap(match, f), readout(match, f)]).toEqual([
+    expect([colorSwap(match, f), readout(match, f)?.pips]).toEqual([
       'dark',
       ['dark', 'dark', 'dark'],
     ]);
@@ -331,7 +331,7 @@ describe('the three-minute clock (HPA-1356)', () => {
       'red',
       20,
     ]);
-    expect(new Set(readout(match, f))).toEqual(
+    expect(new Set(readout(match, f)?.pips)).toEqual(
       new Set([colorSwap(match, f) === 'red' ? 'red' : 'lit']),
     );
     // Every skill plays, and SPECIUM RAY takes its stronger form.
@@ -369,7 +369,7 @@ describe('the three-minute clock (HPA-1356)', () => {
       lampOf('ryuko'),
       swapsOf('ryuko'),
       lampState(match, f),
-      readout(match, f),
+      readout(match, f)?.pips,
       colorSwap(match, f),
       f.clock,
     ]).toEqual([undefined, undefined, undefined, undefined, undefined, null]);

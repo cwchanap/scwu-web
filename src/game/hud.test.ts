@@ -24,7 +24,7 @@ import {
   screenDepth,
 } from './hud';
 import { Match } from './match';
-import { memoryBurn, memoryRecall } from './rules/memory';
+import { memoryBurn, memoryRecall, moveLabel } from './rules/memory';
 import { scenarioOf } from './story';
 import type { Battle } from './story';
 import { brChaosBattle } from './br-chaos';
@@ -71,15 +71,34 @@ const hudScene = () => {
       },
       setScrollFactor: () => s,
       setOrigin: () => s,
-      setScale: () => s,
+      // A text is squeezed to fit its place (the shards' names).
+      scaleX: 1,
+      scaleY: 1,
+      setScale(scaleX: number, scaleY = scaleX) {
+        this.scaleX = scaleX;
+        this.scaleY = scaleY;
+        return this;
+      },
       setDepth(depth: number) {
         this.depth = depth;
         return s;
       },
-      color: '',
+      // A text's colour as Phaser keeps it, and how often it is set, each
+      // time drawing the text again.
+      style: { color: '' },
+      colorSets: 0,
       setColor(color: string) {
-        this.color = color;
+        this.style.color = color;
+        this.colorSets++;
         return this;
+      },
+      // A text's drawn width as a monospace font draws it: 7.2 px a letter, 12
+      // for a CJK one, and 3 for the stroke.
+      get width() {
+        return [...this.text].reduce(
+          (sum, c) => sum + (c.charCodeAt(0) > 0x2e7f ? 12 : 7.2),
+          3,
+        );
       },
       setAlpha: () => s,
       setBlendMode: () => s,
@@ -314,7 +333,7 @@ it("lines DELTA's row of shards up under his name plate, mirrored for the left",
     ],
     met: 2,
     burnt: 0,
-    recall: false,
+    recall: 0,
   };
   update(match, undefined);
   const shards = () =>
@@ -349,13 +368,13 @@ it("lines DELTA's row of shards up under his name plate, mirrored for the left",
     ['', at(1, 2), nameY, false],
   ]);
   // A learned move's name is white, a seen one's pale green.
-  expect(hud.texts()[built[1]].color).toBe('#ffffff');
-  expect(hud.texts()[built[1] + 1].color).toBe('#cfe9d6');
+  expect(hud.texts()[built[1]].style.color).toBe('#ffffff');
+  expect(hud.texts()[built[1] + 1].style.color).toBe('#cfe9d6');
   expect(hud.images()[built[0]].depth).toBe(screenDepth(0x19));
   // The five states, from the page's hooks: burnt (every shard he holds), then
   // full recall (every shard of the row, ALL under each).
   memoryBurn(one);
-  memoryRecall(two, true);
+  memoryRecall(two, 3);
   update(match, undefined);
   expect(shards().map(([texture]) => texture)).toEqual([
     'hud-shard-burnt',
@@ -383,6 +402,109 @@ it("lines DELTA's row of shards up under his name plate, mirrored for the left",
     true,
     true,
   ]);
+});
+
+// A full recall lights as many shards as it counts, from his face: the far end
+// goes out first, as the mockup has it (the two lit shards are the two by his
+// face), and the later ticket that sets it only counts it down.
+it('lights the full recall’s count of shards from his face, the far end going out first', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const built = hud.images().length;
+  const match = new Match('practice', false, 0, ['delta', 'delta']);
+  const [left, right] = match.fighters;
+  const row = (start: number) =>
+    hud
+      .images()
+      .slice(built + start, built + start + 3)
+      .map((s) => [s.texture, s.x] as const);
+  for (const [lit, textures] of [
+    [3, ['full', 'full', 'full']],
+    [2, ['full', 'full', 'empty']],
+    [1, ['full', 'empty', 'empty']],
+    [0, ['empty', 'empty', 'empty']],
+  ] as const) {
+    memoryRecall(left, lit);
+    memoryRecall(right, lit);
+    update(match, undefined);
+    const [one, two] = [row(0), row(3)];
+    const names = hud.texts().slice(4);
+    for (const side of [one, two])
+      expect(side.map(([texture]) => texture)).toEqual(
+        textures.map((state) => `hud-shard-${state}`),
+      );
+    expect(names.map((t) => t.text)).toEqual(
+      textures.concat(textures).map((state) => (state === 'full' ? 'ALL' : '')),
+    );
+    // The lit ones are nearest his face: leftmost on the left plate, rightmost
+    // on the right one.
+    if (lit && lit < 3) {
+      expect(Math.max(...one.slice(0, lit).map(([, x]) => x))).toBeLessThan(
+        one[lit][1],
+      );
+      expect(Math.min(...two.slice(0, lit).map(([, x]) => x))).toBeGreaterThan(
+        two[lit][1],
+      );
+    }
+  }
+});
+
+// The CJK names (DORA's, and the cast's commands) are twice as wide a letter:
+// a name wider than the 60 canvas px between two shards is scaled down to fit
+// it with a gap, so no two names touch whatever the fighter; a Latin one stays
+// full size.
+it('fits a name wider than its place, so that no two names touch', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const built = hud.texts().length;
+  const match = new Match('practice', false, 0, ['delta', 'ryuko']);
+  // DORA's 覇神極突貫 H, ZOMA's コマンド 1 and RYUKO's MUSASHI, side by side.
+  const moves = [
+    ['dora', 4],
+    ['zoma', 2],
+    ['ryuko', 3],
+  ] as const;
+  match.fighters[0].memory = {
+    slots: moves.map(([who, entry], met) => ({ who, entry, count: 1, met })),
+    met: 3,
+    burnt: 0,
+    recall: 0,
+  };
+  update(match, undefined);
+  const names = hud.texts().slice(built, built + 3);
+  expect(names.map((t) => t.text)).toEqual(
+    moves.map(([who, entry]) => moveLabel(who, entry)),
+  );
+  expect(names[0].text).toBe('覇神極突貫 H');
+  // Squeezed to the room less the gap (56 px) where they are wider, not where
+  // they fit, and as tall as ever.
+  expect(names.map((t) => +t.scaleX.toFixed(2))).toEqual([0.72, 0.86, 1]);
+  expect(names.map((t) => t.scaleY)).toEqual([1, 1, 1]);
+  const wide = names.map((t) => t.width * t.scaleX);
+  for (let i = 1; i < names.length; i++)
+    expect(60 - (wide[i - 1] + wide[i]) / 2).toBeGreaterThanOrEqual(4 - 1e-9);
+});
+
+// Phaser draws a text again whenever its colour is set, so the HUD sets it when
+// it changes: seen is pale green and learned white.
+it('sets a shard name’s colour only when it changes', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const built = hud.texts().length;
+  const match = new Match('practice', false, 0, ['delta', 'ryuko']);
+  const [f] = match.fighters;
+  f.memory = {
+    slots: [{ who: 'ryuko', entry: 19, count: 1, met: 1 }],
+    met: 1,
+    burnt: 0,
+    recall: 0,
+  };
+  const name = () => hud.texts()[built];
+  for (let t = 0; t < 5; t++) update(match, undefined);
+  expect([name().style.color, name().colorSets]).toEqual(['#cfe9d6', 1]);
+  f.memory.slots[0].count = 2;
+  for (let t = 0; t < 5; t++) update(match, undefined);
+  expect([name().style.color, name().colorSets]).toEqual(['#ffffff', 2]);
 });
 
 it('holds five shards where the spec has five slots, 40 game pixels apart', () => {
@@ -463,11 +585,11 @@ it('draws each shard state once, at the screen’s scale', () => {
     ],
     met: 2,
     burnt: 0,
-    recall: false,
+    recall: 0,
   };
   update(match, undefined);
   memoryBurn(one);
-  memoryRecall(two, true);
+  memoryRecall(two, 3);
   update(match, undefined);
   update(match, undefined);
   expect([...made.keys()].sort()).toEqual([
