@@ -15,12 +15,12 @@ import { knockOut } from './testing';
 // pair play out their own seats. The match must step through all of it
 // without a throw or a lost coordinate, and the player wins.
 
-// The most ticks a run may take; the longest, a CHAOS, ends in about 13,000.
+// The most ticks a run may take, a safety cap well above the longest run.
 const LIMIT = 30_000;
 // A present enemy is knocked out this often once the fight has begun, so the
 // battle is won: the CPU seats alone never get through a crowd the 1P cannot
 // lose to.
-const BEAT = 300;
+const BEAT = 150;
 const PAIR = ['shuwa', 'toppa'] as const;
 type Pair = (typeof PAIR)[number];
 const OTHER: Record<Pair, Pair> = { shuwa: 'toppa', toppa: 'shuwa' };
@@ -210,6 +210,7 @@ describe('the pair in a crowd', () => {
       let grown = 0;
       let holes = 0;
       let joined = 0;
+      let early = 0;
       const special = (t: number, f: Fighter) =>
         who === 'shuwa'
           ? t % 200 < 20 && f.form === null
@@ -227,7 +228,8 @@ describe('the pair in a crowd', () => {
           // The 1P falls below its desperation mark once, which calls its
           // partner in; the run holds the 1P up again from the next tick.
           if (t === 400) one.hp = desperationOf(who) - 1;
-          if (partner.present) joined++;
+          if (partner.present && t <= 400) early++;
+          else if (partner.present) joined++;
           if (one.form !== null) grown++;
           holes = Math.max(holes, one.marks.length);
         },
@@ -235,6 +237,7 @@ describe('the pair in a crowd', () => {
       );
       expect(match.matchWinner).toBe('player');
       expect(match.enemiesRemaining).toBe(0);
+      expect(early).toBe(0);
       expect(joined).toBeGreaterThan(1000);
       expect(report.ticks).toBeGreaterThan(1500);
       expect(report.present).toBeGreaterThanOrEqual(6);
