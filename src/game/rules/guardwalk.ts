@@ -70,18 +70,18 @@ export function guardWalkRaise(
 // The response slot (op 0x17's six: standing, crouching, air, then the same
 // three guarding) the fighter's guard answers a box with, or undefined where
 // it does not hold it: the guard is up, the striker (at `from`, canvas px) is
-// in front of him and the box can be guarded. It is the standing guard's, or
-// the crouching guard's where the standing one answers with a hit: some sweeps
-// do, such as ZOMA's 189 (`[7,7,7,7,26,7]`), and a guard at any height must
-// hold them too. A box whose guarding responses are all hits (a grab) is a hit
-// then.
+// not behind him (a strike from exactly his place is held) and the box can be
+// guarded. It is the standing guard's, or the crouching guard's where the
+// standing one answers with a hit: some sweeps do, such as ZOMA's 189
+// (`[7,7,7,7,26,7]`), and a guard at any height must hold them too. A box whose
+// guarding responses are all hits (a grab) is a hit then.
 export function guardWalkSlot(
   f: Fighter,
   from: number,
   box: ScriptBox,
   responses: number[],
 ) {
-  if (!guardWalkUp(f) || Math.sign(from - f.x) !== f.facing) return undefined;
+  if (!guardWalkUp(f) || (from - f.x) * f.facing < 0) return undefined;
   if (box.kind & 0x40) return undefined;
   return HIT_RESPONSES.has(responses[3]) && !HIT_RESPONSES.has(responses[4])
     ? 4

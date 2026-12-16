@@ -7,6 +7,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import * as animations from '../animations';
 import { hurtboxes } from '../animations';
 import type { Script } from '../animations';
 import { CHARACTERS, memoryOf } from '../characters';
@@ -14,7 +15,8 @@ import type { GuardWalk, MoveMemory, Who } from '../characters';
 import { basicOf, entriesOf } from '../commands';
 import { Match } from '../match';
 import { fighter, newEffect } from '../matchActors';
-import type { Effect, Fighter, Input } from '../matchTypes';
+import { struck } from '../matchReactions';
+import type { Effect, Fighter, Input, ScriptBox } from '../matchTypes';
 import { filled, made, playing, scriptsOf } from '../testing';
 import { guardWalkUp } from './guardwalk';
 import {
@@ -441,6 +443,16 @@ describe('the move memory (HPA-1009)', () => {
         out,
         out,
       ]);
+      // Nor does a count that went below 0 (the ticket that counts it down may
+      // overshoot): it never hides what he holds.
+      memoryRecall(target, 1);
+      memoryRecall(target, -1);
+      expect(target.memory!.recall).toBe(0);
+      expect(memoryRow(target)).toEqual([
+        { state: 'seen', label: 'PUNCH' },
+        out,
+        out,
+      ]);
     });
 
     it('starts empty with each round, and the match counts a burn down', () => {
@@ -560,13 +572,16 @@ describe('the move memory (HPA-1009)', () => {
       expect(high.target.pending).toEqual({ key: RIPOSTE });
     });
 
-    it('gives the caught attacker a body in front of the lance: his own height as far as its box reaches, brought down to the box’s top above it', () => {
+    it('gives the caught attacker a body in front of the lance: his own height as far as its box reaches, brought down until his stance’s lowest edge is a pixel inside the box’s top above it', () => {
       const m = learned(100);
       const { attacker, target } = m;
       expect(m.meet()).toBe(true);
       target.action = 'script';
       target.branch = RIPOSTE;
       const idle = hurtboxes('idle', 0, 'ryuko');
+      // RYUKO's stance ends 10 source px below the floor.
+      const bottom = Math.max(...idle.map((b) => b.y + b.h));
+      expect(bottom).toBe(10);
       // The bodies' places on the canvas (target.y + y * 1.5), as the hit test
       // reads them.
       const places = (y: number) => {
@@ -575,19 +590,60 @@ describe('the move memory (HPA-1009)', () => {
           Math.round(attacker.y + b.y * 1.5),
         );
       };
-      // His own place up to the riposte's box's top (-125 - 125 source px).
-      for (const y of [0, -150, -300, -375])
+      // His own place while the stance's lowest edge is below the riposte's
+      // box's top (-125 - 125 source px) by a pixel or more: up to 259 source
+      // px up, which is 388.5 canvas px.
+      for (const y of [0, -150, -300, -375, -388])
         expect(places(y), `${y}`).toEqual(
           idle.map((b) => Math.round(y + b.y * 1.5)),
         );
-      // Above it, his feet at the top, whatever his height.
-      for (const y of [-376, -600, -2000])
+      // Above it, that edge a pixel inside the top (-249 source px), whatever
+      // his height.
+      for (const y of [-389, -600, -2000])
         expect(places(y), `${y}`).toEqual(
-          idle.map((b) => Math.round(-375 + b.y * 1.5)),
+          idle.map((b) => Math.round((-249 - bottom + b.y) * 1.5)),
         );
       // Only his own riposte meets him so, and only the one he holds.
       expect(caughtBodies(target, attacker, attacker)).toBeUndefined();
       expect(caughtBodies(target, target, target)).toBeUndefined();
+    });
+
+    // No fighter's idle stance ends at or above the floor (they end 9 to 14
+    // source px below it), so the case is made: a stance 100 source px tall
+    // whose lowest edge is 50 above it. Brought down to put its feet at the
+    // box's top, it would be 50 above the box's top, and miss.
+    it('meets an attacker caught high whose stance ends above the floor: the box reaches the lowest edge, and one in range keeps his height', () => {
+      const m = learned(100);
+      const { attacker, target } = m;
+      expect(m.meet()).toBe(true);
+      target.action = 'script';
+      target.branch = RIPOSTE;
+      const box = scriptsOf(OWNER)[RIPOSTE].events.find(
+        (e) => e.op === 'box' && e.w,
+      ) as ScriptBox;
+      const floating = [{ x: 0, y: -150, w: 40, h: 100, kind: 3, taken: 100 }];
+      vi.spyOn(animations, 'hurtboxes').mockReturnValue(floating);
+      try {
+        const reaches = (y: number) => {
+          attacker.y = y;
+          const bodies = caughtBodies(target, target, attacker)!;
+          return {
+            met: struck(target, target.facing, box, attacker, bodies),
+            at: bodies.map((b) => attacker.y + b.y * 1.5),
+          };
+        };
+        // The stance ends at -50 source px; the box's top is at -250.
+        for (const y of [0, -150, -298, -300, -375, -1000, -5000])
+          expect(reaches(y).met, `${y}`).toBeDefined();
+        // His own place while he is in range (up to 298.5 canvas px up).
+        for (const y of [0, -150, -298])
+          expect(reaches(y).at, `${y}`).toEqual([y - 225]);
+        // Above, his lowest edge is a pixel inside the box's top.
+        for (const y of [-300, -1000, -5000])
+          expect(reaches(y).at[0] + 100 * 1.5, `${y}`).toBeCloseTo(-249 * 1.5);
+      } finally {
+        vi.restoreAllMocks();
+      }
     });
 
     it('turns a strike aside, with no riposte, when it comes from beyond the riposte’s reach: the swipe, nothing held', () => {

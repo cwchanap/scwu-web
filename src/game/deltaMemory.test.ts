@@ -9,7 +9,15 @@ import type { Input } from './matchTypes';
 import { colorSwap } from './rules';
 import { guardWalkUp } from './rules/guardwalk';
 import { moveLabel } from './rules/memory';
-import { enter, filled, playing, RYUKO, scriptsOf } from './testing';
+import {
+  enter,
+  filled,
+  made,
+  playing,
+  RYUKO,
+  scriptsOf,
+  spawn,
+} from './testing';
 
 // DELTA's move memory, his catch and his tell (HPA-1009, Part 2): the rule is
 // rules/memory.ts, tested apart from him in rules/memory.test.ts; here it is
@@ -491,6 +499,115 @@ describe('DELTA’s catch (HPA-1009)', () => {
       enter(a.match, a.o, RYUKO.kick);
       for (let t = 0; t < 20; t++) a.match.step({ ex: true, right: true }, {});
       expect(a.f.hp).toBeLessThan(hp);
+    });
+
+    // The ticks around the end of the riposte, behind the wall: a learned shot
+    // of the opponent's (an object of his, which meets him on the step it is
+    // made) is answered the tick the riposte is over, when he is free and
+    // nothing is queued for him, and lands the tick after, when the match has
+    // queued the raise and his step has entered it (he is acting in it, not
+    // free), as it lands on a raise he pressed. The tell shows what the shot
+    // met: green after the step it was answered on, dark after each where it
+    // lands, so there is no tick where he shows free and a learned move is not
+    // answered.
+    it('answers a learned shot the tick the riposte is over, lets it land in the raise the next, and the tell agrees on every tick', () => {
+      const SHOT = 99005;
+      scriptsOf('ryuko')[SHOT] = made(
+        'ryuko',
+        [30],
+        [
+          { t: 0, op: 'responses', ids: [1, 1, 2, 22, 23, 2] },
+          {
+            t: 0,
+            op: 'box',
+            slot: 0,
+            x: 0,
+            y: -100,
+            w: 60,
+            h: 60,
+            kind: 3,
+            damage: 10,
+          },
+        ],
+      );
+      // A learned DELTA behind the wall, E held from the first step, who catches
+      // the opponent's punch (pressed on the 30th); `meet` has a shot meet him
+      // on step `at`, `riposteOver` finds the step the riposte is over on.
+      const behind = () => {
+        const a = learned();
+        a.settle();
+        a.o.x = a.f.x + 100;
+        return a;
+      };
+      const riposteOver = () => {
+        const a = behind();
+        let riposted = false;
+        for (let t = 0; t < 200; t++) {
+          a.match.step(E, t === 30 ? PUNCH : {});
+          riposted ||= playing(a.f) === RIPOSTE;
+          if (riposted && playing(a.f) !== RIPOSTE) return t;
+        }
+        throw new Error('no riposte');
+      };
+      const meet = (at: number) => {
+        const a = behind();
+        for (let t = 0; t <= at; t++) {
+          const hp = a.f.hp;
+          const shot =
+            t === at
+              ? spawn(a.match, 1, SHOT, { x: a.f.x, y: 0, facing: -1 })
+              : undefined;
+          if (shot) shot.entry = 19;
+          a.match.step(E, t === 30 ? PUNCH : {});
+          if (shot)
+            return {
+              // The clang, the shot gone and nothing lost.
+              answered:
+                a.match.sounds.some(
+                  (s) => s.owner === 0 && s.index === MEMORY.clang,
+                ) &&
+                !a.match.effects.includes(shot) &&
+                a.f.hp === hp,
+              playing: playing(a.f),
+              green: colorSwap(a.match, a.f) === undefined,
+            };
+        }
+        throw new Error('no shot');
+      };
+      try {
+        const over = riposteOver();
+        // Answered exactly where the tell shows him free after it.
+        for (const d of [-2, -1, 0, 1, 2, 3]) {
+          const { answered, green } = meet(over + d);
+          expect(green, `${d}`).toBe(answered);
+        }
+        // In the riposte it lands (he is not free); the tick it is over he is
+        // idle and answers; the next the raise is entered, and it lands there.
+        expect(meet(over - 1)).toMatchObject({
+          playing: RIPOSTE,
+          answered: false,
+        });
+        expect(meet(over)).toMatchObject({ playing: 'idle', answered: true });
+        expect(meet(over + 1)).toMatchObject({
+          playing: WALL.raise,
+          answered: false,
+        });
+        expect(meet(over + 2)).toMatchObject({
+          playing: WALL.raise,
+          answered: false,
+        });
+        // As on a raise he pressed: it is not free there either.
+        const b = behind();
+        const shot = spawn(b.match, 1, SHOT, { x: b.f.x, y: 0, facing: -1 });
+        shot.entry = 19;
+        const hp = b.f.hp;
+        b.match.step(E, {});
+        expect(playing(b.f)).toBe(WALL.raise);
+        expect(b.f.hp).toBeLessThan(hp);
+        expect(colorSwap(b.match, b.f)).toBeDefined();
+      } finally {
+        delete scriptsOf('ryuko')[SHOT];
+      }
     });
 
     // The match reads E on the tick the riposte ends, not the tick before: let

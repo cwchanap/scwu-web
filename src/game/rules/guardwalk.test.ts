@@ -269,6 +269,20 @@ describe('the guard that walks (HPA-1009)', () => {
     expect(guardWalkSlot(f, f.x - 100, BOX, GUARDED)).toBeUndefined();
   });
 
+  it('holds a strike whose origin is at exactly its place, facing either way: only one from behind gets through', () => {
+    const { f, up } = duel();
+    up();
+    for (const facing of [1, -1] as const) {
+      f.facing = facing;
+      expect(guardWalkSlot(f, f.x, BOX, GUARDED), `${facing}`).toBe(3);
+      expect(guardWalkSlot(f, f.x + facing, BOX, GUARDED), `${facing}`).toBe(3);
+      expect(
+        guardWalkSlot(f, f.x - facing, BOX, GUARDED),
+        `${facing}`,
+      ).toBeUndefined();
+    }
+  });
+
   it('holds while it walks, and is not a guard while it is raised or dropped', () => {
     const walking = duel();
     walking.up();
