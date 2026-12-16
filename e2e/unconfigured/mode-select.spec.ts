@@ -1025,7 +1025,17 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   let flip: number;
   try {
     await confirmRoute(() => tap(750, 350));
-    await skipToBattle();
+    const opening = await skipToBattle();
+    // The opening snapshot seats both allies: Zoma pending on Ryuko's
+    // desperation mark, Z-MEGA in from the first tick. Read it here, at
+    // the pad flip, not after the bar capture below: combat has moved
+    // on by then, Zoma may have entered too, and a late-entering
+    // Z-MEGA would pass unnoticed.
+    const openingAllies = opening.seats.filter((r) => r.side === 'ally');
+    expect(openingAllies.map((r) => [r.key, r.state])).toEqual([
+      ['zoma', 'pending'],
+      ['zmega', 'present'],
+    ]);
     // skipToBattle returns at the pad flip — the fight's first rendered
     // frame: pause eviction and wait for the partner bar in a captured frame.
     flip = tail.markFlip();
@@ -1043,19 +1053,6 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
     timeout: 30_000,
   });
   await expect(health).toContainText('Time: Unlimited');
-  // The partner the bar probe saw is also a seat: one ally row, present.
-  const longBattle = await waitForStatus(
-    page,
-    (st) =>
-      st.screen === 'battle' &&
-      st.seats.some((r) => r.side === 'ally' && r.state === 'present'),
-    30_000,
-    'regular LONG never showed a present ally seat',
-  );
-  // Two ally seats: Zoma prefetched pending, Z-MEGA in from the first tick.
-  const allies = longBattle.seats.filter((r) => r.side === 'ally');
-  expect(allies).toHaveLength(2);
-  expect(allies.find((r) => r.state === 'present')?.key).toBe('zmega');
   // LONG is not CHAOS: neither the sr-only status nor the canvas tag
   // announces an enemies-left count.
   await expect(health).not.toContainText('Enemies left:');

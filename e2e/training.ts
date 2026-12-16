@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { settleFrames } from './pad';
 
 // Shared browser helpers (HPA-1223): the arena-ready wait, real key
 // cadence, canvas sampling and the readable Game status section
@@ -15,6 +16,10 @@ export const expectArenaReady = async (page: Page, timeout = 60_000) => {
     timeout,
   });
   await expect(failed).toBeHidden();
+  // Title state 2 spends its first tick loading T2, so a press landing
+  // there is discarded and shifts every later title key by one: settle
+  // two frames after ready so the first title key dismisses T2 instead.
+  await settleFrames(page);
 };
 
 // Hold each real key across several recovered 10 ms ticks so presses
