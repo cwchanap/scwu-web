@@ -4,9 +4,16 @@
   "seat": 44,
   "game": {
     "modes": ["single"],
-    "keys": [["dash", 13]],
+    "keys": [
+      ["iori", 15],
+      ["ex", 16],
+      ["dash", 13]
+    ],
     "backDash": 14,
-    "labels": {},
+    "labels": {
+      "iori": "Crash intrude",
+      "ex": "Lance wall"
+    },
     "lowLifeSupers": []
   },
   "placedFirst": [
@@ -35,9 +42,52 @@
   "commands": {
     "keep": [10, 11, 12, 13, 14, 17, 18, 19, 20],
     "names": {
+      "6": "LUNGE",
+      "9": "PASS",
+      "15": "CRASH INTRUDE",
+      "16": "LANCE WALL",
       "17": "VAULT",
       "18": "PRY"
+    },
+    "new": {
+      "6": {
+        "window": 40,
+        "near": 17010,
+        "far": 17010,
+        "air": 0,
+        "crouch": 17010,
+        "steps": [12288, 12292, 12288, 12290, 8320]
+      },
+      "9": {
+        "window": 40,
+        "near": 17020,
+        "far": 17020,
+        "air": 0,
+        "crouch": 17020,
+        "steps": [12288, 12292, 12288, 12294, 8320]
+      },
+      "15": {
+        "window": 40,
+        "near": 17030,
+        "far": 17030,
+        "air": 0,
+        "crouch": 17030,
+        "steps": [12288, 12292, 12288, 12290, 8208]
+      },
+      "16": {
+        "window": 10,
+        "near": 17040,
+        "far": 17040,
+        "air": 0,
+        "crouch": 17040,
+        "steps": [8256]
+      }
     }
+  },
+  "levels": {
+    "17010": 31,
+    "17020": 31,
+    "17030": 31
   },
   "cutInputs": [37],
   "clipImages": {
@@ -154,6 +204,13 @@
       "x": 2,
       "y": -114
     }
+  },
+  "guardWalk": {
+    "key": "ex",
+    "raise": 17040,
+    "stance": 17041,
+    "walk": 17042,
+    "drop": 17043
   },
   "ui": {
     "portrait": "ui/portrait.png",

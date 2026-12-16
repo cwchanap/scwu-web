@@ -1,6 +1,13 @@
 import Phaser from 'phaser';
 import { ASSET_BASE as BASE } from './assetBase';
-import { ART_SCALE, CHARACTERS, lifeOf, STAGES, swapsOf } from './characters';
+import {
+  ART_SCALE,
+  AUTHORED,
+  CHARACTERS,
+  lifeOf,
+  STAGES,
+  swapsOf,
+} from './characters';
 import type { Container, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -2712,8 +2719,12 @@ export class TrainingScene extends Phaser.Scene {
           this.blacks[i].setVisible(false);
           return;
         }
-        this.shadows[i].setVisible(true);
         const pose = this.pose(i);
+        // Authored (HPA-1009): an authored fighter who shows nothing (DELTA's
+        // CRASH INTRUDE, off the screen) casts no shadow.
+        this.shadows[i].setVisible(
+          !(f.who in AUTHORED && isBlank(pose, f.who)),
+        );
         // A held pose places by its holder's facing.
         const by = f.caught;
         const holder =

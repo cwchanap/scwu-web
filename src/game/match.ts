@@ -87,6 +87,7 @@ import {
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
+import { guardWalkHolds, guardWalkStep } from './rules/guardwalk';
 import {
   fuseLight,
   fuseRead,
@@ -3214,8 +3215,15 @@ export class Match {
     );
     if (!box) return [];
     const body = struck(this.origin(source), source.facing, box, target)!;
-    const guarding = this.guarding(target, box);
-    let slot = responseSlot(target, guarding, this.crouching(target));
+    // Authored (HPA-1009): a strike that reaches a fighter behind his walking
+    // guard from the front is guarded at any height (rules/guardwalk.ts).
+    const walled = guardWalkHolds(target, this.origin(source).x);
+    const guarding = this.guarding(target, box, walled);
+    let slot = walled
+      ? guarding
+        ? 3
+        : 0
+      : responseSlot(target, guarding, this.crouching(target));
     // 0x40f4c9, 0x40f4fa: a CPU guarding on its feet whose guard response
     // is a hit takes the other height's, so it guards Ryuko's punch 3 (25,
     // 77) crouching too.
@@ -3272,6 +3280,8 @@ export class Match {
         y: body.y,
         centre: body.centre,
         blocked,
+        // He stands his ground behind a guard he holds (rules/guardwalk.ts).
+        walled: walled && blocked,
         source,
         bonus: STRIKER_POWER[victim] ?? 0,
         own,
@@ -3442,7 +3452,10 @@ export class Match {
   // it guard in the air (0x40f475). A box of kind 0x40 can't be guarded
   // (0x40f469): Musashi's finish (257) and COUNTER HIT (174). Authored: the
   // practice partners' guard control holds a guard pose that guards too.
-  private guarding(target: Fighter, box: ScriptBox) {
+  private guarding(target: Fighter, box: ScriptBox, walled = false) {
+    // Authored (HPA-1009): behind a walking guard, whatever his input, as for
+    // any box that can be guarded.
+    if (walled) return !(box.kind & 0x40);
     // Authored (HPA-1357): a giant never guards.
     if (formHolds(target)) return false;
     // Authored (HPA-1267): nor does a fighter planted in the floor, whose
@@ -3751,8 +3764,9 @@ export class Match {
   // (enterPending) comes at the hit: the striker's stop and both fighters'
   // power, from the victim's own timeline when its response names an exported
   // one (a strike's too: RARIO's mushrooms, YINAN's PAtt), else the reaction's.
-  // His reactions are RYUKO's, so no copy (which gives no bonus) plays.
-  private formStruck(
+  // His reactions are RYUKO's, so no copy (which gives no bonus) plays. A
+  // fighter behind a walking guard (HPA-1009) takes the same.
+  private standStruck(
     target: Fighter,
     reaction: Action | undefined,
     own: number | undefined,
@@ -3857,6 +3871,10 @@ export class Match {
       this.driven(f) ? formBrain(f, input) : input,
     );
     if (next !== undefined) return this.enterKey(f, next);
+    // Authored (HPA-1009): a walking guard's step picks its script from the
+    // keys held (rules/guardwalk.ts).
+    const walk = guardWalkStep(this, f, input);
+    if (walk !== undefined) return this.enterKey(f, walk);
     if (f.action === 'script' && !neutral && this.moveScripted(f)) return;
     if (this.gonMiss(f)) return;
     if (this.moveLaunch(f)) return;
@@ -4718,6 +4736,7 @@ export class Match {
       y,
       centre,
       blocked,
+      walled,
       source,
       bonus,
       own,
@@ -4729,8 +4748,10 @@ export class Match {
       if (f.contact) f.contact = 2;
       if (error) continue;
       if (!reaction && !timeline) {
-        // Authored (HPA-1357): a giant keeps facing where he faces.
-        if (!formHolds(target)) target.facing = facing === 1 ? -1 : 1;
+        // Authored (HPA-1357): a giant keeps facing where he faces, and so
+        // does a walking guard (HPA-1009).
+        if (!formHolds(target) && !walled)
+          target.facing = facing === 1 ? -1 : 1;
         continue;
       }
       const body = source === f;
@@ -4746,8 +4767,9 @@ export class Match {
       );
       const loss = this.loseLife(target, strength);
       // Authored (HPA-1357): a giant that stands takes the damage and the
-      // hit's spark, and no reaction: no stop, count, reeling or turn.
-      const stands = formHolds(target) && target.hp > 0;
+      // hit's spark, and no reaction: no stop, count, reeling or turn. So
+      // does a fighter whose walking guard holds (HPA-1009).
+      const stands = (formHolds(target) || walled) && target.hp > 0;
       // He takes no reaction, so his own stop (his blow's) stays.
       if (damaging && !stands) target.hitStop = 0;
       if (!blocked && strength && !stands) target.struck++;
@@ -4764,7 +4786,7 @@ export class Match {
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
       else if (stands)
-        this.formStruck(target, reaction, own, attackerStop, bonus);
+        this.standStruck(target, reaction, own, attackerStop, bonus);
       else if (!(this.br && target.hp === 0)) {
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);

@@ -14,6 +14,7 @@ import { LIFE } from './matchWorld';
 import { Match } from './match';
 import type { Fighter, Input, Trail } from './matchTypes';
 import { armourPose } from './rules/armour';
+import { guardWalkUp } from './rules/guardwalk';
 import type { ArmourFlash } from './rules/armour';
 import { enter, playing, RYUKO } from './testing';
 
@@ -209,12 +210,19 @@ describe('DELTA (authored, donor RYUKO)', () => {
     });
   });
 
-  it("keeps RYUKO's numbering with his entries; the specials and EX are inert", () => {
+  it("keeps RYUKO's numbering with his entries; the rest of the specials are inert", () => {
     const entries = entriesOf('delta');
     const names = entries.map(({ name }) => name);
     const blank = '--------';
-    // His jump 2 (10 to 12), dashes (13, 14), Hit Up (VAULT), Chuck (PRY),
-    // P and K.
+    // His lance skills (HPA-1009: LUNGE, PASS, CRASH INTRUDE and LANCE WALL,
+    // on RYUKO's skill, skill and EX rows), his jump 2 (10 to 12), dashes (13,
+    // 14), Hit Up (VAULT), Chuck (PRY), P and K.
+    expect([5, 8, 14, 15].map((entry) => names[entry])).toEqual([
+      'LUNGE',
+      'PASS',
+      'CRASH INTRUDE',
+      'LANCE WALL',
+    ]);
     expect(names.slice(9, 14)).toEqual([
       'Jump 2',
       'Jump 2 F',
@@ -223,9 +231,9 @@ describe('DELTA (authored, donor RYUKO)', () => {
       'DASH B',
     ]);
     expect(names.slice(16, 20)).toEqual(['VAULT', 'PRY', 'P', 'K']);
-    // Everything else is gone: RYUKO's skills and supers (1 to 9), the EX
-    // entry and the rows after K.
-    for (const entry of [...Array(9).keys(), 14, 15, 20, 21, 22]) {
+    // Everything else is gone: RYUKO's other skills and supers and the rows
+    // after K.
+    for (const entry of [0, 1, 2, 3, 4, 6, 7, 20, 21, 22]) {
       expect(names[entry], `entry ${entry}`).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -235,8 +243,12 @@ describe('DELTA (authored, donor RYUKO)', () => {
         steps: [0x2000],
       });
     }
-    // His one key is the dash's.
-    expect(KEYS.delta).toEqual([['dash', 13]]);
+    // His keys are CRASH INTRUDE's (F), LANCE WALL's (E, held) and the dash's.
+    expect(KEYS.delta).toEqual([
+      ['iori', 15],
+      ['ex', 16],
+      ['dash', 13],
+    ]);
   });
 
   it('answers hits as RYUKO does: his reaction tables, his launch speed', () => {
@@ -1036,6 +1048,871 @@ function flashWatch() {
 // each) and played backward as it goes off; a hit (a KO's too) turns it off at
 // once. The rule is authored, never recovered, and only changes what the
 // screen shows: the flash is the fighter's own state, no object of the match.
+// HPA-1009, Part 1: his lance skills. They play as his own moves (moves.json,
+// keys 17010 to 17043): LUNGE, SPLIT and JOIN (↓→G, then G, G), PASS, BACK and
+// ROUND (↓←G, then G, G), CRASH INTRUDE (F, or ↓→H; then H, H) and LANCE WALL
+// (E, held; the guard that walks is rules/guardwalk.ts, tested in its own file).
+describe('DELTA’s lance skills (HPA-1009)', () => {
+  const [LUNGE, SPLIT, JOIN, JOIN_BLOCKED] = [17010, 17012, 17014, 17015];
+  const [PASS, BACK, ROUND, ROUND_BLOCKED] = [17020, 17022, 17024, 17025];
+  const CRASH = [17030, 17031, 17032];
+  const WALL = { raise: 17040, stance: 17041, walk: 17042, drop: 17043 };
+  const LANE = 17050;
+  const DIVE_LANE = 17052;
+  const G: Input = { punch: true };
+  const H: Input = { kick: true };
+
+  // A script entered as a command does, `gap` web px from RYUKO, who holds
+  // `theirs(t)`, and left to play with `presses[t]` pressed on tick t: each
+  // tick's action, age, whether he shows nothing, the life RYUKO lost, where
+  // each stands, his pause, the lane lines drawn now (the lines of the passes,
+  // and of the dive) and whether the armour is on.
+  function skill(
+    key: number | null,
+    {
+      presses = {} as Record<number, Input>,
+      theirs = () => ({}) as Input,
+      gap = 130,
+      ticks = 200,
+      side = 0,
+      before,
+    }: {
+      presses?: Record<number, Input>;
+      theirs?: (t: number) => Input;
+      gap?: number;
+      ticks?: number;
+      side?: number;
+      before?: (t: number, d: ReturnType<typeof duel>) => void;
+    } = {},
+  ) {
+    const d = duel('delta', side, gap);
+    // A move entered between steps has aimed at its opponent, as the step
+    // that began it would have.
+    d.f.target = d.other;
+    if (key !== null) enter(d.match, d.f, key);
+    const drawn = (clip: number) =>
+      d.match.effects.filter((e) => e.clip === clip && e.age >= 0).length;
+    const rows = [];
+    for (let t = 0; t < ticks; t++) {
+      before?.(t, d);
+      const hp = d.other.hp;
+      d.step(presses[t] ?? {}, theirs(t));
+      rows.push({
+        t,
+        action: playing(d.f),
+        age: d.f.age,
+        blank: fighterPose(d.f).image === 8191,
+        loss: hp - d.other.hp,
+        x: d.f.x,
+        ox: d.other.x,
+        stop: d.f.hitStop,
+        hp: d.f.hp,
+        struck: d.f.struck,
+        y: d.f.y,
+        victim: playing(d.other),
+        facing: d.f.facing,
+        // Which side of him RYUKO is on: 1 in front, -1 behind.
+        side: Math.sign((d.other.x - d.f.x) * d.f.facing),
+        line: drawn(LANE),
+        dive: drawn(DIVE_LANE),
+        armour: d.f.armour,
+      });
+    }
+    return { ...d, rows };
+  }
+  type Rows = ReturnType<typeof skill>['rows'];
+  // The distinct actions he plays, in order.
+  const played = (rows: Rows) =>
+    rows
+      .map((r) => r.action)
+      .filter((action, i, all) => i === 0 || action !== all[i - 1]);
+  // The ticks RYUKO lost life on and how much.
+  const lost = (rows: Rows) =>
+    rows.filter((r) => r.loss).map((r) => [r.t, r.loss] as const);
+  const losses = (rows: Rows) => lost(rows).map(([, loss]) => loss);
+  // What RYUKO plays, in order.
+  const victims = (rows: Rows) =>
+    rows
+      .map((r) => String(r.victim))
+      .filter((action, i, all) => i === 0 || action !== all[i - 1]);
+  // The first tick of each run of ticks the test is true on.
+  const starts = (rows: Rows, test: (r: Rows[number]) => boolean) =>
+    rows.filter((r, i) => test(r) && !(i && test(rows[i - 1]))).map((r) => r.t);
+
+  // The motion of a skill, pressed as a player does: down, down and toward,
+  // toward, toward and the button.
+  const motion = (button: 'punch' | 'kick', side: number, back = false) => {
+    const toward = (side === 0) !== back ? 'right' : 'left';
+    return [
+      { crouch: true },
+      { crouch: true, [toward]: true },
+      { [toward]: true },
+      { [toward]: true, [button]: true },
+    ] as Input[];
+  };
+
+  it.each([0, 1])(
+    'starts from ↓→G, ↓←G, ↓→H, F and E, and the buttons alone stay his basics (side %i)',
+    (side) => {
+      for (const [inputs, key] of [
+        [motion('punch', side), LUNGE],
+        [motion('punch', side, true), PASS],
+        [motion('kick', side), CRASH[0]],
+        [[{ iori: true }], CRASH[0]],
+        [[{ ex: true }], WALL.raise],
+        [[{ punch: true }], RYUKO.punch],
+        [[{ kick: true }], RYUKO.kick],
+      ] as const) {
+        const { f, step } = duel('delta', side);
+        for (const input of inputs) step(input);
+        expect(playing(f), JSON.stringify(inputs)).toBe(key);
+      }
+      // The motion without its button starts nothing of the skills'.
+      const { f, step } = duel('delta', side);
+      for (const input of motion('punch', side).slice(0, 3)) step(input);
+      expect(typeof playing(f)).toBe('string');
+    },
+  );
+
+  describe('LUNGE, SPLIT and JOIN', () => {
+    it.each([0, 1])(
+      'hits for 16, 20 and 34 with a press for each step, and JOIN knocks down (side %i)',
+      (side) => {
+        const { rows, other } = skill(LUNGE, {
+          side,
+          presses: { 14: G, 50: G },
+          ticks: 260,
+        });
+        expect(played(rows)).toEqual([
+          LUNGE,
+          17011,
+          SPLIT,
+          17013,
+          JOIN,
+          'idle',
+        ]);
+        expect(losses(rows)).toEqual([16, 20, 34]);
+        expect(LIFE - other.hp).toBe(70);
+        // The first two hits stand RYUKO up; JOIN puts her down.
+        expect(victims(rows)).toEqual([
+          'idle',
+          'hit',
+          'sweep',
+          'knockdown',
+          'getUp',
+          'idle',
+        ]);
+      },
+    );
+
+    it('plays a step only for a press inside its window: 19 ticks for each of the second and third', () => {
+      // The ticks a press makes `step` play, the first, the last and how many.
+      const window = (
+        press: (q: number) => Record<number, Input>,
+        step: number,
+        from: number,
+      ) => {
+        const open: number[] = [];
+        for (let q = from; q < from + 40; q++)
+          if (
+            played(
+              skill(LUNGE, { presses: press(q), ticks: 160 }).rows,
+            ).includes(step)
+          )
+            open.push(q);
+        return [open[0], open.at(-1), open.length];
+      };
+      expect(window((q) => ({ [q]: G }), SPLIT, 0)).toEqual([8, 26, 19]);
+      expect(window((q) => ({ 14: G, [q]: G }), JOIN, 20)).toEqual([
+        33, 51, 19,
+      ]);
+      // The third press is nothing without the second: he stands, then a
+      // press is his THRUST.
+      const alone = played(
+        skill(LUNGE, { presses: { 40: G }, ticks: 160 }).rows,
+      );
+      expect(alone.slice(0, 2)).toEqual([LUNGE, 17011]);
+      expect(alone).not.toContain(SPLIT);
+      expect(alone).not.toContain(JOIN);
+    });
+
+    it('whiffs without a chain: a miss only recovers, and a press inside the windows changes nothing', () => {
+      const { rows } = skill(LUNGE, { gap: 600, presses: { 14: G } });
+      expect(played(rows)).toEqual([LUNGE, 'idle']);
+      expect(losses(rows)).toEqual([]);
+    });
+
+    it.each([0, 1])(
+      'chips 6, 8 and 13 through a guard, and a blocked JOIN leaves him open for 0.6 s (side %i)',
+      (side) => {
+        const theirs = () => ({ guard: true });
+        const chain = { 14: G, 50: G };
+        const one = skill(LUNGE, { side, theirs, presses: chain, ticks: 260 });
+        expect(played(one.rows)).toEqual([
+          LUNGE,
+          17011,
+          SPLIT,
+          17013,
+          JOIN,
+          JOIN_BLOCKED,
+          'idle',
+        ]);
+        expect(losses(one.rows)).toEqual([6, 8, 13]);
+        expect(victims(one.rows)).not.toContain('knockdown');
+        // Open: 60 ticks of it besides the pause of the block, and a button
+        // pressed on each tick but the last twenty (a press just before he is
+        // free plays as he is) starts nothing.
+        const open = one.rows.filter((r) => r.action === JOIN_BLOCKED);
+        expect(open.filter((r) => !r.stop)).toHaveLength(60);
+        const mashed = skill(LUNGE, {
+          side,
+          theirs,
+          presses: {
+            ...chain,
+            ...Object.fromEntries(
+              open
+                .slice(0, -20)
+                .map(({ t }) => [t, t % 2 ? { punch: true } : { kick: true }]),
+            ),
+          },
+          ticks: 260,
+        });
+        expect(played(mashed.rows)).toEqual(played(one.rows));
+      },
+    );
+  });
+
+  describe('PASS, BACK and ROUND', () => {
+    it.each([0, 1])(
+      'hits for 14, 22 and 32 with a press for each step, and ROUND knocks down (side %i)',
+      (side) => {
+        const { rows, other } = skill(PASS, {
+          side,
+          presses: { 14: G, 50: G },
+          ticks: 260,
+        });
+        expect(played(rows)).toEqual([
+          PASS,
+          17021,
+          BACK,
+          17023,
+          ROUND,
+          'turn',
+          'idle',
+        ]);
+        expect(losses(rows)).toEqual([14, 22, 32]);
+        expect(LIFE - other.hp).toBe(68);
+        expect(victims(rows)).toEqual([
+          'idle',
+          'hit',
+          'sweep',
+          'knockdown',
+          'getUp',
+          'turn',
+          'idle',
+        ]);
+      },
+    );
+
+    it('plays a step only for a press inside its window: 19 ticks for each of the second and third', () => {
+      const window = (
+        press: (q: number) => Record<number, Input>,
+        step: number,
+        from: number,
+      ) => {
+        const open: number[] = [];
+        for (let q = from; q < from + 40; q++)
+          if (
+            played(
+              skill(PASS, { presses: press(q), ticks: 160 }).rows,
+            ).includes(step)
+          )
+            open.push(q);
+        return [open[0], open.at(-1), open.length];
+      };
+      expect(window((q) => ({ [q]: G }), BACK, 0)).toEqual([6, 24, 19]);
+      expect(window((q) => ({ 14: G, [q]: G }), ROUND, 20)).toEqual([
+        33, 51, 19,
+      ]);
+    });
+
+    // BACK carries him through RYUKO to her other side, as his pass-through
+    // body lets him, and stabs behind him there; he keeps the way he faced,
+    // so RYUKO stands behind him until his turn. She keeps hers too, so her
+    // guard is held the other way now: the way she held it before the step
+    // no longer guards, and the new way does.
+    it.each([0, 1])(
+      'steps BACK past RYUKO to her other side, and her guard must switch sides (side %i)',
+      (side) => {
+        const away = side ? 'left' : 'right';
+        const toward = side ? 'right' : 'left';
+        const stab = (held: Input) =>
+          skill(BACK, { side, gap: 150, theirs: () => held, ticks: 80 });
+        const { rows } = stab({});
+        const hit = rows.find((r) => r.loss)!;
+        // In front of him until the step, then behind him, he faces on.
+        expect(rows[0].side).toBe(1);
+        expect(hit).toMatchObject({ loss: 22, side: -1 });
+        expect(hit.facing).toBe(rows[0].facing);
+        expect(played(rows)).toEqual([BACK, 17023, 'turn', 'idle']);
+        // He stands on the far side, turned to her, once it is over.
+        expect(rows.at(-1)).toMatchObject({ side: 1 });
+        // She guards held with the guard pose, whichever way she faces; held
+        // back the old way it does not guard, and the new way it does (the
+        // chip of 22 at 40 is 8).
+        expect(losses(stab({ guard: true }).rows)).toEqual([8]);
+        expect(losses(stab({ [away]: true }).rows)).toEqual([22]);
+        expect(losses(stab({ [toward]: true }).rows)).toEqual([8]);
+        // Before the step it is the old way that guards: LUNGE from the same
+        // side is chipped for 6 when the back is held away, and hits for 16
+        // when it is held the other way.
+        const lunge = (held: Input) =>
+          skill(LUNGE, { side, gap: 105, theirs: () => held, ticks: 40 });
+        expect(losses(lunge({ [away]: true }).rows)).toEqual([6]);
+        expect(losses(lunge({ [toward]: true }).rows)).toEqual([16]);
+      },
+    );
+
+    it('strikes both sides with ROUND, and knocks down', () => {
+      for (const side of [0, 1]) {
+        for (const [where, gap] of [
+          ['in front', 130],
+          ['behind', -60],
+        ] as const) {
+          const { rows, f, other } = skill(ROUND, {
+            side,
+            gap,
+            ticks: 160,
+            before: (t, d) => {
+              // She faces him either way.
+              if (t === 0)
+                d.other.facing = (-d.f.facing * (gap < 0 ? -1 : 1)) as 1 | -1;
+            },
+          });
+          expect(losses(rows), `${where}, side ${side}`).toEqual([32]);
+          expect(victims(rows)).toEqual(
+            expect.arrayContaining(['sweep', 'knockdown']),
+          );
+          expect(f.facing).not.toBe(0);
+          expect(other.hp).toBe(LIFE - 32);
+        }
+      }
+    });
+
+    it('chips 5, 8 and 12 through a guard, and a blocked ROUND leaves him open for 0.5 s', () => {
+      const theirs = () => ({ guard: true });
+      const chain = { 14: G, 50: G };
+      const one = skill(PASS, { theirs, presses: chain, ticks: 260 });
+      expect(played(one.rows)).toEqual([
+        PASS,
+        17021,
+        BACK,
+        17023,
+        ROUND,
+        ROUND_BLOCKED,
+        'turn',
+        'idle',
+      ]);
+      expect(losses(one.rows)).toEqual([5, 8, 12]);
+      expect(victims(one.rows)).not.toContain('knockdown');
+      const open = one.rows.filter((r) => r.action === ROUND_BLOCKED);
+      expect(open.filter((r) => !r.stop)).toHaveLength(50);
+      const mashed = skill(PASS, {
+        theirs,
+        presses: {
+          ...chain,
+          ...Object.fromEntries(
+            open
+              .slice(0, -20)
+              .map(({ t }) => [t, t % 2 ? { punch: true } : { kick: true }]),
+          ),
+        },
+        ticks: 260,
+      });
+      expect(played(mashed.rows)).toEqual(played(one.rows));
+    });
+  });
+
+  // He leaves the screen (crash-3's flights are offsets of the drawing; he
+  // stays where he leapt) and the lane line of each pass shows before it.
+  describe('CRASH INTRUDE', () => {
+    // Presses H for the second and third step as the gates read them: each
+    // from the pass before it (the second 82 to 119 for the first pass, the
+    // third 38 ticks from its own).
+    const chain = { 100: H, 180: H };
+    const full = (opts: Parameters<typeof skill>[1] = {}) =>
+      skill(CRASH[0], { presses: chain, ticks: 330, ...opts });
+    // The first tick of the skid, the last of a landing (the first he moves
+    // from standing), and the tick he stands again.
+    const landing = (rows: Rows, after = 0) =>
+      rows.findIndex(
+        (r, i) =>
+          i > after && !r.blank && !rows[i - 1].blank && r.x !== rows[i - 1].x,
+      );
+    const stands = (rows: Rows) => rows.findIndex((r) => r.action === 'idle');
+
+    it.each([0, 1])(
+      'plays three passes for 24, 24 and 36, each with its own press, the dive knocking down (side %i)',
+      (side) => {
+        const { rows, other } = full({ side });
+        expect(played(rows)).toEqual([...CRASH, 'idle']);
+        expect(losses(rows)).toEqual([24, 24, 36]);
+        expect(LIFE - other.hp).toBe(84);
+        expect(victims(rows)).toEqual(
+          expect.arrayContaining(['hit', 'sweep', 'knockdown']),
+        );
+      },
+    );
+
+    it('needs a press for the next pass, and without it drops back in where he left', () => {
+      // The tick he shows again after `from`, once the wait for a press is over.
+      const returns = (rows: Rows, from: number) =>
+        rows.findIndex((r, i) => i > from && !r.blank && rows[i - 1].blank);
+      for (const side of [0, 1]) {
+        const one = skill(CRASH[0], { side, ticks: 260 });
+        expect(played(one.rows)).toEqual([CRASH[0], 'idle']);
+        expect(losses(one.rows)).toEqual([24]);
+        const back = returns(one.rows, 85);
+        expect(back).toBeGreaterThan(100);
+        expect(one.rows[back].x).toBe(one.rows[0].x);
+        // The same after the second pass.
+        const two = skill(CRASH[0], { side, presses: { 100: H }, ticks: 330 });
+        expect(played(two.rows)).toEqual([CRASH[0], CRASH[1], 'idle']);
+        expect(losses(two.rows)).toEqual([24, 24]);
+        const again = returns(two.rows, 160);
+        expect(again).toBeGreaterThan(170);
+        expect(two.rows[again].x).toBe(two.rows[0].x);
+      }
+    });
+
+    it('shows the lane line for 0.5 s before each pass, then the pass the tick after', () => {
+      for (const side of [0, 1]) {
+        const { rows } = full({ side });
+        const lines = starts(rows, (r) => r.line > 0);
+        const dives = starts(rows, (r) => r.dive > 0);
+        expect(lines).toHaveLength(2);
+        expect(dives).toHaveLength(1);
+        for (const [at, key] of [
+          [lines[0], 'line'],
+          [lines[1], 'line'],
+          [dives[0], 'dive'],
+        ] as const) {
+          // Fifty ticks of it (the line of a pass is 20 tiles, the dive's
+          // one), he shows nothing all that time and is there on the next.
+          for (let t = at; t < at + 50; t++) {
+            expect(rows[t][key], `${key} ${at} + ${t - at}`).toBe(
+              key === 'line' ? 20 : 1,
+            );
+            expect(rows[t].blank).toBe(true);
+          }
+          expect(rows[at + 50][key]).toBe(0);
+          expect(rows[at + 50].blank).toBe(false);
+        }
+        // Each pass is after its own line: the hits come after it.
+        const hits = lost(rows).map(([t]) => t);
+        expect(hits[0]).toBeGreaterThan(lines[0] + 50);
+        expect(hits[1]).toBeGreaterThan(lines[1] + 50);
+        expect(hits[2]).toBeGreaterThan(dives[0] + 50);
+      }
+    });
+
+    it('hits at his head and a duck misses; hits along the floor and a jump misses', () => {
+      for (const side of [0, 1]) {
+        // The first pass (the lance at his head) passes over a crouching RYUKO.
+        expect(losses(skill(CRASH[0], { side, ticks: 100 }).rows)).toEqual([
+          24,
+        ]);
+        expect(
+          losses(
+            skill(CRASH[0], {
+              side,
+              ticks: 100,
+              theirs: () => ({ crouch: true }),
+            }).rows,
+          ),
+        ).toEqual([]);
+        // The second (along the floor, back the other way) passes under a
+        // jumping one, and over none that ducks.
+        expect(losses(skill(CRASH[1], { side, ticks: 100 }).rows)).toEqual([
+          24,
+        ]);
+        expect(
+          losses(
+            skill(CRASH[1], {
+              side,
+              ticks: 100,
+              theirs: () => ({ crouch: true }),
+            }).rows,
+          ),
+        ).toEqual([24]);
+        const jumped = skill(CRASH[1], {
+          side,
+          ticks: 100,
+          theirs: (t) => ({ jump: t === 30 }),
+        });
+        expect(losses(jumped.rows)).toEqual([]);
+        expect(
+          jumped.rows.some((r) => String(r.victim).startsWith('jump')),
+        ).toBe(true);
+      }
+    });
+
+    it('dives where RYUKO stood when the line showed, and hits whoever is still there', () => {
+      for (const side of [0, 1]) {
+        // She stays: the dive hits her, for 36, and puts her down.
+        const stays = skill(CRASH[2], { side, ticks: 200 });
+        expect(losses(stays.rows)).toEqual([36]);
+        expect(victims(stays.rows)).toEqual(
+          expect.arrayContaining(['sweep', 'knockdown']),
+        );
+        // She walks off while it shows (a hundred px or so): he comes down
+        // where she was, and the dive misses.
+        const away = side ? 'left' : 'right';
+        const gone = skill(CRASH[2], {
+          side,
+          ticks: 200,
+          theirs: () => ({ [away]: true }),
+        });
+        const spot = gone.rows[0].ox;
+        const lands = gone.rows.find(
+          (r, i) => i && !r.blank && gone.rows[i - 1].blank,
+        )!;
+        expect(Math.abs(lands.x - spot)).toBeLessThanOrEqual(6);
+        expect(Math.abs(gone.rows[49].ox - spot)).toBeGreaterThan(80);
+        expect(losses(gone.rows)).toEqual([]);
+      }
+    });
+
+    it('cannot be hit while he is off screen, and acts on nothing pressed there', () => {
+      for (const side of [0, 1]) {
+        const strikes = (t: number, d: ReturnType<typeof duel>) => {
+          // RYUKO stands by where he left and strikes with her punch and her
+          // IORI, again and again, from the first tick he shows nothing.
+          if (t === 0) d.other.x = d.f.x + 70 * d.f.facing;
+          if (t >= 24 && t % 15 === 0)
+            enter(d.match, d.other, t % 30 ? RYUKO.iori : RYUKO.punch);
+        };
+        // The same strike meets him as he crouches.
+        const crouching = skill(CRASH[0], {
+          side,
+          ticks: 12,
+          before: (t, d) => {
+            if (t === 0) d.other.x = d.f.x + 70 * d.f.facing;
+            if (t === 0) enter(d.match, d.other, RYUKO.punch);
+          },
+        });
+        expect(crouching.rows.at(-1)!.hp).toBeLessThan(500);
+        // Off screen the 50 ticks of lead go by with nothing touching him, and
+        // buttons pressed all through them (but the next step's, which the
+        // gate takes only after the pass) change nothing.
+        const mash = Object.fromEntries(
+          Array.from({ length: 46 }, (_, i) => [
+            24 + i,
+            [{ punch: true }, { kick: true }, { throw: true }, { jump: true }][
+              i % 4
+            ],
+          ]),
+        );
+        const off = skill(CRASH[0], {
+          side,
+          ticks: 74,
+          before: strikes,
+          presses: mash,
+        });
+        expect(off.rows.every((r) => r.hp === 500)).toBe(true);
+        expect(played(off.rows)).toEqual([CRASH[0]]);
+        expect(off.rows.slice(24, 74).every((r) => r.blank)).toBe(true);
+      }
+    });
+
+    it('lands skidding, open for 0.5 s whether the pass hit or not', () => {
+      for (const side of [0, 1]) {
+        const away = side ? 'left' : 'right';
+        for (const [name, run, skid] of [
+          ['pass 1, hit', skill(CRASH[0], { side, ticks: 260 }), true],
+          [
+            'pass 1, missed',
+            skill(CRASH[0], { side, ticks: 260, gap: 700 }),
+            true,
+          ],
+          ['dive, hit', skill(CRASH[2], { side, ticks: 200 }), false],
+          [
+            'dive, missed',
+            skill(CRASH[2], {
+              side,
+              ticks: 200,
+              theirs: () => ({ [away]: true }),
+            }),
+            true,
+          ],
+        ] as const) {
+          const { rows } = run;
+          const down = landing(rows);
+          const end = stands(rows);
+          expect(down, name).toBeGreaterThan(0);
+          // From the first tick of the skid to the first he stands, 50 ticks
+          // of the move (a pause, the dive's hit, holds its age).
+          expect(rows[end - 1].age - rows[down].age + 1, name).toBe(50);
+          // He skids on 20 source px with it (a hit's push moves him too).
+          if (skid)
+            expect(
+              ((rows[end - 1].x - rows[down - 1].x) * rows[0].facing) / 1.5,
+              name,
+            ).toBeCloseTo(20, 1);
+        }
+      }
+    });
+
+    it('chips 9, 9 and 14 through a guard: each pass an ordinary hit that can be guarded', () => {
+      const { rows } = full({ theirs: () => ({ guard: true }) });
+      expect(played(rows)).toEqual([...CRASH, 'idle']);
+      expect(losses(rows)).toEqual([9, 9, 14]);
+      expect(victims(rows)).not.toContain('knockdown');
+    });
+
+    it('keeps the armour on through the passes, off screen too', () => {
+      const { rows } = full();
+      const end = stands(rows);
+      expect(rows.slice(2, end).every((r) => r.armour > 0)).toBe(true);
+      expect(rows.slice(2, end).some((r) => r.blank)).toBe(true);
+    });
+  });
+
+  // The guard that walks is rules/guardwalk.ts (its own tests are in
+  // rules/guardwalk.test.ts): here it is his, from spec.json's `guardWalk`.
+  describe('LANCE WALL', () => {
+    const E: Input = { ex: true };
+    // E held from tick 0 until `until` (and `with` held from `from` on).
+    const held =
+      (until: number, extra: Input = {}, from = 0) =>
+      (t: number): Input => ({
+        ...(t < until ? E : {}),
+        ...(t >= from && t < until ? extra : {}),
+      });
+    const hold = (
+      until: number,
+      extra: Input = {},
+      opts: Parameters<typeof skill>[1] = {},
+      from = 0,
+    ) => {
+      const input = held(until, extra, from);
+      const ticks = opts.ticks ?? 160;
+      return skill(null, {
+        ...opts,
+        ticks,
+        presses: Object.fromEntries(
+          Array.from({ length: ticks }, (_, t) => [t, input(t)]),
+        ),
+      });
+    };
+
+    it.each([0, 1])(
+      'raises in 0.2 s, stands guarding while E is held, and drops in 0.15 s (side %i)',
+      (side) => {
+        const { rows, f } = hold(60, {}, { side, ticks: 100 });
+        expect(played(rows)).toEqual([
+          WALL.raise,
+          WALL.stance,
+          WALL.drop,
+          'idle',
+        ]);
+        const count = (key: unknown) =>
+          rows.filter((r) => r.action === key).length;
+        expect([
+          count(WALL.raise),
+          count(WALL.stance),
+          count(WALL.drop),
+        ]).toEqual([20, 40, 15]);
+        expect(f.hp).toBe(500);
+        // Let go before it is up, the raise plays out and then it drops.
+        const early = hold(5, {}, { side, ticks: 100 });
+        expect(played(early.rows)).toEqual([WALL.raise, WALL.drop, 'idle']);
+        expect(early.rows.filter((r) => r.action === WALL.raise)).toHaveLength(
+          20,
+        );
+      },
+    );
+
+    it('is a guard only standing up: not raised, not dropped, and free for the move memory then', () => {
+      const d = duel('delta', 0, 300);
+      const rows: [unknown, boolean][] = [];
+      for (let t = 0; t < 100; t++) {
+        d.step(t < 60 ? E : {});
+        rows.push([playing(d.f), guardWalkUp(d.f)]);
+      }
+      expect(rows.filter(([, up]) => up).map(([key]) => key)).toEqual(
+        Array(40).fill(WALL.stance),
+      );
+      expect(rows.some(([key, up]) => key === WALL.raise && up)).toBe(false);
+      expect(rows.some(([key, up]) => key === WALL.drop && up)).toBe(false);
+    });
+
+    it.each([0, 1])(
+      'walks forward at half his walk speed, 1.15 source px a tick, and stands when forward is let go (side %i)',
+      (side) => {
+        const forward = side ? 'left' : 'right';
+        const walking = hold(
+          70,
+          { [forward]: true },
+          { side, ticks: 90, gap: 600 },
+          25,
+        );
+        expect(played(walking.rows)).toEqual([
+          WALL.raise,
+          WALL.stance,
+          WALL.walk,
+          WALL.drop,
+          'idle',
+        ]);
+        const steps = walking.rows.filter((r) => r.action === WALL.walk);
+        // 45 ticks of it, each the same distance: half RYUKO's walk of 2.3.
+        expect(steps).toHaveLength(45);
+        const first = walking.rows.findIndex((r) => r.action === WALL.walk);
+        const travelled =
+          ((walking.rows[first + 44].x - walking.rows[first - 1].x) *
+            walking.f.facing) /
+          1.5;
+        expect(travelled / 45).toBeCloseTo(1.15, 2);
+        const normal = run(() => ({ right: true }), {
+          side: 0,
+          gap: 600,
+          ticks: 60,
+        });
+        expect(normal.travel / 60).toBeGreaterThan(2.2);
+        expect(travelled / 45).toBeCloseTo(normal.travel / 60 / 2, 1);
+      },
+    );
+
+    it('cannot walk back, jump, crouch or attack until it drops', () => {
+      for (const side of [0, 1]) {
+        const forward = side ? 'left' : 'right';
+        const back = side ? 'right' : 'left';
+        for (const extra of [
+          { [back]: true },
+          { jump: true },
+          { crouch: true },
+          { punch: true },
+          { kick: true },
+          { throw: true },
+          { hitUp: true },
+          { dash: true },
+          { iori: true },
+          { [back]: true, jump: true },
+          { [forward]: true, jump: true },
+        ] as Input[]) {
+          const { rows } = hold(80, extra, { side, ticks: 80, gap: 600 }, 25);
+          const label = `${JSON.stringify(extra)}, side ${side}`;
+          // Only forward does anything: it walks. Nothing leaves the floor.
+          expect(played(rows), label).toEqual(
+            extra[forward]
+              ? [WALL.raise, WALL.stance, WALL.walk]
+              : [WALL.raise, WALL.stance],
+          );
+          expect(
+            rows.every((r) => r.y === 0),
+            label,
+          ).toBe(true);
+          if (!extra[forward]) expect(rows.at(-1)!.x, label).toBe(rows[0].x);
+        }
+      }
+    });
+
+    // The guard holds against what comes from in front, high, low or a
+    // launcher, a melee strike or a shot, with the striker's own chip (where
+    // the box has chip) and no reaction: he stands (or walks on).
+    it.each([0, 1])(
+      'guards strikes and shots from the front at any height, with chip and no reaction (side %i)',
+      (side) => {
+        const chip = (damage: number) =>
+          Math.max(1, Math.trunc((damage * CHARACTERS.ryuko.chip) / 100));
+        const forward = side ? 'left' : 'right';
+        for (const [name, key, from, lose] of [
+          ['punch', RYUKO.punch, 70, 0],
+          ['crouching kick', RYUKO.crouchKick, 70, 0],
+          ['hit up', RYUKO.hitUp, 70, 0],
+          ['IORI', RYUKO.iori, 70, chip(15)],
+          ['axe thrown', RYUKO.axeThrow, 200, 6],
+        ] as const) {
+          for (const walks of [false, true]) {
+            const { rows } = hold(
+              100,
+              walks ? { [forward]: true } : {},
+              {
+                side,
+                gap: from * 1.5,
+                ticks: 100,
+                before: (t, d) => {
+                  if (t === 40) {
+                    d.other.power = 3000;
+                    enter(d.match, d.other, key);
+                  }
+                },
+              },
+              25,
+            );
+            const label = `${name}${walks ? ' walking' : ''}, side ${side}`;
+            expect(played(rows), label).toEqual(
+              walks
+                ? [WALL.raise, WALL.stance, WALL.walk]
+                : [WALL.raise, WALL.stance],
+            );
+            expect(rows.at(-1)!.hp, label).toBe(500 - lose);
+            expect(rows.at(-1)!.struck, label).toBe(0);
+          }
+        }
+      },
+    );
+
+    it('lets a throw through, and a strike or a shot from behind, which end the guard', () => {
+      for (const side of [0, 1]) {
+        for (const [name, key, behind] of [
+          ['grab', RYUKO.grab, false],
+          ['punch', RYUKO.punch, true],
+          ['axe', RYUKO.axeThrow, true],
+        ] as const) {
+          const { rows } = hold(
+            300,
+            {},
+            {
+              side,
+              gap: 70 * 1.5,
+              ticks: 300,
+              before: (t, d) => {
+                // She comes round behind him once the guard is up (he turns to
+                // whoever is behind him only while he stands free).
+                if (t === 30 && behind) {
+                  d.other.x = d.f.x - 70 * 1.5 * d.f.facing;
+                  d.other.facing = d.f.facing;
+                }
+                if (t === 40) {
+                  d.other.power = 3000;
+                  enter(d.match, d.other, key);
+                }
+              },
+            },
+          );
+          const label = `${name}, side ${side}`;
+          const at = rows.findIndex(
+            (r) => r.action !== WALL.raise && r.action !== WALL.stance,
+          );
+          expect(at, label).toBeGreaterThan(40);
+          expect(rows.at(-1)!.hp, label).toBeLessThan(500);
+          // The guard is over: E is held, and nothing raises it again until
+          // it is pressed again.
+          const over = rows.slice(at).map((r) => r.action);
+          for (const key of Object.values(WALL))
+            expect(over, label).not.toContain(key);
+        }
+      }
+    });
+
+    it('keeps the armour on from the first tick to the last', () => {
+      const { rows } = hold(60, {}, { ticks: 75 });
+      expect(rows.slice(2).every((r) => r.armour > 0)).toBe(true);
+    });
+  });
+});
+
 describe('DELTA’s armour', () => {
   // `input` for `ticks` on side `side`: his armour value after each tick
   // (0 off, else 1 + the linger left), each flash as it starts, `[tick, way,

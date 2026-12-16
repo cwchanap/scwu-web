@@ -9,7 +9,8 @@
     "fall": [
       [-3, -141, 39, 52, 3, 100],
       [-2, -72, 39, 22, 2, 100]
-    ]
+    ],
+    "pass": [[-1, -92, 37, 102, 2, 120]]
   },
   "moves": {
     "178": {
@@ -1985,6 +1986,2417 @@
         }
       ],
       "events": []
+    },
+    "17010": {
+      "name": "LUNGE (down forward punch): steps into a thrust, 16",
+      "frames": [
+        {
+          "draw": "lunge-1",
+          "ticks": 10,
+          "body": ["stand"]
+        },
+        {
+          "draw": "lunge-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "lunge-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 8,
+          "op": "motion",
+          "vx": 450
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 2,
+          "action": 17011
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 3,
+          "action": 17011
+        },
+        {
+          "t": 10,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 10,
+          "op": "responses",
+          "ids": [1, 1, 2, 22, 23, 2]
+        },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 85,
+          "y": -109,
+          "w": 70,
+          "h": 10,
+          "kind": 7,
+          "damage": 16
+        },
+        {
+          "t": 16,
+          "op": "motion"
+        },
+        {
+          "t": 16,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 16,
+          "op": "box"
+        }
+      ]
+    },
+    "17011": {
+      "name": "LUNGE, on a hit or a guard: the window for SPLIT",
+      "frames": [
+        {
+          "draw": "lunge-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "lunge-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 17012,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 6,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17012": {
+      "name": "SPLIT (G after LUNGE): the lance in two halves, a cross cut, 20",
+      "frames": [
+        {
+          "draw": "split-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "split-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "split-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 4,
+          "op": "motion",
+          "vx": 350
+        },
+        {
+          "t": 8,
+          "op": "handler",
+          "slot": 2,
+          "action": 17013
+        },
+        {
+          "t": 8,
+          "op": "handler",
+          "slot": 3,
+          "action": 17013
+        },
+        {
+          "t": 8,
+          "op": "sound",
+          "index": 38
+        },
+        {
+          "t": 8,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 8,
+          "op": "box",
+          "x": 60,
+          "y": -112,
+          "w": 50,
+          "h": 30,
+          "kind": 7,
+          "damage": 20
+        },
+        {
+          "t": 14,
+          "op": "motion"
+        },
+        {
+          "t": 14,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 14,
+          "op": "box"
+        }
+      ]
+    },
+    "17013": {
+      "name": "SPLIT, on a hit or a guard: the window for JOIN",
+      "frames": [
+        {
+          "draw": "split-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "split-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 17014,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 6,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17014": {
+      "name": "JOIN (G after SPLIT): the halves joined into one thrust, 34, knocks down",
+      "frames": [
+        {
+          "draw": "shears-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "shears-2",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "shears-3",
+          "ticks": 16,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 12,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 8,
+          "op": "motion",
+          "vx": 450
+        },
+        {
+          "t": 16,
+          "op": "handler",
+          "slot": 3,
+          "action": 17015
+        },
+        {
+          "t": 16,
+          "op": "sound",
+          "index": 37
+        },
+        {
+          "t": 16,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 16,
+          "op": "box",
+          "x": 70,
+          "y": -142,
+          "w": 50,
+          "h": 14,
+          "kind": 7,
+          "damage": 34
+        },
+        {
+          "t": 22,
+          "op": "motion"
+        },
+        {
+          "t": 22,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 22,
+          "op": "box"
+        }
+      ]
+    },
+    "17015": {
+      "name": "JOIN, blocked: the lance is stuck and he is open for 0.6 s",
+      "frames": [
+        {
+          "draw": "stuck",
+          "ticks": 60,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17020": {
+      "name": "PASS (down back punch): a low thrust as he steps in, 14",
+      "frames": [
+        {
+          "draw": "pass-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "pass-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "pass-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 6,
+          "op": "motion",
+          "vx": 450
+        },
+        {
+          "t": 8,
+          "op": "handler",
+          "slot": 2,
+          "action": 17021
+        },
+        {
+          "t": 8,
+          "op": "handler",
+          "slot": 3,
+          "action": 17021
+        },
+        {
+          "t": 8,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 8,
+          "op": "responses",
+          "ids": [1, 1, 2, 22, 23, 2]
+        },
+        {
+          "t": 8,
+          "op": "box",
+          "x": 80,
+          "y": -86,
+          "w": 68,
+          "h": 10,
+          "kind": 7,
+          "damage": 14
+        },
+        {
+          "t": 14,
+          "op": "motion"
+        },
+        {
+          "t": 14,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 14,
+          "op": "box"
+        }
+      ]
+    },
+    "17021": {
+      "name": "PASS, on a hit or a guard: the window for BACK",
+      "frames": [
+        {
+          "draw": "pass-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "pass-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 17022,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 6,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17022": {
+      "name": "BACK (G after PASS): steps past the opponent and stabs backwards, 22",
+      "frames": [
+        {
+          "draw": "back-1",
+          "ticks": 10,
+          "body": ["pass"]
+        },
+        {
+          "draw": "back-2",
+          "ticks": 16,
+          "body": ["stand"]
+        },
+        {
+          "draw": "back-3",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "motion",
+          "vx": 2400
+        },
+        {
+          "t": 10,
+          "op": "motion"
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 2,
+          "action": 17023
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 3,
+          "action": 17023
+        },
+        {
+          "t": 10,
+          "op": "sound",
+          "index": 38
+        },
+        {
+          "t": 10,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 10,
+          "op": "box",
+          "x": -80,
+          "y": -128,
+          "w": 55,
+          "h": 12,
+          "kind": 7,
+          "damage": 22
+        },
+        {
+          "t": 16,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 16,
+          "op": "box"
+        }
+      ]
+    },
+    "17023": {
+      "name": "BACK, on a hit or a guard: the window for ROUND",
+      "frames": [
+        {
+          "draw": "back-2",
+          "ticks": 16,
+          "body": ["stand"]
+        },
+        {
+          "draw": "back-3",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 17024,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 6,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17024": {
+      "name": "ROUND (G after BACK): spins and strikes on both sides, 32, knocks down",
+      "frames": [
+        {
+          "draw": "round-1",
+          "ticks": 6,
+          "body": ["stand"]
+        },
+        {
+          "draw": "round-2",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "round-3",
+          "ticks": 16,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 12,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 14,
+          "op": "handler",
+          "slot": 3,
+          "action": 17025
+        },
+        {
+          "t": 14,
+          "op": "sound",
+          "index": 37
+        },
+        {
+          "t": 14,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 85,
+          "y": -141,
+          "w": 70,
+          "h": 12,
+          "kind": 7,
+          "damage": 32
+        },
+        {
+          "t": 14,
+          "op": "box",
+          "x": -65,
+          "y": -141,
+          "w": 52,
+          "h": 12,
+          "kind": 7,
+          "damage": 32,
+          "slot": 1
+        },
+        {
+          "t": 20,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 20,
+          "op": "box"
+        },
+        {
+          "t": 20,
+          "op": "box",
+          "slot": 1
+        }
+      ]
+    },
+    "17025": {
+      "name": "ROUND, blocked: he is open for 0.5 s",
+      "frames": [
+        {
+          "draw": "stuck",
+          "ticks": 50,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 0,
+          "op": "box",
+          "slot": 1
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17030": {
+      "name": "CRASH INTRUDE (F, or down forward H): leaps off the screen; pass 1 along head height, 24",
+      "frames": [
+        {
+          "draw": "crash-1",
+          "ticks": 12,
+          "body": ["crouch"]
+        },
+        {
+          "draw": "crash-2",
+          "ticks": 6,
+          "body": [],
+          "at": [0, -40]
+        },
+        {
+          "draw": "crash-2",
+          "ticks": 6,
+          "body": [],
+          "at": [0, -200]
+        },
+        {
+          "image": 8191,
+          "dx": 0,
+          "dy": 0,
+          "ticks": 51,
+          "body": []
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-700, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-600, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-500, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-400, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-300, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-200, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-100, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [0, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [100, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [200, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [300, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [400, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [500, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [600, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [700, -136]
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [800, -136]
+        },
+        {
+          "image": 8191,
+          "dx": 0,
+          "dy": 0,
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "crash-4",
+          "ticks": 6,
+          "body": [],
+          "at": [0, -260]
+        },
+        {
+          "draw": "crash-5",
+          "ticks": 8,
+          "body": [],
+          "at": [0, -120]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-7",
+          "ticks": 34,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 0,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 32,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 64,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 96,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 128,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 160,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 192,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 224,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 256,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 288,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 320,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 352,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 384,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 416,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 448,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 480,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 512,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 544,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 576,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 608,
+          "y": 246,
+          "z": 70
+        },
+        {
+          "t": 75,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 75,
+          "op": "sound",
+          "index": 38
+        },
+        {
+          "t": 75,
+          "op": "box",
+          "x": -700,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 7,
+          "damage": 24
+        },
+        {
+          "t": 76,
+          "op": "box",
+          "x": -600,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 77,
+          "op": "box",
+          "x": -500,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 78,
+          "op": "box",
+          "x": -400,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 79,
+          "op": "box",
+          "x": -300,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 80,
+          "op": "box",
+          "x": -200,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 81,
+          "op": "box",
+          "x": -100,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 82,
+          "op": "box",
+          "x": 0,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 83,
+          "op": "box",
+          "x": 100,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 84,
+          "op": "box",
+          "x": 200,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 85,
+          "op": "box",
+          "x": 300,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 86,
+          "op": "box",
+          "x": 400,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 87,
+          "op": "box",
+          "x": 500,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 88,
+          "op": "box",
+          "x": 600,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 89,
+          "op": "box",
+          "x": 700,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 90,
+          "op": "box",
+          "x": 800,
+          "y": -178,
+          "w": 150,
+          "h": 10,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 91,
+          "op": "box"
+        },
+        {
+          "t": 91,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 92,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 93,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 94,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 95,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 96,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 97,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 98,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 99,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 100,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 101,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 102,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 103,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 104,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 105,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 106,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 107,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 108,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 109,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 110,
+          "op": "command",
+          "action": 17031,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 125,
+          "op": "motion",
+          "vx": 250
+        },
+        {
+          "t": 133,
+          "op": "motion"
+        },
+        {
+          "t": 174,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17031": {
+      "name": "CRASH INTRUDE, step 2 (H): pass 2 along the floor, coming back the other way, 24",
+      "frames": [
+        {
+          "image": 8191,
+          "dx": 0,
+          "dy": 0,
+          "ticks": 51,
+          "body": []
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [800, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [700, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [600, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [500, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [400, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [300, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [200, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [100, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [0, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-100, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-200, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-300, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-400, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-500, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-600, 0],
+          "flip": true
+        },
+        {
+          "draw": "crash-3",
+          "ticks": 1,
+          "body": [],
+          "at": [-700, 0],
+          "flip": true
+        },
+        {
+          "image": 8191,
+          "dx": 0,
+          "dy": 0,
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "crash-4",
+          "ticks": 6,
+          "body": [],
+          "at": [0, -260]
+        },
+        {
+          "draw": "crash-5",
+          "ticks": 8,
+          "body": [],
+          "at": [0, -120]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-7",
+          "ticks": 34,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 0,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 32,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 64,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 96,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 128,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 160,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 192,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 224,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 256,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 288,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 320,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 352,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 384,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 416,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 448,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 480,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 512,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 544,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 576,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 70,
+          "action": 17050,
+          "x": 608,
+          "y": 382,
+          "z": 70
+        },
+        {
+          "t": 51,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 51,
+          "op": "sound",
+          "index": 38
+        },
+        {
+          "t": 51,
+          "op": "box",
+          "x": 800,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 7,
+          "damage": 24
+        },
+        {
+          "t": 52,
+          "op": "box",
+          "x": 700,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 53,
+          "op": "box",
+          "x": 600,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 54,
+          "op": "box",
+          "x": 500,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 55,
+          "op": "box",
+          "x": 400,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 56,
+          "op": "box",
+          "x": 300,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 57,
+          "op": "box",
+          "x": 200,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 58,
+          "op": "box",
+          "x": 100,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 59,
+          "op": "box",
+          "x": 0,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 60,
+          "op": "box",
+          "x": -100,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 61,
+          "op": "box",
+          "x": -200,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 62,
+          "op": "box",
+          "x": -300,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 63,
+          "op": "box",
+          "x": -400,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 64,
+          "op": "box",
+          "x": -500,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 65,
+          "op": "box",
+          "x": -600,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 66,
+          "op": "box",
+          "x": -700,
+          "y": -42,
+          "w": 150,
+          "h": 12,
+          "kind": 5,
+          "damage": 24
+        },
+        {
+          "t": 67,
+          "op": "box"
+        },
+        {
+          "t": 67,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 68,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 69,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 70,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 71,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 72,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 73,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 74,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 75,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 76,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 77,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 78,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 79,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 80,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 81,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 82,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 83,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 84,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 85,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 86,
+          "op": "command",
+          "action": 17032,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        {
+          "t": 101,
+          "op": "motion",
+          "vx": 250
+        },
+        {
+          "t": 109,
+          "op": "motion"
+        },
+        {
+          "t": 150,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17032": {
+      "name": "CRASH INTRUDE, step 3 (H): a dive at where the opponent stood when its line appeared, 36",
+      "frames": [
+        {
+          "image": 8191,
+          "dx": 0,
+          "dy": 0,
+          "ticks": 51,
+          "body": []
+        },
+        {
+          "draw": "crash-4",
+          "ticks": 6,
+          "body": [],
+          "at": [0, -260]
+        },
+        {
+          "draw": "crash-5",
+          "ticks": 8,
+          "body": [],
+          "at": [0, -120]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-7",
+          "ticks": 34,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "mark",
+          "action": 17052,
+          "z": 70,
+          "at": 1
+        },
+        {
+          "t": 0,
+          "op": "pick",
+          "which": 0
+        },
+        {
+          "t": 51,
+          "op": "place"
+        },
+        {
+          "t": 65,
+          "op": "sound",
+          "index": 37
+        },
+        {
+          "t": 65,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 65,
+          "op": "box",
+          "x": 0,
+          "y": -90,
+          "w": 80,
+          "h": 90,
+          "kind": 7,
+          "damage": 36
+        },
+        {
+          "t": 65,
+          "op": "motion",
+          "vx": 250
+        },
+        {
+          "t": 65,
+          "op": "screen",
+          "y": {
+            "type": 4,
+            "amplitude": 8,
+            "frames": 10
+          }
+        },
+        {
+          "t": 71,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 71,
+          "op": "box"
+        },
+        {
+          "t": 73,
+          "op": "motion"
+        }
+      ]
+    },
+    "17040": {
+      "name": "LANCE WALL: the lance raised in 0.2 s",
+      "frames": [
+        {
+          "draw": "wall-1",
+          "ticks": 20,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        }
+      ]
+    },
+    "17041": {
+      "name": "LANCE WALL, up: the lance spins in front of him",
+      "loop": 1,
+      "frames": [
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17051,
+          "x": 30,
+          "y": -108
+        }
+      ]
+    },
+    "17042": {
+      "name": "LANCE WALL, walking forward at half walk speed",
+      "loop": 1,
+      "frames": [
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-5",
+          "ticks": 4,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion",
+          "vx": 115
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17051,
+          "x": 30,
+          "y": -108
+        }
+      ]
+    },
+    "17043": {
+      "name": "LANCE WALL: the lance dropped in 0.15 s",
+      "frames": [
+        {
+          "draw": "wall-1",
+          "ticks": 15,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion"
+        }
+      ]
+    },
+    "17050": {
+      "name": "CRASH INTRUDE: a tile of the lane line",
+      "own": true,
+      "frames": [
+        {
+          "draw": "lane-level",
+          "ticks": 50,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17051": {
+      "name": "LANCE WALL: the disc the lance spins",
+      "own": true,
+      "loop": 0,
+      "frames": [
+        {
+          "draw": "disc-1",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "disc-2",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "disc-3",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "disc-4",
+          "ticks": 4,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17052": {
+      "name": "CRASH INTRUDE: the lane line of the dive, where the opponent stood; closes its mark as it ends",
+      "own": true,
+      "frames": [
+        {
+          "draw": "lane-dive",
+          "ticks": 51,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 50,
+          "op": "close"
+        }
+      ]
     }
   }
 }
