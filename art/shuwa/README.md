@@ -463,7 +463,8 @@ cut from the game.
   there, names one of the fighter's `swaps`, which the scene paints over his drawings while he is not free (DELTA's crystals); the
   swap maps the drawings' own colours, so it must not use a colour that any other swap or colour scheme of his produces. The
   export passes the block as written, and the engine reads it from `CHARACTERS[who].memory` (`memoryOf`); a fighter whose spec
-  has none remembers nothing and is never caught or cut.
+  has none remembers nothing and is never caught or cut. `slots` is also the number of shards of the row under his name on the HUD
+  (`hud.ts`, up to five); nothing else in the spec asks for it.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his

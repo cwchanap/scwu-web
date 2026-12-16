@@ -4,8 +4,8 @@ import { perStockOf } from './characters';
 import type { Original, Who } from './characters';
 import { LIFE, ROUNDS_TO_WIN } from './matchWorld';
 import type { Match } from './match';
-import { readout } from './rules';
-import type { Pip } from './rules';
+import { readout, shards } from './rules';
+import type { Pip, ShardState, ShardView } from './rules';
 import ui from './generated/ui.json';
 
 // A KGT lettering: displays (image, ticks, top-left dx/dy in the 640 × 480
@@ -375,6 +375,106 @@ const pipTexture = (scene: Phaser.Scene, state: Pip) => {
   return key;
 };
 
+// Authored (HPA-1009): a shard of DELTA's memory (rules/memory.ts), drawn here
+// in code, no art: a diamond 16 × 24 game pixels, centred in a square that
+// holds its glow, in each of five states. Each is drawn at the screen's scale,
+// so it needs no stretching.
+const SHARD_W = 16;
+const SHARD_H = 24;
+const SHARD_STEP = 40;
+// The row sits 8 game pixels under the name plate, as the mockup has it.
+const SHARD_GAP = 8;
+const SHARD_REACH = 17;
+// The name under a shard: seven letters in 40 px, the HUD's own stroked
+// lettering (the CHEAT tag's) in a smaller size.
+const SHARD_TEXT = {
+  fontFamily: 'monospace',
+  fontSize: '12px',
+  fontStyle: 'bold',
+  stroke: '#0c1018',
+  strokeThickness: 3,
+};
+// A seen shard's name is pale green, the others' white.
+const SEEN_NAME = '#cfe9d6';
+const shardTexture = (
+  scene: Phaser.Scene,
+  state: ShardState,
+  scale: number,
+) => {
+  const key = `hud-shard-${state}`;
+  if (scene.textures.exists(key)) return key;
+  const side = 2 * SHARD_REACH * scale;
+  const canvas = scene.textures.createCanvas(key, side, side)!;
+  const c = canvas.context;
+  c.translate(side / 2, side / 2);
+  c.scale(scale, scale);
+  const glow = (rgb: string, inner: string, mid: number, midAlpha: number) => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, SHARD_REACH);
+    g.addColorStop(0, inner);
+    g.addColorStop(mid, `rgba(${rgb}, ${midAlpha})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(0, 0, SHARD_REACH, 0, 2 * Math.PI);
+    c.fill();
+  };
+  const [halfW, halfH] = [SHARD_W / 2, SHARD_H / 2];
+  const diamond = (
+    fill: string,
+    stroke?: string,
+    width = 1.4,
+    dash: number[] = [],
+  ) => {
+    c.beginPath();
+    c.moveTo(0, -halfH);
+    c.lineTo(halfW, 0);
+    c.lineTo(0, halfH);
+    c.lineTo(-halfW, 0);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) {
+      c.setLineDash(dash);
+      c.lineWidth = width;
+      c.strokeStyle = stroke;
+      c.stroke();
+    }
+  };
+  if (state === 'empty') diamond('rgba(16, 20, 31, 0.55)', '#dfe6f2');
+  if (state === 'seen')
+    diamond('rgba(12, 122, 54, 0.9)', '#bfe8cc', 1.4, [3, 2]);
+  if (state === 'learned') {
+    glow('53, 224, 106', 'rgba(234, 255, 240, 0.95)', 0.35, 0.6);
+    diamond('#35e06a', '#ffffff', 1.6);
+    // The lit facet.
+    c.beginPath();
+    c.moveTo(0, -halfH);
+    c.lineTo(3.6, 0);
+    c.lineTo(0, 2.4);
+    c.lineTo(-3.6, 0);
+    c.closePath();
+    c.fillStyle = 'rgba(214, 255, 226, 0.85)';
+    c.fill();
+  }
+  if (state === 'burnt') {
+    diamond('#2a2a30', '#8a8f9c');
+    c.beginPath();
+    c.moveTo(-3, -5);
+    c.lineTo(0, -1);
+    c.lineTo(-2, 2);
+    c.lineTo(2, 7);
+    c.lineWidth = 1.5;
+    c.strokeStyle = '#c9ccd6';
+    c.stroke();
+  }
+  if (state === 'full') {
+    glow('255, 255, 255', 'rgba(255, 255, 255, 1)', 0.5, 0.55);
+    diamond('#ffffff', '#35e06a', 1.6);
+  }
+  canvas.refresh();
+  return key;
+};
+
 // The draw walks the 128 priority lists lowest first (0x404df1), stage,
 // HUD, viewport and world objects alike. Within one go the players by slot,
 // then objects by slot (0x406570): round setup makes the stage objects
@@ -470,6 +570,46 @@ export function createHud(
         .setTexture(pipTexture(scene, state))
         .setPosition(x, top)
         .setVisible(true);
+    });
+  };
+  // Authored (HPA-1009): DELTA's row of shards, in the same slot: 40 game
+  // pixels from shard to shard, filling from the plate's face-side edge outward
+  // as the pips do, a name under each (the shard's centre is 8 in from the
+  // edge). Made as a fighter first needs them.
+  const row: {
+    shard: Phaser.GameObjects.Image;
+    name: Phaser.GameObjects.Text;
+  }[][] = [[], []];
+  const showShards = (index: number, shown: ShardView[]) => {
+    const plate = names[index];
+    const y = plate.y + plate.displayHeight + (SHARD_GAP + SHARD_H / 2) * scale;
+    row[index].forEach((part, i) => {
+      part.shard.setVisible(i < shown.length);
+      part.name.setVisible(i < shown.length && !!shown[i].label);
+    });
+    shown.forEach(({ state, label }, i) => {
+      const reach = (SHARD_W / 2 + SHARD_STEP * i) * scale;
+      const x = index ? plate.x + plate.displayWidth - reach : plate.x + reach;
+      const part = (row[index][i] ??= {
+        shard: scene.add
+          .image(0, 0, '__DEFAULT')
+          .setScrollFactor(0)
+          .setDepth(screenDepth(0x19)),
+        name: scene.add
+          .text(0, 0, '', SHARD_TEXT)
+          .setOrigin(0.5, 0)
+          .setScrollFactor(0)
+          .setDepth(screenDepth(0x1a)),
+      });
+      part.shard
+        .setTexture(shardTexture(scene, state, scale))
+        .setPosition(x, y)
+        .setVisible(true);
+      part.name
+        .setText(label)
+        .setColor(state === 'seen' ? SEEN_NAME : '#ffffff')
+        .setPosition(x, y + (SHARD_H / 2 + 1) * scale)
+        .setVisible(!!label);
     });
   };
   // Type 13 (0x409d82) lines up a mark per round to win from the KGT 76/77
@@ -603,6 +743,7 @@ export function createHud(
         ])
           part.setVisible(false);
         showReadout(index, []);
+        showShards(index, []);
         return;
       }
       const bar = healthCrop(f.hp, index === 1, f.maxHp);
@@ -654,6 +795,7 @@ export function createHud(
       names[index].setVisible(name !== null);
       if (name !== null) names[index].setTexture(fighterImage(f.who, name));
       showReadout(index, readout(match, f) ?? []);
+      showShards(index, shards(f) ?? []);
     });
     const dim = [0, -5, -10, -15, -20, -15, -10, -5][
       Math.floor(match.ticks / 10) % 8

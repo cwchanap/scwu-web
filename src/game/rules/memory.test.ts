@@ -10,8 +10,13 @@ import { made, playing, scriptsOf } from '../testing';
 import {
   CATCH_FREEZE,
   memoryFree,
+  BURN_TICKS,
+  memoryBurn,
   memoryMeets,
+  memoryRecall,
+  memoryRow,
   memoryShards,
+  memoryStep,
   memorySwap,
   moveLabel,
 } from './memory';
@@ -313,10 +318,117 @@ describe('the move memory (HPA-1009)', () => {
       f.memory = {
         slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
         met: 1,
+        burnt: 0,
+        recall: false,
       };
       (match as unknown as { nextRound(): void }).nextRound();
       expect(match.fighters[0].memory).toBeNull();
       expect(memoryShards(match.fighters[0])).toEqual([]);
+    });
+  });
+
+  // The row of shards the HUD draws (Part 3): a shard for each slot the spec
+  // gives, nearest his face first.
+  describe('the row of shards', () => {
+    const states = (f: Fighter) => memoryRow(f)!.map((s) => s.state);
+
+    it('has none for a fighter with no memory', () => {
+      expect(memoryRow(fighter(300, 1, 'ryuko'))).toBeUndefined();
+      expect(memoryRow(fighter(300, 1, 'shuwa'))).toBeUndefined();
+    });
+
+    it('is empty at the start, one shard for each slot', () => {
+      const { target } = meeting(ENTRY.punch);
+      expect(target.memory).toBeNull();
+      expect(memoryRow(target)).toEqual([
+        { state: 'empty', label: '' },
+        { state: 'empty', label: '' },
+        { state: 'empty', label: '' },
+      ]);
+    });
+
+    it('fills from the first, seen at the first meeting and learned at the second, with the name', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      meet();
+      meet(ENTRY.kick);
+      expect(memoryRow(target)).toEqual([
+        { state: 'seen', label: 'PUNCH' },
+        { state: 'seen', label: 'KICK' },
+        { state: 'empty', label: '' },
+      ]);
+      meet(ENTRY.punch);
+      expect(memoryRow(target)).toEqual([
+        { state: 'learned', label: 'PUNCH' },
+        { state: 'seen', label: 'KICK' },
+        { state: 'empty', label: '' },
+      ]);
+    });
+
+    it('has a shard for every slot the spec gives, up to five', () => {
+      const own = CHARACTERS[OWNER] as { memory?: MoveMemory };
+      try {
+        for (const slots of [1, 3, 5]) {
+          own.memory = { ...MEMORY, slots };
+          expect(memoryRow(fighter(300, 1, OWNER))).toHaveLength(slots);
+        }
+        // Five moves fill the five.
+        own.memory = { ...MEMORY, slots: 5 };
+        const { target, meet } = meeting(ENTRY.punch);
+        for (const entry of [19, 20, 17, 6, 8]) meet(entry);
+        expect(states(target)).toEqual(Array(5).fill('seen'));
+      } finally {
+        own.memory = MEMORY;
+      }
+    });
+
+    it('shows every shard he holds burnt for a second, then the memory is empty', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      meet();
+      meet();
+      meet(ENTRY.kick);
+      memoryBurn(target);
+      expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
+      expect(memoryRow(target)!.map((s) => s.label)).toEqual(['', '', '']);
+      for (let t = 1; t < BURN_TICKS; t++) memoryStep(target);
+      expect(states(target)).toEqual(['burnt', 'burnt', 'empty']);
+      memoryStep(target);
+      expect(states(target)).toEqual(['empty', 'empty', 'empty']);
+      expect(memoryShards(target)).toEqual([]);
+      // It counts down no further, and what he meets next is noted afresh.
+      memoryStep(target);
+      meet(ENTRY.punch);
+      expect(memoryRow(target)![0]).toEqual({ state: 'seen', label: 'PUNCH' });
+    });
+
+    it('shows every shard of the row white and reading ALL on a full recall, empty or not', () => {
+      const { target, meet } = meeting(ENTRY.punch);
+      memoryRecall(target, true);
+      expect(memoryRow(target)).toEqual(
+        Array(3).fill({ state: 'full', label: 'ALL' }),
+      );
+      meet();
+      expect(states(target)).toEqual(['full', 'full', 'full']);
+      memoryRecall(target, false);
+      expect(memoryRow(target)).toEqual([
+        { state: 'seen', label: 'PUNCH' },
+        { state: 'empty', label: '' },
+        { state: 'empty', label: '' },
+      ]);
+    });
+
+    it('starts empty with each round, and the match counts a burn down', () => {
+      const match = new Match('practice', false, 3, [OWNER, 'ryuko']);
+      const [f] = match.fighters;
+      memoryBurn(f);
+      memoryRecall(f, true);
+      (match as unknown as { nextRound(): void }).nextRound();
+      expect(states(match.fighters[0])).toEqual(['empty', 'empty', 'empty']);
+      // The match counts a burn down with its own steps.
+      const burning = new Match('practice', false, 3, [OWNER, 'ryuko']);
+      burning.step();
+      memoryBurn(burning.fighters[0]);
+      for (let t = 0; t < BURN_TICKS; t++) burning.step();
+      expect(burning.fighters[0].memory).toMatchObject({ slots: [], burnt: 0 });
     });
   });
 

@@ -523,6 +523,12 @@ both greens map to themselves in every scheme, so the swap touches the crystals 
 resolves to the sprite in `game_art.py` (the cut mark was first `cut-1` and showed FULL RECALL's pose), so a new effect needs a name
 that is in one folder only.
 
+### The shards on the HUD (HPA-1009 part 3)
+
+No art: the row of shards under his name is drawn by the game (`src/game/hud.ts`, `shardTexture`), one shard for each of the `memory.slots`
+in his spec (three), and `docs/evidence.md`, "DELTA's shards on the HUD", has its numbers and readings. A new `slots` is a new row length,
+up to five.
+
 ### Select and HUD art
 
 His own, drawn for him (HPA-1006): `ui/README.md` has the pieces, how each was made and his eight colour schemes. They replaced
@@ -531,5 +537,5 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 ### Limitations
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers and shards (HPA-1010), the memory's HUD row (HPA-1009, part 3), his own seat and sounds (HPA-1011),
+and pries, and never uses a skill. His supers, the burn and full recall that light the last two shard states (HPA-1010), his own seat and sounds (HPA-1011),
 story mode, B.R. and team modes are later tickets.
