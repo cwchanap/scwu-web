@@ -51,9 +51,9 @@ import type { MoveMemory } from '../characters';
 // - caught: the attacker's own strike within the riposte's reach: the attacker
 //   freezes for CATCH_FREEZE ticks and he enters the `riposte`, with the
 //   `spark` where it met him. Nothing avoids it: for the riposte the caught
-//   attacker has a body whatever his drawing shows and wherever he is, on the
-//   floor in front of the lance (caughtBodies), and its box carries the
-//   unguardable kind bit.
+//   attacker has a body whatever his drawing shows and wherever he is, in front
+//   of the lance and no higher than its box (caughtBodies), and its box carries
+//   the unguardable kind bit.
 //
 // A cut or turned-aside move plays his `swipe` too (an armoured flick of the
 // lance) only from a plain stand (SWIPES_FROM: standing, walking, turning), and
@@ -236,11 +236,13 @@ export function memoryRecall(f: Fighter, lit: number) {
 const riposting = (f: Fighter) =>
   f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
 
-// One active tick (`input` is what the fighter holds): a burn counts down, and
-// the memory is empty as it ends; in his riposte he keeps turned to the
-// attacker he caught, whom the bodies' push may carry past him while the
+// One active tick (`input` is what the fighter held last tick): a burn counts
+// down, and the memory is empty as it ends; in his riposte he keeps turned to
+// the attacker he caught, whom the bodies' push may carry past him while the
 // attacker is held; a riposte that began behind a walking guard, once over,
-// raises it again if its key is still held and he is on his feet.
+// raises it again if its key is still held and he is on a plain stand (the
+// swipe's: as the riposte ends the match reads the keys, so with forward held
+// he is already walking).
 export function memoryStep(f: Fighter, input: Input) {
   const memory = f.memory;
   if (memory?.burnt && !--memory.burnt) {
@@ -251,7 +253,9 @@ export function memoryStep(f: Fighter, input: Input) {
     f.facing = toward(f, memory.riposteTarget);
   if (memory?.walled && !f.pending && !riposting(f)) {
     memory.walled = false;
-    const raise = f.action === 'idle' ? guardWalkRaise(f, input) : undefined;
+    const raise = SWIPES_FROM.has(f.action)
+      ? guardWalkRaise(f, input)
+      : undefined;
     if (raise !== undefined) f.pending = { key: raise };
   }
 }
@@ -280,32 +284,41 @@ function note(f: Fighter, spec: MoveMemory, who: Who, entry: number) {
 
 const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
 
+// The riposte's first box (its y is the box's centre, h its half height).
+function lance(f: Fighter, riposte: number) {
+  const hit = script(riposte, f.who).events.find((e) => e.op === 'box' && e.w);
+  if (hit?.op !== 'box') throw new Error(`Script ${riposte} has no box`);
+  return hit;
+}
+
 // Whether the riposte reaches the attacker: the floor distance between their
 // positions is within the far edge of the riposte's first box from his own,
 // the lance's length (in canvas px).
 function reaches(f: Fighter, attacker: Fighter, riposte: number) {
-  const hit = script(riposte, f.who).events.find((e) => e.op === 'box' && e.w);
-  if (hit?.op !== 'box') throw new Error(`Script ${riposte} has no box`);
+  const hit = lance(f, riposte);
   return Math.abs(attacker.x - f.x) <= (hit.x + hit.w) * 1.5;
 }
 
 // The body the fighter's riposte meets on `target`, if `source` is it and he is
 // holding `target` by a catch: the target's idle stance, at his own place along
-// the floor and standing on it, whatever his drawing shows and however high he
-// is (a move with no body at that tick, or one only at his feet, or an
-// attacker high in the air, is caught all the same). The match gives them to
-// the hit test.
+// the floor, whatever his drawing shows and however high he is (a move with no
+// body at that tick, or one only at his feet, or an attacker high in the air,
+// is caught all the same). He keeps his own height as far as the riposte's box
+// reaches, so the spark is on him; above the box's top he is brought down to
+// it. The match gives them to the hit test.
 export function caughtBodies(
   f: Fighter,
   source: Fighter | Effect,
   target: Fighter,
 ) {
-  return source === f && riposting(f) && f.memory?.riposteTarget === target
-    ? hurtboxes('idle', 0, target.who).map((b) => ({
-        ...b,
-        y: b.y - target.y / 1.5,
-      }))
-    : undefined;
+  if (source !== f || !riposting(f) || f.memory?.riposteTarget !== target)
+    return undefined;
+  const hit = lance(f, memoryOf(f.who)!.riposte);
+  const lower = Math.max(0, hit.y - hit.h - target.y / 1.5);
+  return hurtboxes('idle', 0, target.who).map((b) => ({
+    ...b,
+    y: b.y + lower,
+  }));
 }
 
 // A contact applies. A learned move that reaches him while he is free is

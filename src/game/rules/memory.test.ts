@@ -553,24 +553,31 @@ describe('the move memory (HPA-1009)', () => {
       expect(high.target.pending).toEqual({ key: RIPOSTE });
     });
 
-    it('gives the caught attacker a body on the floor in front of the lance, however high he is', () => {
+    it('gives the caught attacker a body in front of the lance: his own height as far as its box reaches, brought down to the box’s top above it', () => {
       const m = learned(100);
       const { attacker, target } = m;
       expect(m.meet()).toBe(true);
       target.action = 'script';
       target.branch = RIPOSTE;
       const idle = hurtboxes('idle', 0, 'ryuko');
-      // The bodies' places on the canvas (target.y + y * 1.5) are the same on
-      // the floor as at any height, so no height lifts him out of the box.
+      // The bodies' places on the canvas (target.y + y * 1.5), as the hit test
+      // reads them.
       const places = (y: number) => {
         attacker.y = y;
-        return caughtBodies(target, target, attacker)!.map(
-          (b) => attacker.y + b.y * 1.5,
+        return caughtBodies(target, target, attacker)!.map((b) =>
+          Math.round(attacker.y + b.y * 1.5),
         );
       };
-      const floor = idle.map((b) => b.y * 1.5);
-      for (const y of [0, -150, -600, -2000])
-        expect(places(y), `${y}`).toEqual(floor);
+      // His own place up to the riposte's box's top (-125 - 125 source px).
+      for (const y of [0, -150, -300, -375])
+        expect(places(y), `${y}`).toEqual(
+          idle.map((b) => Math.round(y + b.y * 1.5)),
+        );
+      // Above it, his feet at the top, whatever his height.
+      for (const y of [-376, -600, -2000])
+        expect(places(y), `${y}`).toEqual(
+          idle.map((b) => Math.round(-375 + b.y * 1.5)),
+        );
       // Only his own riposte meets him so, and only the one he holds.
       expect(caughtBodies(target, attacker, attacker)).toBeUndefined();
       expect(caughtBodies(target, target, target)).toBeUndefined();
@@ -748,6 +755,27 @@ describe('the move memory (HPA-1009)', () => {
         memoryStep(f, E);
         expect(f.pending).toBeNull();
       });
+
+      // The match reads the keys as the riposte ends: forward held, he is
+      // already walking (or backing, or turning) by the next memoryStep.
+      it.each(['walk', 'backwalk', 'turn'])(
+        'takes it up again from %s too, and not from a crouch',
+        (action) => {
+          const m = guarded();
+          m.meet();
+          const f = m.target;
+          f.pending = null;
+          f.action = action as Fighter['action'];
+          memoryStep(f, { ex: true, right: true });
+          expect(f.pending).toEqual({ key: GUARD.raise });
+          const crouch = guarded();
+          crouch.meet();
+          crouch.target.pending = null;
+          crouch.target.action = 'crouch';
+          memoryStep(crouch.target, { ex: true });
+          expect(crouch.target.pending).toBeNull();
+        },
+      );
 
       it.each([
         ['let go', 'idle', {}],
