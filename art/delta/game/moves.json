@@ -3094,6 +3094,14 @@
         },
         {
           "t": 75,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 75,
           "op": "responses",
           "ids": [8, 8, 9, 22, 23, 9]
         },
@@ -3780,6 +3788,14 @@
         },
         {
           "t": 51,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 51,
           "op": "responses",
           "ids": [8, 8, 9, 22, 23, 9]
         },
@@ -4176,6 +4192,14 @@
           "t": 0,
           "op": "pick",
           "which": 0
+        },
+        {
+          "t": 51,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 51,

@@ -89,7 +89,12 @@ import {
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
-import { caughtBodies, memoryMeets, memoryStep } from './rules/memory';
+import {
+  caughtBodies,
+  memoryMeets,
+  memoryStep,
+  memoryWall,
+} from './rules/memory';
 import {
   fuseLight,
   fuseRead,
@@ -2229,6 +2234,7 @@ export class Match {
           offset: event.offset,
           z: event.z,
           super: Boolean(actor.super),
+          entry: actor.entry,
         });
         break;
       // Authored (HPA-1267): a timed state (rules/timed.ts).
@@ -2249,6 +2255,7 @@ export class Match {
         });
         if (child) {
           child.super = self.super;
+          child.entry = actor.entry;
           chargeStick(self, this.effects, child);
         }
         break;
@@ -2855,6 +2862,7 @@ export class Match {
           y: 0,
           facing: f.facing,
           super: fuse.super,
+          entry: fuse.entry,
           mark,
           burst: true,
         },
@@ -4519,11 +4527,10 @@ export class Match {
         if (beep !== undefined) this.sounds.push({ owner, index: beep });
         // Authored (HPA-1267): a charge it stuck falls off after 3 s, its
         // timed state runs down, and a fuse it lit burns down on its marks;
-        // (HPA-1009) a burnt memory counts down to empty, and a riposte begun
-        // behind a walking guard raises it again.
+        // (HPA-1009) a burnt memory counts down to empty.
         chargeStep(f, this.effects, (e) => this.delete(e));
         timedStep(f);
-        memoryStep(f, this.inputs[owner]);
+        memoryStep(f);
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
@@ -4596,6 +4603,9 @@ export class Match {
         arrive(this, f, i, packReady, arrivals);
         continue;
       }
+      // Authored (HPA-1009): a riposte begun behind a walking guard raises it
+      // again, on this tick's keys (rules/memory.ts).
+      if (!this.winner && !this.picking) memoryWall(f, inputs[i]);
       this.move(f, inputs[i], this.previous[i], this.history[i]);
       this.enter(f, i);
     }

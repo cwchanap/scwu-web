@@ -548,13 +548,17 @@ def guard_keys(guard):
 def guard_data(who, spec, scripts, entries):
     """A guard that walks (HPA-1009, spec.json `guardWalk`, src/game/rules/guardwalk.ts): the control that holds it up
     (`key`, one of the spec's `game.keys`, whose command entry must enter `raise`) and the scripts it plays as it goes up
-    (`raise`), stands (`stance`), walks forward (`walk`) and drops (`drop`), each one of the fighter's. Passed through as
-    written, once it is whole. None without a block."""
-    guard = spec.get("guardWalk")
-    if not guard:
+    (`raise`), stands (`stance`), walks forward (`walk`) and drops (`drop`), each one of the fighter's, a whole number. Passed
+    through as written, once it is whole. None without a block (an omitted key: one that is there is checked, even empty)."""
+    if "guardWalk" not in spec:
         return None
+    guard = spec["guardWalk"]
+    if not isinstance(guard, dict):
+        sys.exit(f"{who}'s guardWalk is {json.dumps(guard)}, not an object; refusing to export.")
     if lost := [k for k in GUARD_WALK_FIELDS if k not in guard]:
         sys.exit(f"{who}'s guardWalk lacks {lost}; refusing to export.")
+    if bad := [k for k in GUARD_WALK_FIELDS[1:] if type(guard[k]) is not int]:
+        sys.exit(f"{who}'s guardWalk has {bad}, which are not whole numbers; refusing to export.")
     if lost := sorted(k for k in guard_keys(guard) if str(k) not in scripts):
         sys.exit(f"{who}'s guardWalk names {lost}, which it lacks; refusing to export.")
     pressed = [n for control, n in spec.get("game", {}).get("keys", []) if control == guard["key"]]
@@ -565,6 +569,8 @@ def guard_data(who, spec, scripts, entries):
 
 
 MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chime", "clang")
+# The shards of the HUD's row (hud.ts) hold at most five moves.
+MEMORY_MOST_SLOTS = 5
 
 
 def memory_keys(memory):
@@ -574,20 +580,26 @@ def memory_keys(memory):
 
 
 def memory_data(who, spec, scripts, sounds):
-    """A move memory (HPA-1009, spec.json `memory`, src/game/rules/memory.ts): how many moves it keeps (`slots`) and how many
-    times one must open it to be learned (`learnAt`), whole numbers from 1; the scripts it answers a learned move with
+    """A move memory (HPA-1009, spec.json `memory`, src/game/rules/memory.ts): how many moves it keeps (`slots`, 1 to 5, the
+    shards the HUD's row holds) and how many times one must open it to be learned (`learnAt`), whole numbers from 1; the scripts it answers a learned move with
     (`riposte`, whose first box is how far it reaches, so it must have one), the effect it shows at a catch (`spark`),
     the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the donor's sound numbers it plays as a move is
     learned (`chime`) and caught (`clang`), which must be among `sounds`, the numbers it has (a sound it lacks is an empty
     one, which stops every sound). `tell`, if there, names one of its `swaps`, which its drawings wear while it is not
-    free. Passed through as written, once it is whole. None without a block."""
-    memory = spec.get("memory")
-    if not memory:
+    free. Passed through as written, once it is whole. None without a block (an omitted key: one that is there is checked,
+    even empty)."""
+    if "memory" not in spec:
         return None
+    memory = spec["memory"]
+    if not isinstance(memory, dict):
+        sys.exit(f"{who}'s memory is {json.dumps(memory)}, not an object; refusing to export.")
     if lost := [k for k in MEMORY_FIELDS if k not in memory]:
         sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
     if bad := [k for k in MEMORY_FIELDS if type(memory[k]) is not int or memory[k] < 1]:
         sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
+    if memory["slots"] > MEMORY_MOST_SLOTS:
+        sys.exit(f"{who}'s memory keeps {memory['slots']} moves, more than the {MEMORY_MOST_SLOTS} shards of the HUD's row; "
+                 "refusing to export.")
     if lost := sorted(k for k in memory_keys(memory) if str(k) not in scripts):
         sys.exit(f"{who}'s memory names {lost}, which it lacks; refusing to export.")
     if not any(e["op"] == "box" and e["w"] for e in scripts[str(memory["riposte"])]["events"]):

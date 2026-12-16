@@ -1787,7 +1787,7 @@ describe("DELTA's authored export", () => {
   // CRASH INTRUDE's passes wait for a press of H, and a pass entered once the
   // round is decided drops to 17033 (global 15, which its first check reads),
   // so its landing must be the landing they end in.
-  it('lands CRASH INTRUDE decided as its passes land, and has each pass check the round first', () => {
+  it('lands CRASH INTRUDE decided as its passes land, and has each pass check the round first and as its warning ends', () => {
     type Landing = {
       image: number;
       duration: number;
@@ -1818,7 +1818,7 @@ describe("DELTA's authored export", () => {
     // The first event of the two passes a press enters is a check that the
     // round is over (global 15 at 100); a branch ends the tick's events, so a
     // decided round plays none of the pass. The first pass is the move's own
-    // start, and has none.
+    // start, and has none at tick 0.
     for (const key of ['17031', '17032'])
       expect(events(key)[0], key).toMatchObject({
         op: 'test',
@@ -1828,11 +1828,27 @@ describe("DELTA's authored export", () => {
         value: 100,
         action: 17033,
       });
+    // And again as each pass's warning ends: a round decided during the
+    // warning (the clock, a blow) plays no sweep or dive either, so the check
+    // is the first event of the tick of the sweep's first box and of the dive's
+    // place.
+    for (const [key, t] of [
+      ['17030', 75],
+      ['17031', 51],
+      ['17032', 51],
+    ] as const)
+      expect(events(key).filter((e) => e.t === t)[0], key).toMatchObject({
+        op: 'test',
+        selector: 0x8f,
+        compare: 1,
+        value: 100,
+        action: 17033,
+      });
     for (const key of ['17030', '17031', '17032'])
       expect(
         events(key).filter((e) => e.op === 'test'),
         key,
-      ).toHaveLength(key === '17030' ? 0 : 1);
+      ).toHaveLength(key === '17030' ? 1 : 2);
     expect(
       events('17033').filter((e) => e.op === 'command' || e.op === 'box'),
     ).toEqual([]);
@@ -2024,7 +2040,7 @@ describe("DELTA's authored export", () => {
     expect(flipped).toBe(16);
   });
 
-  it('refuses a guard that walks that lacks a field, names a script he lacks or has a key that does not enter its raise, and a mirrored frame that is no drawing', () => {
+  it('refuses a guard that walks that is empty or lacks a field, has a script that is no whole number, names a script he lacks or has a key that does not enter its raise, and a mirrored frame that is no drawing', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'guard-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -2057,20 +2073,31 @@ describe("DELTA's authored export", () => {
             '        return str(exit)',
             '    return "exported"',
             'def lacks(g): del g["walk"]',
+            'def empty(g): g.clear()',
+            'def text(g): g["walk"] = str(g["walk"])',
             'def lost(g): g["drop"] = 99999',
             'def key(g): g["key"] = "dash"',
-            'def image(m): m["17010"]["frames"][0]["flip"] = True; m["17010"]["frames"][0]["image"] = 8191',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), lost=run(lost), key=run(key), image=run(change_moves=image))))',
+            'def image(m): m["17030"]["frames"][3]["flip"] = True',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), text=run(text), lost=run(lost), key=run(key), image=run(change_moves=image))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
       expect(refused.good).toBe('exported');
       expect(refused.lacks).toContain("guardWalk lacks ['walk']");
+      // A block that is there is checked, however empty; only an omitted key
+      // is no guard. A script's number is a number, not the text of one.
+      expect(refused.empty).toContain(
+        "guardWalk lacks ['key', 'raise', 'stance', 'walk', 'drop']",
+      );
+      expect(refused.text).toContain("guardWalk has ['walk']");
+      expect(refused.text).toContain('not whole numbers');
       expect(refused.lost).toContain('99999');
       expect(refused.key).toContain(
         "key 'dash' does not press a command entry that enters its raise",
       );
-      expect(refused.image).toContain('move 17010');
+      // CRASH INTRUDE's blank frame (an image, no drawing) exports as it is
+      // (`good`): a `flip` is the one thing wrong with it here.
+      expect(refused.image).toContain('move 17030 shows image 8191');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -2185,7 +2212,7 @@ describe("DELTA's authored export", () => {
     },
   );
 
-  it('refuses a memory that lacks a field, has one that is no whole number, names a script or a sound he lacks, a riposte with no box, a tell that is no swap and a setting that is none', () => {
+  it('refuses a memory that is empty or lacks a field, has one that is no whole number or too many slots, names a script or a sound he lacks, a riposte with no box, a tell that is no swap and a setting that is none', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'memory-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -2219,6 +2246,8 @@ describe("DELTA's authored export", () => {
             '    return "exported"',
             'def lacks(m): del m["learnAt"]',
             'def zero(m): m["slots"] = 0',
+            'def six(m): m["slots"] = 6',
+            'def empty(m): m.clear()',
             'def fraction(m): m["learnAt"] = 1.5',
             'def lost(m): m["spark"] = 99999',
             'def no_slash(m): del m["slash"]',
@@ -2226,7 +2255,7 @@ describe("DELTA's authored export", () => {
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), zero=run(zero), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash))))',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -2234,6 +2263,13 @@ describe("DELTA's authored export", () => {
       expect(refused.lacks).toContain("memory lacks ['learnAt']");
       expect(refused.zero).toContain("['slots']");
       expect(refused.zero).toContain('not whole numbers from 1');
+      // The HUD's row holds five shards at most; a block that is there is
+      // checked, however empty.
+      expect(refused.six).toContain('keeps 6 moves');
+      expect(refused.six).toContain('5 shards');
+      expect(refused.empty).toContain(
+        "memory lacks ['slots', 'learnAt', 'riposte', 'spark', 'slash', 'swipe', 'chime', 'clang']",
+      );
       expect(refused.fraction).toContain("['learnAt']");
       expect(refused.lost).toContain('99999');
       expect(refused.slash).toContain("memory lacks ['slash']");
