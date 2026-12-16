@@ -88,7 +88,7 @@ import {
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
-import { guardWalkHolds, guardWalkStep } from './rules/guardwalk';
+import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import { memoryMeets } from './rules/memory';
 import {
   fuseLight,
@@ -3223,13 +3223,14 @@ export class Match {
     const body = struck(this.origin(source), source.facing, box, target)!;
     // Authored (HPA-1009): a strike that reaches a fighter behind his walking
     // guard from the front is guarded at any height (rules/guardwalk.ts).
-    const walled = guardWalkHolds(target, this.origin(source).x);
-    const guarding = this.guarding(target, box, walled);
-    let slot = walled
-      ? guarding
-        ? 3
-        : 0
-      : responseSlot(target, guarding, this.crouching(target));
+    const wall = guardWalkSlot(
+      target,
+      this.origin(source).x,
+      box,
+      source.responses,
+    );
+    const guarding = wall !== undefined || this.guarding(target, box);
+    let slot = wall ?? responseSlot(target, guarding, this.crouching(target));
     // 0x40f4c9, 0x40f4fa: a CPU guarding on its feet whose guard response
     // is a hit takes the other height's, so it guards Ryuko's punch 3 (25,
     // 77) crouching too.
@@ -3287,7 +3288,7 @@ export class Match {
         centre: body.centre,
         blocked,
         // He stands his ground behind a guard he holds (rules/guardwalk.ts).
-        walled: walled && blocked,
+        walled: wall !== undefined && blocked,
         // A throw or a command grab, which the move memory never notes.
         grab: isGrab(reaction?.action, response),
         source,
@@ -3460,10 +3461,7 @@ export class Match {
   // it guard in the air (0x40f475). A box of kind 0x40 can't be guarded
   // (0x40f469): Musashi's finish (257) and COUNTER HIT (174). Authored: the
   // practice partners' guard control holds a guard pose that guards too.
-  private guarding(target: Fighter, box: ScriptBox, walled = false) {
-    // Authored (HPA-1009): behind a walking guard, whatever his input, as for
-    // any box that can be guarded.
-    if (walled) return !(box.kind & 0x40);
+  private guarding(target: Fighter, box: ScriptBox) {
     // Authored (HPA-1357): a giant never guards.
     if (formHolds(target)) return false;
     // Authored (HPA-1267): nor does a fighter planted in the floor, whose

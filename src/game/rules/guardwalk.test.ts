@@ -3,10 +3,11 @@ import type { Script } from '../animations';
 import { CHARACTERS, guardWalkOf, lifeOf } from '../characters';
 import type { GuardWalk, Who } from '../characters';
 import { Match } from '../match';
-import type { Input } from '../matchTypes';
+import { HIT_RESPONSES } from '../matchReactions';
+import type { Input, ScriptBox } from '../matchTypes';
 import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
 import { enter, made, playing, scriptsOf } from '../testing';
-import { guardWalkHolds, guardWalkStep, guardWalkUp } from './guardwalk';
+import { guardWalkSlot, guardWalkStep, guardWalkUp } from './guardwalk';
 
 // HPA-1009: the guard that walks (rules/guardwalk.ts), played through tiny
 // moves that only these tests give KIKI and RYUKO, so the rule is checked on its
@@ -20,7 +21,8 @@ const DROP = 99033; // 10 ticks
 const HIGH = 99034; // a strike that reaches wherever the opponent stands, with chip (kind 4)
 const LOW = 99035; // the same, low
 const GRAB = 99036; // a grab: a hit whichever way the victim guards
-const SCRIPTS = [RAISE, STANCE, WALK, DROP, HIGH, LOW, GRAB];
+const SWEEP = 99037; // a sweep, low, whose standing guard answers with a hit (ZOMA's 189)
+const SCRIPTS = [RAISE, STANCE, WALK, DROP, HIGH, LOW, GRAB, SWEEP];
 const SPEED = 100;
 const WALL: GuardWalk = {
   key: 'ex',
@@ -31,6 +33,12 @@ const WALL: GuardWalk = {
 };
 const WHOSE: Who[] = ['kiki', 'ryuko'];
 const DAMAGE = 40;
+// The six responses (op 0x17) of a strike a guard stops, of a sweep whose
+// standing guard is a hit and whose crouching guard is not, and of a grab.
+const GUARDED = [1, 1, 2, 22, 23, 2];
+const SWEPT = [7, 7, 7, 7, 26, 7];
+const GRABBED = [30, 30, 30, 30, 30, 30];
+const BOX = { kind: 7 } as ScriptBox;
 
 // A motion event setting the walk speed, as the exporter writes it.
 const motion = (vx = 0) => ({
@@ -72,9 +80,10 @@ beforeAll(() => {
     data[STANCE] = standing(made(who, [4, 4], [motion()], 0));
     data[WALK] = standing(made(who, [4, 4], [motion(SPEED)], 0));
     data[DROP] = standing(made(who, [10], [motion()]));
-    data[HIGH] = made(who, [30], hit([1, 1, 2, 22, 23, 2], -100));
-    data[LOW] = made(who, [30], hit([1, 1, 2, 22, 23, 2], -10));
-    data[GRAB] = made(who, [30], hit([30, 30, 30, 30, 30, 30], -100));
+    data[HIGH] = made(who, [30], hit(GUARDED, -100));
+    data[LOW] = made(who, [30], hit(GUARDED, -10));
+    data[GRAB] = made(who, [30], hit(GRABBED, -100));
+    data[SWEEP] = made(who, [30], hit(SWEPT, -10));
     (CHARACTERS[who] as { guardWalk?: GuardWalk }).guardWalk = WALL;
   }
 });
@@ -207,7 +216,7 @@ describe('the guard that walks (HPA-1009)', () => {
       1,
       Math.trunc((DAMAGE * CHARACTERS.ryuko.chip) / 100),
     );
-    for (const key of [HIGH, LOW]) {
+    for (const key of [HIGH, LOW, SWEEP]) {
       const { f, other, up, run, strike } = duel();
       up();
       strike(key);
@@ -223,6 +232,21 @@ describe('the guard that walks (HPA-1009)', () => {
     strike(LOW);
     expect(run(10, { ex: true, crouch: true })).toEqual(Array(10).fill(STANCE));
     expect(lifeOf('kiki') - f.hp).toBe(chip);
+  });
+
+  it("answers with the standing guard's response, or the crouching guard's where the standing one is a hit; a grab is a hit either way", () => {
+    expect(HIT_RESPONSES.has(SWEPT[3])).toBe(true);
+    expect(HIT_RESPONSES.has(SWEPT[4])).toBe(false);
+    const { f, other, up } = duel();
+    up();
+    const slot = (responses: number[], kind = 7) =>
+      guardWalkSlot(f, other.x, { kind } as ScriptBox, responses);
+    expect(slot(GUARDED)).toBe(3);
+    expect(slot(SWEPT)).toBe(4);
+    expect(slot(GRABBED)).toBe(3);
+    // A box that cannot be guarded (kind 0x40) is not held; nor one from behind.
+    expect(slot(GUARDED, 0x40)).toBeUndefined();
+    expect(guardWalkSlot(f, f.x - 100, BOX, GUARDED)).toBeUndefined();
   });
 
   it('holds while it walks, and is not a guard while it is raised or dropped', () => {
@@ -262,8 +286,10 @@ describe('the guard that walks (HPA-1009)', () => {
     const behind = duel();
     behind.up();
     behind.strike(HIGH, true);
-    expect(guardWalkHolds(behind.f, behind.other.x)).toBe(false);
-    expect(guardWalkHolds(behind.f, behind.f.x + 100)).toBe(true);
+    expect(
+      guardWalkSlot(behind.f, behind.other.x, BOX, GUARDED),
+    ).toBeUndefined();
+    expect(guardWalkSlot(behind.f, behind.f.x + 100, BOX, GUARDED)).toBe(3);
     behind.run(10);
     expect(playing(behind.f)).not.toBe(STANCE);
     expect(behind.f.struck).toBeGreaterThan(0);

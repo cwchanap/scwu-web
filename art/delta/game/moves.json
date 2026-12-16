@@ -3268,10 +3268,26 @@
         },
         {
           "t": 91,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 91,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 92,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 92,
@@ -3282,10 +3298,26 @@
         },
         {
           "t": 93,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 93,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 94,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 94,
@@ -3296,10 +3328,26 @@
         },
         {
           "t": 95,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 95,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 96,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 96,
@@ -3310,10 +3358,26 @@
         },
         {
           "t": 97,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 97,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 98,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 98,
@@ -3324,10 +3388,26 @@
         },
         {
           "t": 99,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 99,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 100,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 100,
@@ -3338,10 +3418,26 @@
         },
         {
           "t": 101,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 101,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 102,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 102,
@@ -3352,10 +3448,26 @@
         },
         {
           "t": 103,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 103,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 104,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 104,
@@ -3366,10 +3478,26 @@
         },
         {
           "t": 105,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 105,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 106,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 106,
@@ -3380,10 +3508,26 @@
         },
         {
           "t": 107,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 107,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 108,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 108,
@@ -3394,10 +3538,26 @@
         },
         {
           "t": 109,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 109,
           "op": "command",
           "action": 17031,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 110,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 110,
@@ -3946,10 +4106,26 @@
         },
         {
           "t": 67,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 67,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 68,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 68,
@@ -3960,10 +4136,26 @@
         },
         {
           "t": 69,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 69,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 70,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 70,
@@ -3974,10 +4166,26 @@
         },
         {
           "t": 71,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 71,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 72,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 72,
@@ -3988,10 +4196,26 @@
         },
         {
           "t": 73,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 73,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 74,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 74,
@@ -4002,10 +4226,26 @@
         },
         {
           "t": 75,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 75,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 76,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 76,
@@ -4016,10 +4256,26 @@
         },
         {
           "t": 77,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 77,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 78,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 78,
@@ -4030,10 +4286,26 @@
         },
         {
           "t": 79,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 79,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 80,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 80,
@@ -4044,10 +4316,26 @@
         },
         {
           "t": 81,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 81,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 82,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 82,
@@ -4058,10 +4346,26 @@
         },
         {
           "t": 83,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 83,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 84,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 84,
@@ -4072,10 +4376,26 @@
         },
         {
           "t": 85,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
+        },
+        {
+          "t": 85,
           "op": "command",
           "action": 17032,
           "window": 20,
           "steps": [12289, 8208]
+        },
+        {
+          "t": 86,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 17033
         },
         {
           "t": 86,
@@ -4214,6 +4534,58 @@
         }
       ]
     },
+    "17033": {
+      "name": "CRASH INTRUDE, the round decided: he drops back in at once, where he left, with no pass to follow",
+      "frames": [
+        {
+          "draw": "crash-4",
+          "ticks": 6,
+          "body": [],
+          "at": [0, -260]
+        },
+        {
+          "draw": "crash-5",
+          "ticks": 8,
+          "body": [],
+          "at": [0, -120]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-6",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "crash-7",
+          "ticks": 34,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 14,
+          "op": "motion",
+          "vx": 250
+        },
+        {
+          "t": 22,
+          "op": "motion"
+        },
+        {
+          "t": 63,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
     "17040": {
       "name": "LANCE WALL: the lance raised in 0.2 s",
       "frames": [
@@ -4334,6 +4706,7 @@
     "17050": {
       "name": "CRASH INTRUDE: a tile of the lane line",
       "own": true,
+      "freeze": "hold",
       "frames": [
         {
           "draw": "lane-level",
@@ -4384,6 +4757,7 @@
     "17052": {
       "name": "CRASH INTRUDE: the lane line of the dive, where the opponent stood; closes its mark as it ends",
       "own": true,
+      "freeze": "hold",
       "frames": [
         {
           "draw": "lane-dive",

@@ -513,8 +513,8 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
   - A frame: `draw` (a drawing in `anchors.json`, placed by its anchor), `ticks` (10 ms each), `body` (names from `bodies`,
     and boxes of its own: the striking limb is a kind 2 box) and `at`, `[x, y]` that moves the anchor off his position point
     (source px, x forward, y down: the ram and the drop kick fly 45 and 55 px off the floor) and `flip: true` (HPA-1009) to draw it
-    mirrored, about its own centre, with its anchor and `at` mirrored with it (DELTA's second pass of CRASH INTRUDE comes back
-    the other way). An object's frame (the ring)
+    mirrored about its anchor: the image flips and is placed so its anchor stays where it would stand unmirrored, and `at` is
+    not mirrored (x is forward either way; DELTA's second pass of CRASH INTRUDE comes back the other way). An object's frame (the ring)
     shows an effect image instead: `image` (one of the donor's images, the ring's 424 to 428, which `fx` redraws) with the
     donor's `dx` and `dy` and no `draw` or `at`.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`

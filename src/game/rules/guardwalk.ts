@@ -1,7 +1,8 @@
 import { animationDuration } from '../animations';
 import type { ObjectKey } from '../animations';
 import { guardWalkOf } from '../characters';
-import type { Fighter, Input } from '../matchTypes';
+import { HIT_RESPONSES } from '../matchReactions';
+import type { Fighter, Input, ScriptBox } from '../matchTypes';
 
 // Authored (HPA-1009): a guard that walks, a match rule kept outside match.ts
 // like the clock. It is written for any fighter whose spec has a `guardWalk`
@@ -35,7 +36,7 @@ import type { Fighter, Input } from '../matchTypes';
 //
 // The match holds nothing of it: the state is the script the fighter plays. It
 // calls in at the fighter's step (guardWalkStep) and at a contact
-// (guardWalkHolds).
+// (guardWalkSlot).
 
 // What the rule reads of the match: whether the round has been decided.
 export interface GuardWalkMatch {
@@ -54,10 +55,26 @@ export function guardWalkUp(f: Fighter) {
   );
 }
 
-// Whether the fighter's guard holds a box that reaches him from `from` (the
-// striker's x, canvas px): his guard is up and the striker is in front of him.
-export const guardWalkHolds = (f: Fighter, from: number) =>
-  guardWalkUp(f) && Math.sign(from - f.x) === f.facing;
+// The response slot (op 0x17's six: standing, crouching, air, then the same
+// three guarding) the fighter's guard answers a box with, or undefined where
+// it does not hold it: the guard is up, the striker (at `from`, canvas px) is
+// in front of him and the box can be guarded. It is the standing guard's, or
+// the crouching guard's where the standing one answers with a hit: some sweeps
+// do, such as ZOMA's 189 (`[7,7,7,7,26,7]`), and a guard at any height must
+// hold them too. A box whose guarding responses are all hits (a grab) is a hit
+// then.
+export function guardWalkSlot(
+  f: Fighter,
+  from: number,
+  box: ScriptBox,
+  responses: number[],
+) {
+  if (!guardWalkUp(f) || Math.sign(from - f.x) !== f.facing) return undefined;
+  if (box.kind & 0x40) return undefined;
+  return HIT_RESPONSES.has(responses[3]) && !HIT_RESPONSES.has(responses[4])
+    ? 4
+    : 3;
+}
 
 // The fighter's step, before his scripts run: the script of the guard to enter,
 // or undefined to let the one he plays go on.
