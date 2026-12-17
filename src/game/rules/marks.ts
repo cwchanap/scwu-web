@@ -159,6 +159,20 @@ export function markEnd(
   return true;
 }
 
+// An object is cut (the move memory's, rules/memory.ts): it goes, and with it
+// the mark a fuse's burst was to close as it ended (its `close` event, which a
+// cut skips): `marksClosing` leaves out only what a burst is still to close,
+// so a hole left open would be there to be picked again.
+export function burstCut(
+  f: Fighter,
+  e: Effect,
+  effects: readonly Effect[],
+  remove: (e: Effect) => void,
+) {
+  if (e.burst && e.mark) markEnd(f, e.mark, effects, remove);
+  remove(e);
+}
+
 // A lit fuse: the object it spawns at each mark when it burns down (`action`
 // and `offset` name it, `z` is its priority), and whether the move that lit it
 // was a super and which command entry it was in (HPA-1009: the move memory's),

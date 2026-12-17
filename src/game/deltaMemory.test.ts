@@ -8,6 +8,7 @@ import { Match } from './match';
 import type { Input } from './matchTypes';
 import { colorSwap } from './rules';
 import { guardWalkUp } from './rules/guardwalk';
+import { markPick, marksClosing, NEAREST } from './rules/marks';
 import { moveLabel } from './rules/memory';
 import {
   enter,
@@ -549,18 +550,26 @@ describe('DELTA’s catch (HPA-1009)', () => {
         }
         throw new Error('no riposte');
       };
-      const meet = (at: number) => {
+      // `after` is what he plays on each of the `ticks` steps after the shot's,
+      // with `keys` held (E), and whether the wall is still owed to him then.
+      const meet = (
+        at: number,
+        ticks = 0,
+        keys: (t: number) => Input = () => E,
+      ) => {
         const a = behind();
-        for (let t = 0; t <= at; t++) {
+        let met;
+        const after: { playing: unknown; walled: boolean | undefined }[] = [];
+        for (let t = 0; t <= at + ticks; t++) {
           const hp = a.f.hp;
           const shot =
             t === at
               ? spawn(a.match, 1, SHOT, { x: a.f.x, y: 0, facing: -1 })
               : undefined;
           if (shot) shot.entry = 19;
-          a.match.step(E, t === 30 ? PUNCH : {});
+          a.match.step(keys(t), t === 30 ? PUNCH : {});
           if (shot)
-            return {
+            met = {
               // The clang, the shot gone and nothing lost.
               answered:
                 a.match.sounds.some(
@@ -571,8 +580,11 @@ describe('DELTA’s catch (HPA-1009)', () => {
               playing: playing(a.f),
               green: colorSwap(a.match, a.f) === undefined,
             };
+          else if (t > at)
+            after.push({ playing: playing(a.f), walled: a.f.memory!.walled });
         }
-        throw new Error('no shot');
+        if (!met) throw new Error('no shot');
+        return { ...met, after, f: a.f };
       };
       try {
         const over = riposteOver();
@@ -605,6 +617,46 @@ describe('DELTA’s catch (HPA-1009)', () => {
         expect(playing(b.f)).toBe(WALL.raise);
         expect(b.f.hp).toBeLessThan(hp);
         expect(colorSwap(b.match, b.f)).toBeDefined();
+        // The shot answered on the first idle tick queues the swipe, which he
+        // plays for 18 ticks (over + 1 to over + 18) with the wall still owed
+        // to him; he is idle on over + 19 (walking, with forward held), and the
+        // raise is entered on over + 20, as the tick after the riposte's end
+        // enters it, and the guard is up when its 20 ticks are played (over +
+        // 40). Let go of E on that tick (and stay off it) and it does not come.
+        const swiped = (keys: Input, release = false) => {
+          const { after, f } = meet(over, 40, (t) =>
+            release && t >= over + 20 ? {} : keys,
+          );
+          return { after: (d: number) => after[d - 1], f };
+        };
+        for (const [keys, stand, up] of [
+          [E, 'idle', WALL.stance],
+          [{ ex: true, right: true }, 'walk', WALL.walk],
+        ] as const) {
+          const { after, f } = swiped(keys);
+          for (let d = 1; d <= 18; d++)
+            expect(after(d), `${stand} ${d}`).toEqual({
+              playing: SWIPE,
+              walled: true,
+            });
+          expect(after(19), stand).toEqual({ playing: stand, walled: true });
+          expect(after(20), stand).toEqual({
+            playing: WALL.raise,
+            walled: false,
+          });
+          expect(after(39), stand).toEqual({
+            playing: WALL.raise,
+            walled: false,
+          });
+          expect(after(40), stand).toEqual({ playing: up, walled: false });
+          expect(guardWalkUp(f), stand).toBe(true);
+        }
+        const released = swiped(E, true);
+        expect(released.after(19)).toEqual({ playing: 'idle', walled: true });
+        expect(released.after(20)).toEqual({ playing: 'idle', walled: false });
+        for (let d = 21; d <= 40; d++)
+          expect(released.after(d).playing, `${d}`).toBe('idle');
+        expect(guardWalkUp(released.f)).toBe(false);
       } finally {
         delete scriptsOf('ryuko')[SHOT];
       }
@@ -1475,17 +1527,36 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
     const FIRE = 2;
     const DRILL = 4;
     const BIT = 16070;
+    // The back rim of her hole, which draws it until its mark closes.
+    const HOLE = 16010;
 
     it('learns FIRE IN THE HOLE from its column, which carries the cast’s entry, and cuts it the third time', () => {
       expect(entriesOf('toppa')[FIRE - 1].name).toBe('FIRE IN THE HOLE');
       const a = arena('toppa', 100);
-      // A hole under him: the fuse burns a column out of every hole she has.
+      // A hole under him, with its drawing (the closing script of which ends
+      // it): the fuse burns a column out of every hole she has. A column closes
+      // its hole as it ends, so after each cast, whether the column was cut
+      // (the third) or played out, the hole is gone, and no pick finds it.
       const cast = () => {
         a.settle();
-        a.o.marks = [{ x: a.f.x }];
-        return a.meet({ command: FIRE }, { ticks: 220 });
+        const mark = { x: a.f.x };
+        a.o.marks = [mark];
+        spawn(a.match, 1, HOLE, { x: mark.x, y: 0 }).mark = mark;
+        const met = a.meet({ command: FIRE }, { ticks: 220 });
+        return {
+          ...met,
+          holeDrawn: a.match.effects.some((e) => e.mark === mark),
+          marks: a.o.marks.length,
+          pick: markPick(a.o, NEAREST, a.f.x, marksClosing(a.match.effects, 1)),
+        };
       };
       const [first, second] = [cast(), cast()];
+      for (const played of [first, second])
+        expect([played.holeDrawn, played.marks, played.pick]).toEqual([
+          false,
+          0,
+          undefined,
+        ]);
       expect(first.lost).toBeGreaterThan(0);
       expect(first.riposte).toBe(false);
       expect(filled(a.f)).toEqual([
@@ -1497,6 +1568,11 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       expect([third.lost, third.riposte]).toEqual([0, false]);
       expect(third.effects).toEqual(new Set([CUT]));
       expect(third.sounds).toContain(MEMORY.clang);
+      expect([third.holeDrawn, third.marks, third.pick]).toEqual([
+        false,
+        0,
+        undefined,
+      ]);
     });
 
     it('gives the bit that sticks in him the attacker’s entry, not his own', () => {
