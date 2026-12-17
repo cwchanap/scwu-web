@@ -4627,7 +4627,7 @@ def main():
             donors[key] = export
     light = {}
     for key, folder in authored.fighters():
-        counts[key], light[key] = authored.export_authored(key, folder, donors)
+        counts[key], light[key] = authored.export_authored(key, folder, donors, {"ryuko", *FIGHTERS})
     authored.write_game_settings(light)
     demo_name = export_ui()
     export_text()

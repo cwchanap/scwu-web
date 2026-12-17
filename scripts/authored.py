@@ -233,9 +233,10 @@ def donor_export(key, donors):
     return json.loads(file.read_text(encoding="utf8")) if file.exists() else None
 
 
-def story_scenario(key, spec, donors):
+def story_scenario(key, spec, donors, originals):
     """The scenario of an authored fighter's story (spec.json `story`, the spec's contract, "The game's spec"): the
-    exported scenario of the fighter whose route it runs (`route`), with that fighter's own partner (the seat of its
+    exported scenario of the fighter whose route it runs (`route`, one of `originals`, the keys of the recovered
+    fighters, checked before any file is read), with that fighter's own partner (the seat of its
     finale's ally, step 65) replaced by `partner`, another authored fighter, in every slot of every battle (the brawls'
     allies, B.R. ZERO's and ANOTHER's, the partner duel), the demos in `skipDemos` (the route fighter's own endings)
     turned to demo 0, which the runner skips, so every jump offset stays true, and the life jumps (condition 2, steps 1
@@ -254,13 +255,12 @@ def story_scenario(key, spec, donors):
         sys.exit(f"{who}'s story block has {unknown}, which the exporter does not know; refusing to export.")
     if not all(type(demo) is int for demo in story["skipDemos"]):  # not a bool, which would match demo 1
         sys.exit(f"{who}'s story.skipDemos is {story['skipDemos']!r}, which is not a list of demos; refusing to export.")
+    if story["route"] not in originals:  # a key, not a path: never an authored fighter's file or another export's
+        sys.exit(f"{who}'s story route {story['route']!r} is no recovered fighter's key; refusing to export.")
     if story["route"] in ("masa", "times", "zmega", "rario", "yinan", "aya"):  # br-another.ts FOLDED and TWINS
         sys.exit(f"{who}'s story route {story['route']} is a folded or twin fighter, whose B.R. steps the game finds by "
                  "the fighter's own key, not its route's; refusing to export.")
     authored = dict(fighters())
-    if story["route"] in authored:
-        sys.exit(f"{who}'s story route {story['route']} is an authored fighter, not a regular one whose story the "
-                 "export recovers; refusing to export.")
     route = donor_export(story["route"], donors)
     if not route or not route["scenario"]:
         sys.exit(f"{who}'s story route {story['route']} is no fighter the export has a story of; refusing to export.")
@@ -705,13 +705,14 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
     return [dict(c, stocks=n) if n else c for c, n in zip(cpu, needs)]
 
 
-def export_authored(fighter, folder, donors):
+def export_authored(fighter, folder, donors, originals=()):
     """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
     under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
     `donor`, one of `donors`) with the spec's stats, command table, drawings, effects, drops and cut input
     checks, its own moves, the moves grafted from other fighters, its select and HUD art, colour schemes and sounds,
-    and a lamp's clock and colour swaps when it has one. Returns how many images are its own and its entry of
-    generated/authored.json (game_settings)."""
+    and a lamp's clock and colour swaps when it has one; its story (story_scenario) runs a route among `originals`, the
+    recovered fighters' keys (none: a spec with a story is refused). Returns how many images are its own and its entry
+    of generated/authored.json (game_settings)."""
     spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
     anchors = json.loads((folder / "anchors.json").read_text(encoding="utf8"))
     who = spec["name"]
@@ -1043,7 +1044,7 @@ def export_authored(fighter, folder, donors):
     # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a fighter
     # that opens only in VS single.
     data.update(spec["stats"], select=dict(source["select"], actions=select),
-                scenario=story_scenario(fighter, spec, donors) if "story" in spec else [],
+                scenario=story_scenario(fighter, spec, donors, originals) if "story" in spec else [],
                 resultScripts={}, aliases={}, counters={}, neutralTests={}, twins=twins)
     write_json(GENERATED / f"{fighter}.json", data)
     write_if_changed(GENERATED / f"{fighter}.d.json.ts",
