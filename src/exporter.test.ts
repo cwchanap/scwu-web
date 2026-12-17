@@ -574,22 +574,28 @@ describe('exporter fingerprint', () => {
           '    dict(type=3, condition=2, value=162, offset=61),',
           '    dict(type=3, condition=0, value=250, offset=17), dict(type=2, demo=30), dict(type=2, demo=25)]',
           '    + [dict(type=2, demo=25)] * 60 + [dict(type=1, slots=[slot(24)] * 6 + [slot(1)])])',
-          'donors = dict(lender=(route, [], {}), bare=(dict(life=510, scenario=[]), [], {}))',
+          'donors = dict(lender=(route, [], {}), bare=(dict(life=510, scenario=[]), [], {}),',
+          '              boss=(dict(life=510, scenario=route["scenario"][:65]), [], {}),',
+          '              lone=(dict(life=510, scenario=route["scenario"][:65] + [dict(type=1, slots=[slot(24)] * 6)]), [], {}))',
           'story = dict(route="lender", partner="toppa", skipDemos=[30])',
           'spec = dict(name="NEWBIE", stats=dict(life=480), story=story)',
-          'def build(drop=(), **changes):',
-          '    block = {k: v for k, v in dict(story, **changes).items() if k not in drop}',
+          'def build_block(block):',
           '    try:',
           '        return authored.story_scenario("shuwa", dict(spec, story=block), donors)',
           '    except SystemExit as exit:',
           '        return str(exit)',
+          'def build(drop=(), **changes):',
+          '    return build_block({k: v for k, v in dict(story, **changes).items() if k not in drop})',
           'print(json.dumps(dict(',
           '    built=build()[:5], finale=build()[65]["slots"][6],',
           '    route=route["scenario"][0]["slots"][3],',
           '    ghost=build(route="ghost"), bare=build(route="bare"), own=build(route="toppa"), self=build(partner="shuwa"),',
           '    nobody=build(partner="ghost"), unplayed=build(skipDemos=[31]),',
           '    folded=[build(route=r) for r in ("masa", "times", "zmega", "rario")], twins=[build(route=r) for r in ("yinan", "aya")],',
-          '    unknown=build(mate=1), invalid=build(skipDemos=None), lacking=build(drop=["skipDemos"]))))',
+          '    unknown=build(mate=1), invalid=build(skipDemos=None), lacking=build(drop=["skipDemos"]),',
+          '    flags=build(skipDemos=[True]), mixed=build(skipDemos=[30, "31"]), nested=build(skipDemos=[[30]]),',
+          '    boss=build(route="boss"), lone=build(route="lone"),',
+          '    blocks=[build_block(v) for v in (None, [], "ryuko")])))',
         ].join('\n'),
       ),
     );
@@ -638,6 +644,17 @@ describe('exporter fingerprint', () => {
       "NEWBIE's spec lacks story.skipDemos; refusing to export.",
     );
     expect(out.invalid).toContain('story.skipDemos');
+    // A demo is a whole number: a boolean (True would match demo 1), a
+    // string or a list is refused, not a crash.
+    for (const refusal of [out.flags, out.mixed, out.nested])
+      expect(refusal).toContain('is not a list of demos');
+    // A story block that is no block of settings is refused, not a crash.
+    for (const refusal of out.blocks)
+      expect(refusal).toContain('not a block of settings');
+    // A route whose story has no finale with an ally at step 65 (a boss's,
+    // a sign fighter's) is no regular fighter: refused, not a crash.
+    expect(out.boss).toContain('story route boss is no regular fighter');
+    expect(out.lone).toContain('story route lone is no regular fighter');
   });
 
   it('grafts from a registered donor as from its generated file', () => {
