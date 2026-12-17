@@ -378,20 +378,20 @@ describe('walking the pair’s stories with the runner', () => {
 
 describe('the pair’s partner on B.R. routes', () => {
   // A running match of `battle` for the 1P `who` on a B.R. route, past the
-  // FIGHT lettering, every CPU still: the late entrant is the slot that
-  // watches the 1P below its mark. `at` is the seat the entrant takes
-  // among the fighters (the 1P first).
+  // FIGHT lettering, every other CPU still: the late entrant is the slot
+  // that watches the 1P below its mark (`slots`, its seat among the
+  // fighters, the 1P first), and keeps its own CPU.
   const late = (who: Pair, battle: Battle) => {
     const match = Match.story(who, battle, 0, undefined, undefined, true);
+    const slots = battle.slots.flatMap((slot, i) =>
+      delayed(slot) ? [i + 1] : [],
+    );
     for (const [i, vm] of match.cpus.entries())
-      if (i) {
+      if (i && !slots.includes(i)) {
         vm!.input = () => ({});
         vm!.guards = () => false;
       }
     while (match.roundTicks <= match.fightTick) match.step();
-    const slots = battle.slots.flatMap((slot, i) =>
-      delayed(slot) ? [i + 1] : [],
-    );
     return { match, slots, one: match.fighters[0] };
   };
   const mark = desperationOf;
@@ -460,7 +460,13 @@ describe('the pair’s partner on B.R. routes', () => {
         const vm = match.cpus[slots[0]]!;
         const real = vm.input.bind(vm);
         let thinks = 0;
-        vm.input = (self, opponent) => (thinks++, real(self, opponent));
+        let presses = 0;
+        vm.input = (self, opponent) => {
+          thinks++;
+          const input = real(self, opponent);
+          if (Object.values(input).some(Boolean)) presses++;
+          return input;
+        };
         const seen = new Set<unknown>();
         for (let t = 0; t < 900; t++) {
           one.hp = mark(who) - 1;
@@ -470,6 +476,8 @@ describe('the pair’s partner on B.R. routes', () => {
         expect(ally.present, `${who} ${name}`).toBe(true);
         expect(ally.hp, `${who} ${name}`).toBeGreaterThan(0);
         expect(thinks, `${who} ${name}`).toBeGreaterThan(0);
+        // Its own CPU, not a stub: it pressed something.
+        expect(presses, `${who} ${name}`).toBeGreaterThan(0);
         expect(seen.size, `${who} ${name}`).toBeGreaterThan(2);
         expect(
           battle.slots[slots[0] - 1]!.flags & 0x200,

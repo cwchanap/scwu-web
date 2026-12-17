@@ -586,7 +586,7 @@ describe('exporter fingerprint', () => {
           'print(json.dumps(dict(',
           '    built=build()[:5], finale=build()[65]["slots"][6],',
           '    route=route["scenario"][0]["slots"][3],',
-          '    ghost=build(route="ghost"), bare=build(route="bare"), self=build(partner="shuwa"),',
+          '    ghost=build(route="ghost"), bare=build(route="bare"), own=build(route="toppa"), self=build(partner="shuwa"),',
           '    nobody=build(partner="ghost"), unplayed=build(skipDemos=[31]),',
           '    folded=[build(route=r) for r in ("masa", "times", "zmega", "rario")], twins=[build(route=r) for r in ("yinan", "aya")],',
           '    unknown=build(mate=1), invalid=build(skipDemos=None), lacking=build(drop=["skipDemos"]))))',
@@ -622,6 +622,8 @@ describe('exporter fingerprint', () => {
     });
     expect(out.ghost).toContain('story route ghost is no fighter');
     expect(out.bare).toContain('story route bare is no fighter');
+    // An authored fighter is no route, even once its export has a story.
+    expect(out.own).toContain('story route toppa is an authored fighter');
     expect(out.self).toContain('story partner shuwa is no other authored');
     expect(out.nobody).toContain('story partner ghost is no other authored');
     expect(out.unplayed).toContain('skips demos [31]');
