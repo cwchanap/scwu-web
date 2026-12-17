@@ -685,7 +685,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
 - `game.modes` is `["single", "story"]` with a `story` block and `["single"]` without one (never `team`); the block's `route`
-  is a regular fighter whose export has a story (not MASA, 3-TIMES, Z-MEGA, RARIO, YINAN or AYA), its `partner` another
+  is a recovered fighter's key (`FIGHTERS` or `ryuko`, checked before any file is read) and a regular fighter whose export
+  has a story, with an ally at its finale (step 65; not MASA, 3-TIMES, Z-MEGA, RARIO, YINAN or AYA), its `partner` another
   authored fighter with a seat and every `skipDemos` entry a demo the route plays, and none of its keys is unknown or of the
   wrong type;
 - `cpuStocks` is an object (not `null`), each key a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no

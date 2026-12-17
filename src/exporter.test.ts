@@ -565,7 +565,7 @@ describe('exporter fingerprint', () => {
     const out = JSON.parse(
       python(
         [
-          'import copy, json, sys',
+          'import copy, json, pathlib, sys, tempfile',
           'sys.path.insert(0, "scripts")',
           'import authored',
           'slot = lambda player, flags=0, watch=0, below=0: dict(player=player, flags=flags, watch=watch, below=below)',
@@ -578,14 +578,21 @@ describe('exporter fingerprint', () => {
           '              boss=(dict(life=510, scenario=route["scenario"][:65]), [], {}),',
           '              lone=(dict(life=510, scenario=route["scenario"][:65] + [dict(type=1, slots=[slot(24)] * 6)]), [], {}))',
           'story = dict(route="lender", partner="toppa", skipDemos=[30])',
+          'originals = {"lender", "bare", "boss", "lone", "masa", "times", "zmega", "rario", "yinan", "aya"}',
           'spec = dict(name="NEWBIE", stats=dict(life=480), story=story)',
           'def build_block(block):',
           '    try:',
-          '        return authored.story_scenario("shuwa", dict(spec, story=block), donors)',
+          '        return authored.story_scenario("shuwa", dict(spec, story=block), donors, originals)',
           '    except SystemExit as exit:',
           '        return str(exit)',
           'def build(drop=(), **changes):',
           '    return build_block({k: v for k, v in dict(story, **changes).items() if k not in drop})',
+          '# A path or another export with its file there (SHUWA exports before TOPPA): refused before any read.',
+          'with tempfile.TemporaryDirectory() as tmp:',
+          '    (pathlib.Path(tmp) / "shuwa.json").write_text(json.dumps(route))',
+          '    (pathlib.Path(tmp) / "ui.json").write_text("{}")',
+          '    authored.GENERATED = pathlib.Path(tmp)',
+          '    paths = [build(route=r) for r in ("./shuwa", "shuwa", "ui", "../generated/shuwa")]',
           'print(json.dumps(dict(',
           '    built=build()[:5], finale=build()[65]["slots"][6],',
           '    route=route["scenario"][0]["slots"][3],',
@@ -595,7 +602,7 @@ describe('exporter fingerprint', () => {
           '    unknown=build(mate=1), invalid=build(skipDemos=None), lacking=build(drop=["skipDemos"]),',
           '    flags=build(skipDemos=[True]), mixed=build(skipDemos=[30, "31"]), nested=build(skipDemos=[[30]]),',
           '    boss=build(route="boss"), lone=build(route="lone"),',
-          '    blocks=[build_block(v) for v in (None, [], "ryuko")])))',
+          '    blocks=[build_block(v) for v in (None, [], "ryuko")], paths=paths)))',
         ].join('\n'),
       ),
     );
@@ -626,10 +633,19 @@ describe('exporter fingerprint', () => {
       watch: 0,
       below: 153,
     });
-    expect(out.ghost).toContain('story route ghost is no fighter');
+    expect(out.ghost).toContain(
+      "story route 'ghost' is no recovered fighter's key",
+    );
     expect(out.bare).toContain('story route bare is no fighter');
-    // An authored fighter is no route, even once its export has a story.
-    expect(out.own).toContain('story route toppa is an authored fighter');
+    // An authored fighter is no route, even once its export has a story;
+    // nor is a path or another export's name, even with the file there
+    // (checked against the keys before any file is read).
+    expect(out.own).toContain(
+      "story route 'toppa' is no recovered fighter's key",
+    );
+    expect(out.paths).toHaveLength(4);
+    for (const refusal of out.paths)
+      expect(refusal).toContain("is no recovered fighter's key");
     expect(out.self).toContain('story partner shuwa is no other authored');
     expect(out.nobody).toContain('story partner ghost is no other authored');
     expect(out.unplayed).toContain('skips demos [31]');
@@ -2853,7 +2869,7 @@ describe("TOPPA's authored export", () => {
               '    change(moves["moves"])',
               '    path.write_text(json.dumps(moves), encoding="utf8")',
               '    try:',
-              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])}, {"chung"})`,
               '    except SystemExit as exit:',
               '        return str(exit)',
               '    return "exported"',
@@ -3099,7 +3115,7 @@ describe("TOPPA's authored export", () => {
               '    change(moves["moves"])',
               '    path.write_text(json.dumps(moves), encoding="utf8")',
               '    try:',
-              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])}, {"chung"})`,
               '    except SystemExit as exit:',
               '        return str(exit)',
               '    return "exported"',
@@ -3415,7 +3431,7 @@ describe("TOPPA's authored export", () => {
               '    moves_path.write_text(json.dumps(moves), encoding="utf8")',
               '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
               '    try:',
-              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])})`,
+              `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {"chung": (json.loads(json.dumps(donor)), roots, donor["twins"])}, {"chung"})`,
               '    except SystemExit as exit:',
               '        return str(exit)',
               '    return "exported"',
