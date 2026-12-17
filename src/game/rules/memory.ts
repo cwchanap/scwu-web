@@ -46,7 +46,9 @@ import type { MoveMemory } from '../characters';
 // hit. He turns to the attacker, and:
 //
 // - cut: it is not the attacker's own body but an object he owns (a shot, a
-//   beam, a helper): the object goes, and the `slash` shows where it met him;
+//   beam, a helper): the object goes (a fuse's burst takes the mark it was to
+//   close with it, burstCut in rules/marks.ts), and the `slash` shows where it
+//   met him;
 // - turned aside: the attacker's own strike from beyond the riposte's reach:
 //   the slash too, nothing more;
 // - caught: the attacker's own strike within the riposte's reach: the attacker
@@ -62,7 +64,9 @@ import type { MoveMemory } from '../characters';
 // the swipe cannot keep him from acting; a crouching or guarding fighter stays
 // as he is, and one behind a walking guard stays behind it (it holds as long
 // as its key is). A catch leaves the guard for the riposte, and gives it back
-// when the riposte is over if its key is still held (guardWalkRaise).
+// when the riposte is over if its key is still held (guardWalkRaise); a shot
+// cut on the riposte's first free tick queues the swipe, and it is given back
+// when that is over instead.
 //
 // Reach is measured along the floor: the distance between his position and the
 // attacker's (whatever the attacker's height or body, which may be none at that
@@ -186,7 +190,7 @@ export function moveLabel(who: Who, entry: number): string | undefined {
 // is not while he attacks (a script), jumps, falls or reels.
 export const memoryFree = (f: Fighter) =>
   guardWalkUp(f) ||
-  (f.action === 'script' && f.branch === memoryOf(f.who)?.swipe) ||
+  swiping(f) ||
   (f.y === 0 && f.action !== 'takeoff' && neutralActions.has(f.action));
 
 // The swap the fighter's drawings wear now (its spec's `tell`): while he is
@@ -234,9 +238,11 @@ export function memoryRecall(f: Fighter, lit: number) {
   held(f).recall = Math.max(0, lit);
 }
 
-// Whether the fighter is in his riposte.
+// Whether the fighter is in his riposte, or in his swipe.
 const riposting = (f: Fighter) =>
   f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
+const swiping = (f: Fighter) =>
+  f.action === 'script' && f.branch === memoryOf(f.who)?.swipe;
 
 // One active tick: a burn counts down, and the memory is empty as it ends; in
 // his riposte he keeps turned to the attacker he caught, whom the bodies' push
@@ -254,13 +260,15 @@ export function memoryStep(f: Fighter) {
 // A riposte that began behind a walking guard, once over, raises it again if
 // its key is held now and he is on a plain stand (the swipe's: as the riposte
 // ends the match reads the keys, so with forward held he is already walking).
+// A swipe the riposte's first free tick queued (a learned shot cut then) is
+// waited out the same way: the wall is kept until it is over, and raised then.
 // The match calls it with this tick's keys, as the fighter's step is about to
 // enter what is queued for it, which is the raise, queued as a pressed key's is,
 // with the fighter acting (markActing): no hold-back guard works in it, as in a
 // raise he pressed.
 export function memoryWall(f: Fighter, input: Input) {
   const memory = f.memory;
-  if (!memory?.walled || f.pending || riposting(f)) return;
+  if (!memory?.walled || f.pending || riposting(f) || swiping(f)) return;
   memory.walled = false;
   const raise = SWIPES_FROM.has(f.action)
     ? guardWalkRaise(f, input)

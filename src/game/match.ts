@@ -96,6 +96,7 @@ import {
   memoryWall,
 } from './rules/memory';
 import {
+  burstCut,
   fuseLight,
   fuseRead,
   fuseStep,
@@ -4231,6 +4232,11 @@ export class Match {
     this.freeing.push(e);
   }
 
+  // Authored (HPA-1009): the move memory cuts an object (rules/marks.ts).
+  private cut(e: Effect) {
+    burstCut(this.fighters[e.owner], e, this.effects, (o) => this.delete(o));
+  }
+
   private stepObjects(objects: Effect[]) {
     for (const e of objects) {
       if (this.freeing.includes(e)) {
@@ -4781,7 +4787,7 @@ export class Match {
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
-      if (!error && memoryMeets(this, contact, (e) => this.delete(e))) continue;
+      if (!error && memoryMeets(this, contact, (e) => this.cut(e))) continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
       if (f.contact) f.contact = 2;

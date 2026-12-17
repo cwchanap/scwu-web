@@ -5,6 +5,7 @@ import { Match } from '../match';
 import type { Effect, Fighter, Input } from '../matchTypes';
 import { enter, made, playing, scriptsOf } from '../testing';
 import {
+  burstCut,
   FUSE_VARIABLE,
   fuseLight,
   fuseRead,
@@ -773,6 +774,31 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
       expect(f.markAt).toBe(a);
       // One it does not own is none of its to close.
       expect(markEnd(f, a, [], () => undefined)).toBe(false);
+    });
+
+    // The move memory cuts an object: a burst takes its mark with it (its own
+    // `close` is skipped), any other object just goes.
+    it('cuts a burst with its mark, and any other object alone', () => {
+      const f = owner();
+      const { mark: a } = markMake(f, 100);
+      const { mark: b } = markMake(f, 400);
+      const hole = { mark: a } as Effect;
+      const column = { mark: a, burst: true } as Effect;
+      const shot = { mark: undefined } as Effect;
+      const removed: Effect[] = [];
+      const remove = (e: Effect) => removed.push(e);
+      burstCut(f, shot, [shot], remove);
+      expect([f.marks, removed]).toEqual([[a, b], [shot]]);
+      burstCut(f, hole, [hole, column], remove);
+      expect([f.marks, removed]).toEqual([
+        [a, b],
+        [shot, hole],
+      ]);
+      removed.length = 0;
+      burstCut(f, column, [hole, column], remove);
+      // The hole it was out of closes (as its owner's moves read it), then the
+      // column goes.
+      expect([f.marks, removed]).toEqual([[b], [hole, column]]);
     });
 
     it('burns for its ticks, then gives the marks it burns on', () => {
