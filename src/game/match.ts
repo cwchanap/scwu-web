@@ -96,7 +96,7 @@ import {
   memoryWall,
 } from './rules/memory';
 import {
-  burstCut,
+  cutObject,
   fuseLight,
   fuseRead,
   fuseStep,
@@ -4234,7 +4234,7 @@ export class Match {
 
   // Authored (HPA-1009): the move memory cuts an object (rules/marks.ts).
   private cut(e: Effect) {
-    burstCut(this.fighters[e.owner], e, this.effects, (o) => this.delete(o));
+    cutObject(this.fighters[e.owner], e, this.effects, (o) => this.delete(o));
   }
 
   private stepObjects(objects: Effect[]) {
