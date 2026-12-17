@@ -5,7 +5,7 @@ import { Match } from '../match';
 import type { Effect, Fighter, Input } from '../matchTypes';
 import { enter, made, playing, scriptsOf } from '../testing';
 import {
-  burstCut,
+  cutObject,
   FUSE_VARIABLE,
   fuseLight,
   fuseRead,
@@ -787,15 +787,15 @@ describe('the fuse and the closing of marks (HPA-1267)', () => {
       const shot = { mark: undefined } as Effect;
       const removed: Effect[] = [];
       const remove = (e: Effect) => removed.push(e);
-      burstCut(f, shot, [shot], remove);
+      cutObject(f, shot, [shot], remove);
       expect([f.marks, removed]).toEqual([[a, b], [shot]]);
-      burstCut(f, hole, [hole, column], remove);
+      cutObject(f, hole, [hole, column], remove);
       expect([f.marks, removed]).toEqual([
         [a, b],
         [shot, hole],
       ]);
       removed.length = 0;
-      burstCut(f, column, [hole, column], remove);
+      cutObject(f, column, [hole, column], remove);
       // The hole it was out of closes (as its owner's moves read it), then the
       // column goes.
       expect([f.marks, removed]).toEqual([[b], [hole, column]]);

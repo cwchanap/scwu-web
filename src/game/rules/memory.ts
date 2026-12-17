@@ -47,7 +47,7 @@ import type { MoveMemory } from '../characters';
 //
 // - cut: it is not the attacker's own body but an object he owns (a shot, a
 //   beam, a helper): the object goes (a fuse's burst takes the mark it was to
-//   close with it, burstCut in rules/marks.ts), and the `slash` shows where it
+//   close with it, cutObject in rules/marks.ts), and the `slash` shows where it
 //   met him;
 // - turned aside: the attacker's own strike from beyond the riposte's reach:
 //   the slash too, nothing more;
@@ -184,6 +184,12 @@ export function moveLabel(who: Who, entry: number): string | undefined {
         .trimEnd();
 }
 
+// Whether the fighter is in his riposte, or in his swipe.
+const riposting = (f: Fighter) =>
+  f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
+const swiping = (f: Fighter) =>
+  f.action === 'script' && f.branch === memoryOf(f.who)?.swipe;
+
 // Whether the fighter is free: on his feet in neutral (standing, walking,
 // turning, crouching or guarding), behind a walking guard or in the swipe he
 // plays as he cuts or turns a move aside (so a volley is cut shot by shot). He
@@ -237,12 +243,6 @@ export function memoryBurn(f: Fighter) {
 export function memoryRecall(f: Fighter, lit: number) {
   held(f).recall = Math.max(0, lit);
 }
-
-// Whether the fighter is in his riposte, or in his swipe.
-const riposting = (f: Fighter) =>
-  f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
-const swiping = (f: Fighter) =>
-  f.action === 'script' && f.branch === memoryOf(f.who)?.swipe;
 
 // One active tick: a burn counts down, and the memory is empty as it ends; in
 // his riposte he keeps turned to the attacker he caught, whom the bodies' push
@@ -411,9 +411,14 @@ export function memoryMeets(
     }
     // A catch is an attack he begins, not a free stance: he is acting for the
     // riposte, and no hold-back guard works in it. The swipe leaves him free.
+    // A wall still owed to him (a catch in the swipe after a riposte that
+    // began behind it) stays owed through this riposte too.
     if (caught) {
       attacker.hitStop = CATCH_FREEZE;
-      Object.assign(target.memory!, { riposteTarget: attacker, walled });
+      Object.assign(target.memory!, {
+        riposteTarget: attacker,
+        walled: walled || Boolean(target.memory!.walled),
+      });
       markActing(target);
     }
     return true;

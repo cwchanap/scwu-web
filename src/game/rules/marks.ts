@@ -163,7 +163,7 @@ export function markEnd(
 // the mark a fuse's burst was to close as it ended (its `close` event, which a
 // cut skips): `marksClosing` leaves out only what a burst is still to close,
 // so a hole left open would be there to be picked again.
-export function burstCut(
+export function cutObject(
   f: Fighter,
   e: Effect,
   effects: readonly Effect[],

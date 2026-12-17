@@ -657,6 +657,41 @@ describe('DELTA’s catch (HPA-1009)', () => {
         for (let d = 21; d <= 40; d++)
           expect(released.after(d).playing, `${d}`).toBe('idle');
         expect(guardWalkUp(released.f)).toBe(false);
+        // A second catch while the wall is still owed (in that swipe: the
+        // opponent is stood up in front of him and punches) keeps it owed: the
+        // raise is entered the tick after the second riposte is over.
+        const again = behind();
+        let second = false;
+        let end = -1;
+        for (let t = 0; t < 400 && end < 0; t++) {
+          if (t === over) {
+            const shot = spawn(again.match, 1, SHOT, {
+              x: again.f.x,
+              y: 0,
+              facing: -1,
+            });
+            shot.entry = 19;
+          }
+          if (t === over + 1)
+            Object.assign(again.o, {
+              x: again.f.x + 100,
+              y: 0,
+              vy: 0,
+              facing: -1,
+              action: 'idle',
+              age: 0,
+              reaction: 0,
+            });
+          const inSwipe = playing(again.f) === SWIPE;
+          again.match.step(E, t === 30 || t === over + 2 ? PUNCH : {});
+          if (inSwipe && playing(again.f) === RIPOSTE) second = true;
+          if (second && playing(again.f) !== RIPOSTE) end = t;
+        }
+        expect(second).toBe(true);
+        expect(playing(again.f)).toBe('idle');
+        expect(again.f.memory!.walled).toBe(true);
+        again.match.step(E, {});
+        expect(playing(again.f)).toBe(WALL.raise);
       } finally {
         delete scriptsOf('ryuko')[SHOT];
       }
