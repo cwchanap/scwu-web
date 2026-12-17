@@ -253,10 +253,14 @@ def story_scenario(key, spec, donors):
     if story["route"] in ("masa", "times", "zmega", "rario", "yinan", "aya"):  # br-another.ts FOLDED and TWINS
         sys.exit(f"{who}'s story route {story['route']} is a folded or twin fighter, whose B.R. steps the game finds by "
                  "the fighter's own key, not its route's; refusing to export.")
+    authored = dict(fighters())
+    if story["route"] in authored:
+        sys.exit(f"{who}'s story route {story['route']} is an authored fighter, not a regular one whose story the "
+                 "export recovers; refusing to export.")
     route = donor_export(story["route"], donors)
     if not route or not route["scenario"]:
         sys.exit(f"{who}'s story route {story['route']} is no fighter the export has a story of; refusing to export.")
-    seats = {k: json.loads((folder / "spec.json").read_text(encoding="utf8"))["seat"] for k, folder in fighters()}
+    seats = {k: json.loads((folder / "spec.json").read_text(encoding="utf8"))["seat"] for k, folder in authored.items()}
     if story["partner"] == key or story["partner"] not in seats:
         sys.exit(f"{who}'s story partner {story['partner']} is no other authored fighter with a seat; refusing to "
                  "export.")
