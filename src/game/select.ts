@@ -102,13 +102,14 @@ export const ROSTER: readonly (Who | null)[] = seatAuthored(ORIGINAL_SEATS);
 // and story mode when its spec names the route it runs (HPA-1072, the
 // export's scenario). TEAM VS has no card of theirs (her 465/466), so it
 // stays closed to them.
-const opensFor = (index: number, bit: number, team: boolean) =>
-  !team &&
-  Boolean(
-    authoredOf(ROSTER[index] ?? '')?.modes.includes(
-      bit === 2 ? 'single' : 'story',
-    ),
+const opensFor = (index: number, bit: number, team: boolean) => {
+  const mode = bit === 2 ? 'single' : bit === 1 ? 'story' : null;
+  return (
+    !team &&
+    mode !== null &&
+    Boolean(authoredOf(ROSTER[index] ?? '')?.modes.includes(mode))
   );
+};
 export const selectable = (index: number, bit = 2, team = false) =>
   index >= 0 &&
   index < 50 &&

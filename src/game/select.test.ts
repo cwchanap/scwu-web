@@ -81,6 +81,9 @@ describe('character select (object type 10, VS single)', () => {
     for (const [who, seat] of seats) {
       expect(ROSTER[seat], who).toBe(who);
       expect(selectable(seat, 2, true), who).toBe(false);
+      // Only VS single's bit (2) and story's (1) open it, no other flag.
+      expect(selectable(seat, 0), who).toBe(false);
+      expect(selectable(seat, 4), who).toBe(false);
       expect(selectable(seat, 1), who).toBe(
         AUTHORED_SETTINGS[who as Authored].modes.includes('story'),
       );

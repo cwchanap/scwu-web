@@ -242,6 +242,8 @@ def story_scenario(key, spec, donors):
     to 3 in every route: the Chii sign picks, which read the life left after the sign's take) moved by the fighter's
     life less the route fighter's, since the takes are the same whoever picks them."""
     who, story = spec["name"], spec["story"]
+    if not isinstance(story, dict):
+        sys.exit(f"{who}'s story is {story!r}, not a block of settings; refusing to export.")
     kinds = dict(route=str, partner=str, skipDemos=list)
     for setting, kind in kinds.items():
         if setting not in story:
@@ -250,6 +252,8 @@ def story_scenario(key, spec, donors):
             sys.exit(f"{who}'s story.{setting} is {story[setting]!r}, which is not a valid setting; refusing to export.")
     if unknown := sorted(set(story) - set(kinds)):
         sys.exit(f"{who}'s story block has {unknown}, which the exporter does not know; refusing to export.")
+    if not all(type(demo) is int for demo in story["skipDemos"]):  # not a bool, which would match demo 1
+        sys.exit(f"{who}'s story.skipDemos is {story['skipDemos']!r}, which is not a list of demos; refusing to export.")
     if story["route"] in ("masa", "times", "zmega", "rario", "yinan", "aya"):  # br-another.ts FOLDED and TWINS
         sys.exit(f"{who}'s story route {story['route']} is a folded or twin fighter, whose B.R. steps the game finds by "
                  "the fighter's own key, not its route's; refusing to export.")
@@ -265,7 +269,14 @@ def story_scenario(key, spec, donors):
         sys.exit(f"{who}'s story partner {story['partner']} is no other authored fighter with a seat; refusing to "
                  "export.")
     steps, life = route["scenario"], spec["stats"]["life"]
-    mate = steps[65]["slots"][6]["player"]  # the route fighter's own partner: its finale's ally, which B.R. reads too
+    # The route fighter's own partner: its finale's ally (step 65, slot 6), which B.R. reads too. A boss's or a
+    # sign fighter's story has no such step, so it is no regular fighter's story.
+    finale = steps[65] if len(steps) > 65 else {}
+    slots = finale.get("slots") or [] if finale.get("type") == 1 else []
+    if len(slots) < 7 or not slots[6]:
+        sys.exit(f"{who}'s story route {story['route']} is no regular fighter: its story has no finale with an ally "
+                 "(step 65, slot 6); refusing to export.")
+    mate = slots[6]["player"]
     if lost := sorted(set(story["skipDemos"]) - {step["demo"] for step in steps if step["type"] == 2}):
         sys.exit(f"{who}'s story skips demos {lost}, which {story['route']}'s story does not play; refusing to export.")
     for step in steps:
