@@ -101,7 +101,9 @@ describe('Workers Builds generated data fetch', () => {
       join(www, 'authored.json'),
       typeof authored === 'string'
         ? authored
-        : JSON.stringify(Object.fromEntries(authored.map((key) => [key, {}]))),
+        : JSON.stringify(
+            Object.fromEntries(authored.map((key) => [key, { name: key }])),
+          ),
     );
     for (const [name, content] of Object.entries(generated))
       writeFileSync(join(www, name), content);
@@ -279,6 +281,30 @@ describe('Workers Builds generated data fetch', () => {
 
   it("writes no stub when main's authored.json is broken metadata", async () => {
     for (const authored of ['{', '[]', 'null', '"invalid"', '42']) {
+      const result = await runWorkersBuild(other, 'feature', ours, {
+        specs: ['rookie'],
+        authored,
+      });
+      try {
+        expect(result.status).toBe(0);
+        expect(
+          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
+        ).toBe(false);
+        expect(result.stdout).toBe('');
+      } finally {
+        rmSync(result.dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("writes no stub when main's authored.json has broken entries", async () => {
+    for (const authored of [
+      '{"shuwa":null}',
+      '{"shuwa":"invalid"}',
+      '{"shuwa":{}}',
+      '{"shuwa":[]}',
+      '{"shuwa":42}',
+    ]) {
       const result = await runWorkersBuild(other, 'feature', ours, {
         specs: ['rookie'],
         authored,
