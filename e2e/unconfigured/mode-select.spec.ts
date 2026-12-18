@@ -92,7 +92,7 @@ const VIEW = { timeout: 15_000 };
 // this shared boot wait, DOM signals and canvas pixel probes. boot()
 // re-runs the wait after a reload, which drops the session's selector
 // memory and cursor for a second boss on the same page.
-const openArena = async (page: Page) => {
+const openArena = async (page: Page, path = '/') => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -105,7 +105,7 @@ const openArena = async (page: Page) => {
         new URL(response.url()).pathname.endsWith('/packs/boot.bin'),
       { timeout: 60_000 },
     );
-    await page.goto('/');
+    await page.goto(path);
     const response = await bootPack;
     expect(response.ok()).toBe(true);
     const pack = parsePack(Uint8Array.from(await response.body()).buffer);
@@ -942,6 +942,8 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   page,
 }) => {
   test.setTimeout(300_000);
+  // Seed 7 lands LONG on Sakura Street (HPA-1236): the counter check below
+  // samples the stage, and Expo Skybridge's lamp arms are gold.
   const {
     errors,
     player,
@@ -958,7 +960,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
     skipToBattle,
     backToModeSelect,
     watchAlly,
-  } = await openArena(page);
+  } = await openArena(page, '/?seed=7');
 
   // Title → SINGLE → Ryuko's cell opens the selector; once STORY MODE
   // has drawn (the pick's own closing wait runs first — keys before it

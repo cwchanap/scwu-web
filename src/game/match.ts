@@ -36,7 +36,7 @@ import {
   twin,
 } from './characters';
 import type { Stage, Who } from './characters';
-import { STAGE_CATALOG, STAGE_ORDER } from './stages';
+import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import {
   BACK_DASH,
   commanded,
@@ -589,7 +589,14 @@ export class Match {
       ? storyFighters(this)
       : intro
         ? entrants(this)
-        : [fighter(300, 1, characters[0]), fighter(660, -1, characters[1])];
+        : [
+            fighter(300 + middleShift(this.stageWidth) * 1.5, 1, characters[0]),
+            fighter(
+              660 + middleShift(this.stageWidth) * 1.5,
+              -1,
+              characters[1],
+            ),
+          ];
     this.nativeCount = this.fighters.length;
     // The Vs. modes seat no slot data: nulls, so every per-fighter array
     // stays aligned with the fighters (HPA-972's summons append to these).
@@ -3567,6 +3574,9 @@ export class Match {
     // Authored (HPA-1009): so is the entry, which his objects take as they
     // are made (rules/memory.ts).
     f.entry = found.entry;
+    // Authored (HPA-1236): a command ends the seat's opening walls (wallsOf),
+    // as a CPU can move straight out of its opening's last display.
+    f.opening = false;
     this.enterSource(f, index);
     clockPressed(f, index);
     const i = this.fighters.indexOf(f);

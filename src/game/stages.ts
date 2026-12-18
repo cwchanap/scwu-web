@@ -22,3 +22,8 @@ export const STAGE_CATALOG = catalog as Record<Stage, StageEntry>;
 
 // Future stages append, never insert.
 export const STAGE_ORDER = Object.keys(STAGE_CATALOG) as Stage[];
+
+// Authored (HPA-1236): how far right a stage `width` wide seats what a 1280
+// stage seats, half its extra width (Z Carrier Deck: 320), so a fight opens
+// in its middle screen with the same spacing.
+export const middleShift = (width: number) => (width - 1280) / 2;
