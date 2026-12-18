@@ -129,7 +129,24 @@ import {
   chargeStep,
   chargeStick,
 } from './rules/charge';
-import { plantable, plantBegin, plantedOut, rooted } from './rules/planted';
+import {
+  phaseBegin,
+  phaseHit,
+  phaseRead,
+  phaseRestore,
+  phaseSafe,
+  phaseStep,
+  phaseUnguarded,
+  phaseWalk,
+} from './rules/phase';
+import {
+  rooted,
+  stunBegin,
+  stunned,
+  stunnedOut,
+  stunnable,
+} from './rules/stun';
+import type { Look, Stars } from './rules/stun';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
 import type { Battle, Slot } from './story';
@@ -854,6 +871,8 @@ export class Match {
   // (spawnFaces). Every set-up clears its CPU's state (0x411f82).
   // Authored: player 2's CPU plays the new member's table, rolling on.
   private nextRound() {
+    // Authored (HPA-1010): a CPU whose table a phase swapped gets its own back.
+    this.fighters.forEach((f, i) => phaseRestore(f, this.cpus[i]));
     for (const vm of this.cpus) vm?.reset();
     if (this.teams) {
       this.members = [this.wins[1], this.wins[0]];
@@ -1140,6 +1159,9 @@ export class Match {
     if (incoming && f === this.fighters[0] && f.hp < before)
       this.tookDamage = true;
     if (loss) [f.lost, f.lostDelay] = f.hp ? [f.lost + loss, 20] : [0, 0];
+    // Authored (HPA-1010): a hit that takes him to his phase's life mark puts
+    // him in it, once a round (rules/phase.ts).
+    if (incoming) phaseHit(f, before);
     // A loss that leaves no life drops the player to priority 0x3c
     // (0x40e8cd), behind the other.
     if (f.hp === 0) f.z = 0x3c;
@@ -1376,7 +1398,8 @@ export class Match {
     } else if (
       action === 'superHeld' ||
       action === 'shock' ||
-      action === 'planted'
+      action === 'planted' ||
+      action === 'dazed'
     ) {
       f.vx = f.vy = 0;
       f.gravity = 0;
@@ -2107,6 +2130,7 @@ export class Match {
               timedRead(self, selector & 0x3f) ??
               fuseRead(self, selector & 0x3f) ??
               memoryRead(self, selector & 0x3f) ??
+              phaseRead(self, selector & 0x3f) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -2315,9 +2339,29 @@ export class Match {
       case 'setoff':
         chargeSetOff(self, this.effects, (e) => this.delete(e));
         break;
-      // Authored (HPA-1267): the planted state (rules/planted.ts).
+      // Authored (HPA-1267, HPA-1010): the stun (rules/stun.ts), in its two
+      // looks: the opponent the move met is planted, or dazed under the stars
+      // the move's owner names.
       case 'plant':
-        if (other) this.plant(other, event.ticks);
+        if (other) this.stun(other, 'planted', event.ticks);
+        break;
+      case 'daze':
+        if (other)
+          this.stun(
+            other,
+            'dazed',
+            event.ticks,
+            event.stars ? { who: self.who, clip: event.stars } : undefined,
+          );
+        break;
+      // Authored (HPA-1010): the move puts him in his phase (rules/phase.ts).
+      case 'phase':
+        if (actor === self)
+          phaseBegin(
+            self,
+            Boolean(this.winner || this.picking),
+            this.cpus[owner],
+          );
         break;
       case 'motion':
         motion(actor, event);
@@ -2574,7 +2618,13 @@ export class Match {
         // receiver — TRAINING's K's 1000, a refill either way.
         if (event.selfLife > 0)
           this.gainLife(self, lifeAmount(self, event.selfLife));
-        if (event.selfLife < 0) {
+        // Authored (HPA-1010): nothing takes life from a fighter whose phase
+        // has begun until its move is over, a throw's or a reaction's own
+        // damage included (rules/phase.ts).
+        if (
+          event.selfLife < 0 &&
+          !(actor === self && reactionTake(self) && phaseSafe(self))
+        ) {
           const take = actor === self && reactionTake(self);
           const floor = take
             ? 1
@@ -2601,7 +2651,7 @@ export class Match {
         }
         if (event.otherLife > 0)
           this.gainLife(other, lifeAmount(other, event.otherLife));
-        if (event.otherLife < 0) {
+        if (event.otherLife < 0 && !phaseSafe(other)) {
           const damage = this.loseLife(
             other,
             outgoingDamage(this, self, other, -event.otherLife),
@@ -2880,22 +2930,27 @@ export class Match {
       held.flags & 4 ? holder.facing : holder.facing === 1 ? -1 : 1;
   }
 
-  // Authored (HPA-1267): plants `f` for `ticks` (rules/planted.ts), if it can
-  // be. The reaction the move's hit queued for it enters first, with its stops
-  // and power, and is then replaced; a flight or a reaction of its own timeline
-  // is left to play, with no plant.
-  private plant(f: Fighter, ticks: number) {
+  // Authored (HPA-1267, HPA-1010): stuns `f` in `look` for `ticks` (rules/stun.ts),
+  // if it can be. The reaction the move's hit queued for it enters first, with
+  // its stops and power, and is then replaced; a flight or a reaction of its own
+  // timeline is left to play, with no stun.
+  private stun(f: Fighter, look: Look, ticks: number, stars?: Stars) {
     const next = f.pending ?? f;
     if (
-      !plantable(this, f) ||
+      !stunnable({ ticks: this.ticks, over: this.over }, f) ||
       'key' in next ||
       launchMotion[next.action as Action]
     )
       return;
     if (f.pending) this.enterPending(f);
-    plantBegin(this, f, ticks);
-    this.action(f, 'planted');
+    stunBegin({ ticks: this.ticks, over: this.over }, f, look, ticks, stars);
+    this.action(f, look);
     toNeutral(f);
+  }
+
+  // Whether the round is decided (a result is picked or shown).
+  get over() {
+    return Boolean(this.winner || this.picking);
   }
 
   // Authored (HPA-1267): a fuse has burnt down: the object it names starts on
@@ -3264,6 +3319,9 @@ export class Match {
   }
 
   private contact(source: Fighter | Effect, owner: number, target: Fighter) {
+    // Authored (HPA-1010): nothing meets a fighter whose phase has begun with
+    // the hit that took him to its mark, until its move is over (rules/phase.ts).
+    if (phaseSafe(target)) return [];
     const attacker = this.fighters[owner];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
@@ -3539,9 +3597,10 @@ export class Match {
     // Authored (HPA-1357): a giant never guards, nor (HPA-1010) a fighter in
     // his full recall.
     if (formHolds(target) || memoryUnguarded(target)) return false;
-    // Authored (HPA-1267): nor does a fighter planted in the floor, whose
-    // first hit lands free (rules/planted.ts).
-    if (target.action === 'planted') return false;
+    // Authored (HPA-1267, HPA-1010): nor does a fighter stunned, whose first
+    // hit lands free (rules/stun.ts), nor one in a phase that takes the guard
+    // from him (rules/phase.ts).
+    if (stunned(target) || phaseUnguarded(target)) return false;
     const bits = target.reaction & 0xc;
     const guard =
       bits === 0xc ||
@@ -3909,11 +3968,11 @@ export class Match {
         }
         f.age++;
         f.moving = 0;
-        // Authored (HPA-1267): a planted fighter stands in the floor, reading
-        // no input, until a hit takes it out or its time is up (the reaction a
-        // hit queues enters above, as it does for any action).
-        if (f.action === 'planted') {
-          if (plantedOut(f)) this.action(f, 'idle');
+        // Authored (HPA-1267, HPA-1010): a stunned fighter is held where it
+        // stands, reading no input, until a hit takes it out or its time is up
+        // (the reaction a hit queues enters above, as it does for any action).
+        if (stunned(f)) {
+          if (stunnedOut(f)) this.action(f, 'idle');
           return;
         }
         // The get-up's box lives through its first display (PCs 1940, 2018).
@@ -4043,7 +4102,8 @@ export class Match {
     const facing = f.toward;
     const turning = !airborne && facing !== f.facing;
     f.facing = facing;
-    if (input.guard) {
+    // Authored (HPA-1010): a phase may take the guard key from him.
+    if (input.guard && !phaseUnguarded(f)) {
       this.action(
         f,
         airborne ? 'airGuard' : input.crouch ? 'crouchGuard' : 'guard',
@@ -4109,7 +4169,13 @@ export class Match {
     }
     if (!airborne)
       f.moving =
-        direction && f.facing * walkSpeed(f.who, direction !== f.facing);
+        direction &&
+        f.facing *
+          phaseWalk(
+            f,
+            walkSpeed(f.who, direction !== f.facing),
+            walkSpeed(f.who, false),
+          );
     this.action(
       f,
       airborne
@@ -4680,6 +4746,9 @@ export class Match {
       }
       // Authored (HPA-1009): a riposte begun behind a walking guard raises it
       // again, on this tick's keys (rules/memory.ts).
+      // Authored (HPA-1010): a fighter due for his phase enters its move as
+      // soon as he is able (rules/phase.ts), before a payback would be.
+      phaseStep(f, f.target ?? undefined, Boolean(this.winner || this.picking));
       if (!this.winner && !this.picking) {
         memoryWall(f, inputs[i]);
         // (HPA-1010) a full recall whose time is out ends in its payback, as
@@ -4856,6 +4925,9 @@ export class Match {
         own,
         error,
       } = contact;
+      // Authored (HPA-1010): a second hit on the tick of the one that began his
+      // phase finds him safe already.
+      if (phaseSafe(target)) continue;
       source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any

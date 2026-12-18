@@ -50,7 +50,8 @@
       "18": "PRY",
       "1": "VOLTEKKA",
       "2": "FLASHBACK",
-      "3": "FULL RECALL"
+      "3": "FULL RECALL",
+      "4": "BLASTER VOLTEKKA"
     },
     "new": {
       "6": {
@@ -108,6 +109,14 @@
         "air": 0,
         "crouch": 17130,
         "steps": [12288, 12292, 12288, 12290, 12288, 12292, 12288, 12290, 8208]
+      },
+      "4": {
+        "window": 50,
+        "near": 17160,
+        "far": 17160,
+        "air": 0,
+        "crouch": 17160,
+        "steps": [12288, 12292, 12288, 12294, 12288, 12292, 12288, 12290, 8320]
       }
     }
   },
@@ -117,7 +126,8 @@
     "17030": 31,
     "17110": 41,
     "17120": 41,
-    "17130": 41
+    "17130": 41,
+    "17160": 41
   },
   "cutInputs": [37],
   "clipImages": {
@@ -225,7 +235,9 @@
       "tumble-low",
       "fly",
       "down",
-      "ko"
+      "ko",
+      "clutch-1",
+      "clutch-2"
     ],
     "linger": 40,
     "flash": {
@@ -277,7 +289,32 @@
     "white": {
       "38e068": "f8fff8",
       "18a048": "b8c8c0"
+    },
+    "vents": {
+      "606078": "78f8a0",
+      "383850": "38e068"
     }
+  },
+  "phase": {
+    "at": 150,
+    "move": 17150,
+    "stocks": 3,
+    "tint": {
+      "mode": 0,
+      "r": -5,
+      "g": 4,
+      "b": -5,
+      "fade": 0
+    },
+    "swap": "vents",
+    "aura": 17155,
+    "memory": {
+      "slots": 5,
+      "learnAt": 1
+    },
+    "guard": false,
+    "walk": 350,
+    "armour": true
   },
   "ui": {
     "portrait": "ui/portrait.png",

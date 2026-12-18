@@ -70,6 +70,7 @@ import delta from './generated/delta.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
 import type { Color } from './animations';
+import type { CpuEntry } from './cpu';
 import type { Stage } from './stages';
 
 // The roster, the one list of fighters: every fighter's export, imported
@@ -182,6 +183,8 @@ export type FighterData = typeof ryuko & {
   guardWalk?: GuardWalk;
   // Authored (HPA-1009): a move memory, and the catch it gives (rules/memory.ts).
   memory?: MoveMemory;
+  // Authored (HPA-1010): a phase at a life mark (rules/phase.ts).
+  phase?: PhaseSpec;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -274,6 +277,30 @@ export type FullRecallSpec = {
   max: number;
   swap: string;
   glow: Color;
+};
+// A fighter's phase at a life mark (HPA-1010, rules/phase.ts; spec.json
+// `phase`): when a hit takes his life to `at` (native life points) or below, and
+// does not knock him out, once a round, he runs the script `move` as soon as he
+// is able, nothing hitting him meanwhile, and the script's `phase` event puts
+// him in the phase until the round ends. In it, if the spec says so: his gauge is
+// topped up to `stocks`; his drawings wear the colour `tint` (op 0x23's) and the
+// swap `swap` (one of his `swaps`, combined with the one another rule asks for)
+// and the object `aura` plays behind him; his move memory keeps `memory.slots`
+// moves and learns at `memory.learnAt`; he cannot guard (`guard` false); he
+// walks at `walk` (the source's raw speed, as a walk's op 0x01 writes it) and,
+// with `armour`, keeps his armour on; and his CPU plays the table `cpu`.
+export type PhaseSpec = {
+  at: number;
+  move: number;
+  stocks?: number;
+  tint?: Color;
+  swap?: string;
+  aura?: number;
+  memory?: { slots: number; learnAt: number };
+  guard?: boolean;
+  walk?: number;
+  armour?: boolean;
+  cpu?: CpuEntry[];
 };
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it
@@ -381,6 +408,9 @@ export const guardWalkOf = (who: Who): GuardWalk | undefined =>
 // DELTA's muscle memory (HPA-1009); no other fighter has one.
 export const memoryOf = (who: Who): MoveMemory | undefined =>
   (CHARACTERS[who] as { memory?: MoveMemory } | undefined)?.memory;
+// DELTA's crack at 30% life (HPA-1010); no other fighter has a phase.
+export const phaseOf = (who: Who): PhaseSpec | undefined =>
+  (CHARACTERS[who] as { phase?: PhaseSpec } | undefined)?.phase;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;

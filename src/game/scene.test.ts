@@ -1,8 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type Phaser from 'phaser';
 import { CHARACTERS, lifeOf, STAGES, stocksOf, swapsOf } from './characters';
-import type { Stage, Who } from './characters';
+import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import type { SkillEffects } from './skillEffects';
@@ -45,7 +53,7 @@ import ui from './generated/ui.json';
 import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
-import { itWithArt, scriptsOf, spawn } from './testing';
+import { itWithArt, made, scriptsOf, spawn } from './testing';
 import { placement } from './standing';
 import {
   GENERATED_PALETTE_BASE,
@@ -179,6 +187,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
           o.text = args[0];
         if (method === 'setAlpha') o.alpha = args[0];
         if (method === 'setVisible') o.visible = !!args[0];
+        if (method === 'setAlpha') o.alpha = args[0];
         // What the object is cropped to, as setCrop was last called: nothing
         // for a bare call, which clears the crop.
         if (method === 'setCrop') o.crop = args.length ? args : undefined;
@@ -5192,8 +5201,10 @@ describe('scene planted fighter (HPA-1267)', () => {
     // Planted the way the match plants him: the drawing is half a body lower
     // and only what is above the floor is shown.
     (
-      scene.match as unknown as { plant(f: Fighter, ticks: number): void }
-    ).plant(victim, 0);
+      scene.match as unknown as {
+        stun(f: Fighter, look: 'planted' | 'dazed', ticks: number): void;
+      }
+    ).stun(victim, 'planted', 0);
     expect(victim.action).toBe('planted');
     update();
     const pose = fighterPose(victim);
@@ -5235,8 +5246,10 @@ describe('scene planted fighter (HPA-1267)', () => {
     const { scene, sprites, update } = draw(renderer);
     const victim = scene.match.fighters[index];
     (
-      scene.match as unknown as { plant(f: Fighter, ticks: number): void }
-    ).plant(victim, 0);
+      scene.match as unknown as {
+        stun(f: Fighter, look: 'planted' | 'dazed', ticks: number): void;
+      }
+    ).stun(victim, 'planted', 0);
     update();
     const pose = fighterPose(victim);
     const drawn = placement(
@@ -8126,4 +8139,130 @@ it('draws an armour flash over its fighter and hides it under a screen', () => {
   view.select = new CharacterSelect();
   draw();
   expect(flashes.every((sprite) => !sprite.visible)).toBe(true);
+});
+
+describe('scene phase aura and dazed stars (HPA-1010)', () => {
+  // RYUKO, given a phase with an aura of its own (only this test's, with an
+  // object that draws a blank), paused so a frame draws without a tick.
+  const AURA = 99061;
+  beforeAll(() => {
+    const aura = made('ryuko', [6, 6], [], 0);
+    // A drawing that shows: the first of RYUKO's that is not blank.
+    const drawing = Object.values(scriptsOf('ryuko'))
+      .flatMap((script) => script.frames)
+      .find((frame) => frame.image > 0)!;
+    for (const frame of aura.frames)
+      Object.assign(frame, {
+        image: drawing.image,
+        packed_image: drawing.packed_image,
+        width: drawing.width,
+        height: drawing.height,
+      });
+    scriptsOf('ryuko')[AURA] = aura;
+    (CHARACTERS.ryuko as { phase?: PhaseSpec }).phase = {
+      at: 200,
+      move: AURA,
+      stocks: 3,
+      tint: { mode: 0, r: -5, g: 4, b: -5, fade: 0 },
+      aura: AURA,
+      guard: false,
+      walk: 350,
+      armour: false,
+    };
+  });
+  afterAll(() => {
+    delete (CHARACTERS.ryuko as { phase?: PhaseSpec }).phase;
+    delete scriptsOf('ryuko')[AURA];
+  });
+  const draw = () => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('HTMLButtonElement', class {});
+    const { scene, view, artIn } = boot();
+    artIn();
+    scene.reset('practice');
+    const match = new Match('practice', true, 0, ['ryuko', 'ryuko']);
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+    view.match = match;
+    (view as unknown as { paused: boolean }).paused = true;
+    const update = () => (view.update as (t: number, d: number) => void)(0, 10);
+    const pool = (name: string) =>
+      view[name] as { visible: boolean; alpha: number; y: number }[];
+    return { scene, view, update, pool };
+  };
+
+  it('draws a fighter’s aura behind him while his phase is on, and fades it as it ends', () => {
+    const { scene, view, update, pool } = draw();
+    const [f] = scene.match.fighters;
+    update();
+    expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
+    f.phase = {
+      due: false,
+      safe: false,
+      on: true,
+      age: 0,
+      fade: 0,
+      table: null,
+    };
+    update();
+    const auras = pool('auraSprites');
+    expect(auras[0].visible).toBe(true);
+    expect(auras[0].alpha).toBe(1);
+    expect(auras[1].visible).toBe(false);
+    // As the round is decided it fades.
+    f.phase = { ...f.phase, on: false, fade: 15 };
+    update();
+    expect(auras[0].visible).toBe(true);
+    expect(auras[0].alpha).toBeCloseTo(0.5, 5);
+    f.phase = { ...f.phase, fade: 0 };
+    update();
+    expect(auras[0].visible).toBe(false);
+    // A screen opened over it never shows it.
+    f.phase = { ...f.phase, on: true };
+    view.select = new CharacterSelect();
+    update();
+    expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
+  });
+
+  it('draws a dazed fighter’s stars over his head, and none on a planted or free one', () => {
+    const { scene, update, pool } = draw();
+    const [, victim] = scene.match.fighters;
+    const stun = (look: 'planted' | 'dazed') =>
+      (
+        scene.match as unknown as {
+          stun(
+            f: Fighter,
+            look: string,
+            ticks: number,
+            stars?: { who: Who; clip: number },
+          ): void;
+        }
+      ).stun(
+        victim,
+        look,
+        0,
+        look === 'dazed' ? { who: 'ryuko', clip: AURA } : undefined,
+      );
+    update();
+    expect(pool('starSprites').every((s) => !s.visible)).toBe(true);
+    stun('planted');
+    update();
+    expect(pool('starSprites').every((s) => !s.visible)).toBe(true);
+    // Standing up again, then dazed.
+    for (let t = 0; t < 120 && victim.action === 'planted'; t++)
+      scene.match.step({}, {});
+    // The lock-out of the rule: a daze 3 s after a plant waits.
+    for (let t = 0; t < 300; t++) scene.match.step({}, {});
+    stun('dazed');
+    expect(victim.action).toBe('dazed');
+    update();
+    const stars = pool('starSprites');
+    const sprites = (
+      scene as unknown as { sprites: { y: number; crop?: number[] }[] }
+    ).sprites;
+    expect(stars[1].visible).toBe(true);
+    expect(stars[0].visible).toBe(false);
+    // Over his head, and the fighter whole: a dazed fighter is not sunk.
+    expect(sprites[1].crop).toBeUndefined();
+    expect(stars[1].y).toBeLessThan(sprites[1].y);
+  });
 });

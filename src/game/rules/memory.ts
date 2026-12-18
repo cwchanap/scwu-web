@@ -1,7 +1,7 @@
 import { hurtboxes, script } from '../animations';
 import type { Action } from '../animations';
 import type { Who } from '../characters';
-import { memoryOf } from '../characters';
+import { memoryOf, phaseOf } from '../characters';
 import { basicOf, entriesOf } from '../commands';
 import { lifeMark, markActing } from '../matchActors';
 import { neutralActions } from '../matchReactions';
@@ -108,7 +108,8 @@ import type { MoveMemory } from '../characters';
 // `flash` ticks and owes the burn: when the payback ends, however it ends, the
 // recall is over and the shards burn. The payback's damage grows by `bonus`
 // for each move caught (up to `max`, memoryBoost). The crystal cracking (the
-// ticket's later part) calls memoryEnd, which ends it at once with no payback.
+// phase rule, rules/phase.ts) calls memoryEnd, which ends it at once with no
+// payback.
 // A round that is decided, or a KO, ends it too. Scripts read it through
 // player variables (memoryRead): the shards he has learned, the state of the
 // recall, and whether one may start.
@@ -240,6 +241,15 @@ const BASICS = { punch: 'PUNCH', kick: 'KICK', hitUp: 'HIT UP' } as const;
 // Where he plays the swipe: on his feet, in no guard and in no move.
 const SWIPES_FROM = new Set<Action>(['idle', 'walk', 'backwalk', 'turn']);
 
+// The memory's settings as the fighter has them now: his spec's `memory`, with
+// the slots and learn count his phase gives (spec.json `phase.memory`, HPA-1010)
+// while it is on.
+function specOf(f: Fighter): MoveMemory | undefined {
+  const spec = memoryOf(f.who);
+  const phase = f.phase?.on && phaseOf(f.who)?.memory;
+  return spec && phase ? { ...spec, ...phase } : spec;
+}
+
 // The label of `who`'s command entry: PUNCH, KICK or HIT UP for the basics,
 // whatever their entries are called, else the entry's name in capitals, cut to
 // seven letters; none for a throw, which is never noted. (The HUD fits what is
@@ -287,7 +297,7 @@ const ALL: ShardView = { state: 'full', label: RECALL_LABEL };
 // count of shards white from his face and the rest empty, whatever he holds; a
 // burn, the moves he holds cracked.
 export function memoryRow(f: Fighter): ShardView[] | undefined {
-  const spec = memoryOf(f.who);
+  const spec = specOf(f);
   if (!spec) return undefined;
   const memory = f.memory;
   // The payback's flash: every shard on and off together.
@@ -345,7 +355,10 @@ export function memoryRead(f: Fighter, variable: number) {
   if (variable === MEMORY_LEARNED) return learned(f).length;
   if (variable === RECALL_STATE) return !full ? 0 : running(full) ? 1 : 2;
   if (variable === RECALL_MAY)
-    return spec.recall && !full && f.hp > lifeMark(f, spec.recall.above)
+    return spec.recall &&
+      !full &&
+      !f.phase?.on &&
+      f.hp > lifeMark(f, spec.recall.above)
       ? 1
       : 0;
   return undefined;
@@ -354,7 +367,7 @@ export function memoryRead(f: Fighter, variable: number) {
 // The slots he has learned, in the order of the row: none while he is burnt or
 // in a full recall (its shards are not his own).
 function learned(f: Fighter): Slot[] {
-  const spec = memoryOf(f.who);
+  const spec = specOf(f);
   const memory = f.memory;
   if (!spec || !memory || memory.burnt || memory.full) return [];
   return memory.slots.filter((s) => s.count >= spec.learnAt);
@@ -364,7 +377,7 @@ function learned(f: Fighter): Slot[] {
 // look white, with the spec's ticks waiting; `start` (the event once more,
 // as his cast ends) lets them run.
 export function recallBegin(f: Fighter, start: boolean) {
-  const spec = memoryOf(f.who);
+  const spec = specOf(f);
   if (!spec?.recall) return;
   if (start) {
     if (f.memory?.full) f.memory.full.waiting = false;
@@ -425,8 +438,8 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
   return true;
 }
 
-// The full recall ends at once, with no payback (the crack of the later part
-// calls it; a KO and a decided round end it too). The burn it owes, if its
+// The full recall ends at once, with no payback (the phase rule calls it when
+// the crack's hit lands, rules/phase.ts; a KO and a decided round end it too). The burn it owes, if its
 // payback has begun, still comes.
 export function memoryEnd(f: Fighter) {
   const memory = f.memory;
@@ -492,7 +505,7 @@ export function memoryStep(f: Fighter) {
     memoryBurn(f);
   }
   const { full } = memory;
-  const spec = memoryOf(f.who);
+  const spec = specOf(f);
   if (full && f.hp <= 0) memoryEnd(f);
   else if (full && spec?.recall) {
     if (full.paying) full.flash = Math.max(0, full.flash - 1);
@@ -613,7 +626,7 @@ export function memoryMeets(
   { f: attacker, target, source, damaging, grab, blocked, x, y }: Meeting,
   cut: (e: Effect) => void,
 ) {
-  const spec = memoryOf(target.who);
+  const spec = specOf(target);
   const { entry } = source;
   if (
     !spec ||

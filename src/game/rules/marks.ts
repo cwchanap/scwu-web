@@ -31,7 +31,7 @@ import type { Effect, Fighter } from '../matchTypes';
 //   it draws there and where it stands agree. When its target stands on the
 //   mark, or within TIE_BEHIND of it, it keeps its facing and stands
 //   TIE_BEHIND behind it (a target planted there does not move, so the push of
-//   the bodies moves the actor back instead: rules/planted.ts, rooted). An
+//   the bodies moves the actor back instead: rules/stun.ts, rooted). An
 //   object (the dynamite falling down a hole) only takes the mark's x. Pick
 //   and place are two events so a move can choose when it is pressed and
 //   arrive later (MOLE RUN picks as the press lands and comes up out of the

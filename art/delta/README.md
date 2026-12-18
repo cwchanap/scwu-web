@@ -120,8 +120,9 @@ in `scene.ts` `tint()`) and a two-band stand-in for the aura effect; once with b
 (`CRYSTAL_DARK`), on a light and a dark background. Every swap matches the drawing's own colours, never an earlier swap's
 result (`swap()` in `delta.py`), because the vents' lit shadow `38e068` is the crystals' light colour: swapping the crystals
 after lighting the vents darkened a quarter of the vent pixels. So the lit vents are the same in both crystal states. The
-game's swaps (HPA-1010) must work the same way. The tint strength and the swap colours are the code tickets' to set; the
-check uses `TINT = (-5, 4, -5)`. With it, dark crystals read clearly through the tint, and lit crystals read only by being
+game's swaps (HPA-1010 part 2) work the same way: `swaps.vents` is the vent pair, and the exporter builds `dark+vents` and
+`white+vents` from the original colours of both swaps, one table for the one swap name a fighter can wear a frame. The game's
+tint is the check's `TINT = (-5, 4, -5)`, read from `spec.json` `phase.tint`. With it, dark crystals read clearly through the tint, and lit crystals read only by being
 brighter than the green round them.
 
 ## Step 2: the body set
@@ -281,7 +282,9 @@ The owner, 5 Dec 2026: the armour, helmet and lance show only while he attacks, 
   clutch at 30% life. 21 drawings redrawn, and the idle.
 - BLASTER: from the crack on, the armour stays on (a reading, not the owner's words: the vents that light up are on his
   shoulder plates). The step 2 drawings of the plain poses are kept as their `armed-` twins (batch `armed`, `prompts/armed-*`;
-  not the clutch, which only comes before BLASTER) and are his body set then. BLASTER has no guard.
+  not the clutch, which only comes before BLASTER) and are his body set then. BLASTER has no guard. The game keeps the armour
+  on in BLASTER with the phase rule's `armour` setting (`rules/armour.ts` reads it), and the clutch is plain (`armour.hurt` has
+  `clutch-1` and `clutch-2`).
 
 The plain idle is his plain key drawing (His look); `tools/delta.py key` pixels it at the key drawing's scale (220 px to
 the top of his ponytail). Until the new look it was an edit of the old key drawing with the armour taken off, picked from
@@ -490,8 +493,9 @@ the readings the rule makes of them, authored and not recovered:
 - **Only the picture changes.** Nothing of the match depends on it, the flash included: it is no object of the match's, only
   state on the fighter that the scene draws, so no slot or object order changes (`delta.test.ts` plays whole CPU rounds, with DELTA
   as the CPU, both ways and compares every tick). The afterimages and the KO's corpse draw what the screen does.
-- **BLASTER** (the crack at 30% life, with the armour on for good) is HPA-1010's and is not built: nothing here treats low life
-  differently.
+- **BLASTER** (the crack at 30% life, with the armour on for good): the phase rule's `armour` setting (HPA-1010 part 2) keeps it on
+  after any plain drawing, past the linger, until the round is decided; a hit takes it off for the reaction only, and it
+  comes back as he stands; a decided round starts the usual count, so the win pose is plain.
 
 The match keeps two values for it (`Fighter.armour`: 0 off, else 1 plus the ticks of linger left, and `Fighter.armourFlash`, the
 flash that plays) and steps them at the top of every tick the fighters step in, reading the drawing each showed at the end of
@@ -546,6 +550,29 @@ Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK �
 `max` 3, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
 kept as data; the rule they use is `src/game/rules/memory.ts`.
 
+### The crack, BLASTER and BLASTER VOLTEKKA (`moves.json` and `spec.json`, HPA-1010 part 2)
+
+All authored (`docs/evidence.md`, "DELTA's crack at 30% life"). The `phase` block of `spec.json` (the contract is `art/shuwa/README.md`,
+"The game's spec") names the crack, 17150, at 150 life, with the settings of BLASTER: `stocks` 3, the green `tint`, the `vents` swap,
+`aura` 17155, `memory` five slots learned at the first landing, no `guard`, `walk` 350 and `armour`; `commands.new` entry 4 is
+BLASTER VOLTEKKA (↓←↓→G).
+
+- 17150 THE CRACK: `clutch-1` 20 ticks, `clutch-2` 80, `burst` 40. At tick 20 the ring object 17151 (`ring-1` to `-4`, 20 ticks each,
+  follows him) and sound 22; at 100 the `phase` event (BLASTER begins), `burn`, sound 7, the burst object 17152 (`burst-1` to `-3`,
+  10 each) and a one-tick box (110 high, 183 half wide in source px, no damage, no reaction) whose handler enters 17153 for a target
+  it hits (the burst pose, 40 ticks, with the `daze` event and the stars 17154, `daze-1` to `-4`). 17153 has the same `burst` drawing and his
+  body; a guarding target meets the box as a guarded hit with no handler, and one in the air is skipped (kind 0x20), so for them the
+  move plays out its own `burst` frame (40 ticks) and nobody is dazed.
+- 17155 the aura (`aura-1` to `-4`, 6 ticks each, loops, behind his feet).
+- 17160 BLASTER VOLTEKKA: `bv-1` 40 ticks and `bv-2` 80 rising (no body: he cannot be hit), then ten 13-tick frames (`bv-3`, `bv-4`),
+  each one hit of 26 (two boxes, one each side of him, 281 half wide, from 97 source px out to 659: his feet are the safe place), the
+  rays object 17161 (`rays-1`, `rays-2`, 5 ticks each, loops) at tick 120 and a jump at 249 to 17162, the landing (`bv-1` 10 ticks and
+  `bv-5` 80 with his body: open for 0.8 s). The first tests of the move refuse it outside BLASTER (the variable 38) and with fewer than
+  three stocks (script 17100); LANCE WALL (17040) has a test that refuses it in BLASTER.
+- Drawings: `art/delta/game/drawings/` gained the drawings of these moves and the effects (the `check/` and `prompts/` of the earlier
+  steps made them); `game_art.py` places them (`anchors.json`: `burst`, `bv-*` and `clutch-*` have a `crystal` point for the armour's
+  flash).
+
 ### The shards on the HUD (HPA-1009 part 3)
 
 No art: the row of shards under his name is drawn by the game (`src/game/hud.ts`, `shardTexture`), one shard for each of the `memory.slots`
@@ -560,5 +587,5 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 ### Limitations
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers VOLTEKKA, FLASHBACK and FULL RECALL with the burn and PAYBACK are in (HPA-1010 part 1); the crack and BLASTER VOLTEKKA (part 2), ECHO (part 3),
-his own seat and sounds (HPA-1011), story mode, B.R. and team modes are later tickets.
+and pries, and never uses a skill. His supers VOLTEKKA, FLASHBACK and FULL RECALL with the burn and PAYBACK are in (HPA-1010 part 1), and so are the crack, BLASTER and BLASTER VOLTEKKA
+(part 2; the CPU uses none of them); ECHO (part 3), his own seat and sounds (HPA-1011), story mode, B.R. and team modes are later tickets.

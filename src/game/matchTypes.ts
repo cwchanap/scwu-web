@@ -15,6 +15,8 @@ import type { Clock } from './rules/clock';
 import type { FormState } from './rules/giant';
 import type { Fuse, Mark } from './rules/marks';
 import type { Memory } from './rules/memory';
+import type { Phase } from './rules/phase';
+import type { Stars } from './rules/stun';
 import type { Timed } from './rules/timed';
 import type { Charge } from './rules/charge';
 
@@ -188,11 +190,12 @@ export interface Fighter {
   markAt: Mark | null;
   markExit: number | null;
   // Authored (HPA-1267): the charge it has stuck to an opponent
-  // (rules/charge.ts), and the planted state's: the tick it last began and how
-  // long it lasts (rules/planted.ts).
+  // (rules/charge.ts), and the stun's (planted or dazed): the tick it last
+  // began, how long it lasts and the stars a dazed fighter shows (rules/stun.ts).
   charge: Charge | null;
-  plantedAt: number | null;
-  plantTicks: number;
+  stunAt: number | null;
+  stunTicks: number;
+  stunStars: Stars | null;
   // Authored (HPA-1267): the fuse it has lit (rules/marks.ts), which blasts
   // every mark it owns when it burns down, and the timed state it is in
   // (rules/timed.ts).
@@ -213,6 +216,9 @@ export interface Fighter {
   // spec asks for a memory (rules/memory.ts).
   entry: number;
   memory: Memory | null;
+  // Authored (HPA-1010): the phase a life mark has put him in, once a round
+  // (rules/phase.ts).
+  phase: Phase | null;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
