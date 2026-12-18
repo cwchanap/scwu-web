@@ -52,15 +52,30 @@ if [ -z "$want" ]; then
     key=${spec#art/}; key=${key%%/*}
     out=src/game/generated/$key.json
     [ -e "$out" ] && continue
-    # Broken metadata (missing, parse error, or malformed entries) must not stub.
+    # Broken metadata (missing, parse error, or invalid settings) must not stub.
     node -e '
 const meta = require("./src/game/generated/authored.json");
 const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-if (
-  !plain(meta) ||
-  !Object.values(meta).every((e) => plain(e) && Object.keys(e).length > 0)
-)
-  process.exit(1);
+const str = (v) => typeof v === "string";
+const int = (v) => Number.isInteger(v);
+const strs = (v) => Array.isArray(v) && v.every(str);
+const valid = (e) =>
+  plain(e) &&
+  str(e.name) &&
+  int(e.seat) &&
+  Array.isArray(e.modes) &&
+  e.modes.every((m) => m === "single" || m === "story") &&
+  str(e.donor) &&
+  int(e.nameImage) &&
+  Array.isArray(e.keys) &&
+  e.keys.every(
+    (k) => Array.isArray(k) && k.length === 2 && str(k[0]) && typeof k[1] === "number"
+  ) &&
+  int(e.backDash) &&
+  plain(e.labels) &&
+  Object.values(e.labels).every(str) &&
+  strs(e.lowLifeSupers);
+if (!plain(meta) || !Object.values(meta).every(valid)) process.exit(1);
 process.exit(Object.hasOwn(meta, process.argv[1]) ? 1 : 0);
 ' "$key" || continue
     echo '{}' > "$out"

@@ -88,6 +88,19 @@ describe('Workers Builds generated data fetch', () => {
     return dir;
   };
 
+  const validSettings = (overrides: Record<string, unknown> = {}) => ({
+    name: 'SHUWA',
+    seat: 42,
+    modes: ['single'],
+    donor: 'ryuko',
+    nameImage: 0,
+    keys: [['light', 0]],
+    backDash: 1,
+    labels: { light: 'Punch' },
+    lowLifeSupers: [],
+    ...overrides,
+  });
+
   // The generated.tar.gz upload:r2 leaves for one commit of main.
   const tarball = (
     commit: string,
@@ -102,7 +115,9 @@ describe('Workers Builds generated data fetch', () => {
       typeof authored === 'string'
         ? authored
         : JSON.stringify(
-            Object.fromEntries(authored.map((key) => [key, { name: key }])),
+            Object.fromEntries(
+              authored.map((key) => [key, validSettings({ name: key })]),
+            ),
           ),
     );
     for (const [name, content] of Object.entries(generated))
@@ -308,6 +323,61 @@ describe('Workers Builds generated data fetch', () => {
       const result = await runWorkersBuild(other, 'feature', ours, {
         specs: ['rookie'],
         authored,
+      });
+      try {
+        expect(result.status).toBe(0);
+        expect(
+          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
+        ).toBe(false);
+        expect(result.stdout).toBe('');
+      } finally {
+        rmSync(result.dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("stubs when main's authored.json entries are valid", async () => {
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['rookie'],
+      authored: JSON.stringify({
+        shuwa: validSettings({ extra: 'allowed' }),
+      }),
+    });
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(generated(result.dir, 'rookie.json')).toBe('{}\n');
+      expect(result.stdout).toBe(
+        'preview: main has no export of rookie yet; stubbed src/game/generated/rookie.json\n',
+      );
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes no stub when main's authored.json has invalid settings", async () => {
+    const broken = [
+      { name: 'SHUWA' },
+      validSettings({ name: 1 }),
+      validSettings({ seat: 1.5 }),
+      validSettings({ seat: '42' }),
+      validSettings({ modes: ['team'] }),
+      validSettings({ modes: 'single' }),
+      validSettings({ donor: 1 }),
+      validSettings({ nameImage: '0' }),
+      validSettings({ nameImage: 1.5 }),
+      validSettings({ keys: [['light', '0']] }),
+      validSettings({ keys: [['light']] }),
+      validSettings({ keys: [['light', 0, 1]] }),
+      validSettings({ backDash: null }),
+      validSettings({ labels: { light: 1 } }),
+      validSettings({ labels: [] }),
+      validSettings({ lowLifeSupers: [1] }),
+    ];
+    for (const entry of broken) {
+      const result = await runWorkersBuild(other, 'feature', ours, {
+        specs: ['rookie'],
+        authored: JSON.stringify({ shuwa: entry }),
       });
       try {
         expect(result.status).toBe(0);
