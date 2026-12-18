@@ -11,11 +11,13 @@ import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
 import { GENERATED_PALETTE_BASE } from './palettes';
 import { BOSSES, ROSTER } from './select';
-import { opensOnModeSelect, validateLineupCoverage } from './story';
+import { opensOnModeSelect, lineupKeys, validateLineupCoverage } from './story';
 import type { Battle, Slot, Step } from './story';
 import { knockOut } from './testing';
 import {
+  availablePairPool,
   BR_LONG_DEMO,
+  BR_PAIR_POOL,
   brAnotherStages,
   brLongPartner,
   brLongStory,
@@ -624,6 +626,52 @@ describe('BR Another approved lineups', () => {
     expect(() =>
       validateLineupCoverage('B.R. ANOTHER', extra, ELIGIBLE),
     ).toThrow(/B\.R\. ANOTHER lineups[\s\S]*extra: zenka/);
+  });
+
+  it('strips only omitted fighters’ lineup rows before strict validation (HPA-1075)', () => {
+    const available = ELIGIBLE.filter((who) => who !== 'shuwa');
+    const omitted = new Set(['shuwa']);
+    for (const [name, lineups] of [
+      ['B.R. ANOTHER', BR_ANOTHER_LINEUPS],
+      ['B.R. LONG', BR_LONG_LINEUPS],
+    ] as const) {
+      const keys = lineupKeys(lineups, omitted);
+      expect(keys.has('shuwa')).toBe(false);
+      expect(() => validateLineupCoverage(name, keys, available)).not.toThrow();
+      // Without the omission the row is still rejected as extra.
+      const kept = lineupKeys(lineups, new Set());
+      expect(kept.has('shuwa')).toBe(true);
+      expect(() => validateLineupCoverage(name, kept, available)).toThrow(
+        /lineups[\s\S]*extra: shuwa/,
+      );
+      // An unrelated extra key is rejected even while another is omitted.
+      const extra = lineupKeys({ ...lineups, zenka: true }, omitted);
+      expect(() => validateLineupCoverage(name, extra, available)).toThrow(
+        /lineups[\s\S]*extra: zenka/,
+      );
+    }
+  });
+
+  it('drops unseated pair-pool seats only when a fighter is omitted (HPA-1075)', () => {
+    const pool = [
+      [0, 1],
+      [47, 48],
+      [48, 49],
+      [42, 43],
+    ] as const;
+    // No omission: the pool passes through untouched, even unseated pairs.
+    expect(availablePairPool(pool, ROSTER, new Set())).toBe(pool);
+    // Omission: a pair with either seat unseated is dropped, order kept.
+    const available = availablePairPool(pool, ROSTER, new Set(['delta']));
+    expect(available).toEqual([
+      [0, 1],
+      [42, 43],
+    ]);
+    expect(BR_PAIR_POOL).toEqual([
+      ...STAGE_ONE_POOL,
+      ...STAGE_TWO_PAIRS,
+      [42, 43],
+    ]);
   });
 
   it('donates stage-1 roles and headers from the fighter’s own stage-9 opener, or ryuko 63 and own 45 for the folded', () => {

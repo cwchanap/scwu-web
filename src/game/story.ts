@@ -1,7 +1,7 @@
 // Port of story mode's runner (0x4069b0): each player's story (PLAYER
 // +0x7cc9, export_assets.scenario) is up to 100 steps, run from the step
 // after the last until one starts a battle or a demo.
-import { CHARACTERS, lifeOf } from './characters';
+import { CHARACTERS, lifeOf, OMITTED_AUTHORED } from './characters';
 import type { Who } from './characters';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import { brAnotherStory, brLongStory, bossBrAnotherStory } from './br-another';
@@ -178,6 +178,14 @@ export const validateLineupCoverage = (
     );
 };
 
+// HPA-1075: a preview omits a new authored fighter whose export main lacks
+// yet; its lineup rows are stripped before the strict coverage check.
+export const lineupKeys = (
+  lineups: object,
+  omitted: ReadonlySet<string>,
+): Set<string> =>
+  new Set(Object.keys(lineups).filter((who) => !omitted.has(who)));
+
 // Authored (HPA-1251): load-time roster coverage — before BR_ANOTHER_STORIES
 // throws per-row or BR_LONG_STORIES quietly skips a row, reading the raw
 // scenario so opensOnModeSelect does not touch BR_ANOTHER_STORIES early.
@@ -186,12 +194,12 @@ const MODE_SELECT_FIGHTERS = (Object.keys(CHARACTERS) as Who[]).filter((who) =>
 );
 validateLineupCoverage(
   'B.R. ANOTHER',
-  new Set(Object.keys(BR_ANOTHER_LINEUPS)),
+  lineupKeys(BR_ANOTHER_LINEUPS, OMITTED_AUTHORED),
   MODE_SELECT_FIGHTERS,
 );
 validateLineupCoverage(
   'B.R. LONG',
-  new Set(Object.keys(BR_LONG_LINEUPS)),
+  lineupKeys(BR_LONG_LINEUPS, OMITTED_AUTHORED),
   MODE_SELECT_FIGHTERS,
 );
 

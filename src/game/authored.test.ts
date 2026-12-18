@@ -1,7 +1,14 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AUTHORED_SETTINGS, authoredOf, seatAuthored } from './authored';
-import { AUTHORED, CHARACTERS, ORIGINALS } from './characters';
+import {
+  AUTHORED,
+  CHARACTERS,
+  isGeneratedStub,
+  OMITTED_AUTHORED,
+  ORIGINALS,
+  partitionAvailableAuthored,
+} from './characters';
 import { buttonsOf, CONTROLS } from './commands';
 import light from './generated/authored.json';
 import { ROSTER } from './select';
@@ -87,5 +94,34 @@ describe('authored fighters', () => {
     expect(imports.map((found) => found[1])).toEqual([
       './generated/authored.json',
     ]);
+  });
+});
+
+// HPA-1075: preview builds stub a missing new authored fighter export as {}
+// and the roster leaves it out.
+describe('generated stubs', () => {
+  it('treats nullish, non-object and keyless values as {} stubs', () => {
+    expect(isGeneratedStub(undefined)).toBe(true);
+    expect(isGeneratedStub(null)).toBe(true);
+    expect(isGeneratedStub('{}')).toBe(true);
+    expect(isGeneratedStub(0)).toBe(true);
+    expect(isGeneratedStub([])).toBe(true);
+    expect(isGeneratedStub({})).toBe(true);
+    expect(isGeneratedStub({ life: 500 })).toBe(false);
+  });
+
+  it('keeps real exports and records {} stubs as omitted', () => {
+    const real = { life: 500 };
+    const { available, omitted } = partitionAvailableAuthored({
+      shuwa: real,
+      toppa: {},
+      delta: {},
+    });
+    expect(available).toEqual({ shuwa: real });
+    expect(available.shuwa).toBe(real);
+    expect(Object.keys(available)).toEqual(['shuwa']);
+    expect([...omitted]).toEqual(['toppa', 'delta']);
+    // No stubs in the local export: nothing omitted.
+    expect(OMITTED_AUTHORED.size).toBe(0);
   });
 });

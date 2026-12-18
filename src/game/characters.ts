@@ -76,7 +76,10 @@ import type { Stage } from './stages';
 // originals' own tables stay in their modules, recovered fact by fact;
 // an authored fighter (art/<key>/game/spec.json, art/README.md) keeps its
 // settings in its spec instead (authored.ts), so a new one is its folder, its
-// import and its key in AUTHORED, its tests and its guide page.
+// import and its key in the object passed to partitionAvailableAuthored, its
+// tests and its guide page. That helper drops a preview's {} stub for a
+// fighter main's export lacks yet (OMITTED_AUTHORED) before CHARACTERS is
+// built.
 export const ORIGINALS = {
   ryuko,
   zoma,
@@ -124,11 +127,28 @@ export const ORIGINALS = {
   rario,
   training,
 };
-export const AUTHORED = {
-  shuwa,
-  toppa,
-  delta,
+// HPA-1075: a Workers preview that adds an authored fighter has main's export,
+// which lacks it, so fetch-generated.sh stubs it as {}. Every real export is a
+// non-empty object.
+export const isGeneratedStub = (data: unknown): boolean =>
+  data === null ||
+  data === undefined ||
+  typeof data !== 'object' ||
+  Object.keys(data).length === 0;
+export const partitionAvailableAuthored = <T extends Record<string, unknown>>(
+  entries: T,
+): { available: T; omitted: ReadonlySet<string> } => {
+  const available: Record<string, unknown> = {};
+  const omitted = new Set<string>();
+  for (const [key, data] of Object.entries(entries))
+    if (isGeneratedStub(data)) omitted.add(key);
+    else available[key] = data;
+  return { available: available as T, omitted };
 };
+const authored = partitionAvailableAuthored({ shuwa, toppa, delta });
+export const AUTHORED = authored.available;
+// Empty outside a preview build; only stubbed fighter keys inside one.
+export const OMITTED_AUTHORED: ReadonlySet<string> = authored.omitted;
 export type Original = keyof typeof ORIGINALS;
 export type Authored = keyof typeof AUTHORED;
 export type Who = Original | Authored;
