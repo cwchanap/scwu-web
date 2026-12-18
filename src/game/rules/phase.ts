@@ -34,10 +34,15 @@ import { memoryEnd } from './memory';
 // the middle of an attack, and the move waits until he has landed, got up or been
 // knocked out of it. While he waits he is given no input (`phaseDue`): a press
 // would start a move of his own the tick his reaction ends, and he would never
-// be able. The move says when the phase begins: its `phase` event (at the crack's
-// burst) switches it on. He is safe until the move is over: until he is out of
-// `script` once it has begun, or enters a command of his own (`phaseFree`), which
-// a press made as it ends does the same tick.
+// be able; and he enters no command and answers no guard with a counter
+// (`phaseDue`, read by match.ts), so one he made on the very tick of the blow,
+// which the blow knocked him out of, does not come out as his reaction ends
+// either (nor can one that was in his buffer: its 128 ticks are gone before the
+// move is over). The move says when the phase begins: its `phase` event (at the
+// crack's burst) switches it on. He is safe until the move is over, and not a
+// tick longer: the tick he is out of `script` once it has begun (`phaseOut`), or
+// enters a command of his own (`phaseFree`), which a press made as it ends does
+// the same tick.
 //
 // The phase. From the event to the end of the round, and gone at the next, the
 // spec's settings apply, each read by the rule that owns the thing it changes
@@ -105,15 +110,26 @@ export function phaseHit(f: Fighter, before: number) {
 export const phaseSafe = (f: Fighter) => !!f.phase?.safe;
 
 // Whether he is due for the move and not in it yet: he reads no input (the match
-// gives him none), so whatever he presses cannot start a move of his own as his
-// reaction ends.
+// gives him none) and enters no command (match.ts, command() and counter()), so
+// whatever he presses, or pressed on the tick of the blow, cannot start a move of
+// his own as his reaction ends.
 export const phaseDue = (f: Fighter) => !!f.phase?.due;
 
-// He has entered a command of his own: his move is over, even as it ends (the
-// same tick, from a press made in its last ticks), where he is never out of
-// `script`.
+// He has entered a command of his own (never while he is due): his move is over,
+// even as it ends (the same tick, from a press made in its last ticks), where he
+// is never out of `script`.
 export function phaseFree(f: Fighter) {
-  if (f.phase && !f.phase.due) f.phase.safe = false;
+  if (f.phase) f.phase.safe = false;
+}
+
+// The end of his tick: he is out of the move, in no `script` and with none
+// queued, so the safety ends on this tick, the first he is free to act, and not
+// on the next: a blow of one tick that lands on it lands, as it does on one who
+// presses a button on it.
+export function phaseOut(f: Fighter) {
+  const phase = f.phase;
+  if (phase?.safe && !phase.due && f.action !== 'script' && !f.pending)
+    phase.safe = false;
 }
 
 // Whether he is able to begin the move: alive, on his feet on the floor in no
@@ -130,9 +146,8 @@ const able = (f: Fighter) =>
 const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
 
 // One tick, before the fighter's own step: the look's fade counts down; a fighter
-// who is due and able enters the move, turned to `other`; one in the move is safe
-// until he is out of `script` (or has entered a command: phaseFree); a decided
-// round (`over`) ends the phase and cancels one that has not begun.
+// who is due and able enters the move, turned to `other`; a decided round
+// (`over`) ends the phase and cancels one that has not begun.
 export function phaseStep(
   f: Fighter,
   other: Fighter | undefined,
@@ -154,8 +169,6 @@ export function phaseStep(
     f.entry = 0;
     f.pending = { key: spec.move };
     markActing(f);
-  } else if (phase.safe && f.action !== 'script' && !f.pending) {
-    phase.safe = false;
   }
 }
 
