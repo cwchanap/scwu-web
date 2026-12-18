@@ -328,7 +328,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -713,7 +716,10 @@
         },
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -6676,7 +6682,8 @@
           "op": "stock",
           "target": 251,
           "min": 0,
-          "add": -1
+          "add": -1,
+          "refuse": true
         },
         {
           "t": 0,

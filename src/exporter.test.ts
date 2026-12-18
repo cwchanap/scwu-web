@@ -2731,6 +2731,53 @@ describe("DELTA's authored export", () => {
     }
   });
 
+  it('refuses a veto, or a stock event that refuses, that is not on its move’s first tick: the match reads them as the command enters and ignores them after', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'veto-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'moves_path = tmp / "game/moves.json"',
+            'moves = json.loads(moves_path.read_text(encoding="utf8"))',
+            'def run(change=lambda m: None):',
+            '    mv = json.loads(json.dumps(moves))',
+            '    change(mv["moves"])',
+            '    moves_path.write_text(json.dumps(mv), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def event(m, op): return next(e for e in m["17170"]["events"] if e["op"] == op)',
+            'def late_veto(m): event(m, "veto")["t"] = 1',
+            'def late_refuse(m): event(m, "stock").update(refuse=True, t=1)',
+            'def refuse_at_least(m): event(m, "stock").update(refuse=True, atLeast=True)',
+            'out = dict(good=run(), late_veto=run(late_veto), late_refuse=run(late_refuse), refuse_at_least=run(refuse_at_least))',
+            'print(json.dumps(out))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.late_veto).toContain('not on its first tick');
+      expect(refused.late_refuse).toContain('not on its first tick');
+      expect(refused.refuse_at_least).toContain('refuses only a stock it pays');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('refuses an armour that names a drawing it lacks, a plain or twin drawing that is hurt too, a negative linger and a flash that is no move of his', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'armour-'));
     try {

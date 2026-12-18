@@ -12,7 +12,7 @@ import {
   scriptsOf,
   spawn,
 } from '../testing';
-import { ECHO_MAY, echoDamage, echoMay, echoRead } from './echo';
+import { ECHO_MAY, echoDamage, echoLose, echoMay, echoRead } from './echo';
 
 // HPA-1010: the afterimage (rules/echo.ts) on its own, for any fighter whose
 // spec has an `echo` block, played on KIKI with tiny moves that only these
@@ -32,7 +32,22 @@ const DOT = 99108; // the mark's object, 20 ticks
 const STRIKE = 99109; // RYUKO's: a hit of 10 reaching 150 in front of him
 const ZERO = 99110; // a box that hurts nobody, 20 ticks
 const THEIRS = 99111; // RYUKO's: the same box
-const SCRIPTS = [A, B, C, SHOT, ECHOER, OTHER, RUN, SPOT, DOT, ZERO];
+const HIT = 99112; // a run of 40 ticks with a hit of 30 at its tick 8: on a hit or a guard, it stops
+const STOPPED = 99113; // what HIT goes on as: 30 ticks standing, a sound
+const SCRIPTS = [
+  A,
+  B,
+  C,
+  SHOT,
+  ECHOER,
+  OTHER,
+  RUN,
+  SPOT,
+  DOT,
+  ZERO,
+  HIT,
+  STOPPED,
+];
 const OWNER = 'kiki';
 // The punch that enters each next step: 20 ticks to press it.
 const PUNCH = [12289, 8320];
@@ -69,6 +84,7 @@ const SPEC: EchoSpec = {
     { starts: [RUN], steps: [RUN] },
     { starts: [SPOT], steps: [SPOT] },
     { starts: [ZERO], steps: [ZERO] },
+    { starts: [HIT], steps: [HIT], variants: [STOPPED] },
   ],
 };
 const roster = CHARACTERS[OWNER] as { echo?: EchoSpec };
@@ -155,6 +171,26 @@ beforeAll(() => {
     },
   ];
   data[ZERO] = made(OWNER, [20], none);
+  // A lunge that stops where it lands, as DELTA's do, and a stop that sounds.
+  data[HIT] = made(
+    OWNER,
+    [40],
+    [
+      { t: 0, ...move(450) },
+      { t: 8, op: 'handler', slot: 2, action: STOPPED, offset: 0 },
+      { t: 8, op: 'handler', slot: 3, action: STOPPED, offset: 0 },
+      ...hit(30, 8),
+    ],
+  );
+  data[HIT].frames[0].body = BODY;
+  data[STOPPED] = made(
+    OWNER,
+    [30],
+    [
+      { t: 0, ...move(0) },
+      { t: 0, op: 'sound', index: 13 },
+    ],
+  );
   scriptsOf('ryuko')[THEIRS] = made('ryuko', [20], none);
   roster.echo = SPEC;
 });
@@ -278,6 +314,27 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
       expect(r.f.recording!.x).toBe(r.f.x);
     });
 
+    it('is of the last move: one that is none of the spec’s, entered as a command, ends it, and being refused or being none of the commands does not', () => {
+      const r = rig(side);
+      r.play();
+      const recording = r.f.recording!;
+      // A script he enters other than by a command (a reaction, a jump) is
+      // not asked of the rule.
+      enter(r.match, r.f, OTHER);
+      expect(r.f.recording).toBe(recording);
+      echoLose(r.f, OTHER);
+      expect(r.f.recording).toBeNull();
+      // One of the spec's moves, a first step or a later, keeps it.
+      r.play();
+      for (const key of [A, B, C, RUN, HIT, STOPPED]) {
+        echoLose(r.f, key);
+        expect(r.f.recording).not.toBeNull();
+      }
+      // No spec, no recording: nothing to do.
+      echoLose(r.o, OTHER);
+      expect(r.o.recording).toBeNull();
+    });
+
     it('a later step of a move he did not start adds nothing', () => {
       const r = rig(side);
       enter(r.match, r.f, B);
@@ -323,15 +380,18 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
       expect(echoMay(r.f, r.match.roundTicks, true)).toBe(false);
     });
 
-    it('is the player variable his scripts read, for him and no other', () => {
+    it('is the player variable his scripts read, for him and no other, and asks whether an afterimage stands only then', () => {
       const r = rig(side);
       enter(r.match, r.f, A);
       r.run(10);
       const now = r.match.roundTicks;
-      expect(echoRead(r.f, ECHO_MAY, now, false)).toBe(1);
-      expect(echoRead(r.f, ECHO_MAY, now, true)).toBe(0);
-      expect(echoRead(r.f, ECHO_MAY + 1, now, false)).toBeUndefined();
-      expect(echoRead(r.o, ECHO_MAY, now, false)).toBeUndefined();
+      expect(echoRead(r.f, ECHO_MAY, now, () => false)).toBe(1);
+      expect(echoRead(r.f, ECHO_MAY, now, () => true)).toBe(0);
+      const never = () => {
+        throw new Error('asked');
+      };
+      expect(echoRead(r.f, ECHO_MAY + 1, now, never)).toBeUndefined();
+      expect(echoRead(r.o, ECHO_MAY, now, never)).toBeUndefined();
       expect(echoMay(r.o, now, false)).toBe(false);
     });
   });
@@ -343,6 +403,7 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
       const { x, y, facing } = r.f;
       r.run(40);
       expect(r.f.x).not.toBe(x);
+      const steps = structuredClone(r.f.recording!.steps);
       enter(r.match, r.f, ECHOER);
       const body = r.body()!;
       expect(body).toMatchObject({
@@ -354,7 +415,7 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
         who: OWNER,
       });
       expect(r.match.fighters).toHaveLength(2);
-      expect(body.echo!.steps).toEqual(r.f.recording!.steps);
+      expect(body.echo!.steps).toEqual(steps);
     });
 
     it('makes nothing with no recording, and not while one stands', () => {
@@ -375,14 +436,30 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
       expect(playing(r.f)).toBe(OTHER);
     });
 
-    it('is never of an afterimage: the move that makes it is none of the spec’s', () => {
+    it('is used up as it is made: a second command needs a new move, and it is made again from that', () => {
+      const r = rig(side, 600);
+      r.play();
+      enter(r.match, r.f, ECHOER);
+      expect(r.f.recording).toBeNull();
+      expect(echoMay(r.f, r.match.roundTicks, false)).toBe(false);
+      for (let t = 0; t < 200 && r.body(); t++) r.run(1);
+      expect(r.body()).toBeUndefined();
+      enter(r.match, r.f, ECHOER);
+      r.run(10);
+      expect(r.body()).toBeUndefined();
+      r.play(RUN);
+      enter(r.match, r.f, ECHOER);
+      expect(Number(String(r.body()!.clip).split('+')[0])).toBe(RUN);
+    });
+
+    it('is never of an afterimage: the move that makes it is none of the spec’s, and leaves nothing to make one from', () => {
       const r = rig(side);
       r.play(RUN);
-      const steps = structuredClone(r.f.recording!.steps);
       enter(r.match, r.f, ECHOER);
+      expect(r.f.recording).toBeNull();
       r.run(80);
       expect(r.body()).toBeUndefined();
-      expect(r.f.recording!.steps).toEqual(steps);
+      expect(r.f.recording).toBeNull();
     });
 
     it('plays each step at the tick he took it, and goes when the last is done', () => {
@@ -422,6 +499,43 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
       }
       expect(sounds).toContain(12);
       expect((body.x - x) * body.facing).toBeGreaterThan(0);
+    });
+
+    it('takes the branch of its blow as the script does: a hit or a guard stops the move where it lands, a whiff runs on', () => {
+      const run = (gap: number, guard: boolean) => {
+        const r = rig(side, gap);
+        enter(r.match, r.f, HIT);
+        r.run(1);
+        const theirs: Input = guard ? guarding(r) : {};
+        r.run(59, () => false, theirs);
+        const { x } = r.f.recording!;
+        // Where it began, with RYUKO in front of it as the move found him.
+        r.f.x = x - 400 * r.f.facing;
+        r.o.x = x + gap * r.f.facing;
+        r.o.hp = 500;
+        r.run(60, () => false, theirs);
+        r.o.x = x + gap * r.f.facing;
+        enter(r.match, r.f, ECHOER);
+        const body = r.body()!;
+        const clips: unknown[] = [];
+        const at: number[] = [];
+        for (let t = 0; t < 40; t++) {
+          r.run(1, () => false, theirs);
+          if (clips.at(-1) !== body.clip) clips.push(body.clip);
+          at.push((body.x - x) * body.facing);
+        }
+        return { clips, at };
+      };
+      for (const guard of [false, true]) {
+        const stopped = run(120, guard);
+        expect(stopped.clips).toEqual([HIT, STOPPED]);
+        // It stood where it landed: the same place to the end.
+        expect(stopped.at.at(-1)).toBe(stopped.at.at(-10));
+      }
+      // And out of reach it ran on, as he did.
+      const whiff = run(600, false);
+      expect(whiff.clips).toEqual([HIT]);
+      expect(whiff.at.at(-1)).toBeGreaterThan(run(120, false).at.at(-1)! + 100);
     });
 
     it('keeps inside the stage’s ends, as the fighter does', () => {
