@@ -145,6 +145,7 @@ import {
   phaseDue,
   phaseFree,
   phaseHit,
+  phaseOut,
   phaseRead,
   phaseRestore,
   phaseSafe,
@@ -1923,7 +1924,10 @@ export class Match {
   // 150/152): Ryuko's a fresh Hit Up (PCs 2016–2021, 2073–2083, …), Zoma's
   // Hit Up at ages 0 and 8 and P+K (0x2090) at 18. Each enters COUNTER HIT.
   private counter(f: Fighter, history: number[]) {
-    if (!blocks.has(f.action)) return false;
+    // Authored (HPA-1010): one due for his phase's move answers no guard with
+    // it, as he enters no command (rules/phase.ts, phaseDue): a Hit Up pressed
+    // as the chip took him to the mark would else be read by the guard's checks.
+    if (!blocks.has(f.action) || phaseDue(f)) return false;
     const key = twin(f.who, REACTION_INDEX.get(f.action)!);
     const stock = script(key, f.who).events.find((e) => e.op === 'stock');
     if (stock?.op === 'stock' && f.stock <= stock.min) return false;
@@ -3715,6 +3719,11 @@ export class Match {
     history: number[],
     ok: (level: number, action?: number) => boolean = () => true,
   ) {
+    // Authored (HPA-1010): one due for his phase's move enters no command
+    // (rules/phase.ts, phaseDue): a command he made on the tick of the blow
+    // that made him due, which that blow knocked him out of, would else come
+    // out as his reaction ends, safe, and no hit could stop it.
+    if (phaseDue(f)) return false;
     const found = scan(
       history,
       {
@@ -4888,7 +4897,7 @@ export class Match {
       // Authored (HPA-1010): a fighter due for his phase enters its move as
       // soon as he is able (rules/phase.ts), before a payback would be.
       phaseStep(f, f.target ?? undefined, this.over);
-      if (!this.winner && !this.picking) {
+      if (!this.over) {
         // Authored (HPA-1009): a riposte begun behind a walking guard raises it
         // again, on this tick's keys (rules/memory.ts).
         memoryWall(f, inputs[i]);
@@ -4898,6 +4907,9 @@ export class Match {
       }
       this.move(f, inputs[i], this.previous[i], this.history[i]);
       this.enter(f, i);
+      // Authored (HPA-1010): out of his phase's move, he is no longer safe
+      // from this tick's blows (rules/phase.ts).
+      phaseOut(f);
     }
     // Applied after both steps, so a double KO holds once; like op 0x1a's
     // other stop it skips a slot still waiting to enter (+0x2238, 0x4136ae).

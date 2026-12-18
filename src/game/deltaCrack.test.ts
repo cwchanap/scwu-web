@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memoryOf, phaseOf, swapsOf } from './characters';
 import type { Who } from './characters';
-import { entriesOf } from './commands';
+import { entriesOf, inject } from './commands';
 import { Match } from './match';
 import type { Input } from './matchTypes';
 import { aura, colorSwap, glow, stars } from './rules';
@@ -34,10 +34,15 @@ const BV = 17160;
 const BV_RAYS = 17161;
 const BV_LANDING = 17162;
 const WALL = 17040;
+// RYUKO's throw: its box lasts one tick.
+const THROW = 196;
 const VOLTEKKA = 17110;
 const FULL_RECALL = 17130;
 const PAYBACKS = [17140, 17141, 17142];
 const SUPER = { voltekka: 1, fullRecall: 3, blaster: 4 };
+// His command entries LUNGE and CRASH INTRUDE (spec.json commands).
+const LUNGE_ENTRY = 6;
+const CRASH_ENTRY = 15;
 const LIFE = 500;
 const MARK = 150;
 const SPEC = phaseOf('delta')!;
@@ -49,14 +54,18 @@ const POSE_TICKS = 40;
 const CRACK_ALL = 140;
 
 // The blows only these tests give RYUKO: a light hit of 10, a launching one, a
-// blow of three hits 8 ticks apart and a hit that would knock out anyone.
+// blow of three hits 8 ticks apart, a hit that would knock out anyone, a shot
+// and a hit of 10 whose reaction is the rapid one.
 const TAP = 99040;
 const SMASH = 99041;
 const COMBO = 99042;
 const BIG = 99043;
 const SHOT = 99044;
-const THEIRS = [TAP, SMASH, COMBO, BIG, SHOT];
+const RAPID = 99045;
+const THEIRS = [TAP, SMASH, COMBO, BIG, SHOT, RAPID];
 const LIGHT = [1, 1, 2, 22, 23, 2];
+// What a multi-hit move gives: the rapid-hit reaction, which is over sooner.
+const QUICK = [20, 20, 2, 22, 23, 2];
 const LAUNCH = [19, 19, 17, 25, 26, 17];
 const hit = (ids: number[], damage: number, t = 0) => [
   { t, op: 'responses', ids },
@@ -83,6 +92,7 @@ beforeAll(() => {
   );
   ryuko[BIG] = made('ryuko', [30], hit(LAUNCH, 600));
   ryuko[SHOT] = made('ryuko', [30], hit(LIGHT, 10));
+  ryuko[RAPID] = made('ryuko', [30], hit(QUICK, 10));
 });
 afterAll(() => {
   for (const key of THEIRS) delete scriptsOf('ryuko')[key];
@@ -174,6 +184,7 @@ function motion(text: string, side: 0 | 1): Input[] {
     const input: Input = {
       ...keys[dir],
       ...(button === 'G' && { punch: true }),
+      ...(button === 'K' && { kick: true }),
     };
     return [input, input];
   });
@@ -624,6 +635,216 @@ describe.each([0, 1] as const)(
           }
         },
       );
+    });
+
+    describe('the crack, for a fighter who presses on the tick of the blow', () => {
+      // A command he enters on the very tick of the blow that takes him to 150
+      // is knocked out by it, and the buffer keeps it: it must not come out
+      // as his reaction ends, while he is due and nothing can stop it. What he
+      // enters is typed as a player types it or pressed by key (the HUD's
+      // command number, or CRASH INTRUDE's own key); `at` is the tick of the
+      // press on which the command is entered, and `stocks` what its move
+      // takes as it begins.
+      interface Press {
+        inputs: Input[];
+        at: number;
+        stocks: number;
+      }
+      const PRESSES: Record<string, Press> = {
+        'VOLTEKKA typed': {
+          inputs: motion('d f d f f+G', side),
+          at: 8,
+          stocks: 1,
+        },
+        'VOLTEKKA by key': {
+          inputs: [{ command: SUPER.voltekka }],
+          at: 0,
+          stocks: 1,
+        },
+        'LUNGE typed': { inputs: motion('d f+G', side), at: 2, stocks: 0 },
+        'LUNGE by key': {
+          inputs: [{ command: LUNGE_ENTRY }],
+          at: 0,
+          stocks: 0,
+        },
+        'CRASH INTRUDE typed': {
+          inputs: motion('d f+K', side),
+          at: 2,
+          stocks: 0,
+        },
+        'CRASH INTRUDE by key': { inputs: [{ iori: true }], at: 0, stocks: 0 },
+        'CRASH INTRUDE by command': {
+          inputs: [{ command: CRASH_ENTRY }],
+          at: 0,
+          stocks: 0,
+        },
+      };
+      const NONE: Press = { inputs: [], at: 0, stocks: 0 };
+
+      // The press is made so that its command is entered on tick `from + at`
+      // and the blow `blowKey` lands `rel` ticks after it (0: on the same
+      // tick, -1: the tick before the press); nothing is pressed after.
+      const cross = (press: Press, blowKey: number, rel: number) => {
+        const d = duel(side, 120);
+        d.f.stock = d.f.maxStock;
+        const from = 6;
+        const landing = from + press.at + rel;
+        const rival = d.other.hp;
+        const seen = new Set<unknown>();
+        let crack = -1;
+        let struck = d.f.hp;
+        for (let t = 0; t < 420; t++) {
+          if (t === landing) blow(d, blowKey);
+          d.step(press.inputs[t - from] ?? {});
+          // In a move of his own he takes more of the blow: his life as it left it.
+          if (t === landing) struck = d.f.hp;
+          const key = playing(d.f);
+          // His own move, on any tick after the one the blow lands on.
+          if (t > landing && typeof key === 'number' && key !== CRACK)
+            if (key !== BURST_POSE) seen.add(key);
+          if (crack < 0 && key === CRACK) crack = t - landing;
+        }
+        return { d, crack, seen, rival, struck };
+      };
+
+      it.each([
+        ['a light hit', TAP],
+        ['a rapid-hit reaction', RAPID],
+      ])('lets nothing he entered come out after %s', (_, blowKey) => {
+        for (const rel of [-2, -1, 0, 1, 2]) {
+          const base = cross(NONE, blowKey, rel);
+          expect(base.d.f.phase, String(rel)).not.toBeNull();
+          for (const [name, press] of Object.entries(PRESSES)) {
+            const label = `${name}, the blow ${rel} ticks after the press`;
+            const { d, crack, seen, rival, struck } = cross(
+              press,
+              blowKey,
+              rel,
+            );
+            // The crack comes as it does with no press, and no move of his own
+            // is played in the ticks of the reaction, the crack or after it.
+            expect(crack, label).toBe(base.crack);
+            expect([...seen], label).toEqual([]);
+            // The press before the blow paid what its move takes as it
+            // began, once: the blow stopped it (the rule of any super, whose
+            // stock is paid as it starts). The press after it did nothing.
+            const paid = rel >= 0 ? press.stocks : 0;
+            expect(d.f.stock, label).toBe(d.f.maxStock - paid);
+            expect(struck, label).toBeLessThanOrEqual(MARK);
+            expect(d.f.hp, label).toBe(struck);
+            expect(d.other.hp, label).toBe(rival);
+          }
+        }
+      });
+
+      it.each([
+        ['VOLTEKKA', SUPER.voltekka],
+        ['LUNGE', LUNGE_ENTRY],
+        ['CRASH INTRUDE', CRASH_ENTRY],
+      ])(
+        'does not play %s from a buffer that holds it as his reaction ends',
+        (_, entry) => {
+          const d = duel(side, 120);
+          d.f.stock = d.f.maxStock;
+          blow(d);
+          const rival = d.other.hp;
+          const seen = new Set<unknown>();
+          let crack = -1;
+          for (let t = 0; t < 420; t++) {
+            // The command is in his buffer on every tick he is due: a press
+            // made before the blow, as the window would hold it.
+            if (d.f.phase?.due) inject(d.match.history[side], entry, 'delta');
+            d.step();
+            const key = playing(d.f);
+            if (t > 0 && typeof key === 'number' && key !== CRACK)
+              if (key !== BURST_POSE) seen.add(key);
+            if (crack < 0 && key === CRACK) crack = t;
+          }
+          expect(crack).toBe(cross(NONE, TAP, 0).crack);
+          expect([...seen]).toEqual([]);
+          expect(d.f.stock).toBe(d.f.maxStock);
+          expect(d.other.hp).toBe(rival);
+        },
+      );
+    });
+
+    describe('the crack, for a fighter who guards', () => {
+      // RYUKO's axe is guarded with a chip of 6, twice, 30 ticks apart: from
+      // 160 the second takes him to 148 as he stands in the guard reaction of
+      // the first. A Hit Up pressed as it lands is read by that reaction's
+      // checks and would answer with COUNTER HIT, while he is due.
+      const AXE = 226;
+      const guarded = (p: number) => {
+        const d = duel(side, 90);
+        d.f.hp = MARK + 10;
+        d.f.stock = d.f.maxStock;
+        const seen = new Set<unknown>();
+        let cross = -1;
+        let crack = -1;
+        for (let t = 0; t < 260; t++) {
+          if (t === 0 || t === 30) enter(d.match, d.other, AXE);
+          d.step({ [d.away]: true, hitUp: t === p });
+          const key = playing(d.f);
+          if (cross < 0 && d.f.phase) cross = t;
+          if (cross >= 0 && t > cross && typeof key === 'number')
+            if (key !== CRACK && key !== BURST_POSE) seen.add(key);
+          if (crack < 0 && key === CRACK) crack = t - cross;
+        }
+        return { cross, crack, seen };
+      };
+
+      it('gives no COUNTER HIT while he is due, whenever the Hit Up was pressed', () => {
+        const base = guarded(-1);
+        expect(base.cross).toBeGreaterThan(30);
+        // The last 7 ticks before the crossing, which its reaction's checks
+        // read, and the tick of it and the one after.
+        for (let p = base.cross - 6; p <= base.cross + 1; p++) {
+          const { cross, crack, seen } = guarded(p);
+          expect(cross, String(p)).toBe(base.cross);
+          expect([...seen], String(p)).toEqual([]);
+          expect(crack, String(p)).toBe(base.crack);
+        }
+      });
+    });
+
+    describe('the end of the crack, for a blow that lasts one tick', () => {
+      // RYUKO's throw (196) has its one box on its 7th tick. It begins 600 px
+      // away, out of the burst's reach, and is 70 px from him from tick 120 of
+      // the move on; entered on tick `from` of it, the box is on tick from + 6.
+      // The first tick he is held or hurt, or -1.
+      const met = (from: number, hold: Input = {}) => {
+        const d = duel(side, 120);
+        d.f.stock = d.f.maxStock;
+        blow(d);
+        d.step();
+        expect(cracking(d)).toBeGreaterThan(0);
+        const apart = (gap: number) => (d.other.x = d.f.x + gap * d.f.facing);
+        apart(600);
+        const hp = d.f.hp;
+        for (let rel = 1; rel < CRACK_ALL + 40; rel++) {
+          if (rel === 120) apart(70);
+          if (rel === from) enter(d.match, d.other, THROW);
+          d.step(rel === CRACK_ALL ? hold : {});
+          if (d.f.held || d.f.hp < hp) return rel;
+        }
+        return -1;
+      };
+
+      it('leaves him open from the tick he is out of the move, as from one in which he acts: a throw of one tick lands on it', () => {
+        // Its box is on tick 139: the move holds him, nothing lands.
+        expect(met(CRACK_ALL - 7)).toBe(-1);
+        // On tick 140, which is the first he is free to act, as on the next.
+        for (const hold of [
+          {},
+          { punch: true },
+          { right: true },
+          { left: true },
+        ])
+          for (const from of [CRACK_ALL - 6, CRACK_ALL - 5])
+            expect(met(from, hold), `${JSON.stringify(hold)} ${from}`).toBe(
+              from + 7,
+            );
+      });
     });
 
     describe('the end of the crack', () => {

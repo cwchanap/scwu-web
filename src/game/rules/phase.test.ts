@@ -5,6 +5,7 @@ import type { PhaseSpec } from '../characters';
 import type { CpuEntry } from '../cpu';
 import { Match } from '../match';
 import type { Fighter, Input } from '../matchTypes';
+import { inject } from '../commands';
 import { enter, made, playing, scriptsOf, spawn } from '../testing';
 import { aura, colorSwap, glow } from './index';
 import {
@@ -351,6 +352,34 @@ describe.each([0, 1] as const)(
         },
       );
 
+      it('is over the tick he is out of the move: a blow that lands on it lands, one a tick before it does not', () => {
+        // The step on which he leaves the move, counted from the move's first.
+        const dry = duel(seat);
+        dry.strike(MARK + 10);
+        expect(dry.until(() => playing(dry.f) === MOVE)).toBe(true);
+        let leave = 0;
+        while (dry.f.action === 'script' && leave < 200) {
+          dry.step();
+          leave++;
+        }
+        expect(leave).toBeGreaterThanOrEqual(MOVE_TICKS - 2);
+        // KIKI's blow lands on the step after she is given it, on one tick only.
+        for (const before of [1, 0]) {
+          const d = duel(seat);
+          d.strike(MARK + 10);
+          expect(d.until(() => playing(d.f) === MOVE)).toBe(true);
+          for (let t = 1; t < leave - before; t++) d.step();
+          const hp = d.f.hp;
+          d.hurt(HIT);
+          d.step();
+          if (before) expect(d.f.hp).toBe(hp);
+          else {
+            expect(d.f.action).not.toBe('script');
+            expect(d.f.hp).toBeLessThan(hp);
+          }
+        }
+      });
+
       it('lets a throw whiff and a shot go through him', () => {
         const d = duel(seat);
         d.strike(MARK + 10);
@@ -433,6 +462,67 @@ describe.each([0, 1] as const)(
           }
         },
       );
+
+      it.each([
+        ['a light hit', HIT],
+        ['a launch', SMASH],
+      ])(
+        'enters no command while he is due: the super he pressed on the tick of %s, which the blow knocked him out of, does not come out as his reaction ends',
+        (_, blow) => {
+          // He presses RYUKO's entry 1, a super, on the tick of the blow (or
+          // not at all), and what he plays from then on is counted.
+          const wait = (press: boolean) => {
+            const d = duel(seat);
+            d.f.stock = d.f.maxStock;
+            d.f.hp = MARK + 10;
+            d.hurt(blow);
+            const seen = new Set<unknown>();
+            let paid = d.f.stock;
+            let ticks = 0;
+            while (ticks < 800 && playing(d.f) !== MOVE) {
+              d.step(press && !ticks ? { command: 1 } : {});
+              if (!ticks) paid = d.f.stock;
+              if (ticks) seen.add(playing(d.f));
+              ticks++;
+            }
+            return { ticks, seen, paid, stock: d.f.stock, d };
+          };
+          const base = wait(false);
+          const pressed = wait(true);
+          // The press made before the blow landed spent what it spends once,
+          // as it began; the blow stopped it.
+          expect(pressed.paid).toBeLessThan(pressed.d.f.maxStock);
+          expect(pressed.ticks).toBe(base.ticks);
+          expect(
+            [...pressed.seen].filter(
+              (k) => typeof k === 'number' && k !== MOVE,
+            ),
+          ).toEqual([]);
+          // Nothing more is spent as the move begins, and nothing of his lands
+          // after it either: none comes out as it ends.
+          expect(pressed.stock).toBe(pressed.paid);
+          const hp = pressed.d.other.hp;
+          pressed.d.idle(MOVE_TICKS + 200);
+          expect(pressed.d.other.hp).toBe(hp);
+          expect(pressed.d.f.phase).toMatchObject({ due: false, on: true });
+        },
+      );
+
+      it('enters no command while he is due, whatever his buffer holds', () => {
+        const d = duel(seat);
+        d.f.stock = d.f.maxStock;
+        d.strike(MARK + 10);
+        const seen = new Set<unknown>();
+        for (let t = 0; t < 800 && playing(d.f) !== MOVE; t++) {
+          // A super in his buffer on every tick he is due.
+          if (d.f.phase?.due) inject(d.match.history[seat], 1, 'ryuko');
+          d.step();
+          seen.add(playing(d.f));
+        }
+        expect(playing(d.f)).toBe(MOVE);
+        expect([...seen].filter((k) => typeof k === 'number')).toEqual([MOVE]);
+        expect(d.f.stock).toBe(d.f.maxStock);
+      });
 
       it('waits through a launch, the fall, the knockdown and the getting up', () => {
         const d = duel(seat);
