@@ -67,7 +67,6 @@ import training from './generated/training.json';
 import shuwa from './generated/shuwa.json';
 import toppa from './generated/toppa.json';
 import delta from './generated/delta.json';
-import __preview_test__ from './generated/__preview_test__.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
 import type { Stage } from './stages';
@@ -146,12 +145,7 @@ export const partitionAvailableAuthored = <T extends Record<string, unknown>>(
     else available[key] = data;
   return { available: available as T, omitted };
 };
-const authored = partitionAvailableAuthored({
-  shuwa,
-  toppa,
-  delta,
-  __preview_test__,
-});
+const authored = partitionAvailableAuthored({ shuwa, toppa, delta });
 export const AUTHORED = authored.available;
 // Empty outside a preview build; only stubbed fighter keys inside one.
 export const OMITTED_AUTHORED: ReadonlySet<string> = authored.omitted;

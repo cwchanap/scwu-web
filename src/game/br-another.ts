@@ -39,7 +39,6 @@ export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
 // CHAOS and the bosses' LONG only: the bosses' ANOTHER and the 34 fighters'
 // approved rows stay on the 16 pairs above.
 const PAIR_17: readonly [number, number] = [42, 43];
-const PAIR_PREVIEW_TEST: readonly [number, number] = [48, 49];
 // CHAOS and boss LONG draw from the same canonical 17 pairs in pool order.
 // HPA-1075: a preview omitting an authored fighter drops any pair it would
 // leave unseated; with no omission the pool stays untouched.
@@ -52,7 +51,7 @@ export const availablePairPool = (
     ? pool
     : pool.filter(([a, b]) => roster[a] != null && roster[b] != null);
 export const BR_PAIR_POOL = availablePairPool(
-  [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17, PAIR_PREVIEW_TEST],
+  [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17],
   ROSTER,
   OMITTED_AUTHORED,
 );
