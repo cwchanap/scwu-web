@@ -1965,6 +1965,8 @@ describe("DELTA's authored export", () => {
         // closing and the burst going out, the burst pose it reaches someone
         // in, the dazed stars and BLASTER's aura; BLASTER VOLTEKKA and its rays.
         17150, 17151, 17152, 17153, 17154, 17155, 17160, 17161, 17162,
+        // His ECHO (HPA-1010).
+        17170,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
@@ -2643,6 +2645,71 @@ describe("DELTA's authored export", () => {
       // Without his memory there is none for a phase to change (the moves that
       // burn it are refused first).
       expect(refused.no_memory).not.toBe('exported');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses an echo that lacks a setting, names a script he lacks, starts on a script that is no step, gives a percent beyond 100 or a ready tick that is none, and a move that makes one with no echo block', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'echo-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'spec_path = tmp / "game/spec.json"',
+            'base = json.loads(spec_path.read_text(encoding="utf8"))',
+            'def run(change=lambda s: None):',
+            '    spec = json.loads(json.dumps(base))',
+            '    change(spec)',
+            '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def lacks(s): del s["echo"]["damage"]',
+            'def extra(s): s["echo"]["reach"] = 1',
+            'def window(s): s["echo"]["window"] = 0',
+            'def percent(s): s["echo"]["damage"] = 101',
+            'def tint(s): s["echo"]["tint"] = dict(mode=0, r=1)',
+            'def empty(s): s["echo"]["moves"] = []',
+            'def lost(s): s["echo"]["moves"][1]["steps"].append(99999)',
+            'def starts(s): s["echo"]["moves"][1]["starts"] = [17012, 17011]',
+            'def move(s): s["echo"]["moves"][1]["reach"] = 1',
+            'def ready(s): s["echo"]["moves"][3]["ready"] = {"17033": 5, "5": 1}',
+            'def late(s): s["echo"]["moves"][3]["ready"] = {"17030": -1}',
+            'def none(s): del s["echo"]',
+            'out = dict(good=run(), lacks=run(lacks), extra=run(extra), window=run(window), percent=run(percent), tint=run(tint), empty=run(empty), lost=run(lost), starts=run(starts), move=run(move), ready=run(ready), late=run(late), none=run(none))',
+            'print(json.dumps(out))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.lacks).toContain("echo lacks ['damage']");
+      expect(refused.extra).toContain("['reach']");
+      expect(refused.window).toContain('not a whole number from 1');
+      expect(refused.percent).toContain('not a whole percent from 1 to 100');
+      expect(refused.tint).toContain('whole numbers for');
+      expect(refused.empty).toContain('not a list of moves');
+      expect(refused.lost).toContain('99999');
+      expect(refused.starts).toContain('which are not steps');
+      expect(refused.move).toContain("['reach']");
+      expect(refused.ready).toContain('not ticks (from 0)');
+      expect(refused.late).toContain('not ticks (from 0)');
+      // His ECHO makes one: without the block it has nothing to repeat.
+      expect(refused.none).toContain('needs an echo block');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

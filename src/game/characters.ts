@@ -185,6 +185,9 @@ export type FighterData = typeof ryuko & {
   memory?: MoveMemory;
   // Authored (HPA-1010): a phase at a life mark (rules/phase.ts).
   phase?: PhaseSpec;
+  // Authored (HPA-1010): an afterimage that plays one of his moves again
+  // (rules/echo.ts).
+  echo?: EchoSpec;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -302,6 +305,27 @@ export type PhaseSpec = {
   armour?: boolean;
   cpu?: CpuEntry[];
 };
+// A fighter's afterimage (HPA-1010, rules/echo.ts; spec.json `echo`): for
+// `window` ticks after he leaves one of the `moves` (or while he plays it) he
+// may leave one that plays it again, as far as he took it, for `damage` percent
+// of each hit's damage, drawn with the colour `tint` (op 0x23's). A move is its
+// `steps`, the scripts it plays in the order he enters them (a chain's three, a
+// skill's three), the first of them one of its `starts`; `variants` are the
+// other scripts of it that he may be playing (a step's hit and guard branches);
+// and `ready` says, by script, how many ticks into it he may enter the command
+// (a move that takes him off the screen is not entered until he lands).
+export type EchoMove = {
+  starts: number[];
+  steps: number[];
+  variants?: number[];
+  ready?: Record<number, number>;
+};
+export type EchoSpec = {
+  window: number;
+  damage: number;
+  tint: Color;
+  moves: EchoMove[];
+};
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it
 // plays as it goes up (`raise`), stands (`stance`), walks forward (`walk`) and
@@ -411,6 +435,9 @@ export const memoryOf = (who: Who): MoveMemory | undefined =>
 // DELTA's crack at 30% life (HPA-1010); no other fighter has a phase.
 export const phaseOf = (who: Who): PhaseSpec | undefined =>
   (CHARACTERS[who] as { phase?: PhaseSpec } | undefined)?.phase;
+// DELTA's ECHO (HPA-1010); no other fighter has one.
+export const echoOf = (who: Who): EchoSpec | undefined =>
+  (CHARACTERS[who] as { echo?: EchoSpec } | undefined)?.echo;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;

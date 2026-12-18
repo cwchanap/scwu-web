@@ -511,6 +511,25 @@ cut from the game.
   the spec's `cpu` rows are written, a second table a CPU plays instead of the first (the CPU's own is back for the next round). A
   move tests the variable 38 (selector 102, below) to refuse itself in the phase or to run only in it. The export passes the block
   as written, and the engine reads it from `CHARACTERS[who].phase` (`phaseOf`); a fighter whose spec has none is never put in a phase.
+- `echo`: an afterimage, a match rule (`src/game/rules/echo.ts`, DELTA's ECHO, HPA-1010 part 3), written for any fighter whose spec asks:
+  `{window, damage, tint, moves}`, all four required. `window` (a whole number of ticks from 1) is how long after the last tick he
+  played one of the `moves` he may still make the afterimage (the command is also allowed while he plays one); `damage` (a whole percent
+  from 1 to 100) is the share of the damage of each of its boxes the afterimage's blows do, a spawned object's too (at least 1 for a box
+  that hurts); `tint` (`mode`, `r`, `g`, `b`, `fade`, whole numbers) is the fader its drawings wear. Each of `moves` is `{starts, steps,
+variants?, ready?}`: `steps` the scripts of it in the order he plays them (a list of his scripts, whole numbers), `starts` the steps one
+  may begin with (each also a step), `variants` the other scripts of it he may be playing (a step's hit and guard branches), and `ready`
+  `{script: tick}` the tick into a script (a step or a variant) before which the command is refused (a move that takes him off the
+  screen, CRASH INTRUDE: it may be made only from its landing). Moves that mix in one chain (DELTA's Lance and Split chains) are one
+  entry. As a script of one of the steps begins (a command entry, or a `command` event's jump into the next), the rule records where he
+  stood, which way he faced and the step with the tick it began on; `starts` begins a new recording. The `echo` event of a move makes the
+  afterimage from the last recording. It plays the recorded steps at the ticks he took them and, from each script, only its `spawn`,
+  `motion`, `sound`, `box`, `responses`, `mark`, `pick`, `place`, `close` and `bind` events, with the percent on every box; a window, a
+  variable, a command, a handler, a test, a power, a screen or stop, or a colour of the script's are the fighter's and are skipped. It is
+  an object of his that no blow, throw, catch or clash reaches and nothing targets, drawn in the colour of the `tint`; he is free to
+  act the whole time, and one afterimage at a time can be on the stage. The export checks the block (an omitted key is none; `{}` or a
+  non-object is refused): all four fields and no other; every script it names is one of his; `starts` are steps; `ready` keys are
+  steps or variants and its ticks whole from 0; and a move with an `echo` event needs the block. The engine reads it from
+  `CHARACTERS[who].echo` (`echoOf`); a fighter whose spec has none makes none.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -694,10 +713,16 @@ it does not fall through to a shorter command or enter again from its window. It
 One more is the phase rule's (HPA-1010, part 2; `rules/phase.ts`): `phase` (no fields) begins the phase the fighter's spec names, at the
 tick of the move it is written on (the crack's burst); it does nothing for a fighter with no `phase`, or in a decided round.
 
+The afterimage's (HPA-1010, part 3; `rules/echo.ts`): `echo` (no fields) makes it, at the tick of the move it is written on, from the
+fighter's last recording; it does nothing without a recording, or for a fighter with no `echo` block. It does not look for another
+afterimage on the stage: the move guards itself with a `veto` on selector 103 (below).
+
 A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
 running, 2 out of time or in its payback, which reads 0 once the payback's script is over) and 101 (1 when the recall's command does anything: one running, which it fires early, or none and life above `above`, which it starts): the donor's
 variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written. The phase rule adds selector 102 (variable 38, `PHASE_ON`:
 1 while the phase is on, else 0), which a move tests to refuse itself in the phase (DELTA's LANCE WALL) or only in it (BLASTER VOLTEKKA).
+The afterimage adds selector 103 (variable 39, `ECHO_MAY`: 1 while he may make one: he plays a recorded move (from its `ready` tick) or left it
+within `window` ticks, and no afterimage of his is on the stage; else 0), which the move that makes it tests with a `veto`.
 
 #### Placing a drawing
 
@@ -760,5 +785,6 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   his `swaps` and not his tell's, recall's or state swap, `guard` and `armour` booleans (`armour` only with an `armour` block), a `memory`
   `{slots, learnAt}` of whole numbers from 1, `slots` at most 5 (his spec needs a `memory`), a `cpu` list of entries that press only commands
   of his, and no other setting;
+- an `echo` (only an omitted key is none: `{}` or a non-object is refused) has `window`, `damage`, `tint` and `moves`, no other setting, `window` and `damage` whole numbers (`window` from 1, `damage` from 1 to 100), a `tint` of five whole numbers, `moves` a list of moves each with whole-number lists `starts` and `steps` (and `variants`) of scripts of his, `starts` among the steps, `ready` keys among the steps and variants with ticks from 0, and no other setting; a script with an `echo` event needs the block;
 - a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

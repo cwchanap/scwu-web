@@ -457,6 +457,9 @@ MOVE_EVENTS = {
     "name": dict(index=0, x=0, y=0),
     "veto": dict(selector=0, compare=0, value=0),
     "turn": dict(),
+    # (HPA-1010, src/game/rules/echo.ts) `echo` leaves the owner's afterimage, which plays again the move he last began, from
+    # where it began, as its spec's `echo` block says.
+    "echo": dict(),
     # (HPA-1010, src/game/rules/phase.ts) `phase` puts the owner in the phase its spec's `phase` block names, whose settings
     # then apply to the end of the round.
     "phase": dict(),
@@ -728,6 +731,64 @@ def memory_data(who, spec, scripts, sounds):
     return dict(memory)
 
 
+ECHO_FIELDS = ("window", "damage", "tint", "moves")
+ECHO_MOVE_FIELDS = ("starts", "steps")
+ECHO_MOVE_OPTIONAL = ("variants", "ready")
+
+
+def echo_keys(echo):
+    """The scripts an afterimage plays (spec.json `echo`), which only the runtime enters: each move's steps and variants."""
+    return [k for m in echo["moves"] for k in (*m["steps"], *m.get("variants", []))]
+
+
+def echo_data(who, spec, scripts):
+    """An afterimage (HPA-1010, spec.json `echo`, src/game/rules/echo.ts): `window` the ticks after a move he may leave
+    one for (whole, from 1), `damage` the percent of each hit's damage it does (whole, 1 to 100), `tint` an op 0x23 colour
+    (`mode`, `r`, `g`, `b`, `fade`) its drawings wear, and `moves`, each with `steps`, the scripts it plays in the order
+    he enters them, `starts` the steps one may begin with, `variants` the other scripts of it he may be playing (a
+    step's hit and guard branches), and `ready` by script the ticks into it he may enter the command (a move that takes
+    him off the screen is not entered until he lands). Every script is one of the fighter's, the starts are steps, and
+    the `ready` keys are steps or variants. Passed through as written, once it is whole. None without a block (an omitted key:
+    one that is there is checked, even empty)."""
+    if "echo" not in spec:
+        return None
+    echo = spec["echo"]
+    if not isinstance(echo, dict):
+        sys.exit(f"{who}'s echo is {json.dumps(echo)}, not an object; refusing to export.")
+    if lost := [k for k in ECHO_FIELDS if k not in echo]:
+        sys.exit(f"{who}'s echo lacks {lost}; refusing to export.")
+    if extra := sorted(set(echo) - set(ECHO_FIELDS)):
+        sys.exit(f"{who}'s echo has {extra}, which are not echo settings; refusing to export.")
+    whole = lambda v: type(v) is int
+    if not whole(echo["window"]) or echo["window"] < 1:
+        sys.exit(f"{who}'s echo window is {json.dumps(echo['window'])}, not a whole number from 1; refusing to export.")
+    if not whole(echo["damage"]) or not 1 <= echo["damage"] <= 100:
+        sys.exit(f"{who}'s echo damage is {json.dumps(echo['damage'])}, not a whole percent from 1 to 100; refusing to export.")
+    tint = echo["tint"]
+    if not isinstance(tint, dict) or set(tint) != set(GLOW_FIELDS) or any(not whole(v) for v in tint.values()):
+        sys.exit(f"{who}'s echo tint is {json.dumps(tint)}, not whole numbers for {list(GLOW_FIELDS)}; refusing to export.")
+    moves = echo["moves"]
+    if not isinstance(moves, list) or not moves:
+        sys.exit(f"{who}'s echo moves are {json.dumps(moves)}, not a list of moves; refusing to export.")
+    for m in moves:
+        if not isinstance(m, dict) or any(k not in m for k in ECHO_MOVE_FIELDS):
+            sys.exit(f"{who}'s echo move {json.dumps(m)} lacks {list(ECHO_MOVE_FIELDS)}; refusing to export.")
+        if extra := sorted(set(m) - set(ECHO_MOVE_FIELDS) - set(ECHO_MOVE_OPTIONAL)):
+            sys.exit(f"{who}'s echo move has {extra}, which are not move settings; refusing to export.")
+        lists = [*ECHO_MOVE_FIELDS, *(k for k in ("variants",) if k in m)]
+        if bad := [k for k in lists if not isinstance(m[k], list) or not m[k] or any(not whole(v) for v in m[k])]:
+            sys.exit(f"{who}'s echo move {json.dumps(m)} has {bad}, which are not lists of scripts; refusing to export.")
+        if lost := sorted(k for k in echo_keys(dict(moves=[m])) if str(k) not in scripts):
+            sys.exit(f"{who}'s echo plays {lost}, which it lacks; refusing to export.")
+        if not set(m["starts"]) <= set(m["steps"]):
+            sys.exit(f"{who}'s echo starts {sorted(set(m['starts']) - set(m['steps']))}, which are not steps; refusing to export.")
+        ready = m.get("ready", {})
+        if not isinstance(ready, dict) or any(not k.isdigit() or int(k) not in {*m["steps"], *m.get("variants", [])}
+                                              or not whole(v) or v < 0 for k, v in ready.items()):
+            sys.exit(f"{who}'s echo ready {json.dumps(ready)} is not ticks (from 0) by step or variant; refusing to export.")
+    return dict(echo)
+
+
 PHASE_FIELDS = ("at", "move")
 PHASE_OPTIONAL = ("stocks", "tint", "swap", "aura", "memory", "guard", "walk", "armour", "cpu")
 CPU_FIELDS = ("flags", "probability", "min", "max", "steps")
@@ -932,8 +993,12 @@ def export_authored(fighter, folder, donors, originals=()):
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
     memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
+    echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
+    if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
+        sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
-                                    *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else [])])
+                                    *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),
+                                    *(echo_keys(echo) if echo else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
@@ -1229,6 +1294,8 @@ def export_authored(fighter, folder, donors, originals=()):
         data["memory"] = memory
     if phase:
         data["phase"] = phase
+    if echo:
+        data["echo"] = echo
     # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a fighter
     # that opens only in VS single.
     data.update(spec["stats"], select=dict(source["select"], actions=select),

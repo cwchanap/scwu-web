@@ -120,6 +120,16 @@ import {
 } from './rules/marks';
 import type { Fuse, Mark } from './rules/marks';
 import { armourPose, armourStep } from './rules/armour';
+import {
+  echoDamage,
+  echoMake,
+  echoNote,
+  echoPlays,
+  echoRead,
+  echoStep,
+  echoTick,
+  echoWaits,
+} from './rules/echo';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import {
   chargeAlter,
@@ -1950,6 +1960,9 @@ export class Match {
   // 0x15 power and op 0x1a stops; export_fighter checks no offset goes past
   // its first display.
   private enterSource(f: Fighter, index: number, offset = 0) {
+    // Authored (HPA-1010): a move of his afterimage's spec begins or goes on
+    // (rules/echo.ts).
+    echoNote(f, index, offset, this.roundTicks);
     const ryuko = twinOf(f.who, index) ?? 0;
     const named =
       (offset ? undefined : NEUTRAL[f.who][index]) ??
@@ -2063,6 +2076,10 @@ export class Match {
         !DORA_PIERCE.has(Number(String(key).split('+')[0]))
       )
         actor.pierceCastTick = undefined;
+      // Authored (HPA-1010): a chain's next step goes on the afterimage's
+      // recording, entered by a `command` event's jump as it is.
+      const [id, entered = 0] = String(key).split('+').map(Number);
+      echoNote(actor, id, entered, this.roundTicks);
       actor.branch = key;
       actor.fired = -1;
       this.fireEvents(actor);
@@ -2139,6 +2156,16 @@ export class Match {
               fuseRead(self, selector & 0x3f) ??
               memoryRead(self, selector & 0x3f) ??
               phaseRead(self, selector & 0x3f) ??
+              echoRead(
+                self,
+                selector & 0x3f,
+                this.roundTicks,
+                this.effects.some(
+                  (e) =>
+                    e.echo?.body === e &&
+                    e.owner === this.fighters.indexOf(self),
+                ),
+              ) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -2205,9 +2232,13 @@ export class Match {
     event: SourceEvent,
   ): boolean {
     const self = this.fighters[owner];
+    // Authored (HPA-1010): an afterimage plays only the events of its fighter's
+    // script that are the move's own; the rest are his (rules/echo.ts).
+    if ('clip' in actor && actor.echo && !echoPlays(event.op)) return false;
     // Ops 0x07, 0x14 and 0x15 reach +0xdef9's player (met). A stage's
-    // objects have no player.
+    // objects have no player. The floor marks of an afterimage are its own.
     const other = self && this.met(self);
+    const marked = ('clip' in actor && actor.echo) || self;
     switch (event.op) {
       case 'spawn':
         // 0x412ac0: Zoma's spawn into his slot r[12] while its object lives
@@ -2230,10 +2261,17 @@ export class Match {
         // `at` 1 digs it under the opponent the move met (TOPPA!), kept
         // where it stands now, instead of under the actor.
         const x = event.at && other ? other.x : actor.x;
-        const { mark, closed } = markMake(self, x);
+        const { mark, closed } = markMake(marked, x);
         if (closed) markClose(this.effects, closed, (e) => this.delete(e));
         this.spawnObject(
-          { x, y: 0, facing: actor.facing, super: actor.super, mark },
+          {
+            x,
+            y: 0,
+            facing: actor.facing,
+            super: actor.super,
+            mark,
+            echo: 'clip' in actor ? actor.echo : undefined,
+          },
           owner,
           { ...event, flags: 6, x: 0, y: 0, slot: 0 },
         );
@@ -2242,7 +2280,7 @@ export class Match {
       case 'pick':
         if (
           !markPick(
-            self,
+            marked,
             event.which,
             event.which === NEAREST_TO_ME
               ? actor.x
@@ -2254,10 +2292,13 @@ export class Match {
           return this.branchTo(actor, sourceKey(event.action, event.offset));
         break;
       case 'place': {
-        if (!self.markAt) break;
-        // An object (the dynamite falling down a hole) only drops onto it.
+        if (!marked.markAt) break;
+        // An object (the dynamite falling down a hole) only drops onto it; an
+        // afterimage also turns to the opponent it dives at.
         if ('clip' in actor) {
-          actor.x = self.markAt.x;
+          actor.x = marked.markAt.x;
+          if (actor.echo && self.target && self.target.x !== actor.x)
+            actor.facing = self.target.x < actor.x ? -1 : 1;
           break;
         }
         // The exit is the mark's x kept inside the walls the first time it
@@ -2268,7 +2309,7 @@ export class Match {
         // facing and stands behind it, so its push puts it ahead of her.
         const x = (self.markExit ??= wallX(
           actor,
-          self.markAt.x,
+          marked.markAt.x,
           this.stageWidth,
         ));
         const at = self.target?.x;
@@ -2281,7 +2322,7 @@ export class Match {
       // closes its own), and a fuse is lit (rules/marks.ts).
       case 'close': {
         const mark = 'clip' in actor ? actor.mark : undefined;
-        if (mark) markEnd(self, mark, this.effects, (e) => this.delete(e));
+        if (mark) markEnd(marked, mark, this.effects, (e) => this.delete(e));
         break;
       }
       // Authored (HPA-1267): the object's `bind` is read as it spawns
@@ -2326,6 +2367,14 @@ export class Match {
         break;
       case 'veto':
         break;
+      // Authored (HPA-1010): the fighter leaves the afterimage of the move he
+      // last began (rules/echo.ts), which the match takes as it would any
+      // object's first step. Only the fighter's own move does.
+      case 'echo': {
+        const body = actor === self ? echoMake(self, owner) : undefined;
+        if (body) this.take(body);
+        break;
+      }
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
       // parent, as a held object does), takes no slot of the owner's object
@@ -2393,9 +2442,11 @@ export class Match {
                 // Authored (HPA-1356): SPECIUM's in SHUWA's red minute;
                 // (HPA-1010) DELTA's payback's for the moves he caught.
                 damage:
-                  actor === self
-                    ? memoryBoost(self, event.damage)
-                    : clockBoost(this, self, actor, event.damage),
+                  'clip' in actor && actor.echo
+                    ? echoDamage(actor.echo, event.damage)
+                    : actor === self
+                      ? memoryBoost(self, event.damage)
+                      : clockBoost(this, self, actor, event.damage),
                 kind: event.kind,
               }
             : null;
@@ -3026,7 +3077,8 @@ export class Match {
     // object in slot r[12], then registers the new one there (0x412caf); an
     // object's deletion clears its slot (0x40e4a0). A nonzero r[5:7] instead
     // jumps the spawner while the slot's object lives (runEvent).
-    const registers = !stage && !(event.flags & 4);
+    // Authored (HPA-1010): an afterimage's objects take none of the fighter's.
+    const registers = !stage && !(event.flags & 4) && !parent.echo;
     if (registers)
       for (const e of this.effects)
         if (e.owner === owner && e.slot === event.slot) this.delete(e);
@@ -3069,12 +3121,14 @@ export class Match {
       // Authored (HPA-1267): so are a floor mark's.
       mark: parent.mark,
       burst: parent.burst,
+      // Authored (HPA-1010): and an afterimage's are its own.
+      echo: parent.echo,
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     // Authored (HPA-1267): one that `bind`s is tied to the move its owner
     // plays now, not the one it plays when the object first steps, or to its
     // timed state (rules/bound.ts).
-    const bind = stage ? null : binds(clip, who);
+    const bind = stage || parent.echo ? null : binds(clip, who);
     if (bind) child.bound = boundTo(this.fighters[owner], bind);
     this.take(child);
     return child;
@@ -3171,6 +3225,10 @@ export class Match {
         e.x = parent.x + parent.facing * x * 1.5;
         e.y = parent.y + y * 1.5;
       }
+      // Authored (HPA-1010): an afterimage keeps inside the stage's ends, as the
+      // fighter does, wherever the camera is.
+      if (e.echo?.body === e)
+        e.x = Math.max(50 * 1.5, Math.min((this.stageWidth - 50) * 1.5, e.x));
     }
   }
 
@@ -3423,7 +3481,11 @@ export class Match {
         hitStop: reaction?.stop ?? 0,
         // The reaction's other stop (0x4136ae) reaches the striker's owner
         // whether its body or one of its objects struck.
-        attackerStop: reaction?.attackerStop ?? reaction?.stop ?? 0,
+        // Authored (HPA-1010): an afterimage's blow stops no one but its victim.
+        attackerStop:
+          'clip' in source && source.echo
+            ? 0
+            : (reaction?.attackerStop ?? reaction?.stop ?? 0),
         reaction: reaction?.action as AnimatedAction | undefined,
         timeline,
         facing: source.facing,
@@ -3458,7 +3520,10 @@ export class Match {
     type Holder = Fighter | Effect;
     const holders: [Holder, number][] = [
       ...this.fighters.map((f, owner): [Holder, number] => [f, owner]),
-      ...this.effects.map((e): [Holder, number] => [e, e.owner]),
+      // Authored (HPA-1010): an afterimage's boxes meet no other box.
+      ...this.effects
+        .filter((e) => !e.echo)
+        .map((e): [Holder, number] => [e, e.owner]),
     ];
     const boxAt = (o: Holder, slot: number) =>
       (slot ? o.boxes[slot] : o.box) ?? null;
@@ -3543,7 +3608,10 @@ export class Match {
     // An object yet to step shows nothing.
     for (const e of this.effects.filter((e) => e.age >= 0)) {
       const at = { ...this.origin(e), facing: e.facing, owner: e.owner };
-      for (const body of animationFrame(e.clip, e.age, e.who).body ?? [])
+      // Authored (HPA-1010): an afterimage's bodies are struck by nothing.
+      for (const body of e.echo
+        ? []
+        : (animationFrame(e.clip, e.age, e.who).body ?? []))
         if (body.kind & 6) bodies.push([at, body, e]);
       // Every slot: ALEX's REF OBJ (265) strikes 2000 pixels down from slot
       // 0 (PC 3842).
@@ -4422,9 +4490,12 @@ export class Match {
       // Sakura Night's petals (2–5) end; one holding a display stays.
       // A KGT object (+0x15a 2) skips the bounds too, and the hit count's run
       // out into deletion (flag 0x20, 0x41279b; export_ui).
+      // Authored (HPA-1010): an afterimage's body waits out a step it has
+      // still to enter, holding its last display.
       const running =
         e.age < animationDuration(e.clip, e.who) ||
-        (e.stage ? script(e.clip, e.who).end !== 'delete' : loops(e));
+        (e.stage ? script(e.clip, e.who).end !== 'delete' : loops(e)) ||
+        (e.echo?.body === e && echoWaits(e.echo));
       if ((e.stage || e.who === 'kgt') && !running) this.delete(e);
       else if (
         !e.stage &&
@@ -4473,6 +4544,25 @@ export class Match {
     // Authored (HPA-1360): an authored shot holds through a super's freeze
     // (rules/freeze.ts), a handler it queued kept until the freeze ends.
     if (freezeHold(this, e)) return;
+    // Authored (HPA-1010): an afterimage's body enters the next step it
+    // recorded when its tick comes, with nothing of the last step's left on it.
+    if (e.echo?.body === e) {
+      const key = echoTick(e.echo);
+      if (key !== undefined) {
+        Object.assign(e, {
+          box: null,
+          boxes: [],
+          responses: [],
+          connected: false,
+          vx: 0,
+          vy: 0,
+          ax: 0,
+          gravity: 0,
+        });
+        this.branchTo(e, key);
+        return;
+      }
+    }
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
     // 0x412c00–0x412c4c), every handler (0x40e510): Z-MEGA's *Fire ball 01
@@ -4704,6 +4794,7 @@ export class Match {
         chargeStep(f, this.effects, (e) => this.delete(e));
         timedStep(f);
         memoryStep(f);
+        echoStep(f, this.roundTicks);
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
@@ -4719,7 +4810,7 @@ export class Match {
         one.stock = one.maxStock - 1;
         one.power = 0;
       }
-    } else
+    } else {
       // Authored (HPA-1267): a decided round lets go of every charge, timed
       // state and fuse.
       for (const f of this.fighters) {
@@ -4728,6 +4819,9 @@ export class Match {
         fuseStep(f, true);
         memoryEnd(f);
       }
+      // Authored (HPA-1010): and of every afterimage, with the objects it spawned.
+      for (const e of this.effects) if (e.echo) this.delete(e);
+    }
     // Authored (HPA-1008): his armour goes on and off with the drawing he
     // showed last (rules/armour.ts), through a decided round too: it comes
     // off over the KO or a win's pose, as it does in a fight.
@@ -4965,10 +5059,14 @@ export class Match {
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
-      if (!error && memoryMeets(this, contact, (e) => this.cut(e))) continue;
+      // Authored (HPA-1010): an afterimage's blow is none a move memory knows,
+      // and opens no cancel for the fighter (rules/echo.ts).
+      const echoed = 'clip' in source && source.echo;
+      if (!error && !echoed && memoryMeets(this, contact, (e) => this.cut(e)))
+        continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
-      if (f.contact) f.contact = 2;
+      if (f.contact && !echoed) f.contact = 2;
       if (error) continue;
       if (!reaction && !timeline) {
         // Authored (HPA-1357): a giant keeps facing where he faces, and so
