@@ -26,7 +26,7 @@ def deck():
     return source("deck-b").crop(DECK_BOX).resize((DECK_W, DECK_H), Image.LANCZOS)
 
 
-def input_image(job):
+def input_image(job, left=None):
     if job == "placard":
         return source("skybridge-b").crop(PLACARD_BOX).resize((1024, 1024), Image.LANCZOS)
     if job == "deck":
@@ -34,11 +34,11 @@ def input_image(job):
     if job == "deck-left":
         return deck().crop((0, 0, TILE_W, DECK_H)).resize((1536, 1024), Image.LANCZOS)
     if job == "deck-right":
-        # The right tile copies the left tile's sharp drawing where they overlap (the prompt says so): the newest
-        # drawing in out/fix/ if there is one, else the chosen one in source/.
-        left = next((p for p in (Path("out/fix/deck-left-a.png"), Path("source/deck-left.png")) if p.exists()), None)
-        if left is None:
-            sys.exit("deck-right needs a left tile: draw deck-left first (out/fix/deck-left-a.png) or dvc pull source")
+        # The right tile copies the left tile's sharp drawing where they overlap (the prompt says so): the chosen one in
+        # source/, so the overlap matches what build.py blends at its seam, or `left` (DECK_LEFT) to try another.
+        left = Path(left or "source/deck-left.png")
+        if not left.exists():
+            sys.exit(f"deck-right needs its left tile: {left} is missing (dvc pull art/stages/source.dvc, or set DECK_LEFT)")
         wide = deck()
         wide.paste(Image.open(left).convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS), (0, 0))
         print("deck-right copies", left)
@@ -47,9 +47,10 @@ def input_image(job):
 
 
 if __name__ == "__main__":
-    os.chdir(Path(__file__).resolve().parents[1])  # paths are relative to art/stages
     _, cmd, job = sys.argv
+    left = os.environ.get("DECK_LEFT") and Path(os.environ["DECK_LEFT"]).resolve()  # from the caller's folder
+    os.chdir(Path(__file__).resolve().parents[1])  # paths below are relative to art/stages
     out = Path("out/fix/in") / f"{job}.png"
     out.parent.mkdir(parents=True, exist_ok=True)
-    input_image(job).save(out)
+    input_image(job, left).save(out)
     print("input", out)
