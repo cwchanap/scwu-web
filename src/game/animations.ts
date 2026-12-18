@@ -232,6 +232,17 @@ export type SourceEvent =
   | { op: 'bind'; state: number }
   | { op: 'fuse'; ticks: number; action: number; offset: number; z: number }
   | { op: 'state'; ticks: number }
+  // Authored (HPA-1010, rules/memory.ts): the owner's move memory burns now, or
+  // (`later`) when the move he plays ends, however it ends; `recall` starts his
+  // full recall (with `start`, its time begins to run); `payback` turns it into the payback it always ends in; `name`
+  // flashes on the stage the name of his `index`th learned shard, `x` along his
+  // facing and `y` from where he stands (source px); `forget` clears the
+  // owner's presses (a refused command is not entered again).
+  | { op: 'burn'; later: number }
+  | { op: 'recall'; start: number }
+  | { op: 'payback' }
+  | { op: 'name'; index: number; x: number; y: number }
+  | { op: 'forget' }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;

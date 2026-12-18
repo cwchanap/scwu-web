@@ -54,7 +54,15 @@ import {
   RawPadTracker,
 } from './input';
 import type { Binding, RawPadEdge } from './input';
-import { colorSwap, drawnPose, overlay, sunk } from './rules';
+import {
+  colorSwap,
+  drawnPose,
+  glow,
+  NAME_TICKS,
+  names,
+  overlay,
+  sunk,
+} from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
 import {
   animationFrame,
@@ -369,6 +377,8 @@ export class TrainingScene extends Phaser.Scene {
   private digitSprites: Phaser.GameObjects.Image[] = [];
   // The arena bars' pooled Damage cut labels (authored, HPA-1251).
   private cutTexts: Phaser.GameObjects.Text[] = [];
+  // The names a fighter's moves flash on the stage (authored, HPA-1010).
+  private nameTexts: Phaser.GameObjects.Text[] = [];
   // Op 0x0e's shake, stepped once per drawn frame like the source's draw
   // loop, and the drawn-frame count whose parity flips it.
   private shake: Record<'x' | 'y', ShakeAxis> = { x: still(), y: still() };
@@ -2282,6 +2292,38 @@ export class TrainingScene extends Phaser.Scene {
     return this.cutTexts;
   }
 
+  // Authored (HPA-1010): the names a fighter's moves flash on the stage (his
+  // FLASHBACK's cuts), in the HUD's own stroked lettering, white, rising a
+  // little and fading as they go. Pooled like the cut labels.
+  private drawNames() {
+    const shown = this.match.fighters.flatMap((f) => names(f));
+    while (this.nameTexts.length < shown.length)
+      this.nameTexts.push(
+        this.add
+          .text(0, 0, '', {
+            fontFamily: 'monospace',
+            fontSize: '24px',
+            fontStyle: 'bold',
+            color: '#eafff0',
+            stroke: '#0c1018',
+            strokeThickness: 5,
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(140)
+          .setVisible(false),
+      );
+    this.nameTexts.forEach((text, i) => {
+      const name = shown[i];
+      text.setVisible(!!name);
+      if (!name) return;
+      const age = NAME_TICKS - name.left;
+      text
+        .setText(name.label)
+        .setPosition(name.x, GROUND + name.y - age * 0.5)
+        .setAlpha(Math.min(1, name.left / 10));
+    });
+  }
+
   // A player's objects draw with its palette (0x40ccf2), but for images with
   // their own; each recoloured image is drawn once and cached. A colour swap
   // (SHUWA's chest lamp, HPA-1356) comes on top of his scheme (HPA-1308): its
@@ -2828,11 +2870,12 @@ export class TrainingScene extends Phaser.Scene {
           sink && p.flip_x && this.game.renderer.type === Phaser.CANVAS
             ? pose.width
             : 0;
-        // SHUWA's chest lamp shows his clock (HPA-1356).
+        // SHUWA's chest lamp shows his clock (HPA-1356), and DELTA's full
+        // recall glows white (HPA-1010).
         this.paint(
           sprite,
           pose,
-          this.faded(f, i),
+          glow(f) ?? this.faded(f, i),
           f.who,
           this.palettes[i],
           colorSwap(this.match, f),
@@ -2976,6 +3019,7 @@ export class TrainingScene extends Phaser.Scene {
       );
       this.skillEffects.draw(this.match, this.effectSprites);
       this.drawLifeBars();
+      this.drawNames();
       this.frame++;
       this.updateHud?.(this.match, this.liveEnemiesRemaining);
       this.publishE2EChaos();

@@ -118,6 +118,12 @@
   "back-1": { "anchor": [104, 231], "size": [208, 231], "crystal": [128, 108] },
   "back-2": { "anchor": [130, 234], "size": [224, 234], "crystal": [155, 99] },
   "back-3": { "anchor": [70, 214], "size": [152, 214], "crystal": [73, 101] },
+  "beam-end-1": { "anchor": [0, 36], "size": [56, 72] },
+  "beam-end-2": { "anchor": [0, 36], "size": [56, 72] },
+  "beam-mid-1": { "anchor": [0, 36], "size": [32, 72] },
+  "beam-mid-2": { "anchor": [0, 36], "size": [32, 72] },
+  "beam-start-1": { "anchor": [30, 36], "size": [64, 72] },
+  "beam-start-2": { "anchor": [30, 36], "size": [64, 72] },
   "crash-1": { "anchor": [74, 209], "size": [138, 209], "crystal": [82, 115] },
   "crash-2": { "anchor": [38, 317], "size": [106, 317], "crystal": [78, 141] },
   "crash-3": { "anchor": [186, 148], "size": [373, 148], "crystal": [204, 96] },
@@ -140,6 +146,10 @@
   "down": { "anchor": [156, 92], "size": [312, 102], "crystal": [127, 56] },
   "fall": { "anchor": [58, 279], "size": [150, 248], "crystal": [82, 110] },
   "fall-low": { "anchor": [58, 248], "size": [150, 248], "crystal": [82, 110] },
+  "flash-1": { "anchor": [94, 175], "size": [178, 175], "crystal": [108, 96] },
+  "flash-2": { "anchor": [142, 190], "size": [285, 190], "crystal": [214, 99] },
+  "flash-3": { "anchor": [117, 235], "size": [298, 235], "crystal": [136, 97] },
+  "flash-4": { "anchor": [76, 320], "size": [174, 320], "crystal": [103, 47] },
   "fly": { "anchor": [139, 180], "size": [279, 131], "crystal": [112, 54] },
   "getup": { "anchor": [80, 209], "size": [144, 219], "crystal": [81, 115] },
   "guard": { "anchor": [76, 230], "size": [148, 231], "crystal": [78, 106] },
@@ -189,9 +199,31 @@
   },
   "pass-1": { "anchor": [84, 235], "size": [181, 235], "crystal": [98, 107] },
   "pass-2": { "anchor": [89, 202], "size": [237, 202], "crystal": [128, 102] },
+  "payback-1": {
+    "anchor": [93, 214],
+    "size": [186, 214],
+    "crystal": [97, 114]
+  },
+  "payback-2": {
+    "anchor": [139, 198],
+    "size": [280, 198],
+    "crystal": [171, 95]
+  },
+  "payback-3": {
+    "anchor": [114, 220],
+    "size": [286, 220],
+    "crystal": [128, 109]
+  },
+  "payback-4": {
+    "anchor": [96, 225],
+    "size": [183, 225],
+    "crystal": [103, 107]
+  },
   "pry-1": { "anchor": [88, 208], "size": [241, 208], "crystal": [122, 103] },
   "pry-2": { "anchor": [120, 323], "size": [217, 323], "crystal": [115, 130] },
   "pry-3": { "anchor": [119, 262], "size": [240, 262], "crystal": [113, 98] },
+  "recall-1": { "anchor": [69, 283], "size": [121, 283], "crystal": [74, 112] },
+  "recall-2": { "anchor": [78, 296], "size": [136, 296], "crystal": [85, 102] },
   "riposte-1": {
     "anchor": [76, 221],
     "size": [159, 221],
@@ -258,6 +290,9 @@
     "size": [261, 230],
     "crystal": [114, 103]
   },
+  "trail-1": { "anchor": [239, 34], "size": [239, 68] },
+  "trail-2": { "anchor": [219, 30], "size": [219, 60] },
+  "trail-3": { "anchor": [249, 36], "size": [249, 72] },
   "tumble": { "anchor": [128, 221], "size": [258, 191], "crystal": [100, 118] },
   "tumble-low": {
     "anchor": [128, 181],
@@ -267,6 +302,10 @@
   "vault-1": { "anchor": [93, 260], "size": [174, 260], "crystal": [82, 126] },
   "vault-2": { "anchor": [113, 304], "size": [180, 304], "crystal": [78, 104] },
   "vault-3": { "anchor": [94, 386], "size": [228, 386], "crystal": [95, 104] },
+  "volt-1": { "anchor": [86, 229], "size": [163, 229], "crystal": [88, 106] },
+  "volt-2": { "anchor": [84, 224], "size": [160, 224], "crystal": [88, 106] },
+  "volt-3": { "anchor": [83, 223], "size": [163, 223], "crystal": [86, 110] },
+  "volt-4": { "anchor": [63, 302], "size": [117, 302], "crystal": [76, 109] },
   "walk-1": { "anchor": [62, 222], "size": [141, 230], "crystal": [70, 107] },
   "walk-2": { "anchor": [70, 221], "size": [143, 224], "crystal": [71, 105] },
   "walk-3": { "anchor": [68, 230], "size": [149, 233], "crystal": [77, 105] },

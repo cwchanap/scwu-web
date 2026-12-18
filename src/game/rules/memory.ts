@@ -3,7 +3,7 @@ import type { Action } from '../animations';
 import type { Who } from '../characters';
 import { memoryOf } from '../characters';
 import { basicOf, entriesOf } from '../commands';
-import { markActing } from '../matchActors';
+import { lifeMark, markActing } from '../matchActors';
 import { neutralActions } from '../matchReactions';
 import type { Effect, Fighter, Input, Spawner } from '../matchTypes';
 import { guardWalkRaise, guardWalkUp } from './guardwalk';
@@ -80,14 +80,41 @@ import type { MoveMemory } from '../characters';
 // The row of shards under his name (Part 3, hud.ts) reads the slots through
 // memoryRow: one shard for each slot his spec gives (`slots`, up to five),
 // filled in the order the moves were met, each empty, seen or learned. Two more
-// states are for the later ticket that burns his memory and gives him a full
-// recall (HPA-1010), which calls memoryBurn and memoryRecall; nothing in play
-// does yet. Burnt: every shard he holds shows cracked for BURN_TICKS ticks, and
-// the memory is empty after them (what he answers and notes in those ticks is
-// that ticket's to say). Full recall: `recall` is the count of shards still
-// lit, from his face outward, each white and reading ALL, the rest empty; the
-// far end goes out first (the mockup's two lit shards are the two by his face)
-// and the later ticket only counts it down.
+// states are the burn and the full recall (HPA-1010, below).
+//
+// The burn (HPA-1010). A move of his can burn what he holds, through the `burn`
+// event (memoryBurn): every shard shows burnt for BURN_TICKS ticks and the
+// memory is empty after them. With `later` the burn is owed until the move he
+// plays ends, however it ends (a cut or a hit as well: he spent the super), so
+// a move that counts his shards as it goes (FLASHBACK) burns them when it is
+// done. A burnt memory answers nothing and notes nothing: a move he is hit by
+// in those ticks is lost.
+//
+// The full recall (HPA-1010). The `recall` event begins it (it needs the
+// spec's `recall` block; the white and the shards come at once, and its
+// `start` form, at the end of the cast, starts the clock): for `ticks` ticks
+// every move counts as learned, so
+// every strike that reaches him while he is free is caught and every shot cut,
+// the shards are white and read ALL, going out one at a time as the ticks run
+// down (memoryRecall's count, kept from the clock), and nothing is noted. He
+// does not guard while it runs (memoryUnguarded) and nothing else of his
+// counts as a super. His throws and a hit that finds him busy or in the air
+// land as ever. A catch is counted (`caught`). It always ends in the spec's
+// `payback`: once the time is out (or at once, when a move of his enters the
+// payback earlier) the rule enters that script as soon as he is able (on the
+// ground, in no move, in no stop: memoryPayback), however late (a riposte, a
+// hit and a knockdown are waited out), and never twice (`paying` is set by the
+// script's own `payback` event). Its `payback` event makes the shards flash for
+// `flash` ticks and owes the burn: when the payback ends, however it ends, the
+// recall is over and the shards burn. The payback's damage grows by `bonus`
+// for each move caught (up to `max`, memoryBoost). The crystal cracking (the
+// ticket's later part) calls memoryEnd, which ends it at once with no payback.
+// A round that is decided, or a KO, ends it too. Scripts read it through
+// player variables (memoryRead): the shards he has learned, the state of the
+// recall, and whether one may start.
+//
+// A move of his can flash the name of a shard on the stage (`name`, which the
+// screen draws through rules/index.ts): FLASHBACK's cuts say what each was.
 
 // How long an attacker the riposte catches is held: 0.3 s.
 export const CATCH_FREEZE = 30;
@@ -105,7 +132,9 @@ export interface Slot {
 // predecessor's place), the count of meetings, the ticks the burn has left (0:
 // not burning), the shards the full recall still lights (0: off), the attacker
 // he last caught, whom his riposte meets, and whether that riposte began
-// behind a walking guard, which goes back up when it is over.
+// behind a walking guard, which goes back up when it is over. Then the full
+// recall's state (null: off), the entry of the move whose end burns the memory
+// (null: none owed) and the names on the stage.
 export interface Memory {
   slots: Slot[];
   met: number;
@@ -113,6 +142,32 @@ export interface Memory {
   recall: number;
   riposteTarget?: Fighter;
   walled?: boolean;
+  full?: Full | null;
+  owed?: number | null;
+  names?: Name[];
+}
+
+// A full recall that has begun: the ticks left of the time every move is
+// learned (0 once it is up), whether that time waits for its cast to be done,
+// the moves caught in it, whether its payback has begun, the ticks the shards
+// still flash for it and the command entry that cast it (the payback is the
+// same move's end).
+export interface Full {
+  ticks: number;
+  waiting: boolean;
+  caught: number;
+  paying: boolean;
+  flash: number;
+  entry: number;
+}
+
+// A name the stage shows: the move's label where it was flashed, in canvas px
+// (y from the floor), and the ticks it has left.
+export interface Name {
+  label: string;
+  x: number;
+  y: number;
+  left: number;
 }
 
 // What the match gives the rule: the fighters (the sounds name their owners by
@@ -164,6 +219,22 @@ export const BURN_TICKS = 100;
 // What every shard reads on a full recall.
 export const RECALL_LABEL = 'ALL';
 
+// The player variables his scripts test (match.ts reads them through
+// memoryRead, as the timed state's is read): how many shards he has learned
+// (burnt, empty or all-learned ones count none), where his full recall is (0
+// off, 1 running, 2 time out or paying back: no other super may start, and
+// another recall does nothing) and whether one may start (none running, his
+// life above the spec's mark).
+export const MEMORY_LEARNED = 35;
+export const RECALL_STATE = 36;
+export const RECALL_MAY = 37;
+
+// How long a name stays on the stage: 0.5 s.
+export const NAME_TICKS = 50;
+
+// The shards flash on and off every FLASH_STEP ticks as the payback begins.
+const FLASH_STEP = 4;
+
 const BASICS = { punch: 'PUNCH', kick: 'KICK', hitUp: 'HIT UP' } as const;
 
 // Where he plays the swipe: on his feet, in no guard and in no move.
@@ -199,14 +270,16 @@ export const memoryFree = (f: Fighter) =>
   swiping(f) ||
   (f.y === 0 && f.action !== 'takeoff' && neutralActions.has(f.action));
 
-// The swap the fighter's drawings wear now (its spec's `tell`): while he is
-// not free.
+// The swap the fighter's drawings wear now: his full recall's (white crystals)
+// while it runs, else his spec's `tell` while he is not free.
 export function memorySwap(f: Fighter): string | undefined {
-  const tell = memoryOf(f.who)?.tell;
-  return tell && !memoryFree(f) ? tell : undefined;
+  const spec = memoryOf(f.who);
+  if (f.memory?.full && spec?.recall) return spec.recall.swap;
+  return spec?.tell && !memoryFree(f) ? spec.tell : undefined;
 }
 
 const EMPTY: ShardView = { state: 'empty', label: '' };
+const ALL: ShardView = { state: 'full', label: RECALL_LABEL };
 
 // The row of shards under his name, from his face outward: a shard for each
 // slot his spec gives, the moves he has met first, in the order he met them,
@@ -217,9 +290,13 @@ export function memoryRow(f: Fighter): ShardView[] | undefined {
   const spec = memoryOf(f.who);
   if (!spec) return undefined;
   const memory = f.memory;
+  // The payback's flash: every shard on and off together.
+  if (memory?.full?.flash)
+    return Array.from({ length: spec.slots }, (): ShardView =>
+      Math.floor(memory.full!.flash / FLASH_STEP) % 2 === 0 ? ALL : EMPTY,
+    );
   return Array.from({ length: spec.slots }, (_, i): ShardView => {
-    if (memory?.recall)
-      return i < memory.recall ? { state: 'full', label: RECALL_LABEL } : EMPTY;
+    if (memory?.recall) return i < memory.recall ? ALL : EMPTY;
     const slot = memory?.slots[i];
     if (!slot) return EMPTY;
     if (memory!.burnt) return { state: 'burnt', label: '' };
@@ -230,30 +307,205 @@ export function memoryRow(f: Fighter): ShardView[] | undefined {
   });
 }
 
-// Burns what he holds (HPA-1010 calls it, nothing in play yet): every shard he
-// has shows burnt for BURN_TICKS ticks, and the memory is empty after them.
+// Burns what he holds (the `burn` event): every shard he has shows burnt for
+// BURN_TICKS ticks, and the memory is empty after them. A burn owed to the move
+// he plays is paid by it.
 export function memoryBurn(f: Fighter) {
-  held(f).burnt = BURN_TICKS;
+  const memory = held(f);
+  memory.burnt = BURN_TICKS;
+  memory.owed = null;
 }
 
-// Lights the first `lit` shards of the row white, reading ALL, for a full
-// recall (HPA-1010 calls it, nothing in play yet); 0 ends it, and so does less
-// (the count may go below it). It counts down by being called again with one
-// fewer.
+// Owes the burn until the move he plays ends (the `burn` event's `later`),
+// however it ends: it is his move's entry that is kept, so the burn comes the
+// tick after he is out of it (hit, knocked out or done).
+export function memoryBurnLater(f: Fighter) {
+  held(f).owed = f.entry;
+}
+
+// Lights the first `lit` shards of the row white, reading ALL; 0 ends it, and
+// so does less (the count may go below it). A full recall keeps it from its
+// clock (memoryStep).
 export function memoryRecall(f: Fighter, lit: number) {
   held(f).recall = Math.max(0, lit);
 }
 
-// One active tick: a burn counts down, and the memory is empty as it ends; in
-// his riposte he keeps turned to the attacker he caught, whom the bodies' push
-// may carry past him while the attacker is held.
+// Whether the full recall's time is still running: every move counts as
+// learned. Out of time, or once its payback has begun, it is not.
+const running = (full: Full | null | undefined): full is Full =>
+  !!full && !full.paying && full.ticks > 0;
+
+// The player variable `variable` as his scripts read it (match.ts): the shards
+// he has learned, the full recall's state and whether one may start. Undefined
+// for any other variable, and for a fighter with no memory.
+export function memoryRead(f: Fighter, variable: number) {
+  const spec = memoryOf(f.who);
+  if (!spec) return undefined;
+  const full = f.memory?.full;
+  if (variable === MEMORY_LEARNED) return learned(f).length;
+  if (variable === RECALL_STATE) return !full ? 0 : running(full) ? 1 : 2;
+  if (variable === RECALL_MAY)
+    return spec.recall && !full && f.hp > lifeMark(f, spec.recall.above)
+      ? 1
+      : 0;
+  return undefined;
+}
+
+// The slots he has learned, in the order of the row: none while he is burnt or
+// in a full recall (its shards are not his own).
+function learned(f: Fighter): Slot[] {
+  const spec = memoryOf(f.who);
+  const memory = f.memory;
+  if (!spec || !memory || memory.burnt || memory.full) return [];
+  return memory.slots.filter((s) => s.count >= spec.learnAt);
+}
+
+// The full recall begins (the `recall` event): every shard lit, white, and his
+// look white, with the spec's ticks waiting; `start` (the event once more,
+// as his cast ends) lets them run.
+export function recallBegin(f: Fighter, start: boolean) {
+  const spec = memoryOf(f.who);
+  if (!spec?.recall) return;
+  if (start) {
+    if (f.memory?.full) f.memory.full.waiting = false;
+    return;
+  }
+  const memory = held(f);
+  memory.full = {
+    ticks: spec.recall.ticks,
+    waiting: true,
+    caught: 0,
+    paying: false,
+    flash: 0,
+    entry: f.entry,
+  };
+  memory.recall = spec.slots;
+}
+
+// The payback begins (the `payback` event, in the script that is the payback,
+// entered by his command or by memoryPayback): he turns to `other`, the shards
+// flash, and the burn is owed until the move ends. It does nothing without a
+// recall that has not begun its payback.
+export function recallPayback(f: Fighter, other?: Fighter) {
+  const spec = memoryOf(f.who)?.recall;
+  const memory = f.memory;
+  const full = memory?.full;
+  if (!spec || !memory || !full || full.paying) return;
+  Object.assign(full, { paying: true, ticks: 0, flash: spec.flash });
+  memory.recall = 0;
+  memory.owed = f.entry;
+  if (other) f.facing = toward(f, other);
+}
+
+// The payback is due and he is able: on the ground, in no move, in no stop,
+// with nothing queued for him. The rule enters it for him, turned to `other`
+// and as the move that cast the recall (so it is a super's), whenever he first
+// is, whatever he was doing when the time ran out. Returns whether it did.
+export function memoryPayback(f: Fighter, other?: Fighter) {
+  const spec = memoryOf(f.who)?.recall;
+  const full = f.memory?.full;
+  if (
+    !spec ||
+    !full ||
+    full.paying ||
+    full.ticks > 0 ||
+    f.pending ||
+    f.hitStop > 0 ||
+    f.y !== 0 ||
+    f.vy !== 0 ||
+    f.action === 'takeoff' ||
+    !neutralActions.has(f.action)
+  )
+    return false;
+  if (other) f.facing = toward(f, other);
+  f.entry = full.entry;
+  f.super = true;
+  f.pending = { key: spec.payback };
+  markActing(f);
+  return true;
+}
+
+// The full recall ends at once, with no payback (the crack of the later part
+// calls it; a KO and a decided round end it too). The burn it owes, if its
+// payback has begun, still comes.
+export function memoryEnd(f: Fighter) {
+  const memory = f.memory;
+  if (!memory?.full) return;
+  memory.full = null;
+  memory.recall = 0;
+}
+
+// Whether he may not guard: not while his full recall runs, nor through its
+// payback.
+export const memoryUnguarded = (f: Fighter) => !!f.memory?.full;
+
+// The damage a box of his own does: the payback's grows by the spec's bonus
+// for each move he caught (up to its max).
+export function memoryBoost(f: Fighter, damage: number) {
+  const spec = memoryOf(f.who)?.recall;
+  const full = f.memory?.full;
+  return full?.paying && spec && damage > 0
+    ? damage + spec.bonus * Math.min(full.caught, spec.max)
+    : damage;
+}
+
+// The colour his drawings wear while his full recall runs (the spec's `glow`,
+// op 0x23's), none otherwise (scene.ts).
+export const memoryGlow = (f: Fighter) =>
+  f.memory?.full ? memoryOf(f.who)?.recall?.glow : undefined;
+
+// Flashes the name of his `index`th learned shard on the stage, at (`x`, `y`)
+// source px from him (x along his facing, y from where he stands). Nothing for
+// a shard he has not.
+export function memoryName(f: Fighter, index: number, x: number, y: number) {
+  const slot = learned(f)[index];
+  if (!slot) return;
+  (held(f).names ??= []).push({
+    label: moveLabel(slot.who, slot.entry)!,
+    x: f.x + f.facing * x * 1.5,
+    y: f.y + y * 1.5,
+    left: NAME_TICKS,
+  });
+}
+
+// The names on the stage now (scene.ts).
+export const memoryNames = (f: Fighter) => f.memory?.names ?? [];
+
+// One active tick: a burn counts down, and the memory is empty as it ends; a
+// burn owed to the move he played is paid once he is out of it (and a payback
+// that ended is over); the full recall's time and its shards count down, and
+// a KO ends it; names fade; in his riposte he keeps turned to the attacker he
+// caught, whom the bodies' push may carry past him while the attacker is held.
 export function memoryStep(f: Fighter) {
   const memory = f.memory;
-  if (memory?.burnt && !--memory.burnt) {
+  if (!memory) return;
+  if (memory.burnt && !--memory.burnt) {
     memory.slots = [];
     memory.met = 0;
   }
-  if (memory?.riposteTarget && riposting(f))
+  if (
+    memory.owed != null &&
+    !(f.action === 'script' && f.entry === memory.owed)
+  ) {
+    memory.owed = null;
+    if (memory.full?.paying) memoryEnd(f);
+    memoryBurn(f);
+  }
+  const { full } = memory;
+  const spec = memoryOf(f.who);
+  if (full && f.hp <= 0) memoryEnd(f);
+  else if (full && spec?.recall) {
+    if (full.paying) full.flash = Math.max(0, full.flash - 1);
+    else if (full.ticks > 0 && !full.waiting) full.ticks--;
+    memory.recall = full.paying
+      ? 0
+      : Math.ceil((full.ticks * spec.slots) / spec.recall.ticks);
+  }
+  if (memory.names)
+    memory.names = memory.names
+      .map((n) => ({ ...n, left: n.left - 1 }))
+      .filter((n) => n.left > 0);
+  if (memory.riposteTarget && riposting(f))
     f.facing = toward(f, memory.riposteTarget);
 }
 
@@ -277,6 +529,18 @@ export function memoryWall(f: Fighter, input: Input) {
   f.pending = { key: raise };
   markActing(f);
 }
+
+// Whether he answers the move that meets him as one he has learned: in a full
+// recall every move is, while its time runs; once it is out, or while he is
+// burnt, none is; else the one that has met him `learnAt` times (`slot`).
+function answers(f: Fighter, spec: MoveMemory, slot: Slot | undefined) {
+  const memory = f.memory;
+  if (memory?.full) return running(memory.full);
+  return !memory?.burnt && !!slot && slot.count >= spec.learnAt;
+}
+
+// Whether a clean opener is noted: not while he is burnt or in a full recall.
+const noting = (f: Fighter) => !f.memory?.burnt && !f.memory?.full;
 
 const slotOf = (f: Fighter, who: Who, entry: number) =>
   f.memory?.slots.find((s) => s.who === who && s.entry === entry);
@@ -362,13 +626,12 @@ export function memoryMeets(
   const owner = match.fighters.indexOf(target);
   const slot = slotOf(target, attacker.who, entry);
   if (
-    slot &&
-    slot.count >= spec.learnAt &&
+    answers(target, spec, slot) &&
     memoryFree(target) &&
     (!target.pending ||
       ('key' in target.pending && target.pending.key === spec.swipe))
   ) {
-    slot.met = ++target.memory!.met;
+    if (slot) slot.met = ++target.memory!.met;
     const walled = guardWalkUp(target);
     const caught =
       source === attacker && reaches(target, attacker, spec.riposte);
@@ -419,6 +682,7 @@ export function memoryMeets(
         riposteTarget: attacker,
         walled: walled || Boolean(target.memory!.walled),
       });
+      if (target.memory!.full) target.memory!.full.caught++;
       markActing(target);
     }
     return true;
@@ -426,6 +690,7 @@ export function memoryMeets(
   if (
     !blocked &&
     !(target.reaction & 8) &&
+    noting(target) &&
     note(target, spec, attacker.who, entry)
   )
     match.sounds.push({ owner, index: spec.chime });
