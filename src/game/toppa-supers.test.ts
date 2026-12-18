@@ -25,7 +25,7 @@ import { playing, pose } from './testing';
 // stock) puts her in a timed state, 8 s of green aura and red lenses, in
 // which four of her moves change. The match rules they use are
 // rules/marks.ts (the holes, the fuse, closing), rules/stun.ts and
-// rules/timed.ts (their own tests are marks.test.ts, planted.test.ts and
+// rules/timed.ts (their own tests are marks.test.ts, stun.test.ts and
 // timed.test.ts); this plays the moves.
 const GIGA = [16100, 16102, 16103];
 const DRILLS = [16106, 16107, 16108];

@@ -124,7 +124,7 @@ export const scriptsOf = (who: Who) =>
 // a move written as a fighter's moves.json writes it, for the tests of a match
 // rule that give two fighters a tiny move of its own, with nothing of any
 // fighter's real moves in it (rules/marks.test.ts, charge.test.ts,
-// planted.test.ts).
+// stun.test.ts).
 export function made(
   who: Who,
   ticks: number[],
