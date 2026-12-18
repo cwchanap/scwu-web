@@ -495,6 +495,22 @@ cut from the game.
   `payback`) and flashes the shards for `flash` ticks, each move caught adds `bonus` to its damage up to `max` of them, `swap` is the
   one of the fighter's `swaps` that paints him while it runs and `glow` the fader (`mode`, `r`, `g`, `b`, `fade`) over his drawings. All
   but `swap` and `glow` are whole numbers from 1; `payback` must be one of his scripts. A fighter with none has no full recall.
+- `phase`: a phase at a life mark, a match rule (`src/game/rules/phase.ts`, DELTA's crack and BLASTER, HPA-1010), written for any fighter
+  whose spec asks: `{at, move, stocks?, tint?, swap?, aura?, memory?, guard?, walk?, armour?, cpu?}`; `at` and `move` are required. The
+  first hit that takes his life from above `at` to it or below (not a hit that knocks him out; never his own moves' cost) starts it,
+  once a round: from that hit nothing hits him until `move` (one of his scripts) is over, and it is entered when he is on his feet
+  and free (after a launch, a reaction, a throw). The move's own `phase` event puts him in the phase, which lasts to the end of the
+  round (a decided round fades the look out over 0.3 s; the next round has none). The settings are read by the rules that own what
+  they change, while it is on: `stocks` (whole number, at most his stocks) tops the gauge up if it is lower; `tint` (`mode`, `r`, `g`,
+  `b`, `fade`, whole numbers) is the fader over his drawings; `swap` names one of his `swaps` that is not his tell's or his
+  recall's, worn next to those as one table `<that>+<swap>`, which the exporter builds from the originals' colours (two swaps that
+  recolour the same colour cannot be worn together); `aura` is the object (one of his scripts) that loops behind his feet, shown over
+  the phase and faded out as it ends; `memory` `{slots, learnAt}` replaces his move memory's two numbers (slots 1 to 5, learnAt from 1;
+  needs a `memory`); `guard` false means no guard of any kind; `walk` (whole number, source units a tick) is the walk speed, as a ratio on
+  his plain walk, forward and back; `armour` true keeps his armour on (needs an `armour` block); `cpu` is a list of CPU entries, as
+  the spec's `cpu` rows are written, a second table a CPU plays instead of the first (the CPU's own is back for the next round). A
+  move tests the variable 38 (selector 102, below) to refuse itself in the phase or to run only in it. The export passes the block
+  as written, and the engine reads it from `CHARACTERS[who].phase` (`phaseOf`); a fighter whose spec has none is never put in a phase.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -573,8 +589,12 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
       `offset`) makes the charge enter another script of its own, and `setoff` sets it off from wherever the fighter stands:
       the object enters its handler of slot 7. A charge nobody sets off lets go after 3 s and enters its handler of slot 6
       (an object with none ends). A move reads whether it has a charge in with a `test` of selector 96 (variable 32).
-    - A planting (HPA-1267 Part 2; the rule is `src/game/rules/planted.ts`) is one more: `plant` (`ticks`, 0 for the 1 s
-      default) plants the opponent the move met in the floor, which takes any hit but the plant's own out of it.
+    - A planting (HPA-1267 Part 2; the rule is `src/game/rules/stun.ts`, which a daze shares since HPA-1010) is one more: `plant`
+      (`ticks`, 0 for the 1 s default) plants the opponent the move met in the floor, which takes any hit but the plant's own out
+      of it. `daze` (`ticks`, 0 for the 1.2 s default; `stars`, the object the move names, drawn over his head by the scene from the
+      pack of the fighter who dazed him, looping) is the other look of the same state: the opponent the move met stands in the
+      shock drawing, not sunk. Both leave him at once with a hit and are refused in the air, lying down, in a giant form, on a KO,
+      in a decided round and within 3 s of the last plant or daze (one clock for both).
     - A fuse and a timed state (HPA-1267 Part 3; the rules are `src/game/rules/marks.ts` and `timed.ts`): `fuse` (`ticks`,
       `action`, `offset`, `z`) starts the object `action` on every mark the fighter has when `ticks` ticks have gone, whatever
       it does meanwhile (a move tests variable 34, which reads 1 while one burns); `close` closes the mark of the object that
@@ -666,9 +686,13 @@ spec has a `memory`, and only the fighter's own moves run them (an object that c
 - `name` (`index`, `x`, `y`): flashes the label of his `index`-th learned shard on the stage at `x` and `y` from him (as a `spawn`'s, in the donor's units).
 - `forget`: empties his input history (a refused command stops there instead of entering again every tick of its window).
 
+One more is the phase rule's (HPA-1010, part 2; `rules/phase.ts`): `phase` (no fields) begins the phase the fighter's spec names, at the
+tick of the move it is written on (the crack's burst); it does nothing for a fighter with no `phase`, or in a decided round.
+
 A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
 running, 2 out of time or in its payback) and 101 (1 when a full recall may start: none running and life above `above`): the donor's
-variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written.
+variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written. The phase rule adds selector 102 (variable 38, `PHASE_ON`:
+1 while the phase is on, else 0), which a move tests to refuse itself in the phase (DELTA's LANCE WALL) or only in it (BLASTER VOLTEKKA).
 
 #### Placing a drawing
 
@@ -726,5 +750,10 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `clang`) as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
   and sounds the donor has, a `tell` (optional) that is one of its `swaps`, a `recall` (optional) with all eight of its fields, six whole numbers from
   1, a `swap` that is one of its `swaps`, a `payback` that is a script of his and a `glow` of five whole numbers, and no other setting;
+- a `phase` (only an omitted key is none: `{}` or a non-object is refused) has `at` and `move` as whole numbers from 1, a `move` and an `aura` that are
+  scripts of his, `stocks` and `walk` whole numbers from 1 (`stocks` at most his own), a `tint` of five whole numbers, a `swap` that is one of
+  his `swaps` and not his tell's, recall's or state swap, `guard` and `armour` booleans (`armour` only with an `armour` block), a `memory`
+  `{slots, learnAt}` of whole numbers from 1, `slots` at most 5 (his spec needs a `memory`), a `cpu` list of entries that press only commands
+  of his, and no other setting;
 - a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

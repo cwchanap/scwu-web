@@ -246,7 +246,7 @@ export type SourceEvent =
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;
-  // `setoff` sets it off. Authored (rules/planted.ts): `plant` plants the
+  // `setoff` sets it off. Authored (rules/stun.ts): `plant` plants the
   // opponent the move met, for `ticks` (0 for the rule's own second).
   | {
       op: 'stick';
@@ -259,6 +259,12 @@ export type SourceEvent =
   | { op: 'alter'; action: number; offset: number }
   | { op: 'setoff' }
   | { op: 'plant'; ticks: number }
+  // Authored (HPA-1010, rules/stun.ts, the same rule's other look): `daze` dazes
+  // the opponent the move met for `ticks` (0: the look's own 1.2 s), under the
+  // stars of the owner's object `stars` (0: none). `phase` puts the owner in his
+  // phase (rules/phase.ts).
+  | { op: 'daze'; ticks: number; stars: number }
+  | { op: 'phase' }
   | {
       op: 'power';
       selfLife: number;
@@ -565,7 +571,7 @@ function jumpClips(who: Who, z = fighterClips[who], yowai = false) {
 }
 
 // Authored (HPA-1267): a planted fighter shows its own standing hit drawing,
-// held, with none of that reaction's sounds or records (rules/planted.ts);
+// held, with none of that reaction's sounds or records (rules/stun.ts);
 // scene.ts sinks it into the floor and cuts it off at the floor line.
 const planted = (hit: Pose[], who: Who) =>
   clip(
@@ -578,6 +584,25 @@ const planted = (hit: Pose[], who: Who) =>
     false,
     [1000],
   );
+
+// Authored (HPA-1010): a dazed fighter shows the looping shock drawing every
+// fighter has (its timeline of response 33, action 88: the pose of a shock),
+// held where it stands: the same drawings, with none of that reaction's sparks,
+// sounds or colour (rules/stun.ts), and the body of its standing hit drawing,
+// which is solid where a shock's is not (the planted look's, too); not sunk.
+const dazed = (index: ObjectKey, hit: Pose[], who: Container) => {
+  const { body } = hit.find((pose) => !isBlank(pose, who)) ?? hit[0];
+  const frames = script(index, who)
+    .frames.filter((pose) => !isBlank(pose, who))
+    .map((pose) => ({ ...pose, body, events: undefined, color: undefined }));
+  return clip(
+    frames,
+    true,
+    frames.map(({ duration }) =>
+      duration > 0 && duration < 1000 ? duration : 1,
+    ),
+  );
+};
 
 // Neutral, guard, victim and result clips, which the match drives itself.
 // Zero/very long source displays wait for gameplay; give them explicit end behavior.
@@ -675,6 +700,7 @@ export const animations = {
   airTimeStopGuard: clip(clips.airTimeStopGuard),
   hit: clip(clips.hit),
   planted: planted(clips.hit, 'ryuko'),
+  dazed: dazed(88, clips.hit, 'ryuko'),
   hitHeavy: clip(clips.hitHeavy),
   airHit: clip(clips.airHit),
   airHitHeavy: clip(clips.airHitHeavy),
@@ -783,6 +809,7 @@ function twinAnimations(
     ...guardAnimations(z),
     hit: clip(z.hit),
     planted: planted(z.hit, who),
+    dazed: dazed(twin(who, 88), z.hit, who),
     hitHeavy: clip(z.hitHeavy),
     airHit: clip(z.airHit),
     airHitHeavy: clip(z.airHitHeavy),

@@ -13,7 +13,7 @@ import { Match } from './match';
 import type { Effect, Input } from './matchTypes';
 import { colorSwap } from './rules';
 import { FUSE_VARIABLE } from './rules/marks';
-import { PLANT_TICKS } from './rules/planted';
+import { LOOK_TICKS } from './rules/stun';
 import { TIMED_VARIABLE } from './rules/timed';
 import { placement } from './standing';
 import { playing, pose } from './testing';
@@ -24,7 +24,7 @@ import { playing, pose } from './testing';
 // every open hole blasts a column and closes; SPIRAL ON (E, or ↓→↓→H, one
 // stock) puts her in a timed state, 8 s of green aura and red lenses, in
 // which four of her moves change. The match rules they use are
-// rules/marks.ts (the holes, the fuse, closing), rules/planted.ts and
+// rules/marks.ts (the holes, the fuse, closing), rules/stun.ts and
 // rules/timed.ts (their own tests are marks.test.ts, planted.test.ts and
 // timed.test.ts); this plays the moves.
 const GIGA = [16100, 16102, 16103];
@@ -1075,7 +1075,7 @@ describe('DIG · DIG · TOPPA! into FIRE IN THE HOLE (HPA-1267)', () => {
       expect(hp - r.other.hp, `cast ${late} ticks in`).toBe(142);
       // Inside the 100 un-stopped ticks of the plant (the freeze of her
       // super and the stop of the blow do not count in them).
-      expect(at.age, `cast ${late} ticks in`).toBeLessThan(PLANT_TICKS);
+      expect(at.age, `cast ${late} ticks in`).toBeLessThan(LOOK_TICKS.planted);
     }
   });
 
@@ -1285,7 +1285,7 @@ describe('SPIRAL ON (HPA-1267)', () => {
         r.other.x = r.f.x + 120;
       }
       planted(r);
-      const ticks = r.other.plantTicks;
+      const ticks = r.other.stunTicks;
       // Planted until its time is up, un-stopped ticks counted.
       let lasted = 0;
       while (r.other.action === 'planted') {
@@ -1297,7 +1297,7 @@ describe('SPIRAL ON (HPA-1267)', () => {
     };
     const plain = plant(false);
     const long = plant(true);
-    expect(plain.ticks).toBe(PLANT_TICKS);
+    expect(plain.ticks).toBe(LOOK_TICKS.planted);
     expect(long.ticks).toBe(160);
     expect(long.lasted).toBeGreaterThan(plain.lasted + 50);
     expect(

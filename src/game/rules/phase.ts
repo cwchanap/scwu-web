@@ -1,0 +1,238 @@
+import { animationFrame } from '../animations';
+import type { Color } from '../animations';
+import { phaseOf } from '../characters';
+import type { CpuEntry } from '../cpu';
+import type { CpuVM } from '../cpu';
+import { lifeMark, markActing } from '../matchActors';
+import { neutralActions } from '../matchReactions';
+import type { Fighter } from '../matchTypes';
+import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
+import { guardWalkUp } from './guardwalk';
+import { memoryEnd } from './memory';
+
+// Authored (HPA-1010): a phase at a life mark, a match rule kept outside match.ts
+// like the clock. It is written for any fighter whose spec has a `phase` block
+// (spec.json, art/shuwa/README.md "The game's spec"): nothing in it knows whose it
+// is (DELTA's crack at 30% life and his BLASTER are the first).
+//
+// The mark. When a hit takes the fighter's life to the spec's `at` (native
+// points, scaled with the seat's maximum) or below, and does not knock him out,
+// he is due for the phase, once a round: a fighter that has been through it, or
+// was due, is not again (the match seats new fighters each round, so a round
+// starts with none). Any hit counts, a guarded one's chip too, and so does the
+// damage a throw or a reaction's own take deals; a loss that is no hit (a move's
+// own cost) does not. A full recall of his move memory ends at once, with no
+// payback (rules/memory.ts, memoryEnd).
+//
+// The move. The hit lands, and from it nothing else can hit him until the move
+// is over: no box of a strike or a shot meets him (`phaseSafe`; a shot or a
+// multi-hit move goes through him, a throw whiffs), and no hit of one that
+// reached him earlier takes more life. Then, as soon as he is able (on his feet
+// in no move and no stop, as he would be free to act, or behind a walking guard,
+// which the move takes him out of), the rule enters the spec's `move` for him,
+// turned to the opponent. So the hit may find him in the air, lying down or in
+// the middle of an attack, and the move waits until he has landed, got up or been
+// knocked out of it. The move says when the phase begins: its `phase` event (at
+// the crack's burst) switches it on. He is safe until the move is over: until he
+// is out of `script` once it has begun.
+//
+// The phase. From the event to the end of the round, and gone at the next, the
+// spec's settings apply, each read by the rule that owns the thing it changes
+// (rules/index.ts names what the screen reads):
+//
+// - `stocks`: his gauge is topped up to that many stocks, if he has fewer (here);
+// - `memory`: his move memory keeps `slots` moves and learns at `learnAt`
+//   (rules/memory.ts);
+// - `guard` false: no guard of any kind, neither the hold-back guard nor the
+//   guard key nor a walking guard (match.ts reads phaseUnguarded);
+// - `walk`: the speed he walks at, forward and back in the same proportion
+//   (phaseWalk);
+// - `armour`: the armour stays on (rules/armour.ts);
+// - `tint`, `swap`, `aura`: the colour his drawings wear, the swap they wear
+//   next to the one another rule asks for, and the object that plays behind him
+//   (the screen, through phaseTint, phaseSwap and phaseAura); they fade out over
+//   FADE_TICKS when the round is decided, as the others end;
+// - `cpu`: a CPU plays the table (CpuVM.reset), and its own again next round.
+//
+// A decided round (a KO, or the time out) ends the phase, and a fighter not yet
+// in the move is not due for it.
+
+// How long the tint and the aura fade as a decided round ends the phase: 0.3 s.
+export const FADE_TICKS = 30;
+
+// The player variable his scripts test (match.ts reads it through phaseRead):
+// 1 while the phase is on, else 0. A move that only works in it (BLASTER
+// VOLTEKKA) refuses itself without.
+export const PHASE_ON = 38;
+
+// The state the match keeps on the fighter: due (the hit has put him in it and
+// its move has not begun), safe (nothing hits him), on, how long it has been on
+// (the aura's loop), the ticks left of the look's fade once it ends, and the CPU
+// table it swapped out, which the next round gives back.
+export interface Phase {
+  due: boolean;
+  safe: boolean;
+  on: boolean;
+  age: number;
+  fade: number;
+  table: readonly CpuEntry[] | null;
+}
+
+// A hit has taken the fighter's life from `before` to what it is now: he is due
+// for his phase if that crosses the spec's mark and leaves him standing. Calls
+// memoryEnd, which ends a full recall for him.
+export function phaseHit(f: Fighter, before: number) {
+  const spec = phaseOf(f.who);
+  if (!spec || f.phase || f.hp <= 0) return;
+  const mark = lifeMark(f, spec.at);
+  if (before <= mark || f.hp > mark) return;
+  f.phase = {
+    due: true,
+    safe: true,
+    on: false,
+    age: 0,
+    fade: 0,
+    table: null,
+  };
+  memoryEnd(f);
+}
+
+// Whether nothing can hit the fighter now: from the hit that made him due until
+// his phase's move is over.
+export const phaseSafe = (f: Fighter) => !!f.phase?.safe;
+
+// Whether he is able to begin the move: alive, on his feet on the floor in no
+// move, stop or queue, or behind a walking guard, whose script the move replaces.
+const able = (f: Fighter) =>
+  f.hp > 0 &&
+  !f.pending &&
+  f.hitStop === 0 &&
+  f.y === 0 &&
+  f.vy === 0 &&
+  f.action !== 'takeoff' &&
+  (neutralActions.has(f.action) || guardWalkUp(f));
+
+const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
+
+// One tick, before the fighter's own step: the look's fade counts down; a fighter
+// who is due and able enters the move, turned to `other`; one in the move is safe
+// until he is out of it; a decided round (`over`) ends the phase and cancels one
+// that has not begun.
+export function phaseStep(
+  f: Fighter,
+  other: Fighter | undefined,
+  over: boolean,
+) {
+  const phase = f.phase;
+  const spec = phaseOf(f.who);
+  if (!phase || !spec) return;
+  if (phase.on || phase.fade) phase.age++;
+  if (phase.fade) phase.fade--;
+  if (over) {
+    phase.due = false;
+    if (phase.on) [phase.on, phase.fade] = [false, FADE_TICKS];
+  }
+  if (phase.due) {
+    if (!able(f)) return;
+    phase.due = false;
+    if (other) f.facing = toward(f, other);
+    f.entry = 0;
+    f.pending = { key: spec.move };
+    markActing(f);
+  } else if (phase.safe && f.action !== 'script' && !f.pending) {
+    phase.safe = false;
+  }
+}
+
+// The move's `phase` event: the phase is on, with the spec's gauge and CPU. A
+// fighter the event finds in no phase (a move played apart from a hit) is put in
+// one, so it is once a round all the same. A decided round, or a phase that is on
+// already, does nothing.
+export function phaseBegin(f: Fighter, over: boolean, cpu?: CpuVM | null) {
+  const spec = phaseOf(f.who);
+  if (!spec || over) return;
+  const phase = (f.phase ??= {
+    due: false,
+    safe: false,
+    on: false,
+    age: 0,
+    fade: 0,
+    table: null,
+  });
+  if (phase.on) return;
+  Object.assign(phase, { on: true, age: 0, fade: 0 });
+  if (spec.stocks && f.stock < spec.stocks) {
+    f.stock = Math.min(spec.stocks, f.maxStock);
+    f.power = 0;
+  }
+  if (spec.cpu && cpu) {
+    phase.table = cpu.entries;
+    cpu.reset(spec.cpu);
+  }
+}
+
+// The next round seats new fighters: a CPU he swapped gets its own table back.
+export function phaseRestore(f: Fighter, cpu: CpuVM | null | undefined) {
+  if (f.phase?.table && cpu) cpu.reset(f.phase.table);
+}
+
+// The spec's settings while the phase is on, else none.
+export const phaseSettings = (f: Fighter) =>
+  f.phase?.on ? phaseOf(f.who) : undefined;
+
+// The player variable as his scripts read it, or undefined for any other.
+export const phaseRead = (f: Fighter, variable: number) =>
+  variable === PHASE_ON && phaseOf(f.who) ? Number(!!f.phase?.on) : undefined;
+
+// Whether he may not guard at all while it is on.
+export const phaseUnguarded = (f: Fighter) => phaseSettings(f)?.guard === false;
+
+// Whether his armour stays on while it is on (rules/armour.ts).
+export const phaseArmour = (f: Fighter) => !!phaseSettings(f)?.armour;
+
+// How fast he walks: `speed`, his plain walk's (the same direction), becomes the
+// spec's `walk` in the same proportion to `forward`, his plain forward walk's.
+export function phaseWalk(f: Fighter, speed: number, forward: number) {
+  const walk = phaseSettings(f)?.walk;
+  return walk ? (speed * walk * SOURCE_VELOCITY_SCALE) / forward : speed;
+}
+
+// The look: on, or fading out as a decided round ended it.
+const looks = (f: Fighter) =>
+  f.phase && (f.phase.on || f.phase.fade > 0) ? f.phase : undefined;
+// How much of the look shows: all of it on, less as it fades.
+const strength = (f: Fighter) =>
+  f.phase?.on ? 1 : (f.phase?.fade ?? 0) / FADE_TICKS;
+
+// The swap his drawings wear: `base`, the one another rule asks for, and the
+// spec's, together, as the one swap of the fighter's `swaps` that has both,
+// built from the original colours of each (`base+swap`; the exporter makes it).
+export function phaseSwap(f: Fighter, base: string | undefined) {
+  const swap = looks(f) && phaseOf(f.who)?.swap;
+  return swap ? (base ? `${base}+${swap}` : swap) : base;
+}
+
+// The colour (op 0x23's) his drawings wear: the spec's tint, fading out with
+// the look.
+export function phaseTint(f: Fighter): Color | undefined {
+  const tint = looks(f) && phaseOf(f.who)?.tint;
+  if (!tint) return undefined;
+  const k = strength(f);
+  return {
+    ...tint,
+    r: Math.round(tint.r * k),
+    g: Math.round(tint.g * k),
+    b: Math.round(tint.b * k),
+  };
+}
+
+// The aura behind him: the frame of the spec's object now, from his feet, and
+// how much of it shows.
+export function phaseAura(f: Fighter) {
+  const aura = looks(f) && phaseOf(f.who)?.aura;
+  if (!aura) return undefined;
+  return {
+    pose: animationFrame(aura, f.phase!.age, f.who),
+    alpha: strength(f),
+  };
+}

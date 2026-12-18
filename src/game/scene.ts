@@ -55,12 +55,15 @@ import {
 } from './input';
 import type { Binding, RawPadEdge } from './input';
 import {
+  aura,
   colorSwap,
   drawnPose,
   glow,
   NAME_TICKS,
   names,
   overlay,
+  STARS_RISE,
+  stars,
   sunk,
 } from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
@@ -366,7 +369,11 @@ export class TrainingScene extends Phaser.Scene {
   private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
   private flashSprites: Phaser.GameObjects.Image[] = [];
-  // How far each fighter's drawing sank this frame (rules/planted.ts), so
+  // A fighter's aura behind him and a dazed one's stars over his head
+  // (HPA-1010, rules/phase.ts, rules/stun.ts).
+  private auraSprites: Phaser.GameObjects.Image[] = [];
+  private starSprites: Phaser.GameObjects.Image[] = [];
+  // How far each fighter's drawing sank this frame (rules/stun.ts), so
   // what draws over him (his armour's flash) sinks with him.
   private sinks: number[] = [];
   private skillEffects = new SkillEffects(this);
@@ -2857,7 +2864,7 @@ export class TrainingScene extends Phaser.Scene {
           (pose.held ? holder : f).facing === -1,
         );
         // A planted fighter's drawing sinks into the floor and is cut off at
-        // the floor line (HPA-1267, rules/planted.ts).
+        // the floor line (HPA-1267, rules/stun.ts).
         const sink = sunk(f, pose.height);
         this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
@@ -2971,6 +2978,51 @@ export class TrainingScene extends Phaser.Scene {
               Math.floor(Math.random() * 100),
             )[1],
             this.paletteOf(f.who, i),
+          );
+        },
+      );
+      // The aura of a fighter's phase (HPA-1010, rules/phase.ts) is no object of
+      // the match's either: the frame his state gives, behind him, from his
+      // feet, as much of it as shows while it fades out.
+      this.pool(this.auraSprites, this.match.fighters.length).forEach(
+        (sprite, i) => {
+          const f = this.match.fighters[i];
+          const shown = f?.present && f.shown && this.sprites[i].visible;
+          const behind = shown ? aura(f) : undefined;
+          sprite.setVisible(!!behind);
+          if (!f || !behind) return;
+          this.place(
+            sprite
+              .setDepth(depthOf(Math.max(10, f.z - 1), i))
+              .setScrollFactor(1),
+            f.who,
+            behind.pose,
+            f.x,
+            GROUND + f.y,
+            f.facing,
+            NORMAL_COLOR,
+          );
+          sprite.setAlpha(behind.alpha);
+        },
+      );
+      // A dazed fighter's stars (rules/stun.ts): the stunning move's looping
+      // object, from the pack of the fighter who dazed him, centred over his
+      // head, in front of him.
+      this.pool(this.starSprites, this.match.fighters.length).forEach(
+        (sprite, i) => {
+          const f = this.match.fighters[i];
+          const above = f?.present && f.shown ? stars(f) : undefined;
+          sprite.setVisible(!!above);
+          if (!f || !above) return;
+          this.place(
+            sprite
+              .setDepth(depthOf(Math.min(127, f.z + 1), HUD_ORDER))
+              .setScrollFactor(1),
+            above.who,
+            animationFrame(above.clip, above.age, above.who),
+            f.x,
+            this.sprites[i].y - STARS_RISE * ART_SCALE,
+            1,
           );
         },
       );

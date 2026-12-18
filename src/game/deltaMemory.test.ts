@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hurtboxes } from './animations';
 import type { Script } from './animations';
-import { CHARACTERS, memoryOf, responseEffectsOf } from './characters';
+import { CHARACTERS, lifeOf, memoryOf, responseEffectsOf } from './characters';
 import type { Who } from './characters';
 import { basicOf, entriesOf, usesButton } from './commands';
 import { Match } from './match';
@@ -109,6 +109,9 @@ function arena(opponent: Who = 'ryuko', gap = 100) {
     } = {},
   ): Meeting => {
     settle();
+    // Every meeting starts with his full life: the blows of a few of them add
+    // up to his crack at 30% (HPA-1010), which these do not look at.
+    f.hp = lifeOf('delta');
     // Enough stock for a super, which costs the opponent's own, and a fresh
     // clock (SHUWA's lamp runs out in the time three meetings take).
     o.stock = o.maxStock;
@@ -379,7 +382,8 @@ describe('DELTA’s catch (HPA-1009)', () => {
       a.meet({ axe: true });
       a.meet({ axe: true });
       expect(filled(a.f)).toEqual([{ state: 'learned', label: 'FIRE' }]);
-      const hp = a.f.hp;
+      // Each meeting starts with his full life.
+      const hp = lifeOf('delta');
       const cut = a.meet({ axe: true }, { mine: () => E, at: 30, ticks: 100 });
       // No swipe, no riposte: the wall rises and stands; the shot is gone.
       expect(cut.played).toEqual([WALL.raise, WALL.stance]);

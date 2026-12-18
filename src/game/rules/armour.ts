@@ -2,6 +2,7 @@ import { armourOf } from '../characters';
 import { animationDuration, animationFrame } from '../animations';
 import type { Pose } from '../animations';
 import type { Fighter } from '../matchTypes';
+import { phaseArmour } from './phase';
 
 // Authored (HPA-1008): an armour a fighter wears while he fights, a match rule
 // kept outside match.ts like the clock. It is written for any fighter whose
@@ -57,13 +58,20 @@ export function armourStep(f: Fighter, pose: (f: Fighter) => Pose) {
   const { image } = shown;
   if (image === 0 || image === 8191) return;
   const on = f.armour > 0;
+  // His phase can keep it on (HPA-1010, rules/phase.ts: BLASTER): it goes on
+  // with any drawing that is not a hit, stays on while one is shown, and a hit
+  // alone takes it off.
+  const kept = phaseArmour(f);
   if (armour.hurt.includes(image)) {
     f.armour = 0;
     if (on) flash(f, shown, false);
   } else if (!(image in armour.twins)) {
     f.armour = armour.linger + 1;
     if (!on) flash(f, shown, true);
-  } else if (on && f.hitStop <= 0 && --f.armour === 0) {
+  } else if (kept && !on) {
+    f.armour = armour.linger + 1;
+    flash(f, shown, true);
+  } else if (on && !kept && f.hitStop <= 0 && --f.armour === 0) {
     // A pause holds the count too (a hit's, or an opponent's super stop), so
     // the armour never comes off mid-freeze.
     flash(f, shown, false);

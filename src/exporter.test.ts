@@ -1961,6 +1961,10 @@ describe("DELTA's authored export", () => {
         // tail after a hit, the skid after a guard and the trail.
         17100, 17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141,
         17142, 17143,
+        // His crack at 30% life and BLASTER (HPA-1010): the crack, the ring
+        // closing and the burst going out, the burst pose it reaches someone
+        // in, the dazed stars and BLASTER's aura; BLASTER VOLTEKKA and its rays.
+        17150, 17151, 17152, 17153, 17154, 17155, 17160, 17161, 17162,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
@@ -2146,7 +2150,14 @@ describe("DELTA's authored export", () => {
           .map(([image, d]) => [`${10000 + Number(image)}`, d]),
       ),
     ].map(([image]) => Number(image));
-    expect(exported.armour.hurt).toEqual(expected.sort((a, b) => a - b));
+    // The crack's two clutch drawings (HPA-1010) are no plain drawing and so have
+    // no twin: his own moves' images, hurt as the hit is (he clutches his head
+    // bare, and the burst after them puts the armour on).
+    const clutch = own.scripts['17150'].frames.slice(0, 2).map((f) => f.image);
+    expect(clutch).toHaveLength(2);
+    expect(exported.armour.hurt).toEqual(
+      [...expected, ...clutch].sort((a, b) => a - b),
+    );
     // The KO lie (63, shown by the knockdown too) is its own image: 10063.
     expect(exported.armour.hurt).toContain(10063);
     expect(exported.armour.hurt.length).toBeGreaterThan(8);
@@ -2388,6 +2399,8 @@ describe("DELTA's authored export", () => {
       dark: { '38e068': '2a4838', '18a048': '182c20' },
       // The full recall's (HPA-1010): the same two greens, near white.
       white: { '38e068': 'f8fff8', '18a048': 'b8c8c0' },
+      // BLASTER's (HPA-1010): the shoulder vents' two greys light green.
+      vents: { '606078': '78f8a0', '383850': '38e068' },
     });
     // The export reads them as numbers (0xrrggbb), from the colour to the
     // colour: the cord's and the helmet brow's, the only two he turns.
@@ -2398,6 +2411,26 @@ describe("DELTA's authored export", () => {
     expect(exported.swaps!.colors.white).toEqual([
       [0x38e068, 0xf8fff8],
       [0x18a048, 0xb8c8c0],
+    ]);
+    expect(exported.swaps!.colors.vents).toEqual([
+      [0x606078, 0x78f8a0],
+      [0x383850, 0x38e068],
+    ]);
+    // BLASTER wears the vents with either crystal swap as one swap that has
+    // the pairs of both, each from the drawing's own colours: the vents' lit
+    // shadow is the crystals' light colour (38e068), so one swap run on the
+    // other's output would darken it (the owner's review of the art, 6 Dec).
+    for (const crystal of ['dark', 'white'])
+      expect(exported.swaps!.colors[`${crystal}+vents`]).toEqual([
+        ...exported.swaps!.colors[crystal],
+        ...exported.swaps!.colors.vents,
+      ]);
+    expect(Object.keys(exported.swaps!.colors).sort()).toEqual([
+      'dark',
+      'dark+vents',
+      'vents',
+      'white',
+      'white+vents',
     ]);
     // The swap lists the drawings that wear one of the two (HPA-1009's tell
     // is checked against the drawings themselves in deltaMemory.test.ts).
@@ -2536,6 +2569,80 @@ describe("DELTA's authored export", () => {
       expect(refused.r_lost).toContain('99999');
       expect(refused.r_swap).toContain('not one of its swaps');
       expect(refused.r_glow).toContain('whole numbers for');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory or armour he lacks and a setting that is none', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'phase-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'spec_path = tmp / "game/spec.json"',
+            'base = json.loads(spec_path.read_text(encoding="utf8"))',
+            'def run(change=lambda s: None):',
+            '    spec = json.loads(json.dumps(base))',
+            '    change(spec)',
+            '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def lacks(s): del s["phase"]["move"]',
+            'def empty(s): s["phase"].clear()',
+            'def zero(s): s["phase"]["at"] = 0',
+            'def lost(s): s["phase"]["move"] = 99999',
+            'def aura(s): s["phase"]["aura"] = 99999',
+            'def many(s): s["phase"]["stocks"] = 9',
+            'def tint(s): s["phase"]["tint"] = dict(mode=0, r=1)',
+            'def swap(s): s["phase"]["swap"] = "no-such-swap"',
+            'def tell(s): s["phase"]["swap"] = s["memory"]["tell"]',
+            'def slots(s): s["phase"]["memory"]["slots"] = 6',
+            'def no_memory(s): del s["memory"]',
+            'def flag(s): s["phase"]["guard"] = 0',
+            'def no_armour(s): del s["armour"]',
+            'def extra(s): s["phase"]["reach"] = 1',
+            'def cpu(s): s["phase"]["cpu"] = [dict(flags=0, probability=1, min=0, max=9, steps=[dict(command=99, a=0, b=0)])]',
+            'def none(s): del s["phase"]',
+            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), no_memory=run(no_memory), none=run(none))',
+            'print(json.dumps(out))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.none).toBe('exported');
+      expect(refused.lacks).toContain("phase lacks ['move']");
+      expect(refused.empty).toContain("phase lacks ['at', 'move']");
+      expect(refused.zero).toContain('not whole numbers from 1');
+      expect(refused.lost).toContain('99999');
+      expect(refused.aura).toContain('99999');
+      expect(refused.many).toContain('more than the');
+      expect(refused.tint).toContain('whole numbers for');
+      expect(refused.swap).toContain('not one of its swaps');
+      expect(refused.tell).toContain('also a swap another rule asks for');
+      expect(refused.slots).toContain('keeps 6 moves');
+      expect(refused.flag).toContain('not true or false');
+      expect(refused.no_armour).toContain('keeps an armour he lacks');
+      expect(refused.extra).toContain("['reach']");
+      expect(refused.cpu).toContain('presses [99]');
+      // Without his memory there is none for a phase to change (the moves that
+      // burn it are refused first).
+      expect(refused.no_memory).not.toBe('exported');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

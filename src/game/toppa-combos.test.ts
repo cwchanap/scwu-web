@@ -7,15 +7,15 @@ import { Match } from './match';
 import type { Input } from './matchTypes';
 import { enter, playing } from './testing';
 import { CHARGE_TICKS } from './rules/charge';
-import { PLANT_COOLDOWN, PLANT_TICKS } from './rules/planted';
+import { LOOK_TICKS, STUN_COOLDOWN } from './rules/stun';
 
 // TOPPA's skills (HPA-1267), part 2: the combos. DRILL · PACK · BLAST (↓→G,
 // G, G) sticks a spinning bit in the opponent, taps it home and sets it off;
 // DIG · DIG · TOPPA! (↓←H, H, H) carries her forward in two jabs and bores the
 // floor out from under the opponent, who is planted over a new hole of hers;
 // SCREW-IN, her throw, plants too. The match rules they use are
-// rules/charge.ts and rules/planted.ts (their own tests are charge.test.ts and
-// planted.test.ts); this plays the moves.
+// rules/charge.ts and rules/stun.ts (their own tests are charge.test.ts and
+// stun.test.ts); this plays the moves.
 const DRILL = 16030;
 const DRILL_HIT = 16031;
 const DRILL_GUARDED = 16032;
@@ -419,11 +419,11 @@ describe('DIG · DIG · TOPPA! (HPA-1267)', () => {
     ]);
     expect(layers.every((e) => e.x === r.other.x)).toBe(true);
     // He stays planted a second and stands up again; the hole stays.
-    const began = r.other.plantedAt!;
+    const began = r.other.stunAt!;
     r.until(() => r.other.action !== 'planted', 200);
     // A second of ticks that run: the blow's 15-tick stop (a heavy hit's) is
     // not part of it, and comes on top.
-    expect(r.match.ticks - began).toBe(PLANT_TICKS + 15);
+    expect(r.match.ticks - began).toBe(LOOK_TICKS.planted + 15);
     expect(r.f.marks).toHaveLength(1);
   });
 
@@ -466,7 +466,7 @@ describe('DIG · DIG · TOPPA! (HPA-1267)', () => {
     const r = rig(0, 120);
     dug(r);
     r.until(() => r.other.action === 'planted', 120);
-    const began = r.other.plantedAt!;
+    const began = r.other.stunAt!;
     r.until(() => r.other.action !== 'planted', 200);
     r.until(() => r.now() === 'idle', 120);
     // He stands where he was and she where she ended, nobody moved: the
@@ -474,7 +474,7 @@ describe('DIG · DIG · TOPPA! (HPA-1267)', () => {
     const hp = r.other.hp;
     dug(r);
     r.until(() => r.now() === TOPPA_HIT, 200);
-    expect(r.match.ticks - began).toBeLessThan(PLANT_COOLDOWN);
+    expect(r.match.ticks - began).toBeLessThan(STUN_COOLDOWN);
     r.idle(5);
     expect(hp - r.other.hp).toBe(12 + 16 + 24);
     expect(r.other.action).not.toBe('planted');
@@ -527,10 +527,10 @@ describe('the planted state against her blows (HPA-1267)', () => {
     r.next(DIG_CHAIN[1], 'kick');
     const third = r.other.hp;
     r.until(() => r.now() === TOPPA_HIT, 120);
-    r.idle(PLANT_TICKS + 30);
+    r.idle(LOOK_TICKS.planted + 30);
     // The blow lands (his giant body takes the damage of its own).
     expect(r.other.hp).toBeLessThan(third);
-    expect([r.other.form, r.other.plantedAt]).toEqual([0, null]);
+    expect([r.other.form, r.other.stunAt]).toEqual([0, null]);
     expect(r.other.action).not.toBe('planted');
     // Her hole opened all the same, under him.
     expect(r.f.marks).toHaveLength(1);
@@ -642,7 +642,7 @@ describe('SCREW-IN (HPA-1267)', () => {
     r.until(() => r.other.action === 'planted', 150);
     expect(hp - r.other.hp).toBe(20);
     expect(r.other.y).toBe(0);
-    expect(r.other.plantedAt).not.toBeNull();
+    expect(r.other.stunAt).not.toBeNull();
   });
 
   it('a lethal throw is a KO and plants nobody: the blow lands before the plant', () => {
@@ -654,7 +654,7 @@ describe('SCREW-IN (HPA-1267)', () => {
     r.until(() => r.other.hp === 0, 150);
     r.idle(5);
     expect(r.other.action).not.toBe('planted');
-    expect(r.other.plantedAt).toBeNull();
+    expect(r.other.stunAt).toBeNull();
   });
 
   it('cannot plant him again within 3 s: the second only hurts', () => {
@@ -662,7 +662,7 @@ describe('SCREW-IN (HPA-1267)', () => {
     r.step({ throw: true });
     r.step({});
     r.until(() => r.other.action === 'planted', 150);
-    const first = r.other.plantedAt!;
+    const first = r.other.stunAt!;
     r.until(() => r.other.action !== 'planted', 200);
     r.until(() => r.now() === 'idle', 120);
     const hp = r.other.hp;
@@ -671,7 +671,7 @@ describe('SCREW-IN (HPA-1267)', () => {
     r.until(() => r.other.hp < hp, 150);
     expect(hp - r.other.hp).toBe(20);
     r.idle(100);
-    expect(r.match.ticks - first).toBeLessThan(PLANT_COOLDOWN);
+    expect(r.match.ticks - first).toBeLessThan(STUN_COOLDOWN);
     expect(r.other.action).not.toBe('planted');
   });
 });
