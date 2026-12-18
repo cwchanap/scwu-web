@@ -1646,17 +1646,63 @@ describe.each([0, 1] as const)(
         // The attacker is not left frozen, in a script or holding nothing: his
         // move runs out into idle, and DELTA is free in BLASTER.
         expect(free(d)).toBeGreaterThanOrEqual(0);
-        const ended = d.until(
-          () =>
+        // Nothing of that move reaches him in BLASTER either: no hit and no
+        // reaction, his life stays at the mark for as long as the longest of
+        // these supers runs (1076 ticks) and a good while after.
+        let ended = -1;
+        let later = '';
+        for (let t = 0; t < 1400 && !later; t++) {
+          if (
+            ended < 0 &&
             d.other.action === 'idle' &&
             d.other.hitStop === 0 &&
-            !d.other.pending,
-          1500,
-        );
+            !d.other.pending
+          )
+            ended = t;
+          if (d.f.hp !== MARK) later = `life ${d.f.hp} at +${t}`;
+          d.step();
+        }
+        expect(later).toBe('');
         expect(ended).toBeGreaterThanOrEqual(0);
         expect(d.other.held).toBeNull();
         expect(d.f.held).toBeNull();
         expect(d.f.phase).toMatchObject({ on: true, safe: false });
+      },
+    );
+
+    // The one that crossed on its first hit has no victim for the holds that
+    // follow: its move ends as a throw that finds nobody does, at the first of
+    // them, and not hundreds of ticks later, when its damage would land on him
+    // in BLASTER. The burst finds it free and within reach, and dazes it.
+    it.each(HOLDS.filter(([, , , hp]) => hp === MARK + 1))(
+      'ends %s %s as its hold finds nobody, and the burst dazes it',
+      (rival, _, input, hp) => {
+        const d = duel(side, 70, rival);
+        d.other.stock = d.other.maxStock;
+        d.f.hp = hp;
+        let idle = -1;
+        let on = -1;
+        let dazed = -1;
+        for (let t = 0; t < 1400; t++) {
+          d.step({}, t < 2 ? input : {});
+          if (
+            idle < 0 &&
+            t > 10 &&
+            d.other.action === 'idle' &&
+            !d.other.pending
+          )
+            idle = t;
+          if (on < 0 && d.f.phase?.on) on = t;
+          if (dazed < 0 && d.other.action === 'dazed') dazed = t;
+        }
+        // Idle well before BLASTER and before the move could have run its
+        // length (1076 ticks at its longest).
+        expect(on).toBeGreaterThan(0);
+        expect(idle).toBeGreaterThan(0);
+        expect(idle).toBeLessThan(on);
+        expect(idle).toBeLessThan(300);
+        expect(dazed).toBeGreaterThan(0);
+        expect(d.f.hp).toBe(MARK);
       },
     );
   },

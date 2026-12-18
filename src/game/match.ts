@@ -2590,7 +2590,8 @@ export class Match {
           });
           break;
         }
-        if (!other || !this.struck(self, other)) break;
+        if (!other || !this.struck(self, other))
+          return this.finds(actor, other);
         other.held = {
           pose: event.pose,
           flags: event.flags,
@@ -2632,7 +2633,8 @@ export class Match {
         const timeline = reaction
           ? undefined
           : ownTimeline(other.who, event.response);
-        if ((!reaction && !timeline) || !this.struck(self, other)) break;
+        if (!reaction && !timeline) break;
+        if (!this.struck(self, other)) return this.finds(actor, other);
         other.held = {
           pose: 0,
           flags: event.flags,
@@ -2713,6 +2715,16 @@ export class Match {
           addPower(self, event.selfPower);
           break;
         }
+        // Authored (HPA-1010): a take on a fighter in his phase that no hold
+        // of the move has (the crack lets go of whoever met him) is the end of
+        // a move that has lost him, not a blow that falls back on him.
+        if (
+          event.otherLife < 0 &&
+          actor === self &&
+          !self.caught &&
+          this.finds(actor, other)
+        )
+          return true;
         if (event.otherLife > 0)
           this.gainLife(other, lifeAmount(other, event.otherLife));
         if (event.otherLife < 0 && !phaseSafe(other)) {
@@ -2949,6 +2961,15 @@ export class Match {
     if ('clip' in actor) return false;
     if (!this.runOut(actor)) this.action(actor, 'idle');
     return true;
+  }
+
+  // Authored (HPA-1010): a hold or a take that finds no victim in a fighter in
+  // his phase (rules/phase.ts: no hold seizes him while he is safe, and the crack
+  // lets go of whoever last met him) ends the holder's move as a throw that
+  // finds nothing does (whiffHold), or the rest of a super would play out alone
+  // and its takes fall on him after the burst, with no hit and no reaction.
+  private finds(actor: Fighter | Effect, other: Fighter | null | undefined) {
+    return !!other?.phase && this.whiffHold(actor);
   }
 
   // Ops 0x07 and 0x14 clear the holder's boxes and bodies (0x40e550) as an

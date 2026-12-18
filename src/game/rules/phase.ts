@@ -31,7 +31,10 @@ import { memoryEnd } from './memory';
 // (match.ts `struck`: ops 0x07 and 0x14 reach whoever the attacker last hit, and
 // would take him out of the move, with no burst, no phase and the mark spent;
 // one already in a hold when he crossed stays in it until its holder lets go, and
-// the opponent lets go of him as the move begins). Then, as soon as he is able
+// the opponent lets go of him as the move begins; the hold or take that finds
+// him so ends the attacker's move as a throw that finds nobody does, match.ts
+// `finds`, or its later takes would fall on him once the move is over). Then,
+// as soon as he is able
 // (on his feet in no move and no stop, as he would be free to act, or behind a
 // walking guard, which the move takes him out of, or in the shock that loops
 // until a strike ends it, which none can now), the rule enters the spec's `move`
