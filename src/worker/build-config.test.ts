@@ -94,9 +94,9 @@ describe('Workers Builds generated data fetch', () => {
     modes: ['single'],
     donor: 'ryuko',
     nameImage: 0,
-    keys: [['light', 0]],
+    keys: [['punch', 0]],
     backDash: 1,
-    labels: { light: 'Punch' },
+    labels: { punch: 'Punch' },
     lowLifeSupers: [],
     ...overrides,
   });
@@ -337,21 +337,63 @@ describe('Workers Builds generated data fetch', () => {
   });
 
   it("stubs when main's authored.json entries are valid", async () => {
-    const result = await runWorkersBuild(other, 'feature', ours, {
-      specs: ['rookie'],
-      authored: JSON.stringify({
-        shuwa: validSettings({ extra: 'allowed' }),
+    for (const entry of [
+      validSettings({ extra: 'allowed' }),
+      validSettings({
+        donor: 'training',
+        keys: [
+          ['punch', 0],
+          ['getterBeam', 1],
+          ['megaBeam', 2],
+        ],
+        labels: { punch: 'Punch', megaBeam: 'Mega Beam' },
       }),
-    });
-    try {
-      expect(result.stderr).toBe('');
-      expect(result.status).toBe(0);
-      expect(generated(result.dir, 'rookie.json')).toBe('{}\n');
-      expect(result.stdout).toBe(
-        'preview: main has no export of rookie yet; stubbed src/game/generated/rookie.json\n',
-      );
-    } finally {
-      rmSync(result.dir, { recursive: true, force: true });
+    ]) {
+      const result = await runWorkersBuild(other, 'feature', ours, {
+        specs: ['rookie'],
+        authored: JSON.stringify({ shuwa: entry }),
+      });
+      try {
+        expect(result.stderr).toBe('');
+        expect(result.status).toBe(0);
+        expect(generated(result.dir, 'rookie.json')).toBe('{}\n');
+        expect(result.stdout).toBe(
+          'preview: main has no export of rookie yet; stubbed src/game/generated/rookie.json\n',
+        );
+      } finally {
+        rmSync(result.dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("writes no stub when main's authored.json has an unknown donor or control", async () => {
+    const broken = [
+      validSettings({ donor: 'not-a-fighter' }),
+      validSettings({ donor: 'shuwa' }),
+      validSettings({ keys: [['light', 0]] }),
+      validSettings({
+        keys: [
+          ['punch', 0],
+          ['light', 1],
+        ],
+      }),
+      validSettings({ labels: { light: 'Punch' } }),
+      validSettings({ labels: { punch: 'Punch', light: 'Light' } }),
+    ];
+    for (const entry of broken) {
+      const result = await runWorkersBuild(other, 'feature', ours, {
+        specs: ['rookie'],
+        authored: JSON.stringify({ shuwa: entry }),
+      });
+      try {
+        expect(result.status).toBe(0);
+        expect(
+          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
+        ).toBe(false);
+        expect(result.stdout).toBe('');
+      } finally {
+        rmSync(result.dir, { recursive: true, force: true });
+      }
     }
   });
 
@@ -366,11 +408,11 @@ describe('Workers Builds generated data fetch', () => {
       validSettings({ donor: 1 }),
       validSettings({ nameImage: '0' }),
       validSettings({ nameImage: 1.5 }),
-      validSettings({ keys: [['light', '0']] }),
-      validSettings({ keys: [['light']] }),
-      validSettings({ keys: [['light', 0, 1]] }),
+      validSettings({ keys: [['punch', '0']] }),
+      validSettings({ keys: [['punch']] }),
+      validSettings({ keys: [['punch', 0, 1]] }),
       validSettings({ backDash: null }),
-      validSettings({ labels: { light: 1 } }),
+      validSettings({ labels: { punch: 1 } }),
       validSettings({ labels: [] }),
       validSettings({ lowLifeSupers: [1] }),
     ];

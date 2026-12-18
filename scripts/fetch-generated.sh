@@ -55,6 +55,19 @@ if [ -z "$want" ]; then
     # Broken metadata (missing, parse error, or invalid settings) must not stub.
     node -e '
 const meta = require("./src/game/generated/authored.json");
+const originals = new Set([
+  "ryuko", "zoma", "kiki", "chung", "amiro", "anmc", "giant", "suneo",
+  "yo", "sin", "lizard", "kay", "dido", "sakuya", "alex", "sou", "hiso",
+  "erus", "feng", "sean", "gon", "kate", "remu", "rear", "gigi", "sww",
+  "ogi", "ziro", "masa", "times", "zenka", "zmega", "alpha", "shinz",
+  "zaku", "pachelo", "golf", "asura", "ttro", "astroman", "yinan", "aya",
+  "dora", "rario", "training",
+]);
+const controls = new Set([
+  "left", "right", "jump", "crouch", "punch", "kick", "hitUp", "iori",
+  "guard", "dash", "drill", "axe", "throw", "dst", "cpuIori", "ex",
+  "getterBeam", "musashi", "changeAttack", "blackRush", "megaBeam",
+]);
 const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => typeof v === "string";
 const int = (v) => Number.isInteger(v);
@@ -65,15 +78,21 @@ const valid = (e) =>
   int(e.seat) &&
   Array.isArray(e.modes) &&
   e.modes.every((m) => m === "single" || m === "story") &&
-  str(e.donor) &&
+  originals.has(e.donor) &&
   int(e.nameImage) &&
   Array.isArray(e.keys) &&
   e.keys.every(
-    (k) => Array.isArray(k) && k.length === 2 && str(k[0]) && typeof k[1] === "number"
+    (k) =>
+      Array.isArray(k) &&
+      k.length === 2 &&
+      controls.has(k[0]) &&
+      typeof k[1] === "number"
   ) &&
   int(e.backDash) &&
   plain(e.labels) &&
-  Object.values(e.labels).every(str) &&
+  Object.entries(e.labels).every(
+    ([control, label]) => controls.has(control) && str(label)
+  ) &&
   strs(e.lowLifeSupers);
 if (!plain(meta) || !Object.values(meta).every(valid)) process.exit(1);
 process.exit(Object.hasOwn(meta, process.argv[1]) ? 1 : 0);
