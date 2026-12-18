@@ -7,6 +7,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { animationDuration } from '../animations';
 import { CHARACTERS, memoryOf } from '../characters';
 import type { MoveMemory, Who } from '../characters';
 import { Match } from '../match';
@@ -402,8 +403,9 @@ describe('the full recall (HPA-1010)', () => {
     expect(meet(ENTRY.kick)).toBe(false);
     expect(target.memory!.slots).toHaveLength(1);
     expect(target.memory!.slots[0].entry).toBe(ENTRY.kick);
-    // The shards show what he holds again: none went through the recall.
-    expect(states(target)).toEqual(['learned', 'empty', 'empty']);
+    // The row stays empty as long as the recall is not over: the shards he
+    // held are not shown again between the time-out and PAYBACK.
+    expect(states(target)).toEqual(['empty', 'empty', 'empty']);
   });
 
   it('is read by his moves as player variables: shards learned, the recall’s state, and whether one may start', () => {
@@ -423,12 +425,26 @@ describe('the full recall (HPA-1010)', () => {
     f.memory!.burnt = 0;
     expect(memoryRead(f, 35)).toBe(2);
     recallBegin(f, false);
-    expect([35, 36, 37].map((v) => memoryRead(f, v))).toEqual([0, 1, 0]);
+    // Running, none is learned; the state reads 1, and a second command may
+    // still fire PAYBACK early, so 37 reads 1 whatever his life.
+    expect([35, 36, 37].map((v) => memoryRead(f, v))).toEqual([0, 1, 1]);
     recallBegin(f, true);
     f.memory!.full!.ticks = 0;
     expect(memoryRead(f, 36)).toBe(2);
+    // Paying: he is in the payback's own script, which is playing.
+    f.action = 'script';
+    f.branch = RIPOSTE;
+    f.age = 0;
     recallPayback(f);
     expect(memoryRead(f, 36)).toBe(2);
+    // The tick the script is over reads as out of it, though the burn it owes
+    // is paid the next tick (a super typed then is not refused).
+    f.age = animationDuration(RIPOSTE, OWNER);
+    expect([36, 37].map((v) => memoryRead(f, v))).toEqual([0, 1]);
+    f.age = 0;
+    // A hit takes him out of it: another move is not the payback.
+    f.action = 'hit';
+    expect(memoryRead(f, 36)).toBe(0);
     memoryEnd(f);
     expect([36, 37].map((v) => memoryRead(f, v))).toEqual([0, 1]);
     // Another variable is none of its business, nor is a fighter without one.
@@ -591,15 +607,13 @@ describe('the payback (HPA-1010)', () => {
       seen.push(states(target).join());
       memoryStep(target);
     }
-    // It blinks between lit and out until the flash is over; then the row
-    // shows what he holds, which the burn takes when the payback ends.
+    // It blinks between lit and out until the flash is over; then the row is
+    // empty until the payback ends and the burn takes the shards, not showing
+    // the memory the recall already went through.
     expect(new Set(seen.slice(0, RECALL.flash))).toEqual(
       new Set(['full,full,full', 'empty,empty,empty']),
     );
-    expect(seen.slice(-2)).toEqual([
-      'learned,learned,empty',
-      'learned,learned,empty',
-    ]);
+    expect(seen.slice(-2)).toEqual(['empty,empty,empty', 'empty,empty,empty']);
     expect(target.memory!.full!.flash).toBe(0);
   });
 

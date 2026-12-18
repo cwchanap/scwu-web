@@ -236,13 +236,17 @@ export type SourceEvent =
   // (`later`) when the move he plays ends, however it ends; `recall` starts his
   // full recall (with `start`, its time begins to run); `payback` turns it into the payback it always ends in; `name`
   // flashes on the stage the name of his `index`th learned shard, `x` along his
-  // facing and `y` from where he stands (source px); `forget` clears the
-  // owner's presses (a refused command is not entered again).
+  // facing and `y` from where he stands (source px).
   | { op: 'burn'; later: number }
   | { op: 'recall'; start: number }
   | { op: 'payback' }
   | { op: 'name'; index: number; x: number; y: number }
-  | { op: 'forget' }
+  // Authored (HPA-1010, match.ts command): `veto` refuses the command that
+  // enters the move while its variable (as `test` reads it) is == (1), > (2) or
+  // < (3) `value`: nothing is entered, spent or cancelled, and the presses are
+  // used up. `turn` turns the fighter to the opponent he fights.
+  | { op: 'veto'; selector: number; compare: number; value: number }
+  | { op: 'turn' }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;

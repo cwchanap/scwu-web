@@ -1,4 +1,4 @@
-import { hurtboxes, script } from '../animations';
+import { animationDuration, hurtboxes, script } from '../animations';
 import type { Action } from '../animations';
 import type { Who } from '../characters';
 import { memoryOf, phaseOf } from '../characters';
@@ -224,8 +224,9 @@ export const RECALL_LABEL = 'ALL';
 // memoryRead, as the timed state's is read): how many shards he has learned
 // (burnt, empty or all-learned ones count none), where his full recall is (0
 // off, 1 running, 2 time out or paying back: no other super may start, and
-// another recall does nothing) and whether one may start (none running, his
-// life above the spec's mark).
+// another recall does nothing) and whether his recall's command does anything
+// (one running: it fires the payback; none, his life above the spec's mark: it
+// starts one).
 export const MEMORY_LEARNED = 35;
 export const RECALL_STATE = 36;
 export const RECALL_MAY = 37;
@@ -306,7 +307,10 @@ export function memoryRow(f: Fighter): ShardView[] | undefined {
       Math.floor(memory.full!.flash / FLASH_STEP) % 2 === 0 ? ALL : EMPTY,
     );
   return Array.from({ length: spec.slots }, (_, i): ShardView => {
-    if (memory?.recall) return i < memory.recall ? ALL : EMPTY;
+    // A recall that is set shows its own shards, white and going out, and none
+    // once its time is out: never what he held before it, which does not
+    // answer.
+    if (memory?.recall || memory?.full) return i < memory.recall ? ALL : EMPTY;
     const slot = memory?.slots[i];
     if (!slot) return EMPTY;
     if (memory!.burnt) return { state: 'burnt', label: '' };
@@ -322,6 +326,8 @@ export function memoryRow(f: Fighter): ShardView[] | undefined {
 // he plays is paid by it.
 export function memoryBurn(f: Fighter) {
   const memory = held(f);
+  // A super entered as a payback ends is the burn that payback owed.
+  if (memory.owed != null && memory.full?.paying) memoryEnd(f);
   memory.burnt = BURN_TICKS;
   memory.owed = null;
 }
@@ -345,20 +351,34 @@ export function memoryRecall(f: Fighter, lit: number) {
 const running = (full: Full | null | undefined): full is Full =>
   !!full && !full.paying && full.ticks > 0;
 
+// The full recall he is in, unless it is over: a payback he has left (it ran
+// out, or a hit took him out of it) is over, though the burn it owes is paid as
+// the next tick begins (memoryStep), so what he is told on the tick it ends is
+// that he is out of it.
+function recalling(f: Fighter) {
+  const full = f.memory?.full;
+  const playing =
+    f.action === 'script' &&
+    f.entry === full?.entry &&
+    f.age < animationDuration(f.branch!, f.who);
+  return full?.paying && !playing ? null : full;
+}
+
 // The player variable `variable` as his scripts read it (match.ts): the shards
-// he has learned, the full recall's state and whether one may start. Undefined
-// for any other variable, and for a fighter with no memory.
+// he has learned, the full recall's state and whether his recall's command does
+// anything. Undefined for any other variable, and for a fighter with no memory.
 export function memoryRead(f: Fighter, variable: number) {
   const spec = memoryOf(f.who);
   if (!spec) return undefined;
-  const full = f.memory?.full;
+  const full = recalling(f);
   if (variable === MEMORY_LEARNED) return learned(f).length;
   if (variable === RECALL_STATE) return !full ? 0 : running(full) ? 1 : 2;
+  // It does something with one running (it fires the payback) or with none
+  // while his life is above the mark and he is in no phase (it starts one).
   if (variable === RECALL_MAY)
     return spec.recall &&
-      !full &&
-      !f.phase?.on &&
-      f.hp > lifeMark(f, spec.recall.above)
+      (running(full) ||
+        (!full && !f.phase?.on && f.hp > lifeMark(f, spec.recall.above)))
       ? 1
       : 0;
   return undefined;
@@ -443,7 +463,10 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
 // payback has begun, still comes.
 export function memoryEnd(f: Fighter) {
   const memory = f.memory;
-  if (!memory?.full) return;
+  if (!memory) return;
+  // The names a move flashed go with it: nothing steps once a round is decided.
+  memory.names = [];
+  if (!memory.full) return;
   memory.full = null;
   memory.recall = 0;
 }
