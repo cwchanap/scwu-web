@@ -1,10 +1,12 @@
 // Authored (HPA-770): the generated B.R. CHAOS route — every pair, the boss
 // lane's fixed opening alliance and the four seeded bosses in one running.
 // One demo-23 loading screen (the red DANGER!! HERE COMES NEW CHALLENGER,
-// no dialogue), one battle on BR
-// Boss Base (stage 15) — one round, no timer, ordinary Continue — then the
-// end step. The lineup is immutable for the run: a fresh selection reseeds,
-// a Continue's YES retries the identical one.
+// no dialogue), one battle on a stage of the CHAOS pool (BR Boss Base,
+// Z Carrier Deck or Chaos Rift, picked from the seed; HPA-1236) — one
+// round, no timer, ordinary Continue — then the end step. The lineup and
+// stage are immutable for the run: a fresh selection reseeds, a Continue's
+// YES retries the identical one.
+import { BR_CHAOS_STAGES, onStage, pickStage } from './br-stages';
 import { desperationOf } from './characters';
 import type { Who } from './characters';
 import {
@@ -96,7 +98,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
     chaos: { pairCount: pairs.length },
     randomPalettes: true,
   };
-  return deepFreeze(battle);
+  return deepFreeze(onStage(battle, pickStage(BR_CHAOS_STAGES, seed)));
 };
 
 // Authored (HPA-770): the route's steps — the red DANGER!! HERE COMES NEW

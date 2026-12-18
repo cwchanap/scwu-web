@@ -197,6 +197,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   });
 
   try {
+    // Seed 13 also picks BR Boss Base from the CHAOS pool (HPA-1236).
     await page.goto('/?seed=13');
     await enterChaos(page, () => {
       confirm = true;

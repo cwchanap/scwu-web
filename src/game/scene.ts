@@ -1045,7 +1045,8 @@ export class TrainingScene extends Phaser.Scene {
     // 'br-long', HPA-1251; 'br-chaos', HPA-770) are a fresh Story's own
     // run, whose first step is its opening loading screen (a demo) with no
     // Chii-sign jumps to feed. STORY starts plain. A fresh Story draws
-    // the lineup seed for CHAOS and boss LONG and reuses it on Continue.
+    // the run seed for CHAOS and LONG (lineup and stage) and reuses it on
+    // Continue.
     if (select instanceof ModeSelect) {
       const { who, done } = select;
       const cheated = this.runCheated;
