@@ -247,6 +247,9 @@ export type SourceEvent =
   // used up. `turn` turns the fighter to the opponent he fights.
   | { op: 'veto'; selector: number; compare: number; value: number }
   | { op: 'turn' }
+  // Authored (HPA-1010, rules/echo.ts): `echo` leaves the fighter's afterimage,
+  // which plays again the move he last began, from where it began.
+  | { op: 'echo' }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;

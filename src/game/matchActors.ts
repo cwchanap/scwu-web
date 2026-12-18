@@ -488,6 +488,7 @@ export const fighter = (
   entry: 0,
   memory: null,
   phase: null,
+  recording: null,
   locals: {},
   stopped: 0,
   transfer: 0,

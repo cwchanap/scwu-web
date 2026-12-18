@@ -575,6 +575,26 @@ BLASTER VOLTEKKA (↓←↓→G).
   steps made them); `game_art.py` places them (`anchors.json`: `burst`, `bv-*` and `clutch-*` have a `crystal` point for the armour's
   flash).
 
+### ECHO (`moves.json` and `spec.json`, HPA-1010 part 3)
+
+No drawing: the afterimage is his own drawings in a flat green, the `echo.tint` of `spec.json` (an op 0x23 colour: red -10, green -4,
+blue -12, which turns white to a sage and red to a dark olive and keeps every line, as the mock's camouflage green does). The contract
+of the `echo` block and of the `echo` event is `art/shuwa/README.md`, "The game's spec"; the rule is `src/game/rules/echo.ts`, and
+`docs/evidence.md`, "ECHO (HPA-1010, part 3)", has the numbers and the readings. A new move he may repeat is a new entry in `echo.moves`.
+
+- 17170 ECHO (`commands.new` entry 5, ↓←↓←G, `levels` 41, a super of the cast): one 4-tick frame (`volt-1`, his body) with the usual
+  moves of a super at tick 0: two `veto`s (a FULL RECALL running or paying, selector 100; or the echo variable 103 below 1, which is 0
+  with nothing recorded, with the window past, with an afterimage on the stage or off the screen in CRASH INTRUDE), the stock test (the
+  donor's 251 for none), `burn`, `window`, the in-a-super `variable 2`, then the `echo` event, sound 22 and the flag cleared at tick 3.
+  A refused command is a `veto`'s: the presses are used up and nothing changes.
+- The five moves' scripts (17010 to 17015, 17020 to 17025, 17030 to 17032) opened with a `window` that cleared the cancel window; it
+  is now `{mode 2, type 1, action 17170}`, so ECHO (and nothing else) may be entered at any time during them. The Lance and Split chains'
+  steps (178 to 189) already take a level-41 super after a blow, which is ECHO's "during" for them.
+- `spec.json` `echo`: `window` 100, `damage` 70, the `tint`, and four `moves`: the Lance and Split chains as one group (`starts` 178 and
+  186; a chain mixes them: LOW CUT into OTHER TIP, and the kick's steps follow the press), LUNGE, PASS and CRASH INTRUDE, each with its
+  `steps` and `variants` (the hit and guard branches, 179/187, 17011, 17013, 17015 ...). CRASH INTRUDE's `ready` says when it is back
+  on the screen (tick 111 of 17030, 87 of 17031, 51 of 17032: its landing frames).
+
 ### The shards on the HUD (HPA-1009 part 3)
 
 No art: the row of shards under his name is drawn by the game (`src/game/hud.ts`, `shardTexture`), one shard for each of the `memory.slots`
@@ -590,4 +610,4 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
 and pries, and never uses a skill. His supers VOLTEKKA, FLASHBACK and FULL RECALL with the burn and PAYBACK are in (HPA-1010 part 1), and so are the crack, BLASTER and BLASTER VOLTEKKA
-(part 2; the CPU uses none of them); ECHO (part 3), his own seat and sounds (HPA-1011), story mode, B.R. and team modes are later tickets.
+(part 2; the CPU uses none of them), and so is ECHO (part 3; his CPU does not use it); his own seat and sounds (HPA-1011), story mode, B.R. and team modes are later tickets.

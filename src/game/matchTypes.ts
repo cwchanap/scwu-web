@@ -13,6 +13,7 @@ import type { SUPER_CONTROLS } from './matchWorld';
 import type { ArmourFlash } from './rules/armour';
 import type { Clock } from './rules/clock';
 import type { FormState } from './rules/giant';
+import type { Echo, Recording } from './rules/echo';
 import type { Fuse, Mark } from './rules/marks';
 import type { Memory } from './rules/memory';
 import type { Phase } from './rules/phase';
@@ -219,6 +220,9 @@ export interface Fighter {
   // Authored (HPA-1010): the phase a life mark has put him in, once a round
   // (rules/phase.ts).
   phase: Phase | null;
+  // Authored (HPA-1010): the last move of his spec's afterimage he began
+  // (rules/echo.ts).
+  recording: Recording | null;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -321,6 +325,8 @@ export type Spawner = {
   entry?: number;
   mark?: Mark;
   burst?: boolean;
+  // Authored (HPA-1010): the afterimage it belongs to (rules/echo.ts).
+  echo?: Echo;
 };
 // Spawned source objects, positioned like characters by the renderer, each
 // running its flattened timeline: spawns, motion, boxes.
@@ -395,6 +401,10 @@ export interface Effect {
   // for its owner's timed state, once a `bind` event set it (rules/bound.ts).
   burst?: boolean;
   bound?: ObjectKey | 'state' | null;
+  // Authored (HPA-1010): the afterimage it is, or is spawned by (rules/echo.ts):
+  // the same one for its body, the effect it stands in, and everything it
+  // spawns.
+  echo?: Echo;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
