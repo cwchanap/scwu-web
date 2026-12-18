@@ -6,9 +6,11 @@
 A drawing in the stage's own shape is only scaled. A 1536 x 1024 fallback drawing loses the padding tools/sheet.py added:
 the middle 4:3 of a normal stage, the bottom 2:1 of the wide one.
 """
+import os
 from pathlib import Path
 from PIL import Image
 
+os.chdir(Path(__file__).resolve().parents[1])  # paths below are relative to art/stages
 rows = [line.split() for line in Path("stages.txt").read_text().splitlines() if line.strip() and not line.startswith("#")]
 for stage, _, game, *_ in rows:
     gw, gh = map(int, game.split("x"))

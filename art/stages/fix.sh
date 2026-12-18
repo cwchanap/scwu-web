@@ -7,7 +7,7 @@
 #   deck-left   if the image tool cannot make a 2:1 picture: the deck's left 1440x960 as a 3:2 picture ...
 #   deck-right  ... and its right 1440x960, whose left two thirds are copied from out/fix/deck-left-a.png when it exists
 # tools/fixes.py builds each job's input from source/ (the chosen first-pass drawings) into out/fix/in/, the drawing lands
-# in out/fix/<job>-<variant>.png, and tools/finish.py puts the chosen ones into the game pictures.
+# in out/fix/<job>-<variant>.png, and tools/build.py puts the chosen ones (copied into source/) into the game pictures.
 # ENGINE=codex (default) draws with `codex exec --model gpt-6-luna -c model_reasoning_effort=xhigh` and its own image tool;
 # ENGINE=api uses the OpenAI Images edit API (OPENAI_API_KEY, IMAGE_MODEL default gpt-image-2.6-sunburst).
 set -uo pipefail
