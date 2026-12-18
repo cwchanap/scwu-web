@@ -9,6 +9,7 @@ import { inject } from '../commands';
 import { enter, made, playing, scriptsOf, spawn } from '../testing';
 import { aura, colorSwap, glow } from './index';
 import {
+  DUE_LIMIT,
   FADE_TICKS,
   PHASE_ON,
   phaseArmour,
@@ -34,11 +35,14 @@ const THREE = 99064; // three light hits at 0, 8 and 16 ticks
 const KILL = 99065; // a hit of 600
 const SHOT = 99066; // an object whose box hits at once, 10
 const SHOCK = 99070; // a hit of 10 that holds him in the shock that loops
+const ENDLESS = 99071; // RYUKO's own move that never ends
+const GRAB_SOON = 99072; // a hit of 10, and a hold of whoever it hit 8 ticks later
+const GRAB_LATE = 99073; // the same hold 70 ticks later, once his move has begun
 const COST = 99067; // RYUKO's own move: it costs 60 life (no hit)
 const LONG = 99068; // RYUKO's own move of 60 ticks, with a body
 const BLOW = 99069; // RYUKO's own light hit, 10
-const OWN = [MOVE, AURA, COST, LONG, BLOW];
-const THEIRS = [HIT, SMASH, THREE, KILL, SHOT, SHOCK];
+const OWN = [MOVE, AURA, COST, LONG, BLOW, ENDLESS];
+const THEIRS = [HIT, SMASH, THREE, KILL, SHOT, SHOCK, GRAB_SOON, GRAB_LATE];
 // The spec is the roster's data: only these tests give RYUKO one.
 const roster = CHARACTERS.ryuko as { phase?: PhaseSpec };
 const MARK = 200;
@@ -121,6 +125,8 @@ beforeAll(() => {
   );
   ryuko[LONG] = bodied(made('ryuko', [60], []));
   ryuko[BLOW] = made('ryuko', [30], hit(LIGHT, 10));
+  // Loops its one display for ever: no blow can end it while he is safe.
+  ryuko[ENDLESS] = bodied(made('ryuko', [30], [], 0));
   const kiki = scriptsOf('kiki');
   kiki[HIT] = made('kiki', [30], hit(LIGHT, 10));
   kiki[SMASH] = made('kiki', [30], hit(LAUNCH, 10));
@@ -132,6 +138,15 @@ beforeAll(() => {
   kiki[KILL] = made('kiki', [30], hit(LAUNCH, 600));
   kiki[SHOT] = made('kiki', [30], hit(LIGHT, 10));
   kiki[SHOCK] = made('kiki', [30], hit(LOOP, 10));
+  // A hit, then op 0x07 on whoever it hit: his reaction, held where it stands.
+  const grab = (t: number) =>
+    made(
+      'kiki',
+      [t, 200],
+      [...hit(LIGHT, 10), { t, op: 'hold', flags: 0, pose: 0, x: 60, y: 0 }],
+    );
+  kiki[GRAB_SOON] = grab(8);
+  kiki[GRAB_LATE] = grab(70);
   roster.phase = SPEC;
 });
 
@@ -602,6 +617,207 @@ describe.each([0, 1] as const)(
           d.step();
         }
         expect(begun(d)).toBe(true);
+      });
+
+      it('falls from the shock that finds him above the floor, which sets his gravity to 0, lands and begins the move', () => {
+        const d = duel(seat);
+        d.step({ jump: true });
+        d.idle(25);
+        expect(d.f.y).toBeLessThan(-20);
+        d.f.hp = MARK + 10;
+        d.hurt(SHOCK);
+        let hung = 0;
+        let at = Infinity;
+        expect(
+          d.until(() => {
+            if (d.f.action === 'shock') hung = Math.min(hung, d.f.y);
+            if (playing(d.f) === MOVE) at = d.f.y;
+            return playing(d.f) === MOVE;
+          }, 300),
+        ).toBe(true);
+        // The shock did take him in the air, and he did not stay there.
+        expect(hung).toBeLessThan(-20);
+        expect(at).toBe(0);
+        expect(begun(d)).toBe(true);
+      });
+
+      it('lets a shock above the floor be, while a hold has him: its holder frees him', () => {
+        const d = duel(seat);
+        d.step({ jump: true });
+        d.idle(25);
+        d.f.hp = MARK + 10;
+        d.hurt(SHOCK);
+        // The tick the shock begins, a hold takes him.
+        expect(d.until(() => d.f.action === 'shock', 20)).toBe(true);
+        const y = d.f.y;
+        expect(y).toBeLessThan(-20);
+        d.f.held = { pose: 0, flags: 0, x: 0, y: 0, holder: d.other };
+        d.f.hitStop = -1;
+        d.idle(60);
+        expect([d.f.action, d.f.y]).toEqual(['shock', y]);
+      });
+    });
+
+    describe('the move never waits for ever', () => {
+      // He is due, in a move of his own that never ends (and, from `y`, in the
+      // air where nothing lands it): the state the rule has no case for.
+      const endless = (y = 0) => {
+        const d = duel(seat);
+        d.strike(MARK + 10);
+        enter(d.match, d.f, ENDLESS);
+        d.f.pending = null;
+        d.f.y = y;
+        const from = d.match.ticks;
+        d.idle(20);
+        expect(playing(d.f)).toBe(ENDLESS);
+        expect(d.f.phase).toMatchObject({ due: true, safe: true });
+        return { d, from };
+      };
+
+      it.each([0, -120])(
+        'begins after 5 s of waiting wherever he is, put on the floor (from y %i)',
+        (y) => {
+          const { d, from } = endless(y);
+          const waited = () => d.match.ticks - from;
+          // Nothing begins it before the limit.
+          d.until(() => waited() >= DUE_LIMIT - 10);
+          expect(playing(d.f)).toBe(ENDLESS);
+          expect(d.f.phase).toMatchObject({ due: true });
+          // Then it does, and he is on the floor from its first tick.
+          let at = Infinity;
+          expect(
+            d.until(() => {
+              if (playing(d.f) === MOVE) at = d.f.y;
+              return playing(d.f) === MOVE;
+            }, 50),
+          ).toBe(true);
+          // The ticks of the blow's own stop do not count.
+          expect(waited()).toBeGreaterThanOrEqual(DUE_LIMIT - 5);
+          expect(waited()).toBeLessThanOrEqual(DUE_LIMIT + 20);
+          expect(at).toBe(0);
+          expect(d.f.phase).toMatchObject({ due: false, safe: true });
+          expect(begun(d)).toBe(true);
+          expect(over(d)).toBe(true);
+          expect(d.f.y).toBe(0);
+        },
+      );
+
+      // A hold ends in its holder's time, and a stop (a super's pause runs for
+      // hundreds of ticks) in its own: neither counts toward the limit.
+      it.each([
+        [
+          'a hold has him',
+          (d: Duel) => {
+            d.f.held = { pose: 0, flags: 0, x: 0, y: 0, holder: d.other };
+            d.f.hitStop = -1;
+            d.idle(DUE_LIMIT + 100);
+            d.f.held = null;
+            d.f.hitStop = 0;
+          },
+        ],
+        [
+          'a stop freezes him',
+          (d: Duel) => {
+            for (let t = 0; t < DUE_LIMIT + 100; t++) {
+              d.f.hitStop = 5;
+              d.step();
+            }
+            d.f.hitStop = 0;
+          },
+        ],
+      ])(
+        'does not count the ticks %s: the net runs on after it ends',
+        (_, freeze) => {
+          const { d } = endless();
+          freeze(d);
+          expect(playing(d.f)).toBe(ENDLESS);
+          expect(d.f.phase).toMatchObject({ due: true });
+          // He has waited about 20 ticks in all: the rest of the limit is left.
+          let waited = 0;
+          while (playing(d.f) !== MOVE && waited < DUE_LIMIT + 50) {
+            d.step();
+            waited++;
+          }
+          expect(waited).toBeGreaterThan(DUE_LIMIT - 60);
+          expect(waited).toBeLessThanOrEqual(DUE_LIMIT);
+          expect(d.f.y).toBe(0);
+        },
+      );
+    });
+
+    describe('nothing seizes a fighter whose phase is on', () => {
+      // KIKI hits him (to the mark), then her move holds whoever it hit: in the
+      // wait for his move (`soon`, 8 ticks in) or in the move (70 ticks in).
+      it.each([
+        ['while he waits', GRAB_SOON],
+        ['in his move', GRAB_LATE],
+      ])('lets a hold of the one who hit him find nobody %s', (_, key) => {
+        const d = duel(seat);
+        d.f.hp = MARK + 10;
+        d.hurt(key);
+        let holdAt = -1;
+        let moveAt = -1;
+        let first = '';
+        for (let t = 0; t < 400; t++) {
+          d.step();
+          if (holdAt < 0 && d.other.age >= (key === GRAB_SOON ? 8 : 70))
+            holdAt = t;
+          if (moveAt < 0 && playing(d.f) === MOVE) moveAt = t;
+          if (!first && (d.f.held || d.f.hitStop < 0))
+            first = `held at ${t} (hold ${holdAt}, move ${moveAt})`;
+        }
+        expect(first).toBe('');
+        expect(holdAt).toBeGreaterThanOrEqual(0);
+        expect(moveAt).toBeGreaterThanOrEqual(0);
+        // The hold came at the wait (before the move) or in the move.
+        if (key === GRAB_SOON) expect(holdAt).toBeLessThan(moveAt);
+        else {
+          expect(holdAt).toBeGreaterThan(moveAt);
+          expect(holdAt).toBeLessThan(moveAt + MOVE_TICKS);
+        }
+        expect(d.f.phase).toMatchObject({ on: true });
+      });
+
+      it('lets go of the one who hit him as his move begins: it reaches him no more', () => {
+        const d = duel(seat);
+        d.f.hp = MARK + 10;
+        d.hurt(HIT);
+        d.idle(2);
+        // The blow joined them: each is what the other last hit or was hit by.
+        expect(d.other.caught).toBe(d.f);
+        expect(d.f.caught).toBe(d.other);
+        d.until(() => playing(d.f) === MOVE);
+        expect(d.other.caught).toBeNull();
+      });
+
+      it('keeps a victim a hold already has, and seizes a free one only when he is not safe', () => {
+        const d = duel(seat);
+        d.other.caught = d.f;
+        d.f.held = { pose: 1, flags: 0, x: 0, y: 0, holder: d.other };
+        d.f.hitStop = -1;
+        d.f.action = 'superHeld';
+        d.f.phase = {
+          due: false,
+          safe: true,
+          on: false,
+          age: 0,
+          fade: 0,
+          wait: 0,
+          table: null,
+        };
+        const struck = (
+          d.match as unknown as {
+            struck(self: Fighter, target: Fighter): boolean;
+          }
+        ).struck.bind(d.match);
+        expect(struck(d.other, d.f)).toBe(true);
+        // Not one that is free: he is safe from it.
+        d.f.held = null;
+        d.f.hitStop = 0;
+        d.f.action = 'idle';
+        expect(struck(d.other, d.f)).toBe(false);
+        d.f.phase.safe = false;
+        expect(struck(d.other, d.f)).toBe(true);
       });
     });
 

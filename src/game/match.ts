@@ -144,6 +144,7 @@ import {
   phaseBegin,
   phaseDue,
   phaseFree,
+  phaseHangs,
   phaseHit,
   phaseOut,
   phaseRead,
@@ -2408,7 +2409,7 @@ export class Match {
       // looks: the opponent the move met is planted, or dazed under the stars
       // the move's owner names.
       case 'plant':
-        if (other) this.stun(other, 'planted', event.ticks);
+        if (other) this.stun(other, 'planted', event.ticks, undefined, self);
         break;
       case 'daze':
         if (other)
@@ -2417,6 +2418,7 @@ export class Match {
             'dazed',
             event.ticks,
             event.stars ? { who: self.who, clip: event.stars } : undefined,
+            self,
           );
         break;
       // Authored (HPA-1010): the move puts him in his phase (rules/phase.ts).
@@ -2968,9 +2970,14 @@ export class Match {
   // last contact joined it to (+0xdef9), held, KO'd or not: DST juggles its
   // tossed victim, and GON's Kuren under seizes whoever struck him.
   private struck(self: Fighter, target: Fighter) {
+    // Authored (HPA-1010): a fighter whose phase is safe from every blow is
+    // seized by no hold either (rules/phase.ts); one a hold already has stays in
+    // it until its holder's later ops let him go, or he would be left frozen.
     return (
       this.catchHeld(target) ||
-      (self.caught === target && Boolean(markHeld(target)))
+      (self.caught === target &&
+        (!phaseSafe(target) || !!target.held) &&
+        Boolean(markHeld(target)))
     );
   }
 
@@ -2995,11 +3002,18 @@ export class Match {
   // Authored (HPA-1267, HPA-1010): stuns `f` in `look` for `ticks` (rules/stun.ts),
   // if it can be. The reaction the move's hit queued for it enters first, with
   // its stops and power, and is then replaced; a flight or a reaction of its own
-  // timeline is left to play, with no stun.
-  private stun(f: Fighter, look: Look, ticks: number, stars?: Stars) {
+  // timeline is left to play, with no stun. `by` is the fighter whose move does
+  // it: it may stun the one its own throw holds.
+  private stun(
+    f: Fighter,
+    look: Look,
+    ticks: number,
+    stars?: Stars,
+    by?: Fighter,
+  ) {
     const next = f.pending ?? f;
     if (
-      !stunnable({ ticks: this.ticks, over: this.over }, f) ||
+      !stunnable({ ticks: this.ticks, over: this.over }, f, by) ||
       'key' in next ||
       launchMotion[next.action as Action]
     )
@@ -4902,8 +4916,12 @@ export class Match {
         continue;
       }
       // Authored (HPA-1010): a fighter due for his phase enters its move as
-      // soon as he is able (rules/phase.ts), before a payback would be.
-      phaseStep(f, f.target ?? undefined, this.over);
+      // soon as he is able (rules/phase.ts), before a payback would be. One the
+      // shock found in the air hangs there (its gravity is 0) and falls first;
+      // and as the move begins, no hold of his opponent's move reaches him.
+      if (!this.over && phaseHangs(f)) this.fall(f);
+      if (phaseStep(f, f.target ?? undefined, this.over))
+        for (const o of this.fighters) if (o.caught === f) o.caught = null;
       if (!this.over) {
         // Authored (HPA-1009): a riposte begun behind a walking guard raises it
         // again, on this tick's keys (rules/memory.ts).

@@ -82,17 +82,20 @@ export const stunned = (f: Fighter) =>
 
 // Whether `f` can be stunned now: alive, on its feet on the floor (or a few px
 // below it, where some holds and rushes leave a fighter at rest; the match
-// calls one airborne only above it or rising), not in an authored form (SHUWA's
-// giant: stunning would take him out of `script`, and the form's safety net
-// would end the form), the round open, and not stunned within the last
-// STUN_COOLDOWN ticks. (The match also keeps a
-// fighter in a flight from it: its action says so, not its height, as a launch
-// starts a few ticks into its reaction.)
-export function stunnable(match: StunMatch, f: Fighter) {
+// calls one airborne only above it or rising), held by no hold but `by`'s own
+// (another's holder places it, and the stun would put it on the floor out of
+// the hold; TOPPA's SCREW-IN plants the victim of its own throw), not in an
+// authored form (SHUWA's giant: stunning would take him out of `script`, and
+// the form's safety net would end the form), the round open, and not stunned
+// within the last STUN_COOLDOWN ticks. (The match also keeps a fighter in a
+// flight from it: its action says so, not its height, as a launch starts a few
+// ticks into its reaction.)
+export function stunnable(match: StunMatch, f: Fighter, by?: Fighter) {
   return (
     f.hp > 0 &&
     !match.over &&
     !formHolds(f) &&
+    (!f.held || f.held.holder === by) &&
     f.y >= 0 &&
     f.vy === 0 &&
     !DOWN.has(f.action) &&

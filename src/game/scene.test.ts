@@ -8197,6 +8197,7 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
       on: true,
       age: 0,
       fade: 0,
+      wait: 0,
       table: null,
     };
     update();

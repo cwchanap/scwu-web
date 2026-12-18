@@ -192,6 +192,26 @@ describe('the planted look (HPA-1267)', () => {
     expect(other.action).toBe('planted');
   });
 
+  it('is refused a fighter another’s hold has, and not one the stunner’s own throw holds (SCREW-IN)', () => {
+    const { match, f, other, play } = duel();
+    other.y = 3;
+    other.hitStop = -1;
+    // Held by a third fighter: its holder places him, and the plant would put
+    // him on the floor out of the hold.
+    other.held = { pose: 0, flags: 0, x: 0, y: 0, holder: other };
+    expect(stunnable(match, other, f)).toBe(false);
+    expect(stunnable(match, other)).toBe(false);
+    play(PLANT);
+    expect([other.action, other.y, other.stunAt]).toEqual(['idle', 3, null]);
+    // Held by the stunner's own throw, he is planted at its end.
+    other.held = { pose: 0, flags: 0, x: 0, y: 0, holder: f };
+    expect(stunnable(match, other, f)).toBe(true);
+    // Freed, he is planted like anyone.
+    other.held = null;
+    other.hitStop = 0;
+    expect(stunnable(match, other, f)).toBe(true);
+  });
+
   it('is refused one in the air, one lying down and one with no life', () => {
     const air = duel();
     air.other.y = -100;

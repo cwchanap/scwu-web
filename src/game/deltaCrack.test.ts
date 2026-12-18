@@ -1496,25 +1496,35 @@ const STUCK: [Who, string, Input][] = [
   ['alpha', 'cmd 3', { command: 3 }],
 ];
 
-// DELTA at 155 life, `rival` 70 px away with a full gauge pressing `input` on the
-// first two ticks: the ticks until his crack begins (-1: never within `limit`),
-// what he was seen in while due, and how low he stood.
-function crossed(side: 0 | 1, rival: Who, input: Input, limit = 400) {
+// DELTA at `hp` (155) life, `rival` 70 px away with a full gauge pressing `input`
+// on the first two ticks, DELTA jumping on tick `jumpAt` if it is given: the
+// ticks until his crack begins (-1: never within `limit`), what he was seen in
+// while due, how low he stood, and how high when a shock took him.
+function crossed(
+  side: 0 | 1,
+  rival: Who,
+  input: Input,
+  limit = 400,
+  jumpAt = -1,
+  hp = MARK + 5,
+) {
   const d = duel(side, 70, rival);
   d.other.stock = d.other.maxStock;
-  d.f.hp = MARK + 5;
+  d.f.hp = hp;
   const due = new Set<string>();
   let sunk = 0;
+  let hung = 0;
   let crack = -1;
   for (let t = 0; t < limit && crack < 0; t++) {
-    d.step({}, t < 2 ? input : {});
+    d.step(t === jumpAt ? { jump: true } : {}, t < 2 ? input : {});
     if (d.f.phase?.due) {
       due.add(d.f.action);
       sunk = Math.max(sunk, d.f.y);
+      if (d.f.action === 'shock') hung = Math.min(hung, d.f.y);
     }
     if (playing(d.f) === CRACK) crack = t;
   }
-  return { d, crack, due, sunk };
+  return { d, crack, due, sunk, hung };
 }
 
 describe.each([0, 1] as const)(
@@ -1554,6 +1564,99 @@ describe.each([0, 1] as const)(
         expect(free(d)).toBeGreaterThanOrEqual(0);
         expect(d.f.y).toBe(0);
         expect(d.f.stock).toBeGreaterThanOrEqual(3);
+      },
+    );
+  },
+);
+
+// A shock that finds him in the air (HPA-1010, review): it sets his gravity to 0
+// and nothing ends it while he is safe, so he hung there, due, for the rest of
+// the round. He falls, lands and cracks. DELTA jumps at tick `jump`, and the
+// shock reaches him in the air a few ticks after the opponent's two.
+const AIR_SHOCKS: [Who, string, Input, number][] = [
+  ['ryuko', 'B G', { command: 2 }, 78],
+  ['sakuya', 'cmd 2', { command: 2 }, 80],
+];
+
+describe.each([0, 1] as const)(
+  'DELTA’s crack after a shock that finds him in the air, as player %i',
+  (side) => {
+    it.each(AIR_SHOCKS)(
+      'falls from the shock of %s %s, lands, cracks, and reaches BLASTER with three stocks',
+      (rival, _, input, jump) => {
+        const { d, crack, due, hung } = crossed(side, rival, input, 600, jump);
+        // The shock did take him in the air, and he did not stay there.
+        expect(due.has('shock')).toBe(true);
+        expect(hung).toBeLessThan(-20);
+        expect(crack).toBeGreaterThan(0);
+        expect(crack).toBeLessThan(300);
+        expect(d.f.y).toBe(0);
+        expect(blaster(d)).toBeGreaterThanOrEqual(0);
+        expect(free(d)).toBeGreaterThanOrEqual(0);
+        expect(d.f.stock).toBeGreaterThanOrEqual(3);
+        expect(d.f.hp).toBe(MARK);
+      },
+    );
+  },
+);
+
+// A hold super that shocks him between its holds (HPA-1010, review): ops 0x07 and
+// 0x14 reach whoever the attacker last hit, and they lifted him out of the
+// crack: no burst, no BLASTER, no stocks, and the crack was spent. Nothing
+// seizes a fighter whose crack is on. Each is played by the opponent 70 px away
+// on the first two ticks, DELTA at 151, so its first hit crosses the mark. KAY's
+// cmd 1 holds him when a later hit crosses it (DELTA at 210), and its later holds
+// must still reach him and let him go: refused, he stayed frozen in the hold.
+const HOLDS: [Who, string, Input, number][] = [
+  ['chung', 'cmd 3', { command: 3 }, MARK + 1],
+  ['erus', 'cmd 5', { command: 5 }, MARK + 1],
+  ['suneo', 'cmd 4', { command: 4 }, MARK + 1],
+  ['kay', 'cmd 1', { command: 1 }, 210],
+];
+
+describe.each([0, 1] as const)(
+  'DELTA’s crack against a hold super, as player %i',
+  (side) => {
+    it.each(HOLDS)(
+      'is not cut by %s %s: the burst comes, BLASTER with three stocks, and his move ends cleanly',
+      (rival, _, input, hp) => {
+        const d = duel(side, 70, rival);
+        d.other.stock = d.other.maxStock;
+        d.f.hp = hp;
+        // Never held, stopped for good or hurt from the crack to BLASTER.
+        let cracked = -1;
+        let on = -1;
+        let lost = '';
+        for (let t = 0; t < 2400 && on < 0; t++) {
+          d.step({}, t < 2 ? input : {});
+          if (cracked < 0 && playing(d.f) === CRACK) cracked = t;
+          if (cracked >= 0 && !lost) {
+            if (d.f.held || d.f.hitStop < 0) lost = `held at ${t}`;
+            else if (d.f.phase && !d.f.phase.on && playing(d.f) !== CRACK)
+              lost = `left the crack at ${t}: ${d.f.action}`;
+            else if (d.f.hp !== MARK) lost = `life ${d.f.hp} at ${t}`;
+          }
+          if (d.f.phase?.on) on = t;
+        }
+        expect(lost).toBe('');
+        expect(cracked).toBeGreaterThanOrEqual(0);
+        expect(on).toBeGreaterThan(cracked);
+        expect(d.f.stock).toBeGreaterThanOrEqual(3);
+        expect(d.f.hp).toBe(MARK);
+        // The attacker is not left frozen, in a script or holding nothing: his
+        // move runs out into idle, and DELTA is free in BLASTER.
+        expect(free(d)).toBeGreaterThanOrEqual(0);
+        const ended = d.until(
+          () =>
+            d.other.action === 'idle' &&
+            d.other.hitStop === 0 &&
+            !d.other.pending,
+          1500,
+        );
+        expect(ended).toBeGreaterThanOrEqual(0);
+        expect(d.other.held).toBeNull();
+        expect(d.f.held).toBeNull();
+        expect(d.f.phase).toMatchObject({ on: true, safe: false });
       },
     );
   },
