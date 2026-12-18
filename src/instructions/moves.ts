@@ -99,6 +99,7 @@ export const FACES: Record<Who, string> = {
   toppa: 'toppa/116.png',
   // His select portrait: RYUKO's 419, his drawing of it (HPA-1008).
   delta: 'delta/419.png',
+  __preview_test__: '__preview_test__/419.png',
   dora: 'dora/140.png',
   rario: 'rario/234.png',
   training: 'training/234.png',
@@ -5343,6 +5344,14 @@ export const GUIDES_DATA = {
         ],
       },
     ],
+  },
+  __preview_test__: {
+    art: FACES.__preview_test__,
+    nameplate: '',
+    role: 'Preview test fighter',
+    tag: 'Temporary verification fixture.',
+    ex: false,
+    sections: [],
   },
   delta: {
     art: FACES.delta,
