@@ -80,9 +80,12 @@ const DOWN = new Set([
 export const stunned = (f: Fighter) =>
   f.action === 'planted' || f.action === 'dazed';
 
-// Whether `f` can be stunned now: alive, on its feet on the floor, not in an authored form (SHUWA's giant: stunning would take him out of
-// `script`, and the form's safety net would end the form), the round open, and
-// not stunned within the last STUN_COOLDOWN ticks. (The match also keeps a
+// Whether `f` can be stunned now: alive, on its feet on the floor (or a few px
+// below it, where some holds and rushes leave a fighter at rest; the match
+// calls one airborne only above it or rising), not in an authored form (SHUWA's
+// giant: stunning would take him out of `script`, and the form's safety net
+// would end the form), the round open, and not stunned within the last
+// STUN_COOLDOWN ticks. (The match also keeps a
 // fighter in a flight from it: its action says so, not its height, as a launch
 // starts a few ticks into its reaction.)
 export function stunnable(match: StunMatch, f: Fighter) {
@@ -90,7 +93,7 @@ export function stunnable(match: StunMatch, f: Fighter) {
     f.hp > 0 &&
     !match.over &&
     !formHolds(f) &&
-    f.y === 0 &&
+    f.y >= 0 &&
     f.vy === 0 &&
     !DOWN.has(f.action) &&
     (f.stunAt === null || match.ticks - f.stunAt >= STUN_COOLDOWN)
@@ -98,7 +101,8 @@ export function stunnable(match: StunMatch, f: Fighter) {
 }
 
 // `f` is stunned for `ticks` (or the look's own) from now, and shows `stars`
-// if it is dazed: the match enters its action next.
+// if it is dazed: the match enters its action next. It is put on the floor, as
+// the stun holds it where it stands.
 export function stunBegin(
   match: StunMatch,
   f: Fighter,
@@ -106,6 +110,7 @@ export function stunBegin(
   ticks = 0,
   stars?: Stars,
 ) {
+  f.y = 0;
   f.stunAt = match.ticks;
   f.stunTicks = ticks || LOOK_TICKS[look];
   f.stunStars = look === 'dazed' && stars ? stars : null;

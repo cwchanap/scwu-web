@@ -275,11 +275,13 @@ const swiping = (f: Fighter) =>
 // Whether the fighter is free: on his feet in neutral (standing, walking,
 // turning, crouching or guarding), behind a walking guard or in the swipe he
 // plays as he cuts or turns a move aside (so a volley is cut shot by shot). He
-// is not while he attacks (a script), jumps, falls or reels.
+// is not while he attacks (a script), jumps, falls or reels. On his feet is on
+// the floor or a few px below it, where some holds and rushes leave him at rest
+// (the match calls him airborne above it, y < 0, or rising).
 export const memoryFree = (f: Fighter) =>
   guardWalkUp(f) ||
   swiping(f) ||
-  (f.y === 0 && f.action !== 'takeoff' && neutralActions.has(f.action));
+  (f.y >= 0 && f.action !== 'takeoff' && neutralActions.has(f.action));
 
 // The swap the fighter's drawings wear now: his full recall's (white crystals)
 // while it runs, else his spec's `tell` while he is not free.
@@ -430,10 +432,11 @@ export function recallPayback(f: Fighter, other?: Fighter) {
   if (other) f.facing = toward(f, other);
 }
 
-// The payback is due and he is able: on the ground, in no move, in no stop,
-// with nothing queued for him. The rule enters it for him, turned to `other`
-// and as the move that cast the recall (so it is a super's), whenever he first
-// is, whatever he was doing when the time ran out. Returns whether it did.
+// The payback is due and he is able: on the ground (or a few px below it, as
+// the phase rule's `able` takes it), in no move, in no stop, with nothing queued
+// for him. The rule enters it for him, turned to `other` and as the move that
+// cast the recall (so it is a super's), whenever he first is, whatever he was
+// doing when the time ran out. Returns whether it did.
 export function memoryPayback(f: Fighter, other?: Fighter) {
   const spec = memoryOf(f.who)?.recall;
   const full = f.memory?.full;
@@ -444,7 +447,7 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
     full.ticks > 0 ||
     f.pending ||
     f.hitStop > 0 ||
-    f.y !== 0 ||
+    f.y < 0 ||
     f.vy !== 0 ||
     f.action === 'takeoff' ||
     !neutralActions.has(f.action)

@@ -1476,3 +1476,85 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
     },
   );
 });
+
+// The moves that once left DELTA due for the crack for the rest of the round,
+// safe and frozen (HPA-1010, review): each is played by the opponent 70 px away
+// on the first two ticks, DELTA at 155 life doing nothing. Some leave him idle a
+// few px below the floor (a hold or a rush), the others in the shock that loops
+// until a strike ends it, which none can while he is safe. A command is the
+// entry of the HUD's list.
+const STUCK: [Who, string, Input][] = [
+  ['ryuko', 'B G', { command: 2 }],
+  ['lizard', 'cmd 3', { command: 3 }],
+  ['sakuya', 'cmd 2', { command: 2 }],
+  ['alpha', 'cmd 22', { command: 22 }],
+  ['alpha', 'throw', { throw: true }],
+  ['kiki', 'cmd 1', { command: 1 }],
+  ['ziro', 'cmd 3', { command: 3 }],
+  ['masa', 'cmd 3', { command: 3 }],
+  ['times', 'cmd 2', { command: 2 }],
+  ['alpha', 'cmd 3', { command: 3 }],
+];
+
+// DELTA at 155 life, `rival` 70 px away with a full gauge pressing `input` on the
+// first two ticks: the ticks until his crack begins (-1: never within `limit`),
+// what he was seen in while due, and how low he stood.
+function crossed(side: 0 | 1, rival: Who, input: Input, limit = 400) {
+  const d = duel(side, 70, rival);
+  d.other.stock = d.other.maxStock;
+  d.f.hp = MARK + 5;
+  const due = new Set<string>();
+  let sunk = 0;
+  let crack = -1;
+  for (let t = 0; t < limit && crack < 0; t++) {
+    d.step({}, t < 2 ? input : {});
+    if (d.f.phase?.due) {
+      due.add(d.f.action);
+      sunk = Math.max(sunk, d.f.y);
+    }
+    if (playing(d.f) === CRACK) crack = t;
+  }
+  return { d, crack, due, sunk };
+}
+
+describe.each([0, 1] as const)(
+  'DELTA’s crack after a move that holds him in a shock or leaves him below the floor, as player %i',
+  (side) => {
+    it('comes from the shock of RYUKO’s B G, which loops until a strike ends it', () => {
+      const { d, crack, due } = crossed(side, 'ryuko', { command: 2 });
+      expect(due.has('shock')).toBe(true);
+      expect(crack).toBeGreaterThan(0);
+      expect(crack).toBeLessThan(200);
+      expect(d.f.y).toBe(0);
+    });
+
+    it('comes from ZIRO’s cmd 3, which leaves him idle below the floor, and puts him on it', () => {
+      const { d, crack, sunk } = crossed(side, 'ziro', { command: 3 });
+      expect(sunk).toBeGreaterThan(0);
+      expect(crack).toBeGreaterThan(0);
+      expect(crack).toBeLessThan(200);
+      // On the floor from the first tick of the crack to the end, not drawn sunk.
+      expect(d.f.y).toBe(0);
+      let tick = 0;
+      d.run(CRACK_ALL, undefined, undefined, () => {
+        if (playing(d.f) === CRACK) expect(d.f.y, `tick ${tick}`).toBe(0);
+        tick++;
+      });
+      expect(d.f.phase).toMatchObject({ on: true, safe: false });
+      expect(d.f.y).toBe(0);
+    });
+
+    it.each(STUCK)(
+      'comes after %s %s, as it does after any other blow',
+      (rival, _, input) => {
+        const { d, crack } = crossed(side, rival, input);
+        expect(crack).toBeGreaterThan(0);
+        // BLASTER follows, and he is free (nothing is safe) at the end.
+        expect(blaster(d)).toBeGreaterThanOrEqual(0);
+        expect(free(d)).toBeGreaterThanOrEqual(0);
+        expect(d.f.y).toBe(0);
+        expect(d.f.stock).toBeGreaterThanOrEqual(3);
+      },
+    );
+  },
+);
