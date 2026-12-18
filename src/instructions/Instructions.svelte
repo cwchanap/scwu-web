@@ -5,7 +5,9 @@
   import { GRID, GUIDES_DATA, SHARED, STOCKS, XS, YS } from './moves';
   import { back } from './page';
 
-  const byId = new Map(ROSTER.map((entry) => [entry.id, entry]));
+  const byId: Map<string, (typeof ROSTER)[number]> = new Map(
+    ROSTER.map((entry) => [entry.id, entry]),
+  );
   const nameOf = (id: Who) => byId.get(id)?.name ?? id;
 
   // CSS url()s cannot read ASSET_BASE, so the stylesheet takes them as properties.
@@ -29,8 +31,7 @@
 
   // Hash routing: #<id> picks the fighter; only that page renders.
   let picked = $state(location.hash.slice(1));
-  const guideIds = new Set(Object.keys(GUIDES_DATA));
-  const current = $derived(guideIds.has(picked) ? (picked as Who) : 'ryuko');
+  const current = $derived(byId.has(picked) ? (picked as Who) : 'ryuko');
   const guide = $derived(GUIDES_DATA[current]);
   $effect(() => {
     const onHash = () => {
