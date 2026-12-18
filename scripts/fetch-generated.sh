@@ -52,10 +52,15 @@ if [ -z "$want" ]; then
     key=${spec#art/}; key=${key%%/*}
     out=src/game/generated/$key.json
     [ -e "$out" ] && continue
-    # Broken metadata (missing, parse error, or not an object) must not stub.
+    # Broken metadata (missing, parse error, or malformed entries) must not stub.
     node -e '
 const meta = require("./src/game/generated/authored.json");
-if (!meta || typeof meta !== "object" || Array.isArray(meta)) process.exit(1);
+const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+if (
+  !plain(meta) ||
+  !Object.values(meta).every((e) => plain(e) && Object.keys(e).length > 0)
+)
+  process.exit(1);
 process.exit(Object.hasOwn(meta, process.argv[1]) ? 1 : 0);
 ' "$key" || continue
     echo '{}' > "$out"
