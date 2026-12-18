@@ -1,7 +1,7 @@
 """Build the game's four stage pictures from the chosen drawings in source/ (HPA-1235).
 
   build.py   -> game/<stage>.png: 256-colour palette PNG at the stage's size (stages.txt), the file the game reads
-                out/preview/<stage>.jpg: the same picture as a JPEG for review
+                out/preview/<stage>.jpg: that picture as a JPEG for review
 
 Each recipe below names the drawing, the part of it that becomes the stage (in source pixels), the fix drawings pasted
 over it (fix.sh, cut back to the crops in tools/fixes.py) and the calm boxes (game pixels): busy detail behind the
@@ -61,9 +61,7 @@ PLACARD_SHAPES = [("polygon", [(-20, 212), (120, 212), (120, 292), (94, 302), (9
 
 
 def skybridge(gw, gh):
-    im = Image.open("source/skybridge-b.png").convert("RGB")
-    if Path("source/placard.png").exists():
-        im = paste(im, "source/placard.png", PLACARD_BOX, PLACARD_SHAPES)
+    im = paste(Image.open("source/skybridge-b.png").convert("RGB"), "source/placard.png", PLACARD_BOX, PLACARD_SHAPES)
     im = im.crop(centre(*im.size, gw, gh)).resize((gw, gh), Image.LANCZOS)
     # The queue is backlit by the sunset: dimmer as well as flatter.
     return calm(im, [(-20, 736, 792, 866)], contrast=0.55, sat=0.65, shift=-14)
@@ -74,6 +72,10 @@ def beach(gw, gh):
     im = im.crop(centre(*im.size, gw, gh)).resize((gw, gh), Image.LANCZOS)
     # Hut keepers, beachgoers and the three idols in the noon haze: flatter and paler.
     return calm(im, [(68, 694, 204, 780), (428, 746, 722, 860), (898, 672, 1150, 804)], contrast=0.6, sat=0.7, shift=0)
+
+
+DECK_SEAM = 1282  # game x where the tiles join: the gap between the capsules and the right gantry
+FLOOR_SEAM = 872  # game row where the floor drawing takes over: the hazard band's dark lower border
 
 
 def deck(gw, gh):
@@ -92,10 +94,6 @@ def deck(gw, gh):
     return im.resize((gw, gh), Image.LANCZOS)
 
 
-DECK_SEAM = 1282  # game x where the tiles join: the gap between the capsules and the right gantry
-FLOOR_SEAM = 872  # game row where the floor drawing takes over: the hazard band's dark lower border
-
-
 def rift(gw, gh):
     im = Image.open("source/rift-b.png").convert("RGB")
     # 10 rows off the foot move the floor's back edge from row 846 to 854, inside the 846..870 the game needs.
@@ -109,6 +107,9 @@ if __name__ == "__main__":
         assert im.size == (gw, gh), (stage, im.size)
         Path("game").mkdir(exist_ok=True)
         Path("out/preview").mkdir(parents=True, exist_ok=True)
-        im.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(f"game/{stage}.png", optimize=True)
-        im.save(f"out/preview/{stage}.jpg", quality=90)
+        # k-means refines the median-cut palette: without it the calmed crowds' muted reds and pinks fall onto sand
+        # and sky colours (the Shore's red dresses came out orange).
+        pal = im.quantize(256, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.FLOYDSTEINBERG)
+        pal.save(f"game/{stage}.png", optimize=True)
+        pal.convert("RGB").save(f"out/preview/{stage}.jpg", quality=90)
         print(f"game/{stage}.png {gw}x{gh}")
