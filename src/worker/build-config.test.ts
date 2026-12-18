@@ -91,7 +91,7 @@ describe('Workers Builds generated data fetch', () => {
   // The generated.tar.gz upload:r2 leaves for one commit of main.
   const tarball = (
     commit: string,
-    authored: string[] = [],
+    authored: string[] | string = [],
     generated: Record<string, string> = {},
   ) => {
     const www = mkdtempSync(join(tmpdir(), 'scwu-www-'));
@@ -99,7 +99,9 @@ describe('Workers Builds generated data fetch', () => {
     writeFileSync(join(www, 'stages.json'), '{}');
     writeFileSync(
       join(www, 'authored.json'),
-      JSON.stringify(Object.fromEntries(authored.map((key) => [key, {}]))),
+      typeof authored === 'string'
+        ? authored
+        : JSON.stringify(Object.fromEntries(authored.map((key) => [key, {}]))),
     );
     for (const [name, content] of Object.entries(generated))
       writeFileSync(join(www, name), content);
@@ -127,7 +129,7 @@ describe('Workers Builds generated data fetch', () => {
       generated: files = {},
     }: {
       specs?: string[];
-      authored?: string[];
+      authored?: string[] | string;
       generated?: Record<string, string>;
     } = {},
   ) {
@@ -272,6 +274,24 @@ describe('Workers Builds generated data fetch', () => {
       expect(result.stdout).toBe('');
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes no stub when main's authored.json is broken metadata", async () => {
+    for (const authored of ['{', '[]', 'null', '"invalid"', '42']) {
+      const result = await runWorkersBuild(other, 'feature', ours, {
+        specs: ['rookie'],
+        authored,
+      });
+      try {
+        expect(result.status).toBe(0);
+        expect(
+          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
+        ).toBe(false);
+        expect(result.stdout).toBe('');
+      } finally {
+        rmSync(result.dir, { recursive: true, force: true });
+      }
     }
   });
 });
