@@ -20,6 +20,13 @@ import type { Mark } from './marks';
 // variants, so the moves of the same button that are not the spec's do not keep
 // it up.
 //
+// His last move is his last move. A command he enters that is none of the spec's
+// moves and has a button in it (an attack or a skill, a super; not a dash, which
+// is a motion) ends the recording (echoLose, from match.ts command), and so does
+// making the afterimage, which uses it up: a second one needs a new move. Walking,
+// jumping, crouching, guarding and being hit end nothing, and a command he is
+// refused changes nothing: the window runs out.
+//
 // When he may. The command may be entered while he plays the recorded move (not
 // before the tick the move's `ready` gives for the script he is in, for a move
 // that takes him off the screen) and for the spec's `window` ticks after he last
@@ -31,18 +38,22 @@ import type { Mark } from './marks';
 // The afterimage. The `echo` event of the move makes it (echoMake): an object
 // of his, standing where the recording began and facing the way it did, in the
 // spec's colour, which enters the steps he took in the order and at the ticks he
-// took them, and plays each as its script reads, with no box of its own kind
-// answered. It plays these events of the scripts: spawns, motion, sounds, boxes,
-// responses and the floor marks of the three-step skill, which are its own, as
-// are the objects it spawns, which are afterimages too (the lane lines of
-// CRASH INTRUDE appear again 0.5 s ahead of each pass because its script spawns
-// them). Every box of it, and of what it spawns, does the spec's percent of the
-// script's damage (echoDamage). It does not take a window, a variable, a
-// command, a handler, a test, a screen shake, a stop or a colour of the script's:
-// those are the fighter's, and it has none. Its hits are guarded and reeling like
-// any, but nothing of the fighter's moves with it: no hit-stop of its own blow
-// holds him, no cancel window opens for it, and the opponent's move memory
-// neither catches nor notes it (match.ts).
+// took them, and plays each as its script reads. It plays these events of the
+// scripts: spawns, motion, sounds, boxes, responses, the hit and guard branches
+// (a blow of it that lands, or is guarded, goes on as the script's handler says,
+// so a lunge stops where it lands as his did) and the floor marks of the
+// three-step skill, which are its own, as are the objects it spawns, which are
+// afterimages too (the lane lines of CRASH INTRUDE appear again 0.5 s ahead of
+// each pass because its script spawns them). Every box of it, and of what it
+// spawns, does the spec's percent of the script's damage (echoDamage). It does
+// not take a window, a variable, a command, a test, a screen shake, a stop or a
+// colour of the script's: those are the fighter's, and it has none. Its hits are
+// guarded and reeling like any, but nothing of the fighter's moves with it: no
+// hit-stop of its own blow holds him, no cancel window opens for it, and the
+// opponent's move memory neither catches nor notes it (match.ts). What still
+// differs from him: it holds no hit-stop of its own, so the step it enters after
+// a blow meets the script where it stands (each step begins on the tick his did
+// and, as the script branches, where his did), and it has no body to be pushed.
 //
 // It cannot be hit: no body of it is struck, no box of it clashes, and nothing
 // targets it (it is no fighter, nor any fighter's target). It goes with the
@@ -126,6 +137,23 @@ export function echoNote(f: Fighter, key: number, offset: number, now: number) {
     f.recording.steps.push({ key, at: now - f.recording.began });
 }
 
+// A command of his with a button in it (an attack, a skill, a super: not a dash or
+// a double jump, which are motions) has entered the script `key` (match.ts
+// command): it ends the recording unless it is one of the spec's moves, whose
+// steps and variants are the move's own (the first step began a new one:
+// echoNote). The command that makes the afterimage has used the recording up.
+export function echoLose(f: Fighter, key: number) {
+  const spec = echoOf(f.who);
+  if (!spec || !f.recording) return;
+  const own = spec.moves.some(
+    (move) =>
+      move.starts.includes(key) ||
+      move.steps.includes(key) ||
+      move.variants?.includes(key),
+  );
+  if (!own) f.recording = null;
+}
+
 // Once a tick: the tick he last played the move on, which the window counts from.
 export function echoStep(f: Fighter, now: number) {
   if (f.recording && playing(f, f.recording)) f.recording.last = now;
@@ -143,20 +171,21 @@ export function echoMay(f: Fighter, now: number, live: boolean) {
 }
 
 // The player variable `variable` as his scripts read it: whether the command may
-// be entered. Undefined for any other, and for a fighter with no afterimage.
+// be entered (`live` asks whether an afterimage of his stands, only when it is
+// read). Undefined for any other, and for a fighter with no afterimage.
 export function echoRead(
   f: Fighter,
   variable: number,
   now: number,
-  live: boolean,
+  live: () => boolean,
 ) {
   if (variable !== ECHO_MAY || !echoOf(f.who)) return undefined;
-  return echoMay(f, now, live) ? 1 : 0;
+  return echoMay(f, now, live()) ? 1 : 0;
 }
 
 // The afterimage of what he last did, standing where it began, in the spec's
-// colour and a plane behind him. Not taken by the match: its first step is the
-// next tick's. Undefined with no recording.
+// colour and a plane behind him, which uses the recording up. Not taken by the
+// match: its first step is the next tick's. Undefined with no recording.
 export function echoMake(f: Fighter, owner: number): Effect | undefined {
   const spec = echoOf(f.who);
   const rec = f.recording;
@@ -186,6 +215,8 @@ export function echoMake(f: Fighter, owner: number): Effect | undefined {
     echo,
   });
   echo.body = body;
+  // His last move is the ECHO now: the recording is used up.
+  f.recording = null;
   return body;
 }
 
@@ -210,6 +241,7 @@ const PLAYS = new Set([
   'sound',
   'box',
   'responses',
+  'handler',
   'mark',
   'pick',
   'place',

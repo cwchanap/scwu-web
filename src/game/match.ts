@@ -122,6 +122,7 @@ import type { Fuse, Mark } from './rules/marks';
 import { armourPose, armourStep } from './rules/armour';
 import {
   echoDamage,
+  echoLose,
   echoMake,
   echoNote,
   echoPlays,
@@ -2158,10 +2159,7 @@ export class Match {
               fuseRead(self, selector & 0x3f) ??
               memoryRead(self, selector & 0x3f) ??
               phaseRead(self, selector & 0x3f) ??
-              echoRead(
-                self,
-                selector & 0x3f,
-                this.roundTicks,
+              echoRead(self, selector & 0x3f, this.roundTicks, () =>
                 this.effects.some(
                   (e) =>
                     e.echo?.body === e &&
@@ -3733,7 +3731,8 @@ export class Match {
     if (!found) return false;
     // Each entry enters its stance's action, which plays from its own
     // timeline; a window passes it by that action's level.
-    const index = entriesOf(f.who)[found.entry - 1][found.stance];
+    const entry = entriesOf(f.who)[found.entry - 1];
+    const index = entry[found.stance];
     // Authored (HPA-1010): a command whose move opens with a `veto` its fighter
     // passes is refused, before it can leave the move he plays (the window's
     // own bookkeeping included): nothing is entered, spent, burnt or cancelled,
@@ -3766,6 +3765,11 @@ export class Match {
     // as a CPU can move straight out of its opening's last display.
     f.opening = false;
     this.enterSource(f, index);
+    // Authored (HPA-1010): his last move is his last move: an attack, a skill or
+    // a super he enters (a command with a button in its last step, not a dash)
+    // that is none of his afterimage's moves ends what he recorded of them
+    // (rules/echo.ts).
+    if (entry.steps[entry.steps.length - 1] & 0x3f0) echoLose(f, index);
     clockPressed(f, index);
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
@@ -3776,10 +3780,15 @@ export class Match {
   }
 
   // Whether one of the `veto` events a move opens with passes for its fighter
-  // now (its variable is == (1), > (2) or < (3) its value, as a `test` reads it).
+  // now (its variable is == (1), > (2) or < (3) its value, as a `test` reads it),
+  // or a `stock` event of it that `refuse`s finds too little stock (the move's
+  // jump to its no-super action would be his instead).
   private vetoed(f: Fighter, index: number) {
     return script(index, f.who).events.some(
-      (e) => e.op === 'veto' && !e.t && this.passes(f, f, e),
+      (e) =>
+        !e.t &&
+        ((e.op === 'veto' && this.passes(f, f, e)) ||
+          (e.op === 'stock' && e.refuse && f.stock <= e.min)),
     );
   }
 

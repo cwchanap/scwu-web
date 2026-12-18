@@ -916,20 +916,24 @@ describe.each([0, 1] as const)(
         recall(punish);
         punish.step({ command: SUPER.fullRecall });
         const hp = punish.f.hp;
-        const rows2 = trace(punish, 200, undefined, (t) =>
-          t === 0
-            ? { [punish.hold]: true }
-            : t < 60
-              ? { [punish.hold]: true }
-              : {},
-        );
-        const skid = first(rows2, (r) => r.action === PAYBACK_GUARDED)!;
-        // RYUKO steps in and punches while he is open.
+        let skid = -1;
+        for (let t = 0; t < 200 && skid < 0; t++) {
+          punish.step({}, { [punish.hold]: true });
+          if (playing(punish.f) === PAYBACK_GUARDED) skid = t;
+        }
+        expect(skid).toBeGreaterThanOrEqual(0);
+        // RYUKO steps in and punches while he is open: still skidding as the
+        // punch begins, and it lands before the 0.8 s are over.
+        for (let t = 0; t < 60 && punish.other.action !== 'idle'; t++)
+          punish.step();
+        expect(punish.other.action).toBe('idle');
+        expect(playing(punish.f)).toBe(PAYBACK_GUARDED);
         punish.other.x = punish.f.x + 60 * punish.f.facing;
         punish.step({}, { punch: true });
-        punish.run(20);
+        expect(playing(punish.f)).toBe(PAYBACK_GUARDED);
+        const rows2 = trace(punish, 20);
         expect(punish.f.hp).toBeLessThan(hp);
-        void skid;
+        expect(first(rows2, (r) => r.lost > 0)).toBeLessThan(OPEN - 10);
       });
 
       it('leaves him open for 0.8 s when it is jumped, skidding to a stop at the other end of the screen', () => {

@@ -584,12 +584,15 @@ of the `echo` block and of the `echo` event is `art/shuwa/README.md`, "The game'
 
 - 17170 ECHO (`commands.new` entry 5, ↓←↓←G, `levels` 41, a super of the cast): one 4-tick frame (`volt-1`, his body) with the usual
   moves of a super at tick 0: two `veto`s (a FULL RECALL running or paying, selector 100; or the echo variable 103 below 1, which is 0
-  with nothing recorded, with the window past, with an afterimage on the stage or off the screen in CRASH INTRUDE), the stock test (the
-  donor's 251 for none), `burn`, `window`, the in-a-super `variable 2`, then the `echo` event, sound 22 and the flag cleared at tick 3.
+  with nothing recorded, with the window past, with an afterimage on the stage or off the screen in CRASH INTRUDE), the stock test (a
+  `stock` with `refuse`: with none the command is refused as a `veto` refuses, and the cast's NO SUPER, 251, is not entered), `burn`, `window`, the in-a-super `variable 2`, then the `echo` event, sound 22 and the flag cleared at tick 3.
   A refused command is a `veto`'s: the presses are used up and nothing changes.
 - The five moves' scripts (17010 to 17015, 17020 to 17025, 17030 to 17032) opened with a `window` that cleared the cancel window; it
   is now `{mode 2, type 1, action 17170}`, so ECHO (and nothing else) may be entered at any time during them. The Lance and Split chains'
-  steps (178 to 189) already take a level-41 super after a blow, which is ECHO's "during" for them.
+  first two steps (178, 180, 186, 188) already take a level-41 super after a blow, which is ECHO's "during" for them; the third steps
+  (181, 189) cleared theirs, and now open the same ECHO-only `mode 2` window (their boxes have kind 0, so a `mode 1` window, which waits for
+  contact, would never open). ECHO uses its recording up as it makes the afterimage, and a command of his with a button in it that is none of
+  the five ends it (`echoLose`).
 - `spec.json` `echo`: `window` 100, `damage` 70, the `tint`, and four `moves`: the Lance and Split chains as one group (`starts` 178 and
   186; a chain mixes them: LOW CUT into OTHER TIP, and the kick's steps follow the press), LUNGE, PASS and CRASH INTRUDE, each with its
   `steps` and `variants` (the hit and guard branches, 179/187, 17011, 17013, 17015 ...). CRASH INTRUDE's `ready` says when it is back

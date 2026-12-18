@@ -3,7 +3,7 @@ import { echoOf, memoryOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
-import type { Effect, Input } from './matchTypes';
+import type { Effect, Fighter, Input } from './matchTypes';
 import { echoDamage, echoMay } from './rules/echo';
 import { BURN_TICKS } from './rules/memory';
 import { enter, knockOut, made, playing, scriptsOf } from './testing';
@@ -168,13 +168,23 @@ function note(d: Duel, damages: Set<number>, echo = false) {
 }
 
 // He starts `move` and takes `n` of its steps (presses the later steps' buttons
-// where each is read), leaving off on the tick he enters the last.
-function perform(d: Duel, move: Move, n: number, damages = new Set<number>()) {
-  d.step(move.start);
+// where each is read), leaving off on the tick he enters the last. RYUKO holds
+// `theirs`; `xs` takes where he stood as he entered each step.
+function perform(
+  d: Duel,
+  move: Move,
+  n: number,
+  damages = new Set<number>(),
+  theirs: Input = {},
+  xs: number[] = [],
+) {
+  d.step(move.start, theirs);
+  xs.push(d.f.x);
   for (let t = 0; t < 600 && (d.f.recording?.steps.length ?? 0) < n; t++) {
     note(d, damages);
     const press = d.f.action === 'script' && move.press(d.f.branch, d.f.age);
-    d.step(press ? { [move.button]: true } : {});
+    d.step(press ? { [move.button]: true } : {}, theirs);
+    if ((d.f.recording?.steps.length ?? 0) > xs.length) xs.push(d.f.x);
   }
   expect(d.f.recording!.steps.map((s) => s.key)).toEqual(
     move.steps.slice(0, n),
@@ -182,15 +192,18 @@ function perform(d: Duel, move: Move, n: number, damages = new Set<number>()) {
   return damages;
 }
 // Steps until he is free on his feet.
-function finish(d: Duel, damages = new Set<number>()) {
+function finish(d: Duel, damages = new Set<number>(), theirs: Input = {}) {
   for (let t = 0; t < 800; t++) {
     note(d, damages);
     if (t && d.f.action === 'idle') break;
-    d.step();
+    d.step({}, theirs);
   }
   expect(d.f.action).toBe('idle');
   return damages;
 }
+// Whether he stands free: not struck, down or getting up, so that a blow
+// reaches him.
+const free = (f: Fighter) => f.action === 'idle' || f.action === 'backwalk';
 // RYUKO starts `blow` (it lands on the next tick).
 const hitBy = (d: Duel, blow: number) => enter(d.match, d.other, blow);
 // A command by its entry, the shortcut the other tests use.
@@ -381,11 +394,14 @@ describe.each([0, 1] as const)(
         };
         perform(d, MOVES[2], 1);
         finish(d);
+        const recording = d.f.recording!;
         d.step({ command: FULL_RECALL });
         d.run(60);
-        expect(d.match.roundTicks + 1 - d.f.recording!.last).toBeLessThan(
-          WINDOW,
-        );
+        // The super is a command of his that is none of the five, which ends
+        // his last move; give it back, so that the refusal is the recall's own.
+        expect(d.f.recording).toBeNull();
+        d.f.recording = recording;
+        recording.last = d.match.roundTicks;
         const stock = d.f.stock;
         const full = d.f.memory!.full;
         expect(full).toBeDefined();
@@ -395,6 +411,179 @@ describe.each([0, 1] as const)(
         expect(d.body()).toBeUndefined();
         expect(d.f.memory!.full).toBe(full);
         expect(d.f.memory!.full!.paying).toBe(false);
+      });
+    });
+
+    describe('his last move is his last move', () => {
+      // LUNGE, taken one step and over, with RYUKO far off.
+      const lunged = () => {
+        const d = duel(side, 400);
+        perform(d, MOVES[2], 1);
+        finish(d);
+        return d;
+      };
+
+      it.each([
+        ['a crouching punch', [{ crouch: true, punch: true }]],
+        ['a crouching kick', [{ crouch: true, kick: true }]],
+        [
+          'a jump attack',
+          [{ jump: true }, ...Array(12).fill({}), { punch: true }],
+        ],
+        ['VOLTEKKA', [{ command: 1 }]],
+        ['LANCE WALL', [{ command: 16 }]],
+        ['VAULT', [{ command: 17 }]],
+        ['PRY', [{ command: 18 }]],
+      ] as [string, Input[]][])(
+        '%s, an attack or a command of his that is none of the five, ends it: the command does nothing, whatever the clock says',
+        (_, inputs) => {
+          const d = lunged();
+          for (const input of inputs) d.step(input);
+          d.run(2);
+          expect(d.f.recording).toBeNull();
+          // And not to be had back by waiting out the move or its stop.
+          for (let t = 0; t < 300 && d.f.action !== 'idle'; t++) d.step();
+          d.run(10);
+          const stock = d.f.stock;
+          press(d);
+          d.run(POSE + 5);
+          expect(d.f.stock).toBe(stock);
+          expect(d.body()).toBeUndefined();
+          expect(playing(d.f)).toBe('idle');
+        },
+      );
+
+      it('a punch or a kick of the chains is one of the five: it starts the move again', () => {
+        const d = lunged();
+        d.step({ kick: true });
+        expect(d.f.recording!.steps).toEqual([{ key: 186, at: 0 }]);
+        expect(d.f.recording!.move.steps).toContain(189);
+      });
+
+      const FORWARD: Input = side === 0 ? { right: true } : { left: true };
+      const BACK: Input = side === 0 ? { left: true } : { right: true };
+      it.each([
+        ['walking', [FORWARD, BACK]],
+        ['jumping', [{ jump: true }]],
+        ['crouching', [{ crouch: true }]],
+        ['guarding', [BACK]],
+        ['a dash', [{ command: 13 }]],
+        [
+          'a command that is refused (BLASTER VOLTEKKA outside BLASTER)',
+          [{ command: 4 }],
+        ],
+        [
+          'a command that is refused (FLASHBACK with no lit shard)',
+          [{ command: 2 }],
+        ],
+      ] as [string, Input[]][])(
+        '%s does not: the command still repeats it',
+        (name, inputs) => {
+          const d = lunged();
+          const recording = d.f.recording!;
+          const steps = structuredClone(recording.steps);
+          const stock = d.f.stock;
+          for (const input of inputs) for (let t = 0; t < 4; t++) d.step(input);
+          expect(d.f.recording, name).toBe(recording);
+          expect(d.f.recording!.steps).toEqual(steps);
+          expect(d.f.stock).toBe(stock);
+          for (let t = 0; t < 300 && d.f.action !== 'idle'; t++) d.step();
+          expect(d.f.action).toBe('idle');
+          expect(d.match.roundTicks + 1 - d.f.recording!.last).toBeLessThan(
+            WINDOW,
+          );
+          press(d);
+          expect(playing(d.f), name).toBe(ECHO);
+          expect(d.f.stock).toBe(stock - 1);
+        },
+      );
+
+      it('being hit does not: the window just runs out, and until then he may', () => {
+        const d = duel(side, 120);
+        perform(d, MOVES[2], 1);
+        finish(d);
+        const recording = d.f.recording!;
+        const stock = d.f.stock;
+        hitBy(d, TAP);
+        for (let t = 0; t < 4; t++) d.step();
+        expect(d.f.hp).toBeLessThan(LIFE);
+        expect(d.f.recording).toBe(recording);
+        for (let t = 0; t < 100 && d.f.action !== 'idle'; t++) d.step();
+        expect(d.match.roundTicks + 1 - recording.last).toBeLessThan(WINDOW);
+        press(d);
+        expect(playing(d.f)).toBe(ECHO);
+        expect(d.f.stock).toBe(stock - 1);
+      });
+    });
+
+    describe('with no stock', () => {
+      // The 0.6 s he is open after a blocked JOIN, or LUNGE's own steps: ECHO
+      // is refused there as a command that may not be, and not entered as
+      // the cast's NO SUPER (251, 80 ticks), which throws the move away.
+      const NO_SUPER = 251;
+      const rows = (
+        typed: boolean,
+        where: (d: Duel) => boolean,
+        steps: number,
+      ) => {
+        const d = duel(side, 120);
+        const move = MOVES[2];
+        d.step(move.start, d.toward);
+        for (let t = 0; t < 400 && !where(d); t++) {
+          const hit =
+            d.f.action === 'script' && move.press(d.f.branch, d.f.age);
+          d.step(
+            hit && (d.f.recording?.steps.length ?? 0) < steps
+              ? { punch: true }
+              : {},
+            d.toward,
+          );
+        }
+        expect(where(d)).toBe(true);
+        d.f.stock = 0;
+        const seen: [unknown, number, number][] = [];
+        for (let t = 0; t < 120; t++) {
+          d.step(typed && t === 3 ? { command: COMMAND } : {}, d.toward);
+          seen.push([playing(d.f), d.f.x, d.f.age]);
+        }
+        return { d, seen };
+      };
+
+      it.each([
+        [
+          'in a blocked JOIN’s stuck lance',
+          (d: Duel) => base(d.f.branch) === 17015,
+          3,
+        ],
+        [
+          'in LUNGE',
+          (d: Duel) => base(d.f.branch) === 17010 && d.f.age === 3,
+          1,
+        ],
+        [
+          'in the window of SPLIT',
+          (d: Duel) => base(d.f.branch) === 17011 && d.f.age === 2,
+          2,
+        ],
+      ] as const)(
+        '%s, it is refused: his move plays out as if it were not typed, and nothing is spent or burnt',
+        (_, where, steps) => {
+          const plain = rows(false, where, steps);
+          const typed = rows(true, where, steps);
+          expect(typed.seen).toEqual(plain.seen);
+          expect(typed.seen.some(([key]) => key === NO_SUPER)).toBe(false);
+          expect(typed.d.f.stock).toBe(0);
+          expect(typed.d.body()).toBeUndefined();
+          // And the move he made is still his to repeat once he has the stock.
+          expect(typed.d.f.recording).not.toBeNull();
+        },
+      );
+
+      it('is the cast’s NO SUPER for his other supers, which have no such window', () => {
+        const d = duel(side, 400);
+        d.f.stock = 0;
+        d.step({ command: 1 });
+        expect(playing(d.f)).toBe(NO_SUPER);
       });
     });
 
@@ -429,6 +618,36 @@ describe.each([0, 1] as const)(
           for (let t = 0; t < 30 && playing(d.f) !== ECHO; t++) press(d);
           expect(playing(d.f)).toBe(ECHO);
           expect(d.f.stock).toBe(d.f.maxStock - 1);
+        },
+      );
+
+      // Each step of the chains takes it as its blow lands, and none waits for
+      // the step to end: its third steps (OVERHEAD SLAM, SMALL JOIN) too.
+      it.each(
+        [MOVES[0], MOVES[1]].flatMap((move) =>
+          [1, 2, 3].map((n) => [move.name, n, move] as const),
+        ),
+      )(
+        '%s: pressed as its step %i lands, it takes over within the step and repeats what he took',
+        (_, n, move) => {
+          const d = duel(side, move.gap);
+          perform(d, move, n);
+          const hp = d.other.hp;
+          const stock = d.f.stock;
+          for (let t = 0; t < 60 && d.other.hp === hp; t++) d.step();
+          expect(d.other.hp).toBeLessThan(hp);
+          const key = d.f.branch;
+          let ticks = 0;
+          for (; ticks < 40 && playing(d.f) !== ECHO; ticks++) press(d);
+          expect(playing(d.f), `${String(key)} after ${ticks}`).toBe(ECHO);
+          // Once the stop of the blow is over (15 at most), not at the end of
+          // a step of 54 ticks.
+          expect(ticks).toBeLessThanOrEqual(20);
+          expect(d.f.stock).toBe(stock - 1);
+          d.run(POSE + 1);
+          expect(d.body()!.echo!.steps.map((s) => s.key)).toEqual(
+            move.steps.slice(0, n),
+          );
         },
       );
 
@@ -473,6 +692,63 @@ describe.each([0, 1] as const)(
           expect(first + 1, key).toBe(ready);
         }
       });
+    });
+
+    describe('the afterimage plays the move as he played it', () => {
+      // LUNGE·SPLIT·JOIN and PASS·BACK·ROUND, which move as they hit, are
+      // guarded or miss: each step of the afterimage begins at the tick of
+      // his and where his began, the blow's branch taken as his script takes
+      // it (the move stops where it lands) instead of running on.
+      const how = [
+        ['on a hit', 120, {}],
+        ['on a guard', 120, 'guard'],
+        ['on a whiff', 700, {}],
+      ] as const;
+      const rows = [MOVES[2], MOVES[3]].flatMap((move) =>
+        how.flatMap(([name, gap, theirs]) =>
+          [1, 2, 3]
+            .filter((n) => n === 1 || name !== 'on a whiff')
+            .map((n) => [move.name, n, name, move, gap, theirs] as const),
+        ),
+      );
+      it.each(rows)(
+        '%s, %i step(s), %s: its steps begin on his ticks and where his did',
+        (_, n, __, move, gap, how) => {
+          const d = duel(side, gap);
+          const theirs: Input = how === 'guard' ? d.toward : {};
+          const xs: number[] = [];
+          perform(d, move, n, new Set(), theirs, xs);
+          const steps = d.f.recording!.steps.map((s) => ({ ...s }));
+          finish(d, new Set(), theirs);
+          // Put them as they were, with him out of the way.
+          const rec = d.f.recording!;
+          d.f.x = rec.x - 300 * rec.facing;
+          d.f.facing = rec.facing;
+          d.other.x = rec.x + gap * rec.facing;
+          d.other.hp = LIFE;
+          for (let t = 0; t < 400 && (t < 40 || !free(d.other)); t++)
+            d.step({}, theirs);
+          d.other.x = rec.x + gap * rec.facing;
+          // However long it took, it is within the window.
+          rec.last = d.match.roundTicks;
+          d.step({ command: COMMAND }, theirs);
+          const body = d.body()!;
+          const seen: [number, number, number][] = [];
+          for (let t = 0; t < 800 && d.match.effects.includes(body); t++) {
+            const id = base(body.clip);
+            if (steps.some((s) => s.key === id) && seen.at(-1)?.[0] !== id)
+              seen.push([id, body.echo!.ticks - (t ? 1 : 0), body.x]);
+            d.step({}, theirs);
+          }
+          expect(seen.map(([id]) => id)).toEqual(steps.map((s) => s.key));
+          expect(seen.map(([, at]) => at)).toEqual(steps.map((s) => s.at));
+          // The push of a blow that lands moves his own body (4 px at most);
+          // it has none.
+          seen.forEach(([, , x], i) =>
+            expect(Math.abs(x - xs[i]), `step ${i + 1}`).toBeLessThanOrEqual(4),
+          );
+        },
+      );
     });
 
     describe('the afterimage', () => {
@@ -580,37 +856,49 @@ describe.each([0, 1] as const)(
         const d = duel(side, 400);
         perform(d, MOVES[2], 1);
         finish(d);
-        const recording = structuredClone({
-          ...d.f.recording!,
-          move: undefined,
-        });
         const stock = d.f.stock;
         press(d);
         d.run(POSE + 1);
         const body = d.body()!;
         expect(body).toBeDefined();
-        // Again with it standing: nothing, and no stock.
-        d.run(5);
+        // A new move of the five while it stands: the command does nothing and
+        // costs nothing, the move goes on and stays recorded.
+        perform(d, MOVES[3], 1);
+        expect(d.match.effects.includes(body)).toBe(true);
         press(d);
-        d.run(5);
         expect(d.f.stock).toBe(stock - 1);
+        expect(playing(d.f)).toBe(17020);
         expect(d.echoes().filter((e) => e.echo!.body === e)).toEqual([body]);
-        // It is gone in a while; he may again, within 1.0 s of his own move,
-        // and the afterimage is of that move again.
+        expect(d.f.recording!.steps).toHaveLength(1);
+        finish(d);
+        // It is gone in a while, and the move he made is his to repeat.
         for (let t = 0; t < 200 && d.match.effects.includes(body); t++)
           d.step();
         expect(d.match.effects.includes(body)).toBe(false);
-        expect({ ...d.f.recording!, move: undefined }).toEqual(recording);
-        expect(d.match.roundTicks + 1 - d.f.recording!.last).toBeLessThan(
-          WINDOW,
-        );
         press(d);
-        expect(d.f.stock).toBe(stock - 2);
         d.run(POSE + 1);
+        expect(d.f.stock).toBe(stock - 2);
         const second = d.body()!;
         expect(second).not.toBe(body);
-        expect(base(second.clip)).toBe(17010);
-        expect(second.echo!.steps).toHaveLength(1);
+        expect(base(second.clip)).toBe(17020);
+        // His last move is the ECHO now, none of the five: the recording was
+        // used up as the afterimage was made, and the command does nothing and
+        // costs nothing, within 1.0 s of his own move or not, until he makes
+        // a new move.
+        for (let t = 0; t < 200 && d.match.effects.includes(second); t++)
+          d.step();
+        expect(d.f.recording).toBeNull();
+        press(d);
+        d.run(POSE + 5);
+        expect(d.f.stock).toBe(stock - 2);
+        expect(d.body()).toBeUndefined();
+        expect(playing(d.f)).toBe('idle');
+        perform(d, MOVES[2], 1);
+        finish(d);
+        press(d);
+        expect(d.f.stock).toBe(stock - 3);
+        d.run(POSE + 1);
+        expect(base(d.body()!.clip)).toBe(17010);
       });
 
       it('is not a fighter: nothing targets it, it moves no camera, and a blow at where it stands goes through', () => {
@@ -848,15 +1136,19 @@ describe.each([0, 1] as const)(
       };
 
       it('goes when he is knocked out, and its blows stop', () => {
+        // The afterimage would go on hurting him, as this control shows.
+        const control = started();
+        const open = control.other.hp;
+        control.run(150);
+        expect(control.other.hp).toBeLessThan(open);
         const d = started();
         const hp = d.other.hp;
+        expect(hp).toBe(open);
         knockOut(d.match, d.f, d.other);
         d.run(3);
         expect(d.echoes()).toEqual([]);
-        const after = d.other.hp;
         d.run(150);
-        expect(d.other.hp).toBe(after);
-        expect(after).toBeLessThanOrEqual(hp);
+        expect(d.other.hp).toBe(hp);
       });
 
       it('goes when its own blow knocks the opponent out, and no blow of it lands after the round is decided', () => {

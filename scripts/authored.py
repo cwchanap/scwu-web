@@ -408,7 +408,9 @@ MOVE_EVENTS = {
     "screen": dict(fader=None, x=None, y=None),
     "command": dict(action=0, offset=0, window=0, steps=[]),
     "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
-    "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False),
+    # `refuse` (HPA-1010, src/game/match.ts `command`) makes the command that enters the move refuse itself where the event would
+    # jump on too little stock (it pays: not `atLeast`), as a `veto` does; only on the move's first tick, which is where it is read.
+    "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False, refuse=False),
     # Jumps to `target` at or below the life mark `value` (`below`), as the cast's supers do at their low-life form.
     "life": dict(target=0, offset=0, below=True, value=0),
     "freeze": dict(add=0),
@@ -524,6 +526,12 @@ def own_moves(spec, anchors, images, sizes, who, donor):
             shape = MOVE_EVENTS.get(e["op"])
             if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
                 sys.exit(f"{who}'s move {key} has an event the exporter cannot take: {e}; refusing to export.")
+            # The match reads these as the command enters the move (command), never as it plays.
+            if e["t"] and (e["op"] == "veto" or e.get("refuse")):
+                sys.exit(f"{who}'s move {key} has a `{e['op']}` that is not on its first tick ({e}), which the match reads as the command "
+                         "enters and ignores after; refusing to export.")
+            if e.get("refuse") and e.get("atLeast"):
+                sys.exit(f"{who}'s move {key} has `refuse` on {e}, which refuses only a stock it pays; refusing to export.")
             events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
         # An object that holds through a super's freeze (rules/freeze.ts), as the cast's shots do.
         if move.get("freeze", "hold") != "hold":

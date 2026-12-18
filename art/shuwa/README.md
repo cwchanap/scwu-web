@@ -521,9 +521,11 @@ variants?, ready?}`: `steps` the scripts of it in the order he plays them (a lis
   `{script: tick}` the tick into a script (a step or a variant) before which the command is refused (a move that takes him off the
   screen, CRASH INTRUDE: it may be made only from its landing). Moves that mix in one chain (DELTA's Lance and Split chains) are one
   entry. As a script of one of the steps begins (a command entry, or a `command` event's jump into the next), the rule records where he
-  stood, which way he faced and the step with the tick it began on; `starts` begins a new recording. The `echo` event of a move makes the
-  afterimage from the last recording. It plays the recorded steps at the ticks he took them and, from each script, only its `spawn`,
-  `motion`, `sound`, `box`, `responses`, `mark`, `pick`, `place`, `close` and `bind` events, with the percent on every box; a window, a
+  stood, which way he faced and the step with the tick it began on; `starts` begins a new recording. A command of his whose last step has a
+  button in it and whose script is none of the steps, `starts` or `variants` ends the recording (his last move is his last move; walking,
+  jumping, guarding, being hit and a dash do not), and the `echo` event of a move uses it up as it makes the afterimage from it. It plays the recorded steps at the ticks he took them and, from each script, only its `spawn`,
+  `motion`, `sound`, `box`, `responses`, `handler`, `mark`, `pick`, `place`, `close` and `bind` events, with the percent on every box (the
+  `handler` so that a blow of it that lands or is guarded takes the script's hit or guard branch as his did); a window, a
   variable, a command, a handler, a test, a power, a screen or stop, or a colour of the script's are the fighter's and are skipped. It is
   an object of his that no blow, throw, catch or clash reaches and nothing targets, drawn in the colour of the `tint`; he is free to
   act the whole time, and one afterimage at a time can be on the stage. The export checks the block (an omitted key is none; `{}` or a
@@ -688,7 +690,7 @@ ULTRA SLASH (226, ↓←G, HPA-1360) throws a slow saw ring (227) that grinds wh
 The giant's moves (HPA-1357: 292, the grow, and 15001 to 15008) use three more events, the donor's own ops:
 
 - `stock` (op 0x10): with `min` stocks or fewer it jumps to `target` (+ `offset`), else it adds `add` stocks. 292 spends three
-  (`min` 2, `add` -3) and refuses to 251, the refused super.
+  (`min` 2, `add` -3) and refuses to 251, the refused super. With `refuse` (HPA-1010, on a move's first tick only, never with `atLeast`) the event instead makes the command that enters the move refuse itself, as a `veto` does, when `stock <= min` (nothing entered, nothing spent, the press used up): DELTA's ECHO, which is also entered in windows where the cast's NO SUPER pose would throw away the move he is in. The exporter refuses a `refuse` or a `veto` after tick 0, which the match ignores.
 - `freeze` (the donor's global 6, the super freeze) adds `add` ticks to it, and `stop` (op 0x1a) holds `self` and `other` fighters
   that many ticks. 292 freezes 10 ticks, then 65 more from tick 5, and holds the opponent as long, as every super does.
 - A step is a `motion` at tick 0 (`vx` 150 forward, -110 back) that a `motion` stop ends at tick 20, with the landing sound and
@@ -715,7 +717,8 @@ tick of the move it is written on (the crack's burst); it does nothing for a fig
 
 The afterimage's (HPA-1010, part 3; `rules/echo.ts`): `echo` (no fields) makes it, at the tick of the move it is written on, from the
 fighter's last recording; it does nothing without a recording, or for a fighter with no `echo` block. It does not look for another
-afterimage on the stage: the move guards itself with a `veto` on selector 103 (below).
+afterimage on the stage: the move guards itself with a `veto` on selector 103 (below). It uses the recording up, so a second `echo` needs a
+new move.
 
 A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
 running, 2 out of time or in its payback, which reads 0 once the payback's script is over) and 101 (1 when the recall's command does anything: one running, which it fires early, or none and life above `above`, which it starts): the donor's

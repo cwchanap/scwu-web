@@ -193,6 +193,9 @@ export type SourceEvent =
     }
   | { op: 'hold'; flags: number; pose: number; x: number; y: number }
   // Op 0x10: stock <= min jumps, else stock += add; `atLeast`, stock >= min.
+  // Authored (HPA-1010, match.ts command): `refuse` makes the command that
+  // enters the move (a stock <= min one that pays) refuse itself there instead,
+  // as a `veto` does: nothing is entered, spent or cancelled.
   | {
       op: 'stock';
       target: number;
@@ -200,6 +203,7 @@ export type SourceEvent =
       min: number;
       add: number;
       atLeast: boolean;
+      refuse?: boolean;
     }
   | {
       op: 'life';
