@@ -38,11 +38,24 @@ const SHOCK = 99070; // a hit of 10 that holds him in the shock that loops
 const ENDLESS = 99071; // RYUKO's own move that never ends
 const GRAB_SOON = 99072; // a hit of 10, and a hold of whoever it hit 8 ticks later
 const GRAB_LATE = 99073; // the same hold 70 ticks later, once his move has begun
+const TAKE_MOVE = 99074; // a hit of 10, and a take of 30 with no hold 70 ticks later
+const TAKE_LATE = 99075; // the same take 120 ticks later, his move over
 const COST = 99067; // RYUKO's own move: it costs 60 life (no hit)
 const LONG = 99068; // RYUKO's own move of 60 ticks, with a body
 const BLOW = 99069; // RYUKO's own light hit, 10
 const OWN = [MOVE, AURA, COST, LONG, BLOW, ENDLESS];
-const THEIRS = [HIT, SMASH, THREE, KILL, SHOT, SHOCK, GRAB_SOON, GRAB_LATE];
+const THEIRS = [
+  HIT,
+  SMASH,
+  THREE,
+  KILL,
+  SHOT,
+  SHOCK,
+  GRAB_SOON,
+  GRAB_LATE,
+  TAKE_MOVE,
+  TAKE_LATE,
+];
 // The spec is the roster's data: only these tests give RYUKO one.
 const roster = CHARACTERS.ryuko as { phase?: PhaseSpec };
 const MARK = 200;
@@ -147,6 +160,25 @@ beforeAll(() => {
     );
   kiki[GRAB_SOON] = grab(8);
   kiki[GRAB_LATE] = grab(70);
+  // A hit, then op 0x15's take on whoever she met, with no hold between.
+  const take = (t: number) =>
+    made(
+      'kiki',
+      [t, 200],
+      [
+        ...hit(LIGHT, 10),
+        {
+          t,
+          op: 'power',
+          selfLife: 0,
+          selfPower: 0,
+          otherLife: -30,
+          otherPower: 0,
+        },
+      ],
+    );
+  kiki[TAKE_MOVE] = take(70);
+  kiki[TAKE_LATE] = take(120);
   roster.phase = SPEC;
 });
 
@@ -747,7 +779,11 @@ describe.each([0, 1] as const)(
 
     describe('nothing seizes a fighter whose phase is on', () => {
       // KIKI hits him (to the mark), then her move holds whoever it hit: in the
-      // wait for his move (`soon`, 8 ticks in) or in the move (70 ticks in).
+      // wait for his move (`soon`, 8 ticks in) or in the move (70 ticks in). The
+      // hold finds nobody, and her move ends there as a throw that finds nothing
+      // does (HPA-1010: it would otherwise play out its 200 ticks alone, its
+      // takes falling on him once the phase is over): the tick it ends is the
+      // tick of the hold.
       it.each([
         ['while he waits', GRAB_SOON],
         ['in his move', GRAB_LATE],
@@ -760,8 +796,7 @@ describe.each([0, 1] as const)(
         let first = '';
         for (let t = 0; t < 400; t++) {
           d.step();
-          if (holdAt < 0 && d.other.age >= (key === GRAB_SOON ? 8 : 70))
-            holdAt = t;
+          if (holdAt < 0 && t > 1 && d.other.action !== 'script') holdAt = t;
           if (moveAt < 0 && playing(d.f) === MOVE) moveAt = t;
           if (!first && (d.f.held || d.f.hitStop < 0))
             first = `held at ${t} (hold ${holdAt}, move ${moveAt})`;
@@ -769,13 +804,49 @@ describe.each([0, 1] as const)(
         expect(first).toBe('');
         expect(holdAt).toBeGreaterThanOrEqual(0);
         expect(moveAt).toBeGreaterThanOrEqual(0);
-        // The hold came at the wait (before the move) or in the move.
+        // Her move ended at the hold, in the wait for his move (before it) or
+        // in the move, and she is free: nothing holds her either.
+        expect(d.other.action).toBe('idle');
+        expect(holdAt).toBeGreaterThanOrEqual(key === GRAB_SOON ? 8 : 70);
+        expect(holdAt).toBeLessThan(key === GRAB_SOON ? 20 : 90);
         if (key === GRAB_SOON) expect(holdAt).toBeLessThan(moveAt);
         else {
           expect(holdAt).toBeGreaterThan(moveAt);
           expect(holdAt).toBeLessThan(moveAt + MOVE_TICKS);
         }
         expect(d.f.phase).toMatchObject({ on: true });
+      });
+
+      // The take of a move that has lost him: the crack let go of whoever met him,
+      // and op 0x15 then reaches the opponent through `met` (the fallback with no
+      // one caught) as the move goes on alone. It lands on nobody: not in his move,
+      // where he is safe, and not once he is free, 120 ticks in, where it took 30
+      // from him with no hit and no reaction; her move ends there.
+      it.each([
+        ['in his move', TAKE_MOVE],
+        ['once he is free', TAKE_LATE],
+      ])('ends the move of the one who hit him at a take %s', (_, key) => {
+        const d = duel(seat);
+        d.f.hp = MARK + 10;
+        d.hurt(key);
+        let endAt = -1;
+        let safeAtEnd = true;
+        let lost = '';
+        for (let t = 0; t < 400; t++) {
+          d.step();
+          if (endAt < 0 && t > 1 && d.other.action !== 'script') {
+            endAt = t;
+            safeAtEnd = d.f.phase!.safe;
+          }
+          if (!lost && d.f.hp !== MARK) lost = `life ${d.f.hp} at ${t}`;
+        }
+        expect(lost).toBe('');
+        expect(d.other.action).toBe('idle');
+        expect(endAt).toBeGreaterThanOrEqual(key === TAKE_MOVE ? 70 : 120);
+        expect(endAt).toBeLessThan(key === TAKE_MOVE ? 90 : 135);
+        // The late one comes when nothing is safe: only the rule holds it off.
+        expect(safeAtEnd).toBe(key === TAKE_MOVE);
+        expect(d.f.phase).toMatchObject({ on: true, safe: false });
       });
 
       it('lets go of the one who hit him as his move begins: it reaches him no more', () => {
