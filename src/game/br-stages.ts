@@ -3,7 +3,7 @@
 // built, so a Continue, which replays the run's own frozen battle, keeps it.
 // Boss B.R. ANOTHER keeps its fixed stages.
 import { rand } from './standing';
-import { STAGE_CATALOG, STAGE_ORDER, type Stage } from './stages';
+import { middleShift, STAGE_CATALOG, STAGE_ORDER, type Stage } from './stages';
 import type { Battle } from './story';
 
 export const BR_LONG_STAGES: readonly Stage[] = [
@@ -12,9 +12,6 @@ export const BR_LONG_STAGES: readonly Stage[] = [
   'beach',
 ];
 export const BR_CHAOS_STAGES: readonly Stage[] = ['brboss', 'deck', 'rift'];
-
-// The width every original stage and every authored seat assumes.
-const BASE_WIDTH = 1280;
 
 // One draw from the run's seed, salted so it is not the lineup shuffle's
 // first draw (seededShuffle).
@@ -27,7 +24,7 @@ export const pickStage = (pool: readonly Stage[], seed: number): Stage =>
 // moved right by half the extra width, so the fight opens in the middle
 // screen with the same spacing (Z Carrier Deck: +320, bay 02).
 export const onStage = (battle: Battle, stage: Stage): Battle => {
-  const shift = (STAGE_CATALOG[stage].width - BASE_WIDTH) / 2;
+  const shift = middleShift(STAGE_CATALOG[stage].width);
   return {
     ...battle,
     stage: STAGE_ORDER.indexOf(stage) + 1,

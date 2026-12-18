@@ -170,6 +170,22 @@ describe('B.R. stage pools (HPA-1236)', () => {
     expect(one.x / ART_SCALE).toBeGreaterThan(1600);
   });
 
+  it('opens a VS round and practice on the deck in its middle screen', () => {
+    for (const intro of [true, false]) {
+      const seats = (stage: Stage) => {
+        const match = new Match('cpu', intro, 0, ['ryuko', 'zoma'], stage);
+        return {
+          xs: match.fighters.map((f) => f.x / ART_SCALE),
+          camera: match.cameraX / ART_SCALE,
+        };
+      };
+      const deck = seats('deck');
+      const court = seats('court');
+      expect(deck.xs).toEqual(court.xs.map((x) => x + 320));
+      expect(deck.camera).toBe(court.camera + 320);
+    }
+  });
+
   // Play check: from the deck's two ends, 1800 source pixels apart, a CPU
   // still walks in and lands a hit. Without the CPU's widest-gap cap
   // (cpu.ts), these four stood still past their tables' farthest entry.

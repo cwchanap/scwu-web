@@ -12,6 +12,7 @@ import {
   generatedPalette,
 } from './palettes';
 import { ROSTER, takePalette } from './select';
+import { middleShift } from './stages';
 import type { Battle, Slot } from './story';
 import { MAX_FIGHTERS } from './matchWorld';
 import { lifeMark, settled, fighter } from './matchActors';
@@ -61,9 +62,14 @@ const deathPresentationSettled = (f: Fighter) => {
 
 // Every round set-up places the players at 390 and 890 source pixels
 // (0x408a2e, 0x408ac3), and their Br. intros move them from there.
-const introFighters = ([a, b]: [Who, Who]): [Fighter, Fighter] => [
-  { ...fighter(390 * 1.5, 1, a), action: 'intro' },
-  { ...fighter(890 * 1.5, -1, b), action: 'intro' },
+// Authored (HPA-1236): a wider stage moves both by its middleShift, so a
+// VS round on Z Carrier Deck opens in its middle screen.
+const introFighters = (
+  [a, b]: [Who, Who],
+  shift: number,
+): [Fighter, Fighter] => [
+  { ...fighter((390 + shift) * 1.5, 1, a), action: 'intro' },
+  { ...fighter((890 + shift) * 1.5, -1, b), action: 'intro' },
 ];
 
 // State 100 spawns a story's 1P, then each slot's player (0x408b14), every
@@ -538,7 +544,10 @@ export function palettes(match: Match) {
 // exports none (his BR first jumps into a scene with SEAN), so he plays
 // the authored Br. intro clip, whatever the mode.
 export function entrants(match: Match) {
-  const fighters = introFighters(match.characters);
+  const fighters = introFighters(
+    match.characters,
+    middleShift(match.stageWidth),
+  );
   fighters.forEach((f) => opening(match, f));
   return fighters;
 }
