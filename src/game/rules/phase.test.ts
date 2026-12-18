@@ -33,11 +33,12 @@ const SMASH = 99063; // a hit that launches, 10
 const THREE = 99064; // three light hits at 0, 8 and 16 ticks
 const KILL = 99065; // a hit of 600
 const SHOT = 99066; // an object whose box hits at once, 10
+const SHOCK = 99070; // a hit of 10 that holds him in the shock that loops
 const COST = 99067; // RYUKO's own move: it costs 60 life (no hit)
 const LONG = 99068; // RYUKO's own move of 60 ticks, with a body
 const BLOW = 99069; // RYUKO's own light hit, 10
 const OWN = [MOVE, AURA, COST, LONG, BLOW];
-const THEIRS = [HIT, SMASH, THREE, KILL, SHOT];
+const THEIRS = [HIT, SMASH, THREE, KILL, SHOT, SHOCK];
 // The spec is the roster's data: only these tests give RYUKO one.
 const roster = CHARACTERS.ryuko as { phase?: PhaseSpec };
 const MARK = 200;
@@ -76,6 +77,8 @@ const hit = (ids: number[], damage: number, t = 0) => [
 ];
 const LIGHT = [1, 1, 2, 22, 23, 2];
 const LAUNCH = [19, 19, 17, 25, 26, 17];
+// Response 33: HIT SHOCK INFIN, which loops until a strike ends it.
+const LOOP = [33, 33, 33, 33, 33, 33];
 // A move that has a body, as a fighter's own moves do: a script `made` has none,
 // and a fighter with no body cannot be hit.
 const bodied = (script: ReturnType<typeof made>) => {
@@ -128,6 +131,7 @@ beforeAll(() => {
   );
   kiki[KILL] = made('kiki', [30], hit(LAUNCH, 600));
   kiki[SHOT] = made('kiki', [30], hit(LIGHT, 10));
+  kiki[SHOCK] = made('kiki', [30], hit(LOOP, 10));
   roster.phase = SPEC;
 });
 
@@ -567,6 +571,37 @@ describe.each([0, 1] as const)(
           }),
         ).toBe(true);
         expect(airborneAtStart).toBe(false);
+      });
+    });
+
+    describe('the move begins from the states nothing in the match ends while he is safe', () => {
+      it('begins from the shock that loops until a strike ends it, which no strike can while he is safe', () => {
+        const d = duel(seat);
+        d.f.hp = MARK + 10;
+        d.hurt(SHOCK);
+        const seen = new Set<unknown>();
+        expect(
+          d.until(() => {
+            seen.add(playing(d.f));
+            return playing(d.f) === MOVE;
+          }, 100),
+        ).toBe(true);
+        expect(seen.has('shock')).toBe(true);
+        expect(d.f.phase).toMatchObject({ due: false, safe: true });
+      });
+
+      it('begins from a few px below the floor, where some holds and rushes leave him idle, and puts him on it', () => {
+        const d = duel(seat);
+        d.strike(MARK + 10);
+        expect(d.f.phase).toMatchObject({ due: true });
+        // At rest below the floor: the match lands only what falls.
+        d.f.y = 3;
+        expect(d.until(() => playing(d.f) === MOVE, 100)).toBe(true);
+        for (let t = 0; t < MOVE_TICKS - 1; t++) {
+          expect(d.f.y).toBe(0);
+          d.step();
+        }
+        expect(begun(d)).toBe(true);
       });
     });
 

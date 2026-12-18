@@ -578,6 +578,14 @@ describe('the payback (HPA-1010)', () => {
     },
   );
 
+  it('comes from a few px below the floor, where some holds and rushes leave him at rest, as from the floor', () => {
+    const { target, other } = ended();
+    target.memory!.full!.ticks = 0;
+    target.y = 3;
+    expect(memoryPayback(target, other)).toBe(true);
+    expect(target.pending).toEqual({ key: PAYBACK });
+  });
+
   it('is entered once: its own `payback` event closes the recall to a second entry', () => {
     const { target, other } = ended();
     target.memory!.full!.ticks = 0;

@@ -212,6 +212,14 @@ describe('the planted look (HPA-1267)', () => {
     expect(dead.other.action).toBe('idle');
   });
 
+  it('is planted at rest a few px below the floor, where some holds and rushes leave a fighter, and put on it', () => {
+    const { match, other, play } = duel();
+    other.y = 3;
+    expect(stunnable(match, other)).toBe(true);
+    play(PLANT);
+    expect([other.action, other.y]).toEqual(['planted', 0]);
+  });
+
   it('is refused a fighter in an authored form: SHUWA’s giant stays a giant', () => {
     const { match, other, idle, play } = duel('shuwa');
     // The blow lands as it does on anyone; he is not put in the floor.
@@ -527,6 +535,14 @@ describe('the dazed look (HPA-1010)', () => {
     over.play(DAZE);
     expect(over.other.action).toBe('idle');
     expect(over.other.stunAt).toBeNull();
+  });
+
+  it('is dazed at rest a few px below the floor, where some holds and rushes leave a fighter, and put on it', () => {
+    const { match, other, play } = duel();
+    other.y = 3;
+    expect(stunnable(match, other)).toBe(true);
+    play(DAZE);
+    expect([other.action, other.y]).toEqual(['dazed', 0]);
   });
 
   it('is refused a fighter in an authored form: SHUWA’s giant stays a giant', () => {

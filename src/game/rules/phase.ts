@@ -29,12 +29,14 @@ import { memoryEnd } from './memory';
 // multi-hit move goes through him, a throw whiffs), and no hit of one that
 // reached him earlier takes more life. Then, as soon as he is able (on his feet
 // in no move and no stop, as he would be free to act, or behind a walking guard,
-// which the move takes him out of), the rule enters the spec's `move` for him,
-// turned to the opponent. So the hit may find him in the air, lying down or in
-// the middle of an attack, and the move waits until he has landed, got up or been
-// knocked out of it. While he waits he is given no input (`phaseDue`): a press
-// would start a move of his own the tick his reaction ends, and he would never
-// be able; and he enters no command and answers no guard with a counter
+// which the move takes him out of, or in the shock that loops until a strike
+// ends it, which none can now), the rule enters the spec's `move` for him,
+// turned to the opponent and put on the floor (some holds and rushes leave him
+// idle a few px below it, where the match lands nothing). So the hit may find him
+// in the air, lying down or in the middle of an attack, and the move waits until
+// he has landed, got up or been knocked out of it. While he waits he is given no
+// input (`phaseDue`): a press would start a move of his own the tick his
+// reaction ends, and he would never be able; and he enters no command and answers no guard with a counter
 // (`phaseDue`, read by match.ts), so one he made on the very tick of the blow,
 // which the blow knocked him out of, does not come out as his reaction ends
 // either (nor can one that was in his buffer: its 128 ticks are gone before the
@@ -132,16 +134,22 @@ export function phaseOut(f: Fighter) {
     phase.safe = false;
 }
 
-// Whether he is able to begin the move: alive, on his feet on the floor in no
-// move, stop or queue, or behind a walking guard, whose script the move replaces.
+// Whether he is able to begin the move: alive, on his feet on the floor (or a few
+// px below it, where some holds and rushes leave him standing at rest: the match
+// calls him airborne only above it or rising, y < 0 || vy < 0) in no move, stop
+// or queue, or behind a walking guard, whose script the move replaces, or in the
+// shock that loops until a strike ends it (none can, he is safe), which it
+// replaces too, unless a hold still has him (its holder frees him).
 const able = (f: Fighter) =>
   f.hp > 0 &&
   !f.pending &&
   f.hitStop === 0 &&
-  f.y === 0 &&
+  f.y >= 0 &&
   f.vy === 0 &&
   f.action !== 'takeoff' &&
-  (neutralActions.has(f.action) || guardWalkUp(f));
+  (neutralActions.has(f.action) ||
+    (f.action === 'shock' && !f.held) ||
+    guardWalkUp(f));
 
 const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
 
@@ -166,6 +174,9 @@ export function phaseStep(
     if (!able(f)) return;
     phase.due = false;
     if (other) f.facing = toward(f, other);
+    // Standing a few px below the floor, he is put on it: the move draws him
+    // there for as long as it runs.
+    f.y = 0;
     f.entry = 0;
     f.pending = { key: spec.move };
     markActing(f);

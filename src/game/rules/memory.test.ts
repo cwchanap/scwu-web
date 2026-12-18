@@ -551,6 +551,10 @@ describe('the move memory (HPA-1009)', () => {
       expect(memoryFree(m.target)).toBe(true);
       m.target.y = -1;
       expect(memoryFree(m.target)).toBe(false);
+      // A few px below it, where some holds and rushes leave him at rest, he is
+      // on his feet all the same.
+      m.target.y = 3;
+      expect(memoryFree(m.target)).toBe(true);
       m.target.y = 0;
       // A reaction an earlier contact of this tick queued: he is reeling.
       m.target.pending = { key: 5 };
