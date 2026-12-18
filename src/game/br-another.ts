@@ -1,4 +1,4 @@
-import { CHARACTERS, desperationOf } from './characters';
+import { CHARACTERS, desperationOf, OMITTED_AUTHORED } from './characters';
 import type { Who } from './characters';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import { BOSSES, ROSTER } from './select';
@@ -40,7 +40,21 @@ export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
 // approved rows stay on the 16 pairs above.
 const PAIR_17: readonly [number, number] = [42, 43];
 // CHAOS and boss LONG draw from the same canonical 17 pairs in pool order.
-export const BR_PAIR_POOL = [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17];
+// HPA-1075: a preview omitting an authored fighter drops any pair it would
+// leave unseated; with no omission the pool stays untouched.
+export const availablePairPool = (
+  pool: readonly (readonly [number, number])[],
+  roster: readonly (string | null)[],
+  omitted: ReadonlySet<string>,
+): readonly (readonly [number, number])[] =>
+  omitted.size === 0
+    ? pool
+    : pool.filter(([a, b]) => roster[a] != null && roster[b] != null);
+export const BR_PAIR_POOL = availablePairPool(
+  [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17],
+  ROSTER,
+  OMITTED_AUTHORED,
+);
 export const BOSS_SEATS: readonly number[] = BOSSES.map((who) =>
   ROSTER.indexOf(who),
 );
