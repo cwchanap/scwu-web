@@ -4,6 +4,7 @@
 
 The crops are the ones tools/build.py uses to put the results back, so both read them from here.
 """
+import os
 import sys
 from pathlib import Path
 from PIL import Image
@@ -33,15 +34,20 @@ def input_image(job):
     if job == "deck-left":
         return deck().crop((0, 0, TILE_W, DECK_H)).resize((1536, 1024), Image.LANCZOS)
     if job == "deck-right":
+        # The right tile copies the left tile's sharp drawing where they overlap (the prompt says so): the newest
+        # drawing in out/fix/ if there is one, else the chosen one in source/.
+        left = next((p for p in (Path("out/fix/deck-left-a.png"), Path("source/deck-left.png")) if p.exists()), None)
+        if left is None:
+            sys.exit("deck-right needs a left tile: draw deck-left first (out/fix/deck-left-a.png) or dvc pull source")
         wide = deck()
-        left = Path("out/fix/deck-left-a.png")
-        if left.exists():  # the right tile copies the left tile's sharp drawing where they overlap
-            wide.paste(Image.open(left).convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS), (0, 0))
+        wide.paste(Image.open(left).convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS), (0, 0))
+        print("deck-right copies", left)
         return wide.crop((DECK_W - TILE_W, 0, DECK_W, DECK_H)).resize((1536, 1024), Image.LANCZOS)
     sys.exit(f"unknown job: {job}")
 
 
 if __name__ == "__main__":
+    os.chdir(Path(__file__).resolve().parents[1])  # paths are relative to art/stages
     _, cmd, job = sys.argv
     out = Path("out/fix/in") / f"{job}.png"
     out.parent.mkdir(parents=True, exist_ok=True)

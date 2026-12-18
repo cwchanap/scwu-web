@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[3]
-ASSETS = Path(os.environ.get("ASSETS", ROOT / "public/assets"))
+ASSETS = Path(os.environ.get("ASSETS", ROOT / "public/assets")).resolve()  # before main() changes folder
 GENERATED = ROOT / "src/game/generated"
 GROUND = 920
 # Seats as in the 1 Dec review: (fighter, x, facing right), and the camera's left edge for the view.

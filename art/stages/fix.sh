@@ -5,7 +5,8 @@
 #   placard     the 最後尾 placard on Expo Skybridge, drawn into a 1024x1024 crop of the queue's left end
 #   deck        Z Carrier Deck repainted sharp at its full 2:1 width (the first pass was 1536 wide, enlarged 1.25x)
 #   deck-left   if the image tool cannot make a 2:1 picture: the deck's left 1440x960 as a 3:2 picture ...
-#   deck-right  ... and its right 1440x960, whose left two thirds are copied from out/fix/deck-left-a.png when it exists
+#   deck-right  ... and its right 1440x960, whose left two thirds are copied from out/fix/deck-left-a.png,
+#               else source/deck-left.png (so draw deck-left first, in its own call)
 # tools/fixes.py builds each job's input from source/ (the chosen first-pass drawings) into out/fix/in/, the drawing lands
 # in out/fix/<job>-<variant>.png, and tools/build.py puts the chosen ones (copied into source/) into the game pictures.
 # ENGINE=codex (default) draws with `codex exec --model gpt-6-luna -c model_reasoning_effort=xhigh` and its own image tool;
@@ -20,6 +21,9 @@ else : "${OPENAI_API_KEY:?OPENAI_API_KEY is not set}"; fi
 export ENGINE IMAGE_MODEL=${IMAGE_MODEL:-gpt-image-2.6-sunburst}
 size_of() { case $1 in placard) echo 1024x1024 ;; deck) echo 1920x960 ;; deck-left | deck-right) echo 1536x1024 ;; *) return 1 ;; esac; }
 for j in "$@"; do size_of "$j" > /dev/null || { echo "unknown job: $j"; exit 1; }; done
+if [[ " $* " == *" deck-left "* && " $* " == *" deck-right "* ]]; then
+  echo "draw deck-left first, then deck-right in a second call: deck-right's input copies the new left tile"; exit 1
+fi
 for j in "$@"; do python3 tools/fixes.py input "$j" || exit 1; done
 mkdir -p out/fix/new
 

@@ -26,6 +26,7 @@ for stage, _, game, *_ in rows:
         im = im.resize((gw, gh), Image.LANCZOS)
         for folder in ("out/stage", "out/preview"):
             Path(folder).mkdir(parents=True, exist_ok=True)
-        im.quantize(256, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.FLOYDSTEINBERG).save(f"out/stage/{raw.stem}.png", optimize=True)
-        im.save(f"out/preview/{raw.stem}.jpg", quality=88)
+        pal = im.quantize(256, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.FLOYDSTEINBERG)
+        pal.save(f"out/stage/{raw.stem}.png", optimize=True)
+        pal.convert("RGB").save(f"out/preview/{raw.stem}.jpg", quality=88)
         print(f"{raw.name}: {w}x{h} -> {gw}x{gh}")
