@@ -52,7 +52,12 @@ if [ -z "$want" ]; then
     key=${spec#art/}; key=${key%%/*}
     out=src/game/generated/$key.json
     [ -e "$out" ] && continue
-    node -e 'process.exit(Object.hasOwn(require("./src/game/generated/authored.json"), process.argv[1]) ? 1 : 0)' "$key" || continue
+    # Broken metadata (missing, parse error, or not an object) must not stub.
+    node -e '
+const meta = require("./src/game/generated/authored.json");
+if (!meta || typeof meta !== "object" || Array.isArray(meta)) process.exit(1);
+process.exit(Object.hasOwn(meta, process.argv[1]) ? 1 : 0);
+' "$key" || continue
     echo '{}' > "$out"
     echo "preview: main has no export of $key yet; stubbed $out"
   done
