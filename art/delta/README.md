@@ -534,17 +534,19 @@ that is in one folder only.
 Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK ↓←↓←H, FULL RECALL ↓→↓→H; `levels` 41 and window 50 as the cast's,
 17110/17120/17130 each for near, far and crouching) and the moves they enter, all authored (`docs/evidence.md`, "DELTA's supers"):
 
-- 17100 the refusal: one idle frame and the `forget` event, entered by a super that cannot start (no learned shard, FULL RECALL at or
-  below its life mark or while a recall runs).
+- No refusal move: a command that cannot start is refused by the `veto` events its move opens with (`match.ts`, `command`): VOLTEKKA and
+  FLASHBACK while a recall runs (variable 100 above 0), FLASHBACK with no learned shard (99 below 1), FULL RECALL when it does nothing
+  (101 below 1: out of time, at or below its life mark), LANCE WALL while a recall runs or in BLASTER. A refused command enters nothing.
 - 17110 VOLTEKKA: `volt-1` 15 ticks, `volt-2` 85, `volt-3` 45, `volt-4` 30, `idle` 10; the beam is five boxes at ticks 100, 106, 112, 118
-  and 124 (26 each, kind 0x43: unguardable, re-arming), drawn by the objects 17111 (the flare, `beam-start-*`), 17112 (19 tiles,
+  and 124 (26 each, kind 0x43: unguardable, re-arming; the box is the drawn beam: x 0 to 860 in front of him, y -125, 72 tall), drawn by the objects 17111 (the flare, `beam-start-*`), 17112 (19 tiles,
   `beam-mid-*`) and 17113 (the tip, `beam-end-*`) spawned at tick 100 (`own`, `freeze: "hold"`, bound to the move).
-- 17120 FLASHBACK: `flash-1` 40 ticks, then a cut each 16 ticks for each learned shard (`flash-2`, `flash-3` flipped on the second, 55 each,
-  the `name` event at each, `motion` 2250 forward and back); 17121 ends it early with 1 or 2 shards (`flash-4`, `burn`).
+- 17120 FLASHBACK: `flash-1` 40 ticks, then a cut each 16 ticks for each learned shard (`flash-2`, `flash-3`, 55 each, the `name` event at
+  each, `motion` 2250); a `turn` event at the start of each wind-up turns him to the opponent, so every cut is made forward, through him,
+  and lands wherever he stands; 17121 ends it early with 1 or 2 shards (`flash-4`, `burn`).
 - 17130 FULL RECALL: `recall-1` 20 ticks and `recall-2` 30 with no body box (invulnerable); the donor's super flash (`spawn` 374 and the
   two freezes), then `recall` start 1 at tick 49. 17140 PAYBACK: `payback-1` 40 ticks with no body box (the shards flash), `payback-2`
   the dash 18, `payback-4` the open pose 80 (0.8 s); 17141 the tail after a hit (`payback-3`, 25) and 17142 the skid after a guard (`payback-4`, 80);
-  17143 the trail object (`trail-1` to `-3`). LANCE WALL (17040) has a first test that refuses it while a recall runs.
+  17143 the trail object (`trail-1` to `-3`).
 
 `spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 150, `payback` 17140, `flash` 40, `bonus` 25,
 `max` 3, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
@@ -567,8 +569,8 @@ BLASTER VOLTEKKA (↓←↓→G).
 - 17160 BLASTER VOLTEKKA: `bv-1` 40 ticks and `bv-2` 80 rising (no body: he cannot be hit), then ten 13-tick frames (`bv-3`, `bv-4`),
   each one hit of 26 (two boxes, one each side of him, 281 half wide, from 97 source px out to 659: his feet are the safe place), the
   rays object 17161 (`rays-1`, `rays-2`, 5 ticks each, loops) at tick 120 and a jump at 249 to 17162, the landing (`bv-1` 10 ticks and
-  `bv-5` 80 with his body: open for 0.8 s). The first tests of the move refuse it outside BLASTER (the variable 38) and with fewer than
-  three stocks (script 17100); LANCE WALL (17040) has a test that refuses it in BLASTER.
+  `bv-5` 80 with his body: open for 0.8 s). The move opens with a `veto` outside BLASTER (the variable 38) and the stock test (fewer than
+  three stocks: the donor's 251, as the cast's supers).
 - Drawings: `art/delta/game/drawings/` gained the drawings of these moves and the effects (the `check/` and `prompts/` of the earlier
   steps made them); `game_art.py` places them (`anchors.json`: `burst`, `bv-*` and `clutch-*` have a `crystal` point for the armour's
   flash).

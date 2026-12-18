@@ -742,9 +742,20 @@ describe.each([0, 1] as const)(
 
         // LANCE WALL: its key does nothing.
         const wall = inBlaster(side);
-        wall.run(30, () => ({ ex: true }));
+        // It enters no move at all (no one-tick refusal either), and costs
+        // nothing.
+        const seen = new Set<unknown>();
+        const stock = wall.f.stock;
+        wall.run(
+          30,
+          () => ({ ex: true }),
+          () => ({}),
+          () => seen.add(playing(wall.f)),
+        );
+        expect([...seen].filter((x) => typeof x !== 'string')).toEqual([]);
         expect(playing(wall.f)).not.toBe(WALL);
         expect(objects(wall.match, WALL, side)).toEqual([]);
+        expect(wall.f.stock).toBe(stock);
 
         // Counter Hit, which is a reaction of a guard: none comes.
         const counter = inBlaster(side);

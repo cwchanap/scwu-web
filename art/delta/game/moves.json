@@ -4318,19 +4318,17 @@
       "events": [
         {
           "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 100,
           "compare": 2,
-          "value": 0,
-          "action": 17100
+          "value": 0
         },
         {
           "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 102,
           "compare": 2,
-          "value": 0,
-          "action": 17100
+          "value": 0
         },
         {
           "t": 0,
@@ -4634,22 +4632,6 @@
       ],
       "events": []
     },
-    "17100": {
-      "name": "SUPER REFUSED: the command does nothing and costs nothing (one tick on his feet): no shard to cut with, a recall already running or out of life to start one",
-      "frames": [
-        {
-          "draw": "idle",
-          "ticks": 1,
-          "body": ["stand"]
-        }
-      ],
-      "events": [
-        {
-          "t": 0,
-          "op": "forget"
-        }
-      ]
-    },
     "17110": {
       "name": "VOLTEKKA (down, forward, down, forward, G): the plates open for 1.0 s, then a beam as long as the screen fires for 130, nothing guards it, a hit before it fires stops it (1 stock)",
       "frames": [
@@ -4682,11 +4664,10 @@
       "events": [
         {
           "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 100,
           "compare": 2,
-          "value": 0,
-          "action": 17100
+          "value": 0
         },
         {
           "t": 0,
@@ -4727,9 +4708,9 @@
         {
           "t": 100,
           "op": "box",
-          "x": 60,
-          "y": -143,
-          "w": 800,
+          "x": 430,
+          "y": -125,
+          "w": 430,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4742,9 +4723,9 @@
         {
           "t": 106,
           "op": "box",
-          "x": 60,
-          "y": -143,
-          "w": 800,
+          "x": 430,
+          "y": -125,
+          "w": 430,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4757,9 +4738,9 @@
         {
           "t": 112,
           "op": "box",
-          "x": 60,
-          "y": -143,
-          "w": 800,
+          "x": 430,
+          "y": -125,
+          "w": 430,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4772,9 +4753,9 @@
         {
           "t": 118,
           "op": "box",
-          "x": 60,
-          "y": -143,
-          "w": 800,
+          "x": 430,
+          "y": -125,
+          "w": 430,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4787,9 +4768,9 @@
         {
           "t": 124,
           "op": "box",
-          "x": 60,
-          "y": -143,
-          "w": 800,
+          "x": 430,
+          "y": -125,
+          "w": 430,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -5259,7 +5240,7 @@
       ]
     },
     "17120": {
-      "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, up to 3, 55 each, guardable; the shards burn when it is over (1 stock)",
+      "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, turned to him each time, up to 3, 55 each, guardable; the shards burn when it is over (1 stock)",
       "frames": [
         {
           "draw": "flash-1",
@@ -5279,14 +5260,12 @@
         {
           "draw": "flash-2",
           "ticks": 4,
-          "body": ["pass"],
-          "flip": true
+          "body": ["pass"]
         },
         {
           "draw": "flash-3",
           "ticks": 12,
-          "body": ["pass"],
-          "flip": true
+          "body": ["pass"]
         },
         {
           "draw": "flash-2",
@@ -5312,19 +5291,17 @@
       "events": [
         {
           "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 100,
           "compare": 2,
-          "value": 0,
-          "action": 17100
+          "value": 0
         },
         {
           "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 99,
           "compare": 3,
-          "value": 1,
-          "action": 17100
+          "value": 1
         },
         {
           "t": 0,
@@ -5352,6 +5329,10 @@
           "t": 0,
           "op": "sound",
           "index": 22
+        },
+        {
+          "t": 40,
+          "op": "turn"
         },
         {
           "t": 44,
@@ -5387,6 +5368,10 @@
         },
         {
           "t": 56,
+          "op": "turn"
+        },
+        {
+          "t": 56,
           "op": "motion"
         },
         {
@@ -5404,7 +5389,7 @@
         {
           "t": 60,
           "op": "motion",
-          "vx": -2250
+          "vx": 2250
         },
         {
           "t": 60,
@@ -5415,7 +5400,7 @@
           "t": 60,
           "op": "name",
           "index": 1,
-          "x": -110,
+          "x": 110,
           "y": -250
         },
         {
@@ -5426,12 +5411,16 @@
         {
           "t": 60,
           "op": "box",
-          "x": -170,
+          "x": 30,
           "y": -125,
           "w": 140,
           "h": 90,
           "kind": 7,
           "damage": 55
+        },
+        {
+          "t": 72,
+          "op": "turn"
         },
         {
           "t": 72,
@@ -5563,19 +5552,10 @@
         },
         {
           "t": 0,
-          "op": "test",
-          "selector": 100,
-          "compare": 2,
-          "value": 1,
-          "action": 17100
-        },
-        {
-          "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 101,
           "compare": 3,
-          "value": 1,
-          "action": 17100
+          "value": 1
         },
         {
           "t": 0,
@@ -6240,11 +6220,10 @@
       "events": [
         {
           "t": 0,
-          "op": "test",
+          "op": "veto",
           "selector": 102,
           "compare": 1,
-          "value": 0,
-          "action": 17100
+          "value": 0
         },
         {
           "t": 0,

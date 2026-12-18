@@ -2092,7 +2092,15 @@ export class Match {
   private passes(
     self: Fighter,
     actor: Fighter | Effect,
-    { selector, compare, value, pre }: Extract<SourceEvent, { op: 'test' }>,
+    {
+      selector,
+      compare,
+      value,
+      pre,
+    }: Pick<
+      Extract<SourceEvent, { op: 'test' }>,
+      'selector' | 'compare' | 'value' | 'pre'
+    >,
   ) {
     // Each 開始時 copies the round (0x470044) into its variable 1 first, and
     // YINAN's Flash Att its own x in source pixels ([esi + 8] >> 16), as
@@ -2309,10 +2317,14 @@ export class Match {
       case 'name':
         if (actor === self) memoryName(self, event.index, event.x, event.y);
         break;
-      // Authored (HPA-1010): a command that was refused forgets its presses,
-      // so the free state does not enter it again from its window.
-      case 'forget':
-        if (actor === self) this.history[owner].fill(0);
+      // Authored (HPA-1010): the fighter turns to the opponent he fights, as
+      // FLASHBACK's cuts do before each dash. A `veto` is read as the command
+      // enters the move (`command`), never as it plays.
+      case 'turn':
+        if (actor === self && self.target)
+          self.facing = self.target.x < self.x ? -1 : 1;
+        break;
+      case 'veto':
         break;
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
@@ -3657,6 +3669,19 @@ export class Match {
     // Each entry enters its stance's action, which plays from its own
     // timeline; a window passes it by that action's level.
     const index = entriesOf(f.who)[found.entry - 1][found.stance];
+    // Authored (HPA-1010): a command whose move opens with a `veto` its fighter
+    // passes is refused, before it can leave the move he plays (the window's
+    // own bookkeeping included): nothing is entered, spent, burnt or cancelled,
+    // and the press is used up as the motion of SHUWA's SWING is (scan): the
+    // ticks before this one keep only the buttons held now, so neither it nor
+    // a shorter command inside it enters later.
+    if (this.vetoed(f, index)) {
+      const now = history[history.length - 1];
+      history.fill(now & 0x3f0, 0, history.length - 1);
+      const k = this.fighters.indexOf(f);
+      if (this.keyed[k]) [this.keyed[k], this.spent[k]] = [false, 0];
+      return false;
+    }
     // Authored (HPA-858): only a CPU-driven fighter outside B.R. enters
     // its EN-charge actions (DoraEmon's ex press 239, held EN 240 -> 240+3,
     // and CPU EN command 421); fighter 0, non-CPU practice dummies, and
@@ -3680,6 +3705,14 @@ export class Match {
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
     return true;
+  }
+
+  // Whether one of the `veto` events a move opens with passes for its fighter
+  // now (its variable is == (1), > (2) or < (3) its value, as a `test` reads it).
+  private vetoed(f: Fighter, index: number) {
+    return script(index, f.who).events.some(
+      (e) => e.op === 'veto' && !e.t && this.passes(f, f, e),
+    );
   }
 
   // Op 0x1e windows, read after the landing check (0x41193a) on steps a stop

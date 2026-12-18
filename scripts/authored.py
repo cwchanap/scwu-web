@@ -447,13 +447,16 @@ MOVE_EVENTS = {
     # (HPA-1010, src/game/rules/memory.ts) `burn` burns the owner's move memory now, or with `later` 1 when the move it
     # plays ends, however it ends; `recall` starts its full recall (with `start` 1 its time begins to run); `payback` turns the recall into the payback it always
     # ends in (the script `memory.recall.payback`, which the rule also enters when the time is out); `name` flashes on
-    # the stage the name of its `index`th learned shard at (x, y) from it (x along its facing); `forget` clears its
-    # owner's presses, so a refused command is not entered again from its window.
+    # the stage the name of its `index`th learned shard at (x, y) from it (x along its facing). (src/game/match.ts, `command`)
+    # `veto` makes the command that enters the move refuse itself while the variable `selector` is (`compare` 1 ==, 2 >,
+    # 3 <) `value`, as `test` reads it: nothing is entered, spent or cancelled and its presses are used up. `turn` turns
+    # the fighter to the opponent he fights.
     "burn": dict(later=0),
     "recall": dict(start=0),
     "payback": dict(),
     "name": dict(index=0, x=0, y=0),
-    "forget": dict(),
+    "veto": dict(selector=0, compare=0, value=0),
+    "turn": dict(),
     # (HPA-1010, src/game/rules/phase.ts) `phase` puts the owner in the phase its spec's `phase` block names, whose settings
     # then apply to the end of the round.
     "phase": dict(),

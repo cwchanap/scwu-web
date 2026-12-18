@@ -1956,11 +1956,11 @@ describe("DELTA's authored export", () => {
         // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
         // and the swipe after it (HPA-1009).
         17060, 17061, 17062, 17063,
-        // His supers (HPA-1010): the refusal, VOLTEKKA and its three beam
-        // objects, FLASHBACK and its early end, FULL RECALL, PAYBACK with the
-        // tail after a hit, the skid after a guard and the trail.
-        17100, 17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141,
-        17142, 17143,
+        // His supers (HPA-1010): VOLTEKKA and its three beam objects,
+        // FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
+        // after a hit, the skid after a guard and the trail.
+        17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141, 17142,
+        17143,
         // His crack at 30% life and BLASTER (HPA-1010): the crack, the ring
         // closing and the burst going out, the burst pose it reaches someone
         // in, the dazed stars and BLASTER's aura; BLASTER VOLTEKKA and its rays.

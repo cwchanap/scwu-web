@@ -684,13 +684,18 @@ spec has a `memory`, and only the fighter's own moves run them (an object that c
 - `recall` (`start` optional): begins his full recall, the shards and the white look at once and the clock waiting; with `start` 1 the clock runs.
 - `payback`: begins the payback of a full recall (`recallPayback`): the shards flash, the recall's clock stops and the burn is owed.
 - `name` (`index`, `x`, `y`): flashes the label of his `index`-th learned shard on the stage at `x` and `y` from him (as a `spawn`'s, in the donor's units).
-- `forget`: empties his input history (a refused command stops there instead of entering again every tick of its window).
+
+Two more are for any fighter (HPA-1010; `match.ts`): `veto` (`selector`, `compare`, `value`, as a `test`'s) at a move's tick 0 makes the
+command that enters the move refuse itself while the variable passes (`compare` 1 ==, 2 >, 3 <): nothing is entered, spent or cancelled
+(a cancel window keeps its contact too), and the press is used up (the history keeps only the buttons held now, as SHUWA's SWING does), so
+it does not fall through to a shorter command or enter again from its window. It is read as the command enters, never as the move plays.
+`turn` turns the fighter to the opponent he fights.
 
 One more is the phase rule's (HPA-1010, part 2; `rules/phase.ts`): `phase` (no fields) begins the phase the fighter's spec names, at the
 tick of the move it is written on (the crack's burst); it does nothing for a fighter with no `phase`, or in a decided round.
 
 A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
-running, 2 out of time or in its payback) and 101 (1 when a full recall may start: none running and life above `above`): the donor's
+running, 2 out of time or in its payback, which reads 0 once the payback's script is over) and 101 (1 when the recall's command does anything: one running, which it fires early, or none and life above `above`, which it starts): the donor's
 variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written. The phase rule adds selector 102 (variable 38, `PHASE_ON`:
 1 while the phase is on, else 0), which a move tests to refuse itself in the phase (DELTA's LANCE WALL) or only in it (BLASTER VOLTEKKA).
 
