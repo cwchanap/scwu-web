@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { echoOf, memoryOf } from './characters';
+import { echoOf, guardWalkOf, memoryOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
@@ -431,7 +431,6 @@ describe.each([0, 1] as const)(
           [{ jump: true }, ...Array(12).fill({}), { punch: true }],
         ],
         ['VOLTEKKA', [{ command: 1 }]],
-        ['LANCE WALL', [{ command: 16 }]],
         ['VAULT', [{ command: 17 }]],
         ['PRY', [{ command: 18 }]],
       ] as [string, Input[]][])(
@@ -462,11 +461,22 @@ describe.each([0, 1] as const)(
 
       const FORWARD: Input = side === 0 ? { right: true } : { left: true };
       const BACK: Input = side === 0 ? { left: true } : { right: true };
+      // What he did last is still there, and ECHO repeats it: he waits out
+      // whatever he is in, and the command is read within the window.
+      const stillRepeats = (d: Duel, name: string, stock: number) => {
+        for (let t = 0; t < 300 && d.f.action !== 'idle'; t++) d.step();
+        expect(d.f.action).toBe('idle');
+        expect(d.match.roundTicks + 1 - d.f.recording!.last).toBeLessThan(
+          WINDOW,
+        );
+        press(d);
+        expect(playing(d.f), name).toBe(ECHO);
+        expect(d.f.stock).toBe(stock - 1);
+      };
       it.each([
         ['walking', [FORWARD, BACK]],
         ['jumping', [{ jump: true }]],
         ['crouching', [{ crouch: true }]],
-        ['guarding', [BACK]],
         ['a dash', [{ command: 13 }]],
         [
           'a command that is refused (BLASTER VOLTEKKA outside BLASTER)',
@@ -487,16 +497,49 @@ describe.each([0, 1] as const)(
           expect(d.f.recording, name).toBe(recording);
           expect(d.f.recording!.steps).toEqual(steps);
           expect(d.f.stock).toBe(stock);
-          for (let t = 0; t < 300 && d.f.action !== 'idle'; t++) d.step();
-          expect(d.f.action).toBe('idle');
-          expect(d.match.roundTicks + 1 - d.f.recording!.last).toBeLessThan(
-            WINDOW,
-          );
-          press(d);
-          expect(playing(d.f), name).toBe(ECHO);
-          expect(d.f.stock).toBe(stock - 1);
+          stillRepeats(d, name, stock);
         },
       );
+
+      it('guarding a blow does not: held back as it lands, he takes the chip and the command still repeats it', () => {
+        const d = lunged();
+        const recording = d.f.recording!;
+        const stock = d.f.stock;
+        hitBy(d, TAP);
+        let blocked = false;
+        for (let t = 0; t < 20; t++) {
+          d.step(BACK);
+          blocked ||= d.f.action === 'block';
+        }
+        // He guarded it: the chip of a blow of 10, not the blow.
+        expect(blocked).toBe(true);
+        expect(LIFE - d.f.hp).toBeGreaterThan(0);
+        expect(LIFE - d.f.hp).toBeLessThan(10);
+        expect(d.f.recording).toBe(recording);
+        stillRepeats(d, 'guarding', stock);
+      });
+
+      it('LANCE WALL, his guard, does not: raised, walking and holding a blow off, he keeps it, and the command repeats it', () => {
+        const guard = guardWalkOf('delta')!;
+        const d = lunged();
+        const recording = d.f.recording!;
+        const stock = d.f.stock;
+        // The key is a command of his that is none of the five (it enters
+        // the raise), held while the guard is up.
+        const held: Input = { ex: true };
+        for (let t = 0; t < 100 && d.f.branch !== guard.stance; t++)
+          d.step(held);
+        expect(d.f.branch).toBe(guard.stance);
+        expect(d.f.recording).toBe(recording);
+        hitBy(d, TAP);
+        for (let t = 0; t < 20; t++) d.step({ ...held, ...FORWARD });
+        expect(d.f.branch).toBe(guard.walk);
+        // The blow was held off (a guard's chip), not taken.
+        expect(LIFE - d.f.hp).toBeLessThan(10);
+        expect(d.f.recording).toBe(recording);
+        // Letting go drops it, and ECHO is still his.
+        stillRepeats(d, 'LANCE WALL', stock);
+      });
 
       it('being hit does not: the window just runs out, and until then he may', () => {
         const d = duel(side, 120);
@@ -747,6 +790,68 @@ describe.each([0, 1] as const)(
           seen.forEach(([, , x], i) =>
             expect(Math.abs(x - xs[i]), `step ${i + 1}`).toBeLessThanOrEqual(4),
           );
+        },
+      );
+    });
+
+    describe('the afterimage enters each step with none of the last step’s handlers', () => {
+      // SPLIT / BACK whiffs and JOIN / ROUND lands: JOIN and ROUND set only a
+      // guard branch, so the hit branch SPLIT / BACK left (17013 / 17023, the
+      // on-contact pose) must not be there to cut the last blow short. The
+      // gaps are where the second step reaches no further than the first and
+      // the last does.
+      const rows: [string, number, Move, number][] = [
+        ...[250, 300, 350, 400].map(
+          (gap) =>
+            [MOVES[2].name, gap, MOVES[2], 17013] as [
+              string,
+              number,
+              Move,
+              number,
+            ],
+        ),
+        ...[450, 500].map(
+          (gap) =>
+            [MOVES[3].name, gap, MOVES[3], 17023] as [
+              string,
+              number,
+              Move,
+              number,
+            ],
+        ),
+      ];
+      it.each(rows)(
+        '%s, a blow that lands at %i: the last step plays out, and its blow is not cut short',
+        (_, gap, move, stale) => {
+          // The three steps taken against an opponent in reach (the blows
+          // land: the variants are entered), then he stands at `gap`.
+          const d = duel(side, move.gap);
+          perform(d, move, 3);
+          finish(d);
+          const rec = d.f.recording!;
+          const last = move.steps[2];
+          d.f.x = Math.max(80, rec.x - 300 * rec.facing);
+          d.f.facing = rec.facing;
+          d.other.x = rec.x + gap * rec.facing;
+          d.other.hp = LIFE;
+          for (let t = 0; t < 400 && (t < 40 || !free(d.other)); t++) d.step();
+          d.other.x = rec.x + gap * rec.facing;
+          rec.last = d.match.roundTicks;
+          d.step({ command: COMMAND });
+          const body = d.body()!;
+          const clips: number[] = [];
+          let lost = 0;
+          for (let t = 0; t < 400 && d.match.effects.includes(body); t++) {
+            const hp = d.other.hp;
+            d.step();
+            const id = base(body.clip);
+            if (clips.at(-1) !== id) clips.push(id);
+            if (id === last) lost += hp - d.other.hp;
+          }
+          expect(clips).not.toContain(stale);
+          expect(clips.at(-1)).toBe(last);
+          // The blow of the last step lands as it did, at 70%.
+          expect(lost).toBeGreaterThan(0);
         },
       );
     });

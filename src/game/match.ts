@@ -4577,6 +4577,13 @@ export class Match {
           vy: 0,
           ax: 0,
           gravity: 0,
+          // As his own action change clears them (0x40e510): a step that sets
+          // only a guard branch (JOIN, ROUND) must not take the hit branch
+          // the step before it left.
+          onHit: undefined,
+          onGuard: undefined,
+          onLand: undefined,
+          pending: undefined,
         });
         this.branchTo(e, key);
         return;
