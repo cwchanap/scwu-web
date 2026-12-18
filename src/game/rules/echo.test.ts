@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CHARACTERS } from '../characters';
-import type { EchoSpec } from '../characters';
+import { CHARACTERS, guardWalkOf } from '../characters';
+import type { EchoSpec, GuardWalk } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input } from '../matchTypes';
 import {
@@ -34,6 +34,7 @@ const ZERO = 99110; // a box that hurts nobody, 20 ticks
 const THEIRS = 99111; // RYUKO's: the same box
 const HIT = 99112; // a run of 40 ticks with a hit of 30 at its tick 8: on a hit or a guard, it stops
 const STOPPED = 99113; // what HIT goes on as: 30 ticks standing, a sound
+const GUARD = 99114; // her guard's raise, as a guardWalk spec names it
 const SCRIPTS = [
   A,
   B,
@@ -87,7 +88,16 @@ const SPEC: EchoSpec = {
     { starts: [HIT], steps: [HIT], variants: [STOPPED] },
   ],
 };
-const roster = CHARACTERS[OWNER] as { echo?: EchoSpec };
+// Her guard, as a spec writes it: the key's entry enters `raise`. Only `raise`
+// is a script she plays (the other three are never entered).
+const WALL: GuardWalk = {
+  key: 'ex',
+  raise: GUARD,
+  stance: 99115,
+  walk: 99116,
+  drop: 99117,
+};
+const roster = CHARACTERS[OWNER] as { echo?: EchoSpec; guardWalk?: GuardWalk };
 
 beforeAll(() => {
   const data = scriptsOf(OWNER);
@@ -192,7 +202,9 @@ beforeAll(() => {
     ],
   );
   scriptsOf('ryuko')[THEIRS] = made('ryuko', [20], none);
+  data[GUARD] = made(OWNER, [20], []);
   roster.echo = SPEC;
+  roster.guardWalk = WALL;
 });
 
 afterAll(() => {
@@ -200,6 +212,7 @@ afterAll(() => {
   delete scriptsOf('ryuko')[STRIKE];
   delete scriptsOf('ryuko')[THEIRS];
   delete roster.echo;
+  delete roster.guardWalk;
 });
 
 // A press of the punch, 3 ticks before the `command` of A and B looks for it.
@@ -330,9 +343,30 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
         echoLose(r.f, key);
         expect(r.f.recording).not.toBeNull();
       }
-      // No spec, no recording: nothing to do.
+      // No spec, no recording to end: whatever it holds is left as it is.
+      r.o.recording = structuredClone(r.f.recording);
+      const theirs = r.o.recording;
       echoLose(r.o, OTHER);
-      expect(r.o.recording).toBeNull();
+      expect(r.o.recording).toBe(theirs);
+    });
+
+    it('guarding does not end it: the move the spec’s guardWalk raises is no move of his that replaces it', () => {
+      const r = rig(side);
+      r.play();
+      const recording = r.f.recording!;
+      expect(guardWalkOf(OWNER)!.raise).toBe(GUARD);
+      echoLose(r.f, GUARD);
+      expect(r.f.recording).toBe(recording);
+      // It is read from the spec: any other move that is none of the spec's
+      // still ends it.
+      echoLose(r.f, OTHER);
+      expect(r.f.recording).toBeNull();
+      // And a fighter whose spec has no guardWalk is not spared by the number.
+      r.play();
+      delete roster.guardWalk;
+      echoLose(r.f, GUARD);
+      expect(r.f.recording).toBeNull();
+      roster.guardWalk = WALL;
     });
 
     it('a later step of a move he did not start adds nothing', () => {

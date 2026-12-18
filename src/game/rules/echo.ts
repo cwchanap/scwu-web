@@ -1,4 +1,4 @@
-import { echoOf } from '../characters';
+import { echoOf, guardWalkOf } from '../characters';
 import type { EchoMove } from '../characters';
 import { FIGHTER_Z, newEffect } from '../matchActors';
 import type { Effect, Fighter } from '../matchTypes';
@@ -24,8 +24,9 @@ import type { Mark } from './marks';
 // moves and has a button in it (an attack or a skill, a super; not a dash, which
 // is a motion) ends the recording (echoLose, from match.ts command), and so does
 // making the afterimage, which uses it up: a second one needs a new move. Walking,
-// jumping, crouching, guarding and being hit end nothing, and a command he is
-// refused changes nothing: the window runs out.
+// jumping, crouching, guarding (holding back, or raising a guard that is a key
+// of its own) and being hit end nothing, and a command he is refused changes
+// nothing: the window runs out.
 //
 // When he may. The command may be entered while he plays the recorded move (not
 // before the tick the move's `ready` gives for the script he is in, for a move
@@ -141,10 +142,12 @@ export function echoNote(f: Fighter, key: number, offset: number, now: number) {
 // a double jump, which are motions) has entered the script `key` (match.ts
 // command): it ends the recording unless it is one of the spec's moves, whose
 // steps and variants are the move's own (the first step began a new one:
-// echoNote). The command that makes the afterimage has used the recording up.
+// echoNote), or raises his guard (the spec's `guardWalk`, rules/guardwalk.ts:
+// guarding is a held key and ends nothing, as holding back does not). The
+// command that makes the afterimage has used the recording up.
 export function echoLose(f: Fighter, key: number) {
   const spec = echoOf(f.who);
-  if (!spec || !f.recording) return;
+  if (!spec || !f.recording || guardWalkOf(f.who)?.raise === key) return;
   const own = spec.moves.some(
     (move) =>
       move.starts.includes(key) ||

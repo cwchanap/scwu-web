@@ -523,10 +523,10 @@ variants?, ready?}`: `steps` the scripts of it in the order he plays them (a lis
   entry. As a script of one of the steps begins (a command entry, or a `command` event's jump into the next), the rule records where he
   stood, which way he faced and the step with the tick it began on; `starts` begins a new recording. A command of his whose last step has a
   button in it and whose script is none of the steps, `starts` or `variants` ends the recording (his last move is his last move; walking,
-  jumping, guarding, being hit and a dash do not), and the `echo` event of a move uses it up as it makes the afterimage from it. It plays the recorded steps at the ticks he took them and, from each script, only its `spawn`,
+  jumping, guarding, being hit and a dash do not, and guarding includes the move that raises the spec's `guardWalk`, which `echoLose` leaves alone), and the `echo` event of a move uses it up as it makes the afterimage from it. It plays the recorded steps at the ticks he took them and, from each script, only its `spawn`,
   `motion`, `sound`, `box`, `responses`, `handler`, `mark`, `pick`, `place`, `close` and `bind` events, with the percent on every box (the
   `handler` so that a blow of it that lands or is guarded takes the script's hit or guard branch as his did); a window, a
-  variable, a command, a handler, a test, a power, a screen or stop, or a colour of the script's are the fighter's and are skipped. It is
+  variable, a command, a test, a power, a screen or stop, or a colour of the script's are the fighter's and are skipped. It is
   an object of his that no blow, throw, catch or clash reaches and nothing targets, drawn in the colour of the `tint`; he is free to
   act the whole time, and one afterimage at a time can be on the stage. The export checks the block (an omitted key is none; `{}` or a
   non-object is refused): all four fields and no other; every script it names is one of his; `starts` are steps; `ready` keys are
