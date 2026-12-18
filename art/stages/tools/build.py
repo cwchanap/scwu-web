@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from fixes import DECK_BOX, DECK_H, DECK_W, PLACARD_BOX, TILE_W
+from fixes import DECK_H, DECK_W, PLACARD_BOX, TILE_W
 
 SIZES = {r[0]: tuple(map(int, r[2].split("x"))) for r in
          (line.split() for line in Path("stages.txt").read_text().splitlines() if line.strip() and not line.startswith("#"))}
@@ -56,6 +56,10 @@ def paste(base, fix, box, shapes, feather=6):
     return base
 
 
+# The placard drawing changed only the girl at the queue's left end and her 最後尾 placard (box pixels of PLACARD_BOX).
+PLACARD_SHAPES = [("polygon", [(-20, 212), (120, 212), (120, 292), (94, 302), (94, 402), (-20, 402)])]
+
+
 def skybridge(gw, gh):
     im = Image.open("source/skybridge-b.png").convert("RGB")
     if Path("source/placard.png").exists():
@@ -63,9 +67,6 @@ def skybridge(gw, gh):
     im = im.crop(centre(*im.size, gw, gh)).resize((gw, gh), Image.LANCZOS)
     # The queue is backlit by the sunset: dimmer as well as flatter.
     return calm(im, [(-20, 736, 792, 866)], contrast=0.55, sat=0.65, shift=-14)
-
-
-PLACARD_SHAPES = []  # filled once the placard drawing is chosen
 
 
 def beach(gw, gh):
@@ -76,20 +77,23 @@ def beach(gw, gh):
 
 
 def deck(gw, gh):
-    if Path("source/deck.png").exists():  # one 2:1 drawing at full width
-        return Image.open("source/deck.png").convert("RGB").resize((gw, gh), Image.LANCZOS)
-    if Path("source/deck-left.png").exists():  # two 3:2 tiles joined at DECK_SEAM
-        left = Image.open("source/deck-left.png").convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS)
-        right = Image.open("source/deck-right.png").convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS)
-        im = Image.new("RGB", (DECK_W, DECK_H))
-        im.paste(right, (DECK_W - TILE_W, 0))
-        ramp = np.clip((DECK_SEAM + 24 - np.arange(TILE_W)) / 48, 0, 1)
-        im.paste(left, (0, 0), Image.fromarray((np.tile(ramp, (DECK_H, 1)) * 255).astype(np.uint8)))
-        return im.resize((gw, gh), Image.LANCZOS)
-    return Image.open("source/deck-b.png").convert("RGB").crop(DECK_BOX).resize((gw, gh), Image.LANCZOS)
+    """Two fix drawings: the tiles (deck-left and deck-right, each drawn larger than the stage needs) above the floor,
+    joined at DECK_SEAM, and the one 2:1 drawing (deck.png, 1774 wide) for the floor below the hazard band, since the
+    tiles cut the bay numbers in half at the bottom edge. The three line up within a pixel."""
+    left = Image.open("source/deck-left.png").convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS)
+    right = Image.open("source/deck-right.png").convert("RGB").resize((TILE_W, DECK_H), Image.LANCZOS)
+    im = Image.new("RGB", (DECK_W, DECK_H))
+    im.paste(right, (DECK_W - TILE_W, 0))
+    ramp = np.clip((DECK_SEAM + 24 - np.arange(TILE_W)) / 48, 0, 1)
+    im.paste(left, (0, 0), Image.fromarray((np.tile(ramp, (DECK_H, 1)) * 255).astype(np.uint8)))
+    floor = Image.open("source/deck.png").convert("RGB").resize((DECK_W, DECK_H), Image.LANCZOS)
+    ramp = np.clip((np.arange(DECK_H) - FLOOR_SEAM + 2) / 4, 0, 1)
+    im.paste(floor, (0, 0), Image.fromarray((np.tile(ramp[:, None], (1, DECK_W)) * 255).astype(np.uint8)))
+    return im.resize((gw, gh), Image.LANCZOS)
 
 
-DECK_SEAM = 1282  # game x of the join: the gap between the capsules and the right gantry
+DECK_SEAM = 1282  # game x where the tiles join: the gap between the capsules and the right gantry
+FLOOR_SEAM = 872  # game row where the floor drawing takes over: the hazard band's dark lower border
 
 
 def rift(gw, gh):
