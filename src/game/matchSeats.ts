@@ -551,6 +551,7 @@ function opening(match: Match, f: Fighter) {
   }
   match.action(f, 'script', true, start);
   f.age = -1;
+  f.opening = true;
 }
 
 // 0x404e2d: in a story, a life bar under each player past the 1P whose

@@ -279,14 +279,21 @@ let stageWalls = false;
 // settle hands on the distance stopped. The camera's left wall measures it
 // as (50 − camera) − x (0x40fbdd), not from the wall. True when a wall
 // stopped it.
+//
+// Authored (HPA-1236): on a stage wider than 1280 (Z Carrier Deck) a seat
+// still in its opening keeps to the middle 1280's walls. Under demo 23's
+// globals each B.R. opening dashes back to the wall and walks 430 in, so
+// the stage's own ends would open the battle two screens apart.
 function wallsOf(f: Fighter, width: number) {
   const handler =
     launchMotion[f.action]?.wall || (f.action === 'script' && f.onWall);
-  const left = stageWalls && !handler ? 0 : cameraLeft;
+  if (!stageWalls || handler)
+    return { left: cameraLeft, right: cameraLeft + 540 };
+  const span = f.opening ? 1280 : width;
+  const left = (width - span) / 2;
   // The stage-end right wall's base is width − 100: wallX adds the 50 back
   // (50..1230 on the recovered 1280 stage, 0x40fac3).
-  const right = stageWalls && !handler ? width - 100 : cameraLeft + 540;
-  return { left, right };
+  return { left, right: left + span - 100 };
 }
 const wallX = (f: Fighter, x: number, width: number) => {
   const { left, right } = wallsOf(f, width);
@@ -1307,6 +1314,7 @@ export class Match {
     f.action = action;
     f.age = 0;
     f.connected = false;
+    if (action !== 'script') f.opening = false;
     // Air reactions land straight into idle, as landing without a handler
     // clears the bits too (0x4124c3).
     if (neutralActions.has(action)) {

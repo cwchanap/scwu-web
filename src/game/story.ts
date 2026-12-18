@@ -203,10 +203,6 @@ const BOSS_BR_STORIES = new Map<Who, readonly Step[]>(
   BOSSES.map((who) => [who, bossBrAnotherStory(who)]),
 );
 
-const BR_LONG_STORIES = new Map<Who, readonly Step[]>(
-  MODE_SELECT_FIGHTERS.map((who) => [who, brLongStory(who)]),
-);
-
 export class Story {
   // The step counter (0x424f28), which the title sets to −1 (0x408263).
   step = -1;
@@ -214,8 +210,9 @@ export class Story {
   // or a generated one ('boss-br', 'br-long', 'br-chaos') — which marks
   // the battles it starts B.R.; null on an ordinary story.
   route: Route | null;
-  // CHAOS and boss LONG build their seeded steps once per Story. A
-  // Continue reuses these steps, while a fresh mode-select pick reseeds.
+  // CHAOS and LONG build their seeded steps (lineup and stage) once per
+  // Story. A Continue reuses these steps, while a fresh mode-select pick
+  // reseeds.
   private readonly seededSteps?: readonly Step[];
 
   constructor(
@@ -235,7 +232,7 @@ export class Story {
         who,
         seed ?? Math.floor(Math.random() * 2 ** 32),
       );
-    } else if (route === 'br-long' && BOSSES.some((boss) => boss === who)) {
+    } else if (route === 'br-long') {
       this.seededSteps = brLongStory(
         who,
         seed ?? Math.floor(Math.random() * 2 ** 32),
@@ -259,11 +256,7 @@ export class Story {
       (this.route === 'br-chaos' || this.route === 'br-long'
         ? this.seededSteps
         : undefined) ??
-      (this.route === 'boss-br'
-        ? BOSS_BR_STORIES.get(this.who)
-        : this.route === 'br-long'
-          ? BR_LONG_STORIES.get(this.who)
-          : undefined) ??
+      (this.route === 'boss-br' ? BOSS_BR_STORIES.get(this.who) : undefined) ??
       scenarioOf(this.who);
     // More than 200 steps in one run, a step out of 0–99, an empty step
     // (type 0) or the end (4) return to the title (0x406b75–0x406bcb).

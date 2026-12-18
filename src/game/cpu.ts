@@ -80,6 +80,12 @@ type Body = Pick<Fighter, 'x' | 'y'>;
 // The CPU's own fighter, whose stock gates the entries that name one.
 type Self = Pick<Fighter, 'x' | 'y' | 'stock'>;
 const airborne = (f: Body) => f.y < 0;
+// Authored (HPA-1236): the widest gap a 1280 stage allows (its walls at 50
+// and 1230), the farthest the CPU tables were written for. On a wider stage
+// (Z Carrier Deck) a CPU farther away reads this gap, and so still walks in
+// as it does from the far wall of an original stage; past it some tables
+// hold no entry and the fighter would stand still.
+const WIDEST_GAP = 1180;
 const EMPTY_COMMANDS: ReadonlySet<number> = new Set();
 
 export class CpuVM {
@@ -117,8 +123,12 @@ export class CpuVM {
     if (!this.entry) {
       if (!this.level || --this.timer > 0) return this.emit({});
       this.timer = (this.random() % (101 - this.level)) - this.level + 50;
-      // Source pixels: the arena draws the source at 1.5x.
-      const distance = Math.floor(Math.abs(self.x - opponent.x) / 1.5);
+      // Source pixels: the arena draws the source at 1.5x. Authored
+      // (HPA-1236): no farther than WIDEST_GAP.
+      const distance = Math.min(
+        WIDEST_GAP,
+        Math.floor(Math.abs(self.x - opponent.x) / 1.5),
+      );
       for (let slot = 0; slot < SLOTS; slot++) {
         // Drawn for every slot, one a slot, so an entry its fighter lacks the
         // stocks for (below) leaves every later roll where it was.

@@ -23,6 +23,8 @@ import {
 } from './br-another';
 import type { Boss, BrAnotherStages } from './br-another';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
+import { BR_LONG_STAGES, pickStage } from './br-stages';
+import { STAGE_ORDER } from './stages';
 import type { LineupPair } from './br-lineups';
 
 const ELIGIBLE = (Object.keys(CHARACTERS) as Who[]).filter((who) =>
@@ -1252,11 +1254,13 @@ describe('B.R. LONG route', () => {
   const toFight = (match: Match) => {
     while (match.roundTicks <= match.fightTick) match.step();
   };
-  it('builds the approved one-battle route for all 36 rows on Sakura Street', () => {
+  it('builds the approved one-battle route for all 36 rows on the seed’s LONG stage', () => {
     expect(rows).toHaveLength(36);
     for (const [who, row] of rows) {
       const battle = longBattle(who);
-      expect(battle.stage, who).toBe(9);
+      expect(STAGE_ORDER[battle.stage - 1], who).toBe(
+        pickStage(BR_LONG_STAGES, 0),
+      );
       const overlaps =
         finaleOf(who).slots[6]!.player === ROSTER.indexOf(brLongPartner(who));
       const allies = overlaps ? 1 : 2;
@@ -1519,7 +1523,7 @@ describe('B.R. LONG route', () => {
     'seats every regular pair at native stats for %s LONG',
     (who) => {
       const battle = longBattle(who);
-      expect(battle.stage).toBe(9);
+      expect(STAGE_ORDER[battle.stage - 1]).toBe(pickStage(BR_LONG_STAGES, 0));
       expect(allySlotsOf(battle)).toEqual([]);
       for (const key of HEADER_KEYS) expect(battle[key]).toBe(opener[key]);
       const players = battle.slots.map((slot) => slot!.player);

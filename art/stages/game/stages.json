@@ -1,0 +1,6 @@
+{
+  "skybridge": { "name": "Expo Skybridge", "music": "sakura" },
+  "beach": { "name": "Summer Shore", "music": "sakura" },
+  "deck": { "name": "Z Carrier Deck", "music": "brboss" },
+  "rift": { "name": "Chaos Rift", "music": "brboss" }
+}

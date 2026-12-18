@@ -1,7 +1,8 @@
 # B.R. stage backgrounds
 
 Four new backgrounds for B.R. (HPA-1235): two for B.R. LONG, two for B.R. CHAOS. `game/<stage>.png` is what the game
-will read (HPA-1236 adds the stages): one flat 256-colour palette PNG per stage, at its size in source pixels.
+reads: one flat 256-colour palette PNG per stage, at its size in source pixels. `game/stages.json` names each stage and
+the original stage whose music it plays; `scripts/authored_stages.py` exports them after the 18 originals (HPA-1236).
 
 | Stage          | File                 | Mode       | Size       |
 | -------------- | -------------------- | ---------- | ---------- |

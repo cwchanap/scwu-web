@@ -153,6 +153,10 @@ export interface Fighter {
   // entered, while its 100-tick strike-and-grab guard still runs; the
   // follow-up handler branches keep it and any other action drops it.
   pierceCastTick?: number;
+  // Authored (HPA-1236): set by a seat's opening (開始時) until the fighter
+  // leaves `script`; on a stage wider than 1280 its stage walls are the
+  // middle 1280's meanwhile (match.ts, wallsOf).
+  opening?: boolean;
   // The victim's own copy this reaction plays (copyOf): drawn, rolled and
   // entered in place of its clip.
   copy: number | null;
