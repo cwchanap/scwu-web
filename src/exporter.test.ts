@@ -331,18 +331,15 @@ describe('exporter fingerprint', () => {
         'scripts/authored.py',
       ])
         check(name, true, edit(name));
-      // A new authored fighter's folder, a future authored stage's and a
-      // new exporter file join with no list edited.
+      // A new authored fighter's folder, a new stage picture (art/stages is
+      // real now, so only the file is taken away again) and a new exporter
+      // file join with no list edited.
       check(
         'a new fighter folder',
         true,
         add('art/newbie/game/spec.json', 'art/newbie'),
       );
-      check(
-        'a new stage folder',
-        true,
-        add('art/stages/game/0.png', 'art/stages'),
-      );
+      check('a new stage picture', true, add('art/stages/game/0.png'));
       check('a new exporter file', true, add('scripts/extra.py'));
       // Bytes moved from one file to the next, both paths unchanged.
       const shift = (from: string, to: string) => {
