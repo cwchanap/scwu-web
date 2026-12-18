@@ -652,21 +652,36 @@ describe('BR Another approved lineups', () => {
     }
   });
 
-  it('drops unseated pair-pool seats only when a fighter is omitted (HPA-1075)', () => {
-    const pool = [
-      [0, 1],
-      [47, 48],
-      [48, 49],
-      [42, 43],
-    ] as const;
-    // No omission: the pool passes through untouched, even unseated pairs.
-    expect(availablePairPool(pool, ROSTER, new Set())).toBe(pool);
-    // Omission: a pair with either seat unseated is dropped, order kept.
-    const available = availablePairPool(pool, ROSTER, new Set(['delta']));
-    expect(available).toEqual([
-      [0, 1],
-      [42, 43],
-    ]);
+  it('drops an omitted fighter’s real pair only while that fighter is omitted (HPA-1075)', () => {
+    const seat = ROSTER.indexOf('shuwa');
+    expect(seat, 'SHUWA is seated').toBeGreaterThanOrEqual(0);
+    const roster = [...ROSTER];
+    roster[seat] = null;
+    const own = BR_PAIR_POOL.find((pair) => pair.includes(seat));
+    expect(own, 'SHUWA’s canonical pair').toBeDefined();
+    // No omission: the pool is untouched, even with SHUWA unseated.
+    expect(availablePairPool(BR_PAIR_POOL, ROSTER, new Set())).toBe(
+      BR_PAIR_POOL,
+    );
+    expect(availablePairPool(BR_PAIR_POOL, roster, new Set())).toBe(
+      BR_PAIR_POOL,
+    );
+    // Omitting SHUWA leaves her seat unseated: her real pair is dropped and
+    // the rest of the canonical pool remains in order.
+    const available = availablePairPool(
+      BR_PAIR_POOL,
+      roster,
+      new Set(['shuwa']),
+    );
+    expect(available).not.toContain(own);
+    expect(available).toEqual(
+      BR_PAIR_POOL.filter((pair) => !pair.includes(seat)),
+    );
+    expect(available).toHaveLength(BR_PAIR_POOL.length - 1);
+    expect(
+      available.every((pair) => pair.every((s) => roster[s] != null)),
+    ).toBe(true);
+    expect(BR_PAIR_POOL).toHaveLength(17);
     expect(BR_PAIR_POOL).toEqual([
       ...STAGE_ONE_POOL,
       ...STAGE_TWO_PAIRS,
