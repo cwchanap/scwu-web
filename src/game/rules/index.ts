@@ -1,12 +1,18 @@
-import type { Pose } from '../animations';
+import type { Color, Pose } from '../animations';
 import type { Fighter } from '../matchTypes';
 import { armourFlashFrame, armourPose } from './armour';
 import { clockPips, clockSwap } from './clock';
-import { memoryRow, memorySwap } from './memory';
+import {
+  memoryGlow,
+  memoryNames,
+  memoryRow,
+  memorySwap,
+  NAME_TICKS,
+} from './memory';
 import { plantedSink } from './planted';
 import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
-import type { ShardState, ShardView } from './memory';
+import type { Name, ShardState, ShardView } from './memory';
 
 // Authored (HPA-1356): the match rules kept outside match.ts, as the screen
 // reads them. Each rule module is plain functions over state the match holds
@@ -16,7 +22,8 @@ import type { ShardState, ShardView } from './memory';
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
-export type { Pip, ShardState, ShardView };
+export { NAME_TICKS };
+export type { Name, Pip, ShardState, ShardView };
 
 // What the slot shows: one of two reads, a fighter having at most one.
 export type Readout =
@@ -25,9 +32,18 @@ export type Readout =
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
 // this tick, if any (scene.ts): its lamp's, else its timed state's, else its
-// memory's tell (DELTA's crystals, dark while he is not free).
+// memory's (DELTA's crystals: white in his full recall, else dark while he is
+// not free).
 export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
   clockSwap(match, f) ?? timedSwap(f) ?? memorySwap(f);
+
+// The colour (op 0x23's) the fighter's drawings glow in beyond what the match
+// gave them (scene.ts): DELTA's full recall's white glow, else none.
+export const glow = (f: Fighter): Color | undefined => memoryGlow(f);
+
+// The names flashing on the stage for the fighter now, in canvas px (scene.ts):
+// DELTA's FLASHBACK's cuts say what they were.
+export const names = (f: Fighter): readonly Name[] => memoryNames(f);
 
 // The read-out under the fighter's name plate (hud.ts), the one slot of the
 // HUD: a row of pips, nearest the face first (SHUWA's clock), else a row of

@@ -69,6 +69,7 @@ import toppa from './generated/toppa.json';
 import delta from './generated/delta.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
+import type { Color } from './animations';
 import type { Stage } from './stages';
 
 // The roster, the one list of fighters: every fighter's export, imported
@@ -242,7 +243,8 @@ export type Armour = {
 // catch (`spark`) and the one at a cut or turned-aside one (`slash`), the move
 // it plays there from a plain stand (`swipe`), the sounds of a move learned
 // (`chime`) and of a catch (`clang`) and, if its drawings show it, the swap
-// its drawings wear while it is not free (`tell`).
+// its drawings wear while it is not free (`tell`), and, if the fighter has a
+// full recall (HPA-1010), its settings (`recall`).
 export type MoveMemory = {
   slots: number;
   learnAt: number;
@@ -253,6 +255,25 @@ export type MoveMemory = {
   chime: number;
   clang: number;
   tell?: string;
+  recall?: FullRecallSpec;
+};
+// A fighter's full recall (HPA-1010, rules/memory.ts; spec.json
+// `memory.recall`): for `ticks` ticks every move counts as learned, and it
+// always ends in `payback`, the script the rule enters once the time is out
+// (or a move enters earlier). It may start only while his life is above
+// `above` (native life points). The shards flash for `flash` ticks as the
+// payback begins, which adds `bonus` to its damage for each move caught (up to
+// `max`). While it runs the drawings wear the swap `swap` (one of the
+// fighter's `swaps`) and the colour `glow` (op 0x23's).
+export type FullRecallSpec = {
+  ticks: number;
+  above: number;
+  payback: number;
+  flash: number;
+  bonus: number;
+  max: number;
+  swap: string;
+  glow: Color;
 };
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it

@@ -440,6 +440,16 @@ MOVE_EVENTS = {
     "bind": dict(state=0),
     "fuse": dict(ticks=0, action=0, offset=0, z=0),
     "state": dict(ticks=0),
+    # (HPA-1010, src/game/rules/memory.ts) `burn` burns the owner's move memory now, or with `later` 1 when the move it
+    # plays ends, however it ends; `recall` starts its full recall (with `start` 1 its time begins to run); `payback` turns the recall into the payback it always
+    # ends in (the script `memory.recall.payback`, which the rule also enters when the time is out); `name` flashes on
+    # the stage the name of its `index`th learned shard at (x, y) from it (x along its facing); `forget` clears its
+    # owner's presses, so a refused command is not entered again from its window.
+    "burn": dict(later=0),
+    "recall": dict(start=0),
+    "payback": dict(),
+    "name": dict(index=0, x=0, y=0),
+    "forget": dict(),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -640,10 +650,16 @@ MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chim
 MEMORY_MOST_SLOTS = 5
 
 
+RECALL_FIELDS = ("ticks", "above", "payback", "flash", "bonus", "max", "swap", "glow")
+RECALL_INTS = ("ticks", "above", "payback", "flash", "bonus", "max")
+GLOW_FIELDS = ("mode", "r", "g", "b", "fade")
+
+
 def memory_keys(memory):
     """The scripts a move memory plays (spec.json `memory`), which only the runtime enters: the riposte it answers with,
-    the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there."""
-    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")]
+    the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there, and the
+    payback its full recall ends in."""
+    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")] + ([memory["recall"]["payback"]] if "recall" in memory else [])
 
 
 def memory_data(who, spec, scripts, sounds):
@@ -653,7 +669,11 @@ def memory_data(who, spec, scripts, sounds):
     the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the donor's sound numbers it plays as a move is
     learned (`chime`) and caught (`clang`), which must be among `sounds`, the numbers it has (a sound it lacks is an empty
     one, which stops every sound). `tell`, if there, names one of its `swaps`, which its drawings wear while it is not
-    free. Passed through as written, once it is whole. None without a block (an omitted key: one that is there is checked,
+    free. `recall`, if there, is a full recall (HPA-1010): `ticks` (whole, from 1) every move counts as learned, `above`
+    the life (native points) it needs more than, `payback` the script it always ends in, `flash` the ticks its shards
+    flash as that begins, `bonus` the damage that adds for each move caught up to `max`, `swap` one of the fighter's
+    `swaps` and `glow` an op 0x23 colour (`mode`, `r`, `g`, `b`, `fade`) its drawings wear while it runs. Passed through as
+    written, once it is whole. None without a block (an omitted key: one that is there is checked,
     even empty)."""
     if "memory" not in spec:
         return None
@@ -664,6 +684,24 @@ def memory_data(who, spec, scripts, sounds):
         sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
     if bad := [k for k in MEMORY_FIELDS if type(memory[k]) is not int or memory[k] < 1]:
         sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
+    if "recall" in memory:
+        recall = memory["recall"]
+        if not isinstance(recall, dict):
+            sys.exit(f"{who}'s memory recall is {json.dumps(recall)}, not an object; refusing to export.")
+        if lost := [k for k in RECALL_FIELDS if k not in recall]:
+            sys.exit(f"{who}'s memory recall lacks {lost}; refusing to export.")
+        if extra := sorted(set(recall) - set(RECALL_FIELDS)):
+            sys.exit(f"{who}'s memory recall has {extra}, which are not recall settings; refusing to export.")
+        if bad := [k for k in RECALL_INTS if type(recall[k]) is not int or recall[k] < 1]:
+            sys.exit(f"{who}'s memory recall has {bad}, which are not whole numbers from 1; refusing to export.")
+        if str(recall["payback"]) not in scripts:
+            sys.exit(f"{who}'s memory recall ends in {recall['payback']}, which it lacks; refusing to export.")
+        if recall["swap"] not in spec.get("swaps", {}):
+            sys.exit(f"{who}'s memory recall swap {recall['swap']!r} is not one of its swaps; refusing to export.")
+        glow = recall["glow"]
+        if not isinstance(glow, dict) or set(glow) != set(GLOW_FIELDS) or any(type(v) is not int for v in glow.values()):
+            sys.exit(f"{who}'s memory recall glow is {json.dumps(glow)}, not whole numbers for {list(GLOW_FIELDS)}; "
+                     "refusing to export.")
     if memory["slots"] > MEMORY_MOST_SLOTS:
         sys.exit(f"{who}'s memory keeps {memory['slots']} moves, more than the {MEMORY_MOST_SLOTS} shards of the HUD's row; "
                  "refusing to export.")
@@ -675,7 +713,7 @@ def memory_data(who, spec, scripts, sounds):
         sys.exit(f"{who}'s memory plays the sounds {lost}, which it lacks; refusing to export.")
     if "tell" in memory and memory["tell"] not in spec.get("swaps", {}):
         sys.exit(f"{who}'s memory tell {memory['tell']!r} is not one of its swaps; refusing to export.")
-    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell"}):
+    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall"}):
         sys.exit(f"{who}'s memory has {extra}, which are not memory settings; refusing to export.")
     return dict(memory)
 

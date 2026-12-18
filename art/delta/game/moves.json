@@ -4318,6 +4318,14 @@
       "events": [
         {
           "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 2,
+          "value": 0,
+          "action": 17100
+        },
+        {
+          "t": 0,
           "op": "window"
         },
         {
@@ -4617,6 +4625,1294 @@
         }
       ],
       "events": []
+    },
+    "17100": {
+      "name": "SUPER REFUSED: the command does nothing and costs nothing (one tick on his feet): no shard to cut with, a recall already running or out of life to start one",
+      "frames": [
+        {
+          "draw": "idle",
+          "ticks": 1,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "forget"
+        }
+      ]
+    },
+    "17110": {
+      "name": "VOLTEKKA (down, forward, down, forward, G): the plates open for 1.0 s, then a beam as long as the screen fires for 130, nothing guards it, a hit before it fires stops it (1 stock)",
+      "frames": [
+        {
+          "draw": "volt-1",
+          "ticks": 15,
+          "body": ["stand"]
+        },
+        {
+          "draw": "volt-2",
+          "ticks": 85,
+          "body": ["stand"]
+        },
+        {
+          "draw": "volt-3",
+          "ticks": 45,
+          "body": ["stand"]
+        },
+        {
+          "draw": "volt-4",
+          "ticks": 30,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 2,
+          "value": 0,
+          "action": 17100
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 0,
+          "add": -1
+        },
+        {
+          "t": 0,
+          "op": "burn"
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 100,
+          "op": "sound",
+          "index": 7
+        },
+        {
+          "t": 100,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 100,
+          "op": "box",
+          "x": 60,
+          "y": -143,
+          "w": 800,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 106,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 106,
+          "op": "box",
+          "x": 60,
+          "y": -143,
+          "w": 800,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 112,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 112,
+          "op": "box",
+          "x": 60,
+          "y": -143,
+          "w": 800,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 118,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 118,
+          "op": "box",
+          "x": 60,
+          "y": -143,
+          "w": 800,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 124,
+          "op": "responses",
+          "ids": [7, 7, 7, 7, 7, 7]
+        },
+        {
+          "t": 124,
+          "op": "box",
+          "x": 60,
+          "y": -143,
+          "w": 800,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 130,
+          "op": "box"
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17111,
+          "x": 30,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 64,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 96,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 128,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 160,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 192,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 224,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 256,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 288,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 320,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 352,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 384,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 416,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 448,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 480,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 512,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 544,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 576,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 608,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 640,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17113,
+          "x": 672,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 184,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17111": {
+      "name": "VOLTEKKA: the flare where the beam leaves the plates",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17112": {
+      "name": "VOLTEKKA: a tile of the beam's length",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17113": {
+      "name": "VOLTEKKA: the tip of the beam",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17120": {
+      "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, up to 3, 55 each, guardable; the shards burn when it is over (1 stock)",
+      "frames": [
+        {
+          "draw": "flash-1",
+          "ticks": 40,
+          "body": ["stand"]
+        },
+        {
+          "draw": "flash-2",
+          "ticks": 4,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-3",
+          "ticks": 12,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-2",
+          "ticks": 4,
+          "body": ["pass"],
+          "flip": true
+        },
+        {
+          "draw": "flash-3",
+          "ticks": 12,
+          "body": ["pass"],
+          "flip": true
+        },
+        {
+          "draw": "flash-2",
+          "ticks": 4,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-3",
+          "ticks": 12,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-4",
+          "ticks": 30,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 2,
+          "value": 0,
+          "action": 17100
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 99,
+          "compare": 3,
+          "value": 1,
+          "action": 17100
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 0,
+          "add": -1
+        },
+        {
+          "t": 0,
+          "op": "burn",
+          "later": 1
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 44,
+          "op": "motion",
+          "vx": 2250
+        },
+        {
+          "t": 44,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 44,
+          "op": "name",
+          "index": 0,
+          "x": 110,
+          "y": -250
+        },
+        {
+          "t": 44,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 44,
+          "op": "box",
+          "x": 30,
+          "y": -125,
+          "w": 140,
+          "h": 90,
+          "kind": 7,
+          "damage": 55
+        },
+        {
+          "t": 56,
+          "op": "motion"
+        },
+        {
+          "t": 56,
+          "op": "box"
+        },
+        {
+          "t": 56,
+          "op": "test",
+          "selector": 99,
+          "compare": 3,
+          "value": 2,
+          "action": 17121
+        },
+        {
+          "t": 60,
+          "op": "motion",
+          "vx": -2250
+        },
+        {
+          "t": 60,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 60,
+          "op": "name",
+          "index": 1,
+          "x": -110,
+          "y": -250
+        },
+        {
+          "t": 60,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 60,
+          "op": "box",
+          "x": -170,
+          "y": -125,
+          "w": 140,
+          "h": 90,
+          "kind": 7,
+          "damage": 55
+        },
+        {
+          "t": 72,
+          "op": "motion"
+        },
+        {
+          "t": 72,
+          "op": "box"
+        },
+        {
+          "t": 72,
+          "op": "test",
+          "selector": 99,
+          "compare": 3,
+          "value": 3,
+          "action": 17121
+        },
+        {
+          "t": 76,
+          "op": "motion",
+          "vx": 2250
+        },
+        {
+          "t": 76,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 76,
+          "op": "name",
+          "index": 2,
+          "x": 110,
+          "y": -250
+        },
+        {
+          "t": 76,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 76,
+          "op": "box",
+          "x": 30,
+          "y": -125,
+          "w": 140,
+          "h": 90,
+          "kind": 7,
+          "damage": 55
+        },
+        {
+          "t": 88,
+          "op": "motion"
+        },
+        {
+          "t": 88,
+          "op": "box"
+        },
+        {
+          "t": 88,
+          "op": "burn"
+        },
+        {
+          "t": 127,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17121": {
+      "name": "FLASHBACK, the last cut done: the lance back, and he is free",
+      "frames": [
+        {
+          "draw": "flash-4",
+          "ticks": 30,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 0,
+          "op": "burn"
+        },
+        {
+          "t": 39,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17130": {
+      "name": "FULL RECALL (down, forward, down, forward, H): for 5 s every move counts as learned, and it ends in PAYBACK (3 stocks, above 30% life); entered again while it runs, it fires PAYBACK at once",
+      "frames": [
+        {
+          "draw": "recall-1",
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "recall-2",
+          "ticks": 30,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 17140
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 2,
+          "value": 1,
+          "action": 17100
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 101,
+          "compare": 3,
+          "value": 1,
+          "action": 17100
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 2,
+          "add": -3
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 14,
+          "value": 100
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "recall"
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 0,
+          "op": "freeze",
+          "add": 10
+        },
+        {
+          "t": 0,
+          "op": "stop",
+          "other": 10
+        },
+        {
+          "t": 5,
+          "op": "freeze",
+          "add": 40
+        },
+        {
+          "t": 5,
+          "op": "stop",
+          "other": 40
+        },
+        {
+          "t": 10,
+          "op": "spawn",
+          "flags": 5,
+          "action": 374,
+          "x": 10,
+          "y": -140
+        },
+        {
+          "t": 10,
+          "op": "sound",
+          "index": 7
+        },
+        {
+          "t": 46,
+          "op": "variable",
+          "index": 14
+        },
+        {
+          "t": 49,
+          "op": "recall",
+          "start": 1
+        },
+        {
+          "t": 49,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17140": {
+      "name": "PAYBACK: the shards flash for 0.4 s, then he crosses the whole screen lance first, 120 and a knockdown, 25 more for each move caught, guardable and jumpable; a guard or a miss leaves him open for 0.8 s",
+      "frames": [
+        {
+          "draw": "payback-1",
+          "ticks": 40,
+          "body": []
+        },
+        {
+          "draw": "payback-2",
+          "ticks": 18,
+          "body": ["pass"]
+        },
+        {
+          "draw": "payback-4",
+          "ticks": 80,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "payback"
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 40,
+          "op": "sound",
+          "index": 38
+        },
+        {
+          "t": 40,
+          "op": "motion",
+          "vx": 4000
+        },
+        {
+          "t": 40,
+          "op": "handler",
+          "slot": 2,
+          "action": 17141
+        },
+        {
+          "t": 40,
+          "op": "handler",
+          "slot": 3,
+          "action": 17142
+        },
+        {
+          "t": 40,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 40,
+          "op": "box",
+          "x": 130,
+          "y": -125,
+          "w": 120,
+          "h": 60,
+          "kind": 7,
+          "damage": 120
+        },
+        {
+          "t": 40,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17143,
+          "x": -30,
+          "y": -85,
+          "z": 0
+        },
+        {
+          "t": 58,
+          "op": "box"
+        },
+        {
+          "t": 58,
+          "op": "motion",
+          "vx": 1800
+        },
+        {
+          "t": 61,
+          "op": "motion",
+          "vx": 700
+        },
+        {
+          "t": 64,
+          "op": "motion"
+        },
+        {
+          "t": 137,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17141": {
+      "name": "PAYBACK, hit: the lance through, and he is not open",
+      "frames": [
+        {
+          "draw": "payback-3",
+          "ticks": 25,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 24,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17142": {
+      "name": "PAYBACK, guarded: he skids to a stop holding his head, open for 0.8 s",
+      "frames": [
+        {
+          "draw": "payback-4",
+          "ticks": 80,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 79,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17143": {
+      "name": "PAYBACK: the trail behind the dash",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
     }
   }
 }

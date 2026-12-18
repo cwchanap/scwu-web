@@ -489,7 +489,12 @@ cut from the game.
   swap maps the drawings' own colours, so it must not use a colour that any other swap or colour scheme of his produces. The
   export passes the block as written, and the engine reads it from `CHARACTERS[who].memory` (`memoryOf`); a fighter whose spec
   has none remembers nothing and is never caught or cut. `slots` is also the number of shards of the row under his name on the HUD
-  (`hud.ts`, up to five); nothing else in the spec asks for it.
+  (`hud.ts`, up to five); nothing else in the spec asks for it. An optional `recall` (HPA-1010) gives it a full recall that ends in
+  a payback: `{ticks, above, payback, flash, bonus, max, swap, glow}`. The recall lasts `ticks` active ticks and starts only above `above`
+  life (the move reads it with `memoryRead` 37), the `payback` script is entered when it ends (or at once by a move that calls
+  `payback`) and flashes the shards for `flash` ticks, each move caught adds `bonus` to its damage up to `max` of them, `swap` is the
+  one of the fighter's `swaps` that paints him while it runs and `glow` the fader (`mode`, `r`, `g`, `b`, `fade`) over his drawings. All
+  but `swap` and `glow` are whole numbers from 1; `payback` must be one of his scripts. A fighter with none has no full recall.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -652,6 +657,19 @@ The giant's moves (HPA-1357: 292, the grow, and 15001 to 15008) use three more e
   a `box` of `kind` 4 (chip on a guard, no cancel) at the strike tick and an empty one eight ticks on.
 - No cancel window opens in the form's moves (292 closes it with an empty `window`): the form picks each next script itself.
 
+Five more events (HPA-1010; `MOVE_EVENTS` in `scripts/authored.py`, the rule is `rules/memory.ts`) are the rule's, for any fighter whose
+spec has a `memory`, and only the fighter's own moves run them (an object that carries one ignores it):
+
+- `burn` (`later` optional): burns what he holds (`memoryBurn`); with `later` 1 the burn is owed until the move he plays is over, however it ends.
+- `recall` (`start` optional): begins his full recall, the shards and the white look at once and the clock waiting; with `start` 1 the clock runs.
+- `payback`: begins the payback of a full recall (`recallPayback`): the shards flash, the recall's clock stops and the burn is owed.
+- `name` (`index`, `x`, `y`): flashes the label of his `index`-th learned shard on the stage at `x` and `y` from him (as a `spawn`'s, in the donor's units).
+- `forget`: empties his input history (a refused command stops there instead of entering again every tick of its window).
+
+A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
+running, 2 out of time or in its payback) and 101 (1 when a full recall may start: none running and life above `above`): the donor's
+variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written.
+
 #### Placing a drawing
 
 A donor frame carries `dx, dy, width, height`; the engine's position point sits at `(width // 2 - dx, height - dy)` inside the image.
@@ -706,6 +724,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   (`moves.json` keys);
 - a `memory` (only an omitted key is none: `{}` or a non-object is refused) has all eight fields (`slots`, `learnAt`, `riposte`, `spark`, `slash`, `swipe`, `chime`,
   `clang`) as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
-  and sounds the donor has, a `tell` (optional) that is one of its `swaps`, and no other setting;
+  and sounds the donor has, a `tell` (optional) that is one of its `swaps`, a `recall` (optional) with all eight of its fields, six whole numbers from
+  1, a `swap` that is one of its `swaps`, a `payback` that is a script of his and a `glow` of five whole numbers, and no other setting;
 - a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

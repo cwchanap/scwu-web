@@ -525,6 +525,27 @@ both greens map to themselves in every scheme, so the swap touches the crystals 
 resolves to the sprite in `game_art.py` (the thin cut mark was first called `cut-1` and showed his pose), so a new effect needs a name
 that is in one folder only.
 
+### His supers, the burn, FULL RECALL and PAYBACK (`moves.json` and `spec.json`, HPA-1010 part 1)
+
+Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK ↓←↓←H, FULL RECALL ↓→↓→H; `levels` 41 and window 50 as the cast's,
+17110/17120/17130 each for near, far and crouching) and the moves they enter, all authored (`docs/evidence.md`, "DELTA's supers"):
+
+- 17100 the refusal: one idle frame and the `forget` event, entered by a super that cannot start (no learned shard, FULL RECALL at or
+  below its life mark or while a recall runs).
+- 17110 VOLTEKKA: `volt-1` 15 ticks, `volt-2` 85, `volt-3` 45, `volt-4` 30, `idle` 10; the beam is five boxes at ticks 100, 106, 112, 118
+  and 124 (26 each, kind 0x43: unguardable, re-arming), drawn by the objects 17111 (the flare, `beam-start-*`), 17112 (19 tiles,
+  `beam-mid-*`) and 17113 (the tip, `beam-end-*`) spawned at tick 100 (`own`, `freeze: "hold"`, bound to the move).
+- 17120 FLASHBACK: `flash-1` 40 ticks, then a cut each 16 ticks for each learned shard (`flash-2`, `flash-3` flipped on the second, 55 each,
+  the `name` event at each, `motion` 2250 forward and back); 17121 ends it early with 1 or 2 shards (`flash-4`, `burn`).
+- 17130 FULL RECALL: `recall-1` 20 ticks and `recall-2` 30 with no body box (invulnerable); the donor's super flash (`spawn` 374 and the
+  two freezes), then `recall` start 1 at tick 49. 17140 PAYBACK: `payback-1` 40 ticks with no body box (the shards flash), `payback-2`
+  the dash 18, `payback-4` the open pose 80 (0.8 s); 17141 the tail after a hit (`payback-3`, 25) and 17142 the skid after a guard (`payback-4`, 80);
+  17143 the trail object (`trail-1` to `-3`). LANCE WALL (17040) has a first test that refuses it while a recall runs.
+
+`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 150, `payback` 17140, `flash` 40, `bonus` 25,
+`max` 3, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
+kept as data; the rule they use is `src/game/rules/memory.ts`.
+
 ### The shards on the HUD (HPA-1009 part 3)
 
 No art: the row of shards under his name is drawn by the game (`src/game/hud.ts`, `shardTexture`), one shard for each of the `memory.slots`
@@ -539,5 +560,5 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 ### Limitations
 
 His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers, the burn and full recall that light the last two shard states (HPA-1010), his own seat and sounds (HPA-1011),
-story mode, B.R. and team modes are later tickets.
+and pries, and never uses a skill. His supers VOLTEKKA, FLASHBACK and FULL RECALL with the burn and PAYBACK are in (HPA-1010 part 1); the crack and BLASTER VOLTEKKA (part 2), ECHO (part 3),
+his own seat and sounds (HPA-1011), story mode, B.R. and team modes are later tickets.

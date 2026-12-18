@@ -91,9 +91,19 @@ import { freezeCatch, freezeHold } from './rules/freeze';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import {
   caughtBodies,
+  memoryBoost,
+  memoryBurn,
+  memoryBurnLater,
+  memoryEnd,
   memoryMeets,
+  memoryName,
+  memoryPayback,
+  memoryRead,
   memoryStep,
+  memoryUnguarded,
   memoryWall,
+  recallBegin,
+  recallPayback,
 } from './rules/memory';
 import {
   cutObject,
@@ -2090,11 +2100,13 @@ export class Match {
           : selector >= 0x80
             ? (this.globals[selector & 0x3f] ?? 0)
             : // Authored (HPA-1356): SHUWA's lamp reads as his clock stands,
-              // and (HPA-1267) a charge in, a timed state and a burning fuse read as 1.
+              // and (HPA-1267) a charge in, a timed state and a burning fuse read as 1;
+              // (HPA-1010) DELTA's shards learned and full recall read as they stand.
               (clockRead(this, self, selector & 0x3f) ??
               chargeRead(self, this.effects, selector & 0x3f) ??
               timedRead(self, selector & 0x3f) ??
               fuseRead(self, selector & 0x3f) ??
+              memoryRead(self, selector & 0x3f) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -2258,6 +2270,26 @@ export class Match {
       case 'state':
         timedBegin(self, event.ticks);
         break;
+      // Authored (HPA-1010): the move memory burns, starts or pays back its
+      // full recall and flashes a shard's name (rules/memory.ts). Only the
+      // fighter's own moves do (an object's event is no fighter's).
+      case 'burn':
+        if (actor === self) (event.later ? memoryBurnLater : memoryBurn)(self);
+        break;
+      case 'recall':
+        if (actor === self) recallBegin(self, !!event.start);
+        break;
+      case 'payback':
+        if (actor === self) recallPayback(self, self.target ?? undefined);
+        break;
+      case 'name':
+        if (actor === self) memoryName(self, event.index, event.x, event.y);
+        break;
+      // Authored (HPA-1010): a command that was refused forgets its presses,
+      // so the free state does not enter it again from its window.
+      case 'forget':
+        if (actor === self) this.history[owner].fill(0);
+        break;
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
       // parent, as a held object does), takes no slot of the owner's object
@@ -2302,8 +2334,12 @@ export class Match {
                 y: event.y,
                 w: event.w,
                 h: event.h,
-                // Authored (HPA-1356): SPECIUM's in SHUWA's red minute.
-                damage: clockBoost(this, self, actor, event.damage),
+                // Authored (HPA-1356): SPECIUM's in SHUWA's red minute;
+                // (HPA-1010) DELTA's payback's for the moves he caught.
+                damage:
+                  actor === self
+                    ? memoryBoost(self, event.damage)
+                    : clockBoost(this, self, actor, event.damage),
                 kind: event.kind,
               }
             : null;
@@ -3500,8 +3536,9 @@ export class Match {
   // (0x40f469): Musashi's finish (257) and COUNTER HIT (174). Authored: the
   // practice partners' guard control holds a guard pose that guards too.
   private guarding(target: Fighter, box: ScriptBox) {
-    // Authored (HPA-1357): a giant never guards.
-    if (formHolds(target)) return false;
+    // Authored (HPA-1357): a giant never guards, nor (HPA-1010) a fighter in
+    // his full recall.
+    if (formHolds(target) || memoryUnguarded(target)) return false;
     // Authored (HPA-1267): nor does a fighter planted in the floor, whose
     // first hit lands free (rules/planted.ts).
     if (target.action === 'planted') return false;
@@ -4590,6 +4627,7 @@ export class Match {
         chargeStep(f, this.effects, (e) => this.delete(e), true);
         timedStep(f, true);
         fuseStep(f, true);
+        memoryEnd(f);
       }
     // Authored (HPA-1008): his armour goes on and off with the drawing he
     // showed last (rules/armour.ts), through a decided round too: it comes
@@ -4642,7 +4680,12 @@ export class Match {
       }
       // Authored (HPA-1009): a riposte begun behind a walking guard raises it
       // again, on this tick's keys (rules/memory.ts).
-      if (!this.winner && !this.picking) memoryWall(f, inputs[i]);
+      if (!this.winner && !this.picking) {
+        memoryWall(f, inputs[i]);
+        // (HPA-1010) a full recall whose time is out ends in its payback, as
+        // soon as he is able.
+        memoryPayback(f, f.target ?? undefined);
+      }
       this.move(f, inputs[i], this.previous[i], this.history[i]);
       this.enter(f, i);
     }

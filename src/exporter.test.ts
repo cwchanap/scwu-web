@@ -1956,6 +1956,11 @@ describe("DELTA's authored export", () => {
         // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
         // and the swipe after it (HPA-1009).
         17060, 17061, 17062, 17063,
+        // His supers (HPA-1010): the refusal, VOLTEKKA and its three beam
+        // objects, FLASHBACK and its early end, FULL RECALL, PAYBACK with the
+        // tail after a hit, the skid after a guard and the trail.
+        17100, 17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141,
+        17142, 17143,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
@@ -2338,6 +2343,17 @@ describe("DELTA's authored export", () => {
       chime: 45,
       clang: 30,
       tell: 'dark',
+      // His full recall and its payback (HPA-1010).
+      recall: {
+        ticks: 500,
+        above: 150,
+        payback: 17140,
+        flash: 40,
+        bonus: 25,
+        max: 3,
+        swap: 'white',
+        glow: { mode: 0, r: 10, g: 10, b: 10, fade: 0 },
+      },
     });
     expect(exported.memory).toEqual(spec.memory);
     for (const key of ['riposte', 'spark', 'slash', 'swipe'] as const)
@@ -2370,12 +2386,18 @@ describe("DELTA's authored export", () => {
   it('swaps both crystals dark, from the drawings’ own colours, and no other colour of his', () => {
     expect(spec.swaps).toEqual({
       dark: { '38e068': '2a4838', '18a048': '182c20' },
+      // The full recall's (HPA-1010): the same two greens, near white.
+      white: { '38e068': 'f8fff8', '18a048': 'b8c8c0' },
     });
     // The export reads them as numbers (0xrrggbb), from the colour to the
     // colour: the cord's and the helmet brow's, the only two he turns.
     expect(exported.swaps!.colors.dark).toEqual([
       [0x38e068, 0x2a4838],
       [0x18a048, 0x182c20],
+    ]);
+    expect(exported.swaps!.colors.white).toEqual([
+      [0x38e068, 0xf8fff8],
+      [0x18a048, 0xb8c8c0],
     ]);
     // The swap lists the drawings that wear one of the two (HPA-1009's tell
     // is checked against the drawings themselves in deltaMemory.test.ts).
@@ -2476,7 +2498,14 @@ describe("DELTA's authored export", () => {
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash))))',
+            'def r_lacks(m): del m["recall"]["bonus"]',
+            'def r_zero(m): m["recall"]["ticks"] = 0',
+            'def r_extra(m): m["recall"]["speed"] = 2',
+            'def r_lost(m): m["recall"]["payback"] = 99999',
+            'def r_swap(m): m["recall"]["swap"] = "no-such-swap"',
+            'def r_glow(m): m["recall"]["glow"] = dict(mode=0, r=10)',
+            'def r_none(m): del m["recall"]',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -2498,6 +2527,15 @@ describe("DELTA's authored export", () => {
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.extra).toContain("['reach']");
       expect(refused.box).toContain('has no box');
+      // The full recall (HPA-1010) is optional, and checked when there.
+      expect(refused.r_none).toBe('exported');
+      expect(refused.r_lacks).toContain("recall lacks ['bonus']");
+      expect(refused.r_zero).toContain("['ticks']");
+      expect(refused.r_zero).toContain('not whole numbers from 1');
+      expect(refused.r_extra).toContain("['speed']");
+      expect(refused.r_lost).toContain('99999');
+      expect(refused.r_swap).toContain('not one of its swaps');
+      expect(refused.r_glow).toContain('whole numbers for');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
