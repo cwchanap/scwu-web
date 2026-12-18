@@ -44,3 +44,16 @@ done
 rm -rf src/game/generated
 mkdir -p src/game/generated
 cp -R "$stage"/. src/game/generated
+# HPA-1075: a PR that adds an authored fighter previews on main's data,
+# which has no export of it yet. Stub it as {}; characters.ts leaves it out.
+if [ -z "$want" ]; then
+  shopt -s nullglob
+  for spec in art/*/game/spec.json; do
+    key=${spec#art/}; key=${key%%/*}
+    out=src/game/generated/$key.json
+    [ -e "$out" ] && continue
+    node -e 'process.exit(Object.hasOwn(require("./src/game/generated/authored.json"), process.argv[1]) ? 1 : 0)' "$key" || continue
+    echo '{}' > "$out"
+    echo "preview: main has no export of $key yet; stubbed $out"
+  done
+fi
