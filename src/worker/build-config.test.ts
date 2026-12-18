@@ -451,17 +451,39 @@ describe('Workers Builds generated data fetch', () => {
 
   it('never stubs original fighters or reserved generated filenames', async () => {
     const result = await runWorkersBuild(other, 'feature', ours, {
-      specs: ['assets', 'stages', 'zoma'],
+      specs: ['assets', 'assets-version', 'stages', 'zoma'],
     });
     try {
       expect(result.status).toBe(0);
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe('');
       expect(generated(result.dir, 'stages.json')).toBe('{}');
-      for (const key of ['assets', 'zoma'])
+      for (const key of ['assets', 'assets-version', 'zoma'])
         expect(
           existsSync(join(result.dir, `src/game/generated/${key}.json`)),
         ).toBe(false);
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('stubs fighter names that merely share generated-file prefixes', async () => {
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['assetsmith', 'stageshifter'],
+    });
+    try {
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      for (const key of ['assetsmith', 'stageshifter']) {
+        expect(
+          existsSync(join(result.dir, `src/game/generated/${key}.json`)),
+        ).toBe(true);
+        expect(generated(result.dir, `${key}.json`)).toBe('{}\n');
+      }
+      expect(result.stdout).toBe(
+        'preview: main has no export of assetsmith yet; stubbed src/game/generated/assetsmith.json\n' +
+          'preview: main has no export of stageshifter yet; stubbed src/game/generated/stageshifter.json\n',
+      );
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
     }

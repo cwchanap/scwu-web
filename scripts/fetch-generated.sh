@@ -111,6 +111,9 @@ const valid = (e) =>
   strs(e.lowLifeSupers);
 if (!plain(meta) || !Object.values(meta).every(valid)) invalid();
 const reserved = new Set([
+  "assets",
+  "assets-version",
+  "stages",
   "stage-catalog",
   "authored",
   "ui",
@@ -118,13 +121,7 @@ const reserved = new Set([
   "t1",
   "t2",
 ]);
-if (
-  originals.has(key) ||
-  reserved.has(key) ||
-  key.startsWith("assets") ||
-  key.startsWith("stages")
-)
-  process.exit(1);
+if (originals.has(key) || reserved.has(key)) process.exit(1);
 process.exit(Object.hasOwn(meta, key) ? 1 : 0);
 ' "$key" || continue
     echo '{}' > "$out"
