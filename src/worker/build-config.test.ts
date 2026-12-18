@@ -306,6 +306,9 @@ describe('Workers Builds generated data fetch', () => {
           existsSync(join(result.dir, 'src/game/generated/rookie.json')),
         ).toBe(false);
         expect(result.stdout).toBe('');
+        expect(result.stderr).toContain(
+          "preview: main's authored.json failed validation; not stubbing",
+        );
       } finally {
         rmSync(result.dir, { recursive: true, force: true });
       }
@@ -330,6 +333,9 @@ describe('Workers Builds generated data fetch', () => {
           existsSync(join(result.dir, 'src/game/generated/rookie.json')),
         ).toBe(false);
         expect(result.stdout).toBe('');
+        expect(result.stderr).toContain(
+          "preview: main's authored.json failed validation; not stubbing",
+        );
       } finally {
         rmSync(result.dir, { recursive: true, force: true });
       }
@@ -339,6 +345,7 @@ describe('Workers Builds generated data fetch', () => {
   it("stubs when main's authored.json entries are valid", async () => {
     for (const entry of [
       validSettings({ extra: 'allowed' }),
+      validSettings({ modes: ['single', 'story'] }),
       validSettings({
         donor: 'training',
         keys: [
@@ -391,6 +398,9 @@ describe('Workers Builds generated data fetch', () => {
           existsSync(join(result.dir, 'src/game/generated/rookie.json')),
         ).toBe(false);
         expect(result.stdout).toBe('');
+        expect(result.stderr).toContain(
+          "preview: main's authored.json failed validation; not stubbing",
+        );
       } finally {
         rmSync(result.dir, { recursive: true, force: true });
       }
@@ -404,11 +414,14 @@ describe('Workers Builds generated data fetch', () => {
       validSettings({ seat: 1.5 }),
       validSettings({ seat: '42' }),
       validSettings({ modes: ['team'] }),
+      validSettings({ modes: [] }),
+      validSettings({ modes: ['story'] }),
       validSettings({ modes: 'single' }),
       validSettings({ donor: 1 }),
       validSettings({ nameImage: '0' }),
       validSettings({ nameImage: 1.5 }),
       validSettings({ keys: [['punch', '0']] }),
+      validSettings({ keys: [['punch', 0.5]] }),
       validSettings({ keys: [['punch']] }),
       validSettings({ keys: [['punch', 0, 1]] }),
       validSettings({ backDash: null }),
@@ -427,9 +440,73 @@ describe('Workers Builds generated data fetch', () => {
           existsSync(join(result.dir, 'src/game/generated/rookie.json')),
         ).toBe(false);
         expect(result.stdout).toBe('');
+        expect(result.stderr).toContain(
+          "preview: main's authored.json failed validation; not stubbing",
+        );
       } finally {
         rmSync(result.dir, { recursive: true, force: true });
       }
     }
+  });
+
+  it('never stubs original fighters or reserved generated filenames', async () => {
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['assets', 'stages', 'zoma'],
+    });
+    try {
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe('');
+      expect(result.stdout).toBe('');
+      expect(generated(result.dir, 'stages.json')).toBe('{}');
+      for (const key of ['assets', 'zoma'])
+        expect(
+          existsSync(join(result.dir, `src/game/generated/${key}.json`)),
+        ).toBe(false);
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// The preview validator in scripts/fetch-generated.sh copies these lists from
+// the TypeScript sources; drift must fail here.
+describe('preview metadata schema parity', () => {
+  const quoted = (text: string) =>
+    [...text.matchAll(/'([^']+)'|"([^"]+)"/g)].map((m) => m[1] ?? m[2]);
+  const script = readFileSync(resolve('scripts/fetch-generated.sh'), 'utf8');
+  const list = (name: string) => {
+    const body = script.match(
+      new RegExp(`const ${name} = new Set\\(\\[([\\s\\S]*?)\\]\\);`),
+    )?.[1];
+    expect(body).toBeDefined();
+    return quoted(body ?? '').sort();
+  };
+
+  it('lists the same original fighters as characters.ts', () => {
+    const body = readFileSync(resolve('src/game/characters.ts'), 'utf8').match(
+      /export const ORIGINALS = \{([\s\S]*?)\};/,
+    )?.[1];
+    expect(body).toBeDefined();
+    const originals = (body ?? '')
+      .replace(/\/\/.*$/gm, '')
+      .split(',')
+      .map((key) => key.trim())
+      .filter(Boolean)
+      .sort();
+    expect(list('originals')).toEqual(originals);
+  });
+
+  it('lists the same controls as matchTypes.ts and matchWorld.ts', () => {
+    const union =
+      readFileSync(resolve('src/game/matchTypes.ts'), 'utf8').match(
+        /export type Control =([\s\S]*?);/,
+      )?.[1] ?? '';
+    const supers =
+      readFileSync(resolve('src/game/matchWorld.ts'), 'utf8').match(
+        /export const SUPER_CONTROLS = \[([\s\S]*?)\]/,
+      )?.[1] ?? '';
+    expect(list('controls')).toEqual(
+      [...new Set([...quoted(union), ...quoted(supers)])].sort(),
+    );
   });
 });

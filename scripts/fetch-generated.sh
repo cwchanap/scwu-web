@@ -54,7 +54,19 @@ if [ -z "$want" ]; then
     [ -e "$out" ] && continue
     # Broken metadata (missing, parse error, or invalid settings) must not stub.
     node -e '
-const meta = require("./src/game/generated/authored.json");
+const key = process.argv[1];
+const invalid = () => {
+  console.error(
+    "preview: main\x27s authored.json failed validation; not stubbing"
+  );
+  process.exit(1);
+};
+let meta;
+try {
+  meta = require("./src/game/generated/authored.json");
+} catch {
+  invalid();
+}
 const originals = new Set([
   "ryuko", "zoma", "kiki", "chung", "amiro", "anmc", "giant", "suneo",
   "yo", "sin", "lizard", "kay", "dido", "sakuya", "alex", "sou", "hiso",
@@ -72,12 +84,15 @@ const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v) => typeof v === "string";
 const int = (v) => Number.isInteger(v);
 const strs = (v) => Array.isArray(v) && v.every(str);
+const modes = (v) =>
+  Array.isArray(v) &&
+  ((v.length === 1 && v[0] === "single") ||
+    (v.length === 2 && v[0] === "single" && v[1] === "story"));
 const valid = (e) =>
   plain(e) &&
   str(e.name) &&
   int(e.seat) &&
-  Array.isArray(e.modes) &&
-  e.modes.every((m) => m === "single" || m === "story") &&
+  modes(e.modes) &&
   originals.has(e.donor) &&
   int(e.nameImage) &&
   Array.isArray(e.keys) &&
@@ -86,7 +101,7 @@ const valid = (e) =>
       Array.isArray(k) &&
       k.length === 2 &&
       controls.has(k[0]) &&
-      typeof k[1] === "number"
+      int(k[1])
   ) &&
   int(e.backDash) &&
   plain(e.labels) &&
@@ -94,8 +109,23 @@ const valid = (e) =>
     ([control, label]) => controls.has(control) && str(label)
   ) &&
   strs(e.lowLifeSupers);
-if (!plain(meta) || !Object.values(meta).every(valid)) process.exit(1);
-process.exit(Object.hasOwn(meta, process.argv[1]) ? 1 : 0);
+if (!plain(meta) || !Object.values(meta).every(valid)) invalid();
+const reserved = new Set([
+  "stage-catalog",
+  "authored",
+  "ui",
+  "select",
+  "t1",
+  "t2",
+]);
+if (
+  originals.has(key) ||
+  reserved.has(key) ||
+  key.startsWith("assets") ||
+  key.startsWith("stages")
+)
+  process.exit(1);
+process.exit(Object.hasOwn(meta, key) ? 1 : 0);
 ' "$key" || continue
     echo '{}' > "$out"
     echo "preview: main has no export of $key yet; stubbed $out"
