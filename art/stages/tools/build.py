@@ -7,12 +7,15 @@ Each recipe below names the drawing, the part of it that becomes the stage (in s
 over it (fix.sh, cut back to the crops in tools/fixes.py) and the calm boxes (game pixels): busy detail behind the
 fighters that loses contrast and saturation there (smooth sky, sea or wall barely changes, so no box edge shows).
 """
+import os
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 from fixes import DECK_H, DECK_W, PLACARD_BOX, TILE_W
+
+os.chdir(Path(__file__).resolve().parents[1])  # paths below are relative to art/stages
 
 SIZES = {r[0]: tuple(map(int, r[2].split("x"))) for r in
          (line.split() for line in Path("stages.txt").read_text().splitlines() if line.strip() and not line.startswith("#"))}

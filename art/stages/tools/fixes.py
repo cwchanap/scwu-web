@@ -2,7 +2,7 @@
 
   fixes.py input JOB   -> out/fix/in/JOB.png, image 1 of the job's prompt
 
-The crops are the ones tools/finish.py uses to put the results back, so both read them from here.
+The crops are the ones tools/build.py uses to put the results back, so both read them from here.
 """
 import sys
 from pathlib import Path

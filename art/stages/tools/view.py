@@ -50,6 +50,7 @@ def stand(world, seats):
 
 
 if __name__ == "__main__":
+    os.chdir(ROOT / "art/stages")  # paths below are relative to art/stages
     Path("out/preview").mkdir(parents=True, exist_ok=True)
     views = []
     for stage, (cam, seats) in SEATS.items():
