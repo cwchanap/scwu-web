@@ -1,76 +1,101 @@
 # HPA-1075 — Implementation plan
 
-[Design spec](../specs/2026-12-17-hpa-1075-pr-preview-missing-fighter-design.md) · [Linear issue](https://linear.app/cwchanap/issue/HPA-1075/let-pr-previews-build-when-a-pr-adds-a-new-fighter)
+[Design spec](../specs/2026-12-17-hpa-1075-pr-preview-missing-fighter-design.md) · [Linear issue](https://linear.app/cwchanap/issue/HPA-1075/let-pr-previews-build-when-a-pr-adds-a-new-fighter) · [Design review](https://github.com/cwchanap/scwu-web/pull/105#pullrequestreview-6404914496)
 
-**Goal:** allow Cloudflare Workers PR previews to build and run with the existing cast when a PR adds a new authored fighter whose `src/game/generated/<fighter>.json` does not exist in `main`'s R2 export yet.
+**Goal:** allow Cloudflare Workers PR previews to build and run cleanly with the existing cast when a PR adds a new authored fighter (including story-enabled fighters and guide pages) whose `src/game/generated/<key>.json` does not exist in `main`'s R2 export yet.
 
 **Delivery:** single PR on this branch (`jack65786656/hpa-1075-let-pr-previews-build-when-a-pr-adds-a`), documentation first and implementation/acceptance in the same PR. Do not merge the docs-only draft. No CI jobs, R2 changes, Cloudflare settings, or fighter art changes.
 
 ## 0. Baseline check
 
-- [ ] Verify current `main` (`4ad54b72`) for `vite.config.ts`, `scripts/build.sh`, `scripts/fetch-generated.sh`, `src/game/characters.ts`, `src/viteConfig.test.ts`, `vitest.fast.config.ts`, and `src/instructions/Instructions.svelte`.
-- [ ] Confirm `src/instructions/Instructions.svelte` and `src/instructions/moves.ts` iterate `ROSTER`/`GRID` (from `authored.ts`), so extra hand-written guide entries for an unexported fighter in a PR branch cannot crash the preview bundle.
+- [ ] Inspect `vite.config.ts` (including `json` settings), `scripts/build.sh`, `scripts/fetch-generated.sh`, `src/game/characters.ts`, `src/game/authored.ts`, `src/game/story.ts`, `src/game/br-lineups.ts`, `src/game/br-another.ts`, `src/game/br-chaos.ts`, `src/instructions/Instructions.svelte`, `src/viteConfig.test.ts`, `vitest.fast.config.ts`, `src/game/authored.test.ts`, `src/game/br-another.test.ts`, and `e2e/unconfigured/smoke.spec.ts`.
 - [ ] Ensure local checkout has exported assets (`bun run assets:pull` if needed, then `bun run assets`) for full validation.
 
-## 1. Preview-only Vite stub plugin (test first)
+## 1. Scoped preview-only Vite stub plugin (test first)
 
-Files: `src/build/previewGeneratedStub.ts` (new), `vite.config.ts`, `src/viteConfig.test.ts`, `vitest.fast.config.ts`.
+Files: `src/build/previewGeneratedStub.ts` (new), `vite.config.ts`, `src/viteConfig.test.ts`.
 
 - [ ] Add `src/build/previewGeneratedStub.ts` exporting:
-  - `isWorkersPreviewBuild(env = process.env): boolean` (`Boolean(env.WORKERS_CI) && Boolean(env.WORKERS_CI_BRANCH) && env.WORKERS_CI_BRANCH !== 'main'`).
+  - `isWorkersPreviewBuild(env = process.env): boolean`: `Boolean(env.WORKERS_CI) && Boolean(env.WORKERS_CI_BRANCH) && env.WORKERS_CI_BRANCH !== 'main'`.
   - `previewGeneratedStubPlugin({ root, env, log } = {})` with `apply: 'build'` and `enforce: 'pre'`:
-    - When `isWorkersPreviewBuild(env)` is `false`, `resolveId` returns `null`.
-    - When `true`, resolve relative/direct `.json` imports from `importer`, match strictly direct children of `src/game/generated/` (`dirname(resolved) === generatedDir && resolved.endsWith('.json')`), return `null` if `existsSync(resolved)` is `true`, otherwise log the stubbed repo-relative path and return `\0preview-generated-stub:<basename>`.
-    - In `load(id)`, return `'export default {};\n'` for `\0preview-generated-stub:*`.
+    - Return `null` immediately when `isWorkersPreviewBuild(env)` is `false`.
+    - In `resolveId(source, importer)`:
+      - Require `importer` to resolve to `src/game/characters.ts` and target to resolve to a direct child `src/game/generated/<key>.json` with a plain non-dot fighter key `<key>`.
+      - If `existsSync(resolved)` is `true`, return `null` (real export untouched).
+      - Require `existsSync(join(root, 'art', key, 'game', 'spec.json'))` to be `true`.
+      - Read `join(root, 'src/game/generated/authored.json')`; if missing, invalid JSON, or `Object.hasOwn(authored, key)` is `true`, return `null` (fail hard).
+      - Otherwise log one line naming `src/game/generated/<key>.json` and return `\0preview-generated-stub:<key>.json`.
+    - In `load(id)`:
+      - For `\0preview-generated-stub:*`, return raw JSON `'{}'` (not JS `export default {};`) so Vite 8's `builtin:vite-json` transforms it cleanly under `vite.config.ts`'s `json` settings.
 - [ ] Register `previewGeneratedStubPlugin()` in `vite.config.ts` `plugins`.
-- [ ] Add export-independent unit tests in `src/viteConfig.test.ts` (keeps `vitest.fast.config.ts` and `src/viteConfig.test.ts`'s explicit fast-list assertion in sync without adding a separate file, or add a dedicated fast test file and update both lists together):
-  - `isWorkersPreviewBuild` truth table: local (unset), CI (`CI=true`, `WORKERS_CI` unset), `WORKERS_CI=1` with `WORKERS_CI_BRANCH` unset, `WORKERS_CI=1` with `WORKERS_CI_BRANCH=main`, and `WORKERS_CI=1` with `WORKERS_CI_BRANCH=feat/new-fighter`.
-  - Plugin `resolveId` / `load` behavior: missing `src/game/generated/__missing__.json` stubs to `{}` and logs the filename in preview mode; existing `src/game/generated/*.json` returns `null`; missing JSON outside `src/game/generated/` (and nested `src/game/generated/demos/*.json`) returns `null`; non-preview modes always return `null`.
-- [ ] Add a real Vite build integration test (using Vite's `build()` API against a temporary entry in a temp dir or temp import) verifying:
-  - Build succeeds under `WORKERS_CI=1 WORKERS_CI_BRANCH=feat/new-fighter` when importing a missing `src/game/generated/__preview_missing__.json`, emits the stub log line, and bundles `{}`.
-  - Build fails with an unresolved-import error under `WORKERS_CI=1 WORKERS_CI_BRANCH=main` and when `WORKERS_CI` is unset.
+- [ ] Extend `src/viteConfig.test.ts` (keeping `vitest.fast.config.ts` export-independent and in sync) with:
+  - Unit tests for `isWorkersPreviewBuild` across local, CI, `WORKERS_CI` without branch, `WORKERS_CI_BRANCH=main`, and non-`main` preview branch.
+  - Real Vite `build({ write: false })` integration matrix using `vite.config.ts`'s `json` settings and consuming the default import from a temp workspace mirroring `src/game/characters.ts`, `src/game/generated/authored.json`, and `art/<key>/game/spec.json`:
+    - Positive preview build: missing `src/game/generated/<new>.json` with `art/<new>/game/spec.json` and absent from `authored.json` bundles cleanly, emits the stub log line, and evaluates the default import to `{}`.
+    - Present `src/game/generated/<existing>.json` in preview mode bundles its real JSON untouched without logging a stub.
+    - Missing `src/game/generated/stages.json` fails to bundle even in preview mode.
+    - Missing original fighter (e.g. `src/game/generated/zoma.json`, no `art/zoma/game/spec.json`) fails to bundle even in preview mode.
+    - Missing already-listed authored fighter (present in `authored.json`) fails to bundle even in preview mode.
+    - Missing new authored fighter fails to bundle under `WORKERS_CI=1 WORKERS_CI_BRANCH=main` and with `WORKERS_CI` unset.
 - [ ] Run `bun run test:fast`.
 
-## 2. Roster filter in `src/game/characters.ts` (test first)
+## 2. Roster filter and story / B.R. guards (test first)
 
-Files: `src/game/characters.ts`, `src/game/authored.test.ts` (or a small pure helper test).
+Files: `src/game/characters.ts`, `src/game/story.ts`, `src/game/br-another.ts`, `src/game/authored.test.ts`, `src/game/br-another.test.ts`.
 
-- [ ] Export `isGeneratedStub(data: unknown): boolean` and `filterAvailableAuthored<T extends Record<string, unknown>>(entries: T): T` from `src/game/characters.ts` (or a tiny light helper module if helpful for `test:fast`).
-- [ ] Build `export const AUTHORED = filterAvailableAuthored({ shuwa, toppa, delta });` so `CHARACTERS`, `twins`, `TWIN_ANIMATIONS`, `CPU_TABLES`, and `CPU_CONTROLS` automatically skip any stubbed fighter at runtime while preserving exact static `Authored` / `Who` TypeScript types.
-- [ ] Add unit tests verifying:
-  - Real fighter data objects pass through `filterAvailableAuthored` unchanged.
-  - Empty stub `{}` entries are omitted from the returned object (and from keys).
-  - Existing `authored.test.ts` assertions remain green when full exports are present.
+- [ ] In `src/game/characters.ts`:
+  - Export `isGeneratedStub(data: unknown): boolean` and `partitionAvailableAuthored<T extends Record<string, unknown>>(entries: T)` (returning `{ available: T; omitted: ReadonlySet<string> }`).
+  - Construct `AUTHORED` and `OMITTED_AUTHORED` from `partitionAvailableAuthored({ shuwa, toppa, delta })` before building `CHARACTERS`, `twins`, and `SUPER_GATES`. Keep static `Authored` and `Who` union types unchanged.
+- [ ] In `src/game/story.ts`:
+  - When validating `BR_ANOTHER_LINEUPS` and `BR_LONG_LINEUPS` at module load, filter out ONLY keys present in `OMITTED_AUTHORED` before passing the key set to `validateLineupCoverage`. Keep `validateLineupCoverage` itself strict.
+- [ ] In `src/game/br-another.ts`:
+  - Extract a small helper (e.g. `availablePairPool(pool, roster, omitted)`) used to build `BR_PAIR_POOL` (which both `brLongBattle` and `src/game/br-chaos.ts` read): when `omitted.size > 0`, drop any pair where either seat is unseated (`roster[seat] == null`); when `omitted.size === 0`, return `pool` unchanged.
+- [ ] Add unit tests:
+  - Keep existing full-export equality assertions in `src/game/authored.test.ts` strict; add focused tests for `partitionAvailableAuthored` (real exports kept, `{}` stubs omitted and recorded in `omitted`).
+  - In `src/game/br-another.test.ts`, retain the unrelated-extra rejection (`zenka` throws) and add tests exercising a story-enabled omitted fighter (extra key in `BR_ANOTHER_LINEUPS`/`BR_LONG_LINEUPS` tolerated only when in `omitted`, and an unseated pair dropped from `BR_PAIR_POOL` when `omitted` is non-empty).
 
-## 3. Documentation
+## 3. Direct guide hash guard (test first)
+
+Files: `src/instructions/Instructions.svelte`, `src/instructions/fighters.test.ts`.
+
+- [ ] In `src/instructions/Instructions.svelte`, replace the `GUIDES_DATA`-key hash check (`guideIds.has(picked)`) with the existing roster map `byId.has(picked)` so `/instructions.html#<omitted-key>` falls back to `'ryuko'` and never requests unexported art.
+- [ ] Add a focused test (in `src/instructions/fighters.test.ts` or alongside guide tests) verifying hash selection accepts only active roster IDs (`byId`) and falls back to `'ryuko'` for an omitted `GUIDES_DATA` key.
+
+## 4. Documentation
 
 Files: `README.md`.
 
 - [ ] Add one concise line in `README.md` under **Deploy to Cloudflare** (preview notes) stating that a pull request adding a new fighter previews without that fighter until it merges.
 
-## 4. End-to-end acceptance (MCP)
+## 5. End-to-end acceptance (MCP + hosted Workers preview)
 
-All checks are automated via CLI and Playwright / Browser MCP tools (zero manual human QA steps; single desktop Chromium platform):
+All checks are automated via CLI, Cloudflare Workers Builds, and Playwright / Browser MCP on desktop Chromium (zero manual human QA steps):
 
-- [ ] **Preview vs. main/local build check (CLI):** temporarily simulate an added fighter import (matching PR #93's shape: `import __preview_test__ from './generated/__preview_test__.json'` added to `AUTHORED` in `src/game/characters.ts`, with no `__preview_test__.json` in `src/game/generated/`):
-  - Run `WORKERS_CI=1 WORKERS_CI_BRANCH=feat/preview-smoke bunx vite build`: assert exit code `0` and assert build output names `src/game/generated/__preview_test__.json`.
-  - Run `WORKERS_CI=1 WORKERS_CI_BRANCH=main bunx vite build`: assert non-zero exit code with unresolved import error.
-  - Run `bunx vite build` (with `WORKERS_CI` unset): assert non-zero exit code with unresolved import error.
-- [ ] **Simulated preview runtime & visual check (Browser MCP / Playwright on desktop Chromium):**
-  - Serve the preview `dist/` built above and open it in desktop Chromium via Playwright / Browser MCP.
-  - Assert zero `pageerror` and zero console errors.
-  - Navigate from title to character select, open the pause Menu fighter list, visit the move guide, and play an active practice match with an existing cast fighter (e.g., Ryuko or SHUWA).
-  - Capture and inspect screenshots of the select screen and active match (no Linear mockup exists on HPA-1075) confirming the existing cast renders cleanly with no broken tiles or runtime errors.
-- [ ] **Clean up & full regression suite (CLI):**
-  - Revert the temporary `__preview_test__` simulation edit.
-  - Run `bun run test:fast`, `bun run validate` (`assets`, `format:check`, `lint`, `check`, `test`), and `bun run e2e` (Chromium). Assert all pass cleanly.
-- [ ] Record command outputs and screenshot inspection summary in the PR description before marking ready for review.
+- [ ] **Local full-pipeline & build check (CLI):**
+  - Run `bun run test:fast`, `bun run validate` (`assets`, `format:check`, `lint`, `check`, `test`), and `bun run e2e` (both configured and unconfigured projects).
+- [ ] **Hosted Workers preview verification on a real missing-fighter commit:**
+  - Create a temporary verification commit on this branch simulating a new story-enabled authored fighter absent from `main`'s R2 `generated.tar.gz`:
+    - `art/__preview_test__/game/spec.json`
+    - `import __preview_test__ from './generated/__preview_test__.json'` + `AUTHORED` entry in `src/game/characters.ts`
+    - `BR_ANOTHER_LINEUPS` and `BR_LONG_LINEUPS` rows + `BR_PAIR_POOL` seat pair in `src/game/br-lineups.ts` / `src/game/br-another.ts`
+    - `GUIDES_DATA` / `FACES` entry in `src/instructions/moves.ts`
+  - Push that commit to the PR branch so Cloudflare Workers Builds executes the real `scripts/build.sh` -> `scripts/fetch-generated.sh` -> `bunx vite build` path against `main`'s R2 export.
+  - Verify the Cloudflare Workers preview deployment goes green and its build log names `src/game/generated/__preview_test__.json` as stubbed.
+  - Run automated Playwright / Browser MCP checks against the deployed preview URL on desktop Chromium:
+    - Assert zero `pageerror` and zero console errors on `/`.
+    - Open character select, pause Menu fighter list, and play an active match with an existing cast fighter (e.g., Ryuko or SHUWA), capturing screenshots to confirm visual parity.
+    - Open `/instructions.html#__preview_test__` (reusing the guide check pattern from `e2e/unconfigured/smoke.spec.ts:564–585`), assert Ryuko renders as the fallback page, assert zero failed requests or requests to `__preview_test__` art, and capture a screenshot.
+  - Record the hosted preview URL, verification commit SHA, stub log excerpt, and screenshot findings in PR #105.
+- [ ] **Revert temporary verification fixture and re-validate:**
+  - Revert/remove the temporary `__preview_test__` verification commit from the branch (leaving only the HPA-1075 implementation, tests, and docs).
+  - Verify `bun run test:fast`, `bun run validate`, and `bun run e2e` pass on the clean final commit, and confirm the clean PR preview also deploys green before marking ready.
 
 ## Acceptance checklist
 
-- [ ] Missing `src/game/generated/*.json` resolves to `{}` and logs each stubbed file in Workers preview builds only (`WORKERS_CI` set, `WORKERS_CI_BRANCH` non-empty and not `main`).
-- [ ] Present `src/game/generated/*.json` files are untouched in preview builds; production (`main`), CI, and local builds still fail on any missing generated file.
-- [ ] `AUTHORED` in `src/game/characters.ts` skips stubbed fighters so select, Menu, guide, and matches stay consistent with `main`'s `authored.json`.
-- [ ] Automated unit, Vite build, and simulated-preview Browser MCP checks (with screenshot verification) pass with zero console/page errors.
+- [ ] Virtual stub returns raw JSON `'{}'` and passes real Vite 8.4 `build({ write: false })` with `vite.config.ts`'s `json` settings.
+- [ ] Resolver stubs ONLY missing `src/game/generated/<key>.json` imported from `src/game/characters.ts` when `WORKERS_CI` is set, `WORKERS_CI_BRANCH` is non-empty and not `main`, `art/<key>/game/spec.json` exists, and `<key>` is absent from `src/game/generated/authored.json`; missing originals, `stages.json`, already-listed authored fighters, `main` builds, and local/CI builds all fail hard.
+- [ ] `AUTHORED` skips stubbed fighters and exports `OMITTED_AUTHORED`; `story.ts` and `br-another.ts` tolerate omitted story-enabled fighters while preserving strict unrelated-extra rejection; `Instructions.svelte` gates direct hash links on `byId.has(picked)` and falls back to Ryuko with zero omitted-art requests.
+- [ ] Full-export equality checks in `src/game/authored.test.ts` remain strict; `src/viteConfig.test.ts` covers the real build matrix.
+- [ ] Hosted Cloudflare Workers preview deployment on a simulated missing-fighter commit goes green, boots and plays an existing-cast match, handles `/instructions.html#<omitted-key>` cleanly, and is recorded with screenshots before reverting the temporary fixture commit.
 - [ ] `README.md` documents the preview behavior in one line; `bun run test:fast`, `bun run validate`, and `bun run e2e` pass.
 - [ ] Single PR; no new CI jobs, secrets, Cloudflare settings, or non-fighter generated file stubs.
