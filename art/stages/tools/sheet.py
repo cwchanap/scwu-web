@@ -19,7 +19,7 @@ def layout(stage, game):
     if gw * 3 > gh * 4:  # the wide stage: full width, more sky above
         body = im.resize((W, W * gh // gw), Image.LANCZOS)
         top = H - body.height
-        sheet.paste(im.crop((0, 0, gw, gh // 8)).resize((W, top), Image.LANCZOS), (0, 0))
+        sheet.paste(im.crop((0, 0, im.width, im.height // 8)).resize((W, top), Image.LANCZOS), (0, 0))
         sheet.paste(body, (0, top))
     else:
         body = im.resize((H * gw // gh, H), Image.LANCZOS)
