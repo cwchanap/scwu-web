@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -70,7 +70,7 @@ describe('build client ID guard', () => {
 // stamped with the commit it came from, and stub bun/bunx skip the rest of the
 // build.
 describe('Workers Builds generated data fetch', () => {
-  const sandbox = () => {
+  const sandbox = (specs: string[] = []) => {
     const dir = mkdtempSync(join(tmpdir(), 'scwu-workers-'));
     mkdirSync(join(dir, 'bin'));
     writeFileSync(join(dir, 'bin/bun'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
@@ -81,16 +81,39 @@ describe('Workers Builds generated data fetch', () => {
       join(dir, 'wrangler.jsonc'),
       '{ "vars": { "GOOGLE_CLIENT_ID": "client" }, "previews": { "vars": { "GOOGLE_CLIENT_ID": "client" } } }',
     );
+    for (const key of specs) {
+      mkdirSync(join(dir, 'art', key, 'game'), { recursive: true });
+      writeFileSync(join(dir, 'art', key, 'game/spec.json'), '{}');
+    }
     return dir;
   };
 
   // The generated.tar.gz upload:r2 leaves for one commit of main.
-  const tarball = (commit: string) => {
+  const tarball = (
+    commit: string,
+    authored: string[] = [],
+    generated: Record<string, string> = {},
+  ) => {
     const www = mkdtempSync(join(tmpdir(), 'scwu-www-'));
     writeFileSync(join(www, '.commit'), `${commit}\n`);
     writeFileSync(join(www, 'stages.json'), '{}');
+    writeFileSync(
+      join(www, 'authored.json'),
+      JSON.stringify(Object.fromEntries(authored.map((key) => [key, {}]))),
+    );
+    for (const [name, content] of Object.entries(generated))
+      writeFileSync(join(www, name), content);
     const out = join(www, 'generated.tar.gz');
-    spawnSync('tar', ['-czf', out, '-C', www, '.commit', 'stages.json']);
+    spawnSync('tar', [
+      '-czf',
+      out,
+      '-C',
+      www,
+      '.commit',
+      'stages.json',
+      'authored.json',
+      ...Object.keys(generated),
+    ]);
     return { www, out };
   };
 
@@ -98,9 +121,18 @@ describe('Workers Builds generated data fetch', () => {
     published: string,
     branch: string,
     commit: string,
+    {
+      specs = [],
+      authored = [],
+      generated: files = {},
+    }: {
+      specs?: string[];
+      authored?: string[];
+      generated?: Record<string, string>;
+    } = {},
   ) {
-    const dir = sandbox();
-    const { www, out } = tarball(published);
+    const dir = sandbox(specs);
+    const { www, out } = tarball(published, authored, files);
     const server = createServer((request, response) => {
       // fetch-generated.sh adds a cache-busting query string.
       const path = new URL(request.url ?? '/', 'http://bucket').pathname;
@@ -119,9 +151,11 @@ describe('Workers Builds generated data fetch', () => {
     try {
       return await new Promise<{
         status: number | null;
+        stdout: string;
         stderr: string;
         dir: string;
       }>((done) => {
+        let stdout = '';
         let stderr = '';
         const child = spawn('bash', [resolve('scripts/build.sh')], {
           cwd: dir,
@@ -138,8 +172,11 @@ describe('Workers Builds generated data fetch', () => {
             NO_PROXY: '127.0.0.1,localhost',
           },
         });
+        child.stdout.on('data', (chunk) => (stdout += chunk));
         child.stderr.on('data', (chunk) => (stderr += chunk));
-        child.on('close', (code) => done({ status: code, stderr, dir }));
+        child.on('close', (code) =>
+          done({ status: code, stdout, stderr, dir }),
+        );
       });
     } finally {
       server.close();
@@ -181,6 +218,58 @@ describe('Workers Builds generated data fetch', () => {
       expect(result.stderr).toBe('');
       expect(result.status).toBe(0);
       expect(generated(result.dir, '.commit')).toBe(`${other}\n`);
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stubs a preview's missing new fighter as {}", async () => {
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['rookie'],
+    });
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(generated(result.dir, 'rookie.json')).toBe('{}\n');
+      expect(result.stdout).toBe(
+        'preview: main has no export of rookie yet; stubbed src/game/generated/rookie.json\n',
+      );
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('writes no preview stub on main', async () => {
+    const result = await runWorkersBuild(ours, 'main', ours, {
+      specs: ['rookie'],
+    });
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(
+        existsSync(join(result.dir, 'src/game/generated/rookie.json')),
+      ).toBe(false);
+      expect(result.stdout).toBe('');
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves a preview's listed missing fighter and kept export untouched", async () => {
+    const kept = '{"name":"kept"}';
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['listed', 'kept'],
+      authored: ['listed'],
+      generated: { 'kept.json': kept },
+    });
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(
+        existsSync(join(result.dir, 'src/game/generated/listed.json')),
+      ).toBe(false);
+      expect(generated(result.dir, 'kept.json')).toBe(kept);
+      expect(result.stdout).toBe('');
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
     }
