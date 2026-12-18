@@ -14,6 +14,8 @@ Only `game/` folders. `scripts/export_assets.py` and `scripts/authored.py` read:
 - `signs/game/br-chaos.png`, `br-long.png`: the B.R. CHAOS and B.R. LONG signs.
 - `<fighter>/game/spec.json`, with the files it names: an authored fighter (below).
 
+`stages/game/<stage>.png` (the four B.R. stage backgrounds, `stages/README.md`) is not read yet: HPA-1236 adds the stages.
+
 Drafts, raw drawings, previews, docs and tools stay outside `game/`.
 
 ## Binaries in DVC
