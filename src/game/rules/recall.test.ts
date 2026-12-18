@@ -584,6 +584,8 @@ describe('the payback (HPA-1010)', () => {
     target.y = 3;
     expect(memoryPayback(target, other)).toBe(true);
     expect(target.pending).toEqual({ key: PAYBACK });
+    // And on it: the move draws him there, as the phase rule's move does.
+    expect(target.y).toBe(0);
   });
 
   it('is entered once: its own `payback` event closes the recall to a second entry', () => {

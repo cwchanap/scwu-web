@@ -26,15 +26,22 @@ import { memoryEnd } from './memory';
 //
 // The move. The hit lands, and from it nothing else can hit him until the move
 // is over: no box of a strike or a shot meets him (`phaseSafe`; a shot or a
-// multi-hit move goes through him, a throw whiffs), and no hit of one that
-// reached him earlier takes more life. Then, as soon as he is able (on his feet
-// in no move and no stop, as he would be free to act, or behind a walking guard,
-// which the move takes him out of, or in the shock that loops until a strike
-// ends it, which none can now), the rule enters the spec's `move` for him,
-// turned to the opponent and put on the floor (some holds and rushes leave him
-// idle a few px below it, where the match lands nothing). So the hit may find him
-// in the air, lying down or in the middle of an attack, and the move waits until
-// he has landed, got up or been knocked out of it. While he waits he is given no
+// multi-hit move goes through him, a throw whiffs), no hit of one that reached
+// him earlier takes more life, and no hold of the opponent's move seizes him
+// (match.ts `struck`: ops 0x07 and 0x14 reach whoever the attacker last hit, and
+// would take him out of the move, with no burst, no phase and the mark spent;
+// one already in a hold when he crossed stays in it until its holder lets go, and
+// the opponent lets go of him as the move begins). Then, as soon as he is able
+// (on his feet in no move and no stop, as he would be free to act, or behind a
+// walking guard, which the move takes him out of, or in the shock that loops
+// until a strike ends it, which none can now), the rule enters the spec's `move`
+// for him, turned to the opponent and put on the floor (some holds and rushes
+// leave him idle a few px below it, where the match lands nothing). So the hit
+// may find him in the air, lying down or in the middle of an attack, and the
+// move waits until he has landed, got up or been knocked out of it. A shock that
+// finds him in the air would hold him there for good (it sets his gravity to 0):
+// he is made to fall (`phaseHangs`, the match's own fall), so he lands and the
+// move begins. While he waits he is given no
 // input (`phaseDue`): a press would start a move of his own the tick his
 // reaction ends, and he would never be able; and he enters no command and answers no guard with a counter
 // (`phaseDue`, read by match.ts), so one he made on the very tick of the blow,
@@ -45,6 +52,16 @@ import { memoryEnd } from './memory';
 // tick longer: the tick he is out of `script` once it has begun (`phaseOut`), or
 // enters a command of his own (`phaseFree`), which a press made as it ends does
 // the same tick.
+//
+// The net under all of it: a fighter who has been due for more than DUE_LIMIT
+// ticks (5 s) that no hold had him and no stop froze begins the move wherever he
+// is, put on the floor and out of whatever he was in. Every case above waits for
+// a state to end that the safety may keep from ending (a shock above the floor,
+// a hold that leaves him below it, whatever a script does next); the net does
+// not depend on the case, so the crack never waits for ever. A hold that has him
+// is its holder's to end (the longest the sweeps saw ran 2.4 s), and a stop its
+// own; what a plain reaction needs is 3.3 s at most (a launch, a bounce, the
+// knockdown and the getting up, as the sweeps saw), so 5 s never cuts one.
 //
 // The phase. From the event to the end of the round, and gone at the next, the
 // spec's settings apply, each read by the rule that owns the thing it changes
@@ -70,6 +87,9 @@ import { memoryEnd } from './memory';
 // How long the tint and the aura fade as a decided round ends the phase: 0.3 s.
 export const FADE_TICKS = 30;
 
+// How long he may be due, in ticks, before the move begins wherever he is: 5 s.
+export const DUE_LIMIT = 500;
+
 // The player variable his scripts test (match.ts reads it through phaseRead):
 // 1 while the phase is on, else 0. A move that only works in it (BLASTER
 // VOLTEKKA) refuses itself without.
@@ -77,14 +97,16 @@ export const PHASE_ON = 38;
 
 // The state the match keeps on the fighter: due (the hit has put him in it and
 // its move has not begun), safe (nothing hits him), on, how long it has been on
-// (the aura's loop), the ticks left of the look's fade once it ends, and the CPU
-// table it swapped out, which the next round gives back.
+// (the aura's loop), the ticks left of the look's fade once it ends, how many
+// ticks he has been due and free of hold and stop (the net's count), and the CPU table it swapped out,
+// which the next round gives back.
 export interface Phase {
   due: boolean;
   safe: boolean;
   on: boolean;
   age: number;
   fade: number;
+  wait: number;
   table: readonly CpuEntry[] | null;
 }
 
@@ -102,6 +124,7 @@ export function phaseHit(f: Fighter, before: number) {
     on: false,
     age: 0,
     fade: 0,
+    wait: 0,
     table: null,
   };
   memoryEnd(f);
@@ -151,11 +174,27 @@ const able = (f: Fighter) =>
     (f.action === 'shock' && !f.held) ||
     guardWalkUp(f));
 
+// Whether he hangs in the air, due: in the shock that loops above the floor
+// (it sets his gravity to 0, and nothing but a strike ends it, which none can
+// while he is safe), with no hold on him and nothing queued. The match makes
+// him fall (`Match.fall`), so he lands and the move begins.
+export const phaseHangs = (f: Fighter) =>
+  !!f.phase?.due &&
+  f.hp > 0 &&
+  f.action === 'shock' &&
+  !f.held &&
+  f.y < 0 &&
+  f.hitStop === 0 &&
+  !f.pending;
+
 const toward = (f: Fighter, other: Fighter) => (other.x < f.x ? -1 : 1);
 
 // One tick, before the fighter's own step: the look's fade counts down; a fighter
-// who is due and able enters the move, turned to `other`; a decided round
-// (`over`) ends the phase and cancels one that has not begun.
+// who is due and able enters the move, turned to `other`, or one who has waited
+// for more than DUE_LIMIT ticks free of a hold and a stop, wherever he is; a decided
+// round (`over`) ends the phase and cancels one that has not begun. Returns
+// whether he entered the move: the match lets go of whoever he last met (the
+// attacker's hold reaches him no more).
 export function phaseStep(
   f: Fighter,
   other: Fighter | undefined,
@@ -163,24 +202,33 @@ export function phaseStep(
 ) {
   const phase = f.phase;
   const spec = phaseOf(f.who);
-  if (!phase || !spec) return;
+  if (!phase || !spec) return false;
   if (phase.on || phase.fade) phase.age++;
   if (phase.fade) phase.fade--;
   if (over) {
     phase.due = false;
     if (phase.on) [phase.on, phase.fade] = [false, FADE_TICKS];
   }
-  if (phase.due) {
-    if (!able(f)) return;
-    phase.due = false;
-    if (other) f.facing = toward(f, other);
-    // Standing a few px below the floor, he is put on it: the move draws him
-    // there for as long as it runs.
-    f.y = 0;
-    f.entry = 0;
-    f.pending = { key: spec.move };
-    markActing(f);
-  }
+  if (!phase.due) return false;
+  // The net under every rule above: whatever state he waits in that nothing
+  // ends while he is safe, the move begins once he has waited long enough. The
+  // ticks a hold has him or a stop freezes him do not count: they end in the
+  // engine's own time (a super's pause runs for hundreds of ticks).
+  const free = !f.held && f.hitStop === 0;
+  if (free) phase.wait++;
+  const forced = free && phase.wait > DUE_LIMIT && f.hp > 0;
+  if (!able(f) && !forced) return false;
+  phase.due = false;
+  if (other) f.facing = toward(f, other);
+  // Standing a few px below the floor, he is put on it: the move draws him
+  // there for as long as it runs. From any other state it takes him out of it
+  // and from the air: still, on the floor.
+  f.y = 0;
+  if (forced) Object.assign(f, { vy: 0, ax: 0 });
+  f.entry = 0;
+  f.pending = { key: spec.move };
+  markActing(f);
+  return true;
 }
 
 // The move's `phase` event: the phase is on, with the spec's gauge and CPU. A
@@ -196,6 +244,7 @@ export function phaseBegin(f: Fighter, over: boolean, cpu?: CpuVM | null) {
     on: false,
     age: 0,
     fade: 0,
+    wait: 0,
     table: null,
   });
   if (phase.on) return;

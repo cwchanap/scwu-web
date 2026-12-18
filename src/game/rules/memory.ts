@@ -433,10 +433,10 @@ export function recallPayback(f: Fighter, other?: Fighter) {
 }
 
 // The payback is due and he is able: on the ground (or a few px below it, as
-// the phase rule's `able` takes it), in no move, in no stop, with nothing queued
-// for him. The rule enters it for him, turned to `other` and as the move that
-// cast the recall (so it is a super's), whenever he first is, whatever he was
-// doing when the time ran out. Returns whether it did.
+// the phase rule's `able` takes it, and put on it), in no move, in no stop, with
+// nothing queued for him. The rule enters it for him, turned to `other` and as
+// the move that cast the recall (so it is a super's), whenever he first is,
+// whatever he was doing when the time ran out. Returns whether it did.
 export function memoryPayback(f: Fighter, other?: Fighter) {
   const spec = memoryOf(f.who)?.recall;
   const full = f.memory?.full;
@@ -454,6 +454,8 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
   )
     return false;
   if (other) f.facing = toward(f, other);
+  // A few px below the floor, he is put on it: the move draws him there.
+  f.y = 0;
   f.entry = full.entry;
   f.super = true;
   f.pending = { key: spec.payback };
