@@ -802,7 +802,7 @@ def phase_keys(phase):
 def phase_data(who, spec, scripts, commands, donor_stocks):
     """A phase at a life mark (HPA-1010, spec.json `phase`, src/game/rules/phase.ts): `at` the life (native points, scaled
     with the maximum) a hit takes him to or below, once a round, and `move`, the script he plays then, which puts him in the
-    phase with its `phase` event. Its settings are all optional, read by the rules that own what they change: `stocks` the
+    phase with its `phase` event (a move with none is refused). Its settings are all optional, read by the rules that own what they change: `stocks` the
     gauge he is topped up to, `tint` an op 0x23 colour (`mode`, `r`, `g`, `b`, `fade`) his drawings wear, `swap` one of
     his `swaps` they wear next to any other (the exporter makes each pair, `<other>+<swap>`, from the drawings' own colours,
     so no swap feeds another), `aura` the object that plays behind him (a script of his), `memory` `{slots, learnAt}` his
@@ -824,6 +824,9 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
         sys.exit(f"{who}'s phase has {bad}, which are not whole numbers from 1; refusing to export.")
     if lost := sorted(k for k in [*phase_keys(phase), *([phase["aura"]] if "aura" in phase else [])] if str(k) not in scripts):
         sys.exit(f"{who}'s phase names {lost}, which it lacks; refusing to export.")
+    if not any(e["op"] == "phase" for e in scripts[str(phase["move"])]["events"]):
+        sys.exit(f"{who}'s phase move {phase['move']} has no `phase` event, which is what puts him in the phase (he would be safe "
+                 "through it and never enter it); refusing to export.")
     most = spec.get("stats", {}).get("stocks", donor_stocks)
     if phase.get("stocks", 0) > most:
         sys.exit(f"{who}'s phase fills the gauge to {phase['stocks']} stocks, more than the {most} he has; refusing to export.")
@@ -857,6 +860,8 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
         if (not isinstance(table, list) or not table or any(not isinstance(c, dict) or set(c) != set(CPU_FIELDS) for c in table)
                 or any(not isinstance(c["steps"], list) or not c["steps"] for c in table)):
             sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)}; refusing to export.")
+        if lacking := [t for c in table for t in c["steps"] if not isinstance(t, dict) or "command" not in t]:
+            sys.exit(f"{who}'s phase cpu has the steps {json.dumps(lacking)}, which press no command; refusing to export.")
         if lost := sorted({t["command"] for c in table for t in c["steps"] if t["command"] and t["command"] not in live}):
             sys.exit(f"{who}'s phase cpu presses {lost}, which are not commands of his; refusing to export.")
         phase = dict(phase, cpu=gate_cpu(who, spec, table, commands, donor_stocks))

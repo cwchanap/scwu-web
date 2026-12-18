@@ -2576,7 +2576,7 @@ describe("DELTA's authored export", () => {
     }
   });
 
-  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory or armour he lacks and a setting that is none', () => {
+  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory or armour he lacks, two swaps that recolour one colour, a move with no phase event and a setting that is none', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'phase-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -2594,12 +2594,15 @@ describe("DELTA's authored export", () => {
             'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
             'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
             'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
-            'spec_path = tmp / "game/spec.json"',
+            'spec_path, moves_path = tmp / "game/spec.json", tmp / "game/moves.json"',
             'base = json.loads(spec_path.read_text(encoding="utf8"))',
-            'def run(change=lambda s: None):',
-            '    spec = json.loads(json.dumps(base))',
+            'moves = json.loads(moves_path.read_text(encoding="utf8"))',
+            'def run(change=lambda s: None, change_moves=lambda m: None):',
+            '    spec, mv = json.loads(json.dumps(base)), json.loads(json.dumps(moves))',
             '    change(spec)',
+            '    change_moves(mv["moves"])',
             '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    moves_path.write_text(json.dumps(mv), encoding="utf8")',
             '    try:',
             '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
             '    except SystemExit as exit:',
@@ -2620,8 +2623,11 @@ describe("DELTA's authored export", () => {
             'def no_armour(s): del s["armour"]',
             'def extra(s): s["phase"]["reach"] = 1',
             'def cpu(s): s["phase"]["cpu"] = [dict(flags=0, probability=1, min=0, max=9, steps=[dict(command=99, a=0, b=0)])]',
+            'def cpu_steps(s): s["phase"]["cpu"] = [dict(flags=0, probability=1, min=0, max=9, steps=[dict(a=0, b=0)])]',
+            'def clash(s): s["swaps"]["dark"]["606078"] = "000000"',
+            'def no_event(mv): mv["17150"]["events"] = [e for e in mv["17150"]["events"] if e["op"] != "phase"]',
             'def none(s): del s["phase"]',
-            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), no_memory=run(no_memory), none=run(none))',
+            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
             'print(json.dumps(out))',
           ].join('\n'),
         ),
@@ -2642,9 +2648,19 @@ describe("DELTA's authored export", () => {
       expect(refused.no_armour).toContain('keeps an armour he lacks');
       expect(refused.extra).toContain("['reach']");
       expect(refused.cpu).toContain('presses [99]');
-      // Without his memory there is none for a phase to change (the moves that
-      // burn it are refused first).
-      expect(refused.no_memory).not.toBe('exported');
+      // A step with no command is refused with a message, not a KeyError.
+      expect(refused.cpu_steps).toContain('press no command');
+      // The swap the phase wears next to another cannot recolour a colour that
+      // one recolours too: the pair would be ambiguous.
+      expect(refused.clash).toContain("swaps 'dark' and 'vents' both recolour");
+      expect(refused.clash).toContain('606078');
+      // His move must carry the event that puts him in the phase: without it
+      // he would be safe through the move and never enter the phase.
+      expect(refused.no_event).toContain('has no `phase` event');
+      // Without his memory there is none for a phase to change.
+      expect(refused.no_memory).toContain(
+        'phase sets a memory, which he lacks',
+      );
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -3244,7 +3260,7 @@ describe("TOPPA's authored export", () => {
   });
 
   // HPA-1267, part 2 (the skills): the events the stuck charge and the planted
-  // state read (authored.py MOVE_EVENTS; src/game/rules/charge.ts, planted.ts),
+  // state read (authored.py MOVE_EVENTS; src/game/rules/charge.ts, stun.ts),
   // as her moves write them.
   describe('the skills (HPA-1267, part 2)', () => {
     type At = Record<string, number> & { op: string; t: number };

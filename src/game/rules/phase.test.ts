@@ -317,6 +317,40 @@ describe.each([0, 1] as const)(
         expect(d.f.hp).toBeLessThan(hp);
       });
 
+      it.each([
+        ['a punch', { punch: true }],
+        ['a dash', { dash: true }],
+        ['a super', { command: 1 }],
+      ] as const)(
+        'is over as his move ends into %s pressed in its last ticks: he is hit in the move he chose',
+        (_, press) => {
+          for (const from of [MOVE_TICKS - 8, MOVE_TICKS - 3, MOVE_TICKS]) {
+            const d = duel(seat);
+            d.f.stock = d.f.maxStock;
+            d.strike(MARK + 10);
+            expect(d.until(() => playing(d.f) === MOVE)).toBe(true);
+            // Pressed from tick `from` of the move on, every other tick.
+            let own = -1;
+            for (let t = 0; t < 80 && own < 0; t++) {
+              d.step(t >= from && t % 2 ? press : {});
+              const key = playing(d.f);
+              if (typeof key === 'number' && key !== MOVE) own = t;
+              // Never in a move of his own and safe.
+              expect(
+                typeof key === 'number' && key !== MOVE && phaseSafe(d.f),
+                String(from),
+              ).toBe(false);
+            }
+            expect(own, String(from)).toBeGreaterThanOrEqual(MOVE_TICKS - 2);
+            // The blow that meets him in it lands.
+            const hp = d.f.hp;
+            d.hurt(HIT);
+            d.idle(3);
+            expect(d.f.hp, String(from)).toBeLessThan(hp);
+          }
+        },
+      );
+
       it('lets a throw whiff and a shot go through him', () => {
         const d = duel(seat);
         d.strike(MARK + 10);
@@ -338,6 +372,67 @@ describe.each([0, 1] as const)(
         expect(d.f.facing).toBe(d.other.x > d.f.x ? 1 : -1);
         expect(d.f.phase).toMatchObject({ due: false, safe: true, on: false });
       });
+
+      // Every press he could make, each tick (a command is typed as the
+      // command key of the HUD's list, RYUKO's entry 1 a super).
+      const MASHES: Record<string, (t: number) => Input> = {
+        punch: (t) => (t % 2 ? { punch: true } : {}),
+        kick: (t) => (t % 2 ? { kick: true } : {}),
+        jump: (t) => (t % 2 ? { jump: true } : {}),
+        dash: (t) => (t % 3 === 1 ? { dash: true } : {}),
+        super: (t) => (t % 2 ? { command: 1 } : {}),
+        everything: (t) =>
+          [
+            { punch: true },
+            { kick: true },
+            { jump: true },
+            { dash: true },
+            { command: 1 },
+          ][t % 5],
+      };
+
+      it.each([
+        ['a light hit', HIT],
+        ['a launch', SMASH],
+      ])(
+        'reads no input while he is due: pressing every button through %s does not put the move off',
+        (_, blow) => {
+          // From the blow to the first tick of the move, with a press (or
+          // none) on every tick.
+          const wait = (mash?: (t: number) => Input) => {
+            const d = duel(seat);
+            d.f.stock = d.f.maxStock;
+            d.f.hp = MARK + 10;
+            d.hurt(blow);
+            const seen = new Set<unknown>();
+            let ticks = 0;
+            while (ticks < 800 && playing(d.f) !== MOVE) {
+              d.step(mash?.(ticks) ?? {});
+              // What he plays from the tick after the blow has put him in the
+              // phase (the press of the tick it lands may begin a move of his
+              // own, which the blow interrupts).
+              if (ticks > 0) seen.add(playing(d.f));
+              ticks++;
+            }
+            return { ticks, seen, d };
+          };
+          const base = wait();
+          expect(base.ticks).toBeLessThan(800);
+          for (const [name, mash] of Object.entries(MASHES)) {
+            const pressed = wait(mash);
+            expect(pressed.ticks, name).toBe(base.ticks);
+            // No move of his own in between, and nothing spent.
+            expect(
+              [...pressed.seen].filter(
+                (k) => typeof k === 'number' && k !== MOVE,
+              ),
+              name,
+            ).toEqual([]);
+            expect(pressed.d.f.stock, name).toBe(pressed.d.f.maxStock);
+            expect(pressed.d.f.phase, name).toMatchObject({ due: false });
+          }
+        },
+      );
 
       it('waits through a launch, the fall, the knockdown and the getting up', () => {
         const d = duel(seat);

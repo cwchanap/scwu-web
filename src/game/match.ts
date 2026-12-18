@@ -141,6 +141,8 @@ import {
 } from './rules/charge';
 import {
   phaseBegin,
+  phaseDue,
+  phaseFree,
   phaseHit,
   phaseRead,
   phaseRestore,
@@ -2417,12 +2419,7 @@ export class Match {
         break;
       // Authored (HPA-1010): the move puts him in his phase (rules/phase.ts).
       case 'phase':
-        if (actor === self)
-          phaseBegin(
-            self,
-            Boolean(this.winner || this.picking),
-            this.cpus[owner],
-          );
+        if (actor === self) phaseBegin(self, this.over, this.cpus[owner]);
         break;
       case 'motion':
         motion(actor, event);
@@ -3772,6 +3769,9 @@ export class Match {
     clockPressed(f, index);
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
+    // Authored (HPA-1010): a command of his own ends the safety his phase's move
+    // gave him, as that move ends.
+    phaseFree(f);
     return true;
   }
 
@@ -4058,7 +4058,8 @@ export class Match {
           this.stepIntro(f);
           return;
         }
-        if (this.driven(f)) input = this.think(f);
+        // Authored (HPA-1010): one due for his phase's move thinks of nothing.
+        if (this.driven(f) && !phaseDue(f)) input = this.think(f);
         // An op 0x1a stop adds to the -1 (0x4136fb), as a struck holder's
         // reaction does to its victim, which counts it down and then runs on
         // from where op 0x07 left it, action 0's offset 1 (0x412fc5), past
@@ -4854,12 +4855,16 @@ export class Match {
         one.hp = Math.min(one.hp, Math.max(1, this.lifeLineMark(one) - 1));
       }
     }
-    const inputs = this.fighters.map((_, i) =>
-      i === 0
-        ? player
-        : i === 1
-          ? (opponent ?? (this.versus ? {} : this.ai()))
-          : {},
+    // Authored (HPA-1010): a fighter due for his phase's move reads no input
+    // (rules/phase.ts, phaseDue).
+    const inputs = this.fighters.map((f, i) =>
+      phaseDue(f)
+        ? {}
+        : i === 0
+          ? player
+          : i === 1
+            ? (opponent ?? (this.versus ? {} : this.ai()))
+            : {},
     );
     this.inputs = inputs;
     inputs.forEach((input, i) => this.record(i, input));
@@ -4871,12 +4876,12 @@ export class Match {
         arrive(this, f, i, packReady, arrivals);
         continue;
       }
-      // Authored (HPA-1009): a riposte begun behind a walking guard raises it
-      // again, on this tick's keys (rules/memory.ts).
       // Authored (HPA-1010): a fighter due for his phase enters its move as
       // soon as he is able (rules/phase.ts), before a payback would be.
-      phaseStep(f, f.target ?? undefined, Boolean(this.winner || this.picking));
+      phaseStep(f, f.target ?? undefined, this.over);
       if (!this.winner && !this.picking) {
+        // Authored (HPA-1009): a riposte begun behind a walking guard raises it
+        // again, on this tick's keys (rules/memory.ts).
         memoryWall(f, inputs[i]);
         // (HPA-1010) a full recall whose time is out ends in its payback, as
         // soon as he is able.
@@ -5195,7 +5200,7 @@ export class Match {
             if (overlap <= 0 || Math.abs(ay - by) >= boxA.h + boxB.h) continue;
             const push = ((ax > bx ? 1 : -1) * overlap * 1.5) / 4;
             // Authored (HPA-1267): a planted fighter is rooted, so the other
-            // takes the whole push (rules/planted.ts).
+            // takes the whole push (rules/stun.ts).
             if (b.hp > 0 && (a.y < 0 || b.y >= 0) && !rooted(a))
               a.x += rooted(b) ? 2 * push : push;
             if (a.hp > 0 && (b.y < 0 || a.y >= 0) && !rooted(b))

@@ -5,7 +5,7 @@ import { entriesOf } from './commands';
 import { Match } from './match';
 import type { Input } from './matchTypes';
 import { aura, colorSwap, glow, stars } from './rules';
-import { PHASE_ON, phaseRead } from './rules/phase';
+import { PHASE_ON, phaseRead, phaseSafe } from './rules/phase';
 import { LOOK_TICKS } from './rules/stun';
 import {
   enter,
@@ -553,6 +553,160 @@ describe.each([0, 1] as const)(
       );
     });
 
+    describe('the crack, for a fighter who presses buttons', () => {
+      // Every press he could make, on every other tick. A press as his
+      // reaction ends would begin a move of his own, which nothing could hit
+      // him in, and the crack would never come.
+      const MASHES: Record<string, (t: number) => Input> = {
+        punch: (t) => (t % 2 ? { punch: true } : {}),
+        kick: (t) => (t % 2 ? { kick: true } : {}),
+        jump: (t) => (t % 2 ? { jump: true } : {}),
+        dash: (t) => (t % 3 === 1 ? { dash: true } : {}),
+        'a super': (t) => (t % 2 ? { command: SUPER.voltekka } : {}),
+        'LANCE WALL': () => ({ ex: true }),
+        everything: (t) =>
+          [
+            { punch: true },
+            { kick: true },
+            { jump: true },
+            { dash: true },
+            { command: SUPER.voltekka },
+            { ex: true },
+          ][t % 6],
+      };
+      const BLOWS: Record<string, [number, (d: Duel) => void]> = {
+        'a hit on the ground': [120, (d) => blow(d, TAP)],
+        'a launch': [120, (d) => blow(d, SMASH)],
+        'a throw': [
+          60,
+          (d) => {
+            d.f.hp = MARK + 20;
+            enter(d.match, d.other, 196);
+          },
+        ],
+      };
+
+      it.each(Object.keys(BLOWS))(
+        'comes as soon as he is on his feet after %s, whatever he presses',
+        (name) => {
+          const [gap, strike] = BLOWS[name];
+          // From the blow to the first tick of the crack.
+          const wait = (mash?: (t: number) => Input) => {
+            const d = duel(side, gap);
+            d.f.stock = d.f.maxStock;
+            strike(d);
+            const seen = new Set<unknown>();
+            let ticks = 0;
+            while (ticks < 900 && playing(d.f) !== CRACK) {
+              // He presses from the tick after the blow has landed (the next
+              // test has him press on it), and what he plays then is counted.
+              const due = !!d.f.phase;
+              d.step(due ? (mash?.(ticks) ?? {}) : {});
+              if (due) seen.add(playing(d.f));
+              ticks++;
+            }
+            return { d, ticks, seen };
+          };
+          const base = wait();
+          expect(base.ticks).toBeLessThan(900);
+          for (const [kind, mash] of Object.entries(MASHES)) {
+            const pressed = wait(mash);
+            expect(pressed.ticks, kind).toBe(base.ticks);
+            expect(
+              [...pressed.seen].filter(
+                (k) => typeof k === 'number' && k !== CRACK,
+              ),
+              kind,
+            ).toEqual([]);
+            // Nothing spent and nothing struck.
+            expect(pressed.d.f.stock, kind).toBe(pressed.d.f.maxStock);
+            expect(pressed.d.other.hp, kind).toBe(base.d.other.hp);
+          }
+        },
+      );
+    });
+
+    describe('the end of the crack', () => {
+      const PRESSES: Record<string, Input> = {
+        'a punch': { punch: true },
+        'a dash': { dash: true },
+        VOLTEKKA: { command: SUPER.voltekka },
+      };
+
+      // RYUKO, `gap` away, is reached by the burst (and dazed) or, out of
+      // reach, is not (the move holds its pose to its own end). Pressed from
+      // tick `from` of the crack on, every other tick: his move begins in
+      // the pose's last ticks or the first free one, and nothing is safe in it.
+      it.each(Object.keys(PRESSES))(
+        'makes %s pressed in the pose’s last ticks a move he can be hit in, with the first free tick as with the last',
+        (name) => {
+          for (const gap of [120, 600]) {
+            for (const from of [CRACK_ALL - 8, CRACK_ALL - 2, CRACK_ALL]) {
+              const label = `${name} at ${gap}, from ${from}`;
+              const d = duel(side, gap);
+              d.f.stock = d.f.maxStock;
+              blow(d);
+              d.step();
+              expect(cracking(d), label).toBeGreaterThan(0);
+              let chosen = -1;
+              for (let rel = 1; rel < CRACK_ALL + 40 && chosen < 0; rel++) {
+                d.step(rel >= from && rel % 2 ? PRESSES[name] : {});
+                const key = playing(d.f);
+                if (
+                  typeof key === 'number' &&
+                  key !== CRACK &&
+                  key !== BURST_POSE
+                ) {
+                  chosen = rel;
+                  // Never a move of his own while nothing can hit him.
+                  expect(phaseSafe(d.f), label).toBe(false);
+                  const wanted = key;
+                  // The blow lands in it and takes it from him.
+                  const hp = d.f.hp;
+                  enter(d.match, d.other, TAP);
+                  d.run(3);
+                  expect(d.f.hp, label).toBeLessThan(hp);
+                  expect(playing(d.f), label).not.toBe(wanted);
+                }
+              }
+              // It began in the last ticks of the move or after them.
+              expect(chosen, label).toBeGreaterThanOrEqual(CRACK_ALL - 3);
+              expect(d.f.phase!.on, label).toBe(true);
+            }
+          }
+        },
+      );
+
+      it('stops VOLTEKKA pressed in the pose’s last ticks with a hit in its wind-up, as VOLTEKKA pressed later', () => {
+        for (const from of [CRACK_ALL - 8, CRACK_ALL + 12]) {
+          const d = duel(side, 120);
+          d.f.stock = d.f.maxStock;
+          blow(d);
+          d.step();
+          cracking(d);
+          const hp = d.other.hp;
+          let begun = -1;
+          for (let rel = 1; rel < CRACK_ALL + 60 && begun < 0; rel++) {
+            d.step(rel >= from && rel % 2 ? { command: SUPER.voltekka } : {});
+            if (playing(d.f) === VOLTEKKA) begun = rel;
+          }
+          expect(begun, String(from)).toBeGreaterThan(0);
+          // RYUKO, free of the daze, punches him in the wind-up.
+          d.other.action = 'idle';
+          d.other.stunTicks = 0;
+          d.run(20);
+          const lost = d.f.hp;
+          enter(d.match, d.other, TAP);
+          d.run(3);
+          expect(d.f.hp, String(from)).toBeLessThan(lost);
+          expect(playing(d.f), String(from)).not.toBe(VOLTEKKA);
+          d.run(300);
+          // No beam: RYUKO has lost nothing.
+          expect(d.other.hp, String(from)).toBeGreaterThanOrEqual(hp);
+        }
+      });
+    });
+
     describe('the burst', () => {
       const dazedAt = (gap: number, hold: Input = {}, y = 0) => {
         const d = duel(side, gap);
@@ -794,6 +948,47 @@ describe.each([0, 1] as const)(
         expect(playing(d.f)).not.toBe(FULL_RECALL);
       });
 
+      it('lets no refused command cancel a punch’s recovery: FULL RECALL and LANCE WALL typed into it change nothing', () => {
+        // A punch of his that connects, with `command` entered the tick it
+        // has (the move's cancel window is open), or with none.
+        type Recovery = {
+          t: number;
+          sent: boolean;
+          seen: Set<unknown>;
+          d: Duel;
+        };
+        const recovery = (command?: Input): Recovery => {
+          const d = inBlaster(side, 70);
+          d.f.stock = d.f.maxStock;
+          d.step({ punch: true });
+          let sent = false;
+          const seen = new Set<unknown>();
+          for (let t = 1; t < 160; t++) {
+            const send: boolean =
+              command !== undefined && !sent && d.f.contact === 2;
+            sent ||= send;
+            d.step(send ? command : {});
+            seen.add(playing(d.f));
+            if (d.f.action === 'idle')
+              return { t, sent: command === undefined || sent, seen, d };
+          }
+          throw new Error('never on his feet');
+        };
+        const plain = recovery();
+        for (const [name, command] of [
+          ['FULL RECALL', { command: SUPER.fullRecall }],
+          ['LANCE WALL', { ex: true }],
+        ] as const) {
+          const typed = recovery(command);
+          expect(typed.sent, name).toBe(true);
+          expect(typed.t, name).toBe(plain.t);
+          expect([...typed.seen], name).toEqual([...plain.seen]);
+          expect(typed.d.f.stock, name).toBe(typed.d.f.maxStock);
+          expect(typed.d.f.memory?.full ?? null, name).toBeNull();
+          expect(typed.d.f.super, name).toBe(false);
+        }
+      });
+
       it('keeps five shards and learns each at its first landing', () => {
         const d = inBlaster(side);
         d.f.memory = null;
@@ -853,6 +1048,16 @@ describe.each([0, 1] as const)(
         const d = inBlaster(side, gap);
         d.f.stock = 3;
         d.other.hp = LIFE;
+        // Two shards to burn.
+        d.f.memory = {
+          slots: [
+            { who: 'ryuko', entry: 19, count: 1, met: 1 },
+            { who: 'ryuko', entry: 20, count: 1, met: 2 },
+          ],
+          met: 2,
+          burnt: 0,
+          recall: 0,
+        };
         // Where the test puts him, as the move begins.
         d.other.x = d.f.x + gap * d.f.facing;
         d.step({ command: SUPER.blaster }, hold);
@@ -879,7 +1084,9 @@ describe.each([0, 1] as const)(
         expect(rows[0][0]).toBeGreaterThanOrEqual(120);
         expect(rows[0][0]).toBeLessThan(135);
         expect(d.f.stock).toBe(0);
-        expect(d.f.memory?.burnt ?? 0).toBeGreaterThanOrEqual(0);
+        // The shards he had burnt as it began, and are empty by now.
+        expect(d.f.memory!.slots).toEqual([]);
+        expect(d.f.memory!.burnt).toBe(0);
         expect(d.f.hp).toBe(MARK);
       });
 
@@ -1017,3 +1224,34 @@ describe.each([0, 1] as const)(
     });
   },
 );
+
+// DELTA as the CPU of the second seat: his table presses its own buttons all the
+// while, which nothing may let begin a move of his in the reaction's last tick.
+describe('DELTA’s crack for the CPU of the second seat', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+    'comes as soon as he is on his feet, whatever his table would do (seed %i)',
+    (seed) => {
+      const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
+      while (match.roundTicks <= match.fightTick) match.step({});
+      const [ryuko, delta] = match.fighters;
+      delta.x = ryuko.x + 100;
+      delta.hp = MARK + 10;
+      let cross = -1;
+      let crack = -1;
+      const seen = new Set<unknown>();
+      for (let t = 0; t < 1500 && crack < 0; t++) {
+        // RYUKO walks in and punches every 20 ticks.
+        match.step(
+          t % 20 < 2 ? { punch: true } : t % 20 < 10 ? { right: true } : {},
+        );
+        if (cross < 0 && delta.phase) cross = t;
+        if (cross >= 0 && t > cross) seen.add(playing(delta));
+        if (playing(delta) === CRACK) crack = t;
+      }
+      expect(cross).toBeGreaterThanOrEqual(0);
+      // The reaction of the blow, and the crack on the first tick he is free.
+      expect(crack - cross).toBe(42);
+      expect([...seen].filter((k) => typeof k === 'number')).toEqual([CRACK]);
+    },
+  );
+});
