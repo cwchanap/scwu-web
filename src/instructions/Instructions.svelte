@@ -31,7 +31,11 @@
 
   // Hash routing: #<id> picks the fighter; only that page renders.
   let picked = $state(location.hash.slice(1));
-  const current = $derived(byId.has(picked) ? (picked as Who) : 'ryuko');
+  const current = $derived(
+    byId.has(picked) && Object.hasOwn(GUIDES_DATA, picked)
+      ? (picked as Who)
+      : 'ryuko',
+  );
   const guide = $derived(GUIDES_DATA[current]);
   $effect(() => {
     const onHash = () => {
