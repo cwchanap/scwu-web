@@ -1,0 +1,12 @@
+{
+  "name": "PREVIEW TEST",
+  "donor": "ryuko",
+  "seat": 48,
+  "game": {
+    "modes": ["single", "story"],
+    "keys": [],
+    "backDash": 14,
+    "labels": {},
+    "lowLifeSupers": []
+  }
+}

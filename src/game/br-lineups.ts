@@ -30,6 +30,19 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
     ],
     stage3: ['zenka', 'dora', 'alpha', 'shinz'],
   },
+  __preview_test__: {
+    stage1: [
+      ['ryuko', 'zoma'],
+      ['kiki', 'chung'],
+      ['amiro', 'anmc'],
+    ],
+    stage2: [
+      ['sou', 'alex'],
+      ['hiso', 'erus'],
+      ['feng', 'sean'],
+    ],
+    stage3: ['zenka', 'alpha', 'shinz', 'dora'],
+  },
   toppa: {
     stage1: [
       ['zoma', 'ryuko'],
@@ -497,6 +510,14 @@ export const BR_LONG_LINEUPS: Partial<Record<Who, readonly LineupPair[]>> = {
     ['times', 'masa'],
     ['feng', 'sean'],
     ['aya', 'yinan'],
+  ],
+  __preview_test__: [
+    ['ryuko', 'zoma'],
+    ['kiki', 'chung'],
+    ['amiro', 'anmc'],
+    ['sou', 'alex'],
+    ['hiso', 'erus'],
+    ['feng', 'sean'],
   ],
   toppa: [
     ['kiki', 'chung'],
