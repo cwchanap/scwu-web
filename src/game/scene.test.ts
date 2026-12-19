@@ -314,8 +314,31 @@ const boot = (onMenu?: () => void, seed?: number) => {
 };
 
 describe('SHUWA and TOPPA skill effects', () => {
+  it('keeps the original beam and drill when the optional sheet fails', () => {
+    const { scene, view, preload, failFile } = boot();
+    preload();
+    failFile('skill-effects');
+    expect(view.error).toBe('');
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    match.effects = [
+      spawn(match, 0, 273, { x: 500, y: -163 }),
+      spawn(match, 1, 16108, { x: 920, y: -276 }),
+    ];
+    const originals = match.effects.map((effect) => {
+      effect.age = 9;
+      return scene.add.image(0, 0, 'original').setVisible(true);
+    });
+    const added = vi.spyOn(scene.add, 'image');
+    (view.skillEffects as SkillEffects).draw(match, originals);
+    expect(originals.every((sprite) => sprite.visible)).toBe(true);
+    expect(added).not.toHaveBeenCalled();
+    failFile('boot');
+    expect(view.error).toContain('Could not load boot');
+  });
+
   it('keeps the drill behind the victim, mirrors it and releases it on interruption', () => {
-    const { scene, view } = boot();
+    const { scene, view, artIn } = boot();
+    artIn();
     const fx = view.skillEffects as SkillEffects;
     const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
     const drill = spawn(match, 1, 16108, { x: 920, y: -276, facing: -1 });
@@ -338,7 +361,8 @@ describe('SHUWA and TOPPA skill effects', () => {
   });
 
   it('holds the beam frame on a stopped clock and reuses the pool for the low-life ray', () => {
-    const { scene, view } = boot();
+    const { scene, view, artIn } = boot();
+    artIn();
     const fx = view.skillEffects as SkillEffects;
     const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
     const shuwa = match.fighters[0];
@@ -383,6 +407,29 @@ const passRouteDemo = async (
   demo.done = true;
   stepSelect(view);
 };
+
+it.each(['shuwa', 'toppa'] as const)(
+  'splits a simultaneous %s mirror greeting and restores solo volume',
+  (who) => {
+    const { scene, view, sound, audio } = boot();
+    const match = new Match('cpu', true, 0, [who, who], 'court', true);
+    scene.match = match;
+    const play = vi.fn();
+    sound.add = () => ({ play, stop: () => {}, pause: () => {} });
+    audio.exists = () => true;
+    const playSounds = () => (view.playMatchSounds as () => void)();
+    for (let tick = 0; tick < 400; tick++) {
+      match.step({});
+      if (match.sounds.some(({ owner }) => owner >= 0)) break;
+    }
+    expect(match.sounds.map(({ owner }) => owner)).toEqual([0, 1]);
+    playSounds();
+    expect(play.mock.calls).toEqual([[{ volume: 0.5 }], [{ volume: 0.5 }]]);
+    match.sounds.pop();
+    playSounds();
+    expect(play).toHaveBeenLastCalledWith({ volume: 1 });
+  },
+);
 
 it('mixes authored voices above effects and only interrupts the same fighter’s last line', () => {
   const { view, sound } = boot();

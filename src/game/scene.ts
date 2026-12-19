@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { loadSkillEffects, SkillEffects } from './skillEffects';
+import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
 import { ASSET_BASE as BASE } from './assetBase';
 import {
   ART_SCALE,
@@ -531,6 +531,8 @@ export class TrainingScene extends Phaser.Scene {
       },
     );
     this.load.on('loaderror', (file: Phaser.Loader.File) => {
+      // The original fighter sprites remain available without the accents.
+      if (file.key === SKILL_SHEET) return;
       // A summon's own pack failing fails the summon alone (HPA-972): the
       // match stays intact and the dialog reports it. A pack's key names
       // it (fighter-<who>) and so does every art key inside it
@@ -2061,7 +2063,33 @@ export class TrainingScene extends Phaser.Scene {
     if (this.frozen()) this.track.pause();
   }
 
-  private play(key: string, owner = 0) {
+  private playMatchSounds() {
+    const { fighters, sounds } = this.match;
+    for (const { owner, index } of sounds) {
+      if (owner < 0) {
+        this.stageSound(index);
+        continue;
+      }
+      const who = fighters[owner]?.who;
+      const key = `${who}-sound-${index}`;
+      // An empty sound stops everything (0x4034e0, TRAINING PC 256).
+      if (!this.cache.audio.exists(key)) {
+        this.sound.stopAll();
+        continue;
+      }
+      // Mirror entrances play the same waveform in sync. Share its gain
+      // while keeping each owner's channel independently interruptible.
+      const copies =
+        soundKinds.get(key) === 'line' && sounds.length > 1
+          ? sounds.filter(
+              (cue) => cue.index === index && fighters[cue.owner]?.who === who,
+            ).length
+          : 1;
+      this.play(key, owner, copies);
+    }
+  }
+
+  private play(key: string, owner = 0, copies = 1) {
     const id = `${owner}:${key}`;
     const kind = soundKinds.get(key);
     if (kind === 'line' || kind === 'reaction') {
@@ -2079,7 +2107,8 @@ export class TrainingScene extends Phaser.Scene {
       this.voices.set(id, voice);
     }
     voice.stop();
-    voice.play();
+    if (kind === 'line') voice.play({ volume: mix.line / copies });
+    else voice.play();
   }
 
   // Grow a hidden sprite pool to the current object count.
@@ -2618,14 +2647,7 @@ export class TrainingScene extends Phaser.Scene {
           if (this.match.round !== round) this.resetIdle();
           this.roundPalettes();
           if (this.match.resultReady) this.matchOver();
-          // A sound a fighter's export lacks is an empty one, which stops
-          // every sound (0x4034e0): TRAINING's 開始時 ERROR's (PC 256).
-          for (const { owner, index } of this.match.sounds) {
-            const key = `${this.match.fighters[owner]?.who}-sound-${index}`;
-            if (owner < 0) this.stageSound(index);
-            else if (this.cache.audio.exists(key)) this.play(key, owner);
-            else this.sound.stopAll();
-          }
+          this.playMatchSounds();
           for (const index of letteringSounds(this.match))
             this.play(`kgt-sound-${index}`);
           this.idle.forEach((vm, i) => {
