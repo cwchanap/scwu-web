@@ -429,7 +429,8 @@ MOVE_EVENTS = {
     # A stuck charge (HPA-1267, src/game/rules/charge.ts): `stick` fixes the object `action` (priority `z`) to the opponent
     # the move met, at (x, y) from it, as the owner's charge; `alter` sends the charge in to the object script `action`;
     # `setoff` sets it off. The stun (src/game/rules/stun.ts), in its two looks: `plant` plants the opponent the move met,
-    # for `ticks` (0 is the look's own second); `daze` dazes it (HPA-1010) for `ticks` (0: its own 1.2 s) under the stars of
+    # for `ticks` (0 is the look's own second); `daze` dazes (HPA-1010) each fighter the owner's own boxes landed on
+    # unguarded in the last hit test (not the one met, nor an object's owner) for `ticks` (0: its own 1.2 s) under the stars of
     # the owner's object `stars` (0: none).
     "stick": dict(action=0, offset=0, x=0, y=0, z=0),
     "alter": dict(action=0, offset=0),

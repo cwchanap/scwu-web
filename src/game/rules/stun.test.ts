@@ -29,8 +29,9 @@ const HURT = 99022; // a light hit
 const SMASH = 99023; // a hit that launches
 const DAZE = 99024; // dazes the opponent for the rule's own 1.2 s, no stars
 const DAZE_LONG = 99025; // dazes for 160 ticks, under the stars 17154
-const HOLD_DAZE = 99026; // a hit, then op 0x07's hold on it, then the daze: no apply between
-const HOLD_PLANT = 99027; // the same, planting
+const HOLD_DAZE = 99026; // a hit whose handler holds it (op 0x07), then dazes it: no apply between
+const HOLD_PLANT = 99027; // a hit, op 0x07's hold on it, then the plant
+const HOLD_DAZE_AFTER = 99030; // HOLD_DAZE's hit handler
 const DAZE_400 = 99028; // dazes for 400 ticks
 const DAZE_AGAIN = 99029; // dazes for 120 ticks
 const SCRIPTS = [
@@ -42,6 +43,7 @@ const SCRIPTS = [
   DAZE_LONG,
   HOLD_DAZE,
   HOLD_PLANT,
+  HOLD_DAZE_AFTER,
   DAZE_400,
   DAZE_AGAIN,
 ];
@@ -87,19 +89,34 @@ beforeAll(() => {
     [{ t: 0, op: 'daze', ticks: 120, stars: 0 }],
   );
   // A hit, op 0x07's hold on whoever it hit (a stop for good, no reaction to
-  // end it), then the stun, with no op 0x14 apply between.
-  const held = (look: object) =>
-    made(
-      'ryuko',
-      [8, 200],
-      [
-        ...hit([1, 1, 2, 22, 23, 2]),
-        { t: 8, op: 'hold', flags: 0, pose: 0, x: 60, y: 0 },
-        { t: 9, ...look },
-      ],
-    );
-  data[HOLD_DAZE] = held({ op: 'daze', ticks: 0, stars: 0 });
-  data[HOLD_PLANT] = held({ op: 'plant', ticks: 0 });
+  // end it), then the stun, with no op 0x14 apply between. A daze stuns whom
+  // his boxes landed on in the last hit test (Fighter.reached), so the daze
+  // comes in the hit handler, the first tick after the hit.
+  data[HOLD_PLANT] = made(
+    'ryuko',
+    [8, 200],
+    [
+      ...hit([1, 1, 2, 22, 23, 2]),
+      { t: 8, op: 'hold', flags: 0, pose: 0, x: 60, y: 0 },
+      { t: 9, op: 'plant', ticks: 0 },
+    ],
+  );
+  data[HOLD_DAZE] = made(
+    'ryuko',
+    [200],
+    [
+      ...hit([1, 1, 2, 22, 23, 2]),
+      { t: 0, op: 'handler', slot: 2, action: HOLD_DAZE_AFTER, offset: 0 },
+    ],
+  );
+  data[HOLD_DAZE_AFTER] = made(
+    'ryuko',
+    [200],
+    [
+      { t: 0, op: 'hold', flags: 0, pose: 0, x: 60, y: 0 },
+      { t: 0, op: 'daze', ticks: 0, stars: 0 },
+    ],
+  );
 });
 
 afterAll(() => {
@@ -119,8 +136,13 @@ function duel(who: Who = 'kiki') {
   const idle = (ticks: number) => {
     for (let t = 0; t < ticks; t++) step();
   };
-  // Plays `key` as its owner does: entered, and its records run.
-  const play = (key: number, who: Fighter = f) => enter(match, who, key);
+  // Plays `key` as its owner does: entered, and its records run. A `daze`
+  // stuns the fighters his boxes landed on in the last hit test; the moves
+  // here have no box, so the other fighter is the one they landed on.
+  const play = (key: number, who: Fighter = f) => {
+    who.reached = match.fighters.filter((o) => o !== who);
+    return enter(match, who, key);
+  };
   return { match, f, other, step, idle, play };
 }
 
@@ -657,6 +679,19 @@ describe('the dazed look (HPA-1010)', () => {
     play(DAZE);
     expect([f.action, f.stunAt]).toEqual(['script', null]);
     expect(other.stunAt).not.toBeNull();
+  });
+
+  // Reviewed (HPA-1010, PR owner review 2): the daze took the fighter the move
+  // last met (+0xdef9), whether or not its boxes landed on him.
+  it('dazes the fighters his boxes landed on, not the one he last met: with none landed on, nobody', () => {
+    const { match, f, other } = duel();
+    f.caught = other;
+    f.reached = [];
+    enter(match, f, DAZE);
+    expect([other.action, other.stunAt]).toEqual(['idle', null]);
+    f.reached = [other];
+    enter(match, f, DAZE);
+    expect(other.action).toBe('dazed');
   });
 });
 

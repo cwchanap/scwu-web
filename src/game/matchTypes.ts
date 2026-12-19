@@ -237,6 +237,11 @@ export interface Fighter {
   // met. Only the round's setup clears it (0x411f7c), so ops 0x07 and 0x14
   // reach it long after.
   caught: Fighter | Effect | null;
+  // Authored (HPA-1010): the fighters his own boxes landed on, unguarded, in the
+  // last hit test, which a `daze` in the hit handler that test queued stuns:
+  // each of them, and not the one he last met (`caught`), nor the owner of an
+  // object he met.
+  reached: Fighter[];
   // Authored (HPA-1010): the fighter whose phase (rules/phase.ts) took him out of
   // the hold this one's move had on him: its later holds and takes find nobody,
   // and end it (Match.finds). Set only on one in a move, and cleared as it

@@ -2415,15 +2415,17 @@ export class Match {
         chargeSetOff(self, this.effects, (e) => this.delete(e));
         break;
       // Authored (HPA-1267, HPA-1010): the stun (rules/stun.ts), in its two
-      // looks: the opponent the move met is planted, or dazed under the stars
-      // the move's owner names.
+      // looks: the opponent the move met is planted; or every fighter his boxes
+      // landed on unguarded (`reached`) is dazed, under the stars the move's
+      // owner names, a burst that reaches several stunning each of them and no
+      // one else (an object it met is no fighter, nor is its owner).
       case 'plant':
         if (other) this.stun(other, 'planted', event.ticks, undefined, self);
         break;
       case 'daze':
-        if (other)
+        for (const victim of self.reached)
           this.stun(
-            other,
+            victim,
             'dazed',
             event.ticks,
             event.stars ? { who: self.who, clip: event.stars } : undefined,
@@ -5324,6 +5326,10 @@ export class Match {
     const landed = contacts.filter(
       (c) => c.source === c.f && !c.blocked && !c.error && !refused.has(c),
     );
+    // Authored (HPA-1010): whom each fighter's own boxes landed on unguarded,
+    // for the `daze` of the hit handler queued below, which it enters at once.
+    for (const f of this.fighters)
+      f.reached = landed.filter((c) => c.f === f).map((c) => c.target);
     for (const contact of contacts) {
       const { f, blocked, source, error } = contact;
       if (error || refused.has(contact)) continue;
