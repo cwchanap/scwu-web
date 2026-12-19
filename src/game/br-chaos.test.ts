@@ -155,22 +155,22 @@ describe('brChaosBattle seeded lineup', () => {
   it('pins seed 7’s ordered pair, prelude and boss permutation for Z-MEGA (48 enemies)', () => {
     const battle = brChaosBattle('zmega', 7);
     expect(pairEntriesOf(battle)).toEqual([
-      18, 19, 6, 7, 16, 17, 42, 43, 12, 13, 26, 27, 4, 5, 22, 23, 14, 15, 8, 9,
-      2, 3, 0, 1, 28, 29, 24, 25, 10, 11, 40, 41, 20, 21,
+      18, 19, 6, 7, 17, 16, 43, 42, 13, 12, 26, 27, 4, 5, 23, 22, 15, 14, 9, 8,
+      2, 3, 1, 0, 29, 28, 24, 25, 10, 11, 40, 41, 21, 20,
     ]);
     expect(bossLaneEntriesOf(battle)).toEqual([
       ...SEED7_PRELUDE_SEATS,
-      45,
       32,
-      33,
       30,
+      45,
+      33,
     ]);
     expect(namesOf(battle).slice(34)).toEqual([
       ...SEED7_PRELUDE_NAMES,
-      'dora',
       'alpha',
-      'shinz',
       'zenka',
+      'dora',
+      'shinz',
       'rario',
     ]);
   });
@@ -179,26 +179,26 @@ describe('brChaosBattle seeded lineup', () => {
     const battle = brChaosBattle('ryuko', 7);
     // Z-MEGA's seed-7 order less the Ryuko/Zoma pair, the bosses unchanged.
     expect(pairEntriesOf(battle)).toEqual([
-      18, 19, 6, 7, 16, 17, 42, 43, 12, 13, 26, 27, 4, 5, 22, 23, 14, 15, 8, 9,
-      2, 3, 28, 29, 24, 25, 10, 11, 40, 41, 20, 21,
+      18, 19, 6, 7, 17, 16, 43, 42, 13, 12, 26, 27, 4, 5, 23, 22, 15, 14, 9, 8,
+      2, 3, 29, 28, 24, 25, 10, 11, 40, 41, 21, 20,
     ]);
     expect(bossLaneEntriesOf(battle)).toEqual([
       ...SEED7_PRELUDE_SEATS,
-      45,
       32,
-      33,
       30,
+      45,
+      33,
     ]);
   });
 
   it('pins seed 8’s differing permutation for Ryuko', () => {
     const battle = brChaosBattle('ryuko', 8);
     expect(pairEntriesOf(battle)).toEqual([
-      16, 17, 26, 27, 24, 25, 42, 43, 12, 13, 2, 3, 40, 41, 10, 11, 14, 15, 4,
-      5, 6, 7, 8, 9, 18, 19, 22, 23, 20, 21, 28, 29,
+      16, 17, 27, 26, 24, 25, 43, 42, 13, 12, 3, 2, 40, 41, 10, 11, 14, 15, 4,
+      5, 7, 6, 8, 9, 18, 19, 22, 23, 21, 20, 28, 29,
     ]);
     expect(bossLaneEntriesOf(battle)).toEqual([
-      34, 35, 34, 35, 36, 37, 46, 31, 38, 39, 32, 33, 45, 30,
+      35, 34, 35, 34, 36, 37, 31, 46, 38, 39, 33, 32, 30, 45,
     ]);
   });
 
@@ -223,7 +223,7 @@ describe('brChaosBattle seeded lineup', () => {
       'pachelo',
       'zaku',
     ]);
-    expect(preludeNamesOf(brChaosBattle('ryuko', 1)).slice(4, 6)).toEqual([
+    expect(preludeNamesOf(brChaosBattle('ryuko', 10)).slice(4, 6)).toEqual([
       'asura',
       'golf',
     ]);
@@ -241,13 +241,30 @@ describe('brChaosBattle seeded lineup', () => {
     ]);
   });
 
-  it('keeps every shuffled pair in canonical member order', () => {
+  it('keeps every shuffled pair together in either member order', () => {
+    const paired = (drawn: readonly number[], canonical: readonly number[]) =>
+      (drawn[0] === canonical[0] && drawn[1] === canonical[1]) ||
+      (drawn[0] === canonical[1] && drawn[1] === canonical[0]);
     for (const who of ELIGIBLE)
       for (const seed of [7, 8, 12345]) {
         const pairLane = pairEntriesOf(brChaosBattle(who, seed));
-        for (let i = 0; i < pairLane.length; i += 2)
-          expect(CANONICAL_POOL).toContainEqual(pairLane.slice(i, i + 2));
+        for (let i = 0; i < pairLane.length; i += 2) {
+          const drawn = pairLane.slice(i, i + 2);
+          expect(
+            CANONICAL_POOL.some((canonical) => paired(drawn, canonical)),
+            `${who} seed ${seed} pair ${i / 2}`,
+          ).toBe(true);
+        }
       }
+  });
+
+  it('draws Ryuko and Zoma in either entering order', () => {
+    const orderOf = (seed: number) => {
+      const lane = pairEntriesOf(brChaosBattle('zmega', seed));
+      return lane.indexOf(0) < lane.indexOf(1) ? 'ryuko/zoma' : 'zoma/ryuko';
+    };
+    expect(orderOf(0)).toBe('ryuko/zoma');
+    expect(orderOf(3)).toBe('zoma/ryuko');
   });
 
   it('seats exactly 46 enemies for pair members, 48 for Z-MEGA/RARIO — no own pair, only the signs repeated', () => {

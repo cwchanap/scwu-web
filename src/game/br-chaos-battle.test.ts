@@ -404,8 +404,8 @@ describe('CHAOS permanent fighters', () => {
     expect(second!.present).toBe(false);
 
     settledKo(first!);
-    match.step();
-    expect(second!.present).toBe(false);
+    settleCorpses(match);
+    expect(first!.present).toBe(false);
     match.step();
     expect(second!.present).toBe(true);
     expect(match.fighters.filter((f) => f.present)).toHaveLength(10);

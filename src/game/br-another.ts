@@ -107,6 +107,16 @@ export const seededShuffle = (start: number) => {
   };
 };
 
+// Generated gauntlets draw both the pair order and each pair's entering order.
+export const shufflePairs = (
+  pool: readonly (readonly [number, number])[],
+  shuffle: ReturnType<typeof seededShuffle>,
+): readonly (readonly [number, number])[] =>
+  shuffle(pool).map((members) => {
+    const [a, b] = shuffle(members);
+    return [a!, b!] as const;
+  });
+
 export const finaleIndex = (who: Who) =>
   FOLDED.includes(who) ? 49 : TWINS.includes(who) ? 67 : 65;
 
@@ -380,16 +390,17 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 
 // LONG uses the header and roles of Ryuko's stage-9 opener (63). Bosses
 // fight all 17 seeded pairs alone. The ordinary route keeps its six
-// approved pairs and seats its delayed and immediate partners. The run's
-// seed picks its stage from the LONG pool (HPA-1236); the ordinary route
-// draws nothing else from it.
+// approved pairs in row order, seeds their entering order within each pair,
+// and seats its delayed and immediate partners. The run's seed also picks
+// its stage from the LONG pool (HPA-1236).
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';
 export const brLongBattle = (who: Who, seed = 0): Battle => {
   const roles = sourceStep('ryuko', 63);
   const stage = pickStage(BR_LONG_STAGES, seed);
+  const shuffle = seededShuffle(seed);
   if (BOSSES.some((boss) => boss === who)) {
-    const players = seededShuffle(seed)(BR_PAIR_POOL).flat();
+    const players = shufflePairs(BR_PAIR_POOL, shuffle).flat();
     return deepFreeze(
       onStage(
         {
@@ -408,9 +419,12 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
   const allies: Slot[] = [];
   if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
   allies.push(onStageAlly(roles.slots[0]!, partner, 450));
+  const players = row
+    .flatMap((pair) => shuffle(pair))
+    .map((member) => ROSTER.indexOf(member));
   return onStage(
     {
-      ...assemble(roles, roles, seats(row), true, 9, allies),
+      ...assemble(roles, roles, players, true, 9, allies),
       randomPalettes: true,
     },
     stage,

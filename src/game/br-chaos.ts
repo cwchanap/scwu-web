@@ -16,6 +16,7 @@ import {
   delayedAlly,
   finaleIndex,
   seededShuffle,
+  shufflePairs,
   sourceStep,
 } from './br-another';
 import { ROSTER } from './select';
@@ -57,7 +58,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
   const donor = sourceStep(who, finaleIndex(who));
   const shuffle = seededShuffle(seed);
   const self = ROSTER.indexOf(who);
-  const pairs = shuffle(BR_PAIR_POOL)
+  const pairs = shufflePairs(BR_PAIR_POOL, shuffle)
     .filter((members) => !members.includes(self))
     .flat();
   const prelude = bossPrelude(shuffle).map((member) => ROSTER.indexOf(member));
