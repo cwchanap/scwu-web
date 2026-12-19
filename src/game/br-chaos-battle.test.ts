@@ -395,6 +395,7 @@ describe('CHAOS permanent fighters', () => {
   it('holds lane entries at ten present fighters until a corpse settles', () => {
     const match = open();
     toFight(match);
+    for (const [i, vm] of match.cpus.entries()) if (i) vm!.input = () => ({});
     const [, first, second] = match.fighters;
     for (const f of match.fighters) f.present = false;
     for (const i of [0, 1, 3, 4, 5, 6, 7, 8, 9, 10])
@@ -404,8 +405,8 @@ describe('CHAOS permanent fighters', () => {
     expect(second!.present).toBe(false);
 
     settledKo(first!);
-    settleCorpses(match);
-    expect(first!.present).toBe(false);
+    match.step();
+    expect(second!.present).toBe(false);
     match.step();
     expect(second!.present).toBe(true);
     expect(match.fighters.filter((f) => f.present)).toHaveLength(10);
