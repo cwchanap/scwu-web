@@ -613,9 +613,10 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     - A planting (HPA-1267 Part 2; the rule is `src/game/rules/stun.ts`, which a daze shares since HPA-1010) is one more: `plant`
       (`ticks`, 0 for the 1 s default) plants the opponent the move met in the floor, which takes any hit but the plant's own out
       of it. `daze` (`ticks`, 0 for the 1.2 s default; `stars`, the object the move names, drawn over his head by the scene from the
-      pack of the fighter who dazed him, looping) is the other look of the same state: the opponent the move met stands in the
-      shock drawing, not sunk. Both leave him at once with a hit and are refused in the air, lying down, in a giant form, on a KO,
-      in a decided round and within 3 s of the last plant or daze (one clock for both).
+      pack of the fighter who dazed him, looping) is the other look of the same state: each fighter the move's own boxes landed on
+      unguarded in the hit test just before it (an event of the hit or guard handler the box queues; an object the box meets is
+      no one's contact) stands in the shock drawing, not sunk. Both leave him at once with a hit and are refused in the air,
+      lying down, in a giant form, on a KO, in a decided round and within 3 s of the last plant or daze (one clock for both).
     - A fuse and a timed state (HPA-1267 Part 3; the rules are `src/game/rules/marks.ts` and `timed.ts`): `fuse` (`ticks`,
       `action`, `offset`, `z`) starts the object `action` on every mark the fighter has when `ticks` ticks have gone, whatever
       it does meanwhile (a move tests variable 34, which reads 1 while one burns); `close` closes the mark of the object that

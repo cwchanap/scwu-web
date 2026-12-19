@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memoryOf, phaseOf, swapsOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, inject } from './commands';
+import { CpuVM } from './cpu';
 import { Match } from './match';
 import type { Input } from './matchTypes';
 import { aura, colorSwap, glow, stars } from './rules';
@@ -131,9 +132,12 @@ beforeAll(() => {
       },
     ],
   );
+  // YINAN, whose dash leaves 21 + 22 standing, gives the same light hit.
+  scriptsOf('yinan')[TAP] = made('yinan', [30], hit(LIGHT, 10));
 });
 afterAll(() => {
   for (const key of THEIRS) delete scriptsOf('ryuko')[key];
+  delete scriptsOf('yinan')[TAP];
 });
 
 // DELTA on side `side` (0 on the left, 1 on the right), `gap` canvas px from
@@ -1075,6 +1079,189 @@ describe.each([0, 1] as const)(
       it('does not daze a fighter in the air', () => {
         const { dazed } = dazedAt(120, {}, -200);
         expect(dazed).toBe(false);
+      });
+
+      // Reviewed (HPA-1010, PR owner review 2): the burst dazed the fighter its
+      // box met last (+0xdef9), whoever else it reached, and the owner of an
+      // object it met, wherever he stood. It dazes each fighter it landed on
+      // unguarded, and nobody else.
+      describe('with more than one fighter, or an object, in it', () => {
+        interface Foe {
+          gap: number;
+          guard?: boolean;
+        }
+        // The burst against `foes`: the duel's own opponent first (`rival`, RYUKO)
+        // and a summoned RYUKO for each more, which no CPU plays: it stands
+        // where it is put, or guards every blow with `guard` (the first, by the
+        // key held for the last 12 ticks, and so in front of him). Each stands
+        // `gap` px from DELTA's feet, behind him when it is negative, and is held
+        // there up to the burst. `clone` is an object of the first's, YINAN's
+        // 21 + 22, left that many px from DELTA's feet 4 ticks before it.
+        // Returns whether each was dazed and the life each lost, and whether the
+        // move took the burst pose (it does if it met a fighter, or an object).
+        const reach = (foes: Foe[], rival: Who = 'ryuko', clone?: number) => {
+          const d = duel(side, 120, rival);
+          const all = [d.other];
+          for (const { guard } of foes.slice(1)) {
+            const foe = d.match.summon('ryuko', side ? 1 : -1)!;
+            const at = d.match.fighters.indexOf(foe);
+            d.match.cpus[at] = guard ? new CpuVM([], 100) : null;
+            all.push(foe);
+          }
+          blow(d);
+          d.step();
+          expect(cracking(d)).toBeGreaterThan(0);
+          const dazed = all.map(() => false);
+          const lives = all.map((f) => f.hp);
+          let [pose, left] = [false, false];
+          for (let t = 0; t < CRACK_TICKS + 10; t++) {
+            all.forEach((f, i) => {
+              f.x = d.f.x + foes[i].gap * d.f.facing;
+              f.y = f.vy = 0;
+            });
+            if (clone !== undefined && !left && d.f.age === CRACK_TICKS - 4) {
+              left = true;
+              spawn(
+                d.match,
+                d.match.fighters.indexOf(d.other),
+                21,
+                {
+                  x: d.f.x + clone * d.f.facing,
+                  y: 0,
+                  facing: d.f.facing === 1 ? -1 : 1,
+                },
+                undefined,
+                22,
+              );
+            }
+            d.step(
+              {},
+              foes[0].guard && t >= CRACK_TICKS - 12
+                ? { [d.toward]: true }
+                : {},
+            );
+            all.forEach((f, i) => {
+              if (f.action === 'dazed') dazed[i] = true;
+            });
+            if (playing(d.f) === BURST_POSE) pose = true;
+          }
+          const taken = all.map((f, i) => lives[i] - f.hp);
+          return { d, all, dazed, pose, taken };
+        };
+
+        it('dazes both of two opponents in reach, whichever side of him each stands and whichever it met last', () => {
+          for (const gaps of [
+            [150, -150],
+            [-150, 150],
+            [120, 300],
+            [300, 120],
+          ]) {
+            const { all, dazed } = reach(gaps.map((gap) => ({ gap })));
+            expect(dazed, String(gaps)).toEqual([true, true]);
+            expect(
+              all.map((f) => f.stunTicks),
+              String(gaps),
+            ).toEqual([LOOK_TICKS.dazed, LOOK_TICKS.dazed]);
+            expect(
+              all.map((f) => f.stunStars),
+              String(gaps),
+            ).toEqual([
+              { who: 'delta', clip: STARS },
+              { who: 'delta', clip: STARS },
+            ]);
+          }
+        });
+
+        it('dazes the one who does not guard and only him, whether the one guarding is the first or the last it met', () => {
+          // The first one guards, in front of him; the last, behind him, does not.
+          const first = reach([{ gap: 150, guard: true }, { gap: -150 }]);
+          expect(first.dazed).toEqual([false, true]);
+          expect(first.all[0].stunAt).toBeNull();
+          // The last guards: the one before it, who does not, is dazed all the same.
+          const last = reach([{ gap: 150 }, { gap: -150, guard: true }]);
+          expect(last.dazed).toEqual([true, false]);
+          expect(last.all[1].stunAt).toBeNull();
+          // Both guard: nobody, and the move goes on to the end as ever.
+          const both = reach([
+            { gap: 150, guard: true },
+            { gap: -150, guard: true },
+          ]);
+          expect(both.dazed).toEqual([false, false]);
+          expect(both.d.f.phase!.on).toBe(true);
+          expect(both.taken).toEqual([0, 0]);
+        });
+
+        it('dazes only the one in reach of two, and no one out of it', () => {
+          for (const gaps of [
+            [120, 500],
+            [500, 120],
+          ]) {
+            const { dazed } = reach(gaps.map((gap) => ({ gap })));
+            expect(dazed, String(gaps)).toEqual(gaps.map((gap) => gap < 330));
+          }
+          expect(reach([{ gap: 500 }, { gap: -500 }]).dazed).toEqual([
+            false,
+            false,
+          ]);
+        });
+
+        it('does not daze the other DELTA who cracks on the same tick: each is safe from the burst of the other', () => {
+          // A RYUKO for each of them (the summons strike one DELTA apiece) hits
+          // them to 150 together, and the two bursts meet 150 px apart.
+          const d = duel(side, 150, 'delta');
+          const [mine, theirs] = [d.f, d.other];
+          const hitters = [
+            d.match.summon('ryuko', -1)!,
+            d.match.summon('ryuko', 1)!,
+          ];
+          for (const r of hitters)
+            d.match.cpus[d.match.fighters.indexOf(r)] = null;
+          const [one, two] = d.match.fighters;
+          hitters[0].x = one.x - 400;
+          hitters[1].x = two.x + 400;
+          mine.hp = theirs.hp = MARK + 10;
+          for (const r of hitters) enter(d.match, r, TAP);
+          const dazed = [false, false];
+          for (let t = 0; t < 300; t++) {
+            d.step();
+            [mine, theirs].forEach((f, i) => {
+              if (f.action === 'dazed') dazed[i] = true;
+            });
+          }
+          expect(dazed).toEqual([false, false]);
+          for (const f of [mine, theirs]) {
+            expect(f.phase!.on).toBe(true);
+            expect(f.stunAt).toBeNull();
+            expect(f.hp).toBe(MARK);
+          }
+        });
+
+        it('carries no daze to the owner of an object it met: YINAN’s 21 + 22 in the burst, himself 600 px away', () => {
+          // He stood beyond the burst (it reaches about 330 px) and was dazed.
+          const far = reach([{ gap: 600 }], 'yinan', 100);
+          expect(Math.abs(far.d.other.x - far.d.f.x)).toBeGreaterThan(500);
+          expect(far.dazed).toEqual([false]);
+          expect(far.d.other.stunAt).toBeNull();
+          // The object did meet it: the move took the burst pose.
+          expect(far.pose).toBe(true);
+          expect(far.d.f.phase!.on).toBe(true);
+          // In reach himself, he is dazed by his own body, as without the clone.
+          const near = reach([{ gap: 120 }], 'yinan', 100);
+          expect(near.dazed).toEqual([true]);
+          const none = reach([{ gap: 120 }], 'yinan');
+          expect(none.dazed).toEqual([true]);
+        });
+
+        it('dazes the one in reach and not the owner of the object beside him: YINAN far, RYUKO near', () => {
+          const { all, dazed, pose } = reach(
+            [{ gap: 600 }, { gap: 150 }],
+            'yinan',
+            100,
+          );
+          expect(pose).toBe(true);
+          expect(all.map((f) => f.who)).toEqual(['yinan', 'ryuko']);
+          expect(dazed).toEqual([false, true]);
+        });
       });
 
       it('does not hurt him: DELTA’s own life stays at 150 through it, and the hit that began it is the last he took', () => {

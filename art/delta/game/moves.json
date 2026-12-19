@@ -5883,6 +5883,12 @@
         },
         {
           "t": 100,
+          "op": "handler",
+          "slot": 3,
+          "action": 17153
+        },
+        {
+          "t": 100,
           "op": "responses",
           "ids": [0, 0, 0, 0, 0, 0]
         },
@@ -5973,7 +5979,7 @@
       "events": []
     },
     "17153": {
-      "name": "THE CRACK, it reached someone: the burst pose for the rest of its 0.4 s; the one it reached is dazed under the green stars",
+      "name": "THE CRACK, it met someone, guarded or not (its hit and its guard handler): the burst pose for the rest of its 0.4 s; each fighter it reached unguarded is dazed under the green stars",
       "frames": [
         {
           "draw": "burst",

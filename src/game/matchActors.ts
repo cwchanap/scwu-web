@@ -457,6 +457,7 @@ export const fighter = (
   reaction: 0,
   striker: null,
   caught: null,
+  reached: [],
   broke: null,
   struckBy: null,
   target: null,

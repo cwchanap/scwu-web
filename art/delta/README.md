@@ -561,10 +561,11 @@ BLASTER VOLTEKKA (↓←↓→G).
 
 - 17150 THE CRACK: `clutch-1` 20 ticks, `clutch-2` 80, `burst` 40. At tick 20 the ring object 17151 (`ring-1` to `-4`, 20 ticks each,
   follows him) and sound 22; at 100 the `phase` event (BLASTER begins), `burn`, sound 7, the burst object 17152 (`burst-1` to `-3`,
-  10 each) and a one-tick box (centred 110 above his feet, 183 half wide and 150 half high, so 300 high, in source px; no damage, no reaction) whose handler enters 17153 for a target
-  it hits (the burst pose, 40 ticks, with the `daze` event and the stars 17154, `daze-1` to `-4`). 17153 has the same `burst` drawing and his
-  body; a guarding target meets the box as a guarded hit with no handler, and one in the air is skipped (kind 0x20), so for them the
-  move plays out its own `burst` frame (40 ticks) and nobody is dazed.
+  10 each) and a one-tick box (centred 110 above his feet, 183 half wide and 150 half high, so 300 high, in source px; no damage, no reaction) whose hit and guard handlers both enter 17153 for a
+  target it meets (the burst pose, 40 ticks, with the `daze` event and the stars 17154, `daze-1` to `-4`): the event dazes each fighter
+  the box landed on unguarded, which the match records for the handler, and nobody else (an object the box meets enters the handler
+  too, and dazes no one). 17153 has the same `burst` drawing and his body; a guarding target meets the box as a guarded hit, and one
+  in the air is skipped (kind 0x20), so for them the move plays out the same `burst` frame (40 ticks) and nobody is dazed.
 - 17155 the aura (`aura-1` to `-4`, 6 ticks each, loops, behind his feet).
 - 17160 BLASTER VOLTEKKA: `bv-1` 40 ticks and `bv-2` 80 rising (no body: he cannot be hit), then ten 13-tick frames (`bv-3`, `bv-4`),
   each one hit of 26 (two boxes, one each side of him, 281 half wide, from 97 source px out to 659: his feet are the safe place), the
