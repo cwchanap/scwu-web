@@ -208,9 +208,9 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     const opening = await waitForStatus(
       page,
       (s) =>
-        s.screen === 'battle' && s.seats.length === 46 && s.enemiesLeft === 44,
+        s.screen === 'battle' && s.seats.length === 48 && s.enemiesLeft === 46,
       30_000,
-      'CHAOS never showed the live battle with 44 enemies',
+      'CHAOS never showed the live battle with 46 enemies',
     );
     expect(opening.seats[0]).toMatchObject({
       key: 'ryuko',
@@ -373,7 +373,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
         (r.state === 'pending' || r.state === 'present'),
     ).length;
     expect(final.enemiesLeft).toBe(hostileAlive);
-    expect(final.enemiesLeft).toBeLessThan(44);
+    expect(final.enemiesLeft).toBeLessThan(46);
     expect(hasDefeat(final)).toBe(true);
     expect(final.seats.map((s) => s.key)).toEqual(lineup);
     expect(final.seats[1].key).toBe('kiki');

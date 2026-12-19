@@ -4802,7 +4802,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(scene.match.battle?.type).toBe(1);
     expect(scene.match.battle?.rounds).toBe(1);
     expect(scene.match.battle?.time).toBe(0);
-    expect(scene.match.fighters).toHaveLength(46);
+    expect(scene.match.fighters).toHaveLength(48);
     expect(scene.match.fighters[0]!.who).toBe('ryuko');
     expect(
       scene.match.fighters.flatMap((f, i) => (f.present ? [i] : [])),
@@ -4826,7 +4826,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
     // The live battle announces its full derived count.
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(44);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
     const originalLineup = first.fighters.map((f) => f.who);
     const one = first.fighters[0]!;
     const foe = first.fighters[1]!;
@@ -4837,9 +4837,9 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     for (let t = 0; t < 120 && !successor.present; t++) first.step();
     expect(first.fighters[1]).toBe(foe);
     expect(successor.present).toBe(true);
-    expect(first.enemiesRemaining).toBe(43);
+    expect(first.enemiesRemaining).toBe(45);
     (view.report as () => void)();
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(43);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(45);
     // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
     // the screen.
     one.hp = 0;
@@ -4859,15 +4859,15 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toBe(first.battle);
-    expect(second.fighters).toHaveLength(46);
+    expect(second.fighters).toHaveLength(48);
     expect(story.route).toBe('br-chaos');
     expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
     expect(second.palettes).toEqual(palettes);
     expect(second.fighters[1]!.hp).toBe(second.fighters[1]!.maxHp);
     expect(second.fighters[2]!.present).toBe(false);
-    expect(second.enemiesRemaining).toBe(44);
+    expect(second.enemiesRemaining).toBe(46);
     expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(44);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
   });
 
   it('a lost CHAOS battle’s Continue NO exits to the title with the count gone', async () => {
@@ -4880,7 +4880,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     stepSelect(view);
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(44);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
     first.fighters[0]!.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
     (view.matchOver as () => void)();
@@ -6110,7 +6110,7 @@ describe('CHAOS pack loading', () => {
       state: 'present',
     });
     for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
-    expect(match.enemiesRemaining).toBe(43);
+    expect(match.enemiesRemaining).toBe(45);
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(b.view.corpseTextures).toEqual([expect.stringMatching(/^corpse-/)]);
     expect(b.canvasCopies).toContainEqual({
@@ -6327,15 +6327,11 @@ describe('CHAOS pack loading', () => {
   it('keeps mode-select signs when a superseded fighter pack lands', () => {
     const b = chaosBoot();
     const battle = structuredClone(brChaosBattle('ryuko', 7));
-    battle.slots[battle.chaos!.pairCount + 1]!.player =
-      ROSTER.indexOf('training');
+    for (const slot of battle.slots)
+      if (slot!.player === ROSTER.indexOf('zaku'))
+        slot!.player = ROSTER.indexOf('training');
     const old = b.begin('ryuko', 7, battle);
-    const who = (['zaku', 'pachelo'] as const).find(
-      (candidate) =>
-        !old.lookahead.includes(candidate) &&
-        !old.fighters.some((f) => f.who === candidate),
-    );
-    if (!who) throw new Error('expected an unrelated sign owner');
+    const who = 'zaku';
     b.mine.add(`court-${STAGES.court.images[0]!.index}`);
     b.startVs(['ryuko', who]);
     const next = b.startVs(['ryuko', old.fighters[1]!.who]);
@@ -7134,7 +7130,7 @@ describe('CHAOS pack loading', () => {
   it('reports enemiesRemaining while its CHAOS battle is live, falling on each KO', () => {
     const b = chaosBoot();
     const match = b.begin();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(44);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(46);
     // A real KO drops the announced count.
     const one = match.fighters[0]!;
     const first = match.fighters[1]!;
@@ -7145,7 +7141,7 @@ describe('CHAOS pack loading', () => {
     ).knockOut(first, false);
     match.step({});
     (b.view.report as () => void)();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(43);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(45);
   });
 
   it('reports zero, then hides the count over a screen or a newer load', () => {
@@ -7211,8 +7207,8 @@ describe('CHAOS pack loading', () => {
     const match = b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 44');
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(44);
+    expect(counter().text).toBe('ENEMIES LEFT: 46');
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(46);
     tinted.length = 0;
     // The 1P falls: matchOver's Continue load is itself the transition —
     // both outputs are gone before the screen even exists.
@@ -7240,7 +7236,7 @@ describe('CHAOS pack loading', () => {
     b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 44');
+    expect(counter().text).toBe('ENEMIES LEFT: 46');
     tinted.length = 0;
     (b.view.openTitle as () => void)();
     expect(counter().visible).toBe(false);

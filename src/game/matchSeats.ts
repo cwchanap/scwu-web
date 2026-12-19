@@ -490,12 +490,20 @@ export function takeSeat(match: Match, i: number) {
   const seat = match.seats[i];
   const held = match.held[seat];
   if (seat) match.held[seat] = -1;
-  // B.R. LONG and CHAOS give every CPU's permanent story seat a generated
-  // scheme. The story's held array keeps that scheme on Continue, so a retry
-  // reuses its recoloured textures rather than rolling and caching another
-  // set; a seat entering for the first time draws from this attempt's seed.
-  // The 1P keeps the palette its select key chose.
+  // B.R. LONG and CHAOS give CPU permanent story seats generated schemes,
+  // apart from CHAOS's fixed-colour prelude fighters. The story's held array
+  // keeps that scheme on Continue, so a retry reuses its recoloured textures
+  // rather than rolling and caching another set; a seat entering for the first
+  // time draws from this attempt's seed. The 1P keeps the palette its select
+  // key chose.
+  const fixedPalettePlayer = (player: number | undefined) =>
+    match.battle?.chaos?.fixedPalettes.includes(player ?? -1);
+  const fixedPalette = fixedPalettePlayer(match.slots[i]?.player);
   if (i && match.battle?.randomPalettes) {
+    if (fixedPalette) {
+      match.held[seat] = 0;
+      return;
+    }
     match.held[seat] =
       held !== undefined && held >= GENERATED_PALETTE_BASE
         ? held
@@ -505,6 +513,13 @@ export function takeSeat(match: Match, i: number) {
   // Authored (HPA-972): a summon's palette is used too, so an arriving
   // native keeps off it; the summons sit past a seat-indexed copy.
   const taken = [...match.held];
+  // A retry rebuilds the fixed-colour prelude seats rather than carrying them
+  // over, so their palette 0 does not move the 1P off the selected palette.
+  if (!i)
+    match.slots.forEach((slot, other) => {
+      if (slot && fixedPalettePlayer(slot.player))
+        taken[match.seats[other]] = -1;
+    });
   taken.length = Math.max(taken.length, seat + 1);
   taken.push(...match.summonPalettes);
   takePalette(taken, seat, Math.max(0, match.held[seat] ?? -1));
