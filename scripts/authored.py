@@ -779,10 +779,18 @@ def export_authored(fighter, folder, donors, originals=()):
     # jump into an EX mode it does not have.
     cut_inputs = set(spec.get("cutInputs", []))
     cut_spawns = set(spec.get("cutSpawns", []))  # omit effects tied to the donor's costume
+    cut_spawn = lambda e: e["op"] == "spawn" and e["action"] in cut_spawns
     for script in scripts.values():
         script["events"] = [e for e in script["events"]
                             if not (e["op"] == "input" and e["action"] in cut_inputs)
-                            and not (e["op"] == "spawn" and e["action"] in cut_spawns)]
+                            and not cut_spawn(e)]
+        for frame in script["frames"]:
+            if "events" in frame:
+                frame["events"] = [e for e in frame["events"] if not cut_spawn(e)]
+    for frames in clips.values():
+        for frame in frames:
+            if "events" in frame:
+                frame["events"] = [e for e in frame["events"] if not cut_spawn(e)]
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
     memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule

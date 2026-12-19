@@ -236,7 +236,8 @@ export class SkillEffects {
         break;
       case 273: {
         sprite.setVisible(false);
-        const hot = Number(f.branch) >= 278 && Number(f.branch) <= 280;
+        const origin = Number(e.originBranch ?? f.branch);
+        const hot = origin >= 278 && origin <= 280;
         const colour = hot ? GOLD : BLUE;
         const power = Math.min(1, (222 - t) / 30);
         const height = (hot ? 106 : 86) * power;

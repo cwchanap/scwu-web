@@ -307,6 +307,8 @@ export type Spawner = {
   who?: Container;
   stage?: Effect['stage'];
   super?: boolean;
+  // The scripted action a fighter spawner was playing, if it was.
+  branch?: ObjectKey | null;
   // Authored (HPA-1009): the command entry its spawner was in.
   entry?: number;
   mark?: Mark;
@@ -365,6 +367,9 @@ export interface Effect {
   // Authored (HPA-1360): what holding through a super's freeze took off it
   // (rules/freeze.ts), given back when the freeze ends.
   held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
+  // The scripted action of the fighter that spawned it, captured then: an
+  // effect outliving that move still draws its originating variant.
+  originBranch?: ObjectKey;
   // Authored (HPA-1357): whether a super made it, as a hit by it ends a giant
   // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
   // an object's own).
