@@ -271,6 +271,35 @@ describe('the planted look (HPA-1267)', () => {
     expect(dead.other.action).toBe('idle');
   });
 
+  it.each([
+    ['planted', PLANT],
+    ['dazed', DAZE],
+  ])(
+    'is refused one nothing can hit, the phase rule’s safety: a blow that took him to the mark has made him so before its own stun, which would only spend the lock-out (%s)',
+    (_, key) => {
+      const { match, other, idle, play } = duel();
+      other.phase = {
+        due: true,
+        safe: true,
+        on: false,
+        age: 0,
+        fade: 0,
+        wait: 0,
+        table: null,
+      };
+      expect(stunnable(match, other)).toBe(false);
+      play(key);
+      idle(5);
+      expect([other.action, other.stunAt]).toEqual(['idle', null]);
+      // The move over, he is no longer safe, and the stun finds him as any.
+      other.phase.safe = false;
+      expect(stunnable(match, other)).toBe(true);
+      play(key);
+      expect(other.action).toBe(key === PLANT ? 'planted' : 'dazed');
+      expect(other.stunAt).not.toBeNull();
+    },
+  );
+
   it('is planted at rest a few px below the floor, where some holds and rushes leave a fighter, and put on it', () => {
     const { match, other, play } = duel();
     other.y = 3;

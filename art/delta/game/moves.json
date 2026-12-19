@@ -5809,66 +5809,6 @@
           "draw": "trail-3",
           "ticks": 3,
           "body": []
-        },
-        {
-          "draw": "trail-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-3",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-3",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-3",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "trail-3",
-          "ticks": 3,
-          "body": []
         }
       ],
       "events": [

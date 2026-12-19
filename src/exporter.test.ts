@@ -2576,7 +2576,7 @@ describe("DELTA's authored export", () => {
     }
   });
 
-  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory he lacks or one that shrinks his own, an armour he lacks, two swaps that recolour one colour, a move with no phase event and a setting that is none', () => {
+  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory he lacks or one that shrinks his own, an armour he lacks, two swaps that recolour one colour, a move with no phase event, an aura that reaches what the spec cuts and a setting that is none', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'phase-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -2613,6 +2613,7 @@ describe("DELTA's authored export", () => {
             'def zero(s): s["phase"]["at"] = 0',
             'def lost(s): s["phase"]["move"] = 99999',
             'def aura(s): s["phase"]["aura"] = 99999',
+            'def cut_aura(s): s["phase"]["aura"] = s["cutInputs"][0]',
             'def many(s): s["phase"]["stocks"] = 9',
             'def tint(s): s["phase"]["tint"] = dict(mode=0, r=1)',
             'def swap(s): s["phase"]["swap"] = "no-such-swap"',
@@ -2628,7 +2629,7 @@ describe("DELTA's authored export", () => {
             'def clash(s): s["swaps"]["dark"]["606078"] = "000000"',
             'def no_event(mv): mv["17150"]["events"] = [e for e in mv["17150"]["events"] if e["op"] != "phase"]',
             'def none(s): del s["phase"]',
-            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), shrink=run(shrink), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
+            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), cut_aura=run(cut_aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), shrink=run(shrink), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
             'print(json.dumps(out))',
           ].join('\n'),
         ),
@@ -2640,6 +2641,9 @@ describe("DELTA's authored export", () => {
       expect(refused.zero).toContain('not whole numbers from 1');
       expect(refused.lost).toContain('99999');
       expect(refused.aura).toContain('99999');
+      // The aura is a script the phase plays like its move, whoever's it is, so
+      // what the spec cuts is found in it (it is not pruned from his own).
+      expect(refused.cut_aura).toContain('still reaches');
       expect(refused.many).toContain('more than the');
       expect(refused.tint).toContain('whole numbers for');
       expect(refused.swap).toContain('not one of its swaps');

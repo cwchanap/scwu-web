@@ -10,6 +10,7 @@ import { colorSwap, glow, names } from './rules';
 import {
   BURN_TICKS,
   memoryRow,
+  memoryUnguarded,
   NAME_TICKS,
   RECALL_LABEL,
 } from './rules/memory';
@@ -947,6 +948,47 @@ describe.each([0, 1] as const)(
         ).toEqual([]);
       });
 
+      // The trail is the speed lines of the dash, `payback-2`'s 18 ticks, and is
+      // gone as the dash is (HPA-1010, owner review of the PR): 54 ticks of it
+      // hung behind him for 30 more after he had stopped, on a miss.
+      it('draws the trail exactly as long as the dash, and not behind him once he has stopped', () => {
+        const payback = script(PAYBACK, 'delta');
+        const dash = payback.events.find((e) => e.op === 'motion' && e.vx)!.t;
+        const spawn = payback.events.find(
+          (e) => e.op === 'spawn' && e.action === 17143,
+        )!;
+        // The dash ends where the drawing changes (`payback-4`: he is upright
+        // and slowing), and the trail runs the same ticks.
+        const stops = payback.events.filter((e) => e.op === 'motion')[1].t;
+        const frame = payback.frames.find((f) => f.t === dash)!;
+        expect(spawn.t).toBe(dash);
+        expect(frame.duration).toBe(stops - dash);
+        expect(animationDuration(17143, 'delta')).toBe(frame.duration);
+        // In the match, on a miss (he is jumped over): drawn on every tick of
+        // the dash and on none after.
+        const d = duel(side, 150);
+        recall(d);
+        d.step({ command: SUPER.fullRecall });
+        const ages: number[] = [];
+        let reached = -1;
+        for (let t = 0; t < 140; t++) {
+          d.step({}, t === 14 ? { jump: true } : {});
+          if (playing(d.f) !== PAYBACK) continue;
+          reached = Math.max(reached, d.f.age);
+          if (d.match.effects.some((e) => e.owner === side && e.clip === 17143))
+            ages.push(d.f.age);
+        }
+        // It went on past the dash, to the end of its move: nothing was left.
+        expect(reached).toBeGreaterThan(stops + 40);
+        expect(Math.min(...ages)).toBe(dash);
+        expect(Math.max(...ages)).toBeGreaterThanOrEqual(stops - 1);
+        expect(Math.max(...ages)).toBeLessThanOrEqual(stops);
+        expect(ages).toHaveLength(Math.max(...ages) - dash + 1);
+        expect(
+          d.match.effects.filter((e) => e.owner === side && e.clip === 17143),
+        ).toEqual([]);
+      });
+
       it.each([
         [0, 120],
         [1, 145],
@@ -1604,6 +1646,155 @@ describe.each([0, 1] as const)(
           }
         },
       );
+
+      // The end of PAYBACK a FULL RECALL is typed on (HPA-1010, owner review of
+      // the PR): the entry of the move he plays and of the one he enters are the
+      // same, 3, so the burn PAYBACK owes and the recall it ends must be settled
+      // as the command enters, not left for what he plays next.
+      const ends = [
+        ['a miss', PAYBACK, 'jump'],
+        ['its hit tail', PAYBACK_HIT, 'hit'],
+        ['a guard', PAYBACK_GUARDED, 'guard'],
+      ] as const;
+      // His next to last tick of the end, and the one FULL RECALL is typed on.
+      const lastTick = (d: Duel, key: number, how: string) => {
+        d.step({ command: SUPER.fullRecall });
+        d.run(CAST);
+        d.step({ command: SUPER.fullRecall });
+        for (let t = 0; t < 400; t++) {
+          if (playing(d.f) === key && d.f.age >= length(key) - 1) break;
+          d.step(
+            {},
+            how === 'jump' && t === 14
+              ? { jump: true }
+              : how === 'guard'
+                ? { [d.toward]: true }
+                : {},
+          );
+        }
+        expect(playing(d.f)).toBe(key);
+      };
+      const rises = (d: Duel, ticks: number) => {
+        let [n, last] = [0, burnt(d.f)];
+        for (let t = 0; t < ticks; t++) {
+          d.step();
+          if (burnt(d.f) > last) n++;
+          last = burnt(d.f);
+        }
+        return n;
+      };
+
+      it.each(ends)(
+        'settles %s before a second FULL RECALL with too few stocks: NO SUPER is a plain move, not the payback going on',
+        (_, key, how) => {
+          for (const stocks of [0, 1, 2]) {
+            const d = duel(side, 150);
+            learn(d.f, [ENTRY.punch, ENTRY.kick]);
+            lastTick(d, key, how);
+            d.f.stock = stocks;
+            d.step({ command: SUPER.fullRecall });
+            // The recall is over and the burn paid, on the tick it entered.
+            expect(playing(d.f), String(stocks)).toBe(251);
+            expect(d.f.memory!.full ?? null, String(stocks)).toBeNull();
+            expect(d.f.memory!.owed ?? null).toBeNull();
+            expect(burnt(d.f)).toBeGreaterThan(0);
+            // He is no longer white, glowing or unable to guard.
+            d.run(5);
+            expect(playing(d.f)).toBe(251);
+            expect(memoryUnguarded(d.f)).toBe(false);
+            expect(colorSwap(d.match, d.f)).not.toBe(RECALL.swap);
+            expect(glow(d.f)).toBeUndefined();
+            // The burn ran its second from the entry, not from NO SUPER's end.
+            const [left, ticks] = [burnt(d.f), 100];
+            d.run(ticks);
+            expect(burnt(d.f)).toBeLessThan(left);
+            expect(shards(d.f)).toBe(0);
+            expect(burnt(d.f)).toBe(0);
+          }
+        },
+      );
+
+      it.each(ends)(
+        'settles %s before a second FULL RECALL with the stocks: a new recall with no stale burn, and one PAYBACK burn at its end',
+        (_, key, how) => {
+          for (const stocks of [3, 4, 5]) {
+            const d = duel(side, 150);
+            learn(d.f, [ENTRY.punch, ENTRY.kick]);
+            lastTick(d, key, how);
+            d.f.stock = stocks;
+            d.step({ command: SUPER.fullRecall });
+            expect(playing(d.f), String(stocks)).toBe(FULL_RECALL);
+            expect(d.f.stock).toBe(stocks - 3);
+            // The first recall is closed and its burn paid: a fresh one runs.
+            const first = burnt(d.f);
+            expect(first).toBeGreaterThan(0);
+            expect(d.f.memory!.owed ?? null).toBeNull();
+            expect(d.f.memory!.full).toMatchObject({
+              paying: false,
+              caught: 0,
+              ticks: RECALL.ticks,
+            });
+            // The burn is not paid a second time as the cast ends (the old one,
+            // owed to entry 3, would fire on the first idle tick).
+            let up = 0;
+            let last = first;
+            for (let t = 0; t < CAST + 20; t++) {
+              d.step();
+              if (burnt(d.f) > last) up++;
+              last = burnt(d.f);
+            }
+            expect(up, String(stocks)).toBe(0);
+            expect(d.f.memory!.full).not.toBeNull();
+            expect(d.f.memory!.full!.paying).toBe(false);
+            // The new recall plays to its PAYBACK and burns once, as it ends.
+            d.f.memory!.full!.ticks = 40;
+            expect(rises(d, 600)).toBe(1);
+            expect(d.f.memory!.full ?? null).toBeNull();
+          }
+        },
+      );
+
+      it('burns exactly once after a PAYBACK nothing is typed on: the burn the move owes, as it is out of it', () => {
+        for (const [, key, how] of ends) {
+          const d = duel(side, 150);
+          learn(d.f, [ENTRY.punch, ENTRY.kick]);
+          lastTick(d, key, how);
+          expect(burnt(d.f)).toBe(0);
+          expect(rises(d, 150)).toBe(1);
+          expect(d.f.memory!.full ?? null).toBeNull();
+          expect(d.f.memory!.owed ?? null).toBeNull();
+          expect(shards(d.f)).toBe(0);
+        }
+      });
+
+      // Every entry of his, with every stock, typed as PAYBACK ends: whatever it
+      // is, the recall is over and the burn paid by the tick after, and only a
+      // FULL RECALL with the stocks starts another.
+      it('settles the recall for every command entry he types as it ends, with and without the stocks of a second recall', () => {
+        const entries = entriesOf('delta').length;
+        for (const stocks of [2, 5])
+          for (let entry = 1; entry <= entries; entry++) {
+            const d = duel(side, 150);
+            lastTick(d, PAYBACK_HIT, 'hit');
+            d.f.stock = stocks;
+            const label = `${stocks} ${entry}`;
+            d.step({ command: entry });
+            d.step();
+            const full = d.f.memory!.full ?? null;
+            // A recall that runs is a new one, begun by the typed command.
+            if (full) {
+              expect(entry, label).toBe(SUPER.fullRecall);
+              expect(stocks, label).toBeGreaterThanOrEqual(3);
+              expect(full.paying, label).toBe(false);
+            }
+            expect(burnt(d.f), label).toBeGreaterThan(0);
+            expect(playing(d.f) === 251 && memoryUnguarded(d.f), label).toBe(
+              false,
+            );
+            // The tick after, the old burn is no longer owed.
+            expect(d.f.memory!.owed ?? null, label).toBeNull();
+          }
+      });
     });
   },
 );

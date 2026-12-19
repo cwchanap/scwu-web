@@ -2,6 +2,7 @@ import type { ObjectKey } from '../animations';
 import type { Who } from '../characters';
 import type { Fighter } from '../matchTypes';
 import { formHolds } from './giant';
+import { phaseSafe } from './phase';
 
 // Authored (HPA-1267, HPA-1010): the stun, one of the match rules TOPPA's skills
 // and DELTA's crack need, kept outside match.ts like the clock. It is written
@@ -30,8 +31,11 @@ import { formHolds } from './giant';
 // began, whatever the looks: a combo cannot hold a fighter in the floor or in a
 // daze, and one look cannot follow the other. A fighter is stunned only on its
 // feet on the floor, while the round is open: one in the air, lying down, in an
-// authored form (SHUWA's giant, whose form stunning would end), with no life
-// left, or once the round is decided takes only the move's blow. The match holds
+// authored form (SHUWA's giant, whose form stunning would end), safe from every
+// blow until his phase's move is over (rules/phase.ts: a blow that took him to
+// the mark and made him so, whose own `plant` or `daze` comes after it, finds
+// him planted for nothing and spends the lock-out), with no life left, or once
+// the round is decided takes only the move's blow. The match holds
 // each fighter's state (`Fighter.stunAt`, `Fighter.stunTicks`,
 // `Fighter.stunStars`) and calls in at the `plant` and `daze` events, the
 // fighter's step (stunnedOut) and its guard check (rules/index.ts names what the
@@ -86,15 +90,17 @@ export const stunned = (f: Fighter) =>
 // (another's holder places it, and the stun would put it on the floor out of
 // the hold; TOPPA's SCREW-IN plants the victim of its own throw), not in an
 // authored form (SHUWA's giant: stunning would take him out of `script`, and
-// the form's safety net would end the form), the round open, and not stunned
-// within the last STUN_COOLDOWN ticks. (The match also keeps a fighter in a
-// flight from it: its action says so, not its height, as a launch starts a few
-// ticks into its reaction.)
+// the form's safety net would end the form), not safe from every blow (the
+// phase rule's: nothing stuns one nothing can hit), the round open, and not
+// stunned within the last STUN_COOLDOWN ticks. (The match also keeps a fighter
+// in a flight from it: its action says so, not its height, as a launch starts a
+// few ticks into its reaction.)
 export function stunnable(match: StunMatch, f: Fighter, by?: Fighter) {
   return (
     f.hp > 0 &&
     !match.over &&
     !formHolds(f) &&
+    !phaseSafe(f) &&
     (!f.held || f.held.holder === by) &&
     f.y >= 0 &&
     f.vy === 0 &&
