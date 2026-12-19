@@ -134,6 +134,7 @@ export const isGeneratedStub = (data: unknown): boolean =>
   data === null ||
   data === undefined ||
   typeof data !== 'object' ||
+  Array.isArray(data) ||
   Object.keys(data).length === 0;
 export const partitionAvailableAuthored = <T extends Record<string, unknown>>(
   entries: T,
