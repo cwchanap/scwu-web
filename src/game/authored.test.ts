@@ -106,6 +106,7 @@ describe('generated stubs', () => {
     expect(isGeneratedStub('{}')).toBe(true);
     expect(isGeneratedStub(0)).toBe(true);
     expect(isGeneratedStub([])).toBe(true);
+    expect(isGeneratedStub([1])).toBe(true);
     expect(isGeneratedStub({})).toBe(true);
     expect(isGeneratedStub({ life: 500 })).toBe(false);
   });

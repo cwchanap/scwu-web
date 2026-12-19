@@ -53,13 +53,13 @@ if [ -z "$want" ]; then
     out=src/game/generated/$key.json
     [ -e "$out" ] && continue
     # main's exporter validates authored.json; here it only answers key membership.
-    node -e '
+    if node -e '
 const key = process.argv[1];
 const invalid = () => {
   console.error(
     "preview: main\x27s authored.json is not a plain object; not stubbing"
   );
-  process.exit(1);
+  process.exit(2);
 };
 let meta;
 try {
@@ -89,8 +89,11 @@ const reserved = new Set([
 ]);
 if (originals.has(key) || reserved.has(key)) process.exit(1);
 process.exit(Object.hasOwn(meta, key) ? 1 : 0);
-' "$key" || continue
-    echo '{}' > "$out"
-    echo "preview: main has no export of $key yet; stubbed $out"
+' "$key"; then
+      echo '{}' > "$out"
+      echo "preview: main has no export of $key yet; stubbed $out"
+    elif [ $? -eq 2 ]; then
+      break
+    fi
   done
 fi

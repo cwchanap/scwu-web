@@ -300,6 +300,26 @@ describe('Workers Builds generated data fetch', () => {
     }
   });
 
+  it('reports invalid authored metadata once for multiple missing fighters', async () => {
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['rookie', 'second'],
+      authored: '{',
+    });
+    try {
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe('');
+      for (const key of ['rookie', 'second'])
+        expect(
+          existsSync(join(result.dir, `src/game/generated/${key}.json`)),
+        ).toBe(false);
+      expect(
+        result.stderr.match(/authored\.json is not a plain object/g),
+      ).toHaveLength(1);
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
+    }
+  });
+
   it("stubs when main's authored metadata uses settings this branch does not know", async () => {
     const result = await runWorkersBuild(other, 'feature', ours, {
       specs: ['rookie'],
@@ -367,5 +387,34 @@ describe('Workers Builds generated data fetch', () => {
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
     }
+  });
+});
+
+// The preview guard in scripts/fetch-generated.sh copies this list from
+// characters.ts; drift must fail here.
+describe('preview originals parity', () => {
+  const quoted = (text: string) =>
+    [...text.matchAll(/'([^']+)'|"([^"]+)"/g)].map((m) => m[1] ?? m[2]);
+
+  it('lists the same original fighters as characters.ts', () => {
+    const script = readFileSync(resolve('scripts/fetch-generated.sh'), 'utf8');
+    const body = script.match(
+      /const originals = new Set\(\[([\s\S]*?)\]\);/,
+    )?.[1];
+    expect(body).toBeDefined();
+    const scriptOriginals = quoted(body ?? '').sort();
+
+    const source = readFileSync(
+      resolve('src/game/characters.ts'),
+      'utf8',
+    ).match(/export const ORIGINALS = \{([\s\S]*?)\};/)?.[1];
+    expect(source).toBeDefined();
+    const originals = (source ?? '')
+      .replace(/\/\/.*$/gm, '')
+      .split(',')
+      .map((key) => key.trim())
+      .filter(Boolean)
+      .sort();
+    expect(scriptOriginals).toEqual(originals);
   });
 });
