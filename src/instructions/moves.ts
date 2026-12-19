@@ -5439,7 +5439,7 @@ export const GUIDES_DATA = {
             name: 'PASS · BACK · ROUND',
             input:
               '<span class="motion">↓←</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
-            desc: 'A low thrust as he steps in, then BACK carries him through the opponent and stabs backward: the guard held before no longer stops it. ROUND spins and strikes both sides and knocks down. Tap again after each hit. A blocked ROUND leaves him open for 0.5 seconds.',
+            desc: 'A low thrust as he steps in, then BACK carries him through the opponent and stabs backward: the guard held before no longer stops it. ROUND spins and strikes both sides and knocks down. Tap again after each hit or block; a miss ends the chain. A blocked ROUND leaves him open for 0.5 seconds.',
             cost: 0,
           },
           {
@@ -5477,7 +5477,7 @@ export const GUIDES_DATA = {
           {
             name: 'FULL RECALL',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 120 and a knockdown, plus 25 for each move he caught, or at once if the command is entered again.',
+            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 120 and a knockdown, plus 25 for each move he caught, up to three (195 at most), or at once if the command is entered again.',
             cost: 3,
           },
           {
