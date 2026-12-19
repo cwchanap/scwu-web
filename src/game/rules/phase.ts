@@ -33,7 +33,8 @@ import { memoryEnd } from './memory';
 // one already in a hold when he crossed stays in it until its holder lets go, and
 // the opponent lets go of him as the move begins; the hold or take that finds
 // him so ends the attacker's move as a throw that finds nobody does, match.ts
-// `finds` (`Fighter.broke` marks the holders it applies to, set here), or its
+// `finds` (`Fighter.broke` marks the holders it applies to, set by `loseLife`
+// when this cracks him), or its
 // later takes would fall on him once the move is over). Then,
 // as soon as he is able
 // (on his feet in no move and no stop, as he would be free to act, or behind a
