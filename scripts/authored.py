@@ -5,7 +5,7 @@ Each folder art/<key>/game/ that holds a spec.json is one. The exporter builds i
 select and HUD art, colour schemes and sounds (and, for a spec with an `armour` block, the table the match's armour rule
 reads: armour_data); export_packs() packs it as fighter-<key>, and the CHAR SELECT grids get its face tile at its seat.
 The settings the game's code reads of it (spec.json `game`: command keys, back dash, button labels, the modes its seat
-opens in, its low-life supers) go, with what the export derives, to generated/authored.json (game_settings). No script
+opens in, its low-life supers, its home stage) go, with what the export derives, to generated/authored.json (game_settings). No script
 names an authored fighter: adding a folder with a spec adds the fighter. Standard library only.
 """
 import json
@@ -56,7 +56,11 @@ def game_settings(who, spec, name_image):
             sys.exit(f"{who}'s spec lacks game.{setting}; refusing to export.")
         if not valid(game[setting]):
             sys.exit(f"{who}'s game.{setting} is {game[setting]!r}, which is not a valid setting; refusing to export.")
-    if unknown := sorted(set(game) - set(checks)):
+    # Optional: its home stage (HPA-1011), the stage a select-screen pick of it opens on. export_assets.py main() checks
+    # it names a stage of the catalog once the stages are exported.
+    if "stage" in game and not isinstance(game["stage"], str):
+        sys.exit(f"{who}'s game.stage is {game['stage']!r}, not a stage's key; refusing to export.")
+    if unknown := sorted(set(game) - set(checks) - {"stage"}):
         sys.exit(f"{who}'s game block has {unknown}, which the exporter does not know; refusing to export.")
     # The screens its seat opens in (select.ts selectable): VS single, and story mode when the spec names the story it
     # runs (`story`, story_scenario). TEAM VS needs a card of the fighter's and a tile on its grid (export_authored cuts
@@ -67,7 +71,7 @@ def game_settings(who, spec, name_image):
                  "the spec has a story block naming the route it runs; TEAM VS needs a card and a tile of the "
                  "fighter's, which the export does not make; refusing to export.")
     return dict(name=spec["name"], seat=spec["seat"], donor=spec["donor"], nameImage=name_image,
-                **{setting: game[setting] for setting in checks})
+                **{setting: game[setting] for setting in [*checks, *(["stage"] if "stage" in game else [])]})
 
 
 def paint_tiles(grid, width):

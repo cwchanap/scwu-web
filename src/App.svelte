@@ -73,6 +73,7 @@
     error: '',
     selecting: true,
     fighters: ['ryuko', 'zoma'],
+    stage: 'court',
     story: false,
     mode: 'practice',
     versus: false,
@@ -357,6 +358,7 @@
               const { achievementEvents, ...snapshot } = next;
               status = snapshot;
               [fighter, opponent] = next.fighters;
+              stage = next.stage;
               deliverFacts(achievementEvents);
             },
             // HPA-1219/HPA-1220: raw pad batches. While the dialog is open

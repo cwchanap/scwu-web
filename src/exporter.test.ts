@@ -511,6 +511,8 @@ describe('exporter fingerprint', () => {
           '    invalid=refusal(dict(game, backDash="14")),',
           '    flag=refusal(dict(game, backDash=True)),',
           '    flagKey=refusal(dict(game, keys=[["dash", True]])),',
+          '    stage=authored.game_settings("NEWBIE", dict(spec, game=dict(game, stage="spacenight")), 7)["stage"],',
+          '    badStage=refusal(dict(game, stage=7)),',
           '    team=refusal(dict(game, modes=["single", "story", "team"])),',
           '    storyOnly=refusal(dict(game, modes=["story"])),',
           '    noStoryBlock=refusal(game, single),',
@@ -536,6 +538,9 @@ describe('exporter fingerprint', () => {
     // A JSON true is a Python int too, but no entry number.
     expect(refused.flag).toContain('game.backDash');
     expect(refused.flagKey).toContain('game.keys');
+    // A home stage (HPA-1011) is optional, and a stage's key when there.
+    expect(refused.stage).toBe('spacenight');
+    expect(refused.badStage).toContain('game.stage');
     // VS single opens an authored seat, and story mode when the spec has a
     // story block (HPA-1072), no more: TEAM VS needs a card and a tile,
     // which the export does not make.
@@ -1210,7 +1215,7 @@ interface Spec {
   grafts?: { base: number; images: Record<string, string> }[];
   swaps?: Record<string, Record<string, string>>;
   stats?: { life: number; stocks: number; chip: number };
-  game?: { keys?: [string, number][] };
+  game?: { keys?: [string, number][]; stage?: string };
   guardWalk?: {
     key: string;
     raise: number;
@@ -1918,6 +1923,23 @@ describe("DELTA's authored export", () => {
       crystals: Record<string, [number, number]>;
     };
   }>('src/game/generated/delta.json');
+
+  // The stage a select-screen pick of him opens on (HPA-1011, spec.json
+  // `game.stage`), which the export checks against the stages it exported.
+  it('has Space Night for his home stage, a stage of the catalog', () => {
+    const game = spec.game!;
+    expect(game.stage).toBe('spacenight');
+    expect(
+      json<Record<string, { name: string }>>(
+        'src/game/generated/stage-catalog.json',
+      )[game.stage!].name,
+    ).toBe('Space Night');
+    expect(
+      json<Record<string, { stage?: string }>>(
+        'src/game/generated/authored.json',
+      ).delta.stage,
+    ).toBe('spacenight');
+  });
 
   it('takes his life, stocks and guard chip from the spec: 500, five and 40', () => {
     expect(spec.stats).toEqual({ life: 500, stocks: 5, chip: 40 });

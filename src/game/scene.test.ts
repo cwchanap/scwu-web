@@ -2077,6 +2077,35 @@ it('starts the title’s VS pick in free practice until an Opponent choice asks 
   expect(scene.match.mode).toBe('cpu');
 });
 
+it('opens a pick of DELTA on his home stage, Space Night, as the 1P or the 2P, and keeps the Menu’s stage for the rest (HPA-1011)', () => {
+  const { scene, view, artIn, statuses } = boot();
+  artIn();
+  const pick = (pair: [Who, Who]) => {
+    scene.openSelect();
+    const select = view.select as CharacterSelect;
+    select.done = pair;
+    stepSelect(view);
+    expect(view.select).toBeNull();
+  };
+  // The Menu's stage is Sport Court until a pick says otherwise.
+  expect(scene.match.stage).toBe('court');
+  pick(['delta', 'ryuko']);
+  expect(scene.match.stage).toBe('spacenight');
+  expect(statuses.at(-1)!.stage).toBe('spacenight');
+  // The 2P's pick (the Vs. CPU opponent) is on it too.
+  scene.setStage('streetnight');
+  expect(scene.match.stage).toBe('streetnight');
+  pick(['ryuko', 'delta']);
+  expect(scene.match.stage).toBe('spacenight');
+  // A pair with no home stage plays where the Menu last put the match, and
+  // the Menu's own choice goes on to change it.
+  pick(['ryuko', 'zoma']);
+  expect(scene.match.stage).toBe('spacenight');
+  scene.setStage('court');
+  expect(scene.match.stage).toBe('court');
+  expect(statuses.at(-1)!.stage).toBe('court');
+});
+
 it('starts the pair a select picked after Escape left a story, not the battle it left', () => {
   vi.stubGlobal('HTMLElement', class {});
   const { scene, view, artIn } = boot();

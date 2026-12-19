@@ -9,6 +9,7 @@
 // fighter's data: this module imports no code at runtime, and must stay so.
 import type { Authored, Original } from './characters';
 import type { Control } from './matchTypes';
+import type { Stage } from './stages';
 import light from './generated/authored.json';
 
 // The select screens a seat opens in (select.ts selectable): VS single, and
@@ -40,6 +41,10 @@ export interface AuthoredSettings {
   // The scripts of its supers whose op 0x11 jumps into the desperation form at
   // its desperation mark (characters.ts SUPER_GATES).
   lowLifeSupers: string[];
+  // Its home stage (HPA-1011): the stage a select-screen pick of it opens on,
+  // where it has one (spec.json `game.stage`; the exporter checks it is a stage
+  // of the catalog).
+  stage?: Stage;
 }
 
 // Every authored fighter's settings. A fighter missing here, or here without
@@ -50,6 +55,10 @@ export const authoredOf = (who: string): AuthoredSettings | undefined =>
   Object.hasOwn(AUTHORED_SETTINGS, who)
     ? AUTHORED_SETTINGS[who as Authored]
     : undefined;
+
+// The stage a select-screen pick of the fighter opens on, if it has a home.
+export const homeStageOf = (who: string): Stage | undefined =>
+  authoredOf(who)?.stage;
 
 // One thing of each authored fighter's, by its key, to merge with the
 // originals' own table.
