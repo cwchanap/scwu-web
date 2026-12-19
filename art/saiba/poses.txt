@@ -1,0 +1,9 @@
+# HPA-1047. Each row depends on earlier output. Run one pose at a time in order.
+# pose       batch    guide  form                                    size
+city-study   study    -      concept+../out/style                     1086x1448
+city-short   study2   -      ../out/raw/city-study+../out/style       1199x1312
+city-mid     study3   -      ../out/raw/city-short                    1199x1312
+city         city     -      ../out/raw/city-mid                      1199x1312
+angel-study  study4   -      ../out/raw/city+concept+../out/style     1536x1024
+angel-fit    study5   -      ../out/raw/city+../out/raw/angel-study   1536x1024
+six-wing     angel    -      ../out/raw/angel-fit                     1536x1024
