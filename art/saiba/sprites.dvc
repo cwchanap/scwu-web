@@ -1,0 +1,6 @@
+outs:
+- md5: 3b27356a15486fa25a8bf370dda817bc.dir
+  size: 43871
+  nfiles: 2
+  hash: md5
+  path: sprites
