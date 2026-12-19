@@ -6,4 +6,5 @@ city-mid     study3   -      ../out/raw/city-short                    1199x1312
 city         city     -      ../out/raw/city-mid                      1199x1312
 angel-study  study4   -      ../out/raw/city+concept+../out/style     1536x1024
 angel-fit    study5   -      ../out/raw/city+../out/raw/angel-study   1536x1024
-six-wing     angel    -      ../out/raw/angel-fit                     1536x1024
+angel-short  study6   -      ../out/raw/angel-fit                     1536x1024
+six-wing     angel    -      ../out/raw/angel-short                   1536x1024

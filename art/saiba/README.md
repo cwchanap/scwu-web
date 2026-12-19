@@ -19,12 +19,18 @@ root with Pillow, NumPy and SciPy installed. The script calls SHUWA's shared
 to game size, thin contours and retain small facial details. It writes transparent
 PNGs in `game/drawings/`. The city scale uses the full drawing height. The angel
 scale uses the face and sword, leaving room for the wings and halo.
+The export checks the distance from the teal guard centre to the furthest
+opaque blade pixel. Both keys must measure 84 ± 1 px. The city blade measures
+84.0 px and the raised blade measures 83.2 px.
 
 ## Game colours
 
 Each RGB channel is a multiple of eight. The skin ramp comes from SHUWA.
-The gold on the halo and robe still shares a ramp in this first pass.
-Separate the robe bands before remapping colours for HPA-1048.
+For HPA-1048, swap only Coat, Skirt, Boots, Armour and Bands. The robe trim
+has separate golds from the halo and sword. Outside the garment boundaries
+in `tools/keys.py`, any matching coat, skirt, boot or armour shade uses a fixed
+copy with red reduced by eight. Leave those copies unchanged in all schemes.
+The boundaries and sword landmarks belong to these two poses only.
 
 | Material | Light  | Shadow | Outline |
 | -------- | ------ | ------ | ------- |
@@ -33,6 +39,7 @@ Separate the robe bands before remapping colours for HPA-1048.
 | Ink      | 201828 | 201828 | 101018  |
 | White    | F8F8F8 | D0D0E8 | 686888  |
 | Gold     | F8C830 | C87808 | 804810  |
+| Bands    | F8C030 | C87008 | 804010  |
 | Teal     | 28B0B0 | 087078 | 084058  |
 | Ruby     | E01828 | 980820 | 580818  |
 | Coat     | F8E8D0 | B89880 | 604840  |
