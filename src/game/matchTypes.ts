@@ -309,6 +309,8 @@ export type Spawner = {
   super?: boolean;
   // The scripted action a fighter spawner was playing, if it was.
   branch?: ObjectKey | null;
+  // The originating action an object spawner inherited, if it was one.
+  originBranch?: ObjectKey;
   // Authored (HPA-1009): the command entry its spawner was in.
   entry?: number;
   mark?: Mark;

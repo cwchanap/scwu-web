@@ -502,15 +502,17 @@ describe('SHUWA and TOPPA skill effects', () => {
     const fx = view.skillEffects as SkillEffects;
     const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
     match.fighters[0].branch = 264;
-    const counts = [12, 8, -1].map((age) => {
+    const counts = [12, 8, -1, 5, 4].map((age) => {
       const effect = spawn(match, 0, 273, { x: 600, y: -100 });
       effect.who = 'kgt';
       effect.clip = ui.combo.label;
       effect.age = age;
       return effect;
     });
+    counts[3].screen = true;
     match.effects = counts;
     const countSprites = counts.map(() => scene.add.image(0, 0, 'original'));
+    countSprites[4].visible = false;
     fx.draw(match, countSprites);
     expect(countSprites[0].visible).toBe(false);
     expect(countSprites[1].y).toBe(-96 * ART_SCALE);
@@ -559,6 +561,20 @@ describe('SHUWA and TOPPA skill effects', () => {
     draw();
     expect(core.frame).toBe(6);
     expect(added).toHaveBeenCalledTimes(count);
+    low.age = 230;
+    fx.clear();
+    draw();
+    expect(core.visible).toBe(false);
+    const chained = match.spawnObject(low, 0, {
+      flags: 5,
+      action: 233,
+      offset: 0,
+      x: 0,
+      y: 0,
+      slot: 0,
+      z: 0,
+    });
+    expect(chained?.originBranch).toBe(278);
     fx.clear();
     expect(core.visible).toBe(false);
   });

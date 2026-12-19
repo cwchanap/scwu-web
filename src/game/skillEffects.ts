@@ -239,7 +239,8 @@ export class SkillEffects {
         const origin = Number(e.originBranch ?? f.branch);
         const hot = origin >= 278 && origin <= 280;
         const colour = hot ? GOLD : BLUE;
-        const power = Math.min(1, (222 - t) / 30);
+        const power = Math.max(0, Math.min(1, (222 - t) / 30));
+        if (!power) break;
         const height = (hot ? 106 : 86) * power;
         // Start at the crossed arms. Slide the second current inside the beam.
         this.stamp(
@@ -414,8 +415,10 @@ export class SkillEffects {
       fighters.length === 2 && fighters.some((f) => ray(f) || drill(f));
     let newest = Infinity;
     if (rapid)
-      for (const e of effects)
-        if (countGlyph(e)) newest = Math.min(newest, e.age);
+      effects.forEach((e, i) => {
+        if (countGlyph(e) && sprites[i]?.visible && !e.screen)
+          newest = Math.min(newest, e.age);
+      });
     effects.forEach((e, i) => {
       const sprite = sprites[i];
       if (!sprite.visible || e.screen || e.age < 0) return;

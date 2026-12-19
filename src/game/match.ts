@@ -2958,7 +2958,7 @@ export class Match {
       slot: registers ? event.slot : -1,
       screen,
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
-      originBranch: parent.branch ?? undefined,
+      originBranch: parent.branch ?? parent.originBranch,
       // Authored (HPA-1357): a super's objects are known for one (HPA-1009:
       // and for the move it was, which the move memory reads).
       super: parent.super,

@@ -1618,6 +1618,11 @@ describe.each(authored.map((f) => [f.key, f] as const))(
           ),
         );
       }
+      if (spec.blockImpact) {
+        expect(own.clips.block?.[0].image).toBe(spec.blockImpact.stand);
+        expect(own.clips.crouchBlock?.[0].image).toBe(spec.blockImpact.low);
+        expect(own.clips.airBlock?.[0].image).toBe(spec.blockImpact.air);
+      }
     });
 
     it('has every drawing and fx it names, anchored and sized', () => {
