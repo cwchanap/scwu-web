@@ -614,6 +614,21 @@
             "direction": 0,
             "command": 15,
             "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 40
           }
         ]
       },
@@ -630,8 +645,23 @@
           },
           {
             "direction": 0,
+            "command": 20,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 40
+          },
+          {
+            "direction": 0,
             "command": 0,
-            "duration": 120
+            "duration": 50
           },
           {
             "direction": 0,
@@ -917,6 +947,21 @@
           "direction": 0,
           "command": 15,
           "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 40
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 40
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 40
         }
       ]
     },
