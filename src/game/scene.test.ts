@@ -2077,33 +2077,65 @@ it('starts the title’s VS pick in free practice until an Opponent choice asks 
   expect(scene.match.mode).toBe('cpu');
 });
 
-it('opens a pick of DELTA on his home stage, Space Night, as the 1P or the 2P, and keeps the Menu’s stage for the rest (HPA-1011)', () => {
+it('opens a pick of DELTA on his home stage, Space Night, as the 1P or the 2P, and leaves the Menu’s stage for every other match (HPA-1011)', () => {
   const { scene, view, artIn, statuses } = boot();
   artIn();
-  const pick = (pair: [Who, Who]) => {
+  const pick = (pair: [Who, Who], select = new CharacterSelect()) => {
     scene.openSelect();
-    const select = view.select as CharacterSelect;
+    view.select = select;
     select.done = pair;
     stepSelect(view);
     expect(view.select).toBeNull();
   };
-  // The Menu's stage is Sport Court until a pick says otherwise.
+  // The Menu's stage is Sport Court, then Street Night, until it is changed.
   expect(scene.match.stage).toBe('court');
+  scene.setStage('streetnight');
   pick(['delta', 'ryuko']);
   expect(scene.match.stage).toBe('spacenight');
   expect(statuses.at(-1)!.stage).toBe('spacenight');
-  // The 2P's pick (the Vs. CPU opponent) is on it too.
-  scene.setStage('streetnight');
-  expect(scene.match.stage).toBe('streetnight');
+  // His match restarts on it (R), and the 2P's pick (the Vs. CPU opponent) is
+  // on it too.
+  scene.reset('cpu');
+  expect(scene.match.stage).toBe('spacenight');
   pick(['ryuko', 'delta']);
   expect(scene.match.stage).toBe('spacenight');
-  // A pair with no home stage plays where the Menu last put the match, and
-  // the Menu's own choice goes on to change it.
+  // A pair with no home stage plays on the Menu's, which his pick left alone.
   pick(['ryuko', 'zoma']);
+  expect(scene.match.stage).toBe('streetnight');
+  expect(statuses.at(-1)!.stage).toBe('streetnight');
+  // So does TEAM VS, whose roster the select seats.
+  pick(['delta', 'ryuko']);
   expect(scene.match.stage).toBe('spacenight');
+  const roster = [
+    [{ who: 'ryuko', palette: 0 }],
+    [{ who: 'zoma', palette: 0 }],
+  ];
+  class Team extends CharacterSelect {
+    override get teams() {
+      return roster as CharacterSelect['teams'];
+    }
+  }
+  pick(
+    ['ryuko', 'zoma'],
+    new Team(undefined, false, { objects: [], actions: [] } as unknown as Demo),
+  );
+  expect(scene.match.teams).not.toBeNull();
+  expect(scene.match.stage).toBe('streetnight');
+  // A change of the Menu's own, while his match runs, wins over his home: a
+  // fighter or opponent card plays on the Menu's stage, and a new stage plays
+  // and is the Menu's from then on.
+  pick(['delta', 'ryuko']);
+  scene.setOpponent('zoma');
+  expect(scene.match.stage).toBe('streetnight');
+  pick(['delta', 'ryuko']);
+  scene.setFighter('kiki');
+  expect(scene.match.stage).toBe('streetnight');
+  pick(['delta', 'ryuko']);
   scene.setStage('court');
   expect(scene.match.stage).toBe('court');
   expect(statuses.at(-1)!.stage).toBe('court');
+  pick(['ryuko', 'zoma']);
+  expect(scene.match.stage).toBe('court');
 });
 
 it('starts the pair a select picked after Escape left a story, not the battle it left', () => {
