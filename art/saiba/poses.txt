@@ -1,4 +1,6 @@
-# HPA-1047. Each row depends on earlier output. Run one pose at a time in order.
+# HPA-1047. History of the built-in generator runs, not a draw.sh batch.
+# Sizes are observed outputs. The local style sheet and intermediate studies
+# are not distributed. Rebuild the two sprites from refs/ with tools/keys.py.
 # pose       batch    guide  form                                    size
 city-study   study    -      concept+../out/style                     1086x1448
 city-short   study2   -      ../out/raw/city-study+../out/style       1199x1312

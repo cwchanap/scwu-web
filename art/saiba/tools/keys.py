@@ -32,6 +32,7 @@ ANGEL = {
 
 # Game-pixel boundaries for these two keys only. A matching colour outside
 # its garment keeps a fixed shade, even when all costume colours change.
+SIZES = {"city": (183, 236), "six-wing": (368, 277)}
 REGIONS = {
     "city": {
         "coat": [(84, 101), (97, 96), (106, 111), (120, 111), (123, 99), (137, 111), (141, 124),
@@ -51,21 +52,34 @@ REGIONS = {
 BANDS = ([(248, 192, 48), (200, 112, 8)], (128, 64, 16))
 
 
+def colours(ramp):
+    tones, edge = ramp
+    return [*tones, edge]
+
+
 def separate_costume(key, pixels, ramps):
+    height, width = pixels.shape[:2]
+    if (width, height) != SIZES[key]:
+        raise ValueError(f"{key} crop changed to {width} × {height}. Check the garment and sword coordinates.")
+    # The colour schemes cover both forms, even when exporting just one.
+    palette = {colour for ramp in (CITY | ANGEL | ramps | {"bands": BANDS}).values()
+               for colour in colours(ramp)}
     rgb = pixels[:, :, :3]
+    visible = pixels[:, :, 3] > 0
     for name, points in REGIONS[key].items():
-        mask = Image.new("1", (pixels.shape[1], pixels.shape[0]))
+        mask = Image.new("1", SIZES[key])
         ImageDraw.Draw(mask).polygon(points, fill=1)
         inside = np.asarray(mask)
         if name == "bands":
             # Keep the halo, sword and other gold on the original ramp.
-            tones, edge = ramps["gold"]
-            for source, target in zip([*tones, edge], [*BANDS[0], BANDS[1]]):
-                rgb[inside & (rgb == source).all(2)] = target
+            for source, target in zip(colours(ramps["gold"]), colours(BANDS)):
+                rgb[visible & inside & (rgb == source).all(2)] = target
         else:
-            tones, edge = ramps[name]
-            for r, g, b in [*tones, edge]:
-                rgb[~inside & (rgb == (r, g, b)).all(2)] = (r - 8, g, b)
+            for r, g, b in colours(ramps[name]):
+                fixed = (r - 8, g, b)
+                if r < 8 or fixed in palette:
+                    raise ValueError(f"{name} needs a distinct fixed colour for {(r, g, b)}")
+                rgb[visible & ~inside & (rgb == (r, g, b)).all(2)] = fixed
 
 
 def check_blade(key, pixels):
@@ -77,6 +91,9 @@ def check_blade(key, pixels):
     else:
         guard = (265, 93)
         blade = (x >= 270) & (x <= 315) & (y < 90)
+    centre = pixels[guard[1], guard[0]]
+    if centre[3] != 255 or tuple(centre[:3]) not in colours(RAMPS["teal"]):
+        raise ValueError(f"{key} lacks a teal sword guard at {guard}")
     distance = np.hypot(x - guard[0], y - guard[1])
     length = distance[blade & (pixels[:, :, 3] > 0)].max(initial=0)
     if abs(length - 84) > 1:
@@ -84,20 +101,24 @@ def check_blade(key, pixels):
     print(f"{key} blade {length:.1f} px")
 
 
-def export(key, materials, scale):
+def render(key, materials, *, height=None, scale=None):
     ramps = RAMPS | materials
     rgb = np.asarray(Image.open(ROOT / f"refs/{key}.png").convert("RGB"))
     pixels, _, _ = crisp.sprite(
-        rgb, (40, 88, 156), scale=scale, ramps=ramps,
+        rgb, (40, 88, 156), height=height, scale=scale, ramps=ramps,
         corners=True, iris="teal", keep_small={"white", "ink", "teal", "ruby"},
     )
     separate_costume(key, pixels, ramps)
     check_blade(key, pixels)
-    out = ROOT / "game/drawings"
-    out.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(pixels).save(out / f"{key}.png")
     print(key, pixels.shape, round(crisp.specks(pixels), 2))
+    return Image.fromarray(pixels)
+
 
 if __name__ == "__main__":
-    export("city", CITY, 236 / 886)
-    export("six-wing", ANGEL, 0.286)
+    # Validate the pair before replacing either drawing.
+    city = render("city", CITY, height=236)
+    angel = render("six-wing", ANGEL, scale=0.286)
+    out = ROOT / "sprites"
+    out.mkdir(exist_ok=True)
+    city.save(out / "city.png")
+    angel.save(out / "six-wing.png")

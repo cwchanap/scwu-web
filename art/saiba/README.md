@@ -8,16 +8,28 @@ Place the hover about 10 px above the floor in the comparison. Keep the cats, wi
 
 The built-in image generator drew both forms. `refs/concept.png` is the approved
 sheet from HPA-1047. `poses.txt` records the order, references and canvas sizes of
-the studies that led to `refs/city.png` and `refs/six-wing.png`. Each row uses
-`prompts/<pose>.txt` with the same reference syntax as `art/shuwa/draw.sh`.
-The temporary style reference was a row of first idle sprites from the local packs
-in the order RYUKO, ZENKA, REMU, AYA, SIN, SOU, ZOMA. It stays outside Git and DVC.
+the studies that led to `refs/city.png` and `refs/six-wing.png`. The rows use
+`prompts/<pose>.txt` and the reference syntax from `art/shuwa/draw.sh`.
+The recorded sizes are the generator's outputs. Only the final references
+are needed to rebuild the sprites. The intermediate studies and style sheet
+stay local. The sheet used the first idle sprites of RYUKO, ZENKA, REMU,
+AYA, SIN, SOU and ZOMA from the game packs.
 
-With the references hydrated, run `python3 -I art/saiba/tools/keys.py` from the repo
-root with Pillow, NumPy and SciPy installed. The script calls SHUWA's shared
-`crisp.sprite` to remove the blue background, map colours to flat ramps, vote down
-to game size, thin contours and retain small facial details. It writes transparent
-PNGs in `game/drawings/`. The city scale uses the full drawing height. The angel
+From the repository root, pull the references and review sprites, then
+rebuild with Pillow, NumPy and SciPy installed.
+
+```sh
+dvc pull art/saiba/refs.dvc art/saiba/sprites.dvc
+python3 -I art/saiba/tools/keys.py
+dvc status art/saiba/sprites.dvc
+```
+
+The script calls SHUWA's shared `crisp.sprite` to remove the blue background,
+map colours to flat ramps, downsample to game size by majority vote,
+thin contours and retain small facial details. Both drawings
+must pass the size and sword checks before the script writes transparent
+PNGs in `sprites/`. These review drawings stay outside the game's asset export.
+The city scale uses the full cropped drawing height. The angel
 scale uses the face and sword, leaving room for the wings and halo.
 The export checks the distance from the teal guard centre to the furthest
 opaque blade pixel. Both keys must measure 84 ± 1 px. The city blade measures
