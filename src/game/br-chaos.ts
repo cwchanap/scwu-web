@@ -1,5 +1,5 @@
 // Authored (HPA-770): the generated B.R. CHAOS route — every pair, the boss
-// lane's fixed opening alliance and the four seeded bosses in one running.
+// lane's seeded prelude alliance and the four seeded bosses in one running.
 // One demo-23 loading screen (the red DANGER!! HERE COMES NEW CHALLENGER,
 // no dialogue), one battle on a stage of the CHAOS pool (BR Boss Base,
 // Z Carrier Deck or Chaos Rift, picked from the seed; HPA-1236) — one
@@ -41,7 +41,7 @@ const bossPrelude = (shuffle: ReturnType<typeof seededShuffle>): Who[] => {
   ];
 };
 
-// These prelude fighters keep their source palettes rather than taking the
+// These prelude fighters stay on palette 0 rather than taking the
 // gauntlet's generated recolours.
 const FIXED_PALETTE_PRELUDE: readonly Who[] = [
   'zaku',
