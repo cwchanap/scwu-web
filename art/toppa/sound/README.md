@@ -31,6 +31,7 @@ TOPPA warns her opponent to watch their step. The short pause was tightened and 
 | File             | Prompt                                     | Generation             | Duration | RMS / peak (dBFS) |
 | ---------------- | ------------------------------------------ | ---------------------- | -------- | ----------------- |
 | `voice-join.wav` | `[playful] [excited] 足元、気をつけてね！` | `Dee9HM4I2Y6Ens7Tk5u0` | 1.520 s  | -14.0 / -2.0      |
+| `voice-win.wav`  | `[shouting] [excited] 突破完了！`          | unrecorded             | 1.323 s  | -14.0 / -1.1      |
 
 ## Arcade reactions
 
@@ -39,9 +40,14 @@ Voice profile **TOPPA** (`lonyB7dt6JIGe1TbHCor`). The clips retain their origina
 The edits trim silence and breaths, apply short edge fades, match levels and limit peaks before export as 22,050 Hz mono 16-bit PCM.
 The flinch keeps the first short yelp. The heavy hit shortens the silence between the two syllables.
 
-| File               | Prompt                           | Generation             | Duration | RMS / peak (dBFS) |
-| ------------------ | -------------------------------- | ---------------------- | -------- | ----------------- |
-| `voice-flinch.wav` | `[sharp startled yelp] あだっ！` | `uLfLR1bUCqw46OK3Mx1e` | 0.274 s  | -12.5 / -1.6      |
+| File                  | Prompt                           | Generation             | Duration | RMS / peak (dBFS) |
+| --------------------- | -------------------------------- | ---------------------- | -------- | ----------------- |
+| `voice-flinch.wav`    | `[sharp startled yelp] あだっ！` | `uLfLR1bUCqw46OK3Mx1e` | 0.274 s  | -12.5 / -1.6      |
+| `voice-hit.wav`       | unrecorded                       | unrecorded             | 0.872 s  | -12.5 / -1.1      |
+| `voice-knockdown.wav` | unrecorded                       | unrecorded             | 1.021 s  | -12.7 / -1.4      |
+| `voice-ko.wav`        | unrecorded                       | unrecorded             | 1.555 s  | -13.5 / -2.3      |
+
+Rows marked `unrecorded` measure the exported WAV; their prompt and generation ID were not preserved in the project notes.
 
 ## The voice
 
@@ -135,7 +141,7 @@ Notes on the others:
 `sounds` swaps one of CHUNG's sounds for a clip everywhere that sound is cued (the first table). A `cues` entry puts a
 clip at one tick of one script, keeping or replacing what was there (the second). Her own scripts (16000 and up) have
 no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav`. A cue of
-a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-hit` 24, `voice-toppa` 4), so
+a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-hit` 24, `voice-toppa` 4, `voice-win` 7), so
 no clip is packed twice for a cue; the other 24 cues' clips are published as `sounds/toppa-20000.wav` to `-20023.wav`,
 in the order they first appear in `cues`.
 
@@ -155,6 +161,7 @@ in the order they first appear in `cues`.
 | `voice-light`      | 181: 1, 192: 7, 204: 15, 206: 11, 208-210: 16         | WRENCH TAP, SHIN KICK, ANKLE DRILL, SLIDE TACKLE, WRENCH OVERHEAD |
 | `voice-heavy`      | 185: 13                                               | HAND DRILL JAB                                                    |
 | `voice-flinch`     | First light hit and rapid hit frames                  | Light and rapid hits                                              |
+| `voice-hit`        | Frame 0 of poses `79+15` and `80+16`                  | Heavy reaction poses                                              |
 | `voice-join`       | 32, 33                                                | Entrance                                                          |
 | `voice-screw-in`   | 222: 0                                                | SCREW-IN                                                          |
 | `voice-bore`       | 16001 and 16130: 0                                    | BORE                                                              |

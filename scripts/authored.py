@@ -9,6 +9,7 @@ opens in, its low-life supers) go, with what the export derives, to generated/au
 names an authored fighter: adding a folder with a spec adds the fighter. Standard library only.
 """
 import json
+import re
 import struct
 import sys
 import zlib
@@ -870,7 +871,7 @@ def export_authored(fighter, folder, donors, originals=()):
         clips[name] = [pose(image, ticks) for image, ticks in sequence]
     if impact := spec.get("blockImpact"):
         for name, frames in list(clips.items()):
-            if "block" not in name.lower() and "guard" not in name.lower():
+            if not re.search(r"^(?:guard|crouchGuard|airGuard)$|Block|^block|TimeStopGuard|^timeStopGuard", name):
                 continue
             stance = "air" if name.startswith("air") else "low" if name.startswith("crouch") else "stand"
             # A light block normally shares the guard clip. Keep the unstruck guard separate.
@@ -1052,7 +1053,7 @@ def export_authored(fighter, folder, donors, originals=()):
                 frames = clips.get(target[5:])
             elif target.startswith("pose:"):
                 frames = scripts.get(target[5:], {}).get("frames")
-            if target not in scripts and not (frames and t < len(frames)):
+            if target not in scripts and not (frames and 0 <= t < len(frames)):
                 sys.exit(f"{who}'s cue {cue['clip']} names {target} at {t}, which it lacks; refusing to export.")
             events = scripts[target]["events"] if frames is None else frames[t].setdefault("events", [])
             same = [e for e in events if e["op"] == "sound" and e["index"] == old and (frames or e["t"] == t)]
