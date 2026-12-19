@@ -814,7 +814,7 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
     gauge he is topped up to, `tint` an op 0x23 colour (`mode`, `r`, `g`, `b`, `fade`) his drawings wear, `swap` one of
     his `swaps` they wear next to any other (the exporter makes each pair, `<other>+<swap>`, from the drawings' own colours,
     so no swap feeds another), `aura` the object that plays behind him (a script of his), `memory` `{slots, learnAt}` his
-    move memory takes (a fighter with a memory), `guard` false for no guard of any kind, `walk` the speed (native units)
+    move memory takes (a fighter with a memory, `slots` not fewer than his own: the row may grow, never shrink), `guard` false for no guard of any kind, `walk` the speed (native units)
     he walks at, `armour` true to keep his armour on (a fighter with armour), and `cpu` the table a CPU plays: entries as
     the spec's `cpu` gives, which only press commands of his. Passed through as written, once it is whole. None without a
     block (an omitted key: one that is there is checked, even empty)."""
@@ -857,6 +857,11 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
         if block["slots"] > MEMORY_MOST_SLOTS:
             sys.exit(f"{who}'s phase memory keeps {block['slots']} moves, more than the {MEMORY_MOST_SLOTS} shards of the HUD's row; "
                      "refusing to export.")
+        # The slots he holds stay as they are when the phase grows the row (a spec's 3 to 5); one that shrank it would have
+        # to take moves away, which the rule does not (the row would hide what `slotOf` still finds), so it is refused.
+        if block["slots"] < spec["memory"]["slots"]:
+            sys.exit(f"{who}'s phase memory keeps {block['slots']} moves, fewer than the {spec['memory']['slots']} he holds before it, "
+                     "which the phase would have to take away; refusing to export.")
     for k in ("guard", "armour"):
         if k in phase and not isinstance(phase[k], bool):
             sys.exit(f"{who}'s phase {k} is {json.dumps(phase[k])}, not true or false; refusing to export.")

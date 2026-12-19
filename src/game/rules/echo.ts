@@ -31,8 +31,9 @@ import type { Mark } from './marks';
 // When he may. The command may be entered while he plays the recorded move (not
 // before the tick the move's `ready` gives for the script he is in, for a move
 // that takes him off the screen) and for the spec's `window` ticks after he last
-// did, if no afterimage of his is on the stage (one at a time), and otherwise
-// not (echoRead, the player variable his move's `veto` reads). A move he makes
+// did, if no afterimage of his is on the stage, nor anything it spawned (one at
+// a time), and otherwise not (echoRead, the player variable his move's `veto`
+// reads). A move he makes
 // to enter it is itself none of the spec's, so an afterimage is never of an
 // afterimage.
 //
@@ -163,8 +164,8 @@ export function echoStep(f: Fighter, now: number) {
 }
 
 // Whether he may enter the command now: he has a recording, plays it from its
-// `ready` tick on or left it within the spec's window, and no afterimage of his
-// is on the stage (`live`).
+// `ready` tick on or left it within the spec's window, and no afterimage of his,
+// nor an object of it, is on the stage (`live`).
 export function echoMay(f: Fighter, now: number, live: boolean) {
   const spec = echoOf(f.who);
   const rec = f.recording;
@@ -223,14 +224,22 @@ export function echoMake(f: Fighter, owner: number): Effect | undefined {
   return body;
 }
 
-// The body's step: the script it enters now, if the next step of the recording
-// is due, else undefined. Once per tick the body is not held.
-export function echoTick(echo: Echo): number | undefined {
-  const due = echo.steps[echo.next];
-  const key = due && due.at <= echo.ticks ? due.key : undefined;
-  if (key !== undefined) echo.next++;
+// The body's steps: the scripts it enters now, in the order he took them, those
+// of the recording that are due (a step a script jumps from on its first tick
+// takes the tick of the one it jumps to, so two can be due together, and the
+// second is entered at once, as his was). Once per tick the body is not held.
+export function echoTick(echo: Echo): number[] {
+  const keys: number[] = [];
+  for (
+    let due = echo.steps[echo.next];
+    due && due.at <= echo.ticks;
+    due = echo.steps[echo.next]
+  ) {
+    keys.push(due.key);
+    echo.next++;
+  }
   echo.ticks++;
-  return key;
+  return keys;
 }
 
 // Whether the body has a step still to enter, which keeps it on the stage past

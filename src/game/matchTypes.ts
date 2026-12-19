@@ -237,6 +237,10 @@ export interface Fighter {
   // met. Only the round's setup clears it (0x411f7c), so ops 0x07 and 0x14
   // reach it long after.
   caught: Fighter | Effect | null;
+  // Authored (HPA-1010): the fighter whose phase (rules/phase.ts) took him out of
+  // the hold this one's move had on him: its later holds and takes find nobody,
+  // and end it (Match.finds). Cleared as it leaves its script.
+  broke: Fighter | null;
   // +0xdefd's player: whose box, or object following it, last struck this
   // one (0x40f8a4, 0x40f8ac).
   struckBy: Fighter | null;

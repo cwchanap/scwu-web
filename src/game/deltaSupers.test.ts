@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hurtboxes } from './animations';
+import { animationDuration, hurtboxes, script } from './animations';
 import type { ObjectKey } from './animations';
 import { entriesOf } from './commands';
 import { memoryOf } from './characters';
@@ -251,6 +251,66 @@ describe.each([0, 1] as const)(
         expect(drawn()).toEqual([1, 19, 1]);
         d.run(60);
         expect(drawn()).toEqual([0, 0, 0]);
+      });
+
+      // Reviewed (HPA-1010, PR): the beam played 45 ticks, 15 past its last box,
+      // so it looked on while a fighter could cross it.
+      it('draws the beam exactly as long as its box is on, and the box is the drawn beam: 0 to 728 in front of him', () => {
+        const volt = script(VOLTEKKA, 'delta');
+        const boxes = volt.events.filter((e) => e.op === 'box' && e.w);
+        expect(boxes).toHaveLength(5);
+        // The flare starts where the plates open (x 0, its middle 30 px in), 19
+        // tiles of 32 follow from 64, and the tip, 56 px long, ends the beam.
+        const spawned = volt.events.filter((e) => e.op === 'spawn');
+        const reach = (key: number) =>
+          Math.max(
+            ...spawned
+              .filter((e) => e.op === 'spawn' && e.action === key)
+              .map((e) => (e.op === 'spawn' ? e.x : 0)),
+          );
+        const tip = reach(17113) + 56;
+        expect(tip).toBe(728);
+        for (const box of boxes)
+          if (box.op === 'box') expect(box.x + box.w).toBe(tip);
+        // Its objects play the 30 ticks from the first box to the box that
+        // closes it, and no more.
+        const closes = volt.events.find(
+          (e) => e.op === 'box' && !e.w && e.t > 100,
+        )!.t;
+        const first = boxes[0].t;
+        for (const key of [17111, 17112, 17113])
+          expect(animationDuration(key, 'delta')).toBe(closes - first);
+        // In the match, hit or not (a hit's stop holds his move and his objects
+        // alike): drawn from the tick the first box is on to the tick it is
+        // cleared, not after.
+        for (const behind of [false, true]) {
+          const m = duel(side);
+          const sees: [number, boolean, boolean][] = [];
+          m.step({ command: SUPER.voltekka });
+          for (let t = 1; t < 260; t++) {
+            // He faces the opponent as it starts; one who then stands behind
+            // him is never hit, and the beam still shows its 30 ticks.
+            if (behind && t === 50) m.other.x = m.f.x - 120 * m.f.facing;
+            m.step();
+            sees.push([
+              t,
+              m.match.effects.some((e) =>
+                [17111, 17112, 17113].includes(e.clip as number),
+              ),
+              !!m.f.boxes.length || !!m.f.box,
+            ]);
+          }
+          const last = (which: 1 | 2) =>
+            Math.max(...sees.filter((row) => row[which]).map(([t]) => t));
+          const firstDrawn = sees.find((row) => row[1])![0];
+          expect(firstDrawn, String(behind)).toBe(first);
+          // The box is cleared as the objects end, within the tick.
+          expect(
+            Math.abs(last(1) - last(2)),
+            String(behind),
+          ).toBeLessThanOrEqual(1);
+          if (behind) expect(last(1)).toBeLessThanOrEqual(closes);
+        }
       });
 
       it('hits through a guard, standing or crouching: nothing stops it', () => {
@@ -569,6 +629,26 @@ describe.each([0, 1] as const)(
         // They stay NAME_TICKS and are gone after.
         d2.run(NAME_TICKS + 20);
         expect(names(d2.f)).toEqual([]);
+      });
+
+      it('shows no name once the round is decided, though a cut is still playing', () => {
+        const d = duel(side);
+        learn(d.f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp]);
+        d.step({ command: SUPER.flashback });
+        d.run(54);
+        expect(names(d.f)).toHaveLength(1);
+        // The clock runs out between two cuts: the labels are cleared, and the
+        // cut that follows must not put a new one up.
+        (d.match as unknown as { picking: { winner: null } }).picking = {
+          winner: null,
+        };
+        let most = 0;
+        d.run(60, undefined, undefined, () => {
+          most = Math.max(most, names(d.f).length);
+        });
+        expect(d.match.over).toBe(true);
+        expect(d.f.action).toBe('script');
+        expect(most).toBe(0);
       });
 
       it('burns the shards when the last cut is done, not at the start', () => {
@@ -1040,6 +1120,75 @@ describe.each([0, 1] as const)(
           expect(shards(d.f)).toBe(0);
         },
       );
+
+      // RYUKO's B G leaves its victim in the shock that loops until a strike
+      // ends it (HPA-1010, review of the PR): with no timer, the opponent
+      // decided whether the PAYBACK ever came. It starts from the shock, as the
+      // crack does, and from the one that finds him in the air once he falls.
+      it('still ends in PAYBACK when the time runs out in the looping shock of RYUKO’s B G', () => {
+        const d = duel(side, 70);
+        recall(d);
+        d.f.memory!.full!.ticks = 1500;
+        // He swings in the recall, so the opponent's throw finds him busy.
+        let shock = -1;
+        let payback = -1;
+        for (let t = 0; t < 700 && payback < 0; t++) {
+          d.step(t === 72 ? { punch: true } : {}, t < 2 ? { command: 2 } : {});
+          if (d.f.action === 'shock' && shock < 0) {
+            shock = t;
+            d.f.memory!.full!.ticks = 20;
+          }
+          if (playing(d.f) === PAYBACK) payback = t;
+        }
+        expect(shock).toBeGreaterThan(0);
+        // Out of the shock a few ticks after the time ran out, not when the
+        // opponent's own move was done with him (some 450 ticks on).
+        expect(payback - shock).toBeGreaterThan(19);
+        expect(payback - shock).toBeLessThan(40);
+        expect(d.f.memory!.full!.paying).toBe(true);
+      });
+
+      it('still ends in PAYBACK when the time runs out in a shock above the floor: he falls, lands and pays back', () => {
+        const d = duel(side, 150);
+        recall(d);
+        d.f.memory!.full!.ticks = 30;
+        // The shock a hit in the air leaves: gravity 0, nothing ends it.
+        (d.match as unknown as { action(f: Fighter, a: string): void }).action(
+          d.f,
+          'shock',
+        );
+        d.f.y = -100;
+        let landed = -1;
+        let payback = -1;
+        for (let t = 0; t < 400 && payback < 0; t++) {
+          d.step();
+          if (d.f.action !== 'shock' && d.f.y === 0 && landed < 0) landed = t;
+          if (playing(d.f) === PAYBACK) payback = t;
+        }
+        expect(landed).toBeGreaterThanOrEqual(30);
+        expect(payback).toBeGreaterThan(landed);
+        expect(payback).toBeLessThan(160);
+        expect(d.f.y).toBe(0);
+      });
+
+      it('is lost with the recall when the round is decided while he is shocked and the time is out', () => {
+        const d = duel(side, 150);
+        recall(d);
+        d.f.memory!.full!.ticks = 30;
+        d.f.hitStop = 0;
+        (d.match as unknown as { action(f: Fighter, a: string): void }).action(
+          d.f,
+          'shock',
+        );
+        d.f.held = { pose: 0 } as unknown as Fighter['held'];
+        // A hold has him: nothing starts while it does.
+        d.run(60);
+        expect(d.f.memory!.full!.paying).toBe(false);
+        knockOut(d.match, d.f, d.other);
+        const rows = trace(d, 300);
+        expect(rows.some((r) => r.action === PAYBACK)).toBe(false);
+        expect(d.f.memory!.full ?? null).toBeNull();
+      });
 
       it('counts down in real ticks through the opponent’s super freeze, like the clock', () => {
         const d = duel(side, 150);

@@ -538,8 +538,8 @@ Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK �
   FLASHBACK while a recall runs (variable 100 above 0), FLASHBACK with no learned shard (99 below 1), FULL RECALL when it does nothing
   (101 below 1: out of time, at or below its life mark), LANCE WALL while a recall runs or in BLASTER. A refused command enters nothing.
 - 17110 VOLTEKKA: `volt-1` 15 ticks, `volt-2` 85, `volt-3` 45, `volt-4` 30, `idle` 10; the beam is five boxes at ticks 100, 106, 112, 118
-  and 124 (26 each, kind 0x43: unguardable, re-arming; the box is the drawn beam: x 0 to 860 in front of him, y -125, 72 tall), drawn by the objects 17111 (the flare, `beam-start-*`), 17112 (19 tiles,
-  `beam-mid-*`) and 17113 (the tip, `beam-end-*`) spawned at tick 100 (`own`, `freeze: "hold"`, bound to the move).
+  and 124 (26 each, kind 0x43: unguardable, re-arming; the box is the drawn beam: x 0 to 728 in front of him (centre 364, half width 364: the flare from 0, 19 tiles from 64 and the 56 px tip from 672), y -125, 72 tall), drawn by the objects 17111 (the flare, `beam-start-*`), 17112 (19 tiles,
+  `beam-mid-*`) and 17113 (the tip, `beam-end-*`) spawned at tick 100 (`own`, `freeze: "hold"`, bound to the move), each ten frames of 3 ticks: 30 ticks, so they end at tick 130 as the box is cleared.
 - 17120 FLASHBACK: `flash-1` 40 ticks, then a cut each 16 ticks for each learned shard (`flash-2`, `flash-3`, 55 each, the `name` event at
   each, `motion` 2250); a `turn` event at the start of each wind-up turns him to the opponent, so every cut is made forward, through him,
   and lands wherever he stands; 17121 ends it early with 1 or 2 shards (`flash-4`, `burn`).
@@ -561,7 +561,7 @@ BLASTER VOLTEKKA (↓←↓→G).
 
 - 17150 THE CRACK: `clutch-1` 20 ticks, `clutch-2` 80, `burst` 40. At tick 20 the ring object 17151 (`ring-1` to `-4`, 20 ticks each,
   follows him) and sound 22; at 100 the `phase` event (BLASTER begins), `burn`, sound 7, the burst object 17152 (`burst-1` to `-3`,
-  10 each) and a one-tick box (110 high, 183 half wide in source px, no damage, no reaction) whose handler enters 17153 for a target
+  10 each) and a one-tick box (centred 110 above his feet, 183 half wide and 150 half high, so 300 high, in source px; no damage, no reaction) whose handler enters 17153 for a target
   it hits (the burst pose, 40 ticks, with the `daze` event and the stars 17154, `daze-1` to `-4`). 17153 has the same `burst` drawing and his
   body; a guarding target meets the box as a guarded hit with no handler, and one in the air is skipped (kind 0x20), so for them the
   move plays out its own `burst` frame (40 ticks) and nobody is dazed.

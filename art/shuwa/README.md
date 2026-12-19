@@ -505,8 +505,8 @@ cut from the game.
   `b`, `fade`, whole numbers) is the fader over his drawings; `swap` names one of his `swaps` that is not his tell's or his
   recall's, worn next to those as one table `<that>+<swap>`, which the exporter builds from the originals' colours (two swaps that
   recolour the same colour cannot be worn together); `aura` is the object (one of his scripts) that loops behind his feet, shown over
-  the phase and faded out as it ends; `memory` `{slots, learnAt}` replaces his move memory's two numbers (slots 1 to 5, learnAt from 1;
-  needs a `memory`); `guard` false means no guard of any kind; `walk` (whole number, source units a tick) is the walk speed, as a ratio on
+  the phase and faded out as it ends; `memory` `{slots, learnAt}` replaces his move memory's two numbers (slots from his own to 5, so the row only
+  grows, learnAt from 1; needs a `memory`); `guard` false means no guard of any kind; `walk` (whole number, source units a tick) is the walk speed, as a ratio on
   his plain walk, forward and back; `armour` true keeps his armour on (needs an `armour` block); `cpu` is a list of CPU entries, as
   the spec's `cpu` rows are written, a second table a CPU plays instead of the first (the CPU's own is back for the next round). A
   move tests the variable 38 (selector 102, below) to refuse itself in the phase or to run only in it. The export passes the block
@@ -786,7 +786,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - a `phase` (only an omitted key is none: `{}` or a non-object is refused) has `at` and `move` as whole numbers from 1, a `move` and an `aura` that are
   scripts of his, `stocks` and `walk` whole numbers from 1 (`stocks` at most his own), a `tint` of five whole numbers, a `swap` that is one of
   his `swaps` and not his tell's, recall's or state swap, `guard` and `armour` booleans (`armour` only with an `armour` block), a `memory`
-  `{slots, learnAt}` of whole numbers from 1, `slots` at most 5 (his spec needs a `memory`), a `cpu` list of entries that press only commands
+  `{slots, learnAt}` of whole numbers from 1, `slots` from his own memory's to 5 (his spec needs a `memory`), a `cpu` list of entries that press only commands
   of his, and no other setting;
 - an `echo` (only an omitted key is none: `{}` or a non-object is refused) has `window`, `damage`, `tint` and `moves`, no other setting, `window` and `damage` whole numbers (`window` from 1, `damage` from 1 to 100), a `tint` of five whole numbers, `moves` a list of moves each with whole-number lists `starts` and `steps` (and `variants`) of scripts of his, `starts` among the steps, `ready` keys among the steps and variants with ticks from 0, and no other setting; a script with an `echo` event needs the block;
 - a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;

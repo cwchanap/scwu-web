@@ -95,6 +95,7 @@ import {
   memoryBurn,
   memoryBurnLater,
   memoryEnd,
+  memoryHangs,
   memoryMeets,
   memoryName,
   memoryPayback,
@@ -1176,7 +1177,10 @@ export class Match {
     if (loss) [f.lost, f.lostDelay] = f.hp ? [f.lost + loss, 20] : [0, 0];
     // Authored (HPA-1010): a hit that takes him to his phase's life mark puts
     // him in it, once a round (rules/phase.ts).
-    if (incoming) phaseHit(f, before);
+    // The hold a move of the opponent's had on him is lost to it: that move
+    // finds him no more (finds).
+    if (incoming && phaseHit(f, before))
+      for (const o of this.fighters) if (o.caught === f) o.broke = f;
     // A loss that leaves no life drops the player to priority 0x3c
     // (0x40e8cd), behind the other.
     if (f.hp === 0) f.z = 0x3c;
@@ -1404,6 +1408,7 @@ export class Match {
       // the entry he entered).
       f.super = false;
       f.entry = 0;
+      f.broke = null;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -2166,9 +2171,7 @@ export class Match {
               phaseRead(self, selector & 0x3f) ??
               echoRead(self, selector & 0x3f, this.roundTicks, () =>
                 this.effects.some(
-                  (e) =>
-                    e.echo?.body === e &&
-                    e.owner === this.fighters.indexOf(self),
+                  (e) => e.echo && e.owner === this.fighters.indexOf(self),
                 ),
               ) ??
               self.variables[selector & 0x3f] ??
@@ -2360,8 +2363,12 @@ export class Match {
       case 'payback':
         if (actor === self) recallPayback(self, self.target ?? undefined);
         break;
+      // Authored (HPA-1010): none after the round is decided, whose cleanup
+      // (memoryEnd) has cleared them, or a cut still playing would show its own
+      // for a draw.
       case 'name':
-        if (actor === self) memoryName(self, event.index, event.x, event.y);
+        if (actor === self && !this.over)
+          memoryName(self, event.index, event.x, event.y);
         break;
       // Authored (HPA-1010): the fighter turns to the opponent he fights, as
       // FLASHBACK's cuts do before each dash. A `veto` is read as the command
@@ -2963,13 +2970,20 @@ export class Match {
     return true;
   }
 
-  // Authored (HPA-1010): a hold or a take that finds no victim in a fighter in
-  // his phase (rules/phase.ts: no hold seizes him while he is safe, and the crack
-  // lets go of whoever last met him) ends the holder's move as a throw that
+  // Authored (HPA-1010): a hold or a take that finds no victim in a fighter whose
+  // phase took him out of the hold this move had on him (rules/phase.ts: no hold
+  // seizes him while he is safe, and the crack lets go of whoever last met him;
+  // loseLife marks the holder `broke`) ends the holder's move as a throw that
   // finds nothing does (whiffHold), or the rest of a super would play out alone
-  // and its takes fall on him after the burst, with no hit and no reaction.
+  // and its takes fall on him after the burst, with no hit and no reaction. A
+  // take of a move that never held him (TRAINING's P-HP) is his as ever.
   private finds(actor: Fighter | Effect, other: Fighter | null | undefined) {
-    return !!other?.phase && this.whiffHold(actor);
+    return (
+      !('clip' in actor) &&
+      !!other &&
+      actor.broke === other &&
+      this.whiffHold(actor)
+    );
   }
 
   // Ops 0x07 and 0x14 clear the holder's boxes and bodies (0x40e550) as an
@@ -3041,7 +3055,13 @@ export class Match {
       return;
     if (f.pending) this.enterPending(f);
     stunBegin({ ticks: this.ticks, over: this.over }, f, look, ticks, stars);
-    this.action(f, look);
+    // The stop for good of the stunner's own hold (op 0x07, no op 0x14 apply
+    // before the stun) goes with the hold, or the stun's time would never count
+    // down; a stop its reaction gave is positive and runs out. A stun the
+    // cooldown lets begin over another restarts the action, so it lasts its own
+    // time and not what is left of the one it replaces.
+    if (f.hitStop < 0) f.hitStop = 0;
+    this.action(f, look, true);
     toNeutral(f);
   }
 
@@ -4601,8 +4621,8 @@ export class Match {
     // Authored (HPA-1010): an afterimage's body enters the next step it
     // recorded when its tick comes, with nothing of the last step's left on it.
     if (e.echo?.body === e) {
-      const key = echoTick(e.echo);
-      if (key !== undefined) {
+      const keys = echoTick(e.echo);
+      for (const key of keys) {
         Object.assign(e, {
           box: null,
           boxes: [],
@@ -4621,8 +4641,8 @@ export class Match {
           pending: undefined,
         });
         this.branchTo(e, key);
-        return;
       }
+      if (keys.length) return;
     }
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
@@ -4938,9 +4958,10 @@ export class Match {
       }
       // Authored (HPA-1010): a fighter due for his phase enters its move as
       // soon as he is able (rules/phase.ts), before a payback would be. One the
-      // shock found in the air hangs there (its gravity is 0) and falls first;
-      // and as the move begins, no hold of his opponent's move reaches him.
-      if (!this.over && phaseHangs(f)) this.fall(f);
+      // shock found in the air hangs there (its gravity is 0) and falls first,
+      // a payback that is due as well (memoryHangs); and as the move begins, no
+      // hold of his opponent's move reaches him.
+      if (!this.over && (phaseHangs(f) || memoryHangs(f))) this.fall(f);
       if (phaseStep(f, f.target ?? undefined, this.over))
         for (const o of this.fighters) if (o.caught === f) o.caught = null;
       if (!this.over) {
@@ -5101,6 +5122,9 @@ export class Match {
     // bits a contact sets. It queues the victim's reaction (+0x38, 0x40f541),
     // which its next step enters (enterPending), so no stop that reaction
     // adds holds this motion pass.
+    // Authored (HPA-1010): the contacts a fighter the first of them made safe
+    // refuses, which land nothing and take no handler either.
+    const refused = new Set<(typeof contacts)[number]>();
     for (const contact of contacts) {
       const {
         f,
@@ -5126,7 +5150,10 @@ export class Match {
       } = contact;
       // Authored (HPA-1010): a second hit on the tick of the one that began his
       // phase finds him safe already.
-      if (phaseSafe(target)) continue;
+      if (phaseSafe(target)) {
+        refused.add(contact);
+        continue;
+      }
       source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
@@ -5290,10 +5317,11 @@ export class Match {
     // while struck would need a box in a guard reaction or the free state,
     // which no fighter's records hold.
     const landed = contacts.filter(
-      (c) => c.source === c.f && !c.blocked && !c.error,
+      (c) => c.source === c.f && !c.blocked && !c.error && !refused.has(c),
     );
-    for (const { f, blocked, source, error } of contacts) {
-      if (error) continue;
+    for (const contact of contacts) {
+      const { f, blocked, source, error } = contact;
+      if (error || refused.has(contact)) continue;
       if ('clip' in source) this.handle(source, blocked);
       const handler = blocked ? f.onGuard : f.onHit;
       const met = this.met(f);

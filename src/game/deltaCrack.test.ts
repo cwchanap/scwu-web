@@ -62,7 +62,10 @@ const COMBO = 99042;
 const BIG = 99043;
 const SHOT = 99044;
 const RAPID = 99045;
-const THEIRS = [TAP, SMASH, COMBO, BIG, SHOT, RAPID];
+// A shot whose hit enters a script of its own, and that script.
+const SHOT_HIT = 99046;
+const SHOT_HIT_BRANCH = 99047;
+const THEIRS = [TAP, SMASH, COMBO, BIG, SHOT, RAPID, SHOT_HIT, SHOT_HIT_BRANCH];
 const LIGHT = [1, 1, 2, 22, 23, 2];
 // What a multi-hit move gives: the rapid-hit reaction, which is over sooner.
 const QUICK = [20, 20, 2, 22, 23, 2];
@@ -93,6 +96,15 @@ beforeAll(() => {
   ryuko[BIG] = made('ryuko', [30], hit(LAUNCH, 600));
   ryuko[SHOT] = made('ryuko', [30], hit(LIGHT, 10));
   ryuko[RAPID] = made('ryuko', [30], hit(QUICK, 10));
+  ryuko[SHOT_HIT] = made(
+    'ryuko',
+    [30],
+    [
+      ...hit(LIGHT, 10),
+      { t: 0, op: 'handler', slot: 2, action: SHOT_HIT_BRANCH, offset: 0 },
+    ],
+  );
+  ryuko[SHOT_HIT_BRANCH] = made('ryuko', [10], []);
 });
 afterAll(() => {
   for (const key of THEIRS) delete scriptsOf('ryuko')[key];
@@ -368,6 +380,37 @@ describe.each([0, 1] as const)(
         expect([...seen]).toEqual(
           expect.arrayContaining(['launchUp', 'knockdown']),
         );
+      });
+
+      // Reviewed (HPA-1010, PR): the second contact of the tick the first began his
+      // crack on landed nothing but still entered its hit branch, so a shot that
+      // goes through him exploded on him for nothing.
+      it('lets a shot that meets him on the tick of the blow go through him: it does not enter its hit branch', () => {
+        const d = duel(side);
+        d.f.hp = MARK + 10;
+        enter(d.match, d.other, TAP);
+        const shot = spawn(d.match, 1 - side, SHOT_HIT, {
+          x: d.f.x,
+          y: 0,
+          facing: d.other.facing,
+        });
+        d.step();
+        expect(d.f.hp).toBe(MARK);
+        expect(d.f.phase).not.toBeNull();
+        expect(shot.pending).toBeUndefined();
+        expect(shot.onHit).toBe(SHOT_HIT_BRANCH);
+        expect(shot.connected).toBe(false);
+        // Before the crack the same shot lands and takes its branch.
+        const plain = duel(side);
+        plain.f.hp = MARK + 100;
+        const hit = spawn(plain.match, 1 - side, SHOT_HIT, {
+          x: plain.f.x,
+          y: 0,
+          facing: plain.other.facing,
+        });
+        plain.step();
+        expect(plain.f.hp).toBe(MARK + 90);
+        expect(hit.pending).toBe(SHOT_HIT_BRANCH);
       });
 
       it('waits for him to be on his feet: a launched fighter gets up first, then the crack', () => {
@@ -1705,5 +1748,41 @@ describe.each([0, 1] as const)(
         expect(d.f.hp).toBe(MARK);
       },
     );
+  },
+);
+
+// A take that never held him (HPA-1010, review of the PR): the phase rule ends the
+// move of a holder it took him from, but TRAINING's P-HP takes 100 of the
+// opponent's life at any range with no hold at all, and it kept finding him gone
+// for the rest of the round once he had cracked (his `phase` never goes).
+describe.each([0, 1] as const)(
+  'DELTA’s crack against a take that holds nobody, as player %i',
+  (side) => {
+    it('lets TRAINING’s P-HP take its 100 before, across and after the crack', () => {
+      const d = duel(side, 400, 'training');
+      d.f.hp = MARK + 100;
+      const press = () => {
+        d.step({}, { punch: true });
+        d.run(40);
+      };
+      const lost = () => {
+        const before = d.f.hp;
+        press();
+        return before - d.f.hp;
+      };
+      // The take that crosses the mark, and the crack it starts.
+      expect(lost()).toBe(100);
+      expect(d.f.phase).not.toBeNull();
+      expect(d.f.hp).toBe(MARK);
+      expect(blaster(d)).toBeGreaterThanOrEqual(0);
+      expect(free(d)).toBeGreaterThanOrEqual(0);
+      expect(d.f.phase).toMatchObject({ on: true, safe: false });
+      // BLASTER and free: the next one is not the end of any hold of his.
+      d.f.hp = 300;
+      expect(lost()).toBe(100);
+      expect(lost()).toBe(100);
+      expect(d.f.hp).toBe(100);
+      expect(d.other.action).toBe('idle');
+    });
   },
 );
