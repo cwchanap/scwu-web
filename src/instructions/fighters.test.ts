@@ -271,3 +271,66 @@ describe('instructions page', () => {
       );
   });
 });
+
+// HPA-1011: DELTA's guide lists each of his skills and supers with the input
+// and stock cost his spec gives, so a change of the spec's command steps or
+// stock gates fails here until the page follows.
+describe("DELTA's guide page (HPA-1011)", () => {
+  const spec = JSON.parse(
+    readFileSync(here + '../../art/delta/game/spec.json', 'utf8'),
+  ) as {
+    commands: {
+      names: Record<string, string>;
+      new: Record<string, { steps: number[] }>;
+    };
+    cpuStocks: Record<string, number>;
+  };
+  const rows = GUIDES_DATA.delta.sections.flatMap((section) => section.rows);
+  const plain = (html: string) => html.replace(/<[^>]+>/g, '');
+  // A command's steps as the keys the page shows: 0x3000 is any gap, the
+  // low nibble a direction (4 down, 2 forward, 6 back), 0x80 G, 0x10 H and 0x40 E.
+  const typed = (steps: number[]) =>
+    steps
+      .map((step) =>
+        step & 0xf
+          ? ({ 4: '↓', 2: '→', 6: '←' } as Record<number, string>)[step & 0xf]
+          : (({ 0x80: 'G', 0x10: 'H', 0x40: 'E' } as Record<number, string>)[
+              step & 0xf0
+            ] ?? ''),
+      )
+      .join('');
+
+  it('lists each skill and super under its name with the keys its command steps need', () => {
+    for (const [n, { steps }] of Object.entries(spec.commands.new)) {
+      const name = spec.commands.names[n];
+      const row = rows.find((r) => r.name.includes(name));
+      expect(row, name).toBeDefined();
+      expect(plain(row!.input), name).toContain(typed(steps));
+    }
+    // The ones with a key of their own say so.
+    const input = (name: string) =>
+      plain(rows.find((r) => r.name === name)!.input);
+    expect(input('CRASH INTRUDE')).toContain('F');
+    expect(input('LANCE WALL')).toBe('hold E');
+  });
+
+  it("charges each super the stocks his CPU's gate names, and the skills none", () => {
+    for (const [n, stocks] of Object.entries(spec.cpuStocks)) {
+      const row = rows.find((r) => r.name === spec.commands.names[n]);
+      expect(row?.cost, spec.commands.names[n]).toBe(stocks);
+    }
+    for (const name of [
+      'LUNGE · SPLIT · JOIN',
+      'PASS · BACK · ROUND',
+      'CRASH INTRUDE',
+      'LANCE WALL',
+    ])
+      expect(rows.find((r) => r.name === name)?.cost, name).toBe(0);
+  });
+
+  it('leaves out the stand-ins: no page still to come, no word of his sounds', () => {
+    const { tag } = GUIDES_DATA.delta;
+    expect(tag).not.toMatch(/still|to come|sound/i);
+    for (const row of rows) expect(row.desc).not.toMatch(/sound|voice/i);
+  });
+});
