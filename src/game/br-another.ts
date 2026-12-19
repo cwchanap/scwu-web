@@ -422,12 +422,14 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
   const players = row
     .flatMap((pair) => shuffle(pair))
     .map((member) => ROSTER.indexOf(member));
-  return onStage(
-    {
-      ...assemble(roles, roles, players, true, 9, allies),
-      randomPalettes: true,
-    },
-    stage,
+  return deepFreeze(
+    onStage(
+      {
+        ...assemble(roles, roles, players, true, 9, allies),
+        randomPalettes: true,
+      },
+      stage,
+    ),
   );
 };
 
