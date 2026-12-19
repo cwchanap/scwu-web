@@ -132,8 +132,10 @@ export interface GameStatus {
   // On the title or the character select screen, and the pair it last chose.
   selecting: boolean;
   fighters: [Who, Who];
-  // The stage the match plays on: the Menu's choice, or the home stage of the
-  // fighter a select screen's pick seated (authored, HPA-1011).
+  // The stage the Menu shows: its choice, or the home stage of the fighter a
+  // select screen's pick seated (authored, HPA-1011). A story battle plays the
+  // stage of its step and this does not name it, so the Menu's choice stays
+  // the Menu's.
   stage: Stage;
   // In a story battle.
   story: boolean;
