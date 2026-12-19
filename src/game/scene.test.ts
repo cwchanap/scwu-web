@@ -360,7 +360,7 @@ describe('SHUWA and TOPPA skill effects', () => {
     expect(images.every((i) => !i.visible)).toBe(true);
   });
 
-  it('holds the beam frame on a stopped clock and reuses the pool for the low-life ray', () => {
+  it('holds the beam frame on a stopped clock and keeps its originating variant', () => {
     const { scene, view, artIn } = boot();
     artIn();
     const fx = view.skillEffects as SkillEffects;
@@ -381,9 +381,14 @@ describe('SHUWA and TOPPA skill effects', () => {
     draw();
     expect(core.frame).toBe(4);
     shuwa.branch = 278;
-    beam.age += 5;
     draw();
-    expect(core.frame).toBe(5);
+    expect(core.frame).toBe(4);
+    const low = spawn(match, 0, 273, { x: 500, y: -163 });
+    low.age = 15;
+    match.effects = [low];
+    fx.clear();
+    draw();
+    expect(core.frame).toBe(6);
     expect(added).toHaveBeenCalledTimes(count);
     fx.clear();
     expect(core.visible).toBe(false);

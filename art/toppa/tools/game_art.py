@@ -90,7 +90,7 @@ def hovers(spec):
     return out
 
 
-def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None):
+def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None, floor_ko=False):
     game, sprite_dir, fx_dir = root / "game", root / "sprites", root / "fx"
     spec = json.loads((game / "spec.json").read_text(encoding="utf8"))
     sprite_anchors = json.loads((sprite_dir / "anchors.json").read_text(encoding="utf8"))
@@ -118,7 +118,7 @@ def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None):
         if n in effects:
             return fx_anchors[n]
         a = sprite_anchors[sprite(n)]
-        if n == "ko":  # Helmet and heels rest on the floor. The glove and wrench extend 3 px below them.
+        if floor_ko and n == "ko":  # Helmet and heels rest on the floor. The glove and wrench extend 3 px below them.
             return dict(a, anchor=[a["anchor"][0], a["size"][1] - 3])
         return dict(a, anchor=[a["anchor"][0], a["anchor"][1] - (donor_dy[stands_in[n]] if n in stands_in else 0)])
 
@@ -181,4 +181,4 @@ def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None):
 
 
 if __name__ == "__main__":
-    main()
+    main(floor_ko=True)

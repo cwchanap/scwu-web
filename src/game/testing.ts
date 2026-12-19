@@ -11,7 +11,7 @@ import type { Who } from './characters';
 import { fighterPose, HUD_FACES } from './matchActors';
 import { firstStrike } from './matchReactions';
 import { Match } from './match';
-import type { Effect, Fighter, Input } from './matchTypes';
+import type { Effect, Fighter, Input, Spawner } from './matchTypes';
 import { memoryRow } from './rules/memory';
 
 // For the tests that read the exported PNGs and WAVs in public/assets/. They
@@ -305,22 +305,22 @@ export function spawn(
   slot?: number,
 ): Effect {
   const m = match as unknown as {
-    spawnObject(
-      parent: { x: number; y: number; facing: -1 | 1 },
-      owner: number,
-      event: object,
-    ): void;
+    spawnObject(parent: Spawner, owner: number, event: object): void;
   };
   const before = new Set(match.effects);
-  m.spawnObject({ x, y, facing }, owner, {
-    flags: slot === undefined ? 5 : 1,
-    action: index,
-    offset: 0,
-    x: 0,
-    y: 0,
-    slot: slot ?? 0,
-    z: 0,
-  });
+  m.spawnObject(
+    { x, y, facing, branch: match.fighters[owner]?.branch },
+    owner,
+    {
+      flags: slot === undefined ? 5 : 1,
+      action: index,
+      offset: 0,
+      x: 0,
+      y: 0,
+      slot: slot ?? 0,
+      z: 0,
+    },
+  );
   return match.effects.find((e) => !before.has(e))!;
 }
 

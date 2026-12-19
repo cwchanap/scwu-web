@@ -2587,6 +2587,25 @@ describe("TOPPA's authored export", () => {
     expect(spec.cutInputs).toEqual([35]);
   });
 
+  it('cuts his costume spawn from flattened and display-frame events', () => {
+    type Event = { op?: string; action?: number };
+    const eventsOf = (frame: { events?: Event[] }) => frame.events ?? [];
+    for (const script of Object.values(toppa.scripts)) {
+      expect(script.events).not.toContainEqual(
+        expect.objectContaining({ op: 'spawn', action: 36 }),
+      );
+      for (const frame of script.frames)
+        expect(eventsOf(frame as { events?: Event[] })).not.toContainEqual(
+          expect.objectContaining({ op: 'spawn', action: 36 }),
+        );
+    }
+    for (const frames of Object.values(toppa.clips))
+      for (const frame of frames)
+        expect(eventsOf(frame as { events?: Event[] })).not.toContainEqual(
+          expect.objectContaining({ op: 'spawn', action: 36 }),
+        );
+  });
+
   // The held poses that her drawings stand in for are CHUNG's. Images no
   // normal frame of hers places: 199, which he only shows held, and 136, which
   // only his punch 1 frames show since her own punches show her drawings.
