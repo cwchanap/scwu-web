@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Script } from '../animations';
 import { CHARACTERS, guardWalkOf, lifeOf } from '../characters';
+import { KEYS } from '../commands';
 import type { GuardWalk, Who } from '../characters';
 import { Match } from '../match';
 import { HIT_RESPONSES } from '../matchReactions';
@@ -163,6 +164,33 @@ describe('the guard that walks (HPA-1009)', () => {
     } finally {
       (CHARACTERS.kiki as { guardWalk?: GuardWalk }).guardWalk = guard;
     }
+  });
+
+  // HPA-1011: a CPU presses no key, its step writes the key's command (cpu.ts).
+  // RYUKO's `ex` key is entry 15; KIKI has no key of her own on it.
+  it("counts a CPU's command of the key's entry as the key held: raises, keeps it up and drops without it", () => {
+    const match = new Match('practice', false, 3, ['ryuko', 'kiki']);
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+    const [f, other] = match.fighters;
+    other.x = f.x + 300 * 1.5;
+    const command = KEYS.ryuko.find(([control]) => control === 'ex')![1];
+    expect(command).toBe(15);
+    expect(guardWalkRaise(f, { command })).toBe(RAISE);
+    expect(guardWalkRaise(f, { command, right: true })).toBe(RAISE);
+    // Another command holds nothing, and a fighter without the key's command
+    // is held by the key alone.
+    expect(guardWalkRaise(f, { command: command + 1 })).toBeUndefined();
+    expect(guardWalkRaise(other, { command })).toBeUndefined();
+    expect(guardWalkRaise(other, { ex: true })).toBe(RAISE);
+    // Up, a step that writes the command stands, walks with forward and drops
+    // without it, as the key would.
+    enter(match, f, RAISE);
+    for (let t = 0; t < 21; t++) match.step({ ex: true }, {});
+    expect(guardWalkUp(f)).toBe(true);
+    expect(guardWalkStep(match, f, { command })).toBeUndefined();
+    expect(guardWalkStep(match, f, { command, right: true })).toBe(WALK);
+    expect(guardWalkStep(match, f, { command: command + 1 })).toBe(DROP);
+    expect(guardWalkStep(match, f, {})).toBe(DROP);
   });
 
   it('raises for its own 20 ticks, then stands up while the key is held; it is up only in the stance', () => {

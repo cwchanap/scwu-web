@@ -1,6 +1,7 @@
 import { animationDuration } from '../animations';
 import type { ObjectKey } from '../animations';
 import { guardWalkOf } from '../characters';
+import { KEYS } from '../commands';
 import { HIT_RESPONSES } from '../matchReactions';
 import type { Fighter, Input, ScriptBox } from '../matchTypes';
 
@@ -10,7 +11,8 @@ import type { Fighter, Input, ScriptBox } from '../matchTypes';
 // LANCE WALL is the first). Until now a guard was a pose a fighter stood in,
 // and a fighter who guarded could not move.
 //
-// The guard is a held key. Pressing it is an ordinary command (the key's entry
+// The guard is a held key (a CPU's step that writes the key's command holds it,
+// guardKeyHeld). Pressing it is an ordinary command (the key's entry
 // enters the `raise` script, which the spec's `keys` and `commands` give it);
 // from then on the rule picks the fighter's script each tick from the keys held,
 // as rules/giant.ts picks a form's:
@@ -57,6 +59,18 @@ export function guardWalkUp(f: Fighter) {
   );
 }
 
+// Whether the guard's key is held this tick. Authored (HPA-1011): a CPU presses
+// no key, its step writes a command (cpu.ts), so a step that writes the key's
+// command holds the guard as the key would, and a CPU walks in behind it
+// (DELTA's calm table: forward and LANCE WALL's command in one step).
+function guardKeyHeld(f: Fighter, key: string, input: Input) {
+  const command = KEYS[f.who].find(([control]) => control === key)?.[1];
+  return (
+    !!input[key as keyof Input] ||
+    (command !== undefined && input.command === command)
+  );
+}
+
 // The script that raises the fighter's guard if its key is held now, for a rule
 // that took him out of the guard and gives it back (rules/memory.ts).
 export function guardWalkRaise(
@@ -64,7 +78,7 @@ export function guardWalkRaise(
   input: Input,
 ): ObjectKey | undefined {
   const guard = guardWalkOf(f.who);
-  return guard && input[guard.key as keyof Input] ? guard.raise : undefined;
+  return guard && guardKeyHeld(f, guard.key, input) ? guard.raise : undefined;
 }
 
 // The response slot (op 0x17's six: standing, crouching, air, then the same
@@ -102,7 +116,7 @@ export function guardWalkStep(
     return undefined;
   if (here !== guard.raise && here !== guard.stance && here !== guard.walk)
     return undefined;
-  if (!input[guard.key as keyof Input] || match.winner) return guard.drop;
+  if (!guardKeyHeld(f, guard.key, input) || match.winner) return guard.drop;
   const forward = f.facing === 1 ? input.right : input.left;
   const next = forward ? guard.walk : guard.stance;
   return here === next ? undefined : next;
