@@ -325,7 +325,348 @@
     },
     "guard": false,
     "walk": 350,
-    "armour": true
+    "armour": true,
+    "cpu": [
+      {
+        "flags": 0,
+        "probability": 100,
+        "min": 0,
+        "max": 1400,
+        "steps": [
+          {
+            "direction": 2,
+            "command": 0,
+            "duration": 20
+          }
+        ]
+      },
+      {
+        "flags": 2,
+        "probability": 100,
+        "min": 0,
+        "max": 1400,
+        "steps": [
+          {
+            "direction": 2,
+            "command": 0,
+            "duration": 20
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 15,
+        "min": 300,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 13,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 10,
+        "min": 100,
+        "max": 500,
+        "steps": [
+          {
+            "direction": 9,
+            "command": 0,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 0,
+            "duration": 60
+          }
+        ]
+      },
+      {
+        "flags": 1,
+        "probability": 60,
+        "min": 0,
+        "max": 220,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 10
+          }
+        ]
+      },
+      {
+        "flags": 3,
+        "probability": 60,
+        "min": 0,
+        "max": 220,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 10
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 55,
+        "min": 100,
+        "max": 180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 12
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 0,
+            "duration": 20
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 55,
+        "min": 20,
+        "max": 120,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 12
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 0,
+            "duration": 20
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 40,
+        "min": 110,
+        "max": 220,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 6,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 20,
+        "min": 110,
+        "max": 220,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 6,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 35,
+        "min": 0,
+        "max": 150,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 9,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 15,
+        "min": 0,
+        "max": 150,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 9,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 19,
+            "duration": 40
+          },
+          {
+            "direction": 0,
+            "command": 5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 40,
+        "min": 0,
+        "max": 100,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 18,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 2,
+        "probability": 35,
+        "min": 50,
+        "max": 200,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 17,
+            "duration": 15
+          },
+          {
+            "direction": 8,
+            "command": 0,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 0,
+            "duration": 10
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 35,
+        "min": 0,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 15,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 10,
+        "min": 0,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 15,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 0,
+            "duration": 120
+          },
+          {
+            "direction": 0,
+            "command": 5,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 15,
+        "min": 0,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 4,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 15,
+        "min": 0,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 2,
+            "duration": 1
+          }
+        ]
+      }
+    ]
   },
   "ui": {
     "portrait": "ui/portrait.png",
@@ -372,5 +713,245 @@
         }
       }
     ]
+  },
+  "cpu": [
+    {
+      "flags": 0,
+      "probability": 100,
+      "min": 150,
+      "max": 1400,
+      "steps": [
+        {
+          "direction": 2,
+          "command": 16,
+          "duration": 60
+        }
+      ]
+    },
+    {
+      "flags": 2,
+      "probability": 100,
+      "min": 0,
+      "max": 1400,
+      "steps": [
+        {
+          "direction": 2,
+          "command": 16,
+          "duration": 60
+        }
+      ]
+    },
+    {
+      "flags": 2,
+      "probability": 45,
+      "min": 50,
+      "max": 200,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 17,
+          "duration": 15
+        },
+        {
+          "direction": 8,
+          "command": 0,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 0,
+          "duration": 10
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 60,
+      "min": 100,
+      "max": 180,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 12
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 0,
+          "duration": 20
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 60,
+      "min": 20,
+      "max": 120,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 12
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 0,
+          "duration": 20
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 40,
+      "min": 110,
+      "max": 220,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 6,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 40
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 40
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 25,
+      "min": 110,
+      "max": 220,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 6,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 40
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 40
+        },
+        {
+          "direction": 0,
+          "command": 5,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 35,
+      "min": 0,
+      "max": 150,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 9,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 40
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 40
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 45,
+      "min": 0,
+      "max": 100,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 18,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 12,
+      "min": 300,
+      "max": 1180,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 15,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 12,
+      "min": 120,
+      "max": 900,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 1,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 6,
+      "min": 0,
+      "max": 400,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 3,
+          "duration": 1
+        }
+      ]
+    }
+  ],
+  "cpuStocks": {
+    "1": 1,
+    "2": 1,
+    "3": 3,
+    "4": 3,
+    "5": 1
   }
 }

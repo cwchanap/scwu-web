@@ -1794,6 +1794,9 @@ describe.each([0, 1] as const)(
 
 // DELTA as the CPU of the second seat: his table presses its own buttons all the
 // while, which nothing may let begin a move of his in the reaction's last tick.
+// How long the reaction lasts is the blow's and the move he was in (HPA-1011: his
+// tables play armoured skills and LANCE WALL too, which a blow does not stop or
+// make him reel from), so the test reads when he is first free, not the count.
 describe('DELTA’s crack for the CPU of the second seat', () => {
   it.each([1, 2, 3, 4, 5, 6, 7, 8])(
     'comes as soon as he is on his feet, whatever his table would do (seed %i)',
@@ -1804,6 +1807,7 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
       delta.x = ryuko.x + 100;
       delta.hp = MARK + 10;
       let cross = -1;
+      let free = -1;
       let crack = -1;
       const seen = new Set<unknown>();
       for (let t = 0; t < 1500 && crack < 0; t++) {
@@ -1812,15 +1816,39 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
           t % 20 < 2 ? { punch: true } : t % 20 < 10 ? { right: true } : {},
         );
         if (cross < 0 && delta.phase) cross = t;
-        if (cross >= 0 && t > cross) seen.add(playing(delta));
+        // The first tick he stands free once the blow has crossed the mark.
+        if (t > cross && cross >= 0 && free < 0 && delta.action === 'idle')
+          free = t;
+        if (free >= 0 && t > free) seen.add(playing(delta));
         if (playing(delta) === CRACK) crack = t;
       }
       expect(cross).toBeGreaterThanOrEqual(0);
-      // The reaction of the blow, and the crack on the first tick he is free.
-      expect(crack - cross).toBe(42);
+      // The crack on the tick after the first he is free, and no move of his
+      // before it, whatever his table pressed.
+      expect(crack).toBe(free + 1);
       expect([...seen].filter((k) => typeof k === 'number')).toEqual([CRACK]);
     },
   );
+
+  // A blow that lands on his bare standing (no guard, no move) leaves him the
+  // 42 ticks the HPA-1010 test counted: the reaction, then the crack.
+  it('cracks 42 ticks after a blow that finds him standing (seed 2)', () => {
+    const match = new Match('cpu', false, 2, ['ryuko', 'delta']);
+    while (match.roundTicks <= match.fightTick) match.step({});
+    const [ryuko, delta] = match.fighters;
+    delta.x = ryuko.x + 100;
+    delta.hp = MARK + 10;
+    let cross = -1;
+    let crack = -1;
+    for (let t = 0; t < 1500 && crack < 0; t++) {
+      match.step(
+        t % 20 < 2 ? { punch: true } : t % 20 < 10 ? { right: true } : {},
+      );
+      if (cross < 0 && delta.phase) cross = t;
+      if (playing(delta) === CRACK) crack = t;
+    }
+    expect(crack - cross).toBe(42);
+  });
 });
 
 // The moves that once left DELTA due for the crack for the rest of the round,

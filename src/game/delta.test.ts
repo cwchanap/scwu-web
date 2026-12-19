@@ -918,7 +918,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
   });
 
   it('plays Vs. CPU rounds from his CPU table, only his own moves and drawings', () => {
-    // The moves of his table: RYUKO's CPU rows for his kept entries.
+    // The moves of his table: RYUKO's CPU rows for the commands he keeps and
+    // his own rows (spec.json `cpu`, deltaCpu.test.ts), which play his skills.
     const allowed = new Set([
       ...Object.keys(
         (
@@ -953,9 +954,9 @@ describe('DELTA (authored, donor RYUKO)', () => {
         for (let t = 0; t < 9000 && !match.resultReady; t++) {
           match.step({});
           // An idle DELTA would learn the CPU's moves and catch them (it
-          // attacks into his catch, so it loses; its awareness of the catch is
-          // HPA-1011's), and the round would never reach the end these tests
-          // measure: here he remembers nothing.
+          // attacks into his catch, so it loses; a CPU DELTA does not wait for
+          // that, his tables just attack, HPA-1011), and the round would never
+          // reach the end these tests measure: here he remembers nothing.
           delta.memory = null;
           for (const image of foreignOf([fighterPose(delta).image]))
             foreign.add(image);
@@ -976,13 +977,16 @@ describe('DELTA (authored, donor RYUKO)', () => {
     expect([...played].filter((key) => !allowed.has(key))).toEqual([]);
     expect([...played]).toEqual(
       expect.arrayContaining([
-        RYUKO.crouchPunch,
         RYUKO.kick,
-        RYUKO.crouchKick,
         RYUKO.hitUp,
         RYUKO.grab,
         RYUKO.punch3,
-        RYUKO.dash,
+        // His skills (HPA-1011): LUNGE, PASS, LANCE WALL's walk-in and
+        // VOLTEKKA.
+        17010,
+        17020,
+        17042,
+        17110,
       ]),
     );
   });
@@ -1032,8 +1036,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
       const f = match.fighters[0];
       for (let t = 0; t < 9000 && !match.resultReady; t++) {
         match.step({});
-        // He remembers nothing, so the CPU's moves land (see above: an idle
-        // DELTA beating the CPU is HPA-1011's, not this test's).
+        // He remembers nothing, so the CPU's moves land (see above).
         f.memory = null;
         const set = shown.get(String(f.action)) ?? new Set<string>();
         shown.set(String(f.action), set.add(drawn(f)));
@@ -2412,10 +2415,11 @@ describe('DELTA’s armour', () => {
   });
 
   it('comes off in a round decided while he wears it, as the win begins', () => {
-    // Vs. CPU, DELTA the CPU: the round's time runs out in the middle of his
-    // play (seed 17: a move) or just after (seed 5: 25 ticks left), and he
-    // takes the round with 500 life.
-    for (const seed of [5, 17]) {
+    // Vs. CPU, DELTA the CPU (HPA-1011: his tables attack, so he knocks the
+    // idle RYUKO out in the middle of a move he wears it in, seed 3, or with
+    // the clock at its last 20 ticks, seed 10) and takes the round with 500
+    // life.
+    for (const seed of [3, 10]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
       const f = match.fighters[1];
       const armour: number[] = [];
