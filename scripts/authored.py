@@ -778,8 +778,11 @@ def export_authored(fighter, folder, donors, originals=()):
     # The input checks (op 0x16) that jump to actions it lacks (spec.json `cutInputs`), such as an intro's down-held
     # jump into an EX mode it does not have.
     cut_inputs = set(spec.get("cutInputs", []))
+    cut_spawns = set(spec.get("cutSpawns", []))  # omit effects tied to the donor's costume
     for script in scripts.values():
-        script["events"] = [e for e in script["events"] if not (e["op"] == "input" and e["action"] in cut_inputs)]
+        script["events"] = [e for e in script["events"]
+                            if not (e["op"] == "input" and e["action"] in cut_inputs)
+                            and not (e["op"] == "spawn" and e["action"] in cut_spawns)]
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
     memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
@@ -848,6 +851,29 @@ def export_authored(fighter, folder, donors, originals=()):
                 f.update(image=10000 + m, packed_image=10000 + m)
             if f["image"] in drawings:
                 place(f, m, f["image"])
+    # Authored result poses stand on their own anchors. A block's first displays keep their
+    # duration, events and boxes, but brace on contact before settling into the held guard.
+    def pose(image, duration):
+        (ax, ay), (w, h) = anchors[drawings[image]]["anchor"], anchors[drawings[image]]["size"]
+        return dict(pc=0, image=image, packed_image=image, duration=duration, dx=w // 2 - ax, dy=h - ay,
+                    width=w, height=h, flip_x=False, flip_y=False, ignore_facing=False, extra_bytes="")
+
+    for name, sequence in spec.get("results", {}).items():
+        clips[name] = [pose(image, ticks) for image, ticks in sequence]
+    if impact := spec.get("blockImpact"):
+        for name, frames in list(clips.items()):
+            if "block" not in name.lower() and "guard" not in name.lower():
+                continue
+            stance = "air" if name.startswith("air") else "low" if name.startswith("crouch") else "stand"
+            # A light block normally shares the guard clip. Keep the unstruck guard separate.
+            target = {"guard": "block", "crouchGuard": "crouchBlock", "airGuard": "airBlock"}.get(name, name)
+            count = 3 if len(frames) == 5 else 1  # heavy/rapid shake, or the first light/air display
+            recoil = []
+            for f in frames[:count]:
+                body = pose(impact[stance], f["duration"])
+                body["dx"] += f["dx"] - frames[0]["dx"]
+                recoil.append(dict(f, **body))
+            clips[target] = recoil + frames[count:]
     # Held poses (op 0x07) draw from the image's corner (heldPlacement), so they keep the donor's corner offsets,
     # moved by the drawing's anchor against the donor's: its reference point, (w//2 - rx, h - ry), where it shows the
     # image in its own frames, else the image's bottom centre.
@@ -1011,7 +1037,13 @@ def export_authored(fighter, folder, donors, originals=()):
     for cue in spec.get("cues", []):
         index, old = own_sound(cue["clip"]), cue.get("replace")
         for target, t in cue["at"].items():
-            frames = clips.get(target[5:]) if target.startswith("clip:") else None
+            # Reaction branches draw the script's poses directly. Their sounds live
+            # on the display, whereas attack cues run on the script clock.
+            frames = None
+            if target.startswith("clip:"):
+                frames = clips.get(target[5:])
+            elif target.startswith("pose:"):
+                frames = scripts.get(target[5:], {}).get("frames")
             if target not in scripts and not (frames and t < len(frames)):
                 sys.exit(f"{who}'s cue {cue['clip']} names {target} at {t}, which it lacks; refusing to export.")
             events = scripts[target]["events"] if frames is None else frames[t].setdefault("events", [])
@@ -1028,6 +1060,12 @@ def export_authored(fighter, folder, donors, originals=()):
                               dict(op="sound", index=index, t=t))
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
+    # Reactions share the fighter's voice channel, but sit below move calls and KOs.
+    clips_by_index = {**sounds, **{str(n): clip for clip, n in own_sounds.items()}}
+    data["voiceSounds"] = {
+        n: "reaction" if clip in ("voice-flinch.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
+        for n, clip in clips_by_index.items() if clip.startswith("voice-")
+    }
     # Its select programs (its seat, select.ts): the donor's, without the TEAM VS card (above).
     select = {k: [list(r) for r in v] for k, v in programs.items() if k not in cards}
     for r in select[face]:

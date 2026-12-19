@@ -1,20 +1,46 @@
 # SHUWA's voice and sounds
 
-His own voice and sound effects (HPA-1307): 22 one-shot clips made with ElevenLabs (24 until HPA-1356 removed SWING's two and HPA-1357 the THREE MINUTES beam; the light-hit yelp added 13 Dec), so nothing here is cut from the
-game, and nine Japanese voice lines for his moves (29 Nov, "Japanese lines" below). Every voice clip was redone in a sillier voice on 13 Dec ("The voice"). The WAVs live in `../game/sound/`, inside the assets fingerprint, so the exporter can read them (the ticket named
+His voice and sound effects use ElevenLabs recordings. The original set (HPA-1307) includes nine Japanese move lines. The WAVs live in `../game/sound/`, inside the assets fingerprint, so the exporter can read them (the ticket named
 `art/shuwa/sound/`, which only holds this README, outside the fingerprint, so a doc edit never forces an upload).
 
 They are wired in (HPA-1307, second PR): `../game/spec.json` `sounds` maps a donor sound index to a clip, `cues` retargets
 or adds one at a tick of one script, and `lamp.beep` is the lamp's. "Where each clip plays" below lists them; the donor's
 (RYUKO's) other sounds, hit sparks and the like, still play beside them.
 
-Each clip is 22050 Hz, mono, 16-bit PCM, like the game's own sounds, with a peak at or under -1 dBFS (the soft limiter
-below keeps the loudest clips there). RYUKO's 46 sounds have a median RMS of -13.4 dBFS, so these sit at about -14 to
--17 dBFS RMS and play at the same level beside hers.
+All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at half volume, while the KO call plays at full volume.
+
+## Dedicated skill calls
+
+These lines use the **SHUWA v2 goofy** voice and ElevenLabs `eleven_v4` in the same flow as the round dialogue. Each recording keeps the original speed and pitch. Only the outer pauses were trimmed, with short edge fades and levels matched to −14 dBFS RMS.
+
+| Move        | File                    | Prompt                               | Generation             | Duration | Peak (dBFS) |
+| ----------- | ----------------------- | ------------------------------------ | ---------------------- | -------- | ----------- |
+| Specium     | `voice-jp-specium.wav`  | `[shouting] [confident] くらえっ！`  | `tstDtOVcYdNzDHvXCk3E` | 0.936 s  | -2.1        |
+| Ultra Slash | `voice-jp-ring.wav`     | `[shouting] [dramatic] 真っ二つだ！` | `Vruwvx0jAa7AV90ysf2O` | 1.155 s  | -2.0        |
+| Recharge    | `voice-jp-recharge.wav` | `[triumphant] 充電完了！`            | `MEt582BilIPfXftm9fR7` | 1.242 s  | -2.0        |
+
+## Round dialogue
+
+The entrance cues replace the name call only in intro scripts. The dialogue uses the ElevenLabs model, flow and voice profile listed under Arcade reactions.
+SHUWA's boast sets up the joke about his three-minute limit. The victory line is fixed, independent of the match clock.
+
+| File             | Prompt                         | Generation             | Duration | RMS / peak (dBFS) |
+| ---------------- | ------------------------------ | ---------------------- | -------- | ----------------- |
+| `voice-join.wav` | `[confident] 三分で決めるぜ！` | `dRP0PttZ6J5XeuA8Jzfx` | 1.430 s  | -14.0 / -2.0      |
+
+## Arcade reactions
+
+The four reaction clips use separate ElevenLabs `eleven_v4` performances from flow `RRwccpgElvFjtnt0OgcJ`.
+Voice profile **SHUWA v2 goofy** (`lkX4EFK6o7aZ1u44oL1D`). The clips retain their original pitch and speed.
+The edits trim silence and breaths, apply short edge fades, match levels and limit peaks before export as 22,050 Hz mono 16-bit PCM.
+
+| File               | Prompt                            | Generation             | Duration | RMS / peak (dBFS) |
+| ------------------ | --------------------------------- | ---------------------- | -------- | ----------------- |
+| `voice-flinch.wav` | `[sharp startled grunt] ぐえっ！` | `QDmbKGZR4epB3fY7LMBH` | 0.342 s  | -12.5 / -1.6      |
 
 ## The voice
 
-One voice for every shout and grunt: **`lkX4EFK6o7aZ1u44oL1D`** ("SHUWA v2 goofy (SCWU fighter)"), since 13 Dec 2026.
+Voice profile: **`lkX4EFK6o7aZ1u44oL1D`** ("SHUWA v2 goofy (SCWU fighter)"), since 13 Dec 2026.
 The first voice (`z2hYA8a6EspcB5AmD2Zg`, designed "cool, calm and quiet") sounded flat: measured with Praat, its
 lines swung a median 10 semitones in pitch, among the calmest in the cast (cast median 14; the loudest male voices,
 SOU, ASTROMAN, ZOMA and ZAKU, 22 to 26). The owner asked for something more exaggerated and a bit ridiculous, with the
@@ -30,18 +56,13 @@ flow "SHUWA voice v2, goofy (B2)", `PCeNYmNN3bpyYM9V8Teu`, holds both). **Owner 
 voice is exaggerated, even for a loss.** The grunts are Japanese kiai now, in the cast's style (どりゃー, うわぁ), and the
 KO and win are short lines, as most of the cast's are.
 
-| Clip                  | Used for             | Line                                        | Prompt                                             | Length |
-| --------------------- | -------------------- | ------------------------------------------- | -------------------------------------------------- | ------ |
-| `voice-light.wav`     | Light attack shout   | ハッ "Hah!"                                 | `[shouting] [playful] ハッ！`                      | 0.54 s |
-| `voice-medium.wav`    | Medium attack shout  | とりゃっ "Torya!"                           | `[shouting] [excited] とりゃっ！`                  | 0.77 s |
-| `voice-heavy.wav`     | Heavy attack shout   | どりゃあああ "Doryaaa!"                     | `[shouting] [dramatically] どりゃあああっ！`       | 1.47 s |
-| `voice-shuwa.wav`     | His call, "Shuwa!"   | シュワッ "Shuwa!"                           | `[shouting] [excited] シュワッ！`                  | 0.93 s |
-| `voice-super.wav`     | Long "Shuwaaa!"      | シュワァァァ                                | `[shouting] [dramatically] シュワァァァァァッ！`   | 1.82 s |
-| `voice-hit.wav`       | Heavy hit grunt      | ぐわっ "Gwah!"                              | `[shouting] [surprised] ぐわっ！`                  | 0.63 s |
-| `voice-hit-light.wav` | Light hit yelp (new) | いてっ "Ow!"                                | `[shouting] [surprised] いてっ！`                  | 0.70 s |
-| `voice-knockdown.wav` | Knockdown cry        | うわぁぁぁ "Waaah!"                         | `[shouting] [dramatically] うわぁぁぁぁっ！`       | 1.64 s |
-| `voice-ko.wav`        | KO cry               | そんなバカな "No way!"                      | `[shouting] [dramatically] そんなバカなぁぁぁっ！` | 1.96 s |
-| `voice-win.wav`       | Win line             | 正義は勝つ！シュワッ "Justice wins! Shuwa!" | `[shouting] [happy] 正義は勝つ！ シュワッ！`       | 2.06 s |
+| Clip               | Used for            | Line                    | Prompt                                           | Length |
+| ------------------ | ------------------- | ----------------------- | ------------------------------------------------ | ------ |
+| `voice-light.wav`  | Light attack shout  | ハッ "Hah!"             | `[shouting] [playful] ハッ！`                    | 0.54 s |
+| `voice-medium.wav` | Medium attack shout | とりゃっ "Torya!"       | `[shouting] [excited] とりゃっ！`                | 0.77 s |
+| `voice-heavy.wav`  | Heavy attack shout  | どりゃあああ "Doryaaa!" | `[shouting] [dramatically] どりゃあああっ！`     | 1.47 s |
+| `voice-shuwa.wav`  | His call, "Shuwa!"  | シュワッ "Shuwa!"       | `[shouting] [excited] シュワッ！`                | 0.93 s |
+| `voice-super.wav`  | Long "Shuwaaa!"     | シュワァァァ            | `[shouting] [dramatically] シュワァァァァァッ！` | 1.82 s |
 
 ## Japanese lines for the moves
 
@@ -56,8 +77,6 @@ was とぉーうっ).
 | `voice-jp-giant-step.wav`    | GIANT STEP's shout       | ジャイアントステップ "Giant Step" | `[shouting] [dramatically] ジャイアントステーップ！` | 1.80 s |
 | `voice-jp-three-minutes.wav` | THREE MINUTES' shout     | 三分だ "Three minutes"            | `[shouting] [dramatically] 三分だーっ！`             | 1.23 s |
 | `voice-jp-counter-hit.wav`   | The Hit Up counter (174) | 甘い "Too soft"                   | `[shouting] [mischievously] 甘いっ！`                | 0.92 s |
-| `voice-jp-ring.wav`          | ULTRA SLASH's throw      | いっけー "Go!"                    | `[shouting] [excited] いっけーっ！`                  | 1.21 s |
-| `voice-jp-recharge.wav`      | RECHARGE                 | はぁぁぁぁぁぁ a power-up cry     | `[shouting] [dramatically] はぁぁぁぁぁぁっ！`       | 1.78 s |
 | `voice-jp-shuwatch.wav`      | SHUWATCH's take-off      | シュワッチ "Shuwatch!"            | `[shouting] [excited] シュワッチ！`                  | 0.91 s |
 | `voice-jp-barrier.wav`       | BARRIER deflecting a hit | させないっ "I won't allow it"     | `[shouting] [angry] させないっ！`                    | 1.00 s |
 | `voice-jp-chuck.wav`         | CHUCK's grab             | つかまえたぁっ "Caught you"       | `[shouting] [mischievously] つかまえたぁっ！`        | 1.43 s |
@@ -136,7 +155,9 @@ RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.
 | `voice-hit`              | 1, 14                                                                             | Heavy and launched hit reactions, a refused super (1) |
 | `voice-knockdown`        | 15; `cues`: adds it at frame 0 of the clip `launchUp` (RYUKO's cue nothing there) | Knocked down or launched                              |
 | `voice-ko`               | 16                                                                                | KO                                                    |
-| `voice-shuwa`            | `cues`: adds it at 231 tick 18                                                    | SPECIUM's "Shuwa!"                                    |
+| `voice-shuwa`            | 45                                                                                | Original call                                         |
+| `voice-jp-specium`       | 231 tick 18                                                                       | SPECIUM                                               |
+| `voice-join`             | Opening scripts 32–34                                                             | Entrance                                              |
 | `voice-win`              | `cues`: the win clip, frame 1 (was 39)                                            | His win                                               |
 | `transform`              | 22, 14056                                                                         | The sparkle opening every super, GIANT STEP's change  |
 | `shuwatch-takeoff`       | 11021                                                                             | SHUWATCH's take-off                                   |
@@ -159,7 +180,7 @@ RECHARGE, 14000 GIANT STEP). The export publishes each as `sounds/shuwa-<index>.
 | `voice-jp-ring`          | `cues`: adds it at 226 tick 16                                                    | ULTRA SLASH's throw                                   |
 | `voice-jp-recharge`      | `cues`: adds it at 13229 tick 0                                                   | RECHARGE (the hum follows at tick 13)                 |
 | `voice-jp-counter-hit`   | `cues`: adds it at 174 tick 0                                                     | The Hit Up counter, after the sparkle (`transform`)   |
-| `voice-hit-light`        | `cues`: adds it at frame 0 of the clips `hit`, `airHit`, `jumpHit`                | Every light hit (RYUKO's cue nothing there)           |
+| `voice-flinch`           | `cues`: adds it at frame 0 of the clips `hit`, `airHit`, `jumpHit`                | Every light hit (RYUKO's cue nothing there)           |
 
 His own voice is on every move he shares with RYUKO. RYUKO's MUSASHI cries (4 and 5) are unreachable in his table.
 

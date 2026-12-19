@@ -725,21 +725,23 @@ describe('TOPPA (authored, donor CHUNG)', () => {
 
     it('shows her air guard in the air and each air block, her ground guards on the ground', () => {
       const { f } = duel('toppa');
-      for (const [action, name] of [
+      for (const [action, name, impact, ticks = 0] of [
         ['airGuard', 'air-guard'],
-        ['airBlock', 'air-guard'],
-        ['airBlockHeavy', 'air-guard'],
-        ['airBlockRapid', 'air-guard'],
-        ['airTimeStopGuard', 'air-guard'],
+        ['airBlock', 'air-guard', 'brace-air', 3],
+        ['airBlockHeavy', 'air-guard', 'brace-air', 6],
+        ['airBlockRapid', 'air-guard', 'brace-air', 6],
+        ['airTimeStopGuard', 'air-guard', 'brace-air', 6],
         ['guard', 'guard'],
-        ['block', 'guard'],
+        ['block', 'guard', 'brace', 8],
         ['crouchGuard', 'crouch-guard'],
-        ['crouchBlockHeavy', 'crouch-guard'],
+        ['crouchBlockHeavy', 'crouch-guard', 'brace-low', 9],
         ['crouch', 'crouch'],
       ] as const) {
         for (const age of [0, 5, 25]) {
           Object.assign(f, { action, age });
-          expect(drawn(f), `${action} ${age}`).toBe(name);
+          expect(drawn(f), `${action} ${age}`).toBe(
+            age < ticks ? impact : name,
+          );
         }
       }
       // A jump with guard held ends in it.
@@ -847,10 +849,10 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     }
   });
 
-  it('has every one of her 24 clips behind one of her sounds, each packed once, published as her own', () => {
-    expect(clips).toHaveLength(24);
+  it('has every one of her 32 clips behind one of her sounds, each packed once, published as her own', () => {
+    expect(clips).toHaveLength(32);
     // No two clips are one file, which `names` would not tell apart.
-    expect(clipOf.size).toBe(24);
+    expect(clipOf.size).toBe(32);
     expect([...new Set(names.values())].sort()).toEqual(clips.sort());
     // `sounds` puts each clip it names on every number it maps; a clip only
     // the cues name has one number of its own. A cue adds no second copy of a
@@ -972,9 +974,7 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
   it("plays none of CHUNG's voice: every one of his voice sounds she can reach is her own clip", () => {
     const sounds = cued();
     const reached = CHUNG_VOICES.filter((index) => sounds.has(index));
-    // The voices her scripts, reactions and clips cue: the intro's shouts
-    // (9 in VS single's and the Menu's, 4 in TEAM VS's), the win quip (7), the
-    // laugh of his Chuck (19), HARD HAT's and TOP SPIN's shouts (20, 21), the
+    // Her chain shouts (9 and 19), win quip (7), HARD HAT and TOP SPIN (20, 21),
     // launch and hit cries (24 to 26), the KO cry (27) and the kiai of her
     // chain's second steps and BOOT BOUNCE (28). The rest are moves she lacks.
     expect(reached).toEqual([4, 7, 9, 19, 20, 21, 24, 25, 26, 27, 28]);
@@ -1006,8 +1006,8 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
           if (owner === 0) played.add(published.get(index)!);
       }
       expect([...played].filter((file) => files.has(file))).toEqual([]);
-      // The shout is there, as her own: sounds/toppa-9.wav.
-      expect(played).toContain('sounds/toppa-9.wav');
+      const join = [...names].find(([, clip]) => clip === 'voice-join')!;
+      expect(played).toContain(published.get(join[0]));
     },
   );
 
@@ -1106,21 +1106,21 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       'SCREW-IN',
       at(2, { throw: true }),
       { ticks: 200 },
-      ['voice-heavy', 'screw-in'],
+      ['voice-screw-in', 'screw-in'],
     ],
-    ['BORE', bore, { gap: 700 }, ['bore']],
+    ['BORE', bore, { gap: 700 }, ['voice-bore', 'bore']],
     [
       'MOLE RUN',
       (t: number) => (t < 8 ? bore[t] : { iori: t === 80 }),
       { gap: 400, ticks: 220 },
-      ['bore', 'mole-dive', 'mole-burst'],
+      ['voice-bore', 'bore', 'mole-dive', 'mole-burst'],
     ],
     ['DRILL', motion('d f f+G'), {}, ['drill-big']],
     [
       'DRILL · PACK · BLAST',
       (t: number) => motion('d f f+G')[t] ?? { punch: t === 24 || t === 44 },
       { ticks: 200 },
-      ['drill-big', 'wrench-clank', 'voice-bakuha', 'blast-small'],
+      ['drill-big', 'wrench-clank', 'voice-blast', 'blast-small'],
     ],
     [
       'DIG · DIG · TOPPA!',
@@ -1144,7 +1144,7 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       'FIRE IN THE HOLE, down a hole',
       (t: number) => (t < 8 ? bore[t] : (motion('d b d b b+H')[t - 80] ?? {})),
       { gap: 700, ticks: 300 },
-      ['bore', 'voice-bakuha', 'fuse-hiss', 'blast-big'],
+      ['voice-bore', 'bore', 'fuse-hiss', 'voice-fire', 'blast-big'],
     ],
     [
       'SPIRAL ON',
@@ -1172,13 +1172,20 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       'MOLE RUN, step 3, which shouts',
       16025,
       [
-        [0, 'voice-toppa'],
+        [24, 'voice-mole-run'],
         [30, 'mole-burst'],
       ],
     ],
     ['MOLE RUN, step 3 under SPIRAL ON', 16134, [[30, 'mole-burst']]],
     ['MOLE RUN, step 4 under SPIRAL ON', 16136, [[30, 'mole-burst']]],
-    ['BORE under SPIRAL ON', 16130, [[6, 'bore']]],
+    [
+      'BORE under SPIRAL ON',
+      16130,
+      [
+        [0, 'voice-bore'],
+        [6, 'bore'],
+      ],
+    ],
     ['a plain bit going off', 16072, [[0, 'blast-small']]],
     ['a packed bit going off', 16073, [[0, 'blast-small']]],
     ['a bit going off under SPIRAL ON', 16132, [[0, 'blast-small']]],
@@ -1215,44 +1222,36 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
 
   it('grunts when hit, cries when knocked down or KOd, speaks when she wins', () => {
     // RYUKO's three-punch chain lands three light hits (her punch 3 hits
-    // twice) and one heavy: her grunt on each.
+    // twice) and one heavy hit.
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(heard([], punches, { gap: 80, ticks: 200 }).played).toEqual([
-      'voice-hit',
-      'voice-hit',
-      'voice-hit',
+      'voice-flinch',
+      'voice-flinch',
+      'voice-flinch',
       'voice-hit',
     ]);
     expect(heard([], punches, { gap: 80, ticks: 200, hp: 5 }).played).toEqual([
       'voice-ko',
     ]);
-    // The light reactions, which cue nothing of CHUNG's (the whole cast is
-    // silent there): her grunt, a clip cue on each one's first frame, as
-    // SHUWA's yelp is. Then the launches (his launch up included, unlike
-    // RYUKO's) and heavy hits CHUNG cried on, and his fire launch.
-    for (const action of [
-      'hit',
-      'airHit',
-      'jumpHit',
-      'launchUp',
-      'twist',
-      'twistSide',
-      'launchDown',
-      'dstToss',
-      'hitHeavy',
-      'airHitHeavy',
-      'fireLaunch',
-      'chainPull',
-    ]) {
-      const { match, f, step } = duel('toppa');
-      pose(match, f, action, 0);
-      step({});
-      expect(
-        match.sounds
-          .filter((s) => s.owner === 0)
-          .map((s) => names.get(s.index)),
-        action,
-      ).toEqual(['voice-hit']);
+    for (const [clip, actions] of [
+      ['voice-flinch', ['hit', 'airHit', 'jumpHit']],
+      [
+        'voice-knockdown',
+        ['launchUp', 'twist', 'twistSide', 'launchDown', 'dstToss'],
+      ],
+      ['voice-hit', ['hitHeavy', 'airHitHeavy', 'fireLaunch', 'chainPull']],
+    ] as const) {
+      for (const action of actions) {
+        const { match, f, step } = duel('toppa');
+        pose(match, f, action, 0);
+        step({});
+        expect(
+          match.sounds
+            .filter((s) => s.owner === 0)
+            .map((s) => names.get(s.index)),
+          action,
+        ).toEqual([clip]);
+      }
     }
     const match = new Match('cpu', true, 1, ['toppa', 'ryuko']);
     while (match.roundTicks <= match.fightTick) match.step();

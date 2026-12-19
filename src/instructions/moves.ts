@@ -5183,7 +5183,7 @@ export const GUIDES_DATA = {
     art: FACES.toppa,
     nameplate: 'toppa/375.png',
     role: 'New fighter with 440 life',
-    tag: 'A new fighter with 440 life and her own voice: wrench and drill basic attacks, holes in the floor to dive through and blast, a stuck bit, a screw-in throw that plants, three specials of three steps each (MOLE RUN, DRILL · PACK · BLAST, DIG · DIG · TOPPA!) and three supers. In story mode and B.R. she runs CHUNG’s route with SHUWA at her side.',
+    tag: 'Use the wrench to start a chain, drill holes for MOLE RUN, or plant an opponent with SCREW-IN. Listen for TOPPA’s shout on the final breakthrough.',
     ex: false,
     sections: [
       {

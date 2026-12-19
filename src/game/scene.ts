@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { loadSkillEffects, SkillEffects } from './skillEffects';
 import { ASSET_BASE as BASE } from './assetBase';
 import {
   ART_SCALE,
@@ -76,6 +77,21 @@ import type {
   PracticeOptions,
   ShakeAxis,
 } from './matchTypes';
+
+// The shout, the opponent's reaction and several hits can all play together.
+const mix = { line: 1, reaction: 0.5, effect: 0.35, music: 0.25 };
+const voicedFighters = new Set<string>();
+const soundKinds = new Map<string, 'line' | 'reaction' | 'effect'>();
+for (const [who, fighter] of Object.entries(AUTHORED)) {
+  if (!Object.keys(fighter.voiceSounds ?? {}).length) continue;
+  voicedFighters.add(who);
+  for (const { index } of fighter.sounds) {
+    soundKinds.set(
+      `${who}-sound-${index}`,
+      fighter.voiceSounds?.[index] ?? 'effect',
+    );
+  }
+}
 
 declare const __SCWU_E2E__: boolean;
 
@@ -340,6 +356,7 @@ export class TrainingScene extends Phaser.Scene {
   // How far each fighter's drawing sank this frame (rules/planted.ts), so
   // what draws over him (his armour's flash) sinks with him.
   private sinks: number[] = [];
+  private skillEffects = new SkillEffects(this);
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
   // A story's life bars (lifeBars) and their digits.
@@ -369,6 +386,7 @@ export class TrainingScene extends Phaser.Scene {
   // (0x415f00), so each player's copy of a sound restarts rather than
   // overlapping itself; different sounds mix.
   private voices = new Map<string, Phaser.Sound.BaseSound>();
+  private lastLine = new Map<number, string>();
   // The stage's music: the last track or jingle its scripts cued since they
   // last stopped every sound (export_stage). Authored: it plays only with
   // Music ticked, on by default, and loads on first use.
@@ -482,6 +500,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   preload() {
+    loadSkillEffects(this.load);
     this.loadStage(this.stage);
     // The boot pack: the UI, the title and select screens' art and sounds, and
     // each fighter's select-screen images.
@@ -1555,6 +1574,7 @@ export class TrainingScene extends Phaser.Scene {
   // `SELECT_EXIT_OVERLAY_ACTION`) so it does not cover the backdrop — with
   // its own signs and arrow above it (authored, HPA-765).
   private drawSelect() {
+    this.skillEffects.clear();
     const select = this.select!;
     const objects = this.selectDrawList;
     objects.length = 0;
@@ -2033,14 +2053,31 @@ export class TrainingScene extends Phaser.Scene {
       return;
     }
     this.track = this.sound.get(key) ?? this.sound.add(key, { loop: cue.loop });
-    this.track.play();
+    // Court music measures about 5–8 dB louder than the authored lines.
+    const withVoice = this.match.fighters.some((f) =>
+      voicedFighters.has(f.who),
+    );
+    this.track.play({ volume: withVoice ? mix.music : 1 });
     if (this.frozen()) this.track.pause();
   }
 
   private play(key: string, owner = 0) {
     const id = `${owner}:${key}`;
+    const kind = soundKinds.get(key);
+    if (kind === 'line' || kind === 'reaction') {
+      // A chain can reach its next shout before the last has finished.
+      const last = this.lastLine.get(owner);
+      // Rapid hits can land three ticks apart. Let the same yelp finish.
+      if (kind === 'reaction' && last === id && this.voices.get(id)?.isPlaying)
+        return;
+      if (last && last !== id) this.voices.get(last)?.stop();
+      this.lastLine.set(owner, id);
+    }
     let voice = this.voices.get(id);
-    if (!voice) this.voices.set(id, (voice = this.sound.add(key)));
+    if (!voice) {
+      voice = this.sound.add(key, { volume: kind ? mix[kind] : 1 });
+      this.voices.set(id, voice);
+    }
     voice.stop();
     voice.play();
   }
@@ -2900,6 +2937,7 @@ export class TrainingScene extends Phaser.Scene {
           );
         },
       );
+      this.skillEffects.draw(this.match, this.effectSprites);
       this.drawLifeBars();
       this.frame++;
       this.updateHud?.(this.match, this.liveEnemiesRemaining);

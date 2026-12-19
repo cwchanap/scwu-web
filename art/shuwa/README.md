@@ -382,6 +382,13 @@ cut from the game.
   In each listed clip the frames show the image's other id (10000 + the donor id, as `scriptImages`' are, one per drawing).
   The exporter refuses a clip the donor lacks, an image the clip does not show, and an image the swaps (`scriptImages`,
   `clipImages`) give two drawings.
+- `blockImpact` names the `images` IDs for standing, low and airborne contact (`stand`, `low`, `air`). The held guard
+  stays separate. The block keeps its boxes, events and timing as it returns to that guard.
+- `results` supplies `winStand`, `win` and `draw` as sequences of `[image, ticks]` pairs. The shared lead-in
+  `winStand` plays once. The scene holds the last pose. Add voice lines with `cues` on the chosen frame.
+- `cutSpawns` lists donor object actions to omit from the fighter's scripts, including branches at offsets.
+- The eight new SHUWA drawings (lantern, block, exhaustion and KO) are game-size originals under `game/drawings/`.
+  The raw art builder keeps them on rebuild. TOPPA's counterparts live in her `sprites/` folder.
 - `fx`: donor image ids he redraws; the file is `fx/<id>.png` and it has the donor image's exact size (the exporter checks), so the
   donor's frame offsets and boxes stay true. Exported as `shuwa/<id>.png`, `own: true`.
 - `drop`: `{action: [image ids]}`. From every script the closure of that action reaches (the fighter's own timeline, not objects), remove the
@@ -395,11 +402,13 @@ cut from the game.
   lettering, found from the donor's select programs; the exporter refuses if they show any other image). `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
   (`select/13.png`, `select/30.png`). `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
+- Files beginning with `voice-` in `sounds` and `cues` produce the exported `voiceSounds` map. The mixer treats hit and knockdown cries as reactions and the other vocals as lines.
 - `sounds`: `{donor sound index: clip}`, a clip under `sound/` that the export publishes as `sounds/shuwa-<index>.wav` in
   place of the donor's sound, wherever it is cued (HPA-1307). The exporter refuses an index he has no sound for.
 - `cues`: `[{clip, at: {target: tick}, replace?: index}]`, for a donor sound that more than one move shares. `target` is a script key
   (`"226"`, `"319+5"`) and `tick` the tick of its sound event, or `clip:<name>` and a frame of that clip. With `replace` the event of
-  that sound at that tick plays the clip instead (the exporter refuses a tick with no such event); without it the clip is added there.
+  that sound at that tick plays the clip instead (the exporter refuses a tick with no such event). Otherwise the clip is added there.
+  For a reaction that reads the displays of a script directly, `pose:<script key>` addresses its frame number. This includes alternate branches such as `pose:75+16`.
   Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
   only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
