@@ -2,9 +2,10 @@ import type { Who } from './characters';
 
 // HPA-1035 §7 — the owner-approved B.R. lineups (16 Nov 2026), converted
 // mechanically from the ticket table (one static table; no runtime solver).
-// Each pair is [leader, second] in entering order. stage3 lists the four
+// Each pair is [leader, second] as approved. stage3 lists the four
 // bosses in entering order (the last sets the arena). Ordinary B.R. LONG
-// seats its twelve enemies as six ordered pairs.
+// seats its twelve enemies as six ordered pairs, seeding which member of
+// each pair enters first.
 export type LineupPair = readonly [Who, Who];
 
 // ANOTHER's seeded stage lineups, one row per eligible fighter.
@@ -487,7 +488,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
   },
 };
 
-// B.R. LONG's twelve enemies in entering order for each mode-select fighter.
+// B.R. LONG's twelve enemies by ordered pair for each mode-select fighter.
 export const BR_LONG_LINEUPS: Partial<Record<Who, readonly LineupPair[]>> = {
   // Authored (HPA-1072): the seventeenth pair's own rows.
   shuwa: [
