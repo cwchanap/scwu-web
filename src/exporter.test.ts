@@ -2576,7 +2576,7 @@ describe("DELTA's authored export", () => {
     }
   });
 
-  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory or armour he lacks, two swaps that recolour one colour, a move with no phase event and a setting that is none', () => {
+  it('refuses a phase that lacks its mark or move, names a script, swap or table he lacks, fills the gauge beyond his stocks, sets a memory he lacks or one that shrinks his own, an armour he lacks, two swaps that recolour one colour, a move with no phase event and a setting that is none', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'phase-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -2618,6 +2618,7 @@ describe("DELTA's authored export", () => {
             'def swap(s): s["phase"]["swap"] = "no-such-swap"',
             'def tell(s): s["phase"]["swap"] = s["memory"]["tell"]',
             'def slots(s): s["phase"]["memory"]["slots"] = 6',
+            'def shrink(s): s["phase"]["memory"]["slots"] = s["memory"]["slots"] - 1',
             'def no_memory(s): del s["memory"]',
             'def flag(s): s["phase"]["guard"] = 0',
             'def no_armour(s): del s["armour"]',
@@ -2627,7 +2628,7 @@ describe("DELTA's authored export", () => {
             'def clash(s): s["swaps"]["dark"]["606078"] = "000000"',
             'def no_event(mv): mv["17150"]["events"] = [e for e in mv["17150"]["events"] if e["op"] != "phase"]',
             'def none(s): del s["phase"]',
-            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
+            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), shrink=run(shrink), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
             'print(json.dumps(out))',
           ].join('\n'),
         ),
@@ -2644,6 +2645,9 @@ describe("DELTA's authored export", () => {
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.tell).toContain('also a swap another rule asks for');
       expect(refused.slots).toContain('keeps 6 moves');
+      // A phase may grow his row (DELTA's 3 to 5), never shrink it: the moves
+      // he holds past the new row would still answer, and not be shown.
+      expect(refused.shrink).toContain('fewer than the 3 he holds');
       expect(refused.flag).toContain('not true or false');
       expect(refused.no_armour).toContain('keeps an armour he lacks');
       expect(refused.extra).toContain("['reach']");

@@ -2661,9 +2661,17 @@ export class TrainingScene extends Phaser.Scene {
             this.stepSelect(one, two);
           });
         if (this.select) {
-          // The arena's frame stays under a screen, but a flash (drawn over
-          // the fighters, outside the match's objects) never outlives it.
-          for (const sprite of this.flashSprites) sprite.setVisible(false);
+          // The arena's frame stays under a screen, but what is drawn outside
+          // the match's objects (an armour flash over the fighters, a phase's
+          // aura, a dazed fighter's stars, the names a move flashes) never
+          // outlives it: none of them would draw again, or fade, under it.
+          for (const shown of [
+            ...this.flashSprites,
+            ...this.auraSprites,
+            ...this.starSprites,
+            ...this.nameTexts,
+          ])
+            shown.setVisible(false);
           this.drawSelect();
           this.report();
           return;

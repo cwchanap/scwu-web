@@ -33,7 +33,8 @@ import { memoryEnd } from './memory';
 // one already in a hold when he crossed stays in it until its holder lets go, and
 // the opponent lets go of him as the move begins; the hold or take that finds
 // him so ends the attacker's move as a throw that finds nobody does, match.ts
-// `finds`, or its later takes would fall on him once the move is over). Then,
+// `finds` (`Fighter.broke` marks the holders it applies to, set here), or its
+// later takes would fall on him once the move is over). Then,
 // as soon as he is able
 // (on his feet in no move and no stop, as he would be free to act, or behind a
 // walking guard, which the move takes him out of, or in the shock that loops
@@ -115,12 +116,12 @@ export interface Phase {
 
 // A hit has taken the fighter's life from `before` to what it is now: he is due
 // for his phase if that crosses the spec's mark and leaves him standing. Calls
-// memoryEnd, which ends a full recall for him.
+// memoryEnd, which ends a full recall for him. Returns whether he is due now.
 export function phaseHit(f: Fighter, before: number) {
   const spec = phaseOf(f.who);
-  if (!spec || f.phase || f.hp <= 0) return;
+  if (!spec || f.phase || f.hp <= 0) return false;
   const mark = lifeMark(f, spec.at);
-  if (before <= mark || f.hp > mark) return;
+  if (before <= mark || f.hp > mark) return false;
   f.phase = {
     due: true,
     safe: true,
@@ -131,6 +132,7 @@ export function phaseHit(f: Fighter, before: number) {
     table: null,
   };
   memoryEnd(f);
+  return true;
 }
 
 // Whether nothing can hit the fighter now: from the hit that made him due until

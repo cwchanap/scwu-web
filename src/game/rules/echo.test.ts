@@ -35,6 +35,9 @@ const THEIRS = 99111; // RYUKO's: the same box
 const HIT = 99112; // a run of 40 ticks with a hit of 30 at its tick 8: on a hit or a guard, it stops
 const STOPPED = 99113; // what HIT goes on as: 30 ticks standing, a sound
 const GUARD = 99114; // her guard's raise, as a guardWalk spec names it
+const P = 99120; // a move of three steps: 10 ticks, then Q, which at once enters R
+const Q = 99121; // its second step: its first tick jumps to R
+const R = 99122; // its third: a sound at its first tick, a hit of 5
 const SCRIPTS = [
   A,
   B,
@@ -48,6 +51,9 @@ const SCRIPTS = [
   ZERO,
   HIT,
   STOPPED,
+  P,
+  Q,
+  R,
 ];
 const OWNER = 'kiki';
 // The punch that enters each next step: 20 ticks to press it.
@@ -86,6 +92,7 @@ const SPEC: EchoSpec = {
     { starts: [SPOT], steps: [SPOT] },
     { starts: [ZERO], steps: [ZERO] },
     { starts: [HIT], steps: [HIT], variants: [STOPPED] },
+    { starts: [P], steps: [P, Q, R] },
   ],
 };
 // Her guard, as a spec writes it: the key's entry enters `raise`. Only `raise`
@@ -203,6 +210,20 @@ beforeAll(() => {
   );
   scriptsOf('ryuko')[THEIRS] = made('ryuko', [20], none);
   data[GUARD] = made(OWNER, [20], []);
+  // A step that leaves at once for the next, as a chain's can: both are on the
+  // recording at the same tick.
+  const leave = (t: number, action: number) => ({
+    t,
+    op: 'test',
+    selector: 0,
+    compare: 3,
+    value: 1,
+    action,
+    offset: 0,
+  });
+  data[P] = made(OWNER, [30], [leave(10, Q)]);
+  data[Q] = made(OWNER, [20], [leave(0, R)]);
+  data[R] = made(OWNER, [30], [{ t: 0, op: 'sound', index: 14 }, ...hit(5, 4)]);
   roster.echo = SPEC;
   roster.guardWalk = WALL;
 });
@@ -468,6 +489,56 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
         first,
       ]);
       expect(playing(r.f)).toBe(OTHER);
+    });
+
+    it('is one at a time while anything it spawned is on the stage too: a shot that outlasts the body keeps a second one from being made', () => {
+      const r = rig(side, 600);
+      r.play();
+      enter(r.match, r.f, ECHOER);
+      const body = r.body()!;
+      for (let t = 0; t < 200 && r.match.effects.includes(body); t++) r.run(1);
+      expect(r.match.effects.includes(body)).toBe(false);
+      // A shot of its own that flies on after it (a move whose objects do not
+      // follow the body), tagged as everything the afterimage spawns is.
+      const shot = spawn(r.match, side, SHOT, { x: r.f.x, y: 0 });
+      shot.echo = body.echo;
+      // A new move and the command, with the shot in flight: nothing is made.
+      r.play(RUN);
+      expect(r.f.recording).not.toBeNull();
+      expect(echoRead(r.f, ECHO_MAY, r.match.roundTicks, () => true)).toBe(0);
+      enter(r.match, r.f, ECHOER);
+      expect(playing(r.f)).toBe(OTHER);
+      expect(r.body()).toBeUndefined();
+      // Once the last of it is gone he may.
+      for (let t = 0; t < 200 && r.match.effects.includes(shot); t++) r.run(1);
+      expect(r.match.effects.some((e) => e.echo)).toBe(false);
+      r.f.recording!.last = r.match.roundTicks;
+      enter(r.match, r.f, ECHOER);
+      expect(r.body()).toBeDefined();
+    });
+
+    it('enters steps recorded on the same tick on that tick, in the order he took them', () => {
+      const r = rig(side, 600);
+      enter(r.match, r.f, P);
+      r.run(80);
+      expect(r.f.recording!.steps).toEqual([
+        { key: P, at: 0 },
+        { key: Q, at: 10 },
+        { key: R, at: 10 },
+      ]);
+      enter(r.match, r.f, ECHOER);
+      const body = r.body()!;
+      const seen: [number, number][] = [];
+      for (let t = 0; t < 100 && r.match.effects.includes(body); t++) {
+        const id = Number(String(body.clip).split('+')[0]);
+        if (seen.at(-1)?.[1] !== id) seen.push([body.echo!.ticks, id]);
+        r.run(1);
+      }
+      // R is where it is on the tick Q is entered: the tick after the 10th it
+      // has run, not one later.
+      expect(seen.map(([, id]) => id)).toEqual([P, R]);
+      expect(seen[1][0]).toBe(11);
+      expect(body.echo!.next).toBe(3);
     });
 
     it('is used up as it is made: a second command needs a new move, and it is made again from that', () => {

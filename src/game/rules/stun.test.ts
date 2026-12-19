@@ -29,7 +29,22 @@ const HURT = 99022; // a light hit
 const SMASH = 99023; // a hit that launches
 const DAZE = 99024; // dazes the opponent for the rule's own 1.2 s, no stars
 const DAZE_LONG = 99025; // dazes for 160 ticks, under the stars 17154
-const SCRIPTS = [PLANT, PLANT_LONG, HURT, SMASH, DAZE, DAZE_LONG];
+const HOLD_DAZE = 99026; // a hit, then op 0x07's hold on it, then the daze: no apply between
+const HOLD_PLANT = 99027; // the same, planting
+const DAZE_400 = 99028; // dazes for 400 ticks
+const DAZE_AGAIN = 99029; // dazes for 120 ticks
+const SCRIPTS = [
+  PLANT,
+  PLANT_LONG,
+  HURT,
+  SMASH,
+  DAZE,
+  DAZE_LONG,
+  HOLD_DAZE,
+  HOLD_PLANT,
+  DAZE_400,
+  DAZE_AGAIN,
+];
 const PLANT_TICKS = LOOK_TICKS.planted;
 const PLANT_COOLDOWN = STUN_COOLDOWN;
 const DAZE_TICKS = LOOK_TICKS.dazed;
@@ -61,6 +76,30 @@ beforeAll(() => {
     [5],
     [{ t: 0, op: 'daze', ticks: 160, stars: 17154 }],
   );
+  data[DAZE_400] = made(
+    'ryuko',
+    [5],
+    [{ t: 0, op: 'daze', ticks: 400, stars: 0 }],
+  );
+  data[DAZE_AGAIN] = made(
+    'ryuko',
+    [5],
+    [{ t: 0, op: 'daze', ticks: 120, stars: 0 }],
+  );
+  // A hit, op 0x07's hold on whoever it hit (a stop for good, no reaction to
+  // end it), then the stun, with no op 0x14 apply between.
+  const held = (look: object) =>
+    made(
+      'ryuko',
+      [8, 200],
+      [
+        ...hit([1, 1, 2, 22, 23, 2]),
+        { t: 8, op: 'hold', flags: 0, pose: 0, x: 60, y: 0 },
+        { t: 9, ...look },
+      ],
+    );
+  data[HOLD_DAZE] = held({ op: 'daze', ticks: 0, stars: 0 });
+  data[HOLD_PLANT] = held({ op: 'plant', ticks: 0 });
 });
 
 afterAll(() => {
@@ -595,6 +634,57 @@ describe('the dazed look (HPA-1010)', () => {
 // Every fighter in the game, the bosses, DoraEmon, the largest and the smallest
 // among them, is dazed, waits it out, takes a hit and a launch out of it and is
 // refused a second daze inside 3 s: the drawing is always one that shows.
+// Reviewed (HPA-1010, PR): a move that holds its victim (op 0x07 stops it for good,
+// hit-stop -1) and stuns it with no op 0x14 between, which would clear the stop,
+// left it frozen in the stun: the stun counts its time in ticks it is not
+// stopped. It lets the victim go as it takes it, to the stun's own time.
+describe.each([
+  ['dazed', HOLD_DAZE, DAZE_TICKS],
+  ['planted', HOLD_PLANT, PLANT_TICKS],
+] as const)('the %s look after its own move’s hold', (look, key, ticks) => {
+  it('lets the hold go: the victim stands again after the look’s own time', () => {
+    const { other, step, idle, play } = duel();
+    play(key);
+    for (let t = 0; t < 40 && other.action !== look; t++) step();
+    expect(other.action).toBe(look);
+    expect(other.held).toBeNull();
+    expect(other.hitStop).toBe(0);
+    const began = other.stunAt!;
+    idle(ticks - 4);
+    expect(other.action).toBe(look);
+    idle(8);
+    expect(other.action).toBe('idle');
+    expect(other.stunAt).toBe(began);
+  });
+
+  it('leaves a stop of a reaction alone: only the stop for good goes with the hold', () => {
+    const { other, play } = duel();
+    other.hitStop = 4;
+    play(look === 'dazed' ? DAZE : PLANT);
+    expect(other.action).toBe(look);
+    expect(other.hitStop).toBe(4);
+  });
+});
+
+describe('a stun that replaces a stun (HPA-1010)', () => {
+  it('restarts the action: a second daze, allowed by the cooldown, lasts its own time and not what is left of the first', () => {
+    const { other, step, idle, play } = duel();
+    // 400 ticks the first, a second at 300 (the lock-out's end), 120 ticks.
+    play(DAZE_400);
+    idle(STUN_COOLDOWN);
+    expect(other.action).toBe('dazed');
+    expect(other.age).toBeGreaterThanOrEqual(STUN_COOLDOWN - 1);
+    play(DAZE_AGAIN);
+    expect(other.stunTicks).toBe(DAZE_TICKS);
+    step();
+    expect(other.age).toBeLessThan(5);
+    idle(DAZE_TICKS - 10);
+    expect(other.action).toBe('dazed');
+    idle(15);
+    expect(other.action).toBe('idle');
+  });
+});
+
 describe('the dazed look on every fighter (HPA-1010)', () => {
   const roster = Object.keys(CHARACTERS) as Who[];
 

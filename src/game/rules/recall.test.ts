@@ -22,6 +22,7 @@ import {
   memoryBurnLater,
   memoryEnd,
   memoryGlow,
+  memoryHangs,
   memoryMeets,
   memoryName,
   memoryNames,
@@ -577,6 +578,49 @@ describe('the payback (HPA-1010)', () => {
       expect(memoryPayback(target, other)).toBe(true);
     },
   );
+
+  // The shock that loops until a strike ends it (RYUKO's B G) has no timer: a
+  // payback that waited for it would wait as long as the opponent let it, and a
+  // decided round would take it. The phase rule's `able` starts from it too.
+  it('comes from the looping shock, as the phase rule’s does, unless a hold still has him', () => {
+    const { target, other } = ended();
+    target.memory!.full!.ticks = 0;
+    target.action = 'shock';
+    target.held = {} as Fighter['held'];
+    expect(memoryPayback(target, other)).toBe(false);
+    expect(target.pending).toBeNull();
+    target.held = null;
+    expect(memoryPayback(target, other)).toBe(true);
+    expect(target.pending).toEqual({ key: PAYBACK });
+    expect(target.entry).toBe(3);
+    expect(target.super).toBe(true);
+  });
+
+  it('is not started from the shock while the time still runs, and the shock above the floor waits for him to fall', () => {
+    const { target, other } = ended();
+    target.action = 'shock';
+    expect(memoryPayback(target, other)).toBe(false);
+    expect(memoryHangs(target)).toBe(false);
+    target.memory!.full!.ticks = 0;
+    target.y = -60;
+    // He hangs in the air (the match makes him fall), and the payback waits
+    // until he is on the floor.
+    expect(memoryHangs(target)).toBe(true);
+    expect(memoryPayback(target, other)).toBe(false);
+    for (const spoil of [
+      (f: Fighter) => (f.held = {} as Fighter['held']),
+      (f: Fighter) => (f.hitStop = 2),
+      (f: Fighter) => (f.pending = { key: 1 }),
+      (f: Fighter) => (f.action = 'idle'),
+      (f: Fighter) => (f.y = 0),
+      (f: Fighter) => (f.memory!.full!.paying = true),
+    ]) {
+      const f = { ...target, memory: structuredClone(target.memory) };
+      spoil(f);
+      expect(memoryHangs(f)).toBe(false);
+    }
+    expect(memoryHangs(fighter(400, -1, OWNER))).toBe(false);
+  });
 
   it('comes from a few px below the floor, where some holds and rushes leave him at rest, as from the floor', () => {
     const { target, other } = ended();

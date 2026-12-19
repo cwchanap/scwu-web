@@ -8213,8 +8213,10 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     f.phase = { ...f.phase, fade: 0 };
     update();
     expect(auras[0].visible).toBe(false);
-    // A screen opened over it never shows it.
+    // A screen opened over it never shows it, as it stands on the frame before.
     f.phase = { ...f.phase, on: true };
+    update();
+    expect(auras[0].visible).toBe(true);
     view.select = new CharacterSelect();
     update();
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
@@ -8261,5 +8263,32 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     // Over his head, and the fighter whole: a dazed fighter is not sunk.
     expect(sprites[1].crop).toBeUndefined();
     expect(stars[1].y).toBeLessThan(sprites[1].y);
+    // A screen opened over them (Character select from the Menu) hides them as
+    // it does the aura and the flash, whatever they showed the frame before.
+    (scene as unknown as { select: unknown }).select = new CharacterSelect();
+    update();
+    expect(pool('starSprites').every((s) => !s.visible)).toBe(true);
+  });
+
+  it('hides the names a move flashes when a screen opens, and draws them again in the next match', () => {
+    const { scene, view, update, pool } = draw();
+    const [f] = scene.match.fighters;
+    f.memory = {
+      slots: [{ who: 'ryuko', entry: 19, count: 2, met: 1 }],
+      met: 1,
+      burnt: 0,
+      recall: 0,
+      names: [{ label: 'PUNCH', x: f.x, y: -300, left: 40 }],
+    };
+    update();
+    const texts = pool('nameTexts');
+    expect(texts[0].visible).toBe(true);
+    view.select = new CharacterSelect();
+    update();
+    expect(pool('nameTexts').every((t) => !t.visible)).toBe(true);
+    // Back on a battle frame, the pool draws as ever.
+    view.select = null;
+    update();
+    expect(pool('nameTexts')[0].visible).toBe(true);
   });
 });

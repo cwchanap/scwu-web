@@ -103,14 +103,15 @@ import type { MoveMemory } from '../characters';
 // `payback`: once the time is out (or at once, when a move of his enters the
 // payback earlier) the rule enters that script as soon as he is able (on the
 // ground, in no move, in no stop: memoryPayback), however late (a riposte, a
-// hit and a knockdown are waited out), and never twice (`paying` is set by the
-// script's own `payback` event). Its `payback` event makes the shards flash for
+// hit and a knockdown are waited out; a shock that only a strike ends does not
+// hold it, and one above the floor falls first: memoryHangs), and never twice
+// (`paying` is set by the script's own `payback` event). Its `payback` event makes the shards flash for
 // `flash` ticks and owes the burn: when the payback ends, however it ends, the
 // recall is over and the shards burn. The payback's damage grows by `bonus`
 // for each move caught (up to `max`, memoryBoost). The crystal cracking (the
 // phase rule, rules/phase.ts) calls memoryEnd, which ends it at once with no
 // payback.
-// A round that is decided, or a KO, ends it too. Scripts read it through
+// A round that is decided, or a KO, ends it too, and loses the payback with it. Scripts read it through
 // player variables (memoryRead): the shards he has learned, the state of the
 // recall, and whether one may start.
 //
@@ -244,7 +245,8 @@ const SWIPES_FROM = new Set<Action>(['idle', 'walk', 'backwalk', 'turn']);
 
 // The memory's settings as the fighter has them now: his spec's `memory`, with
 // the slots and learn count his phase gives (spec.json `phase.memory`, HPA-1010)
-// while it is on.
+// while it is on. The row only grows: the exporter refuses a phase with fewer
+// slots than his own, so the moves he holds are all still shown.
 function specOf(f: Fighter): MoveMemory | undefined {
   const spec = memoryOf(f.who);
   const phase = f.phase?.on && phaseOf(f.who)?.memory;
@@ -434,9 +436,11 @@ export function recallPayback(f: Fighter, other?: Fighter) {
 
 // The payback is due and he is able: on the ground (or a few px below it, as
 // the phase rule's `able` takes it, and put on it), in no move, in no stop, with
-// nothing queued for him. The rule enters it for him, turned to `other` and as
-// the move that cast the recall (so it is a super's), whenever he first is,
-// whatever he was doing when the time ran out. Returns whether it did.
+// nothing queued for him, or in the shock that loops until a strike ends it
+// (the opponent's may never end it) unless a hold still has him. The rule enters
+// it for him, turned to `other` and as the move that cast the recall (so it is a
+// super's), whenever he first is, whatever he was doing when the time ran out.
+// Returns whether it did.
 export function memoryPayback(f: Fighter, other?: Fighter) {
   const spec = memoryOf(f.who)?.recall;
   const full = f.memory?.full;
@@ -450,7 +454,7 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
     f.y < 0 ||
     f.vy !== 0 ||
     f.action === 'takeoff' ||
-    !neutralActions.has(f.action)
+    !(neutralActions.has(f.action) || (f.action === 'shock' && !f.held))
   )
     return false;
   if (other) f.facing = toward(f, other);
@@ -462,6 +466,24 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
   markActing(f);
   return true;
 }
+
+// Whether his payback is due and he hangs in the air: in the shock that loops
+// above the floor (it sets his gravity to 0, and only a strike ends it), no
+// hold on him and nothing queued. The match makes him fall (as it does the phase
+// rule's, phaseHangs), so he lands and the payback begins.
+export const memoryHangs = (f: Fighter) => {
+  const full = f.memory?.full;
+  return (
+    !!full &&
+    !full.paying &&
+    full.ticks === 0 &&
+    f.action === 'shock' &&
+    !f.held &&
+    f.y < 0 &&
+    f.hitStop === 0 &&
+    !f.pending
+  );
+};
 
 // The full recall ends at once, with no payback (the phase rule calls it when
 // the crack's hit lands, rules/phase.ts; a KO and a decided round end it too). The burn it owes, if its

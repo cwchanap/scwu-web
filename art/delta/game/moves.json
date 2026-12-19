@@ -4759,9 +4759,9 @@
         {
           "t": 100,
           "op": "box",
-          "x": 430,
+          "x": 364,
           "y": -125,
-          "w": 430,
+          "w": 364,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4774,9 +4774,9 @@
         {
           "t": 106,
           "op": "box",
-          "x": 430,
+          "x": 364,
           "y": -125,
-          "w": 430,
+          "w": 364,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4789,9 +4789,9 @@
         {
           "t": 112,
           "op": "box",
-          "x": 430,
+          "x": 364,
           "y": -125,
-          "w": 430,
+          "w": 364,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4804,9 +4804,9 @@
         {
           "t": 118,
           "op": "box",
-          "x": 430,
+          "x": 364,
           "y": -125,
-          "w": 430,
+          "w": 364,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -4819,9 +4819,9 @@
         {
           "t": 124,
           "op": "box",
-          "x": 430,
+          "x": 364,
           "y": -125,
-          "w": 430,
+          "w": 364,
           "h": 36,
           "kind": 67,
           "damage": 26
@@ -5080,31 +5080,6 @@
           "draw": "beam-start-2",
           "ticks": 3,
           "body": []
-        },
-        {
-          "draw": "beam-start-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-start-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-start-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-start-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-start-1",
-          "ticks": 3,
-          "body": []
         }
       ],
       "events": [
@@ -5168,31 +5143,6 @@
           "draw": "beam-mid-2",
           "ticks": 3,
           "body": []
-        },
-        {
-          "draw": "beam-mid-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-mid-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-mid-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-mid-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-mid-1",
-          "ticks": 3,
-          "body": []
         }
       ],
       "events": [
@@ -5254,31 +5204,6 @@
         },
         {
           "draw": "beam-end-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-end-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-end-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-end-1",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-end-2",
-          "ticks": 3,
-          "body": []
-        },
-        {
-          "draw": "beam-end-1",
           "ticks": 3,
           "body": []
         }
