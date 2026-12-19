@@ -99,6 +99,7 @@ import {
   memoryName,
   memoryPayback,
   memoryRead,
+  memorySettle,
   memoryStep,
   memoryUnguarded,
   memoryWall,
@@ -3823,6 +3824,10 @@ export class Match {
     // Authored (HPA-1357): marked first, as the move's first tick spawns its
     // objects, and an entry into another action clears it.
     superPressed(f, index);
+    // Authored (HPA-1010): the move he leaves has paid the burn it owed, though
+    // it is entered on the very tick it ended and carries the entry of the one
+    // he enters (a FULL RECALL typed as its PAYBACK ends: rules/memory.ts).
+    memorySettle(f);
     // Authored (HPA-1009): so is the entry, which his objects take as they
     // are made (rules/memory.ts).
     f.entry = found.entry;

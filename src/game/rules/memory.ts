@@ -87,8 +87,11 @@ import type { MoveMemory } from '../characters';
 // memory is empty after them. With `later` the burn is owed until the move he
 // plays ends, however it ends (a cut or a hit as well: he spent the super), so
 // a move that counts his shards as it goes (FLASHBACK) burns them when it is
-// done. A burnt memory answers nothing and notes nothing: a move he is hit by
-// in those ticks is lost.
+// done. A command of his that enters a move pays it on the spot (memorySettle,
+// from match.ts): the move he leaves may carry the entry of the one he enters (a
+// second FULL RECALL typed as its PAYBACK ends), which the next tick cannot tell
+// from the same move going on. A burnt memory answers nothing and notes nothing:
+// a move he is hit by in those ticks is lost.
 //
 // The full recall (HPA-1010). The `recall` event begins it (it needs the
 // spec's `recall` block; the white and the shards come at once, and its
@@ -336,6 +339,15 @@ export function memoryBurn(f: Fighter) {
   memory.owed = null;
 }
 
+// Pays the burn a move of his owed, if one is, now (the end of a payback ends
+// the recall with it, memoryBurn): the match calls it as a command of his own
+// enters, since the move he leaves may carry the entry of the one he enters (a
+// FULL RECALL typed as its PAYBACK ends), which memoryStep alone cannot tell
+// from the same move going on.
+export function memorySettle(f: Fighter) {
+  if (f.memory?.owed != null) memoryBurn(f);
+}
+
 // Owes the burn until the move he plays ends (the `burn` event's `later`),
 // however it ends: it is his move's entry that is kept, so the burn comes the
 // tick after he is out of it (hit, knocked out or done).
@@ -530,11 +542,8 @@ export function memoryStep(f: Fighter) {
   if (
     memory.owed != null &&
     !(f.action === 'script' && f.entry === memory.owed)
-  ) {
-    memory.owed = null;
-    if (memory.full?.paying) memoryEnd(f);
-    memoryBurn(f);
-  }
+  )
+    memorySettle(f);
   const { full } = memory;
   const spec = specOf(f);
   if (full && f.hp <= 0) memoryEnd(f);

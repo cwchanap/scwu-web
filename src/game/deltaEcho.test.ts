@@ -737,6 +737,50 @@ describe.each([0, 1] as const)(
       });
     });
 
+    describe('CRASH INTRUDE stopped in its crouch', () => {
+      // He crouches for 12 ticks before he is off the screen (his `ready` tick
+      // is its landing, 111): hit there, he never leapt, and the window it
+      // would have opened is not there to echo the whole pass with (HPA-1010,
+      // owner review of the PR).
+      it.each([0, 3, 8])(
+        'hit %i ticks into it opens no window: ECHO is refused once he is up, and for the whole 1.0 s',
+        (ticks) => {
+          const d = duel(side, 300);
+          d.step(MOVES[4].start);
+          d.run(ticks);
+          expect(String(d.f.branch)).toBe('17030');
+          expect(d.f.age).toBeLessThan(12);
+          const life = d.f.hp;
+          hitBy(d, TAP);
+          d.run(3);
+          expect(d.f.hp).toBeLessThan(life);
+          expect(d.f.action).not.toBe('script');
+          // He is up again, with the move still his last, and no afterimage.
+          for (let t = 0; t < 300 && d.f.action !== 'idle'; t++) d.step();
+          expect(d.f.action).toBe('idle');
+          expect(d.f.recording!.steps.map((s) => s.key)).toEqual([17030]);
+          const stock = d.f.stock;
+          for (let t = 0; t < WINDOW + 10; t++) {
+            press(d);
+            expect(d.body(), `${t}`).toBeUndefined();
+            expect(d.f.stock).toBe(stock);
+            expect(playing(d.f)).toBe('idle');
+          }
+        },
+      );
+
+      it('the pass he does fly is still echoed after it, within the window', () => {
+        const d = duel(side, 300);
+        d.step(MOVES[4].start);
+        for (let t = 0; t < 400 && d.f.action === 'script'; t++) d.step();
+        expect(d.f.action).toBe('idle');
+        expect(d.f.recording!.steps.map((s) => s.key)).toEqual([17030]);
+        press(d);
+        expect(playing(d.f)).toBe(ECHO);
+        expect(d.f.stock).toBe(d.f.maxStock - 1);
+      });
+    });
+
     describe('the afterimage plays the move as he played it', () => {
       // LUNGE·SPLIT·JOIN and PASS·BACK·ROUND, which move as they hit, are
       // guarded or miss: each step of the afterimage begins at the tick of

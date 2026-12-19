@@ -28,6 +28,7 @@ import {
   memoryPayback,
   memoryRead,
   memoryRow,
+  memorySettle,
   memoryStep,
   memorySwap,
   memoryUnguarded,
@@ -210,6 +211,46 @@ describe('the burn (HPA-1010)', () => {
     memoryBurnLater(target);
     target.entry = 8;
     memoryStep(target);
+    expect(target.memory!.burnt).toBe(BURN_TICKS);
+  });
+
+  it('pays an owed burn when a command of his enters the same entry again, which memoryStep cannot tell from the move going on', () => {
+    const { target, meet } = meeting(ENTRY.punch);
+    meet();
+    meet();
+    target.entry = 7;
+    target.action = 'script';
+    memoryBurnLater(target);
+    // The move is entered again on the tick it ends: the entry and the action
+    // are the same, so the next tick would find him still in it.
+    memorySettle(target);
+    expect(target.memory!.burnt).toBe(BURN_TICKS);
+    expect(target.memory!.owed).toBeNull();
+    memoryStep(target);
+    expect(target.memory!.burnt).toBe(BURN_TICKS - 1);
+    // It pays once: nothing owed, nothing burns, with or without a memory.
+    memorySettle(target);
+    expect(target.memory!.burnt).toBe(BURN_TICKS - 1);
+    memorySettle(fighter(0, 1, 'ryuko'));
+  });
+
+  it('ends a recall whose payback is owed its burn as it settles, and leaves a recall that is running alone', () => {
+    const { target, meet } = meeting(ENTRY.punch);
+    target.hp = 500;
+    meet();
+    meet();
+    target.entry = 3;
+    recallBegin(target, false);
+    recallBegin(target, true);
+    // Running: nothing is owed, so nothing settles.
+    memorySettle(target);
+    expect(target.memory!.full).not.toBeNull();
+    expect(target.memory!.burnt).toBe(0);
+    target.action = 'script';
+    recallPayback(target, fighter(100, 1, 'ryuko'));
+    memorySettle(target);
+    expect(target.memory!.full).toBeNull();
+    expect(target.memory!.recall).toBe(0);
     expect(target.memory!.burnt).toBe(BURN_TICKS);
   });
 

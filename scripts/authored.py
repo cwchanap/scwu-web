@@ -803,8 +803,9 @@ CPU_FIELDS = ("flags", "probability", "min", "max", "steps")
 
 
 def phase_keys(phase):
-    """The scripts a phase plays (spec.json `phase`), which only the runtime enters: its move."""
-    return [phase["move"]]
+    """The scripts a phase plays (spec.json `phase`), which only the runtime enters: its move and its aura object (any
+    script of his, a donor's or a grafted one as well as his own moves)."""
+    return [phase["move"], *([phase["aura"]] if "aura" in phase else [])]
 
 
 def phase_data(who, spec, scripts, commands, donor_stocks):
@@ -830,7 +831,7 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
     whole = lambda v: type(v) is int
     if bad := [k for k in PHASE_FIELDS + ("stocks", "walk", "aura") if k in phase and (not whole(phase[k]) or phase[k] < 1)]:
         sys.exit(f"{who}'s phase has {bad}, which are not whole numbers from 1; refusing to export.")
-    if lost := sorted(k for k in [*phase_keys(phase), *([phase["aura"]] if "aura" in phase else [])] if str(k) not in scripts):
+    if lost := sorted(k for k in phase_keys(phase) if str(k) not in scripts):
         sys.exit(f"{who}'s phase names {lost}, which it lacks; refusing to export.")
     if not any(e["op"] == "phase" for e in scripts[str(phase["move"])]["events"]):
         sys.exit(f"{who}'s phase move {phase['move']} has no `phase` event, which is what puts him in the phase (he would be safe "

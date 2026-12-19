@@ -1515,6 +1515,96 @@ describe.each([0, 1] as const)(
   },
 );
 
+// A stun of another fighter that crosses the mark: TOPPA's TOPPA! and SCREW-IN
+// plant the one they hit, and the crossing hit makes DELTA safe before the
+// move's own `plant` event is run (HPA-1010, owner review of the PR).
+describe.each([0, 1] as const)(
+  'DELTA’s crack against TOPPA’s stuns, as player %i',
+  (side) => {
+    // TOPPA! (the third step of DIG, 24 damage; with SPIRAL ON its plant is 1.6
+    // s) and SCREW-IN's throw (20): how each reaches him.
+    const moves = [
+      ['TOPPA!', 24, 110, 'plain'],
+      ['TOPPA! with SPIRAL ON', 24, 110, 'spiral'],
+      ['SCREW-IN', 20, 70, 'throw'],
+    ] as const;
+    // TOPPA's move reaches him: her third DIG step is entered, SPIRAL ON first
+    // when it is that; the throw is pressed by her.
+    const reach = (d: Duel, how: 'plain' | 'spiral' | 'throw') => {
+      if (how === 'spiral') d.other.timed = { ticks: 800 };
+      if (how === 'throw') d.step({}, { throw: true });
+      else enter(d.match, d.other, 16060);
+    };
+
+    // Plays the move on him at `hp`: the tick of the hit, the tick he is
+    // planted and the tick his crack's move begins (-1: never).
+    function play(
+      d: Duel,
+      hp: number,
+      how: 'plain' | 'spiral' | 'throw',
+      ticks = 500,
+    ) {
+      d.other.stock = 3;
+      d.f.hp = hp;
+      reach(d, how);
+      let [hit, planted, crack] = [-1, -1, -1];
+      for (let t = 0; t < ticks; t++) {
+        d.step();
+        if (hit < 0 && d.f.hp < hp) hit = t;
+        if (planted < 0 && d.f.action === 'planted') planted = t;
+        if (crack < 0 && playing(d.f) === CRACK) crack = t;
+      }
+      return { hit, planted, crack };
+    }
+
+    it.each(moves)(
+      '%s crossing the mark lands its blow and plants nobody: the crack starts when the reaction ends, and the 3 s lock-out is not spent',
+      (_, damage, gap, how) => {
+        for (const over of [1, 10, damage - 1]) {
+          // The blow takes him from MARK + `over` to below it, the crossing.
+          const d = duel(side, gap, 'toppa');
+          const hp = MARK + over;
+          const { hit, planted, crack } = play(d, hp, how);
+          const label = `${how} ${over}`;
+          expect(hit, label).toBeGreaterThanOrEqual(0);
+          expect(d.f.hp, label).toBeLessThanOrEqual(MARK);
+          expect(d.f.phase, label).not.toBeNull();
+          // No plant, no cooldown spent, and the crack's move began.
+          expect(planted, label).toBe(-1);
+          expect(d.f.stunAt, label).toBeNull();
+          expect(crack, label).toBeGreaterThan(hit);
+          // Within what a plain reaction takes, not 1.0 s or 1.6 s later.
+          expect(crack - hit, label).toBeLessThan(LOOK_TICKS.planted);
+          expect(d.f.phase!.on, label).toBe(true);
+        }
+      },
+    );
+
+    it.each(moves)(
+      '%s that does not cross the mark plants him as it does anyone, and one that finds him after the crack too',
+      (_, damage, gap, how) => {
+        const d = duel(side, gap, 'toppa');
+        const { planted } = play(d, MARK + damage + 30, how, 60);
+        expect(planted).toBeGreaterThanOrEqual(0);
+        expect(d.f.stunAt).not.toBeNull();
+        expect(d.f.phase).toBeNull();
+        // Cracked and free again, he is planted like anyone: the hit that
+        // crosses made the crack, and nothing but the crack is safe.
+        const e = duel(side, gap, 'toppa');
+        play(e, MARK + 1, how);
+        expect(e.f.phase!.on).toBe(true);
+        expect(phaseSafe(e.f)).toBe(false);
+        e.other.x = e.f.x + gap * e.f.facing;
+        e.other.stunAt = null;
+        e.f.hp = MARK;
+        e.f.stunAt = null;
+        const again = play(e, MARK, how, 60);
+        expect(again.planted).toBeGreaterThanOrEqual(0);
+      },
+    );
+  },
+);
+
 // DELTA as the CPU of the second seat: his table presses its own buttons all the
 // while, which nothing may let begin a move of his in the reaction's last tick.
 describe('DELTA’s crack for the CPU of the second seat', () => {

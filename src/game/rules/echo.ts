@@ -33,9 +33,11 @@ import type { Mark } from './marks';
 // that takes him off the screen) and for the spec's `window` ticks after he last
 // did, if no afterimage of his is on the stage, nor anything it spawned (one at
 // a time), and otherwise not (echoRead, the player variable his move's `veto`
-// reads). A move he makes
-// to enter it is itself none of the spec's, so an afterimage is never of an
-// afterimage.
+// reads). The ticks before a `ready` tick are not played ones for the window
+// either: a move left before it (hit in the crouch that opens CRASH INTRUDE,
+// before he is off the screen) opens none, so what he never did cannot be
+// repeated. A move he makes to enter it is itself none of the spec's, so an
+// afterimage is never of an afterimage.
 //
 // The afterimage. The `echo` event of the move makes it (echoMake): an object
 // of his, standing where the recording began and facing the way it did, in the
@@ -75,7 +77,7 @@ export interface Step {
 
 // What the fighter did last of the spec's moves: where it began, the entry he
 // made it with, its steps so far, the tick it began on and the last tick he was
-// playing it.
+// playing it (from a script's `ready` tick on: -Infinity while he has not been).
 export interface Recording {
   move: EchoMove;
   x: number;
@@ -114,6 +116,11 @@ function playing(f: Fighter, rec: Recording) {
   );
 }
 
+// Whether he is past the `ready` tick of the script he plays: 0 for any that
+// the move gives none, so every tick of it counts.
+const ready = (f: Fighter, rec: Recording) =>
+  f.age >= (rec.move.ready?.[idOf(f.branch)] ?? 0);
+
 // A script of the fighter's begins (match.ts enterSource): the first step of one
 // of his spec's moves starts a recording, a later step of it adds to it.
 export function echoNote(f: Fighter, key: number, offset: number, now: number) {
@@ -129,7 +136,8 @@ export function echoNote(f: Fighter, key: number, offset: number, now: number) {
       entry: f.entry,
       steps: [{ key, at: 0 }],
       began: now,
-      last: now,
+      // A first step with a `ready` tick has not been played yet.
+      last: start.ready?.[key] ? -Infinity : now,
     };
   else if (
     f.recording &&
@@ -159,8 +167,12 @@ export function echoLose(f: Fighter, key: number) {
 }
 
 // Once a tick: the tick he last played the move on, which the window counts from.
+// The ticks before a script's `ready` tick are none of them: a move left before
+// it (hit in the crouch of CRASH INTRUDE, before he is off the screen) gives no
+// window to echo what he never did.
 export function echoStep(f: Fighter, now: number) {
-  if (f.recording && playing(f, f.recording)) f.recording.last = now;
+  const rec = f.recording;
+  if (rec && playing(f, rec) && ready(f, rec)) rec.last = now;
 }
 
 // Whether he may enter the command now: he has a recording, plays it from its
@@ -170,8 +182,7 @@ export function echoMay(f: Fighter, now: number, live: boolean) {
   const spec = echoOf(f.who);
   const rec = f.recording;
   if (!spec || !rec || live) return false;
-  if (!playing(f, rec)) return now - rec.last <= spec.window;
-  return f.age >= (rec.move.ready?.[idOf(f.branch)] ?? 0);
+  return playing(f, rec) ? ready(f, rec) : now - rec.last <= spec.window;
 }
 
 // The player variable `variable` as his scripts read it: whether the command may

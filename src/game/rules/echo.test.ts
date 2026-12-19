@@ -38,6 +38,7 @@ const GUARD = 99114; // her guard's raise, as a guardWalk spec names it
 const P = 99120; // a move of three steps: 10 ticks, then Q, which at once enters R
 const Q = 99121; // its second step: its first tick jumps to R
 const R = 99122; // its third: a sound at its first tick, a hit of 5
+const GATED = 99123; // a move that may be echoed only from its tick 8: 40 ticks
 const SCRIPTS = [
   A,
   B,
@@ -54,6 +55,7 @@ const SCRIPTS = [
   P,
   Q,
   R,
+  GATED,
 ];
 const OWNER = 'kiki';
 // The punch that enters each next step: 20 ticks to press it.
@@ -93,6 +95,8 @@ const SPEC: EchoSpec = {
     { starts: [ZERO], steps: [ZERO] },
     { starts: [HIT], steps: [HIT], variants: [STOPPED] },
     { starts: [P], steps: [P, Q, R] },
+    // GATED may be echoed only from its own tick 8.
+    { starts: [GATED], steps: [GATED], ready: { [GATED]: 8 } },
   ],
 };
 // Her guard, as a spec writes it: the key's entry enters `raise`. Only `raise`
@@ -224,6 +228,8 @@ beforeAll(() => {
   data[P] = made(OWNER, [30], [leave(10, Q)]);
   data[Q] = made(OWNER, [20], [leave(0, R)]);
   data[R] = made(OWNER, [30], [{ t: 0, op: 'sound', index: 14 }, ...hit(5, 4)]);
+  data[GATED] = made(OWNER, [40], []);
+  data[GATED].frames[0].body = BODY;
   roster.echo = SPEC;
   roster.guardWalk = WALL;
 });
@@ -433,6 +439,45 @@ describe.each([0, 1] as const)('the afterimage, as player %i', (side) => {
       r.run(1);
       expect(echoMay(r.f, r.match.roundTicks, false)).toBe(true);
       expect(echoMay(r.f, r.match.roundTicks, true)).toBe(false);
+    });
+
+    it('a move left before its `ready` tick opens no window: what he never did is not repeated', () => {
+      for (const left of [0, 3, 7]) {
+        const r = rig(side);
+        enter(r.match, r.f, GATED);
+        r.run(left);
+        // Out of it before it is ready (hit, say), for good: no tick of it counted.
+        enter(r.match, r.f, OTHER);
+        r.run(5);
+        expect(r.f.recording!.last, String(left)).toBe(-Infinity);
+        expect(echoMay(r.f, r.match.roundTicks, false), String(left)).toBe(
+          false,
+        );
+        // Nor does the window come with the time: it is not one to wait for.
+        r.run(40);
+        expect(echoMay(r.f, r.match.roundTicks, false), String(left)).toBe(
+          false,
+        );
+      }
+    });
+
+    it('a move left from its `ready` tick on opens the window, counted from the last tick he was past it', () => {
+      const r = rig(side);
+      enter(r.match, r.f, GATED);
+      r.run(8);
+      // Past the tick (his age counts the tick the step is on): ready, and the
+      // window counts from the ticks he plays from there.
+      r.run(3);
+      expect(echoMay(r.f, r.match.roundTicks, false)).toBe(true);
+      const { last } = r.f.recording!;
+      expect(last).toBeGreaterThan(r.f.recording!.began);
+      enter(r.match, r.f, OTHER);
+      r.run(1);
+      expect(r.f.recording!.last).toBeLessThanOrEqual(last + 1);
+      expect(echoMay(r.f, r.f.recording!.last + SPEC.window, false)).toBe(true);
+      expect(echoMay(r.f, r.f.recording!.last + SPEC.window + 1, false)).toBe(
+        false,
+      );
     });
 
     it('is the player variable his scripts read, for him and no other, and asks whether an afterimage stands only then', () => {
