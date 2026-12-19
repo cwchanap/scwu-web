@@ -65,7 +65,19 @@ const RAPID = 99045;
 // A shot whose hit enters a script of its own, and that script.
 const SHOT_HIT = 99046;
 const SHOT_HIT_BRANCH = 99047;
-const THEIRS = [TAP, SMASH, COMBO, BIG, SHOT, RAPID, SHOT_HIT, SHOT_HIT_BRANCH];
+// A take that holds nobody (TRAINING's P-HP is one): 50 of his life, no contact.
+const TAKE = 99048;
+const THEIRS = [
+  TAP,
+  SMASH,
+  COMBO,
+  BIG,
+  SHOT,
+  RAPID,
+  SHOT_HIT,
+  SHOT_HIT_BRANCH,
+  TAKE,
+];
 const LIGHT = [1, 1, 2, 22, 23, 2];
 // What a multi-hit move gives: the rapid-hit reaction, which is over sooner.
 const QUICK = [20, 20, 2, 22, 23, 2];
@@ -105,6 +117,20 @@ beforeAll(() => {
     ],
   );
   ryuko[SHOT_HIT_BRANCH] = made('ryuko', [10], []);
+  ryuko[TAKE] = made(
+    'ryuko',
+    [30],
+    [
+      {
+        t: 2,
+        op: 'power',
+        selfLife: 0,
+        selfPower: 0,
+        otherLife: -50,
+        otherPower: 0,
+      },
+    ],
+  );
 });
 afterAll(() => {
   for (const key of THEIRS) delete scriptsOf('ryuko')[key];
@@ -1783,6 +1809,45 @@ describe.each([0, 1] as const)(
       expect(lost()).toBe(100);
       expect(d.f.hp).toBe(100);
       expect(d.other.action).toBe('idle');
+    });
+
+    // The hold a blow takes from him is the hold of the move he is in: his
+    // opponent last touched him with a tap (`caught` is both ways), and a shot
+    // of his cracks him as he stands in no move; his next take, from idle, has
+    // no hold to lose and lands as on any fighter.
+    it('lets a take from idle land after a shot of his cracked him while he stood in no move', () => {
+      const d = duel(side);
+      d.f.hp = 400;
+      enter(d.match, d.other, TAP);
+      expect(
+        d.until(() => d.other.action === 'idle' && d.f.action === 'idle'),
+      ).toBeGreaterThanOrEqual(0);
+      expect(d.f.hp).toBe(390);
+      expect(d.other.caught).toBe(d.f);
+      d.f.hp = MARK + 5;
+      d.other.x = d.f.x + 600 * d.f.facing;
+      spawn(d.match, 1 - side, SHOT, {
+        x: d.f.x,
+        y: 0,
+        facing: d.other.facing,
+      });
+      d.step();
+      expect(d.f.hp).toBe(MARK - 5);
+      expect(d.f.phase).not.toBeNull();
+      expect(d.other.action).toBe('idle');
+      expect(d.other.broke).toBeNull();
+      // Out of the burst and free; he has stood in no move all along.
+      expect(blaster(d)).toBeGreaterThanOrEqual(0);
+      expect(free(d)).toBeGreaterThanOrEqual(0);
+      expect(d.other.action).toBe('idle');
+      d.f.hp = 300;
+      enter(d.match, d.other, TAKE);
+      d.run(40);
+      expect(d.f.hp).toBe(250);
+      d.f.hp = 300;
+      enter(d.match, d.other, TAKE);
+      d.run(40);
+      expect(d.f.hp).toBe(250);
     });
   },
 );

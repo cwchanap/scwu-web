@@ -239,7 +239,8 @@ export interface Fighter {
   caught: Fighter | Effect | null;
   // Authored (HPA-1010): the fighter whose phase (rules/phase.ts) took him out of
   // the hold this one's move had on him: its later holds and takes find nobody,
-  // and end it (Match.finds). Cleared as it leaves its script.
+  // and end it (Match.finds). Set only on one in a move, and cleared as it
+  // leaves its script.
   broke: Fighter | null;
   // +0xdefd's player: whose box, or object following it, last struck this
   // one (0x40f8a4, 0x40f8ac).

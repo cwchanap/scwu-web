@@ -1121,72 +1121,83 @@ describe.each([0, 1] as const)(
         },
       );
 
-      // RYUKO's B G leaves its victim in the shock that loops until a strike
-      // ends it (HPA-1010, review of the PR): with no timer, the opponent
-      // decided whether the PAYBACK ever came. It starts from the shock, as the
-      // crack does, and from the one that finds him in the air once he falls.
-      it('still ends in PAYBACK when the time runs out in the looping shock of RYUKO’s B G', () => {
+      // RYUKO's B G opens with the shock that loops until a strike ends it, and
+      // the super goes on through it and reaches him (HPA-1010, review of the
+      // PR). The time runs out 20 ticks into the shock: PAYBACK does not start
+      // in the middle of the super (the shock is no free state: the move goes
+      // on and reaches him, and a PAYBACK begun there deals nothing), it waits
+      // and lands when the super is over.
+      it.each([70, 160])(
+        'waits out the shock of RYUKO’s B G and pays back its 120 once the super is over, at %i px',
+        (gap) => {
+          const d = duel(side, gap);
+          recall(d);
+          d.f.memory!.full!.ticks = 3000;
+          let shock = -1;
+          let payback = -1;
+          let dealt = 0;
+          let foe = '';
+          for (let t = 0; t < 2500; t++) {
+            const hp = d.other.hp;
+            // He swings in the recall, so the opponent's throw finds him busy.
+            d.step(
+              shock < 0 && t % 24 === 12 ? { punch: true } : {},
+              t < 2 ? { command: 2 } : {},
+            );
+            if (d.f.action === 'shock' && shock < 0) {
+              shock = t;
+              d.f.memory!.full!.ticks = 20;
+            }
+            if (playing(d.f) === PAYBACK) {
+              if (payback < 0) {
+                payback = t;
+                foe = d.other.action;
+              }
+              dealt += Math.max(0, hp - d.other.hp);
+            }
+            if (payback >= 0 && !d.f.memory!.full && free(d)) break;
+          }
+          expect(shock).toBeGreaterThan(0);
+          // Not mid-super: the super's own moves play through, and his
+          // opponent is out of them when it begins.
+          expect(payback - shock).toBeGreaterThan(300);
+          expect(foe).not.toBe('script');
+          expect(foe).not.toBe('shock');
+          // It lands in full, once, and the recall is over.
+          expect(dealt).toBe(120);
+          expect(d.f.memory!.full ?? null).toBeNull();
+          expect(burnt(d.f) + shards(d.f)).toBe(0);
+        },
+      );
+
+      it('is lost with the recall when the round is decided while the shock super still plays and the time is out', () => {
         const d = duel(side, 70);
         recall(d);
-        d.f.memory!.full!.ticks = 1500;
-        // He swings in the recall, so the opponent's throw finds him busy.
+        d.f.memory!.full!.ticks = 3000;
         let shock = -1;
         let payback = -1;
-        for (let t = 0; t < 700 && payback < 0; t++) {
-          d.step(t === 72 ? { punch: true } : {}, t < 2 ? { command: 2 } : {});
+        for (let t = 0; t < 700; t++) {
+          d.step(
+            shock < 0 && t % 24 === 12 ? { punch: true } : {},
+            t < 2 ? { command: 2 } : {},
+          );
           if (d.f.action === 'shock' && shock < 0) {
             shock = t;
             d.f.memory!.full!.ticks = 20;
           }
-          if (playing(d.f) === PAYBACK) payback = t;
+          // The clock runs out in the middle of the super.
+          if (shock >= 0 && t === shock + 100) {
+            expect(d.f.memory!.full).not.toBeNull();
+            expect(d.f.memory!.full!.ticks).toBe(0);
+            (d.match as unknown as { picking: { winner: null } }).picking = {
+              winner: null,
+            };
+          }
+          if (playing(d.f) === PAYBACK && payback < 0) payback = t;
         }
         expect(shock).toBeGreaterThan(0);
-        // Out of the shock a few ticks after the time ran out, not when the
-        // opponent's own move was done with him (some 450 ticks on).
-        expect(payback - shock).toBeGreaterThan(19);
-        expect(payback - shock).toBeLessThan(40);
-        expect(d.f.memory!.full!.paying).toBe(true);
-      });
-
-      it('still ends in PAYBACK when the time runs out in a shock above the floor: he falls, lands and pays back', () => {
-        const d = duel(side, 150);
-        recall(d);
-        d.f.memory!.full!.ticks = 30;
-        // The shock a hit in the air leaves: gravity 0, nothing ends it.
-        (d.match as unknown as { action(f: Fighter, a: string): void }).action(
-          d.f,
-          'shock',
-        );
-        d.f.y = -100;
-        let landed = -1;
-        let payback = -1;
-        for (let t = 0; t < 400 && payback < 0; t++) {
-          d.step();
-          if (d.f.action !== 'shock' && d.f.y === 0 && landed < 0) landed = t;
-          if (playing(d.f) === PAYBACK) payback = t;
-        }
-        expect(landed).toBeGreaterThanOrEqual(30);
-        expect(payback).toBeGreaterThan(landed);
-        expect(payback).toBeLessThan(160);
-        expect(d.f.y).toBe(0);
-      });
-
-      it('is lost with the recall when the round is decided while he is shocked and the time is out', () => {
-        const d = duel(side, 150);
-        recall(d);
-        d.f.memory!.full!.ticks = 30;
-        d.f.hitStop = 0;
-        (d.match as unknown as { action(f: Fighter, a: string): void }).action(
-          d.f,
-          'shock',
-        );
-        d.f.held = { pose: 0 } as unknown as Fighter['held'];
-        // A hold has him: nothing starts while it does.
-        d.run(60);
-        expect(d.f.memory!.full!.paying).toBe(false);
-        knockOut(d.match, d.f, d.other);
-        const rows = trace(d, 300);
-        expect(rows.some((r) => r.action === PAYBACK)).toBe(false);
+        expect(d.match.over).toBe(true);
+        expect(payback).toBe(-1);
         expect(d.f.memory!.full ?? null).toBeNull();
       });
 

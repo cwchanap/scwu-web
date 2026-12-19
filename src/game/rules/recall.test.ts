@@ -22,7 +22,6 @@ import {
   memoryBurnLater,
   memoryEnd,
   memoryGlow,
-  memoryHangs,
   memoryMeets,
   memoryName,
   memoryNames,
@@ -579,47 +578,43 @@ describe('the payback (HPA-1010)', () => {
     },
   );
 
-  // The shock that loops until a strike ends it (RYUKO's B G) has no timer: a
-  // payback that waited for it would wait as long as the opponent let it, and a
-  // decided round would take it. The phase rule's `able` starts from it too.
-  it('comes from the looping shock, as the phase rule’s does, unless a hold still has him', () => {
+  // The shock that loops until a strike ends it (RYUKO's B G opens with one) is
+  // no free state: the opponent's super goes on through it and reaches him, and
+  // a payback begun in it would find nobody. It waits for the super to end, and
+  // is lost if the round is decided first.
+  it('waits out the looping shock of a hold super, and begins the tick he is free of it', () => {
     const { target, other } = ended();
     target.memory!.full!.ticks = 0;
     target.action = 'shock';
-    target.held = {} as Fighter['held'];
-    expect(memoryPayback(target, other)).toBe(false);
-    expect(target.pending).toBeNull();
-    target.held = null;
+    // Held or let go of, in the air or on the floor: it does not start.
+    for (const [held, y] of [
+      [true, 0],
+      [false, 0],
+      [false, -60],
+    ] as const) {
+      target.held = held ? ({} as Fighter['held']) : null;
+      target.y = y;
+      expect(memoryPayback(target, other)).toBe(false);
+      expect(target.pending).toBeNull();
+    }
+    // The super is over and he is on his feet.
+    Object.assign(target, { held: null, y: 0, action: 'idle' });
     expect(memoryPayback(target, other)).toBe(true);
     expect(target.pending).toEqual({ key: PAYBACK });
     expect(target.entry).toBe(3);
     expect(target.super).toBe(true);
   });
 
-  it('is not started from the shock while the time still runs, and the shock above the floor waits for him to fall', () => {
+  it('is lost with the recall when the round is decided before he is free', () => {
     const { target, other } = ended();
+    target.memory!.full!.ticks = 0;
     target.action = 'shock';
     expect(memoryPayback(target, other)).toBe(false);
-    expect(memoryHangs(target)).toBe(false);
-    target.memory!.full!.ticks = 0;
-    target.y = -60;
-    // He hangs in the air (the match makes him fall), and the payback waits
-    // until he is on the floor.
-    expect(memoryHangs(target)).toBe(true);
+    memoryEnd(target);
+    target.action = 'idle';
+    expect(target.memory!.full).toBeNull();
     expect(memoryPayback(target, other)).toBe(false);
-    for (const spoil of [
-      (f: Fighter) => (f.held = {} as Fighter['held']),
-      (f: Fighter) => (f.hitStop = 2),
-      (f: Fighter) => (f.pending = { key: 1 }),
-      (f: Fighter) => (f.action = 'idle'),
-      (f: Fighter) => (f.y = 0),
-      (f: Fighter) => (f.memory!.full!.paying = true),
-    ]) {
-      const f = { ...target, memory: structuredClone(target.memory) };
-      spoil(f);
-      expect(memoryHangs(f)).toBe(false);
-    }
-    expect(memoryHangs(fighter(400, -1, OWNER))).toBe(false);
+    expect(target.pending).toBeNull();
   });
 
   it('comes from a few px below the floor, where some holds and rushes leave him at rest, as from the floor', () => {
