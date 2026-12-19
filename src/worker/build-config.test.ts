@@ -88,19 +88,6 @@ describe('Workers Builds generated data fetch', () => {
     return dir;
   };
 
-  const validSettings = (overrides: Record<string, unknown> = {}) => ({
-    name: 'SHUWA',
-    seat: 42,
-    modes: ['single'],
-    donor: 'ryuko',
-    nameImage: 0,
-    keys: [['punch', 0]],
-    backDash: 1,
-    labels: { punch: 'Punch' },
-    lowLifeSupers: [],
-    ...overrides,
-  });
-
   // The generated.tar.gz upload:r2 leaves for one commit of main.
   const tarball = (
     commit: string,
@@ -115,9 +102,7 @@ describe('Workers Builds generated data fetch', () => {
       typeof authored === 'string'
         ? authored
         : JSON.stringify(
-            Object.fromEntries(
-              authored.map((key) => [key, validSettings({ name: key })]),
-            ),
+            Object.fromEntries(authored.map((key) => [key, { name: key }])),
           ),
     );
     for (const [name, content] of Object.entries(generated))
@@ -294,7 +279,7 @@ describe('Workers Builds generated data fetch', () => {
     }
   });
 
-  it("writes no stub when main's authored.json is broken metadata", async () => {
+  it("writes no stub when main's authored.json is not a plain object", async () => {
     for (const authored of ['{', '[]', 'null', '"invalid"', '42']) {
       const result = await runWorkersBuild(other, 'feature', ours, {
         specs: ['rookie'],
@@ -307,7 +292,7 @@ describe('Workers Builds generated data fetch', () => {
         ).toBe(false);
         expect(result.stdout).toBe('');
         expect(result.stderr).toContain(
-          "preview: main's authored.json failed validation; not stubbing",
+          "preview: main's authored.json is not a plain object; not stubbing",
         );
       } finally {
         rmSync(result.dir, { recursive: true, force: true });
@@ -315,137 +300,32 @@ describe('Workers Builds generated data fetch', () => {
     }
   });
 
-  it("writes no stub when main's authored.json has broken entries", async () => {
-    for (const authored of [
-      '{"shuwa":null}',
-      '{"shuwa":"invalid"}',
-      '{"shuwa":{}}',
-      '{"shuwa":[]}',
-      '{"shuwa":42}',
-    ]) {
-      const result = await runWorkersBuild(other, 'feature', ours, {
-        specs: ['rookie'],
-        authored,
-      });
-      try {
-        expect(result.status).toBe(0);
-        expect(
-          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
-        ).toBe(false);
-        expect(result.stdout).toBe('');
-        expect(result.stderr).toContain(
-          "preview: main's authored.json failed validation; not stubbing",
-        );
-      } finally {
-        rmSync(result.dir, { recursive: true, force: true });
-      }
-    }
-  });
-
-  it("stubs when main's authored.json entries are valid", async () => {
-    for (const entry of [
-      validSettings({ extra: 'allowed' }),
-      validSettings({ modes: ['single', 'story'] }),
-      validSettings({
-        donor: 'training',
-        keys: [
-          ['punch', 0],
-          ['getterBeam', 1],
-          ['megaBeam', 2],
-        ],
-        labels: { punch: 'Punch', megaBeam: 'Mega Beam' },
+  it("stubs when main's authored metadata uses settings this branch does not know", async () => {
+    const result = await runWorkersBuild(other, 'feature', ours, {
+      specs: ['rookie'],
+      authored: JSON.stringify({
+        shuwa: {
+          name: 'SHUWA',
+          seat: 42,
+          modes: ['single'],
+          donor: 'ryuko',
+          nameImage: 0,
+          keys: [['slide', 0]],
+          backDash: 1,
+          labels: { slide: 'Slide' },
+          lowLifeSupers: [],
+        },
       }),
-    ]) {
-      const result = await runWorkersBuild(other, 'feature', ours, {
-        specs: ['rookie'],
-        authored: JSON.stringify({ shuwa: entry }),
-      });
-      try {
-        expect(result.stderr).toBe('');
-        expect(result.status).toBe(0);
-        expect(generated(result.dir, 'rookie.json')).toBe('{}\n');
-        expect(result.stdout).toBe(
-          'preview: main has no export of rookie yet; stubbed src/game/generated/rookie.json\n',
-        );
-      } finally {
-        rmSync(result.dir, { recursive: true, force: true });
-      }
-    }
-  });
-
-  it("writes no stub when main's authored.json has an unknown donor or control", async () => {
-    const broken = [
-      validSettings({ donor: 'not-a-fighter' }),
-      validSettings({ donor: 'shuwa' }),
-      validSettings({ keys: [['light', 0]] }),
-      validSettings({
-        keys: [
-          ['punch', 0],
-          ['light', 1],
-        ],
-      }),
-      validSettings({ labels: { light: 'Punch' } }),
-      validSettings({ labels: { punch: 'Punch', light: 'Light' } }),
-    ];
-    for (const entry of broken) {
-      const result = await runWorkersBuild(other, 'feature', ours, {
-        specs: ['rookie'],
-        authored: JSON.stringify({ shuwa: entry }),
-      });
-      try {
-        expect(result.status).toBe(0);
-        expect(
-          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
-        ).toBe(false);
-        expect(result.stdout).toBe('');
-        expect(result.stderr).toContain(
-          "preview: main's authored.json failed validation; not stubbing",
-        );
-      } finally {
-        rmSync(result.dir, { recursive: true, force: true });
-      }
-    }
-  });
-
-  it("writes no stub when main's authored.json has invalid settings", async () => {
-    const broken = [
-      { name: 'SHUWA' },
-      validSettings({ name: 1 }),
-      validSettings({ seat: 1.5 }),
-      validSettings({ seat: '42' }),
-      validSettings({ modes: ['team'] }),
-      validSettings({ modes: [] }),
-      validSettings({ modes: ['story'] }),
-      validSettings({ modes: 'single' }),
-      validSettings({ donor: 1 }),
-      validSettings({ nameImage: '0' }),
-      validSettings({ nameImage: 1.5 }),
-      validSettings({ keys: [['punch', '0']] }),
-      validSettings({ keys: [['punch', 0.5]] }),
-      validSettings({ keys: [['punch']] }),
-      validSettings({ keys: [['punch', 0, 1]] }),
-      validSettings({ backDash: null }),
-      validSettings({ labels: { punch: 1 } }),
-      validSettings({ labels: [] }),
-      validSettings({ lowLifeSupers: [1] }),
-    ];
-    for (const entry of broken) {
-      const result = await runWorkersBuild(other, 'feature', ours, {
-        specs: ['rookie'],
-        authored: JSON.stringify({ shuwa: entry }),
-      });
-      try {
-        expect(result.status).toBe(0);
-        expect(
-          existsSync(join(result.dir, 'src/game/generated/rookie.json')),
-        ).toBe(false);
-        expect(result.stdout).toBe('');
-        expect(result.stderr).toContain(
-          "preview: main's authored.json failed validation; not stubbing",
-        );
-      } finally {
-        rmSync(result.dir, { recursive: true, force: true });
-      }
+    });
+    try {
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(generated(result.dir, 'rookie.json')).toBe('{}\n');
+      expect(result.stdout).toBe(
+        'preview: main has no export of rookie yet; stubbed src/game/generated/rookie.json\n',
+      );
+    } finally {
+      rmSync(result.dir, { recursive: true, force: true });
     }
   });
 
@@ -487,48 +367,5 @@ describe('Workers Builds generated data fetch', () => {
     } finally {
       rmSync(result.dir, { recursive: true, force: true });
     }
-  });
-});
-
-// The preview validator in scripts/fetch-generated.sh copies these lists from
-// the TypeScript sources; drift must fail here.
-describe('preview metadata schema parity', () => {
-  const quoted = (text: string) =>
-    [...text.matchAll(/'([^']+)'|"([^"]+)"/g)].map((m) => m[1] ?? m[2]);
-  const script = readFileSync(resolve('scripts/fetch-generated.sh'), 'utf8');
-  const list = (name: string) => {
-    const body = script.match(
-      new RegExp(`const ${name} = new Set\\(\\[([\\s\\S]*?)\\]\\);`),
-    )?.[1];
-    expect(body).toBeDefined();
-    return quoted(body ?? '').sort();
-  };
-
-  it('lists the same original fighters as characters.ts', () => {
-    const body = readFileSync(resolve('src/game/characters.ts'), 'utf8').match(
-      /export const ORIGINALS = \{([\s\S]*?)\};/,
-    )?.[1];
-    expect(body).toBeDefined();
-    const originals = (body ?? '')
-      .replace(/\/\/.*$/gm, '')
-      .split(',')
-      .map((key) => key.trim())
-      .filter(Boolean)
-      .sort();
-    expect(list('originals')).toEqual(originals);
-  });
-
-  it('lists the same controls as matchTypes.ts and matchWorld.ts', () => {
-    const union =
-      readFileSync(resolve('src/game/matchTypes.ts'), 'utf8').match(
-        /export type Control =([\s\S]*?);/,
-      )?.[1] ?? '';
-    const supers =
-      readFileSync(resolve('src/game/matchWorld.ts'), 'utf8').match(
-        /export const SUPER_CONTROLS = \[([\s\S]*?)\]/,
-      )?.[1] ?? '';
-    expect(list('controls')).toEqual(
-      [...new Set([...quoted(union), ...quoted(supers)])].sort(),
-    );
   });
 });
