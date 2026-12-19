@@ -246,7 +246,7 @@ VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.
 52 sprites in `fx/` (49 in step 5, the set flash in step 6), drawn in code by `tools/fx.py` (no image model), as TOPPA's are: flat colours, hard pixel edges, 1 px
 coloured outlines, no glow or gradient (a soft band is a checkerboard of one flat colour), every channel a multiple of 8. The
 same code makes the same pixels every time, so nothing is drawn by hand and nothing is cut from the game. His effects are one
-green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WALL disc uses the lance's own white and red.
+green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WALL disc uses the lance's own white and red, which his colour schemes repaint with the lance (HPA-1011: the disc's move is no longer `own`, so it follows the scheme; its darker third tone, `686070`, has no row in the schemes and stays).
 `fx/anchors.json` gives each one's anchor, the point the game places:
 
 | Effect                | Sprites                                          | Anchor                                 | Notes                                                                                                                      |
@@ -513,7 +513,7 @@ objects 17050 (a tile, 20 across the screen) and 17052 (the dive's column, which
 `fx/`, the same pixels): `lunge-1`/`-2`, `split-1`/`-2`, `shears-1` to `-3` (JOIN), `stuck`, `pass-1`/`-2`, `back-1` to `-3`,
 `round-1` to `-3`, `crash-1` to `-7`, `lane-level`, `lane-dive`, `wall-1` to `-5` and `disc-1` to `-4`. `spec.json` adds
 `commands.new` entries 6, 9, 15 and 16, `game.keys` for F (CRASH INTRUDE) and E (LANCE WALL, held), their `levels` and the `guardWalk` block
-(`art/shuwa/README.md`, "The game's spec"). His CPU still plays only RYUKO's rows for the entries he keeps.
+(`art/shuwa/README.md`, "The game's spec"). His CPU's tables are below ("Seat, home stage, colours, CPU and guide", HPA-1011).
 
 ### His memory, the catch and the tell (`moves.json` and `spec.json`, HPA-1009 part 2)
 
@@ -610,8 +610,13 @@ up to five. A move's name is its entry's name in capitals, cut to seven letters,
 His own, drawn for him (HPA-1006): `ui/README.md` has the pieces, how each was made and his eight colour schemes. They replaced
 HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the same files.
 
+### Seat, home stage, colours, CPU and guide (HPA-1011, `spec.json`)
+
+- **Seat 44 and the home stage.** `seat: 44` and `game.modes: ["single"]` were set in HPA-1008: he opens in VS single (as the 1P or the 2P) and free practice, and is locked in story, TEAM VS and B.R. `game.stage: "spacenight"` (a new optional key of the game block, `art/shuwa/README.md`, "The game's spec") is the stage a select-screen pick of him opens the match on; the exporter checks it against the stages it exported.
+- **Colours.** The eight schemes reach his drawings, portrait and the LANCE WALL disc. The crystals' tell and BLASTER's lit vents (`swaps.dark`, `white`, `vents`) are made from the colours a drawing shows after its scheme, and `src/game/deltaColours.test.ts` checks, over all eight, that every swap key comes through every scheme as it is and that no scheme paints a key or a swap's own colour onto a drawing.
+- **CPU.** Two tables in `spec.json`. `cpu` follows RYUKO's rows for the commands he keeps and is the calm table: LANCE WALL's walk-in (a step of forward and command 16) from 150 source pixels, the lance and split chains, LUNGE · SPLIT · JOIN, PASS · BACK · ROUND, PRY to 100, CRASH INTRUDE from 300, VOLTEKKA from 120, FULL RECALL, and one LUNGE · SPLIT · JOIN row ends in ECHO. `phase.cpu` is BLASTER's, whole: a walk-in that always rolls, the chains and skills, PRY, VAULT against a jumper, CRASH INTRUDE often, BLASTER VOLTEKKA, FLASHBACK and ECHO after LUNGE, PASS and CRASH INTRUDE. `cpuStocks` (`{"1": 1, "2": 1, "3": 3, "4": 3, "5": 1}`) gates every row that presses a super on the stocks it pays. `docs/evidence.md`, "DELTA's seat, home stage, colours, CPU and guide", has the odds, the measure and the readings.
+- **Guide.** `src/instructions/moves.ts`, the `delta` entry.
+
 ### Limitations
 
-His CPU is RYUKO's rows for the entries he keeps (29 of her 43), so it walks, guards, punches and kicks, dashes, jumps, vaults
-and pries, and never uses a skill. His supers VOLTEKKA, FLASHBACK and FULL RECALL with the burn and PAYBACK are in (HPA-1010 part 1), and so are the crack, BLASTER and BLASTER VOLTEKKA
-(part 2; the CPU uses none of them), and so is ECHO (part 3; his CPU does not use it); his own seat and sounds (HPA-1011), story mode, B.R. and team modes are later tickets.
+His sounds are still the cast's (HPA-1011's last part: his own clips); story mode, B.R. and team modes are later tickets. His skills, supers (VOLTEKKA, FLASHBACK, FULL RECALL with the burn and PAYBACK), the crack, BLASTER, BLASTER VOLTEKKA and ECHO are in, and so are his CPU, his seat, his home stage and his guide page (HPA-1011, below).
