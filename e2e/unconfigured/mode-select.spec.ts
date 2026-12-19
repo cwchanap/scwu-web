@@ -1211,9 +1211,9 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   } = await openArena(page);
 
   // Ryuko's B.R. route step: three rights to LONG, Enter starts it —
-  // the keyboard confirm (the previous test taps the same sign). SWW
-  // first (460), untimed. STORY draws first; the pick's closing wait
-  // clears earlier keys.
+  // the keyboard confirm (the previous test taps the same sign). The
+  // opening pair is SWW and GIGI in seeded entering order, untimed.
+  // STORY draws first; the pick's closing wait clears earlier keys.
   await press('g');
   await press('g');
   await press('g');
@@ -1236,10 +1236,19 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await shown('route select', 'br-long');
   await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
   await confirmRoute(() => press('Enter'));
-  await skipToBattle();
-  await expect(opponent).toHaveAttribute('aria-valuemax', '460', {
-    timeout: 30_000,
-  });
+  const regularLong = await skipToBattle();
+  const openingHostiles = regularLong.seats.filter((r) => r.side === 'hostile');
+  expect(
+    openingHostiles
+      .slice(0, 2)
+      .map((r) => r.key)
+      .sort(),
+  ).toEqual(['gigi', 'sww']);
+  await expect(opponent).toHaveAttribute(
+    'aria-valuemax',
+    String(nativeStats(openingHostiles[0]!.key).life),
+    { timeout: 30_000 },
+  );
 
   // Back out and pick ZENKA on the same session — the selector reopens
   // on Ryuko's mode step with B.R. still lit (the remembered mode; the
