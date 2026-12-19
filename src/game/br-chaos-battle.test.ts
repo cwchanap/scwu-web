@@ -754,12 +754,19 @@ describe('CHAOS permanent fighters', () => {
               !(prelude(i) && prelude(j)),
           );
         }
-      const hostile = fighters.length;
-      expect(match.summon('zaku', -1)).toBeTruthy();
-      expect(match['hostile'](0, hostile)).toBe(true);
-      expect(match['hostile'](hostile, mate - 1)).toBe(false);
-      expect(match['hostile'](mate - 1, 0)).toBe(true);
-      expect(match['hostile'](mate - 1, hostile)).toBe(false);
+      while (match.canSummon) expect(match.summon('zaku', -1)).toBeTruthy();
+      expect(match.fighters).toHaveLength(53);
+      expect(match.canSummon).toBe(false);
+      const last = 52;
+      for (const other of [0, mate - 1]) {
+        const expected = other === 0;
+        expect(match['hostile'](last, other), `${last} → ${other}`).toBe(
+          expected,
+        );
+        expect(match['hostile'](other, last), `${other} → ${last}`).toBe(
+          expected,
+        );
+      }
     }
   });
 

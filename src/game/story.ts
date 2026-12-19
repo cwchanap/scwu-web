@@ -46,7 +46,7 @@ export interface Battle {
   // The pair lane sits first, then the boss lane, then the delayed ally.
   readonly chaos?: {
     readonly pairCount: number;
-    // Roster players who keep the source palettes instead of a generated scheme.
+    // Roster players who keep palette 0 instead of a generated scheme.
     readonly fixedPalettes: readonly number[];
   };
   // B.R. LONG and CHAOS recolour their CPU seats procedurally rather than
