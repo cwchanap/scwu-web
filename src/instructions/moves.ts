@@ -5348,7 +5348,7 @@ export const GUIDES_DATA = {
     art: FACES.delta,
     nameplate: 'delta/464.png',
     role: 'New fighter with 500 life',
-    tag: 'A new fighter with 500 life and five stocks, a lance fighter whose helmet and armour show only while he attacks or guards. His own lance basic attacks, a vaulting Hit Up and a levering throw, still on RYUKO’s sounds. His full guide page is still to come.',
+    tag: 'A new boss with 500 life and five stocks, a lance fighter whose helmet and armour show only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, spends his stocks on five supers, and cracks into BLASTER when his life falls to 30%.',
     ex: false,
     sections: [
       {
@@ -5424,15 +5424,110 @@ export const GUIDES_DATA = {
         ],
       },
       {
+        title: 'Specials',
+        note: 'No stock cost',
+        cost: false,
+        rows: [
+          {
+            name: 'LUNGE · SPLIT · JOIN',
+            input:
+              '<span class="motion">↓→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
+            desc: 'A thrust as he steps in, a cross cut with the lance in two halves, then the halves joined into one thrust that knocks down. Tap again after each hit or block; a miss ends the chain. A blocked JOIN sticks the lance and leaves him open for 0.6 seconds. A guard takes chip from all three.',
+            cost: 0,
+          },
+          {
+            name: 'PASS · BACK · ROUND',
+            input:
+              '<span class="motion">↓←</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
+            desc: 'A low thrust as he steps in, then BACK carries him through the opponent and stabs backward: the guard held before no longer stops it. ROUND spins and strikes both sides and knocks down. Tap again after each hit. A blocked ROUND leaves him open for 0.5 seconds.',
+            cost: 0,
+          },
+          {
+            name: 'CRASH INTRUDE',
+            input:
+              '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'He leaps off the screen. A green lane line shows 0.5 seconds before each pass: across the screen at standing height (a duck misses it), along the floor (a jump misses it), then a dive onto the spot where the opponent stood, which knocks down. Press H for each next pass. He cannot be hit off screen and lands open for 0.5 seconds.',
+            cost: 0,
+          },
+          {
+            name: 'LANCE WALL',
+            input: 'hold <kbd>E</kbd>',
+            desc: 'The lance spins in front of him, up after 0.2 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
+            cost: 0,
+          },
+        ],
+      },
+      {
         title: 'Supers & system',
         note: 'Power gauge: hits, blocking and taking damage fill it — up to five stocks. He has no EX mode.',
         cost: true,
         rows: [
           {
+            name: 'VOLTEKKA',
+            input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
+            desc: 'His armour opens on the lance for 1.0 second, then a beam crosses the whole screen in front of him: five hits, 130 in all, the last knocking down. No guard stops it; jump it or get behind him. A hit on him in that second stops it, the stock spent.',
+            cost: 1,
+          },
+          {
+            name: 'FLASHBACK',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'Needs a learned shard: with none he does nothing and spends nothing. He cuts once for each learned shard, up to three, turning to the opponent and dashing through each time, so every cut lands wherever he stands. A guard can stop a cut.',
+            cost: 1,
+          },
+          {
+            name: 'FULL RECALL',
+            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
+            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 120 and a knockdown, plus 25 for each move he caught, or at once if the command is entered again.',
+            cost: 3,
+          },
+          {
+            name: 'BLASTER VOLTEKKA',
+            input: '<span class="motion">↓←↓→</span><kbd>G</kbd>',
+            desc: 'BLASTER only: outside it the command does nothing. He rises for 1.2 seconds, then beams in every direction: ten hits, 260 in all, missing only a fighter right at his feet. A guard takes about 10 a hit. He cannot be hit while he rises or fires, and lands open for 0.8 seconds.',
+            cost: 3,
+          },
+          {
+            name: 'ECHO',
+            input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
+            desc: 'His armour repeats his last move from where he began it, at 70% damage: a lance or split chain, LUNGE, PASS or CRASH INTRUDE, entered while he plays it or within 1.0 second after. With nothing to repeat, or no stock, it does nothing and spends nothing. One afterimage at a time.',
+            cost: 1,
+          },
+          {
             name: 'Counter Hit',
             input: '<kbd>K</kbd> while blocking',
             desc: 'Spend a stock while guarding.',
             cost: 1,
+          },
+        ],
+      },
+      {
+        title: 'Memory, the burn & BLASTER',
+        note: 'Automatic',
+        cost: false,
+        rows: [
+          {
+            name: 'Shards',
+            input: 'under his name',
+            desc: 'A clean opener that lands on him is seen; the second time it is learned. Three shards hold the moves he knows, a new one replacing the one he has gone longest without meeting.',
+            cost: 0,
+          },
+          {
+            name: 'The catch',
+            input: 'a learned move',
+            desc: 'While he is free, a learned strike from within lance reach does no damage and freezes its attacker for RIPOSTE: 35 and a knockdown that no guard stops. A learned shot or beam is cut, and a strike from farther off is turned aside.',
+            cost: 0,
+          },
+          {
+            name: 'The burn',
+            input: 'every super',
+            desc: 'Every super burns all his shards: they show cracked for 1 second, and then the memory is empty and catches nothing. FLASHBACK and FULL RECALL burn as they end.',
+            cost: 0,
+          },
+          {
+            name: 'BLASTER',
+            input: 'at 30% life',
+            desc: 'The first hit that takes him to 150 of his 500 life cracks him, once a round. A burst dazes every fighter nearby who is not guarding, and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
+            cost: 0,
           },
         ],
       },
