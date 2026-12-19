@@ -6,7 +6,7 @@ import { CpuVM, CPU_CONTROLS, CPU_LEVEL, CPU_TABLES } from './cpu';
 import type { CpuEntry } from './cpu';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
-import { playing } from './testing';
+import { enter, playing } from './testing';
 
 // HPA-1011: a CPU DELTA from his two tables (art/delta/game/spec.json): `cpu`
 // for the calm part of a round (above 30% of his life) and `phase.cpu` for
@@ -319,7 +319,7 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 // every move below for one table may not for another: these two do for these.
 let sampled: Played[] | undefined;
 const sample = () =>
-  (sampled ??= [1, 5].flatMap((seed) =>
+  (sampled ??= [1, 6].flatMap((seed) =>
     ([0, 1] as const).map((side) => match('ryuko', seed, side)),
   ));
 const union = (key: 'calm' | 'blaster') =>
@@ -465,11 +465,19 @@ function duel(seed: number, options: Duel = {}) {
 
 // One row of his table, played once, as the only entry the CPU rolls: when it
 // ends he is left with none, so what follows is the row's own. She is 900 source
-// pixels off, standing or crouched, and he holds the stocks an ECHO takes.
-function once(row: CpuEntry, seed: number, crouch: boolean) {
+// pixels off, standing or crouched, and he holds the stocks an ECHO takes. With
+// `busy` (a script and the age to enter it at) he is in that move as the fight
+// begins and the row is given to the CPU then, so that its roll, up to 50 ticks
+// on, finds him busy as the CPU's rolls do (it rolls whenever its timer is out).
+function once(
+  row: CpuEntry,
+  seed: number,
+  crouch: boolean,
+  busy?: [number, number],
+) {
   const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
   const cpu = new CpuVM(
-    [{ ...row, probability: 100 }],
+    busy ? [] : [{ ...row, probability: 100 }],
     CPU_LEVEL,
     seed + 101,
     CPU_CONTROLS.delta,
@@ -481,7 +489,15 @@ function once(row: CpuEntry, seed: number, crouch: boolean) {
   const inner = cpu as unknown as { entry: unknown };
   const keys: number[] = [];
   let began = false;
+  let waiting = Boolean(busy);
   for (let t = 0; t < 800; t++) {
+    if (waiting && match.roundActive) {
+      waiting = false;
+      enter(match, delta, busy![0], busy![1]);
+      // The move he is in spent his stocks (BLASTER VOLTEKKA's three).
+      delta.stock = 3;
+      cpu.entries = [{ ...row, probability: 100 }];
+    }
     if (inner.entry) began = true;
     else if (began) cpu.entries = [];
     ryuko.x = Math.max(75, delta.x - 900 * 1.5);
@@ -537,7 +553,8 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
   // She stays 900 source pixels off while the floor lets her; he starts at the
   // far wall. Standing or crouched, she takes CRASH INTRUDE's blows: a duck is
   // over the first pass (the leap's, at standing height) and under the other
-  // two, which his table presses H for in their windows.
+  // two, which his table presses CRASH INTRUDE's own command for in their
+  // windows (it ends in H).
   describe('gives a player who keeps away CRASH INTRUDE', () => {
     const away = (seed: number, crouch: boolean) =>
       duel(seed, {
@@ -575,10 +592,47 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
     });
   });
 
+  // The CPU rolls a row whenever its timer is out, whatever he is doing: in
+  // BLASTER VOLTEKKA, in the crack, getting up. The row's CRASH step is then
+  // dropped (he reads no command he cannot enter), and what the steps after it
+  // press plays once he is free. They press CRASH INTRUDE's own command, so
+  // that is the leap: H steps (his kick's command) played the split chain
+  // (186 to 189), which no row of this table means to play.
+  it('takes a CRASH INTRUDE row that starts while he is busy to the leap once he is free, and plays no split chain', () => {
+    const rows = [
+      ...pressing(CPU_TABLES.delta.slice(29), CRASH),
+      ...pressing(phaseOf('delta')!.cpu!, CRASH),
+    ];
+    // VOLTEKKA from its start (185 ticks), and BLASTER VOLTEKKA from its 230th
+    // tick (120 more).
+    const busy: [number, number][] = [
+      [PRESSED.voltekka[0], 0],
+      [PRESSED.blaster[0], 230],
+    ];
+    for (const move of busy)
+      for (const row of rows) {
+        let leapt = 0;
+        const runs = 12;
+        for (let seed = 1; seed <= runs; seed++) {
+          const { keys } = once(row, seed, false, move);
+          const label = `${move} ${presses(row)} seed ${seed}`;
+          expect(
+            [...new Set(keys)].filter(
+              (key) => key >= PRESSED.split[0] && key <= 189,
+            ),
+            label,
+          ).toEqual([]);
+          if (keys.includes(PRESSED.crash[0])) leapt++;
+        }
+        expect(leapt, `${move} ${presses(row)}`).toBeGreaterThanOrEqual(9);
+      }
+  });
+
   // Each CRASH INTRUDE row of either table, played on its own: after the leap
-  // the H steps press into the second pass's window and then the dive's, which
-  // a row of CRASH alone never did (the passes opened only on a lucky
-  // hit-stop), and the row that ends in ECHO ends in it.
+  // its steps press CRASH INTRUDE's command again, which ends in H, into the
+  // second pass's window and then the dive's, which a row of CRASH alone never
+  // did (the passes opened only on a lucky hit-stop), and the row that ends in
+  // ECHO ends in it.
   it('takes every CRASH INTRUDE row to the second pass and the dive, a duck or not', () => {
     const rows = [
       ...pressing(CPU_TABLES.delta.slice(29), CRASH),
