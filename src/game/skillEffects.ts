@@ -7,10 +7,10 @@ import type { Effect, Fighter } from './matchTypes';
 import { depthOf } from './hud';
 import ui from './generated/ui.json';
 
-const SHEET = 'skill-effects';
+export const SKILL_SHEET = 'skill-effects';
 export function loadSkillEffects(load: Phaser.Loader.LoaderPlugin) {
   load.spritesheet(
-    SHEET,
+    SKILL_SHEET,
     new URL('./skill-effects.png', import.meta.url).href,
     {
       frameWidth: 320,
@@ -58,11 +58,11 @@ export class SkillEffects {
     depth = front,
   ) {
     const sprite = this.pool[this.used++];
-    const image = sprite ?? this.scene.add.image(0, 0, SHEET);
+    const image = sprite ?? this.scene.add.image(0, 0, SKILL_SHEET);
     if (!sprite) this.pool.push(image);
     return image
       .setVisible(true)
-      .setTexture(SHEET, frame)
+      .setTexture(SKILL_SHEET, frame)
       .setPosition(x * ART_SCALE, GROUND + y * ART_SCALE)
       .setScale((w * ART_SCALE) / 320, (h * ART_SCALE) / 160)
       .setRotation(angle)
@@ -403,6 +403,7 @@ export class SkillEffects {
 
   draw(match: Match, sprites: Phaser.GameObjects.Image[]) {
     this.clear();
+    if (!this.scene.textures.exists(SKILL_SHEET)) return;
     const { fighters, effects } = match;
     if (!fighters.some((f) => f.who === 'shuwa' || f.who === 'toppa')) return;
     for (const f of fighters) if (f.present && f.shown) this.fighter(f);
