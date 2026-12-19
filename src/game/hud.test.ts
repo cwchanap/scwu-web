@@ -25,6 +25,7 @@ import {
 } from './hud';
 import { Match } from './match';
 import { memoryBurn, memoryRecall, moveLabel } from './rules/memory';
+import { phaseBegin } from './rules/phase';
 import { scenarioOf } from './story';
 import type { Battle } from './story';
 import { brChaosBattle } from './br-chaos';
@@ -171,6 +172,38 @@ it('draws the Damage cut labels over the face strips and names', () => {
     screenDepth(0x1a),
     screenDepth(0x1a),
   ]);
+});
+
+// HPA-1011: DELTA has one HUD face, his helmet: the face the HUD asks for is
+// one of his three images 2000 to 2002 (the spec makes them one drawing), whatever
+// the face counter says, in his BLASTER as before it. The face is no part of
+// him: his tint and swaps are the scene's and the HUD draws it plain.
+it("asks for DELTA's one HUD face, in BLASTER as before it", () => {
+  const hud = hudScene();
+  const keys = new Set<string>();
+  const update = createHud(
+    hud.as,
+    (key) => key,
+    (who, image) => {
+      const key = `${who}-${image}`;
+      if (who === 'delta') keys.add(key);
+      return key;
+    },
+  );
+  const match = new Match('practice', false, 0, ['delta', 'ryuko']);
+  const seen = (ticks: number[]) => {
+    for (const tick of ticks) {
+      match.fighters[0].face = tick;
+      update(match, undefined);
+    }
+    return [...keys].filter((key) => /-(2000|2001|2002)$/.test(key)).sort();
+  };
+  const before = seen([-1, 0, 40, 80, 120, 159, 160]);
+  expect(before).toEqual(['delta-2000', 'delta-2001', 'delta-2002']);
+  phaseBegin(match.fighters[0], false);
+  expect(match.fighters[0].phase?.on).toBe(true);
+  keys.clear();
+  expect(seen([-1, 0, 40, 80, 120, 159, 160])).toEqual(before);
 });
 
 it('hides the previous rival’s name without requesting a blank TRAINING name', () => {

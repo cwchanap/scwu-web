@@ -189,6 +189,19 @@ describe("DELTA's colours (HPA-1011)", () => {
       },
     );
 
+    // His HUD face is his helmet, one drawing under the three images the HUD's
+    // face cycle shows (2000 to 2002), in every scheme and in BLASTER (hud.test.ts).
+    itWithArt('draws his three HUD face images from one drawing', () => {
+      const files = ui.hudFaceImages.map((index) =>
+        readFileSync(`public/assets/delta/${index}.png`),
+      );
+      expect(ui.hudFaceImages).toEqual([2000, 2001, 2002]);
+      for (const file of files)
+        expect(
+          file.equals(readFileSync('art/delta/game/ui/hud-face.png')),
+        ).toBe(true);
+    });
+
     itWithArt(
       'leaves his effects and his HUD face the colours they were drawn in',
       () => {

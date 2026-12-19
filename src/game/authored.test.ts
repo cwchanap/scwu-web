@@ -99,6 +99,25 @@ describe('authored fighters', () => {
   });
 });
 
+// HPA-1011: DELTA's select seat, read from his spec and no list of the code's:
+// the last GATE LOCK cell, open in VS single (a 1P or 2P pick, practice and the
+// Menu's fighter lists with it) and shut to story, TEAM VS and B.R. (a fighter
+// with no story is no B.R. enemy: its seat pair is a story's), with TRAINING
+// still on cell 47, and his home stage.
+describe('DELTA’s seat', () => {
+  it('is cell 44, VS single only, on Space Night, with his own name lettering', () => {
+    expect(authoredOf('delta')).toMatchObject({
+      name: 'DELTA',
+      seat: 44,
+      modes: ['single'],
+      stage: 'spacenight',
+    });
+    expect(authoredOf('delta')!.nameImage).toBeGreaterThan(0);
+    expect(ROSTER[44]).toBe('delta');
+    expect(ROSTER[47]).toBe('training');
+  });
+});
+
 // HPA-1075: preview builds stub a missing new authored fighter export as {}
 // and the roster leaves it out.
 describe('generated stubs', () => {
