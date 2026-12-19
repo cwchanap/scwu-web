@@ -838,7 +838,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
 // on a stage of the CHAOS pool (BR Boss Base, Z Carrier Deck or Chaos
 // Rift, the run seed's pick; HPA-1236) with the canvas counter and the
-// accessible status both reading the same 44 enemies for Ryuko.
+// accessible status both reading the same 46 enemies for Ryuko.
 test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with the counter', async ({
   page,
 }) => {
@@ -912,14 +912,14 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with t
   await expect.poll(() => stageOk, { timeout: 30_000 }).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
-  await expect(health).toContainText('Enemies left: 44', { timeout: 30_000 });
+  await expect(health).toContainText('Enemies left: 46', { timeout: 30_000 });
   const chaos = await waitForStatus(
     page,
     (st) =>
       st.screen === 'battle' &&
-      st.seats.filter((r) => r.side === 'hostile').length === 44,
+      st.seats.filter((r) => r.side === 'hostile').length === 46,
     30_000,
-    'CHAOS never showed 44 hostile seat rows',
+    'CHAOS never showed 46 hostile seat rows',
   );
   expect(chaos.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
   // CHAOS still seats its prefetched partner: one ally row (Zoma).

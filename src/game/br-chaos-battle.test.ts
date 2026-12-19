@@ -226,7 +226,7 @@ describe('CHAOS permanent fighters', () => {
     toFight(match);
     const [one, first, second] = match.fighters;
     knockOut(match, first!, one!);
-    expect(match.enemiesRemaining).toBe(43);
+    expect(match.enemiesRemaining).toBe(45);
     let airborne = false;
     for (let i = 0; i < 500 && !match.corpses.length; i++) {
       airborne ||= first!.y < 0;
@@ -239,7 +239,7 @@ describe('CHAOS permanent fighters', () => {
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
-    expect(match.enemiesRemaining).toBe(43);
+    expect(match.enemiesRemaining).toBe(45);
   });
 
   it('keeps a defeated enemy summon’s own palette on its corpse', () => {
@@ -259,19 +259,27 @@ describe('CHAOS permanent fighters', () => {
     const match = open('zmega');
     const takeSeat = (i: number) =>
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
-    expect(match.fighters[39]!.who).toBe('rario');
-    expect(match.fighters[42]!.who).toBe('zmega');
-    expect(match.fighters[47]!.who).toBe('rario');
+    const zmegaMirror = match.fighters.findIndex(
+      (f, i) => i && f.who === 'zmega',
+    );
+    const rarios = match.fighters.flatMap((f, i) =>
+      f.who === 'rario' ? [i] : [],
+    );
+    expect(zmegaMirror).toBeGreaterThan(0);
+    expect(rarios).toHaveLength(2);
     for (let i = 2; i <= 7; i++) takeSeat(i);
-    takeSeat(39);
-    takeSeat(42);
-    takeSeat(47);
-    expect(match.palettes[42]).not.toBe(match.palettes[0]);
-    expect(match.palettes[47]).not.toBe(match.palettes[39]);
-    const playerHue = generatedHue(match.palettes[42]);
+    takeSeat(rarios[0]!);
+    takeSeat(zmegaMirror);
+    takeSeat(rarios[1]!);
+    expect(match.palettes[zmegaMirror]).not.toBe(match.palettes[0]);
+    expect(match.palettes[rarios[1]!]).not.toBe(match.palettes[rarios[0]!]);
+    const playerHue = generatedHue(match.palettes[zmegaMirror]);
     expect(Math.min(playerHue, 360 - playerHue)).toBeGreaterThanOrEqual(30);
     expect(
-      generatedHueDistance(match.palettes[39], match.palettes[47]),
+      generatedHueDistance(
+        match.palettes[rarios[0]!],
+        match.palettes[rarios[1]!],
+      ),
     ).toBeGreaterThanOrEqual(30);
   });
 
@@ -286,7 +294,9 @@ describe('CHAOS permanent fighters', () => {
     );
     for (let i = 2; i <= 7; i++)
       (match as unknown as { takeSeat(i: number): void }).takeSeat(i);
-    (match as unknown as { takeSeat(i: number): void }).takeSeat(42);
+    const mirror = match.fighters.findIndex((f, i) => i && f.who === 'zmega');
+    expect(mirror).toBeGreaterThan(0);
+    (match as unknown as { takeSeat(i: number): void }).takeSeat(mirror);
     const distance = (a: number, b: number) =>
       Math.sqrt(
         (((a >> 16) & 255) - ((b >> 16) & 255)) ** 2 +
@@ -300,7 +310,7 @@ describe('CHAOS permanent fighters', () => {
         (total, row) =>
           total +
           distance(
-            generatedColor(row[0], match.palettes[42]),
+            generatedColor(row[0], match.palettes[mirror]),
             row[4] ?? row[0],
           ),
         0,
@@ -308,7 +318,7 @@ describe('CHAOS permanent fighters', () => {
     expect(paletteDistance).toBeGreaterThanOrEqual(0.06);
   });
 
-  it('gives every CPU seat a generated palette a retry reuses', () => {
+  it('keeps the prelude’s source colours and gives the other CPU seats generated palettes a retry reuses', () => {
     const openSeeded = (seed: number, held?: number[]) =>
       Match.story(
         'ryuko',
@@ -327,9 +337,26 @@ describe('CHAOS permanent fighters', () => {
     seatAll(match);
     const palettes = match.palettes;
     expect(palettes[0]).toBeLessThan(GENERATED_PALETTE_BASE);
-    for (const palette of palettes.slice(1))
-      expect(palette).toBeGreaterThanOrEqual(GENERATED_PALETTE_BASE);
-    expect(new Set(palettes.slice(1)).size).toBe(palettes.length - 1);
+    const fixed = new Set<Who>([
+      'zaku',
+      'pachelo',
+      'golf',
+      'asura',
+      'ttro',
+      'astroman',
+    ]);
+    const generated: number[] = [];
+    match.fighters.forEach((f, i) => {
+      if (!i) return;
+      if (fixed.has(f.who)) expect(palettes[i], f.who).toBe(0);
+      else {
+        expect(palettes[i], f.who).toBeGreaterThanOrEqual(
+          GENERATED_PALETTE_BASE,
+        );
+        generated.push(palettes[i]);
+      }
+    });
+    expect(new Set(generated).size).toBe(generated.length);
 
     const again = openSeeded(11);
     seatAll(again);
@@ -503,7 +530,7 @@ describe('CHAOS permanent fighters', () => {
     expect(chung.present).toBe(false);
     expect(kiki.who).toBe('kiki');
     expect(kiki.downed || kiki.hp < mark).toBe(true);
-    expect(match.enemiesRemaining).toBe(43);
+    expect(match.enemiesRemaining).toBe(45);
     expect(one.hp).toBeGreaterThan(0);
 
     const readyAll = () => true;
@@ -671,10 +698,10 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', false, 46, 4, 50],
-    ['ryuko', true, 45, 5, 50],
-    ['zmega', false, 48, 4, 52],
-    ['zmega', true, 47, 5, 52],
+    ['ryuko', false, 48, 4, 52],
+    ['ryuko', true, 47, 5, 52],
+    ['zmega', false, 50, 3, 53],
+    ['zmega', true, 49, 4, 53],
   ] as const)(
     'allows %s %i summons with brNoPartner %s',
     (who, brNoPartner, natives, summons, total) => {
@@ -709,17 +736,17 @@ describe('CHAOS permanent fighters', () => {
       const match = open('zmega');
       match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
       const { fighters } = match;
-      // Z-MEGA's 17 pairs, then the 8 prelude seats, the 4 bosses and the
+      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 4 bosses and the
       // mate (RARIO) on the 1P's side.
       const pairs = match.battle!.chaos!.pairCount;
-      const mate = pairs + 13;
+      const mate = pairs + 15;
       expect(pairs).toBe(34);
       for (const i of fighters.keys())
         for (const j of fighters.keys()) {
           const ally = (seat: number) => seat === 0 || seat === mate;
           const mates =
             i >= 1 && i <= pairs && j === (i % 2 === 1 ? i + 1 : i - 1);
-          const prelude = (seat: number) => seat > pairs && seat <= pairs + 8;
+          const prelude = (seat: number) => seat > pairs && seat <= pairs + 10;
           expect(match['hostile'](i, j), `${i} → ${j}`).toBe(
             i !== j &&
               !mates &&
@@ -737,8 +764,8 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', 44],
-    ['zmega', 46],
+    ['ryuko', 46],
+    ['zmega', 48],
   ] as const)(
     'wins %s’s full %i-enemy battle with stable seat identities',
     (who, total) => {

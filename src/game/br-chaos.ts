@@ -27,17 +27,29 @@ export const BR_CHAOS_DEMO = 23;
 const PAIR_X: readonly [number, number] = [850, 450];
 const BOSS_X: readonly [number, number] = [450, 850];
 
-// Authored (owner, 11 Dec 2026): the boss lane's fixed opening alliance,
-// ahead of the seeded bosses.
-const BOSS_PRELUDE: readonly Who[] = [
+// Authored (owner, 19 Dec 2026): the boss lane's opening alliance, ahead of
+// the seeded bosses. ZAKU and PAC-HELO's seeded pair runs twice in its drawn
+// order; the other pairs are independent seeded draws.
+const bossPrelude = (shuffle: ReturnType<typeof seededShuffle>): Who[] => {
+  const signs = shuffle(['zaku', 'pachelo'] as const);
+  return [
+    ...signs,
+    ...signs,
+    ...shuffle(['golf', 'asura'] as const),
+    ...shuffle(['zmega', 'rario'] as const),
+    ...shuffle(['ttro', 'astroman'] as const),
+  ];
+};
+
+// These prelude fighters keep their source palettes rather than taking the
+// gauntlet's generated recolours.
+const FIXED_PALETTE_PRELUDE: readonly Who[] = [
   'zaku',
   'pachelo',
   'golf',
   'asura',
-  'rario',
   'ttro',
   'astroman',
-  'zmega',
 ];
 
 // Each lane runs concurrently and each entrant has a permanent story seat.
@@ -48,8 +60,8 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
   const pairs = shuffle(BR_PAIR_POOL)
     .filter((members) => !members.includes(self))
     .flat();
+  const prelude = bossPrelude(shuffle).map((member) => ROSTER.indexOf(member));
   const bosses = shuffle(BOSS_SEATS);
-  const prelude = BOSS_PRELUDE.map((member) => ROSTER.indexOf(member));
   const bossLane = [...prelude, ...bosses];
   const allySeat = pairs.length + bossLane.length + 1;
   // Integer powers give seats 32 and up their own hostility bits.
@@ -95,7 +107,12 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
       ...bossSlots,
       { ...delayedAlly(donor, who), enemies: 2 ** allySeat - 2 },
     ],
-    chaos: { pairCount: pairs.length },
+    chaos: {
+      pairCount: pairs.length,
+      fixedPalettes: FIXED_PALETTE_PRELUDE.map((member) =>
+        ROSTER.indexOf(member),
+      ),
+    },
     randomPalettes: true,
   };
   return deepFreeze(onStage(battle, pickStage(BR_CHAOS_STAGES, seed)));

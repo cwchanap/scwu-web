@@ -126,9 +126,9 @@ export function canSummon(match: Match) {
   const hasPartner = Boolean(
     (match.slots[match.nativeCount - 1]?.flags ?? 0) & 0x200,
   );
-  const limit = match.battle?.chaos
-    ? match.nativeCount + MAX_FIGHTERS - 5 - Number(hasPartner)
-    : MAX_FIGHTERS;
+  const chaosLimit = match.nativeCount + MAX_FIGHTERS - 5 - Number(hasPartner);
+  // Number hostility masks stay exact through fighter index 52.
+  const limit = match.battle?.chaos ? Math.min(53, chaosLimit) : MAX_FIGHTERS;
   return match.fighters.length < limit;
 }
 

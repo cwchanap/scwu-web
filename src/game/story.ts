@@ -44,9 +44,14 @@ export interface Battle {
   // Load and retire packs as the single reinforcement lane advances.
   readonly streamReinforcements?: true;
   // The pair lane sits first, then the boss lane, then the delayed ally.
-  readonly chaos?: { readonly pairCount: number };
+  readonly chaos?: {
+    readonly pairCount: number;
+    // Roster players who keep the source palettes instead of a generated scheme.
+    readonly fixedPalettes: readonly number[];
+  };
   // B.R. LONG and CHAOS recolour their CPU seats procedurally rather than
-  // exhausting the source data's eight fixed palettes.
+  // exhausting the source data's eight fixed palettes, apart from CHAOS's
+  // fixedPalettes seats.
   readonly randomPalettes?: true;
 }
 export type Step =
