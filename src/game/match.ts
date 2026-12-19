@@ -95,7 +95,6 @@ import {
   memoryBurn,
   memoryBurnLater,
   memoryEnd,
-  memoryHangs,
   memoryMeets,
   memoryName,
   memoryPayback,
@@ -1178,9 +1177,11 @@ export class Match {
     // Authored (HPA-1010): a hit that takes him to his phase's life mark puts
     // him in it, once a round (rules/phase.ts).
     // The hold a move of the opponent's had on him is lost to it: that move
-    // finds him no more (finds).
+    // finds him no more (finds). One who stands in no move (his shot, or his
+    // tap, struck last) has no hold to lose: his next move is as against any.
     if (incoming && phaseHit(f, before))
-      for (const o of this.fighters) if (o.caught === f) o.broke = f;
+      for (const o of this.fighters)
+        if (o.caught === f && o.action === 'script') o.broke = f;
     // A loss that leaves no life drops the player to priority 0x3c
     // (0x40e8cd), behind the other.
     if (f.hp === 0) f.z = 0x3c;
@@ -4958,10 +4959,9 @@ export class Match {
       }
       // Authored (HPA-1010): a fighter due for his phase enters its move as
       // soon as he is able (rules/phase.ts), before a payback would be. One the
-      // shock found in the air hangs there (its gravity is 0) and falls first,
-      // a payback that is due as well (memoryHangs); and as the move begins, no
-      // hold of his opponent's move reaches him.
-      if (!this.over && (phaseHangs(f) || memoryHangs(f))) this.fall(f);
+      // shock found in the air hangs there (its gravity is 0) and falls first;
+      // and as the move begins, no hold of his opponent's move reaches him.
+      if (!this.over && phaseHangs(f)) this.fall(f);
       if (phaseStep(f, f.target ?? undefined, this.over))
         for (const o of this.fighters) if (o.caught === f) o.caught = null;
       if (!this.over) {
