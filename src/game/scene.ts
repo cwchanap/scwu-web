@@ -132,8 +132,8 @@ export interface GameStatus {
   // On the title or the character select screen, and the pair it last chose.
   selecting: boolean;
   fighters: [Who, Who];
-  // The stage the next match opens on: the Menu's choice, or a picked
-  // fighter's home stage (authored, HPA-1011).
+  // The stage the match plays on: the Menu's choice, or the home stage of the
+  // fighter a select screen's pick seated (authored, HPA-1011).
   stage: Stage;
   // In a story battle.
   story: boolean;
@@ -323,6 +323,11 @@ export class TrainingScene extends Phaser.Scene {
   private chosen = false;
   private teams: { who: Who; palette: number }[][] | null = null;
   private stage: Stage = 'court';
+  // Authored (HPA-1011): the home stage of a fighter the select screen's pick
+  // seated (DELTA's Space Night), 1P's before 2P's. The match that pick starts
+  // plays on it, and so do its restarts; the Menu's `stage` is left as it was
+  // and plays again once the pair, or the stage, is changed.
+  private home?: Stage;
   // HPA-1223: the run seed from `?seed=`, or undefined to draw afresh at
   // each seed draw. The constructor sets it and builds the boot match
   // (then practice and idle, in that order) — a field initializer here
@@ -1135,11 +1140,7 @@ export class TrainingScene extends Phaser.Scene {
       return this.runStory(this.story.next());
     }
     [this.fighter, this.opponent] = select.done;
-    // Authored (HPA-1011): a fighter with a home stage (DELTA's Space Night)
-    // opens the match on it, the 1P's before the 2P's, as the Menu's stage
-    // choice would; the Menu follows through the status.
-    this.stage =
-      homeStageOf(this.fighter) ?? homeStageOf(this.opponent) ?? this.stage;
+    this.home = homeStageOf(this.fighter) ?? homeStageOf(this.opponent);
     this.chosen = true;
     this.teams = select.team ? select.teams : null;
     this.palettes = battlePalettes(select.palettes);
@@ -1689,18 +1690,21 @@ export class TrainingScene extends Phaser.Scene {
   setFighter(who: Who) {
     this.fighter = who;
     this.chosen = false;
+    this.home = undefined;
     this.teams = null;
     this.reset(this.requestedMode());
   }
   setOpponent(who: Who) {
     this.opponent = who;
     this.chosen = false;
+    this.home = undefined;
     this.teams = null;
     this.reset(this.requestedMode());
   }
   // A stage's images load when it is first picked (whenReady).
   setStage(stage: Stage) {
     this.stage = stage;
+    this.home = undefined;
     this.reset(this.requestedMode());
   }
   // A stage's images come as one pack, resident once its first image is in.
@@ -1747,11 +1751,12 @@ export class TrainingScene extends Phaser.Scene {
     // Authored: free practice and the CPU match no select screen chose keep
     // their own globals.
     const vs = this.chosen && mode === 'cpu';
+    const stage = this.home ?? this.stage;
     const match =
       this.teams && mode === 'cpu'
         ? Match.team(
             this.teams.map((team) => team.map(({ who }) => who)),
-            this.stage,
+            stage,
             this.seed ?? randomSeed(),
             this.globals,
           )
@@ -1760,7 +1765,7 @@ export class TrainingScene extends Phaser.Scene {
             mode === 'cpu',
             this.seed ?? randomSeed(),
             [this.fighter, this.opponent],
-            this.stage,
+            stage,
             vs,
             null,
             undefined,
@@ -3172,7 +3177,7 @@ export class TrainingScene extends Phaser.Scene {
       error: this.error,
       selecting: !!this.select,
       fighters: [this.fighter, this.opponent],
-      stage: this.stage,
+      stage: this.home ?? this.stage,
       story: !this.select && !!this.match.battle,
       // The requested match's mode while it loads, so a pick mid-load
       // compares against what is coming, not the match it replaces. A
