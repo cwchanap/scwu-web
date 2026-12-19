@@ -27,15 +27,19 @@ def png_size(data, name):
 
 
 def reached(record, starts):
-    """The script keys `starts` reach through the jumps, rolls, spawns and calls of their events."""
+    """The script keys `starts` reach through the jumps, rolls, spawns and calls of their events, and through each
+    script's own end jump (`next`)."""
     seen, todo = set(), list(starts)
     while todo:
         key = todo.pop()
         if key in seen or key not in record["scripts"]:
             continue
         seen.add(key)
+        script = record["scripts"][key]
         todo += [f"{e['action']}+{e['offset']}" if e.get("offset") else str(e["action"])
-                 for e in record["scripts"][key]["events"] if e.get("action")]
+                 for e in script["events"] if e.get("action")]
+        if script.get("next") is not None:
+            todo.append(str(script["next"]))
     return seen
 
 

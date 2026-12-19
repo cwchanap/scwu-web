@@ -170,20 +170,34 @@ describe('B.R. stage pools (HPA-1236)', () => {
     expect(one.x / ART_SCALE).toBeGreaterThan(1600);
   });
 
-  it('opens a VS round and practice on the deck in its middle screen', () => {
-    for (const intro of [true, false]) {
-      const seats = (stage: Stage) => {
-        const match = new Match('cpu', intro, 0, ['ryuko', 'zoma'], stage);
+  // A Vs. opening (VS single's, global 3 at 50, and the Menu's Vs. CPU's)
+  // played to the fight ends on the deck as on a 1280 stage, 320 to the
+  // right. Without the camera's middle span VS single's 2P charge drags both
+  // seats and the camera into the deck's left screen (480, 867, camera 352).
+  it.each([true, false])(
+    'plays a Vs. opening (select screen %s) in the deck’s middle screen',
+    (vs) => {
+      const open = (stage: Stage) => {
+        const match = new Match('cpu', true, 0, ['ryuko', 'zoma'], stage, vs);
+        while (match.roundTicks <= match.fightTick) match.step();
         return {
           xs: match.fighters.map((f) => f.x / ART_SCALE),
           camera: match.cameraX / ART_SCALE,
         };
       };
-      const deck = seats('deck');
-      const court = seats('court');
+      const deck = open('deck');
+      const court = open('court');
       expect(deck.xs).toEqual(court.xs.map((x) => x + 320));
       expect(deck.camera).toBe(court.camera + 320);
-    }
+    },
+  );
+
+  // A 1280 stage's practice stands the pair at 200 and 440, its left screen
+  // (camera 0); the deck's stands them in its middle screen.
+  it('stands practice on the deck in its middle screen', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'zoma'], 'deck');
+    expect(match.fighters.map((f) => f.x / ART_SCALE)).toEqual([840, 1080]);
+    expect(match.cameraX / ART_SCALE).toBe(640);
   });
 
   // Play check: from the deck's two ends, 1800 source pixels apart, a CPU
