@@ -1,0 +1,53 @@
+# 5-TIMES · Commander
+
+The selected look for HPA-1076 combines Imperial's burgundy armour, gold crest and collar (B)
+with Flare's graphite panels, gloves and pink visor beam (C).
+
+Pull the game art and comparison sheet with
+`dvc pull art/fivetimes/game/drawings.dvc art/fivetimes/game/ui/*.dvc art/fivetimes/studies/commander.png.dvc`.
+The interactive sheet on HPA-1076 switches the portrait and poses between all eight schemes.
+
+## Game art
+
+- `game/ui/` contains the select close-up, cell 29 tile (24 × 60), HUD face (70 × 21), lettering (115 × 20)
+  and eight schemes in `palettes.json`. The first colour in each row is the Commander source colour.
+  Apply the schemes to the portrait and four poses. Keep the other UI and effects in their original colours.
+- `game/drawings/` contains the eight indexed sprites below. Index 0 is transparent. Coordinates in
+  `game/anchors.json` start at the top left. The fighter faces right.
+
+| Move               | Drawings                | Anchor                          |
+| ------------------ | ----------------------- | ------------------------------- |
+| CATCH UP and FIVE! | `call`                  | Ground between boots            |
+| TWO                | `two-windup`, `two-cut` | Ground between boots            |
+| FIVE-POINT COMET   | `comet-finish`          | Ground between boots            |
+| CATCH UP           | `catch-up-streak`       | Right tip, trailing to the left |
+| PIN 5              | `pin-5`, `pin-5-blast`  | Centre                          |
+| FIVE-POINT COMET   | `comet-star`            | Centre                          |
+
+## Shared drawings
+
+`game/accents.json` places the Commander colours on 44 shared 3-TIMES frames. Keep their silhouettes,
+alpha and anchors. The HTML sheet uses this data for all three idle frames, the run, jump, axe and two
+hit poses. For HPA-1080, apply the accents to the shared frames before the standard palette swap.
+
+1. Look up the donor image number in `poses`. Each entry gives `[dx, dy, degrees, scale]` from idle 113
+   to that frame. Use integer pixel coordinates from the top left. Mirror X first for a negative scale,
+   scale by its magnitude, rotate clockwise around the origin, then translate by `dx, dy`.
+2. For each opaque pixel, start with the source colour mapped through `masks.base`, keeping unmapped
+   colours. Apply `regions` in order, followed by the optional `trim` group named by `trimByFrame`.
+   Each region pairs a mask name with polygon vertices `[x1, y1, x2, y2, …]` in idle 113 coordinates.
+   Inside a polygon, look up the **original** source colour in that mask. The last matching entry wins.
+   This keeps the visor light off the helmet outline and leaves the empty eye openings on 155–162 clear.
+3. Use the result for Commander and as the source for the other seven schemes in `ui/palettes.json`.
+   The new poses and portrait already use Commander colours.
+
+HPA-1080 and HPA-1081 cover integration. THE WAKE uses up to four stored poses tinted red at 50% opacity.
+The sheet simulates this effect. There are no separate afterimage sprites.
+
+## Review only
+
+- `studies/commander.png` shows the final pieces beside 3-TIMES idle 113 and SHIN-Z select 318.
+- `studies/selection.png` compares the original Ruby, Imperial and Flare proposals on the idle and portrait.
+- `studies/commanders.png` holds the three concept portraits in that order, in 724 px square cells.
+
+These studies stay outside the game export. Pull the complete set with `dvc pull art/fivetimes/studies/*.dvc`.

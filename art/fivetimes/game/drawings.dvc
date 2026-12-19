@@ -1,0 +1,6 @@
+outs:
+- md5: 1b5683c7d25e5e4dc91ca19e9e6ff7f0.dir
+  size: 30589
+  nfiles: 8
+  hash: md5
+  path: drawings
