@@ -703,7 +703,7 @@ describe('CHAOS permanent fighters', () => {
     ['zmega', false, 50, 3, 53],
     ['zmega', true, 49, 4, 53],
   ] as const)(
-    'allows %s %i summons with brNoPartner %s',
+    '%s with brNoPartner=%s starts with %i fighters and allows %i summons (%i total)',
     (who, brNoPartner, natives, summons, total) => {
       const match = open(who);
       match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
