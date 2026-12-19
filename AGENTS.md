@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Browser fighting-game prototype built from reverse-engineered data of the Windows game SCWU: 45 fighters (Ryuko … RARIO, TRAINING) on 18 stages (plus four authored B.R. stages), behind the original's title, character select (VS single, TEAM VS), story mode and continue screens, plus free practice and Vs. CPU. Stack: TypeScript, Svelte 5, Phaser 4, Vite, Vitest; Bun is the package manager/script runner, Python 3.10+ exports assets. `README.md` covers running and controls; `docs/gameplay.md` details how each move and rule plays, and `docs/evidence.md` is the authoritative record of timings and which behavior is recovered vs. authored. Update them when you change gameplay.
+Browser fighting-game prototype built from reverse-engineered data of the Windows game SCWU: 45 fighters (Ryuko … RARIO, TRAINING) plus the authored SHUWA, TOPPA and DELTA on 18 stages (plus four authored B.R. stages), behind the original's title, character select (VS single, TEAM VS), story mode and continue screens, plus free practice and Vs. CPU. Stack: TypeScript, Svelte 5, Phaser 4, Vite, Vitest; Bun is the package manager/script runner, Python 3.10+ exports assets. `README.md` covers running and controls; `docs/gameplay.md` details how each move and rule plays, and `docs/evidence.md` is the authoritative record of timings and which behavior is recovered vs. authored. Update them when you change gameplay.
 
 ## Commands
 
