@@ -42,8 +42,13 @@ export function freezeCatch(match: FreezeMatch, e: Effect) {
   if (match.freeze > 0 && holds(e)) hold(e);
 }
 
+// Authored (HPA-1010): an afterimage and what it spawns hold too, as the fighter
+// it follows does: the freeze stops the moves it plays again.
 function holds(e: Effect) {
-  return exported(e.clip, e.who) && script(e.clip, e.who).freeze === 'hold';
+  return (
+    e.echo !== undefined ||
+    (exported(e.clip, e.who) && script(e.clip, e.who).freeze === 'hold')
+  );
 }
 
 function hold(e: Effect) {

@@ -1,5 +1,9 @@
 import type { Effect, Fighter } from '../matchTypes';
 
+// What marks are kept on: a fighter, or an afterimage of one (rules/echo.ts),
+// whose moves then leave the fighter's own alone.
+export type Marked = Pick<Fighter, 'marks' | 'markAt' | 'markExit'>;
+
 // Authored (HPA-1267): a floor mark, the first of the match rules TOPPA's
 // skills need, kept outside match.ts like the clock. It is written for any
 // fighter: a mark is only a place on the stage floor that its owner's moves
@@ -31,7 +35,7 @@ import type { Effect, Fighter } from '../matchTypes';
 //   it draws there and where it stands agree. When its target stands on the
 //   mark, or within TIE_BEHIND of it, it keeps its facing and stands
 //   TIE_BEHIND behind it (a target planted there does not move, so the push of
-//   the bodies moves the actor back instead: rules/planted.ts, rooted). An
+//   the bodies moves the actor back instead: rules/stun.ts, rooted). An
 //   object (the dynamite falling down a hole) only takes the mark's x. Pick
 //   and place are two events so a move can choose when it is pressed and
 //   arrive later (MOLE RUN picks as the press lands and comes up out of the
@@ -82,7 +86,7 @@ export const FUSE_VARIABLE = 34;
 // The owner makes a mark at `x`. The oldest closes if that makes a third, and
 // if it was the one its moves last picked they forget it (and where it let
 // them out).
-export function markMake(f: Fighter, x: number) {
+export function markMake(f: Marked, x: number) {
   const mark: Mark = { x };
   f.marks.push(mark);
   const closed = f.marks.length > MARK_LIMIT ? f.marks.shift() : undefined;
@@ -104,7 +108,7 @@ export function marksClosing(effects: readonly Effect[], owner: number) {
 // target's x, or the actor's, measured as the pick runs), or the other one
 // than it took last. Undefined, and nothing remembered, with none.
 export function markPick(
-  f: Fighter,
+  f: Marked,
   which: number,
   from: number,
   closing: ReadonlySet<Mark> = new Set(),
@@ -147,7 +151,7 @@ export function markClose(
 // closes the hole, and still comes up at the exit it announced; the next pick
 // sets the new one.
 export function markEnd(
-  f: Fighter,
+  f: Marked,
   mark: Mark,
   effects: readonly Effect[],
   remove: (e: Effect) => void,

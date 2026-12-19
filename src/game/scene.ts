@@ -54,7 +54,18 @@ import {
   RawPadTracker,
 } from './input';
 import type { Binding, RawPadEdge } from './input';
-import { colorSwap, drawnPose, overlay, sunk } from './rules';
+import {
+  aura,
+  colorSwap,
+  drawnPose,
+  glow,
+  NAME_TICKS,
+  names,
+  overlay,
+  STARS_RISE,
+  stars,
+  sunk,
+} from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
 import {
   animationFrame,
@@ -358,7 +369,11 @@ export class TrainingScene extends Phaser.Scene {
   private corpseSerial = 0;
   private effectSprites: Phaser.GameObjects.Image[] = [];
   private flashSprites: Phaser.GameObjects.Image[] = [];
-  // How far each fighter's drawing sank this frame (rules/planted.ts), so
+  // A fighter's aura behind him and a dazed one's stars over his head
+  // (HPA-1010, rules/phase.ts, rules/stun.ts).
+  private auraSprites: Phaser.GameObjects.Image[] = [];
+  private starSprites: Phaser.GameObjects.Image[] = [];
+  // How far each fighter's drawing sank this frame (rules/stun.ts), so
   // what draws over him (his armour's flash) sinks with him.
   private sinks: number[] = [];
   private skillEffects = new SkillEffects(this);
@@ -369,6 +384,8 @@ export class TrainingScene extends Phaser.Scene {
   private digitSprites: Phaser.GameObjects.Image[] = [];
   // The arena bars' pooled Damage cut labels (authored, HPA-1251).
   private cutTexts: Phaser.GameObjects.Text[] = [];
+  // The names a fighter's moves flash on the stage (authored, HPA-1010).
+  private nameTexts: Phaser.GameObjects.Text[] = [];
   // Op 0x0e's shake, stepped once per drawn frame like the source's draw
   // loop, and the drawn-frame count whose parity flips it.
   private shake: Record<'x' | 'y', ShakeAxis> = { x: still(), y: still() };
@@ -2282,6 +2299,38 @@ export class TrainingScene extends Phaser.Scene {
     return this.cutTexts;
   }
 
+  // Authored (HPA-1010): the names a fighter's moves flash on the stage (his
+  // FLASHBACK's cuts), in the HUD's own stroked lettering, white, rising a
+  // little and fading as they go. Pooled like the cut labels.
+  private drawNames() {
+    const shown = this.match.fighters.flatMap((f) => names(f));
+    while (this.nameTexts.length < shown.length)
+      this.nameTexts.push(
+        this.add
+          .text(0, 0, '', {
+            fontFamily: 'monospace',
+            fontSize: '24px',
+            fontStyle: 'bold',
+            color: '#eafff0',
+            stroke: '#0c1018',
+            strokeThickness: 5,
+          })
+          .setOrigin(0.5, 1)
+          .setDepth(140)
+          .setVisible(false),
+      );
+    this.nameTexts.forEach((text, i) => {
+      const name = shown[i];
+      text.setVisible(!!name);
+      if (!name) return;
+      const age = NAME_TICKS - name.left;
+      text
+        .setText(name.label)
+        .setPosition(name.x, GROUND + name.y - age * 0.5)
+        .setAlpha(Math.min(1, name.left / 10));
+    });
+  }
+
   // A player's objects draw with its palette (0x40ccf2), but for images with
   // their own; each recoloured image is drawn once and cached. A colour swap
   // (SHUWA's chest lamp, HPA-1356) comes on top of his scheme (HPA-1308): its
@@ -2612,9 +2661,17 @@ export class TrainingScene extends Phaser.Scene {
             this.stepSelect(one, two);
           });
         if (this.select) {
-          // The arena's frame stays under a screen, but a flash (drawn over
-          // the fighters, outside the match's objects) never outlives it.
-          for (const sprite of this.flashSprites) sprite.setVisible(false);
+          // The arena's frame stays under a screen, but what is drawn outside
+          // the match's objects (an armour flash over the fighters, a phase's
+          // aura, a dazed fighter's stars, the names a move flashes) never
+          // outlives it: none of them would draw again, or fade, under it.
+          for (const shown of [
+            ...this.flashSprites,
+            ...this.auraSprites,
+            ...this.starSprites,
+            ...this.nameTexts,
+          ])
+            shown.setVisible(false);
           this.drawSelect();
           this.report();
           return;
@@ -2815,7 +2872,7 @@ export class TrainingScene extends Phaser.Scene {
           (pose.held ? holder : f).facing === -1,
         );
         // A planted fighter's drawing sinks into the floor and is cut off at
-        // the floor line (HPA-1267, rules/planted.ts).
+        // the floor line (HPA-1267, rules/stun.ts).
         const sink = sunk(f, pose.height);
         this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
@@ -2828,11 +2885,12 @@ export class TrainingScene extends Phaser.Scene {
           sink && p.flip_x && this.game.renderer.type === Phaser.CANVAS
             ? pose.width
             : 0;
-        // SHUWA's chest lamp shows his clock (HPA-1356).
+        // SHUWA's chest lamp shows his clock (HPA-1356), and DELTA's full
+        // recall glows white (HPA-1010).
         this.paint(
           sprite,
           pose,
-          this.faded(f, i),
+          glow(f) ?? this.faded(f, i),
           f.who,
           this.palettes[i],
           colorSwap(this.match, f),
@@ -2931,6 +2989,51 @@ export class TrainingScene extends Phaser.Scene {
           );
         },
       );
+      // The aura of a fighter's phase (HPA-1010, rules/phase.ts) is no object of
+      // the match's either: the frame his state gives, behind him, from his
+      // feet, as much of it as shows while it fades out.
+      this.pool(this.auraSprites, this.match.fighters.length).forEach(
+        (sprite, i) => {
+          const f = this.match.fighters[i];
+          const shown = f?.present && f.shown && this.sprites[i].visible;
+          const behind = shown ? aura(f) : undefined;
+          sprite.setVisible(!!behind);
+          if (!f || !behind) return;
+          this.place(
+            sprite
+              .setDepth(depthOf(Math.max(10, f.z - 1), i))
+              .setScrollFactor(1),
+            f.who,
+            behind.pose,
+            f.x,
+            GROUND + f.y,
+            f.facing,
+            NORMAL_COLOR,
+          );
+          sprite.setAlpha(behind.alpha);
+        },
+      );
+      // A dazed fighter's stars (rules/stun.ts): the stunning move's looping
+      // object, from the pack of the fighter who dazed him, centred over his
+      // head, in front of him.
+      this.pool(this.starSprites, this.match.fighters.length).forEach(
+        (sprite, i) => {
+          const f = this.match.fighters[i];
+          const above = f?.present && f.shown ? stars(f) : undefined;
+          sprite.setVisible(!!above);
+          if (!f || !above) return;
+          this.place(
+            sprite
+              .setDepth(depthOf(Math.min(127, f.z + 1), HUD_ORDER))
+              .setScrollFactor(1),
+            above.who,
+            animationFrame(above.clip, above.age, above.who),
+            f.x,
+            this.sprites[i].y - STARS_RISE * ART_SCALE,
+            1,
+          );
+        },
+      );
       // Each object draws its afterimages, oldest first, just before itself
       // (0x40cd15–0x40d4cf).
       const afterimages = [...this.match.fighters, ...effects].flatMap(
@@ -2976,6 +3079,7 @@ export class TrainingScene extends Phaser.Scene {
       );
       this.skillEffects.draw(this.match, this.effectSprites);
       this.drawLifeBars();
+      this.drawNames();
       this.frame++;
       this.updateHud?.(this.match, this.liveEnemiesRemaining);
       this.publishE2EChaos();

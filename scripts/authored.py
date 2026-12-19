@@ -159,6 +159,8 @@ def script_edges(script):
             out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
         elif e["op"] in ("mark", "stick", "alter", "fuse"):  # makes the object that draws a floor mark, sticks a charge, works it, lights a fuse
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
+        elif e["op"] == "daze" and e["stars"]:  # the object the scene draws over the head of the one it dazes
+            out.append((str(e["stars"]), True))
         elif e["op"] in ("handler", "random", "input", "test", "command", "pick") and e["action"]:
             out.append((script_key(e["action"], e["offset"]), False))
         elif e["op"] == "call":
@@ -406,7 +408,9 @@ MOVE_EVENTS = {
     "screen": dict(fader=None, x=None, y=None),
     "command": dict(action=0, offset=0, window=0, steps=[]),
     "test": dict(selector=0, compare=0, value=0, action=0, offset=0),
-    "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False),
+    # `refuse` (HPA-1010, src/game/match.ts `command`) makes the command that enters the move refuse itself where the event would
+    # jump on too little stock (it pays: not `atLeast`), as a `veto` does; only on the move's first tick, which is where it is read.
+    "stock": dict(target=0, offset=0, min=0, add=0, atLeast=False, refuse=False),
     # Jumps to `target` at or below the life mark `value` (`below`), as the cast's supers do at their low-life form.
     "life": dict(target=0, offset=0, below=True, value=0),
     "freeze": dict(add=0),
@@ -424,12 +428,15 @@ MOVE_EVENTS = {
     "place": dict(),
     # A stuck charge (HPA-1267, src/game/rules/charge.ts): `stick` fixes the object `action` (priority `z`) to the opponent
     # the move met, at (x, y) from it, as the owner's charge; `alter` sends the charge in to the object script `action`;
-    # `setoff` sets it off. The planted state (src/game/rules/planted.ts): `plant` plants the opponent the move met, for
-    # `ticks` (0 is the rule's own second).
+    # `setoff` sets it off. The stun (src/game/rules/stun.ts), in its two looks: `plant` plants the opponent the move met,
+    # for `ticks` (0 is the look's own second); `daze` dazes (HPA-1010) each fighter the owner's own boxes landed on
+    # unguarded in the last hit test (not the one met, nor an object's owner) for `ticks` (0: its own 1.2 s) under the stars of
+    # the owner's object `stars` (0: none).
     "stick": dict(action=0, offset=0, x=0, y=0, z=0),
     "alter": dict(action=0, offset=0),
     "setoff": dict(),
     "plant": dict(ticks=0),
+    "daze": dict(ticks=0, stars=0),
     # (HPA-1267, src/game/rules/marks.ts) `close` closes the mark of the object that runs it (an actor of no mark closes
     # none); `fuse` lights a fuse that, after `ticks`, starts the object `action` (priority `z`) on each mark its owner
     # has; `pick` with `which` 2 chooses the mark nearest the actor. (src/game/rules/bound.ts) `bind` ties the object
@@ -440,6 +447,25 @@ MOVE_EVENTS = {
     "bind": dict(state=0),
     "fuse": dict(ticks=0, action=0, offset=0, z=0),
     "state": dict(ticks=0),
+    # (HPA-1010, src/game/rules/memory.ts) `burn` burns the owner's move memory now, or with `later` 1 when the move it
+    # plays ends, however it ends; `recall` starts its full recall (with `start` 1 its time begins to run); `payback` turns the recall into the payback it always
+    # ends in (the script `memory.recall.payback`, which the rule also enters when the time is out); `name` flashes on
+    # the stage the name of its `index`th learned shard at (x, y) from it (x along its facing). (src/game/match.ts, `command`)
+    # `veto` makes the command that enters the move refuse itself while the variable `selector` is (`compare` 1 ==, 2 >,
+    # 3 <) `value`, as `test` reads it: nothing is entered, spent or cancelled and its presses are used up. `turn` turns
+    # the fighter to the opponent he fights.
+    "burn": dict(later=0),
+    "recall": dict(start=0),
+    "payback": dict(),
+    "name": dict(index=0, x=0, y=0),
+    "veto": dict(selector=0, compare=0, value=0),
+    "turn": dict(),
+    # (HPA-1010, src/game/rules/echo.ts) `echo` leaves the owner's afterimage, which plays again the move he last began, from
+    # where it began, as its spec's `echo` block says.
+    "echo": dict(),
+    # (HPA-1010, src/game/rules/phase.ts) `phase` puts the owner in the phase its spec's `phase` block names, whose settings
+    # then apply to the end of the round.
+    "phase": dict(),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -501,6 +527,12 @@ def own_moves(spec, anchors, images, sizes, who, donor):
             shape = MOVE_EVENTS.get(e["op"])
             if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
                 sys.exit(f"{who}'s move {key} has an event the exporter cannot take: {e}; refusing to export.")
+            # The match reads these as the command enters the move (command), never as it plays.
+            if e["t"] and (e["op"] == "veto" or e.get("refuse")):
+                sys.exit(f"{who}'s move {key} has a `{e['op']}` that is not on its first tick ({e}), which the match reads as the command "
+                         "enters and ignores after; refusing to export.")
+            if e.get("refuse") and e.get("atLeast"):
+                sys.exit(f"{who}'s move {key} has `refuse` on {e}, which refuses only a stock it pays; refusing to export.")
             events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
         # An object that holds through a super's freeze (rules/freeze.ts), as the cast's shots do.
         if move.get("freeze", "hold") != "hold":
@@ -640,10 +672,16 @@ MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chim
 MEMORY_MOST_SLOTS = 5
 
 
+RECALL_FIELDS = ("ticks", "above", "payback", "flash", "bonus", "max", "swap", "glow")
+RECALL_INTS = ("ticks", "above", "payback", "flash", "bonus", "max")
+GLOW_FIELDS = ("mode", "r", "g", "b", "fade")
+
+
 def memory_keys(memory):
     """The scripts a move memory plays (spec.json `memory`), which only the runtime enters: the riposte it answers with,
-    the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there."""
-    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")]
+    the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there, and the
+    payback its full recall ends in."""
+    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")] + ([memory["recall"]["payback"]] if "recall" in memory else [])
 
 
 def memory_data(who, spec, scripts, sounds):
@@ -653,7 +691,11 @@ def memory_data(who, spec, scripts, sounds):
     the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the donor's sound numbers it plays as a move is
     learned (`chime`) and caught (`clang`), which must be among `sounds`, the numbers it has (a sound it lacks is an empty
     one, which stops every sound). `tell`, if there, names one of its `swaps`, which its drawings wear while it is not
-    free. Passed through as written, once it is whole. None without a block (an omitted key: one that is there is checked,
+    free. `recall`, if there, is a full recall (HPA-1010): `ticks` (whole, from 1) every move counts as learned, `above`
+    the life (native points) it needs more than, `payback` the script it always ends in, `flash` the ticks its shards
+    flash as that begins, `bonus` the damage that adds for each move caught up to `max`, `swap` one of the fighter's
+    `swaps` and `glow` an op 0x23 colour (`mode`, `r`, `g`, `b`, `fade`) its drawings wear while it runs. Passed through as
+    written, once it is whole. None without a block (an omitted key: one that is there is checked,
     even empty)."""
     if "memory" not in spec:
         return None
@@ -664,6 +706,24 @@ def memory_data(who, spec, scripts, sounds):
         sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
     if bad := [k for k in MEMORY_FIELDS if type(memory[k]) is not int or memory[k] < 1]:
         sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
+    if "recall" in memory:
+        recall = memory["recall"]
+        if not isinstance(recall, dict):
+            sys.exit(f"{who}'s memory recall is {json.dumps(recall)}, not an object; refusing to export.")
+        if lost := [k for k in RECALL_FIELDS if k not in recall]:
+            sys.exit(f"{who}'s memory recall lacks {lost}; refusing to export.")
+        if extra := sorted(set(recall) - set(RECALL_FIELDS)):
+            sys.exit(f"{who}'s memory recall has {extra}, which are not recall settings; refusing to export.")
+        if bad := [k for k in RECALL_INTS if type(recall[k]) is not int or recall[k] < 1]:
+            sys.exit(f"{who}'s memory recall has {bad}, which are not whole numbers from 1; refusing to export.")
+        if str(recall["payback"]) not in scripts:
+            sys.exit(f"{who}'s memory recall ends in {recall['payback']}, which it lacks; refusing to export.")
+        if recall["swap"] not in spec.get("swaps", {}):
+            sys.exit(f"{who}'s memory recall swap {recall['swap']!r} is not one of its swaps; refusing to export.")
+        glow = recall["glow"]
+        if not isinstance(glow, dict) or set(glow) != set(GLOW_FIELDS) or any(type(v) is not int for v in glow.values()):
+            sys.exit(f"{who}'s memory recall glow is {json.dumps(glow)}, not whole numbers for {list(GLOW_FIELDS)}; "
+                     "refusing to export.")
     if memory["slots"] > MEMORY_MOST_SLOTS:
         sys.exit(f"{who}'s memory keeps {memory['slots']} moves, more than the {MEMORY_MOST_SLOTS} shards of the HUD's row; "
                  "refusing to export.")
@@ -675,9 +735,166 @@ def memory_data(who, spec, scripts, sounds):
         sys.exit(f"{who}'s memory plays the sounds {lost}, which it lacks; refusing to export.")
     if "tell" in memory and memory["tell"] not in spec.get("swaps", {}):
         sys.exit(f"{who}'s memory tell {memory['tell']!r} is not one of its swaps; refusing to export.")
-    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell"}):
+    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall"}):
         sys.exit(f"{who}'s memory has {extra}, which are not memory settings; refusing to export.")
     return dict(memory)
+
+
+ECHO_FIELDS = ("window", "damage", "tint", "moves")
+ECHO_MOVE_FIELDS = ("starts", "steps")
+ECHO_MOVE_OPTIONAL = ("variants", "ready")
+
+
+def echo_keys(echo):
+    """The scripts an afterimage plays (spec.json `echo`), which only the runtime enters: each move's steps and variants."""
+    return [k for m in echo["moves"] for k in (*m["steps"], *m.get("variants", []))]
+
+
+def echo_data(who, spec, scripts):
+    """An afterimage (HPA-1010, spec.json `echo`, src/game/rules/echo.ts): `window` the ticks after a move he may leave
+    one for (whole, from 1), `damage` the percent of each hit's damage it does (whole, 1 to 100), `tint` an op 0x23 colour
+    (`mode`, `r`, `g`, `b`, `fade`) its drawings wear, and `moves`, each with `steps`, the scripts it plays in the order
+    he enters them, `starts` the steps one may begin with, `variants` the other scripts of it he may be playing (a
+    step's hit and guard branches), and `ready` by script the ticks into it he may enter the command (a move that takes
+    him off the screen is not entered until he lands). Every script is one of the fighter's, the starts are steps, and
+    the `ready` keys are steps or variants. Passed through as written, once it is whole. None without a block (an omitted key:
+    one that is there is checked, even empty)."""
+    if "echo" not in spec:
+        return None
+    echo = spec["echo"]
+    if not isinstance(echo, dict):
+        sys.exit(f"{who}'s echo is {json.dumps(echo)}, not an object; refusing to export.")
+    if lost := [k for k in ECHO_FIELDS if k not in echo]:
+        sys.exit(f"{who}'s echo lacks {lost}; refusing to export.")
+    if extra := sorted(set(echo) - set(ECHO_FIELDS)):
+        sys.exit(f"{who}'s echo has {extra}, which are not echo settings; refusing to export.")
+    whole = lambda v: type(v) is int
+    if not whole(echo["window"]) or echo["window"] < 1:
+        sys.exit(f"{who}'s echo window is {json.dumps(echo['window'])}, not a whole number from 1; refusing to export.")
+    if not whole(echo["damage"]) or not 1 <= echo["damage"] <= 100:
+        sys.exit(f"{who}'s echo damage is {json.dumps(echo['damage'])}, not a whole percent from 1 to 100; refusing to export.")
+    tint = echo["tint"]
+    if not isinstance(tint, dict) or set(tint) != set(GLOW_FIELDS) or any(not whole(v) for v in tint.values()):
+        sys.exit(f"{who}'s echo tint is {json.dumps(tint)}, not whole numbers for {list(GLOW_FIELDS)}; refusing to export.")
+    moves = echo["moves"]
+    if not isinstance(moves, list) or not moves:
+        sys.exit(f"{who}'s echo moves are {json.dumps(moves)}, not a list of moves; refusing to export.")
+    for m in moves:
+        if not isinstance(m, dict) or any(k not in m for k in ECHO_MOVE_FIELDS):
+            sys.exit(f"{who}'s echo move {json.dumps(m)} lacks {list(ECHO_MOVE_FIELDS)}; refusing to export.")
+        if extra := sorted(set(m) - set(ECHO_MOVE_FIELDS) - set(ECHO_MOVE_OPTIONAL)):
+            sys.exit(f"{who}'s echo move has {extra}, which are not move settings; refusing to export.")
+        lists = [*ECHO_MOVE_FIELDS, *(k for k in ("variants",) if k in m)]
+        if bad := [k for k in lists if not isinstance(m[k], list) or not m[k] or any(not whole(v) for v in m[k])]:
+            sys.exit(f"{who}'s echo move {json.dumps(m)} has {bad}, which are not lists of scripts; refusing to export.")
+        if lost := sorted(k for k in echo_keys(dict(moves=[m])) if str(k) not in scripts):
+            sys.exit(f"{who}'s echo plays {lost}, which it lacks; refusing to export.")
+        if not set(m["starts"]) <= set(m["steps"]):
+            sys.exit(f"{who}'s echo starts {sorted(set(m['starts']) - set(m['steps']))}, which are not steps; refusing to export.")
+        ready = m.get("ready", {})
+        if not isinstance(ready, dict) or any(not k.isdigit() or int(k) not in {*m["steps"], *m.get("variants", [])}
+                                              or not whole(v) or v < 0 for k, v in ready.items()):
+            sys.exit(f"{who}'s echo ready {json.dumps(ready)} is not ticks (from 0) by step or variant; refusing to export.")
+    return dict(echo)
+
+
+PHASE_FIELDS = ("at", "move")
+PHASE_OPTIONAL = ("stocks", "tint", "swap", "aura", "memory", "guard", "walk", "armour", "cpu")
+CPU_FIELDS = ("flags", "probability", "min", "max", "steps")
+
+
+def phase_keys(phase):
+    """The scripts a phase plays (spec.json `phase`), which only the runtime enters: its move and its aura object (any
+    script of his, a donor's or a grafted one as well as his own moves)."""
+    return [phase["move"], *([phase["aura"]] if "aura" in phase else [])]
+
+
+def phase_data(who, spec, scripts, commands, donor_stocks):
+    """A phase at a life mark (HPA-1010, spec.json `phase`, src/game/rules/phase.ts): `at` the life (native points, scaled
+    with the maximum) a hit takes him to or below, once a round, and `move`, the script he plays then, which puts him in the
+    phase with its `phase` event (a move with none is refused). Its settings are all optional, read by the rules that own what they change: `stocks` the
+    gauge he is topped up to, `tint` an op 0x23 colour (`mode`, `r`, `g`, `b`, `fade`) his drawings wear, `swap` one of
+    his `swaps` they wear next to any other (the exporter makes each pair, `<other>+<swap>`, from the drawings' own colours,
+    so no swap feeds another), `aura` the object that plays behind him (a script of his), `memory` `{slots, learnAt}` his
+    move memory takes (a fighter with a memory, `slots` not fewer than his own: the row may grow, never shrink), `guard` false for no guard of any kind, `walk` the speed (native units)
+    he walks at, `armour` true to keep his armour on (a fighter with armour), and `cpu` the table a CPU plays: entries as
+    the spec's `cpu` gives, which only press commands of his. Passed through as written, once it is whole. None without a
+    block (an omitted key: one that is there is checked, even empty)."""
+    if "phase" not in spec:
+        return None
+    phase = spec["phase"]
+    if not isinstance(phase, dict):
+        sys.exit(f"{who}'s phase is {json.dumps(phase)}, not an object; refusing to export.")
+    if lost := [k for k in PHASE_FIELDS if k not in phase]:
+        sys.exit(f"{who}'s phase lacks {lost}; refusing to export.")
+    if extra := sorted(set(phase) - set(PHASE_FIELDS) - set(PHASE_OPTIONAL)):
+        sys.exit(f"{who}'s phase has {extra}, which are not phase settings; refusing to export.")
+    whole = lambda v: type(v) is int
+    if bad := [k for k in PHASE_FIELDS + ("stocks", "walk", "aura") if k in phase and (not whole(phase[k]) or phase[k] < 1)]:
+        sys.exit(f"{who}'s phase has {bad}, which are not whole numbers from 1; refusing to export.")
+    if lost := sorted(k for k in phase_keys(phase) if str(k) not in scripts):
+        sys.exit(f"{who}'s phase names {lost}, which it lacks; refusing to export.")
+    if not any(e["op"] == "phase" for e in scripts[str(phase["move"])]["events"]):
+        sys.exit(f"{who}'s phase move {phase['move']} has no `phase` event, which is what puts him in the phase (he would be safe "
+                 "through it and never enter it); refusing to export.")
+    most = spec.get("stats", {}).get("stocks", donor_stocks)
+    if phase.get("stocks", 0) > most:
+        sys.exit(f"{who}'s phase fills the gauge to {phase['stocks']} stocks, more than the {most} he has; refusing to export.")
+    if "tint" in phase:
+        tint = phase["tint"]
+        if not isinstance(tint, dict) or set(tint) != set(GLOW_FIELDS) or any(not whole(v) for v in tint.values()):
+            sys.exit(f"{who}'s phase tint is {json.dumps(tint)}, not whole numbers for {list(GLOW_FIELDS)}; refusing to export.")
+    if "swap" in phase:
+        if phase["swap"] not in spec.get("swaps", {}):
+            sys.exit(f"{who}'s phase swap {phase['swap']!r} is not one of its swaps; refusing to export.")
+        memory = spec.get("memory", {})
+        if used := sorted({memory.get("tell"), memory.get("recall", {}).get("swap"), spec.get("stateSwap")} & {phase["swap"]}):
+            sys.exit(f"{who}'s phase swap {used} is also a swap another rule asks for, which it is worn next to; refusing to export.")
+    if "memory" in phase:
+        block = phase["memory"]
+        if "memory" not in spec:
+            sys.exit(f"{who}'s phase sets a memory, which he lacks; refusing to export.")
+        if not isinstance(block, dict) or set(block) != {"slots", "learnAt"} or any(not whole(v) or v < 1 for v in block.values()):
+            sys.exit(f"{who}'s phase memory is {json.dumps(block)}, not whole numbers from 1 for slots and learnAt; refusing to export.")
+        if block["slots"] > MEMORY_MOST_SLOTS:
+            sys.exit(f"{who}'s phase memory keeps {block['slots']} moves, more than the {MEMORY_MOST_SLOTS} shards of the HUD's row; "
+                     "refusing to export.")
+        # The slots he holds stay as they are when the phase grows the row (a spec's 3 to 5); one that shrank it would have
+        # to take moves away, which the rule does not (the row would hide what `slotOf` still finds), so it is refused.
+        if block["slots"] < spec["memory"]["slots"]:
+            sys.exit(f"{who}'s phase memory keeps {block['slots']} moves, fewer than the {spec['memory']['slots']} he holds before it, "
+                     "which the phase would have to take away; refusing to export.")
+    for k in ("guard", "armour"):
+        if k in phase and not isinstance(phase[k], bool):
+            sys.exit(f"{who}'s phase {k} is {json.dumps(phase[k])}, not true or false; refusing to export.")
+    if phase.get("armour") and "armour" not in spec:
+        sys.exit(f"{who}'s phase keeps an armour he lacks; refusing to export.")
+    if "cpu" in phase:
+        table = phase["cpu"]
+        live = {n for n in commands["keep"]} | {int(n) for n in commands.get("new", {})}
+        if (not isinstance(table, list) or not table or any(not isinstance(c, dict) or set(c) != set(CPU_FIELDS) for c in table)
+                or any(not isinstance(c["steps"], list) or not c["steps"] for c in table)):
+            sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)}; refusing to export.")
+        if lacking := [t for c in table for t in c["steps"] if not isinstance(t, dict) or "command" not in t]:
+            sys.exit(f"{who}'s phase cpu has the steps {json.dumps(lacking)}, which press no command; refusing to export.")
+        if lost := sorted({t["command"] for c in table for t in c["steps"] if t["command"] and t["command"] not in live}):
+            sys.exit(f"{who}'s phase cpu presses {lost}, which are not commands of his; refusing to export.")
+        phase = dict(phase, cpu=gate_cpu(who, spec, table, commands, donor_stocks))
+    return dict(phase)
+
+
+def phase_swaps(who, swaps, name):
+    """The swaps a phase's swap `name` is worn next to (HPA-1010), each from the drawings' own colours: for every other swap
+    `other`, `<other>+<name>` has the pairs of both, so a drawing is recoloured once, never by one swap's result. Two swaps
+    that recolour the same colour have no such pair, which is refused."""
+    out = {}
+    for other, pairs in swaps.items():
+        if other == name:
+            continue
+        if clash := sorted(set(pairs) & set(swaps[name])):
+            sys.exit(f"{who}'s swaps {other!r} and {name!r} both recolour {clash}, so they cannot be worn together; refusing to export.")
+        out[f"{other}+{name}"] = {**pairs, **swaps[name]}
+    return out
 
 
 def gate_cpu(who, spec, cpu, commands, donor_stocks):
@@ -795,8 +1012,13 @@ def export_authored(fighter, folder, donors, originals=()):
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
     memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
+    phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
+    echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
+    if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
+        sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
-                                    *(memory_keys(memory) if memory else [])])
+                                    *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),
+                                    *(echo_keys(echo) if echo else [])])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
@@ -1002,9 +1224,11 @@ def export_authored(fighter, folder, donors, originals=()):
     # clock picks (red as it blinks red, dark once it runs out) or its timed state does (a fighter's lenses turning
     # red): each named swap's colour pairs, on every drawing of its.
     if "swaps" in spec:
+        # A phase's swap (HPA-1010, phase_data) is worn next to any other, as one more swap that has both's pairs.
+        swaps = {**spec["swaps"], **(phase_swaps(who, spec["swaps"], phase["swap"]) if phase and "swap" in phase else {})}
         data["swaps"] = dict(images=sorted((set(drawings) - effects) | set(grafted)),
                              colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
-                                     for name, pairs in spec["swaps"].items()})
+                                     for name, pairs in swaps.items()})
     # The swap its timed state wears (spec.json `stateSwap`, src/game/rules/timed.ts), one of the swaps above.
     if "stateSwap" in spec:
         if spec["stateSwap"] not in spec.get("swaps", {}):
@@ -1088,6 +1312,10 @@ def export_authored(fighter, folder, donors, originals=()):
         data["guardWalk"] = guard
     if memory:
         data["memory"] = memory
+    if phase:
+        data["phase"] = phase
+    if echo:
+        data["echo"] = echo
     # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a fighter
     # that opens only in VS single.
     data.update(spec["stats"], select=dict(source["select"], actions=select),

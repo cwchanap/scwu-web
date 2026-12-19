@@ -328,7 +328,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -713,7 +716,10 @@
         },
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2014,7 +2020,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2096,7 +2105,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2147,7 +2159,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2229,7 +2244,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2280,7 +2298,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2346,7 +2367,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2390,7 +2414,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2472,7 +2499,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2523,7 +2553,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2605,7 +2638,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2652,7 +2688,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2725,7 +2764,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -2904,7 +2946,10 @@
       "events": [
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -3598,7 +3643,10 @@
         },
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -4173,7 +4221,10 @@
         },
         {
           "t": 0,
-          "op": "window"
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
         },
         {
           "t": 0,
@@ -4307,7 +4358,7 @@
       ]
     },
     "17040": {
-      "name": "LANCE WALL: the lance raised in 0.2 s",
+      "name": "LANCE WALL: the lance raised in 0.2 s (not in BLASTER)",
       "frames": [
         {
           "draw": "wall-1",
@@ -4316,6 +4367,20 @@
         }
       ],
       "events": [
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 100,
+          "compare": 2,
+          "value": 0
+        },
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 102,
+          "compare": 2,
+          "value": 0
+        },
         {
           "t": 0,
           "op": "window"
@@ -4617,6 +4682,1909 @@
         }
       ],
       "events": []
+    },
+    "17110": {
+      "name": "VOLTEKKA (down, forward, down, forward, G): the plates open for 1.0 s, then a beam as long as the screen fires for 130, nothing guards it, a hit before it fires stops it (1 stock)",
+      "frames": [
+        {
+          "draw": "volt-1",
+          "ticks": 15,
+          "body": ["stand"]
+        },
+        {
+          "draw": "volt-2",
+          "ticks": 85,
+          "body": ["stand"]
+        },
+        {
+          "draw": "volt-3",
+          "ticks": 45,
+          "body": ["stand"]
+        },
+        {
+          "draw": "volt-4",
+          "ticks": 30,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 100,
+          "compare": 2,
+          "value": 0
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 0,
+          "add": -1
+        },
+        {
+          "t": 0,
+          "op": "burn"
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 100,
+          "op": "sound",
+          "index": 7
+        },
+        {
+          "t": 100,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 100,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 106,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 106,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 112,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 112,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 118,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 118,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 124,
+          "op": "responses",
+          "ids": [7, 7, 7, 7, 7, 7]
+        },
+        {
+          "t": 124,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 130,
+          "op": "box"
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17111,
+          "x": 30,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 64,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 96,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 128,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 160,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 192,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 224,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 256,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 288,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 320,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 352,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 384,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 416,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 448,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 480,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 512,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 544,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 576,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 608,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17112,
+          "x": 640,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17113,
+          "x": 672,
+          "y": -125,
+          "z": 0
+        },
+        {
+          "t": 184,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17111": {
+      "name": "VOLTEKKA: the flare where the beam leaves the plates",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-start-2",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17112": {
+      "name": "VOLTEKKA: a tile of the beam's length",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-mid-2",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17113": {
+      "name": "VOLTEKKA: the tip of the beam",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "beam-end-2",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17120": {
+      "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, turned to him each time, up to 3, 55 each, guardable; the shards burn when it is over (1 stock)",
+      "frames": [
+        {
+          "draw": "flash-1",
+          "ticks": 40,
+          "body": ["stand"]
+        },
+        {
+          "draw": "flash-2",
+          "ticks": 4,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-3",
+          "ticks": 12,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-2",
+          "ticks": 4,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-3",
+          "ticks": 12,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-2",
+          "ticks": 4,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-3",
+          "ticks": 12,
+          "body": ["pass"]
+        },
+        {
+          "draw": "flash-4",
+          "ticks": 30,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 100,
+          "compare": 2,
+          "value": 0
+        },
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 99,
+          "compare": 3,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 0,
+          "add": -1
+        },
+        {
+          "t": 0,
+          "op": "burn",
+          "later": 1
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 40,
+          "op": "turn"
+        },
+        {
+          "t": 44,
+          "op": "motion",
+          "vx": 2250
+        },
+        {
+          "t": 44,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 44,
+          "op": "name",
+          "index": 0,
+          "x": 110,
+          "y": -250
+        },
+        {
+          "t": 44,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 44,
+          "op": "box",
+          "x": 30,
+          "y": -125,
+          "w": 140,
+          "h": 90,
+          "kind": 7,
+          "damage": 55
+        },
+        {
+          "t": 56,
+          "op": "turn"
+        },
+        {
+          "t": 56,
+          "op": "motion"
+        },
+        {
+          "t": 56,
+          "op": "box"
+        },
+        {
+          "t": 56,
+          "op": "test",
+          "selector": 99,
+          "compare": 3,
+          "value": 2,
+          "action": 17121
+        },
+        {
+          "t": 60,
+          "op": "motion",
+          "vx": 2250
+        },
+        {
+          "t": 60,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 60,
+          "op": "name",
+          "index": 1,
+          "x": 110,
+          "y": -250
+        },
+        {
+          "t": 60,
+          "op": "responses",
+          "ids": [8, 8, 9, 22, 23, 9]
+        },
+        {
+          "t": 60,
+          "op": "box",
+          "x": 30,
+          "y": -125,
+          "w": 140,
+          "h": 90,
+          "kind": 7,
+          "damage": 55
+        },
+        {
+          "t": 72,
+          "op": "turn"
+        },
+        {
+          "t": 72,
+          "op": "motion"
+        },
+        {
+          "t": 72,
+          "op": "box"
+        },
+        {
+          "t": 72,
+          "op": "test",
+          "selector": 99,
+          "compare": 3,
+          "value": 3,
+          "action": 17121
+        },
+        {
+          "t": 76,
+          "op": "motion",
+          "vx": 2250
+        },
+        {
+          "t": 76,
+          "op": "sound",
+          "index": 39
+        },
+        {
+          "t": 76,
+          "op": "name",
+          "index": 2,
+          "x": 110,
+          "y": -250
+        },
+        {
+          "t": 76,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 76,
+          "op": "box",
+          "x": 30,
+          "y": -125,
+          "w": 140,
+          "h": 90,
+          "kind": 7,
+          "damage": 55
+        },
+        {
+          "t": 88,
+          "op": "motion"
+        },
+        {
+          "t": 88,
+          "op": "box"
+        },
+        {
+          "t": 88,
+          "op": "burn"
+        },
+        {
+          "t": 127,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17121": {
+      "name": "FLASHBACK, the last cut done: the lance back, and he is free",
+      "frames": [
+        {
+          "draw": "flash-4",
+          "ticks": 30,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 0,
+          "op": "burn"
+        },
+        {
+          "t": 39,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17130": {
+      "name": "FULL RECALL (down, forward, down, forward, H): for 5 s every move counts as learned, and it ends in PAYBACK (3 stocks, above 30% life); entered again while it runs, it fires PAYBACK at once",
+      "frames": [
+        {
+          "draw": "recall-1",
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "recall-2",
+          "ticks": 30,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 100,
+          "compare": 1,
+          "value": 1,
+          "action": 17140
+        },
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 101,
+          "compare": 3,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 2,
+          "add": -3
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 14,
+          "value": 100
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "recall"
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 0,
+          "op": "freeze",
+          "add": 10
+        },
+        {
+          "t": 0,
+          "op": "stop",
+          "other": 10
+        },
+        {
+          "t": 5,
+          "op": "freeze",
+          "add": 40
+        },
+        {
+          "t": 5,
+          "op": "stop",
+          "other": 40
+        },
+        {
+          "t": 10,
+          "op": "spawn",
+          "flags": 5,
+          "action": 374,
+          "x": 10,
+          "y": -140
+        },
+        {
+          "t": 10,
+          "op": "sound",
+          "index": 7
+        },
+        {
+          "t": 46,
+          "op": "variable",
+          "index": 14
+        },
+        {
+          "t": 49,
+          "op": "recall",
+          "start": 1
+        },
+        {
+          "t": 49,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17140": {
+      "name": "PAYBACK: the shards flash for 0.4 s, then he crosses the whole screen lance first, 120 and a knockdown, 25 more for each move caught, guardable and jumpable; a guard or a miss leaves him open for 0.8 s",
+      "frames": [
+        {
+          "draw": "payback-1",
+          "ticks": 40,
+          "body": []
+        },
+        {
+          "draw": "payback-2",
+          "ticks": 18,
+          "body": ["pass"]
+        },
+        {
+          "draw": "payback-4",
+          "ticks": 80,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "payback"
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 40,
+          "op": "sound",
+          "index": 38
+        },
+        {
+          "t": 40,
+          "op": "motion",
+          "vx": 4000
+        },
+        {
+          "t": 40,
+          "op": "handler",
+          "slot": 2,
+          "action": 17141
+        },
+        {
+          "t": 40,
+          "op": "handler",
+          "slot": 3,
+          "action": 17142
+        },
+        {
+          "t": 40,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 40,
+          "op": "box",
+          "x": 130,
+          "y": -125,
+          "w": 120,
+          "h": 60,
+          "kind": 7,
+          "damage": 120
+        },
+        {
+          "t": 40,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17143,
+          "x": -30,
+          "y": -85,
+          "z": 0
+        },
+        {
+          "t": 58,
+          "op": "box"
+        },
+        {
+          "t": 58,
+          "op": "motion",
+          "vx": 1800
+        },
+        {
+          "t": 61,
+          "op": "motion",
+          "vx": 700
+        },
+        {
+          "t": 64,
+          "op": "motion"
+        },
+        {
+          "t": 137,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17141": {
+      "name": "PAYBACK, hit: the lance through, and he is not open",
+      "frames": [
+        {
+          "draw": "payback-3",
+          "ticks": 25,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 24,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17142": {
+      "name": "PAYBACK, guarded: he skids to a stop holding his head, open for 0.8 s",
+      "frames": [
+        {
+          "draw": "payback-4",
+          "ticks": 80,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 79,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17143": {
+      "name": "PAYBACK: the trail behind the dash",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17150": {
+      "name": "THE CRACK (the hit that takes him to 30% life, rule: phase): he clutches his head for 0.2 s, the ring closes in 0.8 s, then the burst, which dazes whoever it reaches (no damage, a guard stops it); BLASTER begins with the burst; he can act 0.4 s after it",
+      "frames": [
+        {
+          "draw": "clutch-1",
+          "ticks": 20,
+          "body": ["stand"]
+        },
+        {
+          "draw": "clutch-2",
+          "ticks": 80,
+          "body": ["stand"]
+        },
+        {
+          "draw": "burst",
+          "ticks": 40,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 20,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17151,
+          "x": 10,
+          "y": -110,
+          "z": 0
+        },
+        {
+          "t": 100,
+          "op": "phase"
+        },
+        {
+          "t": 100,
+          "op": "burn"
+        },
+        {
+          "t": 100,
+          "op": "sound",
+          "index": 7
+        },
+        {
+          "t": 100,
+          "op": "handler",
+          "slot": 2,
+          "action": 17153
+        },
+        {
+          "t": 100,
+          "op": "handler",
+          "slot": 3,
+          "action": 17153
+        },
+        {
+          "t": 100,
+          "op": "responses",
+          "ids": [0, 0, 0, 0, 0, 0]
+        },
+        {
+          "t": 100,
+          "op": "box",
+          "x": 0,
+          "y": -110,
+          "w": 183,
+          "h": 150,
+          "kind": 35,
+          "damage": 0
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17152,
+          "x": 0,
+          "y": -110,
+          "z": 0
+        },
+        {
+          "t": 101,
+          "op": "box"
+        },
+        {
+          "t": 139,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17151": {
+      "name": "THE CRACK: the ring closing on his chest",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "ring-1",
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "ring-2",
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "ring-3",
+          "ticks": 20,
+          "body": []
+        },
+        {
+          "draw": "ring-4",
+          "ticks": 20,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17152": {
+      "name": "THE CRACK: the burst going out",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "burst-1",
+          "ticks": 10,
+          "body": []
+        },
+        {
+          "draw": "burst-2",
+          "ticks": 10,
+          "body": []
+        },
+        {
+          "draw": "burst-3",
+          "ticks": 10,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17153": {
+      "name": "THE CRACK, it met someone, guarded or not (its hit and its guard handler): the burst pose for the rest of its 0.4 s; each fighter it reached unguarded is dazed under the green stars",
+      "frames": [
+        {
+          "draw": "burst",
+          "ticks": 39,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 0,
+          "op": "daze",
+          "ticks": 0,
+          "stars": 17154
+        },
+        {
+          "t": 38,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17154": {
+      "name": "DAZE: the green stars over the head",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "daze-1",
+          "ticks": 8,
+          "body": []
+        },
+        {
+          "draw": "daze-2",
+          "ticks": 8,
+          "body": []
+        },
+        {
+          "draw": "daze-3",
+          "ticks": 8,
+          "body": []
+        },
+        {
+          "draw": "daze-4",
+          "ticks": 8,
+          "body": []
+        }
+      ],
+      "events": [],
+      "loop": 0
+    },
+    "17155": {
+      "name": "BLASTER: the aura behind him",
+      "own": true,
+      "freeze": "hold",
+      "frames": [
+        {
+          "draw": "aura-1",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "aura-2",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "aura-3",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "aura-4",
+          "ticks": 6,
+          "body": []
+        }
+      ],
+      "events": [],
+      "loop": 0
+    },
+    "17160": {
+      "name": "BLASTER VOLTEKKA (down, back, down, forward, G; BLASTER only, 3 stocks): he rises for 1.2 s, then beams fire in every direction for 1.3 s, ten hits of 26 and a guard takes a chip of each; nothing hits him while he rises or fires and within 60 px of his feet is safe",
+      "frames": [
+        {
+          "draw": "bv-1",
+          "ticks": 40,
+          "body": [],
+          "at": [0, -30]
+        },
+        {
+          "draw": "bv-2",
+          "ticks": 80,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-3",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-3",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-3",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        },
+        {
+          "draw": "bv-4",
+          "ticks": 13,
+          "body": [],
+          "at": [0, -80]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 102,
+          "compare": 1,
+          "value": 0
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 2,
+          "add": -3
+        },
+        {
+          "t": 0,
+          "op": "burn"
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 120,
+          "op": "sound",
+          "index": 7
+        },
+        {
+          "t": 120,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17161,
+          "x": 0,
+          "y": -195,
+          "z": 0
+        },
+        {
+          "t": 120,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 120,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 120,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 133,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 133,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 133,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 146,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 146,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 146,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 159,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 159,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 159,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 172,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 172,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 172,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 185,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 185,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 185,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 198,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 198,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 198,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 211,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 211,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 211,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 224,
+          "op": "responses",
+          "ids": [20, 20, 21, 22, 23, 21]
+        },
+        {
+          "t": 224,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 224,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 237,
+          "op": "responses",
+          "ids": [7, 7, 7, 25, 26, 7]
+        },
+        {
+          "t": 237,
+          "op": "box",
+          "slot": 0,
+          "x": 378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 237,
+          "op": "box",
+          "slot": 1,
+          "x": -378,
+          "y": -165,
+          "w": 281,
+          "h": 165,
+          "kind": 7,
+          "damage": 26
+        },
+        {
+          "t": 249,
+          "op": "test",
+          "selector": 66,
+          "compare": 1,
+          "value": 1,
+          "action": 17162
+        }
+      ]
+    },
+    "17161": {
+      "name": "BLASTER VOLTEKKA: the rays out of him, for as long as the beams fire",
+      "own": true,
+      "freeze": "hold",
+      "loop": 0,
+      "frames": [
+        {
+          "draw": "rays-1",
+          "ticks": 5,
+          "body": []
+        },
+        {
+          "draw": "rays-2",
+          "ticks": 5,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17162": {
+      "name": "BLASTER VOLTEKKA, landing: he comes down and is open for 0.8 s",
+      "frames": [
+        {
+          "draw": "bv-1",
+          "ticks": 10,
+          "body": [],
+          "at": [0, -40]
+        },
+        {
+          "draw": "bv-5",
+          "ticks": 80,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "box",
+          "slot": 0
+        },
+        {
+          "t": 0,
+          "op": "box",
+          "slot": 1
+        },
+        {
+          "t": 89,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
+    "17170": {
+      "name": "ECHO (down, back, down, back, G; 1 stock): his armour repeats the last move he made from where it began, as far as he took it, at 70% damage, and he is free to act at once; only during or within 1.0 s after the Lance chain, the Split chain, LUNGE, PASS or CRASH INTRUDE (from the landing), else it does nothing and costs nothing",
+      "frames": [
+        {
+          "draw": "volt-1",
+          "ticks": 4,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 100,
+          "compare": 2,
+          "value": 0
+        },
+        {
+          "t": 0,
+          "op": "veto",
+          "selector": 103,
+          "compare": 3,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 251,
+          "min": 0,
+          "add": -1,
+          "refuse": true
+        },
+        {
+          "t": 0,
+          "op": "burn"
+        },
+        {
+          "t": 0,
+          "op": "window"
+        },
+        {
+          "t": 0,
+          "op": "variable",
+          "index": 2,
+          "value": 1
+        },
+        {
+          "t": 0,
+          "op": "echo"
+        },
+        {
+          "t": 0,
+          "op": "sound",
+          "index": 22
+        },
+        {
+          "t": 3,
+          "op": "variable",
+          "index": 2
+        }
+      ]
     }
   }
 }

@@ -124,7 +124,7 @@ export const scriptsOf = (who: Who) =>
 // a move written as a fighter's moves.json writes it, for the tests of a match
 // rule that give two fighters a tiny move of its own, with nothing of any
 // fighter's real moves in it (rules/marks.test.ts, charge.test.ts,
-// planted.test.ts).
+// stun.test.ts).
 export function made(
   who: Who,
   ticks: number[],
@@ -296,13 +296,15 @@ export const objects = (match: Match, index: number, owner?: number) =>
   );
 
 // Spawns one of fighter `owner`'s objects at a stage position as op 0x04
-// does, in slot `slot` or in none; it first steps at the next tick.
+// does, in slot `slot` or in none; it first steps at the next tick. `offset`
+// names a branch of the action (YINAN's 21 + 22 is index 21, offset 22).
 export function spawn(
   match: Match,
   owner: number,
   index: number,
   { x, y, facing = 1 }: { x: number; y: number; facing?: -1 | 1 },
   slot?: number,
+  offset = 0,
 ): Effect {
   const m = match as unknown as {
     spawnObject(parent: Spawner, owner: number, event: object): void;
@@ -314,7 +316,7 @@ export function spawn(
     {
       flags: slot === undefined ? 5 : 1,
       action: index,
-      offset: 0,
+      offset,
       x: 0,
       y: 0,
       slot: slot ?? 0,

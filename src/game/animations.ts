@@ -193,6 +193,9 @@ export type SourceEvent =
     }
   | { op: 'hold'; flags: number; pose: number; x: number; y: number }
   // Op 0x10: stock <= min jumps, else stock += add; `atLeast`, stock >= min.
+  // Authored (HPA-1010, match.ts command): `refuse` makes the command that
+  // enters the move (a stock <= min one that pays) refuse itself there instead,
+  // as a `veto` does: nothing is entered, spent or cancelled.
   | {
       op: 'stock';
       target: number;
@@ -200,6 +203,7 @@ export type SourceEvent =
       min: number;
       add: number;
       atLeast: boolean;
+      refuse?: boolean;
     }
   | {
       op: 'life';
@@ -232,10 +236,28 @@ export type SourceEvent =
   | { op: 'bind'; state: number }
   | { op: 'fuse'; ticks: number; action: number; offset: number; z: number }
   | { op: 'state'; ticks: number }
+  // Authored (HPA-1010, rules/memory.ts): the owner's move memory burns now, or
+  // (`later`) when the move he plays ends, however it ends; `recall` starts his
+  // full recall (with `start`, its time begins to run); `payback` turns it into the payback it always ends in; `name`
+  // flashes on the stage the name of his `index`th learned shard, `x` along his
+  // facing and `y` from where he stands (source px).
+  | { op: 'burn'; later: number }
+  | { op: 'recall'; start: number }
+  | { op: 'payback' }
+  | { op: 'name'; index: number; x: number; y: number }
+  // Authored (HPA-1010, match.ts command): `veto` refuses the command that
+  // enters the move while its variable (as `test` reads it) is == (1), > (2) or
+  // < (3) `value`: nothing is entered, spent or cancelled, and the presses are
+  // used up. `turn` turns the fighter to the opponent he fights.
+  | { op: 'veto'; selector: number; compare: number; value: number }
+  | { op: 'turn' }
+  // Authored (HPA-1010, rules/echo.ts): `echo` leaves the fighter's afterimage,
+  // which plays again the move he last began, from where it began.
+  | { op: 'echo' }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;
-  // `setoff` sets it off. Authored (rules/planted.ts): `plant` plants the
+  // `setoff` sets it off. Authored (rules/stun.ts): `plant` plants the
   // opponent the move met, for `ticks` (0 for the rule's own second).
   | {
       op: 'stick';
@@ -248,6 +270,12 @@ export type SourceEvent =
   | { op: 'alter'; action: number; offset: number }
   | { op: 'setoff' }
   | { op: 'plant'; ticks: number }
+  // Authored (HPA-1010, rules/stun.ts, the same rule's other look): `daze` dazes
+  // the opponent the move met for `ticks` (0: the look's own 1.2 s), under the
+  // stars of the owner's object `stars` (0: none). `phase` puts the owner in his
+  // phase (rules/phase.ts).
+  | { op: 'daze'; ticks: number; stars: number }
+  | { op: 'phase' }
   | {
       op: 'power';
       selfLife: number;
@@ -554,7 +582,7 @@ function jumpClips(who: Who, z = fighterClips[who], yowai = false) {
 }
 
 // Authored (HPA-1267): a planted fighter shows its own standing hit drawing,
-// held, with none of that reaction's sounds or records (rules/planted.ts);
+// held, with none of that reaction's sounds or records (rules/stun.ts);
 // scene.ts sinks it into the floor and cuts it off at the floor line.
 const planted = (hit: Pose[], who: Who) =>
   clip(
@@ -567,6 +595,25 @@ const planted = (hit: Pose[], who: Who) =>
     false,
     [1000],
   );
+
+// Authored (HPA-1010): a dazed fighter shows the looping shock drawing every
+// fighter has (its timeline of response 33, action 88: the pose of a shock),
+// held where it stands: the same drawings, with none of that reaction's sparks,
+// sounds or colour (rules/stun.ts), and the body of its standing hit drawing,
+// which is solid where a shock's is not (the planted look's, too); not sunk.
+const dazed = (index: ObjectKey, hit: Pose[], who: Container) => {
+  const { body } = hit.find((pose) => !isBlank(pose, who)) ?? hit[0];
+  const frames = script(index, who)
+    .frames.filter((pose) => !isBlank(pose, who))
+    .map((pose) => ({ ...pose, body, events: undefined, color: undefined }));
+  return clip(
+    frames,
+    true,
+    frames.map(({ duration }) =>
+      duration > 0 && duration < 1000 ? duration : 1,
+    ),
+  );
+};
 
 // Neutral, guard, victim and result clips, which the match drives itself.
 // Zero/very long source displays wait for gameplay; give them explicit end behavior.
@@ -664,6 +711,7 @@ export const animations = {
   airTimeStopGuard: clip(clips.airTimeStopGuard),
   hit: clip(clips.hit),
   planted: planted(clips.hit, 'ryuko'),
+  dazed: dazed(88, clips.hit, 'ryuko'),
   hitHeavy: clip(clips.hitHeavy),
   airHit: clip(clips.airHit),
   airHitHeavy: clip(clips.airHitHeavy),
@@ -772,6 +820,7 @@ function twinAnimations(
     ...guardAnimations(z),
     hit: clip(z.hit),
     planted: planted(z.hit, who),
+    dazed: dazed(twin(who, 88), z.hit, who),
     hitHeavy: clip(z.hitHeavy),
     airHit: clip(z.airHit),
     airHitHeavy: clip(z.airHitHeavy),

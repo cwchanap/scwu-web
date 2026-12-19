@@ -91,9 +91,20 @@ import { freezeCatch, freezeHold } from './rules/freeze';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import {
   caughtBodies,
+  memoryBoost,
+  memoryBurn,
+  memoryBurnLater,
+  memoryEnd,
   memoryMeets,
+  memoryName,
+  memoryPayback,
+  memoryRead,
+  memorySettle,
   memoryStep,
+  memoryUnguarded,
   memoryWall,
+  recallBegin,
+  recallPayback,
 } from './rules/memory';
 import {
   cutObject,
@@ -110,6 +121,17 @@ import {
 } from './rules/marks';
 import type { Fuse, Mark } from './rules/marks';
 import { armourPose, armourStep } from './rules/armour';
+import {
+  echoDamage,
+  echoLose,
+  echoMake,
+  echoNote,
+  echoPlays,
+  echoRead,
+  echoStep,
+  echoTick,
+  echoWaits,
+} from './rules/echo';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import {
   chargeAlter,
@@ -119,7 +141,28 @@ import {
   chargeStep,
   chargeStick,
 } from './rules/charge';
-import { plantable, plantBegin, plantedOut, rooted } from './rules/planted';
+import {
+  phaseBegin,
+  phaseDue,
+  phaseFree,
+  phaseHangs,
+  phaseHit,
+  phaseOut,
+  phaseRead,
+  phaseRestore,
+  phaseSafe,
+  phaseStep,
+  phaseUnguarded,
+  phaseWalk,
+} from './rules/phase';
+import {
+  rooted,
+  stunBegin,
+  stunned,
+  stunnedOut,
+  stunnable,
+} from './rules/stun';
+import type { Look, Stars } from './rules/stun';
 import type { AchievementFact } from '../achievements/rules';
 import { StandingVM } from './standing';
 import type { Battle, Slot } from './story';
@@ -844,6 +887,8 @@ export class Match {
   // (spawnFaces). Every set-up clears its CPU's state (0x411f82).
   // Authored: player 2's CPU plays the new member's table, rolling on.
   private nextRound() {
+    // Authored (HPA-1010): a CPU whose table a phase swapped gets its own back.
+    this.fighters.forEach((f, i) => phaseRestore(f, this.cpus[i]));
     for (const vm of this.cpus) vm?.reset();
     if (this.teams) {
       this.members = [this.wins[1], this.wins[0]];
@@ -1130,6 +1175,14 @@ export class Match {
     if (incoming && f === this.fighters[0] && f.hp < before)
       this.tookDamage = true;
     if (loss) [f.lost, f.lostDelay] = f.hp ? [f.lost + loss, 20] : [0, 0];
+    // Authored (HPA-1010): a hit that takes him to his phase's life mark puts
+    // him in it, once a round (rules/phase.ts).
+    // The hold a move of the opponent's had on him is lost to it: that move
+    // finds him no more (finds). One who stands in no move (his shot, or his
+    // tap, struck last) has no hold to lose: his next move is as against any.
+    if (incoming && phaseHit(f, before))
+      for (const o of this.fighters)
+        if (o.caught === f && o.action === 'script') o.broke = f;
     // A loss that leaves no life drops the player to priority 0x3c
     // (0x40e8cd), behind the other.
     if (f.hp === 0) f.z = 0x3c;
@@ -1357,6 +1410,7 @@ export class Match {
       // the entry he entered).
       f.super = false;
       f.entry = 0;
+      f.broke = null;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -1366,7 +1420,8 @@ export class Match {
     } else if (
       action === 'superHeld' ||
       action === 'shock' ||
-      action === 'planted'
+      action === 'planted' ||
+      action === 'dazed'
     ) {
       f.vx = f.vy = 0;
       f.gravity = 0;
@@ -1877,7 +1932,10 @@ export class Match {
   // 150/152): Ryuko's a fresh Hit Up (PCs 2016–2021, 2073–2083, …), Zoma's
   // Hit Up at ages 0 and 8 and P+K (0x2090) at 18. Each enters COUNTER HIT.
   private counter(f: Fighter, history: number[]) {
-    if (!blocks.has(f.action)) return false;
+    // Authored (HPA-1010): one due for his phase's move answers no guard with
+    // it, as he enters no command (rules/phase.ts, phaseDue): a Hit Up pressed
+    // as the chip took him to the mark would else be read by the guard's checks.
+    if (!blocks.has(f.action) || phaseDue(f)) return false;
     const key = twin(f.who, REACTION_INDEX.get(f.action)!);
     const stock = script(key, f.who).events.find((e) => e.op === 'stock');
     if (stock?.op === 'stock' && f.stock <= stock.min) return false;
@@ -1917,6 +1975,9 @@ export class Match {
   // 0x15 power and op 0x1a stops; export_fighter checks no offset goes past
   // its first display.
   private enterSource(f: Fighter, index: number, offset = 0) {
+    // Authored (HPA-1010): a move of his afterimage's spec begins or goes on
+    // (rules/echo.ts).
+    echoNote(f, index, offset, this.roundTicks);
     const ryuko = twinOf(f.who, index) ?? 0;
     const named =
       (offset ? undefined : NEUTRAL[f.who][index]) ??
@@ -2030,6 +2091,10 @@ export class Match {
         !DORA_PIERCE.has(Number(String(key).split('+')[0]))
       )
         actor.pierceCastTick = undefined;
+      // Authored (HPA-1010): a chain's next step goes on the afterimage's
+      // recording, entered by a `command` event's jump as it is.
+      const [id, entered = 0] = String(key).split('+').map(Number);
+      echoNote(actor, id, entered, this.roundTicks);
       actor.branch = key;
       actor.fired = -1;
       this.fireEvents(actor);
@@ -2059,7 +2124,15 @@ export class Match {
   private passes(
     self: Fighter,
     actor: Fighter | Effect,
-    { selector, compare, value, pre }: Extract<SourceEvent, { op: 'test' }>,
+    {
+      selector,
+      compare,
+      value,
+      pre,
+    }: Pick<
+      Extract<SourceEvent, { op: 'test' }>,
+      'selector' | 'compare' | 'value' | 'pre'
+    >,
   ) {
     // Each 開始時 copies the round (0x470044) into its variable 1 first, and
     // YINAN's Flash Att its own x in source pixels ([esi + 8] >> 16), as
@@ -2090,11 +2163,19 @@ export class Match {
           : selector >= 0x80
             ? (this.globals[selector & 0x3f] ?? 0)
             : // Authored (HPA-1356): SHUWA's lamp reads as his clock stands,
-              // and (HPA-1267) a charge in, a timed state and a burning fuse read as 1.
+              // and (HPA-1267) a charge in, a timed state and a burning fuse read as 1;
+              // (HPA-1010) DELTA's shards learned and full recall read as they stand.
               (clockRead(this, self, selector & 0x3f) ??
               chargeRead(self, this.effects, selector & 0x3f) ??
               timedRead(self, selector & 0x3f) ??
               fuseRead(self, selector & 0x3f) ??
+              memoryRead(self, selector & 0x3f) ??
+              phaseRead(self, selector & 0x3f) ??
+              echoRead(self, selector & 0x3f, this.roundTicks, () =>
+                this.effects.some(
+                  (e) => e.echo && e.owner === this.fighters.indexOf(self),
+                ),
+              ) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -2161,9 +2242,13 @@ export class Match {
     event: SourceEvent,
   ): boolean {
     const self = this.fighters[owner];
+    // Authored (HPA-1010): an afterimage plays only the events of its fighter's
+    // script that are the move's own; the rest are his (rules/echo.ts).
+    if ('clip' in actor && actor.echo && !echoPlays(event.op)) return false;
     // Ops 0x07, 0x14 and 0x15 reach +0xdef9's player (met). A stage's
-    // objects have no player.
+    // objects have no player. The floor marks of an afterimage are its own.
     const other = self && this.met(self);
+    const marked = ('clip' in actor && actor.echo) || self;
     switch (event.op) {
       case 'spawn':
         // 0x412ac0: Zoma's spawn into his slot r[12] while its object lives
@@ -2186,10 +2271,17 @@ export class Match {
         // `at` 1 digs it under the opponent the move met (TOPPA!), kept
         // where it stands now, instead of under the actor.
         const x = event.at && other ? other.x : actor.x;
-        const { mark, closed } = markMake(self, x);
+        const { mark, closed } = markMake(marked, x);
         if (closed) markClose(this.effects, closed, (e) => this.delete(e));
         this.spawnObject(
-          { x, y: 0, facing: actor.facing, super: actor.super, mark },
+          {
+            x,
+            y: 0,
+            facing: actor.facing,
+            super: actor.super,
+            mark,
+            echo: 'clip' in actor ? actor.echo : undefined,
+          },
           owner,
           { ...event, flags: 6, x: 0, y: 0, slot: 0 },
         );
@@ -2198,7 +2290,7 @@ export class Match {
       case 'pick':
         if (
           !markPick(
-            self,
+            marked,
             event.which,
             event.which === NEAREST_TO_ME
               ? actor.x
@@ -2210,10 +2302,13 @@ export class Match {
           return this.branchTo(actor, sourceKey(event.action, event.offset));
         break;
       case 'place': {
-        if (!self.markAt) break;
-        // An object (the dynamite falling down a hole) only drops onto it.
+        if (!marked.markAt) break;
+        // An object (the dynamite falling down a hole) only drops onto it; an
+        // afterimage also turns to the opponent it dives at.
         if ('clip' in actor) {
-          actor.x = self.markAt.x;
+          actor.x = marked.markAt.x;
+          if (actor.echo && self.target && self.target.x !== actor.x)
+            actor.facing = self.target.x < actor.x ? -1 : 1;
           break;
         }
         // The exit is the mark's x kept inside the walls the first time it
@@ -2224,7 +2319,7 @@ export class Match {
         // facing and stands behind it, so its push puts it ahead of her.
         const x = (self.markExit ??= wallX(
           actor,
-          self.markAt.x,
+          marked.markAt.x,
           this.stageWidth,
         ));
         const at = self.target?.x;
@@ -2237,7 +2332,7 @@ export class Match {
       // closes its own), and a fuse is lit (rules/marks.ts).
       case 'close': {
         const mark = 'clip' in actor ? actor.mark : undefined;
-        if (mark) markEnd(self, mark, this.effects, (e) => this.delete(e));
+        if (mark) markEnd(marked, mark, this.effects, (e) => this.delete(e));
         break;
       }
       // Authored (HPA-1267): the object's `bind` is read as it spawns
@@ -2258,6 +2353,42 @@ export class Match {
       case 'state':
         timedBegin(self, event.ticks);
         break;
+      // Authored (HPA-1010): the move memory burns, starts or pays back its
+      // full recall and flashes a shard's name (rules/memory.ts). Only the
+      // fighter's own moves do (an object's event is no fighter's).
+      case 'burn':
+        if (actor === self) (event.later ? memoryBurnLater : memoryBurn)(self);
+        break;
+      case 'recall':
+        if (actor === self) recallBegin(self, !!event.start);
+        break;
+      case 'payback':
+        if (actor === self) recallPayback(self, self.target ?? undefined);
+        break;
+      // Authored (HPA-1010): none after the round is decided, whose cleanup
+      // (memoryEnd) has cleared them, or a cut still playing would show its own
+      // for a draw.
+      case 'name':
+        if (actor === self && !this.over)
+          memoryName(self, event.index, event.x, event.y);
+        break;
+      // Authored (HPA-1010): the fighter turns to the opponent he fights, as
+      // FLASHBACK's cuts do before each dash. A `veto` is read as the command
+      // enters the move (`command`), never as it plays.
+      case 'turn':
+        if (actor === self && self.target)
+          self.facing = self.target.x < self.x ? -1 : 1;
+        break;
+      case 'veto':
+        break;
+      // Authored (HPA-1010): the fighter leaves the afterimage of the move he
+      // last began (rules/echo.ts), which the match takes as it would any
+      // object's first step. Only the fighter's own move does.
+      case 'echo': {
+        const body = actor === self ? echoMake(self, owner) : undefined;
+        if (body) this.take(body);
+        break;
+      }
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
       // parent, as a held object does), takes no slot of the owner's object
@@ -2283,9 +2414,27 @@ export class Match {
       case 'setoff':
         chargeSetOff(self, this.effects, (e) => this.delete(e));
         break;
-      // Authored (HPA-1267): the planted state (rules/planted.ts).
+      // Authored (HPA-1267, HPA-1010): the stun (rules/stun.ts), in its two
+      // looks: the opponent the move met is planted; or every fighter his boxes
+      // landed on unguarded (`reached`) is dazed, under the stars the move's
+      // owner names, a burst that reaches several stunning each of them and no
+      // one else (an object it met is no fighter, nor is its owner).
       case 'plant':
-        if (other) this.plant(other, event.ticks);
+        if (other) this.stun(other, 'planted', event.ticks, undefined, self);
+        break;
+      case 'daze':
+        for (const victim of self.reached)
+          this.stun(
+            victim,
+            'dazed',
+            event.ticks,
+            event.stars ? { who: self.who, clip: event.stars } : undefined,
+            self,
+          );
+        break;
+      // Authored (HPA-1010): the move puts him in his phase (rules/phase.ts).
+      case 'phase':
+        if (actor === self) phaseBegin(self, this.over, this.cpus[owner]);
         break;
       case 'motion':
         motion(actor, event);
@@ -2302,8 +2451,14 @@ export class Match {
                 y: event.y,
                 w: event.w,
                 h: event.h,
-                // Authored (HPA-1356): SPECIUM's in SHUWA's red minute.
-                damage: clockBoost(this, self, actor, event.damage),
+                // Authored (HPA-1356): SPECIUM's in SHUWA's red minute;
+                // (HPA-1010) DELTA's payback's for the moves he caught.
+                damage:
+                  'clip' in actor && actor.echo
+                    ? echoDamage(actor.echo, event.damage)
+                    : actor === self
+                      ? memoryBoost(self, event.damage)
+                      : clockBoost(this, self, actor, event.damage),
                 kind: event.kind,
               }
             : null;
@@ -2446,7 +2601,8 @@ export class Match {
           });
           break;
         }
-        if (!other || !this.struck(self, other)) break;
+        if (!other || !this.struck(self, other))
+          return this.finds(actor, other);
         other.held = {
           pose: event.pose,
           flags: event.flags,
@@ -2488,7 +2644,8 @@ export class Match {
         const timeline = reaction
           ? undefined
           : ownTimeline(other.who, event.response);
-        if ((!reaction && !timeline) || !this.struck(self, other)) break;
+        if (!reaction && !timeline) break;
+        if (!this.struck(self, other)) return this.finds(actor, other);
         other.held = {
           pose: 0,
           flags: event.flags,
@@ -2538,7 +2695,13 @@ export class Match {
         // receiver — TRAINING's K's 1000, a refill either way.
         if (event.selfLife > 0)
           this.gainLife(self, lifeAmount(self, event.selfLife));
-        if (event.selfLife < 0) {
+        // Authored (HPA-1010): nothing takes life from a fighter whose phase
+        // has begun until its move is over, a throw's or a reaction's own
+        // damage included (rules/phase.ts).
+        if (
+          event.selfLife < 0 &&
+          !(actor === self && reactionTake(self) && phaseSafe(self))
+        ) {
           const take = actor === self && reactionTake(self);
           const floor = take
             ? 1
@@ -2563,9 +2726,19 @@ export class Match {
           addPower(self, event.selfPower);
           break;
         }
+        // Authored (HPA-1010): a take on a fighter in his phase that no hold
+        // of the move has (the crack lets go of whoever met him) is the end of
+        // a move that has lost him, not a blow that falls back on him.
+        if (
+          event.otherLife < 0 &&
+          actor === self &&
+          !self.caught &&
+          this.finds(actor, other)
+        )
+          return true;
         if (event.otherLife > 0)
           this.gainLife(other, lifeAmount(other, event.otherLife));
-        if (event.otherLife < 0) {
+        if (event.otherLife < 0 && !phaseSafe(other)) {
           const damage = this.loseLife(
             other,
             outgoingDamage(this, self, other, -event.otherLife),
@@ -2801,6 +2974,22 @@ export class Match {
     return true;
   }
 
+  // Authored (HPA-1010): a hold or a take that finds no victim in a fighter whose
+  // phase took him out of the hold this move had on him (rules/phase.ts: no hold
+  // seizes him while he is safe, and the crack lets go of whoever last met him;
+  // loseLife marks the holder `broke`) ends the holder's move as a throw that
+  // finds nothing does (whiffHold), or the rest of a super would play out alone
+  // and its takes fall on him after the burst, with no hit and no reaction. A
+  // take of a move that never held him (TRAINING's P-HP) is his as ever.
+  private finds(actor: Fighter | Effect, other: Fighter | null | undefined) {
+    return (
+      !('clip' in actor) &&
+      !!other &&
+      actor.broke === other &&
+      this.whiffHold(actor)
+    );
+  }
+
   // Ops 0x07 and 0x14 clear the holder's boxes and bodies (0x40e550) as an
   // action change does, until op 0x19 sets them again.
   private clearBoxes(f: Fighter) {
@@ -2820,9 +3009,14 @@ export class Match {
   // last contact joined it to (+0xdef9), held, KO'd or not: DST juggles its
   // tossed victim, and GON's Kuren under seizes whoever struck him.
   private struck(self: Fighter, target: Fighter) {
+    // Authored (HPA-1010): a fighter whose phase is safe from every blow is
+    // seized by no hold either (rules/phase.ts); one a hold already has stays in
+    // it until its holder's later ops let him go, or he would be left frozen.
     return (
       this.catchHeld(target) ||
-      (self.caught === target && Boolean(markHeld(target)))
+      (self.caught === target &&
+        (!phaseSafe(target) || !!target.held) &&
+        Boolean(markHeld(target)))
     );
   }
 
@@ -2844,22 +3038,40 @@ export class Match {
       held.flags & 4 ? holder.facing : holder.facing === 1 ? -1 : 1;
   }
 
-  // Authored (HPA-1267): plants `f` for `ticks` (rules/planted.ts), if it can
-  // be. The reaction the move's hit queued for it enters first, with its stops
-  // and power, and is then replaced; a flight or a reaction of its own timeline
-  // is left to play, with no plant.
-  private plant(f: Fighter, ticks: number) {
+  // Authored (HPA-1267, HPA-1010): stuns `f` in `look` for `ticks` (rules/stun.ts),
+  // if it can be. The reaction the move's hit queued for it enters first, with
+  // its stops and power, and is then replaced; a flight or a reaction of its own
+  // timeline is left to play, with no stun. `by` is the fighter whose move does
+  // it: it may stun the one its own throw holds.
+  private stun(
+    f: Fighter,
+    look: Look,
+    ticks: number,
+    stars?: Stars,
+    by?: Fighter,
+  ) {
     const next = f.pending ?? f;
     if (
-      !plantable(this, f) ||
+      !stunnable({ ticks: this.ticks, over: this.over }, f, by) ||
       'key' in next ||
       launchMotion[next.action as Action]
     )
       return;
     if (f.pending) this.enterPending(f);
-    plantBegin(this, f, ticks);
-    this.action(f, 'planted');
+    stunBegin({ ticks: this.ticks, over: this.over }, f, look, ticks, stars);
+    // The stop for good of the stunner's own hold (op 0x07, no op 0x14 apply
+    // before the stun) goes with the hold, or the stun's time would never count
+    // down; a stop its reaction gave is positive and runs out. A stun the
+    // cooldown lets begin over another restarts the action, so it lasts its own
+    // time and not what is left of the one it replaces.
+    if (f.hitStop < 0) f.hitStop = 0;
+    this.action(f, look, true);
     toNeutral(f);
+  }
+
+  // Whether the round is decided (a result is picked or shown).
+  get over() {
+    return Boolean(this.winner || this.picking);
   }
 
   // Authored (HPA-1267): a fuse has burnt down: the object it names starts on
@@ -2923,7 +3135,8 @@ export class Match {
     // object in slot r[12], then registers the new one there (0x412caf); an
     // object's deletion clears its slot (0x40e4a0). A nonzero r[5:7] instead
     // jumps the spawner while the slot's object lives (runEvent).
-    const registers = !stage && !(event.flags & 4);
+    // Authored (HPA-1010): an afterimage's objects take none of the fighter's.
+    const registers = !stage && !(event.flags & 4) && !parent.echo;
     if (registers)
       for (const e of this.effects)
         if (e.owner === owner && e.slot === event.slot) this.delete(e);
@@ -2966,12 +3179,14 @@ export class Match {
       // Authored (HPA-1267): so are a floor mark's.
       mark: parent.mark,
       burst: parent.burst,
+      // Authored (HPA-1010): and an afterimage's are its own.
+      echo: parent.echo,
       ...(stage && { stage: stageScroll(who as Stage, event.action) }),
     });
     // Authored (HPA-1267): one that `bind`s is tied to the move its owner
     // plays now, not the one it plays when the object first steps, or to its
     // timed state (rules/bound.ts).
-    const bind = stage ? null : binds(clip, who);
+    const bind = stage || parent.echo ? null : binds(clip, who);
     if (bind) child.bound = boundTo(this.fighters[owner], bind);
     this.take(child);
     return child;
@@ -3068,6 +3283,10 @@ export class Match {
         e.x = parent.x + parent.facing * x * 1.5;
         e.y = parent.y + y * 1.5;
       }
+      // Authored (HPA-1010): an afterimage keeps inside the stage's ends, as the
+      // fighter does, wherever the camera is.
+      if (e.echo?.body === e)
+        e.x = Math.max(50 * 1.5, Math.min((this.stageWidth - 50) * 1.5, e.x));
     }
   }
 
@@ -3228,6 +3447,9 @@ export class Match {
   }
 
   private contact(source: Fighter | Effect, owner: number, target: Fighter) {
+    // Authored (HPA-1010): nothing meets a fighter whose phase has begun with
+    // the hit that took him to its mark, until its move is over (rules/phase.ts).
+    if (phaseSafe(target)) return [];
     const attacker = this.fighters[owner];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
@@ -3317,7 +3539,11 @@ export class Match {
         hitStop: reaction?.stop ?? 0,
         // The reaction's other stop (0x4136ae) reaches the striker's owner
         // whether its body or one of its objects struck.
-        attackerStop: reaction?.attackerStop ?? reaction?.stop ?? 0,
+        // Authored (HPA-1010): an afterimage's blow stops no one but its victim.
+        attackerStop:
+          'clip' in source && source.echo
+            ? 0
+            : (reaction?.attackerStop ?? reaction?.stop ?? 0),
         reaction: reaction?.action as AnimatedAction | undefined,
         timeline,
         facing: source.facing,
@@ -3352,7 +3578,10 @@ export class Match {
     type Holder = Fighter | Effect;
     const holders: [Holder, number][] = [
       ...this.fighters.map((f, owner): [Holder, number] => [f, owner]),
-      ...this.effects.map((e): [Holder, number] => [e, e.owner]),
+      // Authored (HPA-1010): an afterimage's boxes meet no other box.
+      ...this.effects
+        .filter((e) => !e.echo)
+        .map((e): [Holder, number] => [e, e.owner]),
     ];
     const boxAt = (o: Holder, slot: number) =>
       (slot ? o.boxes[slot] : o.box) ?? null;
@@ -3437,7 +3666,10 @@ export class Match {
     // An object yet to step shows nothing.
     for (const e of this.effects.filter((e) => e.age >= 0)) {
       const at = { ...this.origin(e), facing: e.facing, owner: e.owner };
-      for (const body of animationFrame(e.clip, e.age, e.who).body ?? [])
+      // Authored (HPA-1010): an afterimage's bodies are struck by nothing.
+      for (const body of e.echo
+        ? []
+        : (animationFrame(e.clip, e.age, e.who).body ?? []))
         if (body.kind & 6) bodies.push([at, body, e]);
       // Every slot: ALEX's REF OBJ (265) strikes 2000 pixels down from slot
       // 0 (PC 3842).
@@ -3500,11 +3732,13 @@ export class Match {
   // (0x40f469): Musashi's finish (257) and COUNTER HIT (174). Authored: the
   // practice partners' guard control holds a guard pose that guards too.
   private guarding(target: Fighter, box: ScriptBox) {
-    // Authored (HPA-1357): a giant never guards.
-    if (formHolds(target)) return false;
-    // Authored (HPA-1267): nor does a fighter planted in the floor, whose
-    // first hit lands free (rules/planted.ts).
-    if (target.action === 'planted') return false;
+    // Authored (HPA-1357): a giant never guards, nor (HPA-1010) a fighter in
+    // his full recall.
+    if (formHolds(target) || memoryUnguarded(target)) return false;
+    // Authored (HPA-1267, HPA-1010): nor does a fighter stunned, whose first
+    // hit lands free (rules/stun.ts), nor one in a phase that takes the guard
+    // from him (rules/phase.ts).
+    if (stunned(target) || phaseUnguarded(target)) return false;
     const bits = target.reaction & 0xc;
     const guard =
       bits === 0xc ||
@@ -3544,6 +3778,11 @@ export class Match {
     history: number[],
     ok: (level: number, action?: number) => boolean = () => true,
   ) {
+    // Authored (HPA-1010): one due for his phase's move enters no command
+    // (rules/phase.ts, phaseDue): a command he made on the tick of the blow
+    // that made him due, which that blow knocked him out of, would else come
+    // out as his reaction ends, safe, and no hit could stop it.
+    if (phaseDue(f)) return false;
     const found = scan(
       history,
       {
@@ -3560,7 +3799,21 @@ export class Match {
     if (!found) return false;
     // Each entry enters its stance's action, which plays from its own
     // timeline; a window passes it by that action's level.
-    const index = entriesOf(f.who)[found.entry - 1][found.stance];
+    const entry = entriesOf(f.who)[found.entry - 1];
+    const index = entry[found.stance];
+    // Authored (HPA-1010): a command whose move opens with a `veto` its fighter
+    // passes is refused, before it can leave the move he plays (the window's
+    // own bookkeeping included): nothing is entered, spent, burnt or cancelled,
+    // and the press is used up as the motion of SHUWA's SWING is (scan): the
+    // ticks before this one keep only the buttons held now, so neither it nor
+    // a shorter command inside it enters later.
+    if (this.vetoed(f, index)) {
+      const now = history[history.length - 1];
+      history.fill(now & 0x3f0, 0, history.length - 1);
+      const k = this.fighters.indexOf(f);
+      if (this.keyed[k]) [this.keyed[k], this.spent[k]] = [false, 0];
+      return false;
+    }
     // Authored (HPA-858): only a CPU-driven fighter outside B.R. enters
     // its EN-charge actions (DoraEmon's ex press 239, held EN 240 -> 240+3,
     // and CPU EN command 421); fighter 0, non-CPU practice dummies, and
@@ -3573,6 +3826,10 @@ export class Match {
     // Authored (HPA-1357): marked first, as the move's first tick spawns its
     // objects, and an entry into another action clears it.
     superPressed(f, index);
+    // Authored (HPA-1010): the move he leaves has paid the burn it owed, though
+    // it is entered on the very tick it ended and carries the entry of the one
+    // he enters (a FULL RECALL typed as its PAYBACK ends: rules/memory.ts).
+    memorySettle(f);
     // Authored (HPA-1009): so is the entry, which his objects take as they
     // are made (rules/memory.ts).
     f.entry = found.entry;
@@ -3580,10 +3837,31 @@ export class Match {
     // as a CPU can move straight out of its opening's last display.
     f.opening = false;
     this.enterSource(f, index);
+    // Authored (HPA-1010): his last move is his last move: an attack, a skill or
+    // a super he enters (a command with a button in its last step, not a dash)
+    // that is none of his afterimage's moves ends what he recorded of them
+    // (rules/echo.ts).
+    if (entry.steps[entry.steps.length - 1] & 0x3f0) echoLose(f, index);
     clockPressed(f, index);
     const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
+    // Authored (HPA-1010): a command of his own ends the safety his phase's move
+    // gave him, as that move ends.
+    phaseFree(f);
     return true;
+  }
+
+  // Whether one of the `veto` events a move opens with passes for its fighter
+  // now (its variable is == (1), > (2) or < (3) its value, as a `test` reads it),
+  // or a `stock` event of it that `refuse`s finds too little stock (the move's
+  // jump to its no-super action would be his instead).
+  private vetoed(f: Fighter, index: number) {
+    return script(index, f.who).events.some(
+      (e) =>
+        !e.t &&
+        ((e.op === 'veto' && this.passes(f, f, e)) ||
+          (e.op === 'stock' && e.refuse && f.stock <= e.min)),
+    );
   }
 
   // Op 0x1e windows, read after the landing check (0x41193a) on steps a stop
@@ -3861,7 +4139,8 @@ export class Match {
           this.stepIntro(f);
           return;
         }
-        if (this.driven(f)) input = this.think(f);
+        // Authored (HPA-1010): one due for his phase's move thinks of nothing.
+        if (this.driven(f) && !phaseDue(f)) input = this.think(f);
         // An op 0x1a stop adds to the -1 (0x4136fb), as a struck holder's
         // reaction does to its victim, which counts it down and then runs on
         // from where op 0x07 left it, action 0's offset 1 (0x412fc5), past
@@ -3872,11 +4151,11 @@ export class Match {
         }
         f.age++;
         f.moving = 0;
-        // Authored (HPA-1267): a planted fighter stands in the floor, reading
-        // no input, until a hit takes it out or its time is up (the reaction a
-        // hit queues enters above, as it does for any action).
-        if (f.action === 'planted') {
-          if (plantedOut(f)) this.action(f, 'idle');
+        // Authored (HPA-1267, HPA-1010): a stunned fighter is held where it
+        // stands, reading no input, until a hit takes it out or its time is up
+        // (the reaction a hit queues enters above, as it does for any action).
+        if (stunned(f)) {
+          if (stunnedOut(f)) this.action(f, 'idle');
           return;
         }
         // The get-up's box lives through its first display (PCs 1940, 2018).
@@ -4006,7 +4285,8 @@ export class Match {
     const facing = f.toward;
     const turning = !airborne && facing !== f.facing;
     f.facing = facing;
-    if (input.guard) {
+    // Authored (HPA-1010): a phase may take the guard key from him.
+    if (input.guard && !phaseUnguarded(f)) {
       this.action(
         f,
         airborne ? 'airGuard' : input.crouch ? 'crouchGuard' : 'guard',
@@ -4072,7 +4352,13 @@ export class Match {
     }
     if (!airborne)
       f.moving =
-        direction && f.facing * walkSpeed(f.who, direction !== f.facing);
+        direction &&
+        f.facing *
+          phaseWalk(
+            f,
+            walkSpeed(f.who, direction !== f.facing),
+            walkSpeed(f.who, false),
+          );
     this.action(
       f,
       airborne
@@ -4286,9 +4572,12 @@ export class Match {
       // Sakura Night's petals (2–5) end; one holding a display stays.
       // A KGT object (+0x15a 2) skips the bounds too, and the hit count's run
       // out into deletion (flag 0x20, 0x41279b; export_ui).
+      // Authored (HPA-1010): an afterimage's body waits out a step it has
+      // still to enter, holding its last display.
       const running =
         e.age < animationDuration(e.clip, e.who) ||
-        (e.stage ? script(e.clip, e.who).end !== 'delete' : loops(e));
+        (e.stage ? script(e.clip, e.who).end !== 'delete' : loops(e)) ||
+        (e.echo?.body === e && echoWaits(e.echo));
       if ((e.stage || e.who === 'kgt') && !running) this.delete(e);
       else if (
         !e.stage &&
@@ -4337,6 +4626,32 @@ export class Match {
     // Authored (HPA-1360): an authored shot holds through a super's freeze
     // (rules/freeze.ts), a handler it queued kept until the freeze ends.
     if (freezeHold(this, e)) return;
+    // Authored (HPA-1010): an afterimage's body enters the next step it
+    // recorded when its tick comes, with nothing of the last step's left on it.
+    if (e.echo?.body === e) {
+      const keys = echoTick(e.echo);
+      for (const key of keys) {
+        Object.assign(e, {
+          box: null,
+          boxes: [],
+          responses: [],
+          connected: false,
+          vx: 0,
+          vy: 0,
+          ax: 0,
+          gravity: 0,
+          // As his own action change clears them (0x40e510): a step that sets
+          // only a guard branch (JOIN, ROUND) must not take the hit branch
+          // the step before it left.
+          onHit: undefined,
+          onGuard: undefined,
+          onLand: undefined,
+          pending: undefined,
+        });
+        this.branchTo(e, key);
+      }
+      if (keys.length) return;
+    }
     // A queued handler comes first, stopped or not (0x412327): an action
     // change that drops its boxes and, for a fighter's objects (+0x15a 1,
     // 0x412c00–0x412c4c), every handler (0x40e510): Z-MEGA's *Fire ball 01
@@ -4568,6 +4883,7 @@ export class Match {
         chargeStep(f, this.effects, (e) => this.delete(e));
         timedStep(f);
         memoryStep(f);
+        echoStep(f, this.roundTicks);
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
@@ -4583,14 +4899,18 @@ export class Match {
         one.stock = one.maxStock - 1;
         one.power = 0;
       }
-    } else
+    } else {
       // Authored (HPA-1267): a decided round lets go of every charge, timed
       // state and fuse.
       for (const f of this.fighters) {
         chargeStep(f, this.effects, (e) => this.delete(e), true);
         timedStep(f, true);
         fuseStep(f, true);
+        memoryEnd(f);
       }
+      // Authored (HPA-1010): and of every afterimage, with the objects it spawned.
+      for (const e of this.effects) if (e.echo) this.delete(e);
+    }
     // Authored (HPA-1008): his armour goes on and off with the drawing he
     // showed last (rules/armour.ts), through a decided round too: it comes
     // off over the KO or a win's pose, as it does in a fight.
@@ -4623,12 +4943,16 @@ export class Match {
         one.hp = Math.min(one.hp, Math.max(1, this.lifeLineMark(one) - 1));
       }
     }
-    const inputs = this.fighters.map((_, i) =>
-      i === 0
-        ? player
-        : i === 1
-          ? (opponent ?? (this.versus ? {} : this.ai()))
-          : {},
+    // Authored (HPA-1010): a fighter due for his phase's move reads no input
+    // (rules/phase.ts, phaseDue).
+    const inputs = this.fighters.map((f, i) =>
+      phaseDue(f)
+        ? {}
+        : i === 0
+          ? player
+          : i === 1
+            ? (opponent ?? (this.versus ? {} : this.ai()))
+            : {},
     );
     this.inputs = inputs;
     inputs.forEach((input, i) => this.record(i, input));
@@ -4640,11 +4964,26 @@ export class Match {
         arrive(this, f, i, packReady, arrivals);
         continue;
       }
-      // Authored (HPA-1009): a riposte begun behind a walking guard raises it
-      // again, on this tick's keys (rules/memory.ts).
-      if (!this.winner && !this.picking) memoryWall(f, inputs[i]);
+      // Authored (HPA-1010): a fighter due for his phase enters its move as
+      // soon as he is able (rules/phase.ts), before a payback would be. One the
+      // shock found in the air hangs there (its gravity is 0) and falls first;
+      // and as the move begins, no hold of his opponent's move reaches him.
+      if (!this.over && phaseHangs(f)) this.fall(f);
+      if (phaseStep(f, f.target ?? undefined, this.over))
+        for (const o of this.fighters) if (o.caught === f) o.caught = null;
+      if (!this.over) {
+        // Authored (HPA-1009): a riposte begun behind a walking guard raises it
+        // again, on this tick's keys (rules/memory.ts).
+        memoryWall(f, inputs[i]);
+        // (HPA-1010) a full recall whose time is out ends in its payback, as
+        // soon as he is able.
+        memoryPayback(f, f.target ?? undefined);
+      }
       this.move(f, inputs[i], this.previous[i], this.history[i]);
       this.enter(f, i);
+      // Authored (HPA-1010): out of his phase's move, he is no longer safe
+      // from this tick's blows (rules/phase.ts).
+      phaseOut(f);
     }
     // Applied after both steps, so a double KO holds once; like op 0x1a's
     // other stop it skips a slot still waiting to enter (+0x2238, 0x4136ae).
@@ -4790,6 +5129,9 @@ export class Match {
     // bits a contact sets. It queues the victim's reaction (+0x38, 0x40f541),
     // which its next step enters (enterPending), so no stop that reaction
     // adds holds this motion pass.
+    // Authored (HPA-1010): the contacts a fighter the first of them made safe
+    // refuses, which land nothing and take no handler either.
+    const refused = new Set<(typeof contacts)[number]>();
     for (const contact of contacts) {
       const {
         f,
@@ -4813,14 +5155,24 @@ export class Match {
         own,
         error,
       } = contact;
+      // Authored (HPA-1010): a second hit on the tick of the one that began his
+      // phase finds him safe already.
+      if (phaseSafe(target)) {
+        refused.add(contact);
+        continue;
+      }
       source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
-      if (!error && memoryMeets(this, contact, (e) => this.cut(e))) continue;
+      // Authored (HPA-1010): an afterimage's blow is none a move memory knows,
+      // and opens no cancel for the fighter (rules/echo.ts).
+      const echoed = 'clip' in source && source.echo;
+      if (!error && !echoed && memoryMeets(this, contact, (e) => this.cut(e)))
+        continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
-      if (f.contact) f.contact = 2;
+      if (f.contact && !echoed) f.contact = 2;
       if (error) continue;
       if (!reaction && !timeline) {
         // Authored (HPA-1357): a giant keeps facing where he faces, and so
@@ -4949,7 +5301,7 @@ export class Match {
             if (overlap <= 0 || Math.abs(ay - by) >= boxA.h + boxB.h) continue;
             const push = ((ax > bx ? 1 : -1) * overlap * 1.5) / 4;
             // Authored (HPA-1267): a planted fighter is rooted, so the other
-            // takes the whole push (rules/planted.ts).
+            // takes the whole push (rules/stun.ts).
             if (b.hp > 0 && (a.y < 0 || b.y >= 0) && !rooted(a))
               a.x += rooted(b) ? 2 * push : push;
             if (a.hp > 0 && (b.y < 0 || a.y >= 0) && !rooted(b))
@@ -4972,10 +5324,15 @@ export class Match {
     // while struck would need a box in a guard reaction or the free state,
     // which no fighter's records hold.
     const landed = contacts.filter(
-      (c) => c.source === c.f && !c.blocked && !c.error,
+      (c) => c.source === c.f && !c.blocked && !c.error && !refused.has(c),
     );
-    for (const { f, blocked, source, error } of contacts) {
-      if (error) continue;
+    // Authored (HPA-1010): whom each fighter's own boxes landed on unguarded,
+    // for the `daze` of the hit handler queued below, which it enters at once.
+    for (const f of this.fighters)
+      f.reached = landed.filter((c) => c.f === f).map((c) => c.target);
+    for (const contact of contacts) {
+      const { f, blocked, source, error } = contact;
+      if (error || refused.has(contact)) continue;
       if ('clip' in source) this.handle(source, blocked);
       const handler = blocked ? f.onGuard : f.onHit;
       const met = this.met(f);

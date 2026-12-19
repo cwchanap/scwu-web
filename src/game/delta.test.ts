@@ -215,13 +215,22 @@ describe('DELTA (authored, donor RYUKO)', () => {
     const names = entries.map(({ name }) => name);
     const blank = '--------';
     // His lance skills (HPA-1009: LUNGE, PASS, CRASH INTRUDE and LANCE WALL,
-    // on RYUKO's skill, skill and EX rows), his jump 2 (10 to 12), dashes (13,
-    // 14), Hit Up (VAULT), Chuck (PRY), P and K.
+    // on RYUKO's skill, skill and EX rows), his supers (HPA-1010: VOLTEKKA,
+    // FLASHBACK, FULL RECALL and BLASTER VOLTEKKA, on the first four rows, as TOPPA's), his
+    // jump 2 (10 to 12), dashes (13, 14), Hit Up (VAULT), Chuck (PRY), P and K.
+    // HPA-1010's ECHO is on the fifth row, with the supers.
     expect([5, 8, 14, 15].map((entry) => names[entry])).toEqual([
       'LUNGE',
       'PASS',
       'CRASH INTRUDE',
       'LANCE WALL',
+    ]);
+    expect(names.slice(0, 5)).toEqual([
+      'VOLTEKKA',
+      'FLASHBACK',
+      'FULL RECALL',
+      'BLASTER VOLTEKKA',
+      'ECHO',
     ]);
     expect(names.slice(9, 14)).toEqual([
       'Jump 2',
@@ -233,7 +242,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
     expect(names.slice(16, 20)).toEqual(['VAULT', 'PRY', 'P', 'K']);
     // Everything else is gone: RYUKO's other skills and supers and the rows
     // after K.
-    for (const entry of [0, 1, 2, 3, 4, 6, 7, 20, 21, 22]) {
+    for (const entry of [6, 7, 20, 21, 22]) {
       expect(names[entry], `entry ${entry}`).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,

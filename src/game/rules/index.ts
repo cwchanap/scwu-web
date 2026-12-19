@@ -1,22 +1,30 @@
-import type { Pose } from '../animations';
+import type { Color, Pose } from '../animations';
 import type { Fighter } from '../matchTypes';
 import { armourFlashFrame, armourPose } from './armour';
 import { clockPips, clockSwap } from './clock';
-import { memoryRow, memorySwap } from './memory';
-import { plantedSink } from './planted';
+import {
+  memoryGlow,
+  memoryNames,
+  memoryRow,
+  memorySwap,
+  NAME_TICKS,
+} from './memory';
+import { phaseAura, phaseSwap, phaseTint } from './phase';
+import { dazedStars, plantedSink, STARS_RISE } from './stun';
 import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
-import type { ShardState, ShardView } from './memory';
+import type { Name, ShardState, ShardView } from './memory';
 
 // Authored (HPA-1356): the match rules kept outside match.ts, as the screen
 // reads them. Each rule module is plain functions over state the match holds
 // (rules/armour.ts: DELTA's armour, worn while he fights; rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
-// shots holding through a super's freeze; rules/planted.ts: a fighter stuck in
-// the floor; rules/timed.ts: a state a fighter is in for a while), and these
+// shots holding through a super's freeze; rules/stun.ts: a fighter stuck in
+// the floor or dazed; rules/timed.ts: a state a fighter is in for a while), and these
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
-export type { Pip, ShardState, ShardView };
+export { NAME_TICKS, STARS_RISE };
+export type { Name, Pip, ShardState, ShardView };
 
 // What the slot shows: one of two reads, a fighter having at most one.
 export type Readout =
@@ -25,9 +33,29 @@ export type Readout =
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
 // this tick, if any (scene.ts): its lamp's, else its timed state's, else its
-// memory's tell (DELTA's crystals, dark while he is not free).
+// memory's (DELTA's crystals: white in his full recall, else dark while he is
+// not free); with its phase's swap (DELTA's lit vents) together, as the one swap
+// `<that>+<phase's>`, which the exporter builds from each one's original colours.
 export const colorSwap = (match: ClockMatch, f: Fighter): string | undefined =>
-  clockSwap(match, f) ?? timedSwap(f) ?? memorySwap(f);
+  phaseSwap(f, clockSwap(match, f) ?? timedSwap(f) ?? memorySwap(f));
+
+// The colour (op 0x23's) the fighter's drawings glow in beyond what the match
+// gave them (scene.ts): DELTA's full recall's white glow, else its phase's tint
+// (BLASTER's green, fading out as the round ends), else none.
+export const glow = (f: Fighter): Color | undefined =>
+  memoryGlow(f) ?? phaseTint(f);
+
+// The aura behind the fighter's feet, if its phase has one (scene.ts): the frame
+// of its object and how much of it shows.
+export const aura = (f: Fighter) => phaseAura(f);
+
+// The stars over a dazed fighter's head (scene.ts): its stun's object, drawn
+// from the pack of the fighter who dazed it, and its age.
+export const stars = (f: Fighter) => dazedStars(f);
+
+// The names flashing on the stage for the fighter now, in canvas px (scene.ts):
+// DELTA's FLASHBACK's cuts say what they were.
+export const names = (f: Fighter): readonly Name[] => memoryNames(f);
 
 // The read-out under the fighter's name plate (hud.ts), the one slot of the
 // HUD: a row of pips, nearest the face first (SHUWA's clock), else a row of

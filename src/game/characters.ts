@@ -69,6 +69,8 @@ import toppa from './generated/toppa.json';
 import delta from './generated/delta.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
+import type { Color } from './animations';
+import type { CpuEntry } from './cpu';
 import type { Stage } from './stages';
 
 // The roster, the one list of fighters: every fighter's export, imported
@@ -181,6 +183,11 @@ export type FighterData = typeof ryuko & {
   guardWalk?: GuardWalk;
   // Authored (HPA-1009): a move memory, and the catch it gives (rules/memory.ts).
   memory?: MoveMemory;
+  // Authored (HPA-1010): a phase at a life mark (rules/phase.ts).
+  phase?: PhaseSpec;
+  // Authored (HPA-1010): an afterimage that plays one of his moves again
+  // (rules/echo.ts).
+  echo?: EchoSpec;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -242,7 +249,8 @@ export type Armour = {
 // catch (`spark`) and the one at a cut or turned-aside one (`slash`), the move
 // it plays there from a plain stand (`swipe`), the sounds of a move learned
 // (`chime`) and of a catch (`clang`) and, if its drawings show it, the swap
-// its drawings wear while it is not free (`tell`).
+// its drawings wear while it is not free (`tell`), and, if the fighter has a
+// full recall (HPA-1010), its settings (`recall`).
 export type MoveMemory = {
   slots: number;
   learnAt: number;
@@ -253,6 +261,70 @@ export type MoveMemory = {
   chime: number;
   clang: number;
   tell?: string;
+  recall?: FullRecallSpec;
+};
+// A fighter's full recall (HPA-1010, rules/memory.ts; spec.json
+// `memory.recall`): for `ticks` ticks every move counts as learned, and it
+// always ends in `payback`, the script the rule enters once the time is out
+// (or a move enters earlier). It may start only while his life is above
+// `above` (native life points). The shards flash for `flash` ticks as the
+// payback begins, which adds `bonus` to its damage for each move caught (up to
+// `max`). While it runs the drawings wear the swap `swap` (one of the
+// fighter's `swaps`) and the colour `glow` (op 0x23's).
+export type FullRecallSpec = {
+  ticks: number;
+  above: number;
+  payback: number;
+  flash: number;
+  bonus: number;
+  max: number;
+  swap: string;
+  glow: Color;
+};
+// A fighter's phase at a life mark (HPA-1010, rules/phase.ts; spec.json
+// `phase`): when a hit takes his life to `at` (native life points) or below, and
+// does not knock him out, once a round, he runs the script `move` as soon as he
+// is able, nothing hitting him meanwhile, and the script's `phase` event puts
+// him in the phase until the round ends. In it, if the spec says so: his gauge is
+// topped up to `stocks`; his drawings wear the colour `tint` (op 0x23's) and the
+// swap `swap` (one of his `swaps`, combined with the one another rule asks for)
+// and the object `aura` plays behind him; his move memory keeps `memory.slots`
+// moves and learns at `memory.learnAt`; he cannot guard (`guard` false); he
+// walks at `walk` (the source's raw speed, as a walk's op 0x01 writes it) and,
+// with `armour`, keeps his armour on; and his CPU plays the table `cpu`.
+export type PhaseSpec = {
+  at: number;
+  move: number;
+  stocks?: number;
+  tint?: Color;
+  swap?: string;
+  aura?: number;
+  memory?: { slots: number; learnAt: number };
+  guard?: boolean;
+  walk?: number;
+  armour?: boolean;
+  cpu?: CpuEntry[];
+};
+// A fighter's afterimage (HPA-1010, rules/echo.ts; spec.json `echo`): for
+// `window` ticks after he leaves one of the `moves` (or while he plays it) he
+// may leave one that plays it again, as far as he took it, for `damage` percent
+// of each hit's damage, drawn with the colour `tint` (op 0x23's). A move is its
+// `steps`, the scripts it plays in the order he enters them (a chain's three, a
+// skill's three), the first of them one of its `starts`; `variants` are the
+// other scripts of it that he may be playing (a step's hit and guard branches);
+// and `ready` says, by script, how many ticks into it he may enter the command
+// (a move that takes him off the screen is not entered until he lands).
+export type EchoMove = {
+  starts: number[];
+  steps: number[];
+  variants?: number[];
+  ready?: Record<number, number>;
+};
+export type EchoSpec = {
+  window: number;
+  damage: number;
+  tint: Color;
+  moves: EchoMove[];
 };
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it
@@ -360,6 +432,12 @@ export const guardWalkOf = (who: Who): GuardWalk | undefined =>
 // DELTA's muscle memory (HPA-1009); no other fighter has one.
 export const memoryOf = (who: Who): MoveMemory | undefined =>
   (CHARACTERS[who] as { memory?: MoveMemory } | undefined)?.memory;
+// DELTA's crack at 30% life (HPA-1010); no other fighter has a phase.
+export const phaseOf = (who: Who): PhaseSpec | undefined =>
+  (CHARACTERS[who] as { phase?: PhaseSpec } | undefined)?.phase;
+// DELTA's ECHO (HPA-1010); no other fighter has one.
+export const echoOf = (who: Who): EchoSpec | undefined =>
+  (CHARACTERS[who] as { echo?: EchoSpec } | undefined)?.echo;
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;

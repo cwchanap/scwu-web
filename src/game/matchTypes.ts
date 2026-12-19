@@ -13,8 +13,11 @@ import type { SUPER_CONTROLS } from './matchWorld';
 import type { ArmourFlash } from './rules/armour';
 import type { Clock } from './rules/clock';
 import type { FormState } from './rules/giant';
+import type { Echo, Recording } from './rules/echo';
 import type { Fuse, Mark } from './rules/marks';
 import type { Memory } from './rules/memory';
+import type { Phase } from './rules/phase';
+import type { Stars } from './rules/stun';
 import type { Timed } from './rules/timed';
 import type { Charge } from './rules/charge';
 
@@ -188,11 +191,12 @@ export interface Fighter {
   markAt: Mark | null;
   markExit: number | null;
   // Authored (HPA-1267): the charge it has stuck to an opponent
-  // (rules/charge.ts), and the planted state's: the tick it last began and how
-  // long it lasts (rules/planted.ts).
+  // (rules/charge.ts), and the stun's (planted or dazed): the tick it last
+  // began, how long it lasts and the stars a dazed fighter shows (rules/stun.ts).
   charge: Charge | null;
-  plantedAt: number | null;
-  plantTicks: number;
+  stunAt: number | null;
+  stunTicks: number;
+  stunStars: Stars | null;
   // Authored (HPA-1267): the fuse it has lit (rules/marks.ts), which blasts
   // every mark it owns when it burns down, and the timed state it is in
   // (rules/timed.ts).
@@ -213,6 +217,12 @@ export interface Fighter {
   // spec asks for a memory (rules/memory.ts).
   entry: number;
   memory: Memory | null;
+  // Authored (HPA-1010): the phase a life mark has put him in, once a round
+  // (rules/phase.ts).
+  phase: Phase | null;
+  // Authored (HPA-1010): the last move of his spec's afterimage he began
+  // (rules/echo.ts).
+  recording: Recording | null;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -227,6 +237,16 @@ export interface Fighter {
   // met. Only the round's setup clears it (0x411f7c), so ops 0x07 and 0x14
   // reach it long after.
   caught: Fighter | Effect | null;
+  // Authored (HPA-1010): the fighters his own boxes landed on, unguarded, in the
+  // last hit test, which a `daze` in the hit handler that test queued stuns:
+  // each of them, and not the one he last met (`caught`), nor the owner of an
+  // object he met.
+  reached: Fighter[];
+  // Authored (HPA-1010): the fighter whose phase (rules/phase.ts) took him out of
+  // the hold this one's move had on him: its later holds and takes find nobody,
+  // and end it (Match.finds). Set only on one in a move, and cleared as it
+  // leaves its script.
+  broke: Fighter | null;
   // +0xdefd's player: whose box, or object following it, last struck this
   // one (0x40f8a4, 0x40f8ac).
   struckBy: Fighter | null;
@@ -315,6 +335,8 @@ export type Spawner = {
   entry?: number;
   mark?: Mark;
   burst?: boolean;
+  // Authored (HPA-1010): the afterimage it belongs to (rules/echo.ts).
+  echo?: Echo;
 };
 // Spawned source objects, positioned like characters by the renderer, each
 // running its flattened timeline: spawns, motion, boxes.
@@ -389,6 +411,10 @@ export interface Effect {
   // for its owner's timed state, once a `bind` event set it (rules/bound.ts).
   burst?: boolean;
   bound?: ObjectKey | 'state' | null;
+  // Authored (HPA-1010): the afterimage it is, or is spawned by (rules/echo.ts):
+  // the same one for its body, the effect it stands in, and everything it
+  // spawns.
+  echo?: Echo;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
