@@ -4722,6 +4722,9 @@ def export_stage(key, name, filename, sha256):
         if (k := todo.pop()) not in reached:
             reached.add(k)
             todo += [named(e["action"], e["offset"]) for e in scripts[k]["events"] if e.get("action")]
+            # A timeline's end jump enters its target (flatten_queue queues it).
+            if scripts[k]["end"] == "jump":
+                todo.append(named(scripts[k]["next"], scripts[k]["offset"]))
     scripts = {k: v for k, v in scripts.items() if k in reached}
     events = [e for script in scripts.values() for e in script["events"]]
     if any(e["op"] not in ("color", "motion", "spawn", "random", "test", "global", "sound") for e in events):

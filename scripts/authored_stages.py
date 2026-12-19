@@ -26,9 +26,14 @@ def png_size(data, name):
     return struct.unpack(">II", data[16:24])
 
 
+def named(action, offset):
+    """A script's key: its action, and the offset it enters at past its start."""
+    return f"{action}+{offset}" if offset else str(action)
+
+
 def reached(record, starts):
     """The script keys `starts` reach through the jumps, rolls, spawns and calls of their events, and through each
-    script's own end jump (`next`)."""
+    script's own end jump (`next`, at its `offset`)."""
     seen, todo = set(), list(starts)
     while todo:
         key = todo.pop()
@@ -36,10 +41,9 @@ def reached(record, starts):
             continue
         seen.add(key)
         script = record["scripts"][key]
-        todo += [f"{e['action']}+{e['offset']}" if e.get("offset") else str(e["action"])
-                 for e in script["events"] if e.get("action")]
-        if script.get("next") is not None:
-            todo.append(str(script["next"]))
+        todo += [named(e["action"], e.get("offset")) for e in script["events"] if e.get("action")]
+        if script["end"] == "jump":
+            todo.append(named(script["next"], script.get("offset")))
     return seen
 
 
