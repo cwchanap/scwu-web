@@ -62,7 +62,11 @@ export function guardWalkUp(f: Fighter) {
 // Whether the guard's key is held this tick. Authored (HPA-1011): a CPU presses
 // no key, its step writes a command (cpu.ts), so a step that writes the key's
 // command holds the guard as the key would, and a CPU walks in behind it
-// (DELTA's calm table: forward and LANCE WALL's command in one step).
+// (DELTA's calm table: forward and LANCE WALL's command in one step). That
+// holds for `guardWalkStep`, which runs after the CPU's step. The riposte's
+// give-back (`guardWalkRaise`, called through `memoryWall`) runs before it,
+// when a CPU's input is still empty, so in a match a CPU is not given its
+// guard back: its table raises it again once he is free.
 function guardKeyHeld(f: Fighter, key: string, input: Input) {
   const command = KEYS[f.who].find(([control]) => control === key)?.[1];
   return (

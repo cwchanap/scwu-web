@@ -167,8 +167,11 @@ describe('the guard that walks (HPA-1009)', () => {
   });
 
   // HPA-1011: a CPU presses no key, its step writes the key's command (cpu.ts).
-  // RYUKO's `ex` key is entry 15; KIKI has no key of her own on it.
-  it("counts a CPU's command of the key's entry as the key held: raises, keeps it up and drops without it", () => {
+  // RYUKO's `ex` key is entry 15; KIKI has no key of her own on it. The two
+  // functions are read directly with the CPU's input: in a match only
+  // `guardWalkStep` meets it, the riposte's give-back (`memoryWall`) running
+  // before a CPU's step is read.
+  it("counts a CPU's command of the key's entry as the key held in guardWalkRaise and guardWalkStep: raises, keeps it up and drops without it", () => {
     const match = new Match('practice', false, 3, ['ryuko', 'kiki']);
     while (match.roundTicks <= match.fightTick) match.step({}, {});
     const [f, other] = match.fighters;
