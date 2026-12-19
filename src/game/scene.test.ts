@@ -117,7 +117,12 @@ const boot = (onMenu?: () => void, seed?: number) => {
     );
     return `${who}-${rest[0]!.index}`;
   };
-  const silent = { play: () => {}, stop: () => {}, pause: () => {} };
+  const silent = {
+    play: () => {},
+    stop: () => {},
+    pause: () => {},
+    setVolume: () => {},
+  };
   const sound = {
     pauseAll: () => {},
     resumeAll: () => {},
@@ -605,7 +610,12 @@ it.each(['shuwa', 'toppa'] as const)(
     const match = new Match('cpu', true, 0, [who, who], 'court', true);
     scene.match = match;
     const play = vi.fn();
-    sound.add = () => ({ play, stop: () => {}, pause: () => {} });
+    sound.add = () => ({
+      play,
+      stop: () => {},
+      pause: () => {},
+      setVolume: () => {},
+    });
     audio.exists = () => true;
     const playSounds = () => (view.playMatchSounds as () => void)();
     for (let tick = 0; tick < 400; tick++) {
@@ -674,7 +684,12 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
 it('restores the stage mix when the same court track plays without an authored fighter', () => {
   const { view, scene, sound, audio } = boot();
   const play = vi.fn();
-  sound.get = () => ({ play, stop: () => {}, pause: () => {} });
+  sound.get = () => ({
+    play,
+    stop: () => {},
+    pause: () => {},
+    setVolume: () => {},
+  });
   audio.exists = () => true;
   view.cue = STAGES.court.sounds[0];
   for (const who of ['toppa', 'shuwa', 'ryuko', 'delta'] as const) {
@@ -684,6 +699,32 @@ it('restores the stage mix when the same court track plays without an authored f
       volume: who === 'ryuko' || who === 'delta' ? 1 : 0.25,
     });
   }
+});
+
+it('retunes the playing stage track as a voiced summon enters and leaves', () => {
+  const { view, scene, sound, audio } = boot();
+  const play = vi.fn();
+  const setVolume = vi.fn();
+  sound.get = () => ({ play, stop: () => {}, pause: () => {}, setVolume });
+  audio.exists = () => true;
+  const match = new Match('practice', false, 0, ['ryuko', 'chung'], 'court');
+  scene.match = match;
+  view.cue = STAGES.court.sounds[0];
+  (view.playMusic as () => void)();
+  expect(play).toHaveBeenLastCalledWith({ volume: 1 });
+
+  const summoned = match.summon('toppa', 1)!;
+  (view.installSeat as (index: number, f: Fighter) => void)(
+    match.fighters.indexOf(summoned),
+    summoned,
+  );
+  expect(setVolume).toHaveBeenLastCalledWith(0.25);
+  expect(play).toHaveBeenCalledTimes(1);
+
+  (match as unknown as { nextRound(): void }).nextRound();
+  (view.resetIdle as () => void)();
+  expect(setVolume).toHaveBeenLastCalledWith(1);
+  expect(play).toHaveBeenCalledTimes(1);
 });
 
 // The Escape and R keydowns, and one screen step through the scene's
@@ -6499,6 +6540,7 @@ describe('CHAOS pack loading', () => {
       play: () => played++,
       stop: () => {},
       pause: () => {},
+      setVolume: () => {},
     });
     b.view.cue = cue;
     b.scene.setMusic(true);
@@ -6522,6 +6564,7 @@ describe('CHAOS pack loading', () => {
       play: () => played++,
       stop: () => {},
       pause: () => {},
+      setVolume: () => {},
     });
     b.view.cue = cue;
     b.scene.setMusic(true);

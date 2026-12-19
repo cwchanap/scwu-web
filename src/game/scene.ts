@@ -78,6 +78,11 @@ import type {
   ShakeAxis,
 } from './matchTypes';
 
+type SoundTrack =
+  | Phaser.Sound.WebAudioSound
+  | Phaser.Sound.HTML5AudioSound
+  | Phaser.Sound.NoAudioSound;
+
 // The shout, the opponent's reaction and several hits can all play together.
 const mix = { line: 1, reaction: 0.5, effect: 0.35, music: 0.25 };
 const voicedFighters = new Set<string>();
@@ -392,7 +397,7 @@ export class TrainingScene extends Phaser.Scene {
   // Music ticked, on by default, and loads on first use.
   private music = true;
   private cue?: { index: number; filename: string; loop: boolean };
-  private track?: Phaser.Sound.BaseSound;
+  private track?: SoundTrack;
   private musicWait?: () => void;
   // The title, which the game opens on, then the select screen, or story
   // mode's demos and continue screen.
@@ -1802,6 +1807,7 @@ export class TrainingScene extends Phaser.Scene {
     this.idle = this.match.fighters.map((f, i) => this.match.idleVM(f, i));
     this.idling = this.match.fighters.map(() => true);
     this.idle.forEach((vm) => vm.tick());
+    this.refreshMusicVolume();
   }
 
   // Stream one reinforcement per lane. The arrival check keeps each
@@ -1978,6 +1984,7 @@ export class TrainingScene extends Phaser.Scene {
       ? (this.match.palettes[index] ?? 0)
       : 0;
     this.growFighters(this.match.fighters.length);
+    this.refreshMusicVolume();
   }
 
   // Settle a request: clear it while it is still the live one and take
@@ -2038,6 +2045,17 @@ export class TrainingScene extends Phaser.Scene {
       this.sound.stopAll();
     }
   }
+  private musicVolume() {
+    // Court music measures about 5–8 dB louder than the authored lines.
+    return this.match.fighters.some((f) => voicedFighters.has(f.who))
+      ? mix.music
+      : 1;
+  }
+
+  private refreshMusicVolume() {
+    this.track?.setVolume(this.musicVolume());
+  }
+
   private playMusic() {
     this.musicWait?.();
     this.musicWait = undefined;
@@ -2054,12 +2072,9 @@ export class TrainingScene extends Phaser.Scene {
       this.load.start();
       return;
     }
-    this.track = this.sound.get(key) ?? this.sound.add(key, { loop: cue.loop });
-    // Court music measures about 5–8 dB louder than the authored lines.
-    const withVoice = this.match.fighters.some((f) =>
-      voicedFighters.has(f.who),
-    );
-    this.track.play({ volume: withVoice ? mix.music : 1 });
+    this.track = (this.sound.get(key) ??
+      this.sound.add(key, { loop: cue.loop })) as SoundTrack;
+    this.track.play({ volume: this.musicVolume() });
     if (this.frozen()) this.track.pause();
   }
 
