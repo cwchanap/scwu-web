@@ -217,7 +217,6 @@ interface Played {
   // calm one before it and in the next round, tick by tick.
   tables: { calm: number; blaster: number; wrong: number };
   cracked: boolean;
-  won: boolean;
   noSuper: boolean;
   // The life his blows took from the opponent over the match, and the share of
   // the calm part's fighting ticks he stood idle in.
@@ -264,7 +263,6 @@ function play(
     empty: 0,
     tables: { calm: 0, blaster: 0, wrong: 0 },
     cracked: false,
-    won: false,
     noSuper: false,
     dealt: 0,
     calmTicks: 0,
@@ -306,7 +304,6 @@ function play(
   expect(match.resultReady, `${versus} ${seed} ${side}`).toBe(true);
   played.scans = delta.scans;
   played.empty = delta.empty;
-  played.won = match.winner === (side ? 'opponent' : 'player');
   return played;
 }
 
