@@ -10,6 +10,7 @@ import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
+import type { ObjectKey } from './animations';
 import { fighterPose, FIGHTER_Z } from './matchActors';
 import { GROUND } from './matchWorld';
 import { Match } from './match';
@@ -40,6 +41,7 @@ import {
 } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { parseSeed } from './runSeed';
+import ui from './generated/ui.json';
 import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
@@ -170,6 +172,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
         if (method === 'setDepth') o.depth = args[0];
         if (method === 'setText' && typeof args[0] === 'string')
           o.text = args[0];
+        if (method === 'setAlpha') o.alpha = args[0];
         if (method === 'setVisible') o.visible = !!args[0];
         // What the object is cropped to, as setCrop was last called: nothing
         // for a bare call, which clears the crop.
@@ -358,6 +361,172 @@ describe('SHUWA and TOPPA skill effects', () => {
     match.effects.length = 0;
     fx.draw(match, []);
     expect(images.every((i) => !i.visible)).toBe(true);
+  });
+
+  it("draws SHUWA's charge, super and impact accents from his own clock", () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    match.effects = [];
+    const shuwa = match.fighters[0];
+    const added = vi.spyOn(scene.add, 'image');
+    const states: [ObjectKey, number][] = [
+      [264, 20],
+      [278, 90],
+      [13229, 20],
+      [13229, 60],
+      [11278, 20],
+      [14347, 35],
+      ['14347+32', 5],
+      [292, 10],
+      [15007, 30],
+    ];
+    for (const [branch, age] of states) {
+      shuwa.branch = branch;
+      shuwa.age = age;
+      fx.draw(match, []);
+    }
+    const images = added.mock.results.map(
+      (r) => r.value as Phaser.GameObjects.Image,
+    );
+    expect(images.length).toBeGreaterThan(0);
+    expect(images.some((i) => i.visible)).toBe(true);
+    expect(images.some((i) => Number(i.frame) === 7)).toBe(true);
+    expect(images.some((i) => Number(i.frame) === 11)).toBe(true);
+  });
+
+  it("draws TOPPA's drill wind-up, fuse marks and impact accents", () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    match.effects = [];
+    const toppa = match.fighters[1];
+    const added = vi.spyOn(scene.add, 'image');
+    toppa.branch = 16100;
+    toppa.age = 20;
+    fx.draw(match, []);
+    toppa.branch = 16001;
+    toppa.age = 0;
+    toppa.marks = [{ x: 500 }, { x: 700 }];
+    toppa.fuse = { ticks: 50, action: 16114, offset: 0, z: 80, super: false };
+    fx.draw(match, []);
+    toppa.fuse = null;
+    toppa.marks = [];
+    const states: [ObjectKey, number][] = [
+      [16150, 10],
+      [16152, 10],
+      [16061, 5],
+      [16131, 5],
+      [222, 45],
+    ];
+    for (const [branch, age] of states) {
+      toppa.branch = branch;
+      toppa.age = age;
+      fx.draw(match, []);
+    }
+    const images = added.mock.results.map(
+      (r) => r.value as Phaser.GameObjects.Image,
+    );
+    expect(images.length).toBeGreaterThan(0);
+    expect(images.some((i) => Number(i.frame) === 9)).toBe(true);
+    expect(images.some((i) => Number(i.frame) === 11)).toBe(true);
+  });
+
+  it("draws SHUWA's object accents and hides the beam's source sprites", () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    match.effects = [271, 233, 12269, 227, 12263].map((clip) => {
+      const effect = spawn(match, 0, clip, { x: 600, y: -100 });
+      effect.age = 5;
+      return effect;
+    });
+    const originals = match.effects.map(() =>
+      scene.add.image(0, 0, 'original'),
+    );
+    const added = vi.spyOn(scene.add, 'image');
+    fx.draw(match, originals);
+    const images = added.mock.results.map(
+      (r) => r.value as Phaser.GameObjects.Image,
+    );
+    expect(originals[0].visible).toBe(false);
+    expect(originals.slice(1).every((sprite) => sprite.visible)).toBe(true);
+    expect(images.length).toBeGreaterThan(0);
+    expect(images.some((i) => Number(i.frame) === 7)).toBe(true);
+  });
+
+  it("draws TOPPA's object accents and hides her replaced effect sprites", () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    const clips: [number, number][] = [
+      [16105, 5],
+      [16106, 9],
+      [16107, 9],
+      [16108, 9],
+      [16070, 5],
+      [16071, 5],
+      [16072, 5],
+      [16015, 5],
+      [16014, 5],
+      [16114, 10],
+      [16160, 5],
+    ];
+    match.effects = clips.map(([clip, age]) => {
+      const effect = spawn(match, 1, clip, { x: 700, y: -100 });
+      effect.age = age;
+      return effect;
+    });
+    const originals = match.effects.map(() =>
+      scene.add.image(0, 0, 'original'),
+    );
+    const added = vi.spyOn(scene.add, 'image');
+    fx.draw(match, originals);
+    const images = added.mock.results.map(
+      (r) => r.value as Phaser.GameObjects.Image,
+    );
+    expect(originals.slice(0, 4).every((sprite) => !sprite.visible)).toBe(true);
+    expect(originals.slice(4).every((sprite) => sprite.visible)).toBe(true);
+    expect(images.length).toBeGreaterThan(0);
+    expect(images.some((i) => Number(i.frame) === 9)).toBe(true);
+    expect(images.some((i) => Number(i.frame) === 11)).toBe(true);
+  });
+
+  it('keeps only the newest rapid combo count and fades rapid hit sparks', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    match.fighters[0].branch = 264;
+    const counts = [12, 8, -1].map((age) => {
+      const effect = spawn(match, 0, 273, { x: 600, y: -100 });
+      effect.who = 'kgt';
+      effect.clip = ui.combo.label;
+      effect.age = age;
+      return effect;
+    });
+    match.effects = counts;
+    const countSprites = counts.map(() => scene.add.image(0, 0, 'original'));
+    fx.draw(match, countSprites);
+    expect(countSprites[0].visible).toBe(false);
+    expect(countSprites[1].y).toBe(-96 * ART_SCALE);
+
+    const spark = spawn(match, 0, 233, { x: 600, y: -100 });
+    spark.z = 92;
+    spark.age = 10;
+    const orphan = spawn(match, 0, 233, { x: 600, y: -100 });
+    orphan.owner = 99;
+    match.effects = [spark, orphan];
+    const sparkSprites = match.effects.map(() =>
+      scene.add.image(0, 0, 'original'),
+    );
+    sparkSprites[0].alpha = 1;
+    fx.draw(match, sparkSprites);
+    expect(sparkSprites[0].alpha).toBeCloseTo(0.6 - 10 / 24);
   });
 
   it('holds the beam frame on a stopped clock and keeps its originating variant', () => {
