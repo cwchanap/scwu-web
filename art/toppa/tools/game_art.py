@@ -118,6 +118,8 @@ def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None):
         if n in effects:
             return fx_anchors[n]
         a = sprite_anchors[sprite(n)]
+        if n == "ko":  # Helmet and heels rest on the floor. The glove and wrench extend 3 px below them.
+            return dict(a, anchor=[a["anchor"][0], a["size"][1] - 3])
         return dict(a, anchor=[a["anchor"][0], a["anchor"][1] - (donor_dy[stands_in[n]] if n in stands_in else 0)])
 
     source = lambda n: (fx_dir if n in effects else sprite_dir) / f"{sprite(n)}.png"

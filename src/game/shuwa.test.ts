@@ -1294,7 +1294,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       'SPECIUM',
       motion('d f f+P'),
       { gap: 300 },
-      ['specium-shot', 'voice-shuwa'],
+      ['specium-shot', 'voice-jp-specium'],
     ],
     [
       'SPECIUM RAY',
@@ -1378,9 +1378,9 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     // twice) and one heavy: a yelp on each light hit, the grunt on the heavy.
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(his(heard(() => ({}), punches, { gap: 80, ticks: 200 }))).toEqual([
-      'voice-hit-light',
-      'voice-hit-light',
-      'voice-hit-light',
+      'voice-flinch',
+      'voice-flinch',
+      'voice-flinch',
       'voice-hit',
     ]);
     expect(
@@ -1397,7 +1397,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
           .filter((s) => s.owner === 0)
           .map((s) => names.get(s.index)),
         action,
-      ).toEqual(['voice-hit-light']);
+      ).toEqual(['voice-flinch']);
     }
     // The launched falls RYUKO's clips play her cry on, and the upward launch
     // they leave silent (his cue plays the same cry, sound 15, there).

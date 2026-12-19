@@ -11,6 +11,8 @@ import {
 } from './characters';
 import { buttonsOf, CONTROLS } from './commands';
 import light from './generated/authored.json';
+import { animationDuration, animationFrame, script } from './animations';
+import { Match } from './match';
 import { ROSTER } from './select';
 
 // Every authored fighter's folder: art/<key>/game/spec.json (art/README.md),
@@ -124,5 +126,100 @@ describe('generated stubs', () => {
     expect([...omitted]).toEqual(['toppa', 'delta']);
     // No stubs in the local export: nothing omitted.
     expect(OMITTED_AUTHORED.size).toBe(0);
+  });
+});
+
+describe.each(['shuwa', 'toppa'] as const)('%s in battle', (who) => {
+  const shuwa = who === 'shuwa';
+  it('enters with a lantern lift or hard-hat tip, in both opening scripts', () => {
+    for (const intro of [32, 33]) {
+      const { frames, events } = script(intro, who);
+      const images = [...new Set(frames.map((f) => f.image))];
+      expect(images).toEqual(
+        expect.arrayContaining(shuwa ? [356, 358, 359] : [290, 291, 292]),
+      );
+      if (!shuwa)
+        expect(events).not.toContainEqual(
+          expect.objectContaining({ op: 'spawn', action: 36 }),
+        );
+    }
+  });
+  it('braces on contact, settles, and keeps the guard window and body boxes', () => {
+    for (const [name, image, settle] of [
+      ['block', 7000, 8],
+      ['crouchBlock', 7001, 8],
+      ['airBlock', 7002, 3],
+      ['blockHeavy', 7000, 9],
+    ] as const) {
+      const donor = authoredOf(who)!.donor;
+      expect(animationDuration(name, who)).toBe(animationDuration(name, donor));
+      expect(animationFrame(name, settle - 1, who).image).toBe(image);
+      expect(animationFrame(name, settle, who).image).not.toBe(image);
+      const pose = animationFrame(name, 0, who);
+      const base = animationFrame(name, 0, donor);
+      expect(pose.body).toEqual(base.body);
+      expect(pose.events).toEqual(base.events);
+    }
+  });
+  it('finishes on a distinct victory, time-out, and KO pose', () => {
+    expect(
+      ['win', 'draw', 'koLand', 'knockdown'].map(
+        (action) =>
+          animationFrame(
+            action as 'win' | 'draw' | 'koLand' | 'knockdown',
+            300,
+            who,
+          ).image,
+      ),
+    ).toEqual(shuwa ? [359, 420, 10063, 63] : [293, 294, 10208, 208]);
+  });
+  it.each([false, true])(
+    'uses one dedicated entrance line (versus %s)',
+    (vs) => {
+      const match = new Match('cpu', true, 0, [who, 'ryuko'], 'court', vs);
+      const lines = [];
+      for (let t = 0; t < match.fightTick; t++) {
+        match.step({}, {});
+        for (const { owner, index } of match.sounds)
+          if (owner === 0 && AUTHORED[who].voiceSounds?.[index] === 'line')
+            lines.push(index);
+      }
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).not.toBe(shuwa ? 45 : 9);
+    },
+  );
+  it('yelps on a light hit, stays quiet on guard and plays one KO cry on defeat', () => {
+    function reactions(guard: boolean, lethal: boolean) {
+      const match = new Match('practice', false, 3, ['ryuko', who]);
+      const [attacker, victim] = match.fighters;
+      victim.x = attacker.x + 115;
+      if (lethal) victim.hp = 1;
+      const heard = [];
+      for (let t = 0; t < 150; t++) {
+        match.step({ punch: t === 14 }, { guard });
+        for (const { owner, index } of match.sounds) {
+          if (owner === 1 && AUTHORED[who].voiceSounds?.[index])
+            heard.push(index);
+        }
+      }
+      if (lethal) expect(victim.hp).toBe(0);
+      return heard;
+    }
+    const yelp = reactions(false, false);
+    expect(yelp).toHaveLength(1);
+    expect(AUTHORED[who].voiceSounds?.[yelp[0]]).toBe('reaction');
+    expect(reactions(true, false)).toEqual([]);
+    expect(reactions(false, true)).toEqual([shuwa ? 16 : 27]);
+  });
+  it('plays a shout on the first punch from neutral', () => {
+    const match = new Match('practice', false, 0, [who, 'ryuko']);
+    const heard = [];
+    for (let t = 0; t < 25; t++) {
+      match.step({ punch: t === 0 });
+      for (const { index, owner } of match.sounds)
+        if (owner === 0 && AUTHORED[who].voiceSounds?.[index] === 'line')
+          heard.push(index);
+    }
+    expect(heard).toHaveLength(1);
   });
 });

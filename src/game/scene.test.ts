@@ -5,11 +5,12 @@ import { CHARACTERS, lifeOf, STAGES, stocksOf, swapsOf } from './characters';
 import type { Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
-import { createHud } from './hud';
+import type { SkillEffects } from './skillEffects';
+import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
-import { fighterPose } from './matchActors';
+import { fighterPose, FIGHTER_Z } from './matchActors';
 import { GROUND } from './matchWorld';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
@@ -151,6 +152,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
       'setScrollFactor',
       'setOrigin',
       'setScale',
+      'setRotation',
       'setDepth',
       'setAlpha',
       'setBlendMode',
@@ -163,6 +165,9 @@ const boot = (onMenu?: () => void, seed?: number) => {
       o[method] = (...args: unknown[]) => {
         if (method === 'setTexture' && typeof args[0] === 'string')
           o.texture = args[0];
+        if (method === 'setTexture') o.frame = args[1];
+        if (method === 'setFlip') o.flipX = args[0];
+        if (method === 'setDepth') o.depth = args[0];
         if (method === 'setText' && typeof args[0] === 'string')
           o.text = args[0];
         if (method === 'setVisible') o.visible = !!args[0];
@@ -188,7 +193,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
     game: { renderer: { type: phaserStub.WEBGL } },
     sound,
     load: {
-      // Stage music is the one individual file left (playMusic).
+      spritesheet: () => {},
       audio: () => {},
       addFile: (file: PackFile) => files.push(file),
       on: (event: string, done: Listener) => {
@@ -308,6 +313,59 @@ const boot = (onMenu?: () => void, seed?: number) => {
   };
 };
 
+describe('SHUWA and TOPPA skill effects', () => {
+  it('keeps the drill behind the victim, mirrors it and releases it on interruption', () => {
+    const { scene, view } = boot();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    const drill = spawn(match, 1, 16108, { x: 920, y: -276, facing: -1 });
+    drill.age = 9;
+    match.effects = [drill];
+    const original = scene.add.image(0, 0, 'original');
+    const added = vi.spyOn(scene.add, 'image');
+    fx.draw(match, [original]);
+    const images = added.mock.results.map(
+      (r) => r.value as Phaser.GameObjects.Image,
+    );
+    const bit = images.find((i) => Number(i.frame) === 0)!;
+    expect(original.visible).toBe(false);
+    expect(bit.flipX).toBe(true);
+    expect(bit.x).toBeLessThan(drill.x);
+    expect(bit.depth).toBeLessThan(depthOf(FIGHTER_Z - 1, 0));
+    match.effects.length = 0;
+    fx.draw(match, []);
+    expect(images.every((i) => !i.visible)).toBe(true);
+  });
+
+  it('holds the beam frame on a stopped clock and reuses the pool for the low-life ray', () => {
+    const { scene, view } = boot();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
+    const shuwa = match.fighters[0];
+    shuwa.branch = 264;
+    shuwa.age = 110;
+    const beam = spawn(match, 0, 273, { x: 500, y: -163 });
+    beam.age = 15;
+    match.effects = [beam];
+    const original = scene.add.image(0, 0, 'original');
+    const added = vi.spyOn(scene.add, 'image');
+    const draw = () => fx.draw(match, [original.setVisible(true)]);
+    draw();
+    const core = added.mock.results[0].value;
+    const count = added.mock.calls.length;
+    expect(core.frame).toBe(4);
+    draw();
+    expect(core.frame).toBe(4);
+    shuwa.branch = 278;
+    beam.age += 5;
+    draw();
+    expect(core.frame).toBe(5);
+    expect(added).toHaveBeenCalledTimes(count);
+    fx.clear();
+    expect(core.visible).toBe(false);
+  });
+});
+
 // A generated B.R. route's opening loading screen (a story demo): its
 // pack load lands, the demo shows with the given index, and once it ends
 // the scene runs the story on to the route's battle.
@@ -325,6 +383,71 @@ const passRouteDemo = async (
   demo.done = true;
   stepSelect(view);
 };
+
+it('mixes authored voices above effects and only interrupts the same fighter’s last line', () => {
+  const { view, sound } = boot();
+  const added = new Map<
+    string,
+    { volume: number; stop: ReturnType<typeof vi.fn>; isPlaying: boolean }
+  >();
+  Object.assign(sound, {
+    add(key: string, { volume }: { volume: number }) {
+      const instance = {
+        volume,
+        stop: vi.fn(),
+        play: vi.fn(),
+        isPlaying: true,
+      };
+      added.set(key, instance);
+      return instance;
+    },
+  });
+  const play = (key: string, owner = 0) =>
+    (view.play as (key: string, owner: number) => void)(key, owner);
+  play('shuwa-sound-12');
+  play('toppa-sound-9', 1);
+  play('shuwa-sound-39');
+  play('toppa-sound-30', 1);
+  play('ryuko-sound-39');
+  expect([...added.values()].map((s) => s.volume)).toEqual([
+    1, 1, 0.35, 0.35, 1,
+  ]);
+  const first = added.get('shuwa-sound-12')!;
+  const second = added.get('toppa-sound-9')!;
+  expect(first.stop).toHaveBeenCalledTimes(1);
+  play('shuwa-sound-16');
+  expect(first.stop).toHaveBeenCalledTimes(2);
+  expect(second.stop).toHaveBeenCalledTimes(1);
+  play('toppa-sound-25', 1);
+  const reaction = added.get('toppa-sound-25')!;
+  expect(reaction.volume).toBe(0.5);
+  play('toppa-sound-25', 1);
+  expect(reaction.stop).toHaveBeenCalledTimes(1);
+  reaction.isPlaying = false;
+  play('toppa-sound-25', 1);
+  expect(reaction.stop).toHaveBeenCalledTimes(2);
+  expect(second.stop).toHaveBeenCalledTimes(2);
+  expect(added.get('shuwa-sound-16')?.volume).toBe(1);
+  play('shuwa-sound-15');
+  expect(added.get('shuwa-sound-15')?.volume).toBe(0.5);
+  play('toppa-sound-27', 1);
+  expect(added.get('toppa-sound-27')?.volume).toBe(1);
+});
+
+it('restores the stage mix when the same court track plays without an authored fighter', () => {
+  const { view, scene, sound, audio } = boot();
+  const play = vi.fn();
+  sound.get = () => ({ play, stop: () => {}, pause: () => {} });
+  audio.exists = () => true;
+  view.cue = STAGES.court.sounds[0];
+  for (const who of ['toppa', 'shuwa', 'ryuko', 'delta'] as const) {
+    scene.match = new Match('practice', false, 0, ['chung', who]);
+    (view.playMusic as () => void)();
+    expect(play).toHaveBeenLastCalledWith({
+      volume: who === 'ryuko' || who === 'delta' ? 1 : 0.25,
+    });
+  }
+});
 
 // The Escape and R keydowns, and one screen step through the scene's
 // dispatcher.

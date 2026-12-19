@@ -1,0 +1,5 @@
+outs:
+- md5: 42e69452e32594d5a6c792cdad64c377
+  size: 3995
+  hash: md5
+  path: spent.png

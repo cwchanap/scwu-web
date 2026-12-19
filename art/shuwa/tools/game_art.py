@@ -248,6 +248,12 @@ def main(raw, refs_dir, round7, data, assets, out):
 
     # A drawing whose raw is missing is skipped above, which would drop its anchor and leave a stale PNG on another palette.
     committed = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
+    # These poses were authored at game size. Preserve them across a rebuild of the raw batches.
+    fixed = ("lantern-low", "lantern-lift", "lantern-high", "spent", "lights-out", "brace", "brace-low", "brace-air")
+    table = json.loads((HERE / "game/anchors.json").read_text())
+    for name in fixed:
+        sprites[name] = np.asarray(Image.open(HERE / f"game/drawings/{name}.png").convert("RGBA"))
+        anchors[name] = table[name]["anchor"]
     if lost := sorted(set(committed) - set(sprites)):
         sys.exit(f"no raw drawing in {raw} for {', '.join(lost)}: nothing written (delete the entry in {out}/anchors.json to drop one)")
     write(sprites, anchors, out)

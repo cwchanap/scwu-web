@@ -206,13 +206,13 @@
     "353": "walk-1",
     "354": "walk-2",
     "355": "walk-3",
-    "356": "idle-a",
-    "357": "idle-b",
-    "358": "idle-c",
-    "359": "idle-a",
-    "360": "idle-a",
-    "361": "idle-a",
-    "362": "idle-a",
+    "356": "lantern-low",
+    "357": "lantern-low",
+    "358": "lantern-lift",
+    "359": "lantern-high",
+    "360": "lantern-high",
+    "361": "lantern-high",
+    "362": "lantern-lift",
     "363": "hit-47",
     "364": "idle-b",
     "365": "idle-c",
@@ -230,7 +230,11 @@
     "471": "p-fire",
     "472": "p-fire",
     "3001": "idle-a",
-    "3002": "idle-a"
+    "3002": "idle-a",
+    "7000": "brace",
+    "7001": "brace-low",
+    "7002": "brace-air",
+    "7003": "spent"
   },
   "scriptImages": {
     "231": {
@@ -279,7 +283,8 @@
     "14014": "voice-jp-giant-step.wav",
     "14051": "giant-fall.wav",
     "14056": "transform.wav",
-    "14062": "giant-stomp.wav"
+    "14062": "giant-stomp.wav",
+    "45": "voice-shuwa.wav"
   },
   "levels": {
     "231": 31
@@ -523,105 +528,78 @@
     }
   ],
   "cues": [
-    {
-      "clip": "ring-spin.wav",
-      "at": {
-        "226": 16
-      },
-      "replace": 41
-    },
-    {
-      "clip": "voice-shuwa.wav",
-      "at": {
-        "231": 18
-      }
-    },
-    {
-      "clip": "specium-shot.wav",
-      "at": {
-        "231": 18
-      },
-      "replace": 26
-    },
+    { "clip": "ring-spin.wav", "at": { "226": 16 }, "replace": 41 },
+    { "clip": "voice-jp-specium.wav", "at": { "231": 18 } },
+    { "clip": "specium-shot.wav", "at": { "231": 18 }, "replace": 26 },
     {
       "clip": "specium-ray.wav",
-      "at": {
-        "263": 95,
-        "264": 95,
-        "278": 95,
-        "280": 95
-      },
+      "at": { "263": 95, "264": 95, "278": 95, "280": 95 },
       "replace": 20
     },
     {
       "clip": "specium-ray.wav",
-      "at": {
-        "265": 85,
-        "279": 85
-      },
+      "at": { "265": 85, "279": 85 },
       "replace": 20
     },
-    {
-      "clip": "chuck-whoosh.wav",
-      "at": {
-        "197": 5,
-        "198": 5
-      },
-      "replace": 37
-    },
-    {
-      "clip": "voice-win.wav",
-      "at": {
-        "clip:win": 1
-      },
-      "replace": 39
-    },
-    {
-      "clip": "voice-jp-ring.wav",
-      "at": {
-        "226": 16
-      }
-    },
-    {
-      "clip": "voice-jp-three-minutes.wav",
-      "at": {
-        "292": 10
-      },
-      "replace": 7
-    },
-    {
-      "clip": "voice-jp-counter-hit.wav",
-      "at": {
-        "174": 0
-      }
-    },
-    {
-      "clip": "voice-jp-recharge.wav",
-      "at": {
-        "13229": 0
-      }
-    },
+    { "clip": "chuck-whoosh.wav", "at": { "197": 5, "198": 5 }, "replace": 37 },
+    { "clip": "voice-win.wav", "at": { "clip:win": 1 } },
+    { "clip": "voice-jp-ring.wav", "at": { "226": 16 } },
+    { "clip": "voice-jp-three-minutes.wav", "at": { "292": 10 }, "replace": 7 },
+    { "clip": "voice-jp-counter-hit.wav", "at": { "174": 0 } },
+    { "clip": "voice-jp-recharge.wav", "at": { "13229": 0 } },
     {
       "clip": "voice-jp-chuck.wav",
-      "at": {
-        "197": 0,
-        "198": 0
-      },
+      "at": { "197": 0, "198": 0 },
       "replace": 10
     },
+    { "clip": "voice-light.wav", "at": { "178": 1, "186": 1 } },
     {
-      "clip": "voice-hit-light.wav",
+      "clip": "voice-medium.wav",
+      "at": { "180": 10, "188": 4 },
+      "replace": 12
+    },
+    {
+      "clip": "voice-flinch.wav",
       "at": {
         "clip:hit": 0,
         "clip:airHit": 0,
-        "clip:jumpHit": 0
+        "clip:jumpHit": 0,
+        "pose:83": 0,
+        "pose:83+18": 0,
+        "pose:84": 0,
+        "pose:84+18": 0
       }
     },
     {
       "clip": "voice-knockdown.wav",
-      "at": {
-        "clip:launchUp": 0
-      }
+      "at": { "clip:launchUp": 0, "clip:sweep": 0 }
+    },
+    { "clip": "voice-hit.wav", "at": { "pose:75+16": 0, "pose:76+17": 0 } },
+    {
+      "clip": "voice-join.wav",
+      "replace": 45,
+      "at": { "32": 211, "32+2": 211, "32+3": 162, "33": 217, "34": 213 }
     }
-  ]
+  ],
+  "blockImpact": {
+    "stand": 7000,
+    "low": 7001,
+    "air": 7002
+  },
+  "results": {
+    "winStand": [[295, 22]],
+    "win": [
+      [356, 18],
+      [358, 14],
+      [359, 80]
+    ],
+    "draw": [
+      [7003, 34],
+      [420, 70]
+    ]
+  },
+  "clipImages": {
+    "down": { "63": "lights-out" },
+    "crouchTimeStopGuard": { "57": "guard-58" }
+  }
 }

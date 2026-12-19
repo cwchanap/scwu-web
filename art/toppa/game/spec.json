@@ -132,9 +132,9 @@
     "283": "backhand-1",
     "284": "backhand-1",
     "285": "backhand-2",
-    "290": "crouch",
-    "291": "jump-1",
-    "292": "idle",
+    "290": "touchdown",
+    "291": "hat-tip",
+    "292": "salute",
     "293": "win",
     "294": "timeover",
     "301": "crouch",
@@ -142,7 +142,12 @@
     "373": "idle-2",
     "374": "idle-3",
     "3001": "idle",
-    "3002": "idle"
+    "3002": "idle",
+    "7000": "brace",
+    "7001": "brace-low",
+    "7002": "brace-air",
+    "7003": "spent",
+    "7004": "kneel"
   },
   "ui": {
     "portrait": "ui/portrait.png",
@@ -227,7 +232,7 @@
     "20": "voice-light.wav",
     "21": "voice-heavy.wav",
     "24": "voice-hit.wav",
-    "25": "voice-hit.wav",
+    "25": "voice-knockdown.wav",
     "26": "voice-hit.wav",
     "27": "voice-ko.wav",
     "28": "voice-medium.wav"
@@ -246,14 +251,6 @@
       }
     },
     { "clip": "voice-heavy.wav", "at": { "185": 13 } },
-    {
-      "clip": "voice-hit.wav",
-      "at": {
-        "clip:hit": 0,
-        "clip:airHit": 0,
-        "clip:jumpHit": 0
-      }
-    },
     {
       "clip": "wrench-clank.wav",
       "at": {
@@ -276,14 +273,11 @@
       "clip": "mole-burst.wav",
       "at": { "16020": 40, "16023": 30, "16025": 30, "16134": 30, "16136": 30 }
     },
-    { "clip": "voice-toppa.wav", "at": { "16025": 0, "16060": 0 } },
+    { "clip": "voice-toppa.wav", "at": { "16060": 0 } },
     { "clip": "bore.wav", "at": { "16001": 12, "16130": 6, "16060": 14 } },
     { "clip": "drill-big.wav", "at": { "16030": 0, "16107": 0 } },
     { "clip": "drill-glance.wav", "at": { "16032": 0 } },
-    {
-      "clip": "voice-bakuha.wav",
-      "at": { "16040": 0, "16110": 0, "16120": 0 }
-    },
+    { "clip": "voice-bakuha.wav", "at": { "16120": 0 } },
     {
       "clip": "blast-small.wav",
       "at": { "16072": 0, "16073": 0, "16132": 0, "16122": 0 }
@@ -296,6 +290,48 @@
     },
     { "clip": "drill-giant.wav", "at": { "16108": 0 } },
     { "clip": "spiral-on.wav", "at": { "16150": 0, "16152": 0 } },
-    { "clip": "voice-spiral-on.wav", "at": { "16150": 0, "16152": 0 } }
-  ]
+    { "clip": "voice-spiral-on.wav", "at": { "16150": 0, "16152": 0 } },
+    { "clip": "voice-win.wav", "at": { "clip:win": 1 } },
+    {
+      "clip": "voice-flinch.wav",
+      "at": {
+        "clip:hit": 0,
+        "clip:airHit": 0,
+        "clip:jumpHit": 0,
+        "pose:87": 0,
+        "pose:87+18": 0,
+        "pose:88+19": 0
+      }
+    },
+    { "clip": "voice-hit.wav", "at": { "pose:79+15": 0, "pose:80+16": 0 } },
+    {
+      "clip": "voice-join.wav",
+      "replace": 9,
+      "at": { "32": 50, "32+2": 50, "32+3": 0, "33": 50 }
+    },
+    { "clip": "voice-blast.wav", "at": { "16040": 0 } },
+    { "clip": "voice-mole-run.wav", "at": { "16025": 24 } },
+    { "clip": "voice-fire.wav", "at": { "16110": 0 } },
+    { "clip": "voice-screw-in.wav", "at": { "222": 0 }, "replace": 19 },
+    { "clip": "voice-bore.wav", "at": { "16001": 0, "16130": 0 } }
+  ],
+  "blockImpact": {
+    "stand": 7000,
+    "low": 7001,
+    "air": 7002
+  },
+  "results": {
+    "winStand": [[113, 18]],
+    "win": [
+      [291, 18],
+      [292, 26],
+      [293, 80]
+    ],
+    "draw": [
+      [7003, 28],
+      [7004, 22],
+      [294, 70]
+    ]
+  },
+  "cutSpawns": [36]
 }

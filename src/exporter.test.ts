@@ -1193,6 +1193,8 @@ interface Spec {
   images: Record<string, string>;
   scriptImages?: Record<string, Record<string, string>>;
   clipImages?: Record<string, Record<string, string>>;
+  results?: Record<string, [number, number][]>;
+  blockImpact?: Record<string, number>;
   fx?: number[];
   drop?: Record<string, number[]>;
   cutInputs: number[];
@@ -1581,17 +1583,38 @@ describe.each(authored.map((f) => [f.key, f] as const))(
     });
 
     // The donor shows one image in two roles, and a clip is one of them: the
-    // clips clipImages names show the image's other number (10000 + the
-    // donor's), every other clip the donor's.
+    // swaps keep their original numbers + 10000 outside authored result and contact frames.
     it('numbers the images clipImages swaps, in those clips alone', () => {
       for (const [name, frames] of Object.entries(donor.clips)) {
+        if (spec.results?.[name]) {
+          expect(
+            own.clips[name].map((f) => f.image),
+            name,
+          ).toEqual(spec.results[name].map(([image]) => image));
+          continue;
+        }
         const images = spec.clipImages?.[name] ?? {};
+        const impact =
+          spec.blockImpact &&
+          /Block|^block|TimeStopGuard|^timeStopGuard/.test(name)
+            ? spec.blockImpact[
+                name.startsWith('air')
+                  ? 'air'
+                  : name.startsWith('crouch')
+                    ? 'low'
+                    : 'stand'
+              ]
+            : undefined;
         expect(
           own.clips[name].map((f) => f.image),
           name,
         ).toEqual(
-          frames.map((f) =>
-            `${f.image}` in images ? 10000 + f.image : f.image,
+          frames.map((f, index) =>
+            impact && index < (frames.length === 5 ? 3 : 1)
+              ? impact
+              : `${f.image}` in images
+                ? 10000 + f.image
+                : f.image,
           ),
         );
       }
@@ -2582,7 +2605,7 @@ describe("TOPPA's authored export", () => {
   // hover, and lands where his image stood (game_art.py). One anchor serves
   // all of a drawing's images, so images that hover alike share a drawing and
   // the odd one takes a copy of its own (same pixels).
-  it("lifts each drawing's anchor by the hover of the images it stands in for", () => {
+  it('grounds the flat KO and keeps the original offsets for other poses', () => {
     const F = fighter('toppa');
     const { dir, spec, anchors, donor } = F;
     const sprites = json<Anchors>('art/toppa/sprites/anchors.json');
@@ -2619,6 +2642,16 @@ describe("TOPPA's authored export", () => {
         Math.max(...hovers) - Math.min(...hovers),
         name,
       ).toBeLessThanOrEqual(3);
+      // Only the glove and wrench extend below the floor in the KO pose.
+      if (name === 'ko') {
+        expect(anchors.ko.anchor).toEqual([94, 58]);
+        expect(F.own.clips.down.at(-1)).toMatchObject({
+          image: 10208,
+          height: 61,
+          dy: 3,
+        });
+        continue;
+      }
       // The hover of the lowest-numbered image.
       const lifted = hover.get(Math.min(...images))!;
       const sprite = copies[name] ?? name;
@@ -3557,10 +3590,13 @@ describe("authored.py's clipImages", () => {
             // Ryuko's export keeps no twins table: main() derives hers from ZOMA_TWINS.
             'twins = donor["twins"] if "twins" in donor else {str(r): r for r, _ in ZOMA_TWINS.values()}',
             'base = json.loads((tmp / "game/spec.json").read_text(encoding="utf8"))',
+            'for graft in base.get("grafts", []):',
+            '    file = graft["donor"] + ".json"',
+            '    (authored.GENERATED / file).write_bytes((pathlib.Path("src/game/generated") / file).read_bytes())',
             'def run(clips):',
             '    (tmp / "game/spec.json").write_text(json.dumps(dict(base, clipImages=clips)), encoding="utf8")',
             '    try:',
-            `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {base["donor"]: (json.loads(json.dumps(donor)), roots, twins)})`,
+            `        authored.export_authored(${JSON.stringify(key)}, tmp / "game", {base["donor"]: (json.loads(json.dumps(donor)), roots, twins)}, {base["donor"]})`,
             '    except SystemExit as exit:',
             '        return str(exit)',
             '    return "exported"',
