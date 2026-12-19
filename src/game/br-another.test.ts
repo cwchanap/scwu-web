@@ -1328,7 +1328,12 @@ describe('B.R. LONG route', () => {
         finaleOf(who).slots[6]!.player === ROSTER.indexOf(brLongPartner(who));
       const allies = overlaps ? 1 : 2;
       expect(battle.slots, who).toHaveLength(12 + allies);
-      expect(namesOf(battle).slice(0, 12), who).toEqual(row.flat());
+      const names = namesOf(battle).slice(0, 12);
+      for (const [i, pair] of row.entries())
+        expect(
+          [...names.slice(2 * i, 2 * i + 2)].sort(),
+          `${who} pair ${i}`,
+        ).toEqual([...pair].sort());
       for (const key of HEADER_KEYS)
         expect(battle[key], `${who} ${key}`).toBe(opener[key]);
     }
@@ -1366,14 +1371,14 @@ describe('B.R. LONG route', () => {
     expect(new Set(match.palettes.slice(1)).size).toBe(34);
   });
 
-  it('seats Ryuko’s approved row in order', () => {
+  it('seats Ryuko’s approved pairs in seed 0’s entering order', () => {
     expect(namesOf(longBattle('ryuko')).slice(0, 12)).toEqual([
-      'sww',
       'gigi',
+      'sww',
       'feng',
       'sean',
-      'kay',
       'lizard',
+      'kay',
       'kate',
       'gon',
       'times',
@@ -1381,6 +1386,13 @@ describe('B.R. LONG route', () => {
       'dido',
       'sakuya',
     ]);
+  });
+
+  it('seeds the entering order within an ordinary LONG pair', () => {
+    const firstPair = (seed: number) =>
+      namesOf(longBattle('ryuko', seed)).slice(0, 2).join('/');
+    expect(firstPair(0)).toBe('gigi/sww');
+    expect(firstPair(1)).toBe('sww/gigi');
   });
 
   it('opens on the HERE COMES A NEW CHALLENGER screen for all 40 fighters', () => {
@@ -1514,12 +1526,12 @@ describe('B.R. LONG route', () => {
     );
     expect(ordinary.fighters.map((f) => f.who)).toEqual([
       'ryuko',
-      'sww',
       'gigi',
+      'sww',
       'feng',
       'sean',
-      'kay',
       'lizard',
+      'kay',
       'kate',
       'gon',
       'times',
@@ -1590,9 +1602,9 @@ describe('B.R. LONG route', () => {
       expect(allySlotsOf(battle)).toEqual([]);
       for (const key of HEADER_KEYS) expect(battle[key]).toBe(opener[key]);
       const players = battle.slots.map((slot) => slot!.player);
-      expect(pairsOf(players).map(String).sort()).toEqual(
+      expect(pairsOf(players).map(pairKey).sort()).toEqual(
         [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17_SEATS]
-          .map(String)
+          .map(pairKey)
           .sort(),
       );
       const match = Match.story(who, battle);
@@ -1620,6 +1632,19 @@ describe('B.R. LONG route', () => {
         });
     },
   );
+
+  it('draws boss LONG pair members in either entering order', () => {
+    const orderOf = (seed: number) => {
+      const players = longBattle('zenka', seed).slots.map(
+        (slot) => slot!.player,
+      );
+      return players.indexOf(0) < players.indexOf(1)
+        ? 'ryuko/zoma'
+        : 'zoma/ryuko';
+    };
+    expect(orderOf(0)).toBe('ryuko/zoma');
+    expect(orderOf(3)).toBe('zoma/ryuko');
+  });
 
   it('streams one boss LONG reinforcement at a time and needs all 34 KOs', () => {
     const match = Match.story(

@@ -510,8 +510,8 @@ describe('the pair as enemies', () => {
         );
         const lane = players.slice(0, battle.chaos!.pairCount);
         const at = lane.indexOf(SEATS[0]);
-        expect(at % 2, `${who} ${seed}`).toBe(0);
-        expect(lane[at + 1], `${who} ${seed}`).toBe(SEATS[1]);
+        const mate = at % 2 === 0 ? lane[at + 1] : lane[at - 1];
+        expect(mate, `${who} ${seed}`).toBe(SEATS[1]);
         expect(lane).toHaveLength(32);
         expect(players.length + 1, `${who} ${seed}`).toBe(48);
         // The Match seats every one of them.
@@ -555,8 +555,8 @@ describe('the pair as enemies', () => {
         );
         expect(players.length, `${boss} ${seed}`).toBe(34);
         const at = players.indexOf(SEATS[0]);
-        expect(at % 2, `${boss} ${seed}`).toBe(0);
-        expect(players[at + 1], `${boss} ${seed}`).toBe(SEATS[1]);
+        const mate = at % 2 === 0 ? players[at + 1] : players[at - 1];
+        expect(mate, `${boss} ${seed}`).toBe(SEATS[1]);
       }
     }
   });
