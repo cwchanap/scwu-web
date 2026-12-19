@@ -1,0 +1,12 @@
+# HPA-1047. History of the built-in generator runs, not a draw.sh batch.
+# Sizes are observed outputs. The local style sheet and intermediate studies
+# are not distributed. Rebuild the two sprites from refs/ with tools/keys.py.
+# pose       batch    guide  form                                    size
+city-study   study    -      concept+../out/style                     1086x1448
+city-short   study2   -      ../out/raw/city-study+../out/style       1199x1312
+city-mid     study3   -      ../out/raw/city-short                    1199x1312
+city         city     -      ../out/raw/city-mid                      1199x1312
+angel-study  study4   -      ../out/raw/city+concept+../out/style     1536x1024
+angel-fit    study5   -      ../out/raw/city+../out/raw/angel-study   1536x1024
+angel-short  study6   -      ../out/raw/angel-fit                     1536x1024
+six-wing     angel    -      ../out/raw/angel-short                   1536x1024
