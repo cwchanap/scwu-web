@@ -28,6 +28,8 @@ import {
   brLongBattle,
 } from './br-another';
 import { BR_LONG_LINEUPS } from './br-lineups';
+import { BR_LONG_STAGES } from './br-stages';
+import { STAGE_ORDER } from './stages';
 
 const at = (story: Story) => story.step;
 
@@ -215,13 +217,14 @@ describe('story runner', () => {
     story.startOnRoute('story-easy');
     expect([story.route, story.br]).toEqual(['story-easy', false]);
     // The generated B.R. LONG route marks B.R. like the rest (HPA-1251).
-    const long = new Story('ryuko', 'br-long');
+    const long = new Story('ryuko', 'br-long', 5);
     expect([long.route, long.br]).toEqual(['br-long', true]);
-    // It opens on HERE COMES A NEW CHALLENGER, then its one battle.
+    // It opens on HERE COMES A NEW CHALLENGER, then its one battle, on the
+    // stage its seed picks (HPA-1236).
     expect(long.next()).toEqual({ kind: 'demo', demo: 24 });
     expect(long.next()).toEqual({
       kind: 'battle',
-      battle: brLongBattle('ryuko'),
+      battle: brLongBattle('ryuko', 5),
     });
     expect(long.next()).toEqual({ kind: 'title', completed: true });
     // The bosses' generated B.R. ANOTHER route caches its steps by route
@@ -1565,8 +1568,9 @@ describe('B.R. LONG route', () => {
       expect(at(story), who).toBe(1);
       expect(next.kind, who).toBe('battle');
       if (next.kind !== 'battle') continue;
-      // Sakura Street, bit 0 keeping the Continue screen on a player KO.
-      expect(next.battle.stage, who).toBe(9);
+      // A stage of the LONG pool (HPA-1236), bit 0 keeping the Continue
+      // screen on a player KO.
+      expect(BR_LONG_STAGES, who).toContain(STAGE_ORDER[next.battle.stage - 1]);
       expect(next.battle.flags & 1, who).toBe(1);
       // The route marker survives the walk, a retry replays the same
       // lineup and a winner's run ends at the title.

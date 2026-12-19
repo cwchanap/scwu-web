@@ -1,0 +1,12 @@
+# One row per stage background, read by draw.sh.
+# stage: prompts/<stage>.txt is its prompt, refs/<stage>.png its layout sketch (image 1), out/raw/<stage>-<variant>.png a drawing.
+# size: the size asked for first, the stage's own shape (4:3, or 2:1 for the wide one). If the API refuses it, draw.sh asks for
+#   1536x1024 with the layout padded to 3:2 (tools/sheet.py), and tools/finish.py cuts the padding off again.
+# game: the stage's size in the game, in source pixels.
+# style1, style2: two of the original game's backgrounds, sent as images 2 and 3 for the look. They are read from ASSETS/stages
+#   at run time and never committed.
+# stage      size       game      style1        style2
+skybridge    1536x1152  1280x960  park/1.png    boss/0.png
+beach        1536x1152  1280x960  park/1.png    japan/0.png
+deck         2304x1152  1920x960  brboss/0.png  boss/0.png
+rift         1536x1152  1280x960  brboss/0.png  japan/0.png

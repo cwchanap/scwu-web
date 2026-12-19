@@ -1,0 +1,6 @@
+outs:
+- md5: feda3a0c63432e88b39056aabf6529ea.dir
+  size: 17339160
+  nfiles: 8
+  hash: md5
+  path: source

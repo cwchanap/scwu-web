@@ -20,6 +20,7 @@ sys.path.insert(0, str(RESEARCH / "tools"))
 from scwu_images import Container, indexed_png
 from scwu_animation import Program, StandingVM, display_record
 import authored
+import authored_stages
 
 
 # The op 0x1f globals (0x4456b0) the match keeps beside 3 and 6 (0x80 up).
@@ -4637,13 +4638,17 @@ def main():
     for index, sha256 in STORY_DEMOS.items():
         export_demo(f"demo{index}", demo_name(index), sha256, GENERATED / f"demos/{index}.json")
     stages = {key: export_stage(key, *stage) for key, stage in STAGES.items()}
+    # The authored stages (HPA-1236, authored_stages.py) come after the 18, so a story's stage numbers stay valid.
+    drawn = authored_stages.export(stages)
+    stages.update({key: record for key, (record, _) in drawn.items()})
     write_json(GENERATED / "stages.json", stages)
-    # The display catalog beside the full records (HPA-1227): each stage's name, the recovered world
-    # width in source pixels (not an image dimension), and its thumbnail, the lowest-indexed exported
-    # image (streetnight's is 4, the rest 0). The full records keep no
-    # width or thumbnail; the catalog is the one source of the display metadata.
+    # The display catalog beside the full records (HPA-1227): each stage's name, its world width in
+    # source pixels (1280 recovered for the originals, not an image dimension; an authored stage's
+    # picture's own width), and its thumbnail, the lowest-indexed exported image (streetnight's is
+    # 4, the rest 0). The full records keep no width or thumbnail; the catalog is the one source of
+    # the display metadata.
     write_json(GENERATED / "stage-catalog.json",
-               {key: dict(name=record["name"], width=1280,
+               {key: dict(name=record["name"], width=drawn[key][1] if key in drawn else 1280,
                           thumbnail=min(record["images"], key=lambda image: image["index"])["filename"])
                 for key, record in stages.items()})
     # Python is an independent oracle. Keep fixtures out of the browser bundle.
@@ -4657,7 +4662,7 @@ def main():
     export_packs()
     print(f"Exported {len(images)} Ryuko, {counts['zoma']} Zoma, {counts['kiki']} Kiki, {counts['chung']} Chung, {counts['amiro']} Amiro, {counts['anmc']} ANMC P, {counts['giant']} Giant, {counts['suneo']} G Suneo, {counts['yo']} Yo, {counts['sin']} SIN, {counts['lizard']} LIZARD, {counts['kay']} KAY, {counts['dido']} DIDO, {counts['sakuya']} SAKUYA, {counts['alex']} ALEX, {counts['sou']} SOU, {counts['hiso']} HISO, {counts['erus']} ERUS, {counts['feng']} OS FENG, {counts['sean']} SEAN, {counts['gon']} GON, {counts['kate']} KATE, {counts['remu']} REMU, {counts['rear']} REAR, {counts['gigi']} GIGI, {counts['sww']} SWW, {counts['ogi']} OGI, {counts['ziro']} ZIRO, {counts['masa']} MASA, {counts['times']} 3-TIMES, {counts['zenka']} ZENKA, {counts['zmega']} Z-MEGA, {counts['alpha']} ALPHA, {counts['shinz']} SHIN-Z, {counts['zaku']} ZAKU, {counts['pachelo']} PAC-HELO, {counts['golf']} GOLF, {counts['asura']} ASURA, {counts['ttro']} TTRO, {counts['astroman']} ASTROMAN, {counts['yinan']} YINAN, {counts['aya']} AYA, {counts['dora']} DoraEmon, {counts['rario']} RARIO, {counts['training']} TRAINING"
           + "".join(f", {counts[key]} {key.upper()}" for key, _ in authored.fighters()) + " images, "
-          f"{len(STAGES)} stages, "
+          f"{len(stages)} stages, "
           f"idle programs, and {len(cases)} oracle traces.")
 
 
@@ -4717,6 +4722,9 @@ def export_stage(key, name, filename, sha256):
         if (k := todo.pop()) not in reached:
             reached.add(k)
             todo += [named(e["action"], e["offset"]) for e in scripts[k]["events"] if e.get("action")]
+            # A timeline's end jump enters its target (flatten_queue queues it).
+            if scripts[k]["end"] == "jump":
+                todo.append(named(scripts[k]["next"], scripts[k]["offset"]))
     scripts = {k: v for k, v in scripts.items() if k in reached}
     events = [e for script in scripts.values() for e in script["events"]]
     if any(e["op"] not in ("color", "motion", "spawn", "random", "test", "global", "sound") for e in events):

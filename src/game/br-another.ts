@@ -2,6 +2,7 @@ import { CHARACTERS, desperationOf } from './characters';
 import type { Who } from './characters';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import { BOSSES, ROSTER } from './select';
+import { BR_LONG_STAGES, onStage, pickStage } from './br-stages';
 import { rand } from './standing';
 import type { Battle, Slot, Step } from './story';
 
@@ -365,18 +366,26 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 
 // LONG uses the header and roles of Ryuko's stage-9 opener (63). Bosses
 // fight all 17 seeded pairs alone. The ordinary route keeps its six
-// approved pairs and seats its delayed and immediate partners.
+// approved pairs and seats its delayed and immediate partners. The run's
+// seed picks its stage from the LONG pool (HPA-1236); the ordinary route
+// draws nothing else from it.
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';
 export const brLongBattle = (who: Who, seed = 0): Battle => {
   const roles = sourceStep('ryuko', 63);
+  const stage = pickStage(BR_LONG_STAGES, seed);
   if (BOSSES.some((boss) => boss === who)) {
     const players = seededShuffle(seed)(BR_PAIR_POOL).flat();
-    return deepFreeze({
-      ...assemble(roles, roles, players, true, 9),
-      streamReinforcements: true,
-      randomPalettes: true,
-    });
+    return deepFreeze(
+      onStage(
+        {
+          ...assemble(roles, roles, players, true, 9),
+          streamReinforcements: true,
+          randomPalettes: true,
+        },
+        stage,
+      ),
+    );
   }
   const row = BR_LONG_LINEUPS[who];
   if (!row) throw new Error(`${who} has no approved B.R. LONG row`);
@@ -385,10 +394,13 @@ export const brLongBattle = (who: Who, seed = 0): Battle => {
   const allies: Slot[] = [];
   if (usual.player !== ROSTER.indexOf(partner)) allies.push(usual);
   allies.push(onStageAlly(roles.slots[0]!, partner, 450));
-  return {
-    ...assemble(roles, roles, seats(row), true, 9, allies),
-    randomPalettes: true,
-  };
+  return onStage(
+    {
+      ...assemble(roles, roles, seats(row), true, 9, allies),
+      randomPalettes: true,
+    },
+    stage,
+  );
 };
 
 // Authored (owner, 26 Nov 2026): B.R. LONG opens on demo 24 (Challenge

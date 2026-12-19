@@ -36,7 +36,7 @@ import {
   twin,
 } from './characters';
 import type { Stage, Who } from './characters';
-import { STAGE_CATALOG, STAGE_ORDER } from './stages';
+import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import {
   BACK_DASH,
   commanded,
@@ -279,14 +279,21 @@ let stageWalls = false;
 // settle hands on the distance stopped. The camera's left wall measures it
 // as (50 − camera) − x (0x40fbdd), not from the wall. True when a wall
 // stopped it.
+//
+// Authored (HPA-1236): on a stage wider than 1280 (Z Carrier Deck) a seat
+// still in its opening keeps to the middle 1280's walls. Under demo 23's
+// globals each B.R. opening dashes back to the wall and walks 430 in, so
+// the stage's own ends would open the battle two screens apart.
 function wallsOf(f: Fighter, width: number) {
   const handler =
     launchMotion[f.action]?.wall || (f.action === 'script' && f.onWall);
-  const left = stageWalls && !handler ? 0 : cameraLeft;
+  if (!stageWalls || handler)
+    return { left: cameraLeft, right: cameraLeft + 540 };
+  const span = f.opening ? 1280 : width;
+  const left = (width - span) / 2;
   // The stage-end right wall's base is width − 100: wallX adds the 50 back
   // (50..1230 on the recovered 1280 stage, 0x40fac3).
-  const right = stageWalls && !handler ? width - 100 : cameraLeft + 540;
-  return { left, right };
+  return { left, right: left + span - 100 };
 }
 const wallX = (f: Fighter, x: number, width: number) => {
   const { left, right } = wallsOf(f, width);
@@ -578,11 +585,19 @@ export class Match {
       while (this.held.length < battle.slots.length + 1) this.held.push(-1);
     }
     this.initialHeld = [...this.held];
+    // Authored: without the intro the fighters stand at 300 and 660, a
+    // 1280 stage's left screen. Authored (HPA-1236): a wider stage stands
+    // them in its middle screen (Z Carrier Deck's 640 to 1280).
+    const practice =
+      this.stageWidth > 1280 ? ((this.stageWidth - 640) / 2) * 1.5 : 0;
     this.fighters = battle
       ? storyFighters(this)
       : intro
         ? entrants(this)
-        : [fighter(300, 1, characters[0]), fighter(660, -1, characters[1])];
+        : [
+            fighter(300 + practice, 1, characters[0]),
+            fighter(660 + practice, -1, characters[1]),
+          ];
     this.nativeCount = this.fighters.length;
     // The Vs. modes seat no slot data: nulls, so every per-fighter array
     // stays aligned with the fighters (HPA-972's summons append to these).
@@ -1307,6 +1322,7 @@ export class Match {
     f.action = action;
     f.age = 0;
     f.connected = false;
+    if (action !== 'script') f.opening = false;
     // Air reactions land straight into idle, as landing without a handler
     // clears the bits too (0x4124c3).
     if (neutralActions.has(action)) {
@@ -3559,6 +3575,9 @@ export class Match {
     // Authored (HPA-1009): so is the entry, which his objects take as they
     // are made (rules/memory.ts).
     f.entry = found.entry;
+    // Authored (HPA-1236): a command ends the seat's opening walls (wallsOf),
+    // as a CPU can move straight out of its opening's last display.
+    f.opening = false;
     this.enterSource(f, index);
     clockPressed(f, index);
     const i = this.fighters.indexOf(f);
@@ -4406,6 +4425,16 @@ export class Match {
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
     const view = this.view();
     const aim = this.aim();
+    stageWalls = Boolean(this.battle && !(this.battle.letterings & 4));
+    // Authored (HPA-1236): while a seat plays its opening under the camera's
+    // walls (the Vs. modes), the camera keeps to the middle 1280 of a wider
+    // stage, so a VS round on Z Carrier Deck opens as a 1280 stage's does,
+    // 320 to the right: the 2P's charge stops at the middle 1280's left end,
+    // as it stops at a 1280 stage's.
+    const shift =
+      !stageWalls && this.fighters.some((f) => f.opening)
+        ? middleShift(this.stageWidth)
+        : 0;
     this.camera = clampCamera(
       this.battle
         ? this.storyCamera(view)
@@ -4413,10 +4442,10 @@ export class Match {
             x: Math.trunc((view.x + aim.x) / 2),
             y: Math.trunc((view.y + aim.y) / 2),
           },
-      this.stageWidth,
+      this.stageWidth - 2 * shift,
+      shift,
     );
     cameraLeft = this.camera.x;
-    stageWalls = Boolean(this.battle && !(this.battle.letterings & 4));
     // Every script step runs (0x404d4c), then the contact passes (0x40eb60,
     // 0x40f010), then the motion pass (0x40f910: travel, moveObjects). Each
     // step first checks landing (0x41241c, 0x411810) and the world bounds

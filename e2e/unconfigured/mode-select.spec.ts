@@ -92,7 +92,7 @@ const VIEW = { timeout: 15_000 };
 // this shared boot wait, DOM signals and canvas pixel probes. boot()
 // re-runs the wait after a reload, which drops the session's selector
 // memory and cursor for a second boss on the same page.
-const openArena = async (page: Page) => {
+const openArena = async (page: Page, path = '/') => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
@@ -105,7 +105,7 @@ const openArena = async (page: Page) => {
         new URL(response.url()).pathname.endsWith('/packs/boot.bin'),
       { timeout: 60_000 },
     );
-    await page.goto('/');
+    await page.goto(path);
     const response = await bootPack;
     expect(response.ok()).toBe(true);
     const pack = parsePack(Uint8Array.from(await response.body()).buffer);
@@ -836,9 +836,10 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // CHAOS is the regular step's third sign (HPA-770). Its confirm — before
 // any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
-// on BR Boss Base with the canvas counter and the accessible status both
-// reading the same 44 enemies for Ryuko.
-test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with the counter', async ({
+// on a stage of the CHAOS pool (BR Boss Base, Z Carrier Deck or Chaos
+// Rift, the run seed's pick; HPA-1236) with the canvas counter and the
+// accessible status both reading the same 44 enemies for Ryuko.
+test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with the counter', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -883,14 +884,16 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   expect(await routeCursorOver(ROW4, 'c')).toBeLessThan(70);
 
   const demos: string[] = [];
-  let brbossOk = false;
+  let stageOk = false;
   page.on('request', (request) => {
     const index = /\/packs\/demo-(\d+)\.bin/.exec(request.url())?.[1];
     if (index) demos.push(index);
   });
   page.on('response', (response) => {
-    if (/\/packs\/stage-brboss\.bin(?:[?#]|$)/.test(response.url()))
-      brbossOk = response.ok();
+    if (
+      /\/packs\/stage-(?:brboss|deck|rift)\.bin(?:[?#]|$)/.test(response.url())
+    )
+      stageOk = response.ok();
   });
   const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
     timeout: 30_000,
@@ -906,7 +909,7 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and BR Boss Base with th
   expect(demos).toEqual(['23']);
 
   await skipToBattle();
-  await expect.poll(() => brbossOk, { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => stageOk, { timeout: 30_000 }).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
   await expect(health).toContainText('Enemies left: 44', { timeout: 30_000 });
@@ -939,6 +942,8 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   page,
 }) => {
   test.setTimeout(300_000);
+  // Seed 7 lands LONG on Sakura Street (HPA-1236): the counter check below
+  // samples the stage, and Expo Skybridge's lamp arms are gold.
   const {
     errors,
     player,
@@ -955,7 +960,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
     skipToBattle,
     backToModeSelect,
     watchAlly,
-  } = await openArena(page);
+  } = await openArena(page, '/?seed=7');
 
   // Title → SINGLE → Ryuko's cell opens the selector; once STORY MODE
   // has drawn (the pick's own closing wait runs first — keys before it
@@ -1013,8 +1018,9 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   // LONG confirmed by touch: a tap on its drawn box — the board's
   // centre at 750, the spot the walk's arrow sits over — picks and
   // confirms it like a button. The keyboard confirm of a remembered
-  // regular LONG stays in the next test. The twelve-enemy brawl on
-  // Sakura Street: SWW first (460), untimed — Ryuko's 510 bar beside it.
+  // regular LONG stays in the next test. The twelve-enemy brawl on a
+  // stage of the LONG pool: SWW first (460), untimed — Ryuko's 510 bar
+  // beside it.
   // The partner's own initial trace: the screencast watch starts before
   // the confirming tap and keeps
   // the demo and the opening however long the pack load and pad flip

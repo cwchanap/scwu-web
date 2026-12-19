@@ -4118,7 +4118,8 @@ describe('mode select (HPA-1251 LONG route)', () => {
   };
 
   it('carries a keyboard LONG pick through its loading screen into a B.R. match with its Z-MEGA ally', async () => {
-    const { scene, view, artIn, completes, finishLoad } = boot();
+    // Seed 5 picks Expo Skybridge from the LONG pool (HPA-1236).
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = (key) => !key.startsWith('demo');
@@ -4137,13 +4138,13 @@ describe('mode select (HPA-1251 LONG route)', () => {
     expect(view.storyLife).toBe(0);
     expect(view.storyLost).toBe(0);
     await passRouteDemo(view, completes, finishLoad, 24);
-    // The route's battle is on: Sakura Street, marked B.R., with the 1P,
+    // The route's battle is on: the seed's stage, marked B.R., with the 1P,
     // its twelve enemies, the delayed usual companion and the first-tick
     // Z-MEGA ally (15 seats).
     expect(view.select).toBeNull();
     expect(scene.match.br).toBe(true);
-    expect(scene.match.battle).toEqual(brLongBattle('ryuko'));
-    expect(scene.match.stage).toBe('sakura');
+    expect(scene.match.battle).toEqual(brLongBattle('ryuko', 5));
+    expect(scene.match.stage).toBe('skybridge');
     expect(scene.match.fighters).toHaveLength(15);
     const partner = scene.match.fighters.at(-1)!;
     expect(partner.who).toBe('zmega');
@@ -4154,7 +4155,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
   });
 
   it('a lost LONG battle runs the scene’s Continue into an identical retry, the route kept', async () => {
-    const { scene, view, artIn, completes, finishLoad } = boot();
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = (key) => !key.startsWith('demo');
@@ -4180,7 +4181,9 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const second = scene.match;
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
-    expect(second.battle).toEqual(brLongBattle('ryuko'));
+    expect(second.battle).toEqual(brLongBattle('ryuko', 5));
+    // The seed's stage too (HPA-1236): seed 5's Expo Skybridge again.
+    expect(second.stage).toBe('skybridge');
     expect(second.fighters).toHaveLength(15);
     expect(second.fighters.at(-1)?.who).toBe('zmega');
     expect(second.palettes).toEqual(palettes);
@@ -4368,8 +4371,9 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     mode.step({ punch: true });
   };
 
-  it('carries a keyboard CHAOS pick through demo 23 into a B.R. match on BR Boss Base', async () => {
-    const { scene, view, artIn, completes, finishLoad } = boot();
+  it('carries a keyboard CHAOS pick through demo 23 into a B.R. match on its seeded stage', async () => {
+    // Seed 5 picks Z Carrier Deck from the CHAOS pool (HPA-1236).
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = (key) => !key.startsWith('demo');
@@ -4388,11 +4392,12 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(view.storyLife).toBe(0);
     expect(view.storyLost).toBe(0);
     await passRouteDemo(view, completes, finishLoad, 23);
-    // The interim battle is on: BR Boss Base, marked B.R., the 1P, both
+    // The interim battle is on: Z Carrier Deck, marked B.R., the 1P, both
     // lane openers, their waiting successors and the waiting mate.
     expect(view.select).toBeNull();
     expect(scene.match.br).toBe(true);
-    expect(scene.match.stage).toBe('brboss');
+    expect(scene.match.stage).toBe('deck');
+    expect(scene.match.stageWidth).toBe(1920);
     expect(scene.match.battle?.type).toBe(1);
     expect(scene.match.battle?.rounds).toBe(1);
     expect(scene.match.battle?.time).toBe(0);
@@ -4514,11 +4519,12 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(story.step).toBe(0);
   });
 
-  it('draws one lineup seed for CHAOS and boss LONG picks', () => {
+  it('draws one run seed for CHAOS and LONG picks', () => {
     const spy = vi.spyOn(Math, 'random');
     try {
       for (const [who, route, draws] of [
-        ['ryuko', 'br-long', 0],
+        // An ordinary LONG run draws one too, for its stage (HPA-1236).
+        ['ryuko', 'br-long', 1],
         ['ryuko', 'br-chaos', 1],
         ['shinz', 'br-long', 1],
       ] as const) {

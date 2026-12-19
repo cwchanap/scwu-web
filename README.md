@@ -1,6 +1,6 @@
 # SCWU Web MVP
 
-Browser fighting-game prototype rebuilt from reverse-engineered data of the Windows game SCWU: 45 fighters (Ryuko … RARIO, TRAINING), plus three authored fighters with their own drawings on a recovered fighter's data (SHUWA and DELTA on Ryuko's, TOPPA on Chung's), on 18 stages, behind the original's title, character select, story mode and continue screens, plus free practice, Vs. CPU and local two-player VS. Each fighter's moves play from their own recovered action scripts and command table. Keyboard, touch and standard-mapped gamepads share one input pipeline. Built with TypeScript, Svelte 5, Phaser 4, Vite and Vitest.
+Browser fighting-game prototype rebuilt from reverse-engineered data of the Windows game SCWU: 45 fighters (Ryuko … RARIO, TRAINING), plus three authored fighters with their own drawings on a recovered fighter's data (SHUWA and DELTA on Ryuko's, TOPPA on Chung's), on 18 stages and four B.R. stages drawn for the port, behind the original's title, character select, story mode and continue screens, plus free practice, Vs. CPU and local two-player VS. Each fighter's moves play from their own recovered action scripts and command table. Keyboard, touch and standard-mapped gamepads share one input pipeline. Built with TypeScript, Svelte 5, Phaser 4, Vite and Vitest.
 
 ## Run
 
@@ -137,7 +137,7 @@ The title opens SINGLE (story), VS and TEAM VS; the **Menu** button at the arena
 
 ## Evidence
 
-Behavior recovered from the source (each fighter's moves, objects, reactions, commands, boxes, damage, the camera, HUD, KO and CPU) is kept apart from rules authored for training (the split keyboard and standard-pad bindings, the Shift dash, practice partners and settings, and the local-VS join). Vitest pins each rule's ticks and positions and compares the idle interpreter with independent Python traces; the original Windows game has not been run here. Scope: all 45 fighters (and the authored SHUWA, TOPPA and DELTA) and 18 stages, local single-player and local two-player VS on keyboard or standard-mapped gamepad (touch drives only player 1, so player 2 needs the 2P keys or 2P's assigned pad — Pad 2 by default); no online multiplayer, non-standard or raw joystick mapping, or full gameplay VM. [docs/evidence.md](docs/evidence.md) cites the action indices, PCs, opcodes and engine addresses behind each rule.
+Behavior recovered from the source (each fighter's moves, objects, reactions, commands, boxes, damage, the camera, HUD, KO and CPU) is kept apart from rules authored for training (the split keyboard and standard-pad bindings, the Shift dash, practice partners and settings, and the local-VS join). Vitest pins each rule's ticks and positions and compares the idle interpreter with independent Python traces; the original Windows game has not been run here. Scope: all 45 fighters (and the authored SHUWA, TOPPA and DELTA) and 18 stages (plus the four authored B.R. stages), local single-player and local two-player VS on keyboard or standard-mapped gamepad (touch drives only player 1, so player 2 needs the 2P keys or 2P's assigned pad — Pad 2 by default); no online multiplayer, non-standard or raw joystick mapping, or full gameplay VM. [docs/evidence.md](docs/evidence.md) cites the action indices, PCs, opcodes and engine addresses behind each rule.
 
 ## Files and assets
 

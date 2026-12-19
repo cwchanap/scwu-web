@@ -44,12 +44,14 @@ export const inWorld = ({ x, y }: { x: number; y: number }, width: number) =>
 export const clampStageX = (x: number, width: number) =>
   Math.min((width - 50) * 1.5, Math.max(50 * 1.5, x));
 // The camera views 640 source pixels and clamps to 0..width − 640
-// (0x40b2cc–0x40b314; 0..640 on the recovered 1280 stage).
+// (0x40b2cc–0x40b314; 0..640 on the recovered 1280 stage). Authored
+// (HPA-1236): `left` keeps it to a span of `width` that starts there.
 export const clampCamera = (
   { x, y }: { x: number; y: number },
   width: number,
+  left = 0,
 ) => ({
-  x: Math.max(0, Math.min(width - 640, x)),
+  x: Math.max(left, Math.min(left + width - 640, x)),
   y: Math.max(0, Math.min(480, y)),
 });
 // Op 0x01: flag bit 0 adds; bits 1–4 keep vx, vy, ax and ay unchanged.
