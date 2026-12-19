@@ -26,11 +26,20 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 
 ## Shared drawings
 
-Keep 3-TIMES's existing body silhouettes and anchors. For the shared frames, map the armour ramp
-`580808 / a01010 / c82020 / e02020` to `380810 / 680818 / 901028 / b01830` and the dark panels
-`402830 / 684050` to `302830 / 504050` before applying a scheme. The crest, trim and visor need local
-accents because the donor uses the same reds on the helmet and body. Use `call` for placement and colour.
-Keep the blond hair and skin colours shared with 3-TIMES.
+`game/accents.json` places the Commander colours on 44 shared 3-TIMES frames. Keep their silhouettes,
+alpha and anchors. The HTML sheet uses this data for all three idle frames, the run, jump, axe and two
+hit poses. For HPA-1080, apply the accents to the shared frames before the standard palette swap.
+
+1. Look up the donor image number in `poses`. Each entry gives `[dx, dy, degrees, scale]` from idle 113
+   to that frame. Use integer pixel coordinates from the top left. Mirror X first for a negative scale,
+   scale by its magnitude, rotate clockwise around the origin, then translate by `dx, dy`.
+2. For each opaque pixel, start with the source colour mapped through `masks.base`, keeping unmapped
+   colours. Apply `regions` in order, followed by the optional `trim` group named by `trimByFrame`.
+   Each region pairs a mask name with polygon vertices `[x1, y1, x2, y2, …]` in idle 113 coordinates.
+   Inside a polygon, look up the **original** source colour in that mask. The last matching entry wins.
+   This keeps the visor light off the helmet outline and leaves the empty eye openings on 155–162 clear.
+3. Use the result for Commander and as the source for the other seven schemes in `ui/palettes.json`.
+   The new poses and portrait already use Commander colours.
 
 HPA-1080 and HPA-1081 cover integration. THE WAKE uses up to four stored poses tinted red at 50% opacity.
 The sheet simulates this effect. There are no separate afterimage sprites.
