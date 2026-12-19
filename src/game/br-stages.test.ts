@@ -168,6 +168,18 @@ describe('B.R. stage pools (HPA-1236)', () => {
     one.x = (wide.stageWidth - 60) * ART_SCALE;
     wide.step();
     expect(one.x / ART_SCALE).toBeGreaterThan(1600);
+    // The camera pans all three screens: held at either end, the 1P draws
+    // it into the left bay (below 320) and the right one (past 960), beyond
+    // both a 1280 stage's camera and the openings' middle span.
+    const settle = (x: number) => {
+      for (let tick = 0; tick < 200; tick++) {
+        one.x = x * ART_SCALE;
+        wide.step();
+      }
+      return wide.cameraX / ART_SCALE;
+    };
+    expect(settle(60)).toBeLessThan(320);
+    expect(settle(wide.stageWidth - 60)).toBeGreaterThan(960);
   });
 
   // A Vs. opening (VS single's, global 3 at 50, and the Menu's Vs. CPU's)
