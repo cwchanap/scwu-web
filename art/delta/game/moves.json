@@ -4508,7 +4508,6 @@
     },
     "17051": {
       "name": "LANCE WALL: the disc the lance spins",
-      "own": true,
       "loop": 0,
       "frames": [
         {

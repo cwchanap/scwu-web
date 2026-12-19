@@ -4066,6 +4066,89 @@ describe('mode select (HPA-765)', () => {
     ]).toEqual([`toppa-${drawing}`, `toppa-${effect}`, `toppa-${drawing}`]);
   });
 
+  it("paints DELTA's crystals and vents in the swap on top of each of his eight schemes, and his suit in the scheme (HPA-1011)", () => {
+    const { view } = boot();
+    type Canvas = {
+      context: { drawImage(source: { key?: string }): void };
+      putData(data: { data: Uint8ClampedArray }): Canvas;
+      getData(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+      ): {
+        data: Uint8ClampedArray;
+      };
+    };
+    const textures = view.textures as {
+      exists(key: string): boolean;
+      createCanvas(key: string, width: number, height: number): Canvas;
+    };
+    textures.exists = () => false;
+    // Each drawing one pixel of `paint`. A canvas made from another (the
+    // swap's, from the scheme's) takes that one's pixel, as drawImage copies it.
+    let paint = 0;
+    const rgba = (color: number) =>
+      new Uint8ClampedArray([
+        color >> 16,
+        (color >> 8) & 255,
+        color & 255,
+        255,
+      ]);
+    const made = new Map<string, Canvas>();
+    const createCanvas = textures.createCanvas;
+    textures.createCanvas = (key, width, height) => {
+      const canvas = createCanvas(key, width, height);
+      canvas.putData({ data: rgba(paint) });
+      const draw = canvas.context.drawImage;
+      canvas.context.drawImage = (source) => {
+        draw(source);
+        const from = source.key ? made.get(source.key) : undefined;
+        if (from) canvas.putData({ data: from.getData(0, 0, 1, 1).data });
+      };
+      made.set(key, canvas);
+      return canvas;
+    };
+    const wear = (color: number, palette: number, swap?: string) => {
+      paint = color;
+      const drawing = swapsOf('delta')!.images[0];
+      const key = (
+        view.recolored as (
+          image: number,
+          who: Who,
+          palette: number,
+          swap?: string,
+        ) => string
+      ).call(view, drawing, 'delta', palette, swap);
+      const [r, g, b] = made.has(key)
+        ? made.get(key)!.getData(0, 0, 1, 1).data
+        : rgba(color);
+      return (r << 16) | (g << 8) | b;
+    };
+    const { colors } = swapsOf('delta')!;
+    const { palettes } = CHARACTERS.delta;
+    const swapOf = (swap: string, color: number) =>
+      colors[swap].find(([from]) => from === color)?.[1] ?? color;
+    // His suit's red (c82030) is the first colour a scheme moves.
+    const suit = palettes.find((row) => row[0] === 0xc82030)!;
+    for (let scheme = 0; scheme < 8; scheme++) {
+      // Plain: the scheme alone paints the suit and leaves the crystals.
+      expect(wear(0xc82030, scheme)).toBe(suit[scheme]);
+      for (const swap of Object.keys(colors)) {
+        // The swap finds each key as the scheme left it, and leaves the suit
+        // as the scheme painted it: the tell reads, and BLASTER's vents are
+        // lit, in every scheme.
+        for (const [key] of colors[swap])
+          expect(wear(key, scheme, swap), `${swap} scheme ${scheme}`).toBe(
+            swapOf(swap, key),
+          );
+        expect(wear(0xc82030, scheme, swap), `${swap} suit ${scheme}`).toBe(
+          suit[scheme],
+        );
+      }
+    }
+  });
+
   it('omits the select demo’s closing action 13 overlay while ModeSelect draws', () => {
     const { view } = boot();
     const textures = view.textures as { exists: (key: string) => boolean };
