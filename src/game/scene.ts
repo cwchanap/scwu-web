@@ -10,6 +10,7 @@ import {
   swapsOf,
 } from './characters';
 import type { Container, Stage, Who } from './characters';
+import { homeStageOf } from './authored';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import {
@@ -131,6 +132,9 @@ export interface GameStatus {
   // On the title or the character select screen, and the pair it last chose.
   selecting: boolean;
   fighters: [Who, Who];
+  // The stage the next match opens on: the Menu's choice, or a picked
+  // fighter's home stage (authored, HPA-1011).
+  stage: Stage;
   // In a story battle.
   story: boolean;
   // The running — or still loading — match's mode: TEAM VS's is always
@@ -1131,6 +1135,11 @@ export class TrainingScene extends Phaser.Scene {
       return this.runStory(this.story.next());
     }
     [this.fighter, this.opponent] = select.done;
+    // Authored (HPA-1011): a fighter with a home stage (DELTA's Space Night)
+    // opens the match on it, the 1P's before the 2P's, as the Menu's stage
+    // choice would; the Menu follows through the status.
+    this.stage =
+      homeStageOf(this.fighter) ?? homeStageOf(this.opponent) ?? this.stage;
     this.chosen = true;
     this.teams = select.team ? select.teams : null;
     this.palettes = battlePalettes(select.palettes);
@@ -3163,6 +3172,7 @@ export class TrainingScene extends Phaser.Scene {
       error: this.error,
       selecting: !!this.select,
       fighters: [this.fighter, this.opponent],
+      stage: this.stage,
       story: !this.select && !!this.match.battle,
       // The requested match's mode while it loads, so a pick mid-load
       // compares against what is coming, not the match it replaces. A

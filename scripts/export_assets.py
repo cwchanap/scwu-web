@@ -4641,6 +4641,10 @@ def main():
     # The authored stages (HPA-1236, authored_stages.py) come after the 18, so a story's stage numbers stay valid.
     drawn = authored_stages.export(stages)
     stages.update({key: record for key, (record, _) in drawn.items()})
+    # An authored fighter's home stage (spec.json game.stage, HPA-1011) is a stage of the catalog.
+    for key, settings in light.items():
+        if settings.get("stage", "court") not in stages:
+            sys.exit(f"{key}'s game.stage {settings['stage']!r} is not a stage ({', '.join(stages)}); refusing to export.")
     write_json(GENERATED / "stages.json", stages)
     # The display catalog beside the full records (HPA-1227): each stage's name, its world width in
     # source pixels (1280 recovered for the originals, not an image dimension; an authored stage's

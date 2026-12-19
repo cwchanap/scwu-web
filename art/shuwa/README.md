@@ -333,6 +333,10 @@ cut from the game.
   - `lowLifeSupers`: the scripts of his supers whose op 0x11 jumps into the desperation form at his desperation mark, 30% of
     his life (`desperationOf`, 144 of 480), where the Low HP line and the cheats' at-any-HP bypass act on them
     (`SUPER_GATES`). His are SPECIUM RAY's three (263, 264, 265). The exporter checks each holds that one jump at that mark.
+  - `stage` (optional, HPA-1011): the fighter's home stage, a key of the stage catalog (`generated/stage-catalog.json`;
+    DELTA's is `spacenight`). A pick of him on the select screen, as the 1P or else as the 2P, opens the match on it and the
+    Menu's stage shows it; the Menu's own pickers and a pair with no home stage leave the stage as it was. The exporter
+    refuses a key that is no stage once it has exported them. SHUWA and TOPPA have none.
   - Not set here, because the exporter or the game knows it: the lettering image (`nameImage`, from the donor's select
     programs) and the styles he follows. His reactions are the donor's, so `match.ts` looks up the tables it keys by the
     fighter taking a hit (guard slides, launch speeds, reaction power, KO shapes, the bounce after HISA Down) as his

@@ -14,7 +14,8 @@
       "iori": "Crash intrude",
       "ex": "Lance wall"
     },
-    "lowLifeSupers": []
+    "lowLifeSupers": [],
+    "stage": "spacenight"
   },
   "placedFirst": [
     "178",
