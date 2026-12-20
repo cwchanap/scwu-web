@@ -676,7 +676,7 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
   expect(second.stop).toHaveBeenCalledTimes(1);
   play('toppa-sound-25', 1);
   const reaction = added.get('toppa-sound-25')!;
-  expect(reaction.volume).toBe(0.5);
+  expect(reaction.volume).toBe(0.8);
   play('toppa-sound-25', 1);
   expect(reaction.stop).toHaveBeenCalledTimes(1);
   reaction.isPlaying = false;
@@ -685,7 +685,7 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
   expect(second.stop).toHaveBeenCalledTimes(2);
   expect(added.get('shuwa-sound-16')?.volume).toBe(1);
   play('shuwa-sound-15');
-  expect(added.get('shuwa-sound-15')?.volume).toBe(0.5);
+  expect(added.get('shuwa-sound-15')?.volume).toBe(0.8);
   play('toppa-sound-27', 1);
   expect(added.get('toppa-sound-27')?.volume).toBe(1);
 });
@@ -721,9 +721,81 @@ it('plays a sound its fighter’s spec gives a volume at the mix times that volu
     'delta-sound-7': 0.35,
     [`delta-sound-${CHARACTERS.delta.memory!.clang}`]: 0.35,
     'delta-sound-6': 1,
-    'delta-sound-14': 0.5,
+    'delta-sound-14': 0.8,
     'ryuko-sound-37': 1,
   });
+});
+
+it('boosts calls, ducks other sounds until the last speaker finishes and restores cached outputs', () => {
+  const { scene, view, sound, audio } = boot();
+  const gains: ReturnType<typeof vi.fn>[] = [];
+  const shapers: { curve?: Float32Array }[] = [];
+  const node = () => ({
+    connect: vi.fn((to: unknown) => to),
+    disconnect: vi.fn(),
+  });
+  const destination = {
+    context: {
+      currentTime: 7,
+      createGain() {
+        const setTargetAtTime = vi.fn();
+        gains.push(setTargetAtTime);
+        return { ...node(), gain: { value: 1, setTargetAtTime } };
+      },
+      createWaveShaper() {
+        const shaper = { ...node(), curve: undefined };
+        shapers.push(shaper);
+        return shaper;
+      },
+    },
+  };
+  const output = node();
+  const playing = new Map<string, boolean>();
+  Object.assign(sound, {
+    destination,
+    add: (key: string) => ({
+      key,
+      volumeNode: key.startsWith('chung-') ? output : node(),
+      get isPlaying() {
+        return playing.get(key);
+      },
+      stop: () => playing.set(key, false),
+      play: () => playing.set(key, true),
+    }),
+  });
+  audio.exists = () => true;
+  const tick = () => (view.playMatchSounds as () => void)();
+  const reset = () => (view.resetIdle as () => void)();
+  scene.match = new Match('practice', false, 0, ['ryuko', 'chung']);
+  scene.match.sounds = [{ owner: 1, index: 26 }];
+  reset();
+  tick();
+  expect(output.disconnect).not.toHaveBeenCalled();
+  scene.match = new Match('practice', false, 0, ['shuwa', 'toppa']);
+  reset();
+  expect(output.disconnect).toHaveBeenCalledOnce();
+  const [voice, ceiling] = shapers.map((s) => s.curve!);
+  expect(voice[2560]).toBeGreaterThan(0.38); // +0.25 input
+  expect(ceiling[2304]).toBeCloseTo(0.5); // +0.5 summed input
+  expect(Math.max(...ceiling)).toBeLessThanOrEqual(0.95);
+  expect(Math.min(...ceiling)).toBeGreaterThanOrEqual(-0.95);
+  scene.match.sounds = [
+    { owner: 0, index: 12 },
+    { owner: 1, index: 9 },
+  ];
+  tick();
+  expect(gains[0]).toHaveBeenCalledWith(0.75, 7, 0.012);
+  expect(gains[1]).toHaveBeenCalledWith(0.5, 7, 0.012);
+  playing.set('shuwa-sound-12', false);
+  scene.match.sounds = [];
+  tick();
+  expect(gains[1]).toHaveBeenCalledOnce();
+  scene.match.sounds = [{ owner: 1, index: 25 }];
+  tick();
+  expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
+  scene.match = new Match('practice', false, 0, ['ryuko', 'chung']);
+  reset();
+  expect(output.connect).toHaveBeenLastCalledWith(destination);
 });
 
 it('restores the stage mix when the same court track plays without an authored fighter', () => {

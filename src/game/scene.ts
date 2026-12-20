@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BattleMix } from './battleMix';
 import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
 import { ASSET_BASE as BASE } from './assetBase';
 import {
@@ -96,7 +97,7 @@ type SoundTrack =
   | Phaser.Sound.NoAudioSound;
 
 // The shout, the opponent's reaction and several hits can all play together.
-const mix = { line: 1, reaction: 0.5, effect: 0.35, music: 0.25 };
+const mix = { line: 1, reaction: 0.8, effect: 0.35, music: 0.25 };
 const voicedFighters = new Set<string>();
 const soundKinds = new Map<string, 'line' | 'reaction' | 'effect'>();
 // A fighter's own sounds a spec's `volumes` lowers (HPA-1011), by key.
@@ -424,6 +425,7 @@ export class TrainingScene extends Phaser.Scene {
   // (0x415f00), so each player's copy of a sound restarts rather than
   // overlapping itself; different sounds mix.
   private voices = new Map<string, Phaser.Sound.BaseSound>();
+  private battleMix?: BattleMix;
   private lastLine = new Map<number, string>();
   // The stage's music: the last track or jingle its scripts cued since they
   // last stopped every sound (export_stage). Authored: it plays only with
@@ -1024,6 +1026,7 @@ export class TrainingScene extends Phaser.Scene {
     this.select = screen;
     if (!overlay) {
       this.sound.stopAll();
+      this.setBattleMix(false);
       this.selectTrack = undefined;
     }
     // Every screen transition clears, the ModeSelect overlay included: its
@@ -2096,8 +2099,32 @@ export class TrainingScene extends Phaser.Scene {
       : 1;
   }
 
+  private routeVoice(voice: Phaser.Sound.BaseSound) {
+    const kind = soundKinds.get(voice.key);
+    this.battleMix?.route(
+      voice,
+      kind === 'line' ? 'line' : kind ? 'effect' : 'opponent',
+    );
+  }
+
+  private setBattleMix(enabled: boolean) {
+    if (enabled === !!this.battleMix) return;
+    if (enabled && 'destination' in this.sound) {
+      this.battleMix = new BattleMix(this.sound.destination);
+      for (const voice of this.voices.values()) this.routeVoice(voice);
+      if (this.track) this.battleMix.route(this.track, 'effect');
+    } else if (this.battleMix) {
+      for (const voice of this.voices.values())
+        this.battleMix.route(voice, 'bypass');
+      if (this.track) this.battleMix.route(this.track, 'bypass');
+      this.battleMix = undefined;
+    }
+  }
+
   private refreshMusicVolume() {
-    this.track?.setVolume(this.musicVolume());
+    const volume = this.musicVolume();
+    this.setBattleMix(volume !== 1);
+    this.track?.setVolume(volume);
   }
 
   private playMusic() {
@@ -2116,8 +2143,10 @@ export class TrainingScene extends Phaser.Scene {
       this.load.start();
       return;
     }
+    if (this.track) this.battleMix?.route(this.track, 'bypass');
     this.track = (this.sound.get(key) ??
       this.sound.add(key, { loop: cue.loop })) as SoundTrack;
+    this.battleMix?.route(this.track, 'effect');
     this.track.play({ volume: this.musicVolume() });
     if (this.frozen()) this.track.pause();
   }
@@ -2146,6 +2175,17 @@ export class TrainingScene extends Phaser.Scene {
           : 1;
       this.play(key, owner, copies);
     }
+    if (this.battleMix) {
+      let speaking = false;
+      for (const id of this.lastLine.values()) {
+        const voice = this.voices.get(id);
+        if (voice?.isPlaying && soundKinds.get(voice.key) === 'line') {
+          speaking = true;
+          break;
+        }
+      }
+      this.battleMix.duck(speaking);
+    }
   }
 
   private play(key: string, owner = 0, copies = 1) {
@@ -2164,6 +2204,7 @@ export class TrainingScene extends Phaser.Scene {
     let voice = this.voices.get(id);
     if (!voice) {
       voice = this.sound.add(key, { volume: (kind ? mix[kind] : 1) * volume });
+      this.routeVoice(voice);
       this.voices.set(id, voice);
     }
     voice.stop();
