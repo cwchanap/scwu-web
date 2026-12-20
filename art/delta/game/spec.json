@@ -272,8 +272,9 @@
     "spark": 17061,
     "slash": 17062,
     "swipe": 17063,
-    "chime": 45,
-    "clang": 30,
+    "chime": "shard-learned.wav",
+    "clang": "catch-clang.wav",
+    "cut": "shot-cut.wav",
     "tell": "dark",
     "recall": {
       "ticks": 500,

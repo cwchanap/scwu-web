@@ -69,6 +69,7 @@ const MEMORY: MoveMemory = {
   swipe: SWIPE,
   chime: 45,
   clang: 30,
+  cut: 31,
   tell: 'dark',
   recall: RECALL,
 };

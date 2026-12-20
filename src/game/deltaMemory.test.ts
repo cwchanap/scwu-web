@@ -390,7 +390,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
       expect([cut.lost, cut.swiped, cut.riposte]).toEqual([0, false, false]);
       expect(cut.effects).toEqual(new Set([CUT]));
       expect(cut.slashes).toBe(1);
-      expect(cut.sounds).toContain(MEMORY.clang);
+      expect(cut.sounds).toContain(MEMORY.cut);
       expect(a.f.hp).toBe(hp);
       expect(guardWalkUp(a.f)).toBe(true);
       expect(a.match.effects.some((e) => e.owner === 1 && e.entry)).toBe(false);
@@ -574,10 +574,10 @@ describe('DELTA’s catch (HPA-1009)', () => {
           a.match.step(keys(t), t === 30 ? PUNCH : {});
           if (shot)
             met = {
-              // The clang, the shot gone and nothing lost.
+              // The cut's sound, the shot gone and nothing lost.
               answered:
                 a.match.sounds.some(
-                  (s) => s.owner === 0 && s.index === MEMORY.clang,
+                  (s) => s.owner === 0 && s.index === MEMORY.cut,
                 ) &&
                 !a.match.effects.includes(shot) &&
                 a.f.hp === hp,
@@ -1070,7 +1070,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(cut.held).toBe(0);
     expect(cut.swiped).toBe(true);
     expect(cut.effects).toEqual(new Set([CUT]));
-    expect(cut.sounds).toContain(MEMORY.clang);
+    expect(cut.sounds).toContain(MEMORY.cut);
     expect(a.match.effects.some((e) => e.owner === 1 && e.entry === 6)).toBe(
       false,
     );
@@ -1374,7 +1374,8 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       expect(third.lost, `${name} cut`).toBe(0);
       expect(third.riposte, name).toBe(false);
       expect(third.effects, name).toEqual(new Set([CUT]));
-      expect(third.sounds, name).toContain(MEMORY.clang);
+      expect(third.sounds, name).toContain(MEMORY.cut);
+      expect(third.sounds, name).not.toContain(MEMORY.clang);
     }
   };
 
@@ -1606,7 +1607,7 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       const third = cast();
       expect([third.lost, third.riposte]).toEqual([0, false]);
       expect(third.effects).toEqual(new Set([CUT]));
-      expect(third.sounds).toContain(MEMORY.clang);
+      expect(third.sounds).toContain(MEMORY.cut);
       expect([third.holeDrawn, third.marks, third.pick]).toEqual([
         false,
         0,

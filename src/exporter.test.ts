@@ -1167,6 +1167,7 @@ interface Export {
     filename: string;
     own?: boolean;
   }[];
+  sounds: { index: number; filename: string }[];
   commands: { entries: Record<'air' | 'near' | 'far' | 'crouch', number>[] };
   responses: number[];
   select: { actions: Record<string, number[][]>; face: number };
@@ -1236,8 +1237,9 @@ interface Spec {
     spark: number;
     slash: number;
     swipe: number;
-    chime: number;
-    clang: number;
+    chime: string;
+    clang: string;
+    cut: string;
     tell?: string;
   };
   moves: string;
@@ -2375,8 +2377,11 @@ describe("DELTA's authored export", () => {
       spark: 17061,
       slash: 17062,
       swipe: 17063,
-      chime: 45,
-      clang: 30,
+      // Clips of his own (HPA-1011), which the export numbers as it numbers
+      // the cues' (the numbers are checked in deltaSounds.test.ts).
+      chime: 'shard-learned.wav',
+      clang: 'catch-clang.wav',
+      cut: 'shot-cut.wav',
       tell: 'dark',
       // His full recall and its payback (HPA-1010).
       recall: {
@@ -2390,7 +2395,20 @@ describe("DELTA's authored export", () => {
         glow: { mode: 0, r: 10, g: 10, b: 10, fade: 0 },
       },
     });
-    expect(exported.memory).toEqual(spec.memory);
+    // The export passes the rest as written and gives each clip the number of
+    // one of his own sounds (20000 on).
+    const memory = exported.memory!;
+    const unnumbered = { chime: 0, clang: 0, cut: 0 };
+    expect({ ...memory, ...unnumbered }).toEqual({
+      ...spec.memory,
+      ...unnumbered,
+    });
+    const numbers = [memory.chime, memory.clang, memory.cut] as number[];
+    expect(new Set(numbers).size).toBe(3);
+    for (const n of numbers)
+      expect(own.sounds.find((s) => s.index === n)?.filename, `${n}`).toBe(
+        `sounds/delta-${n}.wav`,
+      );
     for (const key of ['riposte', 'spark', 'slash', 'swipe'] as const)
       expect(own.scripts[`${spec.memory![key]}`], key).toBeDefined();
     // The riposte's first box is how far it reaches (150 ahead: 75 + 75 wide),
@@ -2512,7 +2530,7 @@ describe("DELTA's authored export", () => {
     },
   );
 
-  it('refuses a memory that is empty or lacks a field, has one that is no whole number or too many slots, names a script or a sound he lacks, a riposte with no box, a tell that is no swap and a setting that is none', () => {
+  it('refuses a memory that is empty or lacks a field, has one that is no whole number or too many slots, names a script or a clip he lacks, a riposte with no box, a tell that is no swap and a setting that is none', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'memory-'));
     try {
       cpSync(dir, join(tmp, 'game'), { recursive: true });
@@ -2551,7 +2569,8 @@ describe("DELTA's authored export", () => {
             'def fraction(m): m["learnAt"] = 1.5',
             'def lost(m): m["spark"] = 99999',
             'def no_slash(m): del m["slash"]',
-            'def sound(m): m["clang"] = 99999',
+            'def sound(m): m["clang"] = "no-such-clip.wav"',
+            'def number(m): m["chime"] = 45',
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
@@ -2562,7 +2581,7 @@ describe("DELTA's authored export", () => {
             'def r_swap(m): m["recall"]["swap"] = "no-such-swap"',
             'def r_glow(m): m["recall"]["glow"] = dict(mode=0, r=10)',
             'def r_none(m): del m["recall"]',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -2575,12 +2594,14 @@ describe("DELTA's authored export", () => {
       expect(refused.six).toContain('keeps 6 moves');
       expect(refused.six).toContain('5 shards');
       expect(refused.empty).toContain(
-        "memory lacks ['slots', 'learnAt', 'riposte', 'spark', 'slash', 'swipe', 'chime', 'clang']",
+        "memory lacks ['slots', 'learnAt', 'riposte', 'spark', 'slash', 'swipe', 'chime', 'clang', 'cut']",
       );
       expect(refused.fraction).toContain("['learnAt']");
       expect(refused.lost).toContain('99999');
       expect(refused.slash).toContain("memory lacks ['slash']");
-      expect(refused.sound).toContain('plays the sounds [99999]');
+      // A sound is a clip of his sound/ folder, not a donor's number.
+      expect(refused.sound).toContain("plays the clips ['no-such-clip.wav']");
+      expect(refused.number).toContain('plays the clips [45]');
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.extra).toContain("['reach']");
       expect(refused.box).toContain('has no box');

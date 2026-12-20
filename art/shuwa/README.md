@@ -480,15 +480,18 @@ cut from the game.
   height, with the striker's chip and no reaction; a throw and anything from behind get through and end the guard. The export
   passes the block as written, and the engine reads it from `CHARACTERS[who].guardWalk` (`guardWalkOf`).
 - `memory`: a move memory, a match rule (`src/game/rules/memory.ts`, DELTA's, HPA-1009), written for any fighter whose spec asks:
-  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, tell?}`, whole numbers from 1 except `tell`, and `slots` from 1 to 5. It keeps `slots` of the moves
+  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, cut, tell?}`, whole numbers from 1 except `chime`, `clang`, `cut` (clip names, below) and `tell`, and `slots` from 1 to 5. It keeps `slots` of the moves
   that open on him and learns one the `learnAt`-th time (the second, with three slots). A learned move that reaches him while he is
   free (standing, walking, crouching, guarding, behind a guard that walks) does nothing to him: `riposte` is the move he answers
   with and the far edge of its first box is how far it reaches, along the floor from him to the attacker (a learned strike from beyond it is turned aside instead), `spark` the effect shown
   at a catch, `slash` the one shown where a learned object is cut or a strike is turned aside, at the contact, and `swipe` the move he plays
   there from a plain stand (standing, walking, turning: not crouching, guarding, behind a guard that walks or in the swipe already; these four are scripts of his
-  `moves.json`; the spark and the slash with `own: true`, the swipe spawns nothing), `chime` the sound played when a move is learned and `clang` the one at a catch, cut
-  or turned-aside move (numbers of the donor's sounds, which he has: the exporter refuses one he lacks, as it refuses any script it
-  does not find, a riposte with no box, a number that is not a whole number from 1 and a key that is none of these). `tell`, if
+  `moves.json`; the spark and the slash with `own: true`, the swipe spawns nothing), `chime` the sound played when a move is learned, `clang` the one at a catch or a
+  turned-aside move and `cut` the one where an object of the attacker's is cut (HPA-1011). The three are clips of the fighter's `sound/`
+  folder, by file name (`"shard-learned.wav"`), numbered from 20000 like a cue's clips, so a fighter's own sounds need no donor sound to
+  stand in for (a number of the donor's, as these once were, would replace it wherever the move is cued): the exporter refuses a clip
+  its folder lacks, as it refuses any script it does not find, a riposte with no box, a number that is not a whole number from 1 and a
+  key that is none of these. `tell`, if
   there, names one of the fighter's `swaps`, which the scene paints over his drawings while he is not free (DELTA's crystals); the
   swap maps the drawings' own colours, so it must not use a colour that any other swap or colour scheme of his produces. The
   export passes the block as written, and the engine reads it from `CHARACTERS[who].memory` (`memoryOf`); a fighter whose spec
@@ -784,9 +787,9 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `punch` and `kick`;
 - an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
   (`moves.json` keys);
-- a `memory` (only an omitted key is none: `{}` or a non-object is refused) has all eight fields (`slots`, `learnAt`, `riposte`, `spark`, `slash`, `swipe`, `chime`,
-  `clang`) as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
-  and sounds the donor has, a `tell` (optional) that is one of its `swaps`, a `recall` (optional) with all eight of its fields, six whole numbers from
+- a `memory` (only an omitted key is none: `{}` or a non-object is refused) has all nine fields (`slots`, `learnAt`, `riposte`, `spark`, `slash`, `swipe`, `chime`,
+  `clang`, `cut`), the first six as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
+  and clips of its `sound/` folder (the last three), a `tell` (optional) that is one of its `swaps`, a `recall` (optional) with all eight of its fields, six whole numbers from
   1, a `swap` that is one of its `swaps`, a `payback` that is a script of his and a `glow` of five whole numbers, and no other setting;
 - a `phase` (only an omitted key is none: `{}` or a non-object is refused) has `at` and `move` as whole numbers from 1, a `move` and an `aura` that are
   scripts of his, `stocks` and `walk` whole numbers from 1 (`stocks` at most his own), a `tint` of five whole numbers, a `swap` that is one of
