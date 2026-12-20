@@ -774,6 +774,18 @@ describe('DELTA’s sounds (HPA-1011)', () => {
       theirs: presses([5, 25, 60], G),
     });
     expect(hits).toEqual([['launchDown', 0, 'voice-hit']]);
+    // RYUKO's Hit Up launches him and her crouching kick sweeps him: one grunt
+    // as each knock begins (the thud, 28, is the knockdown's and no voice), as
+    // SHUWA's knockdown cry is on the same two reactions.
+    expect(
+      said(200, { gap: 100, theirs: presses([5], { hitUp: true }) }),
+    ).toEqual([['launchUp', 0, 'voice-hit']]);
+    expect(
+      said(200, {
+        gap: 100,
+        theirs: (t) => ({ crouch: t < 9, kick: t === 8 }),
+      }),
+    ).toEqual([['sweep', 0, 'voice-hit']]);
     expect(said(60, { gap: 100, theirs: presses([5], G) })).toEqual([]);
     expect(
       said(60, {
@@ -823,6 +835,7 @@ describe('DELTA’s sounds (HPA-1011)', () => {
       // Hit, launched, thrown, swept, knocked out, refused and winning.
       [200, { gap: 100, theirs: presses([5, 25, 60], G) }],
       [200, { gap: 100, theirs: presses([5], { hitUp: true }) }],
+      [200, { gap: 100, theirs: (t) => ({ crouch: t < 9, kick: t === 8 }) }],
       [200, { gap: 70, theirs: presses([5], { throw: true }) }],
       [
         500,

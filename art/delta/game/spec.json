@@ -985,6 +985,13 @@
       }
     },
     {
+      "clip": "voice-hit.wav",
+      "at": {
+        "clip:launchUp": 0,
+        "clip:sweep": 0
+      }
+    },
+    {
       "at": {
         "32": 211,
         "32+2": 211,
