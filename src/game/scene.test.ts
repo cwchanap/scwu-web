@@ -757,18 +757,23 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
     },
   };
   const output = node();
+  const outputs = new Map<string, ReturnType<typeof node>>();
   const playing = new Map<string, boolean>();
   Object.assign(sound, {
     destination,
-    add: (key: string) => ({
-      key,
-      volumeNode: key.startsWith('chung-') ? output : node(),
-      get isPlaying() {
-        return playing.get(key);
-      },
-      stop: () => playing.set(key, false),
-      play: () => playing.set(key, true),
-    }),
+    add: (key: string) => {
+      const volumeNode = key.startsWith('chung-') ? output : node();
+      outputs.set(key, volumeNode);
+      return {
+        key,
+        volumeNode,
+        get isPlaying() {
+          return playing.get(key);
+        },
+        stop: () => playing.set(key, false),
+        play: () => playing.set(key, true),
+      };
+    },
   });
   audio.exists = () => true;
   const tick = () => (view.playMatchSounds as () => void)();
@@ -791,6 +796,9 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
     { owner: 1, index: 9 },
   ];
   tick();
+  expect(outputs.get('shuwa-sound-12')!.connect).toHaveBeenCalledWith(
+    shapers[0],
+  );
   expect(gains[0]).toHaveBeenCalledWith(0.75, 7, 0.012);
   expect(gains[1]).toHaveBeenCalledWith(0.5, 7, 0.012);
   playing.set('shuwa-sound-12', false);
