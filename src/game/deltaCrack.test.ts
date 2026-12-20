@@ -1809,24 +1809,38 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
       let cross = -1;
       let free = -1;
       let crack = -1;
+      // What he plays as the blow crosses (a script of his own, his reaction
+      // or the move he was in), and everything he plays after it.
+      let running: unknown;
       const seen = new Set<unknown>();
       for (let t = 0; t < 1500 && crack < 0; t++) {
         // RYUKO walks in and punches every 20 ticks.
         match.step(
           t % 20 < 2 ? { punch: true } : t % 20 < 10 ? { right: true } : {},
         );
-        if (cross < 0 && delta.phase) cross = t;
+        if (cross < 0 && delta.phase) {
+          cross = t;
+          running = playing(delta);
+        }
         // The first tick he stands free once the blow has crossed the mark.
         if (t > cross && cross >= 0 && free < 0 && delta.action === 'idle')
           free = t;
-        if (free >= 0 && t > free) seen.add(playing(delta));
+        if (cross >= 0 && t > cross) seen.add(playing(delta));
         if (playing(delta) === CRACK) crack = t;
       }
       expect(cross).toBeGreaterThanOrEqual(0);
       // The crack on the tick after the first he is free, and no move of his
-      // before it, whatever his table pressed.
+      // before it, whatever his table pressed: past the blow he plays no script
+      // but the one he was in and the crack, so a move begun on the last tick
+      // of the reaction (which would make him free only when it ended, and the
+      // crack come right after) is caught.
       expect(crack).toBe(free + 1);
-      expect([...seen].filter((k) => typeof k === 'number')).toEqual([CRACK]);
+      expect(
+        [...seen].filter(
+          (k) => typeof k === 'number' && k !== running && k !== CRACK,
+        ),
+      ).toEqual([]);
+      expect(seen.has(CRACK)).toBe(true);
     },
   );
 
