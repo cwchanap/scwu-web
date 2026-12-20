@@ -11,7 +11,8 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 
 - `game/ui/` contains the select close-up, cell 29 tile (24 × 60), HUD face (70 × 21), lettering (115 × 20)
   and eight schemes in `palettes.json`. The first colour in each row is the Commander source colour.
-  Apply the schemes to the portrait and four poses. Keep the other UI and effects in their original colours.
+  Apply the schemes to the portrait, the new poses and the accented shared poses. Keep the other UI and
+  effects in their original colours.
 - `game/drawings/` contains the eight indexed sprites below. Index 0 is transparent. Coordinates in
   `game/anchors.json` start at the top left. The fighter faces right.
 
@@ -37,7 +38,12 @@ hit poses. For HPA-1080, apply the accents to the shared frames before the stand
    colours. Apply `regions` in order, followed by the optional `trim` group named by `trimByFrame`.
    Each region pairs a mask name with polygon vertices `[x1, y1, x2, y2, …]` in idle 113 coordinates.
    Inside a polygon, look up the **original** source colour in that mask. The last matching entry wins.
-   This keeps the visor light off the helmet outline and leaves the empty eye openings on 155–162 clear.
+   Transform polygon vertices as floats; never round them. Test each destination pixel at its centre
+   `(x + 0.5, y + 0.5)`, either against the transformed polygon or equivalently by inverse-transforming
+   that centre into idle 113 coordinates. Use the even-odd scanline rule: an edge counts when
+   `min(y1, y2) <= py < max(y1, y2)` and its intersection is strictly right of the centre (`px < xi`);
+   horizontal edges do not count. This keeps the visor light off the helmet outline and leaves the
+   empty eye openings on 155–162 clear.
 3. Use the result for Commander and as the source for the other seven schemes in `ui/palettes.json`.
    The new poses and portrait already use Commander colours.
 
