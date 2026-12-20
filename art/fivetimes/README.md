@@ -38,12 +38,15 @@ hit poses. For HPA-1080, apply the accents to the shared frames before the stand
    colours. Apply `regions` in order, followed by the optional `trim` group named by `trimByFrame`.
    Each region pairs a mask name with polygon vertices `[x1, y1, x2, y2, …]` in idle 113 coordinates.
    Inside a polygon, look up the **original** source colour in that mask. The last matching entry wins.
-   Transform polygon vertices as floats; never round them. Test each destination pixel at its centre
-   `(x + 0.5, y + 0.5)`, either against the transformed polygon or equivalently by inverse-transforming
-   that centre into idle 113 coordinates. Use the even-odd scanline rule: an edge counts when
-   `min(y1, y2) <= py < max(y1, y2)` and its intersection is strictly right of the centre (`px < xi`);
-   horizontal edges do not count. This keeps the visor light off the helmet outline and leaves the
-   empty eye openings on 155–162 clear.
+   Do not transform the polygon vertices or round any coordinate. For each opaque destination pixel at
+   integer coordinate `(x, y)` (not its centre), inverse-transform that coordinate into idle 113 space:
+   `X = x - dx`, `Y = y - dy`, `u = cos(degrees × π / 180) / abs(scale)`,
+   `v = sin(degrees × π / 180) / abs(scale)`, `px = sign × (X × u + Y × v)` and
+   `py = Y × u - X × v`, where `sign` is `-1` for a negative scale and `1` otherwise. Test `(px, py)`
+   against the untransformed vertices using this exact even-odd scanline rule: an edge
+   `(x1, y1)`–`(x2, y2)` counts when `(y1 > py) !== (y2 > py)` and
+   `px < x1 + (x2 - x1) × (py - y1) / (y2 - y1)`; horizontal edges do not count. This keeps the visor
+   light off the helmet outline and leaves the empty eye openings on 155–162 clear.
 3. Use the result for Commander and as the source for the other seven schemes in `ui/palettes.json`.
    The new poses and portrait already use Commander colours.
 
