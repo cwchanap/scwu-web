@@ -1144,7 +1144,7 @@ describe('ULTRA SLASH (HPA-1360)', () => {
         opponent: who,
       });
       expect(path).toEqual(['idle', raise, caught, 'hitRapid', 'idle']);
-      expect(f.hp).toBe(480);
+      expect(f.hp).toBe(lifeOf('shuwa'));
       expect(ring).toEqual(plain.ring);
       expect(struck).toEqual(plain.struck);
       expect(struck).toHaveLength(5);
