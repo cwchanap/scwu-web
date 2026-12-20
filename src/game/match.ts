@@ -3448,6 +3448,18 @@ export class Match {
     );
   }
 
+  // Whether the box's hit half, the response an unguarded `target` takes, is a
+  // grab (`isGrab`).
+  private grabsUnguarded(
+    source: Fighter | Effect,
+    target: Fighter,
+    crouching: boolean,
+  ) {
+    const response = source.responses[responseSlot(target, false, crouching)];
+    const victim = twinOf(target.who, responsesOf(target.who)[response]) ?? 0;
+    return isGrab(RESPONSE_REACTIONS[victim]?.action, response);
+  }
+
   private contact(source: Fighter | Effect, owner: number, target: Fighter) {
     // Authored (HPA-1010): nothing meets a fighter whose phase has begun with
     // the hit that took him to its mark, until its move is over (rules/phase.ts).
@@ -3557,6 +3569,13 @@ export class Match {
         walled: wall !== undefined && blocked,
         // A throw or a command grab, which the move memory never notes.
         grab: isGrab(reaction?.action, response),
+        // Authored (B.R. CHAOS multi-catch): the box would grab him unguarded,
+        // so a guarded grab is still a grab to `oneGrab`, which lets it meet
+        // only the nearest even when every fighter it reaches guards
+        // (rules/grab.ts).
+        grabs:
+          isGrab(reaction?.action, response) ||
+          (guarding && this.grabsUnguarded(source, target, crouching)),
         // Authored (B.R. CHAOS multi-catch): whom the move this contact is of
         // has caught, who is all it meets until it ends (rules/grab.ts).
         grabbed: attacker.grabbed,

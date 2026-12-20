@@ -284,7 +284,9 @@ function clearDefeatedSeat(match: Match, index: number, old: Fighter) {
     if (f === old) continue;
     if (f.target === old) f.target = null;
     if (f.struckBy === old) f.struckBy = null;
-    if (f.grabbed === old) f.grabbed = null;
+    // `grabbed` keeps the frozen body: the move that caught him still meets
+    // no one else until it ends (`Match.action` clears it), and a seat's next
+    // fighter is another object (rules/grab.ts).
     const caught = f.caught;
     const caughtOld =
       caught === old ||

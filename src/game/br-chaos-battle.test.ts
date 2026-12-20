@@ -926,7 +926,7 @@ describe('CHAOS grabs', () => {
   // Where the bystander stands behind the holder for a one-on-one: the move
   // played so is what its victim is read against, and it meets him no more
   // than the one it meets with a bystander in reach.
-  const OUT_OF_REACH = -300;
+  const OUT_OF_REACH = -600;
   // A fighter the move never met, over the whole of it: not held, not in the
   // hold, no reaction queued, no life lost, not thrown.
   const UNTOUCHED = {
@@ -1014,7 +1014,9 @@ describe('CHAOS grabs', () => {
   // linked as the one caught: the grab then held or hurt the guarding one, or
   // left the free one frozen in the hold with nobody holding him. The source
   // meets the nearest of the two instead, who plays out as he does with the
-  // other out of reach.
+  // other out of reach. With both guarding, no contact is a grab one, but the
+  // box would grab either of them unguarded: it is still a grab, and only the
+  // nearer blocks it.
   const GUARDABLE = [
     ['LIZARD 230', 'lizard', 230],
     ['LIZARD 231', 'lizard', 231],
@@ -1022,13 +1024,13 @@ describe('CHAOS grabs', () => {
   it.each(
     GUARDABLE.flatMap(([name, who, move]) =>
       (['the 1P', 'ZAKU'] as const).flatMap((near) =>
-        (['nearer', 'farther'] as const).map(
+        (['nearer', 'farther', 'both'] as const).map(
           (guarding) => [name, near, guarding, who, move] as const,
         ),
       ),
     ),
   )(
-    'a %s grab meets only the nearer of two fighters: %s is nearer, the %s one guards',
+    'a %s grab meets only the nearer of two fighters: %s is nearer, guarding: %s',
     (_, near, guarding, who, move) => {
       // The two fighters 100 and 130 px in front of the grabber, one in a
       // guard and the other free, or with the farther one behind the grabber,
@@ -1037,7 +1039,7 @@ describe('CHAOS grabs', () => {
         const { match, one, leader, zaku } = crowd(who);
         const [nearer, other] = near === 'ZAKU' ? [zaku, one] : [one, zaku];
         return play(match, leader, move, [
-          [nearer, 100, guarding === 'nearer' ? 'guard' : 'idle'],
+          [nearer, 100, guarding === 'farther' ? 'idle' : 'guard'],
           [other, farther, guarding === 'nearer' ? 'idle' : 'guard'],
         ]);
       };

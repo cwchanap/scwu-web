@@ -9,7 +9,8 @@
 // fighter its owner first caught with a grab of his own body) meets no one else
 // until it ends, whatever its source (the body or an object) and whether the
 // contact is a grab or a blow. Of the rest, every contact of a source with no
-// grab contact stands, and a source that grabs keeps the one with the shortest
+// grab contact (`grabs`: its box would grab the fighter it meets if he did not
+// guard) stands, and a source that grabs keeps the one with the shortest
 // `distance` (a tie goes to the later: a source's contacts are in seat order).
 // The dropped contacts meet nothing, so no reaction, mark, damage or handler of
 // theirs is ever read.
@@ -17,7 +18,7 @@ export function oneGrab<
   C extends {
     source: object;
     target: object;
-    grab: boolean;
+    grabs: boolean;
     grabbed: object | null;
   },
 >(contacts: readonly C[], distance: (contact: C) => number): C[] {
@@ -25,7 +26,7 @@ export function oneGrab<
     (contact) => !contact.grabbed || contact.target === contact.grabbed,
   );
   const grabbing = new Set<object>();
-  for (const contact of kept) if (contact.grab) grabbing.add(contact.source);
+  for (const contact of kept) if (contact.grabs) grabbing.add(contact.source);
   const nearest = new Map<object, { contact: C; far: number }>();
   for (const contact of kept) {
     if (!grabbing.has(contact.source)) continue;
