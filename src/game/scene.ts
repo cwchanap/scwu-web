@@ -332,7 +332,8 @@ export class TrainingScene extends Phaser.Scene {
   // Authored (HPA-1011): the home stage of a fighter the select screen's pick
   // seated (DELTA's Space Night), 1P's before 2P's. The match that pick starts
   // plays on it, and so do its restarts; the Menu's `stage` is left as it was
-  // and plays again once the pair, or the stage, is changed.
+  // and plays again once the pair, or the stage, is changed, or a story or
+  // B.R. run starts (its battles play their own stages).
   private home?: Stage;
   // HPA-1223: the run seed from `?seed=`, or undefined to draw afresh at
   // each seed draw. The constructor sets it and builds the boot match
@@ -1112,6 +1113,7 @@ export class TrainingScene extends Phaser.Scene {
       this.routeWon = false;
       this.storyHeld = [...select.background.drawn];
       this.teams = null;
+      this.home = undefined;
       this.routeLoad = undefined;
       this.cheatedBeforeRoute = undefined;
       this.story = new Story(
@@ -1143,6 +1145,7 @@ export class TrainingScene extends Phaser.Scene {
       this.story = new Story(select.done[0], null, this.seed);
       this.storyHeld = [...select.drawn];
       this.teams = null;
+      this.home = undefined;
       return this.runStory(this.story.next());
     }
     [this.fighter, this.opponent] = select.done;
