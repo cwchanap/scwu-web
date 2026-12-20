@@ -66,12 +66,16 @@ export function guardWalkUp(f: Fighter) {
 // holds for `guardWalkStep`, which runs after the CPU's step. The riposte's
 // give-back (`guardWalkRaise`, called through `memoryWall`) runs before it,
 // when a CPU's input is still empty, so in a match a CPU is not given its
-// guard back: its table raises it again once he is free.
+// guard back: its table raises it again once he is free. A CPU's forward is
+// toward its opponent, and the guard never turns, so a step that holds back
+// (the opponent jumped over him) holds no guard: it drops, and the fighter
+// raises it again facing the opponent while the step lasts.
 function guardKeyHeld(f: Fighter, key: string, input: Input) {
   const command = KEYS[f.who].find(([control]) => control === key)?.[1];
+  const back = f.facing === 1 ? input.left : input.right;
   return (
     !!input[key as keyof Input] ||
-    (command !== undefined && input.command === command)
+    (command !== undefined && input.command === command && !back)
   );
 }
 
