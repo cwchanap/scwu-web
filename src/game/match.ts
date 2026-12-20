@@ -1279,9 +1279,10 @@ export class Match {
     const victim = this.fighters.indexOf(f);
     // Authored (owner, 11 Dec 2026): an ordinary CHAOS enemy's KO award
     // also belongs to the player side — the 1P and every present, standing
-    // native ally — regardless of the striker. The slot's original award
-    // runs in parallel, even when it names one of them again; a boss's
-    // CHAOS, like its ANOTHER, keeps only the original award.
+    // native ally — regardless of the striker. Authored (owner, 19 Dec
+    // 2026): the slot's original award runs in parallel, even when it names
+    // one of them again; a boss's CHAOS, like its ANOTHER, keeps only the
+    // original award.
     const shared =
       battle.chaos?.playerSideAwards &&
       (award === 1 || award === 2) &&
@@ -1293,25 +1294,32 @@ export class Match {
         : [];
     const bonuses = [...shared, ...(bonus ? [bonus] : [])];
     if (!bonuses.length) return;
-    const pay = (receiver: Fighter) => {
+    const pay = (receiver: Fighter, receipts = 1) => {
+      const sourceLife = () => {
+        for (let i = 0; i < receipts; i++)
+          this.gainLife(receiver, lifeAmount(receiver, slot.life));
+      };
+      const sourcePower = () => {
+        for (let i = 0; i < receipts; i++) addPower(receiver, slot.power);
+      };
       // Authored (HPA-972): a B.R. battle's award the 1P itself receives —
       // paid to it by the slot, struck by it as the striker, or shared to it
       // player-side in CHAOS — can be replaced by the per-kill overrides —
       // null keeps the source amounts, a positive HP award scales by
       // lifeAmount, and 0 skips the gain
-      // (lifeAmountOf(0) would force 1); the EN 0 skips addPower. Every other
-      // recipient, every other battle and the master-off path keep the source
-      // award.
+      // (lifeAmountOf(0) would force 1); the EN 0 skips addPower. Parallel
+      // CHAOS receipts still apply a configured override once per kill, while
+      // a null keeps each source share. Every other recipient, every other
+      // battle and the master-off path keep the source award.
       if (receiver === this.fighters[0] && this.br && this.cheats.enabled) {
         const { brHpPerKill, brEnPerKill } = this.cheats;
-        if (brHpPerKill === null)
-          this.gainLife(receiver, lifeAmount(receiver, slot.life));
+        if (brHpPerKill === null) sourceLife();
         else if (brHpPerKill > 0)
           this.gainLife(
             receiver,
             lifeAmountOf(brHpPerKill, receiver.maxHp, lifeOf(receiver.who)),
           );
-        if (brEnPerKill === null) addPower(receiver, slot.power);
+        if (brEnPerKill === null) sourcePower();
         else if (brEnPerKill > 0) addPower(receiver, brEnPerKill);
         return;
       }
@@ -1319,10 +1327,15 @@ export class Match {
       // (0x40e7c0), which would take a loss or KO a taker at 0 for a bonus of
       // 0, but every paid story bonus is 30 to 100: a gain. Authored (HPA-767): like
       // any scripted gain it reads as its share of the taker's bar.
-      this.gainLife(receiver, lifeAmount(receiver, slot.life));
-      addPower(receiver, slot.power);
+      sourceLife();
+      sourcePower();
     };
-    for (const receiver of bonuses) pay(receiver);
+    let oneReceipts = 0;
+    for (const receiver of bonuses) {
+      if (receiver === this.fighters[0]) oneReceipts++;
+      else pay(receiver);
+    }
+    if (oneReceipts) pay(this.fighters[0], oneReceipts);
   }
 
   // 0x40e5c0, on each step a stop or a queued action doesn't skip

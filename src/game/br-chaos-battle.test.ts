@@ -1472,7 +1472,7 @@ describe('CHAOS kill rewards', () => {
   });
 
   it.each(['player', 'companion', 'enemy'] as const)(
-    'applies positive cheat overrides to each 1P award on a %s-striker KO',
+    'applies positive cheat overrides once per kill for 1P on a %s-striker KO',
     (kind) => {
       const match = open();
       match.useCheats({
@@ -1490,9 +1490,7 @@ describe('CHAOS kill rewards', () => {
       const striker =
         kind === 'player' ? one : kind === 'companion' ? ally : enemy;
       knockOut(match, victim, striker);
-      expect([one.hp, one.power, one.stock]).toEqual(
-        kind === 'player' ? [250, 40, 0] : [175, 20, 0],
-      );
+      expect([one.hp, one.power, one.stock]).toEqual([175, 20, 0]);
       expect([ally.hp, ally.power, ally.stock]).toEqual(
         kind === 'companion' ? [200, 20, 0] : [150, 10, 0],
       );
@@ -1501,6 +1499,30 @@ describe('CHAOS kill rewards', () => {
       );
     },
   );
+
+  it('keeps parallel source awards when per-kill cheats stay at game defaults', () => {
+    const match = open();
+    match.useCheats({ ...DEFAULT_CHEATS, enabled: true });
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    knockOut(match, victim, one);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      200, 20, 150, 10,
+    ]);
+  });
+
+  it('applies an HP override once while blank EN keeps both source shares', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 75,
+    });
+    toFight(match);
+    const { one, victim } = prepareReward(match);
+    knockOut(match, victim, one);
+    expect([one.hp, one.power]).toEqual([175, 20]);
+  });
 
   it('lets zero cheat overrides suppress only 1P’s player-side share', () => {
     const match = open();
