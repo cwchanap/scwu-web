@@ -2142,21 +2142,24 @@ it('opens a pick of DELTA on his home stage, Space Night, as the 1P or the 2P, a
   // So does TEAM VS, whose roster the select seats.
   pick(['delta', 'ryuko']);
   expect(scene.match.stage).toBe('spacenight');
-  const roster = [
-    [{ who: 'ryuko', palette: 0 }],
-    [{ who: 'zoma', palette: 0 }],
-  ];
+  let roster = [[{ who: 'ryuko', palette: 0 }], [{ who: 'zoma', palette: 0 }]];
   class Team extends CharacterSelect {
     override get teams() {
       return roster as CharacterSelect['teams'];
     }
   }
-  pick(
-    ['ryuko', 'zoma'],
-    new Team(undefined, false, { objects: [], actions: [] } as unknown as Demo),
-  );
+  const team = () =>
+    new Team(undefined, false, { objects: [], actions: [] } as unknown as Demo);
+  pick(['ryuko', 'zoma'], team());
   expect(scene.match.teams).not.toBeNull();
   expect(scene.match.stage).toBe('streetnight');
+  // A TEAM VS whose first members are DELTA and RYUKO plays on the Menu's stage
+  // too: the home stage is the VS single and practice pick's, not TEAM VS's.
+  roster = [[{ who: 'delta', palette: 0 }], [{ who: 'ryuko', palette: 0 }]];
+  pick(['delta', 'ryuko'], team());
+  expect(scene.match.teams).not.toBeNull();
+  expect(scene.match.stage).toBe('streetnight');
+  expect(statuses.at(-1)!.stage).toBe('streetnight');
   // A change of the Menu's own, while his match runs, wins over his home: a
   // fighter or opponent card plays on the Menu's stage, and a new stage plays
   // and is the Menu's from then on.

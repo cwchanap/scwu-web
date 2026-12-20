@@ -1149,7 +1149,11 @@ export class TrainingScene extends Phaser.Scene {
       return this.runStory(this.story.next());
     }
     [this.fighter, this.opponent] = select.done;
-    this.home = homeStageOf(this.fighter) ?? homeStageOf(this.opponent);
+    // TEAM VS plays on the Menu's stage: the home stage is the VS single and
+    // practice pick's.
+    this.home = select.team
+      ? undefined
+      : (homeStageOf(this.fighter) ?? homeStageOf(this.opponent));
     this.chosen = true;
     this.teams = select.team ? select.teams : null;
     this.palettes = battlePalettes(select.palettes);
