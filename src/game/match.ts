@@ -4146,14 +4146,14 @@ export class Match {
     bonus: number,
   ) {
     this.pauseOthers(target, attackerStop);
-    const timeline = own !== undefined && exported(own, target.who);
-    const [victimPower, attackerPower] = timeline
+    const owned = own !== undefined && exported(own, target.who);
+    const [victimPower, attackerPower] = owned
       ? ownPower(own, target.who)
       : reactionPower(target.who, reaction!);
     addPower(target, victimPower);
     const striker = this.met(target);
     if (striker) addPower(striker, attackerPower + bonus);
-    const life = timeline ? ownLife(own, target.who) : 0;
+    const life = owned ? ownLife(own, target.who) : 0;
     if (life > 0) this.gainLife(target, lifeAmount(target, life));
     if (life < 0) {
       this.loseLife(
@@ -5294,7 +5294,9 @@ export class Match {
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
       }
-      if (!stands) {
+      // A mushroom's own life can empty a giant at the hit (standStruck): he
+      // falls as a KO does, turned to the striker.
+      if (!stands || target.hp === 0) {
         target.reaction = blocked
           ? target.reaction | 0xc
           : (target.reaction & ~4) | 8;

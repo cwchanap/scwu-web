@@ -448,7 +448,7 @@ cut from the game.
   before its one low-life jump (op 0x11): at `step × (minutes − 1)` (red), take that jump. Each `refund` script (`{action: age}`, a
   landed Chuck) gets an add of `-step` there, first in its tick, which takes a minute off a running clock. `boost` is
   `{object clip: percent}`, the damage of that object's boxes while the lamp is red (SPECIUM's shot, 130).
-  `beep` is a clip under `sound/`: the engine plays it each time the red blink begins (every 50 ticks while red).
+  `beep` is a clip under `sound/`: the engine plays it each time the red blink begins (every 50 ticks while red; not from a fighter at 0 life, knocked out, e.g. a downed story or B.R. ally).
 - `swaps`: `{set: {from: to}}` (hex RGB), the colour sets the scene paints over his drawings: `red` (the blink) and `dark` (out),
   each from the lamp's three blues. The export lists his own drawings (not the donor's effects) as `swaps.images`, the images the
   scene recolours; `rules/index.ts` picks the set each frame (`colorSwap`).
