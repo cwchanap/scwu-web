@@ -1462,6 +1462,18 @@ describe('CHAOS kill rewards', () => {
     expect([one!.hp, one!.power]).toEqual([150, 10]);
   });
 
+  it('pays only an enemy striker’s original award on a boss’s CHAOS', () => {
+    const match = open('zenka');
+    toFight(match);
+    const [one, victim] = match.fighters;
+    Object.assign(one!, { hp: 100, power: 0, stock: 0 });
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    Object.assign(enemy, { hp: 100, power: 0, stock: 0 });
+    knockOut(match, victim!, enemy);
+    expect([one!.hp, one!.power]).toEqual([100, 0]);
+    expect([enemy.hp, enemy.power]).toEqual([150, 10]);
+  });
+
   it('pays nothing when the victim award bits are 3', () => {
     const match = open();
     toFight(match);
@@ -1561,6 +1573,21 @@ describe('CHAOS kill rewards', () => {
     expect([ally.hp, ally.power, ally.stock]).toEqual([150, 10, 0]);
   });
 
+  it('lets zero cheat overrides suppress both parallel 1P receipts', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 0,
+      brEnPerKill: 0,
+    });
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    knockOut(match, victim, one);
+    expect([one.hp, one.power, one.stock]).toEqual([100, 0, 0]);
+    expect([ally.hp, ally.power]).toEqual([150, 10]);
+  });
+
   it('does not pay a downed native ally', () => {
     const match = open();
     toFight(match);
@@ -1572,7 +1599,7 @@ describe('CHAOS kill rewards', () => {
     expect([ally.hp, ally.power, ally.stock]).toEqual([0, 0, 0]);
   });
 
-  it('does not pay a downed 1P', () => {
+  it('does not pay the shared award to a downed 1P', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareReward(match);
@@ -1581,6 +1608,21 @@ describe('CHAOS kill rewards', () => {
     knockOut(match, victim, ally);
     expect([one.hp, one.power, one.stock]).toEqual([0, 0, 0]);
     expect([ally.hp, ally.power]).toEqual([200, 20]);
+  });
+
+  it('keeps a downed 1P’s original award to EN without restoring life', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    one.downed = true;
+    one.hp = 0;
+    setAward(match, victim, 1);
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    Object.assign(enemy, { hp: 100, power: 0, stock: 0 });
+    knockOut(match, victim, enemy);
+    expect([one.hp, one.power, one.downed]).toEqual([0, 10, true]);
+    expect([ally.hp, ally.power]).toEqual([150, 10]);
+    expect([enemy.hp, enemy.power]).toEqual([100, 0]);
   });
 });
 

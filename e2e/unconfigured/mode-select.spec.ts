@@ -1288,8 +1288,8 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
 
   // A tap on LONG's drawn box — the right board's centre at 720,
   // the spot the arrow sits over — confirms it: the boss step's touch
-  // route start (the keyboard confirms on this step take ANOTHER in the
-  // bosses' own tests). ZENKA's LONG brawl seats 34 regular enemies
+  // route start (keyboard confirms CHAOS in ZENKA's boss test; SHIN-Z
+  // uses a tap for ANOTHER). ZENKA's LONG brawl seats 34 regular enemies
   // at native stats and is untimed. The opening has no partner bar.
   const tail = await watchAlly();
   let flip: number;
@@ -1541,7 +1541,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   await expect
     .poll(() => boards(B3_ANOTHER, B3_LONG), VIEW)
     .toBeGreaterThan(30);
-  await confirmRoute(() => tap(300, 400));
+  await confirmRoute(() => tap(240, 400));
   await skipToBattle();
   await expect(player).toBeVisible();
   await expect(opponent).toBeVisible();
