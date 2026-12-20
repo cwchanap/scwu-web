@@ -1500,6 +1500,27 @@ describe('CHAOS kill rewards', () => {
     },
   );
 
+  it('applies positive overrides once when the slot award names 1P', () => {
+    const match = open();
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      brHpPerKill: 75,
+      brEnPerKill: 20,
+    });
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    setAward(match, victim, 1);
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    enemy.hp = 100;
+    enemy.power = 0;
+    enemy.stock = 0;
+    knockOut(match, victim, enemy);
+    expect([one.hp, one.power]).toEqual([175, 20]);
+    expect([ally.hp, ally.power]).toEqual([150, 10]);
+    expect([enemy.hp, enemy.power]).toEqual([100, 0]);
+  });
+
   it('keeps parallel source awards when per-kill cheats stay at game defaults', () => {
     const match = open();
     match.useCheats({ ...DEFAULT_CHEATS, enabled: true });
