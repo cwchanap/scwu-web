@@ -421,7 +421,7 @@ cut from the game.
 - `volumes`: `{clip: volume}`, optional (HPA-1011), how loud the mixer plays a clip of `sounds`, `cues`, the memory or the lamp against the cast's
   sounds, a number from 0 to 1 that multiplies the volume the clip has (1, or the voiced mix of the fighter's effects,
   `scene.ts`); a clip not named plays as it is. The exporter passes it as `soundVolumes` (`{sound number: volume}`, under every number the clip
-  has, the donor numbers `sounds` maps to it as well as its own, the files themselves untouched) and refuses a clip nothing plays, a volume that is not a number from 0 to 1 and a map that is not an object.
+  has, the donor numbers `sounds` maps to it or else its own, the files themselves untouched) and refuses a clip nothing plays, a volume that is not a number from 0 to 1 and a map that is not an object.
   DELTA's lance clips are set to the level of the swishes they replace.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
   only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
