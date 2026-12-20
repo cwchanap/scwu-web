@@ -415,6 +415,7 @@ cut from the game.
 - `cues`: `[{clip, at: {target: tick}, replace?: index}]`, for a donor sound that more than one move shares. `target` is a script key
   (`"226"`, `"319+5"`) and `tick` the tick of its sound event, or `clip:<name>` and a frame of that clip. With `replace` the event of
   that sound at that tick plays the clip instead (the exporter refuses a tick with no such event). Otherwise the clip is added there.
+  A cue with `replace` and no `clip` silences that sound at those ticks (HPA-1011: DELTA's entrance, whose name call he has no clip for); one with neither is refused.
   For a reaction that reads the displays of a script directly, `pose:<script key>` addresses its frame number. This includes alternate branches such as `pose:75+16`.
   Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
 - `volumes`: `{clip: volume}`, optional (HPA-1011), how loud the mixer plays a clip of `sounds`, `cues`, the memory or the lamp against the cast's
