@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { oneGrab } from './grab';
+import { leavesHeld, oneGrab, opensHold } from './grab';
 
 // Authored (B.R. CHAOS multi-catch): a source that grabs meets one fighter, the
 // nearest, grab or not; a move that has caught a victim meets only him.
@@ -121,4 +121,23 @@ it('leaves another fighter’s move its own catch', () => {
   const mine = contact(a, 65, false, { target: other, grabbed: victim });
   const others = contact(b, 65, false, { target: other });
   expect(oneGrab([mine, others], near)).toEqual([others]);
+});
+
+it('takes a hit handler that holds whom it met for a hold opener, and one that plays a passing reaction for none', () => {
+  // SUNEO's 316 and HISO's 305 apply the hold (30) to whom the shock met.
+  expect(opensHold(316, 'suneo')).toBe(true);
+  expect(opensHold(305, 'hiso')).toBe(true);
+  // Ryuko's Air Drill handler applies the drill's fall (56), which ends by
+  // itself; no handler, or one not exported, holds no one.
+  expect(opensHold('209+12', 'ryuko')).toBe(false);
+  expect(opensHold(0, 'ryuko')).toBe(false);
+  expect(opensHold(undefined, 'suneo')).toBe(false);
+});
+
+it('reads an applied response as a hold when it leaves the victim waiting on the holder', () => {
+  // The hold, the shock of a hold super, and a throw the victim plays from
+  // his own timeline (Chuck OGI BALL, 62).
+  expect([30, 33, 62].map(leavesHeld)).toEqual([true, true, true]);
+  // The drill's fall and a plain hit end by themselves.
+  expect([56, 1].map(leavesHeld)).toEqual([false, false]);
 });
