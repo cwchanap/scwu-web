@@ -745,6 +745,14 @@
       }
     ]
   },
+  "volumes": {
+    "lance-thrust.wav": 0.7,
+    "lance-slam.wav": 0.65,
+    "lance-split.wav": 0.85,
+    "join.wav": 0.55,
+    "lance-spin.wav": 0.7,
+    "fly-by.wav": 0.75
+  },
   "cues": [
     {
       "clip": "lance-thrust.wav",

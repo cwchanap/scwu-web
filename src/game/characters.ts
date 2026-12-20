@@ -170,6 +170,9 @@ export type FighterData = typeof ryuko & {
   neutralTests: Record<string, GlobalTest[]>;
   // The authored sound indices that carry spoken lines and battle cries.
   voiceSounds?: Partial<Record<number, 'line' | 'reaction'>>;
+  // Authored (HPA-1011): the volume (0 to 1) the mixer plays some of its
+  // sounds at, against the rest of the cast's.
+  soundVolumes?: Record<number, number>;
   // Authored (HPA-1356): SHUWA's chest lamp, a three-minute clock, and the
   // colour swaps it shows on his drawings (export_authored).
   lamp?: Lamp;

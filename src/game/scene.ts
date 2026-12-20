@@ -99,7 +99,11 @@ type SoundTrack =
 const mix = { line: 1, reaction: 0.5, effect: 0.35, music: 0.25 };
 const voicedFighters = new Set<string>();
 const soundKinds = new Map<string, 'line' | 'reaction' | 'effect'>();
+// A fighter's own sounds a spec's `volumes` lowers (HPA-1011), by key.
+const soundVolumes = new Map<string, number>();
 for (const [who, fighter] of Object.entries(AUTHORED)) {
+  for (const [index, volume] of Object.entries(fighter.soundVolumes ?? {}))
+    soundVolumes.set(`${who}-sound-${index}`, volume);
   if (!Object.keys(fighter.voiceSounds ?? {}).length) continue;
   voicedFighters.add(who);
   for (const { index } of fighter.sounds) {
@@ -2149,13 +2153,14 @@ export class TrainingScene extends Phaser.Scene {
       if (last && last !== id) this.voices.get(last)?.stop();
       this.lastLine.set(owner, id);
     }
+    const volume = soundVolumes.get(key) ?? 1;
     let voice = this.voices.get(id);
     if (!voice) {
-      voice = this.sound.add(key, { volume: kind ? mix[kind] : 1 });
+      voice = this.sound.add(key, { volume: (kind ? mix[kind] : 1) * volume });
       this.voices.set(id, voice);
     }
     voice.stop();
-    if (kind === 'line') voice.play({ volume: mix.line / copies });
+    if (kind === 'line') voice.play({ volume: (mix.line / copies) * volume });
     else voice.play();
   }
 

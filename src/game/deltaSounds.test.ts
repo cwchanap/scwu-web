@@ -12,12 +12,13 @@ import { enter, itWithArt, playing } from './testing';
 
 // DELTA's own sounds (HPA-1011, wiring the sound ticket HPA-1007's 16 clips,
 // art/delta/sound/README.md): spec.json's `cues` put a clip on one tick of one
-// script, in place of the RYUKO sound it had or on top of it, and `memory`
-// names the clips of the learned, caught and cut sounds. He maps no donor
-// sound outright (`sounds`): RYUKO's 37 to 39 are the swishes of moves he
-// keeps too. The numbers are worked out from the spec as export_authored
-// numbers them, never read from the export, so CI's test job (no exported
-// files) runs everything but the pack's bytes.
+// script, in place of the RYUKO sound it had or on top of it, `memory` names
+// the clips of the learned, caught and cut sounds, and `volumes` lowers the
+// lance's, as loud as the swishes they replace. He maps no donor sound
+// outright (`sounds`): RYUKO's 37 to 39 are the swishes of moves he keeps too.
+// The numbers are worked out from the spec as export_authored numbers them,
+// never read from the export, so CI's test job (no exported files) runs
+// everything but the pack's bytes.
 interface Cue {
   clip: string;
   at: Record<string, number>;
@@ -32,6 +33,7 @@ const spec = JSON.parse(
   sounds?: Record<string, string>;
   cues: Cue[];
   memory: { chime: string; clang: string; cut: string };
+  volumes: Record<string, number>;
 };
 const SOUNDS = new URL('../../art/delta/game/sound/', import.meta.url);
 const files = readdirSync(SOUNDS).filter((file) => file.endsWith('.wav'));
@@ -53,12 +55,11 @@ const names = new Map(
 const number = (clip: string) =>
   [...names].find(([, name]) => name === clip)![0];
 
-// The length of a clip in script ticks (a tick is 10 ms), from its WAV header.
-function ticksOf(clip: string) {
-  const wav = readFileSync(new URL(`${clip}.wav`, SOUNDS));
-  let seconds = 0;
+// A mono WAV's sample rate, bits per sample and samples (-1 to 1).
+function decode(wav: Buffer) {
   let rate = 0;
-  let bytesPerSecond = 0;
+  let bits = 0;
+  let samples: number[] = [];
   for (let at = 12; at < wav.length;) {
     const [id, size] = [
       wav.toString('ascii', at, at + 4),
@@ -66,13 +67,39 @@ function ticksOf(clip: string) {
     ];
     if (id === 'fmt ') {
       rate = wav.readUInt32LE(at + 12);
-      bytesPerSecond = wav.readUInt32LE(at + 16);
+      bits = wav.readUInt16LE(at + 22);
     }
-    if (id === 'data') seconds = size / bytesPerSecond;
+    if (id === 'data')
+      samples = Array.from({ length: size / (bits / 8) }, (_, i) =>
+        bits === 16
+          ? wav.readInt16LE(at + 8 + 2 * i) / 32768
+          : (wav[at + 8 + i] - 128) / 128,
+      );
     at += 8 + size + (size % 2);
   }
+  return { rate, bits, samples };
+}
+
+// The length of a clip in script ticks (a tick is 10 ms), from its WAV header.
+function ticksOf(clip: string) {
+  const { rate, samples } = decode(
+    readFileSync(new URL(`${clip}.wav`, SOUNDS)),
+  );
   expect(rate, clip).toBe(22050);
-  return Math.round(seconds * 100);
+  return Math.round((samples.length / rate) * 100);
+}
+
+// How loud a WAV is at its loudest: the RMS of its loudest 100 ms, in dBFS.
+function loudest(wav: Buffer) {
+  const { rate, samples } = decode(wav);
+  const window = Math.min(Math.round(rate / 10), samples.length);
+  let sum = samples.slice(0, window).reduce((a, x) => a + x * x, 0);
+  let most = sum;
+  for (let i = window; i < samples.length; i++) {
+    sum += samples[i] ** 2 - samples[i - window] ** 2;
+    most = Math.max(most, sum);
+  }
+  return 10 * Math.log10(most / window);
 }
 
 // DELTA on the left and RYUKO `gap` web px away, with all his stocks.
@@ -182,6 +209,51 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     // He has no voice clip: the mixer treats none of his sounds as a line.
     expect(CHARACTERS.delta.voiceSounds ?? {}).toEqual({});
   });
+
+  it('lowers his lance clips by the volumes of the spec, each by its number', () => {
+    expect(Object.keys(spec.volumes).sort()).toEqual([
+      'fly-by.wav',
+      'join.wav',
+      'lance-slam.wav',
+      'lance-spin.wav',
+      'lance-split.wav',
+      'lance-thrust.wav',
+    ]);
+    expect(CHARACTERS.delta.soundVolumes).toEqual(
+      Object.fromEntries(
+        Object.entries(spec.volumes).map(([clip, volume]) => [
+          number(clip.replace('.wav', '')),
+          volume,
+        ]),
+      ),
+    );
+  });
+
+  // He was louder than the cast for the same kind of sound: the thrust at
+  // -11.7 dBFS where the swishes 37 to 39 he replaces sit at -14.1 to -16.5.
+  itWithArt(
+    'plays his lance clips as loud as the swishes they replace, no louder',
+    () => {
+      const swishes = [37, 38, 39].map((n) =>
+        loudest(
+          readFileSync(
+            new URL(
+              `../../public/assets/sounds/ryuko-${n}.wav`,
+              import.meta.url,
+            ),
+          ),
+        ),
+      );
+      for (const [clip, volume] of Object.entries(spec.volumes)) {
+        // The clip with its volume, as the mixer plays it.
+        const level =
+          loudest(readFileSync(new URL(clip, SOUNDS))) +
+          20 * Math.log10(volume);
+        expect(level, clip).toBeLessThanOrEqual(Math.max(...swishes) + 1);
+        expect(level, clip).toBeGreaterThan(Math.min(...swishes) - 1);
+      }
+    },
+  );
 
   it('plays his own clip on each cue of the spec, at its tick, and not the sound it replaces', () => {
     for (const cue of spec.cues)

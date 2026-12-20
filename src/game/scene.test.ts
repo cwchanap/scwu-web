@@ -690,6 +690,37 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
   expect(added.get('toppa-sound-27')?.volume).toBe(1);
 });
 
+it('plays a sound its fighter’s spec gives a volume at that volume, and the rest of his sounds and RYUKO’s at the mix', () => {
+  const { view, sound } = boot();
+  const added = new Map<string, number>();
+  Object.assign(sound, {
+    add(key: string, { volume }: { volume: number }) {
+      added.set(key, volume);
+      return { stop: vi.fn(), play: vi.fn(), isPlaying: false };
+    },
+  });
+  const play = (key: string) => (view.play as (key: string) => void)(key);
+  // DELTA's lance clips (HPA-1011), and one he has none for: a sound of
+  // RYUKO's he keeps, and the memory's catch.
+  const volumes = CHARACTERS.delta.soundVolumes!;
+  expect(Object.keys(volumes).length).toBeGreaterThan(0);
+  for (const index of Object.keys(volumes)) play(`delta-sound-${index}`);
+  play('delta-sound-7');
+  play(`delta-sound-${CHARACTERS.delta.memory!.clang}`);
+  play('ryuko-sound-37');
+  expect(Object.fromEntries(added)).toEqual({
+    ...Object.fromEntries(
+      Object.entries(volumes).map(([index, volume]) => [
+        `delta-sound-${index}`,
+        volume,
+      ]),
+    ),
+    'delta-sound-7': 1,
+    [`delta-sound-${CHARACTERS.delta.memory!.clang}`]: 1,
+    'ryuko-sound-37': 1,
+  });
+});
+
 it('restores the stage mix when the same court track plays without an authored fighter', () => {
   const { view, scene, sound, audio } = boot();
   const play = vi.fn();
