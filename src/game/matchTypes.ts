@@ -237,6 +237,12 @@ export interface Fighter {
   // met. Only the round's setup clears it (0x411f7c), so ops 0x07 and 0x14
   // reach it long after.
   caught: Fighter | Effect | null;
+  // Authored (B.R. CHAOS multi-catch): the fighter the move he plays first
+  // caught with a grab of his own body, the only one that move, his objects
+  // included, meets until it ends (rules/grab.ts). Cleared as the move ends (as
+  // he leaves `script`, or a command begins another): the next one may grab
+  // anyone.
+  grabbed: Fighter | null;
   // Authored (HPA-1010): the fighters his own boxes landed on, unguarded, in the
   // last hit test, which a `daze` in the hit handler that test queued stuns:
   // each of them, and not the one he last met (`caught`), nor the owner of an

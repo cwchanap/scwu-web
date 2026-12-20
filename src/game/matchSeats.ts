@@ -284,6 +284,7 @@ function clearDefeatedSeat(match: Match, index: number, old: Fighter) {
     if (f === old) continue;
     if (f.target === old) f.target = null;
     if (f.struckBy === old) f.struckBy = null;
+    if (f.grabbed === old) f.grabbed = null;
     const caught = f.caught;
     const caughtOld =
       caught === old ||
