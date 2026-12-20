@@ -414,6 +414,11 @@ cut from the game.
   that sound at that tick plays the clip instead (the exporter refuses a tick with no such event). Otherwise the clip is added there.
   For a reaction that reads the displays of a script directly, `pose:<script key>` addresses its frame number. This includes alternate branches such as `pose:75+16`.
   Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
+- `volumes`: `{clip: volume}`, optional (HPA-1011), how loud the mixer plays a clip of `sounds`, `cues`, the memory or the lamp against the cast's
+  sounds, a number from 0 to 1 that multiplies the volume the clip has (1, or the voiced mix of the fighter's effects,
+  `scene.ts`); a clip not named plays as it is. The exporter passes it as `soundVolumes` (`{sound number: volume}`, by the number the clip
+  has, the files themselves untouched) and refuses a clip nothing plays, a volume that is not a number from 0 to 1 and a map that is not an object.
+  DELTA's lance clips are set to the level of the swishes they replace.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
   only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
@@ -480,14 +485,15 @@ cut from the game.
   height, with the striker's chip and no reaction; a throw and anything from behind get through and end the guard. The export
   passes the block as written, and the engine reads it from `CHARACTERS[who].guardWalk` (`guardWalkOf`).
 - `memory`: a move memory, a match rule (`src/game/rules/memory.ts`, DELTA's, HPA-1009), written for any fighter whose spec asks:
-  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, cut, tell?}`, whole numbers from 1 except `chime`, `clang`, `cut` (clip names, below) and `tell`, and `slots` from 1 to 5. It keeps `slots` of the moves
+  `{slots, learnAt, riposte, spark, slash, swipe, chime, clang, cut, burn, tell?}`, whole numbers from 1 except `chime`, `clang`, `cut`, `burn` (clip names, below) and `tell`, and `slots` from 1 to 5. It keeps `slots` of the moves
   that open on him and learns one the `learnAt`-th time (the second, with three slots). A learned move that reaches him while he is
   free (standing, walking, crouching, guarding, behind a guard that walks) does nothing to him: `riposte` is the move he answers
   with and the far edge of its first box is how far it reaches, along the floor from him to the attacker (a learned strike from beyond it is turned aside instead), `spark` the effect shown
   at a catch, `slash` the one shown where a learned object is cut or a strike is turned aside, at the contact, and `swipe` the move he plays
   there from a plain stand (standing, walking, turning: not crouching, guarding, behind a guard that walks or in the swipe already; these four are scripts of his
   `moves.json`; the spark and the slash with `own: true`, the swipe spawns nothing), `chime` the sound played when a move is learned, `clang` the one at a catch or a
-  turned-aside move and `cut` the one where an object of the attacker's is cut (HPA-1011). The three are clips of the fighter's `sound/`
+  turned-aside move, `cut` the one where an object of the attacker's is cut and `burn` the one as the shards he holds start to burn (HPA-1011: once for a burn, whichever way it
+  comes, and none when he holds no shard or they burn already). The four are clips of the fighter's `sound/`
   folder, by file name (`"shard-learned.wav"`), numbered from 20000 like a cue's clips, so a fighter's own sounds need no donor sound to
   stand in for (a number of the donor's, as these once were, would replace it wherever the move is cued): the exporter refuses a clip
   its folder lacks, as it refuses any script it does not find, a riposte with no box, a number that is not a whole number from 1 and a
@@ -709,7 +715,8 @@ The giant's moves (HPA-1357: 292, the grow, and 15001 to 15008) use three more e
 Five more events (HPA-1010; `MOVE_EVENTS` in `scripts/authored.py`, the rule is `rules/memory.ts`) are the rule's, for any fighter whose
 spec has a `memory`, and only the fighter's own moves run them (an object that carries one ignores it):
 
-- `burn` (`later` optional): burns what he holds (`memoryBurn`); with `later` 1 the burn is owed until the move he plays is over, however it ends.
+- `burn` (`later` optional): burns what he holds (`memoryBurn`); with `later` 1 the burn is owed until the move he plays is over, however it ends. As
+  the shards he holds start to burn, by this event, by that debt or by a payback's end, the memory's `burn` clip plays once, and none with no shard to burn.
 - `recall` (`start` optional): begins his full recall, the shards and the white look at once and the clock waiting; with `start` 1 the clock runs.
 - `payback`: begins the payback of a full recall (`recallPayback`): the shards flash, the recall's clock stops and the burn is owed.
 - `name` (`index`, `x`, `y`): flashes the label of his `index`-th learned shard on the stage at `x` and `y` from him (as a `spawn`'s, in the donor's units).
@@ -787,9 +794,9 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `punch` and `kick`;
 - an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
   (`moves.json` keys);
-- a `memory` (only an omitted key is none: `{}` or a non-object is refused) has all nine fields (`slots`, `learnAt`, `riposte`, `spark`, `slash`, `swipe`, `chime`,
-  `clang`, `cut`), the first six as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
-  and clips of its `sound/` folder (the last three), a `tell` (optional) that is one of its `swaps`, a `recall` (optional) with all eight of its fields, six whole numbers from
+- a `memory` (only an omitted key is none: `{}` or a non-object is refused) has all ten fields (`slots`, `learnAt`, `riposte`, `spark`, `slash`, `swipe`, `chime`,
+  `clang`, `cut`, `burn`), the first six as whole numbers from 1, `slots` at most 5, names only scripts of his (the riposte with a box that has a width)
+  and clips of its `sound/` folder (the last four), a `tell` (optional) that is one of its `swaps`, a `recall` (optional) with all eight of its fields, six whole numbers from
   1, a `swap` that is one of its `swaps`, a `payback` that is a script of his and a `glow` of five whole numbers, and no other setting;
 - a `phase` (only an omitted key is none: `{}` or a non-object is refused) has `at` and `move` as whole numbers from 1, a `move` and an `aura` that are
   scripts of his, `stocks` and `walk` whole numbers from 1 (`stocks` at most his own), a `tint` of five whole numbers, a `swap` that is one of
