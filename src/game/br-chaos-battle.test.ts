@@ -856,7 +856,7 @@ describe('CHAOS grabs', () => {
   // one the hit test reads. What happened to each foe, over the whole move
   // (`held`, `superHeld` and `queued`, a reaction queued) or up to the throw
   // (`lost`, `thrown`: its damage); `total` is the life each lost by the end of
-  // the move, its ending's blows included. `orphan` is whether any foe stood in
+  // the move, its ending's blows included (`over`: the move did end). `orphan` is whether any foe stood in
   // the hold with no holder, up to the throw.
   const play = (
     match: Match,
@@ -908,12 +908,14 @@ describe('CHAOS grabs', () => {
     const thrown = foes.map(([f], i) => life[i]! - f.hp);
     // The move's whole damage: on to the end of the holder's move, which a
     // throw's ending (its strike, its apply) may land after the hold is let go.
-    for (let tick = 0; tick < 600 && holder.action === 'script'; tick++) {
+    for (let tick = 0; tick < 2000 && holder.action === 'script'; tick++) {
       match.step({}, {});
       look();
     }
     return {
       orphan,
+      // Whether the holder's move was over: `total` is its whole damage.
+      over: holder.action !== 'script',
       foes: foes.map(([f], i) => ({
         ...seen[i]!,
         thrown: thrown[i]!,
@@ -1109,8 +1111,9 @@ describe('CHAOS grabs', () => {
           [other, bystander],
         ]);
       };
-      const { orphan, foes } = at(gap);
-      const { foes: lone } = at(OUT_OF_REACH);
+      const { orphan, over, foes } = at(gap);
+      const { over: loneOver, foes: lone } = at(OUT_OF_REACH);
+      expect([over, loneOver]).toEqual([true, true]);
       expect(orphan).toBe(false);
       // What a one-on-one makes of the move: its victim held, then its damage.
       expect(lone[0]).toMatchObject({ held: true, freed: true });
@@ -1152,10 +1155,14 @@ describe('CHAOS grabs', () => {
           [other, farther],
         ]);
       };
-      const { orphan, foes } = at(130);
-      const { foes: lone } = at(OUT_OF_REACH);
+      const { orphan, over, foes } = at(130);
+      const { over: loneOver, foes: lone } = at(OUT_OF_REACH);
+      // The whole super, its finisher included (SUNEO's lands some 1,400
+      // ticks in), so a finisher that went astray would show.
+      expect([over, loneOver]).toEqual([true, true]);
       expect(orphan).toBe(false);
       expect(lone[0]).toMatchObject({ held: true, superHeld: true });
+      expect(lone[0]!.total).toBeGreaterThan(100);
       expect(lone[1]).toEqual(UNTOUCHED);
       expect(foes[0]).toEqual(lone[0]);
       expect(foes[1]).toEqual(UNTOUCHED);
