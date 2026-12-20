@@ -48,6 +48,8 @@ export interface Battle {
     readonly pairCount: number;
     // Roster players who keep palette 0 instead of a generated scheme.
     readonly fixedPalettes: readonly number[];
+    // Whether enemy KO awards also pay the present player side as a group.
+    readonly playerSideAwards: boolean;
   };
   // B.R. LONG and CHAOS recolour their CPU seats procedurally rather than
   // exhausting the source data's eight fixed palettes, apart from CHAOS's
@@ -233,13 +235,16 @@ export class Story {
     route: Route | null = null,
     seed?: number,
   ) {
-    // Authored (HPA-770): only the 36 mode-select fighters route CHAOS —
-    // the four bosses and the non-mode-select fighters never do, however
-    // the constructor is reached.
+    // Authored (HPA-770): the 36 mode-select fighters and the four bosses
+    // route CHAOS; the non-mode-select fighters never do, however the
+    // constructor is reached.
     if (route === 'br-chaos') {
-      if (!MODE_SELECT_FIGHTERS.includes(who))
+      if (
+        !MODE_SELECT_FIGHTERS.includes(who) &&
+        !(BOSSES as readonly Who[]).includes(who)
+      )
         throw new Error(
-          `B.R. CHAOS seats only the mode-select fighters, not ${who}`,
+          `B.R. CHAOS seats only the mode-select fighters and bosses, not ${who}`,
         );
       this.seededSteps = brChaosStory(
         who,

@@ -866,9 +866,9 @@ export const MODE_BOARDS: readonly ModeBoard[] = [
 // The route step's boards per fighter and mode (authored, HPA-1251;
 // HPA-770): a regular fighter's STORY offers the two native signs, its
 // B.R. ZERO, ANOTHER, the generated CHAOS third and LONG behind it; a
-// boss's B.R. drops ZERO for its generated ANOTHER ('boss-br') and the
-// same LONG — no CHAOS, which seats the mode-select fighters alone — and
-// its STORY confirms on the mode step, so no boards. CHAOS rides ZAKU's
+// boss's B.R. drops ZERO for its generated ANOTHER ('boss-br'), the same
+// CHAOS and the same LONG, and its STORY confirms on the mode step, so no
+// boards. CHAOS rides ZAKU's
 // authored violet 8007 (HPA-770) and LONG PAC-HELO's authored green 8007
 // (HPA-1251), identified by route value, not pixels.
 const STORY_ROUTE_BOARDS = [
@@ -883,6 +883,7 @@ const BR_ROUTE_BOARDS = [
 ] as const;
 const BOSS_ROUTE_BOARDS = [
   { who: 'pachelo', image: 8006, route: 'boss-br' },
+  { who: 'zaku', image: 8007, route: 'br-chaos' },
   { who: 'pachelo', image: 8007, route: 'br-long' },
 ] as const;
 export const routeBoards = (
@@ -1036,8 +1037,8 @@ export class ModeSelect extends Screen {
   private confirm() {
     this.latch = true;
     // A boss's STORY sign confirms the mode outright (authored, HPA-858);
-    // its B.R. sign opens the generated ANOTHER/LONG route step (authored,
-    // HPA-1251).
+    // its B.R. sign opens the generated ANOTHER/CHAOS/LONG route step
+    // (authored, HPA-1251).
     if (
       (BOSSES as readonly Who[]).includes(this.who) &&
       !this.stage &&

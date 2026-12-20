@@ -1,5 +1,5 @@
 // Authored (HPA-770): the generated B.R. CHAOS route — every pair, the boss
-// lane's seeded prelude alliance and the four seeded bosses in one running.
+// lane's seeded prelude alliance and the seeded bosses in one running.
 // One demo-23 loading screen (the red DANGER!! HERE COMES NEW CHALLENGER,
 // no dialogue), one battle on a stage of the CHAOS pool (BR Boss Base,
 // Z Carrier Deck or Chaos Rift, picked from the seed; HPA-1236) — one
@@ -19,7 +19,7 @@ import {
   shufflePairs,
   sourceStep,
 } from './br-another';
-import { ROSTER } from './select';
+import { BOSSES, ROSTER } from './select';
 import type { Battle, Slot, Step } from './story';
 
 export const BR_CHAOS_DEMO = 23;
@@ -55,18 +55,23 @@ const FIXED_PALETTE_PRELUDE: readonly Who[] = [
 
 // Each lane runs concurrently and each entrant has a permanent story seat.
 export const brChaosBattle = (who: Who, seed: number): Battle => {
-  const donor = sourceStep(who, finaleIndex(who));
+  const boss = (BOSSES as readonly Who[]).includes(who);
+  const donor = sourceStep(
+    boss ? 'ryuko' : who,
+    finaleIndex(boss ? 'ryuko' : who),
+  );
   const shuffle = seededShuffle(seed);
   const self = ROSTER.indexOf(who);
   const pairs = shufflePairs(BR_PAIR_POOL, shuffle)
     .filter((members) => !members.includes(self))
     .flat();
   const prelude = bossPrelude(shuffle).map((member) => ROSTER.indexOf(member));
-  const bosses = shuffle(BOSS_SEATS);
+  const bosses = shuffle(BOSS_SEATS.filter((seat) => seat !== self));
   const bossLane = [...prelude, ...bosses];
-  const allySeat = pairs.length + bossLane.length + 1;
+  const enemyCount = pairs.length + bossLane.length;
+  const allySeat = enemyCount + 1;
   // Integer powers give seats 32 and up their own hostility bits.
-  const all = 2 ** (allySeat + 1) - 1;
+  const all = 2 ** ((boss ? enemyCount : allySeat) + 1) - 1;
   const lane = (
     players: readonly number[],
     firstSeat: number,
@@ -106,13 +111,16 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
     slots: [
       ...lane(pairs, 1, PAIR_X, true),
       ...bossSlots,
-      { ...delayedAlly(donor, who), enemies: 2 ** allySeat - 2 },
+      ...(boss
+        ? []
+        : [{ ...delayedAlly(donor, who), enemies: 2 ** allySeat - 2 }]),
     ],
     chaos: {
       pairCount: pairs.length,
       fixedPalettes: FIXED_PALETTE_PRELUDE.map((member) =>
         ROSTER.indexOf(member),
       ),
+      playerSideAwards: !boss,
     },
     randomPalettes: true,
   };

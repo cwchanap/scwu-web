@@ -15,8 +15,8 @@ import {
 // two-step selector — STORY/B.R. sign boards, then the mode's routes — and a
 // confirmed route starts in the original's demos and battles. A boss's STORY
 // sign still confirms on that first step, starting her story; her B.R. now
-// opens the route step too (HPA-1251), two boards — ANOTHER, LONG — where a
-// regular fighter's offers four, CHAOS third and LONG behind it (HPA-770).
+// opens the route step too (HPA-1251), three boards — ANOTHER, CHAOS,
+// LONG — where a regular fighter's offers four, CHAOS third and LONG behind it.
 // The boards
 // draw only on the canvas, so beyond the DOM health/pad signals this spec
 // samples scene pixels: a sign board's region is white-bright when lit
@@ -34,11 +34,12 @@ interface Rect {
 // The inner — always opaque — area of each sign's drawn box in the 960×720
 // scene's pixels (select.ts signRow/HEADER_SPOT at any pick's scale):
 // the mode step's two boards keep HPA-765's 300/660 spots at 0.8×/0.85×
-// hanging at top 250, a two-board route step (a boss's, or STORY's) the
-// same spots at top 285, and a regular B.R. route step's four boards
-// spread their centres 210/390/570/750 at ≈0.37×/≈0.42× (HPA-770) — so
-// the third board is CHAOS and the fourth LONG. The mode's smaller
-// header sits at (414..546, 40..144).
+// hanging at top 250, a two-board STORY route step the same spots at top
+// 285, a boss B.R. route step's three boards centred 240/480/720 there,
+// and a regular B.R. route step's four boards spread their centres
+// 210/390/570/750 at ≈0.37×/≈0.42× (HPA-770) — so the third board is
+// CHAOS and the fourth LONG. The mode's smaller header sits at
+// (414..546, 40..144).
 const MODE_LEFT: Rect = { x: 160, y: 320, w: 180, h: 140 };
 const MODE_RIGHT: Rect = { x: 620, y: 320, w: 180, h: 140 };
 const ROUTE_LEFT: Rect = { x: 160, y: 390, w: 180, h: 130 };
@@ -59,11 +60,14 @@ const ROW4: Record<'a' | 'b' | 'c' | 'd', Rect> = {
   c: { x: 522, y: 218, w: 56, h: 55 },
   d: { x: 702, y: 218, w: 56, h: 55 },
 };
-const ROW2: Record<'a' | 'b' | 'c', Rect> = {
-  a: { x: 252, y: 218, w: 56, h: 55 },
-  b: { x: 612, y: 218, w: 56, h: 55 },
-  c: { x: 432, y: 218, w: 56, h: 55 },
+const ROW3: Record<'a' | 'b' | 'c', Rect> = {
+  a: { x: 212, y: 218, w: 56, h: 55 },
+  b: { x: 452, y: 218, w: 56, h: 55 },
+  c: { x: 692, y: 218, w: 56, h: 55 },
 };
+const B3_ANOTHER: Rect = { x: 175, y: 310, w: 130, h: 80 };
+const B3_CHAOS: Rect = { x: 415, y: 310, w: 130, h: 80 };
+const B3_LONG: Rect = { x: 655, y: 310, w: 130, h: 80 };
 // The LONG partner's trace on the fight's canvas: his story life bar
 // (Match.lifeBars — the seat's 0x1 flag, owner 26 Nov 2026), a pure-green
 // strip under his feet that no hostile draws (the Enemy HP bars option is
@@ -1187,8 +1191,8 @@ test('pair 17: SHUWA is picked in story mode, and each B.R. sign reaches its own
 
 // Remembered routes ride value, not index (HPA-1251): a regular LONG
 // remembered on the four-sign step resolves to the boss route step's own
-// second board — the same two signs ANOTHER shares — instead of an
-// out-of-range index. Confirming there starts the boss's 34-enemy LONG.
+// third board instead of an out-of-range index. Confirming there starts
+// the boss's 34-enemy LONG.
 test('regular→boss: the remembered LONG lands on the boss route step', async ({
   page,
 }) => {
@@ -1275,14 +1279,14 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await press('Enter');
   await shown('route select', 'br-long');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
-  // The boss step resolves the remembered LONG onto its own second
+  // The boss step resolves the remembered LONG onto its own third
   // board — lit under the arrow, ANOTHER dimmed beside it.
   await expect
-    .poll(() => boards(ROUTE_RIGHT, ROUTE_LEFT), VIEW)
+    .poll(() => boards(B3_LONG, B3_ANOTHER), VIEW)
     .toBeGreaterThan(30);
-  await expect.poll(() => routeCursorOver(ROW2, 'b'), VIEW).toBeGreaterThan(70);
+  await expect.poll(() => routeCursorOver(ROW3, 'c'), VIEW).toBeGreaterThan(70);
 
-  // A tap on LONG's drawn box — the right board's centre at 660,
+  // A tap on LONG's drawn box — the right board's centre at 720,
   // the spot the arrow sits over — confirms it: the boss step's touch
   // route start (the keyboard confirms on this step take ANOTHER in the
   // bosses' own tests). ZENKA's LONG brawl seats 34 regular enemies
@@ -1290,7 +1294,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   const tail = await watchAlly();
   let flip: number;
   try {
-    await confirmRoute(() => tap(660, 400));
+    await confirmRoute(() => tap(720, 400));
     await skipToBattle();
     flip = tail.markFlip();
     await tail.waitForFrames(flip, 30);
@@ -1341,9 +1345,9 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
 // The four bosses (HPA-858) joined the selector with a direct B.R. start;
 // HPA-1251 keeps their STORY confirm on the first step — while the
 // selector is up after it the route step's header band must stay the mode
-// step's dark backdrop, and it is not read once the arena renders — but
-// routes her B.R. through the two-sign step like any fighter's.
-test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 twice native', async ({
+// step's dark backdrop, and it is not read once the arena renders — and
+// routes her B.R. through the three-sign step like any fighter's.
+test('bosses: B.R. MODE opens the three-sign route step, CHAOS starts partnerless without their mirror', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -1378,28 +1382,51 @@ test('bosses: B.R. MODE opens the two-sign route step, ANOTHER starts stage 1 tw
   await expect.poll(() => cursorOver('l'), VIEW).toBeGreaterThan(70);
 
   // A tap on the B.R. sign picks and confirms it, and the confirm opens
-  // the boss route step (HPA-1251): two boards — ANOTHER picked, LONG
-  // dimmed — under the lit mode header, where a regular fighter's offers
-  // three. The header lighting after the tap proves the step, and Enter
-  // then confirms ANOTHER off it.
+  // the boss route step (HPA-1251): three boards — ANOTHER picked,
+  // CHAOS and LONG dimmed — under the lit mode header. One right moves
+  // to CHAOS; its lit middle board and Enter then confirm it.
   await tap(720, 300);
   await shown('route select', 'boss-br');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
-    .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)
+    .poll(() => boards(B3_ANOTHER, B3_LONG), VIEW)
+    .toBeGreaterThan(30);
+  await press('d');
+  await shown('route select', 'br-chaos');
+  await expect
+    .poll(() => boards(B3_CHAOS, B3_ANOTHER), VIEW)
     .toBeGreaterThan(30);
   await confirmRoute(() => press('Enter'));
-  await skipToBattle();
+  const bossChaos = await skipToBattle();
 
-  // The route's stage 1 seats ZENKA native (480) over the drawn pair's
-  // first fighter KIKI at twice her native 490 — 980 — and the opener
-  // header's time 0 runs untimed.
+  // ZENKA's CHAOS seats her and 47 ordinary-life hostiles: all seventeen
+  // pairs, the prelude and the other three bosses, with no partner and
+  // no ZENKA mirror. The accessible count is the whole remaining lane.
+  expect(bossChaos.seats[0]).toMatchObject({
+    key: 'zenka',
+    side: 'player',
+    state: 'present',
+  });
+  const hostiles = bossChaos.seats.slice(1);
+  expect(bossChaos.seats).toHaveLength(48);
+  expect(hostiles).toHaveLength(47);
+  expect(hostiles.every((r) => r.side === 'hostile')).toBe(true);
+  expect(bossChaos.seats.some((r) => r.side === 'ally')).toBe(false);
+  expect(hostiles.map((r) => r.key)).not.toContain('zenka');
+  for (const boss of ['alpha', 'shinz', 'dora'])
+    expect(hostiles.filter((r) => r.key === boss)).toHaveLength(1);
+  expect(bossChaos.enemiesLeft).toBe(47);
+  const exported = nativeStats(hostiles[0].key);
+  expect(hostiles[0].maxHp).toBe(exported.life);
+
   await expect(player).toBeVisible();
   await expect(opponent).toBeVisible();
   await expect(player).toHaveAttribute('aria-valuemax', '480');
-  await expect(opponent).toHaveAttribute('aria-valuemax', '980', {
-    timeout: 30_000,
-  });
+  await expect(opponent).toHaveAttribute(
+    'aria-valuemax',
+    String(exported.life),
+    { timeout: 30_000 },
+  );
   await expect(health).toContainText('Time: Unlimited');
   expect(errors).toEqual([]);
 });
@@ -1468,7 +1495,7 @@ test('bosses: STORY MODE keeps the boss’s own story at native seats', async ({
 });
 
 // The other two bosses take the same automated choices — SHIN-Z's B.R.
-// through his two-sign route step to ANOTHER (by tap, the touch route
+// through his three-sign route step to ANOTHER (by tap, the touch route
 // start), DoraEmon straight into his own story — each to its expected
 // battle HUD.
 test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
@@ -1503,7 +1530,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
     .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
     .toBeGreaterThan(40);
 
-  // B.R. opens his two-sign route step (HPA-1251), then a tap on
+  // B.R. opens his three-sign route step (HPA-1251), then a tap on
   // ANOTHER's drawn box confirms it — the touch route start — and the
   // route's stage 1 seats SHIN-Z native (800) over the drawn pair's
   // first fighter feng at twice her native 470 — 940 — the donor
@@ -1512,7 +1539,7 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
   await shown('route select', 'boss-br');
   await expect.poll(() => lum('h', HEADER), VIEW).toBeGreaterThan(160);
   await expect
-    .poll(() => boards(ROUTE_LEFT, ROUTE_RIGHT), VIEW)
+    .poll(() => boards(B3_ANOTHER, B3_LONG), VIEW)
     .toBeGreaterThan(30);
   await confirmRoute(() => tap(300, 400));
   await skipToBattle();
