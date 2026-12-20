@@ -2169,6 +2169,48 @@ it('opens a pick of DELTA on his home stage, Space Night, as the 1P or the 2P, a
   expect(scene.match.stage).toBe('court');
 });
 
+it('shows the Menu’s stage, not DELTA’s home stage, once a story or B.R. run starts after his pick (HPA-1011)', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  const { scene, view, artIn, statuses } = boot();
+  artIn();
+  const pickDelta = () => {
+    scene.openSelect();
+    const select = new CharacterSelect();
+    view.select = select;
+    select.done = ['delta', 'ryuko'];
+    stepSelect(view);
+    expect(statuses.at(-1)!.stage).toBe('spacenight');
+  };
+  const report = () => (view.report as () => void)();
+  scene.setStage('streetnight');
+  // A story run: the Menu's Stage card is back to its own choice.
+  pickDelta();
+  const story = new CharacterSelect(undefined, true);
+  view.select = story;
+  story.done = ['golf', 'golf'];
+  stepSelect(view);
+  report();
+  expect(statuses.at(-1)!.stage).toBe('streetnight');
+  // A B.R. run (the mode select's route) does the same.
+  pickDelta();
+  const boss = new CharacterSelect(undefined, true);
+  const textures = view.textures as { exists: (key: string) => boolean };
+  const origExists = textures.exists;
+  textures.exists = () => true;
+  view.select = boss;
+  boss.done = ['rario', 'rario'];
+  stepSelect(view);
+  textures.exists = origExists;
+  const mode = view.select as ModeSelect;
+  mode.stage = 1;
+  mode.done = 'br-another';
+  stepSelect(view);
+  report();
+  expect(statuses.at(-1)!.stage).toBe('streetnight');
+  // The Menu's choice itself was never touched.
+  expect(view.stage).toBe('streetnight');
+});
+
 it('starts the pair a select picked after Escape left a story, not the battle it left', () => {
   vi.stubGlobal('HTMLElement', class {});
   const { scene, view, artIn } = boot();
