@@ -2359,7 +2359,9 @@ export class Match {
       // full recall and flashes a shard's name (rules/memory.ts). Only the
       // fighter's own moves do (an object's event is no fighter's).
       case 'burn':
-        if (actor === self) (event.later ? memoryBurnLater : memoryBurn)(self);
+        if (actor !== self) break;
+        if (event.later) memoryBurnLater(self);
+        else this.burnt(owner, memoryBurn(self));
         break;
       case 'recall':
         if (actor === self) recallBegin(self, !!event.start);
@@ -3786,6 +3788,12 @@ export class Match {
     return guard && !(box.kind & 0x40);
   }
 
+  // Authored (HPA-1011): the sound of the shards he holds starting to burn,
+  // whichever rule burns them (rules/memory.ts), if they do.
+  private burnt(owner: number, index: number | undefined) {
+    if (index !== undefined) this.sounds.push({ owner, index });
+  }
+
   // The victim's input word is this tick's, or the one a stop saved until
   // its next free step (0x40f2ff).
   private victimInput(target: Fighter) {
@@ -3867,7 +3875,7 @@ export class Match {
     // Authored (HPA-1010): the move he leaves has paid the burn it owed, though
     // it is entered on the very tick it ended and carries the entry of the one
     // he enters (a FULL RECALL typed as its PAYBACK ends: rules/memory.ts).
-    memorySettle(f);
+    this.burnt(this.fighters.indexOf(f), memorySettle(f));
     // Authored (HPA-1009): so is the entry, which his objects take as they
     // are made (rules/memory.ts).
     f.entry = found.entry;
@@ -4931,7 +4939,7 @@ export class Match {
         // (HPA-1009) a burnt memory counts down to empty.
         chargeStep(f, this.effects, (e) => this.delete(e));
         timedStep(f);
-        memoryStep(f);
+        this.burnt(owner, memoryStep(f));
         echoStep(f, this.roundTicks);
         this.blast(f, owner, fuseStep(f));
       });

@@ -671,10 +671,10 @@ def guard_data(who, spec, scripts, entries):
     return {k: guard[k] for k in GUARD_WALK_FIELDS}
 
 
-MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chime", "clang", "cut")
+MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chime", "clang", "cut", "burn")
 # The sounds of a memory are clips of the fighter's sound/ folder, not numbers: export_authored numbers them as it
 # numbers a cue's.
-MEMORY_CLIPS = ("chime", "clang", "cut")
+MEMORY_CLIPS = ("chime", "clang", "cut", "burn")
 # The shards of the HUD's row (hud.ts) hold at most five moves.
 MEMORY_MOST_SLOTS = 5
 
@@ -697,7 +697,7 @@ def memory_data(who, spec, scripts, folder):
     (`riposte`, whose first box is how far it reaches, so it must have one), the effect it shows at a catch (`spark`),
     the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the clips of its
     sound/ folder it plays as a move is learned (`chime`), caught or turned aside (`clang`) and an object of the attacker's
-    is cut (`cut`), numbered in export_authored with the cues' clips. `tell`, if there, names one of its `swaps`, which its
+    is cut (`cut`) and as the shards he holds start to burn (`burn`), numbered in export_authored with the cues' clips. `tell`, if there, names one of its `swaps`, which its
     drawings wear while it is not free. `recall`, if there, is a full recall (HPA-1010): `ticks` (whole, from 1) every move counts as learned, `above`
     the life (native points) it needs more than, `payback` the script it always ends in, `flash` the ticks its shards
     flash as that begins, `bonus` the damage that adds for each move caught up to `max`, `swap` one of the fighter's
@@ -1253,7 +1253,7 @@ def export_authored(fighter, folder, donors, originals=()):
     # that keep it is a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip,
     # "clip:<name>"), in place of the sound it names or on top of the tick's own. A cue of a clip `sounds` already
     # maps plays that number (its first), so no clip is packed twice; the rest are its own sounds, numbered from
-    # OWN_SOUNDS; a memory's three clips (`memory.chime`, `clang` and `cut`, which the rule plays: rules/memory.ts) and a
+    # OWN_SOUNDS; a memory's four clips (`memory.chime`, `clang`, `cut` and `burn`, which the rule plays: rules/memory.ts) and a
     # lamp's beep, which the clock cues on each red blink (rules/clock.ts), come last.
     (PUBLIC / "sounds").mkdir(exist_ok=True)
     sounds = spec.get("sounds", {})

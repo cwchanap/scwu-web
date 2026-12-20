@@ -275,6 +275,7 @@
     "chime": "shard-learned.wav",
     "clang": "catch-clang.wav",
     "cut": "shot-cut.wav",
+    "burn": "shards-burn.wav",
     "tell": "dark",
     "recall": {
       "ticks": 500,
@@ -862,16 +863,6 @@
         "17030": 24,
         "17031": 0,
         "17032": 0
-      }
-    },
-    {
-      "clip": "shards-burn.wav",
-      "at": {
-        "17110": 0,
-        "17120": 88,
-        "17121": 0,
-        "17160": 0,
-        "17170": 0
       }
     },
     {
