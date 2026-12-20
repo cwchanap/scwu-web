@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { lampOf, lifeOf, swapsOf } from '../characters';
+import { CHARACTERS, lampOf, lifeOf, swapsOf } from '../characters';
 import type { Who } from '../characters';
 import { LIFE } from '../matchWorld';
 import { Match } from '../match';
 import type { Input } from '../matchTypes';
-import { playing } from '../testing';
+import type { Battle, Step } from '../story';
+import { knockOut, playing } from '../testing';
 import { colorSwap, readout } from './index';
 import { clockRead, lampState } from './clock';
 
@@ -261,6 +262,35 @@ describe('the three-minute clock (HPA-1356)', () => {
     );
     expect(beeps).toBe(2);
     expect(lampOf('shuwa')?.beep).toBeDefined();
+  });
+
+  it('beeps for a low-life ally, and goes quiet once a blow knocks him out', () => {
+    // TOPPA's story brawl (step 58) seats SHUWA as the CPU ally. A knocked-out
+    // ally stays present, only downed, and his life of 0 reads red.
+    const brawl = (CHARACTERS.toppa.scenario as readonly Step[])[58] as Battle;
+    const match = Match.story('toppa', brawl, 3);
+    const ally = match.fighters.find((f) => f.who === 'shuwa')!;
+    const owner = match.fighters.indexOf(ally);
+    const beep = lampOf('shuwa')!.beep;
+    const beeps = (ticks: number) => {
+      let heard = 0;
+      for (let t = 0; t < ticks; t++) {
+        match.step();
+        match.fighters[0].hp = match.fighters[0].maxHp;
+        if (!ally.downed) ally.hp = 144;
+        heard += match.sounds.filter(
+          (s) => s.owner === owner && s.index === beep,
+        ).length;
+      }
+      return heard;
+    };
+    while (!ally.present || match.roundTicks - match.fightTick < 30)
+      match.step();
+    // Four of the 200 ticks are multiples of 50.
+    expect(beeps(200)).toBe(4);
+    knockOut(match, ally, match.fighters[1]);
+    expect([ally.present, ally.downed, ally.hp]).toEqual([true, true, 0]);
+    expect(beeps(200)).toBe(0);
   });
 
   it('shows his chest lamp dark once the clock is out', () => {
