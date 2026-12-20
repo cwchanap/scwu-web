@@ -5489,7 +5489,7 @@ export const GUIDES_DATA = {
           {
             name: 'ECHO',
             input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
-            desc: 'His armour repeats his last move from where he began it, at 70% damage: a lance or split chain, LUNGE, PASS or CRASH INTRUDE, entered while he plays it or within 1.0 second after. With nothing to repeat, or no stock, it does nothing and spends nothing. One afterimage at a time.',
+            desc: 'His armour repeats his last move from where he began it, at 70% damage: a lance or split chain, LUNGE, PASS or CRASH INTRUDE, entered while he plays it (CRASH INTRUDE only from its landing onward, never off screen) or within 1.0 second after. With nothing to repeat, or no stock, it does nothing and spends nothing. One afterimage at a time.',
             cost: 1,
           },
           {
@@ -5526,7 +5526,7 @@ export const GUIDES_DATA = {
           {
             name: 'BLASTER',
             input: 'at 30% life',
-            desc: 'The first hit that takes him to 150 of his 500 life cracks him, once a round. A burst dazes every fighter nearby who is not guarding, and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
+            desc: 'The first hit that takes him to 150 of his 500 life cracks him, once a round. A burst dazes the grounded fighters nearby who are not guarding (jumping avoids it), and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
             cost: 0,
           },
         ],
