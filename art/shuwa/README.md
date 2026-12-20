@@ -236,8 +236,8 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
   feet, up to 330, about his head (the pose is 307 tall, his stance 350). It does not reach behind him or above his head.
 - A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (nor does it
   clear the stop of his own blow, if a shot hits him in it); the striker's stop and both fighters' power are those of the reaction
-  the hit would have queued, or of the victim's own timeline where the response plays one (RARIO's 1UP gives him its 100 power),
-  but no life a timeline gives or takes: RARIO's mushrooms take only their box's 1. Nothing holds him: a grab whiffs (its response
+  the hit would have queued, or of the victim's own timeline where the response plays one (RARIO's 1UP gives him its 100 power) and
+  its life (the grow's 31, YARA's 29 and the 1UP's 50, as a worker's reaction takes them, KO included). Nothing holds him: a grab whiffs (its response
   a hold, or ZENKA's Clothes off), a super's too, and so does a hold that a hit's handler makes (RYUKO's air drill, Z-MEGA's and
   SHIN-Z's throws): only the hit's own damage lands and he stands on, and the thrower's move ends at the hold as a whiffed throw's
   does (on foot it runs out into neutral, in the air it falls), so the throw never plays and the damage it would have done never
