@@ -5089,7 +5089,8 @@ describe('recovered supers', () => {
 describe('a fighter at rest below the floor (authored)', () => {
   // A blow the hit test finds him with as he falls is queued, and the motion
   // pass takes him past the floor; the next step enters the reaction before
-  // its landing (0x41187f) could, so it stops him 16 px below the floor.
+  // its landing (0x41187f) could, and hit rapid's op 0x01 (83, PC 954) stops
+  // him there, 16 px below the floor, as the B.R. CHAOS crowd's blows do.
   const sunk = () => {
     const match = new Match();
     const [ryuko] = match.fighters;
@@ -5099,11 +5100,11 @@ describe('a fighter at rest below the floor (authored)', () => {
       vy: 19.37,
       gravity: 0.72,
       moving: 'velocity',
-      pending: { action: 'hit', stop: 0, attackerStop: 0, power: 0 },
+      pending: { action: 'hitRapid', stop: 0, attackerStop: 0, power: 0 },
     });
     match.step();
-    expect(ryuko).toMatchObject({ action: 'hit', y: 16.2, vy: 0 });
-    for (let tick = 0; tick < 100 && ryuko.action === 'hit'; tick++)
+    expect(ryuko).toMatchObject({ action: 'hitRapid', y: 16.2, vy: 0 });
+    for (let tick = 0; tick < 100 && ryuko.action === 'hitRapid'; tick++)
       match.step();
     return { match, ryuko };
   };
@@ -5117,7 +5118,7 @@ describe('a fighter at rest below the floor (authored)', () => {
     expect(named(ryuko)).toBe('punch');
   });
 
-  it('guards and jumps as before', () => {
+  it('still guards and jumps, now from the floor', () => {
     const { match, ryuko } = sunk();
     match.step({ guard: true });
     expect(ryuko).toMatchObject({ action: 'guard', y: 0 });
