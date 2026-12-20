@@ -88,7 +88,7 @@ import {
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
-import { oneGrab, opensHold } from './rules/grab';
+import { leavesHeld, oneGrab, opensHold } from './rules/grab';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import {
   caughtBodies,
@@ -2657,7 +2657,7 @@ export class Match {
           holder: self,
         };
         this.placeHeld(self, other);
-        this.holdsVictim(actor, self, other);
+        if (leavesHeld(event.response)) this.holdsVictim(actor, self, other);
         // Like a contact it queues the reaction (0x413136), and it clears
         // the victim's stop (0x413147).
         other.hitStop = 0;
@@ -3000,7 +3000,6 @@ export class Match {
     Object.assign(f, { box: null, boxes: [] });
   }
 
-  // Ops 0x07 and 0x14 on whatever +0xdef9 holds, before either acts.
   // Authored (B.R. CHAOS multi-catch): a hold his own move starts names its
   // victim, if it has none yet, the one it meets until it ends: a hit handler
   // that holds (`opensHold`) caught him with no grab contact (rules/grab.ts).
@@ -3008,6 +3007,7 @@ export class Match {
     if (actor === self && self.action === 'script') self.grabbed ??= victim;
   }
 
+  // Ops 0x07 and 0x14 on whatever +0xdef9 holds, before either acts.
   private seize(self: Fighter, flags: number) {
     if (!self.caught) return;
     const front = flags & 1 ? 1 : -1;
@@ -5395,8 +5395,14 @@ export class Match {
         (blocked ||
           (landed.some((c) => c.target === met) &&
             !landed.some((c) => c.f === met)))
-      )
+      ) {
         this.queueKey(f, handler);
+        // Authored (B.R. CHAOS multi-catch): a hit handler that holds names
+        // whom it met the move's victim now, though its hold may come many
+        // ticks later (CHUNG's 283 at 51), so no other contact links another
+        // in the meantime (rules/grab.ts).
+        if (!blocked && met && opensHold(handler, f.who)) f.grabbed ??= met;
+      }
     }
     for (const [striker] of objectHits) {
       striker.connected = true;

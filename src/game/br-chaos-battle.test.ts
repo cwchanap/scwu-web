@@ -17,7 +17,7 @@ import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
 import type { Slot } from './story';
-import { RYUKO, knockOut, spawn, strike } from './testing';
+import { RYUKO, enter, knockOut, spawn, strike } from './testing';
 
 // A seed whose pair lane opens on KIKI and CHUNG (seats 2 and 3), the pair
 // the lane tests below were written against; the pool's seeded order moves
@@ -1182,6 +1182,28 @@ describe('CHAOS grabs', () => {
       }
     },
   );
+
+  // A hit handler whose reaction ends by itself holds no one: Ryuko's Air Drill
+  // (its handler, 209 + 12, applies the drill's fall, 56) still drills every
+  // fighter it reaches, and its move names no victim.
+  it('keeps the Air Drill, whose hit handler holds no one, on every fighter it reaches', () => {
+    const { match, one, leader, zaku } = crowd();
+    const foes = [leader, zaku];
+    const life = foes.map((f) => f.hp);
+    Object.assign(one, { x: 1000, y: -100, facing: 1 as const });
+    enter(match, one, RYUKO.airDrill, 22);
+    for (const [i, f] of foes.entries()) {
+      Object.assign(f, { x: 1120 + i * 30, y: 0, facing: -1 as const });
+      match.action(f, 'idle', true);
+      f.hitStop = 20;
+    }
+    for (let tick = 0; tick < 300; tick++) {
+      match.step({}, {});
+      expect(one.grabbed).toBeNull();
+    }
+    for (const [i, f] of foes.entries())
+      expect(life[i]! - f.hp, f.who).toBeGreaterThan(0);
+  });
 
   // A shot of the grabber's in flight as his move catches a fighter is a
   // source of its own: its contacts are read before the catch names the
