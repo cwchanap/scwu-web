@@ -55,7 +55,7 @@ def variants():
         head = Image.fromarray(head)
         left, top = (43, 5) if take == "a" else (33, 8)
         tile = head.crop((left, top, left + 24, top + 60))
-        Image.alpha_composite(Image.new("RGBA", tile.size, (*BG, 255)), tile).save(OUT / f"tile-{take}.png")
+        Image.alpha_composite(Image.new("RGBA", tile.size, (40, 88, 152, 255)), tile).save(OUT / f"tile-{take}.png")
         if take == "a":
             hud = Image.fromarray(pixel(rgb, 112))
             hud.crop((54, 48, 124, 69)).save(GAME / "hud-face.png")
