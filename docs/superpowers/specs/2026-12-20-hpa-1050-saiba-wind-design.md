@@ -2,7 +2,7 @@
 
 - **Linear:** [HPA-1050](https://linear.app/cwchanap/issue/HPA-1050/saibas-wind-a-rule-for-the-whole-stage-a-hud-arrow-and-a-practice)
 - **Reviewed against main:** `7192d105` (2026-12-20)
-- **Design review:** [#123 review 6432365460](https://github.com/cwchanap/scwu-web/pull/123#pullrequestreview-6432365460). All five findings are folded in below.
+- **Design reviews:** [#123 review 6432365460](https://github.com/cwchanap/scwu-web/pull/123#pullrequestreview-6432365460) and [#123 review 6432580767](https://github.com/cwchanap/scwu-web/pull/123#pullrequestreview-6432580767). Every finding is folded in below.
 - **Mockups (on the ticket):** `saiba-wind.png` (the rule sketch, HUD arrow under the clock), `menu-wind-option.html` / `menu-wind-option.png` (the Match tab's Wind row)
 - **Delivery:** one draft PR on `jack65786656/hpa-1050-saibas-wind-a-rule-for-the-whole-stage`. These documents come first, then the implementation and acceptance in the same PR.
 - **Implementation plan:** [2026-12-20-hpa-1050-saiba-wind.md](../plans/2026-12-20-hpa-1050-saiba-wind.md)
@@ -57,7 +57,7 @@ Everything else gets no push. That covers every scripted skill, super, throw or 
 1. **A stalled shot comes first,** before the `vx !== 0` test and before the wind-off test. Zeroing its `vx` must not drop it from the rule on the next tick, and turning the wind off or round must not leave it hanging in the air.
 2. **A stalled shot stays still if it is held or spent.** If a super's freeze holds it (`e.held`, `rules/freeze.ts`) or it has no box left (an `onHit` explosion), the rule does nothing that tick. The freeze then holds it still, and an explosion does not fall.
 3. **Otherwise it stalls and falls.** The rule takes back this tick's sideways move (`e.x -= e.vx`) and zeroes `e.vx` and `e.ax`, so a script that rewrites `vx` cannot revive it. Then `fall += 0.24` (the engine's fall gravity, px/tick²) and `e.y += fall`.
-4. **At the floor** (`e.y >= 0`), a shot with a landing handler (`e.onLand`, slot 1) gets `e.vy = fall`. The next object step (`stepObject`, `e.y >= 0 && e.vy > 0`, 0x41241c) then lands it and plays the handler. A shot with no handler keeps `vy` as it was, so `stepObject` does not pin it to the floor. It keeps falling past y 135 and `inWorld` deletes it. This is the looping case, such as Ryuko's axe (227, `end: 'loop'`).
+4. **The floor ends it.** Once a stalled shot is at or below the floor (`e.y >= 0`), unheld and with no hit or guard handler queued (`e.pending === undefined`), `windShot` returns `true` and `moveObjects` deletes it through `Match.delete`. Its slot then frees as any deleted object's does. A stalled shot never lands, so no landing handler (slot 1) plays. This matters for bouncing shots: RARIO's fire (164) lands into fire bunce (165), which hops up and installs 165 as its landing handler again. A growing fall would soon outrun the hop, land it every tick at y 0 inside the world bounds, and keep slot 0 taken, so every later Fire ball would enter P (158) instead. A shot that has not stalled bounces and lands exactly as today. A stalled shot held by a freeze or with a handler queued is deleted on a later floor crossing, once neither is true.
 
 **Known simplifications** (marked `ponytail:` in code):
 
@@ -100,7 +100,7 @@ export function practiceWind(
 export function turnWind(match: WindMatch): void; // flips dir; no-op while off (for BE STILL, ADVENT…)
 export function startGale(match: WindMatch): void; // gale on; no-op while off (for 30% life)
 export function windPush(match: WindMatch, f: Fighter): number; // extra canvas px for travel()
-export function windShot(match: WindMatch, e: Effect): void; // adjusts e.x / e.y (and a stall's vx, ax, vy) after moveObjects' motion
+export function windShot(match: WindMatch, e: Effect): boolean; // adjusts e.x / e.y (and a stall's vx, ax) after moveObjects' motion; true once a stalled shot reaches the floor
 export function windShown(match: WindMatch): Wind | undefined; // HUD read-out; undefined while off
 ```
 
@@ -111,7 +111,7 @@ export function windShown(match: WindMatch): Wind | undefined; // HUD read-out; 
 - Field: `wind: Wind = WIND_OFF;`
 - `usePractice(options: PracticeOptions)` sets `this.practice` and `this.wind = practiceWind(this, options.wind)`. The scene calls it in place of its two direct `match.practice = …` assignments (`scene.ts` `setPractice` and the reset path), so a change takes effect at once and survives a reset. `PracticeOptions` gains `wind: WindSetting`. The Match default stays `'off'`.
 - `travel(f)`: `placeX(f, f.x + f.vx + windPush(this, f), …)` and `placeX(f, f.x + f.moving + windPush(this, f), …)`. Both lines already sit inside `hitStop === 0`, so a stopped fighter gets no push.
-- `moveObjects()`: `windShot(this, e)` right after `e.y += e.vy`, inside the `hitStop === 0` block.
+- `moveObjects()`: `if (windShot(this, e)) this.delete(e);` right after `e.y += e.vy`, inside the `hitStop === 0` block. `delete` already handles an object removed mid-pass: `moveObjects` walks its own sorted copy, and the next step pass frees the slot.
 
 With `wind.dir === 0`, `windPush` returns 0 and `windShot` does nothing to an unstalled shot. A shot can stall only in a gale, so the existing suites, which never set the wind, run as today.
 
@@ -131,7 +131,7 @@ With `wind.dir === 0`, `windPush` returns 0 and `windShot` does nothing to an un
 
 ### Trade-offs
 
-- **Displacement, not velocity.** The wind adds px in the motion passes and never writes `vx` or `vy` on a fighter. Recovered velocities, scripts' op 0x01 reads and reaction tables stay as they are, and switching the wind off cannot leave anything behind. The one exception is a stalled shot: its `vx` and `ax` are zeroed on purpose, and at the floor one with a landing handler gets a `vy` so the engine lands it.
+- **Displacement, not velocity.** The wind adds px in the motion passes and never writes `vx` or `vy` on a fighter. Recovered velocities, scripts' op 0x01 reads and reaction tables stay as they are, and switching the wind off cannot leave anything behind. The one exception is a stalled shot: its `vx` and `ax` are zeroed on purpose, and it is deleted when it reaches the floor.
 - **Classification by state, not a per-move list.** The three fighter cases read state the match already keeps (`action`, `moving`, `entry`). No fighter table is added, so every fighter, authored ones included, works with no data change.
 - **No new HUD art or Svelte component.** The arrow and streaks live in `hud.ts`, and the Wind row reuses the Stage card's markup and stepping.
 
