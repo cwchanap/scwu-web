@@ -742,6 +742,30 @@ describe('DELTA (authored, donor RYUKO)', () => {
     }
   });
 
+  // A second step that misses hands over to the third at its own gate, which
+  // leaves the third's strike with no contact handler: it hit ones armed for
+  // the second step's contact stage (180+100, 188+100), which plays its gate
+  // again, so a masher got the third step twice. RYUKO stands where the second
+  // step passes over (the slam's lower box, the join's, reach him past the
+  // tip's, the cut's).
+  it.each([
+    ['punches', 'punch', 180, 346, [180, 181, 'idle'], 24],
+    ['kicks', 'kick', 188, 196, [188, 189, 'idle'], 16],
+  ] as const)(
+    'plays the third step once when the second misses and it lands, for a press on every other tick: %s',
+    (_name, button, second, gap, steps, damage) => {
+      const { match, f, other, step } = duel('delta', 0, gap);
+      enter(match, f, second);
+      const played: unknown[] = [];
+      for (let t = 0; t < 120; t++) {
+        step({ [button]: t < 40 && t % 2 === 0 });
+        if (played.at(-1) !== playing(f)) played.push(playing(f));
+      }
+      expect(played).toEqual(steps);
+      expect(LIFE - other.hp).toBe(damage);
+    },
+  );
+
   it('ends each chain on its third step: no fourth step', () => {
     // Presses all through OVERHEAD SLAM and SMALL JOIN (and a hit's pause)
     // start nothing.

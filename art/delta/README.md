@@ -438,7 +438,10 @@ in (the crouch). Hits to a standing RYUKO: the punch chain is 14, 14 and 24, 52 
   windows did that to his quicker strikes (one press of H played LOW CUT, HIGH CUT and SMALL JOIN), so his are the longest that
   played no step a press did not ask for: the contact stages 179 from tick 6 for 20 and 187 from 5 for 19, and the second
   steps' stages 180+100 from 5 for 19 and 188+100 from 4 for 21. The second steps' own gates, which read the third press
-  when the strike misses and no stage is entered, are 180 from 16 for 16 and 188 from 10 for 10. A press 14 and 50 ticks
+  when the strike misses and no stage is entered, are 180 from 16 for 16 and 188 from 10 for 10. A gate's jump leaves the
+  handlers the strike armed (a `command` jump is no action change, which is what clears them), so each gate first lets go of
+  slots 2 and 3: left armed, they sent the third step's own strike, when it landed where the second had passed over, into
+  the stage (OTHER TIP's `180+100`) and its gate played the third step a second time. A press 14 and 50 ticks
   into the punch chain, or 10 and 40 into the kick chain, reaches all three steps, hit or blocked; one press plays only the
   first (THRUST, LOW CUT) and its contact stage, then he stands.
   Third presses, in ticks from the second step's contact (c): punches c-2 to c+15 (18 ticks), hit or blocked; kicks c to c+19
