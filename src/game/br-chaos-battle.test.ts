@@ -1136,6 +1136,32 @@ describe('CHAOS grabs', () => {
     for (const [i, f] of foes.entries())
       expect(life[i]! - f.hp, f.who).toBeGreaterThan(0);
   });
+
+  // The victim is the move's alone: once the move is over, his next blow
+  // reaches anyone again (a `grabbed` left set would make it pass through all
+  // but the old victim).
+  it('forgets its victim when the move ends, so the next blow hits another', () => {
+    const { match, one, leader, zaku } = crowd();
+    const { foes } = play(match, leader, RYUKO.grab, [
+      [one, 100],
+      [zaku, OUT_OF_REACH],
+    ]);
+    expect(foes[0]).toMatchObject({ held: true });
+    expect(leader.action).not.toBe('script');
+    expect(leader.grabbed).toBeNull();
+    one.x = leader.x - leader.facing * 600;
+    Object.assign(zaku, {
+      x: leader.x + leader.facing * 70,
+      y: 0,
+      facing: -leader.facing as -1 | 1,
+    });
+    match.action(zaku, 'idle', true);
+    zaku.hitStop = 20;
+    const life = zaku.hp;
+    strike(match, leader, RYUKO.punch);
+    match.step({}, {});
+    expect(life - zaku.hp).toBeGreaterThan(0);
+  });
 });
 
 describe('CHAOS kill rewards', () => {
