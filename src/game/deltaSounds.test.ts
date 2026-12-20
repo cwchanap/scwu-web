@@ -310,7 +310,7 @@ describe('DELTA’s sounds (HPA-1011)', () => {
 
   // His voice is not louder than the RYUKO line it takes the place of (loudest
   // 100 ms, RMS, dBFS; before the mixer, which plays a line at 1, a reaction at
-  // 0.5 and every other sound of a voiced fighter at 0.35): the shouts and cries
+  // 0.8 and every other sound of a voiced fighter at 0.35): the shouts and cries
   // of RYUKO's he maps are -5.0 to -7.5 where his are -9.7 to -11.7, and her
   // refused-super grunt (1) is -10.6 where his hit clip is -11.2. A call that
   // replaces none stands in for the shout of her supers (7). No voice needs a
