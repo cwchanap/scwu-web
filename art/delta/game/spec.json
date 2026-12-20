@@ -687,7 +687,7 @@
       },
       {
         "flags": 0,
-        "probability": 15,
+        "probability": 5,
         "min": 0,
         "max": 1180,
         "steps": [

@@ -316,10 +316,11 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 };
 // Four whole matches against RYUKO's CPU, played by the first test that reads
 // them and shared. The CPU's rolls follow the tables, so a seed that played
-// every move below for one table may not for another: these two do for these.
+// every move below for one table may not for another: these two do for these
+// (FLASHBACK, BLASTER's last row at 5 in 100, is played in three of the four).
 let sampled: Played[] | undefined;
 const sample = () =>
-  (sampled ??= [1, 6].flatMap((seed) =>
+  (sampled ??= [9, 12].flatMap((seed) =>
     ([0, 1] as const).map((side) => match('ryuko', seed, side)),
   ));
 const union = (key: 'calm' | 'blaster') =>
