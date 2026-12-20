@@ -5126,6 +5126,47 @@ describe('a fighter at rest below the floor (authored)', () => {
     match.step({ jump: true });
     expect(ryuko.action).toBe('takeoff');
   });
+
+  it('stands on the floor the tick a hold below it lets him go', () => {
+    // A hold with a positive y places its victim below the floor. A struck
+    // holder's reaction adds its op 0x1a stop to the -1 op 0x07 left
+    // (0x4136fb); counted down, the victim runs on into neutral (0x412fc5)
+    // where the hold had him, and is put on the floor as he does.
+    const match = new Match();
+    const [ryuko] = match.fighters;
+    Object.assign(ryuko, {
+      action: 'superHeld',
+      held: { pose: 1, flags: 0, x: 0, y: 80 },
+      hitStop: 1,
+      y: 120,
+    });
+    match.step();
+    expect(ryuko).toMatchObject({ action: 'superHeld', y: 120 });
+    match.step();
+    expect(ryuko).toMatchObject({ action: 'idle', y: 0, vy: 0 });
+    match.step({ punch: true });
+    expect(named(ryuko)).toBe('punch');
+  });
+
+  it('leaves one rising from below the floor to his flight', () => {
+    // vy < 0 is airborne whatever his y: only one at rest is put on it.
+    const match = new Match();
+    const [ryuko] = match.fighters;
+    Object.assign(ryuko, {
+      action: 'jump',
+      y: 16,
+      vy: -10,
+      gravity: 0.72,
+      moving: 'velocity',
+    });
+    match.step();
+    expect(ryuko.action).toBe('jump');
+    expect(ryuko.vy).toBeLessThan(0);
+    expect(ryuko.y).toBeGreaterThan(0);
+    expect(ryuko.y).toBeLessThan(16);
+    for (let tick = 0; tick < 50 && ryuko.y >= 0; tick++) match.step();
+    expect(ryuko.y).toBeLessThan(0);
+  });
 });
 
 describe('IORI chain', () => {

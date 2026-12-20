@@ -3396,14 +3396,16 @@ export class Match {
     return true;
   }
 
-  // Running out airborne, the free state falls; false on foot.
+  // Running out airborne, the free state falls; false on foot. Authored: on
+  // foot below the floor (a hold he leaves there, 0x4136fb), he is put on it
+  // at once, as the free state's rule in `move` puts one a reaction leaves.
   private runOut(f: Fighter) {
     f.contact = f.struck = 0;
     if (f.y < 0) {
       this.fall(f);
       return true;
     }
-    f.vx = f.vy = 0;
+    f.y = f.vx = f.vy = 0;
     return false;
   }
 
@@ -4269,9 +4271,9 @@ export class Match {
     // engine lands only a fall (0x41187f, y at or past the floor and vy > 0)
     // and reads ground commands only at the floor itself (0x41079a), so one a
     // reaction stopped a few px past it (entered as his fall crossed it) or a
-    // hold left there (a blow or a struck holder freeing him) could guard and
-    // jump but never attack, until a jump or a blow moved him: in B.R.
-    // CHAOS's crowd, for seconds at a time.
+    // hold left there (a blow freeing him; a hold's own release runs out onto
+    // the floor, `runOut`) could guard and jump but never attack, until a
+    // jump or a blow moved him: in B.R. CHAOS's crowd, for seconds at a time.
     if (!airborne && f.y > 0) [f.y, f.vy] = [0, 0];
     // Back in neutral once the round is decided, 0x410ff1 enters the result's
     // action instead of reading commands; airborne, the fall reads them. A
