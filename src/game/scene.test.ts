@@ -690,7 +690,7 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
   expect(added.get('toppa-sound-27')?.volume).toBe(1);
 });
 
-it('plays a sound its fighter’s spec gives a volume at that volume, and the rest of his sounds and RYUKO’s at the mix', () => {
+it('plays a sound its fighter’s spec gives a volume at the mix times that volume, his voice at the mix, and RYUKO’s sounds as they are', () => {
   const { view, sound } = boot();
   const added = new Map<string, number>();
   Object.assign(sound, {
@@ -700,23 +700,28 @@ it('plays a sound its fighter’s spec gives a volume at that volume, and the re
     },
   });
   const play = (key: string) => (view.play as (key: string) => void)(key);
-  // DELTA's lance clips (HPA-1011), and one he has none for: a sound of
-  // RYUKO's he keeps, and the memory's catch.
+  // DELTA's lance clips (HPA-1011), and the sounds he has no volume for: a
+  // sound of RYUKO's he keeps and the memory's catch (his effects, since he
+  // has a voice), his lines and his reactions.
   const volumes = CHARACTERS.delta.soundVolumes!;
   expect(Object.keys(volumes).length).toBeGreaterThan(0);
   for (const index of Object.keys(volumes)) play(`delta-sound-${index}`);
   play('delta-sound-7');
   play(`delta-sound-${CHARACTERS.delta.memory!.clang}`);
+  play('delta-sound-6');
+  play('delta-sound-14');
   play('ryuko-sound-37');
   expect(Object.fromEntries(added)).toEqual({
     ...Object.fromEntries(
       Object.entries(volumes).map(([index, volume]) => [
         `delta-sound-${index}`,
-        volume,
+        0.35 * volume,
       ]),
     ),
-    'delta-sound-7': 1,
-    [`delta-sound-${CHARACTERS.delta.memory!.clang}`]: 1,
+    'delta-sound-7': 0.35,
+    [`delta-sound-${CHARACTERS.delta.memory!.clang}`]: 0.35,
+    'delta-sound-6': 1,
+    'delta-sound-14': 0.5,
     'ryuko-sound-37': 1,
   });
 });
@@ -736,7 +741,7 @@ it('restores the stage mix when the same court track plays without an authored f
     scene.match = new Match('practice', false, 0, ['chung', who]);
     (view.playMusic as () => void)();
     expect(play).toHaveBeenLastCalledWith({
-      volume: who === 'ryuko' || who === 'delta' ? 1 : 0.25,
+      volume: who === 'ryuko' ? 1 : 0.25,
     });
   }
 });

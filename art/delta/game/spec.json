@@ -746,6 +746,15 @@
       }
     ]
   },
+  "sounds": {
+    "1": "voice-hit.wav",
+    "6": "voice-heavy.wav",
+    "10": "voice-heavy.wav",
+    "12": "voice-heavy.wav",
+    "14": "voice-hit.wav",
+    "15": "voice-hit.wav",
+    "16": "voice-ko.wav"
+  },
   "volumes": {
     "lance-thrust.wav": 0.7,
     "lance-slam.wav": 0.65,
@@ -899,6 +908,91 @@
         "17160": 120
       },
       "replace": 7
+    },
+    {
+      "clip": "voice-light.wav",
+      "at": {
+        "178": 10,
+        "186": 4
+      }
+    },
+    {
+      "clip": "voice-medium.wav",
+      "at": {
+        "180": 10,
+        "188": 5
+      }
+    },
+    {
+      "clip": "voice-heavy.wav",
+      "at": {
+        "189": 6
+      }
+    },
+    {
+      "clip": "voice-riposte.wav",
+      "at": {
+        "17060": 0
+      }
+    },
+    {
+      "clip": "voice-voltekka.wav",
+      "at": {
+        "17110": 100
+      }
+    },
+    {
+      "clip": "voice-flashback.wav",
+      "at": {
+        "17120": 0
+      }
+    },
+    {
+      "clip": "voice-full-recall.wav",
+      "at": {
+        "17130": 10
+      },
+      "replace": 7
+    },
+    {
+      "clip": "voice-payback.wav",
+      "at": {
+        "17140": 0
+      }
+    },
+    {
+      "clip": "voice-crack.wav",
+      "at": {
+        "17150": 20
+      }
+    },
+    {
+      "clip": "voice-blaster-voltekka.wav",
+      "at": {
+        "17160": 0
+      }
+    },
+    {
+      "clip": "voice-echo.wav",
+      "at": {
+        "17170": 0
+      }
+    },
+    {
+      "clip": "voice-win.wav",
+      "at": {
+        "clip:win": 1
+      }
+    },
+    {
+      "at": {
+        "32": 211,
+        "32+2": 211,
+        "32+3": 162,
+        "33": 217,
+        "34": 213
+      },
+      "replace": 45
     }
   ],
   "cpu": [

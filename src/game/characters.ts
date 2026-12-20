@@ -444,6 +444,11 @@ export const phaseOf = (who: Who): PhaseSpec | undefined =>
 // DELTA's ECHO (HPA-1010); no other fighter has one.
 export const echoOf = (who: Who): EchoSpec | undefined =>
   (CHARACTERS[who] as { echo?: EchoSpec } | undefined)?.echo;
+// Whether sound `index` of an authored fighter is one of his voice lines or
+// reactions (the exported `voiceSounds`); none of a recovered fighter's is.
+export const isVoiceSound = (who: Who, index: number): boolean =>
+  !!(CHARACTERS[who] as { voiceSounds?: Partial<Record<number, string>> })
+    .voiceSounds?.[index];
 // A fighter's colour swaps (HPA-1356): SHUWA's chest lamp, TOPPA's lenses.
 export const swapsOf = (who: Who): Swaps | undefined =>
   (CHARACTERS[who] as { swaps?: Swaps } | undefined)?.swaps;
