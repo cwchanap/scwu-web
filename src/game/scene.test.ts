@@ -727,7 +727,8 @@ it('plays a sound its fighter’s spec gives a volume at the mix times that volu
 });
 
 it('boosts calls, ducks other sounds until the last speaker finishes and restores cached outputs', () => {
-  const { scene, view, sound, audio } = boot();
+  const { scene, view, sound, audio, artIn } = boot();
+  artIn();
   const gains: ReturnType<typeof vi.fn>[] = [];
   const shapers: { curve?: Float32Array }[] = [];
   const node = () => ({
@@ -793,6 +794,15 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
   scene.match.sounds = [{ owner: 1, index: 25 }];
   tick();
   expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
+  scene.match.sounds = [{ owner: 0, index: 12 }];
+  tick();
+  expect(gains[1]).toHaveBeenLastCalledWith(0.5, 7, 0.012);
+  playing.set('shuwa-sound-12', false);
+  scene.match.sounds = [];
+  const hold = vi.spyOn(scene.match, 'packHold').mockReturnValue(true);
+  (view.update as (time: number, delta: number) => void)(0, 10);
+  expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
+  hold.mockRestore();
   scene.match = new Match('practice', false, 0, ['ryuko', 'chung']);
   reset();
   expect(output.connect).toHaveBeenLastCalledWith(destination);

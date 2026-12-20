@@ -2175,17 +2175,20 @@ export class TrainingScene extends Phaser.Scene {
           : 1;
       this.play(key, owner, copies);
     }
-    if (this.battleMix) {
-      let speaking = false;
-      for (const id of this.lastLine.values()) {
-        const voice = this.voices.get(id);
-        if (voice?.isPlaying && soundKinds.get(voice.key) === 'line') {
-          speaking = true;
-          break;
-        }
+    this.refreshBattleMix();
+  }
+
+  private refreshBattleMix() {
+    if (!this.battleMix) return;
+    let speaking = false;
+    for (const id of this.lastLine.values()) {
+      const voice = this.voices.get(id);
+      if (voice?.isPlaying && soundKinds.get(voice.key) === 'line') {
+        speaking = true;
+        break;
       }
-      this.battleMix.duck(speaking);
     }
+    this.battleMix.duck(speaking);
   }
 
   private play(key: string, owner = 0, copies = 1) {
@@ -2720,6 +2723,7 @@ export class TrainingScene extends Phaser.Scene {
       // Polled before the guard, inside the catch: a pad wrapper's own fault
       // takes the same error path as a failed draw rather than being lost.
       this.pollInput();
+      this.refreshBattleMix();
       if (!this.ready || this.error || this.loading) return;
       if (this.select) {
         if (!this.frozen())
