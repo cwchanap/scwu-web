@@ -1303,6 +1303,16 @@ def export_authored(fighter, folder, donors, originals=()):
         memory.update({k: own_sound(memory[k]) for k in MEMORY_CLIPS})
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
+    # `volumes` ({clip: volume, 0 to 1}, HPA-1011) lowers a clip the mixer plays (scene.ts): as written, by the number
+    # the clip has, for a clip some cue, `sounds` or memory plays.
+    volumes = spec.get("volumes", {})
+    if not isinstance(volumes, dict):
+        sys.exit(f"{who}'s volumes are {json.dumps(volumes)}, not an object; refusing to export.")
+    if lost := sorted(set(volumes) - set(mapped) - set(own_sounds)):
+        sys.exit(f"{who}'s volumes name {lost}, which nothing plays; refusing to export.")
+    if bad := {c: v for c, v in volumes.items() if type(v) not in (int, float) or not 0 <= v <= 1}:
+        sys.exit(f"{who}'s volumes are {json.dumps(bad)}, which are not numbers from 0 to 1; refusing to export.")
+    data["soundVolumes"] = {str(mapped.get(clip, own_sounds.get(clip))): v for clip, v in volumes.items()}
     # Reactions share the fighter's voice channel, but sit below move calls and KOs.
     clips_by_index = {**sounds, **{str(n): clip for clip, n in own_sounds.items()}}
     data["voiceSounds"] = {

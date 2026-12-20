@@ -1242,6 +1242,7 @@ interface Spec {
     cut: string;
     tell?: string;
   };
+  volumes?: Record<string, number>;
   moves: string;
 }
 interface Authored {
@@ -1916,6 +1917,7 @@ describe("DELTA's authored export", () => {
     chip: number;
     guardWalk?: Record<string, unknown>;
     memory?: Record<string, unknown>;
+    soundVolumes?: Record<string, number>;
     swaps?: { images: number[]; colors: Record<string, [number, number][]> };
     armour: {
       twins: Record<string, number[]>;
@@ -2777,6 +2779,71 @@ describe("DELTA's authored export", () => {
       expect(refused.late).toContain('not ticks (from 0)');
       // His ECHO makes one: without the block it has nothing to repeat.
       expect(refused.none).toContain('needs an echo block');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  // HPA-1011: spec.json `volumes`, a clip's volume the mixer plays it at.
+  it('passes a clip’s volume through by its number, and refuses a volume that is no number from 0 to 1, a clip nothing plays and a map that is none', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'volumes-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'spec_path = tmp / "game/spec.json"',
+            'base = json.loads(spec_path.read_text(encoding="utf8"))',
+            'def run(change=lambda s: None):',
+            '    spec = json.loads(json.dumps(base))',
+            '    change(spec)',
+            '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def loud(s): s["volumes"]["lance-thrust.wav"] = 1.5',
+            'def negative(s): s["volumes"]["join.wav"] = -0.1',
+            'def text(s): s["volumes"]["join.wav"] = "0.5"',
+            'def flag(s): s["volumes"]["join.wav"] = True',
+            'def silent(s): s["volumes"]["join.wav"] = 0',
+            'def lost(s): s["volumes"]["no-such-clip.wav"] = 0.5',
+            'def unplayed(s): s["cues"] = [c for c in s["cues"] if c["clip"] != "join.wav"]',
+            'def memory(s): s["volumes"]["shard-learned.wav"] = 0.5',
+            'def listed(s): s["volumes"] = [0.5]',
+            'def none(s): del s["volumes"]',
+            'out = dict(good=run(), loud=run(loud), negative=run(negative), text=run(text), flag=run(flag), silent=run(silent), lost=run(lost), unplayed=run(unplayed), memory=run(memory), listed=run(listed), none=run(none))',
+            'print(json.dumps(out))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.loud).toContain('"lance-thrust.wav": 1.5');
+      expect(refused.loud).toContain('not numbers from 0 to 1');
+      expect(refused.negative).toContain('not numbers from 0 to 1');
+      expect(refused.text).toContain('not numbers from 0 to 1');
+      expect(refused.flag).toContain('not numbers from 0 to 1');
+      // Silent is a volume; a clip that no cue or memory plays is no clip.
+      expect(refused.silent).toBe('exported');
+      expect(refused.lost).toContain("name ['no-such-clip.wav']");
+      expect(refused.unplayed).toContain("name ['join.wav']");
+      // A memory's clip is played too.
+      expect(refused.memory).toBe('exported');
+      expect(refused.listed).toContain('not an object');
+      // The map is optional: with none the export lowers nothing.
+      expect(refused.none).toBe('exported');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
