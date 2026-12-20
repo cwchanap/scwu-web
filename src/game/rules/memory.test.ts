@@ -55,6 +55,7 @@ const MEMORY: MoveMemory = {
   swipe: SWIPE,
   chime: 45,
   clang: 30,
+  cut: 31,
   tell: 'dark',
 };
 const OWNER: Who = 'kiki';
@@ -722,8 +723,9 @@ describe('the move memory (HPA-1009)', () => {
         );
         expect(m.spawned, action).toEqual([{ action: SLASH, owner: 1 }]);
         expect(m.cut).toHaveBeenCalledTimes(1);
-        expect(m.sounds, action).toEqual([{ owner: 1, index: MEMORY.clang }]);
-        // Turned aside is the same.
+        // The cut has its own sound, which a strike turned aside lacks.
+        expect(m.sounds, action).toEqual([{ owner: 1, index: MEMORY.cut }]);
+        // Turned aside is the same, with the clang.
         const far = learned(300);
         far.target.action = action;
         expect(far.meet(), action).toBe(true);
@@ -731,6 +733,7 @@ describe('the move memory (HPA-1009)', () => {
           stands.includes(action) ? { key: SWIPE } : null,
         );
         expect(far.spawned, action).toEqual([{ action: SLASH, owner: 1 }]);
+        expect(far.sounds, action).toEqual([{ owner: 1, index: MEMORY.clang }]);
       }
     });
 
@@ -791,7 +794,7 @@ describe('the move memory (HPA-1009)', () => {
           expect(m.target.branch, `${gap}`).toBe(GUARD.stance);
           expect(m.spawned, `${gap}`).toEqual([{ action: SLASH, owner: 1 }]);
           expect(m.sounds, `${gap}`).toEqual([
-            { owner: 1, index: MEMORY.clang },
+            { owner: 1, index: gap === 300 ? MEMORY.clang : MEMORY.cut },
           ]);
           expect(m.target.memory!.walled).toBeFalsy();
         }
@@ -1078,7 +1081,8 @@ describe('the move memory in a match (HPA-1009)', () => {
     const hp = f.hp;
     const third = blow({ axe: true }, 150);
     expect(f.hp).toBe(hp);
-    expect(third.sounds).toContain(MEMORY.clang);
+    expect(third.sounds).toContain(MEMORY.cut);
+    expect(third.sounds).not.toContain(MEMORY.clang);
     // No riposte, no hold on the thrower, and the axe is not still flying.
     expect(f.branch).not.toBe(RIPOSTE);
     expect(other.hitStop).toBe(0);

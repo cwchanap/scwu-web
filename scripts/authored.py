@@ -141,8 +141,8 @@ def png_rgba(content):
     return out
 
 
-# A fighter's own sound numbers (spec.json's cues and the lamp's beep), clear of the donor's and the grafts' (their
-# donor's number plus 11000 to 14999).
+# A fighter's own sound numbers (spec.json's cues, memory clips and the lamp's beep), clear of the donor's and the
+# grafts' (their donor's number plus 11000 to 14999).
 OWN_SOUNDS = 20000
 # The inert command entry: no actions, steps [0x2000]. Every entry a fighter neither keeps nor gives a move of its own
 # becomes this.
@@ -671,7 +671,10 @@ def guard_data(who, spec, scripts, entries):
     return {k: guard[k] for k in GUARD_WALK_FIELDS}
 
 
-MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chime", "clang")
+MEMORY_FIELDS = ("slots", "learnAt", "riposte", "spark", "slash", "swipe", "chime", "clang", "cut")
+# The sounds of a memory are clips of the fighter's sound/ folder, not numbers: export_authored numbers them as it
+# numbers a cue's.
+MEMORY_CLIPS = ("chime", "clang", "cut")
 # The shards of the HUD's row (hud.ts) hold at most five moves.
 MEMORY_MOST_SLOTS = 5
 
@@ -688,14 +691,14 @@ def memory_keys(memory):
     return [memory[k] for k in ("riposte", "spark", "slash", "swipe")] + ([memory["recall"]["payback"]] if "recall" in memory else [])
 
 
-def memory_data(who, spec, scripts, sounds):
+def memory_data(who, spec, scripts, folder):
     """A move memory (HPA-1009, spec.json `memory`, src/game/rules/memory.ts): how many moves it keeps (`slots`, 1 to 5, the
     shards the HUD's row holds) and how many times one must open it to be learned (`learnAt`), whole numbers from 1; the scripts it answers a learned move with
     (`riposte`, whose first box is how far it reaches, so it must have one), the effect it shows at a catch (`spark`),
-    the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the donor's sound numbers it plays as a move is
-    learned (`chime`) and caught (`clang`), which must be among `sounds`, the numbers it has (a sound it lacks is an empty
-    one, which stops every sound). `tell`, if there, names one of its `swaps`, which its drawings wear while it is not
-    free. `recall`, if there, is a full recall (HPA-1010): `ticks` (whole, from 1) every move counts as learned, `above`
+    the effect it shows at a cut or turned-aside one (`slash`) and the move it plays there (`swipe`), each one of the fighter's; and the clips of its
+    sound/ folder it plays as a move is learned (`chime`), caught or turned aside (`clang`) and an object of the attacker's
+    is cut (`cut`), numbered in export_authored with the cues' clips. `tell`, if there, names one of its `swaps`, which its
+    drawings wear while it is not free. `recall`, if there, is a full recall (HPA-1010): `ticks` (whole, from 1) every move counts as learned, `above`
     the life (native points) it needs more than, `payback` the script it always ends in, `flash` the ticks its shards
     flash as that begins, `bonus` the damage that adds for each move caught up to `max`, `swap` one of the fighter's
     `swaps` and `glow` an op 0x23 colour (`mode`, `r`, `g`, `b`, `fade`) its drawings wear while it runs. Passed through as
@@ -708,7 +711,7 @@ def memory_data(who, spec, scripts, sounds):
         sys.exit(f"{who}'s memory is {json.dumps(memory)}, not an object; refusing to export.")
     if lost := [k for k in MEMORY_FIELDS if k not in memory]:
         sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
-    if bad := [k for k in MEMORY_FIELDS if type(memory[k]) is not int or memory[k] < 1]:
+    if bad := [k for k in MEMORY_FIELDS if k not in MEMORY_CLIPS and (type(memory[k]) is not int or memory[k] < 1)]:
         sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
     if "recall" in memory:
         recall = memory["recall"]
@@ -735,8 +738,8 @@ def memory_data(who, spec, scripts, sounds):
         sys.exit(f"{who}'s memory names {lost}, which it lacks; refusing to export.")
     if not any(e["op"] == "box" and e["w"] for e in scripts[str(memory["riposte"])]["events"]):
         sys.exit(f"{who}'s memory riposte {memory['riposte']} has no box, which is how far it reaches; refusing to export.")
-    if lost := sorted(memory[k] for k in ("chime", "clang") if memory[k] not in sounds):
-        sys.exit(f"{who}'s memory plays the sounds {lost}, which it lacks; refusing to export.")
+    if lost := [memory[k] for k in MEMORY_CLIPS if type(memory[k]) is not str or not (folder / "sound" / memory[k]).is_file()]:
+        sys.exit(f"{who}'s memory plays the clips {lost}, which its sound/ folder lacks; refusing to export.")
     if "tell" in memory and memory["tell"] not in spec.get("swaps", {}):
         sys.exit(f"{who}'s memory tell {memory['tell']!r} is not one of its swaps; refusing to export.")
     if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall"}):
@@ -1015,7 +1018,7 @@ def export_authored(fighter, folder, donors, originals=()):
                 frame["events"] = [e for e in frame["events"] if not cut_spawn(e)]
     form = form_data(who, spec, scripts)  # whose scripts only the runtime enters, so no command or jump reaches them
     guard = guard_data(who, spec, scripts, entries)  # likewise: entered by the rule, once `raise` has run
-    memory = memory_data(who, spec, scripts, {x["index"] for x in data["sounds"]})  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
+    memory = memory_data(who, spec, scripts, folder)  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
     echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
@@ -1250,7 +1253,8 @@ def export_authored(fighter, folder, donors, originals=()):
     # that keep it is a cue instead: `cues` puts a clip on one tick of one script (or one frame of a clip,
     # "clip:<name>"), in place of the sound it names or on top of the tick's own. A cue of a clip `sounds` already
     # maps plays that number (its first), so no clip is packed twice; the rest are its own sounds, numbered from
-    # OWN_SOUNDS; a lamp's beep, which the clock cues on each red blink (rules/clock.ts), comes last.
+    # OWN_SOUNDS; a memory's three clips (`memory.chime`, `clang` and `cut`, which the rule plays: rules/memory.ts) and a
+    # lamp's beep, which the clock cues on each red blink (rules/clock.ts), come last.
     (PUBLIC / "sounds").mkdir(exist_ok=True)
     sounds = spec.get("sounds", {})
     if unknown := sorted(int(n) for n in sounds if int(n) not in {s["index"] for s in data["sounds"]}):
@@ -1295,6 +1299,8 @@ def export_authored(fighter, folder, donors, originals=()):
             else:
                 events.insert(next((i for i, e in enumerate(events) if e["t"] > t), len(events)),
                               dict(op="sound", index=index, t=t))
+    if memory:
+        memory.update({k: own_sound(memory[k]) for k in MEMORY_CLIPS})
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
     # Reactions share the fighter's voice channel, but sit below move calls and KOs.

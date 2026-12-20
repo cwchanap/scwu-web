@@ -48,15 +48,15 @@ import type { MoveMemory } from '../characters';
 // - cut: it is not the attacker's own body but an object he owns (a shot, a
 //   beam, a helper): the object goes (a fuse's burst takes the mark it was to
 //   close with it, cutObject in rules/marks.ts), and the `slash` shows where it
-//   met him;
+//   met him, with the `cut` sound;
 // - turned aside: the attacker's own strike from beyond the riposte's reach:
-//   the slash too, nothing more;
+//   the slash too, with the `clang`, nothing more;
 // - caught: the attacker's own strike within the riposte's reach: the attacker
 //   freezes for CATCH_FREEZE ticks and he enters the `riposte`, with the
-//   `spark` where it met him. Nothing avoids it: for the riposte the caught
-//   attacker has a body whatever his drawing shows and wherever he is, in front
-//   of the lance and no higher than its box (caughtBodies), and its box carries
-//   the unguardable kind bit.
+//   `spark` where it met him and the `clang`. Nothing avoids it: for the
+//   riposte the caught attacker has a body whatever his drawing shows and
+//   wherever he is, in front of the lance and no higher than its box
+//   (caughtBodies), and its box carries the unguardable kind bit.
 //
 // A cut or turned-aside move plays his `swipe` too (an armoured flick of the
 // lance) only from a plain stand (SWIPES_FROM: standing, walking, turning), and
@@ -700,7 +700,12 @@ export function memoryMeets(
       slot: 0,
       z: 0x5d,
     });
-    match.sounds.push({ owner, index: spec.clang });
+    // The clang of a catch or a strike turned aside, the cut's own for an
+    // object.
+    match.sounds.push({
+      owner,
+      index: source === attacker ? spec.clang : spec.cut,
+    });
     // An object goes; a strike is over: nothing it would have entered on a hit
     // follows, and its boxes are gone (a held attacker's would clash with the
     // riposte's, and strip it).
