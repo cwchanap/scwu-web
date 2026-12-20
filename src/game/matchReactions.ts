@@ -442,6 +442,13 @@ export const ownPower = (key: ObjectKey, who: Who) =>
         : [self, other],
     [0, 0],
   );
+// The life those t=0 op 0x15s give (or, below 0, take) the victim: RARIO's
+// grow 31, YARA −29 and 1UP 50 (Ryuko's 115–117).
+export const ownLife = (key: ObjectKey, who: Who) =>
+  script(key, who).events.reduce(
+    (life, e) => (e.op === 'power' && !e.t ? life + e.selfLife : life),
+    0,
+  );
 // 0x40f010: a guard takes the striker's chip percentage (+0x7ca5, 0x40f6be)
 // only from a box of kind bit 2. A hit loses the striker's decay (+0x7ca8)
 // percent per hit the victim has taken (+0xdf01, 0x40f795), then scales by

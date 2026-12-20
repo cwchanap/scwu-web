@@ -2110,15 +2110,16 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     });
 
     // RYUKO's box (damage 1) naming `response` meets him from in front, the
-    // meters of both at nothing before it: the power his and hers are worth
-    // three ticks later, which the worker's reaction credits as it is entered
-    // (enterPending) and the giant, who takes none, at the hit.
-    function powered(giant: boolean, response: number) {
+    // meters of both at nothing and his life at `hp` before it: the two
+    // fighters three ticks later, with what the worker's reaction gives as it
+    // is entered (enterPending) and the giant, who takes none, at the hit.
+    function struckBy(giant: boolean, response: number, hp = 0) {
       const { match, f, other, step } = giant
         ? grown(130)
         : duel('shuwa', 0, 130);
       enter(match, other, RYUKO.hitUp, 0);
       Object.assign(f, { stock: 0, power: 0 });
+      if (hp) f.hp = hp;
       Object.assign(other, {
         stock: 0,
         power: 0,
@@ -2126,8 +2127,12 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         responses: Array(8).fill(response),
       });
       for (let t = 0; t < 3; t++) step();
-      return [f, other].map((p) => p.stock * perStockOf(p.who) + p.power);
+      return [f, other];
     }
+    const powered = (giant: boolean, response: number) =>
+      struckBy(giant, response).map(
+        (p) => p.stock * perStockOf(p.who) + p.power,
+      );
     it.each([
       ['a basic hit', 1, [3, 2]],
       ['an air hit, whose own timeline it reads', 2, [3, 2]],
@@ -2140,6 +2145,27 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         expect(powered(true, response)).toEqual(gain);
       },
     );
+
+    // RARIO's mushrooms play from his own timeline, which gives or takes life
+    // as it does the worker's: the grow's 31, YARA's 29 and the 1UP's 50, each
+    // besides the box's 1.
+    it.each([
+      ["RARIO's grow", 65, 300 - 1 + 31],
+      ["RARIO's YARA", 66, 300 - 1 - 29],
+      ["RARIO's 1UP", 67, 300 - 1 + 50],
+    ])(
+      "takes the life of %s as the worker's own timeline gives it",
+      (_name, response, hp) => {
+        for (const giant of [true, false])
+          expect(struckBy(giant, response, 300)[0].hp, `${giant}`).toBe(hp);
+      },
+    );
+
+    it('falls to a mushroom that takes the last of his life, the form ending', () => {
+      const [f] = struckBy(true, 66, 3);
+      expect([f.hp, f.downed, f.form]).toEqual([0, true, null]);
+      expect(struckBy(false, 66, 3)[0]).toMatchObject({ hp: 0, downed: true });
+    });
 
     it('takes a shot too, without flinching', () => {
       const duelled = grown(500);
