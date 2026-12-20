@@ -129,8 +129,8 @@ export function clockBoost(
 }
 
 // The end of a tick: a running clock moves on, and a red lamp beeps as each
-// red blink begins (the sound returned), not on a fighter who is down: his
-// life of 0 reads red, and a knocked-out ally stays present to the battle's end.
+// red blink begins (the sound returned), not for a fighter at 0 life: his lamp
+// reads red, and a knocked-out ally stays present to the battle's end.
 export function clockStep(match: ClockMatch, f: Fighter) {
   const lamp = lampOf(f.who);
   if (!lamp) return undefined;
@@ -138,7 +138,7 @@ export function clockStep(match: ClockMatch, f: Fighter) {
     f.clock = Math.min(lamp.minutes * lamp.minute, f.clock + 1);
   return lamp.beep !== undefined &&
     f.present &&
-    !f.downed &&
+    f.hp > 0 &&
     match.ticks % 50 === 0 &&
     lampState(match, f) === 'red'
     ? lamp.beep

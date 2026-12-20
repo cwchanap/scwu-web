@@ -2109,15 +2109,26 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       ]);
     });
 
-    // RYUKO's box (damage 1) naming `response` meets him from in front, the
-    // meters of both at nothing and his life at `hp` before it: the two
-    // fighters three ticks later, with what the worker's reaction gives as it
-    // is entered (enterPending) and the giant, who takes none, at the hit.
-    function struckBy(giant: boolean, response: number, hp = 0) {
+    // RYUKO's box (damage 1) naming `response` meets him from in front (or
+    // from behind), the meters of both at nothing and his life at `hp` before
+    // it: the two fighters three ticks later, with what the worker's reaction
+    // gives as it is entered (enterPending) and the giant, who takes none, at
+    // the hit.
+    function struckBy(
+      giant: boolean,
+      response: number,
+      hp = 0,
+      behind = false,
+    ) {
       const { match, f, other, step } = giant
         ? grown(130)
         : duel('shuwa', 0, 130);
       enter(match, other, RYUKO.hitUp, 0);
+      if (behind) {
+        // Mid-swing, so that he does not turn to the other on his own.
+        if (giant) enter(match, f, form.punch, 5);
+        Object.assign(other, { x: f.x - 130, facing: 1 });
+      }
       Object.assign(f, { stock: 0, power: 0 });
       if (hp) f.hp = hp;
       Object.assign(other, {
@@ -2161,11 +2172,14 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       },
     );
 
-    it('falls to a mushroom that takes the last of his life, the form ending', () => {
-      const [f] = struckBy(true, 66, 3);
-      expect([f.hp, f.downed, f.form]).toEqual([0, true, null]);
-      expect(struckBy(false, 66, 3)[0]).toMatchObject({ hp: 0, downed: true });
-    });
+    // The fall turns him to the striker, here behind him, as any KO does.
+    it.each([true, false])(
+      'falls to a mushroom that takes the last of his life, the form ending, facing a striker behind him (giant: %s)',
+      (giant) => {
+        const [f] = struckBy(giant, 66, 3, true);
+        expect([f.hp, f.downed, f.form, f.facing]).toEqual([0, true, null, -1]);
+      },
+    );
 
     it('takes a shot too, without flinching', () => {
       const duelled = grown(500);
