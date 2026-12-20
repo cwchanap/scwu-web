@@ -5150,6 +5150,43 @@ describe('mode select (HPA-770 CHAOS route)', () => {
       expect(f, f.who).toMatchObject({ maxHp: lifeOf(f.who) });
   });
 
+  it('carries a boss CHAOS pick into a partnerless battle without their mirror', async () => {
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
+    artIn();
+    const textures = view.textures as { exists: (key: string) => boolean };
+    textures.exists = (key) => !key.startsWith('demo');
+    const mode = openPick(view, 'zenka');
+    confirmRoute(mode, 'br-chaos');
+    expect(mode.done).toBe('br-chaos');
+    stepSelect(view);
+    const story = view.story as Story;
+    expect(story.who).toBe('zenka');
+    expect(story.route).toBe('br-chaos');
+    expect(story.br).toBe(true);
+    await passRouteDemo(view, completes, finishLoad, 23);
+
+    expect(scene.match.br).toBe(true);
+    expect(scene.match.battle).toEqual(brChaosBattle('zenka', 5));
+    expect(scene.match.fighters).toHaveLength(48);
+    expect(scene.match.enemiesOfOne).toHaveLength(47);
+    expect(scene.match.fighters.slice(1).map((f) => f.who)).not.toContain(
+      'zenka',
+    );
+    expect(
+      scene.match.fighters.some((f, i) => i > 0 && !scene.match.hostile(0, i)),
+    ).toBe(false);
+    expect(
+      scene.match.fighters.filter(
+        (f, i) => i > 0 && (BOSSES as readonly Who[]).includes(f.who),
+      ),
+    ).toHaveLength(3);
+    const bossLane = scene.match.battle!.chaos!.pairCount + 1;
+    expect(bossLane).toBe(35);
+    expect(
+      scene.match.fighters.flatMap((f, i) => (f.present ? [i] : [])),
+    ).toEqual([0, 1, bossLane]);
+  });
+
   it('a lost CHAOS battle runs Continue into the identical immutable lineup', async () => {
     const { scene, view, artIn, completes, finishLoad, statuses } = boot();
     artIn();

@@ -52,8 +52,12 @@ const entryOf = (slot: Slot) => (slot.flags >> 1) & 3;
 const namesOf = (battle: Battle) => battle.slots.map((s) => ROSTER[s!.player]!);
 const pairEntriesOf = (battle: Battle) =>
   battle.slots.slice(0, battle.chaos!.pairCount).map((slot) => slot!.player);
+const enemySlotsOf = (battle: Battle) =>
+  battle.slots.filter((slot) => slot && !(slot.flags & 0x200));
 const bossLaneEntriesOf = (battle: Battle) =>
-  battle.slots.slice(battle.chaos!.pairCount, -1).map((slot) => slot!.player);
+  enemySlotsOf(battle)
+    .slice(battle.chaos!.pairCount)
+    .map((slot) => slot!.player);
 const preludeNamesOf = (battle: Battle) =>
   bossLaneEntriesOf(battle)
     .slice(0, 10)
@@ -68,7 +72,7 @@ const expectPreludeGroups = (names: readonly Who[]) => {
   expect(pair(names.slice(8, 10))).toBe('astroman/ttro');
 };
 const allEnemiesOf = (battle: Battle) =>
-  battle.slots.slice(0, -1).map((slot) => slot!.player);
+  enemySlotsOf(battle).map((slot) => slot!.player);
 const bitOf = (mask: number, seat: number) => Math.floor(mask / 2 ** seat) % 2;
 
 const toFight = (match: Match) => {
@@ -267,6 +271,26 @@ describe('brChaosBattle seeded lineup', () => {
     expect(orderOf(3)).toBe('zoma/ryuko');
   });
 
+  it('seats a boss against every pair and only the other three bosses, with no partner', () => {
+    for (const boss of BOSSES) {
+      const battle = brChaosBattle(boss, 7);
+      const self = ROSTER.indexOf(boss);
+      expect(pairEntriesOf(battle), `${boss} pair lane`).toHaveLength(34);
+      expect(bossLaneEntriesOf(battle), `${boss} boss lane`).toHaveLength(13);
+      expect(allEnemiesOf(battle), `${boss} enemies`).toHaveLength(47);
+      expect(
+        battle.slots.some((slot) => slot!.flags & 0x200),
+        boss,
+      ).toBe(false);
+      expect(allEnemiesOf(battle), `${boss} mirror`).not.toContain(self);
+      const bosses = bossLaneEntriesOf(battle).slice(-3);
+      expect(new Set(bosses), `${boss} boss distinct`).toEqual(
+        new Set(BOSS_SEATS.filter((seat) => seat !== self)),
+      );
+      expectPreludeGroups(preludeNamesOf(battle));
+    }
+  });
+
   it('seats exactly 46 enemies for pair members, 48 for Z-MEGA/RARIO — no own pair, only the signs repeated', () => {
     for (const who of ELIGIBLE)
       for (const seed of [7, 8]) {
@@ -429,6 +453,30 @@ describe('brChaosBattle slots and header', () => {
     }
   });
 
+  it('gives a boss CHAOS complete lane hostility with no partner seat', () => {
+    const battle = brChaosBattle('zenka', 7);
+    const enemyCount = 47;
+    expect(battle.slots).toHaveLength(enemyCount);
+    for (const [i, slot] of battle.slots.entries()) {
+      const seat = i + 1;
+      const pairMate = seat % 2 ? seat + 1 : seat - 1;
+      const preludeSeat = seat >= 35 && seat <= 44;
+      for (const other of Array.from({ length: enemyCount + 1 }, (_, i) => i)) {
+        const otherPrelude = other >= 35 && other <= 44;
+        const expected =
+          other !== seat &&
+          !(seat <= 34 && other === pairMate) &&
+          !(preludeSeat && otherPrelude);
+        expect(bitOf(slot!.enemies, other), `${seat} → ${other}`).toBe(
+          expected ? 1 : 0,
+        );
+      }
+      expect(bitOf(slot!.enemies, enemyCount + 1), `${seat} partner bit`).toBe(
+        0,
+      );
+    }
+  });
+
   it('leaves the source scenario data untouched', () => {
     for (const who of ELIGIBLE) {
       const donor = sourceStep(who, finaleIndex(who));
@@ -555,9 +603,8 @@ describe('Story on the br-chaos route', () => {
   });
 
   it('rejects an ineligible fighter outright', () => {
-    for (const boss of BOSSES)
-      expect(() => new Story(boss, 'br-chaos'), boss).toThrow();
-    // Nor an authored fighter with no story (DELTA).
+    // The four bosses route CHAOS too; an authored fighter with no story
+    // (DELTA) and the CPU-only fighters never do.
     for (const who of [
       'zaku',
       'pachelo',
@@ -566,9 +613,9 @@ describe('Story on the br-chaos route', () => {
       ...Object.keys(AUTHORED).filter((who) => !ELIGIBLE.includes(who as Who)),
     ] as Who[])
       expect(() => new Story(who, 'br-chaos'), who).toThrow();
-    // The 36 eligible fighters, SHUWA and TOPPA (HPA-1072) among them, all
-    // build.
-    for (const who of ELIGIBLE)
+    // The 36 eligible fighters, SHUWA and TOPPA (HPA-1072) among them, and
+    // the four bosses all build.
+    for (const who of [...ELIGIBLE, ...BOSSES])
       expect(new Story(who, 'br-chaos', 7).route, who).toBe('br-chaos');
   });
 

@@ -1331,23 +1331,23 @@ describe('CHAOS kill rewards', () => {
     expect([one.hp, ally.hp, ally.power]).toEqual([100, 100, 0]);
   });
 
-  it('pays the victim slot’s KO award to both player-side fighters', () => {
+  it('pays the victim slot’s KO award to both player-side fighters and the striking player in parallel', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareReward(match);
     knockOut(match, victim, one);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
-      150, 10, 150, 10,
+      200, 20, 150, 10,
     ]);
   });
 
-  it('pays the same player-side award when the companion strikes', () => {
+  it('pays the player-side award and the striking companion’s original award in parallel', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareReward(match);
     knockOut(match, victim, ally);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
-      150, 10, 150, 10,
+      150, 10, 200, 20,
     ]);
   });
 
@@ -1363,7 +1363,7 @@ describe('CHAOS kill rewards', () => {
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
       150, 10, 150, 10,
     ]);
-    expect([enemy.hp, enemy.power]).toEqual([100, 0]);
+    expect([enemy.hp, enemy.power]).toEqual([150, 10]);
   });
 
   it('pays the player side when no striker is named', () => {
@@ -1393,7 +1393,7 @@ describe('CHAOS kill rewards', () => {
     }
     knockOut(match, victim!, one!);
     expect([one!.hp, one!.power, ally.hp, ally.power]).toEqual([
-      150, 10, 100, 0,
+      200, 20, 100, 0,
     ]);
   });
 
@@ -1408,7 +1408,7 @@ describe('CHAOS kill rewards', () => {
     summon.stock = 0;
     knockOut(match, victim, one);
     expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
-      150, 10, 150, 10,
+      200, 20, 150, 10,
     ]);
     expect([summon.hp, summon.power, summon.stock]).toEqual([100, 0, 0]);
   });
@@ -1434,6 +1434,34 @@ describe('CHAOS kill rewards', () => {
     expect([enemy.hp, enemy.power]).toEqual([100, 0]);
   });
 
+  it('pays the slot’s player award in parallel with the player-side share', () => {
+    const match = open();
+    toFight(match);
+    const { one, victim, ally } = prepareReward(match);
+    setAward(match, victim, 1);
+    const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+    enemy.hp = 100;
+    enemy.power = 0;
+    enemy.stock = 0;
+    knockOut(match, victim, enemy);
+    expect([one.hp, one.power, ally.hp, ally.power]).toEqual([
+      200, 20, 150, 10,
+    ]);
+    expect([enemy.hp, enemy.power]).toEqual([100, 0]);
+  });
+
+  it('pays only the original striker award on a boss’s CHAOS', () => {
+    const match = open('zenka');
+    toFight(match);
+    const [one, victim] = match.fighters;
+    Object.assign(one!, { hp: 100, power: 0, stock: 0 });
+    expect(match.fighters.some((f, i) => i > 0 && !match.hostile(0, i))).toBe(
+      false,
+    );
+    knockOut(match, victim!, one!);
+    expect([one!.hp, one!.power]).toEqual([150, 10]);
+  });
+
   it('pays nothing when the victim award bits are 3', () => {
     const match = open();
     toFight(match);
@@ -1444,23 +1472,33 @@ describe('CHAOS kill rewards', () => {
   });
 
   it.each(['player', 'companion', 'enemy'] as const)(
-    'applies positive cheat overrides only to 1P on a %s-striker KO',
+    'applies positive cheat overrides to each 1P award on a %s-striker KO',
     (kind) => {
       const match = open();
       match.useCheats({
         ...DEFAULT_CHEATS,
         enabled: true,
-        brHpPerKill: 255,
-        brEnPerKill: 250,
+        brHpPerKill: 50,
+        brEnPerKill: 10,
       });
       toFight(match);
       const { one, victim, ally } = prepareReward(match);
       const enemy = match.enemiesOfOne.find((f) => f.present && f !== victim)!;
+      enemy.hp = 100;
+      enemy.power = 0;
+      enemy.stock = 0;
       const striker =
         kind === 'player' ? one : kind === 'companion' ? ally : enemy;
       knockOut(match, victim, striker);
-      expect([one.hp, one.power, one.stock]).toEqual([355, 50, 2]);
-      expect([ally.hp, ally.power, ally.stock]).toEqual([150, 10, 0]);
+      expect([one.hp, one.power, one.stock]).toEqual(
+        kind === 'player' ? [200, 20, 0] : [150, 10, 0],
+      );
+      expect([ally.hp, ally.power, ally.stock]).toEqual(
+        kind === 'companion' ? [200, 20, 0] : [150, 10, 0],
+      );
+      expect([enemy.hp, enemy.power, enemy.stock]).toEqual(
+        kind === 'enemy' ? [150, 10, 0] : [100, 0, 0],
+      );
     },
   );
 
@@ -1487,7 +1525,7 @@ describe('CHAOS kill rewards', () => {
     ally.downed = true;
     ally.hp = 0;
     knockOut(match, victim, one);
-    expect([one.hp, one.power]).toEqual([150, 10]);
+    expect([one.hp, one.power]).toEqual([200, 20]);
     expect([ally.hp, ally.power, ally.stock]).toEqual([0, 0, 0]);
   });
 
@@ -1499,7 +1537,7 @@ describe('CHAOS kill rewards', () => {
     one.hp = 0;
     knockOut(match, victim, ally);
     expect([one.hp, one.power, one.stock]).toEqual([0, 0, 0]);
-    expect([ally.hp, ally.power]).toEqual([150, 10]);
+    expect([ally.hp, ally.power]).toEqual([200, 20]);
   });
 });
 

@@ -1278,18 +1278,21 @@ export class Match {
         : picked;
     if (!slot) return;
     const victim = this.fighters.indexOf(f);
-    // Authored (owner, 11 Dec 2026): a CHAOS enemy's KO award belongs to the
-    // player side — the 1P and every present, standing native ally —
-    // regardless of the striker.
-    const bonuses =
-      battle.chaos && (award === 1 || award === 2) && this.hostile(0, victim)
+    // Authored (owner, 11 Dec 2026): an ordinary CHAOS enemy's KO award
+    // also belongs to the player side — the 1P and every present, standing
+    // native ally — regardless of the striker. The slot's original award
+    // runs in parallel, even when it names one of them again; a boss's
+    // CHAOS, like its ANOTHER, keeps only the original award.
+    const shared =
+      battle.chaos?.playerSideAwards &&
+      (award === 1 || award === 2) &&
+      this.hostile(0, victim)
         ? this.natives.filter(
             (recipient, i) =>
               recipient.present && !recipient.downed && !this.hostile(0, i),
           )
-        : bonus
-          ? [bonus]
-          : [];
+        : [];
+    const bonuses = [...shared, ...(bonus ? [bonus] : [])];
     if (!bonuses.length) return;
     const pay = (receiver: Fighter) => {
       // Authored (HPA-972): a B.R. battle's award the 1P itself receives —

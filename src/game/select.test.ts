@@ -1071,7 +1071,7 @@ describe('mode select (authored, HPA-765)', () => {
     // ANOTHER the PAC-HELO 8006 sign, CHAOS ZAKU's authored violet 8007
     // (HPA-770) and LONG PAC-HELO's authored green 8007 (HPA-1251).
     expect(routeBoards('zenka', 'br').map((b) => b.image)).toEqual([
-      8006, 8007,
+      8006, 8007, 8007,
     ]);
     expect(routeBoards('ryuko', 'br').map((b) => b.image)).toEqual([
       8006, 8006, 8007, 8007,
@@ -1173,8 +1173,8 @@ describe('mode select (authored, HPA-765)', () => {
   });
 });
 
-// HPA-858: the four bosses' selector — their first sign picks the mode
-// outright (STORY, or the generated B.R. ANOTHER), with no route step.
+// HPA-858: the four bosses' selector — STORY confirms outright; B.R.
+// opens its generated ANOTHER/CHAOS/LONG route step.
 describe('mode select (authored, HPA-858 bosses)', () => {
   // A finished story select whose pick is the boss, for the menu to sit
   // over.
@@ -1211,17 +1211,17 @@ describe('mode select (authored, HPA-858 bosses)', () => {
     }
   });
 
-  it('opens a boss’s B.R. sign onto its ANOTHER/LONG route step, by key and by tap', () => {
+  it('opens a boss’s B.R. sign onto its ANOTHER/CHAOS/LONG route step, by key and by tap', () => {
     for (const who of BOSSES) {
       const mode = new ModeSelect(bossPicked(who));
       mode.step();
       mode.choice = 1;
       press(mode, { punch: true });
       expect([mode.stage, mode.done]).toEqual([1, null]);
-      // Two boards under the mode's smaller header: the generated
-      // ANOTHER and LONG routes.
+      // Three boards under the mode's smaller header: the generated
+      // ANOTHER, CHAOS and LONG routes.
       expect(signs(mode).map((o) => o.frame!.image)).toEqual([
-        8006, 8007, 8001,
+        8006, 8007, 8007, 8001,
       ]);
       mode.choice = 0;
       press(mode, { punch: true });
@@ -1232,7 +1232,7 @@ describe('mode select (authored, HPA-858 bosses)', () => {
     tapped.step();
     tapped.choice = 1;
     press(tapped, { punch: true });
-    const long = signs(tapped).map(boxOf)[1];
+    const long = signs(tapped).map(boxOf)[2];
     expect(tapped.tap(long.x + 1, long.y + 1)).toBe(true);
     expect(tapped.done).toBe('br-long');
   });
@@ -1267,7 +1267,7 @@ describe('mode select (authored, HPA-858 bosses)', () => {
 });
 
 // HPA-1251: the selector's generated routes — B.R. LONG beside ZERO and
-// ANOTHER, the bosses' ANOTHER/LONG step — remembered by route value.
+// ANOTHER, the bosses' ANOTHER/CHAOS/LONG step — remembered by route value.
 describe('mode select (HPA-1251 generated routes)', () => {
   // A finished story select whose pick is the given fighter, for the menu
   // to sit over.
@@ -1304,7 +1304,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(mode.stage).toBe(1);
   };
 
-  it('offers STORY two routes, regular B.R. four and boss B.R. two; boss STORY confirms outright', () => {
+  it('offers STORY two routes, regular B.R. four and boss B.R. three; boss STORY confirms outright', () => {
     expect(routeBoards('ryuko', 'story').map((b) => b.route)).toEqual([
       'story-easy',
       'story-hard',
@@ -1319,6 +1319,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
     for (const boss of BOSSES) {
       expect(routeBoards(boss, 'br').map((b) => b.route)).toEqual([
         'boss-br',
+        'br-chaos',
         'br-long',
       ]);
       // A boss's STORY picks on the mode step — no route boards at all.
@@ -1406,13 +1407,13 @@ describe('mode select (HPA-1251 generated routes)', () => {
     regular.choice = routeIndex('ryuko', 'br-long');
     press(regular, { punch: true });
     expect(regular.done).toBe('br-long');
-    // A boss's two-board step resolves the remembered LONG where it
+    // A boss's three-board step resolves the remembered LONG where it
     // offers it — not an out-of-range index.
     const boss = new ModeSelect(picked('zenka'));
     toRoutes(boss);
     expect(boss.choice).toBe(routeIndex('zenka', 'br-long'));
-    expect(boss.choice).toBe(1);
-    expect(signs(boss)[1].scale).toBeGreaterThan(signs(boss)[0].scale!);
+    expect(boss.choice).toBe(2);
+    expect(signs(boss)[2].scale).toBeGreaterThan(signs(boss)[1].scale!);
     // Back on a regular step the same value sits on its last board.
     const again = new ModeSelect(picked());
     toRoutes(again);
@@ -1429,7 +1430,7 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(last.done).toBe('boss-br');
   });
 
-  it('falls back to boss ANOTHER after remembering regular CHAOS', () => {
+  it('resolves remembered regular CHAOS on the boss step', () => {
     const regular = new ModeSelect(picked());
     toRoutes(regular);
     regular.choice = routeIndex('ryuko', 'br-chaos');
@@ -1437,9 +1438,10 @@ describe('mode select (HPA-1251 generated routes)', () => {
     expect(regular.done).toBe('br-chaos');
     const boss = new ModeSelect(picked('zenka'));
     toRoutes(boss);
-    expect(boss.choice).toBe(0);
+    expect(boss.choice).toBe(routeIndex('zenka', 'br-chaos'));
+    expect(boss.choice).toBe(1);
     press(boss, { punch: true });
-    expect(boss.done).toBe('boss-br');
+    expect(boss.done).toBe('br-chaos');
   });
 
   it('lays two, three and four boards on-canvas and clear of each other, lit and dim', () => {
@@ -1506,6 +1508,8 @@ describe('mode select highlighted (HPA-1223)', () => {
     const boss = new ModeSelect(picked('zenka'));
     toRoutes(boss, 1);
     boss.choice = 1;
+    expect(boss.highlighted).toBe('br-chaos');
+    boss.choice = 2;
     expect(boss.highlighted).toBe('br-long');
     boss.choice = 0;
     expect(boss.highlighted).toBe('boss-br');
