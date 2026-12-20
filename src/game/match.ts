@@ -88,6 +88,7 @@ import {
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
+import { oneGrab } from './rules/grab';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import {
   caughtBodies,
@@ -1411,6 +1412,7 @@ export class Match {
       f.super = false;
       f.entry = 0;
       f.broke = null;
+      f.grabbed = null;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -3555,6 +3557,9 @@ export class Match {
         walled: wall !== undefined && blocked,
         // A throw or a command grab, which the move memory never notes.
         grab: isGrab(reaction?.action, response),
+        // Authored (B.R. CHAOS multi-catch): whom the move this contact is of
+        // has caught, who is all it meets until it ends (rules/grab.ts).
+        grabbed: attacker.grabbed,
         source,
         bonus: STRIKER_POWER[victim] ?? 0,
         own,
@@ -3833,6 +3838,9 @@ export class Match {
     // Authored (HPA-1009): so is the entry, which his objects take as they
     // are made (rules/memory.ts).
     f.entry = found.entry;
+    // Authored (B.R. CHAOS multi-catch): a command is a new move, which may
+    // grab anyone: the one it cancels had its victim (rules/grab.ts).
+    f.grabbed = null;
     // Authored (HPA-1236): a command ends the seat's opening walls (wallsOf),
     // as a CPU can move straight out of its opening's last display.
     f.opening = false;
@@ -5089,12 +5097,19 @@ export class Match {
     // The hit test meets the fighters and objects where last tick's motion
     // left them. Contacts are collected before any applies, so same-tick
     // attacks can trade.
-    const contacts = [
-      ...this.fighters.flatMap((f, i) =>
-        f.action === 'script' ? this.boxContact(f, i) : [],
-      ),
-      ...this.effects.flatMap((e) => this.boxContact(e, e.owner)),
-    ];
+    // Authored (B.R. CHAOS multi-catch): a source that grabs meets one fighter,
+    // the nearest along the floor, guarding or free, and a move that has caught
+    // one meets only him until it ends; the contacts dropped meet nothing
+    // (rules/grab.ts).
+    const contacts = oneGrab(
+      [
+        ...this.fighters.flatMap((f, i) =>
+          f.action === 'script' ? this.boxContact(f, i) : [],
+        ),
+        ...this.effects.flatMap((e) => this.boxContact(e, e.owner)),
+      ],
+      ({ source, target }) => Math.abs(target.x - this.origin(source).x),
+    );
     const objectHits = this.objectHits();
     // 0x40f2c2–0x40f355 at each contact, strikers in slot order (the players,
     // then the objects; the other player before any object): a player's own
@@ -5182,6 +5197,11 @@ export class Match {
         continue;
       }
       const body = source === f;
+      // Authored (B.R. CHAOS multi-catch): the first fighter a grab of his body
+      // catches is the move's victim, the only one it meets from then on
+      // (rules/grab.ts). An object's grab links no hold of the owner's
+      // (`meet`), so it names none.
+      if (body && contact.grab) f.grabbed ??= target;
       if (damaging) source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it
       // lands, so he takes it as himself (rules/giant.ts).

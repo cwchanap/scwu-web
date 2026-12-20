@@ -35,10 +35,10 @@ const toFight = (match: Match) => {
   while (match.roundTicks <= match.fightTick) match.step();
 };
 
-const openWithPairLeader = (who: Who) => {
+const openWithPairLeader = (who: Who, globals?: number[]) => {
   const battle = structuredClone(brChaosBattle('ryuko', 7));
   battle.slots[0]!.player = ROSTER.indexOf(who);
-  return Match.story('ryuko', battle, 0, undefined, undefined, true);
+  return Match.story('ryuko', battle, 0, undefined, globals, true);
 };
 
 // The session globals demo 23 leaves for the CHAOS battle.
@@ -812,6 +812,329 @@ describe('CHAOS permanent fighters', () => {
     for (let i = 0; i < 3; i++) match.step();
     expect(match.enemiesRemaining).toBe(0);
     expect(match.matchWinner).toBe('opponent');
+  });
+});
+
+// Authored (B.R. CHAOS multi-catch): a source that grabs meets one fighter, the
+// nearest, where the original's box takes every fighter it reaches
+// (rules/grab.ts).
+describe('CHAOS grabs', () => {
+  const MOVES = [
+    ['Chuck', RYUKO.grab],
+    ['Musashi', RYUKO.musashi],
+  ] as const;
+
+  // The CHAOS opening past its intro, under the globals demo 23 leaves for it
+  // (global 3 at 10, so the throws end in their ZA, as in play), its CPUs off
+  // (a 2P input turns them off for the tick). Three fighters are in it, all
+  // hostile to each other: the 1P, the pair leader (a Ryuko too, unless `who`
+  // says otherwise, so he has the 1P's moves) and ZAKU.
+  const crowd = (who: Who = 'ryuko') => {
+    const match = openWithPairLeader(who, demo23Globals());
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+    const seats = match.fighters.filter((f) => f.present);
+    expect(seats.map((f) => f.who)).toEqual(['ryuko', who, 'zaku']);
+    for (const a of seats)
+      for (const b of seats)
+        if (a !== b)
+          expect(
+            match['hostile'](
+              match.fighters.indexOf(a),
+              match.fighters.indexOf(b),
+            ),
+          ).toBe(true);
+    const [one, leader, zaku] = seats as [Fighter, Fighter, Fighter];
+    return { match, one, leader, zaku };
+  };
+
+  // `holder` starts `move` at x = 1000, facing right, and the match steps until
+  // the fighter he holds is let go (the throw begins), a few ticks more for its
+  // damage, or until his move is over with no one held. Each foe stands facing
+  // him `gap` px in front (a negative gap puts him behind the holder), in
+  // `stance`, held there so that none turns away (in CHAOS they turn to fight
+  // each other, and a turning fighter is not grabbable); a guard is real, the
+  // one the hit test reads. What happened to each foe, over the whole move
+  // (`held`, `superHeld` and `queued`, a reaction queued) or up to the throw
+  // (`lost`, `thrown`: its damage); `total` is the life each lost by the end of
+  // the move, its ending's blows included. `orphan` is whether any foe stood in
+  // the hold with no holder, up to the throw.
+  const play = (
+    match: Match,
+    holder: Fighter,
+    move: number,
+    foes: [Fighter, number, ('idle' | 'guard')?][],
+  ) => {
+    Object.assign(holder, { x: 1000, y: 0, facing: 1 as const });
+    strike(match, holder, move);
+    for (const [f, gap, stance = 'idle'] of foes) {
+      Object.assign(f, {
+        x: 1000 + gap,
+        y: 0,
+        facing: gap < 0 ? (1 as const) : (-1 as const),
+      });
+      match.action(f, stance, true);
+      f.hitStop = 20;
+    }
+    const life = foes.map(([f]) => f.hp);
+    const seen = foes.map(() => ({
+      held: false,
+      superHeld: false,
+      queued: false,
+      lost: 0,
+    }));
+    let orphan = false;
+    // Whether a foe is, or was, in a hold or had a reaction queued: over the
+    // whole move.
+    const look = () =>
+      foes.forEach(([f], i) => {
+        seen[i]!.held ||= f.held?.holder === holder;
+        seen[i]!.superHeld ||= f.action === 'superHeld';
+        seen[i]!.queued ||= f.pending !== null;
+      });
+    let released = 0;
+    for (let tick = 0; tick < 900 && released < 4; tick++) {
+      match.step({}, {});
+      look();
+      if (released || (seen.some((o) => o.held) && !foes.some(([f]) => f.held)))
+        released++;
+      else {
+        foes.forEach(([f], i) => {
+          seen[i]!.lost = life[i]! - f.hp;
+          orphan ||= f.action === 'superHeld' && f.held?.holder !== holder;
+        });
+        if (holder.action !== 'script' && !seen.some((o) => o.held)) break;
+      }
+    }
+    const thrown = foes.map(([f], i) => life[i]! - f.hp);
+    // The move's whole damage: on to the end of the holder's move, which a
+    // throw's ending (its strike, its apply) may land after the hold is let go.
+    for (let tick = 0; tick < 600 && holder.action === 'script'; tick++) {
+      match.step({}, {});
+      look();
+    }
+    return {
+      orphan,
+      foes: foes.map(([f], i) => ({
+        ...seen[i]!,
+        thrown: thrown[i]!,
+        total: life[i]! - f.hp,
+        freed: f.held === null && f.action !== 'superHeld',
+      })),
+    };
+  };
+
+  // Where the bystander stands behind the holder for a one-on-one: the move
+  // played so is what its victim is read against, and it meets him no more
+  // than the one it meets with a bystander in reach.
+  const OUT_OF_REACH = -300;
+  // A fighter the move never met, over the whole of it: not held, not in the
+  // hold, no reaction queued, no life lost, not thrown.
+  const UNTOUCHED = {
+    held: false,
+    superHeld: false,
+    queued: false,
+    lost: 0,
+    thrown: 0,
+    total: 0,
+    freed: true,
+  };
+
+  // The one caught was held, then let go with the throw's damage, all as in a
+  // one-on-one (`alone`: the same move with the other fighter out of reach);
+  // the other was never touched, over the whole move.
+  const caughtOnly = (
+    { orphan, foes: [caught, free] }: ReturnType<typeof play>,
+    { foes: [alone] }: ReturnType<typeof play>,
+  ) => {
+    expect(orphan).toBe(false);
+    expect(caught).toMatchObject({ held: true, superHeld: true, freed: true });
+    expect(caught!.thrown).toBeGreaterThan(0);
+    expect(caught).toEqual(alone);
+    expect(free).toEqual(UNTOUCHED);
+  };
+
+  it.each(MOVES)(
+    'holds only the nearer of two fighters the 1P’s %s reaches',
+    (_, move) => {
+      for (const near of ['leader', 'zaku'] as const) {
+        const at = (far: number) => {
+          const { match, one, ...foes } = crowd();
+          const other = near === 'leader' ? 'zaku' : 'leader';
+          return play(match, one, move, [
+            [foes[near], 100],
+            [foes[other], far],
+          ]);
+        };
+        caughtOnly(at(130), at(OUT_OF_REACH));
+      }
+    },
+  );
+
+  it.each(MOVES)(
+    'holds the later seat when two fighters stand as near to the 1P’s %s',
+    (_, move) => {
+      const at = (earlier: number) => {
+        const { match, one, leader, zaku } = crowd();
+        return play(match, one, move, [
+          [zaku, 100],
+          [leader, earlier],
+        ]);
+      };
+      caughtOnly(at(100), at(OUT_OF_REACH));
+    },
+  );
+
+  // The seat is a CPU's in CHAOS, but with the CPUs off no AI plays: the move is
+  // entered by the test, and what is checked is that a seat other than the 1P's
+  // meets one fighter too.
+  it.each(MOVES)(
+    'an enemy seat’s %s holds only the nearer of the 1P and another enemy it reaches',
+    (_, move) => {
+      for (const near of ['one', 'zaku'] as const) {
+        const at = (far: number) => {
+          const { match, one, leader, zaku } = crowd();
+          const foes = { one, zaku };
+          const other = near === 'one' ? 'zaku' : 'one';
+          return play(match, leader, move, [
+            [foes[near], 100],
+            [foes[other], far],
+          ]);
+        };
+        caughtOnly(at(130), at(OUT_OF_REACH));
+      }
+    },
+  );
+
+  // A grab names its hold on the hit half of its responses only, and the guard
+  // half is a guard reaction or 0 (op 0x17 belongs to the source, not to the
+  // box): LIZARD's 230 and 231 are [30, 30, 30, 28, 29, 27] (the ZA endings'
+  // guard half, FENG's 236 or DIDO's 227, is 0, but one only plays after a
+  // catch: the tests below). A guarding fighter's contact is no grab one, so a
+  // box reaching a guarding fighter and a free one left the one it met last
+  // linked as the one caught: the grab then held or hurt the guarding one, or
+  // left the free one frozen in the hold with nobody holding him. The source
+  // meets the nearest of the two instead, who plays out as he does with the
+  // other out of reach.
+  const GUARDABLE = [
+    ['LIZARD 230', 'lizard', 230],
+    ['LIZARD 231', 'lizard', 231],
+  ] as const;
+  it.each(
+    GUARDABLE.flatMap(([name, who, move]) =>
+      (['the 1P', 'ZAKU'] as const).flatMap((near) =>
+        (['nearer', 'farther'] as const).map(
+          (guarding) => [name, near, guarding, who, move] as const,
+        ),
+      ),
+    ),
+  )(
+    'a %s grab meets only the nearer of two fighters: %s is nearer, the %s one guards',
+    (_, near, guarding, who, move) => {
+      // The two fighters 100 and 130 px in front of the grabber, one in a
+      // guard and the other free, or with the farther one behind the grabber,
+      // out of reach: what a one-on-one makes of the grab.
+      const at = (farther: number) => {
+        const { match, one, leader, zaku } = crowd(who);
+        const [nearer, other] = near === 'ZAKU' ? [zaku, one] : [one, zaku];
+        return play(match, leader, move, [
+          [nearer, 100, guarding === 'nearer' ? 'guard' : 'idle'],
+          [other, farther, guarding === 'nearer' ? 'idle' : 'guard'],
+        ]);
+      };
+      const { orphan, foes } = at(130);
+      const [alone] = at(-130).foes;
+      expect(orphan).toBe(false);
+      expect(foes[0]).toEqual(alone);
+      // Not a grab that missed: the fighter it met was hit, held or blocked.
+      expect(alone!.queued || alone!.lost > 0).toBe(true);
+      expect(foes[1]).toEqual(UNTOUCHED);
+    },
+  );
+
+  // Real play: with global 3 at 10, which story keeps from CHAR SELECT, most
+  // throws end in their ZA, a finishing script of its own whose box (a blow
+  // with `apply`, or a strike) lands on the fighter the throw holds; and a
+  // super can grab again mid-move (OGI's 277 into its 280). Each grab box
+  // finds its victim on its own tick, so nothing remembered whom the move had
+  // caught: with the victim held and bare, nothing could hit him, the box went
+  // on a bystander, who was put in the hold, thrown or struck, and a later
+  // grab took the nearer of the two. The move keeps its one victim
+  // (`Fighter.grabbed`), who is first among what it reaches, and from then
+  // until it ends its blows, throws and shots meet no one else: the bystander
+  // is never held, thrown or hurt over the whole move, its finishing blows
+  // included, and the victim gets what a one-on-one gives him.
+  const ONE_VICTIM = [
+    // [name, who, move, the bystander's gap]
+    ['FENG Chuck 228 (ending 236, apply)', 'feng', 228, 65],
+    ['KAY Chuck 223 (ending 225, a strike)', 'kay', 223, 65],
+    ['DIDO Chuck 224 (ending 227, its box behind her)', 'dido', 224, -120],
+    ['OGI 277 (super), a bystander near', 'ogi', 277, 65],
+    ['OGI 277 (super), a bystander far', 'ogi', 277, 135],
+    // Review 3: whole moves whose ending still hit, held or threw the
+    // bystander. Ryuko's Chuck 196 into 198 (a 31 dstToss box, 20 damage)
+    ['Ryuko Chuck 196 (ending 198), a bystander near', 'ryuko', 196, 65],
+    ['Ryuko Chuck 196 (ending 198), a bystander far', 'ryuko', 196, 135],
+    // Ryuko's DST 214 (the bystander took 32 and the victim 32, not 54)
+    ['Ryuko DST 214, a bystander behind', 'ryuko', 214, -65],
+    ['Ryuko DST 214, a bystander near', 'ryuko', 214, 65],
+    ['Ryuko DST 214, a bystander far', 'ryuko', 214, 135],
+    // MASA's 244 (its 245 strike reached both, its apply held the bystander)
+    ['MASA 244, a bystander behind', 'masa', 244, -65],
+    ['MASA 244, a bystander near', 'masa', 244, 65],
+    ['MASA 244, a bystander far', 'masa', 244, 135],
+    // SIN's 225 (its 229 box hit both, its apply held the bystander)
+    ['SIN 225, a bystander near', 'sin', 225, 65],
+    ['SIN 225, a bystander far behind', 'sin', 225, -300],
+    // Ryuko's Musashi 256 (a bystander took the full 120)
+    ['Ryuko Musashi 256, a bystander behind', 'ryuko', 256, -65],
+    ['Ryuko Musashi 256, a bystander near', 'ryuko', 256, 65],
+    ['Ryuko Musashi 256, a bystander far', 'ryuko', 256, 135],
+  ] as const;
+  it.each(
+    ONE_VICTIM.flatMap(([name, who, move, gap]) =>
+      (['the 1P', 'ZAKU'] as const).map(
+        (victim) => [name, victim, who, move, gap] as const,
+      ),
+    ),
+  )(
+    '%s touches only its victim, %s, with another fighter in reach',
+    (_, victim, who, move, gap) => {
+      const at = (bystander: number) => {
+        const { match, one, leader, zaku } = crowd(who);
+        const [caught, other] = victim === 'ZAKU' ? [zaku, one] : [one, zaku];
+        return play(match, leader, move, [
+          [caught, 15],
+          [other, bystander],
+        ]);
+      };
+      const { orphan, foes } = at(gap);
+      const { foes: lone } = at(OUT_OF_REACH);
+      expect(orphan).toBe(false);
+      // What a one-on-one makes of the move: its victim held, then its damage.
+      expect(lone[0]).toMatchObject({ held: true, freed: true });
+      expect(lone[0]!.total).toBeGreaterThan(0);
+      expect(lone[1]).toEqual(UNTOUCHED);
+      expect(foes[0]).toEqual(lone[0]);
+      // The bystander is never in the hold, queued a reaction, thrown or hurt,
+      // before the victim is let go or after.
+      expect(foes[1]).toEqual(UNTOUCHED);
+    },
+  );
+
+  it('keeps a strike on every fighter it reaches', () => {
+    const { match, one, leader, zaku } = crowd();
+    const foes = [leader, zaku];
+    const life = foes.map((f) => f.hp);
+    Object.assign(one, { x: 1000, y: 0, facing: 1 as const });
+    strike(match, one, RYUKO.punch);
+    for (const [i, f] of foes.entries()) {
+      Object.assign(f, { x: 1070 + i * 20, y: 0, facing: -1 as const });
+      match.action(f, 'idle', true);
+      f.hitStop = 20;
+    }
+    match.step({}, {});
+    for (const [i, f] of foes.entries())
+      expect(life[i]! - f.hp, f.who).toBeGreaterThan(0);
   });
 });
 
