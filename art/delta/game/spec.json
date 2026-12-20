@@ -745,6 +745,163 @@
       }
     ]
   },
+  "cues": [
+    {
+      "clip": "lance-thrust.wav",
+      "at": {
+        "178": 10,
+        "17010": 10,
+        "17020": 8,
+        "17120": 44
+      },
+      "replace": 39
+    },
+    {
+      "clip": "lance-thrust.wav",
+      "at": {
+        "17120": 60
+      },
+      "replace": 39
+    },
+    {
+      "clip": "lance-thrust.wav",
+      "at": {
+        "17120": 76
+      },
+      "replace": 39
+    },
+    {
+      "clip": "lance-thrust.wav",
+      "at": {
+        "180": 10,
+        "17022": 10
+      },
+      "replace": 38
+    },
+    {
+      "clip": "lance-thrust.wav",
+      "at": {
+        "182": 9,
+        "183": 9,
+        "184": 9,
+        "185": 8,
+        "17060": 16
+      },
+      "replace": 37
+    },
+    {
+      "clip": "lance-slam.wav",
+      "at": {
+        "181": 16,
+        "17024": 14,
+        "17032": 65
+      },
+      "replace": 37
+    },
+    {
+      "clip": "lance-split.wav",
+      "at": {
+        "17012": 8
+      },
+      "replace": 38
+    },
+    {
+      "clip": "lance-split.wav",
+      "at": {
+        "186": 4
+      },
+      "replace": 39
+    },
+    {
+      "clip": "join.wav",
+      "at": {
+        "17014": 16
+      },
+      "replace": 37
+    },
+    {
+      "clip": "join.wav",
+      "at": {
+        "189": 6
+      },
+      "replace": 26
+    },
+    {
+      "clip": "lance-spin.wav",
+      "at": {
+        "17041": 4,
+        "17042": 4
+      }
+    },
+    {
+      "clip": "fly-by.wav",
+      "at": {
+        "17030": 75,
+        "17031": 51,
+        "17140": 40
+      },
+      "replace": 38
+    },
+    {
+      "clip": "fly-by.wav",
+      "at": {
+        "17032": 51
+      }
+    },
+    {
+      "clip": "lane-warning.wav",
+      "at": {
+        "17030": 24,
+        "17031": 0,
+        "17032": 0
+      }
+    },
+    {
+      "clip": "shards-burn.wav",
+      "at": {
+        "17110": 0,
+        "17120": 88,
+        "17121": 0,
+        "17160": 0,
+        "17170": 0
+      }
+    },
+    {
+      "clip": "voltekka-charge.wav",
+      "at": {
+        "17110": 0
+      },
+      "replace": 22
+    },
+    {
+      "clip": "voltekka-beam.wav",
+      "at": {
+        "17110": 100
+      },
+      "replace": 7
+    },
+    {
+      "clip": "crack-tone.wav",
+      "at": {
+        "17150": 20
+      },
+      "replace": 22
+    },
+    {
+      "clip": "burst.wav",
+      "at": {
+        "17150": 100
+      },
+      "replace": 7
+    },
+    {
+      "clip": "blaster-voltekka.wav",
+      "at": {
+        "17160": 120
+      },
+      "replace": 7
+    }
+  ],
   "cpu": [
     {
       "flags": 0,
