@@ -5452,7 +5452,7 @@ export const GUIDES_DATA = {
           {
             name: 'LANCE WALL',
             input: 'hold <kbd>E</kbd>',
-            desc: 'The lance spins in front of him, up after 0.2 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
+            desc: 'The lance spins in front of him, up after 0.2 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any blockable strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
             cost: 0,
           },
         ],
@@ -5477,7 +5477,7 @@ export const GUIDES_DATA = {
           {
             name: 'FULL RECALL',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 120 and a knockdown, plus 25 for each move he caught, up to three (195 at most), or at once if the command is entered again.',
+            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 120 and a knockdown, plus 25 for each move he caught, up to three (195 at most), or at once if the command is entered again. If a hit cracks him (BLASTER) before PAYBACK starts, he loses the finisher.',
             cost: 3,
           },
           {
