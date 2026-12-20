@@ -4392,9 +4392,69 @@
       ]
     },
     "17041": {
-      "name": "LANCE WALL, up: the lance spins in front of him",
+      "name": "LANCE WALL, up: the lance spins in front of him; the loop is 0.6 s, one turn of its sound",
       "loop": 1,
       "frames": [
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
         {
           "draw": "wall-2",
           "ticks": 4,
@@ -4432,11 +4492,71 @@
       ]
     },
     "17042": {
-      "name": "LANCE WALL, walking forward at half walk speed",
+      "name": "LANCE WALL, walking forward at half walk speed; the loop is 0.6 s, one turn of its sound",
       "loop": 1,
       "frames": [
         {
           "draw": "wall-2",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-5",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-5",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-5",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-3",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-4",
+          "ticks": 4,
+          "body": ["stand"]
+        },
+        {
+          "draw": "wall-5",
           "ticks": 4,
           "body": ["stand"]
         },
