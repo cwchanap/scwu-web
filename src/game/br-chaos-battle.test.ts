@@ -1351,7 +1351,7 @@ describe('CHAOS kill rewards', () => {
     ]);
   });
 
-  it('pays the player side rather than an enemy striker', () => {
+  it('pays the player side and an enemy striker in parallel', () => {
     const match = open();
     toFight(match);
     const { one, victim, ally } = prepareReward(match);
@@ -1478,8 +1478,8 @@ describe('CHAOS kill rewards', () => {
       match.useCheats({
         ...DEFAULT_CHEATS,
         enabled: true,
-        brHpPerKill: 50,
-        brEnPerKill: 10,
+        brHpPerKill: 75,
+        brEnPerKill: 20,
       });
       toFight(match);
       const { one, victim, ally } = prepareReward(match);
@@ -1491,7 +1491,7 @@ describe('CHAOS kill rewards', () => {
         kind === 'player' ? one : kind === 'companion' ? ally : enemy;
       knockOut(match, victim, striker);
       expect([one.hp, one.power, one.stock]).toEqual(
-        kind === 'player' ? [200, 20, 0] : [150, 10, 0],
+        kind === 'player' ? [250, 40, 0] : [175, 20, 0],
       );
       expect([ally.hp, ally.power, ally.stock]).toEqual(
         kind === 'companion' ? [200, 20, 0] : [150, 10, 0],
