@@ -1123,6 +1123,102 @@ describe('CHAOS grabs', () => {
     },
   );
 
+  // A strike that opens a hold: the box is a shock (response 33), no grab, and
+  // its hit handler holds whom it met (op 0x14 on +0xdef9): SUNEO's 311 into
+  // 316, HISO's 304 into 305. It reached both fighters and shocked both, and
+  // the handler held the one met last, the later seat, while the other stood
+  // in the shock until the super was over (10.85 s for SUNEO's). The move is a
+  // grab (`opensHold`): it meets the nearer alone and holds him as a
+  // one-on-one does.
+  const HOLD_OPENERS = [
+    ['SUNEO 311 (handler 316)', 'suneo', 311],
+    ['HISO 304 (handler 305)', 'hiso', 304],
+  ] as const;
+  it.each(
+    HOLD_OPENERS.flatMap(([name, who, move]) =>
+      (['the 1P', 'ZAKU'] as const).map(
+        (near) => [name, near, who, move] as const,
+      ),
+    ),
+  )(
+    '%s holds only the nearer of two fighters it shocks: %s is nearer',
+    (_, near, who, move) => {
+      const at = (farther: number) => {
+        const { match, one, leader, zaku } = crowd(who);
+        leader.stock = 3;
+        const [nearer, other] = near === 'ZAKU' ? [zaku, one] : [one, zaku];
+        return play(match, leader, move, [
+          [nearer, 100],
+          [other, farther],
+        ]);
+      };
+      const { orphan, foes } = at(130);
+      const { foes: lone } = at(OUT_OF_REACH);
+      expect(orphan).toBe(false);
+      expect(lone[0]).toMatchObject({ held: true, superHeld: true });
+      expect(lone[1]).toEqual(UNTOUCHED);
+      expect(foes[0]).toEqual(lone[0]);
+      expect(foes[1]).toEqual(UNTOUCHED);
+    },
+  );
+
+  // A shock with no hold behind it is a blow, and still hits every fighter it
+  // reaches: ERUS's 484 and ALPHA's 257 (response 33, no hit handler).
+  it.each([
+    ['ERUS 484', 'erus', 484, 100, 130],
+    ['ALPHA 257', 'alpha', 257, 150, 180],
+  ] as const)(
+    'keeps a shock with no hold, %s, on every fighter it reaches',
+    (_, who, move, nearer, farther) => {
+      const { match, one, leader, zaku } = crowd(who);
+      leader.stock = 3;
+      const { foes } = play(match, leader, move, [
+        [one, nearer],
+        [zaku, farther],
+      ]);
+      for (const foe of foes) {
+        expect(foe).toMatchObject({ queued: true, held: false });
+        expect(foe.total).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  // A shot of the grabber's in flight as his move catches a fighter is a
+  // source of its own: its contacts are read before the catch names the
+  // victim, so on the tick of the catch it still hits whom it reaches, and
+  // from the next tick it passes through all but the victim.
+  it('lets a shot of the grabber’s hit another on the tick of the catch, not after', () => {
+    const run = (spawnAt: number, victim: number) => {
+      const { match, one, leader, zaku } = crowd();
+      Object.assign(leader, { x: 1000, y: 0, facing: 1 as const });
+      strike(match, leader, RYUKO.grab);
+      for (const [f, gap] of [
+        [one, victim],
+        [zaku, 350],
+      ] as const) {
+        Object.assign(f, { x: 1000 + gap, y: 0, facing: -1 as const });
+        match.action(f, 'idle', true);
+        f.hitStop = 30;
+      }
+      const life = zaku.hp;
+      let caught = -1;
+      for (let tick = 0; tick < 60; tick++) {
+        if (tick === spawnAt)
+          spawn(match, 1, RYUKO.axe, { x: zaku.x - 30, y: -80 });
+        match.step({}, {});
+        if (caught < 0 && leader.grabbed) caught = tick;
+      }
+      return { caught, lost: life - zaku.hp };
+    };
+    // With no one caught, the axe hits ZAKU on either tick.
+    expect(run(0, OUT_OF_REACH)).toEqual({ caught: -1, lost: 30 });
+    expect(run(1, OUT_OF_REACH)).toEqual({ caught: -1, lost: 30 });
+    // The Chuck catches the 1P on its first tick: an axe meeting ZAKU then
+    // hits him, one meeting him a tick later passes through.
+    expect(run(0, 100)).toEqual({ caught: 0, lost: 30 });
+    expect(run(1, 100)).toEqual({ caught: 0, lost: 0 });
+  });
+
   it('keeps a strike on every fighter it reaches', () => {
     const { match, one, leader, zaku } = crowd();
     const foes = [leader, zaku];

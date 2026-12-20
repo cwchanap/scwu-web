@@ -1,3 +1,7 @@
+import { exported, script } from '../animations';
+import type { ObjectKey } from '../animations';
+import type { Container } from '../characters';
+
 // Authored (B.R. CHAOS multi-catch): a grab catches one fighter, the nearest it
 // reaches, and the move touches only him until it ends. The original's hit test
 // gives a box every fighter it reaches that tick (0x40f0d0), and its hold ops
@@ -41,3 +45,20 @@ export function oneGrab<
       nearest.get(contact.source)?.contact === contact,
   );
 }
+
+// Authored (B.R. CHAOS multi-catch): a move whose hit handler (op 0x02 slot 2)
+// holds whom it met, by op 0x07 or 0x14 on +0xdef9: SUNEO's 311 strikes with
+// a shock (response 33, no grab) and its handler 316 applies the hold (30) to
+// the fighter met last; HISO's 304 into 305 alike. Its strike opens a hold, so
+// it is a grab to `oneGrab`, which lets it meet only the nearest.
+export function opensHold(handler: ObjectKey | 0 | undefined, who: Container) {
+  if (!handler || !exported(handler, who)) return false;
+  const { events } = script(handler, who);
+  let found = holding.get(events);
+  if (found === undefined) {
+    found = events.some((e) => e.op === 'hold' || e.op === 'apply');
+    holding.set(events, found);
+  }
+  return found;
+}
+const holding = new WeakMap<object, boolean>();

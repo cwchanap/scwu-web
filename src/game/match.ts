@@ -88,7 +88,7 @@ import {
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
-import { oneGrab } from './rules/grab';
+import { oneGrab, opensHold } from './rules/grab';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import {
   caughtBodies,
@@ -2621,6 +2621,7 @@ export class Match {
         Object.assign(other, { box: null, boxes: [], responses: [] });
         other.bare = true;
         this.placeHeld(self, other);
+        this.holdsVictim(actor, self, other);
         break;
       case 'apply': {
         if (
@@ -2656,6 +2657,7 @@ export class Match {
           holder: self,
         };
         this.placeHeld(self, other);
+        this.holdsVictim(actor, self, other);
         // Like a contact it queues the reaction (0x413136), and it clears
         // the victim's stop (0x413147).
         other.hitStop = 0;
@@ -2999,6 +3001,13 @@ export class Match {
   }
 
   // Ops 0x07 and 0x14 on whatever +0xdef9 holds, before either acts.
+  // Authored (B.R. CHAOS multi-catch): a hold his own move starts names its
+  // victim, if it has none yet, the one it meets until it ends: a hit handler
+  // that holds (`opensHold`) caught him with no grab contact (rules/grab.ts).
+  private holdsVictim(actor: Fighter | Effect, self: Fighter, victim: Fighter) {
+    if (actor === self && self.action === 'script') self.grabbed ??= victim;
+  }
+
   private seize(self: Fighter, flags: number) {
     if (!self.caught) return;
     const front = flags & 1 ? 1 : -1;
@@ -3573,9 +3582,12 @@ export class Match {
         // so a guarded grab is still a grab to `oneGrab`, which lets it meet
         // only the nearest even when every fighter it reaches guards
         // (rules/grab.ts).
+        // So does the body of a move whose hit handler holds whom it met
+        // (`opensHold`): its strike opens the hold.
         grabs:
           isGrab(reaction?.action, response) ||
-          (guarding && this.grabsUnguarded(source, target, crouching)),
+          (guarding && this.grabsUnguarded(source, target, crouching)) ||
+          (source === attacker && opensHold(attacker.onHit, attacker.who)),
         // Authored (B.R. CHAOS multi-catch): whom the move this contact is of
         // has caught, who is all it meets until it ends (rules/grab.ts).
         grabbed: attacker.grabbed,
