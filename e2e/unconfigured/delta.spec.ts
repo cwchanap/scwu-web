@@ -165,7 +165,8 @@ test('DELTA’s armour goes on with his first attack and off again after it', as
   // a nine-tick flash whole.
   await page.evaluate(() => {
     const seen: string[] = [];
-    Object.assign(globalThis, { __flashes: seen });
+    const most = { armour: 0 };
+    Object.assign(globalThis, { __flashes: seen, __armour: most });
     const { match } = (
       globalThis as typeof globalThis & {
         __scwuScene?: E2EScene & {
@@ -176,20 +177,33 @@ test('DELTA’s armour goes on with his first attack and off again after it', as
     const step = match.step;
     match.step = function (this: unknown, ...args: unknown[]) {
       const result = step.apply(this, args);
-      const { armourFlash } = match.fighters[0];
+      const { armour, armourFlash } = match.fighters[0];
+      most.armour = Math.max(most.armour, armour);
       const way = armourFlash ? (armourFlash.on ? 'on' : 'off') : null;
       if (way && seen.at(-1) !== way) seen.push(way);
       return result;
     };
   });
+  const noted = () =>
+    page.evaluate(() => {
+      const { __flashes, __armour } = globalThis as typeof globalThis & {
+        __flashes: string[];
+        __armour: { armour: number };
+      };
+      return { flashes: [...__flashes], armour: __armour.armour };
+    });
   // A press the game drops is pressed again: the first thrust puts the armour
-  // on with its flash (set-1 to 3), which the screen draws over his chest.
+  // on with its flash (set-1 to 3), which the screen draws over his chest. The
+  // loop asks the hook, not the scene: a loaded runner can play the whole
+  // thrust and its 40 ticks of armour between two polls, and a press made
+  // again then is a second attack.
   await expect(async () => {
     await page.keyboard.press('g');
     await expect
-      .poll(async () => (await scene(page)).armour, { timeout: 1_000 })
+      .poll(async () => (await noted()).flashes.length, { timeout: 1_000 })
       .toBeGreaterThan(0);
   }).toPass({ timeout: 20_000 });
+  expect((await noted()).armour).toBeGreaterThan(0);
   await page.screenshot({ path: test.info().outputPath('delta-armour.png') });
   // It goes off on its own, 40 ticks after his last armoured drawing.
   await expect
@@ -198,15 +212,7 @@ test('DELTA’s armour goes on with his first attack and off again after it', as
   await page.screenshot({ path: test.info().outputPath('delta-plain.png') });
   // The flash went on with the armour and played backward as it went off.
   await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () =>
-            (globalThis as typeof globalThis & { __flashes: string[] })
-              .__flashes,
-        ),
-      { timeout: 2_000 },
-    )
+    .poll(async () => (await noted()).flashes, { timeout: 2_000 })
     .toEqual(['on', 'off']);
   expect(errors).toEqual([]);
 });
