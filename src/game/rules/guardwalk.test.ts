@@ -194,6 +194,16 @@ describe('the guard that walks (HPA-1009)', () => {
     expect(guardWalkStep(match, f, { command, right: true })).toBe(WALK);
     expect(guardWalkStep(match, f, { command: command + 1 })).toBe(DROP);
     expect(guardWalkStep(match, f, {})).toBe(DROP);
+    // A CPU's forward is toward its opponent and the guard never turns, so a
+    // step that holds back (she crossed over) holds no guard: it drops, and
+    // `guardWalkRaise` gives none. A key is a key whichever way it is held.
+    expect(guardWalkStep(match, f, { command, left: true })).toBe(DROP);
+    expect(guardWalkRaise(f, { command, left: true })).toBeUndefined();
+    expect(guardWalkStep(match, f, { ex: true, left: true })).toBeUndefined();
+    // Facing left, back is the right.
+    f.facing = -1;
+    expect(guardWalkStep(match, f, { command, right: true })).toBe(DROP);
+    expect(guardWalkStep(match, f, { command, left: true })).toBe(WALK);
   });
 
   it('raises for its own 20 ticks, then stands up while the key is held; it is up only in the stance', () => {

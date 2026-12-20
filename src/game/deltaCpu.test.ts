@@ -530,6 +530,42 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
     expect(xs[dropped]).toBeLessThan(xs[0] - 30);
   });
 
+  // The step's forward is toward her, and the guard never turns: once she is
+  // behind him the step holds back, which holds no guard (rules/guardwalk.ts).
+  it('does not stand guarding with his back to a player who jumps over him: the guard drops and goes up again facing her', () => {
+    const walkIn = spec.cpu.find(
+      (e) => e.flags === 0 && e.probability === 100,
+    )!;
+    const [RAISE, STANCE, WALK, DROP] = [17040, 17041, 17042, 17043];
+    let crossed = false;
+    let behindUp = 0;
+    let frontUp = 0;
+    const { keys } = duel(1, {
+      table: [walkIn],
+      ticks: 400,
+      place: (ryuko, delta) => {
+        const up =
+          delta.action === 'script' &&
+          [STANCE, WALK].includes(Number(delta.branch));
+        const behind = (ryuko.x - delta.x) * delta.facing < 0;
+        if (up && behind) behindUp++;
+        if (up && crossed && !behind) frontUp++;
+        // She is on his other side the tick after his guard first goes up.
+        if (up && !crossed && delta.age > 5) {
+          crossed = true;
+          ryuko.x = delta.x + 300 * 1.5;
+        }
+      },
+    });
+    expect(crossed).toBe(true);
+    // He no longer stands guarding with his back to her until the step ends
+    // (it was most of the step's rest) ...
+    expect(behindUp).toBeLessThanOrEqual(1);
+    // ... he drops the guard, and raises it again facing her while the step lasts.
+    expect(keys.slice(keys.indexOf(DROP)).includes(RAISE)).toBe(true);
+    expect(frontUp).toBeGreaterThan(20);
+  });
+
   // A player who only guards gets PRY (a throw gets through a guard) and
   // VOLTEKKA (no guard stops the beam); one who keeps away gets CRASH INTRUDE
   // from afar, where nothing else of his reaches. He is given three stocks
