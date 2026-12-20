@@ -7,7 +7,7 @@ They are wired in (HPA-1307, second PR): `../game/spec.json` `sounds` maps a don
 or adds one at a tick of one script, and `lamp.beep` is the lamp's. "Where each clip plays" below lists them; the donor's
 (RYUKO's) other sounds, hit sparks and the like, still play beside them.
 
-All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at half volume, while the KO call plays at full volume.
+All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at 80% volume. The game boosts quieter syllables in move calls, dialogue and KOs and lowers competing sounds while they play.
 
 ## Dedicated skill calls
 

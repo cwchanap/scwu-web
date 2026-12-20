@@ -9,7 +9,7 @@ The fighter spec maps all 32 clips to her actions. Her landing, counters, hit re
 sound numbers. Move-specific cues cover attacks, tools, supers and the victory line. Files prefixed `voice-` get
 a separate playback level from effects. The scene plays one line at a time per fighter.
 
-All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at half volume, while the KO call plays at full volume.
+All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at 80% volume. The game boosts quieter syllables in move calls, dialogue and KOs and lowers competing sounds while they play.
 
 ## Dedicated skill calls
 
