@@ -251,10 +251,10 @@ export type Armour = {
 // (`riposte`, whose first box is how far it reaches), the effect it shows at a
 // catch (`spark`) and the one at a cut or turned-aside one (`slash`), the move
 // it plays there from a plain stand (`swipe`), the sounds of a move learned
-// (`chime`), of a catch or a strike turned aside (`clang`) and of an object
-// cut (`cut`) and, if its drawings show it, the swap its drawings wear while
-// it is not free (`tell`), and, if the fighter has a full recall (HPA-1010),
-// its settings (`recall`).
+// (`chime`), of a catch or a strike turned aside (`clang`), of an object cut
+// (`cut`) and of the shards he holds starting to burn (`burn`) and, if its
+// drawings show it, the swap its drawings wear while it is not free (`tell`),
+// and, if the fighter has a full recall (HPA-1010), its settings (`recall`).
 export type MoveMemory = {
   slots: number;
   learnAt: number;
@@ -265,6 +265,7 @@ export type MoveMemory = {
   chime: number;
   clang: number;
   cut: number;
+  burn: number;
   tell?: string;
   recall?: FullRecallSpec;
 };

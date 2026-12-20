@@ -56,6 +56,7 @@ const MEMORY: MoveMemory = {
   chime: 45,
   clang: 30,
   cut: 31,
+  burn: 32,
   tell: 'dark',
 };
 const OWNER: Who = 'kiki';

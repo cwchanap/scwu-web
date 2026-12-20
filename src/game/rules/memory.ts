@@ -91,7 +91,10 @@ import type { MoveMemory } from '../characters';
 // from match.ts): the move he leaves may carry the entry of the one he enters (a
 // second FULL RECALL typed as its PAYBACK ends), which the next tick cannot tell
 // from the same move going on. A burnt memory answers nothing and notes nothing:
-// a move he is hit by in those ticks is lost.
+// a move he is hit by in those ticks is lost. As the shards he holds start to
+// burn the memory's `burn` sound plays, once: none for a burn that finds no
+// shard (nothing shows burnt), or one already burnt, whichever way it comes (a
+// script's event, a deferred one or the payback's).
 //
 // The full recall (HPA-1010). The `recall` event begins it (it needs the
 // spec's `recall` block; the white and the shards come at once, and its
@@ -330,22 +333,25 @@ export function memoryRow(f: Fighter): ShardView[] | undefined {
 
 // Burns what he holds (the `burn` event): every shard he has shows burnt for
 // BURN_TICKS ticks, and the memory is empty after them. A burn owed to the move
-// he plays is paid by it.
+// he plays is paid by it. Returns the sound of the shards starting to burn: none
+// when he holds no shard or they already burn.
 export function memoryBurn(f: Fighter) {
   const memory = held(f);
   // A super entered as a payback ends is the burn that payback owed.
   if (memory.owed != null && memory.full?.paying) memoryEnd(f);
+  const burning = memory.slots.length > 0 && !memory.burnt;
   memory.burnt = BURN_TICKS;
   memory.owed = null;
+  return burning ? specOf(f)?.burn : undefined;
 }
 
 // Pays the burn a move of his owed, if one is, now (the end of a payback ends
 // the recall with it, memoryBurn): the match calls it as a command of his own
 // enters, since the move he leaves may carry the entry of the one he enters (a
 // FULL RECALL typed as its PAYBACK ends), which memoryStep alone cannot tell
-// from the same move going on.
+// from the same move going on. Returns the burn's sound (memoryBurn's).
 export function memorySettle(f: Fighter) {
-  if (f.memory?.owed != null) memoryBurn(f);
+  return f.memory?.owed != null ? memoryBurn(f) : undefined;
 }
 
 // Owes the burn until the move he plays ends (the `burn` event's `later`),
@@ -532,18 +538,20 @@ export const memoryNames = (f: Fighter) => f.memory?.names ?? [];
 // that ended is over); the full recall's time and its shards count down, and
 // a KO ends it; names fade; in his riposte he keeps turned to the attacker he
 // caught, whom the bodies' push may carry past him while the attacker is held.
+// Returns the sound of the burn it paid, if any (memoryBurn's).
 export function memoryStep(f: Fighter) {
   const memory = f.memory;
-  if (!memory) return;
+  if (!memory) return undefined;
   if (memory.burnt && !--memory.burnt) {
     memory.slots = [];
     memory.met = 0;
   }
+  let burn: number | undefined;
   if (
     memory.owed != null &&
     !(f.action === 'script' && f.entry === memory.owed)
   )
-    memorySettle(f);
+    burn = memorySettle(f);
   const { full } = memory;
   const spec = specOf(f);
   if (full && f.hp <= 0) memoryEnd(f);
@@ -560,6 +568,7 @@ export function memoryStep(f: Fighter) {
       .filter((n) => n.left > 0);
   if (memory.riposteTarget && riposting(f))
     f.facing = toward(f, memory.riposteTarget);
+  return burn;
 }
 
 // A riposte that began behind a walking guard, once over, raises it again if

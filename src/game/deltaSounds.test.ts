@@ -13,8 +13,8 @@ import { enter, itWithArt, playing } from './testing';
 // DELTA's own sounds (HPA-1011, wiring the sound ticket HPA-1007's 16 clips,
 // art/delta/sound/README.md): spec.json's `cues` put a clip on one tick of one
 // script, in place of the RYUKO sound it had or on top of it, `memory` names
-// the clips of the learned, caught and cut sounds, and `volumes` lowers the
-// lance's, as loud as the swishes they replace. He maps no donor sound
+// the clips of the learned, caught, cut and burn sounds, and `volumes` lowers
+// the lance's, as loud as the swishes they replace. He maps no donor sound
 // outright (`sounds`): RYUKO's 37 to 39 are the swishes of moves he keeps too.
 // The numbers are worked out from the spec as export_authored numbers them,
 // never read from the export, so CI's test job (no exported files) runs
@@ -32,14 +32,14 @@ const spec = JSON.parse(
 ) as {
   sounds?: Record<string, string>;
   cues: Cue[];
-  memory: { chime: string; clang: string; cut: string };
+  memory: { chime: string; clang: string; cut: string; burn: string };
   volumes: Record<string, number>;
 };
 const SOUNDS = new URL('../../art/delta/game/sound/', import.meta.url);
 const files = readdirSync(SOUNDS).filter((file) => file.endsWith('.wav'));
 
 // His own sound numbers (OWN_SOUNDS, 20000 on): the cues' clips in the order
-// the exporter meets them, then the memory's three.
+// the exporter meets them, then the memory's four.
 const OWN_SOUNDS = 20000;
 const numbered = [
   ...new Set([
@@ -47,6 +47,7 @@ const numbered = [
     spec.memory.chime,
     spec.memory.clang,
     spec.memory.cut,
+    spec.memory.burn,
   ]),
 ];
 const names = new Map(
@@ -271,11 +272,14 @@ describe('DELTA’s sounds (HPA-1011)', () => {
       }
   });
 
-  it('numbers the memory’s learned, caught and cut sounds as his clips', () => {
+  it('numbers the memory’s learned, caught, cut and burn sounds as his clips', () => {
     const memory = memoryOf('delta')!;
     expect(names.get(memory.chime)).toBe('shard-learned');
     expect(names.get(memory.clang)).toBe('catch-clang');
     expect(names.get(memory.cut)).toBe('shot-cut');
+    expect(names.get(memory.burn)).toBe('shards-burn');
+    // The burn is the memory's, no script's: no cue plays it.
+    expect(spec.cues.map((cue) => cue.clip)).not.toContain('shards-burn.wav');
   });
 
   it.each([
@@ -390,18 +394,25 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     }
   });
 
-  it('charges VOLTEKKA for exactly its 1.0 s, burning the shards as the plates open, then fires the beam', () => {
-    const volt = heard(110, { mine: (t) => ({ command: t === 2 ? 1 : 0 }) });
-    expect(volt).toEqual([
+  // The shards burning crackle (the memory's `burn`, which the rule plays, not
+  // a script's cue) once, as the shards he holds start to burn: never with none.
+  it('charges VOLTEKKA for exactly its 1.0 s, burning the shards he holds as the plates open, then fires the beam', () => {
+    const press = { mine: (t: number) => ({ command: t === 2 ? 1 : 0 }) };
+    // With no shard nothing burns, so nothing crackles.
+    expect(heard(110, press)).toEqual([
       ['17110', 0, 'voltekka-charge'],
+      ['17110', 100, 'voltekka-beam'],
+    ]);
+    expect(heard(110, { ...press, setup: learn(3) })).toEqual([
       ['17110', 0, 'shards-burn'],
+      ['17110', 0, 'voltekka-charge'],
       ['17110', 100, 'voltekka-beam'],
     ]);
     // The rising tone runs from the first tick of the plates to the beam.
     expect(ticksOf('voltekka-charge')).toBe(100);
   });
 
-  it('burns the shards of FLASHBACK when its cuts are over, whether he cut three times or once', () => {
+  it('burns the shards of FLASHBACK when its cuts are over, whether he cut three times or once, and none he does not hold', () => {
     expect(heard(130, { key: 17120, setup: learn(3) })).toEqual([
       ['17120', 44, 'lance-thrust'],
       ['17120', 60, 'lance-thrust'],
@@ -413,20 +424,54 @@ describe('DELTA’s sounds (HPA-1011)', () => {
       ['17120', 44, 'lance-thrust'],
       ['17121', 0, 'shards-burn'],
     ]);
+    // None: one cut, and nothing burns.
+    expect(heard(130, { key: 17120 })).toEqual([['17120', 44, 'lance-thrust']]);
   });
 
-  it('sweeps PAYBACK across the screen with the fly-by', () => {
+  it('burns the shards of a FLASHBACK that a hit cuts short in its wind-up, once, as he leaves the move', () => {
+    // RYUKO's punch lands in the 0.4 s before the first cut, on the tick the
+    // burn it owed is paid: the shards burn though no script tick comes.
+    for (const strike of [3, 20]) {
+      const hit = heard(130, {
+        key: 17120,
+        gap: 100,
+        setup: learn(3),
+        theirs: presses([strike], G),
+      });
+      expect(hit.map(([, , clip]) => clip)).toEqual(['shards-burn']);
+      expect(hit[0][0]).toBe('hit');
+    }
+  });
+
+  it('sweeps PAYBACK across the screen with the fly-by, and burns the shards a FULL RECALL kept when it is over', () => {
     expect(heard(150, { key: 17140 })).toEqual([['17140', 40, 'fly-by']]);
+    // FULL RECALL, then its command again fires PAYBACK, whose end burns what
+    // he held: once, as he is idle. With no shard there is none.
+    const press = { mine: presses([2, 70], { command: 3 }) };
+    const payback = heard(300, { ...press, setup: learn(3) });
+    expect(payback).toEqual([
+      ['17140', 40, 'fly-by'],
+      ['idle', 1, 'shards-burn'],
+    ]);
+    expect(heard(300, press)).toEqual([['17140', 40, 'fly-by']]);
   });
 
-  it('burns the shards as ECHO and BLASTER VOLTEKKA begin, and fires BLASTER VOLTEKKA’s rays with its own roar', () => {
-    expect(heard(10, { key: 17170 })).toEqual([['17170', 0, 'shards-burn']]);
+  it('burns the shards he holds as ECHO and BLASTER VOLTEKKA begin, and fires BLASTER VOLTEKKA’s rays with its own roar', () => {
+    expect(heard(10, { key: 17170 })).toEqual([]);
+    expect(heard(10, { key: 17170, setup: learn(3) })).toEqual([
+      ['17170', 0, 'shards-burn'],
+    ]);
     // BLASTER only: the command is refused outside it.
-    const blaster = heard(260, {
-      mine: (t) => ({ command: t === 2 ? 4 : 0 }),
-      setup: ({ f }) => phaseBegin(f, false, null),
-    });
-    expect(blaster).toEqual([
+    const blaster = (setup: (d: ReturnType<typeof duel>) => void) =>
+      heard(260, {
+        mine: (t) => ({ command: t === 2 ? 4 : 0 }),
+        setup: (d) => {
+          phaseBegin(d.f, false, null);
+          setup(d);
+        },
+      });
+    expect(blaster(() => {})).toEqual([['17160', 120, 'blaster-voltekka']]);
+    expect(blaster(learn(2))).toEqual([
       ['17160', 0, 'shards-burn'],
       ['17160', 120, 'blaster-voltekka'],
     ]);
@@ -441,17 +486,25 @@ describe('DELTA’s sounds (HPA-1011)', () => {
         f.hp = 160;
       },
     });
+    // The blow that cracked him was met clean and noted: its shard burns as
+    // the crystal bursts (BLASTER begins with a burn).
     expect(crack).toEqual([
       ['17150', 20, 'crack-tone'],
+      ['17150', 100, 'shards-burn'],
       ['17150', 100, 'burst'],
     ]);
-    // The ring (17151, four drawings of 20 ticks) closes in the tone's length.
-    expect(ticksOf('crack-tone')).toBe(80);
-    const [tone, burst] = [20, 100];
-    expect(burst - tone).toBe(80);
+    // The ring (17151) closes in the tone's length: it is made as the tone
+    // begins and is gone as the burst comes.
+    const events = script(17150 as unknown as ObjectKey, 'delta').events;
+    const made = events.find((e) => e.op === 'spawn' && e.action === 17151)!.t;
+    const ring = script(17151 as unknown as ObjectKey, 'delta');
+    const closes = ring.frames.reduce((sum, f) => sum + f.duration, 0);
+    expect(made).toBe(20);
+    expect(events.find((e) => e.op === 'phase')!.t).toBe(made + closes);
+    expect(ticksOf('crack-tone')).toBe(closes);
   });
 
-  // The memory's three sounds (rules/memory.ts): met by RYUKO's punch or axe
+  // The memory's catch sounds (rules/memory.ts): met by RYUKO's punch or axe
   // or DELTA's own LUNGE, `gap` web px away, three times in a row. What he
   // hears (the memory's own sounds and his riposte's) each time.
   function meetings(theirs: Input, gap: number, opponent: Who = 'ryuko') {

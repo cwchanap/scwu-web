@@ -1240,6 +1240,7 @@ interface Spec {
     chime: string;
     clang: string;
     cut: string;
+    burn: string;
     tell?: string;
   };
   volumes?: Record<string, number>;
@@ -2384,6 +2385,7 @@ describe("DELTA's authored export", () => {
       chime: 'shard-learned.wav',
       clang: 'catch-clang.wav',
       cut: 'shot-cut.wav',
+      burn: 'shards-burn.wav',
       tell: 'dark',
       // His full recall and its payback (HPA-1010).
       recall: {
@@ -2400,13 +2402,18 @@ describe("DELTA's authored export", () => {
     // The export passes the rest as written and gives each clip the number of
     // one of his own sounds (20000 on).
     const memory = exported.memory!;
-    const unnumbered = { chime: 0, clang: 0, cut: 0 };
+    const unnumbered = { chime: 0, clang: 0, cut: 0, burn: 0 };
     expect({ ...memory, ...unnumbered }).toEqual({
       ...spec.memory,
       ...unnumbered,
     });
-    const numbers = [memory.chime, memory.clang, memory.cut] as number[];
-    expect(new Set(numbers).size).toBe(3);
+    const numbers = [
+      memory.chime,
+      memory.clang,
+      memory.cut,
+      memory.burn,
+    ] as number[];
+    expect(new Set(numbers).size).toBe(4);
     for (const n of numbers)
       expect(own.sounds.find((s) => s.index === n)?.filename, `${n}`).toBe(
         `sounds/delta-${n}.wav`,
@@ -2596,7 +2603,7 @@ describe("DELTA's authored export", () => {
       expect(refused.six).toContain('keeps 6 moves');
       expect(refused.six).toContain('5 shards');
       expect(refused.empty).toContain(
-        "memory lacks ['slots', 'learnAt', 'riposte', 'spark', 'slash', 'swipe', 'chime', 'clang', 'cut']",
+        "memory lacks ['slots', 'learnAt', 'riposte', 'spark', 'slash', 'swipe', 'chime', 'clang', 'cut', 'burn']",
       );
       expect(refused.fraction).toContain("['learnAt']");
       expect(refused.lost).toContain('99999');

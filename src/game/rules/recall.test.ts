@@ -70,6 +70,7 @@ const MEMORY: MoveMemory = {
   chime: 45,
   clang: 30,
   cut: 31,
+  burn: 32,
   tell: 'dark',
   recall: RECALL,
 };
@@ -285,10 +286,79 @@ describe('the burn (HPA-1010)', () => {
     expect(f.memory.burnt).toBe(0);
     // `later` owes it: it is paid as the move ends (20 ticks).
     expect(f.memory.owed).toBe(7);
-    for (let t = 0; t < 30 && f.memory.owed != null; t++) match.step({}, {});
+    const burns: number[] = [];
+    for (let t = 0; t < 30 && f.memory.owed != null; t++) {
+      match.step({}, {});
+      for (const { owner, index } of match.sounds)
+        if (owner === 0 && index === MEMORY.burn) burns.push(t);
+    }
     expect(f.action).toBe('idle');
     expect(f.memory.burnt).toBeGreaterThan(0);
     expect(f.memory.burnt).toBeLessThanOrEqual(BURN_TICKS);
+    // The burn's sound, once, as the burn is paid.
+    expect(burns).toHaveLength(1);
+  });
+
+  // The burn's sound (`burn`, HPA-1011) is what the rule's functions return as
+  // shards he holds start to burn, for the match to play: once, whatever starts
+  // the burn.
+  it('gives the burn’s sound as the shards he holds start to burn, once: none with no shard, none when they burn already', () => {
+    const { target, meet } = meeting(ENTRY.punch);
+    // No shard: nothing shows burnt, so nothing sounds.
+    expect(memoryBurn(target)).toBeUndefined();
+    expect(target.memory!.burnt).toBe(BURN_TICKS);
+    run(target, BURN_TICKS);
+    meet();
+    expect(memoryBurn(target)).toBe(MEMORY.burn);
+    // They burn already: the second burn only starts the count again.
+    run(target, 10);
+    expect(memoryBurn(target)).toBeUndefined();
+    expect(target.memory!.burnt).toBe(BURN_TICKS);
+    // Only the memory's fighter has one to burn.
+    expect(memoryBurn(fighter(0, 1, 'ryuko'))).toBeUndefined();
+  });
+
+  it('gives it when a burn owed to his move is paid, as the move ends or a command enters, and gives none for a burn that was paid', () => {
+    const { target, meet } = meeting(ENTRY.punch);
+    meet();
+    target.entry = 7;
+    target.action = 'script';
+    memoryBurnLater(target);
+    expect(memoryStep(target)).toBeUndefined();
+    target.action = 'hit';
+    expect(memoryStep(target)).toBe(MEMORY.burn);
+    // Paid: nothing is owed to burn again.
+    expect(memoryStep(target)).toBeUndefined();
+    expect(memorySettle(target)).toBeUndefined();
+    run(target, BURN_TICKS);
+    meet();
+    target.action = 'script';
+    memoryBurnLater(target);
+    expect(memorySettle(target)).toBe(MEMORY.burn);
+    expect(memorySettle(target)).toBeUndefined();
+    // A move that burns what it owes before it ends sounds once: at the burn.
+    run(target, BURN_TICKS);
+    meet();
+    memoryBurnLater(target);
+    expect(memoryBurn(target)).toBe(MEMORY.burn);
+    target.action = 'idle';
+    expect(memoryStep(target)).toBeUndefined();
+  });
+
+  it('gives it when the payback ends the recall and the shards burn, and none when he holds no shard', () => {
+    for (const held of [true, false]) {
+      const { target, meet } = meeting(ENTRY.punch);
+      target.hp = 500;
+      if (held) meet();
+      target.entry = 3;
+      recallBegin(target, false);
+      recallBegin(target, true);
+      target.action = 'script';
+      recallPayback(target, fighter(100, 1, 'ryuko'));
+      expect(memorySettle(target), `${held}`).toBe(
+        held ? MEMORY.burn : undefined,
+      );
+    }
   });
 
   it('is not started by an object’s events, only by the fighter’s own', () => {
