@@ -10,17 +10,20 @@ import { bytesOf, parsePack } from './packs';
 import { phaseBegin } from './rules/phase';
 import { enter, itWithArt, playing } from './testing';
 
-// DELTA's own sounds (HPA-1011, wiring the sound ticket HPA-1007's 16 clips,
+// DELTA's own sounds (HPA-1011, wiring the sound ticket HPA-1007's 30 clips,
 // art/delta/sound/README.md): spec.json's `cues` put a clip on one tick of one
-// script, in place of the RYUKO sound it had or on top of it, `memory` names
-// the clips of the learned, caught, cut and burn sounds, and `volumes` lowers
-// the lance's, as loud as the swishes they replace. He maps no donor sound
-// outright (`sounds`): RYUKO's 37 to 39 are the swishes of moves he keeps too.
+// script, in place of the RYUKO sound it had or on top of it, `sounds` maps
+// the donor numbers of RYUKO's voice he keeps (a shout, a cry, her KO) to his
+// clips, wherever they are cued, `memory` names the clips of the learned,
+// caught, cut and burn sounds, and `volumes` lowers the lance's, as loud as the
+// swishes they replace. A cue with no clip silences the sound it replaces: his
+// entrance, which has no name call. He maps none of RYUKO's swishes 37 to 39
+// outright: they are the swishes of moves he keeps too.
 // The numbers are worked out from the spec as export_authored numbers them,
 // never read from the export, so CI's test job (no exported files) runs
 // everything but the pack's bytes.
 interface Cue {
-  clip: string;
+  clip?: string;
   at: Record<string, number>;
   replace?: number;
 }
@@ -30,7 +33,7 @@ const spec = JSON.parse(
     'utf8',
   ),
 ) as {
-  sounds?: Record<string, string>;
+  sounds: Record<string, string>;
   cues: Cue[];
   memory: { chime: string; clang: string; cut: string; burn: string };
   volumes: Record<string, number>;
@@ -38,23 +41,41 @@ const spec = JSON.parse(
 const SOUNDS = new URL('../../art/delta/game/sound/', import.meta.url);
 const files = readdirSync(SOUNDS).filter((file) => file.endsWith('.wav'));
 
-// His own sound numbers (OWN_SOUNDS, 20000 on): the cues' clips in the order
-// the exporter meets them, then the memory's four.
+// His sound numbers. A clip `sounds` maps takes the donor number it maps (the
+// first, if it maps several), and is published under each of them; the rest
+// are his own (OWN_SOUNDS, 20000 on): the cues' clips in the order the
+// exporter meets them, then the memory's four.
 const OWN_SOUNDS = 20000;
+const mapped = new Map<string, number>();
+for (const [n, clip] of Object.entries(spec.sounds))
+  if (!mapped.has(clip)) mapped.set(clip, Number(n));
 const numbered = [
-  ...new Set([
-    ...spec.cues.map((cue) => cue.clip),
-    spec.memory.chime,
-    spec.memory.clang,
-    spec.memory.cut,
-    spec.memory.burn,
-  ]),
+  ...new Set(
+    [
+      ...spec.cues.map((cue) => cue.clip),
+      spec.memory.chime,
+      spec.memory.clang,
+      spec.memory.cut,
+      spec.memory.burn,
+    ].flatMap((clip) => (clip && !mapped.has(clip) ? [clip] : [])),
+  ),
 ];
-const names = new Map(
-  numbered.map((clip, n) => [OWN_SOUNDS + n, clip.replace('.wav', '')]),
+// Every number of his that plays a clip, and which.
+const names = new Map<number, string>(
+  [
+    ...Object.entries(spec.sounds).map(
+      ([n, clip]) => [Number(n), clip] as const,
+    ),
+    ...numbered.map((clip, n) => [OWN_SOUNDS + n, clip] as const),
+  ].map(([n, clip]) => [n, clip.replace('.wav', '')]),
 );
 const number = (clip: string) =>
-  [...names].find(([, name]) => name === clip)![0];
+  mapped.get(`${clip}.wav`) ?? OWN_SOUNDS + numbered.indexOf(`${clip}.wav`);
+const isVoice = (clip: string) => clip.startsWith('voice-');
+// RYUKO's voice (RYUKO's 1, 2, 6 to 12, 14 to 16 and 45, SHUWA's table in
+// docs/evidence.md, and her MUSASHI cries 4 and 5), none of which he may play:
+// the ones `sounds` maps are his clips, and the rest are cued nowhere he goes.
+const RYUKO_VOICE = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 45];
 
 // A mono WAV's sample rate, bits per sample and samples (-1 to 1).
 function decode(wav: Buffer) {
@@ -115,33 +136,27 @@ function duel(gap = 130, opponent: Who = 'ryuko') {
 
 // One of his clips as it plays: the script he plays and its age as it does.
 type Heard = [script: string, age: number, clip: string];
-// Only his own clips (RYUKO's sounds he keeps are numbers below 20000), as
-// `key` is entered (when it is), with `mine(t)` pressed on tick t, RYUKO
-// pressing `theirs(t)`: the clips of tick 0 of an entered script come first.
-function heard(
+interface Options {
+  mine?: (t: number) => Input;
+  theirs?: (t: number) => Input;
+  key?: number;
+  gap?: number;
+  setup?: (d: ReturnType<typeof duel>) => void;
+}
+// Every sound he plays (the sound's number), as `key` is entered (when it is),
+// with `mine(t)` pressed on tick t, RYUKO pressing `theirs(t)`: those of tick
+// 0 of an entered script come first. An afterimage of his plays as he does.
+function played(
   ticks: number,
-  {
-    mine = () => ({}),
-    theirs = () => ({}),
-    key,
-    gap,
-    setup,
-  }: {
-    mine?: (t: number) => Input;
-    theirs?: (t: number) => Input;
-    key?: number;
-    gap?: number;
-    setup?: (d: ReturnType<typeof duel>) => void;
-  } = {},
+  { mine = () => ({}), theirs = () => ({}), key, gap, setup }: Options = {},
 ) {
   const d = duel(gap);
   const { match, f } = d;
   setup?.(d);
-  const out: Heard[] = [];
+  const out: [script: string, age: number, index: number][] = [];
   const take = () => {
     for (const { owner, index } of match.sounds)
-      if (owner === 0 && names.has(index))
-        out.push([String(playing(f)), f.age, names.get(index)!]);
+      if (owner === 0) out.push([String(playing(f)), f.age, index]);
   };
   if (key !== undefined) {
     f.target = d.other;
@@ -154,6 +169,21 @@ function heard(
   }
   return out;
 }
+// His effects: the clips that are not his voice, none of RYUKO's sounds he
+// keeps, which are numbers below 20000 or the voice he maps.
+const heard = (ticks: number, options?: Options): Heard[] =>
+  played(ticks, options).flatMap(([script, age, index]) =>
+    names.has(index) && !isVoice(names.get(index)!)
+      ? [[script, age, names.get(index)!] as Heard]
+      : [],
+  );
+// His voice: the clips that are, with the number each plays under.
+const said = (ticks: number, options?: Options): Heard[] =>
+  played(ticks, options).flatMap(([script, age, index]) =>
+    names.has(index) && isVoice(names.get(index)!)
+      ? [[script, age, names.get(index)!] as Heard]
+      : [],
+  );
 const G: Input = { punch: true };
 const presses = (at: number[], input: Input) => (t: number) =>
   at.includes(t) ? input : {};
@@ -194,12 +224,17 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     }
   });
 
-  it('has every one of his 16 clips behind a sound of his own, published as his', () => {
-    expect(spec.sounds).toBeUndefined();
-    expect([...names.values()].sort()).toEqual(
+  it('has every one of his 30 clips behind a sound of his own, published as his, and marks his voice', () => {
+    expect([...new Set(names.values())].sort()).toEqual(
       files.map((file) => file.replace('.wav', '')).sort(),
     );
-    expect(names.size).toBe(16);
+    expect(files).toHaveLength(30);
+    // Seven numbers of RYUKO's voice play three of them; the other 27 clips
+    // each have a number of their own, 20000 on.
+    expect(Object.keys(spec.sounds)).toHaveLength(7);
+    expect(new Set(Object.values(spec.sounds)).size).toBe(3);
+    expect(numbered).toHaveLength(27);
+    expect(names.size).toBe(34);
     const published = new Map(
       CHARACTERS.delta.sounds.map((s) => [s.index, s.filename]),
     );
@@ -207,8 +242,25 @@ describe('DELTA’s sounds (HPA-1011)', () => {
       expect(published.get(index), `${index}`).toBe(
         `sounds/delta-${index}.wav`,
       );
-    // He has no voice clip: the mixer treats none of his sounds as a line.
-    expect(CHARACTERS.delta.voiceSounds ?? {}).toEqual({});
+    // The mixer plays a line over his effects and a reaction below it: all 14
+    // voice clips are his, and the hit one is a reaction.
+    const voices = files
+      .map((file) => file.replace('.wav', ''))
+      .filter(isVoice);
+    expect(voices).toHaveLength(14);
+    expect(voices.every((clip) => [...names.values()].includes(clip))).toBe(
+      true,
+    );
+    expect(CHARACTERS.delta.voiceSounds).toEqual(
+      Object.fromEntries(
+        [...names]
+          .filter(([, clip]) => isVoice(clip))
+          .map(([index, clip]) => [
+            index,
+            clip === 'voice-hit' ? 'reaction' : 'line',
+          ]),
+      ),
+    );
   });
 
   it('lowers his lance clips by the volumes of the spec, each by its number', () => {
@@ -256,19 +308,69 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     },
   );
 
+  // His voice is not louder than the RYUKO line it takes the place of (loudest
+  // 100 ms, RMS, dBFS; before the mixer, which plays a line at 1, a reaction at
+  // 0.5 and every other sound of a voiced fighter at 0.35): the shouts and cries
+  // of RYUKO's he maps are -5.0 to -7.5 where his are -9.7 to -11.7, and her
+  // refused-super grunt (1) is -10.6 where his hit clip is -11.2. A call that
+  // replaces none stands in for the shout of her supers (7). No voice needs a
+  // volume.
+  itWithArt(
+    'plays no voice clip of his louder than the RYUKO line it stands in for',
+    () => {
+      const ryuko = (n: number) =>
+        loudest(
+          readFileSync(
+            new URL(
+              `../../public/assets/sounds/ryuko-${n}.wav`,
+              import.meta.url,
+            ),
+          ),
+        );
+      const standsIn: Record<string, number[]> = {
+        'voice-light': [12],
+        'voice-medium': [12],
+        'voice-heavy': [6, 10, 12],
+        'voice-hit': [1, 14, 15],
+        'voice-ko': [16],
+      };
+      const voices = files.filter(isVoice);
+      expect(voices).toHaveLength(14);
+      for (const file of voices) {
+        const replaced = standsIn[file.replace('.wav', '')] ?? [7];
+        const level =
+          loudest(readFileSync(new URL(file, SOUNDS))) +
+          20 * Math.log10(spec.volumes[file] ?? 1);
+        expect(level, file).toBeLessThanOrEqual(
+          Math.min(...replaced.map(ryuko)) + 2,
+        );
+      }
+      expect(Object.keys(spec.volumes).filter(isVoice)).toEqual([]);
+    },
+  );
+
   it('plays his own clip on each cue of the spec, at its tick, and not the sound it replaces', () => {
     for (const cue of spec.cues)
       for (const [key, t] of Object.entries(cue.at)) {
-        const there = script(key as ObjectKey, 'delta').events.flatMap((e) =>
-          e.op === 'sound' && e.t === t ? [e.index] : [],
+        // A script's tick, or a frame of one of the clips (`clip:win`).
+        const there = (
+          key.startsWith('clip:')
+            ? ((
+                CHARACTERS.delta.clips[
+                  key.slice(5) as keyof typeof CHARACTERS.delta.clips
+                ][t] as { events?: { op: string; index?: number }[] }
+              ).events ?? [])
+            : script(key as ObjectKey, 'delta').events.filter(
+                (e) => e.op === 'sound' && e.t === t,
+              )
+        ).flatMap((e) =>
+          e.op === 'sound' ? [(e as { index: number }).index] : [],
         );
-        expect(there, `${cue.clip} at ${key} ${t}`).toContain(
-          number(cue.clip.replace('.wav', '')),
-        );
+        const at = `${cue.clip ?? `silence of ${cue.replace}`} at ${key} ${t}`;
+        if (cue.clip)
+          expect(there, at).toContain(number(cue.clip.replace('.wav', '')));
         if (cue.replace !== undefined)
-          expect(there, `${cue.clip} at ${key} ${t}`).not.toContain(
-            cue.replace,
-          );
+          expect(there, at).not.toContain(cue.replace);
       }
   });
 
@@ -546,13 +648,251 @@ describe('DELTA’s sounds (HPA-1011)', () => {
   }
   const names3 = (heard: Heard[]) => heard.map(([, , clip]) => clip);
 
+  // His voice (HPA-1011, the 14 voice clips of art/delta/sound/README.md), which
+  // is none of RYUKO's: the shouts of the blows he keeps, a call for each of his
+  // own moves that has one, and his reactions.
+  it.each([
+    [
+      'the punch chain: light, medium and heavy, one for each blow',
+      { mine: presses([2, 14, 50], G) },
+      [
+        ['178', 10, 'voice-light'],
+        ['180', 10, 'voice-medium'],
+        ['181', 8, 'voice-heavy'],
+      ],
+    ],
+    [
+      'the kick chain: light, medium and heavy',
+      { mine: presses([0, 10, 40], { kick: true }) },
+      [
+        ['186', 4, 'voice-light'],
+        ['188', 5, 'voice-medium'],
+        ['189', 6, 'voice-heavy'],
+      ],
+    ],
+    [
+      'Hit Up',
+      { mine: presses([2], { hitUp: true }) },
+      [['200', 6, 'voice-heavy']],
+    ],
+    [
+      'PRY’s lever',
+      { mine: presses([2], { throw: true }), gap: 70 },
+      [['197', 0, 'voice-heavy']],
+    ],
+    [
+      'RIPOSTE’s call, as it begins',
+      { key: 17060 },
+      [['17060', 0, 'voice-riposte']],
+    ],
+    [
+      'VOLTEKKA’s call as the beam fires, not as the plates open',
+      { key: 17110 },
+      [['17110', 100, 'voice-voltekka']],
+    ],
+    [
+      'FLASHBACK, once for its three cuts',
+      { key: 17120, setup: learn(3) },
+      [['17120', 0, 'voice-flashback']],
+    ],
+    [
+      'FLASHBACK with one shard, which ends in 17121',
+      { key: 17120, setup: learn(1) },
+      [['17120', 0, 'voice-flashback']],
+    ],
+    [
+      'FULL RECALL, in the sound where RYUKO’s super shout was',
+      { key: 17130 },
+      [['17130', 10, 'voice-full-recall']],
+    ],
+    ['PAYBACK', { key: 17140 }, [['17140', 0, 'voice-payback']]],
+    ['ECHO', { key: 17170 }, [['17170', 0, 'voice-echo']]],
+  ] as [string, Options, Heard[]][])('calls %s', (_, options, expected) => {
+    expect(said(330, options)).toEqual(expected);
+  });
+
+  it('calls PAYBACK as FULL RECALL ends, or as its command is entered again', () => {
+    // The 5 s of FULL RECALL, then PAYBACK.
+    expect(said(700, { mine: presses([2], { command: 3 }) })).toEqual([
+      ['17130', 10, 'voice-full-recall'],
+      ['17140', 0, 'voice-payback'],
+    ]);
+    // Entered again at tick 70, 0.6 s into the call.
+    expect(said(300, { mine: presses([2, 70], { command: 3 }) })).toEqual([
+      ['17130', 10, 'voice-full-recall'],
+      ['17140', 0, 'voice-payback'],
+    ]);
+  });
+
+  it('calls BLASTER VOLTEKKA from the moment he rises, so that its second word comes with the beams', () => {
+    const call = said(300, {
+      mine: (t) => ({ command: t === 2 ? 4 : 0 }),
+      setup: ({ f }) => phaseBegin(f, false, null),
+    });
+    expect(call).toEqual([['17160', 0, 'voice-blaster-voltekka']]);
+    // The clip is 2.7 s, 1.3 s of beams after the rise of 1.2 s: its first word
+    // is over by tick 93 and its second begins at about 147 (peak at 207).
+    expect(ticksOf('voice-blaster-voltekka')).toBe(270);
+  });
+
+  it('screams as the ring of the crack closes, for as long as it does', () => {
+    const crack = said(400, {
+      gap: 100,
+      theirs: presses([5], G),
+      setup: ({ f }) => {
+        f.hp = 160;
+      },
+    });
+    expect(crack).toEqual([['17150', 20, 'voice-crack']]);
+    expect(ticksOf('voice-crack')).toBe(80);
+  });
+
+  it('says his win line as the win pose is shown, and the round’s KO and hits in the voice of the clips', () => {
+    // RYUKO has 1 life and he punches: the one line is the win's (RYUKO's own
+    // KO cry is hers, from the second fighter).
+    const win = said(600, {
+      mine: presses([2], G),
+      setup: ({ other }) => {
+        other.hp = 1;
+      },
+    });
+    expect(win.map(([, , clip]) => clip)).toEqual(['voice-light', 'voice-win']);
+    expect(win.at(-1)).toEqual(['win', 125, 'voice-win']);
+    // He is knocked out: the KO cry of the clip, once.
+    const ko = said(500, {
+      gap: 100,
+      theirs: presses([5], G),
+      setup: ({ f }) => {
+        f.hp = 1;
+      },
+    });
+    expect(ko).toEqual([['down', 0, 'voice-ko']]);
+    // A heavy hit, a launch and a refused super (no stock) all grunt with the
+    // one hit clip; a light hit makes no sound.
+    const hits = said(200, {
+      gap: 100,
+      theirs: presses([5, 25, 60], G),
+    });
+    expect(hits).toEqual([['launchDown', 0, 'voice-hit']]);
+    expect(said(60, { gap: 100, theirs: presses([5], G) })).toEqual([]);
+    expect(
+      said(60, {
+        mine: presses([2], { command: 1 }),
+        setup: ({ f }) => {
+          f.stock = 0;
+        },
+      }).map(([script, , clip]) => [script, clip]),
+    ).toEqual([
+      ['251', 'voice-hit'],
+      ['251', 'voice-hit'],
+    ]);
+  });
+
+  it('repeats the lance’s sounds with an afterimage of ECHO, and never his voice, which would cut off the call', () => {
+    // The punch chain, then ECHO as the slam lands: his voice is his own three
+    // shouts and the call, and the afterimage swings lance clips only.
+    const mine = (t: number) => ({
+      ...presses([2, 14, 50], G)(t),
+      ...(t === 75 ? { command: 5 } : {}),
+    });
+    expect(said(330, { mine })).toEqual([
+      ['178', 10, 'voice-light'],
+      ['180', 10, 'voice-medium'],
+      ['181', 8, 'voice-heavy'],
+      ['17170', 0, 'voice-echo'],
+    ]);
+    const effects = heard(330, { mine }).map(([, , clip]) => clip);
+    expect(effects.filter((clip) => clip === 'lance-thrust')).toHaveLength(4);
+    expect(effects.filter((clip) => clip === 'lance-slam')).toHaveLength(2);
+  });
+
+  it('plays none of RYUKO’s voice, in any move, reaction, round end or entrance he can reach', () => {
+    const everything: [number, Options][] = [
+      [200, { mine: presses([2, 14, 50], G) }],
+      [200, { mine: presses([2, 12, 40], { kick: true }) }],
+      [100, { mine: (t) => ({ crouch: t < 3, punch: t === 2 }) }],
+      [100, { mine: (t) => ({ crouch: t < 3, kick: t === 2 }) }],
+      [150, { mine: (t) => ({ jump: t < 3, punch: t === 40 }) }],
+      [150, { mine: (t) => ({ jump: t < 3, kick: t === 40 }) }],
+      [120, { mine: presses([2], { hitUp: true }) }],
+      [150, { mine: presses([2], { throw: true }), gap: 70 }],
+      ...[
+        17010, 17020, 17030, 17040, 17060, 17110, 17120, 17130, 17140, 17150,
+        17160, 17170,
+      ].map((key) => [330, { key, setup: learn(3) }] as [number, Options]),
+      // Hit, launched, thrown, swept, knocked out, refused and winning.
+      [200, { gap: 100, theirs: presses([5, 25, 60], G) }],
+      [200, { gap: 100, theirs: presses([5], { hitUp: true }) }],
+      [200, { gap: 70, theirs: presses([5], { throw: true }) }],
+      [
+        500,
+        {
+          gap: 100,
+          theirs: presses([5], G),
+          setup: ({ f }) => {
+            f.hp = 1;
+          },
+        },
+      ],
+      [
+        600,
+        {
+          mine: presses([2], G),
+          setup: ({ other }) => {
+            other.hp = 1;
+          },
+        },
+      ],
+      [
+        60,
+        {
+          mine: presses([2], { command: 1 }),
+          setup: ({ f }) => {
+            f.stock = 0;
+          },
+        },
+      ],
+    ];
+    const seen = new Set<number>();
+    for (const [ticks, options] of everything)
+      for (const [, , index] of played(ticks, options)) seen.add(index);
+    // His entrance: no line at all, where RYUKO calls her name (45).
+    const intro = new Match('cpu', true, 0, ['delta', 'ryuko'], 'court', false);
+    for (let t = 0; t < intro.fightTick; t++) {
+      intro.step({}, {});
+      for (const { owner, index } of intro.sounds)
+        if (owner === 0) seen.add(index);
+    }
+    // RYUKO's voice he plays is one of his clips (`sounds`), where RYUKO's
+    // number plays what the spec maps it to: the rest play nowhere.
+    const voice = RYUKO_VOICE.filter((n) => seen.has(n));
+    for (const n of voice) expect(names.get(n), `sound ${n}`).toBeDefined();
+    expect(voice.map((n) => names.get(n)).every((clip) => isVoice(clip!))).toBe(
+      true,
+    );
+    expect(voice.sort((a, b) => a - b)).toEqual(
+      Object.keys(spec.sounds)
+        .map(Number)
+        .sort((a, b) => a - b),
+    );
+    expect(RYUKO_VOICE.filter((n) => seen.has(n) && !names.has(n))).toEqual([]);
+  });
+
   it('chimes as a move is learned, and clangs as the third meeting is caught, before his riposte’s thrust', () => {
     const [first, second, third] = meetings(G, 100);
     expect(first).toEqual([]);
     expect(names3(second)).toEqual(['shard-learned']);
-    // The clang as the blow lands, then the thrust of RIPOSTE at its tick 16.
-    expect(names3(third)).toEqual(['catch-clang', 'lance-thrust']);
-    expect(third.at(-1)).toEqual(['17060', 16, 'lance-thrust']);
+    // The clang as the blow lands, then his call as RIPOSTE begins and its
+    // thrust at its tick 16.
+    expect(names3(third)).toEqual([
+      'catch-clang',
+      'voice-riposte',
+      'lance-thrust',
+    ]);
+    expect(third.slice(1)).toEqual([
+      ['17060', 0, 'voice-riposte'],
+      ['17060', 16, 'lance-thrust'],
+    ]);
   });
 
   it('cuts a learned shot with the slice, and turns a strike aside with the clang', () => {

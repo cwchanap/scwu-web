@@ -1244,6 +1244,7 @@ interface Spec {
     tell?: string;
   };
   volumes?: Record<string, number>;
+  cues?: { clip?: string; at: Record<string, number>; replace?: number }[];
   moves: string;
 }
 interface Authored {
@@ -2827,7 +2828,7 @@ describe("DELTA's authored export", () => {
             'def flag(s): s["volumes"]["join.wav"] = True',
             'def silent(s): s["volumes"]["join.wav"] = 0',
             'def lost(s): s["volumes"]["no-such-clip.wav"] = 0.5',
-            'def unplayed(s): s["cues"] = [c for c in s["cues"] if c["clip"] != "join.wav"]',
+            'def unplayed(s): s["cues"] = [c for c in s["cues"] if c.get("clip") != "join.wav"]',
             'def memory(s): s["volumes"]["shard-learned.wav"] = 0.5',
             'def listed(s): s["volumes"] = [0.5]',
             'def none(s): del s["volumes"]',
@@ -2851,6 +2852,69 @@ describe("DELTA's authored export", () => {
       expect(refused.listed).toContain('not an object');
       // The map is optional: with none the export lowers nothing.
       expect(refused.none).toBe('exported');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  // HPA-1011: a cue with `replace` and no clip, which silences the donor's
+  // voice he has no clip for (DELTA's intro name call, RYUKO's 45).
+  it('silences a sound that a cue replaces with no clip, and refuses one that names no sound, a tick without it and a cue with nothing to do', () => {
+    // The spec's cue: his entrance plays none of RYUKO's name call (45), which
+    // her own scripts, and every other of his scripts, still cue.
+    const silence = spec.cues!.find((cue) => !cue.clip)!;
+    expect(silence.replace).toBe(45);
+    for (const [key, t] of Object.entries(silence.at)) {
+      const sounds = (who: Export) =>
+        (who.scripts[key].events as (Event & { t: number; index: number })[])
+          .filter((e) => e.op === 'sound' && e.t === t)
+          .map((e) => e.index);
+      expect(sounds(ryuko), key).toEqual([45]);
+      expect(sounds(own), key).toEqual([]);
+    }
+    const tmp = mkdtempSync(join(tmpdir(), 'silence-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      const refused = JSON.parse(
+        python(
+          [
+            'import json, pathlib, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            ...ZOMA_TWINS_PY,
+            `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+            'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+            'authored.PUBLIC.mkdir()',
+            'authored.GENERATED.mkdir()',
+            'donor = json.loads(pathlib.Path("src/game/generated/assets.json").read_text(encoding="utf8"))',
+            'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+            'twins = {str(r): r for r, _ in ZOMA_TWINS.values()}',
+            'spec_path = tmp / "game/spec.json"',
+            'base = json.loads(spec_path.read_text(encoding="utf8"))',
+            'def run(change=lambda s: None):',
+            '    spec = json.loads(json.dumps(base))',
+            '    change(spec)',
+            '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+            '    try:',
+            '        authored.export_authored("delta", tmp / "game", {"ryuko": (json.loads(json.dumps(donor)), roots, twins)})',
+            '    except SystemExit as exit:',
+            '        return str(exit)',
+            '    return "exported"',
+            'def silence(s): return next(c for c in s["cues"] if "clip" not in c)',
+            'def other(s): silence(s)["replace"] = 44',
+            'def late(s): silence(s)["at"]["32"] = 210',
+            'def nothing(s): del silence(s)["replace"]',
+            'def lost(s): silence(s)["at"]["99999"] = 0',
+            'out = dict(good=run(), other=run(other), late=run(late), nothing=run(nothing), lost=run(lost))',
+            'print(json.dumps(out))',
+          ].join('\n'),
+        ),
+      ) as Record<string, string>;
+      expect(refused.good).toBe('exported');
+      expect(refused.other).toContain('finds no sound 44 at 32 211');
+      expect(refused.late).toContain('finds no sound 45 at 32 210');
+      expect(refused.nothing).toContain('has no clip and replaces no sound');
+      expect(refused.lost).toContain('names 99999 at 0, which it lacks');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

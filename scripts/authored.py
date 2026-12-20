@@ -1276,7 +1276,12 @@ def export_authored(fighter, folder, donors, originals=()):
         return own_sounds[clip]
 
     for cue in spec.get("cues", []):
-        index, old = own_sound(cue["clip"]), cue.get("replace")
+        old = cue.get("replace")
+        # A cue with `replace` and no clip silences that sound there (a donor voice the fighter has no clip for).
+        label = cue.get("clip", f"(silence of {old})")
+        if "clip" not in cue and old is None:
+            sys.exit(f"{who}'s cue at {list(cue['at'])} has no clip and replaces no sound; refusing to export.")
+        index = own_sound(cue["clip"]) if "clip" in cue else None
         for target, t in cue["at"].items():
             # Reaction branches draw the script's poses directly. Their sounds live
             # on the display, whereas attack cues run on the script clock.
@@ -1286,12 +1291,14 @@ def export_authored(fighter, folder, donors, originals=()):
             elif target.startswith("pose:"):
                 frames = scripts.get(target[5:], {}).get("frames")
             if target not in scripts and not (frames and 0 <= t < len(frames)):
-                sys.exit(f"{who}'s cue {cue['clip']} names {target} at {t}, which it lacks; refusing to export.")
+                sys.exit(f"{who}'s cue {label} names {target} at {t}, which it lacks; refusing to export.")
             events = scripts[target]["events"] if frames is None else frames[t].setdefault("events", [])
             same = [e for e in events if e["op"] == "sound" and e["index"] == old and (frames or e["t"] == t)]
             if old is not None and not same:
-                sys.exit(f"{who}'s cue {cue['clip']} finds no sound {old} at {target} {t}; refusing to export.")
-            if old is not None:
+                sys.exit(f"{who}'s cue {label} finds no sound {old} at {target} {t}; refusing to export.")
+            if index is None:
+                events[:] = [e for e in events if not any(e is gone for gone in same)]
+            elif old is not None:
                 for e in same:
                     e["index"] = index
             elif frames is not None:

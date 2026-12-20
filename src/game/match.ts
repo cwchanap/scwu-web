@@ -26,6 +26,7 @@ import type {
 import {
   CHARACTERS,
   countersOf,
+  isVoiceSound,
   superGateOf,
   twinOf,
   lifeOf,
@@ -2444,7 +2445,16 @@ export class Match {
         motion(actor, event);
         break;
       case 'sound':
-        this.sounds.push({ owner, index: event.index });
+        // Authored (HPA-1011): an afterimage plays the move's effects again but
+        // not his voice, which would shout the move twice and cut off the
+        // call of the ECHO that made it.
+        if (!(
+          'clip' in actor &&
+          actor.echo &&
+          self &&
+          isVoiceSound(self.who, event.index)
+        ))
+          this.sounds.push({ owner, index: event.index });
         break;
       case 'box': {
         // A zero width or height clears the slot (0x412cfc, 0x412d0f).
