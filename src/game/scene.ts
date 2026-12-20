@@ -2117,13 +2117,14 @@ export class TrainingScene extends Phaser.Scene {
       for (const voice of this.voices.values())
         this.battleMix.route(voice, 'bypass');
       if (this.track) this.battleMix.route(this.track, 'bypass');
+      this.battleMix.destroy();
       this.battleMix = undefined;
     }
   }
 
   private refreshMusicVolume() {
     const volume = this.musicVolume();
-    this.setBattleMix(volume !== 1);
+    this.setBattleMix(!this.select && volume !== 1);
     this.track?.setVolume(volume);
   }
 
