@@ -41,8 +41,8 @@ export interface AuthoredSettings {
   // The scripts of its supers whose op 0x11 jumps into the desperation form at
   // its desperation mark (characters.ts SUPER_GATES).
   lowLifeSupers: string[];
-  // Its home stage (HPA-1011): the stage a select-screen pick of it opens on,
-  // where it has one (spec.json `game.stage`; the exporter checks it is a stage
+  // Its home stage (HPA-1011): the stage a select-screen pick of it opens on
+  // (not a story's or TEAM VS's), where it has one (spec.json `game.stage`; the exporter checks it is a stage
   // of the catalog).
   stage?: Stage;
 }

@@ -1810,8 +1810,11 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
       let free = -1;
       let crack = -1;
       // What he plays as the blow crosses (a script of his own, his reaction
-      // or the move he was in), and everything he plays after it.
+      // or the move he was in), and everything he plays once he has left it:
+      // the move he was in may run on (an armoured one the blow does not stop),
+      // but not come back.
       let running: unknown;
+      let left = false;
       const seen = new Set<unknown>();
       for (let t = 0; t < 1500 && crack < 0; t++) {
         // RYUKO walks in and punches every 20 ticks.
@@ -1825,20 +1828,21 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
         // The first tick he stands free once the blow has crossed the mark.
         if (t > cross && cross >= 0 && free < 0 && delta.action === 'idle')
           free = t;
-        if (cross >= 0 && t > cross) seen.add(playing(delta));
+        if (cross >= 0 && t > cross) {
+          left ||= playing(delta) !== running;
+          if (left) seen.add(playing(delta));
+        }
         if (playing(delta) === CRACK) crack = t;
       }
       expect(cross).toBeGreaterThanOrEqual(0);
       // The crack on the tick after the first he is free, and no move of his
-      // before it, whatever his table pressed: past the blow he plays no script
-      // but the one he was in and the crack, so a move begun on the last tick
-      // of the reaction (which would make him free only when it ended, and the
-      // crack come right after) is caught.
+      // before it, whatever his table pressed: once out of the move he was in
+      // he plays no script but the crack, so a move begun on the last tick of
+      // the reaction (which would make him free only when it ended, and the
+      // crack come right after), the one he was in again included, is caught.
       expect(crack).toBe(free + 1);
       expect(
-        [...seen].filter(
-          (k) => typeof k === 'number' && k !== running && k !== CRACK,
-        ),
+        [...seen].filter((k) => typeof k === 'number' && k !== CRACK),
       ).toEqual([]);
       expect(seen.has(CRACK)).toBe(true);
     },
