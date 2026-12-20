@@ -12,7 +12,7 @@ const contact = (
   grab: boolean,
   // The fighter hit, and the victim of the move the contact is of.
   { target = {}, grabbed = null as Fighter | null } = {},
-) => ({ source, target, at, grab, grabbed });
+) => ({ source, target, at, grabs: grab, grabbed });
 const near = ({ at }: { at: number }) => Math.abs(at);
 
 it('keeps the nearest of the contacts of a source that grabs, and drops the others', () => {
