@@ -730,7 +730,11 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
   const { scene, view, sound, audio, artIn } = boot();
   artIn();
   const gains: ReturnType<typeof vi.fn>[] = [];
-  const shapers: { curve?: Float32Array }[] = [];
+  const gainNodes: { disconnect: ReturnType<typeof vi.fn> }[] = [];
+  const shapers: {
+    curve?: Float32Array;
+    disconnect: ReturnType<typeof vi.fn>;
+  }[] = [];
   const node = () => ({
     connect: vi.fn((to: unknown) => to),
     disconnect: vi.fn(),
@@ -741,7 +745,9 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
       createGain() {
         const setTargetAtTime = vi.fn();
         gains.push(setTargetAtTime);
-        return { ...node(), gain: { value: 1, setTargetAtTime } };
+        const gain = { ...node(), gain: { value: 1, setTargetAtTime } };
+        gainNodes.push(gain);
+        return gain;
       },
       createWaveShaper() {
         const shaper = { ...node(), curve: undefined };
@@ -806,6 +812,13 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
   scene.match = new Match('practice', false, 0, ['ryuko', 'chung']);
   reset();
   expect(output.connect).toHaveBeenLastCalledWith(destination);
+  for (const mixed of [...gainNodes, ...shapers])
+    expect(mixed.disconnect).toHaveBeenCalledOnce();
+  view.select = new CharacterSelect();
+  scene.match = new Match('practice', false, 0, ['shuwa', 'toppa']);
+  reset();
+  expect(shapers).toHaveLength(2);
+  view.select = null;
 });
 
 it('restores the stage mix when the same court track plays without an authored fighter', () => {

@@ -19,6 +19,8 @@ export class BattleMix {
   private lines: WaveShaperNode;
   private effects: GainNode;
   private opponents: GainNode;
+  private sum: GainNode;
+  private ceiling: WaveShaperNode;
   private speaking = false;
 
   constructor(private destination: AudioNode) {
@@ -28,19 +30,27 @@ export class BattleMix {
     this.opponents = ctx.createGain();
     // Leave headroom for simultaneous hits at the shaper's input. Restore
     // the original amplitude up to 0.75 and ease peaks towards 0.95.
-    const sum = ctx.createGain();
-    sum.gain.value = 0.25;
-    const ceiling = shape(ctx, (x) => {
+    this.sum = ctx.createGain();
+    this.sum.gain.value = 0.25;
+    this.ceiling = shape(ctx, (x) => {
       const a = 4 * Math.abs(x);
       return (
         Math.sign(x) *
         (a <= 0.75 ? a : 0.75 + 0.2 * Math.tanh((a - 0.75) / 0.2))
       );
     });
-    this.lines.connect(sum);
-    this.effects.connect(sum);
-    this.opponents.connect(sum);
-    sum.connect(ceiling).connect(destination);
+    this.lines.connect(this.sum);
+    this.effects.connect(this.sum);
+    this.opponents.connect(this.sum);
+    this.sum.connect(this.ceiling).connect(destination);
+  }
+
+  destroy() {
+    this.lines.disconnect();
+    this.effects.disconnect();
+    this.opponents.disconnect();
+    this.sum.disconnect();
+    this.ceiling.disconnect();
   }
 
   route(
