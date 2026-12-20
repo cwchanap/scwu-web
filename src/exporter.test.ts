@@ -1243,6 +1243,7 @@ interface Spec {
     burn: string;
     tell?: string;
   };
+  sounds?: Record<string, string>;
   volumes?: Record<string, number>;
   cues?: { clip?: string; at: Record<string, number>; replace?: number }[];
   moves: string;
@@ -2832,11 +2833,16 @@ describe("DELTA's authored export", () => {
             'def memory(s): s["volumes"]["shard-learned.wav"] = 0.5',
             'def listed(s): s["volumes"] = [0.5]',
             'def none(s): del s["volumes"]',
+            // voice-heavy.wav is the sound of 6, 10 and 12 (spec.json `sounds`),
+            // which none of his `volumes` names.
+            'def heavy(s): s["volumes"]["voice-heavy.wav"] = 0.4',
             'out = dict(good=run(), loud=run(loud), negative=run(negative), text=run(text), flag=run(flag), silent=run(silent), lost=run(lost), unplayed=run(unplayed), memory=run(memory), listed=run(listed), none=run(none))',
+            'out["heavy"] = run(heavy)',
+            'out["heavyVolumes"] = json.loads((authored.GENERATED / "delta.json").read_text(encoding="utf8"))["soundVolumes"]',
             'print(json.dumps(out))',
           ].join('\n'),
         ),
-      ) as Record<string, string>;
+      ) as Record<string, string> & { heavyVolumes: Record<string, number> };
       expect(refused.good).toBe('exported');
       expect(refused.loud).toContain('"lance-thrust.wav": 1.5');
       expect(refused.loud).toContain('not numbers from 0 to 1');
@@ -2852,6 +2858,18 @@ describe("DELTA's authored export", () => {
       expect(refused.listed).toContain('not an object');
       // The map is optional: with none the export lowers nothing.
       expect(refused.none).toBe('exported');
+      // A clip that `sounds` maps from several numbers is lowered under each
+      // of them, beside the volumes he names for his own clips.
+      expect(refused.heavy).toBe('exported');
+      expect(
+        Object.entries(spec.sounds!)
+          .filter(([, clip]) => clip === 'voice-heavy.wav')
+          .map(([n]) => n),
+      ).toEqual(['6', '10', '12']);
+      expect(refused.heavyVolumes).toMatchObject({ 6: 0.4, 10: 0.4, 12: 0.4 });
+      expect(Object.keys(refused.heavyVolumes)).toHaveLength(
+        Object.keys(exported.soundVolumes!).length + 3,
+      );
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

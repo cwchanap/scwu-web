@@ -1310,8 +1310,8 @@ def export_authored(fighter, folder, donors, originals=()):
         memory.update({k: own_sound(memory[k]) for k in MEMORY_CLIPS})
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
-    # `volumes` ({clip: volume, 0 to 1}, HPA-1011) lowers a clip the mixer plays (scene.ts): as written, by the number
-    # the clip has, for a clip some cue, `sounds` or memory plays.
+    # `volumes` ({clip: volume, 0 to 1}, HPA-1011) lowers a clip the mixer plays (scene.ts): as written, under every
+    # number the clip has, for a clip some cue, `sounds` or memory plays.
     volumes = spec.get("volumes", {})
     if not isinstance(volumes, dict):
         sys.exit(f"{who}'s volumes are {json.dumps(volumes)}, not an object; refusing to export.")
@@ -1319,9 +1319,10 @@ def export_authored(fighter, folder, donors, originals=()):
         sys.exit(f"{who}'s volumes name {lost}, which nothing plays; refusing to export.")
     if bad := {c: v for c, v in volumes.items() if type(v) not in (int, float) or not 0 <= v <= 1}:
         sys.exit(f"{who}'s volumes are {json.dumps(bad)}, which are not numbers from 0 to 1; refusing to export.")
-    data["soundVolumes"] = {str(mapped.get(clip, own_sounds.get(clip))): v for clip, v in volumes.items()}
-    # Reactions share the fighter's voice channel, but sit below move calls and KOs.
+    # A clip `sounds` maps from several numbers (voice-heavy.wav: 6, 10 and 12) is lowered under each, not just its first.
     clips_by_index = {**sounds, **{str(n): clip for clip, n in own_sounds.items()}}
+    data["soundVolumes"] = {n: volumes[clip] for n, clip in clips_by_index.items() if clip in volumes}
+    # Reactions share the fighter's voice channel, but sit below move calls and KOs.
     data["voiceSounds"] = {
         n: "reaction" if clip in ("voice-flinch.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
         for n, clip in clips_by_index.items() if clip.startswith("voice-")
