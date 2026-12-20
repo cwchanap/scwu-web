@@ -61,9 +61,9 @@ const ROW4: Record<'a' | 'b' | 'c' | 'd', Rect> = {
   d: { x: 702, y: 218, w: 56, h: 55 },
 };
 const ROW3: Record<'a' | 'b' | 'c', Rect> = {
-  a: { x: 212, y: 218, w: 56, h: 55 },
-  b: { x: 452, y: 218, w: 56, h: 55 },
-  c: { x: 692, y: 218, w: 56, h: 55 },
+  a: { x: 192, y: 218, w: 56, h: 55 },
+  b: { x: 432, y: 218, w: 56, h: 55 },
+  c: { x: 672, y: 218, w: 56, h: 55 },
 };
 const B3_ANOTHER: Rect = { x: 175, y: 310, w: 130, h: 80 };
 const B3_CHAOS: Rect = { x: 415, y: 310, w: 130, h: 80 };
