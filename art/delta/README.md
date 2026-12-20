@@ -370,7 +370,7 @@ The rules above, measured again on the new look's sprites:
 `drawings/` and `ui/`. `art/shuwa/README.md`, "The game's spec", is the contract for the spec, with `armour` (below) added
 for him. He is the third authored fighter and the first new boss, on RYUKO's export as SHUWA is: her command table
 (jump 2 and its F and B, dash and back dash, Chuck, Hit Up, P and K), her reactions as a victim, her walk, jumps, guards,
-knockdown and get-up on his drawings, her sounds (his own are the sound ticket HPA-1007's, wired in a later PR) and her shared Counter Hit (174), which shows his
+knockdown and get-up on his drawings, her voice and the sounds of the moves he keeps (his own effects are HPA-1007's, `sound/`, wired in HPA-1011, below) and her shared Counter Hit (174), which shows his
 `tip-2` drawings (images 304 to 306). Life 500, five stocks, guard chip 40 (percent, as every fighter's), walk 230 and the
 double jump and air dash she has: all through the spec's `stats` or her export, nothing new in the engine. Seat 44, the last
 GATE LOCK cell (VS single only: `modes: ["single"]`).
@@ -560,7 +560,7 @@ All authored (`docs/evidence.md`, "DELTA's crack at 30% life"). The `phase` bloc
 BLASTER VOLTEKKA (↓←↓→G).
 
 - 17150 THE CRACK: `clutch-1` 20 ticks, `clutch-2` 80, `burst` 40. At tick 20 the ring object 17151 (`ring-1` to `-4`, 20 ticks each,
-  follows him) and sound 22; at 100 the `phase` event (BLASTER begins), `burn`, sound 7, the burst object 17152 (`burst-1` to `-3`,
+  follows him) and the clip `crack-tone`; at 100 the `phase` event (BLASTER begins), `burn`, the clip `burst`, the burst object 17152 (`burst-1` to `-3`,
   10 each) and a one-tick box (centred 110 above his feet, 183 half wide and 150 half high, so 300 high, in source px; no damage, no reaction) whose hit and guard handlers both enter 17153 for a
   target it meets (the burst pose, 40 ticks, with the `daze` event and the stars 17154, `daze-1` to `-4`): the event dazes each fighter
   the box landed on unguarded, which the match records for the handler, and nobody else (an object the box meets enters the handler
@@ -586,7 +586,7 @@ of the `echo` block and of the `echo` event is `art/shuwa/README.md`, "The game'
 - 17170 ECHO (`commands.new` entry 5, ↓←↓←G, `levels` 41, a super of the cast): one 4-tick frame (`volt-1`, his body) with the usual
   moves of a super at tick 0: two `veto`s (a FULL RECALL running or paying, selector 100; or the echo variable 103 below 1, which is 0
   with nothing recorded, with the window past, with an afterimage on the stage or off the screen in CRASH INTRUDE), the stock test (a
-  `stock` with `refuse`: with none the command is refused as a `veto` refuses, and the cast's NO SUPER, 251, is not entered), `burn`, `window`, the in-a-super `variable 2`, then the `echo` event, sound 22 and the flag cleared at tick 3.
+  `stock` with `refuse`: with none the command is refused as a `veto` refuses, and the cast's NO SUPER, 251, is not entered), `burn`, `window`, the in-a-super `variable 2`, then the `echo` event, sound 22 (the cast's flash, kept), the clip `shards-burn` and the flag cleared at tick 3.
   A refused command is a `veto`'s: the presses are used up and nothing changes.
 - The five moves' scripts (17010 to 17015, 17020 to 17025, 17030 to 17032) opened with a `window` that cleared the cancel window; it
   is now `{mode 2, type 1, action 17170}`, so ECHO (and nothing else) may be entered at any time during them. The Lance and Split chains'
@@ -617,6 +617,14 @@ HPA-1008's stand-ins (cut from his idle drawing) in place: the spec names the sa
 - **CPU.** Two tables in `spec.json`. `cpu` follows RYUKO's rows for the commands he keeps and is the calm table: LANCE WALL's walk-in (a step of forward and command 16) from 150 source pixels, the lance and split chains, LUNGE · SPLIT · JOIN, PASS · BACK · ROUND, PRY to 100, CRASH INTRUDE from 300, VOLTEKKA from 120, FULL RECALL, and one LUNGE · SPLIT · JOIN row ends in ECHO. Every CRASH INTRUDE row writes CRASH INTRUDE's own command (15) three more times after its first step, 40 ticks and up to 50 more each: a CPU's command step is written into its input history afresh every tick, so the H its motion ends in is a fresh press on every tick it lasts and opens pass 2 (the H window of ticks 91 to 110 of the leap) and then the dive (ticks 67 to 86 of pass 2); a row of CRASH INTRUDE alone reached them only when the next row's presses happened to fall in the windows (4 of 169 calm starts in 72 matches reached pass 2, none the dive). The steps are not H (command 20), his kick's too: the CPU rolls a row while he is busy, the first step is then dropped, and H steps played the split chain once he was free (181 of 226 rows that never leapt in the 72 matches); command 15 leaps instead. `phase.cpu` is BLASTER's, whole: a walk-in that always rolls, the chains and skills, PRY, VAULT against a jumper, CRASH INTRUDE often (all three passes), BLASTER VOLTEKKA, FLASHBACK and ECHO after LUNGE, PASS and CRASH INTRUDE (50 ticks after the last press, as the dive lands). `cpuStocks` (`{"1": 1, "2": 1, "3": 3, "4": 3, "5": 1}`) gates every row that presses a super on the stocks it pays. `docs/evidence.md`, "DELTA's seat, home stage, colours, CPU and guide", has the odds, the measure and the readings.
 - **Guide.** `src/instructions/moves.ts`, the `delta` entry.
 
+### His sounds (HPA-1011, `spec.json` and `sound/`)
+
+The 16 one-shot effects of HPA-1007 (`game/sound/`, `sound/README.md` has the prompts and "Where each clip plays") are wired by the spec alone: `cues` put a clip at a tick of a script, in place of the cast's stand-in sound where one played there, and `memory.chime`, `memory.clang` and `memory.cut` name the clips of the catch rule (they were the sound numbers 45 and 30). The exporter numbers every clip from 20000 and puts each in his pack, `fighter-delta.bin`. `src/game/deltaSounds.test.ts` drives a duel and reads what plays at which tick; `src/exporter.test.ts` pins the pack and the memory clips.
+
+- **LANCE WALL's loop.** 17041 and 17042 had a loop of three 4-tick frames, so a sound at its start would have restarted every 0.12 s. They now hold the loop's frames five times (16 frames, 64 ticks, `loop` 1), so the loop is the 60 ticks of one turn of `lance-spin.wav` and its cue at tick 4 plays once for each turn.
+- **The cut.** A learned shot or any object cut by the lance plays `shot-cut` (`memory.cut`, new in the memory rule), no longer the catch's clang; a catch and a move turned aside still play `catch-clang`.
+- **Kept from the cast.** The voice and the swishes of the moves he keeps (HIGH CUT, LOW SWEEP, SCISSOR, VAULT, PRY, the shared Counter Hit), the super flash (sound 22) at the start of his supers, and the hit sounds of the cast.
+
 ### Limitations
 
-His sounds are still the cast's (his own clips are the sound ticket HPA-1007's, wired in a later PR); story mode, B.R. and team modes are later tickets. His skills, supers (VOLTEKKA, FLASHBACK, FULL RECALL with the burn and PAYBACK), the crack, BLASTER, BLASTER VOLTEKKA and ECHO are in, and so are his CPU, his seat, his home stage and his guide page (HPA-1011, above).
+His voice is still RYUKO's (no voice clips exist; his 16 effect clips are wired, "His sounds" above); story mode, B.R. and team modes are later tickets. His skills, supers (VOLTEKKA, FLASHBACK, FULL RECALL with the burn and PAYBACK), the crack, BLASTER, BLASTER VOLTEKKA and ECHO are in, and so are his CPU, his seat, his home stage and his guide page (HPA-1011, above).
