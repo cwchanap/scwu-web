@@ -37,9 +37,20 @@ The count builds from −11.5 to −8.6 dBFS.
 ## Recall mix for HPA-1081
 
 Use a linear gain of **0.70** for the voice channel, including every count step, so FIVE! keeps its lead.
-For CATCH UP, FIVE! and FIVE-POINT COMET, play **one** `wake-return.wav` per recall, at **0.25 × the number
-of returning echoes** (1–4). Skip the effect if none return. The scene reuses a voice per owner and sound
-key, so four requests for the same clip would restart it. One scaled playback also keeps the peak predictable.
+For CATCH UP, FIVE! and FIVE-POINT COMET, play **one** `wake-return.wav` per recall. Use a gain of
+**0.50, 0.67, 0.83 or 1.00** for one, two, three or four returning echoes, and skip the effect if none
+return. The scene reuses a voice per owner and sound key, so four requests for the same clip would restart
+it. One scaled playback also keeps the peak predictable. The mastered return already sits at −24.5 dBFS
+RMS, so linear `0.25 × echo count` scaling would put one echo near −36.5 dBFS RMS; the floored schedule
+keeps single recalls audible while retaining the auditioned four-echo level.
+
+Do not inherit the generic authored-voice mix unchanged. `authored.py` marks these `voice-*.wav` calls as
+lines, which makes `scene.ts` use the SHUWA/TOPPA mixer (`line` 1.0, `reaction` 0.5, `effect` 0.35,
+`music` 0.25). HPA-1081 must override 5-TIMES's line gain to the 0.70 above and choose the music and
+effect mix explicitly. In particular, `wake-leave.wav`, `wake-return.wav` and the inherited 3-TIMES cues
+must not be attenuated to 0.35 merely because their filenames do not start `voice-`. `wake-return.wav`
+also needs a per-event playback gain: `TrainingScene` otherwise caches one fixed volume per owner and
+sound key, with a dynamic volume override only for mirrored lines.
 
 The [HPA-1077](https://linear.app/cwchanap/issue/HPA-1077) recall audition pairs each call with four echoes
 starting together. These are the combined sample peaks, before stage music, hits or other fighters.
