@@ -96,11 +96,9 @@ export const windLabel = (setting: WindSetting): string =>
           ? 'Gale right'
           : 'Gale left';
 
-// ×1.5, ×0.5, ×2: a multiplier with no trailing zero.
-const windTimes = (share: number): string => {
-  const x = 1 + share;
-  return `×${Number.isInteger(x) ? x : +x.toFixed(1)}`;
-};
+// 20, 1.5, 0.75: a derived number as written — up to three decimals, no
+// trailing zeros, never rounded to one decimal.
+const windNum = (x: number): string => `${Number(x.toFixed(3))}`;
 
 // The row's description line, its numbers read from WIND so the note and
 // the rule can never disagree (authored, HPA-1050).
@@ -108,11 +106,14 @@ export const windNote = (setting: WindSetting): string => {
   if (setting === 'off') return 'The wind is off.';
   const gale = setting === 'galeRight' || setting === 'galeLeft';
   const dir = setting === 'left' || setting === 'galeLeft' ? 'left' : 'right';
-  const walk = Math.round(WIND.walk * (gale ? 2 : 1) * 100);
-  const drift = Math.round(WIND.drift * (gale ? 2 : 1) * 100);
+  const share = gale ? 2 : 1;
+  const walk = windNum(WIND.walk * share * 100);
+  const drift = windNum(WIND.drift * share * 100);
+  const withIt = windNum(1 + WIND.shot * share);
+  const intoIt = windNum(1 - WIND.shot * share);
   if (gale)
-    return `Gale ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ${windTimes(WIND.shot * 2)} with it; a shot fired into it stalls after ${WIND.stall} px.`;
-  return `Blows ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ${windTimes(WIND.shot)} with it and ${windTimes(-WIND.shot)} into it.`;
+    return `Gale ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ×${withIt} with it; a shot fired into it stalls after ${WIND.stall} px.`;
+  return `Blows ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ×${withIt} with it and ×${intoIt} into it.`;
 };
 
 // The consolidated Opponent select's values: each practice partner, plus
