@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    ACTION_NAMES,
     ATTACK_CONTROLS,
     buttonLabel,
     isChangedControl,
@@ -10,6 +9,7 @@
     type BindableControl,
     type Controls,
   } from './game/input';
+  import { t } from './i18n';
 
   export type BindDevice = 'keyboard' | 'pad';
   export interface CaptureState {
@@ -47,26 +47,44 @@
   const playerName = $derived(`${player + 1}P`);
   const padSlot = $derived(controls[player].slot);
   const padConnected = $derived(padSlot !== null && padIds[padSlot] !== null);
+  // The pad's own id stays as the browser names it.
   const padIdText = $derived(
     padSlot === null
       ? ''
-      : (padIds[padSlot] ?? 'Not connected') || 'Standard gamepad',
+      : (padIds[padSlot] ?? t('controls.notConnected')) ||
+          t('controls.standardGamepad'),
   );
   const padHelp = $derived(
     padSlot === null
-      ? `No pad drives ${playerName}. ◀ ▶ picks Pad 1, Pad 2 or None.`
+      ? t('controls.padNone', { player: playerName })
       : padConnected
-        ? `Pad ${padSlot + 1} and the keyboard both drive ${playerName}.`
-        : `Press any button on the ${padSlot === 0 ? 'first' : 'second'} pad to wake it. ◀ ▶ picks Pad 1, Pad 2 or None.`,
+        ? t('controls.padConnected', { slot: padSlot + 1, player: playerName })
+        : t(padSlot === 0 ? 'controls.padWakeFirst' : 'controls.padWakeSecond'),
   );
 
-  const ACTION_SUB: Partial<Record<BindableControl, string>> = {
-    jump: 'Jump · double jump',
-    crouch: 'Crouch · guard low',
-    hitUp: 'COUNTER HIT in a block',
-    iori: 'IORI and each fighter’s own',
-    dash: 'Hold back for backdash',
-  };
+  const actionName = (action: BindableControl) => t(`actions.${action}`);
+  // The text under an action's name, for the few rows that have one.
+  const HINTED = ['jump', 'crouch', 'hitUp', 'iori', 'dash'] as const;
+  const actionHint = (action: BindableControl) =>
+    (HINTED as readonly string[]).includes(action)
+      ? t(`controls.actionHints.${action as (typeof HINTED)[number]}`)
+      : null;
+  const cell = (
+    key:
+      'cellPressKey' | 'cellKeyNotSet' | 'cellPressButton' | 'cellButtonNotSet',
+    action: BindableControl,
+  ) => t(`controls.${key}`, { player: playerName, action: actionName(action) });
+  const cellValue = (
+    key: 'cellKey' | 'cellButton',
+    action: BindableControl,
+    value: string,
+  ) =>
+    t(`controls.${key}`, {
+      player: playerName,
+      action: actionName(action),
+      [key === 'cellKey' ? 'key' : 'button']: value,
+    });
+
   // The short cap a keycap shows (the mockup's keycaps); the full spoken
   // label stays in the aria-label via keyLabel.
   const CAP_LABELS: Record<string, string> = {
@@ -112,11 +130,11 @@
     capture.device === device;
 </script>
 
-<section aria-label="Controls" class:pad-focus={padFocus}>
-  <h2 class="chrome"><span>CONTROLS</span></h2>
+<section aria-label={t('menu.tabs.controls')} class:pad-focus={padFocus}>
+  <h2 class="chrome"><span>{t('controls.heading')}</span></h2>
   <div class="panel stack">
     <div class="toolbar" data-row>
-      <div class="player" role="group" aria-label="Player">
+      <div class="player" role="group" aria-label={t('controls.player')}>
         <button
           type="button"
           class="side"
@@ -139,15 +157,19 @@
         </button>
       </div>
       <button type="button" class="ghost" onclick={() => onreset()}>
-        Reset {playerName} to defaults
+        {t('controls.reset', { player: playerName })}
       </button>
     </div>
 
     <div class="padrow" data-row>
-      <span class="label">Controller</span>
+      <span class="label">{t('controls.controller')}</span>
       <span class="padname">
         <i class="dot" class:on={padConnected}></i>
-        <span>{padSlot === null ? 'None' : `Pad ${padSlot + 1}`}</span>
+        <span>
+          {padSlot === null
+            ? t('controls.none')
+            : t('controls.pad', { slot: padSlot + 1 })}
+        </span>
         {#if padSlot !== null}<small>{padIdText}</small>{/if}
       </span>
       <span class="help">{padHelp}</span>
@@ -155,7 +177,7 @@
         <button
           type="button"
           data-minus
-          aria-label="Previous pad"
+          aria-label={t('controls.previousPad')}
           onclick={() => onslot(-1)}
         >
           ◀
@@ -163,7 +185,7 @@
         <button
           type="button"
           data-plus
-          aria-label="Next pad"
+          aria-label={t('controls.nextPad')}
           onclick={() => onslot(1)}
         >
           ▶
@@ -177,15 +199,17 @@
 
     <div class="bindings">
       <div class="thead">
-        <span>Action</span><span>Keyboard</span><span>Controller</span>
+        <span>{t('controls.action')}</span><span>
+          {t('controls.keyboard')}
+        </span><span>{t('controls.controller')}</span>
       </div>
-      <h3>MOVE</h3>
+      <h3>{t('controls.move')}</h3>
       {#each MOVE_CONTROLS as action (action)}
         {@const code = controls[player].keys[action]}
         <div class="brow" data-row data-action={action}>
           <span class="name" class:gold={isChanged(action)}>
-            {ACTION_NAMES[action]}
-            {#if ACTION_SUB[action]}<small>{ACTION_SUB[action]}</small>{/if}
+            {actionName(action)}
+            {#if actionHint(action)}<small>{actionHint(action)}</small>{/if}
           </span>
           {#if listening(action, 'keyboard')}
             <button
@@ -193,10 +217,10 @@
               class="bind listen"
               data-bind-cell="keyboard"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} keyboard: press a key`}
+              aria-label={cell('cellPressKey', action)}
               onclick={() => oncapture(action, 'keyboard')}
             >
-              Press a key…
+              {t('controls.pressKey')}
             </button>
           {:else if code === null}
             <button
@@ -204,10 +228,10 @@
               class="bind unset"
               data-bind-cell="keyboard"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} keyboard: not set`}
+              aria-label={cell('cellKeyNotSet', action)}
               onclick={() => oncapture(action, 'keyboard')}
             >
-              Not set
+              {t('controls.notSet')}
             </button>
           {:else}
             <button
@@ -215,7 +239,7 @@
               class="bind"
               data-bind-cell="keyboard"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} keyboard: ${keyLabel(code)}`}
+              aria-label={cellValue('cellKey', action, keyLabel(code))}
               onclick={() => oncapture(action, 'keyboard')}
             >
               <span class="key" class:arrow={isArrowCap(code)}>
@@ -223,17 +247,17 @@
               </span>
             </button>
           {/if}
-          <span class="bind fixedcell">D-pad · L stick</span>
+          <span class="bind fixedcell">{t('controls.padMove')}</span>
         </div>
       {/each}
-      <h3>ATTACK</h3>
+      <h3>{t('controls.attack')}</h3>
       {#each ATTACK_CONTROLS as action (action)}
         {@const code = controls[player].keys[action]}
         {@const button = controls[player].buttons[action]}
         <div class="brow" data-row data-action={action}>
           <span class="name" class:gold={isChanged(action)}>
-            {ACTION_NAMES[action]}
-            {#if ACTION_SUB[action]}<small>{ACTION_SUB[action]}</small>{/if}
+            {actionName(action)}
+            {#if actionHint(action)}<small>{actionHint(action)}</small>{/if}
           </span>
           {#if listening(action, 'keyboard')}
             <button
@@ -241,10 +265,10 @@
               class="bind listen"
               data-bind-cell="keyboard"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} keyboard: press a key`}
+              aria-label={cell('cellPressKey', action)}
               onclick={() => oncapture(action, 'keyboard')}
             >
-              Press a key…
+              {t('controls.pressKey')}
             </button>
           {:else if code === null}
             <button
@@ -252,10 +276,10 @@
               class="bind unset"
               data-bind-cell="keyboard"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} keyboard: not set`}
+              aria-label={cell('cellKeyNotSet', action)}
               onclick={() => oncapture(action, 'keyboard')}
             >
-              Not set
+              {t('controls.notSet')}
             </button>
           {:else}
             <button
@@ -263,7 +287,7 @@
               class="bind"
               data-bind-cell="keyboard"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} keyboard: ${keyLabel(code)}`}
+              aria-label={cellValue('cellKey', action, keyLabel(code))}
               onclick={() => oncapture(action, 'keyboard')}
             >
               <span class="key" class:arrow={isArrowCap(code)}>
@@ -277,10 +301,10 @@
               class="bind listen"
               data-bind-cell="pad"
               data-action={action}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} controller: press a button`}
+              aria-label={cell('cellPressButton', action)}
               onclick={() => oncapture(action, 'pad')}
             >
-              Press a button…
+              {t('controls.pressButton')}
             </button>
           {:else if button === null}
             <button
@@ -289,10 +313,10 @@
               data-bind-cell="pad"
               data-action={action}
               disabled={!padConnected}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} controller: not set`}
+              aria-label={cell('cellButtonNotSet', action)}
               onclick={() => oncapture(action, 'pad')}
             >
-              Not set
+              {t('controls.notSet')}
             </button>
           {:else}
             {@const label = buttonLabel(button)}
@@ -302,7 +326,7 @@
               data-bind-cell="pad"
               data-action={action}
               disabled={!padConnected}
-              aria-label={`${playerName} ${ACTION_NAMES[action]} controller: ${label}`}
+              aria-label={cellValue('cellButton', action, label)}
               onclick={() => oncapture(action, 'pad')}
             >
               {#if label.length === 1}
@@ -316,16 +340,7 @@
       {/each}
     </div>
 
-    <p class="hint">
-      Keyboard and pad both drive the player at once, and a pad belongs to one
-      player at a time. On a pad the D-pad and left stick always move; Start
-      opens and closes this Menu, and View does what Esc does. In the Menu: A
-      selects, B closes, LB / RB switch tabs. Esc, Enter, Tab, P, R, Backquote,
-      Ctrl+`, Backspace, Delete and the bare Ctrl/Alt/Meta modifiers stay system
-      keys and can't be bound. Until 2P joins, 2P's keys and assigned pad drive
-      1P too. On the VS character select, 2P joins by pressing a 2P attack
-      button on its keys or assigned pad. Saved on this device.
-    </p>
+    <p class="hint">{t('controls.hint')}</p>
   </div>
 </section>
 

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { ACHIEVEMENTS } from '../achievements/rules';
+  import { ACHIEVEMENT_IDS } from '../achievements/rules';
   import type { AchievementId } from '../achievements/rules';
   import { badgeUrl, lockedBadgeUrl } from '../achievements/badges';
   import { readMe, signInGoogle, signOut, type ProfileUser } from '../auth/api';
+  import { t } from '../i18n';
   import { back } from '../instructions/page';
   import { CHEATS_KEY, identityRefresher, loadCheats } from '../menu';
 
@@ -205,12 +206,10 @@
       .slice(0, 3),
   );
   const percent = $derived(
-    me ? Math.round((earnedCount / ACHIEVEMENTS.length) * 100) : 0,
+    me ? Math.round((earnedCount / ACHIEVEMENT_IDS.length) * 100) : 0,
   );
-  const labelOf = (id: AchievementId) =>
-    ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
-  const criterionOf = (id: AchievementId) =>
-    ACHIEVEMENTS.find((entry) => entry.id === id)?.criterion ?? '';
+  const labelOf = (id: AchievementId) => t(`achievements.${id}.name`);
+  const criterionOf = (id: AchievementId) => t(`achievements.${id}.criterion`);
 </script>
 
 <div class="topbar">
@@ -276,7 +275,7 @@
           aria-current={view === 'achievements' ? 'page' : undefined}
         >
           Achievements
-          <span class="navcount">{earnedCount} / {ACHIEVEMENTS.length}</span>
+          <span class="navcount">{earnedCount} / {ACHIEVEMENT_IDS.length}</span>
         </a>
       {:else}
         <span class="disabled" aria-disabled="true">Achievements</span>
@@ -293,38 +292,38 @@
     <h2 class="chrome" bind:this={heading} tabindex="-1">
       <span>{view === 'achievements' ? 'Achievements' : 'Profile'}</span>
       {#if view === 'achievements' && me}
-        <small>{earnedCount} of {ACHIEVEMENTS.length} unlocked</small>
+        <small>{earnedCount} of {ACHIEVEMENT_IDS.length} unlocked</small>
       {/if}
     </h2>
     {#if view === 'achievements' && me}
       <section class="achievements" aria-label="Achievements">
         <div class="progress-panel">
           <p class="summary">
-            {earnedCount} of {ACHIEVEMENTS.length} earned
+            {earnedCount} of {ACHIEVEMENT_IDS.length} earned
           </p>
           <div
             class="progress"
             role="progressbar"
             aria-label="Achievements earned"
             aria-valuemin="0"
-            aria-valuemax={ACHIEVEMENTS.length}
+            aria-valuemax={ACHIEVEMENT_IDS.length}
             aria-valuenow={earnedCount}
           >
             <span style="width: {percent}%"></span>
           </div>
         </div>
         <ul class="badges">
-          {#each ACHIEVEMENTS as entry (entry.id)}
-            {@const at = earned.get(entry.id)}
+          {#each ACHIEVEMENT_IDS as id (id)}
+            {@const at = earned.get(id)}
             <li class="badge" class:locked={!at}>
               <img
-                src={at ? badgeUrl(entry.id) : lockedBadgeUrl}
+                src={at ? badgeUrl(id) : lockedBadgeUrl}
                 alt=""
                 width="96"
                 height="96"
               />
-              <strong>{entry.label}</strong>
-              <span class="criterion">{entry.criterion}</span>
+              <strong>{labelOf(id)}</strong>
+              <span class="criterion">{criterionOf(id)}</span>
               <span class="status">{at ? readableDate(at) : 'Locked'}</span>
             </li>
           {/each}
@@ -353,14 +352,14 @@
         <h3 class="subhead">Achievements</h3>
         <div class="progress-panel">
           <p class="summary">
-            {earnedCount} of {ACHIEVEMENTS.length} earned
+            {earnedCount} of {ACHIEVEMENT_IDS.length} earned
           </p>
           <div
             class="progress"
             role="progressbar"
             aria-label="Achievements earned"
             aria-valuemin="0"
-            aria-valuemax={ACHIEVEMENTS.length}
+            aria-valuemax={ACHIEVEMENT_IDS.length}
             aria-valuenow={earnedCount}
           >
             <span style="width: {percent}%"></span>
@@ -417,11 +416,11 @@
             : 'Achievements appear here once sign-in is configured.'}
         </p>
         <ul class="badges locked">
-          {#each ACHIEVEMENTS as entry (entry.id)}
+          {#each ACHIEVEMENT_IDS as id (id)}
             <li class="badge locked">
               <img src={lockedBadgeUrl} alt="" width="96" height="96" />
-              <strong>{entry.label}</strong>
-              <span class="criterion">{entry.criterion}</span>
+              <strong>{labelOf(id)}</strong>
+              <span class="criterion">{criterionOf(id)}</span>
               <span class="status">Locked</span>
             </li>
           {/each}

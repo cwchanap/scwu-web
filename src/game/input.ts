@@ -1,6 +1,7 @@
 // One input pipeline for keyboard, touch and standard-mapped gamepads
 // (HPA-1219). The scene owns the listeners, the polling and the clock; this
 // file owns the bindings and the per-player edge history.
+import { t } from '../i18n';
 import type { Control, Input } from './matchTypes';
 
 // The fields of a Gamepad the sampler reads: a real pad satisfies it, and the
@@ -119,22 +120,6 @@ export const MOVE_CONTROLS: readonly BindableControl[] = [
   'jump',
   'crouch',
 ];
-
-// Spoken names for the bindable actions, shared by every labels surface
-// (the Controls tab's rows and the Menu's displacement notes).
-export const ACTION_NAMES: Record<BindableControl, string> = {
-  left: 'Left',
-  right: 'Right',
-  jump: 'Up',
-  crouch: 'Down',
-  punch: 'Punch',
-  kick: 'Kick',
-  throw: 'Throw',
-  hitUp: 'Hit Up',
-  iori: 'Special',
-  ex: 'EX mode',
-  dash: 'Dash',
-};
 
 // One player's bindings: a native pad slot (or None), one keyboard code per
 // bindable action, one standard button per attack. Null leaves it unbound.
@@ -528,8 +513,9 @@ export function buttonLabel(button: number | null): string {
 }
 
 // The arena's accessible description from the live keyboard bindings (the
-// pad and touch wording stays out, as before). Defaults keep the App's
-// original phrasing; a remapped or unbound action reads as its new key.
+// pad and touch wording stays out, as before), in the current language.
+// Defaults keep the App's original phrasing; a remapped or unbound action
+// reads as its new key (key names stay English, like the key caps).
 export function arenaControlsLabel(
   controls: Controls,
   versus: boolean,
@@ -540,22 +526,32 @@ export function arenaControlsLabel(
   const describe = (
     player: PlayerControls,
     fallback: PlayerControls | null,
-    andMotion = false,
+    last = false,
   ) => {
     const key = (action: BindableControl) =>
       keyLabel(player.keys[action] ?? fallback?.keys[action] ?? null);
-    return (
-      `${key('left')} and ${key('right')} to move, ${key('jump')} to jump or double jump, ` +
-      `${key('crouch')} to crouch, hold back to guard, ${key('punch')} to punch, ` +
-      `${key('kick')} to kick, ${key('hitUp')} for Hit Up then ${key('jump')} to chase on hit, ` +
-      `${key('iori')} for IORI, tap again for each follow-up, ${key('dash')} to dash, ` +
-      `double-tap left or right to dash on the ground or in the air, ${key('throw')} to grab and throw, ` +
-      `${key('ex')} to switch EX mode,${andMotion ? ' and' : ''} motion commands for specials and supers.`
-    );
+    return t(last ? 'arena.keysLast' : 'arena.keys', {
+      left: key('left'),
+      right: key('right'),
+      jump: key('jump'),
+      crouch: key('crouch'),
+      punch: key('punch'),
+      kick: key('kick'),
+      hitUp: key('hitUp'),
+      iori: key('iori'),
+      dash: key('dash'),
+      throw: key('throw'),
+      ex: key('ex'),
+    });
   };
-  const first = `Training arena. ${describe(controls[0], versus ? null : controls[1])} P to pause.`;
+  const first = t('arena.solo', {
+    keys: describe(controls[0], versus ? null : controls[1]),
+  });
   return versus
-    ? `${first} Player 2 uses ${describe(controls[1], null, true)}`
+    ? t('arena.versus', {
+        solo: first,
+        keys: describe(controls[1], null, true),
+      })
     : first;
 }
 
