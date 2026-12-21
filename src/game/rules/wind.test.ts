@@ -119,6 +119,9 @@ describe('the wind rule (HPA-1050)', () => {
         windPush(windMatch(-1, true), fighter({ action: 'walk', moving: 3 })),
       ).toBeCloseTo(-1.2);
       expect(
+        windPush(windMatch(1, true), fighter({ action: 'walk', moving: 3 })),
+      ).toBeCloseTo(1.2);
+      expect(
         windPush(windMatch(1), fighter({ action: 'backwalk', moving: -3 })),
       ).toBeCloseTo(0.6);
     });
@@ -155,6 +158,9 @@ describe('the wind rule (HPA-1050)', () => {
       expect(
         windPush(windMatch(1, true), fighter({ action: 'jump' })),
       ).toBeCloseTo(1.2);
+      expect(
+        windPush(windMatch(-1, true), fighter({ action: 'jump' })),
+      ).toBeCloseTo(-1.2);
     });
 
     it('leaves everything else alone', () => {
@@ -256,7 +262,7 @@ describe('the wind rule (HPA-1050)', () => {
       expect(e.y).toBeCloseTo(-100 + WIND.fall * 3);
     });
 
-    it('a stalled shot keeps falling after the wind is turned off or round', () => {
+    it('a stalled shot keeps falling with the wind off and after it is turned round', () => {
       const m = windMatch(1);
       const e = effect({
         vx: 0,
@@ -270,6 +276,15 @@ describe('the wind rule (HPA-1050)', () => {
       turnWind(m);
       expect(windShot(m, e)).toBe(false);
       expect(e.y).toBeCloseTo(-50 + WIND.fall * 5);
+      // With the wind off from the start (dir 0) it still falls: the stalled
+      // branch runs before the wind-off test.
+      const offShot = effect({
+        vx: 0,
+        y: -50,
+        wind: { travel: 200, fall: 0.24, stalled: true },
+      });
+      expect(windShot(windMatch(0), offShot)).toBe(false);
+      expect(offShot.y).toBeCloseTo(-50 + WIND.fall * 2);
     });
 
     it('a stalled shot stays still while held or spent', () => {
@@ -302,11 +317,13 @@ describe('the wind rule (HPA-1050)', () => {
       expect(windShot(m, landed)).toBe(true);
       const queued = effect({
         vx: 0,
-        y: -1,
+        y: 0,
         pending: 165,
         wind: { travel: 200, fall: 0.24, stalled: true },
       });
       expect(windShot(m, queued)).toBe(false);
+      // At the floor with a handler queued it waits, not falling further.
+      expect(queued.y).toBe(0);
       const heldLanding = effect({
         vx: 0,
         y: 0,

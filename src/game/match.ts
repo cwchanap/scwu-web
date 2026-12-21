@@ -417,6 +417,7 @@ export class Match {
     maxStock: false,
     lowHealth: false,
     enemyBars: false,
+    wind: 'off',
   };
   // Authored (HPA-767). Only useCheats installs the frozen snapshot.
   // The first step closes installation even if no settings were supplied.
