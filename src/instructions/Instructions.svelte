@@ -1,6 +1,8 @@
 <script lang="ts">
   import { ASSET_BASE } from '../game/assetBase';
   import type { Who } from '../game/characters';
+  import LanguagePicker from '../i18n/LanguagePicker.svelte';
+  import { t } from '../i18n';
   import { ROSTER } from './fighters';
   import { GRID, GUIDES_DATA, SHARED, STOCKS, XS, YS } from './moves';
   import { back } from './page';
@@ -70,10 +72,14 @@
   // Stocks on the fighter's power gauge (moves.ts STOCKS; three for most).
   const cap = $derived(STOCKS[current] ?? 3);
   const slots = $derived([...Array(cap).keys()]);
+  const stocks = (count: number) =>
+    t(count > 1 ? 'guide.stocks' : 'guide.stock', { count });
   const pipText = (cost: number) =>
-    cost === 0.5 ? '½ stock' : `${cost} stock${cost > 1 ? 's' : ''}`;
+    cost === 0.5 ? t('guide.halfStock') : stocks(cost);
   const pipLabel = (cost: number) =>
-    cost === 0.5 ? 'Half a stock' : `${cost} of ${cap} stocks`;
+    cost === 0.5
+      ? t('guide.halfStockLabel')
+      : t('guide.stockOf', { cost, cap });
   const halfStock = (cost: number) => cost !== Math.floor(cost);
   // At 18 px a pip, six fill the cost column.
   const pipWidth = $derived(
@@ -81,15 +87,18 @@
   );
 </script>
 
+<svelte:head><title>{t('guide.title')}</title></svelte:head>
+
 <div class="topbar">
   <a class="back" href={import.meta.env.BASE_URL} onclick={back}>
-    ◂ Back to game
+    {t('page.back')}
   </a>
+  <LanguagePicker />
 </div>
 
 <div class="shell">
   <details class="roster" bind:open>
-    <summary>Fighter: {nameOf(current)}</summary>
+    <summary>{t('guide.fighter', { name: nameOf(current) })}</summary>
     <img
       class="title"
       src="{ASSET_BASE}select/2.png"
@@ -99,7 +108,7 @@
     />
     <nav
       class="faces"
-      aria-label="Fighters"
+      aria-label={t('guide.fighters')}
       onpointerover={show}
       onfocusin={show}
       onpointerleave={show}
@@ -136,7 +145,7 @@
               <span class="name-text">{nameOf(current)}</span>
             {/if}
           </h1>
-          {#if guide.ex}<span class="ex-mode">EX Mode</span>{/if}
+          {#if guide.ex}<span class="ex-mode">{t('guide.exMode')}</span>{/if}
         </div>
         <div>
           <p class="role">{guide.role}</p>
@@ -145,10 +154,7 @@
       </div>
     </header>
 
-    <p class="motion-note">
-      Motions are read toward the opponent; hold the last direction a moment
-      before the button.
-    </p>
+    <p class="motion-note">{t('guide.motionNote')}</p>
 
     {#each [...SHARED, ...guide.sections] as section (section.title)}
       <section>
@@ -160,10 +166,10 @@
           <table class="moves">
             <thead class="sr-only">
               <tr>
-                <th>Move</th>
-                <th>Input</th>
-                {#if section.cost}<th>Cost</th>{/if}
-                <th>Description</th>
+                <th>{t('guide.columns.move')}</th>
+                <th>{t('guide.columns.input')}</th>
+                {#if section.cost}<th>{t('guide.columns.cost')}</th>{/if}
+                <th>{t('guide.columns.description')}</th>
               </tr>
             </thead>
             <tbody>
@@ -212,7 +218,7 @@
             <div
               class="gauge"
               role="img"
-              aria-label="Power gauge: {cap} stock{cap > 1 ? 's' : ''}"
+              aria-label={t('guide.gauge', { stocks: stocks(cap) })}
             >
               {#each slots.slice(1) as i (i)}
                 <i style="left: {(i / cap) * 100}%"></i>
@@ -224,7 +230,7 @@
       </section>
     {/each}
 
-    <p class="footnote">Original SCWU art · Web training rules</p>
+    <p class="footnote">{t('guide.footnote')}</p>
   </main>
 </div>
 

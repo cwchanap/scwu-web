@@ -353,4 +353,64 @@ export const ja: Dictionary = {
       resetLost: '{player} を初期設定に戻した。{lost}',
     },
   },
+  page: {
+    back: '◂ ゲームに戻る',
+  },
+  guide: {
+    title: 'SCWU — 遊び方',
+    fighter: 'キャラクター: {name}',
+    fighters: 'キャラクター',
+    exMode: 'EX モード',
+    motionNote:
+      'コマンドは相手の方向を前として読み取る。ボタンを押す前に、最後の方向を一瞬入れておくこと。',
+    columns: {
+      move: '技',
+      input: '入力',
+      cost: '消費',
+      description: '説明',
+    },
+    stock: '{count} ストック',
+    stocks: '{count} ストック',
+    halfStock: '½ ストック',
+    halfStockLabel: '半ストック',
+    stockOf: '{cap} ストック中 {cost} ストック',
+    gauge: 'パワーゲージ: {stocks}',
+    footnote: 'SCWU 原作アート · Web 版トレーニングルール',
+  },
+  profile: {
+    title: 'SCWU — プロフィール',
+    profile: 'プロフィール',
+    achievements: '実績',
+    notSignedIn: '未サインイン',
+    signedInWithGoogle: 'Google でサインイン中',
+    unavailable: 'サインインは利用できません',
+    checking: 'サインインを確認中…',
+    signOut: 'サインアウト',
+    signOutFailed: 'サインアウトに失敗しました。もう一度お試しください。',
+    gisFailed: 'Google サインインを読み込めませんでした。',
+    signInFailed: 'サインインに失敗しました。もう一度お試しください。',
+    refreshFailed:
+      'サインイン状態を更新できませんでした。もう一度お試しください。',
+    cheatBanner:
+      'チートモードが有効。チートを有効にして始めたプレイでは実績を獲得できない。',
+    rows: {
+      name: '名前',
+      signedInWith: 'サインイン方法',
+      playingSince: 'プレイ開始日',
+    },
+    earned: '{total} 件中 {count} 件獲得',
+    unlocked: '{total} 件中 {count} 件解除',
+    earnedLabel: '獲得した実績',
+    locked: '未解除',
+    firstAchievement:
+      '試合または STORY のバトルに勝つと、最初の実績を獲得できる。',
+    seeAll: 'すべての実績を見る',
+    signInPrompt:
+      'Google でサインインすると、名前・サインイン方法・プレイを始めた日が表示される。',
+    notConfigured:
+      'サインインは利用できません — この環境には Google サインインが設定されていません。',
+    signInToEarn: 'サインインで獲得',
+    signInToStart: 'サインインすると実績を獲得できる。',
+    appearWhenConfigured: 'サインインが設定されると、ここに実績が表示される。',
+  },
 };
