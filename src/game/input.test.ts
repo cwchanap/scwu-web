@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setLanguage } from '../i18n';
 import type { Control } from './matchTypes';
 import {
   arenaControlsLabel,
@@ -1260,6 +1261,15 @@ describe('Controls config', () => {
     // 2P's Comma; versus keeps the seats separate.
     expect(arenaControlsLabel(unbound, false)).toContain('Comma to punch');
     expect(arenaControlsLabel(unbound, true)).toContain('unbound to punch');
+    // An unbound key reads in the current language, not as the English word.
+    setLanguage('ja');
+    try {
+      const ja = arenaControlsLabel(unbound, true);
+      expect(ja).toContain('未割り当て でパンチ');
+      expect(ja).not.toContain('unbound');
+    } finally {
+      setLanguage('en');
+    }
     expect(
       arenaControlsLabel(
         assign(unbound, 1, { device: 'keyboard', action: 'ex' }, 'KeyM').config,
