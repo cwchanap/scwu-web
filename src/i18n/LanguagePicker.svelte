@@ -60,4 +60,14 @@
   button:not([aria-pressed='true']):hover {
     color: var(--gold);
   }
+  /* The clip-path cuts a native outline drawn outside the box, so keyboard
+     focus is a bar along the bottom edge, inside it: the page's text colour on
+     the ink buttons, ink on the gold one. */
+  button:focus-visible {
+    outline: none;
+    box-shadow: inset 0 -3px 0 var(--text);
+  }
+  button[aria-pressed='true']:focus-visible {
+    box-shadow: inset 0 -3px 0 var(--ink);
+  }
 </style>

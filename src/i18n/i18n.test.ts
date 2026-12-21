@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from './en';
 import {
+  chooseLanguage,
   dateLocale,
   detectLanguage,
   googleLocale,
+  initLanguage,
   languageStep,
   LANGUAGE_KEY,
   LANGUAGES,
@@ -227,5 +229,53 @@ describe('lookup', () => {
       setLanguage('en');
     }
     expect(t('menu.tabs.match')).toBe('Match');
+  });
+});
+
+// What each page's entry point and the Menu's stepper do in a browser, with the
+// browser's globals stubbed. isolate is off, so each test puts back English.
+describe('the browser entry points', () => {
+  const browser = (languages: string[], saved?: string) => {
+    const root = { lang: '' };
+    const store = new Map<string, string>();
+    if (saved) store.set(LANGUAGE_KEY, saved);
+    vi.stubGlobal('document', { documentElement: root });
+    vi.stubGlobal('navigator', { languages });
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+    });
+    return { root, store };
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setLanguage('en');
+  });
+
+  it('opens a first visit in the browser’s language and sets <html lang>', () => {
+    const { root } = browser(['ja-JP']);
+    initLanguage();
+    expect(root.lang).toBe('ja');
+    expect(t('menu.tabs.match')).toBe('対戦');
+  });
+
+  it('opens a later visit in the saved language, whatever the browser says', () => {
+    const { root } = browser(['ja-JP'], 'zh-Hant');
+    initLanguage();
+    expect(root.lang).toBe('zh-Hant');
+    expect(t('menu.tabs.match')).toBe(textOf('zh-Hant', 'menu.tabs.match'));
+  });
+
+  it('applies a pick at once and saves it for the other pages', () => {
+    const { root, store } = browser(['en-US']);
+    initLanguage();
+    expect(root.lang).toBe('en');
+    chooseLanguage('ja');
+    expect(root.lang).toBe('ja');
+    expect(t('menu.tabs.match')).toBe('対戦');
+    expect(store.get(LANGUAGE_KEY)).toBe('ja');
+    initLanguage();
+    expect(root.lang).toBe('ja');
   });
 });
