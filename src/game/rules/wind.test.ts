@@ -393,14 +393,19 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     target.x = f.x + facing * 500;
   };
 
-  // The dash's spacing: the walk's, with the target 440 out instead of
-  // 500. A downwind back dash outruns the camera — which moves halfway to
-  // its aim each tick — and pins at its wall (measured 144 against the
-  // 143.163 wanted at 500); 440 gives the camera room to follow.
-  const dashSpaced = (facing: 1 | -1) => (match: Match) => {
+  // The dash's spacing: the walk's shape, pulled apart until the gale's
+  // longest runs fit. Forward, the target stands 480 out: a gale dash
+  // covers 340.013 and a standing body shoves the dasher off his motion
+  // from ~102 px out (measured 337.013 against the 340.013 wanted at
+  // 440). Backward, the dasher starts 240 further in with the target 440
+  // out: the camera — its aim is (a.x + b.x)/3 − 320 — cannot follow a
+  // back dash against a target dragging the aim the other way, and wider
+  // spacing only pins it harder (measured −345.5 against the −346.310
+  // wanted from the walk's seats, −346.0 at inset 200, exact at 240).
+  const dashSpaced = (facing: 1 | -1, backwards: boolean) => (match: Match) => {
     const [f, target] = match.fighters;
-    f.x = facing === 1 ? 440 : 760;
-    target.x = f.x + facing * 440;
+    f.x = (facing === 1 ? 440 : 760) + (backwards ? 240 : 0) * facing;
+    target.x = f.x + facing * (backwards ? 440 : 480);
   };
 
   // One tick of a match, as the fighter's Δx and whether the tick moved
@@ -412,8 +417,11 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     const before = f.x;
     const grounded = f.y === 0;
     match.step(input, {});
+    // travel adds the acceleration before it moves the body, so the
+    // tick's own motion is exactly this velocity.
     return {
       dx: f.x - before,
+      vx: f.vx,
       air: f.moving === 'velocity' && !(grounded && f.y === 0) && !f.held,
     };
   };
@@ -497,7 +505,7 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
   // test drives it. Returns the signed travel (×facing).
   const dash = (wind: Wind, backwards: boolean, facing: 1 | -1) => {
     const match = new Match();
-    dashSpaced(facing)(match);
+    dashSpaced(facing, backwards)(match);
     match.wind = { ...wind };
     const [f] = match.fighters;
     const start = f.x;
@@ -530,6 +538,15 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
         expect(
           dash({ dir: -ahead as -1 | 1, gale: false }, backwards, facing),
         ).toBeCloseTo(base * (1 - WIND.walk), 3);
+        // The gale doubles the share: ×1.4 downwind, ×0.6 upwind — the
+        // largest distance still inside the fixture's room.
+        expect(dash({ dir: ahead, gale: true }, backwards, facing)).toBeCloseTo(
+          base * (1 + 2 * WIND.walk),
+          3,
+        );
+        expect(
+          dash({ dir: -ahead as -1 | 1, gale: true }, backwards, facing),
+        ).toBeCloseTo(base * (1 - 2 * WIND.walk), 3);
       }
     },
   );
@@ -537,7 +554,7 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
   it('a typed → → dash covers the same distance as the key', () => {
     const travel = (wind: Wind) => {
       const match = new Match();
-      dashSpaced(1)(match);
+      dashSpaced(1, false)(match);
       match.wind = { ...wind };
       const [f] = match.fighters;
       let entered = -1;
@@ -652,7 +669,7 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       // Contact: the launch queued with its 10-tick stop (PC 2824's 15).
       expect(target).toMatchObject({ action: 'launchUp', hitStop: 10 });
       const contactX = target.x;
-      const ticks: { dx: number; air: boolean }[] = [];
+      const ticks: { dx: number; vx: number; air: boolean }[] = [];
       for (let t = 0; t < 300 && target.action !== 'idle'; t++)
         ticks.push(flight(match, target));
       // The bare launch: the first flight tick leaves the victim
@@ -663,10 +680,22 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     const off = knocked(WIND_OFF);
     expect(off.contactX).toBe(660);
     expect(off.first).toBeCloseTo(2.39868, 3);
+    // The bare flight: a body in flight's own motion is its velocity, so
+    // each airborne tick of the wind-off run moves the victim by exactly
+    // that — no wall or body clamped the run.
+    off.ticks.forEach((tick) => {
+      if (tick.air) expect(tick.dx).toBeCloseTo(tick.vx, 3);
+    });
     const air = off.ticks.filter((t) => t.air).length;
     for (const dir of [1, -1] as const) {
       const run = knocked({ dir, gale: false });
       expect(run.ticks).toHaveLength(off.ticks.length);
+      // The windy run: its own velocity plus the wind's drift each
+      // airborne tick, on its own terms, not only against the twin.
+      run.ticks.forEach((tick) => {
+        if (tick.air)
+          expect(tick.dx).toBeCloseTo(tick.vx + WIND.drift * dir, 3);
+      });
       run.ticks.forEach((tick, i) => {
         expect(tick.dx - off.ticks[i].dx).toBeCloseTo(
           tick.air ? WIND.drift * dir : 0,
@@ -686,7 +715,12 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       ryuko.x = chung.x + 80;
       match.wind = { ...wind };
       enter(match, chung, 221);
-      const rows: { dx: number; air: boolean; flying: boolean }[] = [];
+      const rows: {
+        dx: number;
+        vx: number;
+        air: boolean;
+        flying: boolean;
+      }[] = [];
       let arrival = -1;
       let raw7: [number, number] | null = null;
       for (let t = 0; t < 200; t++) {
@@ -722,6 +756,25 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       };
       const common = Math.min(lastFlying(off.rows), lastFlying(run.rows));
       expect(common).toBeGreaterThan(5);
+      // Bare free flight before each run's own wall arrival: a body in
+      // flight's own motion is its velocity, so every free tick — the
+      // rule's own case, not held, unstopped — moves the victim by exactly
+      // that, plus the wind's drift in the windy run.
+      const free = (
+        rows: { dx: number; vx: number; air: boolean }[],
+        wall: number,
+        drift: number,
+      ) => {
+        // The clamped tick still reads flySide — the wall's action queues
+        // and flips the tick after the clamp — so the tick before the
+        // arrival is the wall's, not a free one.
+        for (let i = 0; i < wall - 1; i++) {
+          const row = rows[i];
+          if (row.air) expect(row.dx).toBeCloseTo(row.vx + drift, 3);
+        }
+      };
+      free(off.rows, off.arrival, 0);
+      free(run.rows, run.arrival, WIND.drift * dir);
       for (let i = 0; i < common; i++) {
         const [mine, bare] = [run.rows[i], off.rows[i]];
         expect(mine.dx - bare.dx).toBeCloseTo(
