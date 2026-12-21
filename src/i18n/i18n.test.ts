@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { en } from './en';
 import {
+  dateLocale,
   detectLanguage,
+  googleLocale,
   languageStep,
   LANGUAGE_KEY,
+  LANGUAGES,
   loadLanguage,
   saveLanguage,
   setLanguage,
@@ -92,6 +95,40 @@ describe('the saved language', () => {
   });
 });
 
+describe('the language table', () => {
+  it('names each language in its own script and gives the picker a short label', () => {
+    expect(LANGUAGES.map(({ id, name, short }) => [id, name, short])).toEqual([
+      ['en', 'English', 'EN'],
+      ['ja', '日本語', '日本語'],
+      ['zh-Hant', '繁體中文', '繁中'],
+    ]);
+  });
+
+  it('maps each language to the tags Intl and Google’s sign-in button take', () => {
+    expect(
+      LANGUAGES.map(({ id }) => [dateLocale(id), googleLocale(id)]),
+    ).toEqual([
+      ['en', 'en'],
+      ['ja-JP', 'ja'],
+      ['zh-TW', 'zh_TW'],
+    ]);
+  });
+
+  it('formats a profile date in the chosen language', () => {
+    const day = new Date('2026-12-02T02:30:00Z');
+    const format = (id: (typeof LANGUAGES)[number]['id']) =>
+      day.toLocaleDateString(dateLocale(id), {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+      });
+    expect(format('en')).toBe('December 2, 2026');
+    expect(format('ja')).toBe('2026年12月2日');
+    expect(format('zh-Hant')).toBe('2026年12月2日');
+  });
+});
+
 // Every text of a dictionary with its dotted path, the keys t() takes.
 const texts = (node: object, path = ''): [string, string][] =>
   Object.entries(node).flatMap(([name, value]) =>
@@ -156,6 +193,20 @@ describe('lookup', () => {
     // A value is inserted as it is, "$&" and the like included.
     expect(textOf('en', 'summon.joined', { name: '$& $1' })).toBe(
       '$& $1 joined the fight.',
+    );
+  });
+
+  it('words the guide’s stock texts with their counts', () => {
+    expect(textOf('en', 'guide.stock', { count: 1 })).toBe('1 stock');
+    expect(textOf('en', 'guide.stocks', { count: 2 })).toBe('2 stocks');
+    expect(textOf('en', 'guide.stockOf', { cost: 2, cap: 3 })).toBe(
+      '2 of 3 stocks',
+    );
+    expect(textOf('ja', 'guide.gauge', { stocks: '3 ストック' })).toBe(
+      'パワーゲージ: 3 ストック',
+    );
+    expect(textOf('en', 'profile.earned', { count: 4, total: 12 })).toBe(
+      '4 of 12 earned',
     );
   });
 
