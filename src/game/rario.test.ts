@@ -360,6 +360,15 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     // slot freed a tick later fails here.
     run.steps({ drill: true });
     expect(now(run.rario)).toBe(163);
+    // A separate 165 of his — a landing's bunce — present on the press
+    // tick itself fails here, before the second ball's watch takes its
+    // first step: the recorder's first scan comes only after one, so it
+    // would miss a bunce that lived only on this tick.
+    expect(
+      run.match.effects.some(
+        (e) => e !== run.ball && e.owner === 0 && base(e.clip) === 165,
+      ),
+    ).toBe(false);
     // The second ball gets the same record from its spawn, and with it the
     // same stall facts — the same half-step to n, the same prescribed fall
     // and y step, the floor taking it at the crossing, the clip still after
