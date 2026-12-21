@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { en } from '../i18n/en';
 import { ROSTER } from '../instructions/fighters';
 import {
+  ACHIEVEMENT_IDS,
   ACHIEVEMENT_ROUTES,
-  ACHIEVEMENTS,
   LOCKED_BADGE,
   badgeFile,
   candidates,
@@ -53,9 +54,15 @@ const CATALOG: readonly (readonly [AchievementId, string, string])[] = [
 
 describe('achievement catalog', () => {
   it('lists the twelve labels and criteria in spec order', () => {
-    expect(ACHIEVEMENTS).toEqual(
-      CATALOG.map(([id, label, criterion]) => ({ id, label, criterion })),
-    );
+    expect(ACHIEVEMENT_IDS).toEqual(CATALOG.map(([id]) => id));
+    // The English texts are the dictionary's (src/i18n/en.ts).
+    expect(
+      CATALOG.map(([id]) => [
+        id,
+        en.achievements[id].name,
+        en.achievements[id].criterion,
+      ]),
+    ).toEqual(CATALOG);
   });
 
   it('validates ids against the catalog', () => {
@@ -385,6 +392,6 @@ describe('candidates', () => {
       FIGHTERS.filter((fighter) => fighter !== 'ryuko').slice(0, 10),
       'story-easy',
     );
-    expect(candidates(facts, clears)).toEqual(ACHIEVEMENTS.map(({ id }) => id));
+    expect(candidates(facts, clears)).toEqual([...ACHIEVEMENT_IDS]);
   });
 });
