@@ -10,63 +10,28 @@ export type AchievementRoute = Exclude<Route, 'boss-br' | 'br-long'>;
 
 export type FighterId = (typeof ROSTER)[number]['id'];
 
-export type AchievementId =
-  | 'first-win'
-  | 'cpu-win'
-  | 'team-win'
-  | 'perfect'
-  | 'story-easy'
-  | 'story-hard'
-  | 'br-zero'
-  | 'br-another'
-  | 'dora-down'
-  | 'br-chaos'
-  | 'roster-10'
-  | 'all-routes';
+// The ids in catalog order. Their names and criteria are the UI's text
+// (src/i18n), kept out of this module so the Worker, which imports it,
+// carries none.
+export const ACHIEVEMENT_IDS = [
+  'first-win',
+  'cpu-win',
+  'team-win',
+  'perfect',
+  'story-easy',
+  'story-hard',
+  'br-zero',
+  'br-another',
+  'dora-down',
+  'br-chaos',
+  'roster-10',
+  'all-routes',
+] as const;
 
-export interface Achievement {
-  id: AchievementId;
-  label: string;
-  // One short earning condition per badge, shown on the Profile page.
-  criterion: string;
-}
-
-const LABELS: Record<AchievementId, string> = {
-  'first-win': 'First Blood',
-  'cpu-win': 'CPU Slayer',
-  'team-win': 'Team Player',
-  perfect: 'Perfect',
-  'story-easy': 'Story Clear',
-  'story-hard': 'Hard Road',
-  'br-zero': 'Zero Hour',
-  'br-another': 'Another Way',
-  'dora-down': 'Pocket Emptied',
-  'br-chaos': 'Last One Standing',
-  'roster-10': 'Regular',
-  'all-routes': 'Completionist',
-};
-
-const CRITERIA: Record<AchievementId, string> = {
-  'first-win': 'Win a non-practice VS/TEAM VS match or story battle',
-  'cpu-win': 'Win a non-team Vs. CPU match',
-  'team-win': 'Win a whole TEAM VS match',
-  perfect: 'Win a round without taking damage',
-  'story-easy': 'Clear STORY on Easy',
-  'story-hard': 'Clear STORY on Hard',
-  'br-zero': 'Clear B.R. ZERO',
-  'br-another': 'Clear B.R. ANOTHER',
-  'dora-down': 'Defeat DoraEmon in a won ANOTHER battle',
-  'br-chaos': 'Clear B.R. CHAOS',
-  'roster-10': 'Clear a qualifying route with ten distinct fighters',
-  'all-routes': 'Clear all five routes with one fighter',
-};
-
-export const ACHIEVEMENTS: readonly Achievement[] = (
-  Object.keys(LABELS) as AchievementId[]
-).map((id) => ({ id, label: LABELS[id], criterion: CRITERIA[id] }));
+export type AchievementId = (typeof ACHIEVEMENT_IDS)[number];
 
 export const isAchievementId = (value: unknown): value is AchievementId =>
-  typeof value === 'string' && Object.hasOwn(LABELS, value);
+  (ACHIEVEMENT_IDS as readonly unknown[]).includes(value);
 
 // public/achievements/<id>.png, joined to the Vite public base by the client.
 export const badgeFile = (id: AchievementId) => `${id}.png`;
@@ -206,5 +171,5 @@ export function candidates(
   )
     earned.add('all-routes');
 
-  return ACHIEVEMENTS.filter(({ id }) => earned.has(id)).map(({ id }) => id);
+  return ACHIEVEMENT_IDS.filter((id) => earned.has(id));
 }

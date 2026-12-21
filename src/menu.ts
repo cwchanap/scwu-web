@@ -134,22 +134,23 @@ export const stageStep = (current: Stage, delta: 1 | -1): Stage => {
   return STAGE_ORDER[(at + delta + STAGE_ORDER.length) % STAGE_ORDER.length]!;
 };
 
-// The Opponent select's practice partners.
-export const PARTNER_LABELS: Record<DummyBehavior, string> = {
-  stand: 'Stand',
-  guard: 'Guard',
-  crouchGuard: 'Crouch guard',
-  airGuard: 'Air guard',
-  attack: 'Attack',
-  jumpIn: 'Jump in',
-  cpu: 'CPU partner',
-};
+// The Opponent select's practice partners, in dummy order (their names are
+// the dictionary's, keyed by behavior).
+export const PARTNERS: readonly DummyBehavior[] = [
+  'stand',
+  'guard',
+  'crouchGuard',
+  'airGuard',
+  'attack',
+  'jumpIn',
+  'cpu',
+];
 
 // The ordinary values the Opponent stepper cycles: each practice partner,
 // then Vs. CPU. 'story' and 'versus' are current-only states the stepper
 // displays but never offers (HPA-1220).
 export const OPPONENT_CHOICES: readonly (DummyBehavior | 'vsCpu')[] = [
-  ...(Object.keys(PARTNER_LABELS) as DummyBehavior[]),
+  ...PARTNERS,
   'vsCpu',
 ];
 
@@ -290,187 +291,157 @@ export const resolvePadMenu = (
 // by `step` within [min, max] while their typed input uses `inputStep` (or
 // `step` when absent), and the two nullable B.R. awards are typed number
 // inputs (blank = Game). `digits` marks Max EN, whose value shows the
-// game's own stock-digit art.
+// game's own stock-digit art. `suffix` is the unit after the value.
 export interface CheatRow {
   field: Exclude<keyof CheatOptions, 'enabled'>;
-  label: string;
   kind: 'switch' | 'stepper' | 'input';
   min?: number;
   max?: number;
   step?: number;
   inputStep?: number;
-  suffix?: string;
+  suffix?: '×' | 'EN' | '%' | 'stocks';
   digits?: boolean;
-  help: string;
 }
 
-export const CHEAT_GROUPS: { name: string; rows: CheatRow[] }[] = [
+// The rows' and groups' texts are the dictionary's (src/i18n), keyed by
+// these ids and the rows' fields.
+export type CheatGroupId = 'player' | 'lowHp' | 'partners' | 'br';
+
+export const CHEAT_GROUPS: { id: CheatGroupId; rows: CheatRow[] }[] = [
   {
-    name: 'You · 1P',
+    id: 'player',
     rows: [
       {
         field: 'playerHpMultiplier',
-        label: 'HP ×',
         kind: 'stepper',
         min: 1,
         max: 100,
         step: 1,
         suffix: '×',
-        help: 'Multiplies 1P’s maximum and starting life, 1–100.',
       },
       {
         field: 'playerDamageMultiplier',
-        label: 'Damage ×',
         kind: 'stepper',
         min: 1,
         max: 100,
         step: 1,
         suffix: '×',
-        help: 'Multiplies 1P’s attack damage to hostiles only, 1–100.',
       },
       {
         field: 'playerMaxEn',
-        label: 'Max EN',
         kind: 'stepper',
         min: 100,
         max: 1000,
         step: 100,
         suffix: 'EN',
         digits: true,
-        help: '1P’s EN cap in hundreds: 1–10 stocks. The gauge shows the game’s own digit.',
       },
       {
         field: 'unlimitedEn',
-        label: 'Unlimited EN',
         kind: 'switch',
-        help: 'Refills 1P’s EN to the cap every tick.',
       },
     ],
   },
   {
-    name: 'Low HP',
+    id: 'lowHp',
     rows: [
       {
         field: 'lowHpLine',
-        label: 'Low HP line',
         kind: 'stepper',
         min: 0,
         max: 100,
         step: 10,
         suffix: '%',
-        help: 'The share of max HP where every fighter’s low-HP state starts.',
       },
       {
         field: 'playerDamageCutMultiplier',
-        label: 'Player damage cut ×',
         kind: 'stepper',
         min: 0,
         max: 5,
         step: 1,
         suffix: '×',
-        help: 'Scales the low-HP damage reduction of 1P and player-side partners, including a B.R. partner, 0–5; ×0 removes it.',
       },
       {
         field: 'playerDamageCutCap',
-        label: 'Player damage cut cap',
         kind: 'stepper',
         min: 0,
         max: 99.9,
         step: 1,
         inputStep: 0.1,
         suffix: '%',
-        help: 'Caps the low-HP damage cut of 1P and player-side partners, 0–99.9%. The arrows step 1%; typed values round to 0.1%. Even the maximum keeps the 1-HP hit damage floor.',
       },
       {
         field: 'enemyDamageCutMultiplier',
-        label: 'Enemy damage cut ×',
         kind: 'stepper',
         min: 0,
         max: 5,
         step: 1,
         suffix: '×',
-        help: 'Scales hostiles’ low-HP damage reduction, 0–5; ×0 removes it.',
       },
       {
         field: 'enemyDamageCutCap',
-        label: 'Enemy damage cut cap',
         kind: 'stepper',
         min: 0,
         max: 99.9,
         step: 1,
         inputStep: 0.1,
         suffix: '%',
-        help: 'Caps hostiles’ low-HP damage cut, 0–99.9%. The arrows step 1%; typed values round to 0.1%. Even the maximum keeps the 1-HP hit damage floor.',
       },
       {
         field: 'lowHpSupers',
-        label: 'Supers at any HP · 1P only',
         kind: 'switch',
-        help: 'Lets 1P cast the supers whose source gates them behind low HP at any HP.',
       },
     ],
   },
   {
-    name: 'Partners & enemies',
+    id: 'partners',
     rows: [
       {
         field: 'partnerHpMultiplier',
-        label: 'Partner HP ×',
         kind: 'stepper',
         min: 1,
         max: 100,
         step: 1,
         suffix: '×',
-        help: 'Multiplies every ally’s life: story, B.R. and summoned partners.',
       },
       {
         field: 'enemyHpMultiplier',
-        label: 'Enemy HP ×',
         kind: 'stepper',
         min: 1,
         max: 100,
         step: 1,
         suffix: '×',
-        help: 'Multiplies every hostile CPU’s life, summoned enemies included.',
       },
       {
         field: 'enemyStocksMultiplier',
-        label: 'Enemy EN stocks ×',
         kind: 'stepper',
         min: 1,
         max: 5,
         step: 1,
         suffix: 'stocks',
-        help: 'Multiplies hostiles’ EN stock cap, up to 10 stocks.',
       },
     ],
   },
   {
-    name: 'B.R. modes',
+    id: 'br',
     rows: [
       {
         field: 'brNoPartner',
-        label: 'No partner',
         kind: 'switch',
-        help: 'B.R. runs seat no native ally, from the next battle on.',
       },
       {
         field: 'brHpPerKill',
-        label: 'HP per kill',
         kind: 'input',
         min: 0,
         max: 1000,
         step: 50,
-        help: 'Replaces the life a B.R. kill awards 1P, 0–1000; blank keeps the game’s own.',
       },
       {
         field: 'brEnPerKill',
-        label: 'EN per kill',
         kind: 'input',
         min: 0,
         max: 1000,
         step: 50,
-        help: 'Replaces the EN a B.R. kill awards 1P, 0–1000; blank keeps the game’s own.',
       },
     ],
   },

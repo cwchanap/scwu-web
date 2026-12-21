@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { en } from './en';
+import {
+  detectLanguage,
+  languageStep,
+  LANGUAGE_KEY,
+  loadLanguage,
+  saveLanguage,
+  setLanguage,
+  t,
+  textOf,
+} from './index';
+import { ja } from './ja';
+import { zhHant } from './zh-hant';
+
+describe('detectLanguage', () => {
+  it.each([
+    [['ja'], 'ja'],
+    [['ja-JP'], 'ja'],
+    [['zh'], 'zh-Hant'],
+    [['zh-CN'], 'zh-Hant'],
+    [['zh-TW'], 'zh-Hant'],
+    [['zh-Hant-HK'], 'zh-Hant'],
+    [['en-US'], 'en'],
+    [['fr'], 'en'],
+    [[], 'en'],
+    [[''], 'en'],
+  ] as const)('maps %j to %s', (languages, expected) => {
+    expect(detectLanguage(languages)).toBe(expected);
+  });
+
+  it('lets the first supported entry decide, skipping unsupported ones', () => {
+    expect(detectLanguage(['ja', 'en-US'])).toBe('ja');
+    expect(detectLanguage(['en-US', 'ja'])).toBe('en');
+    expect(detectLanguage(['zh-TW', 'ja'])).toBe('zh-Hant');
+    expect(detectLanguage(['fr-FR', 'de', 'ja-JP', 'zh'])).toBe('ja');
+    expect(detectLanguage(['fr', 'de'])).toBe('en');
+  });
+
+  it('reads the tag case-insensitively', () => {
+    expect(detectLanguage(['JA-jp'])).toBe('ja');
+    expect(detectLanguage(['ZH-hant'])).toBe('zh-Hant');
+  });
+});
+
+describe('the saved language', () => {
+  it('reads a saved choice before the browser’s language', () => {
+    const read = (key: string) => (key === LANGUAGE_KEY ? 'zh-Hant' : null);
+    expect(loadLanguage(read, ['ja'])).toBe('zh-Hant');
+    expect(loadLanguage(() => 'en', ['ja'])).toBe('en');
+  });
+
+  it('detects the browser’s language on a first visit', () => {
+    expect(loadLanguage(() => null, ['ja-JP'])).toBe('ja');
+    expect(loadLanguage(() => null, ['de'])).toBe('en');
+  });
+
+  it('falls back to detection on an unknown or garbage value', () => {
+    for (const saved of ['', 'fr', 'JA', '{"language":"ja"}', 'undefined'])
+      expect(
+        loadLanguage(() => saved, ['zh-TW']),
+        saved,
+      ).toBe('zh-Hant');
+  });
+
+  it('reads a throwing storage as never saved', () => {
+    const read = () => {
+      throw new Error('denied');
+    };
+    expect(loadLanguage(read, ['ja'])).toBe('ja');
+  });
+
+  it('writes the plain id under one key and swallows a failed write', () => {
+    const written: [string, string][] = [];
+    saveLanguage((key, value) => written.push([key, value]), 'ja');
+    expect(written).toEqual([['scwu.language', 'ja']]);
+    expect(() =>
+      saveLanguage(() => {
+        throw new Error('full');
+      }, 'en'),
+    ).not.toThrow();
+    // What was written reads back.
+    expect(loadLanguage(() => written[0]![1], [])).toBe('ja');
+  });
+
+  it('steps the Language row through every language, wrapping', () => {
+    expect(languageStep('en', 1)).toBe('ja');
+    expect(languageStep('ja', 1)).toBe('zh-Hant');
+    expect(languageStep('zh-Hant', 1)).toBe('en');
+    expect(languageStep('en', -1)).toBe('zh-Hant');
+    expect(languageStep('ja', -1)).toBe('en');
+  });
+});
+
+// Every text of a dictionary with its dotted path, the keys t() takes.
+const texts = (node: object, path = ''): [string, string][] =>
+  Object.entries(node).flatMap(([name, value]) =>
+    typeof value === 'string'
+      ? [[`${path}${name}`, value] as [string, string]]
+      : texts(value as object, `${path}${name}.`),
+  );
+const holes = (text: string) =>
+  [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!).sort();
+
+describe('the dictionaries', () => {
+  const source = texts(en);
+  const others = { ja: texts(ja), 'zh-Hant': texts(zhHant) };
+
+  it('hold the same keys in every language, id-keyed tables included', () => {
+    // The types already make a missing key fail the check; this reads what
+    // actually ships.
+    for (const [language, list] of Object.entries(others))
+      expect(
+        list.map(([key]) => key),
+        language,
+      ).toEqual(source.map(([key]) => key));
+    // The tables the ids of the game decide the rows of.
+    for (const table of [
+      'achievements',
+      'partners',
+      'actions',
+      'touch',
+      'cheats.groups',
+      'cheats.rows',
+    ])
+      expect(
+        source.filter(([key]) => key.startsWith(`${table}.`)).length,
+        table,
+      ).toBeGreaterThan(0);
+  });
+
+  it('hold no empty text', () => {
+    for (const [language, list] of [
+      ['en', source],
+      ...Object.entries(others),
+    ] as [string, [string, string][]][])
+      for (const [key, text] of list)
+        expect(text.trim(), `${language} ${key}`).not.toBe('');
+  });
+
+  it('keep every placeholder of the English text, and add none', () => {
+    for (const [language, list] of Object.entries(others))
+      list.forEach(([key, text], i) =>
+        expect(holes(text), `${language} ${key}`).toEqual(holes(source[i]![1])),
+      );
+  });
+});
+
+describe('lookup', () => {
+  it('fills {name} placeholders and leaves an unfilled one as written', () => {
+    expect(textOf('en', 'app.loadingStage', { stage: 'Sport Court' })).toBe(
+      'Opening Sport Court.',
+    );
+    expect(textOf('en', 'app.loadingStage')).toBe('Opening {stage}.');
+    expect(textOf('en', 'app.status.time', { value: 99 })).toBe('Time: 99');
+    // A value is inserted as it is, "$&" and the like included.
+    expect(textOf('en', 'summon.joined', { name: '$& $1' })).toBe(
+      '$& $1 joined the fight.',
+    );
+  });
+
+  it('reads each language from its own dictionary', () => {
+    expect(textOf('en', 'menu.tabs.match')).toBe('Match');
+    expect(textOf('ja', 'menu.tabs.match')).toBe('対戦');
+    expect(textOf('zh-Hant', 'menu.tabs.cheats')).toBe('作弊');
+    expect(textOf('ja', 'achievements.perfect.name')).toBe('パーフェクト');
+    expect(textOf('en', 'cheats.rows.brHpPerKill.label')).toBe('HP per kill');
+  });
+
+  it('follows the current language, English before any is chosen', () => {
+    expect(t('menu.tabs.match')).toBe('Match');
+    setLanguage('ja');
+    try {
+      expect(t('menu.tabs.match')).toBe('対戦');
+    } finally {
+      setLanguage('en');
+    }
+    expect(t('menu.tabs.match')).toBe('Match');
+  });
+});

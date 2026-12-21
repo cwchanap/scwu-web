@@ -8,6 +8,7 @@ import type { CheatOptions } from './game/cheats';
 import { DUMMY_BEHAVIORS } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
 import { STAGE_ORDER } from './game/stages';
+import { en } from './i18n/en';
 import { GRID } from './instructions/moves';
 import { ROSTER } from './instructions/fighters';
 import {
@@ -21,7 +22,7 @@ import {
   opponentChoiceOf,
   OPPONENT_CHOICES,
   opponentStep,
-  PARTNER_LABELS,
+  PARTNERS,
   profileConfigured,
   resetCheats,
   resetModeOf,
@@ -77,7 +78,7 @@ describe('opponent stepper (HPA-1220)', () => {
   it('cycles the partners in dummy order, then Vs. CPU, with wraparound', () => {
     // The runtime dummy order is pinned here (test-only import) so menu.ts
     // stays type-only for the profile bundle.
-    expect(Object.keys(PARTNER_LABELS)).toEqual([...DUMMY_BEHAVIORS]);
+    expect(PARTNERS).toEqual([...DUMMY_BEHAVIORS]);
     expect(OPPONENT_CHOICES).toEqual([...DUMMY_BEHAVIORS, 'vsCpu']);
     for (let i = 0; i < OPPONENT_CHOICES.length; i++) {
       const current = OPPONENT_CHOICES[i]!;
@@ -554,7 +555,8 @@ describe('identityRefresher', () => {
 
 describe('cheat groups (HPA-972)', () => {
   it('groups every parameter row once, under the design table’s four groups', () => {
-    expect(CHEAT_GROUPS.map((group) => group.name)).toEqual([
+    // The names are the English dictionary's, keyed by the groups' ids.
+    expect(CHEAT_GROUPS.map((group) => en.cheats.groups[group.id])).toEqual([
       'You · 1P',
       'Low HP',
       'Partners & enemies',

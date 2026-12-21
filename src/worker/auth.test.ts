@@ -20,7 +20,7 @@ import {
 } from './auth';
 import { MISSING_ACHIEVEMENTS_MIGRATION } from './achievements';
 import worker from './index';
-import { ACHIEVEMENTS } from '../achievements/rules';
+import { ACHIEVEMENT_IDS } from '../achievements/rules';
 import { ROSTER } from '../instructions/fighters';
 
 const CLIENT_ID = 'test.apps.googleusercontent.com';
@@ -1414,9 +1414,7 @@ describe('achievements API', () => {
     ];
     const res = await postAchievements(env, cookie, { events });
     expect(res.status).toBe(200);
-    expect(idsOf(await res.json()).sort()).toEqual(
-      ACHIEVEMENTS.map(({ id }) => id).sort(),
-    );
+    expect(idsOf(await res.json()).sort()).toEqual([...ACHIEVEMENT_IDS].sort());
     const meBody = await (await meWith(env, cookie)).json();
     expect(meBody.user.unlocks).toHaveLength(12);
     expect(
