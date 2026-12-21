@@ -494,14 +494,6 @@ describe('cheats storage', () => {
 });
 
 describe('wind option (HPA-1050)', () => {
-  // The expected strings read their numbers from WIND, so a retune moves
-  // the notes and these tests together.
-  const percent = (share: number): number => Math.round(share * 100);
-  const times = (share: number): string => {
-    const x = 1 + share;
-    return `×${Number.isInteger(x) ? x : +x.toFixed(1)}`;
-  };
-
   it('steps through the five settings, wrapping both ways', () => {
     for (let i = 0; i < WIND_SETTINGS.length; i++) {
       expect(windStep(WIND_SETTINGS[i]!, 1)).toBe(
@@ -525,16 +517,38 @@ describe('wind option (HPA-1050)', () => {
     ]);
   });
 
+  // The expected sentences are literals, so the test stays independent of
+  // the note's formatter; the retune case below pins the lossless
+  // formatting of every derived number.
   it('reads its note numbers from WIND', () => {
-    const plain = (dir: string): string =>
-      `Blows ${dir}. Walking and dashing ±${percent(WIND.walk)}%, bodies in the air drift ${percent(WIND.drift)} px/s, shots ${times(WIND.shot)} with it and ${times(-WIND.shot)} into it.`;
-    const gale = (dir: string): string =>
-      `Gale ${dir}. Walking and dashing ±${percent(WIND.walk * 2)}%, bodies in the air drift ${percent(WIND.drift * 2)} px/s, shots ${times(WIND.shot * 2)} with it; a shot fired into it stalls after ${WIND.stall} px.`;
     expect(windNote('off')).toBe('The wind is off.');
-    expect(windNote('right')).toBe(plain('right'));
-    expect(windNote('left')).toBe(plain('left'));
-    expect(windNote('galeRight')).toBe(gale('right'));
-    expect(windNote('galeLeft')).toBe(gale('left'));
+    expect(windNote('right')).toBe(
+      'Blows right. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
+    );
+    expect(windNote('left')).toBe(
+      'Blows left. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
+    );
+    expect(windNote('galeRight')).toBe(
+      'Gale right. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
+    );
+    expect(windNote('galeLeft')).toBe(
+      'Gale left. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
+    );
+  });
+
+  it('formats a retuned table losslessly, never rounded to one decimal', () => {
+    const { walk, shot } = WIND;
+    try {
+      WIND.walk = 0.25;
+      WIND.shot = 0.25;
+      const right = windNote('right');
+      expect(right).toContain('±25%');
+      expect(right).toContain('×1.25 with it and ×0.75 into it');
+      expect(windNote('galeRight')).toContain('×1.5 with it');
+    } finally {
+      WIND.walk = walk;
+      WIND.shot = shot;
+    }
   });
 
   it('reads the saved setting, defaulting to off', () => {

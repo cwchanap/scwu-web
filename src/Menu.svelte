@@ -1616,7 +1616,8 @@
                     <span class="val">
                       <span
                         class="arrow"
-                        class:gale={practice.wind !== 'off'}
+                        class:gale={practice.wind === 'galeRight' ||
+                          practice.wind === 'galeLeft'}
                         class:off={practice.wind === 'off'}
                       >
                         {WIND_GLYPHS[practice.wind]}
