@@ -34,9 +34,11 @@
     applyMe,
     identityRefresher,
     loadCheats,
+    loadWind,
     profileConfigured,
     resetModeOf,
     saveCheats,
+    saveWind,
     type MenuIdentity,
     type OpponentChoice,
   } from './menu';
@@ -52,6 +54,7 @@
     maxStock: false,
     lowHealth: false,
     enemyBars: false,
+    wind: 'off',
   });
   let cheats = $state<CheatOptions>({ ...DEFAULT_CHEATS });
   // HPA-1220: the device-local bindings, loaded in onMount before the scene
@@ -357,6 +360,12 @@
     const saved = loadCheats((key) => localStorage.getItem(key));
     cheats = saved;
     controls = loadControls((key) => localStorage.getItem(key));
+    // HPA-1050: the saved wind, the one practice option kept on the
+    // device, read before the scene exists so the first match plays it.
+    practice = {
+      ...practice,
+      wind: loadWind((key) => localStorage.getItem(key)),
+    };
     import('./game/scene')
       .then(({ createGame }) => {
         if (!disposed) {
@@ -387,6 +396,9 @@
             parseSeed(window.location.search),
           );
           session.scene.setCheats(saved);
+          // createGame takes no practice options, so hand the whole set
+          // over here; in free practice this installs the saved wind.
+          session.scene.setPractice(practice);
         }
       })
       .catch((error: unknown) => {
@@ -426,6 +438,10 @@
   }
   function setPractice(changes: Partial<PracticeOptions>) {
     practice = { ...practice, ...changes };
+    // HPA-1050: the wind is the one practice option saved on the device;
+    // a failed write is swallowed, leaving the setting usable.
+    if (changes.wind !== undefined)
+      saveWind((key, value) => localStorage.setItem(key, value), changes.wind);
     session?.scene.setPractice(practice);
     focusArena();
   }

@@ -46,6 +46,7 @@
   import type { GameStatus } from './game/scene';
   import { STAGE_CATALOG, type Stage } from './game/stages';
   import { chooseLanguage, language, languageStep, LANGUAGES, t } from './i18n';
+  import type { WindSetting } from './game/wind';
   import { fighterName, ROSTER } from './instructions/fighters';
   import {
     CHEAT_GROUPS,
@@ -63,10 +64,22 @@
     tabStep,
     tileStyle,
     toggleSide,
+    windLabel,
+    windNote,
+    windStep,
     type MenuIdentity,
     type MenuTab,
     type OpponentChoice,
   } from './menu';
+
+  // The wind row's arrow box (HPA-1050), per mockup.
+  const WIND_GLYPHS: Record<WindSetting, string> = {
+    off: '–',
+    right: '→',
+    left: '←',
+    galeRight: '⇉',
+    galeLeft: '⇇',
+  };
 
   // One dialog, three contents: the Match, Cheats and Controls tabs, and
   // the alternate Summon overlay App opens with Ctrl+Backquote.
@@ -1598,6 +1611,45 @@
                     />
                     {t('match.lowHealth')}
                   </label>
+                  <div class="card wind" data-row>
+                    <span class="seat">Wind</span>
+                    <span class="val">
+                      <span
+                        class="arrow"
+                        class:gale={practice.wind !== 'off'}
+                        class:off={practice.wind === 'off'}
+                      >
+                        {WIND_GLYPHS[practice.wind]}
+                      </span>
+                      <span data-wind-value>{windLabel(practice.wind)}</span>
+                    </span>
+                    <span class="windnote">{windNote(practice.wind)}</span>
+                    <span class="step" data-step>
+                      <button
+                        data-minus
+                        aria-label="Previous wind"
+                        disabled={optionsDisabled}
+                        onclick={() =>
+                          onpractice({ wind: windStep(practice.wind, -1) })}
+                      >
+                        ◀
+                      </button>
+                      <button
+                        data-plus
+                        aria-label="Next wind"
+                        disabled={optionsDisabled}
+                        onclick={() =>
+                          onpractice({ wind: windStep(practice.wind, 1) })}
+                      >
+                        ▶
+                      </button>
+                    </span>
+                  </div>
+                  <p class="windhelp">
+                    Free practice only. Off by default. In the match an arrow on
+                    the HUD shows it and wind streaks drift across the stage; VS
+                    and story keep no wind.
+                  </p>
                 </div>
                 <button
                   class="ghost"
@@ -2093,9 +2145,66 @@
   }
   .practice-only {
     display: flex;
+    flex-wrap: wrap;
     gap: 20px;
     padding-left: 10px;
     border-left: 3px solid var(--edge);
+  }
+  /* The wind row (HPA-1050): the Stage card's stepper with the mockup's
+     arrow box, label and note, wrapped onto its own line. */
+  .wind {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: auto 150px 1fr auto;
+    align-items: center;
+    gap: 4px 14px;
+    border-left-color: var(--cyan-hi);
+  }
+  .wind .seat {
+    color: var(--cyan-hi);
+    min-width: 0;
+  }
+  .wind .val {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 700 16px/1.2 var(--body);
+  }
+  .wind .arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 22px;
+    font:
+      900 22px/1 Arial,
+      sans-serif;
+    color: #dff6ff;
+    background: #0a2a40;
+    border: 1px solid var(--cyan);
+  }
+  .wind .arrow.gale {
+    color: #fff;
+    background: var(--cyan);
+    text-shadow: 0 0 4px #003a5c;
+  }
+  .wind .arrow.off {
+    color: #7d8ea5;
+    background: none;
+    border-color: #22385c;
+  }
+  .wind .windnote {
+    font: 500 12px/1.4 var(--body);
+    color: var(--muted);
+  }
+  .windhelp {
+    flex: 1 1 100%;
+    margin: 0;
+    padding: 8px 12px;
+    font: 600 13px/1.45 var(--body);
+    color: var(--cyan-hi);
+    background: #062236;
+    border-left: 4px solid var(--cyan);
   }
   .ghost {
     align-self: flex-start;
