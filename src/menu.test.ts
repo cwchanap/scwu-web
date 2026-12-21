@@ -551,6 +551,23 @@ describe('wind option (HPA-1050)', () => {
     }
   });
 
+  // 12 significant digits: a fine table value survives whole, and the
+  // binary artefact of ×100 (0.7 × 100 = 70.00000000000001) never prints.
+  it('formats a finer retuned table digit for digit, artefacts removed', () => {
+    const { shot, drift } = WIND;
+    try {
+      WIND.shot = 0.1234;
+      WIND.drift = 0.7;
+      const right = windNote('right');
+      expect(right).toContain('×1.1234 with it and ×0.8766 into it');
+      expect(right).toContain('drift 70 px/s');
+      expect(windNote('galeRight')).toContain('×1.2468 with it');
+    } finally {
+      WIND.shot = shot;
+      WIND.drift = drift;
+    }
+  });
+
   it('reads the saved setting, defaulting to off', () => {
     const keys: string[] = [];
     expect(

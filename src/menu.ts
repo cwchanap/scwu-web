@@ -96,9 +96,11 @@ export const windLabel = (setting: WindSetting): string =>
           ? 'Gale right'
           : 'Gale left';
 
-// 20, 1.5, 0.75: a derived number as written — up to three decimals, no
-// trailing zeros, never rounded to one decimal.
-const windNum = (x: number): string => `${Number(x.toFixed(3))}`;
+// Losslessly to 12 significant digits: Number(x.toPrecision(12)) removes
+// floating-point artefacts (such as 0.7 × 100 printing 70.00000000000001)
+// without rounding any table value a human would type; the default
+// number-to-string then trims trailing zeros (20, 60, 1.5, 1.1234).
+const windNum = (x: number): string => `${Number(x.toPrecision(12))}`;
 
 // The row's description line, its numbers read from WIND so the note and
 // the rule can never disagree (authored, HPA-1050).
