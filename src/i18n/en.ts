@@ -232,6 +232,8 @@ export const en = {
   },
   // The arena's description of the live keys; {left}… are key names.
   arena: {
+    // A key the arena description reads out when the action has none.
+    unbound: 'unbound',
     solo: 'Training arena. {keys} P to pause.',
     versus: '{solo} Player 2 uses {keys}',
     keys: '{left} and {right} to move, {jump} to jump or double jump, {crouch} to crouch, hold back to guard, {punch} to punch, {kick} to kick, {hitUp} for Hit Up then {jump} to chase on hit, {iori} for IORI, tap again for each follow-up, {dash} to dash, double-tap left or right to dash on the ground or in the air, {throw} to grab and throw, {ex} to switch EX mode, motion commands for specials and supers.',

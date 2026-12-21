@@ -21,7 +21,7 @@ export const ja: Dictionary = {
     touchControls: 'タッチ操作',
     menuButton: 'メニュー',
     loadingTitle: 'SCWU を読み込み中…',
-    loadingStage: '{stage} を開いています。',
+    loadingStage: '{stage} を読み込み中…',
     errorTitle: 'アリーナに入れませんでした。',
     retry: '再試行',
     pause: 'ポーズ',
@@ -52,6 +52,7 @@ export const ja: Dictionary = {
     },
   },
   arena: {
+    unbound: '未割り当て',
     solo: 'トレーニングアリーナ。{keys} ポーズは P。',
     versus: '{solo} 2P の操作は {keys}',
     keys: '{left} と {right} で移動、{jump} でジャンプ・二段ジャンプ、{crouch} でしゃがみ、後ろ入れでガード、{punch} でパンチ、{kick} でキック、{hitUp} で打ち上げ、ヒット後に {jump} で追撃、{iori} で IORI（続けて押すと各追加技）、{dash} でダッシュ、左右の二度押しで地上・空中ダッシュ、{throw} でつかみ・投げ、{ex} で EX モード切り替え、コマンド入力で必殺技・超必殺技。',
@@ -116,7 +117,7 @@ export const ja: Dictionary = {
     },
     'roster-10': {
       name: '常連',
-      criterion: '10 人の異なるキャラクターで、対象のルートをクリアする',
+      criterion: '異なる 10 人のキャラクターで、それぞれ対象ルートをクリアする',
     },
     'all-routes': {
       name: 'コンプリート',
@@ -173,7 +174,7 @@ export const ja: Dictionary = {
     opponent: '対戦相手',
     previousOpponent: '前の対戦相手',
     nextOpponent: '次の対戦相手',
-    story: 'Story モード',
+    story: 'STORY モード',
     versus: 'Vs. 2P',
     vsCpu: 'Vs. CPU',
     openSelect: '{seat} {name} — キャラクター選択を開く',
@@ -198,7 +199,7 @@ export const ja: Dictionary = {
     reset: 'すべてリセット',
     decrease: '{label} を減らす',
     increase: '{label} を増やす',
-    blank: 'ゲーム',
+    blank: '既定',
     stocks: 'ストック',
     hint: '変更は次の試合またはバトルから反映される。召喚はその場でキャラクターが参戦する（試合中に Ctrl+`）。',
     groups: {

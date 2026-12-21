@@ -10,6 +10,7 @@
     type Controls,
   } from './game/input';
   import { t } from './i18n';
+  import { en } from './i18n/en';
 
   export type BindDevice = 'keyboard' | 'pad';
   export interface CaptureState {
@@ -64,10 +65,11 @@
 
   const actionName = (action: BindableControl) => t(`actions.${action}`);
   // The text under an action's name, for the few rows that have one.
-  const HINTED = ['jump', 'crouch', 'hitUp', 'iori', 'dash'] as const;
   const actionHint = (action: BindableControl) =>
-    (HINTED as readonly string[]).includes(action)
-      ? t(`controls.actionHints.${action as (typeof HINTED)[number]}`)
+    Object.hasOwn(en.controls.actionHints, action)
+      ? t(
+          `controls.actionHints.${action as keyof typeof en.controls.actionHints}`,
+        )
       : null;
   const cell = (
     key:

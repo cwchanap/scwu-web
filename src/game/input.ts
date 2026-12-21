@@ -528,8 +528,10 @@ export function arenaControlsLabel(
     fallback: PlayerControls | null,
     last = false,
   ) => {
-    const key = (action: BindableControl) =>
-      keyLabel(player.keys[action] ?? fallback?.keys[action] ?? null);
+    const key = (action: BindableControl) => {
+      const code = player.keys[action] ?? fallback?.keys[action] ?? null;
+      return code === null ? t('arena.unbound') : keyLabel(code);
+    };
     return t(last ? 'arena.keysLast' : 'arena.keys', {
       left: key('left'),
       right: key('right'),

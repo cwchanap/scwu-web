@@ -7,7 +7,7 @@
 //   Opponent 對手 · practice partner 練習對手 · Stage 場景
 //   Music 音樂 · Character select 角色選擇 · fighter 角色
 //   Pause 暫停 · Resume 繼續 · Achievement 成就 · Stock 格 (Max stock 能量全滿)
-//   Special 必殺技 · Super 超必殺技 · Hit Up 挑空 · Throw 投擲 · Pad 手把
+//   Special 必殺技 · Super 超必殺技 · Hit Up 挑空 · Throw 投技 · Pad 手把
 // Kept in English everywhere (the canvas shows them so): fighter and stage
 // names, VS, TEAM VS, STORY, B.R. ZERO / ANOTHER / LONG / CHAOS, GATE LOCK,
 // EX, IORI, COUNTER HIT, key caps and pad buttons, "Vs. CPU", "Vs. 2P".
@@ -21,7 +21,7 @@ export const zhHant: Dictionary = {
     touchControls: '觸控操作',
     menuButton: '選單',
     loadingTitle: '正在載入 SCWU…',
-    loadingStage: '正在開啟 {stage}。',
+    loadingStage: '正在載入 {stage}…',
     errorTitle: '無法進入競技場。',
     retry: '重試',
     pause: '暫停',
@@ -52,6 +52,7 @@ export const zhHant: Dictionary = {
     },
   },
   arena: {
+    unbound: '未設定',
     solo: '訓練場。{keys} 按 P 暫停。',
     versus: '{solo} 2P 使用：{keys}',
     keys: '{left} 與 {right} 移動，{jump} 跳躍或二段跳，{crouch} 蹲下，按住後方防禦，{punch} 出拳，{kick} 出腳，{hitUp} 挑空後按 {jump} 追擊，{iori} 發動 IORI、再按一次接續各追加招式，{dash} 衝刺，左或右連按兩下可在地面或空中衝刺，{throw} 抓取與投擲，{ex} 切換 EX 模式，指令輸入可使出必殺技與超必殺技。',
@@ -66,7 +67,7 @@ export const zhHant: Dictionary = {
     crouch: '蹲下',
     punch: '出拳',
     kick: '出腳',
-    throw: '投擲',
+    throw: '投技',
     hitUp: '挑空',
     iori: 'IORI',
     ex: 'EX 模式',
@@ -115,7 +116,7 @@ export const zhHant: Dictionary = {
     },
     'roster-10': {
       name: '常客',
-      criterion: '以十位不同的角色通關符合條件的路線',
+      criterion: '以十位不同的角色各自通關符合條件的路線',
     },
     'all-routes': {
       name: '全制霸',
@@ -138,7 +139,7 @@ export const zhHant: Dictionary = {
     crouch: '下',
     punch: '出拳',
     kick: '出腳',
-    throw: '投擲',
+    throw: '投技',
     hitUp: '挑空',
     iori: '必殺技',
     ex: 'EX 模式',
@@ -172,7 +173,7 @@ export const zhHant: Dictionary = {
     opponent: '對手',
     previousOpponent: '上一個對手',
     nextOpponent: '下一個對手',
-    story: 'Story 模式',
+    story: 'STORY 模式',
     versus: 'Vs. 2P',
     vsCpu: 'Vs. CPU',
     openSelect: '{seat} {name} — 開啟角色選擇',
@@ -197,7 +198,7 @@ export const zhHant: Dictionary = {
     reset: '全部重設',
     decrease: '減少{label}',
     increase: '增加{label}',
-    blank: '遊戲',
+    blank: '原值',
     stocks: '格',
     hint: '變更會從下一場對局或戰鬥起生效。召喚會立即讓角色加入（對局中按 Ctrl+`）。',
     groups: {
@@ -292,7 +293,7 @@ export const zhHant: Dictionary = {
     controller: '手把',
     none: '無',
     pad: '手把 {slot}',
-    notConnected: '未連接',
+    notConnected: '未連線',
     standardGamepad: '標準遊戲手把',
     previousPad: '上一個手把',
     nextPad: '下一個手把',
@@ -377,7 +378,7 @@ export const zhHant: Dictionary = {
     achievements: '成就',
     notSignedIn: '尚未登入',
     signedInWithGoogle: '已使用 Google 登入',
-    unavailable: '無法登入',
+    unavailable: '登入功能未啟用',
     checking: '正在確認登入狀態…',
     signOut: '登出',
     signOutFailed: '登出失敗，請再試一次。',
@@ -398,7 +399,7 @@ export const zhHant: Dictionary = {
     seeAll: '查看所有成就',
     signInPrompt:
       '使用 Google 登入後，即可查看名稱、登入方式與開始遊玩的日期。',
-    notConfigured: '無法登入 — 此部署環境尚未設定 Google 登入。',
+    notConfigured: '登入功能未啟用 — 此部署環境尚未設定 Google 登入。',
     signInToEarn: '登入後可獲得',
     signInToStart: '登入後即可開始獲得成就。',
     appearWhenConfigured: '設定登入後，成就會顯示在這裡。',

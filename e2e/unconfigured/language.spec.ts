@@ -65,6 +65,47 @@ test('a Japanese browser reads 日本語, switches to 繁體中文 in the Menu a
   await expect(dialog.getByText('繁體中文', { exact: true })).toBeVisible();
   await expect(dialog.getByText(ja.match.language)).toBeHidden();
 
+  // The keyboard walks there too: ↓ from Music lands on the Language row,
+  // → wraps on to English and ← comes back to 繁體中文.
+  await dialog.getByRole('checkbox', { name: zhHant.match.music }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(
+    dialog.getByRole('button', { name: zhHant.match.previousLanguage }),
+  ).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(
+    page.getByRole('dialog', { name: en.menu.dialog, exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hant');
+  dialog = page.getByRole('dialog', { name: zhHant.menu.dialog, exact: true });
+
+  // Cheats rows are read in the new language too, not only the tab names.
+  await dialog
+    .getByRole('button', { name: zhHant.menu.tabs.cheats, exact: true })
+    .click();
+  await expect(
+    dialog.getByLabel(zhHant.cheats.rows.playerDamageMultiplier.label, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByLabel(en.cheats.rows.playerDamageMultiplier.label, {
+      exact: true,
+    }),
+  ).toBeHidden();
+  // So are the Controls rows, with the hint text under an action's name.
+  await dialog
+    .getByRole('button', { name: zhHant.menu.tabs.controls, exact: true })
+    .click();
+  await expect(
+    dialog.getByText(zhHant.actions.punch, { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(zhHant.controls.actionHints.jump),
+  ).toBeVisible();
+
   // The match is the same one: still Ryuko vs Ryuko, and it plays on.
   await expect(health(zhHant)).toContainText('510 510');
   await dialog.getByRole('button', { name: zhHant.menu.back }).click();
