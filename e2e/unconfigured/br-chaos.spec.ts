@@ -181,7 +181,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     if (!confirm || !/\/(stage|fighter)-/.test(url)) return route.continue();
     if (!openingFinished) {
       pending.add(url);
-      sawStage ||= url.endsWith('/stage-brboss.bin');
+      sawStage ||= /\/stage-(?:deck|rift)\.bin(?:[?#]|$)/.test(url);
     } else {
       const who = /\/fighter-([a-z0-9-]+)\.bin/.exec(url)?.[1];
       if (who && !held && !bossLane.has(who)) {
@@ -197,7 +197,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   });
 
   try {
-    // Seed 13 also picks BR Boss Base from the CHAOS pool (HPA-1236).
+    // Seed 13 opens the pair lane on KIKI and CHUNG (HPA-1072).
     await page.goto('/?seed=13');
     await enterChaos(page, () => {
       confirm = true;

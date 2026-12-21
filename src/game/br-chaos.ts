@@ -1,8 +1,8 @@
 // Authored (HPA-770): the generated B.R. CHAOS route — every pair, the boss
 // lane's seeded prelude alliance and the seeded bosses in one running.
 // One demo-23 loading screen (the red DANGER!! HERE COMES NEW CHALLENGER,
-// no dialogue), one battle on a stage of the CHAOS pool (BR Boss Base,
-// Z Carrier Deck or Chaos Rift, picked from the seed; HPA-1236) — one
+// no dialogue), one battle on a stage of the CHAOS pool (Z Carrier Deck
+// or Chaos Rift, picked from the seed; HPA-1236) — one
 // round, no timer, ordinary Continue — then the end step. The lineup and
 // stage are immutable for the run: a fresh selection reseeds, a Continue's
 // YES retries the identical one.
