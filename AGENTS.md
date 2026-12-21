@@ -84,6 +84,7 @@ In an active worktree (with the venv activated as above — re-run the `export`/
 ## Architecture
 
 - `src/worker/` handles the auth API and D1; `src/auth/` validates and coordinates client identity requests; `src/profile/` renders the separate profile page. `wrangler.jsonc` binds production D1; Preview has no DB until isolated setup is complete.
+- `src/i18n/` holds every UI text outside the canvas (HPA-901; English, 日本語, 繁體中文): `en.ts` is the source dictionary, `ja.ts` and `zh-hant.ts` must match its shape (a missing key fails `bun run check`), `index.ts` has the saved choice (`scwu.language`, shared by the game, guide and profile pages; each page's entry calls `initLanguage()`), `t()` and `chooseLanguage()`, and `LanguagePicker.svelte` is the guide and profile pages' picker. **New UI text goes into all three dictionaries in the same PR.** Where text already sits in an id-keyed table (achievements, cheat rows, practice partners, bindable and touch controls) the dictionary is typed over the same id union, so a new id cannot land without its three texts. Look text up where it renders with `t()`, never in a module constant, so a switch updates what is open. `achievements/rules.ts` stays dictionary-free: the Worker imports it. Fighter, stage and mode names (VS, TEAM VS, STORY, B.R. …, EX, IORI, COUNTER HIT), key caps and pad buttons stay English (glossary at the top of `ja.ts` and `zh-hant.ts`); the guide's move tables (`src/instructions/moves.ts`) are English until HPA-902.
 
 ## Game architecture (`src/game/`)
 
