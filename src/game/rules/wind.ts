@@ -133,19 +133,19 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     // Held by a super's freeze, or spent: the rule does nothing this tick —
     // the freeze holds it still, an explosion does not fall.
     if (e.held || !boxed(e)) return false;
-    // At or below the floor the stall ends: with no hit or guard handler
-    // queued the match deletes it. A stalled shot never lands, so no
-    // landing handler plays; one queued first waits under the floor.
-    if (e.y >= 0) return e.pending === undefined;
-    // It stalls: this tick's sideways move is taken back and its motion
-    // zeroed, so a script that rewrites vx cannot revive it, and it falls
-    // with a growing speed.
+    // Otherwise it falls before the floor check: this tick's sideways move
+    // is taken back and its motion zeroed, so a script that rewrites vx
+    // cannot revive it, and it falls with a growing speed.
     e.x -= e.vx;
     e.vx = 0;
     e.ax = 0;
     w.fall += WIND.fall;
     e.y += w.fall;
-    return false;
+    // Then the floor ends the stall: the very tick the fall reaches it, with
+    // no hit or guard handler queued, the match deletes it. A stalled shot
+    // never lands, so no landing handler plays; one queued first keeps
+    // falling under the floor until the handler clears.
+    return e.y >= 0 && e.pending === undefined;
   }
   if (match.wind.dir === 0) return false;
   if (

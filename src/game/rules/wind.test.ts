@@ -322,8 +322,10 @@ describe('the wind rule (HPA-1050)', () => {
         wind: { travel: 200, fall: 0.24, stalled: true },
       });
       expect(windShot(m, queued)).toBe(false);
-      // At the floor with a handler queued it waits, not falling further.
-      expect(queued.y).toBe(0);
+      // The queued handler prevents deletion, not falling: it fell one more
+      // step past its previous fall value.
+      expect(queued.wind?.fall).toBeCloseTo(WIND.fall * 2);
+      expect(queued.y).toBeCloseTo(WIND.fall * 2);
       const heldLanding = effect({
         vx: 0,
         y: 0,
@@ -331,6 +333,20 @@ describe('the wind rule (HPA-1050)', () => {
         wind: { travel: 200, fall: 0.24, stalled: true },
       });
       expect(windShot(m, heldLanding)).toBe(false);
+    });
+
+    it('a stalled shot falls before the floor check ends it', () => {
+      const m = windMatch(1);
+      const above = effect({
+        vx: 0,
+        y: -0.05,
+        wind: { travel: 200, fall: 0.24, stalled: true },
+      });
+      // The fall (step 3) precedes the floor (step 4): one fall step
+      // crosses the floor and the very same tick deletes it.
+      expect(windShot(m, above)).toBe(true);
+      expect(above.wind?.fall).toBeCloseTo(WIND.fall * 2);
+      expect(above.y).toBeGreaterThanOrEqual(0);
     });
 
     it('an unstalled shot never reports the floor', () => {
