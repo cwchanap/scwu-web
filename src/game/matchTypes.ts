@@ -20,6 +20,7 @@ import type { Phase } from './rules/phase';
 import type { Stars } from './rules/stun';
 import type { Timed } from './rules/timed';
 import type { Charge } from './rules/charge';
+import type { WindSetting } from './wind';
 
 export type SuperControl = (typeof SUPER_CONTROLS)[number];
 export type Control =
@@ -52,6 +53,9 @@ export interface PracticeOptions {
   // Live enemy HP bars (authored, HPA-972): a session option, off by
   // default, applied through TrainingScene.setPractice in every mode.
   enemyBars: boolean;
+  // The whole-stage wind (authored, HPA-1050), off by default; free
+  // practice only (rules/wind.ts practiceWind).
+  wind: WindSetting;
 }
 export interface Fighter {
   // Whose container the fighter plays: actions, art, sounds and tables.
@@ -397,6 +401,10 @@ export interface Effect {
   // Authored (HPA-1360): what holding through a super's freeze took off it
   // (rules/freeze.ts), given back when the freeze ends.
   held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
+  // Authored (HPA-1050): a gale-stall record, made for an upwind shot only
+  // (rules/wind.ts): how far it has flown into the wind, its growing fall,
+  // and whether it has stalled past WIND.stall.
+  wind?: { travel: number; fall: number; stalled: boolean };
   // The scripted action of the fighter that spawned it, captured then: an
   // effect outliving that move still draws its originating variant.
   originBranch?: ObjectKey;
