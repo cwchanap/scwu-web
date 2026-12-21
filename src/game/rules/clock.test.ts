@@ -275,9 +275,11 @@ describe('the three-minute clock (HPA-1356)', () => {
     const beeps = (ticks: number) => {
       let heard = 0;
       for (let t = 0; t < ticks; t++) {
-        match.step();
+        // Set before the step, so the first tick already reads red whatever
+        // tick the count starts on.
         match.fighters[0].hp = match.fighters[0].maxHp;
         if (!ally.downed) ally.hp = 144;
+        match.step();
         heard += match.sounds.filter(
           (s) => s.owner === owner && s.index === beep,
         ).length;
