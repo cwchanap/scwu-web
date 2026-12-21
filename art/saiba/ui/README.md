@@ -26,9 +26,10 @@ The game-facing files live under `game/ui/` relative to `art/saiba/`.
 
 To repeat the crops with the original paired sheets in `art/saiba/out/raw/`
 as `portraits.png` and `faces.png`, run `python3 -I art/saiba/tools/ui.py variants`.
-This writes the HUD face and puts the candidates in `out/ui/`. New drawings
+This puts the candidates and HUD face in `out/ui/`. New drawings
 need new crop coordinates. The owner selected B for both pieces. Copy `out/ui/portrait-b.png`
-to `game/ui/portrait.png` and `out/ui/tile-b.png` to `game/ui/tile.png`.
+to `game/ui/portrait.png`, `out/ui/tile-b.png` to `game/ui/tile.png` and `out/ui/hud-face.png`
+to `game/ui/hud-face.png`.
 
 ## Costume colours
 
