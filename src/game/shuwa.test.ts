@@ -18,6 +18,8 @@ import { animationDuration, script } from './animations';
 import { bytesOf, parsePack } from './packs';
 import { lampState } from './rules/clock';
 import { colorSwap, readout } from './rules/index';
+import { WIND } from './wind';
+import type { Wind } from './wind';
 import {
   enter,
   itWithArt,
@@ -937,6 +939,154 @@ describe('ULTRA SLASH (HPA-1360)', () => {
         (speed(who, key) as { vx: number }).vx,
         `${who} ${key}`,
       ).toBeGreaterThan(200);
+  });
+
+  // HPA-1050: the ring is a shot like any other. One run reads it from the
+  // spawn at age −1 (entry 0, before its first motion tick) and each tick
+  // after — an entry only exists while the ring is in match.effects — with
+  // whether it still carries its box.
+  //
+  // The round start pins the pair at most 810 apart, which puts RYUKO
+  // inside the ×1.5 ring's pass at ~tick 150, so she jumps over it, as 'is
+  // cleared by a jump over it' does: airborne from tick 132 past the fade
+  // at 191, every run unhit, and each fades on its own 177 ticks.
+  function ringRun(wind: Wind | undefined) {
+    const { match, step } = duel('shuwa', 0, 900);
+    if (wind) match.wind = { ...wind };
+    step({}, {});
+    step({ axe: true }, {});
+    const ring: { x: number; boxed: boolean }[] = [];
+    for (let t = 0; t < 220; t++) {
+      step({}, { jump: t === 131 });
+      const r = objects(match, 227, 0)[0];
+      if (r)
+        ring.push({
+          x: r.x,
+          boxed: r.box !== null || r.boxes.some((b) => b !== null),
+        });
+    }
+    return ring;
+  }
+
+  it('rides a normal wind, 1.5× its step downwind and 0.5× into it, from its spawn', () => {
+    const off = ringRun(undefined);
+    const step = off[1].x - off[0].x;
+    expect(step).toBeCloseTo(2.998, 3);
+    expect(off).toHaveLength(177);
+    // Its bare motion: the same step every tick, nothing in the way.
+    for (let t = 1; t < off.length; t++)
+      expect(off[t].x - off[t - 1].x).toBeCloseTo(step, 3);
+    for (const [dir, share] of [
+      [1, 1.5],
+      [-1, 0.5],
+    ] as const) {
+      const xs = ringRun({ dir, gale: false });
+      expect(xs).toHaveLength(off.length);
+      // The spawn itself, before any motion, is where it was.
+      expect(xs[0].x).toBe(off[0].x);
+      for (let t = 1; t < xs.length; t++)
+        // While the ring carries its box the wind carries it at its share;
+        // once the script clears the box at age 168 it is spent, and the
+        // rule leaves it to its bare motion.
+        expect(xs[t].x - xs[t - 1].x).toBeCloseTo(
+          xs[t].boxed ? step * share : step,
+          3,
+        );
+    }
+  });
+
+  it('holds still through a super’s freeze in a gale, and rides on at ×2 once it ends', () => {
+    const bare = ringRun(undefined)[1].x - ringRun(undefined)[0].x;
+    const { match } = duel('shuwa', 0, 1200);
+    match.wind = { dir: 1, gale: true };
+    const ring = () => objects(match, 227, 0)[0];
+    match.step({}, {});
+    match.step({ axe: true }, {});
+    for (let t = 0; t < 20 && !ring(); t++) match.step({}, {});
+    for (let t = 0; t < 20; t++) match.step({}, {});
+    expect(ring()).toBeDefined();
+    const held = ring()!.x;
+    // The freeze a super's global 6 drives: the held ring keeps its place
+    // exactly — a held shot has no box and no motion for the wind to push.
+    match.freeze = 20;
+    while (match.freeze) {
+      match.step({}, {});
+      expect(ring()!.x).toBe(held);
+    }
+    // From where it held it rides on at the gale's ×2.
+    const after = ring()!.x;
+    match.step({}, {});
+    expect(ring()!.x - after).toBeCloseTo(bare * 2, 3);
+  });
+
+  it('stalls, falls and is taken by the floor in a headwind gale', () => {
+    const up = (ringRun(undefined)[1].x - ringRun(undefined)[0].x) / 2;
+    const { match } = duel('shuwa', 0, 1200);
+    match.wind = { dir: -1, gale: true };
+    const ring = () => objects(match, 227, 0)[0];
+    match.step({}, {});
+    match.step({ axe: true }, {});
+    let spawnX = NaN;
+    let out = false;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let t = 0; t < 220; t++) {
+      match.step({}, {});
+      const r = ring();
+      if (!r) {
+        if (out) break; // the floor took it this tick
+        continue; // not out yet
+      }
+      out = true;
+      if (Number.isNaN(spawnX))
+        spawnX = r.x; // age −1
+      else {
+        xs.push(r.x);
+        ys.push(r.y);
+      }
+    }
+    expect(spawnX).not.toBeNaN();
+    // Into the wind it gains the same half-step every tick — still her way,
+    // slowed — until its travel passes WIND.stall; that tick's step is the
+    // stall's, and x stops once 150 px (to the tick's overshoot) from the
+    // spawn, never gaining again.
+    const n = Math.ceil(WIND.stall / up);
+    expect(xs.length).toBeGreaterThan(n);
+    for (let t = 0; t < n; t++) {
+      const before = t ? xs[t - 1] : spawnX;
+      expect(xs[t] - before).toBeCloseTo(up, 3);
+    }
+    expect(xs[n - 1]).toBeCloseTo(spawnX + n * up, 3);
+    for (let t = n; t < xs.length; t++) expect(xs[t]).toBe(xs[t - 1]);
+    // It falls the while, short of the floor every tick it is still out,
+    // and the fall's last tick is the one match.effects loses it.
+    expect(ys.at(-1)!).toBeLessThan(0);
+    for (const y of ys.slice(n)) expect(y).toBeLessThan(0);
+  });
+
+  it('a super’s freeze holds a falling stalled ring still, and it falls on from there', () => {
+    const { match } = duel('shuwa', 0, 1200);
+    match.wind = { dir: -1, gale: true };
+    const ring = () => objects(match, 227, 0)[0];
+    match.step({}, {});
+    match.step({ axe: true }, {});
+    for (let t = 0; t < 20 && !ring(); t++) match.step({}, {});
+    while (!ring()!.wind?.stalled) match.step({}, {});
+    // A few ticks of fall first, so the freeze holds a real fall.
+    for (let t = 0; t < 5; t++) match.step({}, {});
+    const falling = [ring()!.x, ring()!.y];
+    expect(ring()!.wind!.fall).toBeGreaterThan(0);
+    match.freeze = 20;
+    while (match.freeze) {
+      match.step({}, {});
+      expect([ring()!.x, ring()!.y]).toEqual(falling);
+    }
+    // The fall resumes from where it held, and the floor takes it.
+    match.step({}, {});
+    expect(ring()!.y).toBeGreaterThan(falling[1]);
+    expect(ring()!.wind!.fall).toBeGreaterThan(0);
+    while (ring()) match.step({}, {});
+    expect(objects(match, 227, 0)).toEqual([]);
   });
 
   it('grinds five hits of 6 into a standing RYUKO, 30 in all', () => {

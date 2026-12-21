@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Who } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input, Mode } from '../matchTypes';
 import { walkSpeed } from '../matchWorld';
-import { enter, playing, RYUKO } from '../testing';
+import { enter, playing, RYUKO, spawn } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind } from '../wind';
 import {
@@ -374,10 +375,11 @@ describe('the wind rule (HPA-1050)', () => {
 // The wind acting through Match (HPA-1050): each fixture runs a wind-off
 // match against a windy twin, first proves the wind-off baseline is the
 // bare motion (no wall or body interfered), then pins the wind's exact
-// share. Every walk, dash and jump uses match.test.ts's ground-dash
-// spacing (f.x 440 or 760, the target on the facing side), which keeps
-// the measured paths clear of the target and the camera walls — the dash
-// at 440 rather than 500, for the camera's sake (dashSpaced below).
+// share. Every walk and jump uses match.test.ts's ground-dash spacing
+// (f.x 440 or 760, the target 500 out on the facing side), which keeps
+// the measured paths clear of the target and the camera walls; the dashes
+// use dashSpaced below — forward the target 480 out, backward the dasher
+// starts 240 further in with the target 440 out.
 describe('the wind moving a fighter through Match (HPA-1050)', () => {
   const WALK_TICKS = 50;
   // match.test.ts's recovered ground-dash travel, signed by the facing.
@@ -786,5 +788,249 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       if (dir === 1) expect(run.arrival).toBeLessThan(off.arrival);
       else expect(run.arrival).toBeGreaterThan(off.arrival);
     }
+  });
+
+  // A result rolls its op 0x01s into its x: rollResult sets moving =
+  // 'velocity' for a win, a draw or a branched KO landing that moves, and
+  // the rule leaves those three actions alone. TTRO's WIN 2 (58) floats him
+  // up at raw −200 (PC 547), AMIRO's draw steps forward at raw 500 for five
+  // ticks (PCs 738, 740) and ZIRO's back at raw −200 for eight (PCs 944,
+  // 946) — no win or draw timeline moves in x but through op 0x01.
+  it("gives a winner's and a draw's op-0x01 result timeline the same x under a gale as wind off", () => {
+    const run = (who: Who, wind: Wind, kind: 'win' | 'draw') => {
+      const match = new Match('practice', false, 0, [who, 'ryuko']);
+      match.wind = { ...wind };
+      const [f, ryuko] = match.fighters;
+      if (kind === 'win') {
+        ryuko.hp = 0;
+        ryuko.action = 'koLand';
+        match.winner = 'player';
+      } else match.winner = 'draw';
+      const rows: number[][] = [];
+      for (let t = 0; t < 200; t++) {
+        match.step();
+        rows.push([f.x, f.y]);
+      }
+      return rows;
+    };
+    const results = [
+      {
+        who: 'ttro' as Who,
+        kind: 'win' as const,
+        moved: (rows: number[][]) => Math.min(...rows.map((r) => r[1])) < -2,
+      },
+      {
+        who: 'amiro' as Who,
+        kind: 'draw' as const,
+        moved: (rows: number[][]) => rows[87][0] - rows[82][0] > 30,
+      },
+      {
+        who: 'ziro' as Who,
+        kind: 'draw' as const,
+        moved: (rows: number[][]) => rows[103][0] - rows[95][0] < -20,
+      },
+    ];
+    for (const { who, kind, moved } of results) {
+      const off = run(who, WIND_OFF, kind);
+      // The timeline really moves by its own op 0x01s, so the equality
+      // below means something.
+      expect(moved(off)).toBe(true);
+      expect(run(who, { dir: 1, gale: true }, kind)).toEqual(off);
+    }
+  });
+
+  // A scripted move's rows under one wind: the user's x, y, hp and action
+  // each tick of the whole move, and the victim's while it is held
+  // (superHeld or a grab's held).
+  const rows = () => {
+    const user: unknown[][] = [];
+    const held: unknown[][] = [];
+    const run = {
+      user,
+      held,
+      idle: false,
+      tick(userF: Fighter, victim: Fighter) {
+        user.push([userF.x, userF.y, userF.hp, userF.action]);
+        if (victim.action === 'superHeld' || victim.held)
+          held.push([victim.x, victim.y, victim.hp, victim.action]);
+        run.idle = userF.action === 'idle';
+      },
+    };
+    return run;
+  };
+  // The equivalence: the whole move, user and held victim alike, tick for
+  // tick, under a gale blowing right as with the wind off. Every scripted
+  // skill, super, throw and grab takes no push.
+  const unchanged = (play: (wind: Wind) => ReturnType<typeof rows>) => {
+    const off = play(WIND_OFF);
+    const gale = play({ dir: 1, gale: true });
+    expect(gale.user).toEqual(off.user);
+    expect(gale.held).toEqual(off.held);
+    return off;
+  };
+
+  it("leaves Ryuko's chuck, hold and toss alone through a gale", () => {
+    const chuck = (wind: Wind) => {
+      const run = rows();
+      const match = new Match();
+      match.wind = { ...wind };
+      const [attacker, target] = match.fighters;
+      attacker.x = 550;
+      target.x = 660;
+      attacker.facing = 1;
+      target.facing = -1;
+      // The grab box at age 7 queues the hold; the hold's inputs, as
+      // match.test.ts drives them; the toss at Chuck Hit's age 65 (PC 2769);
+      // then plain ticks out of the recovery, which runs to about tick 204.
+      for (let t = 0; t < 9; t++) match.step({ throw: true }, {});
+      for (let t = 0; t < 210; t++) {
+        match.step(
+          t < 64 ? { punch: true, jump: true } : {},
+          t < 64 ? { jump: true, dash: true } : {},
+        );
+        run.tick(attacker, target);
+      }
+      return run;
+    };
+    const off = unchanged(chuck);
+    expect(off.idle).toBe(true);
+    // Held through three spins of the op 0x07 offsets.
+    expect(off.held).toHaveLength(64);
+  });
+
+  it("leaves Z-MEGA's AKUMA SP and its hold alone through a gale", () => {
+    const akuma = (wind: Wind) => {
+      const run = rows();
+      const match = new Match('practice', false, 3, ['zmega', 'ryuko']);
+      match.wind = { ...wind };
+      const [zmega, other] = match.fighters;
+      other.x = zmega.x + 400;
+      zmega.stock = 3;
+      match.step({}, {});
+      match.step({}, {});
+      match.step({ changeAttack: true }, {});
+      for (let t = 0; t < 608; t++) {
+        match.step({}, {});
+        run.tick(zmega, other);
+      }
+      return run;
+    };
+    const off = unchanged(akuma);
+    expect(off.idle).toBe(true);
+    // The victim is his for over 300 ticks, placed by the script's op 0x07.
+    expect(off.held.length).toBeGreaterThan(300);
+  });
+
+  it("leaves DoraEmon's Hug alone through a gale", () => {
+    const hug = (wind: Wind) => {
+      const run = rows();
+      const match = new Match('practice', false, 3, ['dora', 'ryuko']);
+      match.wind = { ...wind };
+      const [dora, other] = match.fighters;
+      other.x = dora.x + 90;
+      dora.stock = 3;
+      // G G → H G, as dora.test.ts drives it, into 347.
+      const step = (input: Input, ticks = 1) => {
+        for (let t = 0; t < ticks; t++) match.step(input, {});
+      };
+      step({}, 2);
+      step({ punch: true });
+      step({}, 5);
+      step({ punch: true });
+      step({}, 5);
+      step({ right: true }, 6);
+      step({ kick: true, right: true });
+      step({ right: true }, 5);
+      step({ punch: true });
+      for (let t = 0; t < 100 && dora.branch !== 347; t++)
+        step({ punch: true });
+      for (let t = 0; t < 614; t++) {
+        step({});
+        run.tick(dora, other);
+      }
+      return run;
+    };
+    const off = unchanged(hug);
+    expect(off.idle).toBe(true);
+    // The grab, the carry past him and the vanish, all held.
+    expect(off.held).toHaveLength(40);
+  });
+
+  it("leaves SHUWA's GIANT STEP alone through a gale", () => {
+    const giant = (wind: Wind) => {
+      const run = rows();
+      const match = new Match('practice', false, 3, ['shuwa', 'ryuko']);
+      match.wind = { ...wind };
+      const [shuwa, other] = match.fighters;
+      // 360 out, as shuwa.test.ts stamps: the hit lands and the victim's
+      // slam-bounce drop never nudges his landing recoil through the body
+      // push, as a nearer body would once the wind drifts her launch.
+      other.x = shuwa.x + 360;
+      shuwa.stock = 3;
+      match.step({}, {});
+      for (let t = 0; t < 159; t++) {
+        match.step({ musashi: t === 2 }, {});
+        run.tick(shuwa, other);
+      }
+      return run;
+    };
+    const off = unchanged(giant);
+    expect(off.idle).toBe(true);
+    // The stamp never holds anyone: its victim is launched and slammed, and
+    // the wind's say over her flight is the free-flight case above.
+    expect(off.held).toEqual([]);
+  });
+
+  it("leaves Kiki's DRAGON O alone through a gale", () => {
+    const dragon = (wind: Wind) => {
+      const run = rows();
+      const match = new Match('practice', false, 0, ['kiki', 'ryuko']);
+      match.wind = { ...wind };
+      const [kiki, other] = match.fighters;
+      // 140 out: both of the move's hits land (39), and her rising victim,
+      // drifted by the gale, never nudges her through the body push, as at
+      // 120 it does.
+      other.x = kiki.x + 140;
+      kiki.stock = 3;
+      match.step({}, {});
+      match.step({}, {});
+      enter(match, kiki, 212);
+      for (let t = 0; t < 158; t++) {
+        match.step({}, {});
+        run.tick(kiki, other);
+      }
+      return run;
+    };
+    const off = unchanged(dragon);
+    expect(off.idle).toBe(true);
+  });
+
+  it('plays a walk, a jump and a shot identically with the wind off assigned and never touched', () => {
+    const run = (assigned: boolean) => {
+      const match = new Match();
+      const [f, target] = match.fighters;
+      f.x = 440;
+      target.x = 940;
+      if (assigned) match.wind = { ...WIND_OFF };
+      const walked: number[][] = [];
+      // The walk, then a neutral jump, then her axe from its spawn (age −1)
+      // to its end, each tick's positions.
+      for (let t = 0; t < 40; t++) {
+        match.step({ right: true }, {});
+        walked.push([f.x, f.y, target.x, target.y]);
+      }
+      match.step({ jump: true }, {});
+      for (let t = 0; t < 80 && !(f.y === 0 && f.action === 'idle'); t++) {
+        match.step({}, {});
+        walked.push([f.x, f.y, target.x, target.y]);
+      }
+      const axe = spawn(match, 0, RYUKO.axe, { x: f.x + 60, y: -153 });
+      for (let t = 0; t < 60 && match.effects.includes(axe); t++) {
+        match.step({ axe: true }, {});
+        walked.push([f.x, f.y, axe.x, axe.y]);
+      }
+      return walked;
+    };
+    expect(run(true)).toEqual(run(false));
   });
 });

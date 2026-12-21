@@ -10,9 +10,11 @@ import {
 import { animationDuration, animationFrame, BLACK } from './animations';
 import { faceImage, FIGHT_TICK } from './hud';
 import { Match } from './match';
-import type { Fighter, Input } from './matchTypes';
+import type { Effect, Fighter, Input } from './matchTypes';
 import { StandingVM } from './standing';
-import { brIntro } from './testing';
+import { base, brIntro, objects } from './testing';
+import { WIND, WIND_OFF } from './wind';
+import type { Wind } from './wind';
 
 // RARIO as player 1, `gap` from Ryuko as player 2.
 function rarioPlayer(gap = 90, seed = 3) {
@@ -174,6 +176,99 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
         gap: 800,
       }).mine,
     ).toEqual([163, 'idle', 158, 'idle']);
+  });
+
+  // His Fire ball under `wind`, from 900 out: from 2 idle ticks the press
+  // enters 163 and the ball is out 14 ticks later, so its run reads it from
+  // the spawn at age −1 (no motion of its own yet) and each tick after,
+  // while it is in match.effects, to the tick it leaves them. Its clip runs
+  // 164 into the bunce's 165, so the run tracks the object, not the clip,
+  // and notes the tick the 164 stopped.
+  const fire = (wind: Wind) => {
+    const { match, rario, steps } = rarioPlayer(900);
+    match.wind = { ...wind };
+    steps({}, 2);
+    steps({ drill: true });
+    let ball: Effect | undefined;
+    let spawnX = NaN;
+    let bouncedAt = -1;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    let gone = -1;
+    for (let t = 0; t < 200; t++) {
+      steps({});
+      if (!ball) {
+        ball = objects(match, 164, 0)[0];
+        if (ball) spawnX = ball.x;
+        continue;
+      }
+      if (!match.effects.includes(ball)) {
+        gone = t;
+        break;
+      }
+      if (bouncedAt < 0 && base(ball.clip) !== 164) bouncedAt = xs.length;
+      xs.push(ball.x);
+      ys.push(ball.y);
+    }
+    return { match, rario, steps, ball, spawnX, bouncedAt, xs, ys, gone };
+  };
+
+  it('carries his fire 1.5× downwind and 0.5× into the wind, from its spawn to its first bounce', () => {
+    const off = fire(WIND_OFF);
+    expect(off.spawnX).not.toBeNaN();
+    // The bare flight: the same 600-raw step (its op 0x01) every tick to
+    // the bounce, nothing in the way.
+    const bare = off.xs[0] - off.spawnX;
+    expect(bare).toBeCloseTo(8.995, 3);
+    for (let t = 1; t < off.bouncedAt; t++)
+      expect(off.xs[t] - off.xs[t - 1]).toBeCloseTo(bare, 3);
+    for (const [dir, share] of [
+      [1, 1.5],
+      [-1, 0.5],
+    ] as const) {
+      const run = fire({ dir, gale: false });
+      // The wind never touches a shot's fall, so the bounce lands on the
+      // same tick and each step and the whole distance carry the share.
+      expect(run.bouncedAt).toBe(off.bouncedAt);
+      for (let t = 0; t < run.bouncedAt; t++) {
+        const before = t ? run.xs[t - 1] : run.spawnX;
+        expect(run.xs[t] - before).toBeCloseTo(bare * share, 3);
+      }
+      expect(run.xs[run.bouncedAt - 1] - run.spawnX).toBeCloseTo(
+        (off.xs[off.bouncedAt - 1] - off.spawnX) * share,
+        3,
+      );
+    }
+  });
+
+  it('a gale stops his fire 150 px in, drops it, and frees its slot for the next Fire ball', () => {
+    const off = fire(WIND_OFF);
+    // Into the wind it gains the same half-step every tick — it still
+    // travels her way, slowed — until its travel passes WIND.stall; that
+    // tick's step is the stall's, the next ticks none, so x stops once 150
+    // px (to the tick's overshoot) from the spawn.
+    const step = (off.xs[0] - off.spawnX) / 2;
+    const run = fire({ dir: -1, gale: true });
+    const n = Math.ceil(WIND.stall / step);
+    expect(run.xs.length).toBeGreaterThan(n);
+    for (let t = 0; t < n; t++) {
+      const before = t ? run.xs[t - 1] : run.spawnX;
+      expect(run.xs[t] - before).toBeCloseTo(step, 3);
+    }
+    expect(run.xs[n - 1]).toBeCloseTo(run.spawnX + n * step, 3);
+    for (let t = n; t < run.xs.length; t++)
+      expect(run.xs[t]).toBe(run.xs[t - 1]);
+    // It falls from there and never lands again: short of the floor every
+    // tick it is still out, and gone the tick its fall reaches the floor —
+    // the landing handler (slot 1) never plays, so the bunce never runs.
+    expect(run.gone).toBeGreaterThan(n);
+    expect(run.ys.at(-1)!).toBeLessThan(0);
+    for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
+    // Slot 0 freed by the deletion, the next Fire ball press enters 163 —
+    // not P (158, PC 1829, which a taken slot 0 forces).
+    run.steps({}, 2);
+    run.steps({ drill: true });
+    expect(now(run.rario)).toBe(163);
   });
 
   it('knocks a block loose with his Shoryu, which drops a coin or an item', () => {
