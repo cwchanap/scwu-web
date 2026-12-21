@@ -89,11 +89,11 @@ describe('B.R. stage pools (HPA-1236)', () => {
       expect(slot?.x, `slot ${i}`).toBe(
         base.slots[i] ? base.slots[i]!.x + 320 : undefined,
       );
-    // A 1280 stage moves nobody.
-    const rift = onStage(base, 'rift');
-    expect(stageOf(rift)).toBe('rift');
-    expect(rift.x).toBe(base.x);
-    expect(rift.slots).toEqual(base.slots);
+    // Another 1280 stage moves nobody, its number reassigned.
+    const brboss = onStage(base, 'brboss');
+    expect(stageOf(brboss)).toBe('brboss');
+    expect(brboss.x).toBe(base.x);
+    expect(brboss.slots).toEqual(base.slots);
     // The CHAOS lanes' 450 and 850 anchors become 770 and 1170.
     const real = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'deck'));
     expect(new Set(real.slots.map((slot) => slot!.x))).toContain(770);
