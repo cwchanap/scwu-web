@@ -840,8 +840,8 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // CHAOS is the regular step's third sign (HPA-770). Its confirm — before
 // any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
-// on a stage of the CHAOS pool (BR Boss Base, Z Carrier Deck or Chaos
-// Rift, the run seed's pick; HPA-1236) with the canvas counter and the
+// on a stage of the CHAOS pool (Z Carrier Deck or Chaos Rift, the run
+// seed's pick; HPA-1236) with the canvas counter and the
 // accessible status both reading the same 46 enemies for Ryuko.
 test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with the counter', async ({
   page,
@@ -894,9 +894,7 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with t
     if (index) demos.push(index);
   });
   page.on('response', (response) => {
-    if (
-      /\/packs\/stage-(?:brboss|deck|rift)\.bin(?:[?#]|$)/.test(response.url())
-    )
+    if (/\/packs\/stage-(?:deck|rift)\.bin(?:[?#]|$)/.test(response.url()))
       stageOk = response.ok();
   });
   const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
@@ -946,8 +944,8 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   page,
 }) => {
   test.setTimeout(300_000);
-  // Seed 7 lands LONG on Sakura Street (HPA-1236): the counter check below
-  // samples the stage, and Expo Skybridge's lamp arms are gold.
+  // Seed 10 lands LONG on Summer Shore and seats SWW first: the counter
+  // check below samples the stage, and Expo Skybridge's lamp arms are gold.
   const {
     errors,
     player,
@@ -964,7 +962,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
     skipToBattle,
     backToModeSelect,
     watchAlly,
-  } = await openArena(page, '/?seed=7');
+  } = await openArena(page, '/?seed=10');
 
   // Title → SINGLE → Ryuko's cell opens the selector; once STORY MODE
   // has drawn (the pick's own closing wait runs first — keys before it

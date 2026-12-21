@@ -8,6 +8,8 @@ import { isGeneratedRoute, opensOnModeSelect, Story } from './story';
 import type { Battle, Slot } from './story';
 import { knockOut } from './testing';
 import { BR_CHAOS_DEMO, brChaosBattle, brChaosStory } from './br-chaos';
+import { BR_CHAOS_STAGES } from './br-stages';
+import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import { parseSeed } from './runSeed';
 import {
   BOSS_SEATS,
@@ -340,22 +342,24 @@ describe('brChaosBattle slots and header', () => {
     return battles.get(key)!;
   };
 
-  it('overrides the header explicitly: stage 15, one round, no timer, Continue retained', () => {
+  it('overrides the header explicitly: a pool stage, one round, no timer, Continue retained', () => {
     for (const who of ELIGIBLE) {
       const battle = built(who);
       const donor = sourceStep(who, finaleIndex(who));
       expect(battle.type, who).toBe(1);
-      expect(battle.stage, who).toBe(15);
+      const stage = STAGE_ORDER[battle.stage - 1]!;
+      expect(BR_CHAOS_STAGES, who).toContain(stage);
+      const shift = middleShift(STAGE_CATALOG[stage].width);
       expect(battle.rounds, who).toBe(1);
       expect(battle.time, who).toBe(0);
       // The donor's flags pass through, the Continue bit they all carry.
       expect(battle.flags, who).toBe(donor.flags);
       expect(battle.flags & 1, `${who} continue`).toBe(1);
-      // The remaining header fields are the donor's, the 1P's opening x
-      // among them.
+      // The remaining header fields are the donor's. The 1P's opening x
+      // moves only with a wide stage's middle-screen shift.
+      expect(battle.x, who).toBe(donor.x + shift);
       for (const key of [
         'recover',
-        'x',
         'letterings',
         'timeUp',
         'koScorer',
@@ -402,7 +406,9 @@ describe('brChaosBattle slots and header', () => {
             watch: w,
             below: b,
           });
-          expect(x).toBe((i + laneIndex) % 2 ? 450 : 850);
+          const stage = STAGE_ORDER[battle.stage - 1]!;
+          const shift = middleShift(STAGE_CATALOG[stage].width);
+          expect(x).toBe(((i + laneIndex) % 2 ? 450 : 850) + shift);
           expect(entryOf(slot!)).toBe(i ? 2 : 0);
           if (i) {
             expect(watch).toBe(base + i);
@@ -682,7 +688,7 @@ describe('the immutable CHAOS snapshot', () => {
     expect(slot.player).toBe(brChaosBattle('ryuko', 7).slots[0]!.player);
     expect(entry.player).toBe(6);
     expect(battle.slots).toHaveLength(47);
-    expect(battle.stage).toBe(15);
+    expect(BR_CHAOS_STAGES).toContain(STAGE_ORDER[battle.stage - 1]!);
   });
 
   it('keeps the frozen snapshot readable through a whole match, cheats or not', () => {
@@ -722,8 +728,9 @@ describe('brChaosBattle in Match', () => {
       'zaku',
     ]);
     expect(match.lookahead).toEqual(['sean', 'pachelo']);
-    expect(match.fighters[1]!.x).toBe(850 * 1.5);
-    expect(match.fighters[bossLane]!.x).toBe(450 * 1.5);
+    const shift = middleShift(STAGE_CATALOG[match.stage].width);
+    expect(match.fighters[1]!.x).toBe((850 + shift) * 1.5);
+    expect(match.fighters[bossLane]!.x).toBe((450 + shift) * 1.5);
   });
 
   it('enters the pair lane’s second once its first falls below its own mark — strictly', () => {
