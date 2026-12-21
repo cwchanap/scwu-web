@@ -1718,6 +1718,8 @@ export class TrainingScene extends Phaser.Scene {
 
   setPractice(options: PracticeOptions) {
     this.practice = { ...options };
+    // Authored (HPA-1050): the settings just chosen carry the whole-stage
+    // wind for free practice alone (rules/wind.ts).
     this.match.usePractice(options);
   }
   // The Menu's cheat settings only ever update the pending values; begin
@@ -1838,6 +1840,8 @@ export class TrainingScene extends Phaser.Scene {
     // before its first tick, so a later change still waits (HPA-767).
     this.match.useCheats(this.pendingCheats);
     this.roundPalettes();
+    // Authored (HPA-1050): each new match takes the standing practice
+    // settings, wind included (rules/wind.ts).
     this.match.usePractice(this.practice);
     // A non-story match is a run of its own; a story battle ORs into the
     // route's mark, which the route's selection reset.
