@@ -99,10 +99,12 @@
 <div class="shell">
   <details class="roster" bind:open>
     <summary>{t('guide.fighter', { name: nameOf(current) })}</summary>
+    <!-- The art's own title, English in every language; the nav below is
+         labelled in the page's language. -->
     <img
       class="title"
       src="{ASSET_BASE}select/2.png"
-      alt="Cosplayer select"
+      alt=""
       width="256"
       height="37"
     />
