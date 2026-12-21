@@ -4,7 +4,8 @@
   import type { AchievementId } from '../achievements/rules';
   import { badgeUrl, lockedBadgeUrl } from '../achievements/badges';
   import { readMe, signInGoogle, signOut, type ProfileUser } from '../auth/api';
-  import { t } from '../i18n';
+  import { dateLocale, googleLocale, language, t } from '../i18n';
+  import LanguagePicker from '../i18n/LanguagePicker.svelte';
   import { back } from '../instructions/page';
   import { CHEATS_KEY, identityRefresher, loadCheats } from '../menu';
 
@@ -23,6 +24,7 @@
             text?: string;
             shape?: string;
             width?: number;
+            locale?: string;
           },
         ): void;
       };
@@ -35,7 +37,7 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime())
       ? value
-      : date.toLocaleDateString(undefined, {
+      : date.toLocaleDateString(dateLocale(language()), {
           year: 'numeric',
           month: 'long',
           day: 'numeric',
@@ -182,6 +184,7 @@
       text: 'signin_with',
       shape: 'pill',
       width: 260,
+      locale: googleLocale(language()),
     });
   });
 
@@ -212,10 +215,13 @@
   const criterionOf = (id: AchievementId) => t(`achievements.${id}.criterion`);
 </script>
 
+<svelte:head><title>{t('profile.title')}</title></svelte:head>
+
 <div class="topbar">
   <a class="back" href={import.meta.env.BASE_URL} onclick={back}>
-    ◂ Back to game
+    {t('page.back')}
   </a>
+  <LanguagePicker />
 </div>
 
 <div class="shell">
@@ -233,12 +239,12 @@
           {me ? me.name.charAt(0).toUpperCase() : '?'}
         </div>
       {/if}
-      <p class="who">{me ? me.name : 'Not signed in'}</p>
+      <p class="who">{me ? me.name : t('profile.notSignedIn')}</p>
       {#if me}
-        <p class="provider">Signed in with Google</p>
+        <p class="provider">{t('profile.signedInWithGoogle')}</p>
       {/if}
       {#if !clientId}
-        <p class="unavailable">Sign-in unavailable</p>
+        <p class="unavailable">{t('profile.unavailable')}</p>
       {:else if me}
         <button
           class="signout"
@@ -246,39 +252,41 @@
           onclick={leave}
           disabled={pending}
         >
-          Sign out
+          {t('profile.signOut')}
         </button>
         {#if signOutFailed}
-          <p class="failed">Sign-out failed — try again.</p>
+          <p class="failed">{t('profile.signOutFailed')}</p>
         {/if}
       {:else if loaded}
         <div class="gis" bind:this={gisButton}></div>
         {#if gisFailed}
-          <p class="failed">Google sign-in couldn't load.</p>
+          <p class="failed">{t('profile.gisFailed')}</p>
         {:else if exchangeFailed}
-          <p class="failed">Sign-in failed — try again.</p>
+          <p class="failed">{t('profile.signInFailed')}</p>
         {/if}
       {:else}
-        <p class="unavailable">Checking sign-in…</p>
+        <p class="unavailable">{t('profile.checking')}</p>
       {/if}
       {#if refreshFailed}
-        <p class="failed">Couldn't refresh your sign-in — try again.</p>
+        <p class="failed">{t('profile.refreshFailed')}</p>
       {/if}
     </div>
-    <nav class="pagenav" aria-label="Profile">
+    <nav class="pagenav" aria-label={t('profile.profile')}>
       <a href="#profile" aria-current={view === 'profile' ? 'page' : undefined}>
-        Profile
+        {t('profile.profile')}
       </a>
       {#if me}
         <a
           href="#achievements"
           aria-current={view === 'achievements' ? 'page' : undefined}
         >
-          Achievements
+          {t('profile.achievements')}
           <span class="navcount">{earnedCount} / {ACHIEVEMENT_IDS.length}</span>
         </a>
       {:else}
-        <span class="disabled" aria-disabled="true">Achievements</span>
+        <span class="disabled" aria-disabled="true">
+          {t('profile.achievements')}
+        </span>
       {/if}
     </nav>
   </aside>
@@ -286,25 +294,37 @@
   <main>
     {#if cheatMode}
       <p class="cheat-banner" role="note">
-        Cheat mode is on. Runs begun with cheats on don’t earn achievements.
+        {t('profile.cheatBanner')}
       </p>
     {/if}
     <h2 class="chrome" bind:this={heading} tabindex="-1">
-      <span>{view === 'achievements' ? 'Achievements' : 'Profile'}</span>
+      <span>
+        {view === 'achievements'
+          ? t('profile.achievements')
+          : t('profile.profile')}
+      </span>
       {#if view === 'achievements' && me}
-        <small>{earnedCount} of {ACHIEVEMENT_IDS.length} unlocked</small>
+        <small>
+          {t('profile.unlocked', {
+            count: earnedCount,
+            total: ACHIEVEMENT_IDS.length,
+          })}
+        </small>
       {/if}
     </h2>
     {#if view === 'achievements' && me}
-      <section class="achievements" aria-label="Achievements">
+      <section class="achievements" aria-label={t('profile.achievements')}>
         <div class="progress-panel">
           <p class="summary">
-            {earnedCount} of {ACHIEVEMENT_IDS.length} earned
+            {t('profile.earned', {
+              count: earnedCount,
+              total: ACHIEVEMENT_IDS.length,
+            })}
           </p>
           <div
             class="progress"
             role="progressbar"
-            aria-label="Achievements earned"
+            aria-label={t('profile.earnedLabel')}
             aria-valuemin="0"
             aria-valuemax={ACHIEVEMENT_IDS.length}
             aria-valuenow={earnedCount}
@@ -324,40 +344,45 @@
               />
               <strong>{labelOf(id)}</strong>
               <span class="criterion">{criterionOf(id)}</span>
-              <span class="status">{at ? readableDate(at) : 'Locked'}</span>
+              <span class="status">
+                {at ? readableDate(at) : t('profile.locked')}
+              </span>
             </li>
           {/each}
         </ul>
       </section>
     {:else if me}
-      <section aria-label="Profile">
+      <section aria-label={t('profile.profile')}>
         <div class="panel">
           <dl class="rows">
             <div class="row">
-              <dt>Name</dt>
+              <dt>{t('profile.rows.name')}</dt>
               <dd>{me.name}</dd>
             </div>
             <div class="row">
-              <dt>Signed in with</dt>
+              <dt>{t('profile.rows.signedInWith')}</dt>
               <dd>Google</dd>
             </div>
             <div class="row">
-              <dt>Playing since</dt>
+              <dt>{t('profile.rows.playingSince')}</dt>
               <dd>{since}</dd>
             </div>
           </dl>
         </div>
       </section>
-      <section class="achievements" aria-label="Achievements">
-        <h3 class="subhead">Achievements</h3>
+      <section class="achievements" aria-label={t('profile.achievements')}>
+        <h3 class="subhead">{t('profile.achievements')}</h3>
         <div class="progress-panel">
           <p class="summary">
-            {earnedCount} of {ACHIEVEMENT_IDS.length} earned
+            {t('profile.earned', {
+              count: earnedCount,
+              total: ACHIEVEMENT_IDS.length,
+            })}
           </p>
           <div
             class="progress"
             role="progressbar"
-            aria-label="Achievements earned"
+            aria-label={t('profile.earnedLabel')}
             aria-valuemin="0"
             aria-valuemax={ACHIEVEMENT_IDS.length}
             aria-valuenow={earnedCount}
@@ -381,39 +406,31 @@
             {/each}
           </ul>
         {:else}
-          <p class="empty">
-            Win a match or story battle to earn your first achievement.
-          </p>
+          <p class="empty">{t('profile.firstAchievement')}</p>
         {/if}
-        <a class="see-all" href="#achievements">See all achievements</a>
+        <a class="see-all" href="#achievements">{t('profile.seeAll')}</a>
       </section>
     {:else}
-      <section aria-label="Profile">
+      <section aria-label={t('profile.profile')}>
         {#if clientId}
           <div class="panel">
-            <p class="empty">
-              Sign in with Google to see your name, sign-in provider and the day
-              you started playing.
-            </p>
+            <p class="empty">{t('profile.signInPrompt')}</p>
           </div>
         {:else}
           <div class="panel">
-            <p class="empty">
-              Sign-in unavailable — this deployment has no Google sign-in
-              configured.
-            </p>
+            <p class="empty">{t('profile.notConfigured')}</p>
           </div>
         {/if}
       </section>
-      <section class="achievements" aria-label="Achievements">
+      <section class="achievements" aria-label={t('profile.achievements')}>
         <h3 class="subhead">
-          Achievements
-          {#if clientId}<small>sign in to earn</small>{/if}
+          {t('profile.achievements')}
+          {#if clientId}<small>{t('profile.signInToEarn')}</small>{/if}
         </h3>
         <p class="empty">
           {clientId
-            ? 'Sign in to start earning achievements.'
-            : 'Achievements appear here once sign-in is configured.'}
+            ? t('profile.signInToStart')
+            : t('profile.appearWhenConfigured')}
         </p>
         <ul class="badges locked">
           {#each ACHIEVEMENT_IDS as id (id)}
@@ -421,7 +438,7 @@
               <img src={lockedBadgeUrl} alt="" width="96" height="96" />
               <strong>{labelOf(id)}</strong>
               <span class="criterion">{criterionOf(id)}</span>
-              <span class="status">Locked</span>
+              <span class="status">{t('profile.locked')}</span>
             </li>
           {/each}
         </ul>

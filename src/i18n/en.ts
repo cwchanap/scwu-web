@@ -381,4 +381,68 @@ export const en = {
       resetLost: 'Reset {player} to defaults. {lost}',
     },
   },
+  // The guide and profile pages' top bar.
+  page: {
+    back: '◂ Back to game',
+  },
+  // The guide page's chrome. The move tables' own text (section titles, row
+  // names, descriptions) stays English until HPA-902.
+  guide: {
+    title: 'SCWU — How to Play',
+    fighter: 'Fighter: {name}',
+    fighters: 'Fighters',
+    exMode: 'EX Mode',
+    motionNote:
+      'Motions are read toward the opponent; hold the last direction a moment before the button.',
+    columns: {
+      move: 'Move',
+      input: 'Input',
+      cost: 'Cost',
+      description: 'Description',
+    },
+    // A cost over one stock is plural; the pips' label names the cap.
+    stock: '{count} stock',
+    stocks: '{count} stocks',
+    halfStock: '½ stock',
+    halfStockLabel: 'Half a stock',
+    stockOf: '{cost} of {cap} stocks',
+    gauge: 'Power gauge: {stocks}',
+    footnote: 'Original SCWU art · Web training rules',
+  },
+  profile: {
+    title: 'SCWU — Profile',
+    profile: 'Profile',
+    achievements: 'Achievements',
+    notSignedIn: 'Not signed in',
+    signedInWithGoogle: 'Signed in with Google',
+    unavailable: 'Sign-in unavailable',
+    checking: 'Checking sign-in…',
+    signOut: 'Sign out',
+    signOutFailed: 'Sign-out failed — try again.',
+    gisFailed: "Google sign-in couldn't load.",
+    signInFailed: 'Sign-in failed — try again.',
+    refreshFailed: "Couldn't refresh your sign-in — try again.",
+    cheatBanner:
+      'Cheat mode is on. Runs begun with cheats on don’t earn achievements.',
+    rows: {
+      name: 'Name',
+      signedInWith: 'Signed in with',
+      playingSince: 'Playing since',
+    },
+    earned: '{count} of {total} earned',
+    unlocked: '{count} of {total} unlocked',
+    earnedLabel: 'Achievements earned',
+    locked: 'Locked',
+    firstAchievement:
+      'Win a match or story battle to earn your first achievement.',
+    seeAll: 'See all achievements',
+    signInPrompt:
+      'Sign in with Google to see your name, sign-in provider and the day you started playing.',
+    notConfigured:
+      'Sign-in unavailable — this deployment has no Google sign-in configured.',
+    signInToEarn: 'sign in to earn',
+    signInToStart: 'Sign in to start earning achievements.',
+    appearWhenConfigured:
+      'Achievements appear here once sign-in is configured.',
+  },
 };

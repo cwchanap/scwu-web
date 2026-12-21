@@ -11,12 +11,30 @@ import { zhHant } from './zh-hant';
 
 export type Language = 'en' | 'ja' | 'zh-Hant';
 
-// Each language named in its own script, in the Menu's stepper order.
-export const LANGUAGES: readonly { id: Language; name: string }[] = [
-  { id: 'en', name: 'English' },
-  { id: 'ja', name: '日本語' },
-  { id: 'zh-Hant', name: '繁體中文' },
+// Each language named in its own script, in the Menu's stepper order; `short`
+// is the guide and profile pages' picker button, `date` the BCP-47 tag Intl
+// formats dates with, `google` the locale Google's sign-in button takes.
+export const LANGUAGES: readonly {
+  id: Language;
+  name: string;
+  short: string;
+  date: string;
+  google: string;
+}[] = [
+  { id: 'en', name: 'English', short: 'EN', date: 'en', google: 'en' },
+  { id: 'ja', name: '日本語', short: '日本語', date: 'ja-JP', google: 'ja' },
+  {
+    id: 'zh-Hant',
+    name: '繁體中文',
+    short: '繁中',
+    date: 'zh-TW',
+    google: 'zh_TW',
+  },
 ];
+
+const info = (lang: Language) => LANGUAGES.find(({ id }) => id === lang)!;
+export const dateLocale = (lang: Language) => info(lang).date;
+export const googleLocale = (lang: Language) => info(lang).google;
 
 const DICTIONARIES = { en, ja, 'zh-Hant': zhHant };
 
