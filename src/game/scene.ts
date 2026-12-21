@@ -1718,7 +1718,7 @@ export class TrainingScene extends Phaser.Scene {
 
   setPractice(options: PracticeOptions) {
     this.practice = { ...options };
-    this.match.practice = { ...options };
+    this.match.usePractice(options);
   }
   // The Menu's cheat settings only ever update the pending values; begin
   // reads them once as the next battle's snapshot, and Match normalizes
@@ -1838,7 +1838,7 @@ export class TrainingScene extends Phaser.Scene {
     // before its first tick, so a later change still waits (HPA-767).
     this.match.useCheats(this.pendingCheats);
     this.roundPalettes();
-    this.match.practice = { ...this.practice };
+    this.match.usePractice(this.practice);
     // A non-story match is a run of its own; a story battle ORs into the
     // route's mark, which the route's selection reset.
     this.cheatedBeforeRoute = undefined;
