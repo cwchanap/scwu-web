@@ -4197,7 +4197,12 @@ export class Match {
         false,
         true,
       );
-      if (target.hp === 0) this.knockOut(target);
+      if (target.hp === 0) {
+        // Killed, he does not wait out his own blow's pause, as a box-lethal
+        // hit clears it (the hit loop's `damaging && !stands`).
+        target.hitStop = 0;
+        this.knockOut(target);
+      }
     }
   }
 

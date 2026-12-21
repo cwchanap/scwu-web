@@ -2119,6 +2119,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       response: number,
       hp = 0,
       behind = false,
+      stop = 0,
     ) {
       const { match, f, other, step } = giant
         ? grown(130)
@@ -2129,7 +2130,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         if (giant) enter(match, f, form.punch, 5);
         Object.assign(other, { x: f.x - 130, facing: 1 });
       }
-      Object.assign(f, { stock: 0, power: 0 });
+      Object.assign(f, { stock: 0, power: 0, hitStop: stop });
       if (hp) f.hp = hp;
       Object.assign(other, {
         stock: 0,
@@ -2180,6 +2181,18 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         expect([f.hp, f.downed, f.form, f.facing]).toEqual([0, true, null, -1]);
       },
     );
+
+    // A standing giant keeps his own blow's pause (his chop's 13 ticks) when
+    // hit; killed by the mushroom he does not wait it out, as a box-lethal hit.
+    it("does not wait out his own blow's pause when a mushroom kills him", () => {
+      const [f] = struckBy(true, 66, 3, true, 13);
+      expect([f.hp, f.downed, f.hitStop]).toEqual([0, true, 0]);
+    });
+
+    it("keeps his own blow's pause when a mushroom leaves him alive", () => {
+      const [f] = struckBy(true, 66, 300, true, 13);
+      expect(f.hitStop).toBeGreaterThan(0);
+    });
 
     it('takes a shot too, without flinching', () => {
       const duelled = grown(500);
