@@ -22,7 +22,7 @@ export const ja: Dictionary = {
     menuButton: 'メニュー',
     loadingTitle: 'SCWU を読み込み中…',
     loadingStage: '{stage} を読み込み中…',
-    errorTitle: 'アリーナに入れませんでした。',
+    errorTitle: 'アリーナに入れなかった。',
     retry: '再試行',
     pause: 'ポーズ',
     resume: '試合を再開',
@@ -160,7 +160,7 @@ export const ja: Dictionary = {
     },
     identity: {
       checking: '確認中…',
-      failed: 'サインインを確認できません',
+      failed: 'サインインを確認できない',
       signedOut: '未サインイン',
       achievements: '実績 {count} / {total}',
     },
@@ -384,14 +384,13 @@ export const ja: Dictionary = {
     achievements: '実績',
     notSignedIn: '未サインイン',
     signedInWithGoogle: 'Google でサインイン中',
-    unavailable: 'サインインは利用できません',
+    unavailable: 'サインインは利用できない',
     checking: 'サインインを確認中…',
     signOut: 'サインアウト',
-    signOutFailed: 'サインアウトに失敗しました。もう一度お試しください。',
-    gisFailed: 'Google サインインを読み込めませんでした。',
-    signInFailed: 'サインインに失敗しました。もう一度お試しください。',
-    refreshFailed:
-      'サインイン状態を更新できませんでした。もう一度お試しください。',
+    signOutFailed: 'サインアウトに失敗した。もう一度試すこと。',
+    gisFailed: 'Google サインインを読み込めなかった。',
+    signInFailed: 'サインインに失敗した。もう一度試すこと。',
+    refreshFailed: 'サインイン状態を更新できなかった。もう一度試すこと。',
     cheatBanner:
       'チートモードが有効。チートを有効にして始めたプレイでは実績を獲得できない。',
     rows: {
@@ -409,7 +408,7 @@ export const ja: Dictionary = {
     signInPrompt:
       'Google でサインインすると、名前・サインイン方法・プレイを始めた日が表示される。',
     notConfigured:
-      'サインインは利用できません — この環境には Google サインインが設定されていません。',
+      'サインインは利用できない — この環境には Google サインインが設定されていない。',
     signInToEarn: 'サインインで獲得',
     signInToStart: 'サインインすると実績を獲得できる。',
     appearWhenConfigured: 'サインインが設定されると、ここに実績が表示される。',

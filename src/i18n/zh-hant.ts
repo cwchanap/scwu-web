@@ -222,7 +222,7 @@ export const zhHant: Dictionary = {
       },
       unlimitedEn: {
         label: '無限 EN',
-        help: '每個 tick 都將 1P 的 EN 補滿至上限。',
+        help: '每一幀都將 1P 的 EN 補滿至上限。',
       },
       lowHpLine: {
         label: '低血量門檻',
