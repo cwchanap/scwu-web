@@ -101,12 +101,16 @@ const hudScene = () => {
           3,
         );
       },
-      // A rectangle's fill alpha, as the wind's streaks set it each update.
+      // A rectangle's object alpha, as the wind's streaks set it each update.
       alpha: 1,
       setAlpha(alpha: number) {
         this.alpha = alpha;
         return this;
       },
+      // A rectangle's fill alpha as it was created (Phaser renders the fill
+      // alpha times the object alpha): the wind's streaks must create opaque
+      // for the update's setAlpha to be the whole rendered opacity.
+      fillAlpha: 1,
       // A rectangle's drawn size, as the wind's streaks set it each update.
       size: { width: 0, height: 0 },
       setSize(width: number, height: number) {
@@ -139,11 +143,19 @@ const hudScene = () => {
         images.push(s);
         return s;
       },
-      rectangle: (x = 0, y = 0, width = 0, height = 0) => {
+      rectangle: (
+        x = 0,
+        y = 0,
+        width = 0,
+        height = 0,
+        _fillColor: number,
+        fillAlpha = 1,
+      ) => {
         const s = sprite();
         s.x = x;
         s.y = y;
         s.size = { width, height };
+        s.fillAlpha = fillAlpha;
         rects.push(s);
         return s;
       },
@@ -1216,10 +1228,22 @@ it('shows WIND ▶ for a right wind, streaks drifting right', () => {
   hud.streaks().forEach((streak, i) => {
     expect(streak.visible).toBe(true);
     expect(streak.alpha).toBe(0.15);
+    expect(streak.fillAlpha).toBe(1);
+    // The rendered opacity: Phaser multiplies the fill alpha by the object
+    // alpha, so an opaque creation leaves the update's 0.15 as all of it.
+    expect(streak.fillAlpha * streak.alpha).toBe(0.15);
     expect(streak.size.height).toBe(2);
     const span = 960 + 40 + (i % 4) * 12;
     expect(streak.x).toBe((((i * 83 + 100 * 6) % span) + span) % span);
     expect(streak.y).toBe(40 + i * 48);
+  });
+  // The streaks move with the ticks: a second update at a later tick places
+  // each streak at the formula's value for that tick.
+  match.ticks = 300;
+  update(match, match.enemiesRemaining);
+  hud.streaks().forEach((streak, i) => {
+    const span = 960 + 40 + (i % 4) * 12;
+    expect(streak.x).toBe((((i * 83 + 300 * 6) % span) + span) % span);
   });
 });
 
@@ -1237,9 +1261,21 @@ it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's a
   hud.streaks().forEach((streak, i) => {
     expect(streak.visible).toBe(true);
     expect(streak.alpha).toBe(0.3);
+    expect(streak.fillAlpha).toBe(1);
+    // The rendered opacity: Phaser multiplies the fill alpha by the object
+    // alpha, so an opaque creation leaves the update's 0.3 as all of it.
+    expect(streak.fillAlpha * streak.alpha).toBe(0.3);
     expect(streak.size.height).toBe(3);
     const span = 960 + 40 + (i % 4) * 12;
     expect(streak.x).toBe((((i * 83 - 100 * 12) % span) + span) % span);
     expect(streak.y).toBe(40 + i * 48);
+  });
+  // The streaks move with the ticks: a second update at a later tick places
+  // each streak at the formula's value for that tick (left wind wraps).
+  match.ticks = 300;
+  update(match, match.enemiesRemaining);
+  hud.streaks().forEach((streak, i) => {
+    const span = 960 + 40 + (i % 4) * 12;
+    expect(streak.x).toBe((((i * 83 - 300 * 12) % span) + span) % span);
   });
 });

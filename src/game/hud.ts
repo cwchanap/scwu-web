@@ -740,10 +740,12 @@ export function createHud(
   // with the wind (rules/wind.ts), above the stage backgrounds and below
   // the bars and fighters. Each keeps a fixed seed, lane and length; the
   // update places it from match.ticks, wrapping over the 960-wide canvas
-  // with room for its own length.
+  // with room for its own length. The fill is created opaque: Phaser renders
+  // fill alpha times object alpha, so the update's setAlpha(0.15 | 0.3) is
+  // the whole rendered opacity.
   const streaks = Array.from({ length: 12 }, (_, i) =>
     scene.add
-      .rectangle(0, 40 + i * 48, 40 + (i % 4) * 12, 2, 0x7fe3ff, 0.15)
+      .rectangle(0, 40 + i * 48, 40 + (i % 4) * 12, 2, 0x7fe3ff, 1)
       .setOrigin(0, 0)
       .setScrollFactor(0)
       .setDepth(screenDepth(0x10))
