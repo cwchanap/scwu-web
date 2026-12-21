@@ -181,9 +181,11 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
   // His Fire ball under `wind`, from 900 out: from 2 idle ticks the press
   // enters 163 and the ball is out 14 ticks later, so its run reads it from
   // the spawn at age −1 (no motion of its own yet) and each tick after,
-  // while it is in match.effects, to the tick it leaves them. Its clip runs
-  // 164 into the bunce's 165, so the run tracks the object, not the clip,
-  // and notes the tick the 164 stopped.
+  // while it is in match.effects, to the tick it leaves them — the same
+  // object every tick, no gap and no second life. Its clip runs 164 into
+  // the bunce's 165, so the run tracks the object, not the clip, and notes
+  // the tick the 164 stopped, the wind fall each tick, and any second
+  // fire-bunce object (only a landing handler would raise one).
   const fire = (wind: Wind) => {
     const { match, rario, steps } = rarioPlayer(900);
     match.wind = { ...wind };
@@ -192,25 +194,58 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     let ball: Effect | undefined;
     let spawnX = NaN;
     let bouncedAt = -1;
+    let bunce = -1;
     const xs: number[] = [];
     const ys: number[] = [];
+    const falls: number[] = [];
+    // Its own motion too: a stalled ball keeps its vy and gravity, so the
+    // floor crossing is theirs plus the wind fall's.
+    const owns: number[] = [];
+    const clips: unknown[] = [];
+    const present: boolean[] = [];
     let gone = -1;
     for (let t = 0; t < 200; t++) {
       steps({});
+      for (const e of match.effects)
+        if (e !== ball && e.owner === 0 && base(e.clip) === 165 && bunce < 0)
+          bunce = t;
       if (!ball) {
         ball = objects(match, 164, 0)[0];
         if (ball) spawnX = ball.x;
         continue;
       }
-      if (!match.effects.includes(ball)) {
-        gone = t;
-        break;
+      const here = match.effects.includes(ball);
+      present.push(here);
+      if (!here) {
+        if (gone < 0) gone = t;
+        continue;
       }
       if (bouncedAt < 0 && base(ball.clip) !== 164) bouncedAt = xs.length;
       xs.push(ball.x);
       ys.push(ball.y);
+      falls.push(ball.wind?.fall ?? 0);
+      owns.push(ball.vy + ball.gravity);
+      clips.push(base(ball.clip));
     }
-    return { match, rario, steps, ball, spawnX, bouncedAt, xs, ys, gone };
+    // Present every tick up to the removal, absent from it on.
+    const last = present.lastIndexOf(true);
+    return {
+      match,
+      rario,
+      steps,
+      ball,
+      spawnX,
+      bouncedAt,
+      xs,
+      ys,
+      falls,
+      owns,
+      clips,
+      present,
+      last,
+      bunce,
+      gone,
+    };
   };
 
   it('carries his fire 1.5× downwind and 0.5× into the wind, from its spawn to its first bounce', () => {
@@ -258,12 +293,29 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     expect(run.xs[n - 1]).toBeCloseTo(run.spawnX + n * step, 3);
     for (let t = n; t < run.xs.length; t++)
       expect(run.xs[t]).toBe(run.xs[t - 1]);
-    // It falls from there and never lands again: short of the floor every
-    // tick it is still out, and gone the tick its fall reaches the floor —
-    // the landing handler (slot 1) never plays, so the bunce never runs.
+    // The same ball object, still in match.effects every tick up to the one
+    // before its removal, and gone on that very next tick.
     expect(run.gone).toBeGreaterThan(n);
-    expect(run.ys.at(-1)!).toBeLessThan(0);
+    expect(run.present.indexOf(false)).toBe(run.last + 1);
+    // It falls from there — the wind's fall growing every stalled tick —
+    // and its last observed y is still above the floor, with the very next
+    // step (its own vy and gravity plus its own fall and WIND.fall, the
+    // rule's own arithmetic: moveObjects moves it, then the rule) carrying
+    // it past 0: the removal is the floor's, at the crossing.
+    const lastY = run.ys.at(-1)!;
+    expect(lastY).toBeLessThan(0);
+    expect(
+      lastY + (run.owns.at(-1)! + (run.falls.at(-1)! + WIND.fall)),
+    ).toBeGreaterThanOrEqual(0);
     for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
+    for (let t = n + 1; t < run.falls.length; t++)
+      expect(run.falls[t]).toBeGreaterThan(run.falls[t - 1]);
+    // And no landing after the stall: the ball's clip never changes again —
+    // the landing handler plays slot 1, the bunce — and no second bunce of
+    // his ever appears, so the landing handler never plays.
+    for (let t = n; t < run.clips.length; t++)
+      expect(run.clips[t]).toBe(run.clips[n]);
+    expect(run.bunce).toBe(-1);
     // Slot 0 freed by the deletion, the next Fire ball press enters 163 —
     // not P (158, PC 1829, which a taken slot 0 forces).
     run.steps({}, 2);

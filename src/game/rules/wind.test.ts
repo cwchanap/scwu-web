@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lifeOf } from '../characters';
 import type { Who } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input, Mode } from '../matchTypes';
@@ -841,19 +842,32 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
 
   // A scripted move's rows under one wind: the user's x, y, hp and action
   // each tick of the whole move, and the victim's while it is held
-  // (superHeld or a grab's held).
+  // (superHeld or a grab's held) — each held sample carrying its tick, so
+  // two runs compare tick by tick over the same tick numbers. Alongside,
+  // the facts that say the move really played: the moves of the user's that
+  // appeared, the actions the victim took, how low its hp fell.
   const rows = () => {
     const user: unknown[][] = [];
     const held: unknown[][] = [];
+    const entered = new Set<unknown>();
+    const victimActions = new Set<unknown>();
+    let t = 0;
     const run = {
       user,
       held,
+      entered,
+      victimActions,
+      victimHp: Infinity,
       idle: false,
       tick(userF: Fighter, victim: Fighter) {
         user.push([userF.x, userF.y, userF.hp, userF.action]);
+        entered.add(playing(userF));
+        victimActions.add(victim.action);
+        if (victim.hp < run.victimHp) run.victimHp = victim.hp;
         if (victim.action === 'superHeld' || victim.held)
-          held.push([victim.x, victim.y, victim.hp, victim.action]);
+          held.push([t, victim.x, victim.y, victim.hp, victim.action]);
         run.idle = userF.action === 'idle';
+        t++;
       },
     };
     return run;
@@ -879,14 +893,15 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       target.x = 660;
       attacker.facing = 1;
       target.facing = -1;
-      // The grab box at age 7 queues the hold; the hold's inputs, as
-      // match.test.ts drives them; the toss at Chuck Hit's age 65 (PC 2769);
-      // then plain ticks out of the recovery, which runs to about tick 204.
-      for (let t = 0; t < 9; t++) match.step({ throw: true }, {});
-      for (let t = 0; t < 210; t++) {
+      // Every tick from the move's first input: the grab box at age 7
+      // queues the hold; the hold's inputs, as match.test.ts drives them;
+      // the toss at Chuck Hit's age 65 (PC 2769); then plain ticks out of
+      // the recovery, which runs to about tick 204.
+      for (let t = 0; t < 219; t++) {
+        const hold = t >= 9 && t < 73;
         match.step(
-          t < 64 ? { punch: true, jump: true } : {},
-          t < 64 ? { jump: true, dash: true } : {},
+          t < 9 ? { throw: true } : hold ? { punch: true, jump: true } : {},
+          hold ? { jump: true, dash: true } : {},
         );
         run.tick(attacker, target);
       }
@@ -894,8 +909,12 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     };
     const off = unchanged(chuck);
     expect(off.idle).toBe(true);
-    // Held through three spins of the op 0x07 offsets.
-    expect(off.held).toHaveLength(64);
+    // The throw really entered (197, Chuck Hit), the victim was held from
+    // the grab (the last press ticks) through the three spins of the op
+    // 0x07 offsets and the hold inputs, and the toss dealt its 30.
+    expect(off.entered.has(RYUKO.throw)).toBe(true);
+    expect(off.held).toHaveLength(65);
+    expect(off.victimHp).toBe(lifeOf('ryuko') - 30);
   });
 
   it("leaves Z-MEGA's AKUMA SP and its hold alone through a gale", () => {
@@ -906,19 +925,21 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       const [zmega, other] = match.fighters;
       other.x = zmega.x + 400;
       zmega.stock = 3;
-      match.step({}, {});
-      match.step({}, {});
-      match.step({ changeAttack: true }, {});
-      for (let t = 0; t < 608; t++) {
-        match.step({}, {});
+      // Every tick from the move's first input tick (the press at t = 2).
+      for (let t = 0; t < 611; t++) {
+        match.step(t === 2 ? { changeAttack: true } : {}, {});
         run.tick(zmega, other);
       }
       return run;
     };
     const off = unchanged(akuma);
     expect(off.idle).toBe(true);
-    // The victim is his for over 300 ticks, placed by the script's op 0x07.
+    // The move really entered (akuma special start 282), the victim is his
+    // for over 300 ticks, placed by the script's op 0x07, and it took the
+    // move's 250.
+    expect(off.entered.has(282)).toBe(true);
     expect(off.held.length).toBeGreaterThan(300);
+    expect(off.victimHp).toBe(lifeOf('ryuko') - 250);
   });
 
   it("leaves DoraEmon's Hug alone through a gale", () => {
@@ -929,9 +950,13 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       const [dora, other] = match.fighters;
       other.x = dora.x + 90;
       dora.stock = 3;
-      // G G → H G, as dora.test.ts drives it, into 347.
+      // G G → H G, as dora.test.ts drives it, into 347 — every tick from
+      // the move's first input tick recorded.
       const step = (input: Input, ticks = 1) => {
-        for (let t = 0; t < ticks; t++) match.step(input, {});
+        for (let t = 0; t < ticks; t++) {
+          match.step(input, {});
+          run.tick(dora, other);
+        }
       };
       step({}, 2);
       step({ punch: true });
@@ -944,16 +969,17 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       step({ punch: true });
       for (let t = 0; t < 100 && dora.branch !== 347; t++)
         step({ punch: true });
-      for (let t = 0; t < 614; t++) {
-        step({});
-        run.tick(dora, other);
-      }
+      step({}, 614);
       return run;
     };
     const off = unchanged(hug);
     expect(off.idle).toBe(true);
-    // The grab, the carry past him and the vanish, all held.
+    // The move really entered 347, and the grab, the carry past him and the
+    // vanish, all held, took the move's 270 — the chain's two G punches
+    // took 12 before the grab.
+    expect(off.entered.has(347)).toBe(true);
     expect(off.held).toHaveLength(40);
+    expect(off.victimHp).toBe(lifeOf('ryuko') - 12 - 270);
   });
 
   it("leaves SHUWA's GIANT STEP alone through a gale", () => {
@@ -976,9 +1002,12 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     };
     const off = unchanged(giant);
     expect(off.idle).toBe(true);
-    // The stamp never holds anyone: its victim is launched and slammed, and
-    // the wind's say over her flight is the free-flight case above.
+    // The stamp really entered (14347) and took its 100. It never holds
+    // anyone: its victim is launched and slammed, and the wind's say over
+    // her flight is the free-flight case above.
+    expect(off.entered.has(14347)).toBe(true);
     expect(off.held).toEqual([]);
+    expect(off.victimHp).toBe(lifeOf('ryuko') - 100);
   });
 
   it("leaves Kiki's DRAGON O alone through a gale", () => {
@@ -992,8 +1021,10 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       // 120 it does.
       other.x = kiki.x + 140;
       kiki.stock = 3;
-      match.step({}, {});
-      match.step({}, {});
+      for (let t = 0; t < 2; t++) {
+        match.step({}, {});
+        run.tick(kiki, other);
+      }
       enter(match, kiki, 212);
       for (let t = 0; t < 158; t++) {
         match.step({}, {});
@@ -1003,6 +1034,11 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     };
     const off = unchanged(dragon);
     expect(off.idle).toBe(true);
+    // The move really entered (212) and both of its hits landed: the victim
+    // took the uppercut reaction and the move's 39 with it.
+    expect(off.entered.has(212)).toBe(true);
+    expect(off.victimActions.has('uppercut')).toBe(true);
+    expect(off.victimHp).toBe(lifeOf('ryuko') - 39);
   });
 
   it('plays a walk, a jump and a shot identically with the wind off assigned and never touched', () => {
@@ -1019,16 +1055,26 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
         match.step({ right: true }, {});
         walked.push([f.x, f.y, target.x, target.y]);
       }
+      // The jump's initiating tick, so the checks below can prove it really
+      // rose: two identical but motionless runs must not pass.
+      const jumpedAt = walked.length;
       match.step({ jump: true }, {});
       for (let t = 0; t < 80 && !(f.y === 0 && f.action === 'idle'); t++) {
         match.step({}, {});
         walked.push([f.x, f.y, target.x, target.y]);
       }
       const axe = spawn(match, 0, RYUKO.axe, { x: f.x + 60, y: -153 });
+      const axeAt = walked.length;
       for (let t = 0; t < 60 && match.effects.includes(axe); t++) {
         match.step({ axe: true }, {});
         walked.push([f.x, f.y, axe.x, axe.y]);
       }
+      // Not a vacuous equality: the jump rose off the ground and the axe
+      // really flew.
+      expect(walked.slice(jumpedAt).some((row) => row[1] < 0)).toBe(true);
+      const thrown = walked.slice(axeAt);
+      expect(thrown.length).toBeGreaterThan(1);
+      expect(thrown.at(-1)![2] - thrown[0][2]).not.toBe(0);
       return walked;
     };
     expect(run(true)).toEqual(run(false));
