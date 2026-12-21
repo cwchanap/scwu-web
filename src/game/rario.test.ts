@@ -182,10 +182,12 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
   // enters 163 and the ball is out 14 ticks later, so its run reads it from
   // the spawn at age −1 (no motion of its own yet) and each tick after,
   // while it is in match.effects, to the tick it leaves them — the same
-  // object every tick, no gap and no second life. Its clip runs 164 into
-  // the bunce's 165, so the run tracks the object, not the clip, and notes
-  // the tick the 164 stopped, the wind fall each tick, and any second
-  // fire-bunce object (only a landing handler would raise one).
+  // object every tick, no gap and no second life. The loop stops on the
+  // removal tick, so a press right after tests the slot the very tick
+  // after the deletion. Its clip runs 164 into the bunce's 165, so the run
+  // tracks the object, not the clip, and notes the tick the 164 stopped,
+  // the wind fall each tick, and any second fire-bunce object (only a
+  // landing handler would raise one).
   const fire = (wind: Wind) => {
     const { match, rario, steps } = rarioPlayer(900);
     match.wind = { ...wind };
@@ -199,8 +201,12 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     const ys: number[] = [];
     const falls: number[] = [];
     // Its own motion too: a stalled ball keeps its vy and gravity, so the
-    // floor crossing is theirs plus the wind fall's.
+    // floor crossing is theirs plus the wind fall's. The vy itself as
+    // well: its script rewrites vy at a couple of ages (its lob), so the
+    // motion a stalled tick adds to y is the vy the object carries after
+    // that tick, not the one it read the tick before.
     const owns: number[] = [];
+    const vys: number[] = [];
     const clips: unknown[] = [];
     const present: boolean[] = [];
     let gone = -1;
@@ -217,14 +223,15 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       const here = match.effects.includes(ball);
       present.push(here);
       if (!here) {
-        if (gone < 0) gone = t;
-        continue;
+        gone = t;
+        break;
       }
       if (bouncedAt < 0 && base(ball.clip) !== 164) bouncedAt = xs.length;
       xs.push(ball.x);
       ys.push(ball.y);
       falls.push(ball.wind?.fall ?? 0);
       owns.push(ball.vy + ball.gravity);
+      vys.push(ball.vy);
       clips.push(base(ball.clip));
     }
     // Present every tick up to the removal, absent from it on.
@@ -240,6 +247,7 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       ys,
       falls,
       owns,
+      vys,
       clips,
       present,
       last,
@@ -310,15 +318,27 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
     for (let t = n + 1; t < run.falls.length; t++)
       expect(run.falls[t]).toBeGreaterThan(run.falls[t - 1]);
+    // And each stalled tick the ball's observed y moves by exactly its own
+    // motion (the vy it carries after the tick — moveObjects adds gravity
+    // and moves by it, and the script's own vy writes land before that
+    // motion — so moveObjects' y share is that vy) plus the freshly grown
+    // fall: no hover, no other step. Its lob starts upward, so the fall
+    // only turns it toward the floor once its own vy runs out.
+    for (let t = n; t < run.ys.length; t++)
+      expect(run.ys[t] - run.ys[t - 1]).toBeCloseTo(
+        run.vys[t] + run.falls[t],
+        3,
+      );
     // And no landing after the stall: the ball's clip never changes again —
     // the landing handler plays slot 1, the bunce — and no second bunce of
     // his ever appears, so the landing handler never plays.
     for (let t = n; t < run.clips.length; t++)
       expect(run.clips[t]).toBe(run.clips[n]);
     expect(run.bunce).toBe(-1);
-    // Slot 0 freed by the deletion, the next Fire ball press enters 163 —
-    // not P (158, PC 1829, which a taken slot 0 forces).
-    run.steps({}, 2);
+    // Slot 0 freed by the deletion: a Fire ball press the very next tick
+    // (the loop stopped on the removal tick, and he is already idle there)
+    // enters 163 — not P (158, PC 1829, which a taken slot 0 forces). A
+    // slot freed a tick later fails here.
     run.steps({ drill: true });
     expect(now(run.rario)).toBe(163);
   });
