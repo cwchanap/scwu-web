@@ -316,17 +316,22 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       lastY + (run.owns.at(-1)! + (run.falls.at(-1)! + WIND.fall)),
     ).toBeGreaterThanOrEqual(0);
     for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
-    for (let t = n + 1; t < run.falls.length; t++)
-      expect(run.falls[t]).toBeGreaterThan(run.falls[t - 1]);
+    // The wind's fall on a stalled tick is fully determined — WIND.fall on
+    // the first (n), WIND.fall × (t − n + 1) on stalled tick t — so assert
+    // that prescribed value itself: a hover, a wrong increment or a wrong
+    // step each fails, not just any growth.
+    for (let t = n; t < run.falls.length; t++)
+      expect(run.falls[t]).toBeCloseTo(WIND.fall * (t - n + 1), 3);
     // And each stalled tick the ball's observed y moves by exactly its own
     // motion (the vy it carries after the tick — moveObjects adds gravity
     // and moves by it, and the script's own vy writes land before that
-    // motion — so moveObjects' y share is that vy) plus the freshly grown
-    // fall: no hover, no other step. Its lob starts upward, so the fall
-    // only turns it toward the floor once its own vy runs out.
+    // motion — so moveObjects' y share is that vy) plus that prescribed
+    // fall, not the observed one: no hover, no other step. Its lob starts
+    // upward, so the fall only turns it toward the floor once its own vy
+    // runs out.
     for (let t = n; t < run.ys.length; t++)
       expect(run.ys[t] - run.ys[t - 1]).toBeCloseTo(
-        run.vys[t] + run.falls[t],
+        run.vys[t] + WIND.fall * (t - n + 1),
         3,
       );
     // And no landing after the stall: the ball's clip never changes again —
@@ -341,6 +346,26 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     // slot freed a tick later fails here.
     run.steps({ drill: true });
     expect(now(run.rario)).toBe(163);
+    // And no later landing: the second ball flies into the same gale, so
+    // keep stepping past its whole flight — well past 40 ticks, until the
+    // floor takes it like the first — and no second fire-bunce object of
+    // his ever appears on any tick of it (the ball itself runs 164 into
+    // 165 mid-flight, so the recorder skips the tracked ball, as above).
+    let second: Effect | undefined;
+    let secondGone = -1;
+    for (let t = 0; t < 200 && !(secondGone >= 0 && t >= 40); t++) {
+      run.steps({});
+      if (!second) second = objects(run.match, 164, 0)[0];
+      else if (secondGone < 0 && !run.match.effects.includes(second))
+        secondGone = t;
+      expect(
+        run.match.effects.some(
+          (e) => e !== second && e.owner === 0 && base(e.clip) === 165,
+        ),
+      ).toBe(false);
+    }
+    expect(second).toBeDefined();
+    expect(secondGone).toBeGreaterThan(0);
   });
 
   it('knocks a block loose with his Shoryu, which drops a coin or an item', () => {
