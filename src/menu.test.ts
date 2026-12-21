@@ -20,6 +20,7 @@ import {
   identityRefresher,
   loadCheats,
   MENU_TABS,
+  loadWind,
   opponentChoiceOf,
   OPPONENT_CHOICES,
   opponentStep,
@@ -29,6 +30,7 @@ import {
   resetModeOf,
   resolvePadMenu,
   saveCheats,
+  saveWind,
   stageStep,
   stepCheat,
   tabStep,
@@ -38,8 +40,13 @@ import {
   tileOf,
   tileStyle,
   toggleSide,
+  windLabel,
+  windNote,
+  windStep,
+  WIND_KEY,
   type MenuIdentity,
 } from './menu';
+import { WIND, WIND_SETTINGS } from './game/wind';
 describe('opponent select', () => {
   it('maps the match mode and partner to its value', () => {
     expect(opponentChoiceOf('practice', 'guard')).toBe('guard');
@@ -482,6 +489,88 @@ describe('cheats storage', () => {
       saveCheats(() => {
         throw new Error('quota exceeded');
       }, saved),
+    ).not.toThrow();
+  });
+});
+
+describe('wind option (HPA-1050)', () => {
+  // The expected strings read their numbers from WIND, so a retune moves
+  // the notes and these tests together.
+  const percent = (share: number): number => Math.round(share * 100);
+  const times = (share: number): string => {
+    const x = 1 + share;
+    return `×${Number.isInteger(x) ? x : +x.toFixed(1)}`;
+  };
+
+  it('steps through the five settings, wrapping both ways', () => {
+    for (let i = 0; i < WIND_SETTINGS.length; i++) {
+      expect(windStep(WIND_SETTINGS[i]!, 1)).toBe(
+        WIND_SETTINGS[(i + 1) % WIND_SETTINGS.length],
+      );
+      expect(windStep(WIND_SETTINGS[i]!, -1)).toBe(
+        WIND_SETTINGS[(i + WIND_SETTINGS.length - 1) % WIND_SETTINGS.length],
+      );
+    }
+    expect(windStep('galeLeft', 1)).toBe('off');
+    expect(windStep('off', -1)).toBe('galeLeft');
+  });
+
+  it('labels the five settings for the Menu row', () => {
+    expect(WIND_SETTINGS.map(windLabel)).toEqual([
+      'Off',
+      'Right',
+      'Left',
+      'Gale right',
+      'Gale left',
+    ]);
+  });
+
+  it('reads its note numbers from WIND', () => {
+    const plain = (dir: string): string =>
+      `Blows ${dir}. Walking and dashing ±${percent(WIND.walk)}%, bodies in the air drift ${percent(WIND.drift)} px/s, shots ${times(WIND.shot)} with it and ${times(-WIND.shot)} into it.`;
+    const gale = (dir: string): string =>
+      `Gale ${dir}. Walking and dashing ±${percent(WIND.walk * 2)}%, bodies in the air drift ${percent(WIND.drift * 2)} px/s, shots ${times(WIND.shot * 2)} with it; a shot fired into it stalls after ${WIND.stall} px.`;
+    expect(windNote('off')).toBe('The wind is off.');
+    expect(windNote('right')).toBe(plain('right'));
+    expect(windNote('left')).toBe(plain('left'));
+    expect(windNote('galeRight')).toBe(gale('right'));
+    expect(windNote('galeLeft')).toBe(gale('left'));
+  });
+
+  it('reads the saved setting, defaulting to off', () => {
+    const keys: string[] = [];
+    expect(
+      loadWind((key) => {
+        keys.push(key);
+        return 'galeRight';
+      }),
+    ).toBe('galeRight');
+    expect(keys).toEqual([WIND_KEY]);
+    expect(loadWind(() => 'off')).toBe('off');
+    expect(loadWind(() => null)).toBe('off');
+    expect(loadWind(() => '')).toBe('off');
+    expect(loadWind(() => 'gale')).toBe('off');
+    expect(
+      loadWind(() => {
+        throw new Error('denied');
+      }),
+    ).toBe('off');
+  });
+
+  it('saves the plain setting under one key, and a reload restores it', () => {
+    const writes: [string, string][] = [];
+    saveWind((key, value) => void writes.push([key, value]), 'galeLeft');
+    expect(writes).toEqual([[WIND_KEY, 'galeLeft']]);
+    let stored: string | null = null;
+    saveWind((_key, value) => (stored = value), 'left');
+    expect(loadWind(() => stored)).toBe('left');
+  });
+
+  it('swallows a failed write', () => {
+    expect(() =>
+      saveWind(() => {
+        throw new Error('quota exceeded');
+      }, 'right'),
     ).not.toThrow();
   });
 });

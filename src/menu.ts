@@ -10,6 +10,7 @@ import type { DummyBehavior } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
 import type { Mode } from './game/matchTypes';
 import { cellOf, GRID, tileOrigin } from './game/grid';
+import { WIND, WIND_SETTINGS, type WindSetting } from './game/wind';
 import { STAGE_ORDER, type Stage } from './game/stages';
 import type { Who } from './game/characters';
 import { NAMEPLATES, ROSTER } from './instructions/fighters';
@@ -41,6 +42,77 @@ export const saveCheats = (
   } catch {
     // Nothing more can be done without storage.
   }
+};
+
+// ---- HPA-1050: the practice-only wind, the one practice option kept on
+// the device. This file also loads in the separate profile.html entry, so
+// it reads only src/game/wind.ts here — never rules/wind.ts or the roster.
+
+export const WIND_KEY = 'scwu.wind';
+
+// Reads the saved wind. A storage that throws, or a value outside
+// WIND_SETTINGS, reads as never saved, so the Menu opens on off.
+export const loadWind = (read: (key: string) => string | null): WindSetting => {
+  try {
+    const value = read(WIND_KEY) as WindSetting | null;
+    return value && WIND_SETTINGS.includes(value) ? value : 'off';
+  } catch {
+    return 'off';
+  }
+};
+
+// Saves the wind as its plain setting string. A failed write is swallowed,
+// as saveCheats': the setting stays usable for this visit, just not
+// restored on a reload.
+export const saveWind = (
+  write: (key: string, value: string) => void,
+  setting: WindSetting,
+) => {
+  try {
+    write(WIND_KEY, setting);
+  } catch {
+    // Nothing more can be done without storage.
+  }
+};
+
+// One ◀/▶ press on the Match tab's wind picker: the next/previous setting
+// in the Menu's order, wrapping at both ends.
+export const windStep = (current: WindSetting, delta: 1 | -1): WindSetting => {
+  const at = WIND_SETTINGS.indexOf(current);
+  return WIND_SETTINGS[
+    (at + delta + WIND_SETTINGS.length) % WIND_SETTINGS.length
+  ]!;
+};
+
+// The row's label. The e2e reads these.
+export const windLabel = (setting: WindSetting): string =>
+  setting === 'off'
+    ? 'Off'
+    : setting === 'right'
+      ? 'Right'
+      : setting === 'left'
+        ? 'Left'
+        : setting === 'galeRight'
+          ? 'Gale right'
+          : 'Gale left';
+
+// ×1.5, ×0.5, ×2: a multiplier with no trailing zero.
+const windTimes = (share: number): string => {
+  const x = 1 + share;
+  return `×${Number.isInteger(x) ? x : +x.toFixed(1)}`;
+};
+
+// The row's description line, its numbers read from WIND so the note and
+// the rule can never disagree (authored, HPA-1050).
+export const windNote = (setting: WindSetting): string => {
+  if (setting === 'off') return 'The wind is off.';
+  const gale = setting === 'galeRight' || setting === 'galeLeft';
+  const dir = setting === 'left' || setting === 'galeLeft' ? 'left' : 'right';
+  const walk = Math.round(WIND.walk * (gale ? 2 : 1) * 100);
+  const drift = Math.round(WIND.drift * (gale ? 2 : 1) * 100);
+  if (gale)
+    return `Gale ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ${windTimes(WIND.shot * 2)} with it; a shot fired into it stalls after ${WIND.stall} px.`;
+  return `Blows ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ${windTimes(WIND.shot)} with it and ${windTimes(-WIND.shot)} into it.`;
 };
 
 // The consolidated Opponent select's values: each practice partner, plus
