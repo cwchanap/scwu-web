@@ -1144,7 +1144,7 @@ describe('ULTRA SLASH (HPA-1360)', () => {
         opponent: who,
       });
       expect(path).toEqual(['idle', raise, caught, 'hitRapid', 'idle']);
-      expect(f.hp).toBe(480);
+      expect(f.hp).toBe(lifeOf('shuwa'));
       expect(ring).toEqual(plain.ring);
       expect(struck).toEqual(plain.struck);
       expect(struck).toHaveLength(5);
@@ -2109,16 +2109,29 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       ]);
     });
 
-    // RYUKO's box (damage 1) naming `response` meets him from in front, the
-    // meters of both at nothing before it: the power his and hers are worth
-    // three ticks later, which the worker's reaction credits as it is entered
-    // (enterPending) and the giant, who takes none, at the hit.
-    function powered(giant: boolean, response: number) {
+    // RYUKO's box (damage 1) naming `response` meets him from in front (or
+    // from behind), the meters of both at nothing and his life at `hp` before
+    // it: the two fighters three ticks later, with what the worker's reaction
+    // gives as it is entered (enterPending) and the giant, who takes none, at
+    // the hit.
+    function struckBy(
+      giant: boolean,
+      response: number,
+      hp = 0,
+      behind = false,
+      stop = 0,
+    ) {
       const { match, f, other, step } = giant
         ? grown(130)
         : duel('shuwa', 0, 130);
       enter(match, other, RYUKO.hitUp, 0);
-      Object.assign(f, { stock: 0, power: 0 });
+      if (behind) {
+        // Mid-swing, so that he does not turn to the other on his own.
+        if (giant) enter(match, f, form.punch, 5);
+        Object.assign(other, { x: f.x - 130, facing: 1 });
+      }
+      Object.assign(f, { stock: 0, power: 0, hitStop: stop });
+      if (hp) f.hp = hp;
       Object.assign(other, {
         stock: 0,
         power: 0,
@@ -2126,8 +2139,12 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         responses: Array(8).fill(response),
       });
       for (let t = 0; t < 3; t++) step();
-      return [f, other].map((p) => p.stock * perStockOf(p.who) + p.power);
+      return [f, other];
     }
+    const powered = (giant: boolean, response: number) =>
+      struckBy(giant, response).map(
+        (p) => p.stock * perStockOf(p.who) + p.power,
+      );
     it.each([
       ['a basic hit', 1, [3, 2]],
       ['an air hit, whose own timeline it reads', 2, [3, 2]],
@@ -2140,6 +2157,42 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         expect(powered(true, response)).toEqual(gain);
       },
     );
+
+    // RARIO's mushrooms play from his own timeline, which gives or takes life
+    // as it does the worker's: the grow's 31, YARA's 29 and the 1UP's 50, each
+    // besides the box's 1.
+    it.each([
+      ["RARIO's grow", 65, 300 - 1 + 31],
+      ["RARIO's YARA", 66, 300 - 1 - 29],
+      ["RARIO's 1UP", 67, 300 - 1 + 50],
+    ])(
+      "takes the life of %s as the worker's own timeline gives it",
+      (_name, response, hp) => {
+        for (const giant of [true, false])
+          expect(struckBy(giant, response, 300)[0].hp, `${giant}`).toBe(hp);
+      },
+    );
+
+    // The fall turns him to the striker, here behind him, as any KO does.
+    it.each([true, false])(
+      'falls to a mushroom that takes the last of his life, the form ending, facing a striker behind him (giant: %s)',
+      (giant) => {
+        const [f] = struckBy(giant, 66, 3, true);
+        expect([f.hp, f.downed, f.form, f.facing]).toEqual([0, true, null, -1]);
+      },
+    );
+
+    // A standing giant keeps his own blow's pause (his chop's 13 ticks) when
+    // hit; killed by the mushroom he does not wait it out, as a box-lethal hit.
+    it("does not wait out his own blow's pause when a mushroom kills him", () => {
+      const [f] = struckBy(true, 66, 3, true, 13);
+      expect([f.hp, f.downed, f.hitStop]).toEqual([0, true, 0]);
+    });
+
+    it("keeps his own blow's pause when a mushroom leaves him alive", () => {
+      const [f] = struckBy(true, 66, 300, true, 13);
+      expect(f.hitStop).toBeGreaterThan(0);
+    });
 
     it('takes a shot too, without flinching', () => {
       const duelled = grown(500);

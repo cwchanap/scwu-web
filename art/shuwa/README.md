@@ -236,8 +236,8 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
   feet, up to 330, about his head (the pose is 307 tall, his stance 350). It does not reach behind him or above his head.
 - A hit he takes loses life but plays no reaction, never turns him to the striker and gives him no stop of his own (nor does it
   clear the stop of his own blow, if a shot hits him in it); the striker's stop and both fighters' power are those of the reaction
-  the hit would have queued, or of the victim's own timeline where the response plays one (RARIO's 1UP gives him its 100 power),
-  but no life a timeline gives or takes: RARIO's mushrooms take only their box's 1. Nothing holds him: a grab whiffs (its response
+  the hit would have queued, or of the victim's own timeline where the response plays one (RARIO's 1UP gives him its 100 power) and
+  its life (the grow's 31, YARA's 29 and the 1UP's 50, as a worker's reaction takes them, KO included). Nothing holds him: a grab whiffs (its response
   a hold, or ZENKA's Clothes off), a super's too, and so does a hold that a hit's handler makes (RYUKO's air drill, Z-MEGA's and
   SHIN-Z's throws): only the hit's own damage lands and he stands on, and the thrower's move ends at the hold as a whiffed throw's
   does (on foot it runs out into neutral, in the air it falls), so the throw never plays and the damage it would have done never
@@ -461,7 +461,7 @@ cut from the game.
   before its one low-life jump (op 0x11): at `step × (minutes − 1)` (red), take that jump. Each `refund` script (`{action: age}`, a
   landed Chuck) gets an add of `-step` there, first in its tick, which takes a minute off a running clock. `boost` is
   `{object clip: percent}`, the damage of that object's boxes while the lamp is red (SPECIUM's shot, 130).
-  `beep` is a clip under `sound/`: the engine plays it each time the red blink begins (every 50 ticks while red).
+  `beep` is a clip under `sound/`: the engine plays it each time the red blink begins (every 50 ticks while red; not from a fighter at 0 life, knocked out, e.g. a downed story or B.R. ally).
 - `swaps`: `{set: {from: to}}` (hex RGB), the colour sets the scene paints over his drawings: `red` (the blink) and `dark` (out),
   each from the lamp's three blues. The export lists his own drawings (not the donor's effects) as `swaps.images`, the images the
   scene recolours; `rules/index.ts` picks the set each frame (`colorSwap`).

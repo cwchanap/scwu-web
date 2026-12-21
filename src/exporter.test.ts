@@ -1999,18 +1999,27 @@ describe("DELTA's authored export", () => {
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
-    // block, and reads the third step's press (181 and 189).
+    // block, and reads the third step's press (181 and 189). The step's own
+    // gate, for a miss, lets go of those handlers before it hands over, or the
+    // third step's strike would enter the stage again.
     for (const [stage, step] of [
       ['180+100', '180'],
       ['188+100', '188'],
     ]) {
-      const slots = own.scripts[step].events
+      const { events } = own.scripts[step];
+      const slots = events
         .filter((e) => e.op === 'handler')
         .map((e) => [e.slot, e.action, e.offset]);
       expect(slots, step).toEqual([
         [2, Number(step), 100],
         [3, Number(step), 100],
+        [2, 0, 0],
+        [3, 0, 0],
       ]);
+      const ops = events.map((e) => e.op);
+      expect(ops.lastIndexOf('handler'), step).toBeLessThan(
+        ops.indexOf('command'),
+      );
       expect(
         own.scripts[stage].events
           .filter((e) => e.op === 'command')

@@ -240,6 +240,7 @@ import {
   AIR_HIT_HEAVY,
   JUMP_HIT,
   copyOf,
+  ownLife,
   ownPower,
   boxDamage,
   responseSlot,
@@ -4164,11 +4165,13 @@ export class Match {
   }
 
   // Authored (HPA-1357): a giant takes no reaction, so what entering one gives
-  // (enterPending) comes at the hit: the striker's stop and both fighters'
-  // power, from the victim's own timeline when its response names an exported
-  // one (a strike's too: RARIO's mushrooms, YINAN's PAtt), else the reaction's.
-  // His reactions are RYUKO's, so no copy (which gives no bonus) plays. A
-  // fighter behind a walking guard (HPA-1009) takes the same.
+  // (enterPending) comes at the hit: the striker's stop, both fighters' power
+  // and, from the victim's own timeline, its life (op 0x15, as a reaction's
+  // runs it: a gain scales with the victim, a take is the striker's damage),
+  // when its response names an exported one (a strike's too: RARIO's
+  // mushrooms, YINAN's PAtt), else the reaction's power. His reactions are
+  // RYUKO's, so no copy (which gives no bonus) plays. A fighter behind a
+  // walking guard (HPA-1009) takes the same.
   private standStruck(
     target: Fighter,
     reaction: Action | undefined,
@@ -4177,13 +4180,30 @@ export class Match {
     bonus: number,
   ) {
     this.pauseOthers(target, attackerStop);
-    const [victimPower, attackerPower] =
-      own !== undefined && exported(own, target.who)
-        ? ownPower(own, target.who)
-        : reactionPower(target.who, reaction!);
+    const owned = own !== undefined && exported(own, target.who);
+    const [victimPower, attackerPower] = owned
+      ? ownPower(own, target.who)
+      : reactionPower(target.who, reaction!);
     addPower(target, victimPower);
     const striker = this.met(target);
     if (striker) addPower(striker, attackerPower + bonus);
+    const life = owned ? ownLife(own, target.who) : 0;
+    if (life > 0) this.gainLife(target, lifeAmount(target, life));
+    if (life < 0) {
+      this.loseLife(
+        target,
+        outgoingDamage(this, striker, target, -life),
+        1,
+        false,
+        true,
+      );
+      if (target.hp === 0) {
+        // Killed, he does not wait out his own blow's pause, as a box-lethal
+        // hit clears it (the hit loop's `damaging && !stands`).
+        target.hitStop = 0;
+        this.knockOut(target);
+      }
+    }
   }
 
   // DoraEmon's authored Br. intro clip, stepped the same wherever it plays:
@@ -5313,7 +5333,9 @@ export class Match {
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
       }
-      if (!stands) {
+      // A mushroom's own life can empty a giant at the hit (standStruck): he
+      // falls as a KO does, turned to the striker.
+      if (!stands || target.hp === 0) {
         target.reaction = blocked
           ? target.reaction | 0xc
           : (target.reaction & ~4) | 8;

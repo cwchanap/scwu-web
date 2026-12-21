@@ -235,6 +235,16 @@
         },
         {
           "t": 16,
+          "op": "handler",
+          "slot": 2
+        },
+        {
+          "t": 16,
+          "op": "handler",
+          "slot": 3
+        },
+        {
+          "t": 16,
           "op": "command",
           "action": 181,
           "window": 16,
@@ -612,6 +622,16 @@
           "h": 20,
           "kind": 3,
           "damage": 10
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 2
+        },
+        {
+          "t": 10,
+          "op": "handler",
+          "slot": 3
         },
         {
           "t": 10,
