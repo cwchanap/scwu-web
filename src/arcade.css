@@ -51,6 +51,26 @@
   --display: 'Exo 2', 'Arial Black', Arial, sans-serif;
   --body: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
 }
+/* Japanese and Traditional Chinese (HPA-901): no web font. Barlow and Exo 2
+   stay first for Latin text; kana and Han fall through to the system's
+   Gothic for the language. <html lang> (set by the language switcher) also
+   makes the Han characters they share take the Japanese or Chinese shapes. */
+:root:lang(ja) {
+  --display:
+    'Exo 2', 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'Yu Gothic',
+    'Meiryo', 'Noto Sans JP', 'Noto Sans CJK JP', 'Arial Black', sans-serif;
+  --body:
+    'Barlow Semi Condensed', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+    'Yu Gothic', 'Meiryo', 'Noto Sans JP', 'Noto Sans CJK JP', Arial, sans-serif;
+}
+:root:lang(zh-Hant) {
+  --display:
+    'Exo 2', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC',
+    'Noto Sans CJK TC', 'Arial Black', sans-serif;
+  --body:
+    'Barlow Semi Condensed', 'PingFang TC', 'Microsoft JhengHei',
+    'Noto Sans TC', 'Noto Sans CJK TC', Arial, sans-serif;
+}
 * {
   box-sizing: border-box;
 }

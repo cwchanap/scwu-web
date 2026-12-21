@@ -6,11 +6,24 @@
 @import 'tailwindcss/utilities.css' layer(utilities);
 
 :root {
-  font-family: Arial, sans-serif;
+  --sans: Arial, sans-serif;
+  font-family: var(--sans);
   color: #e2e7ed;
   background: #0b0d10;
   font-synthesis: none;
   --accent: #a9dfff;
+}
+/* The page's own text in Japanese and Traditional Chinese: the system's
+   Gothic after Arial (arcade.css holds the Menu's stacks). */
+:root:lang(ja) {
+  --sans:
+    Arial, 'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Noto Sans JP',
+    'Noto Sans CJK JP', sans-serif;
+}
+:root:lang(zh-Hant) {
+  --sans:
+    Arial, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC',
+    'Noto Sans CJK TC', sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -23,9 +36,7 @@ body {
    layered utility, so the menu's utility classes would never apply. */
 @layer base {
   button {
-    font:
-      600 12px Arial,
-      sans-serif;
+    font: 600 12px var(--sans);
     cursor: pointer;
     color: inherit;
     background: #252d35;
