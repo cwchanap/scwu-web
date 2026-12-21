@@ -1059,6 +1059,9 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       // rose: two identical but motionless runs must not pass.
       const jumpedAt = walked.length;
       match.step({ jump: true }, {});
+      // The state right after that initiating step, its own sample beside
+      // the rows (which begin a tick later).
+      const jumpedTo = [f.x, f.y, f.action];
       for (let t = 0; t < 80 && !(f.y === 0 && f.action === 'idle'); t++) {
         match.step({}, {});
         walked.push([f.x, f.y, target.x, target.y]);
@@ -1075,8 +1078,15 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       const thrown = walked.slice(axeAt);
       expect(thrown.length).toBeGreaterThan(1);
       expect(thrown.at(-1)![2] - thrown[0][2]).not.toBe(0);
-      return walked;
+      return { walked, jumpedTo };
     };
-    expect(run(true)).toEqual(run(false));
+    const assigned = run(true);
+    const untouched = run(false);
+    // The initiating step's own instant matches too (its action is the
+    // takeoff, not a standstill, so the sample means something), and so
+    // does every row after it.
+    expect(assigned.jumpedTo).toEqual(untouched.jumpedTo);
+    expect(assigned.jumpedTo[2]).not.toBe('idle');
+    expect(assigned.walked).toEqual(untouched.walked);
   });
 });
