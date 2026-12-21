@@ -178,21 +178,21 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     ).toEqual([163, 'idle', 158, 'idle']);
   });
 
-  // His Fire ball under `wind`, from 900 out: from 2 idle ticks the press
-  // enters 163 and the ball is out 14 ticks later, so its run reads it from
-  // the spawn at age −1 (no motion of its own yet) and each tick after,
-  // while it is in match.effects, to the tick it leaves them — the same
-  // object every tick, no gap and no second life. The loop stops on the
-  // removal tick, so a press right after tests the slot the very tick
-  // after the deletion. Its clip runs 164 into the bunce's 165, so the run
-  // tracks the object, not the clip, and notes the tick the 164 stopped,
-  // the wind fall each tick, and any second fire-bunce object (only a
-  // landing handler would raise one).
-  const fire = (wind: Wind) => {
-    const { match, rario, steps } = rarioPlayer(900);
-    match.wind = { ...wind };
-    steps({}, 2);
-    steps({ drill: true });
+  // The recorder behind `fire`, used twice — the second Fire ball gets the
+  // same record from its spawn: from the spawn at age −1 (no motion of its
+  // own yet) each tick it is in match.effects, to the tick it leaves them —
+  // the same object every tick, no gap and no second life. Its clip runs
+  // 164 into the bunce's 165, so the run tracks the object, not the clip,
+  // and notes the tick the 164 stopped, the wind fall each tick, and any
+  // second fire-bunce object (only a landing handler would raise one).
+  // `watch` keeps the loop stepping past the removal — a landing watch
+  // that must outlast the ball by a minimum sets it (the second ball's is
+  // 40, from its press).
+  const track = (
+    match: Match,
+    steps: (input: Input, ticks?: number) => void,
+    watch = 0,
+  ) => {
     let ball: Effect | undefined;
     let spawnX = NaN;
     let bouncedAt = -1;
@@ -210,7 +210,7 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     const clips: unknown[] = [];
     const present: boolean[] = [];
     let gone = -1;
-    for (let t = 0; t < 200; t++) {
+    for (let t = 0; t < 200 && !(gone >= 0 && t >= watch); t++) {
       steps({});
       for (const e of match.effects)
         if (e !== ball && e.owner === 0 && base(e.clip) === 165 && bunce < 0)
@@ -223,8 +223,8 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       const here = match.effects.includes(ball);
       present.push(here);
       if (!here) {
-        gone = t;
-        break;
+        if (gone < 0) gone = t;
+        continue;
       }
       if (bouncedAt < 0 && base(ball.clip) !== 164) bouncedAt = xs.length;
       xs.push(ball.x);
@@ -237,9 +237,6 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     // Present every tick up to the removal, absent from it on.
     const last = present.lastIndexOf(true);
     return {
-      match,
-      rario,
-      steps,
       ball,
       spawnX,
       bouncedAt,
@@ -254,6 +251,69 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       bunce,
       gone,
     };
+  };
+  // His Fire ball under `wind`, from 900 out: from 2 idle ticks the press
+  // enters 163 and the ball is out 14 ticks later. The loop stops on the
+  // removal tick, so a press right after tests the slot the very tick
+  // after the deletion.
+  const fire = (wind: Wind) => {
+    const { match, rario, steps } = rarioPlayer(900);
+    match.wind = { ...wind };
+    steps({}, 2);
+    steps({ drill: true });
+    return { match, rario, steps, ...track(match, steps) };
+  };
+  // The stall's facts, asserted for the first and the second Fire ball
+  // alike: the half-step every tick to n and x frozen from it on; the ball
+  // present every tick up to the one before its removal and gone on that
+  // very next tick; the last y still above the floor, with the very next
+  // step (its own vy and gravity plus its own fall and WIND.fall, the
+  // rule's own arithmetic: moveObjects moves it, then the rule) carrying
+  // it past 0, so the removal is the floor's, at the crossing; the wind
+  // fall the prescribed WIND.fall × (t − n + 1) and the y step the own
+  // motion plus it; the clip never changing after the stall and no second
+  // bunce of his ever appearing.
+  const stalled = (run: ReturnType<typeof track>, step: number, n: number) => {
+    expect(run.xs.length).toBeGreaterThan(n);
+    for (let t = 0; t < n; t++) {
+      const before = t ? run.xs[t - 1] : run.spawnX;
+      expect(run.xs[t] - before).toBeCloseTo(step, 3);
+    }
+    expect(run.xs[n - 1]).toBeCloseTo(run.spawnX + n * step, 3);
+    for (let t = n; t < run.xs.length; t++)
+      expect(run.xs[t]).toBe(run.xs[t - 1]);
+    expect(run.gone).toBeGreaterThan(n);
+    expect(run.present.indexOf(false)).toBe(run.last + 1);
+    const lastY = run.ys.at(-1)!;
+    expect(lastY).toBeLessThan(0);
+    expect(
+      lastY + (run.owns.at(-1)! + (run.falls.at(-1)! + WIND.fall)),
+    ).toBeGreaterThanOrEqual(0);
+    for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
+    // The wind's fall on a stalled tick is fully determined — WIND.fall on
+    // the first (n), WIND.fall × (t − n + 1) on stalled tick t — so assert
+    // that prescribed value itself: a hover, a wrong increment or a wrong
+    // step each fails, not just any growth.
+    for (let t = n; t < run.falls.length; t++)
+      expect(run.falls[t]).toBeCloseTo(WIND.fall * (t - n + 1), 3);
+    // And each stalled tick the ball's observed y moves by exactly its own
+    // motion (the vy it carries after the tick — moveObjects adds gravity
+    // and moves by it, and the script's own vy writes land before that
+    // motion — so moveObjects' y share is that vy) plus that prescribed
+    // fall, not the observed one: no hover, no other step. Its lob starts
+    // upward, so the fall only turns it toward the floor once its own vy
+    // runs out.
+    for (let t = n; t < run.ys.length; t++)
+      expect(run.ys[t] - run.ys[t - 1]).toBeCloseTo(
+        run.vys[t] + WIND.fall * (t - n + 1),
+        3,
+      );
+    // And no landing after the stall: the ball's clip never changes again —
+    // the landing handler plays slot 1, the bunce — and no second bunce of
+    // his ever appears, so the landing handler never plays.
+    for (let t = n; t < run.clips.length; t++)
+      expect(run.clips[t]).toBe(run.clips[n]);
+    expect(run.bunce).toBe(-1);
   };
 
   it('carries his fire 1.5× downwind and 0.5× into the wind, from its spawn to its first bounce', () => {
@@ -293,79 +353,24 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     const step = (off.xs[0] - off.spawnX) / 2;
     const run = fire({ dir: -1, gale: true });
     const n = Math.ceil(WIND.stall / step);
-    expect(run.xs.length).toBeGreaterThan(n);
-    for (let t = 0; t < n; t++) {
-      const before = t ? run.xs[t - 1] : run.spawnX;
-      expect(run.xs[t] - before).toBeCloseTo(step, 3);
-    }
-    expect(run.xs[n - 1]).toBeCloseTo(run.spawnX + n * step, 3);
-    for (let t = n; t < run.xs.length; t++)
-      expect(run.xs[t]).toBe(run.xs[t - 1]);
-    // The same ball object, still in match.effects every tick up to the one
-    // before its removal, and gone on that very next tick.
-    expect(run.gone).toBeGreaterThan(n);
-    expect(run.present.indexOf(false)).toBe(run.last + 1);
-    // It falls from there — the wind's fall growing every stalled tick —
-    // and its last observed y is still above the floor, with the very next
-    // step (its own vy and gravity plus its own fall and WIND.fall, the
-    // rule's own arithmetic: moveObjects moves it, then the rule) carrying
-    // it past 0: the removal is the floor's, at the crossing.
-    const lastY = run.ys.at(-1)!;
-    expect(lastY).toBeLessThan(0);
-    expect(
-      lastY + (run.owns.at(-1)! + (run.falls.at(-1)! + WIND.fall)),
-    ).toBeGreaterThanOrEqual(0);
-    for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
-    // The wind's fall on a stalled tick is fully determined — WIND.fall on
-    // the first (n), WIND.fall × (t − n + 1) on stalled tick t — so assert
-    // that prescribed value itself: a hover, a wrong increment or a wrong
-    // step each fails, not just any growth.
-    for (let t = n; t < run.falls.length; t++)
-      expect(run.falls[t]).toBeCloseTo(WIND.fall * (t - n + 1), 3);
-    // And each stalled tick the ball's observed y moves by exactly its own
-    // motion (the vy it carries after the tick — moveObjects adds gravity
-    // and moves by it, and the script's own vy writes land before that
-    // motion — so moveObjects' y share is that vy) plus that prescribed
-    // fall, not the observed one: no hover, no other step. Its lob starts
-    // upward, so the fall only turns it toward the floor once its own vy
-    // runs out.
-    for (let t = n; t < run.ys.length; t++)
-      expect(run.ys[t] - run.ys[t - 1]).toBeCloseTo(
-        run.vys[t] + WIND.fall * (t - n + 1),
-        3,
-      );
-    // And no landing after the stall: the ball's clip never changes again —
-    // the landing handler plays slot 1, the bunce — and no second bunce of
-    // his ever appears, so the landing handler never plays.
-    for (let t = n; t < run.clips.length; t++)
-      expect(run.clips[t]).toBe(run.clips[n]);
-    expect(run.bunce).toBe(-1);
+    stalled(run, step, n);
     // Slot 0 freed by the deletion: a Fire ball press the very next tick
     // (the loop stopped on the removal tick, and he is already idle there)
     // enters 163 — not P (158, PC 1829, which a taken slot 0 forces). A
     // slot freed a tick later fails here.
     run.steps({ drill: true });
     expect(now(run.rario)).toBe(163);
-    // And no later landing: the second ball flies into the same gale, so
-    // keep stepping past its whole flight — well past 40 ticks, until the
-    // floor takes it like the first — and no second fire-bunce object of
-    // his ever appears on any tick of it (the ball itself runs 164 into
-    // 165 mid-flight, so the recorder skips the tracked ball, as above).
-    let second: Effect | undefined;
-    let secondGone = -1;
-    for (let t = 0; t < 200 && !(secondGone >= 0 && t >= 40); t++) {
-      run.steps({});
-      if (!second) second = objects(run.match, 164, 0)[0];
-      else if (secondGone < 0 && !run.match.effects.includes(second))
-        secondGone = t;
-      expect(
-        run.match.effects.some(
-          (e) => e !== second && e.owner === 0 && base(e.clip) === 165,
-        ),
-      ).toBe(false);
-    }
-    expect(second).toBeDefined();
-    expect(secondGone).toBeGreaterThan(0);
+    // The second ball gets the same record from its spawn, and with it the
+    // same stall facts — the same half-step to n, the same prescribed fall
+    // and y step, the floor taking it at the crossing, the clip still after
+    // the stall. Its landing watch (the recorder's bunce scan) runs from
+    // the press to its removal and at least 40 ticks, whichever is longer
+    // (the ball itself runs 164 into 165 mid-flight, so the scan skips the
+    // tracked ball, as above).
+    const second = track(run.match, run.steps, 40);
+    expect(second.ball).toBeDefined();
+    stalled(second, step, n);
+    expect(second.gone).toBeGreaterThan(0);
   });
 
   it('knocks a block loose with his Shoryu, which drops a coin or an item', () => {
