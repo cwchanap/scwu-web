@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { Effect, Fighter, Mode } from '../matchTypes';
+import { Match } from '../match';
+import type { Effect, Fighter, Input, Mode } from '../matchTypes';
+import { walkSpeed } from '../matchWorld';
+import { enter, playing, RYUKO } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind } from '../wind';
 import {
@@ -365,5 +368,370 @@ describe('the wind rule (HPA-1050)', () => {
       const m = windMatch(-1, true);
       expect(windShown(m)).toEqual({ dir: -1, gale: true });
     });
+  });
+});
+
+// The wind acting through Match (HPA-1050): each fixture runs a wind-off
+// match against a windy twin, first proves the wind-off baseline is the
+// bare motion (no wall or body interfered), then pins the wind's exact
+// share. Every walk, dash and jump uses match.test.ts's ground-dash
+// spacing (f.x 440 or 760, the target on the facing side), which keeps
+// the measured paths clear of the target and the camera walls — the dash
+// at 440 rather than 500, for the camera's sake (dashSpaced below).
+describe('the wind moving a fighter through Match (HPA-1050)', () => {
+  const WALK_TICKS = 50;
+  // match.test.ts's recovered ground-dash travel, signed by the facing.
+  const DASH = 242.866516;
+  const BACK_DASH = -247.364044;
+  // The launch's and the toss's raw velocities, as chung.test.ts reads them.
+  const SOURCE_VELOCITY = (655 / 65536) * 1.5;
+
+  // match.test.ts's ground-dash spacing.
+  const spaced = (facing: 1 | -1) => (match: Match) => {
+    const [f, target] = match.fighters;
+    f.x = facing === 1 ? 440 : 760;
+    target.x = f.x + facing * 500;
+  };
+
+  // The dash's spacing: the walk's, with the target 440 out instead of
+  // 500. A downwind back dash outruns the camera — which moves halfway to
+  // its aim each tick — and pins at its wall (measured 144 against the
+  // 143.163 wanted at 500); 440 gives the camera room to follow.
+  const dashSpaced = (facing: 1 | -1) => (match: Match) => {
+    const [f, target] = match.fighters;
+    f.x = facing === 1 ? 440 : 760;
+    target.x = f.x + facing * 440;
+  };
+
+  // One tick of a match, as the fighter's Δx and whether the tick moved
+  // him in the rule's free flight: by velocity, off the ground at either
+  // end of it, and not a held victim (a contact's stop holds him
+  // grounded; the landing tick's land check runs before the motion and
+  // frees nothing).
+  const flight = (match: Match, f: Fighter, input: Input = {}) => {
+    const before = f.x;
+    const grounded = f.y === 0;
+    match.step(input, {});
+    return {
+      dx: f.x - before,
+      air: f.moving === 'velocity' && !(grounded && f.y === 0) && !f.held,
+    };
+  };
+
+  it("usePractice installs the option's wind for free practice alone", () => {
+    const options = {
+      partner: 'stand',
+      maxStock: false,
+      lowHealth: false,
+      enemyBars: false,
+      wind: 'galeLeft',
+    } as const;
+    const free = new Match();
+    free.usePractice(options);
+    expect(free.practice.wind).toBe('galeLeft');
+    expect(free.wind).toEqual({ dir: -1, gale: true });
+    // Outside free practice the wind is off, whatever the option says.
+    const cpu = new Match('cpu');
+    cpu.usePractice({ ...options, wind: 'right' });
+    expect(cpu.wind).toEqual(WIND_OFF);
+    // A fresh match is windless.
+    expect(new Match().wind).toEqual(WIND_OFF);
+  });
+
+  it('speeds a forward walk downwind and holds it upwind, the gale doubling the share', () => {
+    const base = WALK_TICKS * walkSpeed('ryuko', false);
+    const distance = (wind: Wind) => {
+      const match = new Match();
+      spaced(1)(match);
+      match.wind = { ...wind };
+      const [f] = match.fighters;
+      const start = f.x;
+      for (let t = 0; t < WALK_TICKS; t++) match.step({ right: true }, {});
+      return f.x - start;
+    };
+    // The bare walk: 50 ticks at its own step, nothing in the way.
+    expect(distance(WIND_OFF)).toBeCloseTo(base, 3);
+    expect(distance({ dir: 1, gale: false })).toBeCloseTo(
+      base * (1 + WIND.walk),
+      3,
+    );
+    expect(distance({ dir: -1, gale: false })).toBeCloseTo(
+      base * (1 - WIND.walk),
+      3,
+    );
+    const gale = distance({ dir: 1, gale: true });
+    expect(gale).toBeCloseTo(base * (1 + 2 * WIND.walk), 3);
+    // The largest distance still stays clear of the target.
+    expect(gale).toBeLessThan(500);
+  });
+
+  it('speeds his back walk the same way, from the mirrored setup', () => {
+    // The mirrored fighter spends his first 10 ticks turning (actions
+    // 23/24, moving nothing) before the back walk carries him.
+    const base = (WALK_TICKS - 10) * Math.abs(walkSpeed('ryuko', true));
+    const distance = (wind: Wind) => {
+      const match = new Match();
+      spaced(-1)(match);
+      match.wind = { ...wind };
+      const [f] = match.fighters;
+      const start = f.x;
+      // Facing the target on his left, his back walk is the rightward one.
+      for (let t = 0; t < WALK_TICKS; t++) match.step({ right: true }, {});
+      return f.x - start;
+    };
+    expect(distance(WIND_OFF)).toBeCloseTo(base, 3);
+    expect(distance({ dir: 1, gale: false })).toBeCloseTo(
+      base * (1 + WIND.walk),
+      3,
+    );
+    expect(distance({ dir: -1, gale: false })).toBeCloseTo(
+      base * (1 - WIND.walk),
+      3,
+    );
+    const gale = distance({ dir: 1, gale: true });
+    expect(gale).toBeCloseTo(base * (1 + 2 * WIND.walk), 3);
+    expect(gale).toBeLessThan(500);
+  });
+
+  // One dash run with the dash key, driven as match.test.ts's ground-dash
+  // test drives it. Returns the signed travel (×facing).
+  const dash = (wind: Wind, backwards: boolean, facing: 1 | -1) => {
+    const match = new Match();
+    dashSpaced(facing)(match);
+    match.wind = { ...wind };
+    const [f] = match.fighters;
+    const start = f.x;
+    const input: Input = {
+      dash: true,
+      left: backwards && facing === 1,
+      right: backwards && facing === -1,
+    };
+    match.step(input, {});
+    for (let t = 0; t < (backwards ? 9 : 4); t++) match.step(input, {});
+    for (let t = 0; t < 80 && playing(f) !== RYUKO.dashLand; t++)
+      match.step({}, {});
+    return (f.x - start) * facing;
+  };
+
+  it.each([1, -1] as const)(
+    'dashes 1.2× downwind and 0.8× upwind, the back dash too, facing %i',
+    (facing) => {
+      for (const backwards of [false, true]) {
+        const base = backwards ? BACK_DASH : DASH;
+        // The way the dash moves: forward, or back from the facing.
+        const ahead: -1 | 1 = backwards ? (facing === 1 ? -1 : 1) : facing;
+        // The bare dash: the recovered distance, nothing in the way.
+        expect(dash(WIND_OFF, backwards, facing)).toBeCloseTo(base, 3);
+        // Downwind, the wind adds its share of the dash's speed; upwind,
+        // it takes it.
+        expect(
+          dash({ dir: ahead, gale: false }, backwards, facing),
+        ).toBeCloseTo(base * (1 + WIND.walk), 3);
+        expect(
+          dash({ dir: -ahead as -1 | 1, gale: false }, backwards, facing),
+        ).toBeCloseTo(base * (1 - WIND.walk), 3);
+      }
+    },
+  );
+
+  it('a typed → → dash covers the same distance as the key', () => {
+    const travel = (wind: Wind) => {
+      const match = new Match();
+      dashSpaced(1)(match);
+      match.wind = { ...wind };
+      const [f] = match.fighters;
+      let entered = -1;
+      // Two presses of forward with a tick between, as commands.test.ts
+      // presses them.
+      for (let t = 0; t < 20 && entered < 0; t++) {
+        const before = f.x;
+        match.step(t === 0 || t === 2 ? { right: true } : {}, {});
+        if (playing(f) === RYUKO.dash) entered = before;
+      }
+      expect(entered).toBeGreaterThanOrEqual(0);
+      for (let t = 0; t < 80 && playing(f) !== RYUKO.dashLand; t++)
+        match.step({}, {});
+      return f.x - entered;
+    };
+    // The bare typed dash: the key's recovered distance.
+    expect(travel(WIND_OFF)).toBeCloseTo(DASH, 3);
+    // With the wind at his back, the key's distance again.
+    expect(travel({ dir: 1, gale: false })).toBeCloseTo(
+      DASH * (1 + WIND.walk),
+      3,
+    );
+  });
+
+  it.each([1, -1] as const)(
+    'drifts a neutral jump 0.6 px a tick through the whole airtime, the gale 1.2, facing %i',
+    (facing) => {
+      const jump = (wind: Wind) => {
+        const match = new Match();
+        spaced(facing)(match);
+        match.wind = { ...wind };
+        const [f] = match.fighters;
+        const takeoff = f.x;
+        match.step({ jump: true }, {});
+        const ticks: { dx: number; air: boolean }[] = [];
+        for (let t = 0; t < 150 && !(f.y === 0 && f.action === 'idle'); t++)
+          ticks.push(flight(match, f));
+        return { takeoff, final: f.x, ticks };
+      };
+      const off = jump(WIND_OFF);
+      // The bare arc: a neutral jump covers no ground, and nothing stopped
+      // or pushed it.
+      expect(off.final).toBeCloseTo(off.takeoff, 3);
+      const air = off.ticks.filter((t) => t.air).length;
+      for (const [wind, share] of [
+        [{ dir: 1, gale: false }, WIND.drift],
+        [{ dir: -1, gale: false }, -WIND.drift],
+        [{ dir: 1, gale: true }, WIND.drift * 2],
+      ] as const) {
+        const run = jump(wind);
+        expect(run.ticks).toHaveLength(off.ticks.length);
+        // Each airborne tick drifts exactly the wind's drift, each grounded
+        // tick nothing.
+        run.ticks.forEach((tick, i) => {
+          expect(tick.dx - off.ticks[i].dx).toBeCloseTo(
+            tick.air ? share : 0,
+            3,
+          );
+        });
+        // So the landing sits drift × airtime from the wind-off landing.
+        expect(run.final - off.final).toBeCloseTo(share * air, 3);
+      }
+      // Ryuko's recovered neutral airtime.
+      expect(air).toBe(60);
+    },
+  );
+
+  it('lands a forward jump into the wind short by the drift × airtime', () => {
+    const jump = (wind: Wind) => {
+      const match = new Match();
+      spaced(1)(match);
+      match.wind = { ...wind };
+      const [f] = match.fighters;
+      match.step({ jump: true, right: true }, {});
+      const ticks: { dx: number; air: boolean }[] = [];
+      // Forward held through the takeoff, which sets the jump's speed;
+      // released after it: the flight reads no input, and the release lets
+      // the landing reach idle instead of a walk into the target.
+      for (let t = 0; t < 150 && !(f.y === 0 && f.action === 'idle'); t++)
+        ticks.push(
+          flight(match, f, f.action === 'takeoff' ? { right: true } : {}),
+        );
+      return { final: f.x, ticks };
+    };
+    const off = jump(WIND_OFF);
+    // The bare arc: Ryuko's recovered forward jump, short of the target's
+    // line with nothing in the way.
+    expect(off.final).toBeCloseTo(787.809, 3);
+    const air = off.ticks.filter((t) => t.air).length;
+    const run = jump({ dir: -1, gale: false });
+    expect(run.ticks).toHaveLength(off.ticks.length);
+    run.ticks.forEach((tick, i) => {
+      expect(tick.dx - off.ticks[i].dx).toBeCloseTo(
+        tick.air ? -WIND.drift : 0,
+        3,
+      );
+    });
+    expect(run.final).toBeCloseTo(off.final - WIND.drift * air, 3);
+  });
+
+  it('carries a Hit Up victim drift × airtime past its wind-off landing', () => {
+    const knocked = (wind: Wind) => {
+      const match = new Match();
+      const [attacker, target] = match.fighters;
+      attacker.x = 440;
+      target.x = 660;
+      match.wind = { ...wind };
+      for (let t = 0; t < 8; t++) match.step({ hitUp: true }, {});
+      for (let t = 0; t < 7; t++) match.step({}, {});
+      match.step({}, {});
+      match.step({}, {});
+      // Contact: the launch queued with its 10-tick stop (PC 2824's 15).
+      expect(target).toMatchObject({ action: 'launchUp', hitStop: 10 });
+      const contactX = target.x;
+      const ticks: { dx: number; air: boolean }[] = [];
+      for (let t = 0; t < 300 && target.action !== 'idle'; t++)
+        ticks.push(flight(match, target));
+      // The bare launch: the first flight tick leaves the victim
+      // 2.39868 px out, as match.test.ts reads it.
+      const first = ticks.find((t) => t.air)!.dx;
+      return { contactX, first, final: target.x, ticks };
+    };
+    const off = knocked(WIND_OFF);
+    expect(off.contactX).toBe(660);
+    expect(off.first).toBeCloseTo(2.39868, 3);
+    const air = off.ticks.filter((t) => t.air).length;
+    for (const dir of [1, -1] as const) {
+      const run = knocked({ dir, gale: false });
+      expect(run.ticks).toHaveLength(off.ticks.length);
+      run.ticks.forEach((tick, i) => {
+        expect(tick.dx - off.ticks[i].dx).toBeCloseTo(
+          tick.air ? WIND.drift * dir : 0,
+          3,
+        );
+      });
+      expect(run.final - off.final).toBeCloseTo(WIND.drift * dir * air, 3);
+    }
+  });
+
+  it('carries a chuck victim flat out to the edge, drifting while it flies', () => {
+    // Chung's grab (221) tosses Ryuko flat out (response 37 → action 91),
+    // as chung.test.ts drives it.
+    const tossed = (wind: Wind) => {
+      const match = new Match('practice', false, 0, ['chung', 'ryuko']);
+      const [chung, ryuko] = match.fighters;
+      ryuko.x = chung.x + 80;
+      match.wind = { ...wind };
+      enter(match, chung, 221);
+      const rows: { dx: number; air: boolean; flying: boolean }[] = [];
+      let arrival = -1;
+      let raw7: [number, number] | null = null;
+      for (let t = 0; t < 200; t++) {
+        // The flight's own ticks, by the physics, not the action: the
+        // release's stop holds the first 14 flySide ticks still.
+        const tick = flight(match, ryuko);
+        const flying = ryuko.action === 'flySide';
+        rows.push({ ...tick, flying });
+        if (flying && ryuko.age === 7 && !raw7)
+          // The bare toss: raw −1500 and −500, no fall (PC 1081).
+          raw7 = [
+            ryuko.vx / ryuko.facing / SOURCE_VELOCITY,
+            ryuko.vy / SOURCE_VELOCITY,
+          ];
+        if (arrival < 0 && rows.some((r) => r.flying) && !flying) arrival = t;
+        if (ryuko.action === 'flySideWall') break;
+      }
+      return { rows, arrival, raw7 };
+    };
+    const off = tossed(WIND_OFF);
+    expect(off.raw7).toEqual([
+      expect.closeTo(-1500, 3),
+      expect.closeTo(-500, 3),
+    ]);
+    for (const dir of [1, -1] as const) {
+      const run = tossed({ dir, gale: false });
+      // While both victims still fly free, each flying tick — an air tick
+      // above; the toss's scripted ticks, the release's stop and the hold
+      // move nothing of their own — drifts the wind's drift.
+      const lastFlying = (rows: typeof off.rows) => {
+        for (let i = rows.length; i-- > 0;) if (rows[i].flying) return i;
+        return -1;
+      };
+      const common = Math.min(lastFlying(off.rows), lastFlying(run.rows));
+      expect(common).toBeGreaterThan(5);
+      for (let i = 0; i < common; i++) {
+        const [mine, bare] = [run.rows[i], off.rows[i]];
+        expect(mine.dx - bare.dx).toBeCloseTo(
+          mine.air ? WIND.drift * dir : 0,
+          3,
+        );
+      }
+      // Downwind the victim reaches the wall sooner, upwind later.
+      if (dir === 1) expect(run.arrival).toBeLessThan(off.arrival);
+      else expect(run.arrival).toBeGreaterThan(off.arrival);
+    }
   });
 });

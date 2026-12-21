@@ -90,6 +90,9 @@ import {
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { leavesHeld, oneGrab, opensHold } from './rules/grab';
+import { practiceWind, windPush, windShot } from './rules/wind';
+import { WIND_OFF } from './wind';
+import type { Wind } from './wind';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
 import {
   caughtBodies,
@@ -419,6 +422,9 @@ export class Match {
     enemyBars: false,
     wind: 'off',
   };
+  // Authored (HPA-1050): the whole-stage wind, set by usePractice out of
+  // the practice option, or by a test (rules/wind.ts).
+  wind: Wind = WIND_OFF;
   // Authored (HPA-767). Only useCheats installs the frozen snapshot.
   // The first step closes installation even if no settings were supplied.
   private cheatsSnapshot: Readonly<CheatOptions> = Object.freeze({
@@ -537,6 +543,12 @@ export class Match {
     this.cheatsInstalled = true;
     this.cheatsSnapshot = Object.freeze(normalizeCheats(options));
     useCheats(this);
+  }
+  // Authored (HPA-1050): the Menu's practice settings, which carry the
+  // whole-stage wind for free practice alone (rules/wind.ts).
+  usePractice(options: PracticeOptions) {
+    this.practice = { ...options };
+    this.wind = practiceWind(this, options.wind);
   }
   private cheatSeat(f: Fighter, i: number) {
     cheatSeat(this, f, i);
@@ -3296,9 +3308,14 @@ export class Match {
       if (f.action === 'script' || f.moving === 'velocity') {
         f.vx += f.ax;
         f.vy += f.gravity;
-        walled = placeX(f, f.x + f.vx, this.stageWidth);
+        // Authored (HPA-1050): the wind adds to the fighter's own free
+        // motion, a dash's or a body in flight (rules/wind.ts).
+        walled = placeX(f, f.x + f.vx + windPush(this, f), this.stageWidth);
         f.y += f.vy;
-      } else if (f.moving) walled = placeX(f, f.x + f.moving, this.stageWidth);
+      } else if (f.moving)
+        // Authored (HPA-1050): the wind adds to a walk's step
+        // (rules/wind.ts).
+        walled = placeX(f, f.x + f.moving + windPush(this, f), this.stageWidth);
     }
     this.settle(f, walled);
   }
@@ -3318,6 +3335,9 @@ export class Match {
         e.vy += e.gravity;
         e.x += e.vx;
         e.y += e.vy;
+        // Authored (HPA-1050): after its motion the wind has its say over a
+        // shot, and a gale-stalled one falls out of the air (rules/wind.ts).
+        if (windShot(this, e)) this.delete(e);
       }
       if (e.follow) {
         const { parent, x, y } = e.follow;
