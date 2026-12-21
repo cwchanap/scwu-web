@@ -250,7 +250,11 @@ test('arrow keys walk menu rows; summon Enter follows the highlight', async ({
   // checkbox labels and cheat rows are real navigation targets).
   await dialog.getByRole('checkbox', { name: 'Music' }).click();
   await page.keyboard.press('ArrowDown');
+  // The Language row sits right under Music (HPA-901).
+  expect(await focusName()).toBe('Previous language');
+  await page.keyboard.press('ArrowDown');
   expect(await focusName()).toBe('Enemy HP bars');
+  await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
   expect(await focusName()).toBe('Music');
   await page.keyboard.press('ArrowUp');

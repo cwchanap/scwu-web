@@ -22,7 +22,7 @@
 
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import { ACHIEVEMENTS } from './achievements/rules';
+  import { ACHIEVEMENT_IDS } from './achievements/rules';
   import ControlsPanel, {
     type BindDevice,
     type CaptureState,
@@ -31,7 +31,6 @@
   import type { CheatOptions } from './game/cheats';
   import type { Who } from './game/characters';
   import {
-    ACTION_NAMES,
     assign,
     buttonLabel,
     keyLabel,
@@ -46,6 +45,7 @@
   import type { PracticeOptions } from './game/matchTypes';
   import type { GameStatus } from './game/scene';
   import { STAGE_CATALOG, type Stage } from './game/stages';
+  import { chooseLanguage, language, languageStep, LANGUAGES, t } from './i18n';
   import { fighterName, ROSTER } from './instructions/fighters';
   import {
     CHEAT_GROUPS,
@@ -53,7 +53,6 @@
     isChangedCheat,
     opponentChoiceOf,
     opponentStep,
-    PARTNER_LABELS,
     resetCheats,
     resolvePadMenu,
     stageStep,
@@ -152,7 +151,9 @@
     action: BindableControl;
     device: BindDevice;
   } | null>(null);
-  let controlsNote = $state<string | null>(null);
+  // The live note under the Controls rows, held as the text's lookup so a
+  // language switch rewrites it too.
+  let controlsNote = $state<(() => string) | null>(null);
   // Set by pad navigation, cleared by a pointer press: programmatic focus
   // after opening with the mouse draws no :focus-visible ring, so the pad
   // path marks the dialog and the CSS draws the ring for every focus.
@@ -163,9 +164,10 @@
   // A Space that ended a capture in keydown must not click the refocused
   // cell on its keyup either; spent by the dialog's keyup guard.
   let suppressKeyupCode: string | null = null;
-  let note = $state<{ kind: 'load' | 'ok' | 'error'; text: string } | null>(
-    null,
-  );
+  let note = $state<{
+    kind: 'load' | 'ok' | 'error';
+    text: () => string;
+  } | null>(null);
   // The confirm generation, bumped on each confirm and on open, so a
   // settle from an earlier visit writes nothing into the new one.
   let summonSeq = 0;
@@ -407,6 +409,10 @@
     const at = ROSTER.findIndex((entry) => entry.id === who);
     return ROSTER[(at + delta + ROSTER.length) % ROSTER.length]!.id;
   };
+  // A cheat row's name, and its unit when the unit is a word.
+  const rowLabel = (field: CheatRowField) => t(`cheats.rows.${field}.label`);
+  const suffixOf = (row: { suffix?: string }) =>
+    row.suffix === 'stocks' ? t('cheats.stocks') : row.suffix;
   const opponentChoice = $derived(
     opponentChoiceOf(status.mode, practice.partner, status.versus),
   );
@@ -436,17 +442,21 @@
     // arena reads Esc and P again. Take the dialog itself first, so the
     // keys stay ours through a slow pack load.
     dialog?.focus();
-    note = { kind: 'load', text: `Loading ${entry.name}…` };
+    note = {
+      kind: 'load',
+      text: () => t('summon.loading', { name: entry.name }),
+    };
     try {
       await onsummon(entry.id, side);
       if (seq === summonSeq)
-        note = { kind: 'ok', text: `${entry.name} joined the fight.` };
-    } catch (error) {
-      if (seq === summonSeq)
         note = {
-          kind: 'error',
-          text: error instanceof Error ? error.message : String(error),
+          kind: 'ok',
+          text: () => t('summon.joined', { name: entry.name }),
         };
+    } catch (error) {
+      // The engine's own message stays as it is.
+      const message = error instanceof Error ? error.message : String(error);
+      if (seq === summonSeq) note = { kind: 'error', text: () => message };
     } finally {
       summonSettles++;
       if (seq === summonSeq) {
@@ -464,6 +474,7 @@
   // edges); the close path never seals, because setModal already sealed
   // that boundary and the seal throws outside the modal.
   const playerLabel = (player: 0 | 1) => `${player + 1}P`;
+  const actionName = (action: BindableControl) => t(`actions.${action}`);
 
   function endCapture(seal: boolean, restoreFocus: boolean) {
     const cap = capture;
@@ -494,10 +505,13 @@
       status.padIds[slot] === capturePadId
     )
       return;
-    controlsNote =
-      slot === null
-        ? `No pad is assigned to ${playerLabel(cap.player)}; ${ACTION_NAMES[cap.action]} controller capture cancelled.`
-        : `Pad ${slot + 1} disconnected; ${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} controller capture cancelled.`;
+    const { player, action } = cap;
+    controlsNote = () =>
+      t(slot === null ? 'controls.notes.noPad' : 'controls.notes.padGone', {
+        slot: (slot ?? 0) + 1,
+        player: playerLabel(player),
+        action: actionName(action),
+      });
     endCapture(true, true);
   });
 
@@ -533,7 +547,7 @@
     if (capture) event.preventDefault();
   }
 
-  function refuseCapture(message: string) {
+  function refuseCapture(message: () => string) {
     controlsNote = message;
     endCapture(true, true);
   }
@@ -545,18 +559,35 @@
   function displacementNote(
     displaced: Displacement[] | undefined,
     dest: { player: 0 | 1; action?: BindableControl },
-  ): string | null {
+  ): (() => string) | null {
     if (!displaced?.length) return null;
-    const destName = dest.action ? ACTION_NAMES[dest.action] : '';
-    return displaced
-      .map((entry) => {
-        if (entry.target.device === 'keyboard')
-          return `“${keyLabel(entry.value as string)}” moved to ${destName} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no key now.`;
-        if (entry.target.device === 'pad')
-          return `“${buttonLabel(entry.value as number)}” moved to ${destName} from ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]}. ${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no button now.`;
-        return `Pad ${(entry.value as number) + 1} is now ${playerLabel(dest.player)}'s. ${playerLabel(entry.player)} has no pad now.`;
-      })
-      .join(' ');
+    const list = displaced;
+    return () =>
+      list
+        .map((entry) => {
+          const params = {
+            dest: dest.action ? actionName(dest.action) : '',
+            to: playerLabel(dest.player),
+            player: playerLabel(entry.player),
+          };
+          if (entry.target.device === 'keyboard')
+            return t('controls.notes.keyMoved', {
+              ...params,
+              value: keyLabel(entry.value as string),
+              action: actionName(entry.target.action),
+            });
+          if (entry.target.device === 'pad')
+            return t('controls.notes.buttonMoved', {
+              ...params,
+              value: buttonLabel(entry.value as number),
+              action: actionName(entry.target.action),
+            });
+          return t('controls.notes.padMoved', {
+            ...params,
+            slot: (entry.value as number) + 1,
+          });
+        })
+        .join(' ');
   }
 
   function startCapture(action: BindableControl, device: BindDevice) {
@@ -607,7 +638,7 @@
   function assignKeyboardCapture(code: string) {
     const cap = capture!;
     if (!code) {
-      refuseCapture("That key can't be bound.");
+      refuseCapture(() => t('controls.notes.unknownKey'));
       return;
     }
     const result = assign(
@@ -617,17 +648,25 @@
       code,
     );
     if (result.error) {
-      refuseCapture(`${keyLabel(code)} can't be bound.`);
+      refuseCapture(() =>
+        t('controls.notes.cantBind', { name: keyLabel(code) }),
+      );
       return;
     }
     const changed = result.config !== controls;
     if (changed) oncontrols(result.config);
     // A plain accepted bind announces itself too; an identity no-op (the
     // key already bound there) stays silent.
+    const { player, action } = cap;
     controlsNote =
       displacementNote(result.displaced, cap) ??
       (changed
-        ? `${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} keyboard is now ${keyLabel(code)}.`
+        ? () =>
+            t('controls.notes.keyIs', {
+              player: playerLabel(player),
+              action: actionName(action),
+              key: keyLabel(code),
+            })
         : null);
     endCapture(true, true);
   }
@@ -642,8 +681,13 @@
     );
     const changed = result.config !== controls;
     if (changed) oncontrols(result.config);
+    const { player, action } = cap;
     controlsNote = changed
-      ? `${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} keyboard is cleared.`
+      ? () =>
+          t('controls.notes.keyCleared', {
+            player: playerLabel(player),
+            action: actionName(action),
+          })
       : null;
     endCapture(true, true);
   }
@@ -657,15 +701,23 @@
       button,
     );
     if (result.error) {
-      refuseCapture(`${buttonLabel(button)} can't be bound.`);
+      refuseCapture(() =>
+        t('controls.notes.cantBind', { name: buttonLabel(button) }),
+      );
       return;
     }
     const changed = result.config !== controls;
     if (changed) oncontrols(result.config);
+    const { player, action } = cap;
     controlsNote =
       displacementNote(result.displaced, cap) ??
       (changed
-        ? `${playerLabel(cap.player)} ${ACTION_NAMES[cap.action]} controller is now ${buttonLabel(button)}.`
+        ? () =>
+            t('controls.notes.buttonIs', {
+              player: playerLabel(player),
+              action: actionName(action),
+              button: buttonLabel(button),
+            })
         : null);
     endCapture(true, true);
   }
@@ -687,7 +739,7 @@
           (edge.button <= 7
             ? buttonLabel(edge.button)
             : `Button ${edge.button}`));
-    refuseCapture(`${label} can't be bound to an attack.`);
+    refuseCapture(() => t('controls.notes.cantBindAttack', { name: label }));
   }
 
   function setTab(next: MenuTab) {
@@ -721,9 +773,17 @@
     const result = assign(controls, controlsPlayer, { device: 'slot' }, next);
     if (result.config === controls) return;
     oncontrols(result.config);
+    const player = playerLabel(controlsPlayer);
     controlsNote =
       displacementNote(result.displaced, { player: controlsPlayer }) ??
-      `${playerLabel(controlsPlayer)} controller is now ${next === null ? 'None' : `Pad ${next + 1}`}.`;
+      (() =>
+        t('controls.notes.slotIs', {
+          player,
+          slot:
+            next === null
+              ? t('controls.none')
+              : t('controls.pad', { slot: next + 1 }),
+        }));
   }
 
   function resetPlayerControls() {
@@ -731,18 +791,30 @@
     const result = resetControls(controls, controlsPlayer);
     if (result.config === controls) return;
     oncontrols(result.config);
-    controlsNote =
-      result.displaced.length > 0
-        ? `Reset ${playerLabel(controlsPlayer)} to defaults. ${result.displaced
-            .map((entry) =>
-              entry.target.device === 'keyboard'
-                ? `${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no key now.`
-                : entry.target.device === 'pad'
-                  ? `${playerLabel(entry.player)} ${ACTION_NAMES[entry.target.action]} has no button now.`
-                  : `${playerLabel(entry.player)} has no pad now.`,
-            )
-            .join(' ')}`
-        : `Reset ${playerLabel(controlsPlayer)} to defaults.`;
+    const player = playerLabel(controlsPlayer);
+    const lost = result.displaced;
+    controlsNote = () =>
+      lost.length > 0
+        ? t('controls.notes.resetLost', {
+            player,
+            lost: lost
+              .map((entry) => {
+                const who = playerLabel(entry.player);
+                return entry.target.device === 'keyboard'
+                  ? t('controls.notes.lostKey', {
+                      player: who,
+                      action: actionName(entry.target.action),
+                    })
+                  : entry.target.device === 'pad'
+                    ? t('controls.notes.lostButton', {
+                        player: who,
+                        action: actionName(entry.target.action),
+                      })
+                    : t('controls.notes.lostPad', { player: who });
+              })
+              .join(' '),
+          })
+        : t('controls.notes.resetDone', { player });
   }
 
   function stepOpponent(delta: 1 | -1) {
@@ -938,7 +1010,9 @@
       // A bare modifier refuses before any shortcut guard can read it as
       // a chord; other modified chords are simply ignored.
       if (BARE_MODIFIERS.has(code)) {
-        refuseCapture(`${keyLabel(code)} is a system key and can't be bound.`);
+        refuseCapture(() =>
+          t('controls.notes.systemKey', { key: keyLabel(code) }),
+        );
         return;
       }
       if (event.ctrlKey || event.altKey || event.metaKey) return;
@@ -948,7 +1022,9 @@
       } else if (code === 'Backspace' || code === 'Delete') {
         clearKeyboardCapture();
       } else if (RESERVED_KEYS.has(code)) {
-        refuseCapture(`${keyLabel(code)} is a system key and can't be bound.`);
+        refuseCapture(() =>
+          t('controls.notes.systemKey', { key: keyLabel(code) }),
+        );
       } else {
         assignKeyboardCapture(code);
       }
@@ -1062,7 +1138,7 @@
   class="menu"
   class:pad-focus={padFocus}
   bind:this={dialog}
-  aria-label="Menu"
+  aria-label={t('menu.dialog')}
   tabindex="-1"
   onpointerdown={() => (padFocus = false)}
   onfocusin={(event) => {
@@ -1138,14 +1214,14 @@
           dialog?.close();
         }}
       >
-        ◂ Back to game
+        {t('menu.back')}
       </button>
-      <span class="title">MENU</span>
+      <span class="title">{t('menu.title')}</span>
     </header>
     {#if view === 'summon'}
-      <section class="summon" aria-label="Summon a fighter">
-        <h2 class="chrome"><span>SUMMON</span></h2>
-        <div class="sides" role="group" aria-label="Summon side">
+      <section class="summon" aria-label={t('summon.section')}>
+        <h2 class="chrome"><span>{t('summon.heading')}</span></h2>
+        <div class="sides" role="group" aria-label={t('summon.side')}>
           <button
             class="side enemy"
             class:on={side === -1}
@@ -1153,7 +1229,7 @@
             disabled={summoning}
             onclick={() => (side = -1)}
           >
-            Enemy
+            {t('summon.enemy')}
           </button>
           <button
             class="side partner"
@@ -1162,10 +1238,10 @@
             disabled={summoning}
             onclick={() => (side = 1)}
           >
-            Partner
+            {t('summon.partner')}
           </button>
         </div>
-        <div class="grid" role="listbox" aria-label="Fighters">
+        <div class="grid" role="listbox" aria-label={t('summon.fighters')}>
           {#each summonables as entry, i (entry.id)}
             <button
               class="cell"
@@ -1201,22 +1277,23 @@
           data-summon-settles={summonSettles}
           aria-live="polite"
         >
-          {note?.text ??
-            (side === -1
-              ? 'Pick a fighter to join the enemy side.'
-              : 'Pick a fighter to fight beside 1P.')}
+          {note
+            ? note.text()
+            : side === -1
+              ? t('summon.pickEnemy')
+              : t('summon.pickPartner')}
         </p>
       </section>
     {:else}
       <div class="body">
-        <nav class="rail" aria-label="Menu sections">
+        <nav class="rail" aria-label={t('menu.sections')}>
           <button
             class="railbtn"
             class:on={tab === 'match'}
             aria-current={tab === 'match' ? 'page' : undefined}
             onclick={() => setTab('match')}
           >
-            Match
+            {t('menu.tabs.match')}
           </button>
           <button
             class="railbtn"
@@ -1224,7 +1301,7 @@
             aria-current={tab === 'cheats' ? 'page' : undefined}
             onclick={() => setTab('cheats')}
           >
-            Cheats
+            {t('menu.tabs.cheats')}
             {#if changed}
               <span class="count">{changed}</span>
             {/if}
@@ -1235,7 +1312,7 @@
             aria-current={tab === 'controls' ? 'page' : undefined}
             onclick={() => setTab('controls')}
           >
-            Controls
+            {t('menu.tabs.controls')}
           </button>
           <a
             class="railbtn"
@@ -1245,7 +1322,7 @@
             onclick={onLinkClick}
             onauxclick={onLinkClick}
           >
-            Move list ↗
+            {t('menu.tabs.moves')}
           </a>
           {#if profileRow}
             <div class="profile">
@@ -1260,17 +1337,20 @@
                 {/if}
                 <span class="truncate">
                   {!identity.loaded
-                    ? 'Checking…'
+                    ? t('menu.identity.checking')
                     : identity.user
                       ? identity.user.name
                       : identity.failed
-                        ? "Couldn't check sign-in"
-                        : 'Not signed in'}
+                        ? t('menu.identity.failed')
+                        : t('menu.identity.signedOut')}
                 </span>
               </span>
               {#if identity.user}
                 <span class="achievements">
-                  {identity.user.unlocks.length} / {ACHIEVEMENTS.length} achievements
+                  {t('menu.identity.achievements', {
+                    count: identity.user.unlocks.length,
+                    total: ACHIEVEMENT_IDS.length,
+                  })}
                 </span>
               {/if}
               <a
@@ -1281,22 +1361,22 @@
                 onclick={onLinkClick}
                 onauxclick={onLinkClick}
               >
-                Profile ↗
+                {t('menu.tabs.profile')}
               </a>
             </div>
           {/if}
         </nav>
         <div class="content">
           {#if tab === 'match'}
-            <section aria-label="Match">
-              <h2 class="chrome"><span>MATCH</span></h2>
+            <section aria-label={t('menu.tabs.match')}>
+              <h2 class="chrome"><span>{t('match.heading')}</span></h2>
               <div class="panel stack">
                 <div class="field" data-row>
-                  <span class="label">Opponent</span>
+                  <span class="label">{t('match.opponent')}</span>
                   <span class="step oppstep" data-step>
                     <button
                       data-minus
-                      aria-label="Previous opponent"
+                      aria-label={t('match.previousOpponent')}
                       aria-describedby="opp-value"
                       disabled={!status.ready || opponentChoice === 'story'}
                       onclick={() => stepOpponent(-1)}
@@ -1305,16 +1385,16 @@
                     </button>
                     <span class="oppvalue" id="opp-value" aria-live="polite">
                       {opponentChoice === 'story'
-                        ? 'Story mode'
+                        ? t('match.story')
                         : opponentChoice === 'versus'
-                          ? 'Vs. 2P'
+                          ? t('match.versus')
                           : opponentChoice === 'vsCpu'
-                            ? 'Vs. CPU'
-                            : PARTNER_LABELS[opponentChoice]}
+                            ? t('match.vsCpu')
+                            : t(`partners.${opponentChoice}`)}
                     </span>
                     <button
                       data-plus
-                      aria-label="Next opponent"
+                      aria-label={t('match.nextOpponent')}
                       aria-describedby="opp-value"
                       disabled={!status.ready || opponentChoice === 'story'}
                       onclick={() => stepOpponent(1)}
@@ -1328,7 +1408,10 @@
                     <span class="seat">1P</span>
                     <button
                       class="tilebtn"
-                      aria-label={`1P ${fighterName(fighter)} — open character select`}
+                      aria-label={t('match.openSelect', {
+                        seat: '1P',
+                        name: fighterName(fighter),
+                      })}
                       disabled={pairDisabled}
                       onclick={() => {
                         dialog?.close();
@@ -1341,7 +1424,7 @@
                     <span class="step" data-step>
                       <button
                         data-minus
-                        aria-label="Previous 1P fighter"
+                        aria-label={t('match.previousFighter', { seat: '1P' })}
                         disabled={pairDisabled}
                         onclick={() => onfighter(rosterStep(fighter, -1))}
                       >
@@ -1349,7 +1432,7 @@
                       </button>
                       <button
                         data-plus
-                        aria-label="Next 1P fighter"
+                        aria-label={t('match.nextFighter', { seat: '1P' })}
                         disabled={pairDisabled}
                         onclick={() => onfighter(rosterStep(fighter, 1))}
                       >
@@ -1361,7 +1444,10 @@
                     <span class="seat">2P</span>
                     <button
                       class="tilebtn"
-                      aria-label={`2P ${fighterName(opponent)} — open character select`}
+                      aria-label={t('match.openSelect', {
+                        seat: '2P',
+                        name: fighterName(opponent),
+                      })}
                       disabled={pairDisabled}
                       onclick={() => {
                         dialog?.close();
@@ -1374,7 +1460,7 @@
                     <span class="step" data-step>
                       <button
                         data-minus
-                        aria-label="Previous 2P fighter"
+                        aria-label={t('match.previousFighter', { seat: '2P' })}
                         disabled={pairDisabled}
                         onclick={() => onopponent(rosterStep(opponent, -1))}
                       >
@@ -1382,7 +1468,7 @@
                       </button>
                       <button
                         data-plus
-                        aria-label="Next 2P fighter"
+                        aria-label={t('match.nextFighter', { seat: '2P' })}
                         disabled={pairDisabled}
                         onclick={() => onopponent(rosterStep(opponent, 1))}
                       >
@@ -1392,7 +1478,7 @@
                   </div>
                 </div>
                 <div class="card stage" data-row>
-                  <span class="seat">Stage</span>
+                  <span class="seat">{t('match.stage')}</span>
                   <img
                     class="thumb"
                     src={ASSET_BASE + STAGE_CATALOG[stage].thumbnail}
@@ -1404,7 +1490,7 @@
                   <span class="step" data-step>
                     <button
                       data-minus
-                      aria-label="Previous stage"
+                      aria-label={t('match.previousStage')}
                       disabled={!status.ready || status.story}
                       onclick={() => onstage(stageStep(stage, -1))}
                     >
@@ -1412,7 +1498,7 @@
                     </button>
                     <button
                       data-plus
-                      aria-label="Next stage"
+                      aria-label={t('match.nextStage')}
                       disabled={!status.ready || status.story}
                       onclick={() => onstage(stageStep(stage, 1))}
                     >
@@ -1427,8 +1513,55 @@
                     disabled={!status.ready}
                     onchange={(event) => onmusic(event.currentTarget.checked)}
                   />
-                  Music
+                  {t('match.music')}
                 </label>
+                <!-- HPA-901: a stepper like Opponent, so ← → and the pad's
+                     D-pad switch it through the Menu's own row machinery. The
+                     values are each language in its own script. -->
+                <div class="field langrow" data-row>
+                  <span class="label">
+                    <svg
+                      class="globe"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.6"
+                      aria-hidden="true"
+                    >
+                      <circle cx="8" cy="8" r="6.6" />
+                      <ellipse cx="8" cy="8" rx="2.9" ry="6.6" />
+                      <path d="M1.6 8h12.8M2.6 4.6h10.8M2.6 11.4h10.8" />
+                    </svg>
+                    {t('match.language')}
+                  </span>
+                  <span class="step oppstep" data-step>
+                    <button
+                      data-minus
+                      aria-label={t('match.previousLanguage')}
+                      aria-describedby="language-value"
+                      onclick={() =>
+                        chooseLanguage(languageStep(language(), -1))}
+                    >
+                      ◀
+                    </button>
+                    <span
+                      class="langvalue"
+                      id="language-value"
+                      aria-live="polite"
+                    >
+                      {LANGUAGES.find(({ id }) => id === language())?.name}
+                    </span>
+                    <button
+                      data-plus
+                      aria-label={t('match.nextLanguage')}
+                      aria-describedby="language-value"
+                      onclick={() =>
+                        chooseLanguage(languageStep(language(), 1))}
+                    >
+                      ▶
+                    </button>
+                  </span>
+                </div>
                 <label class="check" data-row>
                   <input
                     type="checkbox"
@@ -1437,7 +1570,7 @@
                     onchange={(event) =>
                       onpractice({ enemyBars: event.currentTarget.checked })}
                   />
-                  Enemy HP bars
+                  {t('match.enemyBars')}
                 </label>
                 <div class="practice-only">
                   <label class="check" data-row>
@@ -1448,7 +1581,7 @@
                       onchange={(event) =>
                         onpractice({ maxStock: event.currentTarget.checked })}
                     />
-                    Max stock
+                    {t('match.maxStock')}
                   </label>
                   <label class="check" data-row>
                     <input
@@ -1460,7 +1593,7 @@
                           lowHealth: event.currentTarget.checked,
                         })}
                     />
-                    Low health
+                    {t('match.lowHealth')}
                   </label>
                 </div>
                 <button
@@ -1472,15 +1605,17 @@
                     onselect();
                   }}
                 >
-                  Character select
+                  {t('match.select')}
                 </button>
               </div>
             </section>
           {:else if tab === 'cheats'}
-            <section aria-label="Cheats">
+            <section aria-label={t('menu.tabs.cheats')}>
               <h2 class="chrome">
-                <span>CHEATS</span>
-                {#if changed}<small>{changed} changed</small>{/if}
+                <span>{t('cheats.heading')}</span>
+                {#if changed}<small>
+                    {t('cheats.changed', { count: changed })}
+                  </small>{/if}
               </h2>
               <div class="panel stack">
                 <div class="master" class:on={cheats.enabled}>
@@ -1491,18 +1626,18 @@
                       onchange={(event) =>
                         oncheats({ enabled: event.currentTarget.checked })}
                     />
-                    Cheat mode
+                    {t('cheats.master')}
                   </label>
                   <button
                     class="ghost"
                     data-row
                     onclick={() => oncheats(resetCheats())}
                   >
-                    Reset all
+                    {t('cheats.reset')}
                   </button>
                 </div>
-                {#each CHEAT_GROUPS as group (group.name)}
-                  <h3>{group.name}</h3>
+                {#each CHEAT_GROUPS as group (group.id)}
+                  <h3>{t(`cheats.groups.${group.id}`)}</h3>
                   {#each group.rows as row (row.field)}
                     <div
                       class="cheat"
@@ -1514,13 +1649,15 @@
                         class="label"
                         class:gold={isChangedCheat(cheats, row.field)}
                       >
-                        {row.label}
+                        {rowLabel(row.field)}
                       </span>
                       {#if row.kind === 'stepper'}
                         <span class="value" data-step>
                           <button
                             data-minus
-                            aria-label={`Decrease ${row.label}`}
+                            aria-label={t('cheats.decrease', {
+                              label: rowLabel(row.field),
+                            })}
                             disabled={!cheats.enabled}
                             onclick={() =>
                               oncheats(stepCheat(cheats, row.field, -1))}
@@ -1529,7 +1666,7 @@
                           </button>
                           <input
                             type="number"
-                            aria-label={row.label}
+                            aria-label={rowLabel(row.field)}
                             min={row.min}
                             max={row.max}
                             step={row.inputStep ?? row.step}
@@ -1552,10 +1689,12 @@
                               height="16"
                             />
                           {/if}
-                          <span class="suffix">{row.suffix}</span>
+                          <span class="suffix">{suffixOf(row)}</span>
                           <button
                             data-plus
-                            aria-label={`Increase ${row.label}`}
+                            aria-label={t('cheats.increase', {
+                              label: rowLabel(row.field),
+                            })}
                             disabled={!cheats.enabled}
                             onclick={() =>
                               oncheats(stepCheat(cheats, row.field, 1))}
@@ -1567,11 +1706,11 @@
                         <span class="value">
                           <input
                             type="number"
-                            aria-label={row.label}
+                            aria-label={rowLabel(row.field)}
                             min={row.min}
                             max={row.max}
                             step="1"
-                            placeholder="Game"
+                            placeholder={t('cheats.blank')}
                             value={cheats[row.field] ?? ''}
                             disabled={!cheats.enabled}
                             onchange={(event) => {
@@ -1587,13 +1726,13 @@
                               input.value = String(cheats[row.field] ?? '');
                             }}
                           />
-                          <span class="suffix">{row.suffix}</span>
+                          <span class="suffix">{suffixOf(row)}</span>
                         </span>
                       {:else}
                         <span class="value">
                           <input
                             type="checkbox"
-                            aria-label={row.label}
+                            aria-label={rowLabel(row.field)}
                             checked={cheats[row.field] as boolean}
                             disabled={!cheats.enabled}
                             onchange={(event) =>
@@ -1603,14 +1742,13 @@
                           />
                         </span>
                       {/if}
-                      <small class="help">{row.help}</small>
+                      <small class="help">
+                        {t(`cheats.rows.${row.field}.help`)}
+                      </small>
                     </div>
                   {/each}
                 {/each}
-                <p class="hint">
-                  Changes apply from the next match or battle. A summon joins a
-                  fighter right now (Ctrl+` in a running match).
-                </p>
+                <p class="hint">{t('cheats.hint')}</p>
               </div>
             </section>
           {:else}
@@ -1619,7 +1757,7 @@
               player={controlsPlayer}
               padIds={status.padIds}
               {capture}
-              note={controlsNote}
+              note={controlsNote?.() ?? null}
               {padFocus}
               onplayer={switchPlayer}
               onreset={resetPlayerControls}
@@ -1631,12 +1769,7 @@
       </div>
     {/if}
     <footer class="legend">
-      {#if view === 'summon'}
-        WASD / arrows move · Tab enemy / partner · G or Enter summon · Esc close
-      {:else}
-        Q / E tabs · ↑ ↓ focus · ← → adjust · Enter select · Esc close · Pad: LB
-        / RB tabs · A select · B back
-      {/if}
+      {view === 'summon' ? t('menu.summonLegend') : t('menu.legend')}
     </footer>
   </div>
 </dialog>
@@ -1818,13 +1951,26 @@
     letter-spacing: 1.5px;
     color: var(--gold);
   }
+  /* The Language row (HPA-901) labels itself with a globe, so it is
+     findable from any language. */
+  .langrow .label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .globe {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
   /* The Opponent stepper: the old select's full-width row, stepped by the
      round ◀/▶ buttons instead (HPA-1220). */
   .oppstep {
     margin-top: 6px;
     width: 100%;
   }
-  .oppstep .oppvalue {
+  .oppstep .oppvalue,
+  .oppstep .langvalue {
     flex: 1;
     display: flex;
     align-items: center;

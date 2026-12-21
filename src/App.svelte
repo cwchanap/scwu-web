@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { badgeUrl } from './achievements/badges';
-  import { ACHIEVEMENTS } from './achievements/rules';
   import type {
     AchievementFact,
     AchievementId,
@@ -27,7 +26,8 @@
     saveControls,
     toBindings,
   } from './game/input';
-  import type { Controls, RawPadEdge } from './game/input';
+  import type { BindableControl, Controls, RawPadEdge } from './game/input';
+  import { t } from './i18n';
   import { fighterName } from './instructions/fighters';
   import Menu from './Menu.svelte';
   import {
@@ -135,8 +135,7 @@
           ? 'letterbox'
           : 'band';
   }
-  const achievementLabel = (id: AchievementId) =>
-    ACHIEVEMENTS.find((entry) => entry.id === id)?.label ?? id;
+  const achievementLabel = (id: AchievementId) => t(`achievements.${id}.name`);
   function showToast() {
     toast = toasts.queue()[0] ?? null;
     if (!toast || toastTimer !== undefined) return;
@@ -157,18 +156,18 @@
       if (unlocks.length) showToast();
     });
   }
-  const touchControls: { control: Control; label: string; symbol: string }[] = [
-    { control: 'left', label: 'Move left', symbol: '←' },
-    { control: 'right', label: 'Move right', symbol: '→' },
-    { control: 'jump', label: 'Jump', symbol: '↑' },
-    { control: 'crouch', label: 'Crouch', symbol: '↓' },
-    { control: 'punch', label: 'Punch', symbol: 'G' },
-    { control: 'kick', label: 'Kick', symbol: 'H' },
-    { control: 'dash', label: 'Dash', symbol: '⇧' },
-    { control: 'throw', label: 'Throw', symbol: 'J' },
-    { control: 'hitUp', label: 'Hit Up', symbol: 'K' },
-    { control: 'iori', label: 'IORI', symbol: 'F' },
-    { control: 'ex', label: 'EX mode', symbol: 'E' },
+  const touchControls: { control: BindableControl; symbol: string }[] = [
+    { control: 'left', symbol: '←' },
+    { control: 'right', symbol: '→' },
+    { control: 'jump', symbol: '↑' },
+    { control: 'crouch', symbol: '↓' },
+    { control: 'punch', symbol: 'G' },
+    { control: 'kick', symbol: 'H' },
+    { control: 'dash', symbol: '⇧' },
+    { control: 'throw', symbol: 'J' },
+    { control: 'hitUp', symbol: 'K' },
+    { control: 'iori', symbol: 'F' },
+    { control: 'ex', symbol: 'E' },
   ];
   // The others' moves take Ryuko's keys (commands.ts). An authored fighter's
   // labels are its spec's (authored.ts), so none is named here.
@@ -310,11 +309,17 @@
       throw: 'Self KO',
     },
   };
-  const labelOf = (control: Control, label: string) => {
+  // A button's text: the fighter's own move name, else the control's.
+  const touchText = (control: BindableControl) => {
     const labels =
       authoredOf(fighter)?.labels ?? fighterLabels[fighter as Original];
-    return labels?.[control] || label;
+    return labels?.[control] || t(`touch.${control}`);
   };
+  // Left and right read as just the direction on the button.
+  const touchLabel = (control: BindableControl) =>
+    control === 'left' || control === 'right'
+      ? t('touchMove', { direction: touchText(control) })
+      : touchText(control);
   // A move key the fighter has no command or button for has no button, nor
   // a button no command with an action takes.
   const moveKeys = new Set(
@@ -508,10 +513,10 @@
   }
   const sayWinner = (winner: GameStatus['winner']) =>
     winner === 'draw'
-      ? 'Draw.'
+      ? t('app.result.draw')
       : winner === 'player'
-        ? 'Player 1 wins.'
-        : 'Player 2 wins.';
+        ? t('app.result.player1')
+        : t('app.result.player2');
   // The arena description follows the live keyboard bindings (HPA-1220):
   // defaults keep their phrasing, a remapped or unbound action reads as its
   // new key. Touch labels stay the defaults, as before.
@@ -527,7 +532,7 @@
   }
 </script>
 
-<svelte:head><title>SCWU — Training</title></svelte:head>
+<svelte:head><title>{t('app.title')}</title></svelte:head>
 <svelte:window
   onkeydown={(event) => {
     if (event.ctrlKey && event.code === 'Backquote' && summonOpenable) {
@@ -538,7 +543,7 @@
 />
 
 <main class="app-shell" id="main">
-  <section class="cabinet" aria-label="SCWU training match">
+  <section class="cabinet" aria-label={t('app.cabinet')}>
     <div class="stage-shell">
       <div class="stage-body">
         <div
@@ -546,13 +551,13 @@
           bind:this={host}
           tabindex="-1"
           role="application"
-          aria-roledescription="fighting game"
+          aria-roledescription={t('app.roleDescription')}
           aria-label={arenaLabel}
         ></div>
-        <div class="sr-only" aria-label="Match health">
+        <div class="sr-only" aria-label={t('app.status.matchHealth')}>
           <div
             role="meter"
-            aria-label="Player health"
+            aria-label={t('app.status.playerHealth')}
             aria-valuemin="0"
             aria-valuemax={status.life[0]}
             aria-valuenow={status.hp[0]}
@@ -561,7 +566,7 @@
           </div>
           <div
             role="meter"
-            aria-label="Opponent health"
+            aria-label={t('app.status.opponentHealth')}
             aria-valuemin="0"
             aria-valuemax={status.life[1]}
             aria-valuenow={status.hp[1]}
@@ -569,32 +574,36 @@
             {status.hp[1]}
           </div>
           <span>
-            Time: {Number.isFinite(status.seconds)
-              ? status.seconds
-              : 'Unlimited'}
+            {t('app.status.time', {
+              value: Number.isFinite(status.seconds)
+                ? status.seconds
+                : t('app.status.unlimited'),
+            })}
           </span>
           <span>
-            Round: {status.winner
-              ? 'over'
-              : status.roundActive
-                ? 'live'
-                : 'not started'}
+            {t('app.status.round', {
+              state: status.winner
+                ? t('app.status.roundOver')
+                : status.roundActive
+                  ? t('app.status.roundLive')
+                  : t('app.status.roundIdle'),
+            })}
           </span>
-          <span>Action: {status.action}</span>
+          <span>{t('app.status.action', { action: status.action })}</span>
           <!-- A joined local VS (HPA-1219): the Menu's Vs. 2P and the
                second seat's own controls, announced off the canvas. -->
-          {#if status.versus}<span>Versus: 2P</span>{/if}
+          {#if status.versus}<span>{t('app.status.versus')}</span>{/if}
           <!-- The canvas HUD's gold CHEAT tag, announced for assistive
                tech: set when the battle's snapshot runs under Cheat mode
                or a summon joined it (GameStatus.cheated). -->
-          {#if status.cheated}<span>Cheat mode is on for this run.</span>{/if}
+          {#if status.cheated}<span>{t('app.status.cheated')}</span>{/if}
           <!-- The canvas HUD's ENEMIES LEFT counter, announced for
                assistive tech: defined only while a live B.R. CHAOS
                battle reports it, zero included (GameStatus
                .enemiesRemaining). -->
           <span role="status">
             {status.enemiesRemaining !== undefined
-              ? `Enemies left: ${status.enemiesRemaining}`
+              ? t('app.status.enemiesLeft', { count: status.enemiesRemaining })
               : ''}
           </span>
         </div>
@@ -626,34 +635,38 @@
         </section>
         {#if status.error}
           <div class="stage-overlay">
-            <h2>Couldn’t enter the arena.</h2>
+            <h2>{t('app.errorTitle')}</h2>
             <p>{status.error}</p>
             <button
               class="primary-button"
               onclick={() => window.location.reload()}
             >
-              Try again
+              {t('app.retry')}
             </button>
           </div>
         {:else if !status.ready}
           <div class="stage-overlay">
-            <h2>Loading SCWU…</h2>
-            <p>Opening {STAGE_CATALOG[stage].name}.</p>
+            <h2>{t('app.loadingTitle')}</h2>
+            <p>{t('app.loadingStage', { stage: STAGE_CATALOG[stage].name })}</p>
           </div>
         {:else if status.paused && !menuOpen}
           <!-- status.paused includes the modal's freeze; the open dialog
                covers the overlay's unclickable Resume button. -->
           <div class="pause-overlay" aria-live="polite">
-            <img src={`${asset}ui/146.png`} alt="Pause" />
-            <button class="primary-button" onclick={pause}>Resume match</button>
+            <img src={`${asset}ui/146.png`} alt={t('app.pause')} />
+            <button class="primary-button" onclick={pause}>
+              {t('app.resume')}
+            </button>
           </div>
         {/if}
         <div class="sr-only" aria-live="polite">
-          {#if status.winner}{status.seconds === 0 ? 'Time up.' : 'KO.'}
+          {#if status.winner}{status.seconds === 0
+              ? t('app.result.timeUp')
+              : t('app.result.ko')}
             {sayWinner(status.winner)}
-            {#if status.matchWinner}Match over: {sayWinner(
-                status.matchWinner,
-              )}{/if}{/if}
+            {#if status.matchWinner}{t('app.result.matchOver', {
+                result: sayWinner(status.matchWinner),
+              })}{/if}{/if}
         </div>
         <button
           class="absolute top-2 right-2 z-10 flex items-center gap-1.5 border border-[#8a6a2f] bg-[#141a20e6] px-3 py-2 font-bold italic text-[#ffd24a] hover:bg-[#241a0c] disabled:opacity-40"
@@ -674,7 +687,7 @@
               d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
             />
           </svg>
-          Menu
+          {t('app.menuButton')}
         </button>
         <!-- HPA-771: the polite live region stays mounted, empty, so the first
              unlock is announced as a content change. It lives in the arena's
@@ -702,7 +715,7 @@
                 decoding="async"
               />
               <span class="toast-copy">
-                <span class="toast-kicker">Achievement unlocked</span>
+                <span class="toast-kicker">{t('app.achievementUnlocked')}</span>
                 <strong>{achievementLabel(toast.id)}</strong>
               </span>
             </div>
@@ -711,7 +724,7 @@
       </div>
     </div>
   </section>
-  <div class="touch-controls" aria-label="Touch controls">
+  <div class="touch-controls" aria-label={t('app.touchControls')}>
     {#each touchControls.filter( (item) => has(item.control) ) as item (item.control)}
       <button
         class:attack-control={[
@@ -722,7 +735,7 @@
           'iori',
           'ex',
         ].includes(item.control)}
-        aria-label={labelOf(item.control, item.label)}
+        aria-label={touchLabel(item.control)}
         disabled={!status.ready ||
           status.paused ||
           (!!status.winner && !status.selecting)}
@@ -739,9 +752,7 @@
         onkeyup={() => session?.scene.control(item.control, false)}
         onblur={() => session?.scene.control(item.control, false)}
       >
-        <strong>{item.symbol}</strong><span>
-          {labelOf(item.control, item.label).replace('Move ', '')}
-        </span>
+        <strong>{item.symbol}</strong><span>{touchText(item.control)}</span>
       </button>
     {/each}
   </div>
