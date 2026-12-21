@@ -4,7 +4,7 @@ import { perStockOf } from './characters';
 import type { Original, Who } from './characters';
 import { LIFE, ROUNDS_TO_WIN } from './matchWorld';
 import type { Match } from './match';
-import { readout } from './rules';
+import { readout, windShown } from './rules';
 import type { Pip, ShardState, ShardView } from './rules';
 import ui from './generated/ui.json';
 
@@ -718,6 +718,37 @@ export function createHud(
     .setScrollFactor(0)
     .setDepth(screenDepth(0x19))
     .setVisible(false);
+  // Authored (HPA-1050): the wind's arrow, centred under the clock between
+  // the CHEAT tag (y 44) and the CHAOS counter (y 72, which free practice
+  // never shows) — the CHEAT tag's style in pale cyan. Its text, colour and
+  // stroke, and the streaks below, follow rules/wind.ts's windShown read
+  // each update.
+  const windTag = scene.add
+    .text(320 * scale, 58 * scale, '', {
+      fontFamily: 'monospace',
+      fontSize: '15px',
+      fontStyle: 'italic bold',
+      color: '#7fe3ff',
+      stroke: '#7a2d00',
+      strokeThickness: 3,
+    })
+    .setOrigin(0.5)
+    .setScrollFactor(0)
+    .setDepth(screenDepth(0x19))
+    .setVisible(false);
+  // Authored (HPA-1050): a pool of 12 streaks drifting down the play area
+  // with the wind (rules/wind.ts), above the stage backgrounds and below
+  // the bars and fighters. Each keeps a fixed seed, lane and length; the
+  // update places it from match.ticks, wrapping over the 960-wide canvas
+  // with room for its own length.
+  const streaks = Array.from({ length: 12 }, (_, i) =>
+    scene.add
+      .rectangle(0, 40 + i * 48, 40 + (i % 4) * 12, 2, 0x7fe3ff, 0.15)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(screenDepth(0x10))
+      .setVisible(false),
+  );
 
   // The counter's caller passes the scene's gated live-battle count so
   // the canvas tag and GameStatus.enemiesRemaining always agree — a
@@ -813,6 +844,35 @@ export function createHud(
     ];
     cheatTag.setVisible(match.cheated);
     setEnemiesRemaining(remaining);
+    // Authored (HPA-1050): the wind's read-out each update (rules/wind.ts
+    // windShown): the arrow's text, colour and stroke by the wind's
+    // strength, and the streaks placed from the ticks at its speed, alpha
+    // and thickness — hidden together while the wind is off.
+    const wind = windShown(match);
+    const arrow = wind ? (wind.dir === 1 ? '▶' : '◀') : '';
+    windTag
+      .setVisible(wind !== undefined)
+      .setText(wind ? `WIND ${arrow.repeat(wind.gale ? 2 : 1)}` : '')
+      .setColor(wind?.gale ? '#e0fbff' : '#7fe3ff')
+      .setStroke('#7a2d00', wind?.gale ? 5 : 3);
+    streaks.forEach((streak, i) => {
+      if (!wind) {
+        streak.setVisible(false);
+        return;
+      }
+      const len = 40 + (i % 4) * 12;
+      const span = 960 + len;
+      streak
+        .setVisible(true)
+        .setAlpha(wind.gale ? 0.3 : 0.15)
+        .setSize(len, wind.gale ? 3 : 2)
+        .setPosition(
+          (((i * 83 + match.ticks * (wind.gale ? 12 : 6) * wind.dir) % span) +
+            span) %
+            span,
+          40 + i * 48,
+        );
+    });
     strips.forEach((strip, index) =>
       strip.setTexture(tint(`ui-${40 + index}`, { r: dim, g: dim, b: dim })),
     );

@@ -19,12 +19,15 @@ import type { Name, ShardState, ShardView } from './memory';
 // reads them. Each rule module is plain functions over state the match holds
 // (rules/armour.ts: DELTA's armour, worn while he fights; rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
 // shots holding through a super's freeze; rules/stun.ts: a fighter stuck in
-// the floor or dazed; rules/timed.ts: a state a fighter is in for a while), and these
+// the floor or dazed; rules/timed.ts: a state a fighter is in for a while;
+// rules/wind.ts: the whole-stage wind of free practice), and these
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
 export { NAME_TICKS, STARS_RISE };
 export type { Name, Pip, ShardState, ShardView };
+// The wind while it blows (hud.ts's arrow and streaks), nothing while off.
+export { windShown } from './wind';
 
 // What the slot shows: one of two reads, a fighter having at most one.
 export type Readout =

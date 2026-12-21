@@ -101,7 +101,24 @@ const hudScene = () => {
           3,
         );
       },
-      setAlpha: () => s,
+      // A rectangle's fill alpha, as the wind's streaks set it each update.
+      alpha: 1,
+      setAlpha(alpha: number) {
+        this.alpha = alpha;
+        return this;
+      },
+      // A rectangle's drawn size, as the wind's streaks set it each update.
+      size: { width: 0, height: 0 },
+      setSize(width: number, height: number) {
+        this.size = { width, height };
+        return this;
+      },
+      // A text's stroke, as the wind's arrow sets it each update.
+      stroke: { color: '', thickness: 0 },
+      setStroke(color: string, thickness: number) {
+        this.stroke = { color, thickness };
+        return this;
+      },
       setBlendMode: () => s,
       setFlipX: () => s,
       // A name plate's drawn size (hud.ts places the read-out by it).
@@ -122,8 +139,11 @@ const hudScene = () => {
         images.push(s);
         return s;
       },
-      rectangle: () => {
+      rectangle: (x = 0, y = 0, width = 0, height = 0) => {
         const s = sprite();
+        s.x = x;
+        s.y = y;
+        s.size = { width, height };
         rects.push(s);
         return s;
       },
@@ -153,6 +173,10 @@ const hudScene = () => {
     tag: () => texts[0],
     cuts: () => [texts[1], texts[2]],
     counter: () => texts[3],
+    // The wind's arrow (the text after the CHAOS counter) and its 12
+    // streaks (the rectangles after the glows) (HPA-1050).
+    windTag: () => texts[4],
+    streaks: () => rects.slice(4, 16),
     // The name plates (12th/13th image), and every image made so far: the
     // read-out's pips come after the rest, as a fighter first needs them.
     names: () => [images[11], images[12]],
@@ -355,7 +379,7 @@ it("lines DELTA's row of shards up under his name plate, mirrored for the left",
   const update = createHud(hud.as, (key) => key);
   for (const plate of hud.names())
     Object.assign(plate, { displayWidth: 91 * 1.05, displayHeight: 20 * 1.05 });
-  const built = [hud.images().length, 4];
+  const built = [hud.images().length, 5];
   const match = new Match('practice', false, 0, ['delta', 'delta']);
   const [one, two] = match.fighters;
   // 1P has met PUNCH twice and KICK once; 2P is empty.
@@ -461,7 +485,7 @@ it('lights the full recall’s count of shards from his face, the far end going 
     memoryRecall(right, lit);
     update(match, undefined);
     const [one, two] = [row(0), row(3)];
-    const names = hud.texts().slice(4);
+    const names = hud.texts().slice(5);
     for (const side of [one, two])
       expect(side.map(([texture]) => texture)).toEqual(
         textures.map((state) => `hud-shard-${state}`),
@@ -1160,4 +1184,62 @@ it('slides VS L and VS R in after the last round too, then ends the match (state
     [3, 25],
   ]);
   expect(match.endingTicks - match.roundEnd).toBe(NEXT_ROUND_TICKS);
+});
+
+// Authored (HPA-1050): the wind's HUD read-out (rules/wind.ts windShown).
+// The arrow sits under the clock beside the CHEAT tag; the 12 streaks drift
+// down the play area from match.ticks, seed i*83, lane y 40 + i*48, length
+// 40 + (i % 4) * 12, wrapping over the 960-wide canvas.
+it('hides the wind arrow and streaks while the wind is off', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('practice', false, 0, ['ryuko', 'chung']);
+  update(match, match.enemiesRemaining);
+  expect(hud.windTag().visible).toBe(false);
+  expect(hud.windTag().text).toBe('');
+  expect(hud.streaks().map((streak) => streak.visible)).toEqual(
+    Array(12).fill(false),
+  );
+});
+
+it('shows WIND ▶ for a right wind, streaks drifting right', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('practice', false, 0, ['ryuko', 'chung']);
+  match.wind = { dir: 1, gale: false };
+  match.ticks = 100;
+  update(match, match.enemiesRemaining);
+  expect(hud.windTag().visible).toBe(true);
+  expect(hud.windTag().text).toBe('WIND ▶');
+  expect(hud.windTag().style.color).toBe('#7fe3ff');
+  expect(hud.windTag().stroke.thickness).toBe(3);
+  hud.streaks().forEach((streak, i) => {
+    expect(streak.visible).toBe(true);
+    expect(streak.alpha).toBe(0.15);
+    expect(streak.size.height).toBe(2);
+    const span = 960 + 40 + (i % 4) * 12;
+    expect(streak.x).toBe((((i * 83 + 100 * 6) % span) + span) % span);
+    expect(streak.y).toBe(40 + i * 48);
+  });
+});
+
+it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's alpha", () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('practice', false, 0, ['ryuko', 'chung']);
+  match.wind = { dir: -1, gale: true };
+  match.ticks = 100;
+  update(match, match.enemiesRemaining);
+  expect(hud.windTag().visible).toBe(true);
+  expect(hud.windTag().text).toBe('WIND ◀◀');
+  expect(hud.windTag().style.color).toBe('#e0fbff');
+  expect(hud.windTag().stroke.thickness).toBe(5);
+  hud.streaks().forEach((streak, i) => {
+    expect(streak.visible).toBe(true);
+    expect(streak.alpha).toBe(0.3);
+    expect(streak.size.height).toBe(3);
+    const span = 960 + 40 + (i % 4) * 12;
+    expect(streak.x).toBe((((i * 83 - 100 * 12) % span) + span) % span);
+    expect(streak.y).toBe(40 + i * 48);
+  });
 });
