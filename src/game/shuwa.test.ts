@@ -13,7 +13,7 @@ import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
 import { exMode, FIGHTER_Z, fighterPose } from './matchActors';
 import { LIFE } from './matchWorld';
 import { Match } from './match';
-import type { Fighter, Input } from './matchTypes';
+import type { Effect, Fighter, Input } from './matchTypes';
 import { animationDuration, script } from './animations';
 import { bytesOf, parsePack } from './packs';
 import { lampState } from './rules/clock';
@@ -1023,27 +1023,31 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     const up = (ringRun(undefined)[1].x - ringRun(undefined)[0].x) / 2;
     const { match } = duel('shuwa', 0, 1200);
     match.wind = { dir: -1, gale: true };
-    const ring = () => objects(match, 227, 0)[0];
     match.step({}, {});
     match.step({ axe: true }, {});
+    let ring: Effect | undefined;
     let spawnX = NaN;
-    let out = false;
     const xs: number[] = [];
     const ys: number[] = [];
+    const falls: number[] = [];
+    // Its own motion too (the ring flies flat, so none): the floor crossing
+    // is the object's vy and gravity plus the wind fall's.
+    const owns: number[] = [];
+    const out: boolean[] = [];
     for (let t = 0; t < 220; t++) {
       match.step({}, {});
-      const r = ring();
-      if (!r) {
-        if (out) break; // the floor took it this tick
-        continue; // not out yet
+      if (!ring) {
+        ring = objects(match, 227, 0)[0];
+        if (ring) spawnX = ring.x; // age −1
+        continue;
       }
-      out = true;
-      if (Number.isNaN(spawnX))
-        spawnX = r.x; // age −1
-      else {
-        xs.push(r.x);
-        ys.push(r.y);
-      }
+      const here = match.effects.includes(ring);
+      out.push(here);
+      if (!here) continue;
+      xs.push(ring.x);
+      ys.push(ring.y);
+      falls.push(ring.wind?.fall ?? 0);
+      owns.push(ring.vy + ring.gravity);
     }
     expect(spawnX).not.toBeNaN();
     // Into the wind it gains the same half-step every tick — still her way,
@@ -1058,10 +1062,26 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     }
     expect(xs[n - 1]).toBeCloseTo(spawnX + n * up, 3);
     for (let t = n; t < xs.length; t++) expect(xs[t]).toBe(xs[t - 1]);
-    // It falls the while, short of the floor every tick it is still out,
-    // and the fall's last tick is the one match.effects loses it.
-    expect(ys.at(-1)!).toBeLessThan(0);
+    // The same ring object — not just some clip 227 — still in
+    // match.effects every tick up to the one before its removal, and gone
+    // on that very next tick.
+    const last = out.lastIndexOf(true);
+    expect(last).toBeGreaterThan(n);
+    expect(out.indexOf(false)).toBe(last + 1);
+    // It falls the while — the wind's fall growing every stalled tick —
+    // short of the floor every tick it is still out, and its last observed
+    // y is still above the floor with the very next step (its own vy and
+    // gravity plus its own fall and WIND.fall, the rule's own arithmetic:
+    // moveObjects moves it, then the rule) carrying it past 0: the removal
+    // is the floor's, at the crossing.
+    const lastY = ys.at(-1)!;
+    expect(lastY).toBeLessThan(0);
+    expect(
+      lastY + (owns.at(-1)! + (falls.at(-1)! + WIND.fall)),
+    ).toBeGreaterThanOrEqual(0);
     for (const y of ys.slice(n)) expect(y).toBeLessThan(0);
+    for (let t = n + 1; t < falls.length; t++)
+      expect(falls[t]).toBeGreaterThan(falls[t - 1]);
   });
 
   it('a super’s freeze holds a falling stalled ring still, and it falls on from there', () => {
@@ -1071,21 +1091,33 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     match.step({}, {});
     match.step({ axe: true }, {});
     for (let t = 0; t < 20 && !ring(); t++) match.step({}, {});
-    while (!ring()!.wind?.stalled) match.step({}, {});
+    // Bounded, so a rule that never stalls fails here instead of hanging
+    // the worker.
+    for (let t = 0; t < 220 && !ring()?.wind?.stalled; t++) match.step({}, {});
+    expect(ring()?.wind?.stalled).toBe(true);
+    const held = ring()!;
     // A few ticks of fall first, so the freeze holds a real fall.
     for (let t = 0; t < 5; t++) match.step({}, {});
-    const falling = [ring()!.x, ring()!.y];
-    expect(ring()!.wind!.fall).toBeGreaterThan(0);
+    const falling = [held.x, held.y];
+    expect(held.wind!.fall).toBeGreaterThan(0);
     match.freeze = 20;
     while (match.freeze) {
       match.step({}, {});
-      expect([ring()!.x, ring()!.y]).toEqual(falling);
+      expect([held.x, held.y]).toEqual(falling);
     }
     // The fall resumes from where it held, and the floor takes it.
     match.step({}, {});
-    expect(ring()!.y).toBeGreaterThan(falling[1]);
-    expect(ring()!.wind!.fall).toBeGreaterThan(0);
-    while (ring()) match.step({}, {});
+    expect(held.y).toBeGreaterThan(falling[1]);
+    expect(held.wind!.fall).toBeGreaterThan(0);
+    // Bounded too, so a rule that never drops it fails here instead of
+    // hanging: the object match.effects loses is this ring, gone the very
+    // tick its fall crosses the floor.
+    let gone = -1;
+    for (let t = 0; t < 120 && gone < 0; t++) {
+      match.step({}, {});
+      if (!match.effects.includes(held)) gone = t;
+    }
+    expect(gone).toBeGreaterThan(0);
     expect(objects(match, 227, 0)).toEqual([]);
   });
 
