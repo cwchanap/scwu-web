@@ -151,6 +151,13 @@ test('a Japanese browser reads 日本語, switches to 繁體中文 in the Menu a
   await expect(guide.getByRole('link', { name: en.page.back })).toBeVisible();
   await expect(guide.getByText(en.guide.motionNote)).toBeVisible();
   await expect(pick('English')).toHaveAttribute('aria-pressed', 'true');
+  // The game tab, Menu still open behind it, follows without a reload (a
+  // reload would restart the match).
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(
+    page.getByRole('dialog', { name: en.menu.dialog, exact: true }),
+  ).toBeVisible();
+  await expect(health(en)).toContainText('510 510');
 
   // The choice is saved for every page: a reload keeps it, the profile page
   // opens in it and its picker switches it too.
@@ -166,7 +173,7 @@ test('a Japanese browser reads 日本語, switches to 繁體中文 in the Menu a
   await pick('English').click();
   await guide.close();
 
-  // And a fresh load of the game reads it: English now.
+  // And a fresh load of the game reads it too: English.
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(menuButton(en)).toBeVisible();

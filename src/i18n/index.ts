@@ -112,17 +112,31 @@ export const language = (): Language => {
 
 // Applies a language to the page: every t() re-renders and <html lang> picks
 // the Japanese or Chinese Han shapes and the font stack (arcade.css).
+// A pick of the language already shown redraws nothing (Profile's Google
+// button would be torn down and rebuilt for no change).
 export const setLanguage = (next: Language) => {
+  const same = next === current;
   current = next;
   if (typeof document !== 'undefined') document.documentElement.lang = next;
-  changed();
+  if (!same) changed();
 };
 
-// Each page's entry point: the saved language, else the browser's.
-export const initLanguage = () =>
+// A pick made in another tab (the guide or profile opened from the Menu)
+// reaches this one: the browser fires 'storage' only in the other tabs. One
+// stable listener, so every initLanguage() call adds it once.
+const onStorage = (event: StorageEvent) => {
+  if (event.key === LANGUAGE_KEY && isLanguage(event.newValue))
+    setLanguage(event.newValue);
+};
+
+// Each page's entry point: the saved language, else the browser's, and then
+// follows a pick made in another tab.
+export const initLanguage = () => {
   setLanguage(
     loadLanguage((key) => localStorage.getItem(key), navigator.languages),
   );
+  window.addEventListener('storage', onStorage);
+};
 
 // A pick in the UI: applied at once and saved for the next visit.
 export const chooseLanguage = (next: Language) => {

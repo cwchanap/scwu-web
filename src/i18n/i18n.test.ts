@@ -239,13 +239,28 @@ describe('the browser entry points', () => {
     const root = { lang: '' };
     const store = new Map<string, string>();
     if (saved) store.set(LANGUAGE_KEY, saved);
+    const listeners: Array<(event: StorageEvent) => void> = [];
     vi.stubGlobal('document', { documentElement: root });
     vi.stubGlobal('navigator', { languages });
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => void store.set(key, value),
     });
-    return { root, store };
+    vi.stubGlobal('window', {
+      addEventListener: (
+        type: string,
+        listener: (event: StorageEvent) => void,
+      ) => {
+        if (type === 'storage' && !listeners.includes(listener))
+          listeners.push(listener);
+      },
+    });
+    // What another tab's write looks like to this one.
+    const otherTab = (key: string, newValue: string | null) =>
+      listeners.forEach((listener) =>
+        listener({ key, newValue } as StorageEvent),
+      );
+    return { root, store, listeners, otherTab };
   };
 
   afterEach(() => {
@@ -277,5 +292,19 @@ describe('the browser entry points', () => {
     expect(store.get(LANGUAGE_KEY)).toBe('ja');
     initLanguage();
     expect(root.lang).toBe('ja');
+  });
+
+  it('follows a pick made in another tab, and only a real language', () => {
+    const { root, listeners, otherTab } = browser(['en-US']);
+    initLanguage();
+    initLanguage();
+    expect(listeners).toHaveLength(1);
+    otherTab(LANGUAGE_KEY, 'zh-Hant');
+    expect(root.lang).toBe('zh-Hant');
+    expect(t('menu.tabs.match')).toBe(textOf('zh-Hant', 'menu.tabs.match'));
+    otherTab(LANGUAGE_KEY, 'fr');
+    otherTab(LANGUAGE_KEY, null);
+    otherTab('scwu.cheats', 'ja');
+    expect(root.lang).toBe('zh-Hant');
   });
 });
