@@ -78,7 +78,10 @@ export interface SceneRect {
 // stay with the specs that sample. The cyan count also reports its
 // horizontal extent: cyanLeft/cyanRight are the counted pixels' min
 // and max x in the same scene convention as the rects, both null when
-// no pixel counts as cyan.
+// no pixel counts as cyan. Beside cyan, arrow counts the normal arrow
+// fill alone (the cyan test's #7fe3ff clause): the CPU's near-white
+// effects pass the gale clause and never this one, so the wind spec's
+// absence checks read it.
 export const sampleScene = async (
   page: Page,
   rects: Record<string, SceneRect>,
@@ -102,6 +105,7 @@ export const sampleScene = async (
           lum: number;
           gold: number;
           cyan: number;
+          arrow: number;
           cyanLeft: number | null;
           cyanRight: number | null;
         }
@@ -119,6 +123,7 @@ export const sampleScene = async (
         let lum = 0,
           gold = 0,
           cyan = 0,
+          arrow = 0,
           cyanLeft = -1,
           cyanRight = -1;
         for (let i = 0; i < d.length; i += 4) {
@@ -149,11 +154,21 @@ export const sampleScene = async (
             if (cyanLeft < 0 || px < cyanLeft) cyanLeft = px;
             if (px > cyanRight) cyanRight = px;
           }
+          // The normal fill's clause alone (the cyan test's first): a
+          // near-white effect is within 16 of the gale's #e0fbff but its
+          // red is far from 127, so arrow stays the arrow's own glyphs.
+          if (
+            Math.abs(d[i] - 127) < 16 &&
+            Math.abs(d[i + 1] - 227) < 16 &&
+            Math.abs(d[i + 2] - 255) < 16
+          )
+            arrow++;
         }
         out[name] = {
           lum: lum / (3 * (d.length / 4)),
           gold,
           cyan,
+          arrow,
           cyanLeft: cyan > 0 ? sceneX(cyanLeft) : null,
           cyanRight: cyan > 0 ? sceneX(cyanRight) : null,
         };

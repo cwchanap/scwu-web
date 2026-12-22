@@ -61,15 +61,16 @@ Run `git rebase origin/main`. At each stop read the conflict hunks and resolve t
 
 - [ ] **Step 3: Prove the replay**
 
-Run:
+`git range-diff` omits merge commits, so the dropped merge is shown structurally and the replay is proven in two pieces around it. Run:
 
 ```bash
-git range-diff 7192d105..refs/backup/hpa-1050-pre-rebase origin/main..HEAD > /tmp/hpa-1050-range-diff.txt
-grep -cE '^ *[0-9]+: +[0-9a-f]+ ' /tmp/hpa-1050-range-diff.txt
-grep -E '^ *[-!<>] |: +[0-9a-f]+ ! ' /tmp/hpa-1050-range-diff.txt | head -20
+git range-diff 7192d105..5edb995b origin/main..HEAD~28 > /tmp/hpa-1050-range-diff-a.txt
+git range-diff refs/backup/hpa-1050-pre-rebase~28..refs/backup/hpa-1050-pre-rebase HEAD~28..HEAD > /tmp/hpa-1050-range-diff-b.txt
+git rev-list --merges --count origin/main..HEAD
+git log --first-parent --oneline 5edb995b..refs/backup/hpa-1050-pre-rebase | tail -1
 ```
 
-Expected: 26 commits on the left and 25 on the right; the one missing commit is the first run's merge of `main` (`1c4d0c2f`); every other pair is `=` except the four commits named in Files, which are `!`; for each of those the printed diff of diffs touches only the Wind hunks and the import block.
+Expected: (a) 3 pairs, all `=`; (b) 28 pairs, 27 `=` and as `!` exactly the commits that stopped on a conflict (one in this run: the Wind row's first commit), each `!` pair's diff of diffs touching only the Wind hunks and the import block; no merge in the new history (`0`); the old first-parent chain ending at `1c4d0c2f Merge …`.
 
 - [ ] **Step 4: Gates on the replayed head**
 
