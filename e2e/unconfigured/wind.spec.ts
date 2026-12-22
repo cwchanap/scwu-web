@@ -18,26 +18,31 @@ import {
 // the arrow misses it and the count stays the arrow's solid glyphs.
 const WIND_ARROW: SceneRect = { x: 420, y: 80, w: 120, h: 16 };
 
-// The cyan count margins, measured through this boot path: with the
-// wind off the rect holds none of the arrow's colours (0), "WIND ▶"
-// fills ≈150, a gale ≈200; the mean luminance repeats exactly, and the
-// gale's brighter fill lifts it by ≈2.2.
-const NONE_MAX = 4;
+// The cyan margins, measured through this boot path: with the wind off
+// the rect holds none of the arrow's colours (exactly 0), "WIND ▶" fills
+// ≈150, a gale ≈200; the mean luminance repeats exactly, and the gale's
+// brighter fill lifts it by ≈2.2.
 const SHOWN_MIN = 60;
 
 const arrowSample = async (page: Page) =>
   (await sampleScene(page, { arrow: WIND_ARROW })).arrow;
 
-// The arrow absent from the rect. In a live Vs. CPU round the CPU's
-// pale-cyan bursts cross the top for ~a frame at a time (measured: two
-// in a minute, one read as 85), while the arrow itself would read every
-// sample — two quiet reads a second apart show it absent, a burst
+// The cyan pixels' horizontal extent (scene px). Both samples carry cyan
+// (their counts are asserted first), so neither end is null.
+const extent = (s: { cyanLeft: number | null; cyanRight: number | null }) =>
+  s.cyanRight! - s.cyanLeft!;
+
+// The arrow absent from the rect: every read counts exactly zero cyan
+// pixels, the "none" the brief requires. In a live Vs. CPU round the
+// CPU's pale-cyan bursts cross the top for ~a frame at a time (measured:
+// two in a minute, one read as 85), while the arrow itself would read
+// every sample — two zero reads a second apart show it absent, a burst
 // spoiling at most one of them.
 const arrowAbsent = async (page: Page) => {
   let quiet = 0;
   const deadline = Date.now() + 12_000;
   while (quiet < 2 && Date.now() < deadline) {
-    quiet = (await arrowSample(page)).cyan <= NONE_MAX ? quiet + 1 : 0;
+    quiet = (await arrowSample(page)).cyan === 0 ? quiet + 1 : 0;
     await page.waitForTimeout(800);
   }
   expect(quiet).toBe(2);
@@ -90,7 +95,7 @@ test('the HUD arrow draws only with the wind and brightens in a gale', async ({
   await expect(value).toHaveText('Off');
   await closeMenu(dialog);
   const off = await arrowSample(page);
-  expect(off.cyan).toBeLessThanOrEqual(NONE_MAX);
+  expect(off.cyan).toBe(0);
 
   // Right: the arrow shows under the clock.
   await openMatchTab(menu, dialog);
@@ -110,6 +115,8 @@ test('the HUD arrow draws only with the wind and brightens in a gale', async ({
   const gale = await arrowSample(page);
   expect(gale.cyan).toBeGreaterThan(right.cyan);
   expect(gale.lum).toBeGreaterThan(right.lum);
+  // And wider: the doubled arrow reaches further across the rect.
+  expect(extent(gale)).toBeGreaterThan(extent(right));
 });
 
 test('the saved wind plays before the Menu opens, and the Menu shows it', async ({
@@ -165,8 +172,15 @@ test('the wind row and its arrow are free practice only', async ({ page }) => {
   const cpuDialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(cpuDialog).toBeVisible();
   await cpuDialog.getByRole('button', { name: 'Match', exact: true }).click();
+  // The setting survives the mode switch: the row still reads the Right
+  // set above while its steppers are disabled, so the zero reads above
+  // prove the gate suppresses an enabled setting, not an off one.
+  await expect(cpuDialog.locator('[data-wind-value]')).toHaveText('Right');
   await expect(
     cpuDialog.getByRole('button', { name: 'Next wind' }),
+  ).toBeDisabled();
+  await expect(
+    cpuDialog.getByRole('button', { name: 'Previous wind' }),
   ).toBeDisabled();
   await expect(cpuDialog.getByLabel('Max stock')).toBeDisabled();
   await closeMenu(cpuDialog);
