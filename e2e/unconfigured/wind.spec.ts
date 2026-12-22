@@ -35,17 +35,18 @@ const arrowSample = async (page: Page) =>
 const extent = (s: { cyanLeft: number | null; cyanRight: number | null }) =>
   s.cyanRight! - s.cyanLeft!;
 
-// The arrow absent from the rect: every read counts exactly zero cyan
-// pixels, the "none" the brief requires. In a live Vs. CPU round the
-// CPU's pale-cyan bursts cross the top for ~a frame at a time (measured:
-// two in a minute, one read as 85), while the arrow itself would read
-// every sample — two zero reads a second apart show it absent, a burst
-// spoiling at most one of them.
+// The arrow absent from the rect: every read counts exactly zero of the
+// normal fill — `arrow`, the #7fe3ff clause alone, not `cyan`. In a live
+// Vs. CPU round the CPU's near-white effects pass the gale fill's
+// tolerance (a near-white pixel is within 16 of #e0fbff; measured: one
+// read saw ~85 "cyan" pixels for a frame) and never the normal fill's,
+// whose red channel 127 is far from any near-white. Two zero reads a
+// second apart show the arrow absent; a burst spoils at most one of them.
 const arrowAbsent = async (page: Page) => {
   let quiet = 0;
   const deadline = Date.now() + 12_000;
   while (quiet < 2 && Date.now() < deadline) {
-    quiet = (await arrowSample(page)).cyan === 0 ? quiet + 1 : 0;
+    quiet = (await arrowSample(page)).arrow === 0 ? quiet + 1 : 0;
     await page.waitForTimeout(800);
   }
   expect(quiet).toBe(2);
@@ -152,6 +153,7 @@ test('the HUD arrow draws only with the wind and brightens in a gale', async ({
   await closeMenu(dialog);
   const off = await arrowSample(page);
   expect(off.cyan).toBe(0);
+  expect(off.arrow).toBe(0);
 
   // Right: the arrow shows under the clock.
   await openMatchTab(menu, dialog);
@@ -160,6 +162,9 @@ test('the HUD arrow draws only with the wind and brightens in a gale', async ({
   await closeMenu(dialog);
   const right = await arrowSample(page);
   expect(right.cyan).toBeGreaterThan(SHOWN_MIN);
+  // The normal fill alone must also clear SHOWN_MIN: an arrow count that
+  // saw nothing would make the absence check below pass vacuously.
+  expect(right.arrow).toBeGreaterThan(SHOWN_MIN);
 
   // Gale right: doubled arrows, brighter fill, thicker stroke.
   await openMatchTab(menu, dialog);
