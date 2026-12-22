@@ -39,20 +39,21 @@ Git. Never force a checkout over dirty DVC outputs, never commit credential mate
 A folder with `game/spec.json` is an authored fighter: a fighter with no original file, built from a donor fighter's
 export and its own art. The exporter finds every one (`authored.fighters()`, sorted by folder name) and builds
 `generated/<folder>.json`, its `fighter-<folder>` pack, its `sounds/<folder>-<n>.wav` and its face on the CHAR SELECT
-sheets at its `seat`. No script or list names it, so adding the folder is all it takes.
+sheets at the cell its `seat` names. No script or list names it, so adding the folder is all it takes.
 
 `art/shuwa/README.md`, "The game's spec", is the contract: every key `spec.json` takes and what the exporter checks.
 `donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`: RYUKO, SHUWA's, and CHUNG, TOPPA's, from
 `DONORS`); a new donor is one entry there (a `FIGHTERS` key added to `DONORS` keeps its export), giving its export, the actions its own timeline plays besides its moves (the roots the authored
 fighter's shown-image and `cutInputs` checks walk from) and its twins. The roots must hold its guard reactions (RYUKO's
-149 to 170, CHUNG's their twins): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is one of the grid's
-GATE LOCK cells (42 to 44), each for one fighter.
+149 to 170, CHUNG's their twins): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is a free
+GATE LOCK cell (33, 42, 43 or 44) or a cell that takes a second form (29, 3-TIMES's), each for one fighter, and `player` is the
+fighter's own number (50 up, never reused), which story and B.R. seatings hold.
 
 The game side is in the spec too: its `game` block (command keys, back dash, button labels, the select screens its seat
 opens in, its low-life supers) travels in the export, and a `story` block (the fighter whose route its story mode runs and
 the authored partner who takes that fighter's partner's place) makes its story: the exporter builds the scenario from the
 route fighter's own. The exporter is the one check of it: it refuses a spec that lacks a
-setting (naming it), copies the spec's `name`, `donor` and `seat` beside the block, adds the name image its lettering
+setting (naming it), copies the spec's `name`, `donor`, `seat` and `player` beside the block, adds the name image its lettering
 replaces (found in the donor's select programs) and writes each fighter's entry to `generated/authored.json`, which
 `src/game/authored.ts` reads as it is. The game takes the fighter's reactions from its donor (`styleOf` in `match.ts`).
 What else a new fighter needs is its roster line in `src/game/characters.ts`, its tests and its guide page (`AGENTS.md`,

@@ -288,7 +288,7 @@ draw.sh runs it for every guide it needs.
 
 What `scripts/authored.py` reads to build SHUWA, a fighter with no original file (an authored fighter). Any folder
 `art/<key>/game/` with a `spec.json` is built the same way, from the keys below (`art/README.md`). A spec must have
-`name`, `donor`, `seat`, `game`, `stats`, `commands.keep`, `images` and `ui` (`portrait`, `name`, `tile`, `hudFace`,
+`name`, `donor`, `seat`, `player`, `game`, `stats`, `commands.keep`, `images` and `ui` (`portrait`, `name`, `tile`, `hudFace`,
 `hudFaceImages`, `palettes`), with `anchors.json` beside it; every other key may be left out, and its fighter then has none
 of that. Everything
 here is his own and committed; the donor's data is read from the game's files at export time. Nothing under `art/` may be
@@ -315,9 +315,14 @@ cut from the game.
 - `donor`: `ryuko`, one of the donors `main()` registers (`donors`). The donor's own export (for RYUKO `assets.json`'s data,
   built in `main()`) supplies every script, clip, box, response, CPU and held table, the sounds, the idle program, the
   palettes and the twins. His data is that export with the changes below.
-- `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2), one of the GATE LOCK cells 42 to 44. The exporter paints `ui.tile` there, and `select.ts` and the Menu seat him there from `authored.json` (below).
+- `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2): a free GATE LOCK cell (33, 42,
+  43 or 44), where the exporter paints `ui.tile` over the grid sheets, or a cell that takes a second form (29, 3-TIMES's),
+  where he stands behind its fighter and `ui.tile` goes on the forms sheet (`select/8000.png`). `grid.ts` seats him there from
+  `authored.json` (below), and the select screens, the guide and the Menu read it.
+- `player`: 50, his own player number, a whole number from 50 up that no other spec has (the originals are 0 to 49). Story
+  and B.R. data hold it, so it never moves with his `seat`.
 - `game`: what the game's code reads of him, every setting required (the exporter refuses a spec that lacks one, naming it,
-  and one it does not know). They go to `generated/authored.json` with his `name`, `seat` and `donor` and the lettering image
+  and one it does not know). They go to `generated/authored.json` with his `name`, `seat`, `player` and `donor` and the lettering image
   the exporter finds in the donor's select programs (`nameImage`: RYUKO's 464). The exporter is the one check of them:
   `src/game/authored.ts` reads the file as it is.
   - `keys`: `[[control, command entry]]`, the port's command keys in the order one is taken when several are pressed together
@@ -409,7 +414,7 @@ cut from the game.
   enters its forward-held charge (its check at age 18 into 237 and 238); SPECIUM is one shot a press, so both are cut.
 - `ui`: his select and HUD art. `portrait` replaces the donor's 419 and `name` her 464 (the select programs' face and
   lettering, found from the donor's select programs; the exporter refuses if they show any other image). `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
-  (`select/13.png`, `select/30.png`). `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
+  (`select/13.png`, `select/30.png`), or of the forms sheet for a second form. `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
 - Files beginning with `voice-` in `sounds` and `cues` produce the exported `voiceSounds` map. The mixer treats hit and knockdown cries as reactions and the other vocals as lines.
 - `sounds`: `{donor sound index: clip}`, a clip under `sound/` that the export publishes as `sounds/shuwa-<index>.wav` in
