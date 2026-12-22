@@ -423,8 +423,10 @@ export class Match {
     wind: 'off',
   };
   // Authored (HPA-1050): the whole-stage wind, set by usePractice out of
-  // the practice option, or by a test (rules/wind.ts).
-  wind: Wind = WIND_OFF;
+  // the practice option, or by a test (rules/wind.ts). Each match owns its
+  // own copy, never the module constant — a later ticket may write
+  // match.wind.dir.
+  wind: Wind = { ...WIND_OFF };
   // Authored (HPA-767). Only useCheats installs the frozen snapshot.
   // The first step closes installation even if no settings were supplied.
   private cheatsSnapshot: Readonly<CheatOptions> = Object.freeze({
@@ -546,6 +548,9 @@ export class Match {
   }
   // Authored (HPA-1050): the Menu's practice settings, which carry the
   // whole-stage wind for free practice alone (rules/wind.ts).
+  // ponytail: this recomputes the wind from the practice option on every
+  // practice change — HPA-1051 must revisit once a match turns its own
+  // wind (turnWind/startGale), so a Menu toggle does not reset it.
   usePractice(options: PracticeOptions) {
     this.practice = { ...options };
     this.wind = practiceWind(this, options.wind);
