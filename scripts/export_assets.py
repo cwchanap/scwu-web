@@ -4389,18 +4389,20 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
     # 開始時 ERROR cues his sound 0 (PC 256).
     sounds = export_sounds(c, key, {i for i in cued(clips, scripts) | {u16(r, 2) for r in p.records[idle.start:idle.end]
                                                                      if r[0] == 0x03} if c.sounds[i]["size"]})
-    select = select_program(p, tables["selectFace"], image_ids)
     if key == "shinz":
         # Authored (HPA-1082): the port's VS single offers him, as Z-MEGA's second form. His face tests global 3 above 40
         # (VS single's grid, where the 2P cursor sets 50) and turns into the locked silhouette with its GATE LOCK plate
-        # (action 78): those tests are dropped, so he shows there as in story.
-        select["actions"]["76"] = [[0] * 16 if r[0] == 0x1f else r for r in select["actions"]["76"]]
+        # (action 78): those tests are blanked before the walk below, so he shows there as in story, and neither that
+        # face nor its TEAM form (79) is exported.
+        face = p.action(tables["selectFace"])
+        p.records[face.start:face.end] = [bytes(16) if r[0] == 0x1f else r for r in p.records[face.start:face.end]]
         # The rest of that lock: his VS round starts (31 as 1P, 32 as 2P) test the same into Start KO (39, PC 316), in
         # which he knocks himself out before FIGHT. Without it he runs on into Single Start (34). Story and B.R. never
         # pass it: global 3 is 10 or 0 there.
         for name in ("31", "31+9", "32", "32+4"):
             scripts[name]["events"] = [e for e in scripts[name]["events"]
                                        if (e["op"], e.get("action")) != ("test", 39)]
+    select = select_program(p, tables["selectFace"], image_ids)
     if key == "dora":
         # Authored: show his own name in VS only, after the TEAM branch — the
         # layout of SEAN's file his is reworked from (test at 1, call at 2).
