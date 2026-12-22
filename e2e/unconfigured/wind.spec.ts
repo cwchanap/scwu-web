@@ -64,15 +64,11 @@ const closeMenu = async (dialog: Locator) => {
   await expect(dialog).toBeHidden();
 };
 
-// Steps the row with ▶ (named by the caller's language) until the value
-// reads `label`; the row starts at Off, so a full cycle reaches anything.
-const stepWindTo = async (
-  dialog: Locator,
-  label: string,
-  nextName = 'Next wind',
-) => {
+// Steps the row with ▶ until the value reads `label`; the row starts
+// at Off, so a full cycle reaches anything.
+const stepWindTo = async (dialog: Locator, label: string) => {
   const value = dialog.locator('[data-wind-value]');
-  const next = dialog.getByRole('button', { name: nextName });
+  const next = dialog.getByRole('button', { name: 'Next wind' });
   for (let steps = 0; steps < WIND_SETTINGS.length; steps++) {
     await next.click();
     if ((await value.textContent()) === label) return;

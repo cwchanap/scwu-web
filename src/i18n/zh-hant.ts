@@ -24,12 +24,12 @@ const windValues: Record<WindSetting, string> = {
 const windNotes: Record<WindSetting, string> = {
   off: '沒有風。',
   right:
-    '吹向右邊。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}、逆風×{intoIt}。',
-  left: '吹向左邊。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}、逆風×{intoIt}。',
+    '吹向右邊。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift} px，飛行道具順風 ×{withIt}、逆風 ×{intoIt}。',
+  left: '吹向左邊。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift} px，飛行道具順風 ×{withIt}、逆風 ×{intoIt}。',
   galeRight:
-    '右強風。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}；逆風發射的飛行道具在{stall}px後失速。',
+    '右強風。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift} px，飛行道具順風 ×{withIt}；逆風發射的飛行道具在 {stall} px 後失速。',
   galeLeft:
-    '左強風。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}；逆風發射的飛行道具在{stall}px後失速。',
+    '左強風。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift} px，飛行道具順風 ×{withIt}；逆風發射的飛行道具在 {stall} px 後失速。',
 };
 
 export const zhHant: Dictionary = {
@@ -214,7 +214,7 @@ export const zhHant: Dictionary = {
     previousWind: '上一個風向',
     nextWind: '下一個風向',
     windHelp:
-      '僅限練習。預設關閉。比賽中以 HUD 箭頭顯示，風的線條會飄過場景；VS 與 STORY 沒有風。',
+      '僅限練習。預設關閉。對局中以 HUD 箭頭顯示，風的線條會飄過場景；VS 與 STORY 沒有風。',
     windValues,
     windNotes,
     select: '角色選擇',

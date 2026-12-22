@@ -18,18 +18,18 @@ const windValues: Record<WindSetting, string> = {
   off: 'なし',
   right: '右',
   left: '左',
-  galeRight: '右の暴風',
-  galeLeft: '左の暴風',
+  galeRight: '右の強風',
+  galeLeft: '左の強風',
 };
 const windNotes: Record<WindSetting, string> = {
   off: '風はなし。',
   right:
-    '右へ吹く。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}、向かい風で×{intoIt}。',
-  left: '左へ吹く。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}、向かい風で×{intoIt}。',
+    '右へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
+  left: '左へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
   galeRight:
-    '右の暴風。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}。向かい風に放った飛び道具は{stall}px先で失速する。',
+    '右の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall} px 先で失速する。',
   galeLeft:
-    '左の暴風。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}。向かい風に放った飛び道具は{stall}px先で失速する。',
+    '左の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall} px 先で失速する。',
 };
 
 export const ja: Dictionary = {
@@ -215,7 +215,7 @@ export const ja: Dictionary = {
     previousWind: '前の風',
     nextWind: '次の風',
     windHelp:
-      '練習のみ。初期設定はなし。試合中は HUD の矢印で表示され、風の筋がステージを流れる。VS と STORY には風がない。',
+      '練習のみ。初期状態はなし。試合中は HUD の矢印で表示され、風の筋がステージを流れる。VS と STORY には風がない。',
     windValues,
     windNotes,
     select: 'キャラクター選択',
