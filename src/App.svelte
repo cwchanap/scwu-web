@@ -729,6 +729,8 @@
   </section>
   <div class="touch-controls" aria-label={t('app.touchControls')}>
     {#each touchControls.filter( (item) => has(item.control) ) as item (item.control)}
+      <!-- A button that unmounts while held gets no pointer-up, so it lets go
+           of its control as it leaves. -->
       <button
         class:attack-control={[
           'punch',
@@ -754,6 +756,7 @@
         }}
         onkeyup={() => session?.scene.control(item.control, false)}
         onblur={() => session?.scene.control(item.control, false)}
+        {@attach () => () => session?.scene.control(item.control, false)}
       >
         <strong>{item.symbol}</strong><span>{touchText(item.control)}</span>
       </button>

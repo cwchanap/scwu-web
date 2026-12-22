@@ -79,6 +79,17 @@ test.describe('by touch', () => {
     for (const key of TO_Z_MEGA) await pressKey(page, key);
     await form.tap();
     await settleFrames(page);
+    // Held (back to Z-MEGA) while the cursor leaves the cell, the button goes
+    // with it and lets go, so the next tap still flips: to SHIN-Z.
+    await form.hover();
+    await page.mouse.down();
+    await settleFrames(page);
+    await pressKey(page, 'a');
+    await expect(form).toBeHidden();
+    await page.mouse.up();
+    await pressKey(page, 'd');
+    await form.tap();
+    await settleFrames(page);
     // A side decided has no form to flip.
     await pressKey(page, 'g');
     await expect(form).toBeHidden();
