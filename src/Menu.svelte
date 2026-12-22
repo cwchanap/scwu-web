@@ -64,8 +64,7 @@
     tabStep,
     tileStyle,
     toggleSide,
-    windLabel,
-    windNote,
+    windNoteArgs,
     windStep,
     type MenuIdentity,
     type MenuTab,
@@ -1612,7 +1611,7 @@
                     {t('match.lowHealth')}
                   </label>
                   <div class="card wind" data-row>
-                    <span class="seat">Wind</span>
+                    <span class="seat">{t('match.wind')}</span>
                     <span class="val">
                       <span
                         class="arrow"
@@ -1623,13 +1622,20 @@
                       >
                         {WIND_GLYPHS[practice.wind]}
                       </span>
-                      <span data-wind-value>{windLabel(practice.wind)}</span>
+                      <span data-wind-value>
+                        {t(`match.windValues.${practice.wind}`)}
+                      </span>
                     </span>
-                    <span class="windnote">{windNote(practice.wind)}</span>
+                    <span class="windnote">
+                      {t(
+                        `match.windNotes.${practice.wind}`,
+                        windNoteArgs(practice.wind),
+                      )}
+                    </span>
                     <span class="step" data-step>
                       <button
                         data-minus
-                        aria-label="Previous wind"
+                        aria-label={t('match.previousWind')}
                         disabled={optionsDisabled}
                         onclick={() =>
                           onpractice({ wind: windStep(practice.wind, -1) })}
@@ -1638,7 +1644,7 @@
                       </button>
                       <button
                         data-plus
-                        aria-label="Next wind"
+                        aria-label={t('match.nextWind')}
                         disabled={optionsDisabled}
                         onclick={() =>
                           onpractice({ wind: windStep(practice.wind, 1) })}
@@ -1647,11 +1653,7 @@
                       </button>
                     </span>
                   </div>
-                  <p class="windhelp">
-                    Free practice only. Off by default. In the match an arrow on
-                    the HUD shows it and wind streaks drift across the stage; VS
-                    and story keep no wind.
-                  </p>
+                  <p class="windhelp">{t('match.windHelp')}</p>
                 </div>
                 <button
                   class="ghost"

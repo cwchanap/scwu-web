@@ -84,40 +84,26 @@ export const windStep = (current: WindSetting, delta: 1 | -1): WindSetting => {
   ]!;
 };
 
-// The row's label. The e2e reads these.
-export const windLabel = (setting: WindSetting): string =>
-  setting === 'off'
-    ? 'Off'
-    : setting === 'right'
-      ? 'Right'
-      : setting === 'left'
-        ? 'Left'
-        : setting === 'galeRight'
-          ? 'Gale right'
-          : 'Gale left';
-
 // Losslessly to 12 significant digits: Number(x.toPrecision(12)) removes
 // floating-point artefacts (such as 0.7 × 100 printing 70.00000000000001)
 // without rounding any table value a human would type; the default
 // number-to-string then trims trailing zeros (20, 60, 1.5, 1.1234).
 const windNum = (x: number): string => `${Number(x.toPrecision(12))}`;
 
-// The row's description line, its numbers read from WIND so the note and
-// the rule can never disagree (authored, HPA-1050).
-export const windNote = (setting: WindSetting): string => {
-  if (setting === 'off') return 'The wind is off.';
+// The Wind row's note is dictionary text (i18n); these are its numbers,
+// read from WIND so retuning the table needs no text change.
+export const windNoteArgs = (setting: WindSetting): Record<string, string> => {
+  if (setting === 'off') return {};
   const gale = setting === 'galeRight' || setting === 'galeLeft';
-  const dir = setting === 'left' || setting === 'galeLeft' ? 'left' : 'right';
   const share = gale ? 2 : 1;
-  const walk = windNum(WIND.walk * share * 100);
-  const drift = windNum(WIND.drift * share * 100);
-  const withIt = windNum(1 + WIND.shot * share);
-  if (gale)
-    return `Gale ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ×${withIt} with it; a shot fired into it stalls after ${WIND.stall} px.`;
-  // Only the plain wind's sentence reads the into-the-wind share, so it is
-  // built there and not on the gale branch.
-  const intoIt = windNum(1 - WIND.shot * share);
-  return `Blows ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ×${withIt} with it and ×${intoIt} into it.`;
+  const args = {
+    walk: windNum(WIND.walk * share * 100),
+    drift: windNum(WIND.drift * share * 100),
+    withIt: windNum(1 + WIND.shot * share),
+  };
+  return gale
+    ? { ...args, stall: windNum(WIND.stall) }
+    : { ...args, intoIt: windNum(1 - WIND.shot) };
 };
 
 // The consolidated Opponent select's values: each practice partner, plus

@@ -40,8 +40,7 @@ import {
   tileOf,
   tileStyle,
   toggleSide,
-  windLabel,
-  windNote,
+  windNoteArgs,
   windStep,
   WIND_KEY,
   type MenuIdentity,
@@ -507,33 +506,22 @@ describe('wind option (HPA-1050)', () => {
     expect(windStep('off', -1)).toBe('galeLeft');
   });
 
-  it('labels the five settings for the Menu row', () => {
-    expect(WIND_SETTINGS.map(windLabel)).toEqual([
-      'Off',
-      'Right',
-      'Left',
-      'Gale right',
-      'Gale left',
-    ]);
-  });
-
-  // The expected sentences are literals, so the test stays independent of
-  // the note's formatter; the retune case below pins the lossless
-  // formatting of every derived number.
-  it('reads its note numbers from WIND', () => {
-    expect(windNote('off')).toBe('The wind is off.');
-    expect(windNote('right')).toBe(
-      'Blows right. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
-    );
-    expect(windNote('left')).toBe(
-      'Blows left. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
-    );
-    expect(windNote('galeRight')).toBe(
-      'Gale right. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
-    );
-    expect(windNote('galeLeft')).toBe(
-      'Gale left. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
-    );
+  it("windNoteArgs reads the note's numbers from WIND", () => {
+    expect(windNoteArgs('off')).toEqual({});
+    expect(windNoteArgs('right')).toEqual({
+      walk: '20',
+      drift: '60',
+      withIt: '1.5',
+      intoIt: '0.5',
+    });
+    expect(windNoteArgs('left')).toEqual(windNoteArgs('right'));
+    expect(windNoteArgs('galeRight')).toEqual({
+      walk: '40',
+      drift: '120',
+      withIt: '2',
+      stall: '150',
+    });
+    expect(windNoteArgs('galeLeft')).toEqual(windNoteArgs('galeRight'));
   });
 
   it('formats a retuned table losslessly, never rounded to one decimal', () => {
@@ -541,10 +529,13 @@ describe('wind option (HPA-1050)', () => {
     try {
       WIND.walk = 0.25;
       WIND.shot = 0.25;
-      const right = windNote('right');
-      expect(right).toContain('±25%');
-      expect(right).toContain('×1.25 with it and ×0.75 into it');
-      expect(windNote('galeRight')).toContain('×1.5 with it');
+      expect(windNoteArgs('right')).toEqual({
+        walk: '25',
+        drift: '60',
+        withIt: '1.25',
+        intoIt: '0.75',
+      });
+      expect(windNoteArgs('galeRight').withIt).toBe('1.5');
     } finally {
       WIND.walk = walk;
       WIND.shot = shot;
@@ -557,11 +548,11 @@ describe('wind option (HPA-1050)', () => {
     const { shot, drift } = WIND;
     try {
       WIND.shot = 0.1234;
+      expect(windNoteArgs('right').withIt).toBe('1.1234');
+      expect(windNoteArgs('right').intoIt).toBe('0.8766');
+      expect(windNoteArgs('galeRight').withIt).toBe('1.2468');
       WIND.drift = 0.7;
-      const right = windNote('right');
-      expect(right).toContain('×1.1234 with it and ×0.8766 into it');
-      expect(right).toContain('drift 70 px/s');
-      expect(windNote('galeRight')).toContain('×1.2468 with it');
+      expect(windNoteArgs('right').drift).toBe('70');
     } finally {
       WIND.shot = shot;
       WIND.drift = drift;

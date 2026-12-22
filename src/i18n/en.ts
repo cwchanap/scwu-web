@@ -9,6 +9,7 @@
 import type { AchievementId } from '../achievements/rules';
 import type { DummyBehavior } from '../game/dummy';
 import type { BindableControl } from '../game/input';
+import type { WindSetting } from '../game/wind';
 import type { CheatGroupId, CheatRow } from '../menu';
 
 // The dictionary's own shape, which the other languages must match, and the
@@ -191,6 +192,24 @@ const cheatRows: Record<CheatRow['field'], { label: string; help: string }> = {
   },
 };
 
+const windValues: Record<WindSetting, string> = {
+  off: 'Off',
+  right: 'Right',
+  left: 'Left',
+  galeRight: 'Gale right',
+  galeLeft: 'Gale left',
+};
+const windNotes: Record<WindSetting, string> = {
+  off: 'The wind is off.',
+  right:
+    'Blows right. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it and ×{intoIt} into it.',
+  left: 'Blows left. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it and ×{intoIt} into it.',
+  galeRight:
+    'Gale right. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall} px.',
+  galeLeft:
+    'Gale left. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall} px.',
+};
+
 export const en = {
   app: {
     title: 'SCWU — Training',
@@ -292,6 +311,13 @@ export const en = {
     enemyBars: 'Enemy HP bars',
     maxStock: 'Max stock',
     lowHealth: 'Low health',
+    wind: 'Wind',
+    previousWind: 'Previous wind',
+    nextWind: 'Next wind',
+    windHelp:
+      'Free practice only. Off by default. In the match an arrow on the HUD shows it and wind streaks drift across the stage; VS and story keep no wind.',
+    windValues,
+    windNotes,
     select: 'Character select',
   },
   cheats: {
