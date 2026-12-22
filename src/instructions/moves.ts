@@ -5,7 +5,6 @@ import type { Who } from '../game/characters';
 
 // The select grid's order and tile origins live in fighters.ts, which the
 // Menu reads without pulling this module's guide data into the game page.
-export { GRID, XS, YS } from './fighters';
 
 // Stocks on a full power gauge when it differs from three (characters.ts
 // stocksOf): one for ZAKU and PAC-HELO, two for GOLF and ASURA, five for
@@ -116,7 +115,7 @@ export const SHARED: FighterGuide['sections'] = [
         name: 'Character select',
         input:
           '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>any attack',
-        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; any attack key chooses the 1P fighter, then the same keys pick the opponent. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
+        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. A cell marked ⇄ holds two forms, as Z-MEGA's holds SHIN-Z: <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) flips the one under your cursor before you choose, in story mode too. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
         cost: 0,
       },
       {

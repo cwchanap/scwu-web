@@ -70,8 +70,8 @@ const delayed = (slot: Slot | null): slot is Slot =>
   slot !== null && ((slot.flags >> 1) & 3) === 2 && slot.watch === 0;
 
 describe('the seventeenth pair’s settings', () => {
-  it('seats SHUWA at 42 and TOPPA at 43, in story mode, each running a regular fighter’s route', () => {
-    expect(SEATS).toEqual([42, 43]);
+  it('numbers SHUWA 50 and TOPPA 51, in story mode, each running a regular fighter’s route', () => {
+    expect(SEATS).toEqual([50, 51]);
     for (const who of PAIR) {
       expect(authoredOf(who)!.modes, who).toEqual(['single', 'story']);
       expect(opensOnModeSelect(who), who).toBe(true);
@@ -490,7 +490,7 @@ describe('the pair’s partner on B.R. routes', () => {
 });
 
 describe('the pair as enemies', () => {
-  it('adds [42, 43] to the shared pool only: the stage pools stay the 34 fighters’', () => {
+  it('adds their pair to the shared pool only: the stage pools stay the 34 fighters’', () => {
     expect(BR_PAIR_POOL).toHaveLength(17);
     expect(BR_PAIR_POOL.at(-1)).toEqual(SEATS);
     expect(BR_PAIR_POOL.slice(0, -1)).toEqual([

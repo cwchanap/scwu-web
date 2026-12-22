@@ -10,6 +10,7 @@ import {
   buttonLabel,
   CONTROLS_KEY,
   DEFAULT_BINDINGS,
+  exCaps,
   defaultControls,
   InputStream,
   isChangedControl,
@@ -742,6 +743,29 @@ describe('RawPadTracker', () => {
     expect(tracker.takeEdges()).toEqual([
       { slot: 0, kind: 'button', button: 9 },
     ]);
+  });
+});
+
+// HPA-1082: the select's form chip caps what flips a two-form cell.
+describe('the EX cap', () => {
+  it('names each player’s EX key shortly, its pad button, and null where unbound', () => {
+    expect(exCaps(DEFAULT_BINDINGS[0])).toEqual({ key: 'E', pad: 'LB' });
+    expect(exCaps(DEFAULT_BINDINGS[1])).toEqual({ key: "'", pad: 'LB' });
+    expect(exCaps({ slot: 0, keys: { ShiftRight: 'ex' }, pad: [] })).toEqual({
+      key: 'Right Shift',
+      pad: null,
+    });
+    expect(exCaps({ slot: 0, keys: {}, pad: [] }).key).toBeNull();
+  });
+
+  it('follows whether the player last pressed on a pad', () => {
+    const input = stream();
+    expect(input.onPad).toBe(false);
+    input.pad(pad());
+    input.pad(pad([4]));
+    expect(input.onPad).toBe(true);
+    input.key('KeyE', true);
+    expect(input.onPad).toBe(false);
   });
 });
 

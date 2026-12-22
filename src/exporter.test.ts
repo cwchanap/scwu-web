@@ -496,10 +496,15 @@ describe('exporter fingerprint', () => {
           'import authored',
           `game = json.loads(${JSON.stringify(JSON.stringify(game))})`,
           'story = dict(route="ryuko", partner="toppa", skipDemos=[30, 31])',
-          'spec = dict(name="NEWBIE", seat=43, donor="lender", story=story)',
+          'spec = dict(name="NEWBIE", seat=43, player=57, donor="lender", story=story)',
           'def refusal(block, of=spec):',
           '    try:',
           '        authored.game_settings("NEWBIE", dict(of, game=block), 7)',
+          '    except SystemExit as exit:',
+          '        return str(exit)',
+          'def refused(call):',
+          '    try:',
+          '        call()',
           '    except SystemExit as exit:',
           '        return str(exit)',
           'single = {k: v for k, v in spec.items() if k != "story"}',
@@ -517,6 +522,8 @@ describe('exporter fingerprint', () => {
           '    storyOnly=refusal(dict(game, modes=["story"])),',
           '    noStoryBlock=refusal(game, single),',
           '    noStoryMode=refusal(dict(game, modes=["single"])),',
+          '    players=[refusal(game, dict(spec, player=p)) for p in (None, 49, "57", True)],',
+          '    shared=refused(lambda: authored.write_game_settings(dict(a=dict(player=57), b=dict(player=57)))),',
           '    **{k: refusal({n: v for n, v in game.items() if n != k}) for k in game})))',
         ].join('\n'),
       ),
@@ -524,6 +531,7 @@ describe('exporter fingerprint', () => {
     expect(refused.all).toEqual({
       name: 'NEWBIE',
       seat: 43,
+      player: 57,
       donor: 'lender',
       nameImage: 7,
       ...game,
@@ -554,6 +562,10 @@ describe('exporter fingerprint', () => {
       expect(mode).toContain('TEAM VS needs a card and a tile');
     expect(refused.noStoryBlock).toContain("must be ['single']");
     expect(refused.noStoryMode).toContain("must be ['single', 'story']");
+    // Its player number (HPA-1082), past the originals' 50 and no one else's.
+    for (const refusal of refused.players)
+      expect(refusal).toContain('`player` number of 50 or more');
+    expect(refused.shared).toContain('share a `player` number');
   });
 
   it("builds an authored fighter's story from its route's scenario, and refuses a spec that cannot", () => {
@@ -608,7 +620,7 @@ describe('exporter fingerprint', () => {
         ].join('\n'),
       ),
     );
-    // The route's partner is replaced by TOPPA's seat in every slot, and the
+    // The route's partner is replaced by TOPPA's number in every slot, and the
     // delayed partner keeps its mark (the game rebuilds it), the ending demo
     // is demo 0 (the shared one stays), the life jump moves by 480 less 510
     // and the unconditional jump keeps its value.
@@ -619,7 +631,7 @@ describe('exporter fingerprint', () => {
           { player: 34, flags: 0, watch: 0, below: 0 },
           { player: 35, flags: 0x104, watch: 1, below: 10 },
           null,
-          { player: 43, flags: 0x305, watch: 0, below: 153 },
+          { player: 51, flags: 0x305, watch: 0, below: 153 },
         ],
       },
       { type: 3, condition: 2, value: 132, offset: 61 },
@@ -627,7 +639,7 @@ describe('exporter fingerprint', () => {
       { type: 2, demo: 0 },
       { type: 2, demo: 25 },
     ]);
-    expect(out.finale).toEqual({ player: 43, flags: 0, watch: 0, below: 0 });
+    expect(out.finale).toEqual({ player: 51, flags: 0, watch: 0, below: 0 });
     // The route's own export is untouched.
     expect(out.route).toEqual({
       player: 1,

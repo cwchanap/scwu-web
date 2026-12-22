@@ -2,6 +2,7 @@
   "name": "DELTA",
   "donor": "ryuko",
   "seat": 44,
+  "player": 52,
   "game": {
     "modes": ["single"],
     "keys": [

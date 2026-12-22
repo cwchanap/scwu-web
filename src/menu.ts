@@ -9,9 +9,10 @@ import type { CheatOptions } from './game/cheats';
 import type { DummyBehavior } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
 import type { Mode } from './game/matchTypes';
+import { cellOf, GRID, tileOrigin } from './game/grid';
 import { STAGE_ORDER, type Stage } from './game/stages';
 import type { Who } from './game/characters';
-import { GRID, NAMEPLATES, ROSTER, XS, YS } from './instructions/fighters';
+import { NAMEPLATES, ROSTER } from './instructions/fighters';
 
 // The Cheats menu's settings persist as one JSON object under this key,
 // on the device alone (authored, HPA-767).
@@ -504,21 +505,26 @@ export const summonables: readonly { id: Who; name: string; plate: string }[] =
 // The summon grid's columns (the select sheet's own 8).
 export const SUMMON_COLUMNS = 8;
 
-// A fighter's tile origin on the select face sheet, or null for one the
-// grid holds no cell for.
-export const tileOf = (who: Who): { x: number; y: number } | null => {
-  const index = GRID.indexOf(who);
+// A fighter's tile on the select's sheets, or null for one the grid holds no
+// cell for: its cell's origin, and whether it is the cell's second form, whose
+// face is on the forms sheet (HPA-1082).
+export const tileOf = (
+  who: Who,
+): { x: number; y: number; form: boolean } | null => {
+  const index = cellOf(who);
   if (index < 0) return null;
-  return {
-    x: XS[index % XS.length],
-    y: YS[Math.floor(index / XS.length)] + (index % 2 ? 7 : 0),
-  };
+  const [x, y] = tileOrigin(index);
+  return { x, y, form: GRID[index]!.form === who };
 };
 
-// The inline style a face tile takes: its origin on the select sheet.
+// The inline style a face tile takes: its origin on the select sheet, and the
+// forms sheet (the page's --form-sheet) in the face sheet's place for a second
+// form.
 export const tileStyle = (who: Who): string => {
   const at = tileOf(who);
-  return at ? `--x: ${at.x}; --y: ${at.y}` : '';
+  if (!at) return '';
+  const style = `--x: ${at.x}; --y: ${at.y}`;
+  return at.form ? `${style}; --face-sheet: var(--form-sheet)` : style;
 };
 
 // One grid step: WASD or the arrows, over `columns` — the rendered grid's

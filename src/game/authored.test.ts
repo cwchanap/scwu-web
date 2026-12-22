@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUTHORED_SETTINGS, authoredOf, seatAuthored } from './authored';
+import { AUTHORED_SETTINGS, authoredOf, numberAuthored } from './authored';
 import {
   AUTHORED,
   CHARACTERS,
@@ -12,6 +12,8 @@ import {
 import { buttonsOf, CONTROLS } from './commands';
 import light from './generated/authored.json';
 import { animationDuration, animationFrame, script } from './animations';
+import type { Who } from './characters';
+import { cellOf } from './grid';
 import { Match } from './match';
 import { ROSTER } from './select';
 
@@ -27,6 +29,7 @@ const specs = Object.fromEntries(
       JSON.parse(readFileSync(`art/${key}/game/spec.json`, 'utf8')) as {
         name: string;
         seat: number;
+        player: number;
         donor: string;
         game: Record<string, unknown>;
       },
@@ -51,10 +54,11 @@ describe('authored fighters', () => {
 
   it("reads each spec's settings from the export it made", () => {
     for (const key of Object.keys(specs)) {
-      const { name, seat, donor, game } = specs[key];
+      const { name, seat, player, donor, game } = specs[key];
       expect(authoredOf(key), key).toMatchObject({
         name,
         seat,
+        player,
         donor,
         ...game,
       });
@@ -78,10 +82,16 @@ describe('authored fighters', () => {
     }
   });
 
-  it('seats each fighter at its own seat', () => {
-    for (const [key, { seat }] of Object.entries(AUTHORED_SETTINGS)) {
-      expect(ROSTER[seat], key).toBe(key);
-      expect(seatAuthored(Array(50).fill(null))[seat], key).toBe(key);
+  it('numbers each fighter past the originals and stands it in its own cell', () => {
+    const settings = Object.entries(AUTHORED_SETTINGS);
+    expect(new Set(settings.map(([, s]) => s.player)).size).toBe(
+      settings.length,
+    );
+    for (const [key, { seat, player }] of settings) {
+      expect(player, key).toBeGreaterThanOrEqual(50);
+      expect(ROSTER[player], key).toBe(key);
+      expect(cellOf(key as Who), key).toBe(seat);
+      expect(numberAuthored(Array(50).fill(null))[player], key).toBe(key);
     }
   });
 
@@ -99,21 +109,23 @@ describe('authored fighters', () => {
   });
 });
 
-// HPA-1011: DELTA's select seat, read from his spec and no list of the code's:
+// HPA-1011: DELTA's select cell, read from his spec and no list of the code's:
 // the last GATE LOCK cell, open in VS single (a 1P or 2P pick, practice and the
 // Menu's fighter lists with it) and shut to story, TEAM VS and B.R. (a fighter
-// with no story is no B.R. enemy: its seat pair is a story's), with TRAINING
-// still on cell 47, and his home stage.
+// with no story is no B.R. enemy: its pair is a story's), with TRAINING still
+// on cell 47, and his home stage.
 describe('DELTA’s seat', () => {
   it('is cell 44, VS single only, on Space Night, with his own name lettering', () => {
     expect(authoredOf('delta')).toMatchObject({
       name: 'DELTA',
       seat: 44,
+      player: 52,
       modes: ['single'],
       stage: 'spacenight',
     });
     expect(authoredOf('delta')!.nameImage).toBeGreaterThan(0);
-    expect(ROSTER[44]).toBe('delta');
+    expect(ROSTER[52]).toBe('delta');
+    expect(cellOf('delta')).toBe(44);
     expect(ROSTER[47]).toBe('training');
   });
 });

@@ -979,6 +979,38 @@ def paint_dora_cell(grid, width, face):
             grid[at:at + 4] = bytes(colour)
 
 
+# Authored (HPA-1082): SHIN-Z is Z-MEGA's second form. The forms sheet is a grid-sized sheet, clear but for each second
+# form's face in the cell it shares: the scene lays it over the select grid's cell, and the Menu and the guide read it
+# at the cell's own place. Its image number is one no CHAR SELECT record names.
+FORMS_IMAGE = 8000
+# Cell 33 and the bars above and below it (x, y, width, height), the only pixels story's grid (image 13, SHIN-Z's face)
+# and VS single's (image 30, GATE LOCK) differ in.
+GATE_LOCK_33 = (25, 275, 24, 73)
+
+
+def forms_sheet(grids, width, height):
+    """The forms sheet, from CHAR SELECT's two grids as recovered: SHIN-Z's face lifted off story's cell 33 into
+    Z-MEGA's cell 31, whose shape is the same, and story's grid then given VS single's GATE LOCK there; then each
+    authored second form's tile in its cell."""
+    forms = bytearray(width * height * 4)
+    (from_x, from_y), (to_x, to_y) = authored.cell_origin(33), authored.cell_origin(31)
+    for x, y in authored.cell_body(grids[13], width, 33):
+        at, to = ((from_y + y) * width + from_x + x) * 4, ((to_y + y) * width + to_x + x) * 4
+        forms[to:to + 4] = grids[13][at:at + 4]
+    x0, y0, w, h = GATE_LOCK_33
+    for y in range(y0, y0 + h):
+        row = slice((y * width + x0) * 4, (y * width + x0 + w) * 4)
+        grids[13][row] = grids[30][row]
+    # An authored second form's tile takes its cell's whole body: paint_cell draws over what is lit there.
+    for cell in authored.face_tiles().keys() & set(authored.FORM_CELLS):
+        x0, y0 = authored.cell_origin(cell)
+        for x, y in authored.cell_body(grids[30], width, cell):
+            at = ((y0 + y) * width + x0 + x) * 4
+            forms[at:at + 4] = b"\xff\xff\xff\xff"
+    authored.paint_tiles(forms, width, authored.FORM_CELLS)
+    return forms
+
+
 def export_palettes(c, image_ids):
     """The player's eight palettes (+0x11c, 0x420 bytes apart), which its objects draw with by the
     palette the select chose (0x40ccf2), as each palette's 0xRRGGBB for every colour the images without
@@ -4358,6 +4390,11 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
     sounds = export_sounds(c, key, {i for i in cued(clips, scripts) | {u16(r, 2) for r in p.records[idle.start:idle.end]
                                                                      if r[0] == 0x03} if c.sounds[i]["size"]})
     select = select_program(p, tables["selectFace"], image_ids)
+    if key == "shinz":
+        # Authored (HPA-1082): the port's VS single offers him, as Z-MEGA's second form. His face tests global 3 above 40
+        # (VS single's grid, where the 2P cursor sets 50) and turns into the locked silhouette with its GATE LOCK plate
+        # (action 78): those tests are dropped, so he shows there as in story.
+        select["actions"]["76"] = [[0] * 16 if r[0] == 0x1f else r for r in select["actions"]["76"]]
     if key == "dora":
         # Authored: show his own name in VS only, after the TEAM branch — the
         # layout of SEAN's file his is reworked from (test at 1, call at 2).
@@ -5122,12 +5159,18 @@ def export_demo(key, name, sha256, out):
     if key in DORA_GRIDS:
         _, dora, _ = player(*FIGHTERS["dora"]["source"])
         face = image_rgba(dora, 266)
-        for index in DORA_GRIDS[key]:
+        grids = {index: image_rgba(c, index) for index in DORA_GRIDS[key]}
+        if key == "select":
+            width, height = c.images[13].width, c.images[13].height
+            forms = forms_sheet(grids, width, height)
+            filename = f"{key}/{FORMS_IMAGE}.png"
+            write_if_changed(PUBLIC / filename, rgba_png(width, height, bytes(forms)))
+            images.append(dict(index=FORMS_IMAGE, width=width, height=height, filename=filename))
+        for index, grid in grids.items():
             record = c.images[index]
-            grid = image_rgba(c, index)
             paint_dora_cell(grid, record.width, face)
             if key == "select":
-                authored.paint_tiles(grid, record.width)
+                authored.paint_tiles(grid, record.width, authored.FREE_CELLS)
             write_if_changed(PUBLIC / f"{key}/{index}.png", rgba_png(record.width, record.height, bytes(grid)))
     write_json(out, dict(source_sha256=sha256, objects=objects, actions=actions, images=images,
                                                sounds=sounds, flags=flags, duration=duration))

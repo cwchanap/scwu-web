@@ -20,6 +20,8 @@ export const ja: Dictionary = {
     roleDescription: '格闘ゲーム',
     touchControls: 'タッチ操作',
     menuButton: 'メニュー',
+    // The touch button that flips a two-form cell on a select screen.
+    touchForm: 'フォーム',
     loadingTitle: 'SCWU を読み込み中…',
     loadingStage: '{stage} を読み込み中…',
     errorTitle: 'アリーナに入れなかった。',
@@ -362,6 +364,8 @@ export const ja: Dictionary = {
     fighter: 'キャラクター: {name}',
     fighters: 'キャラクター',
     exMode: 'EX モード',
+    // The switch between a two-form cell's pages (HPA-1082).
+    form: 'フォーム',
     motionNote:
       'コマンドは相手の方向を前として読み取る。ボタンを押す前に、最後の方向を一瞬入れておくこと。',
     columns: {

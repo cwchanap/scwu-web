@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { AUTHORED_SETTINGS, authoredOf } from '../game/authored';
+import { AUTHORED_SETTINGS } from '../game/authored';
 import { CHARACTERS } from '../game/characters';
 import type { Who } from '../game/characters';
 import { itWithArt } from '../game/testing';
 import { fighterName, NAMEPLATES, ROSTER } from './fighters';
-import { GRID, GUIDES_DATA, FACES, SHARED, STOCKS, XS, YS } from './moves';
+import { COLS, GRID, ROWS, tileOrigin } from '../game/grid';
+import { GUIDES_DATA, FACES, SHARED, STOCKS } from './moves';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 // `import type` lines are erased at build and so cannot pull the bundle in.
@@ -34,39 +35,33 @@ const domNamed = () =>
   );
 
 describe('instructions page', () => {
-  it('orders the grid over every seated fighter, GATE LOCK cells null', () => {
-    // Each authored fighter (HPA-1308, HPA-1265 ...) sits in its spec's seat,
-    // one of the three GATE LOCK cells (42 to 44) after AYA's (41); a cell no
-    // one takes stays GATE LOCK.
-    const authored = Object.entries(AUTHORED_SETTINGS)
-      .sort(([, a], [, b]) => a.seat - b.seat)
-      .map(([who]) => who as string);
-    const seated = Object.keys(CHARACTERS).filter(
-      (id) => !authored.includes(id),
-    );
-    seated.splice(seated.indexOf('aya') + 1, 0, ...authored);
-    expect(GRID.filter((id) => id !== null)).toEqual(seated);
-    expect(GRID.slice(41, 45)).toEqual([
-      'aya',
-      ...[42, 43, 44].map(
-        (seat) =>
-          authored.find((who) => authoredOf(who)?.seat === seat) ?? null,
-      ),
-    ]);
+  it('lists every fighter once, in grid order, a second form after its base', () => {
+    const ids = ROSTER.map((entry) => entry.id);
+    expect([...ids].sort()).toEqual(Object.keys(CHARACTERS).sort());
+    // SHIN-Z stands on Z-MEGA's cell and leaves his own (33) empty
+    // (HPA-1082); each authored fighter is in the cell its spec names, or
+    // GATE LOCK stays.
+    expect(GRID[31]).toEqual({ base: 'zmega', form: 'shinz' });
+    expect(ids.indexOf('shinz')).toBe(ids.indexOf('zmega') + 1);
+    const cellsOf = (cell: number) =>
+      Object.entries(AUTHORED_SETTINGS).find(
+        ([, settings]) => settings.seat === cell,
+      )?.[0];
+    for (const cell of [33, 42, 43, 44]) {
+      const who = cellsOf(cell);
+      expect(GRID[cell], `cell ${cell}`).toEqual(who ? { base: who } : null);
+    }
+    expect(GRID[41]).toEqual({ base: 'aya' });
   });
 
   it('tiles the roster inside the 206 x 417 face sheet', () => {
-    expect(GRID.length).toBe(XS.length * YS.length);
-    for (let i = 0; i < GRID.length; i++) {
-      if (GRID[i] === null) continue;
-      expect(XS[i % XS.length] + 24, `col of ${GRID[i]}`).toBeLessThanOrEqual(
-        206,
-      );
-      expect(
-        YS[Math.floor(i / XS.length)] + (i % 2 ? 7 : 0) + 60,
-        `row of ${GRID[i]}`,
-      ).toBeLessThanOrEqual(417);
-    }
+    expect(GRID.length).toBe(COLS * ROWS);
+    GRID.forEach((cell, i) => {
+      if (!cell) return;
+      const [x, y] = tileOrigin(i);
+      expect(x + 24, `col of ${cell.base}`).toBeLessThanOrEqual(206);
+      expect(y + 60, `row of ${cell.base}`).toBeLessThanOrEqual(417);
+    });
   });
 
   it("matches each fighter's power-gauge stock cap to the game data", () => {
@@ -197,8 +192,9 @@ describe('instructions page', () => {
     }
   });
 
-  // authored.ts reads only generated/authored.json (authored.test.ts), so the
-  // authored fighters' names and seats come with no fighter data.
+  // authored.ts reads only generated/authored.json (authored.test.ts), and
+  // grid.ts only authored.ts (grid.test.ts), so the grid and the authored
+  // fighters' names come with no fighter data.
   it("imports nothing from the game or Phaser at runtime, but ASSET_BASE and the authored fighters' settings", () => {
     const sources = readdirSync(here).filter(
       (name) => /\.(ts|svelte)$/.test(name) && name !== 'fighters.test.ts',
@@ -208,7 +204,7 @@ describe('instructions page', () => {
         stripTypeImports(readFileSync(here + name, 'utf8')),
         name,
       ).not.toMatch(
-        /from '(?![^']*game\/(?:assetBase|authored)')[^']*(game\/|\bphaser\b)/,
+        /from '(?![^']*game\/(?:assetBase|authored|grid)')[^']*(game\/|\bphaser\b)/,
       );
     }
     expect(readFileSync(here + '../../instructions.html', 'utf8')).toContain(

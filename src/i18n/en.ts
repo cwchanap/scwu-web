@@ -198,6 +198,8 @@ export const en = {
     roleDescription: 'fighting game',
     touchControls: 'Touch controls',
     menuButton: 'Menu',
+    // The touch button that flips a two-form cell on a select screen.
+    touchForm: 'Form',
     loadingTitle: 'Loading SCWU…',
     loadingStage: 'Opening {stage}.',
     errorTitle: 'Couldn’t enter the arena.',
@@ -395,6 +397,8 @@ export const en = {
     fighter: 'Fighter: {name}',
     fighters: 'Fighters',
     exMode: 'EX Mode',
+    // The switch between a two-form cell's pages (HPA-1082).
+    form: 'Form',
     motionNote:
       'Motions are read toward the opponent; hold the last direction a moment before the button.',
     columns: {

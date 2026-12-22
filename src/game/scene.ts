@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BattleMix } from './battleMix';
 import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
+import { FormOverlay, isGridSheet } from './formOverlay';
 import { ASSET_BASE as BASE } from './assetBase';
 import {
   ART_SCALE,
@@ -51,6 +52,7 @@ import { heldPlacement, placement } from './standing';
 import {
   DEFAULT_BINDINGS,
   boundKey,
+  exCaps,
   InputStream,
   mergeInput,
   RawPadTracker,
@@ -160,6 +162,9 @@ export interface GameStatus {
   // Authored (HPA-1220): the native pads' ids by slot — null disconnected or
   // non-standard, '' connected with no name given.
   padIds: readonly [string | null, string | null];
+  // Authored (HPA-1082): a select screen's cursor under 1P's controls, the
+  // touch pad's too, rests on a two-form cell, so the pad offers EX.
+  formFlip?: boolean;
   // Authored (HPA-770): the live CHAOS battle's remaining enemies — the
   // same derived count the canvas ENEMIES LEFT tag shows. Undefined off
   // the route and whenever the match it belongs to is not the live one:
@@ -394,6 +399,9 @@ export class TrainingScene extends Phaser.Scene {
   // what draws over him (his armour's flash) sinks with him.
   private sinks: number[] = [];
   private skillEffects = new SkillEffects(this);
+  private formOverlay = new FormOverlay(this);
+  // Each player's EX key and button, as the select's form chip caps them.
+  private exCaps: ReturnType<typeof exCaps>[];
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
   // A story's life bars (lifeBars) and their digits.
@@ -527,6 +535,7 @@ export class TrainingScene extends Phaser.Scene {
     super('training');
     this.bindings = bindings;
     this.inputs = bindings.map((binding) => new InputStream(binding));
+    this.exCaps = bindings.map(exCaps);
     this.seed = seed;
     this.match = new Match(
       'practice',
@@ -973,6 +982,7 @@ export class TrainingScene extends Phaser.Scene {
       throw new Error('Bindings can only change while the Menu is open.');
     const previous = this.bindings;
     this.bindings = bindings;
+    this.exCaps = bindings.map(exCaps);
     bindings.forEach((binding, i) => {
       this.inputs[i]!.rebind(binding);
       // A slot transfer hands the receiving stream a physical pad whose
@@ -1199,6 +1209,7 @@ export class TrainingScene extends Phaser.Scene {
     this.select = null;
     this.selectTrack?.stop();
     this.dimmer?.setVisible(false);
+    this.formOverlay.hide();
     for (const sprite of this.selectSprites) sprite.setVisible(false);
   }
 
@@ -1644,12 +1655,27 @@ export class TrainingScene extends Phaser.Scene {
       this.dimmer.setVisible(true);
     } else this.dimmer?.setVisible(false);
     for (const o of select.objects) if (o.alive && o.frame) objects.push(o);
+    let grid: Phaser.GameObjects.Image | undefined;
     this.pool(this.selectSprites, objects.length).forEach((sprite, index) => {
       const o = objects[index];
       if (!o) return sprite.setVisible(false);
       this.drawSelectObject(sprite, o, index);
+      if (isGridSheet(o)) grid = sprite;
     });
+    const picking =
+      select instanceof ModeSelect ? select.background : (select as unknown);
+    if (picking instanceof CharacterSelect)
+      this.formOverlay.draw(picking, grid, picking === select, this.exCap);
+    else this.formOverlay.hide();
   }
+  // The key or button that flips a side's forms (HPA-1082): 1P drives both
+  // sides of a solo select (HPA-1219), and each its own once 2P has joined.
+  private exCap = (side: number) => {
+    const player =
+      this.select instanceof CharacterSelect && this.select.joined ? side : 0;
+    const { key, pad } = this.exCaps[player];
+    return this.inputs[player].onPad ? (pad ?? key) : (key ?? pad);
+  };
   private drawSelectObject(
     sprite: Phaser.GameObjects.Image,
     o: SelectObject,
@@ -3256,6 +3282,9 @@ export class TrainingScene extends Phaser.Scene {
       music: this.music,
       cheated: this.runCheated,
       padIds: [this.padIds[0], this.padIds[1]],
+      formFlip:
+        this.select instanceof CharacterSelect &&
+        !!this.select.chip(this.select.joined ? 0 : this.select.active),
       // Only the live battle's own count — a screen over the old match or
       // a newer match mid-load announces nothing (HPA-770).
       enemiesRemaining: this.liveEnemiesRemaining,
