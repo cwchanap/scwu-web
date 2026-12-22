@@ -159,7 +159,8 @@ test('a Japanese browser reads 日本語, switches to 繁體中文 in the Menu a
   await expect(role).toHaveText(guideJa.fighters.ryuko!.role);
 
   await pick('English').click();
-  await expect(role).not.toHaveText(guideJa.fighters.ryuko!.role);
+  // Ryuko's role in moves.ts, which Playwright's loader can't import.
+  await expect(role).toHaveText('Getter pilot');
   await expect(guide.locator('html')).toHaveAttribute('lang', 'en');
   await expect(guide.getByRole('link', { name: en.page.back })).toBeVisible();
   await expect(guide.getByText(en.guide.motionNote)).toBeVisible();
