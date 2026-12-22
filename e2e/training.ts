@@ -75,7 +75,10 @@ export interface SceneRect {
 // Mean luminance and gold/cyan pixel counts of canvas rects in
 // 960x720 scene pixels, through the composited page screenshot —
 // canvas.toDataURL is blank for this WebGL context. Visual thresholds
-// stay with the specs that sample.
+// stay with the specs that sample. The cyan count also reports its
+// horizontal extent: cyanLeft/cyanRight are the counted pixels' min
+// and max x in the same scene convention as the rects, both null when
+// no pixel counts as cyan.
 export const sampleScene = async (
   page: Page,
   rects: Record<string, SceneRect>,
@@ -93,17 +96,31 @@ export const sampleScene = async (
       c.height = img.naturalHeight;
       const ctx = c.getContext('2d')!;
       ctx.drawImage(img, 0, 0);
-      const out: Record<string, { lum: number; gold: number; cyan: number }> =
-        {};
+      const out: Record<
+        string,
+        {
+          lum: number;
+          gold: number;
+          cyan: number;
+          cyanLeft: number | null;
+          cyanRight: number | null;
+        }
+      > = {};
       for (const [name, rect] of Object.entries(rects)) {
         const x = Math.round((box.x + (rect.x / 960) * box.width) * ratio);
         const y = Math.round((box.y + (rect.y / 720) * box.height) * ratio);
         const w = Math.max(1, Math.round((rect.w / 960) * box.width * ratio));
         const h = Math.max(1, Math.round((rect.h / 720) * box.height * ratio));
         const d = ctx.getImageData(x, y, w, h).data;
+        // Device-pixel x back to the rect's scene convention (the inverse
+        // of the mapping above).
+        const sceneX = (px: number) =>
+          ((x + px) / ratio - box.x) * (960 / box.width);
         let lum = 0,
           gold = 0,
-          cyan = 0;
+          cyan = 0,
+          cyanLeft = -1,
+          cyanRight = -1;
         for (let i = 0; i < d.length; i += 4) {
           lum += d[i] + d[i + 1] + d[i + 2];
           if (
@@ -126,10 +143,20 @@ export const sampleScene = async (
             (Math.abs(d[i] - 224) < 16 &&
               Math.abs(d[i + 1] - 251) < 16 &&
               Math.abs(d[i + 2] - 255) < 16)
-          )
+          ) {
             cyan++;
+            const px = ((i / 4) % w) | 0;
+            if (cyanLeft < 0 || px < cyanLeft) cyanLeft = px;
+            if (px > cyanRight) cyanRight = px;
+          }
         }
-        out[name] = { lum: lum / (3 * (d.length / 4)), gold, cyan };
+        out[name] = {
+          lum: lum / (3 * (d.length / 4)),
+          gold,
+          cyan,
+          cyanLeft: cyan > 0 ? sceneX(cyanLeft) : null,
+          cyanRight: cyan > 0 ? sceneX(cyanRight) : null,
+        };
       }
       return out;
     },
