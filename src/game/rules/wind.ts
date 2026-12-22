@@ -19,8 +19,9 @@ import type { Wind, WindSetting } from '../wind';
 //    animations and branched KO landings are left out.
 //
 // Shots, anyone's, move ×1.5 downwind and ×0.5 into the wind (the gale's
-// ×2 downwind only). In a gale an upwind shot flies at ×0.5 for 150 px,
-// then stalls: its motion zeroes and it falls, and the floor deletes it.
+// ×2 downwind only). In a gale an upwind shot flies at ×0.5, and the tick
+// its travel reaches 150 px it stalls at once — its motion zeroes and it
+// falls from that tick — and the floor deletes it.
 // The numbers live in WIND (../wind.ts); every value is a starting one.
 
 // What the rule reads of the match.
@@ -96,7 +97,9 @@ export function windPush(match: WindMatch, f: Fighter): number {
   if (f.action === 'script' && dashesOf(f.who).includes(f.entry))
     return Math.abs(f.vx) * WIND.walk * gale(match) * dir;
   // 3. Free flight: jumps, falls, reaction launches and knockbacks through
-  // the air.
+  // the air. An air guard among them never: the spec's no-push list leaves
+  // guards nothing, and the free state carries a guarding body by velocity
+  // like any other flight.
   // ponytail: an air attack pressed during a jump is a 'script', so it does
   // not drift; the jump drifts again only if the fighter falls freely
   // afterwards.
@@ -104,6 +107,7 @@ export function windPush(match: WindMatch, f: Fighter): number {
     f.moving === 'velocity' &&
     f.action !== 'script' &&
     f.action !== 'superHeld' &&
+    f.action !== 'airGuard' &&
     f.action !== 'win' &&
     f.action !== 'draw' &&
     f.action !== 'koLand' &&
@@ -113,8 +117,11 @@ export function windPush(match: WindMatch, f: Fighter): number {
   return 0;
 }
 
-// Whether the object carries a box now: an onHit explosion has none left.
-const boxed = (e: Effect) => e.box !== null || e.boxes.some((b) => b !== null);
+// Whether the object carries a box now: an onHit explosion has none left,
+// and a cleared slot is no box (a copied-then-numbered boxes array can
+// hold undefined).
+const boxed = (e: Effect) =>
+  e.box !== null || e.boxes.some((b) => b !== null && b !== undefined);
 
 // The wind's say over an object after moveObjects' motion. True once a
 // stalled shot reaches the floor with nothing queued, which the match takes
@@ -166,13 +173,23 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     (downwind && match.wind.gale ? WIND.shot * 2 : WIND.shot) *
     match.wind.dir;
   e.x += push;
-  // In a gale an upwind shot logs how far it has flown into the wind; past
-  // WIND.stall it has stalled, and from the next tick the stalled branch
-  // runs. Only such a shot ever gets a wind record.
+  // In a gale an upwind shot logs how far it has flown into the wind; the
+  // tick the travel first reaches WIND.stall it stalls on the spot — that
+  // tick's half-speed step stays taken, the motion zeroes, the first fall
+  // lands, and the floor decision comes in this same call. From the next
+  // tick the stalled branch at the top runs as today. Only such a shot
+  // ever gets a wind record.
   if (match.wind.gale && !downwind) {
     const record = (e.wind ??= { travel: 0, fall: 0, stalled: false });
     record.travel += Math.abs(e.vx + push);
-    record.stalled ||= record.travel >= WIND.stall;
+    if (record.travel >= WIND.stall) {
+      record.stalled = true;
+      e.vx = 0;
+      e.ax = 0;
+      record.fall += WIND.fall;
+      e.y += record.fall;
+      return e.y >= 0 && e.pending === undefined;
+    }
   }
   return false;
 }

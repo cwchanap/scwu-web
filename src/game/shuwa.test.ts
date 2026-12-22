@@ -962,7 +962,7 @@ describe('ULTRA SLASH (HPA-1360)', () => {
       if (r)
         ring.push({
           x: r.x,
-          boxed: r.box !== null || r.boxes.some((b) => b !== null),
+          boxed: r.box !== null || r.boxes.some((b) => b != null),
         });
     }
     return ring;
@@ -1053,7 +1053,9 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     // Into the wind it gains the same half-step every tick — still her way,
     // slowed — until its travel passes WIND.stall; that tick's step is the
     // stall's, and x stops once 150 px (to the tick's overshoot) from the
-    // spawn, never gaining again.
+    // spawn, never gaining again. The stall takes hold on that very tick:
+    // the fall starts on it, so the removal comes one tick sooner than a
+    // next-tick stall would have it.
     const n = Math.ceil(WIND.stall / up);
     expect(xs.length).toBeGreaterThan(n);
     for (let t = 0; t < n; t++) {
@@ -1079,15 +1081,15 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     expect(
       lastY + (owns.at(-1)! + (falls.at(-1)! + WIND.fall)),
     ).toBeGreaterThanOrEqual(0);
-    for (const y of ys.slice(n)) expect(y).toBeLessThan(0);
-    for (let t = n + 1; t < falls.length; t++)
-      expect(falls[t]).toBeGreaterThan(falls[t - 1]);
-    // And each stalled tick the ring's observed y moves by exactly the
-    // grown fall — it flies flat, so it has no vy or gravity of its own,
-    // and the step grows by WIND.fall every tick as the fall accumulates.
-    // A hover, or any other step, fails here.
-    for (let t = n; t < ys.length; t++)
-      expect(ys[t] - ys[t - 1]).toBeCloseTo(falls[t - 1] + WIND.fall, 3);
+    for (const y of ys.slice(n - 1)) expect(y).toBeLessThan(0);
+    // The fall starts on the threshold tick itself (n − 1, the last
+    // half-step's): WIND.fall on it, WIND.fall × (t − n + 2) on stalled
+    // tick t. The ring flies flat, so each y step is exactly that fall —
+    // a hover, or any other step, fails here.
+    for (let t = n - 1; t < falls.length; t++)
+      expect(falls[t]).toBeCloseTo(WIND.fall * (t - n + 2), 3);
+    for (let t = n - 1; t < ys.length; t++)
+      expect(ys[t] - ys[t - 1]).toBeCloseTo(WIND.fall * (t - n + 2), 3);
   });
 
   it('a super’s freeze holds a falling stalled ring still, and it falls on from there', () => {
