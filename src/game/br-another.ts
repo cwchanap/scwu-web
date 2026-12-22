@@ -59,7 +59,7 @@ export const BR_PAIR_POOL = availablePairPool(
   ROSTER,
   OMITTED_AUTHORED,
 );
-export const BOSS_SEATS: readonly number[] = BOSSES.map((who) =>
+export const BOSS_PLAYERS: readonly number[] = BOSSES.map((who) =>
   ROSTER.indexOf(who),
 );
 const BOSS_ARENAS: Record<Boss, number> = {
@@ -76,10 +76,10 @@ const BOSS_STAGE3_SUFFIX: Record<Boss, readonly [Who, Who]> = {
   shinz: ['ttro', 'astroman'],
   dora: ['astroman', 'ttro'],
 };
-const bossArena = (seat: number): number => {
-  const who = ROSTER[seat];
+const bossArena = (player: number): number => {
+  const who = ROSTER[player];
   if (who && who in BOSS_ARENAS) return BOSS_ARENAS[who as Boss];
-  throw new Error(`No boss arena for seat ${seat}`);
+  throw new Error(`No boss arena for player ${player}`);
 };
 
 const FOLDED_START = 44;
@@ -137,13 +137,13 @@ export const delayedAlly = (donor: Battle, who: Who): Slot => ({
   below: desperationOf(who),
 });
 
-// Approved (HPA-1035 §7): the seats are the typed row's Who names in entering
+// Approved (HPA-1035 §7): the players are the typed row's Who names in entering
 // order, mapped back to their ROSTER numbers.
-const seats = (row: readonly (readonly Who[])[]) =>
+const players = (row: readonly (readonly Who[])[]) =>
   row.flat().map((who) => ROSTER.indexOf(who));
 
 // An ally on stage from the first tick: the donor's own fields but the
-// partner's seat and opening x, the ally flag (0x200) and the life-bar bit
+// partner's number and opening x, the ally flag (0x200) and the life-bar bit
 // (0x1, +0xdf0d) every native partner slot carries, and the entry bits
 // (0x6) cleared so no donor's delayed or timed entry survives.
 const onStageAlly = (base: Slot, partner: Who, x: number): Slot => ({
@@ -253,15 +253,15 @@ export const brAnotherStages = (who: Who): BrAnotherStages => {
   const stage1 = assemble(
     folded ? sourceStep('ryuko', 63) : opener,
     opener,
-    seats(row.stage1),
+    players(row.stage1),
     true,
     9,
     [usualAlly(who, folded ? finale : opener)],
   );
-  const stage2 = assemble(finale, finale, seats(row.stage2), true, 3, [
+  const stage2 = assemble(finale, finale, players(row.stage2), true, 3, [
     usualAlly(who, finale),
   ]);
-  const bosses = seats([row.stage3]);
+  const bosses = players([row.stage3]);
   const donor = finale.slots[6]!;
   const immediates =
     who === 'zmega' || who === 'rario' ? Z_R_STAGE3_PARTNERS : STAGE3_PARTNERS;
@@ -308,7 +308,7 @@ export const bossBrAnotherStages = (who: Boss): BrAnotherStages => {
     3,
   );
   const seeded = shuffle(
-    BOSS_SEATS.filter((seat) => seat !== ROSTER.indexOf(who)),
+    BOSS_PLAYERS.filter((player) => player !== ROSTER.indexOf(who)),
   );
   const bosses = [
     ...seeded,

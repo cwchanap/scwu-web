@@ -12,7 +12,7 @@ import { BR_CHAOS_STAGES } from './br-stages';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import { parseSeed } from './runSeed';
 import {
-  BOSS_SEATS,
+  BOSS_PLAYERS,
   BR_PAIR_POOL,
   finaleIndex,
   sourceStep,
@@ -36,7 +36,7 @@ const SEED7_PRELUDE_NAMES: readonly Who[] = [
   'astroman',
   'ttro',
 ];
-const SEED7_PRELUDE_SEATS = SEED7_PRELUDE_NAMES.map((who) =>
+const SEED7_PRELUDE_PLAYERS = SEED7_PRELUDE_NAMES.map((who) =>
   ROSTER.indexOf(who),
 );
 const FIXED_COLOR_NAMES: readonly Who[] = [
@@ -108,7 +108,7 @@ describe('B.R. CHAOS donor pool (HPA-770)', () => {
     // The fixed member order by name, the stage-2 four before the
     // seventeenth pair.
     const names = CANONICAL_POOL.map((pair) =>
-      pair.map((seat) => ROSTER[seat]),
+      pair.map((player) => ROSTER[player]),
     );
     expect(names.slice(-5)).toEqual([
       ['gigi', 'sww'],
@@ -123,9 +123,9 @@ describe('B.R. CHAOS donor pool (HPA-770)', () => {
     ]);
   });
 
-  it('seats the four bosses at their roster seats', () => {
-    expect(BOSS_SEATS).toEqual([30, 32, 33, 45]);
-    expect(BOSS_SEATS.map((seat) => ROSTER[seat])).toEqual([
+  it('numbers the four bosses as the roster does', () => {
+    expect(BOSS_PLAYERS).toEqual([30, 32, 33, 45]);
+    expect(BOSS_PLAYERS.map((player) => ROSTER[player])).toEqual([
       'zenka',
       'alpha',
       'shinz',
@@ -147,7 +147,7 @@ describe('B.R. CHAOS donor pool (HPA-770)', () => {
       const mate = UNPAIRED.includes(who)
         ? ROSTER.indexOf(who === 'zmega' ? 'rario' : 'zmega')
         : CANONICAL_POOL.find((pair) => pair.includes(self))!.find(
-            (seat) => seat !== self,
+            (player) => player !== self,
           )!;
       expect(ally.player, `${who} ally`).toBe(mate);
     }
@@ -169,7 +169,7 @@ describe('brChaosBattle seeded lineup', () => {
         'masa gigi sww lizard kay yinan aya kate gon',
     );
     expect(bossLaneEntriesOf(battle)).toEqual([
-      ...SEED7_PRELUDE_SEATS,
+      ...SEED7_PRELUDE_PLAYERS,
       32,
       30,
       45,
@@ -194,7 +194,7 @@ describe('brChaosBattle seeded lineup', () => {
         'sww lizard kay yinan aya kate gon',
     );
     expect(bossLaneEntriesOf(battle)).toEqual([
-      ...SEED7_PRELUDE_SEATS,
+      ...SEED7_PRELUDE_PLAYERS,
       32,
       30,
       45,
@@ -293,7 +293,7 @@ describe('brChaosBattle seeded lineup', () => {
       expect(allEnemiesOf(battle), `${boss} mirror`).not.toContain(self);
       const bosses = bossLaneEntriesOf(battle).slice(-3);
       expect(new Set(bosses), `${boss} boss distinct`).toEqual(
-        new Set(BOSS_SEATS.filter((seat) => seat !== self)),
+        new Set(BOSS_PLAYERS.filter((player) => player !== self)),
       );
       expectPreludeGroups(preludeNamesOf(battle));
     }
@@ -318,9 +318,9 @@ describe('brChaosBattle seeded lineup', () => {
         else expect(enemies, `${who} seed ${seed} no self`).not.toContain(self);
         if (!unpaired) {
           const own = CANONICAL_POOL.find((pair) => pair.includes(self))!;
-          for (const seat of own)
+          for (const player of own)
             expect(enemies, `${who} seed ${seed} no own pair`).not.toContain(
-              seat,
+              player,
             );
         }
         // Every enemy is a canonical pair member, a prelude fighter or a boss;
@@ -328,8 +328,8 @@ describe('brChaosBattle seeded lineup', () => {
         expectPreludeGroups(preludeNamesOf(battle));
         const bosses = bossLaneEntriesOf(battle).slice(-4);
         expect(new Set(bosses).size, `${who} seed ${seed} bosses`).toBe(4);
-        for (const seat of bosses)
-          expect(BOSS_SEATS, `${who} seed ${seed} boss`).toContain(seat);
+        for (const player of bosses)
+          expect(BOSS_PLAYERS, `${who} seed ${seed} boss`).toContain(player);
       }
   });
 });

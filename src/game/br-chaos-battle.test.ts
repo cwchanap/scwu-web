@@ -13,7 +13,7 @@ import {
   generatedHue,
   generatedHueDistance,
 } from './palettes';
-import { BOSS_SEATS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
+import { BOSS_PLAYERS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
 import type { Slot } from './story';
@@ -165,7 +165,7 @@ describe('CHAOS permanent fighters', () => {
     const players = [
       ...STAGE_ONE_POOL.flat(),
       ...STAGE_TWO_PAIRS.flat(),
-      ...BOSS_SEATS,
+      ...BOSS_PLAYERS,
       ...(
         ['zaku', 'pachelo', 'golf', 'asura', 'ttro', 'astroman'] as const
       ).map((who) => ROSTER.indexOf(who)),
