@@ -9,6 +9,7 @@ import type { CheatOptions } from './game/cheats';
 import { DUMMY_BEHAVIORS } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
 import { STAGE_ORDER } from './game/stages';
+import { setLanguage, t } from './i18n';
 import { en } from './i18n/en';
 import { cellOf } from './game/grid';
 import { ROSTER } from './instructions/fighters';
@@ -522,6 +523,25 @@ describe('wind option (HPA-1050)', () => {
       stall: '150',
     });
     expect(windNoteArgs('galeLeft')).toEqual(windNoteArgs('galeRight'));
+  });
+
+  // The exact English sentences, rendered the way the Menu renders them:
+  // t() with the note's own args, each word asserted.
+  it('renders each setting’s English note exactly, through t()', () => {
+    setLanguage('en');
+    expect(t('match.windNotes.off')).toBe('The wind is off.');
+    expect(t('match.windNotes.right', windNoteArgs('right'))).toBe(
+      'Blows right. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
+    );
+    expect(t('match.windNotes.left', windNoteArgs('left'))).toBe(
+      'Blows left. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
+    );
+    expect(t('match.windNotes.galeRight', windNoteArgs('galeRight'))).toBe(
+      'Gale right. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
+    );
+    expect(t('match.windNotes.galeLeft', windNoteArgs('galeLeft'))).toBe(
+      'Gale left. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
+    );
   });
 
   it('formats a retuned table losslessly, never rounded to one decimal', () => {
