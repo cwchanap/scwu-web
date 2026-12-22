@@ -3,9 +3,6 @@ import type { Who } from '../game/characters';
 // One page per fighter, laid out like the select screen. The face grid and the
 // guide tables port docs/superpowers/specs/2026-10-31-guide-revamp-mockup.html.
 
-// The select grid's order and tile origins live in fighters.ts, which the
-// Menu reads without pulling this module's guide data into the game page.
-
 // Stocks on a full power gauge when it differs from three (characters.ts
 // stocksOf): one for ZAKU and PAC-HELO, two for GOLF and ASURA, five for
 // ZENKA, Z-MEGA, ALPHA, DoraEmon and DELTA, six for SHIN-Z.
