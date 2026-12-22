@@ -208,6 +208,7 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     const owns: number[] = [];
     const vys: number[] = [];
     const clips: unknown[] = [];
+    const ages: number[] = [];
     const present: boolean[] = [];
     let gone = -1;
     for (let t = 0; t < 200 && !(gone >= 0 && t >= watch); t++) {
@@ -233,6 +234,7 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       owns.push(ball.vy + ball.gravity);
       vys.push(ball.vy);
       clips.push(base(ball.clip));
+      ages.push(ball.age);
     }
     // Present every tick up to the removal, absent from it on.
     const last = present.lastIndexOf(true);
@@ -246,6 +248,7 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
       owns,
       vys,
       clips,
+      ages,
       present,
       last,
       bunce,
@@ -270,9 +273,11 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
   // step (its own vy and gravity plus its own fall and WIND.fall, the
   // rule's own arithmetic: moveObjects moves it, then the rule) carrying
   // it past 0, so the removal is the floor's, at the crossing; the wind
-  // fall the prescribed WIND.fall × (t − n + 1) and the y step the own
-  // motion plus it; the clip never changing after the stall and no second
-  // bunce of his ever appearing.
+  // fall starting on the threshold tick n − 1 (the last half-step's, whose
+  // step the stall keeps) and running WIND.fall × (t − n + 2) on stalled
+  // tick t, the y step the own motion plus it; the clip never changing
+  // after the stall, its age growing one a tick (no re-entry), and no
+  // second bunce of his ever appearing.
   const stalled = (run: ReturnType<typeof track>, step: number, n: number) => {
     expect(run.xs.length).toBeGreaterThan(n);
     for (let t = 0; t < n; t++) {
@@ -289,13 +294,14 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     expect(
       lastY + (run.owns.at(-1)! + (run.falls.at(-1)! + WIND.fall)),
     ).toBeGreaterThanOrEqual(0);
-    for (let t = n; t < run.ys.length; t++) expect(run.ys[t]).toBeLessThan(0);
+    for (let t = n - 1; t < run.ys.length; t++)
+      expect(run.ys[t]).toBeLessThan(0);
     // The wind's fall on a stalled tick is fully determined — WIND.fall on
-    // the first (n), WIND.fall × (t − n + 1) on stalled tick t — so assert
-    // that prescribed value itself: a hover, a wrong increment or a wrong
-    // step each fails, not just any growth.
-    for (let t = n; t < run.falls.length; t++)
-      expect(run.falls[t]).toBeCloseTo(WIND.fall * (t - n + 1), 3);
+    // the first (n − 1, the threshold tick), WIND.fall × (t − n + 2) on
+    // stalled tick t — so assert that prescribed value itself: a hover, a
+    // wrong increment or a wrong step each fails, not just any growth.
+    for (let t = n - 1; t < run.falls.length; t++)
+      expect(run.falls[t]).toBeCloseTo(WIND.fall * (t - n + 2), 3);
     // And each stalled tick the ball's observed y moves by exactly its own
     // motion (the vy it carries after the tick — moveObjects adds gravity
     // and moves by it, and the script's own vy writes land before that
@@ -303,16 +309,20 @@ describe('RARIO (47 RARIO.PLAYER)', () => {
     // fall, not the observed one: no hover, no other step. Its lob starts
     // upward, so the fall only turns it toward the floor once its own vy
     // runs out.
-    for (let t = n; t < run.ys.length; t++)
+    for (let t = n - 1; t < run.ys.length; t++)
       expect(run.ys[t] - run.ys[t - 1]).toBeCloseTo(
-        run.vys[t] + WIND.fall * (t - n + 1),
+        run.vys[t] + WIND.fall * (t - n + 2),
         3,
       );
     // And no landing after the stall: the ball's clip never changes again —
-    // the landing handler plays slot 1, the bunce — and no second bunce of
-    // his ever appears, so the landing handler never plays.
-    for (let t = n; t < run.clips.length; t++)
+    // the landing handler plays slot 1, the bunce — and its age grows one a
+    // tick through the stall, so no landing re-entered the bunce on the
+    // same object (a re-entry the frozen clip alone cannot see), and no
+    // second bunce of his ever appears.
+    for (let t = n - 1; t < run.clips.length; t++)
       expect(run.clips[t]).toBe(run.clips[n]);
+    for (let t = n - 1; t < run.ages.length; t++)
+      expect(run.ages[t]).toBe(run.ages[t - 1] + 1);
     expect(run.bunce).toBe(-1);
   };
 

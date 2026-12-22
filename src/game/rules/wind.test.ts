@@ -4,7 +4,7 @@ import type { Who } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input, Mode } from '../matchTypes';
 import { walkSpeed } from '../matchWorld';
-import { enter, playing, RYUKO, spawn } from '../testing';
+import { base, enter, playing, RYUKO, spawn } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind } from '../wind';
 import {
@@ -256,15 +256,70 @@ describe('the wind rule (HPA-1050)', () => {
       for (let t = 0; t < WIND.stall / 2; t++) expect(step(m, e)).toBe(false);
       expect(e.x).toBe(-150);
       expect(e.wind?.stalled).toBe(true);
-      // From the next tick the stall takes hold: its motion is zeroed and
-      // it falls faster and faster.
-      expect(step(m, e)).toBe(false);
-      expect(e.x).toBe(-150);
+      // The stall takes hold on the threshold tick itself: that tick's
+      // half-speed step stays taken, the motion zeroes and the first fall
+      // lands on it.
       expect(e.vx).toBe(0);
       expect(e.ax).toBe(0);
+      expect(e.wind?.fall).toBeCloseTo(WIND.fall);
       expect(e.y).toBeCloseTo(-100 + WIND.fall);
+      // From the next tick the stalled branch runs as today: the fall
+      // grows and the shot never gains sideways again.
       expect(step(m, e)).toBe(false);
+      expect(e.x).toBe(-150);
+      expect(e.wind?.fall).toBeCloseTo(WIND.fall * 2);
       expect(e.y).toBeCloseTo(-100 + WIND.fall * 3);
+    });
+
+    it('the threshold tick stalls at once and takes the floor decision the same call', () => {
+      const m = windMatch(1, true);
+      // One step short of both ends: a fresh ×0.5 shot whose first push
+      // covers the whole stall distance (travel 150 on tick 1) and whose
+      // first fall crosses the floor on that very tick.
+      const e = effect({ vx: -300, y: -0.1 });
+      expect(step(m, e)).toBe(true);
+      // The threshold step is kept whole, the motion zeroed, the first
+      // fall taken — and the floor ended it in the same call.
+      expect(e.x).toBe(-150);
+      expect(e.wind).toEqual({ travel: 150, fall: WIND.fall, stalled: true });
+      expect(e.vx).toBe(0);
+      expect(e.ax).toBe(0);
+      expect(e.y).toBeCloseTo(-0.1 + WIND.fall);
+      expect(e.y).toBeGreaterThanOrEqual(0);
+      // A handler queued on the crossing keeps it fallen but standing:
+      // the floor decision wants no handler queued.
+      const queued = effect({ vx: -300, y: -0.1, pending: 165 });
+      expect(step(m, queued)).toBe(false);
+      expect(queued.wind?.stalled).toBe(true);
+      expect(queued.wind?.fall).toBeCloseTo(WIND.fall);
+      expect(queued.y).toBeCloseTo(-0.1 + WIND.fall);
+      expect(queued.vx).toBe(0);
+      // And from the next tick the stalled branch runs as today.
+      expect(step(m, queued)).toBe(false);
+      expect(queued.wind?.fall).toBeCloseTo(WIND.fall * 2);
+      expect(queued.y).toBeCloseTo(-0.1 + WIND.fall * 3);
+    });
+
+    it('a live secondary slot is a shot, empty slots are not', () => {
+      const m = windMatch(1);
+      // A secondary slot still holding the box carries the shot.
+      const side = effect({ box: null, boxes: [null, box] });
+      expect(windShot(m, side)).toBe(false);
+      expect(side.x).toBe(2);
+      // A slot cleared to undefined — match.ts copies `boxes` before
+      // assigning a numbered slot — is not a live box: spent stays spent.
+      const spent = effect({ box: null, boxes: [undefined, null] });
+      expect(windShot(m, spent)).toBe(false);
+      expect(spent.x).toBe(0);
+      // Nor does a stalled one fall: the rule does nothing to it.
+      const stalledSpent = effect({
+        y: -50,
+        box: null,
+        boxes: [undefined, null],
+        wind: { travel: 200, fall: 0.24, stalled: true },
+      });
+      expect(windShot(m, stalledSpent)).toBe(false);
+      expect(stalledSpent.y).toBe(-50);
     });
 
     it('a stalled shot keeps falling with the wind off and after it is turned round', () => {
@@ -709,6 +764,44 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     }
   });
 
+  // The practice partner's Air guard behaviour in a gale: it jumps and
+  // holds the guard through the air, where the free state carries it by
+  // velocity — the spec's no-push list leaves guards nothing, so the
+  // airGuard ticks must move by their own velocity alone.
+  it('leaves an air guard still in a gale, the jumps around it drifting', () => {
+    const match = new Match();
+    match.wind = { dir: 1, gale: true };
+    match.practice.partner = 'airGuard';
+    const [, target] = match.fighters;
+    const rows: { dx: number; vx: number; action: string; air: boolean }[] = [];
+    for (let t = 0; t < 90; t++) {
+      const before = target.x;
+      const grounded = target.y === 0;
+      match.step({});
+      rows.push({
+        dx: target.x - before,
+        vx: target.vx,
+        action: target.action,
+        air:
+          target.moving === 'velocity' &&
+          !(grounded && target.y === 0) &&
+          !target.held,
+      });
+    }
+    // It really flew into its guard: many airGuard ticks, each with no
+    // sideways motion of its own, so the equality below bites.
+    const guarding = rows.filter((r) => r.action === 'airGuard');
+    expect(guarding.length).toBeGreaterThan(30);
+    expect(guarding.every((r) => r.vx === 0)).toBe(true);
+    // Every airGuard tick moves by its own velocity alone: no drift.
+    for (const r of guarding) expect(r.dx).toBeCloseTo(r.vx, 3);
+    // The jump it hangs from is free flight: it drifts the gale's 1.2 a
+    // tick, and so does the second jump after the guard's landing.
+    const jumps = rows.filter((r) => r.air && r.action === 'jump');
+    expect(jumps.length).toBeGreaterThanOrEqual(2);
+    for (const r of jumps) expect(r.dx).toBeCloseTo(r.vx + WIND.drift * 2, 3);
+  });
+
   it('carries a chuck victim flat out to the edge, drifting while it flies', () => {
     // Chung's grab (221) tosses Ryuko flat out (response 37 → action 91),
     // as chung.test.ts drives it.
@@ -1088,5 +1181,76 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     expect(assigned.jumpedTo).toEqual(untouched.jumpedTo);
     expect(assigned.jumpedTo[2]).not.toBe('idle');
     expect(assigned.walked).toEqual(untouched.walked);
+  });
+});
+
+// A stalled shot that crosses the floor on the very tick it connects
+// (HPA-1050). The hit test runs before the motion pass and the contact
+// loops queue the shot's handler after it, so the rule's floor crossing
+// must not delete the shot before its handler is queued: moveObjects
+// collects the crossing shots and the step deletes them after the contact
+// loops, one whose handler was queued staying to play it next tick.
+describe('a stalled shot crossing the floor on its contact tick (HPA-1050)', () => {
+  // RARIO's fire ball (164) beside Ryuko, pre-stalled, its fall crossing
+  // the floor on the next step: its box (30, kind 6) meets the victim at
+  // the hit test, the crossing comes in the motion pass, and its hit or
+  // guard handler (Nothing, 268) is queued in the contact loops — the
+  // very order that lost the shot.
+  const crossing = (guarded: boolean) => {
+    const match = new Match('practice', false, 0, ['rario', 'ryuko']);
+    match.wind = { dir: -1, gale: true };
+    const [rario, victim] = match.fighters;
+    const hp = victim.hp;
+    match.step({}, {});
+    match.step({}, {});
+    const ball = spawn(match, 0, 164, { x: victim.x, y: -0.47 }, 0);
+    ball.wind = { travel: WIND.stall, fall: WIND.fall - 0.01, stalled: true };
+    match.step({}, guarded ? { guard: true } : {});
+    return { match, rario, victim, ball, hp };
+  };
+
+  it('hits a standing victim and keeps the shot for its handler', () => {
+    const { match, victim, ball, hp } = crossing(false);
+    // The box really struck: the victim took the move's 30.
+    expect(victim.hp).toBe(hp - 30);
+    // The crossing was real: the fall carried the ball to the floor.
+    expect(ball.y).toBeGreaterThanOrEqual(0);
+    // The shot is kept: its handler (268) was queued, so the deletion
+    // waits for the contact loops — the old same-pass deletion lost it
+    // before anything was queued.
+    expect(match.effects).toContain(ball);
+    expect(ball.pending).toBe(268);
+    // And the handler plays on the shot's next step, as any shot's does.
+    match.step({}, {});
+    expect(base(ball.clip)).toBe(268);
+  });
+
+  it('guards a holding victim and keeps the shot for its handler', () => {
+    const { match, victim, ball, hp } = crossing(true);
+    // The victim held and took the chip only, in its guard reaction.
+    expect(victim.action).toBe('guard');
+    expect(victim.hp).toBe(hp - 6);
+    expect(match.effects).toContain(ball);
+    expect(ball.pending).toBe(268);
+    match.step({ guard: true }, { guard: true });
+    expect(base(ball.clip)).toBe(268);
+  });
+
+  it('meeting nobody it is gone by the end of the tick, the slot freed', () => {
+    const match = new Match('practice', false, 0, ['rario', 'ryuko']);
+    match.wind = { dir: -1, gale: true };
+    const [rario, victim] = match.fighters;
+    match.step({}, {});
+    match.step({}, {});
+    const ball = spawn(match, 0, 164, { x: victim.x + 300, y: -0.47 }, 0);
+    ball.wind = { travel: WIND.stall, fall: WIND.fall - 0.01, stalled: true };
+    match.step({}, {});
+    // Nothing met: the crossing deletes it the very tick it lands, slot
+    // and all.
+    expect(match.effects).not.toContain(ball);
+    // The freed slot 0 takes the next Fire ball press into 163 (a taken
+    // slot 0 forces P, 158).
+    match.step({ drill: true }, {});
+    expect(playing(rario)).toBe(163);
   });
 });

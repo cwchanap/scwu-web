@@ -3325,10 +3325,15 @@ export class Match {
   // offset, mirrored by the parent's facing, stopped or not
   // (0x40f992–0x40f9d9). A parent later in the table hasn't moved yet, so
   // its follower keeps to where it was: Giant's 435 trails his 369 by a tick.
-  private moveObjects() {
+  private moveObjects(): Effect[] {
     const objects = [...this.layers, ...this.effects].sort(
       (a, b) => a.index - b.index,
     );
+    // Authored (HPA-1050): the stalled shots the wind sends to the floor
+    // this pass are only collected — the contact loops below queue a
+    // crossing shot's handler after this pass, so the deletion waits for
+    // them (the step takes it once they have run).
+    const floored: Effect[] = [];
     for (const e of objects) {
       if (e.hitStop === 0) {
         e.vx += e.ax;
@@ -3337,7 +3342,7 @@ export class Match {
         e.y += e.vy;
         // Authored (HPA-1050): after its motion the wind has its say over a
         // shot, and a gale-stalled one falls out of the air (rules/wind.ts).
-        if (windShot(this, e)) this.delete(e);
+        if (windShot(this, e)) floored.push(e);
       }
       if (e.follow) {
         const { parent, x, y } = e.follow;
@@ -3349,6 +3354,7 @@ export class Match {
       if (e.echo?.body === e)
         e.x = Math.max(50 * 1.5, Math.min((this.stageWidth - 50) * 1.5, e.x));
     }
+    return floored;
   }
 
   // 0x411810: before its commands and script, a player at or past the floor
@@ -5447,7 +5453,7 @@ export class Match {
           }
       }
     });
-    this.moveObjects();
+    const floored = this.moveObjects();
     // Op 0x02 slots 2 and 3: a script's own box queues its guard handler at
     // the contact (0x40f6f1), its hit handler after the motion pass only for
     // a striker with nothing queued (0x40fffd), so a reaction takes an
@@ -5496,5 +5502,10 @@ export class Match {
       if ('clip' in striker) this.handle(striker, false);
     }
     this.holdVictims();
+    // Authored (HPA-1050): now that the contact loops have queued each
+    // crossing shot's hit or guard handler, the shots still without one
+    // are deleted; one whose handler was queued stays and plays it next
+    // tick as any shot does (rules/wind.ts).
+    for (const e of floored) if (e.pending === undefined) this.delete(e);
   }
 }
