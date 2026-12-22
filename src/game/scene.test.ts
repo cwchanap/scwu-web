@@ -171,6 +171,8 @@ const boot = (onMenu?: () => void, seed?: number) => {
       'setRotation',
       'setDepth',
       'setAlpha',
+      'setColor',
+      'setStroke',
       'setBlendMode',
       'setFlip',
       'setFlipX',
@@ -3417,6 +3419,8 @@ describe('cheats (HPA-767)', () => {
         setScale: () => s,
         setDepth: () => s,
         setAlpha: () => s,
+        setColor: () => s,
+        setStroke: () => s,
         setBlendMode: () => s,
         setFlipX: () => s,
       };

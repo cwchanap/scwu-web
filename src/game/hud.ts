@@ -736,6 +736,11 @@ export function createHud(
     .setScrollFactor(0)
     .setDepth(screenDepth(0x19))
     .setVisible(false);
+  // The arrow's colour and stroke thickness as last applied: setting either
+  // redraws the text, so each is applied only on change, held here rather
+  // than read back from the text's own style.
+  let appliedColor: string | undefined;
+  let appliedStroke: number | undefined;
   // Authored (HPA-1050): a pool of 12 streaks drifting down the play area
   // with the wind (rules/wind.ts), above the stage backgrounds and below
   // the bars and fighters. Each keeps a fixed seed, lane and length; the
@@ -855,12 +860,19 @@ export function createHud(
     windTag
       .setVisible(wind !== undefined)
       .setText(wind ? `WIND ${arrow.repeat(wind.gale ? 2 : 1)}` : '');
-    // Setting a colour draws the text again, so only a change does — one
-    // update never re-sets it, with the wind off or on (as the shard
-    // names above).
+    // Setting a colour or stroke redraws the text, so only a change does —
+    // one update never re-sets either, with the wind off or on (as the
+    // shard names above). The applied values live in createHud's state.
     const windColor = wind?.gale ? '#e0fbff' : '#7fe3ff';
-    if (windTag.style.color !== windColor) windTag.setColor(windColor);
-    windTag.setStroke('#7a2d00', wind?.gale ? 5 : 3);
+    if (windColor !== appliedColor) {
+      appliedColor = windColor;
+      windTag.setColor(windColor);
+    }
+    const windStroke = wind?.gale ? 5 : 3;
+    if (windStroke !== appliedStroke) {
+      appliedStroke = windStroke;
+      windTag.setStroke('#7a2d00', windStroke);
+    }
     streaks.forEach((streak, i) => {
       if (!wind) {
         streak.setVisible(false);
