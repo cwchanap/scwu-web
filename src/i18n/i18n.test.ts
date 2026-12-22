@@ -183,6 +183,15 @@ describe('the dictionaries', () => {
         expect(holes(text), `${language} ${key}`).toEqual(holes(source[i]![1])),
       );
   });
+
+  it('words the Wind row in every language, its notes with their placeholders', () => {
+    expect(en.match.windValues.right).toBe('Right');
+    expect(ja.match.windValues.galeLeft).toBe('左の暴風');
+    expect(zhHant.match.windValues.off).toBe('關閉');
+    expect(en.match.windNotes.galeRight).toContain('{stall}');
+    expect(ja.match.windNotes.left).toContain('{intoIt}');
+    expect(zhHant.match.windHelp).toContain('僅限練習');
+  });
 });
 
 describe('lookup', () => {

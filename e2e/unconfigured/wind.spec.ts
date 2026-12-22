@@ -1,4 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { WIND_SETTINGS } from '../../src/game/wind';
+import { en } from '../../src/i18n/en';
+import { ja } from '../../src/i18n/ja';
 import {
   bootIntoBattle,
   sampleScene,
@@ -60,6 +63,22 @@ const closeMenu = async (dialog: Locator) => {
   await expect(dialog).toBeHidden();
 };
 
+// Steps the row with ▶ (named by the caller's language) until the value
+// reads `label`; the row starts at Off, so a full cycle reaches anything.
+const stepWindTo = async (
+  dialog: Locator,
+  label: string,
+  nextName = 'Next wind',
+) => {
+  const value = dialog.locator('[data-wind-value]');
+  const next = dialog.getByRole('button', { name: nextName });
+  for (let steps = 0; steps < WIND_SETTINGS.length; steps++) {
+    await next.click();
+    if ((await value.textContent()) === label) return;
+  }
+  throw new Error(`the wind never reached ${label}`);
+};
+
 test('the Wind row steps through its five values and wraps both ways', async ({
   page,
 }) => {
@@ -79,6 +98,34 @@ test('the Wind row steps through its five values and wraps both ways', async ({
   await next.focus();
   await page.keyboard.press('ArrowLeft'); // ← wraps to the other end
   await expect(value).toHaveText('Gale left');
+});
+
+test('the Wind row follows a language switch while the Menu is open', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto('/');
+  const { menu, dialog } = await bootIntoBattle(page);
+  await openMatchTab(menu, dialog);
+  await stepWindTo(dialog, 'Right');
+  await dialog.getByRole('button', { name: en.match.nextLanguage }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  const jaDialog = page.getByRole('dialog', {
+    name: ja.menu.dialog,
+    exact: true,
+  });
+  await expect(jaDialog.locator('[data-wind-value]')).toHaveText(
+    ja.match.windValues.right,
+  );
+  await expect(
+    jaDialog.getByText(ja.match.wind, { exact: true }),
+  ).toBeVisible();
+  await expect(jaDialog.locator('.windnote')).toContainText('±20%');
+  await expect(jaDialog.locator('.windnote')).toContainText('×0.5');
+  await jaDialog.getByRole('button', { name: ja.match.nextWind }).click();
+  await expect(jaDialog.locator('[data-wind-value]')).toHaveText(
+    ja.match.windValues.left,
+  );
 });
 
 test('the HUD arrow draws only with the wind and brightens in a gale', async ({
@@ -190,6 +237,59 @@ test('the wind row and its arrow are free practice only', async ({ page }) => {
 // than a 375 px viewport has before its note, so the narrow widths drop
 // the note to a second row and keep the label, the value and both
 // steppers inside the card.
+// The card's assertions, per language: stepping the row with that
+// language's ▶ name, both steppers in view, the note on its own row.
+const expectPhoneCard = async (
+  dialog: Locator,
+  text: {
+    off: string;
+    right: string;
+    nextWind: string;
+    previousWind: string;
+  },
+) => {
+  const value = dialog.locator('[data-wind-value]');
+  const next = dialog.getByRole('button', { name: text.nextWind });
+  const prev = dialog.getByRole('button', { name: text.previousWind });
+  await expect(value).toHaveText(text.off);
+  // The card is the Match tab's last row, below the phone's fold: the
+  // scroll brings it in, and both steppers must then sit in the
+  // viewport — a card that still overflowed horizontally would push
+  // them out past 375 px and fail here.
+  await next.scrollIntoViewIfNeeded();
+  await expect(next).toBeInViewport();
+  await expect(prev).toBeInViewport();
+  // The fix's shape: the note dropped to its own row and everything
+  // stays inside the card — the four-column row crushed the note into
+  // a sliver beside the value instead.
+  const card = dialog.locator('.card.wind');
+  const layout = await card.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const within = (sel: string) => {
+      const b = el.querySelector(sel)!.getBoundingClientRect();
+      return b.right <= box.right && b.left >= box.left;
+    };
+    const note = el.querySelector('.windnote')!.getBoundingClientRect();
+    const val = el.querySelector('.val')!.getBoundingClientRect();
+    return {
+      noteBelow: note.top >= val.bottom,
+      noteInside: within('.windnote'),
+      stepInside: within('.step'),
+      // The note really has room: not crushed to a sliver beside the
+      // value (the old row gave it about 12 px here).
+      noteWide: note.width > 200,
+    };
+  });
+  expect(layout).toEqual({
+    noteBelow: true,
+    noteInside: true,
+    stepInside: true,
+    noteWide: true,
+  });
+  await next.click();
+  await expect(value).toHaveText(text.right);
+};
+
 test.describe('the Wind card on a phone', () => {
   test.use({ viewport: { width: 375, height: 667 } });
 
@@ -198,45 +298,31 @@ test.describe('the Wind card on a phone', () => {
     await page.goto('/');
     const { menu, dialog } = await bootIntoBattle(page);
     await openMatchTab(menu, dialog);
-    const value = dialog.locator('[data-wind-value]');
-    const next = dialog.getByRole('button', { name: 'Next wind' });
-    const prev = dialog.getByRole('button', { name: 'Previous wind' });
-    await expect(value).toHaveText('Off');
-    // The card is the Match tab's last row, below the phone's fold: the
-    // scroll brings it in, and both steppers must then sit in the
-    // viewport — a card that still overflowed horizontally would push
-    // them out past 375 px and fail here.
-    await next.scrollIntoViewIfNeeded();
-    await expect(next).toBeInViewport();
-    await expect(prev).toBeInViewport();
-    // The fix's shape: the note dropped to its own row and everything
-    // stays inside the card — the four-column row crushed the note into
-    // a sliver beside the value instead.
-    const card = dialog.locator('.card.wind');
-    const layout = await card.evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      const within = (sel: string) => {
-        const b = el.querySelector(sel)!.getBoundingClientRect();
-        return b.right <= box.right && b.left >= box.left;
-      };
-      const note = el.querySelector('.windnote')!.getBoundingClientRect();
-      const val = el.querySelector('.val')!.getBoundingClientRect();
-      return {
-        noteBelow: note.top >= val.bottom,
-        noteInside: within('.windnote'),
-        stepInside: within('.step'),
-        // The note really has room: not crushed to a sliver beside the
-        // value (the old row gave it about 12 px here).
-        noteWide: note.width > 200,
-      };
+    await expectPhoneCard(dialog, {
+      off: en.match.windValues.off,
+      right: en.match.windValues.right,
+      nextWind: en.match.nextWind,
+      previousWind: en.match.previousWind,
     });
-    expect(layout).toEqual({
-      noteBelow: true,
-      noteInside: true,
-      stepInside: true,
-      noteWide: true,
+  });
+
+  test('keeps them in view in 日本語 too', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto('/');
+    const { menu, dialog } = await bootIntoBattle(page);
+    await openMatchTab(menu, dialog);
+    await dialog.getByRole('button', { name: en.match.nextLanguage }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    const jaDialog = page.getByRole('dialog', {
+      name: ja.menu.dialog,
+      exact: true,
     });
-    await next.click();
-    await expect(value).toHaveText('Right');
+    await expect(jaDialog).toBeVisible();
+    await expectPhoneCard(jaDialog, {
+      off: ja.match.windValues.off,
+      right: ja.match.windValues.right,
+      nextWind: ja.match.nextWind,
+      previousWind: ja.match.previousWind,
+    });
   });
 });

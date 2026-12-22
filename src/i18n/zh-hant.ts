@@ -12,6 +12,25 @@
 // names, VS, TEAM VS, STORY, B.R. ZERO / ANOTHER / LONG / CHAOS, GATE LOCK,
 // EX, IORI, COUNTER HIT, key caps and pad buttons, "Vs. CPU", "Vs. 2P".
 import type { Dictionary } from './en';
+import type { WindSetting } from '../game/wind';
+
+const windValues: Record<WindSetting, string> = {
+  off: '關閉',
+  right: '右',
+  left: '左',
+  galeRight: '右強風',
+  galeLeft: '左強風',
+};
+const windNotes: Record<WindSetting, string> = {
+  off: '沒有風。',
+  right:
+    '吹向右邊。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}、逆風×{intoIt}。',
+  left: '吹向左邊。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}、逆風×{intoIt}。',
+  galeRight:
+    '右強風。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}；逆風發射的飛行道具在{stall}px後失速。',
+  galeLeft:
+    '左強風。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}；逆風發射的飛行道具在{stall}px後失速。',
+};
 
 export const zhHant: Dictionary = {
   app: {
@@ -191,6 +210,13 @@ export const zhHant: Dictionary = {
     enemyBars: '敵人血條',
     maxStock: '能量全滿',
     lowHealth: '低血量',
+    wind: '風',
+    previousWind: '上一個風向',
+    nextWind: '下一個風向',
+    windHelp:
+      '僅限練習。預設關閉。比賽中以 HUD 箭頭顯示，風的線條會飄過場景；VS 與 STORY 沒有風。',
+    windValues,
+    windNotes,
     select: '角色選擇',
   },
   cheats: {
