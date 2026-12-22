@@ -4918,10 +4918,10 @@ export class Match {
           arrive(this, f, i, packReady, arrivals);
           continue;
         }
-        // The step enters a queued action whatever the phase (0x412327):
-        // SHIN-Z's VS Start KO takes 1000 of his life (PC 505), and his lose
-        // action runs before FIGHT. Only the KO check waits for the fight
-        // state (0x408eda).
+        // The step enters a queued action whatever the phase (0x412327): the
+        // source's SHIN-Z takes 1000 of his own life in his VS Start KO (PC
+        // 505; the export drops it, HPA-1082), and his lose action runs before
+        // FIGHT. Only the KO check waits for the fight state (0x408eda).
         if (f.pending || !['script', 'intro', 'idle'].includes(f.action)) {
           this.move(f, {}, {}, []);
           this.enter(f, i);
