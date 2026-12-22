@@ -1489,10 +1489,12 @@ describe.each(['masa', 'times'] as const)("%s's VS 開始時 (44)", (who) => {
 });
 
 describe("SHIN-Z's VS 開始時 (31, 2P's 32)", () => {
-  // The source jumps to Start KO (39, PC 316) for global 3 > 40, in which he
-  // knocks himself out before FIGHT: the lock on him in VS. Authored
-  // (HPA-1082): the export drops that test, so he runs on into Single Start
-  // (34) in round 1, and out into neutral after it.
+  // The source locks him in VS by global 3 > 40: his panels (61, 62) turn to
+  // a silhouette under a GATE LOCK plate (64, 65), and he jumps to Start KO
+  // (39, PC 316), in which he knocks himself out before FIGHT. Authored
+  // (HPA-1082): the export drops those tests, so he shows his face and name,
+  // and runs on into Single Start (34) in round 1, and out into neutral after
+  // it.
   //
   // The match VS single's select hands over: each side takes its fighter,
   // SHIN-Z by EX on Z-MEGA's cell (31) or Ryuko on cell 0, the 1P keys
@@ -1560,6 +1562,21 @@ describe("SHIN-Z's VS 開始時 (31, 2P's 32)", () => {
       expect(state(match)).toEqual([2, null, true, ...full]);
     },
   );
+
+  it('shows his face and name on both panels, never the GATE LOCK', () => {
+    const match = picked(['shinz', 'shinz']);
+    const shown = new Set<string>();
+    while (match.roundTicks <= match.fightTick) {
+      match.step();
+      for (const e of match.effects) shown.add(`${e.owner} ${e.clip}`);
+    }
+    // Each side's panel and his name (63) beside it.
+    for (const clip of ['0 61', '0 63', '1 62', '1 63'])
+      expect(shown, clip).toContain(clip);
+    // None of the lock is exported: panels, plate or Start KO.
+    for (const action of ['39', '64', '65', '66'])
+      expect(CHARACTERS.shinz.scripts, action).not.toHaveProperty(action);
+  });
 
   it('takes Single Start in round 1, then runs out into neutral', () => {
     const match = new Match('cpu', true, 0, ['shinz', 'ryuko'], 'court', true);

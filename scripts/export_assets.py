@@ -4176,11 +4176,24 @@ FIGHTERS = {
 DONORS = ("chung",)
 
 
+def unlock_vs(p):
+    """Authored (HPA-1082): the port's VS single offers SHIN-Z, as Z-MEGA's second form, where the original locks him by
+    testing global 3 above 40 (VS single's grid, where the 2P cursor sets 50) into: the silhouette with its GATE LOCK
+    plate, for his select face (78) and his 1P and 2P panels before a round (64, 65), and Start KO (39), in which he
+    knocks himself out before FIGHT. Those records are blanked before anything reads them, so he takes the paths story
+    gives him and none of the lock is exported. His OP super Charge's same test into VS CHANGE (38) is every fighter's."""
+    for pc, r in enumerate(p.records):
+        if (r[0], r[4], r[5], u16(r, 9)) == (0x1f, 0x83, 0x08, 40) and u16(r, 1) in (39, 64, 65, 78):
+            p.records[pc] = bytes(16)
+
+
 def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, actions, image_ids, aliases={},
                    flat=(), endless=()):
     data, c, p = player(*source)
     image_ids = set(image_ids)
     tables = player_tables(data, c, p, image_ids)
+    if key == "shinz":
+        unlock_vs(p)
     # Giant's reactions open by testing his counter's variable 4 (op 0x1f ==
     # 100, PCs 723, 763, ...), which counter start (278) holds at 100 for its
     # window (PCs 4271–4282), to enter counter hit (279); most others clear it
@@ -4389,19 +4402,6 @@ def export_fighter(ryuko, ryuko_responses, key, source, neutral, twins, differ, 
     # 開始時 ERROR cues his sound 0 (PC 256).
     sounds = export_sounds(c, key, {i for i in cued(clips, scripts) | {u16(r, 2) for r in p.records[idle.start:idle.end]
                                                                      if r[0] == 0x03} if c.sounds[i]["size"]})
-    if key == "shinz":
-        # Authored (HPA-1082): the port's VS single offers him, as Z-MEGA's second form. His face tests global 3 above 40
-        # (VS single's grid, where the 2P cursor sets 50) and turns into the locked silhouette with its GATE LOCK plate
-        # (action 78): those tests are blanked before the walk below, so he shows there as in story, and neither that
-        # face nor its TEAM form (79) is exported.
-        face = p.action(tables["selectFace"])
-        p.records[face.start:face.end] = [bytes(16) if r[0] == 0x1f else r for r in p.records[face.start:face.end]]
-        # The rest of that lock: his VS round starts (31 as 1P, 32 as 2P) test the same into Start KO (39, PC 316), in
-        # which he knocks himself out before FIGHT. Without it he runs on into Single Start (34). Story and B.R. never
-        # pass it: global 3 is 10 or 0 there.
-        for name in ("31", "31+9", "32", "32+4"):
-            scripts[name]["events"] = [e for e in scripts[name]["events"]
-                                       if (e["op"], e.get("action")) != ("test", 39)]
     select = select_program(p, tables["selectFace"], image_ids)
     if key == "dora":
         # Authored: show his own name in VS only, after the TEAM branch — the
