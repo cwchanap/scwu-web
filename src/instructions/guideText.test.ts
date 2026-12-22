@@ -4,6 +4,7 @@ import {
   GUIDE_TEXTS,
   guideIn,
   loadGuideText,
+  preloadGuideText,
   type GuideText,
 } from './guideText';
 import { GUIDES_DATA, SHARED, type FighterGuide } from './moves';
@@ -197,6 +198,15 @@ describe('the guide without its translation', () => {
     expect(await loadGuideText('ja')).toBeUndefined();
     expect(load).toHaveBeenCalledOnce();
     load.mockRestore();
+  });
+
+  it('opens with the chosen text, but does not wait on a stalled load', async () => {
+    expect((await preloadGuideText('ja')).ja).toBeDefined();
+    const stalled = vi
+      .spyOn(GUIDE_TEXTS, 'ja')
+      .mockReturnValue(new Promise(() => {}));
+    expect(await preloadGuideText('ja', 0)).toEqual({ ja: undefined });
+    stalled.mockRestore();
   });
 
   it('reads English with no text, or none for the fighter', () => {
