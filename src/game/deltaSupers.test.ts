@@ -36,6 +36,8 @@ const RECALL = MEMORY.recall!;
 // RYUKO's entries: punch, kick and Hit Up (the shards the tests give him).
 const ENTRY = { punch: 19, kick: 20, hitUp: 17, axe: 5 };
 const LIFE = 500;
+// The ticks the cast's super flash takes before a super's own first pose.
+const FLASH = 50;
 // The 0.4 s a PAYBACK flashes its shards and the 0.8 s it leaves him open.
 const OPEN = 80;
 
@@ -224,13 +226,14 @@ describe.each([0, 1] as const)(
       it('opens its plates for 1.0 s, then fires five hits of 26 for 130, and spends one stock', () => {
         const d = duel(side);
         const rows = trace(d, 260, at(0, { command: SUPER.voltekka }));
-        // The command is the first tick; the beam lands 100 ticks after it.
+        // The command is the first tick; the beam lands 100 ticks after
+        // the flash.
         expect(losses(rows)).toEqual([
-          [100, 26],
-          [106, 26],
-          [112, 26],
-          [118, 26],
-          [124, 26],
+          [FLASH + 100, 26],
+          [FLASH + 106, 26],
+          [FLASH + 112, 26],
+          [FLASH + 118, 26],
+          [FLASH + 124, 26],
         ]);
         expect(total(rows)).toBe(130);
         expect(d.f.stock).toBe(d.f.maxStock - 1);
@@ -246,7 +249,7 @@ describe.each([0, 1] as const)(
             (key) => d.match.effects.filter((e) => e.clip === key).length,
           );
         d.step({ command: SUPER.voltekka });
-        d.run(98);
+        d.run(FLASH + 98);
         expect(drawn()).toEqual([0, 0, 0]);
         d.run(3);
         expect(drawn()).toEqual([1, 19, 1]);
@@ -291,7 +294,8 @@ describe.each([0, 1] as const)(
           for (let t = 1; t < 260; t++) {
             // He faces the opponent as it starts; one who then stands behind
             // him is never hit, and the beam still shows its 30 ticks.
-            if (behind && t === 50) m.other.x = m.f.x - 120 * m.f.facing;
+            if (behind && t === FLASH + 50)
+              m.other.x = m.f.x - 120 * m.f.facing;
             m.step();
             sees.push([
               t,
@@ -332,7 +336,7 @@ describe.each([0, 1] as const)(
 
       // The beam is five boxes over ticks 100 to 124, drawn 72 px tall; a
       // fighter clears it by being above the whole of that. `jumpOver` is the
-      // press ticks, 40 to 99, on which `who` does, jumping `way` (0 straight
+      // press ticks, 40 to 99 after the flash, on which `who` does, jumping `way` (0 straight
       // up, 1 toward DELTA, -1 away from him).
       const jumpOver = (who: 'ryuko' | 'yinan', way: -1 | 0 | 1) => {
         const clear: number[] = [];
@@ -345,9 +349,9 @@ describe.each([0, 1] as const)(
             : { jump: true };
           const rows = trace(
             d,
-            200,
+            FLASH + 200,
             at(0, { command: SUPER.voltekka }),
-            at(press, keys),
+            at(FLASH + press, keys),
           );
           if (total(rows) === 0) clear.push(press);
         }
@@ -403,7 +407,7 @@ describe.each([0, 1] as const)(
           d,
           260,
           at(0, { command: SUPER.voltekka }),
-          at(20, { punch: true }),
+          at(FLASH + 20, { punch: true }),
         );
         expect(d.f.hp).toBeLessThan(LIFE);
         expect(total(rows)).toBe(0);
@@ -414,7 +418,7 @@ describe.each([0, 1] as const)(
         ).toEqual([]);
         // He left the move at the hit, it cost what it costs, and it burnt as
         // it began.
-        expect(rows[40].action).not.toBe(VOLTEKKA);
+        expect(rows[FLASH + 40].action).not.toBe(VOLTEKKA);
         expect(d.f.stock).toBe(d.f.maxStock - 1);
         expect(rows[1].burnt).toBeGreaterThan(0);
         expect(d.f.memory!.slots).toEqual([]);
@@ -549,7 +553,7 @@ describe.each([0, 1] as const)(
         let side0 = 1;
         let before = d.other.hp;
         d.step({ command: SUPER.flashback });
-        for (let t = 1; t < 130; t++) {
+        for (let t = 1; t < FLASH + 130; t++) {
           d.step();
           const now = Math.sign((d.other.x - d.f.x) * start);
           if (d.other.hp < before)
@@ -565,8 +569,8 @@ describe.each([0, 1] as const)(
         // The first cut lands after the 40 ticks of the wind-up, the others
         // one cut (16 ticks, and the hit-stop of each hit) apart.
         expect(hits).toHaveLength(3);
-        expect(hits[0].t).toBeGreaterThanOrEqual(40);
-        expect(hits[0].t).toBeLessThan(60);
+        expect(hits[0].t).toBeGreaterThanOrEqual(FLASH + 40);
+        expect(hits[0].t).toBeLessThan(FLASH + 60);
         expect(hits[1].t - hits[0].t).toBeGreaterThanOrEqual(16);
         expect(hits[2].t - hits[1].t).toBeGreaterThanOrEqual(16);
         // Each cut is made facing him, from the side he stood on after the
@@ -604,7 +608,7 @@ describe.each([0, 1] as const)(
         // close to the hit it belongs to.
         const hits = losses(rows).map(([t]) => t);
         placed.forEach((t, i) => {
-          expect(t).toBeGreaterThan(40);
+          expect(t).toBeGreaterThan(FLASH + 40);
           expect(Math.abs(t - hits[i])).toBeLessThanOrEqual(8);
         });
         // Each is where its cut begins: 110 source px along the way he faces
@@ -615,7 +619,7 @@ describe.each([0, 1] as const)(
         const spots: { along: number; y: number }[] = [];
         const taken = new Set<string>();
         d2.step({ command: SUPER.flashback });
-        for (let t = 1; t < 130; t++) {
+        for (let t = 1; t < FLASH + 130; t++) {
           const x = d2.f.x;
           d2.step();
           for (const n of names(d2.f))
@@ -636,7 +640,7 @@ describe.each([0, 1] as const)(
         const d = duel(side);
         learn(d.f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp]);
         d.step({ command: SUPER.flashback });
-        d.run(54);
+        d.run(FLASH + 54);
         expect(names(d.f)).toHaveLength(1);
         // The clock runs out between two cuts: the labels are cleared, and the
         // cut that follows must not put a new one up.
@@ -684,13 +688,13 @@ describe.each([0, 1] as const)(
           d,
           200,
           at(0, { command: SUPER.flashback }),
-          at(15, { punch: true }),
+          at(FLASH + 15, { punch: true }),
         );
         expect(total(rows)).toBe(0);
         expect(d.f.stock).toBe(d.f.maxStock - 1);
         expect(d.f.memory!.slots).toEqual([]);
-        expect(rows[10].burnt).toBe(0);
-        expect(first(rows, (r) => r.burnt > 0)).toBeGreaterThan(10);
+        expect(rows[FLASH + 10].burnt).toBe(0);
+        expect(first(rows, (r) => r.burnt > 0)).toBeGreaterThan(FLASH + 10);
       });
 
       it('has no shard to cut with while he is burnt, and the burn from a super before it counts', () => {
@@ -1380,7 +1384,7 @@ describe.each([0, 1] as const)(
         begun();
         let sent = false;
         const seen = new Set<unknown>();
-        for (let t = 1; t < 160; t++) {
+        for (let t = 1; t < FLASH + 160; t++) {
           const send: boolean =
             command !== undefined && !sent && d.f.contact === 2;
           sent ||= send;
@@ -1511,7 +1515,7 @@ describe.each([0, 1] as const)(
           const way = d.f.facing;
           d.step({ command: SUPER.voltekka });
           d.other.x = d.f.x - back * way;
-          const rows = trace(d, 220);
+          const rows = trace(d, FLASH + 220);
           expect(total(rows), String(back)).toBe(0);
         }
         // Jumped over during the wind-up, he lands behind it and is safe, and
@@ -1523,15 +1527,15 @@ describe.each([0, 1] as const)(
           let behind = 0;
           const rows = trace(
             d,
-            220,
+            FLASH + 220,
             (t) => {
-              if (t === 110) {
+              if (t === FLASH + 110) {
                 facing = d.f.facing;
                 behind = Math.sign((d.other.x - d.f.x) * way);
               }
               return t === 0 ? { command: SUPER.voltekka } : {};
             },
-            at(press, { jump: true, [d.away]: true }),
+            at(FLASH + press, { jump: true, [d.away]: true }),
           );
           expect(behind, String(press)).toBe(-1);
           expect(facing, String(press)).toBe(way);

@@ -398,6 +398,14 @@
           "damage": 24
         },
         {
+          "t": 16,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17070,
+          "x": 40,
+          "y": -150
+        },
+        {
           "t": 24,
           "op": "variable",
           "index": 2
@@ -486,6 +494,14 @@
           "h": 14,
           "kind": 3,
           "damage": 10
+        },
+        {
+          "t": 4,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17073,
+          "x": 70,
+          "y": -85
         },
         {
           "t": 9,
@@ -622,6 +638,14 @@
           "h": 20,
           "kind": 3,
           "damage": 10
+        },
+        {
+          "t": 5,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17073,
+          "x": 45,
+          "y": -140
         },
         {
           "t": 10,
@@ -770,6 +794,14 @@
           "w": 38,
           "h": 22,
           "damage": 16
+        },
+        {
+          "t": 6,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17074,
+          "x": 5,
+          "y": -114
         },
         {
           "t": 12,
@@ -1353,6 +1385,14 @@
           "damage": 14
         },
         {
+          "t": 12,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17072,
+          "x": 0,
+          "y": 3
+        },
+        {
           "t": 26,
           "op": "variable",
           "index": 2
@@ -1472,6 +1512,14 @@
           "damage": 14
         },
         {
+          "t": 12,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17072,
+          "x": 0,
+          "y": 3
+        },
+        {
           "t": 26,
           "op": "variable",
           "index": 2
@@ -1578,6 +1626,14 @@
           "h": 61,
           "kind": 3,
           "damage": 14
+        },
+        {
+          "t": 12,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17072,
+          "x": 0,
+          "y": 3
         },
         {
           "t": 26,
@@ -2040,6 +2096,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 8
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2087,6 +2148,14 @@
           "h": 10,
           "kind": 7,
           "damage": 16
+        },
+        {
+          "t": 10,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 154,
+          "y": -108
         },
         {
           "t": 16,
@@ -2179,6 +2248,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 3
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2226,6 +2300,14 @@
           "h": 30,
           "kind": 7,
           "damage": 20
+        },
+        {
+          "t": 8,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17072,
+          "x": 90,
+          "y": -110
         },
         {
           "t": 14,
@@ -2318,6 +2400,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 3
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2359,6 +2446,14 @@
           "h": 14,
           "kind": 7,
           "damage": 34
+        },
+        {
+          "t": 16,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17074,
+          "x": 118,
+          "y": -141
         },
         {
           "t": 22,
@@ -2434,6 +2529,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 8
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2481,6 +2581,14 @@
           "h": 10,
           "kind": 7,
           "damage": 14
+        },
+        {
+          "t": 8,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 147,
+          "y": -87
         },
         {
           "t": 14,
@@ -2573,6 +2681,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 3
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2624,6 +2737,14 @@
           "h": 12,
           "kind": 7,
           "damage": 22
+        },
+        {
+          "t": 10,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17076,
+          "x": -130,
+          "y": -128
         },
         {
           "t": 16,
@@ -2708,6 +2829,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 3
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2755,6 +2881,22 @@
           "kind": 7,
           "damage": 32,
           "slot": 1
+        },
+        {
+          "t": 14,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17070,
+          "x": 0,
+          "y": -140
+        },
+        {
+          "t": 14,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17071,
+          "x": 0,
+          "y": -140
         },
         {
           "t": 20,
@@ -2966,6 +3108,11 @@
       "events": [
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 8
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -2976,6 +3123,14 @@
           "op": "variable",
           "index": 2,
           "value": 1
+        },
+        {
+          "t": 12,
+          "op": "spawn",
+          "flags": 5,
+          "action": 395,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 24,
@@ -3184,6 +3339,14 @@
           "h": 25,
           "kind": 519,
           "damage": 24
+        },
+        {
+          "t": 75,
+          "op": "spawn",
+          "flags": 36,
+          "action": 17053,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 76,
@@ -3480,9 +3643,25 @@
           "steps": [12289, 8208]
         },
         {
+          "t": 111,
+          "op": "spawn",
+          "flags": 36,
+          "action": 17055,
+          "x": 0,
+          "y": 0
+        },
+        {
           "t": 125,
           "op": "motion",
           "vx": 250
+        },
+        {
+          "t": 125,
+          "op": "spawn",
+          "flags": 5,
+          "action": 395,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 133,
@@ -3660,6 +3839,11 @@
           "compare": 1,
           "value": 100,
           "action": 17033
+        },
+        {
+          "t": 0,
+          "op": "power",
+          "selfPower": 3
         },
         {
           "t": 0,
@@ -3881,6 +4065,14 @@
           "h": 12,
           "kind": 7,
           "damage": 24
+        },
+        {
+          "t": 51,
+          "op": "spawn",
+          "flags": 36,
+          "action": 17054,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 52,
@@ -4177,9 +4369,25 @@
           "steps": [12289, 8208]
         },
         {
+          "t": 87,
+          "op": "spawn",
+          "flags": 36,
+          "action": 17055,
+          "x": 0,
+          "y": 0
+        },
+        {
           "t": 101,
           "op": "motion",
           "vx": 250
+        },
+        {
+          "t": 101,
+          "op": "spawn",
+          "flags": 5,
+          "action": 395,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 109,
@@ -4241,6 +4449,11 @@
         },
         {
           "t": 0,
+          "op": "power",
+          "selfPower": 3
+        },
+        {
+          "t": 0,
           "op": "window",
           "mode": 2,
           "type": 1,
@@ -4277,6 +4490,14 @@
           "op": "place"
         },
         {
+          "t": 51,
+          "op": "spawn",
+          "flags": 36,
+          "action": 17055,
+          "x": 0,
+          "y": 0
+        },
+        {
           "t": 65,
           "op": "sound",
           "index": 37
@@ -4309,6 +4530,22 @@
             "amplitude": 8,
             "frames": 10
           }
+        },
+        {
+          "t": 65,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17056,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "t": 65,
+          "op": "spawn",
+          "flags": 5,
+          "action": 395,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 71,
@@ -4362,9 +4599,25 @@
           "op": "window"
         },
         {
+          "t": 0,
+          "op": "spawn",
+          "flags": 36,
+          "action": 17055,
+          "x": 0,
+          "y": 0
+        },
+        {
           "t": 14,
           "op": "motion",
           "vx": 250
+        },
+        {
+          "t": 14,
+          "op": "spawn",
+          "flags": 5,
+          "action": 395,
+          "x": 0,
+          "y": 0
         },
         {
           "t": 22,
@@ -4696,6 +4949,284 @@
         }
       ]
     },
+    "17053": {
+      "name": "CRASH INTRUDE: the trail behind pass 1",
+      "own": true,
+      "frames": [
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [-740, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [-640, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [-540, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [-440, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [-340, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [-240, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [-140, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [-40, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [60, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [160, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [260, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [360, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [460, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [560, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [660, -186],
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [760, -186],
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17054": {
+      "name": "CRASH INTRUDE: the trail behind pass 2",
+      "own": true,
+      "frames": [
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [840, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [740, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [640, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [540, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [440, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [340, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [240, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [140, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [40, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [-60, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [-160, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [-260, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [-360, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-2",
+          "ticks": 1,
+          "at": [-460, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-3",
+          "ticks": 1,
+          "at": [-560, -50],
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "trail-1",
+          "ticks": 1,
+          "at": [-660, -50],
+          "flip": true,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17055": {
+      "name": "CRASH INTRUDE: the speed lines above the dive",
+      "own": true,
+      "frames": [
+        {
+          "draw": "plunge-1",
+          "ticks": 6,
+          "at": [10, -380],
+          "body": []
+        },
+        {
+          "draw": "plunge-2",
+          "ticks": 8,
+          "at": [10, -240],
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
+    "17056": {
+      "name": "CRASH INTRUDE: the shock where the dive lands",
+      "own": true,
+      "frames": [
+        {
+          "draw": "impact-1",
+          "ticks": 5,
+          "body": []
+        },
+        {
+          "draw": "impact-2",
+          "ticks": 5,
+          "body": []
+        },
+        {
+          "draw": "impact-3",
+          "ticks": 5,
+          "body": []
+        }
+      ],
+      "events": []
+    },
     "17060": {
       "name": "RIPOSTE: the answer to a learned move that reaches him free, 35, knocks down, nothing guards it (rules/memory.ts)",
       "frames": [
@@ -4721,6 +5252,11 @@
         }
       ],
       "events": [
+        {
+          "t": 0,
+          "op": "power",
+          "selfPower": 8
+        },
         {
           "t": 0,
           "op": "window"
@@ -4750,6 +5286,14 @@
           "h": 125,
           "kind": 67,
           "damage": 35
+        },
+        {
+          "t": 16,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 170,
+          "y": -130
         },
         {
           "t": 26,
@@ -4822,12 +5366,172 @@
       ],
       "events": []
     },
+    "17070": {
+      "name": "the slash of the whole lance: OVERHEAD SLAM, ROUND, FLASHBACK",
+      "own": true,
+      "frames": [
+        {
+          "draw": "arc-long-1",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "arc-long-2",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "arc-long-3",
+          "ticks": 4,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17071": {
+      "name": "the slash of the whole lance behind him: ROUND strikes both sides",
+      "own": true,
+      "frames": [
+        {
+          "draw": "arc-long-1",
+          "ticks": 4,
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "arc-long-2",
+          "ticks": 4,
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "arc-long-3",
+          "ticks": 4,
+          "flip": true,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17072": {
+      "name": "the crossed slash of the two halves: SPLIT, the air kick's SCISSOR",
+      "own": true,
+      "frames": [
+        {
+          "draw": "arc-cross-1",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "arc-cross-2",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "arc-cross-3",
+          "ticks": 4,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17073": {
+      "name": "the quick slash of one half: LOW CUT, HIGH CUT",
+      "own": true,
+      "frames": [
+        {
+          "draw": "arc-short-1",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "arc-short-2",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "arc-short-3",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17074": {
+      "name": "the spark where the halves shut: SMALL JOIN, JOIN",
+      "own": true,
+      "frames": [
+        {
+          "draw": "spark-join-1",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "spark-join-2",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "spark-join-3",
+          "ticks": 4,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17075": {
+      "name": "the rush of air round a thrust: LUNGE, PASS, RIPOSTE, FLASHBACK",
+      "own": true,
+      "frames": [
+        {
+          "draw": "streak-1",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "streak-2",
+          "ticks": 4,
+          "body": []
+        },
+        {
+          "draw": "streak-3",
+          "ticks": 4,
+          "body": []
+        }
+      ],
+      "events": []
+    },
+    "17076": {
+      "name": "the rush of air round a thrust behind him: BACK",
+      "own": true,
+      "frames": [
+        {
+          "draw": "streak-1",
+          "ticks": 4,
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "streak-2",
+          "ticks": 4,
+          "flip": true,
+          "body": []
+        },
+        {
+          "draw": "streak-3",
+          "ticks": 4,
+          "flip": true,
+          "body": []
+        }
+      ],
+      "events": []
+    },
     "17110": {
       "name": "VOLTEKKA (down, forward, down, forward, G): the plates open for 1.0 s, then a beam as long as the screen fires for 130, nothing guards it, a hit before it fires stops it (1 stock)",
       "frames": [
         {
           "draw": "volt-1",
-          "ticks": 15,
+          "ticks": 65,
           "body": ["stand"]
         },
         {
@@ -4886,17 +5590,64 @@
           "index": 22
         },
         {
-          "t": 100,
+          "t": 0,
+          "op": "variable",
+          "index": 14,
+          "value": 100
+        },
+        {
+          "t": 0,
+          "op": "freeze",
+          "add": 10
+        },
+        {
+          "t": 0,
+          "op": "stop",
+          "other": 10
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 371,
+          "x": 0,
+          "y": -125
+        },
+        {
+          "t": 5,
+          "op": "freeze",
+          "add": 40
+        },
+        {
+          "t": 5,
+          "op": "stop",
+          "other": 40
+        },
+        {
+          "t": 46,
+          "op": "variable",
+          "index": 14
+        },
+        {
+          "t": 50,
+          "op": "spawn",
+          "flags": 37,
+          "action": 17114,
+          "x": 30,
+          "y": -125
+        },
+        {
+          "t": 150,
           "op": "sound",
           "index": 7
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "responses",
           "ids": [20, 20, 21, 20, 20, 21]
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "box",
           "x": 364,
           "y": -125,
@@ -4906,71 +5657,7 @@
           "damage": 26
         },
         {
-          "t": 106,
-          "op": "responses",
-          "ids": [20, 20, 21, 20, 20, 21]
-        },
-        {
-          "t": 106,
-          "op": "box",
-          "x": 364,
-          "y": -125,
-          "w": 364,
-          "h": 36,
-          "kind": 67,
-          "damage": 26
-        },
-        {
-          "t": 112,
-          "op": "responses",
-          "ids": [20, 20, 21, 20, 20, 21]
-        },
-        {
-          "t": 112,
-          "op": "box",
-          "x": 364,
-          "y": -125,
-          "w": 364,
-          "h": 36,
-          "kind": 67,
-          "damage": 26
-        },
-        {
-          "t": 118,
-          "op": "responses",
-          "ids": [20, 20, 21, 20, 20, 21]
-        },
-        {
-          "t": 118,
-          "op": "box",
-          "x": 364,
-          "y": -125,
-          "w": 364,
-          "h": 36,
-          "kind": 67,
-          "damage": 26
-        },
-        {
-          "t": 124,
-          "op": "responses",
-          "ids": [7, 7, 7, 7, 7, 7]
-        },
-        {
-          "t": 124,
-          "op": "box",
-          "x": 364,
-          "y": -125,
-          "w": 364,
-          "h": 36,
-          "kind": 67,
-          "damage": 26
-        },
-        {
-          "t": 130,
-          "op": "box"
-        },
-        {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17111,
@@ -4979,7 +5666,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -4988,7 +5675,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -4997,7 +5684,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5006,7 +5693,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5015,7 +5702,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5024,7 +5711,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5033,7 +5720,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5042,7 +5729,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5051,7 +5738,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5060,7 +5747,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5069,7 +5756,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5078,7 +5765,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5087,7 +5774,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5096,7 +5783,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5105,7 +5792,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5114,7 +5801,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5123,7 +5810,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5132,7 +5819,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5141,7 +5828,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5150,7 +5837,7 @@
           "z": 0
         },
         {
-          "t": 100,
+          "t": 150,
           "op": "spawn",
           "flags": 37,
           "action": 17113,
@@ -5159,7 +5846,71 @@
           "z": 0
         },
         {
-          "t": 184,
+          "t": 156,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 156,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 162,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 162,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 168,
+          "op": "responses",
+          "ids": [20, 20, 21, 20, 20, 21]
+        },
+        {
+          "t": 168,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 174,
+          "op": "responses",
+          "ids": [7, 7, 7, 7, 7, 7]
+        },
+        {
+          "t": 174,
+          "op": "box",
+          "x": 364,
+          "y": -125,
+          "w": 364,
+          "h": 36,
+          "kind": 67,
+          "damage": 26
+        },
+        {
+          "t": 180,
+          "op": "box"
+        },
+        {
+          "t": 234,
           "op": "variable",
           "index": 2
         }
@@ -5354,12 +6105,99 @@
         }
       ]
     },
+    "17114": {
+      "name": "VOLTEKKA: the light the open plates draw in, until the beam",
+      "own": true,
+      "frames": [
+        {
+          "draw": "ring-3",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "ring-4",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "spark-join-1",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "ring-3",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "ring-4",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "spark-join-1",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "ring-3",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "ring-4",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "spark-join-1",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "ring-3",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "ring-4",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "spark-join-1",
+          "ticks": 6,
+          "body": []
+        },
+        {
+          "draw": "ring-3",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "ring-4",
+          "ticks": 7,
+          "body": []
+        },
+        {
+          "draw": "spark-join-1",
+          "ticks": 6,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "bind"
+        }
+      ]
+    },
     "17120": {
       "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, turned to him each time, up to 3, 55 each, guardable; the shards burn when it is over (1 stock)",
       "frames": [
         {
           "draw": "flash-1",
-          "ticks": 40,
+          "ticks": 90,
           "body": ["stand"]
         },
         {
@@ -5446,33 +6284,72 @@
           "index": 22
         },
         {
-          "t": 40,
+          "t": 0,
+          "op": "variable",
+          "index": 14,
+          "value": 100
+        },
+        {
+          "t": 0,
+          "op": "freeze",
+          "add": 10
+        },
+        {
+          "t": 0,
+          "op": "stop",
+          "other": 10
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 371,
+          "x": 10,
+          "y": -100
+        },
+        {
+          "t": 5,
+          "op": "freeze",
+          "add": 40
+        },
+        {
+          "t": 5,
+          "op": "stop",
+          "other": 40
+        },
+        {
+          "t": 46,
+          "op": "variable",
+          "index": 14
+        },
+        {
+          "t": 90,
           "op": "turn"
         },
         {
-          "t": 44,
+          "t": 94,
           "op": "motion",
           "vx": 2250
         },
         {
-          "t": 44,
+          "t": 94,
           "op": "sound",
           "index": 39
         },
         {
-          "t": 44,
+          "t": 94,
           "op": "name",
           "index": 0,
           "x": 110,
           "y": -250
         },
         {
-          "t": 44,
+          "t": 94,
           "op": "responses",
           "ids": [8, 8, 9, 22, 23, 9]
         },
         {
-          "t": 44,
+          "t": 94,
           "op": "box",
           "x": 30,
           "y": -125,
@@ -5482,19 +6359,35 @@
           "damage": 55
         },
         {
-          "t": 56,
+          "t": 94,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17070,
+          "x": 40,
+          "y": -140
+        },
+        {
+          "t": 94,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 180,
+          "y": -130
+        },
+        {
+          "t": 106,
           "op": "turn"
         },
         {
-          "t": 56,
+          "t": 106,
           "op": "motion"
         },
         {
-          "t": 56,
+          "t": 106,
           "op": "box"
         },
         {
-          "t": 56,
+          "t": 106,
           "op": "test",
           "selector": 99,
           "compare": 3,
@@ -5502,29 +6395,29 @@
           "action": 17121
         },
         {
-          "t": 60,
+          "t": 110,
           "op": "motion",
           "vx": 2250
         },
         {
-          "t": 60,
+          "t": 110,
           "op": "sound",
           "index": 39
         },
         {
-          "t": 60,
+          "t": 110,
           "op": "name",
           "index": 1,
           "x": 110,
           "y": -250
         },
         {
-          "t": 60,
+          "t": 110,
           "op": "responses",
           "ids": [8, 8, 9, 22, 23, 9]
         },
         {
-          "t": 60,
+          "t": 110,
           "op": "box",
           "x": 30,
           "y": -125,
@@ -5534,19 +6427,35 @@
           "damage": 55
         },
         {
-          "t": 72,
+          "t": 110,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17070,
+          "x": 40,
+          "y": -140
+        },
+        {
+          "t": 110,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 180,
+          "y": -130
+        },
+        {
+          "t": 122,
           "op": "turn"
         },
         {
-          "t": 72,
+          "t": 122,
           "op": "motion"
         },
         {
-          "t": 72,
+          "t": 122,
           "op": "box"
         },
         {
-          "t": 72,
+          "t": 122,
           "op": "test",
           "selector": 99,
           "compare": 3,
@@ -5554,29 +6463,29 @@
           "action": 17121
         },
         {
-          "t": 76,
+          "t": 126,
           "op": "motion",
           "vx": 2250
         },
         {
-          "t": 76,
+          "t": 126,
           "op": "sound",
           "index": 39
         },
         {
-          "t": 76,
+          "t": 126,
           "op": "name",
           "index": 2,
           "x": 110,
           "y": -250
         },
         {
-          "t": 76,
+          "t": 126,
           "op": "responses",
           "ids": [7, 7, 7, 25, 26, 7]
         },
         {
-          "t": 76,
+          "t": 126,
           "op": "box",
           "x": 30,
           "y": -125,
@@ -5586,19 +6495,35 @@
           "damage": 55
         },
         {
-          "t": 88,
+          "t": 126,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17070,
+          "x": 40,
+          "y": -140
+        },
+        {
+          "t": 126,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 180,
+          "y": -130
+        },
+        {
+          "t": 138,
           "op": "motion"
         },
         {
-          "t": 88,
+          "t": 138,
           "op": "box"
         },
         {
-          "t": 88,
+          "t": 138,
           "op": "burn"
         },
         {
-          "t": 127,
+          "t": 177,
           "op": "variable",
           "index": 2
         }
@@ -6206,6 +7131,11 @@
       "name": "BLASTER VOLTEKKA (down, back, down, forward, G; BLASTER only, 3 stocks): he rises for 1.2 s, then beams fire in every direction for 1.3 s, ten hits of 26 and a guard takes a chip of each; nothing hits him while he rises or fires and within 60 px of his feet is safe",
       "frames": [
         {
+          "draw": "armed-idle",
+          "ticks": 50,
+          "body": []
+        },
+        {
           "draw": "bv-1",
           "ticks": 40,
           "body": [],
@@ -6313,12 +7243,51 @@
           "index": 22
         },
         {
-          "t": 120,
+          "t": 0,
+          "op": "variable",
+          "index": 14,
+          "value": 100
+        },
+        {
+          "t": 0,
+          "op": "freeze",
+          "add": 10
+        },
+        {
+          "t": 0,
+          "op": "stop",
+          "other": 10
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 374,
+          "x": 0,
+          "y": -125
+        },
+        {
+          "t": 5,
+          "op": "freeze",
+          "add": 40
+        },
+        {
+          "t": 5,
+          "op": "stop",
+          "other": 40
+        },
+        {
+          "t": 46,
+          "op": "variable",
+          "index": 14
+        },
+        {
+          "t": 170,
           "op": "sound",
           "index": 7
         },
         {
-          "t": 120,
+          "t": 170,
           "op": "spawn",
           "flags": 37,
           "action": 17161,
@@ -6327,12 +7296,12 @@
           "z": 0
         },
         {
-          "t": 120,
+          "t": 170,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 120,
+          "t": 170,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6343,7 +7312,7 @@
           "damage": 26
         },
         {
-          "t": 120,
+          "t": 170,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6354,12 +7323,12 @@
           "damage": 26
         },
         {
-          "t": 133,
+          "t": 183,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 133,
+          "t": 183,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6370,7 +7339,7 @@
           "damage": 26
         },
         {
-          "t": 133,
+          "t": 183,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6381,12 +7350,12 @@
           "damage": 26
         },
         {
-          "t": 146,
+          "t": 196,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 146,
+          "t": 196,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6397,7 +7366,7 @@
           "damage": 26
         },
         {
-          "t": 146,
+          "t": 196,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6408,12 +7377,12 @@
           "damage": 26
         },
         {
-          "t": 159,
+          "t": 209,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 159,
+          "t": 209,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6424,7 +7393,7 @@
           "damage": 26
         },
         {
-          "t": 159,
+          "t": 209,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6435,12 +7404,12 @@
           "damage": 26
         },
         {
-          "t": 172,
+          "t": 222,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 172,
+          "t": 222,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6451,7 +7420,7 @@
           "damage": 26
         },
         {
-          "t": 172,
+          "t": 222,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6462,12 +7431,12 @@
           "damage": 26
         },
         {
-          "t": 185,
+          "t": 235,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 185,
+          "t": 235,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6478,7 +7447,7 @@
           "damage": 26
         },
         {
-          "t": 185,
+          "t": 235,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6489,12 +7458,12 @@
           "damage": 26
         },
         {
-          "t": 198,
+          "t": 248,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 198,
+          "t": 248,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6505,7 +7474,7 @@
           "damage": 26
         },
         {
-          "t": 198,
+          "t": 248,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6516,12 +7485,12 @@
           "damage": 26
         },
         {
-          "t": 211,
+          "t": 261,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 211,
+          "t": 261,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6532,7 +7501,7 @@
           "damage": 26
         },
         {
-          "t": 211,
+          "t": 261,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6543,12 +7512,12 @@
           "damage": 26
         },
         {
-          "t": 224,
+          "t": 274,
           "op": "responses",
           "ids": [20, 20, 21, 22, 23, 21]
         },
         {
-          "t": 224,
+          "t": 274,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6559,7 +7528,7 @@
           "damage": 26
         },
         {
-          "t": 224,
+          "t": 274,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6570,12 +7539,12 @@
           "damage": 26
         },
         {
-          "t": 237,
+          "t": 287,
           "op": "responses",
           "ids": [7, 7, 7, 25, 26, 7]
         },
         {
-          "t": 237,
+          "t": 287,
           "op": "box",
           "slot": 0,
           "x": 378,
@@ -6586,7 +7555,7 @@
           "damage": 26
         },
         {
-          "t": 237,
+          "t": 287,
           "op": "box",
           "slot": 1,
           "x": -378,
@@ -6597,7 +7566,7 @@
           "damage": 26
         },
         {
-          "t": 249,
+          "t": 299,
           "op": "test",
           "selector": 66,
           "compare": 1,
@@ -6719,11 +7688,41 @@
           "index": 22
         },
         {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17171,
+          "x": 0,
+          "y": -114
+        },
+        {
           "t": 3,
           "op": "variable",
           "index": 2
         }
       ]
+    },
+    "17171": {
+      "name": "ECHO: the ring that opens as the afterimage leaves him",
+      "own": true,
+      "frames": [
+        {
+          "draw": "ring-4",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "ring-3",
+          "ticks": 3,
+          "body": []
+        },
+        {
+          "draw": "ring-2",
+          "ticks": 3,
+          "body": []
+        }
+      ],
+      "events": []
     }
   }
 }

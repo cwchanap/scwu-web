@@ -243,7 +243,7 @@ VOLTEKKA's 1.0 s with the plates open, FLASHBACK's 0.4 s, PAYBACK's 0.4 s and 0.
 
 ## Step 5: the effects
 
-52 sprites in `fx/` (49 in step 5, the set flash in step 6), drawn in code by `tools/fx.py` (no image model), as TOPPA's are: flat colours, hard pixel edges, 1 px
+60 sprites in `fx/` (49 in step 5, the set flash in step 6, eight in the playtest of 22 Dec: `streak-1` to `-3`, `plunge-1` and `-2`, `impact-1` to `-3`), drawn in code by `tools/fx.py` (no image model), as TOPPA's are: flat colours, hard pixel edges, 1 px
 coloured outlines, no glow or gradient (a soft band is a checkerboard of one flat colour), every channel a multiple of 8. The
 same code makes the same pixels every time, so nothing is drawn by hand and nothing is cut from the game. His effects are one
 green (`c8f8d8`, `58e888`, `28b860`, outline `087840`) with white; the LANCE WALL disc uses the lance's own white and red, which his colour schemes repaint with the lance (HPA-1011: the disc's move is no longer `own`, so it follows the scheme; its darker third tone, `686070`, has no row in the schemes and stays).
@@ -601,6 +601,15 @@ of the `echo` block and of the `echo` event is `art/shuwa/README.md`, "The game'
   186; a chain mixes them: LOW CUT into OTHER TIP, and the kick's steps follow the press), LUNGE, PASS and CRASH INTRUDE, each with its
   `steps` and `variants` (the hit and guard branches, 179/187, 17011, 17013, 17015 ...). CRASH INTRUDE's `ready` says when it is back
   on the screen (tick 111 of 17030, 87 of 17031, 51 of 17032: its landing frames).
+
+### His effects (`moves.json`, playtest of 22 Dec)
+
+The effects of `fx/` that his moves draw, each an `own` object with no box: the slashes 17070 (whole lance), 17071 (the same,
+behind him), 17072 (the halves crossed) and 17073 (one half), the join's spark 17074, the streaks 17075 and 17076 (behind him),
+CRASH INTRUDE's trails 17053 and 17054, its speed lines 17055 and its landing 17056, VOLTEKKA's charge 17114 and ECHO's ring 17171.
+A slash is placed (`flags` 5, or 4 to draw it behind him) on the strike's first tick, not made to follow him (37, 36): one that
+follows waits out the hit pause and shows late. VOLTEKKA, FLASHBACK and BLASTER VOLTEKKA open with the cast's super flash,
+50 ticks, so every tick of theirs after the first is 50 later than the times in `docs/evidence.md`, "DELTA's supers".
 
 ### The shards on the HUD (HPA-1009 part 3)
 

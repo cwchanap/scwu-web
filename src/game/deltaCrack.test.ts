@@ -1557,9 +1557,10 @@ describe.each([0, 1] as const)(
         expect(rows).toHaveLength(10);
         expect(rows.every(([, loss]) => loss === 26)).toBe(true);
         expect(total).toBe(260);
-        // The first hit comes at the end of the rise: 120 ticks.
-        expect(rows[0][0]).toBeGreaterThanOrEqual(120);
-        expect(rows[0][0]).toBeLessThan(135);
+        // The first hit comes at the end of the rise, 120 ticks after the 50 of
+        // the super flash.
+        expect(rows[0][0]).toBeGreaterThanOrEqual(170);
+        expect(rows[0][0]).toBeLessThan(185);
         expect(d.f.stock).toBe(0);
         // The shards he had burnt as it began, and are empty by now.
         expect(d.f.memory!.slots).toEqual([]);
@@ -1637,7 +1638,7 @@ describe.each([0, 1] as const)(
         // The burn is as the move begins.
         expect(d.f.memory!.burnt).toBeGreaterThan(0);
         expect(drawn(d, BV_RAYS)).toBe(0);
-        d.run(130);
+        d.run(180);
         expect(drawn(d, BV_RAYS)).toBe(1);
         d.run(150);
         expect(drawn(d, BV_RAYS)).toBe(0);

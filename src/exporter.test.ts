@@ -792,6 +792,53 @@ describe('exporter fingerprint', () => {
     expect(walking.status).toBe(0);
   });
 
+  it("charges an authored fighter's gauge as a round opens to its spec's EN, and refuses what the script cannot give", () => {
+    // authored.open_gauge: the standard library only, so this runs on CI too.
+    const power = (selfPower: number, t: number) => ({
+      op: 'power',
+      selfPower,
+      t,
+    });
+    const charge = [power(-300, 0), power(2, 0), power(2, 2)];
+    const open = (opening: unknown, events: object[] = charge) =>
+      spawnSync(
+        'python3',
+        [
+          '-B',
+          '-c',
+          [
+            'import json, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            `spec = json.loads(${JSON.stringify(JSON.stringify({ stats: { stocks: 5 }, opening }))})`,
+            `scripts = {"39": {"events": json.loads(${JSON.stringify(JSON.stringify(events))})}}`,
+            'authored.open_gauge("NEWBIE", spec, scripts, 3, 100)',
+            'print(json.dumps(scripts["39"]["events"]))',
+          ].join('\n'),
+        ],
+        { encoding: 'utf8' },
+      );
+    expect(JSON.parse(open({ script: 39, en: 400 }).stdout)).toEqual([
+      power(-1000, 0),
+      power(200, 0),
+      power(200, 2),
+    ]);
+    expect(JSON.parse(open(undefined).stdout)).toEqual(charge);
+    for (const [opening, message, events] of [
+      [{ script: 39, en: 600 }, 'up to his 500'],
+      [{ script: 39, en: 0 }, 'up to his 500'],
+      [{ script: 39, en: 401 }, 'not an even share of 2 steps'],
+      [{ script: 40, en: 400 }, 'script 40, which is no opening charge'],
+      [{ script: 39, en: 400 }, 'no opening charge', [power(2, 0)]],
+      [{ script: 39 }, 'not {script, en} of whole numbers'],
+      [{ script: 39, en: true }, 'not {script, en} of whole numbers'],
+    ] as const) {
+      const refused = open(opening, events as object[] | undefined);
+      expect(refused.status, message).not.toBe(0);
+      expect(refused.stderr).toContain(message);
+    }
+  });
+
   it("gates an authored fighter's CPU entries on stocks, and refuses a gate he cannot honour", () => {
     // authored.gate_cpu (HPA-1114, art/shuwa/README.md's `cpuStocks`, the one
     // way to set a gate): the standard library only, so this runs on CI too.
@@ -1982,20 +2029,24 @@ describe("DELTA's authored export", () => {
         17010, 17011, 17012, 17013, 17014, 17015, 17020, 17021, 17022, 17023,
         17024, 17025, 17030, 17031, 17032, 17033, 17040, 17041, 17042, 17043,
         17050, 17051, 17052,
+        // CRASH INTRUDE's trails, the dive's speed lines and its landing.
+        17053, 17054, 17055, 17056,
         // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
         // and the swipe after it (HPA-1009).
         17060, 17061, 17062, 17063,
+        // The lance's own effects: the arcs, the join's spark and the streaks.
+        17070, 17071, 17072, 17073, 17074, 17075, 17076,
         // His supers (HPA-1010): VOLTEKKA and its three beam objects,
-        // FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
+        // its charge, FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
         // after a hit, the skid after a guard and the trail.
-        17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141, 17142,
-        17143,
+        17110, 17111, 17112, 17113, 17114, 17120, 17121, 17130, 17140, 17141,
+        17142, 17143,
         // His crack at 30% life and BLASTER (HPA-1010): the crack, the ring
         // closing and the burst going out, the burst pose it reaches someone
         // in, the dazed stars and BLASTER's aura; BLASTER VOLTEKKA and its rays.
         17150, 17151, 17152, 17153, 17154, 17155, 17160, 17161, 17162,
-        // His ECHO (HPA-1010).
-        17170,
+        // His ECHO (HPA-1010) and its ring.
+        17170, 17171,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a

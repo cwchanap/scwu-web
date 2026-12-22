@@ -930,6 +930,29 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
     return [dict(c, stocks=n) if n else c for c, n in zip(cpu, needs)]
 
 
+def open_gauge(who, spec, scripts, donor_stocks, per_stock):
+    """The EN his gauge charges to as a round opens, in place of the donor's: spec.json `opening`, `{script, en}`. `script` is
+    the donor's OP super Charge (39 in the cast's files), which takes the gauge away and then gives the same EN on each of its counted
+    steps; the bosses' own take 1000, more than any gauge holds, and so does this. `en` shares out evenly over the steps
+    and is no more than his full gauge. Changes that one script in `scripts` (his copy of the donor's); no block, no change."""
+    opening = spec.get("opening")
+    if opening is None:
+        return
+    if not isinstance(opening, dict) or set(opening) != {"script", "en"} or any(type(v) is not int for v in opening.values()):
+        sys.exit(f"{who}'s opening is {json.dumps(opening)}, not {{script, en}} of whole numbers; refusing to export.")
+    powers = [e for e in scripts.get(str(opening["script"]), {}).get("events", []) if e["op"] == "power"]
+    takes, gives = ([e for e in powers if (e["selfPower"] > 0) == give] for give in (False, True))
+    if len(takes) != 1 or not gives:
+        sys.exit(f"{who}'s opening names script {opening['script']}, which is no opening charge; refusing to export.")
+    full = spec["stats"].get("stocks", donor_stocks) * per_stock
+    if not 0 < opening["en"] <= full or opening["en"] % len(gives):
+        sys.exit(f"{who}'s opening gives {opening['en']} EN, not an even share of {len(gives)} steps up to his {full}; "
+                 "refusing to export.")
+    takes[0]["selfPower"] = -1000
+    for e in gives:
+        e["selfPower"] = opening["en"] // len(gives)
+
+
 def export_authored(fighter, folder, donors, originals=()):
     """The authored fighter `fighter` (its key) in `folder` (art/<fighter>/game): generated/<fighter>.json, its images
     under public/assets/<fighter>/ and its sounds as sounds/<fighter>-<n>.wav. Its data is its donor's export (spec.json
@@ -950,6 +973,7 @@ def export_authored(fighter, folder, donors, originals=()):
     life = spec["stats"]["life"]
     for s in scripts.values():
         scale_life(s, life, source["life"])
+    open_gauge(who, spec, scripts, data["stocks"], data["perStock"])
     # The moves grafted from other fighters, added to the donor's scripts before the command table names them.
     grafted, grafted_keys, graft_images, graft_cpu = {}, set(), {}, []
     for g in spec.get("grafts", []):

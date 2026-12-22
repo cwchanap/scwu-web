@@ -40,6 +40,10 @@
     "stocks": 5,
     "chip": 40
   },
+  "opening": {
+    "script": 39,
+    "en": 400
+  },
   "commands": {
     "keep": [10, 11, 12, 13, 14, 17, 18, 19, 20],
     "names": {
@@ -770,21 +774,21 @@
         "178": 10,
         "17010": 10,
         "17020": 8,
-        "17120": 44
+        "17120": 94
       },
       "replace": 39
     },
     {
       "clip": "lance-thrust.wav",
       "at": {
-        "17120": 60
+        "17120": 110
       },
       "replace": 39
     },
     {
       "clip": "lance-thrust.wav",
       "at": {
-        "17120": 76
+        "17120": 126
       },
       "replace": 39
     },
@@ -877,14 +881,13 @@
     {
       "clip": "voltekka-charge.wav",
       "at": {
-        "17110": 0
-      },
-      "replace": 22
+        "17110": 50
+      }
     },
     {
       "clip": "voltekka-beam.wav",
       "at": {
-        "17110": 100
+        "17110": 150
       },
       "replace": 7
     },
@@ -905,7 +908,7 @@
     {
       "clip": "blaster-voltekka.wav",
       "at": {
-        "17160": 120
+        "17160": 170
       },
       "replace": 7
     },
@@ -938,7 +941,7 @@
     {
       "clip": "voice-voltekka.wav",
       "at": {
-        "17110": 100
+        "17110": 150
       }
     },
     {
