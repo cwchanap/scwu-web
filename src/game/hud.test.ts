@@ -1201,7 +1201,8 @@ it('slides VS L and VS R in after the last round too, then ends the match (state
 // Authored (HPA-1050): the wind's HUD read-out (rules/wind.ts windShown).
 // The arrow sits under the clock beside the CHEAT tag; the 12 streaks drift
 // down the play area from match.ticks, seed i*83, lane y 40 + i*48, length
-// 40 + (i % 4) * 12, wrapping over the 960-wide canvas.
+// 40 + (i % 4) * 12, wrapping over the 960-wide canvas from a length left
+// of it.
 it('hides the wind arrow and streaks while the wind is off', () => {
   const hud = hudScene();
   const update = createHud(hud.as, (key) => key);
@@ -1212,6 +1213,10 @@ it('hides the wind arrow and streaks while the wind is off', () => {
   expect(hud.streaks().map((streak) => streak.visible)).toEqual(
     Array(12).fill(false),
   );
+  // The colour draws the text again, so a second wind-off update does not
+  // re-set it: the first set the once, this one leaves it.
+  update(match, match.enemiesRemaining);
+  expect(hud.windTag().colorSets).toBe(1);
 });
 
 it('shows WIND ▶ for a right wind, streaks drifting right', () => {
@@ -1233,8 +1238,11 @@ it('shows WIND ▶ for a right wind, streaks drifting right', () => {
     // alpha, so an opaque creation leaves the update's 0.15 as all of it.
     expect(streak.fillAlpha * streak.alpha).toBe(0.15);
     expect(streak.size.height).toBe(2);
-    const span = 960 + 40 + (i % 4) * 12;
-    expect(streak.x).toBe((((i * 83 + 100 * 6) % span) + span) % span);
+    const len = 40 + (i % 4) * 12;
+    const span = 960 + len;
+    // The wrap runs from a length left of the canvas, so the streak
+    // slides in and out whole.
+    expect(streak.x).toBe(((((i * 83 + 100 * 6) % span) + span) % span) - len);
     expect(streak.y).toBe(40 + i * 48);
   });
   // The streaks move with the ticks: a second update at a later tick places
@@ -1242,9 +1250,13 @@ it('shows WIND ▶ for a right wind, streaks drifting right', () => {
   match.ticks = 300;
   update(match, match.enemiesRemaining);
   hud.streaks().forEach((streak, i) => {
-    const span = 960 + 40 + (i % 4) * 12;
-    expect(streak.x).toBe((((i * 83 + 300 * 6) % span) + span) % span);
+    const len = 40 + (i % 4) * 12;
+    const span = 960 + len;
+    expect(streak.x).toBe(((((i * 83 + 300 * 6) % span) + span) % span) - len);
   });
+  // And the arrow's colour draws the text again only when it changes: the
+  // second update at the same wind re-set nothing.
+  expect(hud.windTag().colorSets).toBe(1);
 });
 
 it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's alpha", () => {
@@ -1266,8 +1278,9 @@ it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's a
     // alpha, so an opaque creation leaves the update's 0.3 as all of it.
     expect(streak.fillAlpha * streak.alpha).toBe(0.3);
     expect(streak.size.height).toBe(3);
-    const span = 960 + 40 + (i % 4) * 12;
-    expect(streak.x).toBe((((i * 83 - 100 * 12) % span) + span) % span);
+    const len = 40 + (i % 4) * 12;
+    const span = 960 + len;
+    expect(streak.x).toBe(((((i * 83 - 100 * 12) % span) + span) % span) - len);
     expect(streak.y).toBe(40 + i * 48);
   });
   // The streaks move with the ticks: a second update at a later tick places
@@ -1275,7 +1288,8 @@ it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's a
   match.ticks = 300;
   update(match, match.enemiesRemaining);
   hud.streaks().forEach((streak, i) => {
-    const span = 960 + 40 + (i % 4) * 12;
-    expect(streak.x).toBe((((i * 83 - 300 * 12) % span) + span) % span);
+    const len = 40 + (i % 4) * 12;
+    const span = 960 + len;
+    expect(streak.x).toBe(((((i * 83 - 300 * 12) % span) + span) % span) - len);
   });
 });

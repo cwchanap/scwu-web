@@ -740,9 +740,9 @@ export function createHud(
   // with the wind (rules/wind.ts), above the stage backgrounds and below
   // the bars and fighters. Each keeps a fixed seed, lane and length; the
   // update places it from match.ticks, wrapping over the 960-wide canvas
-  // with room for its own length. The fill is created opaque: Phaser renders
-  // fill alpha times object alpha, so the update's setAlpha(0.15 | 0.3) is
-  // the whole rendered opacity.
+  // from a length left of it, so it slides in and out whole. The fill is
+  // created opaque: Phaser renders fill alpha times object alpha, so the
+  // update's setAlpha(0.15 | 0.3) is the whole rendered opacity.
   const streaks = Array.from({ length: 12 }, (_, i) =>
     scene.add
       .rectangle(0, 40 + i * 48, 40 + (i % 4) * 12, 2, 0x7fe3ff, 1)
@@ -854,9 +854,13 @@ export function createHud(
     const arrow = wind ? (wind.dir === 1 ? '▶' : '◀') : '';
     windTag
       .setVisible(wind !== undefined)
-      .setText(wind ? `WIND ${arrow.repeat(wind.gale ? 2 : 1)}` : '')
-      .setColor(wind?.gale ? '#e0fbff' : '#7fe3ff')
-      .setStroke('#7a2d00', wind?.gale ? 5 : 3);
+      .setText(wind ? `WIND ${arrow.repeat(wind.gale ? 2 : 1)}` : '');
+    // Setting a colour draws the text again, so only a change does — one
+    // update never re-sets it, with the wind off or on (as the shard
+    // names above).
+    const windColor = wind?.gale ? '#e0fbff' : '#7fe3ff';
+    if (windTag.style.color !== windColor) windTag.setColor(windColor);
+    windTag.setStroke('#7a2d00', wind?.gale ? 5 : 3);
     streaks.forEach((streak, i) => {
       if (!wind) {
         streak.setVisible(false);
@@ -869,9 +873,10 @@ export function createHud(
         .setAlpha(wind.gale ? 0.3 : 0.15)
         .setSize(len, wind.gale ? 3 : 2)
         .setPosition(
-          (((i * 83 + match.ticks * (wind.gale ? 12 : 6) * wind.dir) % span) +
+          ((((i * 83 + match.ticks * (wind.gale ? 12 : 6) * wind.dir) % span) +
             span) %
-            span,
+            span) -
+            len,
           40 + i * 48,
         );
     });
