@@ -111,7 +111,11 @@ describe.each(LANGUAGES.flatMap(({ id }) => (id === 'en' ? [] : [id])))(
       for (const { who, sections } of pagesOf(text))
         for (const section of sections)
           for (const row of section.rows)
-            if (hasWords(row.input) && !Object.hasOwn(text.inputs, row.input))
+            if (
+              hasWords(row.input) &&
+              (!Object.hasOwn(text.inputs, row.input) ||
+                text.inputs[row.input] === row.input)
+            )
               problems.push(
                 `${language} > ${who} > ${section.title} > ${row.name}: input missing: ${row.input}`,
               );
