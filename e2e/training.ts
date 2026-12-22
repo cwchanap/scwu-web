@@ -29,6 +29,42 @@ export const pressKey = async (page: Page, key: string) => {
   await page.waitForTimeout(90);
 };
 
+// Into a practice battle, as the smoke journeys: buttons skip T2, pick
+// VS single, both cursors rest on Ryuko and start.
+export const bootIntoBattle = async (page: Page) => {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  await expectArenaReady(page);
+  const health = page.locator('[aria-label="Match health"]');
+  // One navigation, discovered by public status: skip T2, down to VS
+  // single and choose it, wait on the character select, then both
+  // cursors rest on Ryuko and start. The life meters stay an
+  // independent health assertion on the battle.
+  for (const key of ['g', 's', 'g']) await pressKey(page, key);
+  await waitForStatus(
+    page,
+    (s) => s.screen === 'character select' && s.loading === false,
+    30_000,
+    'VS single never opened the character select',
+  );
+  // open() reports the select before its first tick rests a cursor
+  // (select.ts tick 1): a press in that gap is spent resting, so let
+  // Phaser's update run two frames before either side picks.
+  await settleFrames(page);
+  for (const key of ['g', 'g']) await pressKey(page, key);
+  await waitForStatus(
+    page,
+    (s) =>
+      s.screen === 'battle' &&
+      s.loading === false &&
+      s.seats.length >= 2 &&
+      s.seats[0]?.state === 'present',
+    30_000,
+    'the practice battle never showed live seats',
+  );
+  await expect(health).toContainText('510 510', { timeout: 10_000 });
+  return { menu, dialog: page.getByRole('dialog', { name: 'Menu' }), health };
+};
+
 export interface SceneRect {
   x: number;
   y: number;
@@ -36,7 +72,7 @@ export interface SceneRect {
   h: number;
 }
 
-// Mean luminance (and gold-fill pixel count) of canvas rects in
+// Mean luminance and gold/cyan pixel counts of canvas rects in
 // 960x720 scene pixels, through the composited page screenshot —
 // canvas.toDataURL is blank for this WebGL context. Visual thresholds
 // stay with the specs that sample.
@@ -57,7 +93,8 @@ export const sampleScene = async (
       c.height = img.naturalHeight;
       const ctx = c.getContext('2d')!;
       ctx.drawImage(img, 0, 0);
-      const out: Record<string, { lum: number; gold: number }> = {};
+      const out: Record<string, { lum: number; gold: number; cyan: number }> =
+        {};
       for (const [name, rect] of Object.entries(rects)) {
         const x = Math.round((box.x + (rect.x / 960) * box.width) * ratio);
         const y = Math.round((box.y + (rect.y / 720) * box.height) * ratio);
@@ -65,7 +102,8 @@ export const sampleScene = async (
         const h = Math.max(1, Math.round((rect.h / 720) * box.height * ratio));
         const d = ctx.getImageData(x, y, w, h).data;
         let lum = 0,
-          gold = 0;
+          gold = 0,
+          cyan = 0;
         for (let i = 0; i < d.length; i += 4) {
           lum += d[i] + d[i + 1] + d[i + 2];
           if (
@@ -76,8 +114,22 @@ export const sampleScene = async (
             d[i] - d[i + 2] > 70
           )
             gold++;
+          // The wind arrow's fills (hud.ts): #7fe3ff normal, #e0fbff in a
+          // gale. Each channel within 16 of either target — tight enough
+          // that the default stage's sky behind the arrow (~(150,210,250),
+          // measured) misses on its red/green — so the count stays the
+          // arrow's solid glyph pixels.
+          if (
+            (Math.abs(d[i] - 127) < 16 &&
+              Math.abs(d[i + 1] - 227) < 16 &&
+              Math.abs(d[i + 2] - 255) < 16) ||
+            (Math.abs(d[i] - 224) < 16 &&
+              Math.abs(d[i + 1] - 251) < 16 &&
+              Math.abs(d[i + 2] - 255) < 16)
+          )
+            cyan++;
         }
-        out[name] = { lum: lum / (3 * (d.length / 4)), gold };
+        out[name] = { lum: lum / (3 * (d.length / 4)), gold, cyan };
       }
       return out;
     },

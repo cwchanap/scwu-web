@@ -1,12 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { settleFrames } from '../pad';
 import { SUMMONABLE } from '../roster';
-import {
-  expectArenaReady,
-  pressKey,
-  sampleScene,
-  waitForStatus,
-} from '../training';
+import { bootIntoBattle, sampleScene, waitForStatus } from '../training';
 
 // HPA-972's summon journey the repeatable suite must never lose: both
 // sides summon through the real pack loader, the close restores the
@@ -17,42 +11,6 @@ import {
 // in the task report show. The canvas CHEAT badge itself is asserted here
 // as pixels (cheatBadgeGold) — the sr-only GameStatus announcement alone
 // cannot prove the HUD draws it.
-
-// Into a practice battle, as the smoke journeys: buttons skip T2, pick
-// VS single, both cursors rest on Ryuko and start.
-const bootIntoBattle = async (page: Page) => {
-  const menu = page.getByRole('button', { name: 'Menu' });
-  await expectArenaReady(page);
-  const health = page.locator('[aria-label="Match health"]');
-  // One navigation, discovered by public status: skip T2, down to VS
-  // single and choose it, wait on the character select, then both
-  // cursors rest on Ryuko and start. The life meters stay an
-  // independent health assertion on the battle.
-  for (const key of ['g', 's', 'g']) await pressKey(page, key);
-  await waitForStatus(
-    page,
-    (s) => s.screen === 'character select' && s.loading === false,
-    30_000,
-    'VS single never opened the character select',
-  );
-  // open() reports the select before its first tick rests a cursor
-  // (select.ts tick 1): a press in that gap is spent resting, so let
-  // Phaser's update run two frames before either side picks.
-  await settleFrames(page);
-  for (const key of ['g', 'g']) await pressKey(page, key);
-  await waitForStatus(
-    page,
-    (s) =>
-      s.screen === 'battle' &&
-      s.loading === false &&
-      s.seats.length >= 2 &&
-      s.seats[0]?.state === 'present',
-    30_000,
-    'the practice battle never showed live seats',
-  );
-  await expect(health).toContainText('510 510', { timeout: 10_000 });
-  return { menu, dialog: page.getByRole('dialog', { name: 'Menu' }), health };
-};
 
 // One present seat row by key and side, at full native life — the
 // readable roster's proof a summon landed where the dialog said.
