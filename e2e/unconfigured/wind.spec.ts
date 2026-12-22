@@ -202,8 +202,40 @@ test.describe('the Wind card on a phone', () => {
     const next = dialog.getByRole('button', { name: 'Next wind' });
     const prev = dialog.getByRole('button', { name: 'Previous wind' });
     await expect(value).toHaveText('Off');
+    // The card is the Match tab's last row, below the phone's fold: the
+    // scroll brings it in, and both steppers must then sit in the
+    // viewport — a card that still overflowed horizontally would push
+    // them out past 375 px and fail here.
+    await next.scrollIntoViewIfNeeded();
     await expect(next).toBeInViewport();
     await expect(prev).toBeInViewport();
+    // The fix's shape: the note dropped to its own row and everything
+    // stays inside the card — the four-column row crushed the note into
+    // a sliver beside the value instead.
+    const card = dialog.locator('.card.wind');
+    const layout = await card.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const within = (sel: string) => {
+        const b = el.querySelector(sel)!.getBoundingClientRect();
+        return b.right <= box.right && b.left >= box.left;
+      };
+      const note = el.querySelector('.windnote')!.getBoundingClientRect();
+      const val = el.querySelector('.val')!.getBoundingClientRect();
+      return {
+        noteBelow: note.top >= val.bottom,
+        noteInside: within('.windnote'),
+        stepInside: within('.step'),
+        // The note really has room: not crushed to a sliver beside the
+        // value (the old row gave it about 12 px here).
+        noteWide: note.width > 200,
+      };
+    });
+    expect(layout).toEqual({
+      noteBelow: true,
+      noteInside: true,
+      stepInside: true,
+      noteWide: true,
+    });
     await next.click();
     await expect(value).toHaveText('Right');
   });
