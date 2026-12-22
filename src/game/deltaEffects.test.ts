@@ -114,4 +114,29 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
       }
     },
   );
+
+  it('drops the light of VOLTEKKA’s plates when a hit stops it', () => {
+    const { match, f, other } = duel(side);
+    f.stock = f.maxStock;
+    enter(match, f, 17110);
+    const charging = () => match.effects.some((e) => e.clip === 17114);
+    for (let t = 0; t < 70; t++) match.step({});
+    expect(charging()).toBe(true);
+    enter(match, other, 178);
+    for (let t = 0; t < 40 && playing(f) === 17110; t++) match.step({});
+    expect(playing(f)).not.toBe(17110);
+    match.step({});
+    expect(charging()).toBe(false);
+  });
+
+  // The streak above the dive follows him, so one still playing as the strike
+  // lands would hang in the air for the whole hit pause.
+  it('ends the dive’s streak before its strike lands', () => {
+    const { match, f, other } = duel(side);
+    enter(match, f, 17032);
+    const life = other.hp;
+    for (let t = 0; t < 120 && other.hp === life; t++) match.step({});
+    expect(other.hp).toBeLessThan(life);
+    expect(match.effects.some((e) => e.clip === 17055)).toBe(false);
+  });
 });
