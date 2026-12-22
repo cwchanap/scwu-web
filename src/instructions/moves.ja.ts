@@ -88,7 +88,7 @@ const text: GuideText = {
     '<kbd>G</kbd><span class="sep">/</span><kbd>J</kbd> or <kbd>H</kbd> in air':
       '空中で <kbd>G</kbd><span class="sep">/</span><kbd>J</kbd> か <kbd>H</kbd>',
     '<kbd>W</kbd>, <span class="motion">→→</span> in air':
-      '<kbd>W</kbd>、空中で <span class="motion">→→</span>',
+      '空中で <kbd>W</kbd>、<span class="motion">→→</span>',
     '<kbd>F</kbd> or <span class="motion">→↓←</span><kbd>G</kbd>':
       '<kbd>F</kbd> か <span class="motion">→↓←</span><kbd>G</kbd>',
     '<kbd>E</kbd> or <span class="motion">→←↓→</span><kbd>G</kbd>':
@@ -119,6 +119,9 @@ const text: GuideText = {
     'at 30% life': '体力 30% で',
     '<kbd>K</kbd> or <span class="motion">↘</span><kbd>G</kbd>':
       '<kbd>K</kbd> か <span class="motion">↘</span><kbd>G</kbd>',
+    'BORE, TOPPA!': '穴掘り、突破！',
+    DRILL: 'ドリル',
+    'SCREW-IN, TOPPA!': 'スクリューイン、突破！',
   },
   shared: {
     'How to play': {
@@ -264,7 +267,10 @@ const text: GuideText = {
           'G Beam': { name: 'G ビーム', desc: '—' },
         },
         'Supers & system': {
-          SPAKE: { name: 'スパーク', desc: '溜めて突進する。空中でも出せる。' },
+          SPAKE: {
+            name: 'スパーク',
+            desc: '突進して体当たりする。空中でも出せる。',
+          },
           DST: {
             name: 'DST',
             desc: '近距離のコマンド投げ。放り投げて空中で追い打ちし、吹き飛ばす。',
@@ -337,7 +343,7 @@ const text: GuideText = {
     },
     chung: {
       role: '三角跳びと手裏剣',
-      tag: 'チェーンは Zoma と同じ。三角跳びは壁に張り付き、ゲサルとリーは体力 30% 未満でイービル版になる。',
+      tag: 'チェーンは Zoma と同じ。三角跳びは壁に張り付き、ゲイザーとリーは体力 30% 未満でイービル版になる。',
       sections: {
         'Movement & basics': {
           'Punch chain': {
@@ -371,8 +377,8 @@ const text: GuideText = {
         },
         'Supers & system': {
           gesar: {
-            name: 'ゲサル',
-            desc: '空中では手裏剣になる。体力 30% 未満では<b>イービルゲサル</b>。',
+            name: 'ゲイザー',
+            desc: '空中では手裏剣になる。体力 30% 未満では<b>イービルゲイザー</b>。',
           },
           lee: {
             name: 'リー',
@@ -632,7 +638,7 @@ const text: GuideText = {
           },
           Crouch: {
             name: 'しゃがみ攻撃',
-            desc: 'リッカーの舌か植物のつるで打ちつけ、ダウンを奪う。',
+            desc: 'リッカーの舌の一撃か、ダウンを奪う植物のつるの一撃。',
           },
           'Hit Up': { name: '打ち上げ', desc: '床から怪物がせり上がる。' },
           Chuck: {
@@ -645,7 +651,7 @@ const text: GuideText = {
             name: 'ドラゴン',
             desc: 'トランクから男が飛び出し、相手ごと跳び上がる。',
           },
-          TOFU: { name: 'TOFU', desc: 'ガトリングを連射する。' },
+          TOFU: { name: '豆腐', desc: 'ガトリングを連射する。' },
           'ZOMBI WALK': {
             name: 'ゾンビウォーク',
             desc: 'ゾンビのようによろよろ歩き、相手をつかんで噛みついて体力を回復する。超必殺技でキャンセルできる。',
@@ -653,7 +659,7 @@ const text: GuideText = {
           'Run in': { name: 'ランイン', desc: '怪物が突進して爪で引っかく。' },
           'Fire ball': {
             name: 'ファイアボール',
-            desc: '空中ではロケット弾になる。',
+            desc: '空中専用。ロケット弾を撃つ。',
           },
         },
         'Supers & system': {
@@ -1091,7 +1097,7 @@ const text: GuideText = {
         },
         'Supers & system': {
           KOKAKEN: {
-            name: 'コカケン',
+            name: '光牙剣',
             desc: '体力 30% 未満でのみ使用可能。パイロットが剣を構えて突進する。',
           },
           'Command 1': { name: 'コマンド 1', desc: 'メカのパンチラッシュ。' },
@@ -1104,7 +1110,7 @@ const text: GuideText = {
             desc: '黒いジェットになって急降下する。空中でも出せる。',
           },
           'DANKU SHOT': {
-            name: '断空ショット',
+            name: '断空砲',
             desc: 'メカが肩のキャノンを撃つ。',
           },
           'Counter Hit': {
@@ -1497,7 +1503,7 @@ const text: GuideText = {
           },
           'DASH ATTACK': {
             name: 'ダッシュアタック',
-            desc: '忍者が短刀を構えて相手を突き抜け、背後からさらに 5 回斬りつける。空中では急降下蹴り。',
+            desc: '忍者が短刀を構えて相手を突き抜け、すり抜けた後ろで相手をさらに 5 回斬りつける。空中では急降下蹴り。',
           },
           Counter: {
             name: 'カウンター',
@@ -2328,7 +2334,7 @@ const text: GuideText = {
           },
           Electric: {
             name: 'エレクトリック',
-            desc: '火花を散らす電撃の球。0.2 秒以内の間隔で <kbd>G</kbd> を押し続ける限り、放電が続く。',
+            desc: '火花を散らす電撃の球。0.2 秒以内の間隔で <kbd>G</kbd> を連打している限り、放電が続く。',
           },
         },
         'Supers & system': {
@@ -2461,7 +2467,7 @@ const text: GuideText = {
           },
           EN300: {
             name: 'EN300',
-            desc: '3 ストック消費。電話をかけると、黄色い車がコートを突っ切って突進する。',
+            desc: '3 ストック消費。電話をかけると、黄色い車がステージを突っ切って突進する。',
           },
         },
       },
@@ -2519,7 +2525,7 @@ const text: GuideText = {
     },
     yinan: {
       role: '体力 450 の狼少女',
-      tag: '鎧、メカ、着ぐるみを借りて戦う狼少女で、半ストックで Normal タイプと EX タイプを切り替える。体力 150 未満では、捕食で跳んでいる相手を捕まえ、体力を回復する。',
+      tag: '鎧、メカ、着ぐるみを借りて戦う狼少女で、半ストックでノーマルタイプと EX タイプを切り替える。体力 150 未満では、捕食で跳んでいる相手を捕まえ、体力を回復する。',
       sections: {
         'Movement & basics': {
           'Punch / kick chain': {
@@ -2786,7 +2792,7 @@ const text: GuideText = {
         },
         Specials: {
           BORE: {
-            name: 'ボーリング',
+            name: '穴掘り',
             desc: 'その場の床に穴を掘る。約 0.5 秒かかり、掘っている間は攻撃を受ける。穴はラウンド終了まで残る。',
           },
           'MOLE RUN': {
@@ -2803,7 +2809,7 @@ const text: GuideText = {
           },
           Holes: {
             name: '穴',
-            desc: 'ボーリングと、ヒットした突破！は、床に穴を残す。穴は最大 2 つ（3 つ目を掘ると一番古い穴がふさがる）で、ファイア・イン・ザ・ホールかラウンド終了まで残る。相手が何をしてもふさがらない。モグラ走りはこの穴から飛び出す。',
+            desc: '穴掘りと、ヒットした突破！は、床に穴を残す。穴は最大 2 つ（3 つ目を掘ると一番古い穴がふさがる）で、ファイア・イン・ザ・ホールかラウンド終了まで残る。相手が何をしてもふさがらない。モグラ走りはこの穴から飛び出す。',
           },
           'Stuck bit': {
             name: '刺さったビット',
@@ -2825,7 +2831,7 @@ const text: GuideText = {
           },
           'SPIRAL ON': {
             name: 'スパイラルオン',
-            desc: '8 秒間、赤いゴーグルと緑のオーラをまとう。ブラストはパックなしでも打ち上げ、突破！は 1.6 秒間埋め込み、モグラ走りは 5 回飛び出し、ボーリングは半分の時間で済む。体力 30% 以下ではストックを消費せず、ラウンド終了まで続く。',
+            desc: '8 秒間、赤いゴーグルと緑のオーラをまとう。ブラストはパックなしでも打ち上げ、突破！は 1.6 秒間埋め込み、モグラ走りは 5 回飛び出し、穴掘りは半分の時間で済む。体力 30% 以下ではストックを消費せず、ラウンド終了まで続く。',
           },
           'Counter Hit': {
             name: 'COUNTER HIT',
@@ -2861,7 +2867,7 @@ const text: GuideText = {
           },
           'Kick chain': {
             name: 'キックチェーン',
-            desc: '下段斬り、2 本に分けた槍での上段斬り、そしてチェーンを締めるスモールジョインの順。斬りは速いがリーチが短い。下段斬りがヒットするかガードされたらもう一度押し、次は上段斬りが出た瞬間にもう一度押す。',
+            desc: '下段斬り、2 本に分けた槍での上段斬り、そしてチェーンを締めるスモールジョインの順。斬りは速いがリーチが短い。下段斬りがヒットするかガードされたらもう一度押し、次は上段斬りがヒットするかガードされた瞬間にもう一度押す。',
           },
           'Crouch punch / kick': {
             name: 'しゃがみパンチ / キック',
