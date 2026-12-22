@@ -201,12 +201,18 @@ describe('the guide without its translation', () => {
   });
 
   it('opens with the chosen text, but does not wait on a stalled load', async () => {
+    vi.useFakeTimers();
     expect((await preloadGuideText('ja')).ja).toBeDefined();
+    expect(await preloadGuideText('en')).toEqual({});
+    expect(vi.getTimerCount()).toBe(0);
     const stalled = vi
       .spyOn(GUIDE_TEXTS, 'ja')
       .mockReturnValue(new Promise(() => {}));
-    expect(await preloadGuideText('ja', 0)).toEqual({ ja: undefined });
+    const opened = preloadGuideText('ja');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await opened).toEqual({});
     stalled.mockRestore();
+    vi.useRealTimers();
   });
 
   it('reads English with no text, or none for the fighter', () => {

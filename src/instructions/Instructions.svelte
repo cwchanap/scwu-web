@@ -51,8 +51,9 @@
   let texts = $state.raw(untrack(() => preloaded));
   $effect(() => {
     const lang = language();
+    if (lang === 'en' || untrack(() => texts[lang])) return;
     loadGuideText(lang).then((text) => {
-      texts = { ...texts, [lang]: text };
+      if (text) texts = { ...texts, [lang]: text };
     });
   });
   const shown = $derived(guideIn(texts[language()], current, guide, SHARED));
