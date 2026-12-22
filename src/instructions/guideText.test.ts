@@ -38,9 +38,9 @@ const mismatches = (
     .map((key) => `${where} > ${key}: not in the English guide`),
 ];
 
-// An input with words to translate: a lowercase letter outside its key caps.
+// An input with words to translate: a letter outside its key caps.
 const hasWords = (html: string) =>
-  /[a-z]/.test(html.replace(/<kbd>.*?<\/kbd>|<[^>]+>/g, ''));
+  /[a-z]/i.test(html.replace(/<kbd>.*?<\/kbd>|<[^>]+>/g, ''));
 
 // Key caps and motions are compared whole, being the same in every language;
 // any other tag by itself. Sorted, as a translation may reorder them.

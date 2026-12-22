@@ -13,7 +13,7 @@
 //   special 必殺技 · super 超必殺技 · stock 格 · power 能量 · gauge 能量條
 //   life/health 血量 · tick 幀 · mecha 機甲 · armour 鎧甲 · costume 裝扮
 // Move names are translated; letter codes (DST, SCC, EN300, NT …) and coined
-// names with no sure reading (SPAKE, gesar, KOKAKEN …) stay as they are.
+// names with no sure reading (SPAKE, gesar …) stay as they are.
 import type { GuideText } from './guideText';
 
 const text: GuideText = {
@@ -116,6 +116,9 @@ const text: GuideText = {
     'at 30% life': '血量剩 30% 時',
     '<kbd>K</kbd> or <span class="motion">↘</span><kbd>G</kbd>':
       '<kbd>K</kbd> 或 <span class="motion">↘</span><kbd>G</kbd>',
+    'BORE, TOPPA!': '鑿洞、TOPPA!',
+    DRILL: '鑽擊',
+    'SCREW-IN, TOPPA!': '旋入投、TOPPA!',
   },
   shared: {
     'How to play': {
@@ -252,7 +255,7 @@ const text: GuideText = {
           'G Beam': { name: 'G 光束', desc: '—' },
         },
         'Supers & system': {
-          SPAKE: { name: 'SPAKE', desc: '蓄勢衝撞，空中也可使用。' },
+          SPAKE: { name: 'SPAKE', desc: '向前猛衝撞擊，空中也可使用。' },
           DST: {
             name: 'DST',
             desc: '近身指令投，將對手拋起、空中連擊後轟飛。',
@@ -585,7 +588,7 @@ const text: GuideText = {
             desc: '殭屍拖著腳步逼近，抓住對手啃咬並回復她的血量；可用超必殺技取消。',
           },
           'Run in': { name: '突入', desc: '怪物衝撞與爪擊。' },
-          'Fire ball': { name: '火球', desc: '空中版為火箭。' },
+          'Fire ball': { name: '火球', desc: '空中限定：發射火箭彈。' },
         },
         'Supers & system': {
           'GIGA PRESS': {
@@ -730,7 +733,7 @@ const text: GuideText = {
         Specials: {
           'air chuck': {
             name: '空中投',
-            desc: '蜘蛛的飛撲，只能抓住空中的對手，連同對手一起砸落並擊倒對方；空中也可使用。',
+            desc: '蜘蛛的飛撲，只能抓住空中的對手，與對手一起墜落，他自己也會倒地；空中也可使用。',
           },
           Fire: {
             name: '火焰',
@@ -903,7 +906,7 @@ const text: GuideText = {
         },
         Specials: {
           dragon: { name: '昇龍', desc: '上升鑽槍。' },
-          Arrow: { name: '箭矢', desc: '空中版為粉紅甲弓手的箭。' },
+          Arrow: { name: '箭矢', desc: '空中限定：粉紅甲弓手射出箭矢。' },
           REFLACT: {
             name: '反射',
             desc: '手臂盾牌，將飛來的飛行道具反彈回去。',
@@ -971,7 +974,7 @@ const text: GuideText = {
         },
         'Supers & system': {
           KOKAKEN: {
-            name: 'KOKAKEN',
+            name: '光牙劍',
             desc: '僅限血量低於 30% 時：駕駛員的劍術衝刺。',
           },
           'Command 1': { name: '指令 1', desc: '機甲的重拳連打。' },
@@ -1085,7 +1088,7 @@ const text: GuideText = {
             name: '蜥蜴飛撲',
             desc: '刺蝟頭少年的飛行抓取，只能抓住空中的對手。',
           },
-          SCC: { name: 'SCC', desc: '他的近身突擊。' },
+          SCC: { name: 'SCC', desc: '近身突擊。' },
           EN300: { name: 'EN300', desc: '消耗 3 格：綁頭帶少年的重拳連打。' },
           'Super slash': { name: '超級斬', desc: '戴帽人物的鐮刀斬。' },
           'Counter Hit': { name: 'COUNTER HIT', desc: '防禦中消耗 1 格發動。' },
@@ -1319,7 +1322,7 @@ const text: GuideText = {
             desc: '弓手射箭，命中後她持戟突進；血量低於 30% 時為其<b>邪惡</b>版。',
           },
           BEAM: { name: '光束', desc: '紅衣鬥士的長光束。' },
-          'Counter ATT': { name: '反擊攻擊', desc: '防禦中消耗 1 格發動。' },
+          'Counter ATT': { name: '防禦反擊', desc: '防禦中消耗 1 格發動。' },
         },
       },
     },
@@ -1431,7 +1434,7 @@ const text: GuideText = {
             name: '邪惡 en3',
             desc: '僅限血量低於 30% 且有 3 格時：消耗 1 格射出綠色時鐘彈；命中後再消耗另外 2 格，化為有翼形態發射 7 道光束。',
           },
-          'Counter ATT': { name: '反擊攻擊', desc: '防禦中消耗 1 格發動。' },
+          'Counter ATT': { name: '防禦反擊', desc: '防禦中消耗 1 格發動。' },
         },
       },
     },
@@ -1459,7 +1462,7 @@ const text: GuideText = {
           },
           "K'": {
             name: "K'",
-            desc: '槍托打擊，可接 <span class="motion">→</span><kbd>G</kbd> 射擊或 <span class="motion">→</span><kbd>H</kbd> 揮擊；變身型態中為投技 ECC，一個翻滾爆開的玩具機器人。',
+            desc: '槍托打擊，可接 <span class="motion">→</span><kbd>G</kbd> 射擊或 <span class="motion">→</span><kbd>H</kbd> 揮擊；變身型態中為 Chuck ECC，一個翻滾爆開的玩具機器人。',
           },
           DIVE: {
             name: '潛地',
@@ -1496,7 +1499,7 @@ const text: GuideText = {
     },
     sww: {
       role: '紅衣紅髮少年',
-      tag: '每一招都換上不同的鎧甲，血量 30% 以下時披上黃金鎧甲；此時消耗 2 格的翻轉墜擊會讓雙方一起倒下，治癒則回復 160 血量。',
+      tag: '每一招都換上不同的鎧甲，血量 30% 以下時披上黃金鎧甲；此時消耗 2 格的翻轉墜擊會讓雙方同時 KO，治癒則回復 160 血量。',
       sections: {
         'Movement & basics': {
           'Punch chain': {
@@ -1709,20 +1712,20 @@ const text: GuideText = {
         'Supers & system': {
           'RAMBU SUP': {
             name: '超級亂舞',
-            desc: '衝刺後由其他鬥士的影子輪番連打。',
+            desc: '衝刺後由其他角色的影子輪番連打。',
           },
           SCC: { name: 'SCC', desc: '抓取後由大型機器人痛毆，再摔向牆壁。' },
           MESATSU: {
             name: '滅殺',
             desc: '消耗 3 格：衝刺抓取，接著一陣閃光連打。',
           },
-          'Counter Attack': { name: '反擊攻擊', desc: '防禦中消耗 1 格發動。' },
+          'Counter Attack': { name: '防禦反擊', desc: '防禦中消耗 1 格發動。' },
         },
       },
     },
     times: {
       role: '帶著兩道分身的金髮駕駛員',
-      tag: '和 MASA 一樣身穿紅色鎧甲、揮舞紫色斧頭的金髮駕駛員；衝刺時帶著自己的 2 道分身，沒有挑空、投技、二段跳、空中衝刺與反擊攻擊。',
+      tag: '和 MASA 一樣身穿紅色鎧甲、揮舞紫色斧頭的金髮駕駛員；衝刺時帶著自己的 2 道分身，沒有挑空、投技、二段跳、空中衝刺與防禦反擊。',
       sections: {
         'Movement & basics': {
           'Dashing axe swing': {
@@ -1754,7 +1757,7 @@ const text: GuideText = {
         'Supers & system': {
           Rambu: {
             name: '亂舞',
-            desc: '鎧甲爆散後衝刺，接其他鬥士影子的連打。',
+            desc: '鎧甲爆散後衝刺，接其他角色影子的連打。',
           },
           SB: { name: 'SB', desc: '呈扇形高拋 15 顆手榴彈。' },
           MESATSU: {
@@ -1818,7 +1821,7 @@ const text: GuideText = {
     },
     zmega: {
       role: '黑背心八字鬍打手',
-      tag: '按一個鍵即可變身為 Shin Z，以血量換取力量；他能二段跳與空中衝刺，沒有挑空與反擊攻擊。',
+      tag: '按一個鍵即可變身為 Shin Z，以血量換取力量；他能二段跳與空中衝刺，沒有挑空與防禦反擊。',
       sections: {
         'Movement & basics': {
           'Palm / spin kick': {
@@ -1828,7 +1831,7 @@ const text: GuideText = {
           'Air attack': { name: '空中攻擊', desc: '一拳與一腳。' },
           Run: {
             name: '奔跑',
-            desc: '按住 → 持續奔跑，按 ↑ 高高躍起；Shift 加 ← 後跳。他可以二段跳與空中衝刺。沒有挑空與反擊攻擊。',
+            desc: '按住 → 持續奔跑，按 ↑ 高高躍起；Shift 加 ← 後跳。他可以二段跳與空中衝刺。沒有挑空與防禦反擊。',
           },
           Chuck: { name: '投技', desc: '抓住對手痛毆，最後一擊打飛。' },
         },
@@ -1839,12 +1842,15 @@ const text: GuideText = {
             name: 'GIGA',
             desc: '以發光手掌開路衝刺，將對手一路推到畫面邊緣。',
           },
-          REFLACT: { name: '反射', desc: '圓盾推擊，在此不會反彈飛行道具。' },
+          REFLACT: {
+            name: '反射',
+            desc: '圓盾推擊；這個角色的版本不會反彈飛行道具。',
+          },
         },
         'Supers & system': {
           GAISA: {
             name: 'GAISA',
-            desc: '分 3 段階的蓄力，按 <kbd>G</kbd> 以目前達到的段階放出氣波，之後他會倒下。',
+            desc: '分 3 個階段蓄力，按 <kbd>G</kbd> 會以當時達到的階段放出氣波；一直不按，他就會倒下。',
           },
           SGIGA: { name: '超級 GIGA', desc: '更大型的 GIGA。' },
           'AKUMA SP': {
@@ -1918,7 +1924,7 @@ const text: GuideText = {
           'Air attack': { name: '空中攻擊', desc: '一拳與一腳。' },
           Run: {
             name: '奔跑',
-            desc: '按住 → 持續奔跑，按 ↑ 高高躍起；Shift 加 ← 後跳。他可以二段跳與空中衝刺。沒有挑空與反擊攻擊。',
+            desc: '按住 → 持續奔跑，按 ↑ 高高躍起；Shift 加 ← 後跳。他可以二段跳與空中衝刺。沒有挑空與防禦反擊。',
           },
           Chuck: { name: '投技', desc: '抓住對手痛毆，最後一擊打飛。' },
         },
@@ -2096,7 +2102,7 @@ const text: GuideText = {
     },
     ttro: {
       role: '820 血量的灰色巨大龍貓',
-      tag: '擁有 820 血量的巨大龍貓，腳步會震動畫面；他撐著雨傘二段跳與空中衝刺，沒有挑空與反擊攻擊。',
+      tag: '擁有 820 血量的巨大龍貓，腳步會震動畫面；他撐著雨傘二段跳與空中衝刺，沒有挑空與防禦反擊。',
       sections: {
         'Movement & basics': {
           'Arm swipe / claw': {
@@ -2113,7 +2119,7 @@ const text: GuideText = {
           },
           Hop: {
             name: '小跳',
-            desc: 'Shift 向前小跳，Shift 加 ← 向後小跳；他撐著雨傘二段跳與空中衝刺。沒有挑空與反擊攻擊。',
+            desc: 'Shift 向前小跳，Shift 加 ← 向後小跳；他撐著雨傘二段跳與空中衝刺。沒有挑空與防禦反擊。',
           },
           Chuck: { name: '投技', desc: '抓取後投擲。' },
         },
@@ -2144,7 +2150,7 @@ const text: GuideText = {
     },
     astroman: {
       role: '780 血量的魁梧少年機器人',
-      tag: '擁有 780 血量、肌肉發達的少年機器人，腳步會震動畫面；他的 Shift 是可持續懸浮的火箭衝刺，沒有挑空與反擊攻擊。',
+      tag: '擁有 780 血量、肌肉發達的少年機器人，腳步會震動畫面；他的 Shift 是可持續懸浮的火箭衝刺，沒有挑空與防禦反擊。',
       sections: {
         'Movement & basics': {
           'Jab / stepping kicks': {
@@ -2161,7 +2167,7 @@ const text: GuideText = {
           },
           'Rocket dash': {
             name: '火箭衝刺',
-            desc: '按住 → 時持續懸浮的火箭衝刺；Shift 加 ← 向後衝。他可以二段跳與空中衝刺。沒有挑空與反擊攻擊。',
+            desc: '按住 → 時持續懸浮的火箭衝刺；Shift 加 ← 向後衝。他可以二段跳與空中衝刺。沒有挑空與防禦反擊。',
           },
           Chuck: { name: '投技', desc: '抓住對手後火箭飛躍再摔下。' },
         },
@@ -2185,7 +2191,7 @@ const text: GuideText = {
           'SUPER P': { name: '超級拳', desc: '巨大的黑色火箭拳。' },
           'ASS GUN SUPER': {
             name: '超級屁股機槍',
-            desc: '從屁股射出的光束，從他前方稍遠處起算打擊 20 次。',
+            desc: '從屁股射出的光束，從他身前不遠處開始，共打擊 20 次。',
           },
         },
       },
@@ -2253,7 +2259,7 @@ const text: GuideText = {
           },
           EN3: {
             name: 'EN3',
-            desc: '消耗 3 格：Arbalest 對戰 Venom（EX：MUSIKI）。',
+            desc: '消耗 3 格：Arbalest 對戰 Venom（EX：無式）。',
           },
           'EX Mode': {
             name: 'EX 模式',
@@ -2264,7 +2270,7 @@ const text: GuideText = {
     },
     aya: {
       role: '500 血量的兔耳少女',
-      tag: '擁有 500 血量的兔耳少女，出招時扮成其他鬥士；她的 SHO 升起紫色光柱，命中後可消耗 2 格取消接斬擊與火箭的 SC 版本。',
+      tag: '擁有 500 血量的兔耳少女，出招時扮成其他角色；她的 SHO 升起紫色光柱，命中後可消耗 2 格取消接斬擊與火箭的 SC 版本。',
       sections: {
         'Movement & basics': {
           'Punch / kick chain': {
@@ -2427,7 +2433,7 @@ const text: GuideText = {
           },
           Chuck: {
             name: '投技',
-            desc: '旋入投（SCREW-IN）：無視防禦的抓取，把對手捲起後像螺絲一樣鎖進地板。',
+            desc: '旋入投：無視防禦的抓取，把對手捲起後像螺絲一樣鎖進地板。',
           },
         },
         Specials: {
@@ -2441,7 +2447,7 @@ const text: GuideText = {
           },
           'DRILL · PACK · BLAST': {
             name: '鑽擊 · 填塞 · 引爆',
-            desc: '鑽擊（DRILL）把旋轉的鑽頭插進對手身上，填塞（PACK）把它敲得更深，引爆（BLAST）則不論距離遠近都能引爆：造成 18 傷害，填塞過則為 32 傷害並打浮。每次命中後再按一次。她的鑽頭還在對手身上時，↓→ <kbd>G</kbd> 會直接使出引爆。被防禦的鑽擊不會插上任何東西。',
+            desc: '鑽擊把旋轉的鑽頭插進對手身上，填塞把它敲得更深，引爆則不論距離遠近都能引爆：造成 18 傷害，填塞過則為 32 傷害並打浮。每次命中後再按一次。她的鑽頭還在對手身上時，↓→ <kbd>G</kbd> 會直接使出引爆。被防禦的鑽擊不會插上任何東西。',
           },
           'DIG · DIG · TOPPA!': {
             name: '掘 · 掘 · TOPPA!',
@@ -2449,11 +2455,11 @@ const text: GuideText = {
           },
           Holes: {
             name: '地洞',
-            desc: '鑿洞（BORE）與命中的 TOPPA! 會在地板留下洞。最多保留 2 個（第 3 個會關閉最舊的），直到地洞爆破或回合結束為止；對手做什麼都關不掉。地鼠奔行會從這些洞鑽出。',
+            desc: '鑿洞與命中的 TOPPA! 會在地板留下洞。最多保留 2 個（第 3 個會關閉最舊的），直到地洞爆破或回合結束為止；對手做什麼都關不掉。地鼠奔行會從這些洞鑽出。',
           },
           'Stuck bit': {
             name: '嵌入的鑽頭',
-            desc: '鑽擊（DRILL）插在對手身上的鑽頭，會跟著對手到任何地方，持續 3 秒，之後無害脫落，除非先用引爆（BLAST）把它引爆。同一時間只能有一個鑽頭。',
+            desc: '鑽擊插在對手身上的鑽頭，會跟著對手到任何地方，持續 3 秒，之後無害脫落，除非先用引爆把它引爆。同一時間只能有一個鑽頭。',
           },
           Planted: {
             name: '栽入地面',
@@ -2504,7 +2510,7 @@ const text: GuideText = {
           },
           'Kick chain': {
             name: '出腳連段',
-            desc: '下段斬、長槍一分為二的上段斬，接著是結束連段的小合體。斬擊速度快但距離短。下段斬命中或被防禦後再按一次，之後在上段斬命中時再按一次。',
+            desc: '下段斬、長槍一分為二的上段斬，接著是結束連段的小合體。斬擊速度快但距離短。下段斬命中或被防禦後再按一次，之後在上段斬命中或被防禦時再按一次。',
           },
           'Crouch punch / kick': {
             name: '蹲下拳／腳',
@@ -2556,11 +2562,11 @@ const text: GuideText = {
           },
           'BLASTER VOLTEKKA': {
             name: 'BLASTER 伏特光砲',
-            desc: '僅限 BLASTER：其他狀態下輸入指令毫無反應。他升空 1.2 秒後朝四面八方放出光束：打擊 10 次，共 260 傷害，只打不到緊貼他腳邊的鬥士。防禦時每次打擊約受 10 傷害。升空與發射期間他不會被打，落地後有 0.8 秒破綻。',
+            desc: '僅限 BLASTER：其他狀態下輸入指令毫無反應。他升空 1.2 秒後朝四面八方放出光束：打擊 10 次，共 260 傷害，只打不到緊貼他腳邊的角色。防禦時每次打擊約受 10 傷害。升空與發射期間他不會被打，落地後有 0.8 秒破綻。',
           },
           ECHO: {
             name: '迴響',
-            desc: '他的鎧甲從原本出招的位置重現上一招，傷害為 70%：長槍或分裂連段、突進、穿越或衝撞突入，須在他使出該招期間（衝撞突入僅限落地之後，畫面外絕對不行）或之後 1.0 秒內輸入。沒有可重現的招式或沒有格數時，什麼都不做，也不消耗。同一時間只能有 1 個殘影。',
+            desc: '他的鎧甲從原本出招的位置重現上一招，傷害為 70%：長槍連段或雙截槍連段、突進、穿越或衝撞突入，須在他使出該招期間（衝撞突入僅限落地之後，畫面外絕對不行）或之後 1.0 秒內輸入。沒有可重現的招式或沒有格數時，什麼都不做，也不消耗。同一時間只能有 1 個殘影。',
           },
           'Counter Hit': { name: 'COUNTER HIT', desc: '防禦中消耗 1 格發動。' },
         },
@@ -2579,7 +2585,7 @@ const text: GuideText = {
           },
           BLASTER: {
             name: 'BLASTER',
-            desc: '第一次讓他的 500 血量降到 150 的打擊會使他爆裂，每回合一次。爆裂的衝擊讓附近沒有防禦的地面鬥士暈眩（跳躍可避開），他的格數補滿至 3。之後直到回合結束，他都是綠色、通風口發亮：完全無法防禦、步行速度變快、第一次著地時記住 5 塊碎片，並可使用 BLASTER 伏特光砲。',
+            desc: '第一次讓他的 500 血量降到 150 的打擊會使他爆裂，每回合一次。爆裂的衝擊讓附近沒有防禦的地面角色暈眩（跳躍可避開），他的格數補滿至 3。之後直到回合結束，他都是綠色、通風口發亮：完全無法防禦、步行速度變快、碎片增為 5 塊、招式第一次打中他就會記住，並可使用 BLASTER 伏特光砲。',
           },
         },
       },
@@ -2628,7 +2634,7 @@ const text: GuideText = {
           Cannon: { name: '大砲', desc: '橫貫畫面的衝擊波。施放期間無敵。' },
           Gadgets: {
             name: '秘密道具',
-            desc: '用綠色砲彈與各種道具痛擊對手。施放期間無敵。',
+            desc: '用綠色龜殼與各種道具痛擊對手。施放期間無敵。',
           },
           Fists: {
             name: '亂拳',
@@ -2656,12 +2662,12 @@ const text: GuideText = {
     },
     rario: {
       role: '450 血量的赤腳水管工',
-      tag: '擁有 450 血量的水管工，以 Ryu 的架勢作戰；他的昇龍拳能把 ? 磚塊裡的金幣或蘑菇敲出來，被擊倒時會筆直跳起、掉穿地板。',
+      tag: '擁有 450 血量的水管工，以 Ryu 的架勢作戰；他的昇龍拳能把 ? 磚塊裡的金幣或蘑菇敲出來，被 KO 時會筆直跳起、掉穿地板。',
       sections: {
         'Movement & basics': {
           'Punch / kick': {
             name: '出拳／出腳',
-            desc: '出拳可接 <kbd>H</kbd>、踢擊或必殺技；兩者都可在空中打擊。他沒有二段跳。',
+            desc: '出拳可接 <kbd>H</kbd> 踢擊或必殺技；兩者都可在空中打擊。他沒有二段跳。',
           },
           Dash: { name: '衝刺', desc: 'Shift 向前衝刺，Shift 加 ← 後跳。' },
         },
