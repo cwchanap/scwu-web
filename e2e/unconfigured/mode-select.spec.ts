@@ -1516,11 +1516,11 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
     skipToBattle,
   } = await openArena(page);
 
-  // Title → SINGLE → SHIN-Z (cell 1,4): one right, four downs, pick.
+  // Title → SINGLE → SHIN-Z, on Z-MEGA's cell (7,3): one left (wrapping),
+  // three downs, EX to flip, pick.
   await press('g');
   await press('g');
-  await press('d');
-  for (const key of ['s', 's', 's', 's']) await press(key);
+  for (const key of ['a', 's', 's', 's', 'e']) await press(key);
   await press('g');
   await shown('mode select', 'story');
   await expect.poll(() => lum('l', MODE_LEFT), VIEW).toBeGreaterThan(170);
