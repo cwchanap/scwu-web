@@ -43,6 +43,19 @@ export const loadGuideText = async (
   }
 };
 
+// The text the page opens with, so a 日本語 or 繁中 page never paints the English
+// guide and then swaps. Given up on after a few seconds, so a stalled download
+// never holds the page back: the component loads it again and swaps it in.
+export const preloadGuideText = async (
+  language: Language,
+  waitMs = 3000,
+): Promise<Partial<Record<Language, GuideText>>> => ({
+  [language]: await Promise.race([
+    loadGuideText(language),
+    new Promise<undefined>((resolve) => setTimeout(resolve, waitMs)),
+  ]),
+});
+
 type Sections = FighterGuide['sections'];
 
 const sectionsIn = (
