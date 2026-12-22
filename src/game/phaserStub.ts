@@ -57,6 +57,8 @@ export default {
   WEBGL: 2,
   // Phaser's BlendModes enum (blendmodes.js).
   BlendModes: { NORMAL: 0, ADD: 1 },
+  // Phaser's FilterMode enum (textures/const.js).
+  Textures: { FilterMode: { LINEAR: 0, NEAREST: 1 } },
   Loader: {
     File,
     Events: {
