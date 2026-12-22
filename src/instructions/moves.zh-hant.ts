@@ -139,7 +139,7 @@ const text: GuideText = {
   fighters: {
     ryuko: {
       role: '蓋特駕駛員',
-      tag: '全能型主角。任何站立出拳或出腳都能接成最多 3 段，任何命中的打擊都能取消接他的必殺技與超必殺技。',
+      tag: '全能型主角。任何站立出拳或出腳都能接成最多 3 段，任何命中的打擊都能取消接必殺技與超必殺技。',
       sections: {
         'Movement & basics': {
           'Walk / Crouch': {
@@ -2198,7 +2198,7 @@ const text: GuideText = {
     },
     yinan: {
       role: '450 血量的狼女',
-      tag: '借用鎧甲、機甲與各種裝扮的狼女，消耗半格在 Normal 與 EX 型態間切換；血量低於 150 時，她的吞食會躍起抓住跳躍中的對手並回復自己的血量。',
+      tag: '借用鎧甲、機甲與各種裝扮的狼女，消耗半格在一般與 EX 型態間切換；血量低於 150 時，她的吞食會躍起抓住跳躍中的對手並回復自己的血量。',
       sections: {
         'Movement & basics': {
           'Punch / kick chain': {
@@ -2216,7 +2216,7 @@ const text: GuideText = {
           },
           Run: {
             name: '奔跑',
-            desc: '按住 → 持續奔跑，按 ↑ 跳出，或按 → 加 <kbd>H</kbd> 接 Savage；Shift 加 ← 向後衝。',
+            desc: '按住 → 持續奔跑，按 ↑ 跳出，或按 → 加 <kbd>H</kbd> 接野蠻突擊；Shift 加 ← 向後衝。',
           },
           'Hit Up': { name: '挑空', desc: '浮空技，可按 ↑ 接跳躍追擊。' },
           Chuck: { name: '投技', desc: '—' },
@@ -2293,9 +2293,9 @@ const text: GuideText = {
         Specials: {
           FB: {
             name: 'FB',
-            desc: '黑魔導士的火球；空中版為俯衝技 Air Crush。',
+            desc: '黑魔導士的火球；空中版為俯衝技「空中粉碎」。',
           },
-          DH: { name: 'DH', desc: '披風突進；空中版為俯衝踢 Air Kick。' },
+          DH: { name: 'DH', desc: '披風突進；空中版為俯衝踢。' },
           SHO: {
             name: 'SHO',
             desc: '劍擊升起紫色光柱；命中後可消耗 2 格取消接斬擊與火箭的 SC 版本。',

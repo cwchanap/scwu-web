@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { ASSET_BASE } from '../game/assetBase';
   import type { Who } from '../game/characters';
   import LanguagePicker from '../i18n/LanguagePicker.svelte';
@@ -42,8 +43,12 @@
   const guide = $derived(GUIDES_DATA[current]);
 
   // The guide's text in the chosen language, kept under its language as it
-  // arrives, so a slow load never replaces a newer pick. English until then.
-  let texts = $state.raw<Partial<Record<Language, GuideText>>>({});
+  // arrives, so a slow load never replaces a newer pick. English until then;
+  // main.ts hands over the text of the language the page opens in.
+  const {
+    preloaded = {},
+  }: { preloaded?: Partial<Record<Language, GuideText>> } = $props();
+  let texts = $state.raw(untrack(() => preloaded));
   $effect(() => {
     const lang = language();
     loadGuideText(lang).then((text) => {
