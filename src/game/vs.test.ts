@@ -10,6 +10,7 @@ import { FIGHT_TICK } from './hud';
 import { EX_MODE, exMode } from './matchActors';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
+import { CharacterSelect } from './select';
 import { base, enter, moveTicks, named } from './testing';
 
 // A Vs. match the select screen started: global 3 is 50 (KGT PCs 541, 548,
@@ -1487,57 +1488,91 @@ describe.each(['masa', 'times'] as const)("%s's VS 開始時 (44)", (who) => {
   });
 });
 
-describe("SHIN-Z's VS 開始時 (31)", () => {
-  // VS 1P takes VS GL 1P (64) for global 3 > 40 (PC 624), beside VS 1P +
-  // 10; the dash, cross and Black, image 319 for 70 ticks, then, for global
-  // 3 > 40 in every round, Start KO (39, PC 316). It spawns OP super
-  // Charge, which takes VS CHANGE (38, PC 520), shows image 183 for 210
-  // ticks, 177 and 176, then jumps to Start KO 2 (44, PC 417): HP hit and
-  // HISA Hit objects, variable 0 set to 10 (PC 502), and op 0x15 takes 1000
-  // of his own life (PC 505) before Start KO 3 (45) holds. His lose action
-  // runs at once (0x412327) and, for variable 0, jumps back to Start KO 3
-  // (PC 705), whose sounds play again before it holds image 208; the round
-  // goes to his opponent the tick after FIGHT, the fight state's first KO
-  // check (0x408eda).
-  it('knocks himself out with Start KO before FIGHT', () => {
-    const match = new Match('cpu', true, 0, ['shinz', 'ryuko'], 'court', true);
-    const [p1, p2] = match.fighters;
-    steps(match, 8);
-    expect(
-      match.effects
-        .filter((e) => e.owner === 0 && (e.clip === 64 || e.clip === '61+10'))
-        .map((e) => e.clip),
-    ).toEqual([64, '61+10']);
-    steps(match, 93);
-    expect(named(p1)).toBe('39');
-    steps(match, 2);
-    expect(match.effects.some((e) => e.owner === 0 && e.clip === 38)).toBe(
-      true,
+describe("SHIN-Z's VS 開始時 (31, 2P's 32)", () => {
+  // The source jumps to Start KO (39, PC 316) for global 3 > 40, in which he
+  // knocks himself out before FIGHT: the lock on him in VS. Authored
+  // (HPA-1082): the export drops that test, so he runs on into Single Start
+  // (34) in round 1, and out into neutral after it.
+  //
+  // The match VS single's select hands over: each side takes its fighter,
+  // SHIN-Z by EX on Z-MEGA's cell (31) or Ryuko on cell 0, the 1P keys
+  // driving both sides unless 2P joins, and the screen's own globals.
+  const picked = (sides: [Who, Who], joined = false) => {
+    const select = new CharacterSelect(
+      sides.map((who): [number, number] => (who === 'shinz' ? [7, 3] : [0, 0])),
     );
-    steps(match, 338);
-    expect([named(p1), p1.hp, p1.variables[0]]).toEqual(['39', 0, 10]);
-    match.step();
-    expect([named(p1), p2.action, match.winner]).toEqual(['45', 'idle', null]);
-    expect(match.sounds).toEqual([
-      { owner: 0, index: 39 },
-      { owner: 0, index: 19 },
-    ]);
-    while (match.roundTicks < FIGHT_TICK - 1) match.step();
-    expect([named(p1), animationFrame(45, p1.age, 'shinz').image]).toEqual([
-      '45',
-      208,
-    ]);
-    expect(match.winner).toBe(null);
-    steps(match, 4);
-    expect(match.winner).toBe('opponent');
-  });
+    const tap = (one: Input, two: Input = {}) => {
+      select.step(one, two);
+      select.step();
+    };
+    select.step();
+    if (joined) tap({}, { punch: true });
+    sides.forEach((who, side) => {
+      const press = (input: Input) =>
+        joined && side ? tap({}, input) : tap(input);
+      if (who === 'shinz') press({ ex: true });
+      press({ punch: true });
+    });
+    while (!select.done) select.step();
+    expect([select.done, select.globals[3]]).toEqual([sides, 50]);
+    return new Match(
+      'cpu',
+      true,
+      0,
+      select.done,
+      'court',
+      true,
+      null,
+      undefined,
+      select.globals,
+      undefined,
+      joined,
+    );
+  };
+  const toFight = (match: Match) => {
+    while (match.roundTicks <= match.fightTick) match.step();
+  };
+  const state = (match: Match) => [
+    match.round,
+    match.winner,
+    match.roundActive,
+    ...match.fighters.map((f) => [f.who, f.hp]),
+  ];
 
-  it('takes Start KO again in round 2', () => {
+  it.each<[string, [Who, Who], boolean]>([
+    ['as 1P', ['shinz', 'ryuko'], false],
+    ['as the CPU', ['ryuko', 'shinz'], false],
+    ['as a joined 2P', ['ryuko', 'shinz'], true],
+    ['in the mirror', ['shinz', 'shinz'], false],
+  ])(
+    'reaches FIGHT at full life %s, picked on the select screen',
+    (_, sides, joined) => {
+      const match = picked(sides, joined);
+      const full = sides.map((who) => [who, lifeOf(who)]);
+      expect(lifeOf('shinz')).toBe(800);
+      toFight(match);
+      match.step();
+      expect(state(match)).toEqual([1, null, true, ...full]);
+      match.fighters[1].hp = 0;
+      while (match.round === 1) match.step();
+      toFight(match);
+      match.step();
+      expect(state(match)).toEqual([2, null, true, ...full]);
+    },
+  );
+
+  it('takes Single Start in round 1, then runs out into neutral', () => {
     const match = new Match('cpu', true, 0, ['shinz', 'ryuko'], 'court', true);
-    while (match.round === 1) match.step();
-    const [p1] = match.fighters;
+    const p1 = () => match.fighters[0];
     steps(match, 101);
-    expect([named(p1), p1.hp]).toEqual(['39', 800]);
+    expect([named(p1()), p1().hp]).toEqual(['34', 800]);
+    toFight(match);
+    match.fighters[1].hp = 0;
+    while (match.round === 1) match.step();
+    steps(match, 101);
+    expect([named(p1()), p1().hp]).toEqual(['31', 800]);
+    steps(match, 300);
+    expect([p1().action, p1().hp]).toEqual(['idle', 800]);
   });
 });
 
