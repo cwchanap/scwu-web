@@ -185,3 +185,26 @@ test('the wind row and its arrow are free practice only', async ({ page }) => {
   await expect(cpuDialog.getByLabel('Max stock')).toBeDisabled();
   await closeMenu(cpuDialog);
 });
+
+// The card on a phone (HPA-1050): the four-column wind row reserves more
+// than a 375 px viewport has before its note, so the narrow widths drop
+// the note to a second row and keep the label, the value and both
+// steppers inside the card.
+test.describe('the Wind card on a phone', () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test('keeps the value and both steppers in view', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto('/');
+    const { menu, dialog } = await bootIntoBattle(page);
+    await openMatchTab(menu, dialog);
+    const value = dialog.locator('[data-wind-value]');
+    const next = dialog.getByRole('button', { name: 'Next wind' });
+    const prev = dialog.getByRole('button', { name: 'Previous wind' });
+    await expect(value).toHaveText('Off');
+    await expect(next).toBeInViewport();
+    await expect(prev).toBeInViewport();
+    await next.click();
+    await expect(value).toHaveText('Right');
+  });
+});

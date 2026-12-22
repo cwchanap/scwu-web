@@ -1616,6 +1616,7 @@
                     <span class="val">
                       <span
                         class="arrow"
+                        aria-hidden="true"
                         class:gale={practice.wind === 'galeRight' ||
                           practice.wind === 'galeLeft'}
                         class:off={practice.wind === 'off'}
@@ -2452,6 +2453,27 @@
     }
     .pair {
       grid-template-columns: 1fr;
+    }
+    /* The wind card: the four-column row reserves more than a phone has
+       before the note, so at the narrow widths here the note drops to a
+       second row and the label, value and both steppers keep one. */
+    .wind {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'seat val step'
+        'note note note';
+    }
+    .wind .seat {
+      grid-area: seat;
+    }
+    .wind .val {
+      grid-area: val;
+    }
+    .wind .windnote {
+      grid-area: note;
+    }
+    .wind .step {
+      grid-area: step;
     }
   }
 </style>

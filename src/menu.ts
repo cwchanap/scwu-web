@@ -112,9 +112,11 @@ export const windNote = (setting: WindSetting): string => {
   const walk = windNum(WIND.walk * share * 100);
   const drift = windNum(WIND.drift * share * 100);
   const withIt = windNum(1 + WIND.shot * share);
-  const intoIt = windNum(1 - WIND.shot * share);
   if (gale)
     return `Gale ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ×${withIt} with it; a shot fired into it stalls after ${WIND.stall} px.`;
+  // Only the plain wind's sentence reads the into-the-wind share, so it is
+  // built there and not on the gale branch.
+  const intoIt = windNum(1 - WIND.shot * share);
   return `Blows ${dir}. Walking and dashing ±${walk}%, bodies in the air drift ${drift} px/s, shots ×${withIt} with it and ×${intoIt} into it.`;
 };
 
