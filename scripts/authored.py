@@ -931,10 +931,11 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
 
 
 def open_gauge(who, spec, scripts, donor_stocks, per_stock):
-    """The EN his gauge charges to as a round opens, in place of the donor's: spec.json `opening`, `{script, en}`. `script` is
-    the donor's OP super Charge (39 in the cast's files), which takes the gauge away and then gives the same EN on each of its counted
-    steps; the bosses' own take 1000, more than any gauge holds, and so does this. `en` shares out evenly over the steps
-    and is no more than his full gauge. Changes that one script in `scripts` (his copy of the donor's); no block, no change."""
+    """The EN his gauge charges to as a round opens, in place of the donor's: spec.json `opening`, `{script, en}`. `script`
+    is the donor's OP super Charge (39 in the cast's files), which takes the gauge away and then gives the same EN on each of
+    its counted steps; the bosses' own take 1000, more than any gauge holds, and so does this. `en` shares out evenly over
+    the steps and is no more than his full gauge. Changes that one script in `scripts` (his copy of the donor's); no block,
+    no change."""
     opening = spec.get("opening")
     if opening is None:
         return

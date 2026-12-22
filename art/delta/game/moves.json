@@ -4956,97 +4956,97 @@
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [-740, -186],
+          "at": [-700, -186],
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [-640, -186],
+          "at": [-600, -186],
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [-540, -186],
+          "at": [-500, -186],
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [-440, -186],
+          "at": [-400, -186],
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [-340, -186],
+          "at": [-300, -186],
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [-240, -186],
+          "at": [-200, -186],
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [-140, -186],
+          "at": [-100, -186],
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [-40, -186],
+          "at": [0, -186],
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [60, -186],
+          "at": [100, -186],
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [160, -186],
+          "at": [200, -186],
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [260, -186],
+          "at": [300, -186],
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [360, -186],
+          "at": [400, -186],
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [460, -186],
+          "at": [500, -186],
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [560, -186],
+          "at": [600, -186],
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [660, -186],
+          "at": [700, -186],
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [760, -186],
+          "at": [800, -186],
           "body": []
         }
       ],
@@ -5064,112 +5064,112 @@
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [840, -50],
+          "at": [800, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [740, -50],
+          "at": [700, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [640, -50],
+          "at": [600, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [540, -50],
+          "at": [500, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [440, -50],
+          "at": [400, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [340, -50],
+          "at": [300, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [240, -50],
+          "at": [200, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [140, -50],
+          "at": [100, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [40, -50],
+          "at": [0, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [-60, -50],
+          "at": [-100, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [-160, -50],
+          "at": [-200, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [-260, -50],
+          "at": [-300, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [-360, -50],
+          "at": [-400, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-2",
           "ticks": 1,
-          "at": [-460, -50],
+          "at": [-500, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-3",
           "ticks": 1,
-          "at": [-560, -50],
+          "at": [-600, -50],
           "flip": true,
           "body": []
         },
         {
           "draw": "trail-1",
           "ticks": 1,
-          "at": [-660, -50],
+          "at": [-700, -50],
           "flip": true,
           "body": []
         }
@@ -5193,7 +5193,7 @@
         },
         {
           "draw": "plunge-2",
-          "ticks": 8,
+          "ticks": 6,
           "at": [10, -240],
           "body": []
         }
