@@ -44,7 +44,8 @@ export class FormOverlay {
   constructor(private scene: Phaser.Scene) {}
 
   hide() {
-    for (const sprite of this.tiles) sprite.setVisible(false);
+    // A tile is made when its cell is first flipped, so the list has holes.
+    for (const sprite of this.tiles) sprite?.setVisible(false);
     for (const sprite of this.tabs) sprite.setVisible(false);
     for (const sprite of this.chips) sprite?.setVisible(false);
   }
