@@ -431,6 +431,80 @@ def trails():
     return out
 
 
+# --- lance streaks and the dive -----------------------------------------------------------------------------------------
+
+def streaks():
+    """The rush of air a thrust leaves round the lance: a long leaf, widest near the blade, with a bowed shock at its tip;
+    three frames (full, thinning, broken into speed lines). It lies level, tip to the right, and plays behind him, so the
+    lance shows on it. Anchor: the lance's tip."""
+    out = {}
+    L = 230
+    for f, (h, reach, shock) in enumerate(((20, 1.0, 34), (13, 0.85, 44), (8, 0.7, 0)), 1):
+        c = canvas(L + 60, 120)
+        x0, cy = L, 60
+        d, ang, dx, dy = grid(c, x0, cy)
+        t = -dx / (L * reach)  # 0 at the tip, 1 at the tail
+        half = h * np.clip(np.where(t < 0.2, t / 0.2, 1 - (t - 0.2) / 0.8), 0, 1) ** 0.8
+        m = (t >= 0) & (t <= 1) & (np.abs(dy) <= half)
+        rows = np.mgrid[0:c.shape[0], 0:c.shape[1]][0]
+        slit = (rows + f) % (5 if f < 3 else 3) == 0
+        m &= ~(slit & (t > (0.35 if f < 3 else 0.05)))
+        put(c, m, GREEN[1])
+        put(c, m & (np.abs(dy) <= half * 0.7), GREEN[0])
+        put(c, m & (np.abs(dy) <= half * 0.35), WHITE)
+        put(c, edge(m) & (np.abs(dy) >= half - 1.5), GREEN[2])
+        if shock:  # a crescent bowed ahead of the tip, thick in its middle
+            back = shock * 0.55  # its circle's centre sits behind the tip
+            d, ang, _, _ = grid(c, x0 - back, cy)
+            r = back + 14 * f
+            thick = (10 - 3 * f) * np.clip(1 - np.abs(ang) / 58, 0, 1) ** 0.5
+            w = (np.abs(ang) <= 58) & (d <= r) & (d >= r - thick)
+            put(c, w, WHITE)
+            put(c, edge(w), GREEN[2])
+        out[f"streak-{f}"] = trim(c, (x0, cy))
+    return out
+
+
+def dives():
+    """CRASH INTRUDE's dive: the wedge of speed lines above him on his lane, 70 degrees down (two frames, anchor: its lower
+    end, his middle), and the shock where he lands, a fan of points on the floor (three frames, anchor: the floor under
+    him)."""
+    out = {}
+    a = np.radians(-110)  # up and back along the lane
+    for f, (L, h) in enumerate(((250, 34), (210, 26)), 1):
+        c = canvas(220, 320)
+        x0, y0 = 150, 280
+        _, _, dx, dy = grid(c, x0, y0)
+        along, off = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a)
+        half = h * np.clip(1 - along / L, 0, 1) ** 0.8
+        m = (along >= 0) & (along <= L) & (np.abs(off) <= half)
+        rng = np.random.default_rng(110 + f)
+        line = np.floor(off).astype(int)
+        start = rng.uniform(30, 110, 200)
+        slit = ((line + f) % 5 == 0) & (along > start[line % 200])
+        m &= ~slit
+        put(c, m, GREEN[2])
+        put(c, m & (np.abs(off) <= half * 0.65), GREEN[0])
+        put(c, m & (np.abs(off) <= half * 0.25), WHITE)
+        put(c, edge(m) & ~ndi.binary_dilation(slit), GREEN[3])
+        out[f"plunge-{f}"] = trim(c, (x0, y0))
+    for f, (w, h) in enumerate(((95, 70), (135, 80), (165, 60)), 1):
+        c = canvas(2 * w + 20, h + 24)
+        cx, cy = w + 10, h + 12
+        _, _, dx, dy = grid(c, cx, cy)
+        rel, ang = np.hypot(dx / w, dy / h), np.arctan2(-dy / h, dx / w)
+        m = (rel <= 0.36 + (0.64 - 0.2 * (np.round(ang / (np.pi / 10)) % 2)) * np.abs(np.cos(10 * ang)) ** 1.5) & (dy <= 0)
+        inner = rel <= (0, 0.4, 0.58)[f - 1]  # it opens as it spreads
+        m &= ~inner
+        put(c, m, GREEN[2])
+        put(c, m & (rel <= (0.75, 0.8, 0.86)[f - 1]), GREEN[1])
+        put(c, m & (rel <= (0.55, 0.62, 0)[f - 1]), GREEN[0])
+        put(c, m & (rel <= (0.36, 0, 0)[f - 1]), WHITE)
+        put(c, edge(m), GREEN[3])
+        out[f"impact-{f}"] = trim(c, (cx, cy))
+    return out
+
+
 # --- the armour's set flash ------------------------------------------------------------------------------------------------
 
 def sets():
@@ -460,7 +534,7 @@ def main(out=ROOT / "fx"):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     every = {}
-    for make in (arcs, sparks, cutmarks, discs, lanes, beams, rays, crack, auras, dazes, trails, sets):
+    for make in (arcs, sparks, cutmarks, discs, lanes, beams, rays, crack, auras, dazes, trails, streaks, dives, sets):
         every.update(make())
     anchors = {}
     for name, (c, a) in sorted(every.items()):

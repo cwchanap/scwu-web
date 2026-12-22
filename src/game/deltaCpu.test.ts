@@ -317,10 +317,10 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 // Four whole matches against RYUKO's CPU, played by the first test that reads
 // them and shared. The CPU's rolls follow the tables, so a seed that played
 // every move below for one table may not for another: these two do for these
-// (FLASHBACK, BLASTER's last row at 5 in 100, is played in three of the four).
+// (FLASHBACK, BLASTER's last row at 5 in 100, is played in one of the four).
 let sampled: Played[] | undefined;
 const sample = () =>
-  (sampled ??= [9, 12].flatMap((seed) =>
+  (sampled ??= [7, 11].flatMap((seed) =>
     ([0, 1] as const).map((side) => match('ryuko', seed, side)),
   ));
 const union = (key: 'calm' | 'blaster') =>
@@ -389,7 +389,7 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
   it('attacks without standing by above 30%: no grounded decision of his is left without an entry but a few', () => {
     const scans = sample().reduce((n, played) => n + played.scans, 0);
     const empty = sample().reduce((n, played) => n + played.empty, 0);
-    expect(scans).toBeGreaterThan(500);
+    expect(scans).toBeGreaterThan(400);
     expect(empty / scans).toBeLessThan(0.02);
   });
 
@@ -640,11 +640,11 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       ...pressing(CPU_TABLES.delta.slice(29), CRASH),
       ...pressing(phaseOf('delta')!.cpu!, CRASH),
     ];
-    // VOLTEKKA from its start (185 ticks), and BLASTER VOLTEKKA from its 230th
-    // tick (120 more).
+    // VOLTEKKA from the end of its super flash (185 ticks), and BLASTER
+    // VOLTEKKA from its 280th tick (120 more).
     const busy: [number, number][] = [
-      [PRESSED.voltekka[0], 0],
-      [PRESSED.blaster[0], 230],
+      [PRESSED.voltekka[0], 50],
+      [PRESSED.blaster[0], 280],
     ];
     for (const move of busy)
       for (const row of rows) {

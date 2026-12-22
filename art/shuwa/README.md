@@ -363,6 +363,8 @@ cut from the game.
 - `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
   drawings were drawn against (`tools/donor_data.py`'s order).
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
+- `opening` (optional): `{script, en}`, the EN his gauge charges to as a round opens, in place of the donor's. `script` is the
+  donor's opening charge (RYUKO's is 39) and `en` an even share of its steps, up to his full gauge. DELTA's is 400, as the bosses'.
 - `commands`: his command table. Entries keep the donor's numbering, because the CPU table and the shortcut keys (`commands.ts`
   `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the inert entry
   (`INERT_COMMAND`: `name "--------"`, window 10, no actions, `steps [0x2000]`, RYUKO's own entry 21), except the `swallow` entries: a removed move's entry keeps the

@@ -501,40 +501,42 @@ describe('DELTA’s sounds (HPA-1011)', () => {
   it('charges VOLTEKKA for exactly its 1.0 s, burning the shards he holds as the plates open, then fires the beam', () => {
     const press = { mine: (t: number) => ({ command: t === 2 ? 1 : 0 }) };
     // With no shard nothing burns, so nothing crackles.
-    expect(heard(110, press)).toEqual([
-      ['17110', 0, 'voltekka-charge'],
-      ['17110', 100, 'voltekka-beam'],
+    expect(heard(160, press)).toEqual([
+      ['17110', 50, 'voltekka-charge'],
+      ['17110', 150, 'voltekka-beam'],
     ]);
-    expect(heard(110, { ...press, setup: learn(3) })).toEqual([
+    expect(heard(160, { ...press, setup: learn(3) })).toEqual([
       ['17110', 0, 'shards-burn'],
-      ['17110', 0, 'voltekka-charge'],
-      ['17110', 100, 'voltekka-beam'],
+      ['17110', 50, 'voltekka-charge'],
+      ['17110', 150, 'voltekka-beam'],
     ]);
-    // The rising tone runs from the first tick of the plates to the beam.
+    // The rising tone runs from the end of the super flash (50 ticks) to the
+    // beam.
     expect(ticksOf('voltekka-charge')).toBe(100);
   });
 
   it('burns the shards of FLASHBACK when its cuts are over, whether he cut three times or once, and none he does not hold', () => {
-    expect(heard(130, { key: 17120, setup: learn(3) })).toEqual([
-      ['17120', 44, 'lance-thrust'],
-      ['17120', 60, 'lance-thrust'],
-      ['17120', 76, 'lance-thrust'],
-      ['17120', 88, 'shards-burn'],
+    expect(heard(180, { key: 17120, setup: learn(3) })).toEqual([
+      ['17120', 94, 'lance-thrust'],
+      ['17120', 110, 'lance-thrust'],
+      ['17120', 126, 'lance-thrust'],
+      ['17120', 138, 'shards-burn'],
     ]);
     // One shard, one cut, and the move ends in 17121, which burns.
-    expect(heard(130, { key: 17120, setup: learn(1) })).toEqual([
-      ['17120', 44, 'lance-thrust'],
+    expect(heard(180, { key: 17120, setup: learn(1) })).toEqual([
+      ['17120', 94, 'lance-thrust'],
       ['17121', 0, 'shards-burn'],
     ]);
     // None: one cut, and nothing burns.
-    expect(heard(130, { key: 17120 })).toEqual([['17120', 44, 'lance-thrust']]);
+    expect(heard(180, { key: 17120 })).toEqual([['17120', 94, 'lance-thrust']]);
   });
 
   it('burns the shards of a FLASHBACK that a hit cuts short in its wind-up, once, as he leaves the move', () => {
-    // RYUKO's punch lands in the 0.4 s before the first cut, on the tick the
-    // burn it owed is paid: the shards burn though no script tick comes.
-    for (const strike of [3, 20]) {
-      const hit = heard(130, {
+    // RYUKO's punch lands in the 0.4 s between the flash and the first cut, on
+    // the tick the burn it owed is paid: the shards burn though no script tick
+    // comes.
+    for (const strike of [53, 70]) {
+      const hit = heard(180, {
         key: 17120,
         gap: 100,
         setup: learn(3),
@@ -565,17 +567,17 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     ]);
     // BLASTER only: the command is refused outside it.
     const blaster = (setup: (d: ReturnType<typeof duel>) => void) =>
-      heard(260, {
+      heard(310, {
         mine: (t) => ({ command: t === 2 ? 4 : 0 }),
         setup: (d) => {
           phaseBegin(d.f, false, null);
           setup(d);
         },
       });
-    expect(blaster(() => {})).toEqual([['17160', 120, 'blaster-voltekka']]);
+    expect(blaster(() => {})).toEqual([['17160', 170, 'blaster-voltekka']]);
     expect(blaster(learn(2))).toEqual([
       ['17160', 0, 'shards-burn'],
-      ['17160', 120, 'blaster-voltekka'],
+      ['17160', 170, 'blaster-voltekka'],
     ]);
   });
 
@@ -688,7 +690,7 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     [
       'VOLTEKKA’s call as the beam fires, not as the plates open',
       { key: 17110 },
-      [['17110', 100, 'voice-voltekka']],
+      [['17110', 150, 'voice-voltekka']],
     ],
     [
       'FLASHBACK, once for its three cuts',

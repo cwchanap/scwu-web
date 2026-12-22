@@ -5366,7 +5366,7 @@ export const GUIDES_DATA = {
           {
             name: 'Guard',
             input: 'hold away',
-            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. None of his basic attacks chips a guard that stops it; his 40% chip is for blows he has yet to get.',
+            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard; his lance skills and supers do, for 40% of their damage.',
             cost: 0,
           },
           {

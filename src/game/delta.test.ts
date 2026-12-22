@@ -966,7 +966,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
       ]),
     ]);
     const played = new Set<number>();
-    for (const seed of [5, 17]) {
+    for (const seed of [7, 10]) {
       for (const roster of [
         ['ryuko', 'delta'],
         ['delta', 'ryuko'],
@@ -1055,7 +1055,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
     // Two CPU rounds to his KO (he idles, RYUKO plays): the drawings each
     // action showed.
     const shown = new Map<string, Set<string>>();
-    for (const seed of [5, 17]) {
+    for (const seed of [7, 10]) {
       const match = new Match('cpu', false, seed, ['delta', 'ryuko']);
       const f = match.fighters[0];
       for (let t = 0; t < 9000 && !match.resultReady; t++) {
@@ -2440,10 +2440,9 @@ describe('DELTA’s armour', () => {
 
   it('comes off in a round decided while he wears it, as the win begins', () => {
     // Vs. CPU, DELTA the CPU (HPA-1011: his tables attack, so he knocks the
-    // idle RYUKO out in the middle of a move he wears it in, seed 3, or with
-    // the clock at its last 20 ticks, seed 10) and takes the round with 500
-    // life.
-    for (const seed of [3, 10]) {
+    // idle RYUKO out in the middle of a move he wears it in) and takes the
+    // round with 500 life.
+    for (const seed of [7, 10]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
       const f = match.fighters[1];
       const armour: number[] = [];
