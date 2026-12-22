@@ -43,6 +43,12 @@ export class FormOverlay {
 
   constructor(private scene: Phaser.Scene) {}
 
+  // Fixed to the screen like the select's own objects: a select opened from a
+  // fight keeps that fight's camera scroll.
+  private image(key: string) {
+    return this.scene.add.image(0, 0, key).setScrollFactor(0);
+  }
+
   hide() {
     // A tile is made when its cell is first flipped, so the list has holes.
     for (const sprite of this.tiles) sprite?.setVisible(false);
@@ -81,7 +87,7 @@ export class FormOverlay {
       // The base tile is the sheet's own. A preview on main's export has no
       // forms sheet (scripts/build.sh), and then keeps it.
       if (shown && this.scene.textures.exists(FORMS)) {
-        this.tiles[i] ??= this.scene.add.image(0, 0, FORMS).setOrigin(0);
+        this.tiles[i] ??= this.image(FORMS).setOrigin(0);
         this.tiles[i]
           .setPosition(sheet.x, sheet.y)
           .setScale(sheet.scaleX, sheet.scaleY)
@@ -91,7 +97,7 @@ export class FormOverlay {
           .setVisible(true);
       }
       if (!live) continue;
-      this.tabs[i] ??= this.scene.add.image(0, 0, this.tabTexture());
+      this.tabs[i] ??= this.image(this.tabTexture());
       this.tabs[i]
         .setPosition(sheet.x + ART_SCALE * x + 32, sheet.y + ART_SCALE * y + 90)
         .setDepth(sheet.depth + 6e-7)
@@ -108,7 +114,7 @@ export class FormOverlay {
       last.font !== this.fontReady
     ) {
       const key = this.chipTexture(chip, cap);
-      this.chips[side] ??= this.scene.add.image(0, 0, key);
+      this.chips[side] ??= this.image(key);
       this.chips[side].setTexture(key);
       this.drawn[side] = { chip, cap, font: this.fontReady };
     }

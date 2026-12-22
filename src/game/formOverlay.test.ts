@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 // formOverlay.ts imports Phaser at runtime; the stub stands in for it.
 vi.mock('phaser', async () => ({
@@ -14,11 +14,16 @@ const FORMS = `select-${FORMS_IMAGE}`;
 // A scene with the given textures loaded, which keeps each sprite it is asked
 // for under its texture key.
 const stubScene = (textures: string[]) => {
-  const images: { key: string; visible: boolean }[] = [];
+  const images: { key: string; visible: boolean; scrollFactor: number }[] = [];
   const image = (_x: number, _y: number, key: string) => {
     const sprite = {
       key,
       visible: true,
+      scrollFactor: 1,
+      setScrollFactor(factor: number) {
+        sprite.scrollFactor = factor;
+        return sprite;
+      },
       setVisible(visible: boolean) {
         sprite.visible = visible;
         return sprite;
@@ -28,12 +33,14 @@ const stubScene = (textures: string[]) => {
       setScale: () => sprite,
       setCrop: () => sprite,
       setDepth: () => sprite,
+      setTexture: () => sprite,
     };
     images.push(sprite);
     return sprite;
   };
   const scene = {
     add: { image },
+    scale: { width: 960 },
     textures: { exists: (key: string) => textures.includes(key) },
   };
   // The visible sprites' keys, sorted: the order they were made in is moot.
@@ -45,6 +52,7 @@ const stubScene = (textures: string[]) => {
   return {
     overlay: new FormOverlay(scene as never),
     shown,
+    images,
   };
 };
 
@@ -87,5 +95,24 @@ describe('the select screens’ two-form overlay (HPA-1082)', () => {
     overlay.draw(picking([1, 0], chip), sheet, false, cap);
     expect(shown()).toEqual([FORMS]);
     expect(chip).not.toHaveBeenCalled();
+  });
+
+  // The camera is still where the last fight left it.
+  it('stays on the screen whatever the camera scroll', () => {
+    vi.stubGlobal('document', {}); // no fonts to wait for
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const chip = { forms: ['zmega', 'shinz'], lit: 1 } as const;
+    const { overlay, images } = stubScene([
+      FORMS,
+      'form-tab',
+      'form-chip-zmega-1-E-false',
+    ]);
+    overlay.draw(picking([1], vi.fn(() => chip) as never), sheet, true, cap);
+    expect(images.map((s) => [s.key, s.scrollFactor])).toEqual([
+      [FORMS, 0],
+      ['form-tab', 0],
+      ['form-chip-zmega-1-E-false', 0],
+      ['form-chip-zmega-1-E-false', 0],
+    ]);
   });
 });
