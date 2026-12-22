@@ -308,14 +308,19 @@ describe('the wind rule (HPA-1050)', () => {
       expect(side.x).toBe(2);
       // A slot cleared to undefined — match.ts copies `boxes` before
       // assigning a numbered slot — is not a live box: spent stays spent.
-      const spent = effect({ box: null, boxes: [undefined, null] });
+      const spent = effect({
+        box: null,
+        // The runtime shape: a copied-then-numbered boxes array holds
+        // undefined where a slot was cleared.
+        boxes: [undefined, null] as Effect['boxes'],
+      });
       expect(windShot(m, spent)).toBe(false);
       expect(spent.x).toBe(0);
       // Nor does a stalled one fall: the rule does nothing to it.
       const stalledSpent = effect({
         y: -50,
         box: null,
-        boxes: [undefined, null],
+        boxes: [undefined, null] as Effect['boxes'],
         wind: { travel: 200, fall: 0.24, stalled: true },
       });
       expect(windShot(m, stalledSpent)).toBe(false);
