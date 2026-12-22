@@ -1,7 +1,7 @@
 // 繁體中文 (Taiwan wording). Concise arcade UI wording; full-width punctuation
 // in sentences, a space between Latin and Han text as in the guide mockup.
 //
-// Glossary, shared with ja.ts and the later guide (HPA-902):
+// Glossary, shared with ja.ts and the guide's moves.zh-hant.ts:
 //   Match 對戰 (a played match in prose: 對局; a battle: 戰鬥)
 //   Cheats 作弊 · Controls 操作設定 · Move list 招式表 · Profile 個人檔案
 //   Opponent 對手 · practice partner 練習對手 · Stage 場景

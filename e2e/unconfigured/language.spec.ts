@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import { en } from '../../src/i18n/en';
 import { ja } from '../../src/i18n/ja';
 import { zhHant } from '../../src/i18n/zh-hant';
+import guideJa from '../../src/instructions/moves.ja';
+import guideZhHant from '../../src/instructions/moves.zh-hant';
 import { settleFrames } from '../pad';
 import { pressKey } from '../training';
 
@@ -145,8 +147,19 @@ test('a Japanese browser reads 日本語, switches to 繁體中文 in the Menu a
   await expect(pick('繁體中文')).toHaveAttribute('aria-pressed', 'true');
   await expect(pick('English')).toHaveAttribute('aria-pressed', 'false');
   await expect(pick('日本語')).toHaveAttribute('aria-pressed', 'false');
+  // The guide's own text too (HPA-902): Ryuko's page and the first shared row,
+  // swapped at once by the picker. A translation's tags are markup, not text.
+  const role = guide.locator('.role');
+  await expect(role).toHaveText(guideZhHant.fighters.ryuko!.role);
+  const { desc } = guideZhHant.shared['How to play']!['Character select']!;
+  await expect(guide.locator('td.desc').first()).toHaveText(
+    desc.replace(/<[^>]+>/g, ''),
+  );
+  await pick('日本語').click();
+  await expect(role).toHaveText(guideJa.fighters.ryuko!.role);
 
   await pick('English').click();
+  await expect(role).not.toHaveText(guideJa.fighters.ryuko!.role);
   await expect(guide.locator('html')).toHaveAttribute('lang', 'en');
   await expect(guide.getByRole('link', { name: en.page.back })).toBeVisible();
   await expect(guide.getByText(en.guide.motionNote)).toBeVisible();

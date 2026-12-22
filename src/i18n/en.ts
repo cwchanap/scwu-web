@@ -388,7 +388,8 @@ export const en = {
     back: '◂ Back to game',
   },
   // The guide page's chrome. The move tables' own text (section titles, row
-  // names, descriptions) stays English until HPA-902.
+  // names, descriptions) is in src/instructions/ (moves.ts and its
+  // translations, guideText.ts).
   guide: {
     title: 'SCWU — How to Play',
     fighter: 'Fighter: {name}',

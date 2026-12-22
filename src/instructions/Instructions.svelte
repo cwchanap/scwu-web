@@ -2,8 +2,9 @@
   import { ASSET_BASE } from '../game/assetBase';
   import type { Who } from '../game/characters';
   import LanguagePicker from '../i18n/LanguagePicker.svelte';
-  import { t } from '../i18n';
+  import { language, t, type Language } from '../i18n';
   import { ROSTER } from './fighters';
+  import { guideIn, loadGuideText, type GuideText } from './guideText';
   import { GRID, GUIDES_DATA, SHARED, STOCKS, XS, YS } from './moves';
   import { back } from './page';
 
@@ -39,6 +40,18 @@
       : 'ryuko',
   );
   const guide = $derived(GUIDES_DATA[current]);
+
+  // The guide's text in the chosen language, kept under its language as it
+  // arrives, so a slow load never replaces a newer pick. English until then.
+  let texts = $state.raw<Partial<Record<Language, GuideText>>>({});
+  $effect(() => {
+    const lang = language();
+    loadGuideText(lang).then((text) => {
+      texts = { ...texts, [lang]: text };
+    });
+  });
+  const shown = $derived(guideIn(texts[language()], current, guide, SHARED));
+
   $effect(() => {
     const onHash = () => {
       picked = location.hash.slice(1);
@@ -150,15 +163,15 @@
           {#if guide.ex}<span class="ex-mode">{t('guide.exMode')}</span>{/if}
         </div>
         <div>
-          <p class="role">{guide.role}</p>
-          <p class="tag">{guide.tag}</p>
+          <p class="role">{shown.role}</p>
+          <p class="tag">{shown.tag}</p>
         </div>
       </div>
     </header>
 
     <p class="motion-note">{t('guide.motionNote')}</p>
 
-    {#each [...SHARED, ...guide.sections] as section (section.title)}
+    {#each shown.sections as section (section.key)}
       <section>
         <h2 class="chrome">
           <span>{section.title}</span>
@@ -175,7 +188,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each section.rows as row (row.name)}
+              {#each section.rows as row (row.key)}
                 <tr>
                   <td class="name">
                     <!-- eslint-disable-next-line svelte/no-at-html-tags -->

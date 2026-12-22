@@ -1,7 +1,7 @@
 // 日本語. Concise arcade UI wording; sentences use the plain dictionary form
 // ("〜する。"), as the guide mockup does.
 //
-// Glossary, shared with zh-hant.ts and the later guide (HPA-902):
+// Glossary, shared with zh-hant.ts and the guide's moves.ja.ts:
 //   Match 対戦 (a played match in prose: 試合; a battle: バトル)
 //   Cheats チート · Controls 操作設定 · Move list 技表 · Profile プロフィール
 //   Opponent 対戦相手 · practice partner 練習相手 · Stage ステージ
