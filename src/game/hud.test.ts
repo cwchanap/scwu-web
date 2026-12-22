@@ -117,10 +117,13 @@ const hudScene = () => {
         this.size = { width, height };
         return this;
       },
-      // A text's stroke, as the wind's arrow sets it each update.
+      // A text's stroke, as the wind's arrow sets it each update — and how
+      // often, each set drawing the text again like a colour does.
       stroke: { color: '', thickness: 0 },
+      strokeSets: 0,
       setStroke(color: string, thickness: number) {
         this.stroke = { color, thickness };
+        this.strokeSets++;
         return this;
       },
       setBlendMode: () => s,
@@ -1213,10 +1216,33 @@ it('hides the wind arrow and streaks while the wind is off', () => {
   expect(hud.streaks().map((streak) => streak.visible)).toEqual(
     Array(12).fill(false),
   );
-  // The colour draws the text again, so a second wind-off update does not
-  // re-set it: the first set the once, this one leaves it.
+  // The colour and the stroke draw the text again, so a second wind-off
+  // update re-sets neither: the first set each once, this one leaves both.
   update(match, match.enemiesRemaining);
   expect(hud.windTag().colorSets).toBe(1);
+  expect(hud.windTag().strokeSets).toBe(1);
+});
+
+it('sets the arrow colour and stroke once per change as the wind turns', () => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  const match = new Match('practice', false, 0, ['ryuko', 'chung']);
+  update(match, match.enemiesRemaining);
+  // The first update applies the wind-off colour and stroke.
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
+  update(match, match.enemiesRemaining);
+  // A second identical update re-sets neither.
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
+  match.wind = { dir: 1, gale: false };
+  update(match, match.enemiesRemaining);
+  // Off → right: the same colour and thickness, so still nothing new.
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
+  match.wind = { dir: 1, gale: true };
+  update(match, match.enemiesRemaining);
+  // Right → gale right: the change sets each once, colour and thickness.
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([2, 2]);
+  expect(hud.windTag().style.color).toBe('#e0fbff');
+  expect(hud.windTag().stroke.thickness).toBe(5);
 });
 
 it('shows WIND ▶ for a right wind, streaks drifting right', () => {
@@ -1254,9 +1280,10 @@ it('shows WIND ▶ for a right wind, streaks drifting right', () => {
     const span = 960 + len;
     expect(streak.x).toBe(((((i * 83 + 300 * 6) % span) + span) % span) - len);
   });
-  // And the arrow's colour draws the text again only when it changes: the
-  // second update at the same wind re-set nothing.
+  // And the arrow's colour and stroke are set only on a change: the second
+  // update at the same wind re-set neither.
   expect(hud.windTag().colorSets).toBe(1);
+  expect(hud.windTag().strokeSets).toBe(1);
 });
 
 it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's alpha", () => {
@@ -1292,4 +1319,8 @@ it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's a
     const span = 960 + len;
     expect(streak.x).toBe(((((i * 83 - 300 * 12) % span) + span) % span) - len);
   });
+  // The gale's colour and stroke were each set once, by the first update;
+  // the second at the same wind re-set neither.
+  expect(hud.windTag().colorSets).toBe(1);
+  expect(hud.windTag().strokeSets).toBe(1);
 });
