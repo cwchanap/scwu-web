@@ -1,0 +1,173 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  bootIntoBattle,
+  sampleScene,
+  startTrainingVsCpu,
+  type SceneRect,
+} from '../training';
+
+// HPA-1050's e2e acceptance: the Menu's practice-only Wind row, the HUD
+// arrow's pixels, the device save and the practice-only gate — through
+// the page and player input only, no scene access and no test flags.
+
+// The arrow's rectangle under the clock (hud.ts): the 15px italic bold
+// tag centred at canvas (480, 87) between the CHEAT tag above (source
+// y 44) and the B.R. CHAOS counter below (source y 72, which none of
+// these battles shows). Wide enough for "WIND ◀◀" with its stroke; the
+// sampleScene cyan count is tight (16 a channel) so the stage sky behind
+// the arrow misses it and the count stays the arrow's solid glyphs.
+const WIND_ARROW: SceneRect = { x: 420, y: 80, w: 120, h: 16 };
+
+// The cyan count margins, measured through this boot path: with the
+// wind off the rect holds none of the arrow's colours (0), "WIND ▶"
+// fills ≈150, a gale ≈200; the mean luminance repeats exactly, and the
+// gale's brighter fill lifts it by ≈2.2.
+const NONE_MAX = 4;
+const SHOWN_MIN = 60;
+
+const arrowSample = async (page: Page) =>
+  (await sampleScene(page, { arrow: WIND_ARROW })).arrow;
+
+// The arrow absent from the rect. In a live Vs. CPU round the CPU's
+// pale-cyan bursts cross the top for ~a frame at a time (measured: two
+// in a minute, one read as 85), while the arrow itself would read every
+// sample — two quiet reads a second apart show it absent, a burst
+// spoiling at most one of them.
+const arrowAbsent = async (page: Page) => {
+  let quiet = 0;
+  const deadline = Date.now() + 12_000;
+  while (quiet < 2 && Date.now() < deadline) {
+    quiet = (await arrowSample(page)).cyan <= NONE_MAX ? quiet + 1 : 0;
+    await page.waitForTimeout(800);
+  }
+  expect(quiet).toBe(2);
+};
+
+// The Menu over the paused arena, on its Match tab.
+const openMatchTab = async (menu: Locator, dialog: Locator) => {
+  await menu.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Match', exact: true }).click();
+};
+
+const closeMenu = async (dialog: Locator) => {
+  await dialog.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(dialog).toBeHidden();
+};
+
+test('the Wind row steps through its five values and wraps both ways', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto('/');
+  const { menu, dialog } = await bootIntoBattle(page);
+  await openMatchTab(menu, dialog);
+  const value = dialog.locator('[data-wind-value]');
+  const next = dialog.getByRole('button', { name: 'Next wind' });
+  await expect(value).toHaveText('Off');
+  for (const label of ['Right', 'Left', 'Gale right', 'Gale left']) {
+    await next.click();
+    await expect(value).toHaveText(label);
+  }
+  await next.click(); // Gale left wraps to Off
+  await expect(value).toHaveText('Off');
+  await next.focus();
+  await page.keyboard.press('ArrowLeft'); // ← wraps to the other end
+  await expect(value).toHaveText('Gale left');
+});
+
+test('the HUD arrow draws only with the wind and brightens in a gale', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto('/');
+  const { menu, dialog } = await bootIntoBattle(page);
+  const value = dialog.locator('[data-wind-value]');
+  const next = dialog.getByRole('button', { name: 'Next wind' });
+
+  // Off: the arrow and the streaks hide together.
+  await openMatchTab(menu, dialog);
+  await expect(value).toHaveText('Off');
+  await closeMenu(dialog);
+  const off = await arrowSample(page);
+  expect(off.cyan).toBeLessThanOrEqual(NONE_MAX);
+
+  // Right: the arrow shows under the clock.
+  await openMatchTab(menu, dialog);
+  await next.click();
+  await expect(value).toHaveText('Right');
+  await closeMenu(dialog);
+  const right = await arrowSample(page);
+  expect(right.cyan).toBeGreaterThan(SHOWN_MIN);
+
+  // Gale right: doubled arrows, brighter fill, thicker stroke.
+  await openMatchTab(menu, dialog);
+  await next.click(); // Right → Left
+  await expect(value).toHaveText('Left');
+  await next.click(); // Left → Gale right
+  await expect(value).toHaveText('Gale right');
+  await closeMenu(dialog);
+  const gale = await arrowSample(page);
+  expect(gale.cyan).toBeGreaterThan(right.cyan);
+  expect(gale.lum).toBeGreaterThan(right.lum);
+});
+
+test('the saved wind plays before the Menu opens, and the Menu shows it', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto('/');
+  const { menu, dialog } = await bootIntoBattle(page);
+  await openMatchTab(menu, dialog);
+  const value = dialog.locator('[data-wind-value]');
+  const next = dialog.getByRole('button', { name: 'Next wind' });
+  for (let steps = 0; steps < 4; steps++) await next.click(); // Off → Gale left
+  await expect(value).toHaveText('Gale left');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('scwu.wind')))
+    .toBe('galeLeft');
+  await closeMenu(dialog);
+
+  // Playwright's per-test context keeps localStorage across a reload;
+  // only a new test starts without it.
+  await page.reload();
+  const booted = await bootIntoBattle(page);
+  // Before opening the Menu: the saved wind is already in play.
+  expect((await arrowSample(page)).cyan).toBeGreaterThan(SHOWN_MIN);
+  await openMatchTab(booted.menu, booted.dialog);
+  await expect(booted.dialog.locator('[data-wind-value]')).toHaveText(
+    'Gale left',
+  );
+});
+
+test('the wind row and its arrow are free practice only', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto('/');
+  const { menu, dialog } = await bootIntoBattle(page);
+  await openMatchTab(menu, dialog);
+  const value = dialog.locator('[data-wind-value]');
+  const next = dialog.getByRole('button', { name: 'Next wind' });
+  // Right explicitly, so the absence check below cannot pass because the
+  // wind was off already.
+  await next.click();
+  await expect(value).toHaveText('Right');
+  await closeMenu(dialog);
+  expect((await arrowSample(page)).cyan).toBeGreaterThan(SHOWN_MIN);
+
+  // Vs. CPU: the practice-only row greys out beside Max stock, and the
+  // arrow hides from the HUD.
+  const arena = await startTrainingVsCpu(page);
+  await expect(arena.health).toContainText('Round: live', { timeout: 90_000 });
+  await arrowAbsent(page);
+
+  const cpuMenu = page.getByRole('button', { name: 'Menu' });
+  await cpuMenu.click();
+  const cpuDialog = page.getByRole('dialog', { name: 'Menu' });
+  await expect(cpuDialog).toBeVisible();
+  await cpuDialog.getByRole('button', { name: 'Match', exact: true }).click();
+  await expect(
+    cpuDialog.getByRole('button', { name: 'Next wind' }),
+  ).toBeDisabled();
+  await expect(cpuDialog.getByLabel('Max stock')).toBeDisabled();
+  await closeMenu(cpuDialog);
+});
