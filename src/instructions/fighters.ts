@@ -1,5 +1,6 @@
-import { fromAuthored, seatAuthored } from '../game/authored';
+import { fromAuthored } from '../game/authored';
 import type { Original, Who } from '../game/characters';
+import { gridFighters } from '../game/grid';
 
 // Each fighter's display name: the single source of fighter display names,
 // for the instructions nav and guide sections, and both pickers (fighter and
@@ -59,72 +60,11 @@ const NAMES: Record<Who, string> = {
 // the game status roster (App) and the Menu's pickers.
 export const fighterName = (who: Who) => NAMES[who];
 
-// Grid order of the select screen (src/game/select.ts ROSTER); null = GATE
-// LOCK. The Menu's face tiles and summon grid read it with XS/YS. Each
-// authored fighter sits in the seat its spec names.
-const ORIGINAL_GRID: readonly (Original | null)[] = [
-  'ryuko',
-  'zoma',
-  'kiki',
-  'chung',
-  'amiro',
-  'anmc',
-  'giant',
-  'suneo',
-  'yo',
-  'sin',
-  'lizard',
-  'kay',
-  'dido',
-  'sakuya',
-  'alex',
-  'sou',
-  'hiso',
-  'erus',
-  'feng',
-  'sean',
-  'gon',
-  'kate',
-  'remu',
-  'rear',
-  'gigi',
-  'sww',
-  'ogi',
-  'ziro',
-  'masa',
-  'times',
-  'zenka',
-  'zmega',
-  'alpha',
-  'shinz',
-  'zaku',
-  'pachelo',
-  'golf',
-  'asura',
-  'ttro',
-  'astroman',
-  'yinan',
-  'aya',
-  null,
-  null,
-  null,
-  'dora',
-  'rario',
-  'training',
-];
-export const GRID: readonly (Who | null)[] = seatAuthored(ORIGINAL_GRID);
-
-// Roster order is the grid's: the Menu cycles through it.
-export const ROSTER: readonly { id: Who; name: string }[] = GRID.flatMap(
-  (id) => (id === null ? [] : [{ id, name: NAMES[id] }]),
+// Roster order is the select grid's (grid.ts), a cell's second form after its
+// base: the Menu cycles through it.
+export const ROSTER: readonly { id: Who; name: string }[] = gridFighters().map(
+  (id) => ({ id, name: NAMES[id] }),
 );
-
-// Tile origins in the 206 x 417 sheet (1x source pixels), measured from the
-// sheet itself: columns step 26 (7 x 26 + 24 = 206), rows start at 0, 68,
-// 137, 206, 275 and 344 (a 69 px step; the engine's LAYOUT step of 70 is its
-// on-screen spacing, not the sheet's), and odd columns sit 7 lower.
-export const XS: readonly number[] = [0, 26, 52, 78, 104, 130, 156, 182];
-export const YS: readonly number[] = [0, 68, 137, 206, 275, 344];
 
 // Each fighter's game-drawn name lettering, as the guide's hero shows it;
 // empty (the display name as text) for the two whose file has none. Mirrors

@@ -39,7 +39,10 @@ export const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
 // Authored (HPA-1072): SHUWA and TOPPA, the seventeenth pair. They join
 // CHAOS and the bosses' LONG only: the bosses' ANOTHER and the 34 fighters'
 // approved rows stay on the 16 pairs above.
-const PAIR_17: readonly [number, number] = [42, 43];
+const PAIR_17: readonly [number, number] = [
+  ROSTER.indexOf('shuwa'),
+  ROSTER.indexOf('toppa'),
+];
 // CHAOS and boss LONG draw from the same canonical 17 pairs in pool order.
 // HPA-1075: a preview omitting an authored fighter drops any pair it would
 // leave unseated; with no omission the pool stays untouched.
@@ -135,7 +138,7 @@ export const delayedAlly = (donor: Battle, who: Who): Slot => ({
 });
 
 // Approved (HPA-1035 §7): the seats are the typed row's Who names in entering
-// order, mapped back to ROSTER seats.
+// order, mapped back to their ROSTER numbers.
 const seats = (row: readonly (readonly Who[])[]) =>
   row.flat().map((who) => ROSTER.indexOf(who));
 
@@ -279,7 +282,7 @@ export const brAnotherStages = (who: Who): BrAnotherStages => {
 // Authored (HPA-858, extended HPA-1148): the four bosses' B.R. ANOTHER
 // stages — three pure battles with no ally. Ryuko's source steps donate the
 // roles and header: 63 for stage 1, 65 for stages 2 and 3; both flags' bit 0
-// keeps Continue. One seed stream from the boss's ROSTER seat draws stage
+// keeps Continue. One seed stream from the boss's player number draws stage
 // 1's three of the twelve regular pairs, stage 2's three of the four extra
 // pairs (one seeded omission) and the original three other bosses in order.
 // The fixed ASTROMAN/TTRO pair and the player's mirror append without

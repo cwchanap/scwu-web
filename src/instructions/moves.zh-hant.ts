@@ -126,7 +126,7 @@ const text: GuideText = {
     'How to play': {
       'Character select': {
         name: '角色選擇',
-        desc: '在標題畫面選單選 VS，即可開啟原作的角色選擇畫面。方向鍵按住半秒後會連續移動；用任一攻擊鍵決定 1P 角色，再用同樣的按鍵挑選對手。GATE LOCK 欄位無法選擇，但 DoraEmon 那一格可以。贏得一場 Vs. CPU 對戰後會回到這個畫面，選單中的「角色選擇」也能再次開啟它。',
+        desc: "在標題畫面選單選 VS，即可開啟原作的角色選擇畫面。方向鍵按住半秒後會連續移動；用 <kbd>G</kbd>、<kbd>H</kbd>、<kbd>J</kbd> 或 <kbd>K</kbd> 決定 1P 角色，再用同樣的按鍵挑選對手。標有 ⇄ 的欄位有兩種型態（例如 Z-MEGA 的欄位還收錄 SHIN-Z）：決定前按 <kbd>E</kbd>（2P 為 <kbd>'</kbd>，手把為 LB）即可切換游標所在欄位的型態，故事模式亦同。GATE LOCK 欄位無法選擇，但 DoraEmon 那一格可以。贏得一場 Vs. CPU 對戰後會回到這個畫面，選單中的「角色選擇」也能再次開啟它。",
       },
       Menu: {
         name: '選單',

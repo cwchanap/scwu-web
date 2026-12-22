@@ -4,12 +4,13 @@ import type { ProfileUser } from './auth/api';
 import { AUTHORED_SETTINGS } from './game/authored';
 import { DEFAULT_CHEATS, normalizeCheats } from './game/cheats';
 import { CHARACTERS } from './game/characters';
+import type { Who } from './game/characters';
 import type { CheatOptions } from './game/cheats';
 import { DUMMY_BEHAVIORS } from './game/dummy';
 import type { PadDirection, RawPadEdge } from './game/input';
 import { STAGE_ORDER } from './game/stages';
 import { en } from './i18n/en';
-import { GRID } from './instructions/moves';
+import { cellOf } from './game/grid';
 import { ROSTER } from './instructions/fighters';
 import {
   applyMe,
@@ -693,16 +694,21 @@ describe('summon grid (HPA-972)', () => {
     expect(summonables.length).toBe(Object.keys(CHARACTERS).length - 1);
   });
 
-  it('places each fighter on its select-sheet tile, each authored one on its seat', () => {
-    // Their tiles are painted into the sheet's GATE LOCK cells (HPA-1308,
-    // HPA-1265), the seat each spec names; the loop below puts every tile where
-    // its grid cell is.
+  it('places each fighter on its select-sheet tile, a second form on the forms sheet', () => {
+    // An authored fighter's tile is painted in the cell its spec names
+    // (HPA-1308, HPA-1265); the loop below puts every tile where its grid cell
+    // is.
     for (const [who, { seat }] of Object.entries(AUTHORED_SETTINGS))
-      expect(GRID.indexOf(who as (typeof GRID)[number]), who).toBe(seat);
+      expect(cellOf(who as Who), who).toBe(seat);
     expect(tileStyle('ryuko')).toBe('--x: 0; --y: 0');
+    // SHIN-Z shares Z-MEGA's cell, its face on the forms sheet (HPA-1082).
+    expect(tileOf('shinz')).toEqual({ ...tileOf('zmega'), form: true });
+    expect(tileStyle('shinz')).toBe(
+      `${tileStyle('zmega')}; --face-sheet: var(--form-sheet)`,
+    );
     for (const entry of summonables) {
       const tile = tileOf(entry.id)!;
-      const grid = GRID.indexOf(entry.id);
+      const grid = cellOf(entry.id);
       expect(tile.x).toBe((grid % 8) * 26);
       expect(tile.y).toBe(
         [0, 68, 137, 206, 275, 344][Math.floor(grid / 8)] + (grid % 2 ? 7 : 0),

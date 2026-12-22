@@ -49,6 +49,7 @@ const FIXED_COLOR_NAMES: readonly Who[] = [
 ];
 
 const CANONICAL_POOL = BR_PAIR_POOL;
+const SHUWA_TOPPA = [ROSTER.indexOf('shuwa'), ROSTER.indexOf('toppa')];
 
 const entryOf = (slot: Slot) => (slot.flags >> 1) & 3;
 const namesOf = (battle: Battle) => battle.slots.map((s) => ROSTER[s!.player]!);
@@ -60,6 +61,8 @@ const bossLaneEntriesOf = (battle: Battle) =>
   enemySlotsOf(battle)
     .slice(battle.chaos!.pairCount)
     .map((slot) => slot!.player);
+const pairNamesOf = (battle: Battle) =>
+  pairEntriesOf(battle).map((player) => ROSTER[player]!);
 const preludeNamesOf = (battle: Battle) =>
   bossLaneEntriesOf(battle)
     .slice(0, 10)
@@ -100,7 +103,7 @@ describe('B.R. CHAOS donor pool (HPA-770)', () => {
       [28, 29],
       [40, 41],
       [26, 27],
-      [42, 43],
+      SHUWA_TOPPA,
     ]);
     // The fixed member order by name, the stage-2 four before the
     // seventeenth pair.
@@ -160,10 +163,11 @@ describe('brChaosBattle seeded lineup', () => {
   // then the bosses, pinning the exact stream — one seed.
   it('pins seed 7’s ordered pair, prelude and boss permutation for Z-MEGA (48 enemies)', () => {
     const battle = brChaosBattle('zmega', 7);
-    expect(pairEntriesOf(battle)).toEqual([
-      18, 19, 6, 7, 17, 16, 43, 42, 13, 12, 26, 27, 4, 5, 23, 22, 15, 14, 9, 8,
-      2, 3, 1, 0, 29, 28, 24, 25, 10, 11, 40, 41, 21, 20,
-    ]);
+    expect(pairNamesOf(battle).join(' ')).toBe(
+      'feng sean giant suneo erus hiso toppa shuwa sakuya dido ogi ziro ' +
+        'amiro anmc rear remu sou alex sin yo kiki chung zoma ryuko times ' +
+        'masa gigi sww lizard kay yinan aya kate gon',
+    );
     expect(bossLaneEntriesOf(battle)).toEqual([
       ...SEED7_PRELUDE_SEATS,
       32,
@@ -184,10 +188,11 @@ describe('brChaosBattle seeded lineup', () => {
   it('pins seed 7’s permutation for Ryuko, his own pair dropped (46 enemies)', () => {
     const battle = brChaosBattle('ryuko', 7);
     // Z-MEGA's seed-7 order less the Ryuko/Zoma pair, the bosses unchanged.
-    expect(pairEntriesOf(battle)).toEqual([
-      18, 19, 6, 7, 17, 16, 43, 42, 13, 12, 26, 27, 4, 5, 23, 22, 15, 14, 9, 8,
-      2, 3, 29, 28, 24, 25, 10, 11, 40, 41, 21, 20,
-    ]);
+    expect(pairNamesOf(battle).join(' ')).toBe(
+      'feng sean giant suneo erus hiso toppa shuwa sakuya dido ogi ziro ' +
+        'amiro anmc rear remu sou alex sin yo kiki chung times masa gigi ' +
+        'sww lizard kay yinan aya kate gon',
+    );
     expect(bossLaneEntriesOf(battle)).toEqual([
       ...SEED7_PRELUDE_SEATS,
       32,
@@ -199,10 +204,11 @@ describe('brChaosBattle seeded lineup', () => {
 
   it('pins seed 8’s differing permutation for Ryuko', () => {
     const battle = brChaosBattle('ryuko', 8);
-    expect(pairEntriesOf(battle)).toEqual([
-      16, 17, 27, 26, 24, 25, 43, 42, 13, 12, 3, 2, 40, 41, 10, 11, 14, 15, 4,
-      5, 7, 6, 8, 9, 18, 19, 22, 23, 21, 20, 28, 29,
-    ]);
+    expect(pairNamesOf(battle).join(' ')).toBe(
+      'hiso erus ziro ogi gigi sww toppa shuwa sakuya dido chung kiki yinan ' +
+        'aya lizard kay alex sou amiro anmc suneo giant yo sin feng sean ' +
+        'remu rear kate gon masa times',
+    );
     expect(bossLaneEntriesOf(battle)).toEqual([
       35, 34, 35, 34, 36, 37, 31, 46, 38, 39, 33, 32, 30, 45,
     ]);

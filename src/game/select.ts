@@ -4,9 +4,10 @@
 // 0x4084f0): their demos (T2 — T1's intro is skipped (authored) — CHAR
 // SELECT, TEAM VS, the story's, CONTINUE), the KGT cursors and each hovered
 // player's select face, run from their raw records.
-import { authoredOf, seatAuthored } from './authored';
+import { authoredOf, numberAuthored } from './authored';
 import { ART_SCALE, CHARACTERS } from './characters';
-import type { Original, Who } from './characters';
+import type { Who } from './characters';
+import { GRID, ORIGINAL_PLAYERS } from './grid';
 import { NORMAL_COLOR } from './animations';
 import type { Color } from './animations';
 import type { Input } from './matchTypes';
@@ -36,90 +37,71 @@ const s16 = (r: number[], i: number) => (u16(r, i) << 16) >> 16;
 const s8 = (r: number[], i: number) => (r[i] << 24) >> 24;
 
 export const LAYOUT = ui.select;
-// The players in file order (the KGT's 50 names): 43 B3–45 B5, 49 CPU-ZENKA
-// and 50 CPU-ALPHA hold blank templates. Authored: an authored fighter
-// (HPA-1308) takes the seat its spec names, one of the GATE LOCK cells 42 to
-// 44, which stay null here.
-const ORIGINAL_SEATS: readonly (Original | null)[] = [
-  'ryuko',
-  'zoma',
-  'kiki',
-  'chung',
-  'amiro',
-  'anmc',
-  'giant',
-  'suneo',
-  'yo',
-  'sin',
-  'lizard',
-  'kay',
-  'dido',
-  'sakuya',
-  'alex',
-  'sou',
-  'hiso',
-  'erus',
-  'feng',
-  'sean',
-  'gon',
-  'kate',
-  'remu',
-  'rear',
-  'gigi',
-  'sww',
-  'ogi',
-  'ziro',
-  'masa',
-  'times',
-  'zenka',
-  'zmega',
-  'alpha',
-  'shinz',
-  'zaku',
-  'pachelo',
-  'golf',
-  'asura',
-  'ttro',
-  'astroman',
-  'yinan',
-  'aya',
-  null,
-  null,
-  null,
-  'dora',
-  'rario',
-  'training',
-  null,
-  null,
-];
-export const ROSTER: readonly (Who | null)[] = seatAuthored(ORIGINAL_SEATS);
-// A cell VS single lets a cursor rest on: a named player whose flag has bit 1
-// (0x4079a0); SHIN-Z's has only bit 0 (story), DoraEmon's and the blanks'
-// none. Story mode asks for bit 0 (0x407c5c). Authored: nothing writes
-// those flags (0x4452cc), so the original never offers DoraEmon; the port
-// lets his cell (45) through for both. An authored fighter's seat (42 to 44,
-// HPA-1308) opens for the screens its `game.modes` names: VS single always,
-// and story mode when its spec names the route it runs (HPA-1072, the
-// export's scenario). TEAM VS has no card of theirs (her 465/466), so it
-// stays closed to them.
-const opensFor = (index: number, bit: number, team: boolean) => {
-  const mode = bit === 2 ? 'single' : bit === 1 ? 'story' : null;
+// Players by number, which story and B.R. data hold: the originals' 0..49
+// (grid.ts) and each authored fighter's own, from 50. A player's cell is
+// grid.ts's to say.
+export const ROSTER: readonly (Who | null)[] = numberAuthored(ORIGINAL_PLAYERS);
+// Whether a screen offers a fighter. VS single asks for a named player whose
+// flag has bit 1 (0x4079a0) and story mode for bit 0 (0x407c5c). Authored:
+// nothing writes those flags (0x4452cc), so the original never offers
+// DoraEmon or, in VS single, SHIN-Z (bit 0 alone); the port lets DoraEmon
+// through anywhere and SHIN-Z through in VS single, as Z-MEGA's second form
+// (HPA-1082). An authored fighter opens on the screens its `game.modes` names:
+// VS single always, and story mode when its spec names the route it runs
+// (HPA-1072, the export's scenario). TEAM VS has no card of theirs (her
+// 465/466), so it stays closed to them.
+export const selectable = (
+  who: Who | null | undefined,
+  bit = 2,
+  team = false,
+) => {
+  if (!who) return false;
+  const authored = authoredOf(who);
+  if (authored) {
+    const mode = bit === 2 ? 'single' : bit === 1 ? 'story' : null;
+    return !team && mode !== null && authored.modes.includes(mode);
+  }
+  const player = ROSTER.indexOf(who);
   return (
-    !team &&
-    mode !== null &&
-    Boolean(authoredOf(ROSTER[index] ?? '')?.modes.includes(mode))
+    LAYOUT.named[player] &&
+    (who === 'dora' ||
+      (who === 'shinz' && bit === 2 && !team) ||
+      (LAYOUT.flags[player] & bit) !== 0)
   );
 };
-export const selectable = (index: number, bit = 2, team = false) =>
-  index >= 0 &&
-  index < 50 &&
-  LAYOUT.named[index] &&
-  (index === 45 ||
-    opensFor(index, bit, team) ||
-    (LAYOUT.flags[index] & bit) !== 0) &&
-  ROSTER[index] !== null;
 
-// Authored (HPA-858): the four boss characters, seated at 30, 32, 33 and 45.
+// A two-form cell this screen can flip (HPA-1082), as the scene draws it: its
+// base and enhanced fighter, and the one its tile shows, the last lit there.
+export interface TwoForm {
+  readonly cell: number;
+  readonly forms: readonly [Who, Who];
+  shown: 0 | 1;
+}
+// The chip under a side's lettering: both forms, and the one lit.
+export interface FormChip {
+  readonly forms: readonly [Who, Who];
+  readonly lit: 0 | 1;
+}
+// The screen's two-form cells, those both of whose forms it offers.
+const formCells = (bit: number, team: boolean) =>
+  GRID.flatMap((cell, index) => {
+    if (
+      !cell?.form ||
+      !selectable(cell.base, bit, team) ||
+      !selectable(cell.form, bit, team)
+    )
+      return [];
+    const forms = [cell.base, cell.form] as const;
+    const two: TwoForm = { cell: index, forms, shown: 0 };
+    // Its chip with either form lit, made once: the scene reads it each frame.
+    const chips: [FormChip, FormChip] = [
+      { forms, lit: 0 },
+      { forms, lit: 1 },
+    ];
+    return [{ two, chips }];
+  });
+
+// Authored (HPA-858): the four boss characters, players 30, 32, 33 and 45.
 // The quick mode selector opens them for STORY or B.R. MODE, and their B.R.
 // ANOTHER route is generated (br-another.ts), which imports this list —
 // never the reverse, which would cycle through story.ts.
@@ -453,6 +435,13 @@ export class CharacterSelect extends Screen {
   active = 0;
   // The pair chosen; story mode's 1P, twice.
   done: [Who, Who] | null = null;
+  // The cells EX can flip on this screen (HPA-1082), and each side's flipped
+  // ones, kept while the screen is open.
+  private readonly flippable: ReturnType<typeof formCells>;
+  readonly twoForms: readonly TwoForm[];
+  private flipped = [new Set<number>(), new Set<number>()];
+  // EX by side as the last tick saw it: a flip takes a fresh press.
+  private exHeld = [false, false];
   // Authored (HPA-1219): the 2P seat joined this VS single select with a
   // fresh 2P attack. Each side then reads its own word; story and TEAM VS
   // never join. The scene keeps the session across R and the next match.
@@ -480,13 +469,45 @@ export class CharacterSelect extends Screen {
     this.cells = cells ?? (story ? storyRemembered : remembered);
     this.sides = story ? [0] : [0, 1];
     this.joined = joined;
+    this.flippable = formCells(story ? 1 : 2, team !== null);
+    this.twoForms = this.flippable.map(({ two }) => two);
+  }
+
+  // The chip a side shows: while it is the one driven, undecided, with its
+  // cursor on a two-form cell.
+  chip(p: number): FormChip | null {
+    if (
+      this.decided[p] ||
+      !this.sides.includes(p) ||
+      (!this.joined && p !== this.active)
+    )
+      return null;
+    const index = this.cellUnder(p);
+    for (const { two, chips } of this.flippable)
+      if (two.cell === index) return chips[this.lit(p, index)];
+    return null;
+  }
+
+  private cellUnder(p: number) {
+    return LAYOUT.cols * this.cells[p][1] + this.cells[p][0];
+  }
+
+  // Which of a cell's forms a side holds.
+  private lit(p: number, index: number): 0 | 1 {
+    return this.flipped[p].has(index) ? 1 : 0;
+  }
+
+  // The fighter a side finds in a cell: the form it holds there.
+  private fighterAt(p: number, index: number): Who | null {
+    const cell = GRID[index];
+    return (this.lit(p, index) ? cell?.form : cell?.base) ?? null;
   }
 
   // Each side's picks and the palettes their seats took (0x47011c).
   get teams() {
     return this.members.map((picks, p) =>
       picks.map((index, k) => ({
-        who: ROSTER[index]!,
+        who: this.fighterAt(p, index)!,
         palette: this.drawn[4 * p + k],
       })),
     );
@@ -516,16 +537,22 @@ export class CharacterSelect extends Screen {
   // State 1, VS single (0x407782), for each side, or story mode's: a button
   // chooses the player under the cursor, else the cursor moves. VS multi
   // (0x4072c1) moves first and then picks there, a member at a time.
+  // Authored (HPA-1082): a fresh EX press flips a two-form cell's form.
   private choose(input: Input, second: Input = {}) {
     const w1 = word(input);
     const w2 = word(second);
     // A fresh 2P attack joins VS single (authored, HPA-1219) before the solo
     // OR reads either cursor: the joining press may not confirm a side.
-    this.join(w2);
+    this.join(w2, !!second.ex);
     const words = this.joined
       ? [w1, w2]
       : [0, 1].map((p) => (p === this.active ? w1 | w2 : 0));
     const [pressed, directions] = this.read(words);
+    const ex = this.joined
+      ? [!!input.ex, !!second.ex]
+      : [0, 1].map((p) => p === this.active && !!(input.ex || second.ex));
+    const flips = ex.map((down, p) => down && !this.exHeld[p]);
+    this.exHeld = ex;
     for (const p of this.sides) {
       const cell = this.cells[p];
       const cursor = this.cursors[p];
@@ -540,15 +567,26 @@ export class CharacterSelect extends Screen {
         this.palettes[p] = buttonIndex(pressed[p]);
         takePalette(this.drawn, p, this.palettes[p]);
         this.decide(p);
-      } else this.rest(p, directions[p]);
+      } else {
+        this.rest(p, directions[p]);
+        if (flips[p]) this.flip(p);
+      }
     }
     if (this.sides.some((p) => !this.decided[p]) || this.done) return;
     // 0x407a94: then a hundred ticks before the battle, or story mode's
     // first step (0x407b1f); VS multi's first members (0x40772a).
-    if (this.wait++ > 100)
+    if (this.wait++ > 100) {
+      const last = this.sides.at(-1)!;
       this.done = this.team
-        ? [ROSTER[this.members[0][0]]!, ROSTER[this.members[1][0]]!]
-        : [ROSTER[this.hover[0]]!, ROSTER[this.hover[this.sides.at(-1)!]]!];
+        ? [
+            this.fighterAt(0, this.members[0][0])!,
+            this.fighterAt(1, this.members[1][0])!,
+          ]
+        : [
+            this.fighterAt(0, this.hover[0])!,
+            this.fighterAt(last, this.hover[last])!,
+          ];
+    }
   }
 
   // A fresh 2P attack (0x414770's edge on the raw 2P word) joins VS single
@@ -556,7 +594,7 @@ export class CharacterSelect extends Screen {
   // after both picks changes nothing. The 2P seat's history takes the word
   // the joining tick saw, so its button neither confirms nor repeats on the
   // next held tick. Story and TEAM VS never join.
-  private join(w2: number) {
+  private join(w2: number, ex2: boolean) {
     const fresh = (w2 ^ this.p2Prev) & w2 & BUTTONS;
     this.p2Prev = w2;
     if (
@@ -570,6 +608,7 @@ export class CharacterSelect extends Screen {
     this.joined = true;
     this.previous[1] = this.held[1] = w2;
     this.countdown[1] = REPEAT_DELAY;
+    this.exHeld[1] = ex2;
   }
 
   // 0x406e70 moves a cursor a cell at a time, wrapping at the edges. Leaving
@@ -582,22 +621,41 @@ export class CharacterSelect extends Screen {
     if (directions & 8) this.moveCell(cell, 0, 1);
     if (directions & 1) this.moveCell(cell, -1, 0);
     if (directions & 2) this.moveCell(cell, 1, 0);
-    const index = LAYOUT.cols * cell[1] + cell[0];
+    const index = this.cellUnder(p);
     if (index === this.hover[p]) return true;
     const seat = this.team ? 4 * p + 3 : p;
     if (this.hover[p] !== -1) {
-      for (const o of this.objects)
-        if (o.owner === seat && o.container !== 'kgt') o.alive = false;
-      this.hover[p] = -1;
+      this.leave(p);
       return false;
     }
-    if (!selectable(index, this.story ? 1 : 2, this.team !== null))
-      return false;
+    const who = this.fighterAt(p, index);
+    if (!selectable(who, this.story ? 1 : 2, this.team !== null)) return false;
     this.hover[p] = index;
-    const who = ROSTER[index]!;
+    for (const two of this.twoForms)
+      if (two.cell === index) two.shown = this.lit(p, index);
     const [x, y] = LAYOUT.sides[p];
-    this.spawn(who, CHARACTERS[who].selectFace, x, y, 0x50, p ? -1 : 1, seat);
+    this.spawn(who!, CHARACTERS[who!].selectFace, x, y, 0x50, p ? -1 : 1, seat);
     return true;
+  }
+
+  // A side's face and lettering leave, and its cursor rests on no one for a
+  // tick.
+  private leave(p: number) {
+    const seat = this.team ? 4 * p + 3 : p;
+    for (const o of this.objects)
+      if (o.owner === seat && o.container !== 'kgt') o.alive = false;
+    this.hover[p] = -1;
+  }
+
+  // EX flips the form under the cursor (authored, HPA-1082): the portrait
+  // leaves and the other's comes in as when a cursor enters a cell.
+  private flip(p: number) {
+    const index = this.cellUnder(p);
+    const two = this.twoForms.find((each) => each.cell === index);
+    if (!two) return;
+    if (!this.flipped[p].delete(index)) this.flipped[p].add(index);
+    two.shown = this.lit(p, index);
+    this.leave(p);
   }
 
   // VS multi's button (0x40754c) seats the player as the side's next member
@@ -611,7 +669,7 @@ export class CharacterSelect extends Screen {
     takePalette(this.drawn, seat, buttonIndex(pressed));
     const left = TEAM_SIZE - picks.length;
     if (!left) return this.decide(p);
-    const who = ROSTER[this.hover[p]]!;
+    const who = this.fighterAt(p, this.hover[p])!;
     const [x, y] = LAYOUT.sides[p];
     const [dx, dy] = LAYOUT.members[p];
     this.spawn(
@@ -645,6 +703,7 @@ export class CharacterSelect extends Screen {
       this.previous[1] = this.previous[0];
       this.held[1] = this.held[0];
       this.countdown[1] = this.countdown[0];
+      this.exHeld[1] = this.exHeld[0];
     }
   }
 

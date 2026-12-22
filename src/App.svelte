@@ -311,6 +311,8 @@
   };
   // A button's text: the fighter's own move name, else the control's.
   const touchText = (control: BindableControl) => {
+    // On a select screen EX flips the form under the cursor (HPA-1082).
+    if (control === 'ex' && status.selecting) return t('app.touchForm');
     const labels =
       authoredOf(fighter)?.labels ?? fighterLabels[fighter as Original];
     return labels?.[control] || t(`touch.${control}`);
@@ -329,6 +331,7 @@
   // button the screens' input word reads — each chooses, in its own
   // palette (select.ts word/buttonIndex), so keeping G alone would cost
   // touch players H/K/J's alternate palettes in SINGLE, VS and TEAM VS.
+  // Over a two-form cell, EX joins them to flip it (HPA-1082).
   const SELECT_CONTROLS: ReadonlySet<Control> = new Set([
     'left',
     'right',
@@ -341,7 +344,7 @@
   ]);
   const has = (control: Control) =>
     status.selecting
-      ? SELECT_CONTROLS.has(control)
+      ? SELECT_CONTROLS.has(control) || (control === 'ex' && !!status.formFlip)
       : control in buttonsOf(fighter)
         ? usesButton(fighter, control)
         : !moveKeys.has(control) ||

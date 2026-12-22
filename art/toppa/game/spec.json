@@ -2,6 +2,7 @@
   "name": "TOPPA",
   "donor": "chung",
   "seat": 43,
+  "player": 51,
   "game": {
     "keys": [
       ["iori", 7],

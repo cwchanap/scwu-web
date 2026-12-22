@@ -1199,7 +1199,10 @@
     onclose();
   }}
 >
-  <div class="page" style="--face-sheet: url({ASSET_BASE}select/13.png)">
+  <div
+    class="page"
+    style="--face-sheet: url({ASSET_BASE}select/13.png); --form-sheet: url({ASSET_BASE}select/8000.png)"
+  >
     <header class="top">
       <button
         class="back"

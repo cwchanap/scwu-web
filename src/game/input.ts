@@ -512,6 +512,31 @@ export function buttonLabel(button: number | null): string {
   return BUTTON_LABELS[button] ?? 'unbound';
 }
 
+// A key as a short cap: the sign it types where the label spells one out.
+const SIGNS: Record<string, string> = {
+  Comma: ',',
+  Period: '.',
+  Semicolon: ';',
+  Slash: '/',
+  Quote: "'",
+  BracketLeft: '[',
+  BracketRight: ']',
+  Backslash: '\\',
+  Minus: '-',
+  Equal: '=',
+};
+// What a player flips a two-form cell with (the EX action, HPA-1082), as the
+// select's chip caps it: the key, and the pad button; null where unbound.
+export function exCaps(binding: Binding) {
+  const code = Object.keys(binding.keys).find((k) => binding.keys[k] === 'ex');
+  const button = binding.pad.find((entry) => entry.control === 'ex')
+    ?.buttons[0];
+  return {
+    key: code ? (SIGNS[code] ?? keyLabel(code)) : null,
+    pad: button === undefined ? null : buttonLabel(button),
+  };
+}
+
 // The arena's accessible description from the live keyboard bindings (the
 // pad and touch wording stays out, as before), in the current language.
 // Defaults keep the App's original phrasing; a remapped or unbound action
@@ -841,6 +866,9 @@ export class InputStream {
   // seeds its held sources blocked, so none reads as a press. (Start/View
   // history lives in RawPadTracker now, HPA-1220.)
   private connected = false;
+  // Whether this player's last press came from a pad, so a prompt names the
+  // pad's button over the key.
+  onPad = false;
 
   constructor(binding: Binding) {
     this.keys = binding.keys;
@@ -1006,6 +1034,7 @@ export class InputStream {
 
   private hold(source: string, control: Control) {
     if (this.blocked.has(source)) return;
+    this.onPad = source.startsWith('pad:');
     this.down.set(source, control);
     if (!this.held(control, source))
       this.queued.set(control, (this.queued.get(control) ?? 0) + 1);

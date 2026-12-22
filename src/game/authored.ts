@@ -1,6 +1,6 @@
 // An authored fighter's settings: what the game's code reads of a fighter that
 // has no original file besides its data (commands.ts keys, hud.ts lettering,
-// select.ts seat ...), kept in the fighter's own spec (art/<key>/game/spec.json
+// select.ts cell ...), kept in the fighter's own spec (art/<key>/game/spec.json
 // `game`, art/README.md) and written by the exporter to generated/authored.json
 // (authored.py game_settings, which checks every setting and names the one a
 // spec lacks), the one file read here, as it is. It is small, and
@@ -12,7 +12,7 @@ import type { Control } from './matchTypes';
 import type { Stage } from './stages';
 import light from './generated/authored.json';
 
-// The select screens a seat opens in (select.ts selectable): VS single, and
+// The select screens a fighter opens in (select.ts selectable): VS single, and
 // story mode when the spec names the route it runs (the export's scenario,
 // game_settings). TEAM VS needs a card and a tile of the fighter's, which the
 // export does not make.
@@ -21,8 +21,12 @@ export type SeatMode = 'single' | 'story';
 export interface AuthoredSettings {
   // Its name as the Menu and the guide show it.
   name: string;
-  // Its cell on the CHAR SELECT grid, and the screens that cell opens in.
+  // Its cell on the CHAR SELECT grid (grid.ts: its own, or the original's
+  // whose second form it is), and the screens it opens in there.
   seat: number;
+  // Its player number, 50 up: what story and B.R. data hold (select.ts
+  // ROSTER), whatever cell it stands in.
+  player: number;
   modes: SeatMode[];
   // The original fighter its body is built on. It plays that fighter's
   // reactions, so match.ts looks its shared styles up as this fighter's
@@ -72,13 +76,15 @@ export const fromAuthored = <T>(
     ]),
   ) as Record<Authored, T>;
 
-// The originals' seats (null where none sits) with each authored fighter in
-// its own (a GATE LOCK cell the exporter checked free).
-export const seatAuthored = (
-  seats: readonly (Original | null)[],
+// The originals' player numbers (null where none plays) with each authored
+// fighter at its own.
+export const numberAuthored = (
+  players: readonly (Original | null)[],
 ): (Original | Authored | null)[] => {
-  const out: (Original | Authored | null)[] = [...seats];
-  for (const [who, { seat }] of Object.entries(AUTHORED_SETTINGS))
-    out[seat] = who as Authored;
+  const out: (Original | Authored | null)[] = [...players];
+  // A Workers preview runs branch code on main's export (scripts/build.sh),
+  // whose entries may predate `player`: there the seat is still the number.
+  for (const [who, { player, seat }] of Object.entries(AUTHORED_SETTINGS))
+    out[player ?? seat] = who as Authored;
   return out;
 };

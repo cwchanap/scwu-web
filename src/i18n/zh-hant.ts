@@ -20,6 +20,8 @@ export const zhHant: Dictionary = {
     roleDescription: '格鬥遊戲',
     touchControls: '觸控操作',
     menuButton: '選單',
+    // The touch button that flips a two-form cell on a select screen.
+    touchForm: '型態',
     loadingTitle: '正在載入 SCWU…',
     loadingStage: '正在載入 {stage}…',
     errorTitle: '無法進入競技場。',
@@ -356,6 +358,8 @@ export const zhHant: Dictionary = {
     fighter: '角色：{name}',
     fighters: '角色',
     exMode: 'EX 模式',
+    // The switch between a two-form cell's pages (HPA-1082).
+    form: '型態',
     motionNote:
       '指令以對手所在方向為「前」；按下按鍵前，最後一個方向請稍微按住。',
     columns: {

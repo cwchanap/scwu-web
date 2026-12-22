@@ -685,7 +685,11 @@ describe('BR Another approved lineups', () => {
     expect(BR_PAIR_POOL).toEqual([
       ...STAGE_ONE_POOL,
       ...STAGE_TWO_PAIRS,
-      [42, 43],
+      PAIR_17_SEATS,
+    ]);
+    expect(BR_PAIR_POOL.at(-1)!.map((player) => ROSTER[player])).toEqual([
+      'shuwa',
+      'toppa',
     ]);
   });
 

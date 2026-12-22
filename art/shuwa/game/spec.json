@@ -2,6 +2,7 @@
   "name": "SHUWA",
   "donor": "ryuko",
   "seat": 42,
+  "player": 50,
   "game": {
     "modes": ["single", "story"],
     "keys": [

@@ -2,11 +2,12 @@
   import { untrack } from 'svelte';
   import { ASSET_BASE } from '../game/assetBase';
   import type { Who } from '../game/characters';
+  import { cellOf, GRID, tileOrigin } from '../game/grid';
   import LanguagePicker from '../i18n/LanguagePicker.svelte';
   import { language, t, type Language } from '../i18n';
   import { ROSTER } from './fighters';
   import { guideIn, loadGuideText, type GuideText } from './guideText';
-  import { GRID, GUIDES_DATA, SHARED, STOCKS, XS, YS } from './moves';
+  import { GUIDES_DATA, SHARED, STOCKS } from './moves';
   import { back } from './page';
 
   const byId: Map<string, (typeof ROSTER)[number]> = new Map(
@@ -17,21 +18,9 @@
   // CSS url()s cannot read ASSET_BASE, so the stylesheet takes them as properties.
   const root = document.documentElement.style;
   root.setProperty('--face-sheet', `url(${ASSET_BASE}select/13.png)`);
+  // A cell's second form's face, at the cell's own place (grid.ts, HPA-1082).
+  root.setProperty('--form-sheet', `url(${ASSET_BASE}select/8000.png)`);
   root.setProperty('--gauge-art', `url(${ASSET_BASE}ui/27.png)`);
-
-  // Roster: the select grid's own faces, positioned on its sheet.
-  const faces = GRID.flatMap((id, i) => {
-    const entry = id && byId.get(id);
-    if (!entry) return [];
-    return [
-      {
-        id: entry.id,
-        name: entry.name,
-        x: XS[i % 8],
-        y: YS[Math.floor(i / 8)] + (i % 2 ? 7 : 0),
-      },
-    ];
-  });
 
   // Hash routing: #<id> picks the fighter; only that page renders.
   let picked = $state(location.hash.slice(1));
@@ -41,6 +30,23 @@
       : 'ryuko',
   );
   const guide = $derived(GUIDES_DATA[current]);
+
+  // Roster: the select grid's own faces, positioned on its sheets. A two-form
+  // cell is one link: the form whose page is open, else its base.
+  const faces = $derived(
+    GRID.flatMap((cell, index) => {
+      if (!cell) return [];
+      const form = cell.form === current;
+      const id = form ? current : cell.base;
+      const [x, y] = tileOrigin(index);
+      return [{ index, id, name: nameOf(id), x, y, form, two: !!cell.form }];
+    }),
+  );
+  // The two forms of the open page's cell, where it has two.
+  const forms = $derived.by(() => {
+    const cell = GRID[cellOf(current)];
+    return cell?.form ? [cell.base, cell.form] : null;
+  });
 
   // The guide's text in the chosen language, kept under its language as it
   // arrives, so a slow load never replaces a newer pick. English until then;
@@ -136,13 +142,27 @@
       onfocusout={show}
     >
       <div class="faces-scale">
-        {#each faces as face (face.id)}
+        {#each faces as face (face.index)}
           <a
             href={'#' + face.id}
             aria-label={face.name}
             aria-current={face.id === current ? 'page' : null}
             style="--x: {face.x}; --y: {face.y}"
+            style:--face-sheet={face.form ? 'var(--form-sheet)' : null}
           ></a>
+          {#if face.two}
+            <svg
+              class="two"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+              style="--x: {face.x}; --y: {face.y}"
+            >
+              <circle cx="10" cy="10" r="8" />
+              <path
+                d="M6 7.5h7.5M11 5l2.7 2.5L11 10M14 12.5H6.5M9 10l-2.7 2.5L9 15"
+              />
+            </svg>
+          {/if}
         {/each}
       </div>
     </nav>
@@ -153,20 +173,35 @@
     <header class="hero">
       <img class="hero-art" src={ASSET_BASE + guide.art} alt="" />
       <div class="hero-body">
-        <div class="name-row">
-          <h1>
-            {#if guide.nameplate}
-              <img
-                src={ASSET_BASE + guide.nameplate}
-                width="85"
-                height="26"
-                alt={nameOf(current)}
-              />
-            {:else}
-              <span class="name-text">{nameOf(current)}</span>
-            {/if}
-          </h1>
-          {#if guide.ex}<span class="ex-mode">{t('guide.exMode')}</span>{/if}
+        <div>
+          <div class="name-row">
+            <h1>
+              {#if guide.nameplate}
+                <img
+                  src={ASSET_BASE + guide.nameplate}
+                  width="85"
+                  height="26"
+                  alt={nameOf(current)}
+                />
+              {:else}
+                <span class="name-text">{nameOf(current)}</span>
+              {/if}
+            </h1>
+            {#if guide.ex}<span class="ex-mode">{t('guide.exMode')}</span>{/if}
+          </div>
+          {#if forms}
+            <nav class="forms" aria-label={t('guide.form')}>
+              <span aria-hidden="true">{t('guide.form')}</span>
+              {#each forms as id (id)}
+                <a
+                  href={'#' + id}
+                  aria-current={id === current ? 'page' : null}
+                >
+                  {nameOf(id)}
+                </a>
+              {/each}
+            </nav>
+          {/if}
         </div>
         <div>
           <p class="role">{shown.role}</p>
@@ -380,6 +415,28 @@
       opacity: 0.4;
     }
   }
+  /* The gold tab of a two-form cell, at its foot, over the tile. */
+  .two {
+    position: absolute;
+    left: calc(var(--x) * 1px + 12px);
+    top: calc(var(--y) * 1px + 46px);
+    width: 13px;
+    height: 13px;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .two circle {
+    fill: var(--gold);
+    stroke: #0b1730;
+    stroke-width: 2;
+  }
+  .two path {
+    fill: none;
+    stroke: #0b1730;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   .pick {
     margin-top: 12px;
     font: italic 900 20px/1 var(--display);
@@ -485,6 +542,37 @@
     color: var(--gold);
     background: linear-gradient(#c01818, #7a0000);
     clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  }
+  /* A two-form page's switch, under the name lettering. */
+  .forms {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font: italic 900 18px/1.2 var(--display);
+    letter-spacing: 0.5px;
+  }
+  .forms span {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 13px;
+    text-transform: uppercase;
+    color: #0b1730;
+    background: #fff;
+  }
+  .forms a {
+    padding: 3px 14px;
+    border: 2px solid #fff;
+    border-radius: 16px;
+    color: #fff;
+    background: #061026bf;
+    text-decoration: none;
+  }
+  .forms a[aria-current] {
+    color: #0b1730;
+    border-color: var(--gold);
+    background: var(--gold);
   }
   .role {
     font: italic 900 28px/1.1 var(--display);

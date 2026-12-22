@@ -29,17 +29,24 @@ def fighters():
 # starts 7 px lower, as the pair's slope runs on.
 GRID_COLUMNS = (0, 25, 52, 77, 104, 129, 157, 182)
 GRID_ROWS = (0, 68, 137, 206, 275, 344)
-# The seats an authored fighter may take: the grid's GATE LOCK cells, the KGT's blank templates B3 to B5 (select.ts
-# ROSTER). Every other seat is the cast's.
-GATE_LOCK = (42, 43, 44)
+# The cells an authored fighter may take (spec.json `seat`; src/game/grid.ts): a free one, GATE LOCK on the grids (the
+# KGT's blank templates B3 to B5, and SHIN-Z's own, left empty when he became Z-MEGA's second form, HPA-1082), or an
+# original's that takes a second form (3-TIMES's). Every other cell is the cast's.
+FREE_CELLS = (33, 42, 43, 44)
+FORM_CELLS = (29,)
 
 
 def game_settings(who, spec, name_image):
     """What the game's code reads of an authored fighter, as one entry of generated/authored.json: the spec's `game`
     block (the spec's contract, "The game's spec"), every setting of it required, with the spec's `name`,
-    `donor` and `seat` and the lettering image the export derives from the donor's select programs. A spec without the
+    `donor`, `seat` and `player` and the lettering image the export derives from the donor's select programs. A spec without the
     block, or lacking or misspelling a setting in it, is refused naming the setting. This is the one check of the
     settings: src/game/authored.ts reads the file as it is."""
+    # Its player number: what story and B.R. data hold (select.ts ROSTER), after the KGT's 50 names, whose numbers are
+    # the originals'. It outlives a change of cell.
+    player = spec.get("player")
+    if type(player) is not int or player < 50:
+        sys.exit(f"{who}'s spec needs a `player` number of 50 or more, not {player!r}; refusing to export.")
     game = spec.get("game")
     if not isinstance(game, dict):
         sys.exit(f"{who}'s spec has no game block; refusing to export.")
@@ -70,45 +77,67 @@ def game_settings(who, spec, name_image):
         sys.exit(f"{who}'s game.modes is {game['modes']!r}, but it must be {modes!r}: VS single, and story mode when "
                  "the spec has a story block naming the route it runs; TEAM VS needs a card and a tile of the "
                  "fighter's, which the export does not make; refusing to export.")
-    return dict(name=spec["name"], seat=spec["seat"], donor=spec["donor"], nameImage=name_image,
+    return dict(name=spec["name"], seat=spec["seat"], player=player, donor=spec["donor"], nameImage=name_image,
                 **{setting: game[setting] for setting in [*checks, *(["stage"] if "stage" in game else [])]})
 
 
-def paint_tiles(grid, width):
-    """Authored (HPA-1308): each authored fighter's face tile (spec.json `ui.tile`, 24 x 60) over its seat's cell
-    (spec.json `seat`) on a CHAR SELECT grid (VS single's and story's), upright in the cell's body with the tile on the
-    cell's bounding box, so the sheared cell windows it as the cast's cells window theirs. TEAM VS's grid keeps the
-    GATE LOCK: it needs a tile of its own for each fighter, and game_settings refuses a spec that opens its seat there."""
-    taken = {}
+def face_tiles():
+    """Each authored fighter's face tile (spec.json `ui.tile`, 24 x 60) as pixels, by the cell its spec's `seat`
+    names."""
+    tiles, taken = {}, {}
     for _, folder in fighters():
         spec = json.loads((folder / "spec.json").read_text(encoding="utf8"))
         seat = spec["seat"]
-        if seat not in GATE_LOCK or seat in taken:
-            sys.exit(f"{spec['name']}'s seat {seat} is not a free GATE LOCK seat {GATE_LOCK} (taken: {taken}); "
-                     "refusing to export.")
+        if seat not in FREE_CELLS + FORM_CELLS or seat in taken:
+            sys.exit(f"{spec['name']}'s seat {seat} is neither a free cell {FREE_CELLS} nor a two-form one "
+                     f"{FORM_CELLS}, or is taken ({taken}); refusing to export.")
         taken[seat] = spec["name"]
         tile = (folder / spec["ui"]["tile"]).read_bytes()
         if png_size(tile) != (24, 60):
             sys.exit(f"{spec['name']}'s ui.tile is {' x '.join(map(str, png_size(tile)))}, not 24 x 60; "
                      "refusing to export.")
-        paint_cell(grid, width, seat, png_rgba(tile))
+        tiles[seat] = png_rgba(tile)
+    return tiles
 
 
-def paint_cell(grid, width, seat, tile):
-    col, row = seat % 8, seat // 8
-    x0, y0 = GRID_COLUMNS[col], GRID_ROWS[row] + 7 * (col % 2)
+def paint_tiles(sheet, width, cells):
+    """Authored (HPA-1308): the face tile of each authored fighter whose cell is one of `cells`, over that cell of a
+    206 x 417 grid sheet, upright in the cell's body with the tile on the cell's bounding box, so the sheared cell
+    windows it as the cast's cells window theirs: FREE_CELLS on CHAR SELECT's grids (VS single's and story's),
+    FORM_CELLS on the forms sheet (HPA-1082). TEAM VS's grid keeps the GATE LOCK: it needs a tile of its own for each
+    fighter, and game_settings refuses a spec that opens its cell there."""
+    for seat, tile in face_tiles().items():
+        if seat in cells:
+            paint_cell(sheet, width, seat, tile)
+
+
+def cell_origin(cell):
+    """The top left of a cell's 24 x 60 box on a grid sheet."""
+    col, row = cell % 8, cell // 8
+    return GRID_COLUMNS[col], GRID_ROWS[row] + 7 * (col % 2)
+
+
+def cell_body(grid, width, cell):
+    """A cell's body on a grid sheet, as (x, y) from its box's top left: each column's opaque run through its middle.
+    The bars above and below a cell are not it."""
+    x0, y0 = cell_origin(cell)
     for x in range(24):
-        # The cell's body is the column's opaque run through its middle; the bars above and below are not it.
         top = bottom = y0 + 30
         while grid[((top - 1) * width + x0 + x) * 4 + 3]:
             top -= 1
         while grid[((bottom + 1) * width + x0 + x) * 4 + 3]:
             bottom += 1
         for y in range(max(top, y0), min(bottom, y0 + 59) + 1):
-            at = (y * width + x0 + x) * 4
-            r, g, b, _ = grid[at:at + 4]
-            if r + g + b >= 120:
-                grid[at:at + 4] = tile[((y - y0) * 24 + x) * 4:((y - y0) * 24 + x) * 4 + 4]
+            yield x, y - y0
+
+
+def paint_cell(grid, width, cell, tile):
+    x0, y0 = cell_origin(cell)
+    for x, y in cell_body(grid, width, cell):
+        at = ((y0 + y) * width + x0 + x) * 4
+        r, g, b, _ = grid[at:at + 4]
+        if r + g + b >= 120:
+            grid[at:at + 4] = tile[(y * 24 + x) * 4:(y * 24 + x) * 4 + 4]
 
 
 def png_rgba(content):
@@ -243,7 +272,7 @@ def donor_export(key, donors):
 def story_scenario(key, spec, donors, originals):
     """The scenario of an authored fighter's story (spec.json `story`, the spec's contract, "The game's spec"): the
     exported scenario of the fighter whose route it runs (`route`, one of `originals`, the keys of the recovered
-    fighters, checked before any file is read), with that fighter's own partner (the seat of its
+    fighters, checked before any file is read), with that fighter's own partner (the player number of its
     finale's ally, step 65) replaced by `partner`, another authored fighter, in every slot of every battle (the brawls'
     allies, B.R. ZERO's and ANOTHER's, the partner duel), the demos in `skipDemos` (the route fighter's own endings)
     turned to demo 0, which the runner skips, so every jump offset stays true, and the life jumps (condition 2, steps 1
@@ -271,10 +300,11 @@ def story_scenario(key, spec, donors, originals):
     route = donor_export(story["route"], donors)
     if not route or not route["scenario"]:
         sys.exit(f"{who}'s story route {story['route']} is no fighter the export has a story of; refusing to export.")
-    seats = {k: json.loads((folder / "spec.json").read_text(encoding="utf8"))["seat"] for k, folder in authored.items()}
-    if story["partner"] == key or story["partner"] not in seats:
-        sys.exit(f"{who}'s story partner {story['partner']} is no other authored fighter with a seat; refusing to "
-                 "export.")
+    players = {k: json.loads((folder / "spec.json").read_text(encoding="utf8")).get("player")
+               for k, folder in authored.items()}
+    if story["partner"] == key or players.get(story["partner"]) is None:
+        sys.exit(f"{who}'s story partner {story['partner']} is no other authored fighter with a player number; refusing "
+                 "to export.")
     steps, life = route["scenario"], spec["stats"]["life"]
     # The route fighter's own partner: its finale's ally (step 65, slot 6), which B.R. reads too. A boss's or a
     # sign fighter's story has no such step, so it is no regular fighter's story.
@@ -290,7 +320,7 @@ def story_scenario(key, spec, donors, originals):
         if step["type"] == 1:
             for slot in filter(None, step["slots"]):
                 if slot["player"] == mate:
-                    slot["player"] = seats[story["partner"]]
+                    slot["player"] = players[story["partner"]]
         elif step["type"] == 2 and step["demo"] in story["skipDemos"]:
             step["demo"] = 0
         elif step["type"] == 3 and step["condition"] == 2:
@@ -1384,5 +1414,8 @@ def export_authored(fighter, folder, donors, originals=()):
 def write_game_settings(light):
     """generated/authored.json: each authored fighter's entry (game_settings) by key. It is small, and no data chunk
     holds it (vite.config.ts), so the Menu and the instructions page can read it without the fighters' data."""
+    players = [entry["player"] for entry in light.values()]
+    if len(set(players)) != len(players):
+        sys.exit(f"Two authored fighters share a `player` number ({players}); refusing to export.")
     write_json(GENERATED / "authored.json", light)
     write_if_changed(GENERATED / "authored.d.json.ts", b"declare const data: Record<string, unknown>;\nexport default data;\n")

@@ -47,6 +47,32 @@ const run = (select: { step(input: Input): void }, inputs: Input[]) => {
 const tap = (input: Input) => [input, {}];
 const shown = (select: CharacterSelect, container: string, action: number) =>
   select.objects.find((o) => o.container === container && o.action === action);
+// A pixel of one of the export's RGBA, filter-0 PNGs.
+const sheets = new Map<string, { width: number; rows: Buffer }>();
+const pixel = (file: string, x: number, y: number) => {
+  let sheet = sheets.get(file);
+  if (!sheet) {
+    const png = readFileSync(
+      new URL(`../../public/assets/${file}`, import.meta.url),
+    );
+    expect(png[25]).toBe(6);
+    const idat: Buffer[] = [];
+    for (let at = 8; at < png.length;) {
+      const size = png.readUInt32BE(at);
+      if (png.toString('latin1', at + 4, at + 8) === 'IDAT')
+        idat.push(png.subarray(at + 8, at + 8 + size));
+      at += size + 12;
+    }
+    sheet = {
+      width: png.readUInt32BE(16),
+      rows: inflateSync(Buffer.concat(idat)),
+    };
+    sheets.set(file, sheet);
+  }
+  const row = y * (1 + 4 * sheet.width);
+  expect(sheet.rows[row]).toBe(0);
+  return [...sheet.rows.subarray(row + 1 + 4 * x, row + 5 + 4 * x)];
+};
 
 describe('character select (object type 10, VS single)', () => {
   it('reads the grid, its spots and the flags from the KGT system block', () => {
@@ -61,32 +87,26 @@ describe('character select (object type 10, VS single)', () => {
         [540, 470],
       ],
     });
-    // Bit 1 lets VS single rest on a player: not SHIN-Z (story only), nor
-    // the blank templates. DoraEmon (45) has none, but the port lets him,
-    // and each authored fighter in its seat (a GATE LOCK cell, 42 to 44) in
-    // VS single, and in story mode where its spec has one (HPA-1072); the
-    // cells no spec seats stay locked.
-    const seats = Object.entries(AUTHORED_SETTINGS).map(
-      ([who, { seat }]) => [who, seat] as const,
-    );
-    const locked = ROSTER.flatMap((who, i) => (selectable(i) ? [] : [i]));
-    expect(locked).toEqual([
-      33,
-      ...[42, 43, 44].filter(
-        (cell) => !seats.some(([, seat]) => seat === cell),
-      ),
-      48,
-      49,
-    ]);
-    for (const [who, seat] of seats) {
-      expect(ROSTER[seat], who).toBe(who);
-      expect(selectable(seat, 2, true), who).toBe(false);
+    // Bit 1 lets VS single rest on a player, not the blank templates.
+    // Authored: DoraEmon's flag has none and SHIN-Z's only bit 0 (story), but
+    // the port lets both through (SHIN-Z as Z-MEGA's second form, HPA-1082),
+    // and each authored fighter in VS single, and in story mode where its spec
+    // has one (HPA-1072).
+    const locked = ROSTER.flatMap((who, i) => (selectable(who) ? [] : [i]));
+    expect(locked).toEqual([42, 43, 44, 48, 49]);
+    expect([
+      selectable('shinz', 2),
+      selectable('shinz', 1),
+      selectable('shinz', 2, true),
+    ]).toEqual([true, true, false]);
+    for (const [who, { player, modes }] of Object.entries(AUTHORED_SETTINGS)) {
+      const fighter = who as Authored;
+      expect(ROSTER[player], who).toBe(who);
+      expect(selectable(fighter, 2, true), who).toBe(false);
       // Only VS single's bit (2) and story's (1) open it, no other flag.
-      expect(selectable(seat, 0), who).toBe(false);
-      expect(selectable(seat, 4), who).toBe(false);
-      expect(selectable(seat, 1), who).toBe(
-        AUTHORED_SETTINGS[who as Authored].modes.includes('story'),
-      );
+      expect(selectable(fighter, 0), who).toBe(false);
+      expect(selectable(fighter, 4), who).toBe(false);
+      expect(selectable(fighter, 1), who).toBe(modes.includes('story'));
     }
     expect(ROSTER[47]).toBe('training');
   });
@@ -165,25 +185,6 @@ describe('character select (object type 10, VS single)', () => {
   itWithArt(
     "paints DoraEmon's face and each authored tile over the GATE LOCK cells (authored)",
     () => {
-      // A pixel of the export's RGBA, filter-0 PNG.
-      const pixel = (file: string, x: number, y: number) => {
-        const png = readFileSync(
-          new URL(`../../public/assets/${file}`, import.meta.url),
-        );
-        expect(png[25]).toBe(6);
-        const width = png.readUInt32BE(16);
-        const idat: Buffer[] = [];
-        for (let at = 8; at < png.length;) {
-          const size = png.readUInt32BE(at);
-          if (png.toString('latin1', at + 4, at + 8) === 'IDAT')
-            idat.push(png.subarray(at + 8, at + 8 + size));
-          at += size + 12;
-        }
-        const rows = inflateSync(Buffer.concat(idat));
-        const row = y * (1 + 4 * width);
-        expect(rows[row]).toBe(0);
-        return [...rows.subarray(row + 1 + 4 * x, row + 5 + 4 * x)];
-      };
       for (const file of ['select/13.png', 'select/30.png', 'demo11/13.png']) {
         // His yellow eye and red nose.
         expect(pixel(file, 130, 366)).toEqual([240, 192, 0, 255]);
@@ -227,6 +228,31 @@ describe('character select (object type 10, VS single)', () => {
         expect(pixel(file, 120, 347)).toEqual([0, 0, 0, 0]);
       }
       expect(pixel('demo11/13.png', 110, 380)).toEqual([254, 254, 254, 255]);
+    },
+  );
+
+  itWithArt(
+    'lifts SHIN-Z’s face to the forms sheet on Z-MEGA’s cell and locks his own (HPA-1082)',
+    () => {
+      // The cell he left, with the bars above and below it, is GATE LOCK on
+      // story's grid as on VS single's.
+      for (let y = 275; y < 348; y++)
+        for (let x = 25; x < 49; x++)
+          expect(pixel('select/13.png', x, y), `${x},${y}`).toEqual(
+            pixel('select/30.png', x, y),
+          );
+      // The forms sheet is clear but for his face in cell 31's own shape (its
+      // box starts at 182, 213), his red eye in it.
+      let drawn = 0;
+      for (let y = 0; y < 417; y++)
+        for (let x = 0; x < 206; x++) {
+          if (!pixel('select/8000.png', x, y)[3]) continue;
+          expect(x >= 182 && y >= 213 && y < 273, `${x},${y}`).toBe(true);
+          expect(pixel('select/13.png', x, y)[3], `${x},${y}`).toBe(255);
+          drawn++;
+        }
+      expect(drawn).toBe(1300);
+      expect(pixel('select/8000.png', 193, 235)).toEqual([246, 10, 10, 255]);
     },
   );
 
@@ -340,7 +366,8 @@ describe('character select (object type 10, VS single)', () => {
   it('leaves locked cells empty and unchoosable', () => {
     const select = fresh();
     select.step();
-    // SHIN-Z's cell (33): down 4, right 1.
+    // Cell 33, empty since SHIN-Z became Z-MEGA's second form: down 4, right
+    // 1.
     run(select, [
       ...tap({ crouch: true }),
       ...tap({ crouch: true }),
@@ -702,16 +729,18 @@ describe('story select (object type 10, story mode)', () => {
     expect(
       select.objects.filter((o) => o.container === 'kgt').map((o) => o.action),
     ).toEqual([LAYOUT.cursors[0]]);
-    // SHIN-Z's cell (33), down 4 and right 1, has bit 0 (story).
+    // Z-MEGA's cell (31), down 3 and left 1, where EX flips to SHIN-Z, whose
+    // flag has bit 0 (story).
     run(select, [
       ...tap({ crouch: true }),
       ...tap({ crouch: true }),
       ...tap({ crouch: true }),
-      ...tap({ crouch: true }),
-      ...tap({ right: true }),
+      ...tap({ left: true }),
+      {},
+      ...tap({ ex: true }),
       {},
     ]);
-    expect(select.hover).toEqual([33, -1]);
+    expect(select.hover).toEqual([31, -1]);
     select.step({ kick: true });
     let ticks = 1;
     while (!select.done) {
@@ -723,16 +752,18 @@ describe('story select (object type 10, story mode)', () => {
       ['shinz', 'shinz'],
       0,
     ]);
-    // Bit 0 locks out the blank templates and the GATE LOCK cells (42 to 44)
-    // of the authored fighters with no story scenario (HPA-1072: SHUWA's and
-    // TOPPA's open); DoraEmon (45) is let in (authored).
-    const storySeats = Object.values(AUTHORED_SETTINGS)
-      .filter(({ modes }) => modes.includes('story'))
-      .map(({ seat }) => seat);
-    const locked = ROSTER.flatMap((_, i) => (selectable(i, 1) ? [] : [i]));
-    expect(locked).toEqual(
-      [42, 43, 44, 47, 48, 49].filter((cell) => !storySeats.includes(cell)),
+    // Bit 0 locks out TRAINING and the authored fighters with no story
+    // scenario (HPA-1072: SHUWA's and TOPPA's open); DoraEmon is let in
+    // (authored).
+    const locked = ROSTER.flatMap((who) =>
+      who && !selectable(who, 1) ? [who] : [],
     );
+    expect(locked).toEqual([
+      'training',
+      ...Object.entries(AUTHORED_SETTINGS)
+        .filter(([, { modes }]) => !modes.includes('story'))
+        .map(([who]) => who),
+    ]);
   });
 
   it('lets story mode choose DoraEmon (authored)', () => {
@@ -1575,5 +1606,176 @@ describe('continue screen (object type 13, 0x4084f0)', () => {
     const yes = opened();
     yes.step({ kick: true });
     expect(yes.done).toBe('yes');
+  });
+});
+
+// HPA-1082: Z-MEGA's cell (31) holds SHIN-Z too, and EX flips the form under
+// the cursor.
+describe('character select: two forms on one cell (HPA-1082)', () => {
+  const Z_MEGA: [number, number] = [7, 3];
+  const onZMega = (story = false) => {
+    const select = new CharacterSelect([[...Z_MEGA], [...Z_MEGA]], story);
+    select.step();
+    return select;
+  };
+  // Whose face and lettering stand on a side.
+  const faces = (select: CharacterSelect, side: number) => [
+    ...new Set(
+      select.objects
+        .filter((o) => o.owner === side && o.container !== 'kgt')
+        .map((o) => o.container),
+    ),
+  ];
+  const tile = (select: CharacterSelect) =>
+    select.twoForms.map(({ cell, forms, shown }) => [cell, forms, shown]);
+
+  it('flips the portrait, the chip and the tile on a fresh EX press, and back', () => {
+    const select = onZMega();
+    const forms = ['zmega', 'shinz'];
+    expect(select.hover).toEqual([31, 31]);
+    expect(tile(select)).toEqual([[31, forms, 0]]);
+    // The chip is the driven side's alone.
+    expect([select.chip(0), select.chip(1)]).toEqual([{ forms, lit: 0 }, null]);
+    // The face leaves for a tick, as on leaving a cell, and SHIN-Z's comes in.
+    select.step({ ex: true });
+    expect([select.hover[0], faces(select, 0)]).toEqual([-1, []]);
+    select.step({ ex: true });
+    expect([select.hover[0], faces(select, 0)]).toEqual([31, ['shinz']]);
+    expect(faces(select, 1)).toEqual(['zmega']);
+    expect(select.chip(0)).toEqual({ forms, lit: 1 });
+    expect(tile(select)).toEqual([[31, forms, 1]]);
+    // Held, it does not repeat.
+    for (let t = 0; t < 120; t++) select.step({ ex: true });
+    expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([1, ['shinz']]);
+    run(select, [{}, { ex: true }, {}]);
+    expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([0, ['zmega']]);
+    expect(tile(select)).toEqual([[31, forms, 0]]);
+  });
+
+  it('never chooses and never joins 2P, whose EX drives the solo side too', () => {
+    const select = onZMega();
+    run(select, [...tap({ ex: true }), {}]);
+    select.step({}, { ex: true });
+    select.step();
+    expect([select.joined, select.decided]).toEqual([false, [false, false]]);
+    expect(faces(select, 0)).toEqual(['zmega']);
+  });
+
+  it('picks the lit form in the key’s palette, the 2P side starting on the base', () => {
+    const select = onZMega();
+    run(select, [{ ex: true }, { ex: true }]);
+    // J chooses SHIN-Z while EX is still held: no fresh press for 2P.
+    select.step({ ex: true, punch: true });
+    run(select, [{ ex: true }, { ex: true }]);
+    expect([select.decided, select.palettes]).toEqual([
+      [true, false],
+      [3, 0],
+    ]);
+    expect([select.chip(0), select.chip(1)!.lit]).toEqual([null, 0]);
+    // EX now flips the 2P side alone, and the tile follows it.
+    run(select, [{}, { ex: true }, {}]);
+    expect([faces(select, 0), faces(select, 1)]).toEqual([
+      ['shinz'],
+      ['shinz'],
+    ]);
+    run(select, [{ ex: true }, {}]);
+    expect([faces(select, 0), faces(select, 1)]).toEqual([
+      ['shinz'],
+      ['zmega'],
+    ]);
+    select.step({ punch: true });
+    while (!select.done) select.step();
+    expect(select.done).toEqual(['shinz', 'zmega']);
+  });
+
+  it('keeps each joined side its own form, the tile showing the one last lit', () => {
+    const select = onZMega();
+    run(select, [{}]);
+    select.step({}, { punch: true });
+    run(select, [{}, {}]);
+    expect(select.joined).toBe(true);
+    select.step({}, { ex: true });
+    select.step();
+    expect([select.chip(0)!.lit, select.chip(1)!.lit]).toEqual([0, 1]);
+    expect([faces(select, 0), faces(select, 1)]).toEqual([
+      ['zmega'],
+      ['shinz'],
+    ]);
+    expect(select.twoForms[0].shown).toBe(1);
+    // 1P leaves and comes back: entering lights its base on the tile.
+    run(select, [{ right: true }, {}]);
+    expect([select.chip(0), select.twoForms[0].shown]).toEqual([null, 1]);
+    run(select, [{ left: true }, {}]);
+    expect([faces(select, 0), select.twoForms[0].shown]).toEqual([
+      ['zmega'],
+      0,
+    ]);
+    // 2P leaves and comes back, to the form it left there.
+    select.step({}, { right: true });
+    select.step();
+    select.step({}, { left: true });
+    select.step();
+    expect([faces(select, 1), select.twoForms[0].shown]).toEqual([
+      ['shinz'],
+      1,
+    ]);
+    // Leaving keeps the tile.
+    select.step({}, { right: true });
+    select.step();
+    expect(select.twoForms[0].shown).toBe(1);
+    select.step({}, { left: true });
+    select.step();
+    select.step({ punch: true });
+    // Decided, a side's EX does nothing.
+    run(select, [{ ex: true }, {}]);
+    expect(faces(select, 0)).toEqual(['zmega']);
+    select.step({}, { punch: true });
+    while (!select.done) select.step();
+    expect(select.done).toEqual(['zmega', 'shinz']);
+    // A new visit starts on the base.
+    expect(onZMega().chip(0)!.lit).toBe(0);
+  });
+
+  // His face turns to a locked silhouette in the original's VS single (global
+  // 3 above 40, its action 78), which the export drops.
+  it('shows SHIN-Z’s own face in VS single as in story', () => {
+    for (const story of [false, true]) {
+      const select = onZMega(story);
+      run(select, [...tap({ ex: true }), {}]);
+      for (let t = 0; t < 60; t++) select.step();
+      expect(
+        [76, 75].map((a) => shown(select, 'shinz', a)?.frame?.image),
+      ).toEqual([318, 323]);
+      expect(shown(select, 'shinz', 78)).toBeUndefined();
+    }
+  });
+
+  it('flips story mode’s cursor too', () => {
+    const select = onZMega(true);
+    expect([select.chip(0)!.lit, select.chip(1)]).toEqual([0, null]);
+    run(select, [...tap({ ex: true }), {}]);
+    expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([1, ['shinz']]);
+    select.step({ punch: true });
+    expect([select.chip(0), select.chip(1)]).toEqual([null, null]);
+    while (!select.done) select.step();
+    expect(select.done).toEqual(['shinz', 'shinz']);
+  });
+
+  it('offers no second form in TEAM VS, where SHIN-Z has no card', () => {
+    const team = new CharacterSelect(
+      [[...Z_MEGA], [0, 0]],
+      false,
+      teamDemo as Demo,
+    );
+    team.step();
+    run(team, [...tap({ ex: true }), {}]);
+    expect([team.twoForms, team.chip(0), team.hover[0]]).toEqual([
+      [],
+      null,
+      31,
+    ]);
+    run(team, tap({ punch: true }));
+    expect(team.members[0]).toEqual([31]);
+    expect(team.teams[0].map(({ who }) => who)).toEqual(['zmega']);
   });
 });
