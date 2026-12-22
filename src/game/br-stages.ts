@@ -6,12 +6,8 @@ import { rand } from './standing';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER, type Stage } from './stages';
 import type { Battle } from './story';
 
-export const BR_LONG_STAGES: readonly Stage[] = [
-  'sakura',
-  'skybridge',
-  'beach',
-];
-export const BR_CHAOS_STAGES: readonly Stage[] = ['brboss', 'deck', 'rift'];
+export const BR_LONG_STAGES: readonly Stage[] = ['skybridge', 'beach'];
+export const BR_CHAOS_STAGES: readonly Stage[] = ['deck', 'rift'];
 
 // One draw from the run's seed, salted so it is not the lineup shuffle's
 // first draw (seededShuffle).

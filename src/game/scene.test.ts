@@ -4856,8 +4856,8 @@ describe('mode select (HPA-1251 LONG route)', () => {
   };
 
   it('carries a keyboard LONG pick through its loading screen into a B.R. match with its Z-MEGA ally', async () => {
-    // Seed 5 picks Expo Skybridge from the LONG pool (HPA-1236).
-    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
+    // Seed 6 picks Expo Skybridge from the LONG pool (HPA-1236).
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 6);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = (key) => !key.startsWith('demo');
@@ -4881,7 +4881,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
     // Z-MEGA ally (15 seats).
     expect(view.select).toBeNull();
     expect(scene.match.br).toBe(true);
-    expect(scene.match.battle).toEqual(brLongBattle('ryuko', 5));
+    expect(scene.match.battle).toEqual(brLongBattle('ryuko', 6));
     expect(scene.match.stage).toBe('skybridge');
     expect(scene.match.fighters).toHaveLength(15);
     const partner = scene.match.fighters.at(-1)!;
@@ -4893,7 +4893,7 @@ describe('mode select (HPA-1251 LONG route)', () => {
   });
 
   it('a lost LONG battle runs the scene’s Continue into an identical retry, the route kept', async () => {
-    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 6);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = (key) => !key.startsWith('demo');
@@ -4919,8 +4919,8 @@ describe('mode select (HPA-1251 LONG route)', () => {
     const second = scene.match;
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
-    expect(second.battle).toEqual(brLongBattle('ryuko', 5));
-    // The seed's stage too (HPA-1236): seed 5's Expo Skybridge again.
+    expect(second.battle).toEqual(brLongBattle('ryuko', 6));
+    // The seed's stage too (HPA-1236): seed 6's Expo Skybridge again.
     expect(second.stage).toBe('skybridge');
     expect(second.fighters).toHaveLength(15);
     expect(second.fighters.at(-1)?.who).toBe('zmega');
@@ -5110,8 +5110,8 @@ describe('mode select (HPA-770 CHAOS route)', () => {
   };
 
   it('carries a keyboard CHAOS pick through demo 23 into a B.R. match on its seeded stage', async () => {
-    // Seed 5 picks Z Carrier Deck from the CHAOS pool (HPA-1236).
-    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 5);
+    // Seed 6 picks Z Carrier Deck from the CHAOS pool (HPA-1236).
+    const { scene, view, artIn, completes, finishLoad } = boot(undefined, 6);
     artIn();
     const textures = view.textures as { exists: (key: string) => boolean };
     textures.exists = (key) => !key.startsWith('demo');

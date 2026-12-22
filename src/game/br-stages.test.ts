@@ -25,9 +25,9 @@ const seedFor = (pool: readonly Stage[], stage: Stage) =>
   SEEDS.find((seed) => pickStage(pool, seed) === stage)!;
 
 describe('B.R. stage pools (HPA-1236)', () => {
-  it('gives LONG Sakura Street and the two LONG stages, CHAOS BR Boss Base and the two CHAOS stages', () => {
-    expect(BR_LONG_STAGES).toEqual(['sakura', 'skybridge', 'beach']);
-    expect(BR_CHAOS_STAGES).toEqual(['brboss', 'deck', 'rift']);
+  it('gives LONG the two LONG stages and CHAOS the two CHAOS stages', () => {
+    expect(BR_LONG_STAGES).toEqual(['skybridge', 'beach']);
+    expect(BR_CHAOS_STAGES).toEqual(['deck', 'rift']);
     // The authored stages come after the 18 originals: story stage numbers
     // stay put.
     expect(STAGE_ORDER.indexOf('sakura') + 1).toBe(9);
@@ -81,7 +81,7 @@ describe('B.R. stage pools (HPA-1236)', () => {
   });
 
   it('opens Z Carrier Deck in its middle screen: every seat 320 to the right', () => {
-    const base = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'brboss'));
+    const base = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'rift'));
     const deck = onStage(base, 'deck');
     expect(stageOf(deck)).toBe('deck');
     expect(deck.x).toBe(base.x + 320);
@@ -89,11 +89,11 @@ describe('B.R. stage pools (HPA-1236)', () => {
       expect(slot?.x, `slot ${i}`).toBe(
         base.slots[i] ? base.slots[i]!.x + 320 : undefined,
       );
-    // A 1280 stage moves nobody.
-    const rift = onStage(base, 'rift');
-    expect(stageOf(rift)).toBe('rift');
-    expect(rift.x).toBe(base.x);
-    expect(rift.slots).toEqual(base.slots);
+    // Another 1280 stage moves nobody, its number reassigned.
+    const brboss = onStage(base, 'brboss');
+    expect(stageOf(brboss)).toBe('brboss');
+    expect(brboss.x).toBe(base.x);
+    expect(brboss.slots).toEqual(base.slots);
     // The CHAOS lanes' 450 and 850 anchors become 770 and 1170.
     const real = brChaosBattle('ryuko', seedFor(BR_CHAOS_STAGES, 'deck'));
     expect(new Set(real.slots.map((slot) => slot!.x))).toContain(770);
