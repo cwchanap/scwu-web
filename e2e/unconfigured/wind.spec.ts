@@ -246,13 +246,15 @@ test('the wind row and its arrow are free practice only', async ({ page }) => {
 // than a 375 px viewport has before its note, so the narrow widths drop
 // the note to a second row and keep the label, the value and both
 // steppers inside the card.
-// The card's assertions, per language: stepping the row Off → Gale right
-// with that language's ▶ name, both steppers in view and the note on its
-// own row — measured with Gale right, whose note is the longest.
+// The card's assertions, per language: stepping the row Off → Right →
+// Gale right with that language's ▶ name, both steppers in view and the
+// note on its own row — measured with Gale right, whose note is the
+// longest.
 const expectPhoneCard = async (
   dialog: Locator,
   text: {
     off: string;
+    right: string;
     galeRight: string;
     nextWind: string;
     previousWind: string;
@@ -262,9 +264,13 @@ const expectPhoneCard = async (
   const next = dialog.getByRole('button', { name: text.nextWind });
   const prev = dialog.getByRole('button', { name: text.previousWind });
   await expect(value).toHaveText(text.off);
-  // Three ▶ presses step Off → Gale right, the longest note the card
-  // must hold: the Off note is short enough to hide a clipped one.
-  for (let steps = 0; steps < 3; steps++) await next.click();
+  // One ▶ press steps Off → Right; two more reach Gale right, the
+  // longest note the card must hold: the Off note is short enough to
+  // hide a clipped one.
+  await next.click();
+  await expect(value).toHaveText(text.right);
+  await next.click();
+  await next.click();
   await expect(value).toHaveText(text.galeRight);
   // The card is the Match tab's last row, below the phone's fold: the
   // scroll brings it in, and both steppers must then sit in the
@@ -312,6 +318,7 @@ test.describe('the Wind card on a phone', () => {
     await openMatchTab(menu, dialog);
     await expectPhoneCard(dialog, {
       off: en.match.windValues.off,
+      right: en.match.windValues.right,
       galeRight: en.match.windValues.galeRight,
       nextWind: en.match.nextWind,
       previousWind: en.match.previousWind,
@@ -332,6 +339,7 @@ test.describe('the Wind card on a phone', () => {
     await expect(jaDialog).toBeVisible();
     await expectPhoneCard(jaDialog, {
       off: ja.match.windValues.off,
+      right: ja.match.windValues.right,
       galeRight: ja.match.windValues.galeRight,
       nextWind: ja.match.nextWind,
       previousWind: ja.match.previousWind,
