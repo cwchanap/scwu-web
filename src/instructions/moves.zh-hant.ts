@@ -14,6 +14,8 @@
 //   life/health 血量 · tick 幀 · mecha 機甲 · armour 鎧甲 · costume 裝扮
 // Move names are translated; letter codes (DST, SCC, EN300, NT …) and coined
 // names with no sure reading (SPAKE, gesar …) stay as they are.
+// DoraEmon's supers and 機貓神 moves carry the original game's own names, in
+// Traditional characters.
 import type { GuideText } from './guideText';
 
 const text: GuideText = {
@@ -1821,7 +1823,7 @@ const text: GuideText = {
     },
     zmega: {
       role: '黑背心八字鬍打手',
-      tag: '按一個鍵即可變身為 Shin Z，以血量換取力量；他能二段跳與空中衝刺，沒有挑空與防禦反擊。',
+      tag: '按一個鍵即可變身為 Shin Z，以血量換取能量；他能二段跳與空中衝刺，沒有挑空與防禦反擊。',
       sections: {
         'Movement & basics': {
           'Palm / spin kick': {
@@ -1859,7 +1861,7 @@ const text: GuideText = {
           },
           'TYPE CHANGE': {
             name: '型態轉換',
-            desc: '變身為 Shin Z，以血量換取力量：每 0.1 秒扣 1 點血量，能量上升 15，招式變為 Shin 版本。再按一次可變回原樣，之後能量固定為 0，直到下次變身。',
+            desc: '變身為 Shin Z，以血量換取能量：每 0.1 秒扣 1 點血量，能量上升 15，招式變為 Shin 版本。再按一次可變回原樣，之後能量固定為 0，直到下次變身。',
           },
         },
       },
@@ -2612,41 +2614,44 @@ const text: GuideText = {
         },
         Specials: {
           'Air Cannon': {
-            name: '空氣砲',
+            name: '機貓神空砲',
             desc: '手臂上的大砲射出爆波，起點較遠，打不到貼身的對手。',
           },
-          'Sky Rise': { name: '升天拳', desc: '上升飛拳，空中也可使用。' },
-          Charge: { name: '突進', desc: '飛行衝撞。' },
+          'Sky Rise': { name: '機貓神天翔', desc: '上升飛拳，空中也可使用。' },
+          Charge: { name: '機貓神突進', desc: '飛行衝撞。' },
           'Twin Hammer': {
-            name: '雙重鎚',
+            name: '機貓神雙槌',
             desc: '衝刺拳接上勾拳。施放期間受保護，但命中後的追擊階段有破綻。',
           },
           'Anywhere Door <em>forward</em>': {
-            name: '任意門 <em>前進</em>',
+            name: '機貓神瞬移 <em>前進</em>',
             desc: '穿過任意門向前傳送。沒有快捷鍵，只能輸入指令。',
           },
           'Anywhere Door <em>back</em>': {
-            name: '任意門 <em>後退</em>',
+            name: '機貓神瞬移 <em>後退</em>',
             desc: '穿過任意門向後傳送。沒有快捷鍵，只能輸入指令。',
           },
         },
         'Supers & system': {
-          Cannon: { name: '大砲', desc: '橫貫畫面的衝擊波。施放期間無敵。' },
+          Cannon: {
+            name: '魔神空大砲',
+            desc: '橫貫畫面的衝擊波。施放期間無敵。',
+          },
           Gadgets: {
-            name: '秘密道具',
+            name: '秘神具騷嵐',
             desc: '用綠色龜殼與各種道具痛擊對手。施放期間無敵。',
           },
           Fists: {
-            name: '亂拳',
+            name: '鬼神雙亂槌',
             desc: '重拳連打接衝刺與上勾拳。出拳判定在前方能與打擊相抵，但身體仍可被打。',
           },
           Pierce: {
-            name: '突貫',
+            name: '霸神極突貫',
             desc: '飛行多段突進。僅在招式開始的第 1 秒內不受打擊與抓取。',
           },
-          Hug: { name: '擁抱', desc: '消耗 3 格：帶著對手穿過任意門。' },
+          Hug: { name: '激神超抱擁', desc: '消耗 3 格：帶著對手穿過任意門。' },
           FK之意思: {
-            name: 'FK 之意志',
+            name: 'FK之意思',
             desc: '躍入一陣閃光彈幕。需要 3 格；在施放閃光開始時才消耗，因此起手動作被打斷不會有任何損失。',
           },
           EN: {
