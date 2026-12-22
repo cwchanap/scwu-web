@@ -70,8 +70,8 @@ const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
   [40, 41],
   [26, 27],
 ];
-const PAIR_17_SEATS = PAIR_17.map((who) => ROSTER.indexOf(who));
-const BOSS_SEATS = BOSSES.map((who) => ROSTER.indexOf(who));
+const PAIR_17_PLAYERS = PAIR_17.map((who) => ROSTER.indexOf(who));
+const BOSS_PLAYERS = BOSSES.map((who) => ROSTER.indexOf(who));
 const ARENAS: ReadonlyMap<number, number> = new Map([
   [30, 12],
   [32, 14],
@@ -532,7 +532,7 @@ describe('BR Another approved lineups', () => {
       expect(
         [...bosses].sort((a, b) => a - b),
         who,
-      ).toEqual(BOSS_SEATS);
+      ).toEqual(BOSS_PLAYERS);
       expect(stage3.stage, who).toBe(ARENAS.get(bosses.at(-1)!));
       arenas.set(stage3.stage, (arenas.get(stage3.stage) ?? 0) + 1);
       orders.set(bosses.join(','), [
@@ -685,7 +685,7 @@ describe('BR Another approved lineups', () => {
     expect(BR_PAIR_POOL).toEqual([
       ...STAGE_ONE_POOL,
       ...STAGE_TWO_PAIRS,
-      PAIR_17_SEATS,
+      PAIR_17_PLAYERS,
     ]);
     expect(BR_PAIR_POOL.at(-1)!.map((player) => ROSTER[player])).toEqual([
       'shuwa',
@@ -825,7 +825,7 @@ describe('BR Another approved lineups', () => {
       expect(
         [...bosses].sort((a, b) => a - b),
         who,
-      ).toEqual(BOSS_SEATS);
+      ).toEqual(BOSS_PLAYERS);
       expect(stage3.slots[4]!.player, who).toBe(finaleOf(who).slots[6]!.player);
       expect(stage3.stage, who).toBe(ARENAS.get(bosses[3]!));
       landed.set(bosses[3]!, [...(landed.get(bosses[3]!) ?? []), who]);
@@ -1091,7 +1091,7 @@ describe('boss B.R. ANOTHER route', () => {
           .map((s) => s!.player)
           .sort((a, b) => a - b),
         who,
-      ).toEqual(BOSS_SEATS.filter((seat) => seat !== own));
+      ).toEqual(BOSS_PLAYERS.filter((player) => player !== own));
       expect(
         stage3.slots.slice(0, -1).map((s) => s!.player),
         who,
@@ -1607,7 +1607,7 @@ describe('B.R. LONG route', () => {
       for (const key of HEADER_KEYS) expect(battle[key]).toBe(opener[key]);
       const players = battle.slots.map((slot) => slot!.player);
       expect(pairsOf(players).map(pairKey).sort()).toEqual(
-        [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17_SEATS]
+        [...STAGE_ONE_POOL, ...STAGE_TWO_PAIRS, PAIR_17_PLAYERS]
           .map(pairKey)
           .sort(),
       );

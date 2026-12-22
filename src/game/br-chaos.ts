@@ -10,7 +10,7 @@ import { BR_CHAOS_STAGES, onStage, pickStage } from './br-stages';
 import { desperationOf } from './characters';
 import type { Who } from './characters';
 import {
-  BOSS_SEATS,
+  BOSS_PLAYERS,
   BR_PAIR_POOL,
   deepFreeze,
   delayedAlly,
@@ -66,7 +66,7 @@ export const brChaosBattle = (who: Who, seed: number): Battle => {
     .filter((members) => !members.includes(self))
     .flat();
   const prelude = bossPrelude(shuffle).map((member) => ROSTER.indexOf(member));
-  const bosses = shuffle(BOSS_SEATS.filter((seat) => seat !== self));
+  const bosses = shuffle(BOSS_PLAYERS.filter((player) => player !== self));
   const bossLane = [...prelude, ...bosses];
   const enemyCount = pairs.length + bossLane.length;
   const allySeat = enemyCount + 1;
