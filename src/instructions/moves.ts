@@ -5366,7 +5366,7 @@ export const GUIDES_DATA = {
           {
             name: 'Guard',
             input: 'hold away',
-            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard; his lance skills and supers do, for 40% of their damage.',
+            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard. Blocked lance skills, FLASHBACK, PAYBACK and BLASTER VOLTEKKA deal 40% chip. ECHO follows the move it repeats.',
             cost: 0,
           },
           {
