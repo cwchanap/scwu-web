@@ -3904,7 +3904,7 @@ export const GUIDES_DATA = {
           {
             name: 'THE WAKE',
             input: 'run, back dash or high jump',
-            desc: 'Leaves a still red copy of him, the run and back dash once a second at most. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
+            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
             cost: 0,
           },
         ],
@@ -3915,9 +3915,15 @@ export const GUIDES_DATA = {
         cost: false,
         rows: [
           {
-            name: 'SHORYU',
+            name: 'RED WAKE',
+            input: '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>G</kbd>',
+            desc: 'A dashing axe swing that leaves a copy where it began; on a hit it cancels into a super.',
+            cost: 0,
+          },
+          {
+            name: 'COMET RISE',
             input: '<span class="motion">→↓↘</span><kbd>G</kbd>',
-            desc: 'A crescent slash that rises forward.',
+            desc: 'A rising crescent that hits twice while he stays on the ground. It leaves a copy where he cast it, and cancels into a super once cast.',
             cost: 0,
           },
           {
@@ -3933,9 +3939,10 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
-            name: 'DASH P',
-            input: '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>G</kbd>',
-            desc: 'A dashing swing with two shadows of himself; cancels into a super.',
+            name: 'ONE · TWO · THREE · FOUR · FIVE!',
+            input:
+              '<span class="motion">↓←</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'A hop-in chop, a spinning cut, a low sweep, a leaping cut over the opponent, then four copies cross them, the last launching. Press <kbd>H</kbd> for each step; each needs the one before to hit or be guarded. Stop early and the copies stay out.',
             cost: 0,
           },
         ],

@@ -789,6 +789,14 @@ when all `most` were waiting at the call. Both are written on his moves, or adde
 a decided round or for a fighter with no `wake`. A move that calls holds itself in its pose by testing how many are still on the
 way (selector 105, below).
 
+The leap's (HPA-1080; `rules/vault.ts`): `vault` `{ticks, rise, past}`, written on a move, leaps the fighter over the opponent he
+fights to `past` source pixels beyond it, `ticks` ticks long and `rise` source pixels high. It steers each tick to where the
+opponent is, so he comes down behind one that is knocked about; against a wall it moves the opponent out to make the room. A blow
+that takes him out of the script, or the opponent's KO, ends it. The move's `onLand` handler is what reads the landing.
+
+A move of his own may also write the donor's `color` (op 0x23, `{mode, r, g, b, fade}`) and `trail` (op 0x25, `{count, interval,
+mode, tint, r, g, b, fade}`) events, as an exported script carries them (5-TIMES's second crescent).
+
 A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
 running, 2 out of time or in its payback, which reads 0 once the payback's script is over) and 101 (1 when the recall's command does anything: one running, which it fires early, or none and life above `above`, which it starts): the donor's
 variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written. The phase rule adds selector 102 (variable 38, `PHASE_ON`:

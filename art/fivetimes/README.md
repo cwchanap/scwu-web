@@ -54,6 +54,10 @@ HPA-1080 and HPA-1081 cover integration. `game/spec.json` builds him on 3-TIMES'
 [`../shuwa/README.md`](../shuwa/README.md), "The game's spec"); its `keepDrawings` files the shared frames with these accents. THE WAKE uses up to four stored poses tinted red (spec.json `wake`), and CATCH UP's
 called ones dash on the axe swing with `catch-up-streak` behind them. There are no separate afterimage sprites.
 
+His own moves are in `game/moves.json` (RED WAKE, COMET RISE, CATCH UP and the ONE to FIVE! chain): they show the donor's
+drawings as `{"image": n, "dx", "dy"}` frames and these drawings by `draw`: `call` (CATCH UP and FIVE!), `two-windup` and
+`two-cut` (TWO).
+
 ## Review only
 
 - `studies/commander.png` shows the final pieces beside 3-TIMES idle 113 and SHIN-Z select 318.
