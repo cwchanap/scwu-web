@@ -1275,7 +1275,7 @@ interface Spec {
   keepDrawings?: string;
   ui: {
     // A donor whose face shows no close-up: the portrait's image and offset.
-    portraitAt?: { image: number; dx: number; dy: number };
+    portraitAt?: { image: number; dy: number };
     portrait: string;
     name: string;
     tile: string;
@@ -1447,7 +1447,8 @@ const ownDrawings = (F: Authored) => {
 // The donor's select programs (select.ts): its face slides the portrait in
 // and jumps, at global 3 = 100, to its TEAM VS card, which an authored
 // fighter has none of; the other program shows the *NAME. A spec with
-// `ui.portraitAt` (HPA-1080) puts its portrait in the face's displays.
+// `ui.portraitAt` (HPA-1080) keeps the donor's face, a small figure, and its
+// portrait is a picture of the VS card's.
 function selectOf(donor: Export, at?: Spec['ui']['portraitAt']) {
   const { actions, face } = donor.select;
   const shownBy = (keys: string[]) => [
@@ -1469,16 +1470,7 @@ function selectOf(donor: Export, at?: Spec['ui']['portraitAt']) {
   const [name] = shownBy(
     Object.keys(actions).filter((k) => k !== `${face}` && !cards.has(k)),
   );
-  // A display (op 0x0c) with the portrait's image and offset in its place.
-  const portrayed = (r: number[]) => {
-    if (!at || r[0] !== 0x0c) return r;
-    const out = Buffer.from(r);
-    out.writeUInt16LE(at.image | (out.readUInt16LE(3) & ~8191), 3);
-    out.writeInt16LE(at.dx, 5);
-    out.writeInt16LE(at.dy, 7);
-    return [...out];
-  };
-  return { face: `${face}`, cards, portrait, name, target, portrayed };
+  return { face: `${face}`, cards, portrait, name, target };
 }
 // Op 0x07's held poses draw from the image's corner (heldPlacement), the rest
 // from its bottom centre (placement). A drawing's anchor stands for the point
@@ -1783,7 +1775,7 @@ describe.each(authored.map((f) => [f.key, f] as const))(
     );
 
     it("seats its portrait and name in its donor's select programs (HPA-1308)", () => {
-      const { face, cards, portrait, name, target, portrayed } = selectOf(
+      const { face, cards, portrait, name, target } = selectOf(
         donor,
         spec.ui.portraitAt,
       );
@@ -1813,7 +1805,7 @@ describe.each(authored.map((f) => [f.key, f] as const))(
                 ? records.map((r) =>
                     r[0] === 0x1f && cards.has(target(r))
                       ? [r[0], 0, 0, ...r.slice(3)]
-                      : portrayed(r),
+                      : r,
                   )
                 : records,
             ]),
@@ -1879,8 +1871,20 @@ describe.each(authored.map((f) => [f.key, f] as const))(
       // Kept drawings stand where the donor's did: nothing is placed anew.
       if (spec.keepDrawings && !Object.keys(spec.images).length) {
         expect(own.held).toEqual(donor.held);
+        const portraitOf = (f: object) => {
+          const { dx, dy, width, height } = f as Record<string, number>;
+          return { dx, dy, width, height };
+        };
         for (const [k, { frames }] of Object.entries(donor.scripts))
-          if (!(k in moves)) expect(own.scripts[k].frames, k).toEqual(frames);
+          if (!(k in moves))
+            expect(own.scripts[k].frames, k).toEqual(
+              // But the VS card's picture, its portrait's in its place.
+              frames.map((f, i) =>
+                f.image === spec.ui.portraitAt?.image
+                  ? { ...f, ...portraitOf(own.scripts[k].frames[i]) }
+                  : f,
+              ),
+            );
         return;
       }
       const { held } = placedHeld(F);
@@ -4988,6 +4992,8 @@ describe("5-TIMES's authored export", () => {
         '82',
         '83',
         '84',
+        // The VS card: no strangers, and one for the 2P too.
+        ...['50', '50+8', '50+10', '50+12', '86', '86+4', '87', '87+4'],
         // The grenade's cancels.
         '211',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
@@ -5122,21 +5128,53 @@ describe("5-TIMES's authored export", () => {
     ]);
   });
 
-  it("shows its portrait, 3-TIMES's face having none, flush with the screen's corner", () => {
+  it("keeps 3-TIMES's whole-body figure on the select screen, in his own drawings", () => {
     const { actions, face } = own.select;
-    const displays = actions[`${face}`].filter((r) => r[0] === 0x0c);
-    expect(displays.length).toBeGreaterThan(0);
-    for (const r of displays) {
-      const record = Buffer.from(r);
-      expect([
-        record.readUInt16LE(3),
-        record.readInt16LE(5),
-        record.readInt16LE(7),
-      ]).toEqual([419, 79, 10]);
+    const figure = actions[`${face}`]
+      .filter((r) => r[0] === 0x0c)
+      .map((r) => (r[3] | (r[4] << 8)) & 8191);
+    expect(figure).toEqual([113, 114, 115]);
+    for (const image of figure)
+      expect(own.images.find((i) => i.index === image)?.filename).toBe(
+        `fivetimes/${image}.png`,
+      );
+  });
+
+  it('shows his own portrait and name on the VS card, in place of the strangers', () => {
+    const [width, height] = pngSize(`${dir}/${spec.ui.portrait}`);
+    // Inside the frame of the card's 220 x 240 ground (2004, 2005).
+    expect([width <= 216, height <= 236]).toEqual([true, true]);
+    for (const card of ['86', '87']) {
+      // In VS (global 3 = 50) 3-TIMES's jumps to a stranger's picture, 88.
+      const strangers = (of: Data) =>
+        of.scripts[card].events.filter(
+          (e) => e.op === 'test' && e.action === 88,
+        );
+      expect([strangers(donor).length, strangers(data).length]).toEqual([2, 0]);
+      const { frames, events } = own.scripts[card] as unknown as {
+        frames: Record<string, number>[];
+        events: Record<string, unknown>[];
+      };
+      const pictures = frames.filter((f) => f.image !== 0);
+      expect(pictures.length).toBeGreaterThan(0);
+      for (const f of pictures)
+        expect(f).toMatchObject({ image: 2003, dx: 0, dy: -2, width, height });
+      // *NAME, his lettering.
+      expect(events.some((e) => e.op === 'spawn' && e.action === 93)).toBe(
+        true,
+      );
     }
-    const [width] = pngSize(`${dir}/${spec.ui.portrait}`);
-    // The 1P's spot is (100, 470) on the 640 x 480 screen (select.ts).
-    expect([100 + 79 - Math.floor(width / 2), 470 + 10]).toEqual([0, 480]);
+    // 3-TIMES's 2P has no card in VS (50), or the 1P's (50 + 10); his does.
+    for (const key of ['50', '50+8', '50+10', '50+12'])
+      expect(
+        own.scripts[key].events.filter(
+          (e) => e.op === 'spawn' && [86, 87].includes(e.action as number),
+        ),
+        key,
+      ).toMatchObject([
+        { action: 87, offset: 0, x: 640, y: 450, t: 0 },
+        { action: 87, offset: 12, x: 640, y: 450, t: 0 },
+      ]);
   });
 
   it("files every image of 3-TIMES's body it shows as its own", () => {
@@ -5194,7 +5232,7 @@ describe("5-TIMES's authored export", () => {
       for (const image of own.images) {
         if (!image.filename.startsWith('fivetimes/')) continue;
         const source = theirs.get(image.index);
-        if (!source || image.index === 139 || image.index === 2001) continue;
+        if (!source || [139, 2001, 2003].includes(image.index)) continue;
         const read = (name: string) => readFileSync(`public/assets/${name}`);
         if (image.own) {
           expect(read(image.filename), image.filename).toEqual(
@@ -5260,7 +5298,7 @@ describe("5-TIMES's authored export", () => {
               '    patch=run(lambda s: s["patch"].append(dict(script="2", op="motion", vx=1, set=dict(vx=2)))),',
               '    script=run(lambda s: s["patch"].append(dict(script="999", add=dict(op="sound", index=1, t=0)))),',
               '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
-              '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=113)),',
+              '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=419)),',
               // The wake: events with no block, a setting out of range and a
               // script it lacks.
               '    noWake=run(lambda s: s.pop("wake")),',

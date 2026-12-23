@@ -75,6 +75,118 @@
   },
   "keepDrawings": "accents.json",
   "patch": [
+    { "script": "86", "op": "test", "action": 88, "drop": true },
+    { "script": "87", "op": "test", "action": 88, "drop": true },
+    {
+      "script": "50",
+      "add": {
+        "op": "spawn",
+        "flags": 70,
+        "action": 87,
+        "offset": 0,
+        "x": 640,
+        "y": 450,
+        "slot": 0,
+        "z": 127,
+        "busy": 0,
+        "busyOffset": 0,
+        "t": 0
+      }
+    },
+    {
+      "script": "50",
+      "add": {
+        "op": "spawn",
+        "flags": 70,
+        "action": 87,
+        "offset": 12,
+        "x": 640,
+        "y": 450,
+        "slot": 0,
+        "z": 126,
+        "busy": 0,
+        "busyOffset": 0,
+        "t": 0
+      }
+    },
+    {
+      "script": "50+8",
+      "add": {
+        "op": "spawn",
+        "flags": 70,
+        "action": 87,
+        "offset": 0,
+        "x": 640,
+        "y": 450,
+        "slot": 0,
+        "z": 127,
+        "busy": 0,
+        "busyOffset": 0,
+        "t": 0
+      }
+    },
+    {
+      "script": "50+8",
+      "add": {
+        "op": "spawn",
+        "flags": 70,
+        "action": 87,
+        "offset": 12,
+        "x": 640,
+        "y": 450,
+        "slot": 0,
+        "z": 126,
+        "busy": 0,
+        "busyOffset": 0,
+        "t": 0
+      }
+    },
+    {
+      "script": "50+12",
+      "add": {
+        "op": "spawn",
+        "flags": 70,
+        "action": 87,
+        "offset": 0,
+        "x": 640,
+        "y": 450,
+        "slot": 0,
+        "z": 127,
+        "busy": 0,
+        "busyOffset": 0,
+        "t": 0
+      }
+    },
+    {
+      "script": "50+12",
+      "add": {
+        "op": "spawn",
+        "flags": 70,
+        "action": 87,
+        "offset": 12,
+        "x": 640,
+        "y": 450,
+        "slot": 0,
+        "z": 126,
+        "busy": 0,
+        "busyOffset": 0,
+        "t": 0
+      }
+    },
+    {
+      "script": "50+10",
+      "op": "spawn",
+      "action": 86,
+      "offset": 0,
+      "set": { "action": 87, "x": 640, "y": 450, "z": 127 }
+    },
+    {
+      "script": "50+10",
+      "op": "spawn",
+      "action": 86,
+      "offset": 12,
+      "set": { "action": 87, "x": 640, "y": 450, "z": 126 }
+    },
     { "script": "2", "op": "motion", "vx": 350, "set": { "vx": 455 } },
     { "script": "3", "op": "motion", "vx": -300, "set": { "vx": -390 } },
     { "script": "6", "add": { "op": "wake", "gap": false, "t": 30 } },
@@ -143,7 +255,7 @@
   "images": {},
   "ui": {
     "portrait": "ui/portrait.png",
-    "portraitAt": { "image": 419, "dx": 79, "dy": 10 },
+    "portraitAt": { "image": 2003, "dy": -2 },
     "name": "ui/name.png",
     "tile": "ui/tile.png",
     "hudFace": "ui/hud-face.png",

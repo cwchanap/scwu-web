@@ -96,8 +96,8 @@ export const FACES: Record<Who, string> = {
   toppa: 'toppa/116.png',
   // His select portrait: RYUKO's 419, his drawing of it (HPA-1008).
   delta: 'delta/419.png',
-  // His select portrait (HPA-1080), drawn as 3-TIMES's face has none.
-  fivetimes: 'fivetimes/419.png',
+  // His VS card's portrait (HPA-1080): his select face is a small figure.
+  fivetimes: 'fivetimes/2003.png',
   dora: 'dora/140.png',
   rario: 'rario/234.png',
   training: 'training/234.png',
