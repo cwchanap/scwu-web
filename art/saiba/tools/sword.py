@@ -9,6 +9,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 BLADE = 84  # game px from the teal star in the guard to the tip, as on the key drawing
+OUTLINE = (48, 24, 12)  # as the model draws it
 CUT = 0.6  # where along the blade the slice is cut or repeated, from the star
 
 
@@ -62,8 +63,10 @@ def find(rgb, bg):
     return cx, cy, cx + end * np.cos(np.radians(deg)), cy + end * np.sin(np.radians(deg))
 
 
-def set_length(rgb, mark, want, half):
-    """The drawing with its blade `want` drawing px long. half: how far either side of the blade's line is moved with it."""
+def set_length(rgb, mark, want, half, line):
+    """The drawing with its blade `want` drawing px long. half: how far from the blade's line the blade can reach; line: the
+    drawn outline's width. Only the blade moves: her hair or hand beside it stays, and where a shortened blade leaves a gap
+    the drawing on either side of it closes in, with an outline where she meets the background."""
     sx, sy, tx, ty = mark
     have = float(np.hypot(tx - sx, ty - sy))
     ux, uy = (tx - sx) / have, (ty - sy) / have
@@ -71,12 +74,23 @@ def set_length(rgb, mark, want, half):
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     u, v = (x - sx) * ux + (y - sy) * uy, -(x - sx) * uy + (y - sy) * ux
     cut = CUT * min(have, want)
-    longest = max(have, want) + 12
-    on = (np.abs(v) <= half) & (u > cut) & (u < longest)
-    src = np.where(on, np.maximum(u + have - want, cut), u)
-    # past the old tip the drawing's own background fills in
+    _, teal, white = masks(rgb)
+    steel = ndi.binary_closing((teal | white) & (np.abs(v) <= half) & (u > 0) & (u < have + line), iterations=4)
+    lab, _ = ndi.label(steel)
+    on = lab[(np.abs(v) < 2) & steel & (u > 0.3 * have)]  # the blade is what lies on its own line
+    blade = ndi.binary_dilation(lab == np.bincount(on).argmax(), iterations=line)
+    blade |= (u > have - 4 * line) & (u < have + line) & (np.abs(v) < 2 * line)  # the outline's own sharp tip
+    blade &= np.abs(v) <= half
+    gap = blade & (u > cut)
+    known = ~ndi.binary_dilation(gap, iterations=2)
+    near = ndi.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    out = rgb.copy()
+    out[gap] = rgb[near[0][gap], near[1][gap]]
+    back = np.abs(out.astype(int) - rgb[2, 2]).max(-1) < 40
+    out[gap & ~back & ndi.binary_dilation(back, iterations=line)] = OUTLINE
+    src = np.maximum(u + have - want, cut)
     mx, my = (sx + src * ux - v * uy).astype(np.float32), (sy + src * uy + v * ux).astype(np.float32)
     moved = cv2.remap(rgb, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    out = rgb.copy()
-    out[on] = moved[on]
+    paste = (cv2.remap(blade.astype(np.uint8), mx, my, cv2.INTER_NEAREST) > 0) & (u > cut)
+    out[paste] = moved[paste]
     return out
