@@ -5531,7 +5531,12 @@
       "frames": [
         {
           "draw": "volt-1",
-          "ticks": 65,
+          "ticks": 50,
+          "body": []
+        },
+        {
+          "draw": "volt-1",
+          "ticks": 15,
           "body": ["stand"]
         },
         {
@@ -6197,7 +6202,12 @@
       "frames": [
         {
           "draw": "flash-1",
-          "ticks": 90,
+          "ticks": 50,
+          "body": []
+        },
+        {
+          "draw": "flash-1",
+          "ticks": 40,
           "body": ["stand"]
         },
         {

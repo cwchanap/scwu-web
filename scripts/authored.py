@@ -942,14 +942,15 @@ def open_gauge(who, spec, scripts, donor_stocks, per_stock):
     if not isinstance(opening, dict) or set(opening) != {"script", "en"} or any(type(v) is not int for v in opening.values()):
         sys.exit(f"{who}'s opening is {json.dumps(opening)}, not {{script, en}} of whole numbers; refusing to export.")
     powers = [e for e in scripts.get(str(opening["script"]), {}).get("events", []) if e["op"] == "power"]
-    takes, gives = ([e for e in powers if (e["selfPower"] > 0) == give] for give in (False, True))
+    takes = [e for e in powers if e.get("selfPower", 0) < 0]
+    gives = [e for e in powers if e.get("selfPower", 0) > 0]
     if len(takes) != 1 or not gives:
         sys.exit(f"{who}'s opening names script {opening['script']}, which is no opening charge; refusing to export.")
     full = spec["stats"].get("stocks", donor_stocks) * per_stock
     if not 0 < opening["en"] <= full or opening["en"] % len(gives):
         sys.exit(f"{who}'s opening gives {opening['en']} EN, not an even share of {len(gives)} steps up to his {full}; "
                  "refusing to export.")
-    takes[0]["selfPower"] = -1000
+    takes[0]["selfPower"] = -max(1000, full)
     for e in gives:
         e["selfPower"] = opening["en"] // len(gives)
 
