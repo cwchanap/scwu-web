@@ -323,7 +323,10 @@ describe('character select (object type 10, VS single)', () => {
       for (let t = 0; t < 30; t++) picker.step();
       const name = Number(Object.keys(programs).find((k) => +k !== face));
       const portrait = programs[face].find((r) => r[0] === 0x0c)!;
-      const faces = picker.objects.filter((o) => o.container === who);
+      // But an aura's objects (5-TIMES's), which their own test below checks.
+      const faces = picker.objects.filter(
+        (o) => o.container === who && (o.action === face || o.action === name),
+      );
       expect(
         faces.map((o) => [o.owner, o.action, o.frame?.image, o.facing]),
       ).toEqual([
@@ -1690,6 +1693,50 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
     expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([0, ['zmega']]);
     expect(tile(select)).toEqual([TIMES, [31, forms, 0]]);
   });
+
+  // 5-TIMES's aura (spec.json `ui.aura`): the ring of drawings behind him.
+  it.each([0, 1])(
+    'burns 5-TIMES’s aura behind him on side %i alone',
+    (side) => {
+      const select = new CharacterSelect(
+        [
+          [5, 3],
+          [5, 3],
+        ],
+        false,
+        null,
+        true,
+      );
+      select.step();
+      const ex = (): [Input, Input] =>
+        side ? [{}, { ex: true }] : [{ ex: true }, {}];
+      const aura = () =>
+        select.objects.filter(
+          ({ frame }) => frame && frame.image >= 8100 && frame.image < 8108,
+        );
+      select.step(...ex());
+      const seen = new Set<number>();
+      for (let t = 0; t < 80; t++) {
+        select.step();
+        const [flames, ...more] = aura();
+        if (!flames) continue;
+        seen.add(flames.frame!.image);
+        const face = select.objects.find(
+          (o) => o.owner === side && o.frame?.image === 113,
+        );
+        expect(more).toEqual([]);
+        expect([flames.owner, flames.facing]).toEqual([side, side ? -1 : 1]);
+        if (face) {
+          expect([flames.x, flames.y]).toEqual([face.x, face.y]);
+          expect(flames.z).toBeLessThan(face.z);
+        }
+      }
+      expect(seen.size).toBe(8);
+      // It goes out with him, as the form flips back.
+      select.step(...ex());
+      expect(aura()).toEqual([]);
+    },
+  );
 
   it('takes a button pressed on the tick after a flip, for each side', () => {
     const select = onZMega();

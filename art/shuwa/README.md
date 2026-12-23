@@ -424,7 +424,9 @@ cut from the game.
   lettering, found from the donor's select programs; the exporter refuses if they show any other image). `portraitAt` (optional,
   HPA-1080), `{image, dy}`, is for a donor whose face shows no close-up (3-TIMES's small figure, moving in place): the face
   stays that figure, in the fighter's `keepDrawings`, and the portrait stands on his VS card instead of the donor's image
-  `image`, `dy` from its bottom (at most 216 x 236, inside the card's frame). `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
+  `image`, `dy` from its bottom (at most 216 x 236, inside the card's frame). `aura` (optional, HPA-1080)
+  burns behind the select face: the drawings of the folder `drawings` (`0.png` on), as images from `image`, `ticks` each in a
+  ring, `dy` from the face's spot. `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
   (`select/13.png`, `select/30.png`), or of the forms sheet for a second form. `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
 - Files beginning with `voice-` in `sounds` and `cues` produce the exported `voiceSounds` map. The mixer treats hit and knockdown cries as reactions and the other vocals as lines.

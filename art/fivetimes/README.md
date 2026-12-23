@@ -13,6 +13,9 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
   and eight schemes in `palettes.json`. The first colour in each row is the Commander source colour.
   Apply the schemes to the portrait, the new poses and the accented shared poses. Keep the other UI and
   effects in their original colours.
+- `game/ui/aura/` holds the eight looping drawings of the flames and embers that burn around him on the select screen (the
+  owner's ask: more like a boss). `tools/aura.py` draws them from his idle silhouette, in four of the colours of
+  `palettes.json`, so each scheme burns in its own.
 - `game/drawings/` contains the eight indexed sprites below. Index 0 is transparent. Coordinates in
   `game/anchors.json` start at the top left. The fighter faces right.
 

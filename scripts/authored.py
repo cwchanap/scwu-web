@@ -1330,6 +1330,17 @@ def export_authored(fighter, folder, donors, originals=()):
         sys.exit(f"{who}'s spec maps {clash}, its select portrait and name; refusing to export.")
     files[portrait] = (folder / spec["ui"]["portrait"]).read_bytes()
     files[name] = (folder / spec["ui"]["name"]).read_bytes()
+    # An aura that burns behind the select face (HPA-1080, spec.json `ui.aura`): the drawings of its folder, 0.png on, as
+    # images from `image`.
+    aura = spec["ui"].get("aura")
+    aura_images = []
+    if aura:
+        drawn = sorted((folder / aura["drawings"]).glob("*.png"), key=lambda p: int(p.stem))
+        aura_images = [aura["image"] + i for i in range(len(drawn))]
+        # A select program's op 0x0c holds 13 bits of image, whose last is the blank.
+        if not drawn or aura_images[-1] >= 8191 or set(aura_images) & (set(files) | {i["index"] for i in source["images"]}):
+            sys.exit(f"{who}'s ui.aura is {json.dumps(aura)}, which has no drawings or whose images are taken; refusing to export.")
+        files.update(zip(aura_images, (p.read_bytes() for p in drawn)))
     # Every image its own timeline, clips, held poses and idle program show is its own (images 0 and 8191 are the
     # source's blank displays). The black clip is the super darkening's panel, an object of the donor's.
     shown = {f["image"] for k in own for f in scripts[k]["frames"]}
@@ -1352,7 +1363,7 @@ def export_authored(fighter, folder, donors, originals=()):
     # Its drawings and portrait take its colour schemes (palettes below); its effects, HUD face and lettering
     # keep their own colours.
     bodies = {image for image, (_, own) in kept.items() if not own}
-    schemed = (set(drawings) - effects) | set(grafted) | bodies | {portrait}
+    schemed = (set(drawings) - effects) | set(grafted) | bodies | {portrait, *aura_images}
     own_images = [dict(index=i, width=png_size(c)[0], height=png_size(c)[1], filename=f"{fighter}/{i}.png",
                        **({} if i in schemed else {"own": True})) for i, c in files.items()]
     data["images"] = sorted([i for i in source["images"] if i["index"] not in files] + own_images + list(graft_images.values()),
@@ -1501,6 +1512,18 @@ def export_authored(fighter, folder, donors, originals=()):
             r[1:3] = [0, 0]
     if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {*faces, name}:
         sys.exit(f"{who}'s select programs show {donor}'s images {sorted(shown)}; refusing to export.")
+    # The face lights its aura as it calls its *NAME (its one op 0x04): a program that shows the drawings in a ring, `ticks`
+    # each and `dy` from its spot, one priority behind it. The face's own loop then starts a record later.
+    if aura:
+        word = lambda n: list((n & 0xffff).to_bytes(2, "little"))
+        ring = str(max(int(k) for k in programs) + 1)
+        select[ring] = [[0x0c, *word(aura["ticks"]), *word(i), 0, 0, *word(aura["dy"]), *[0] * 7] for i in aura_images]
+        select[ring].append([0x0a, *word(int(ring)), *[0] * 13])
+        (call,) = [i for i, r in enumerate(select[face]) if r[0] == 0x04]
+        for r in select[face]:
+            if r[0] == 0x0a and str(u16(bytes(r), 1)) == face and r[3] > call:
+                r[3] += 1
+        select[face].insert(call + 1, [0x04, 1, *word(int(ring)), *[0] * 9, 0x4f, 0, 0])
     if armour:
         data["armour"] = armour
     if guard:

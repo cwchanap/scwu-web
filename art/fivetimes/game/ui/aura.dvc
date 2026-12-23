@@ -1,0 +1,6 @@
+outs:
+- md5: 57c3927b29e9c26fbbbc7e87649a924f.dir
+  size: 23264
+  nfiles: 8
+  hash: md5
+  path: aura
