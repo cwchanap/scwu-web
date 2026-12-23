@@ -9,7 +9,9 @@ import { FIGHTER_MARGIN } from '../matchWorld';
 // for that spot each tick, so a slide or a push under him does not spoil it.
 // Where the stage's end leaves too little room beyond the opponent, it is drawn
 // out from the wall over the same ticks, so he still comes down behind it. A
-// blow that takes him out of the script, or a KO of the opponent, ends it.
+// blow that takes him out of the script, or a KO of the opponent, ends it (one
+// that puts him in a script of his own, as RARIO's mushrooms do, clears it in
+// match.ts).
 // Nothing in it knows whose it is.
 
 export interface Vault {

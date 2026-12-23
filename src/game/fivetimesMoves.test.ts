@@ -118,7 +118,8 @@ function five(
   { match, one, two }: ReturnType<typeof fight>,
   dir: Dir,
   at: (number | null)[] = [20, 20, 20, 30],
-  two_: (row: Row | undefined) => Input = () => ({}),
+  // Undefined leaves the opponent to the CPU of a 'cpu' match.
+  two_: (row: Row | undefined) => Input | undefined = () => ({}),
   each: (row: Row | undefined) => void = () => {},
   ticks = 420,
 ) {
@@ -606,10 +607,14 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     const it = fight();
     it.match.mode = 'cpu';
     const cpu = it.match.cpus[1]!;
-    (it.match as unknown as { cpuDriven: boolean }).cpuDriven = true;
+    let asked = 0;
     cpu.input = () => ({});
-    cpu.guards = () => it.two.hp < it.two.maxHp;
-    const { rows, two } = five(it, 1);
+    cpu.guards = () => {
+      asked++;
+      return it.two.hp < it.two.maxHp;
+    };
+    const { rows, two } = five(it, 1, [20, 20, 20, 30], () => undefined);
+    expect(asked).toBeGreaterThan(0);
     expect(took(rows)).toEqual(ALL);
     expect(two.maxHp - two.hp).toBe(98);
   });
@@ -695,6 +700,24 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     expect(rows.at(-1)!.mine).toBe('idle');
     expect([one.vault, dashes(match)]).toEqual([null, []]);
     expect([one.y, two.action]).toEqual([0, 'idle']);
+  });
+
+  // RARIO's mushrooms put their victim in a script of his own, not a reaction:
+  // that ends the leap too, which else went on steering him and the opponent.
+  it.each([173, 177])('is taken out of FOUR’s leap by mushroom %i', (item) => {
+    const it = fight(1, 160, { sides: ['fivetimes', 'rario'] });
+    let since = 0;
+    let taken = 0;
+    const { rows, one } = five(it, 1, [20, 20, 20, 30], undefined, (row) => {
+      if (row?.mine === '18050' && ++since === 8)
+        spawn(it.match, 1, item, { x: it.one.x, y: it.one.y });
+      if (['158', '159'].includes(String(row?.mine))) {
+        taken++;
+        expect(it.one.vault).toBeNull();
+      }
+    });
+    expect(taken).toBeGreaterThan(0);
+    expect([rows.at(-1)!.mine, one.y]).toEqual(['idle', 0]);
   });
 
   it.each([
