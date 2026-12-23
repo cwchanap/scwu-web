@@ -3,8 +3,9 @@ import { lifeOf } from '../characters';
 import type { Who } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input, Mode } from '../matchTypes';
+import { firstStrike } from '../matchReactions';
 import { walkSpeed } from '../matchWorld';
-import { base, enter, playing, RYUKO, spawn } from '../testing';
+import { base, enter, playing, RYUKO, spawn, strike } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind } from '../wind';
 import {
@@ -134,23 +135,54 @@ describe('the wind rule (HPA-1050)', () => {
     it('pushes a dash by its speed', () => {
       // Ryuko's dash key enters entry 13, a back dash (holding back) 14.
       expect(
-        windPush(windMatch(1), fighter({ action: 'script', entry: 13, vx: 5 })),
+        windPush(
+          windMatch(1),
+          fighter({ action: 'script', entry: 13, branch: RYUKO.dash, vx: 5 }),
+        ),
       ).toBeCloseTo(1);
       expect(
         windPush(
           windMatch(-1),
-          fighter({ action: 'script', entry: 13, vx: 5 }),
+          fighter({ action: 'script', entry: 13, branch: RYUKO.dash, vx: 5 }),
         ),
       ).toBeCloseTo(-1);
       expect(
         windPush(
           windMatch(1, true),
-          fighter({ action: 'script', entry: 13, vx: 5 }),
+          fighter({ action: 'script', entry: 13, branch: RYUKO.dash, vx: 5 }),
         ),
       ).toBeCloseTo(2);
       expect(
-        windPush(windMatch(1), fighter({ action: 'script', entry: 14, vx: 5 })),
+        windPush(
+          windMatch(1),
+          fighter({
+            action: 'script',
+            entry: 14,
+            branch: RYUKO.backdash,
+            vx: 5,
+          }),
+        ),
       ).toBeCloseTo(1);
+      // A branch inside the dash script — its landing — still counts.
+      expect(
+        windPush(
+          windMatch(1),
+          fighter({
+            action: 'script',
+            entry: 13,
+            branch: RYUKO.dashLand,
+            vx: 5,
+          }),
+        ),
+      ).toBeCloseTo(1);
+      // A victim reaction entered as a timeline keeps the victim's stale
+      // dash entry, but it is no dash: response 62 plays action 138.
+      expect(
+        windPush(
+          windMatch(1),
+          fighter({ action: 'script', entry: 13, branch: 138, vx: 5 }),
+        ),
+      ).toBe(0);
     });
 
     it('drifts a body in free flight', () => {
@@ -187,6 +219,17 @@ describe('the wind rule (HPA-1050)', () => {
       const held = fighter({ action: 'jump' });
       held.held = { pose: 0, flags: 0, x: 0, y: 0 };
       expect(windPush(m, held)).toBe(0);
+    });
+
+    it.each([
+      'airBlock',
+      'airBlockHeavy',
+      'airBlockRapid',
+      'airTimeStopGuard',
+    ] as const)('leaves the %s reaction out of free-flight drift', (action) => {
+      expect(
+        windPush(windMatch(1), fighter({ action, moving: 'velocity' })),
+      ).toBe(0);
     });
 
     it('pushes nothing while off', () => {
@@ -640,6 +683,61 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
       DASH * (1 + WIND.walk),
       3,
     );
+  });
+
+  // YINAN's PAtt (286) strikes the dasher at the dash's fifth tick. Its
+  // standing response 62 plays the victim's own chuck timeline (138) as a
+  // script, which is the review's stale-entry case: the interrupted dash's
+  // command entry survives into a scripted victim reaction.
+  it('leaves a scripted victim reaction unpushed after it interrupts a dash', () => {
+    const struck = (wind: Wind) => {
+      const match = new Match('practice', false, 3, ['yinan', 'ryuko']);
+      const [yinan, victim] = match.fighters;
+      yinan.x = 440;
+      victim.x = yinan.x + 500;
+      yinan.facing = 1;
+      victim.facing = -1;
+      match.wind = { ...wind };
+      match.step({}, { dash: true });
+      for (let t = 0; t < 4; t++) match.step({}, {});
+      expect(victim).toMatchObject({
+        action: 'script',
+        branch: RYUKO.dash,
+        entry: 13,
+      });
+      strike(match, yinan, 286);
+      victim.x = yinan.x + firstStrike('yinan', 286, 'ryuko').reach - 15;
+      victim.facing = -1;
+      // The strike's first active tick queues response 62; the next tick
+      // enters its timeline.
+      match.step({}, {});
+      match.step({}, {});
+      expect(victim).toMatchObject({ action: 'script', branch: 138 });
+      const rows: {
+        dx: number;
+        action: string;
+        branch: Fighter['branch'];
+        hitStop: number;
+      }[] = [];
+      for (let t = 0; t < 12; t++) {
+        const before = victim.x;
+        match.step({}, {});
+        rows.push({
+          dx: victim.x - before,
+          action: victim.action,
+          branch: victim.branch,
+          hitStop: victim.hitStop,
+        });
+      }
+      return rows;
+    };
+    const off = struck(WIND_OFF);
+    // The reaction really is the fling: after its stop it moves by raw
+    // -1500 (22.488 canvas px a tick) while still a script.
+    expect(off.some((row) => row.branch === 138 && Math.abs(row.dx) > 20)).toBe(
+      true,
+    );
+    expect(struck({ dir: 1, gale: false })).toEqual(off);
   });
 
   it.each([1, -1] as const)(

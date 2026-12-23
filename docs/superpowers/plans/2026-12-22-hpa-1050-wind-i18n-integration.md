@@ -50,7 +50,8 @@ Run:
 ```bash
 git fetch origin
 git update-ref refs/backup/hpa-1050-pre-rebase HEAD
-git rev-parse --short origin/main refs/backup/hpa-1050-pre-rebase
+git rev-parse --short origin/main
+git rev-parse --short refs/backup/hpa-1050-pre-rebase
 ```
 
 Expected: two hashes printed; the working tree clean (`git status --porcelain` empty).

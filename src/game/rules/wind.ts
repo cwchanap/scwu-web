@@ -1,6 +1,10 @@
-import { BACK_DASH, KEYS } from '../commands';
+import { exported, script } from '../animations';
+import type { ObjectKey } from '../animations';
+import { BACK_DASH, entriesOf, KEYS } from '../commands';
 import type { Who } from '../characters';
 import type { Effect, Fighter, Mode } from '../matchTypes';
+import { sourceKey } from '../matchActors';
+import { guards } from '../matchReactions';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind, WindSetting } from '../wind';
 
@@ -60,19 +64,74 @@ export function startGale(match: WindMatch): void {
   match.wind.gale = true;
 }
 
-// Each fighter's dash entries: every 'dash' key's command entry (DASH F) plus
-// its back dash (holding back on the dash key), read lazily once per fighter.
-const dashes = new Map<Who, number[]>();
-function dashesOf(who: Who): number[] {
-  let entries = dashes.get(who);
-  if (!entries) {
-    entries = KEYS[who]
-      .filter(([control]) => control === 'dash')
-      .map(([, entry]) => entry);
-    entries.push(BACK_DASH[who]);
-    dashes.set(who, entries);
+// Every timeline a script can move its fighter into: its handlers, its input,
+// test, random, stock, life, pick and command branches, the busy jump of
+// its spawns, and its closing jump. Victim reactions are not among them: they
+// are queued by the hit test, not branched to by the move's own script.
+function branchesOf(key: ObjectKey, who: Who): ObjectKey[] {
+  const { events, end, next, offset = 0 } = script(key, who);
+  const branches: ObjectKey[] = [];
+  for (const event of events) {
+    switch (event.op) {
+      case 'handler':
+      case 'input':
+      case 'test':
+      case 'random':
+      case 'pick':
+      case 'command':
+        if (event.action) branches.push(sourceKey(event.action, event.offset));
+        break;
+      case 'stock':
+      case 'life':
+        if (event.target) branches.push(sourceKey(event.target, event.offset));
+        break;
+      case 'spawn':
+        if (event.busy) branches.push(sourceKey(event.busy, event.busyOffset));
+        break;
+    }
   }
-  return entries;
+  if (end === 'jump' && next !== null) branches.push(sourceKey(next, offset));
+  return branches;
+}
+
+// Each fighter's dash entries — every 'dash' key's command entry (DASH F)
+// plus its back dash (holding back on the dash key) — and the timelines those
+// entries' scripts can reach, read lazily once per fighter. The entry alone
+// survives a hit that interrupts the dash, so the running timeline decides
+// whether the fighter is still in the dash's own script.
+const dashes = new Map<Who, { entries: number[]; scripts: Set<ObjectKey> }>();
+function dashesOf(who: Who): { entries: number[]; scripts: Set<ObjectKey> } {
+  let dash = dashes.get(who);
+  if (!dash) {
+    const entries = [
+      ...new Set([
+        ...KEYS[who]
+          .filter(([control]) => control === 'dash')
+          .map(([, entry]) => entry),
+        BACK_DASH[who],
+      ]),
+    ];
+    const scripts = new Set<ObjectKey>();
+    const queue: ObjectKey[] = [];
+    for (const entry of entries) {
+      const command = entriesOf(who)[entry - 1];
+      for (const action of [
+        command.air,
+        command.near,
+        command.far,
+        command.crouch,
+      ])
+        if (action) queue.push(action);
+    }
+    for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+      if (scripts.has(key) || !exported(key, who)) continue;
+      scripts.add(key);
+      queue.push(...branchesOf(key, who));
+    }
+    dash = { entries, scripts };
+    dashes.set(who, dash);
+  }
+  return dash;
 }
 
 const gale = (match: WindMatch) => (match.wind.gale ? 2 : 1);
@@ -90,16 +149,21 @@ export function windPush(match: WindMatch, f: Fighter): number {
     typeof f.moving === 'number'
   )
     return Math.abs(f.moving) * WIND.walk * gale(match) * dir;
-  // 2. Dashing: the dash or back-dash command entry, a typed → → included.
-  // ponytail: a dash's follow-on that keeps the dash's command entry (a
-  // branch inside the dash script) is still pushed; key on the dash's source
-  // action as well, if play shows it matters.
-  if (f.action === 'script' && dashesOf(f.who).includes(f.entry))
-    return Math.abs(f.vx) * WIND.walk * gale(match) * dir;
+  // 2. Dashing: the dash or back-dash command entry, a typed → → included,
+  // while the running timeline is one the dash's own script can reach.
+  if (f.action === 'script') {
+    const dash = dashesOf(f.who);
+    if (
+      dash.entries.includes(f.entry) &&
+      f.branch !== null &&
+      dash.scripts.has(f.branch)
+    )
+      return Math.abs(f.vx) * WIND.walk * gale(match) * dir;
+  }
   // 3. Free flight: jumps, falls, reaction launches and knockbacks through
-  // the air. An air guard among them never: the spec's no-push list leaves
-  // guards nothing, and the free state carries a guarding body by velocity
-  // like any other flight.
+  // the air. A guard among them never: the spec's no-push list leaves guards
+  // nothing, and the free state carries a guarding body by velocity like any
+  // other flight.
   // ponytail: an air attack pressed during a jump is a 'script', so it does
   // not drift; the jump drifts again only if the fighter falls freely
   // afterwards.
@@ -107,7 +171,7 @@ export function windPush(match: WindMatch, f: Fighter): number {
     f.moving === 'velocity' &&
     f.action !== 'script' &&
     f.action !== 'superHeld' &&
-    f.action !== 'airGuard' &&
+    !guards.has(f.action) &&
     f.action !== 'win' &&
     f.action !== 'draw' &&
     f.action !== 'koLand' &&

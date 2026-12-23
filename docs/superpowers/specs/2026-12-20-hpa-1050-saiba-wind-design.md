@@ -45,8 +45,8 @@ The ticket's "about 150 px" is kept as 150. Every number is a starting value. Th
 Moves in this game are scripts that place the fighter step by step. The wind only adds to motion the fighter's own physics makes. It never adds to a scripted position. In code, three cases add a push:
 
 1. **Walking**: `f.action` is `'walk'` or `'backwalk'` and `f.moving` is a number (the free state's walk, `Match.move`). Push = `|f.moving| × k × dir`. With `k = 0.2`, a downwind walk is 1.2× and an upwind walk 0.8×.
-2. **Dashing**: `f.action === 'script'` and `f.entry` is the fighter's dash or back-dash command entry. These are `KEYS[who]`'s `'dash'` entry and `BACK_DASH[who]` (`commands.ts`). A typed → → enters the same entry, so it counts too. Push = `|f.vx| × k × dir`.
-3. **Free flight**: `f.moving === 'velocity'`, `f.action` is none of `'script'`, `'superHeld'`, `'win'`, `'draw'` or `'koLand'`, and `f.held` is not set. This covers jumps, falls and reaction launches or knockbacks through the air. Held victims are left out. So are the result timelines: `rollResult` also sets `moving = 'velocity'` for a win, a draw or a branched KO landing that moves by op 0x01, even on the ground. Push = `drift × dir`.
+2. **Dashing**: `f.action === 'script'`, `f.entry` is the fighter's dash or back-dash command entry, and `f.branch` is a timeline that entry's dash scripts can reach. These entries are `KEYS[who]`'s `'dash'` entry and `BACK_DASH[who]` (`commands.ts`). A typed → → enters the same entry, so it counts too. The branch test matters because the entry survives chained scripts: a victim hit out of the dash whose reaction plays as a timeline keeps it, but that reaction is no dash. The dash script's own branches — its landing and follow-ons — still count. Push = `|f.vx| × k × dir`.
+3. **Free flight**: `f.moving === 'velocity'`, `f.action` is none of `'script'`, `'superHeld'`, the shared `guards` set, `'win'`, `'draw'` or `'koLand'`, and `f.held` is not set. This covers jumps, falls and reaction launches or knockbacks through the air. Held victims and every guard are left out. So are the result timelines: `rollResult` also sets `moving = 'velocity'` for a win, a draw or a branched KO landing that moves by op 0x01, even on the ground. Push = `drift × dir`.
 
 Everything else gets no push. That covers every scripted skill, super, throw or grab (AKUMA SP, DoraEmon's Hug and SHUWA's GIANT STEP included), held victims, win and draw animations, ground knockback slides, guards and the intro. The push goes through `placeX` like the fighter's own motion, so walls clamp it, and `stopped` and `transfer` account for it as they do today.
 
@@ -62,14 +62,13 @@ Everything else gets no push. That covers every scripted skill, super, throw or 
 **Known simplifications** (marked `ponytail:` in code):
 
 - An air attack pressed during a jump is a `'script'`, so it does not drift. The jump drifts again only if the fighter falls freely afterwards.
-- A dash's follow-on that keeps the dash's command entry (a branch inside the dash script) is still pushed. Fix: key on the dash's source action as well, if play shows it matters.
 - A grab super whose own unattached objects move with a box would be pushed. The equivalence tests below catch this. If one does, also exclude objects whose owner holds a victim (`fighters[e.owner].grabbed`).
 
 ## Architecture
 
 ### `src/game/wind.ts` (new, no runtime imports)
 
-The light module, in the pattern of `src/game/cheats.ts` and `src/game/stages.ts`. `src/menu.ts`, `matchTypes.ts` (types only) and `rules/wind.ts` import it. `rules/wind.ts` needs `KEYS` and `BACK_DASH` from `commands.ts`, which imports `CHARACTERS` (every fighter's export). If the Menu's numbers lived there, `src/menu.ts` and the separate `profile.html` entry that imports it would load the whole roster.
+The light module, in the pattern of `src/game/cheats.ts` and `src/game/stages.ts`. `src/menu.ts`, `matchTypes.ts` (types only) and `rules/wind.ts` import it. `rules/wind.ts` needs `KEYS`, `BACK_DASH` and `entriesOf` from `commands.ts`, which imports `CHARACTERS` (every fighter's export), and the export's `script`/`exported` lookups for the dash scripts' branches. If the Menu's numbers lived there, `src/menu.ts` and the separate `profile.html` entry that imports it would load the whole roster.
 
 ```ts
 export type WindSetting = 'off' | 'right' | 'left' | 'galeRight' | 'galeLeft';
@@ -104,7 +103,7 @@ export function windShot(match: WindMatch, e: Effect): boolean; // adjusts e.x /
 export function windShown(match: WindMatch): Wind | undefined; // HUD read-out; undefined while off
 ```
 
-`WindMatch` is `{ wind: Wind }`. `dashEntries(who)` is built once per fighter from `KEYS` and `BACK_DASH`.
+`WindMatch` is `{ wind: Wind }`. `dashesOf(who)` is built once per fighter from `KEYS`, `BACK_DASH` and `entriesOf`: the dash command entries plus the timelines their stance actions can reach through the script's own branches.
 
 ### `match.ts` (one-line hooks)
 
@@ -132,7 +131,7 @@ With `wind.dir === 0`, `windPush` returns 0 and `windShot` does nothing to an un
 ### Trade-offs
 
 - **Displacement, not velocity.** The wind adds px in the motion passes and never writes `vx` or `vy` on a fighter. Recovered velocities, scripts' op 0x01 reads and reaction tables stay as they are, and switching the wind off cannot leave anything behind. The one exception is a stalled shot: its `vx` and `ax` are zeroed on purpose, and it is deleted when it reaches the floor.
-- **Classification by state, not a per-move list.** The three fighter cases read state the match already keeps (`action`, `moving`, `entry`). No fighter table is added, so every fighter, authored ones included, works with no data change.
+- **Classification by state, not a per-move list.** The three fighter cases read state the match already keeps (`action`, `moving`, `entry`, `branch`). No fighter table is added, so every fighter, authored ones included, works with no data change.
 - **No new HUD art or Svelte component.** The arrow and streaks live in `hud.ts`, and the Wind row reuses the Stage card's markup and stepping.
 
 ## Risks
