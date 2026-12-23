@@ -47,6 +47,8 @@ hit poses. For HPA-1080, apply the accents to the shared frames before the stand
    `(x1, y1)`–`(x2, y2)` counts when `(y1 > py) !== (y2 > py)` and
    `px < x1 + (x2 - x1) × (py - y1) / (y2 - y1)`; horizontal edges do not count. This keeps the visor
    light off the helmet outline and leaves the empty eye openings on 155–162 clear.
+   The `blade` group gives the axe on 127–129 and 2003 the gold of his own drawings, so it takes each scheme's trim
+   as theirs does; only those frames, as 137 and 138 use one of the two colours on their muzzle flame.
 3. Use the result for Commander and as the source for the other seven schemes in `ui/palettes.json`.
    The new poses and portrait already use Commander colours.
 

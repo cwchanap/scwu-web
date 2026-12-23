@@ -2447,13 +2447,14 @@ export class Match {
       }
       // Authored (HPA-1080): the fighter leaves a still afterimage where he
       // stands, or calls those that wait (rules/wake.ts), which the match takes
-      // as it would any object. A decided round leaves and calls none.
+      // as it would any object. A decided round leaves none, and each of its
+      // ticks takes them all before any script runs, so a call finds none.
       case 'wake':
         if (actor === self && !this.winner && !this.picking)
           wakeLeave(self, event.gap, this.roundTicks);
         break;
       case 'rally':
-        if (actor === self && !this.winner && !this.picking)
+        if (actor === self)
           for (const dash of wakeRally(self, owner, event, this.roundTicks))
             this.take(dash);
         break;
@@ -5362,8 +5363,9 @@ export class Match {
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
       // Authored (HPA-1010): an afterimage's blow is none a move memory knows,
-      // and opens no cancel for the fighter (rules/echo.ts), nor (HPA-1080) is a
-      // called one's (rules/wake.ts).
+      // and opens no cancel for the fighter (rules/echo.ts). Nor (HPA-1080) does
+      // a called one's (rules/wake.ts), which, carrying no command entry, a
+      // memory never knows either.
       const echoed = 'clip' in source && (source.echo || source.dash);
       if (!error && !echoed && memoryMeets(this, contact, (e) => this.cut(e)))
         continue;
