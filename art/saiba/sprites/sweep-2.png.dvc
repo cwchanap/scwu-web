@@ -1,0 +1,5 @@
+outs:
+- md5: 0b937480efc1732d4de93e7a6bf5cc94
+  size: 11965
+  hash: md5
+  path: sweep-2.png

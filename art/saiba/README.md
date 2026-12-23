@@ -101,3 +101,25 @@ What `tools/build.py` does to each drawing:
   and the same shade anywhere else has its red reduced by eight, as in the key drawings.
 - **Idle.** `idle` is the key drawing. `idle-2` and `idle-3` lower her head by one and two pixels at the neck, and her
   hand and the planted sword stay still.
+
+`check/preview.png` (DVC) is the preview page's screenshot: her clips between RYUKO's and SHUWA's, then every sprite with
+its anchor.
+
+How far each strike reaches, in game pixels from the anchor to the front edge of the sprite (the sword's tip, or the boot
+on a kick). SCWU-79 asks for about 120 px on the sword strikes. The 84 px blade held out by a bent arm already ends
+further out than that, so the hit boxes should follow these numbers:
+
+| Strike      | Reach | Height above her soles |
+| ----------- | ----- | ---------------------- |
+| `sword1-2`  | 171   | 60                     |
+| `sword2-2`  | 169   | 173                    |
+| `sword3-2`  | 215   | 99                     |
+| `lowcut-2`  | 180   | 81                     |
+| `sweep-2`   | 168   | 56                     |
+| `aircut-2`  | 177   | -3                     |
+| `updraft-2` | 154   | 287                    |
+| `updraft-3` | 116   | 279                    |
+| `kick1-2`   | 78    | 86                     |
+| `kick2-2`   | 143   | 130                    |
+| `kick3-3`   | 159   | 138                    |
+| `airheel-2` | 43    | 216                    |

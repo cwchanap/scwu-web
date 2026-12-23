@@ -33,11 +33,14 @@ FOLD = 107  # the idle's breathing folds rows away here, under her chin: the han
 # drawings whose anchor is the bottom centre of the whole sprite, not the soles
 LYING = {"tumble", "fly", "down", "ko", "air-dash"}
 SURE = 0.5  # a head match below this score is named at the end, to check by eye and correct in SIZE if it is wrong
-SIZE = {"ko": 1.12, "timeover": 1.05, "air-hit": 0.91, "tumble": 0.88, "fly": 0.74, "down": 0.95}
+SIZE = {"ko": 1.12, "timeover": 1.05, "air-hit": 0.91, "tumble": 0.88, "fly": 0.74, "down": 0.95, "aircut-2": 0.83, "airheel-1": 0.91,
+        "airheel-2": 0.93, "updraft-3": 0.87}
 # (star x, y, tip x, y) in drawing px, read by eye where sword.find() is wrong (the star or the blade is partly hidden)
 MARK = {"kick3-3": (515, 461, 317, 468)}
 # drawn too tall for the pose: the part below her chin is made this much shorter
-SHORT = {"walk-2": 0.84, "jump-2": 0.8, "crouch": 0.85, "crouch-guard": 0.78, "lowcut-2": 0.92, "kick2-2": 0.93, "kick3-3": 0.9}
+SHORT = {"walk-2": 0.84, "jump-2": 0.8, "crouch": 0.85, "crouch-guard": 0.78, "sword1-1": 0.92, "lowcut-2": 0.92,
+         "kick2-2": 0.93, "kick3-2": 0.85, "kick3-3": 0.9, "updraft-2": 0.9, "updraft-3": 0.85, "peace-2": 0.92,
+         "peace-3": 0.88}
 PAD = 200
 LEAST = {"coat": 40, "skirt": 90, "boots": 160}  # px, costume()
 
