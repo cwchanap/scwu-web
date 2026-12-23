@@ -1,10 +1,14 @@
-# SAIBA key drawings · HPA-1047
+# SAIBA sprites · HPA-1047, SCWU-79
+
+The two key drawings come first, then [her everyday body and basic attacks](#everyday-body-and-basic-attacks--scwu-79).
+
+## Key drawings
 
 The city idle and six-wing hover are the two proposed references for step 1.
 The city idle is 183 × 236 px. The hover is 368 × 277 px including the wings and rays.
 Place the hover about 10 px above the floor in the comparison. Keep the cats, wind and transformation effects separate.
 
-## Sources and export
+### Sources and export
 
 The built-in image generator drew both forms. `refs/concept.png` is the approved
 sheet from HPA-1047. `poses.txt` records the order, references and canvas sizes of
@@ -19,9 +23,9 @@ From the repository root, pull the references and review sprites, then
 rebuild with Pillow, NumPy and SciPy installed.
 
 ```sh
-dvc pull art/saiba/refs.dvc art/saiba/sprites.dvc
+dvc pull art/saiba/refs.dvc art/saiba/sprites/city.png.dvc art/saiba/sprites/six-wing.png.dvc
 python3 -I art/saiba/tools/keys.py
-dvc status art/saiba/sprites.dvc
+dvc status art/saiba/sprites/city.png.dvc art/saiba/sprites/six-wing.png.dvc
 ```
 
 The script calls SHUWA's shared `crisp.sprite` to remove the blue background,
@@ -59,3 +63,41 @@ The boundaries and sword landmarks belong to these two poses only.
 | Boots    | 905028 | 583018 | 382010  |
 | Wings    | F0F0F8 | 90C0D8 | 406088  |
 | Armour   | B8B8D0 | 707090 | 404058  |
+
+## Everyday body and basic attacks · SCWU-79
+
+Codex drew every pose as an edit of `refs/city.png`, one prompt each (`prompts/<pose>.txt`, all filled from
+`prompts/_pose.txt`). `sprites/` holds the results at game size, one PNG per drawing, and `sprites/anchors.json` the
+point that stands on her position (`anchor`: between her boots at the soles, or the bottom centre when she lies or flies
+flat) and the `size` of each. The names are the ones the game reads.
+
+| Set           | Drawings                                                                                                                                                                                                        |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Body          | `idle` to `idle-3`, `walk-1` to `-3`, `jump-1` to `-3`, `fall`, `crouch`, `guard`, `crouch-guard`, `air-guard`, `hit`, `air-hit`, `tumble`, `fly`, `down`, `getup`, `ko`, `timeover`, `dash`, `air-dash`, `win` |
+| Basic attacks | `sword1`, `sword2`, `sword3`, `kick1`, `kick2`, `lowcut`, `sweep`, `aircut`, `airheel` (`-1` the wind-up, `-2` the strike), `kick3`, `updraft`, `peace` (`-1` to `-3`)                                          |
+
+To draw poses again and rebuild them (Pillow, NumPy, SciPy and OpenCV installed, `codex` signed in, and `bun run assets`
+run once for the pose guides):
+
+```sh
+dvc pull art/saiba/refs.dvc
+DIR=art/saiba ENGINE=codex bash art/shuwa/draw.sh sword1-2 walk-2   # or a batch: body, attacks
+python3 -I art/saiba/tools/build.py sword1-2 walk-2                 # or a batch
+python3 -I art/saiba/tools/preview.py                               # out/preview.html, her clips beside RYUKO and SHUWA
+```
+
+The drawings land in `out/raw/` and are not committed. The pose guides are RYUKO's sprites, cut from the game into
+`out/posrefs/`, and are never committed either.
+
+What `tools/build.py` does to each drawing:
+
+- **Size.** Every drawing is pixelled at the key drawing's scale, corrected by the size of her head, which the key
+  drawing's head finds. `SIZE` holds the factors set by eye where it is wrong (lying, tumbling, a bowed head). `SHORT`
+  makes the part below her chin shorter on the few drawings that came out too tall for the pose.
+- **Sword.** The model drew the blade anywhere from 58 to 110 px long. `tools/sword.py` finds the teal star in the guard
+  and the tip, and cuts out or repeats a slice of the blade's straight part, so it is 84 px on every sprite, as on the key
+  drawing. The build measures it again afterwards and names any drawing that is off by more than 1.5 px.
+- **Colours.** The table above, and nothing else. The coat, skirt and boots keep their own shades for the colour schemes,
+  and the same shade anywhere else has its red reduced by eight, as in the key drawings.
+- **Idle.** `idle` is the key drawing. `idle-2` and `idle-3` lower her head by one and two pixels at the neck, and her
+  hand and the planted sword stay still.

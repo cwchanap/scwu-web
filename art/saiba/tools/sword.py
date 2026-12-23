@@ -1,0 +1,82 @@
+"""Find SAIBA's sword on a full-size drawing and set its blade to one length.
+
+The model draws the blade up to about a fifth too long or too short. The blade is straight with one cross-section along most
+of its length, so a slice of that part is cut out or repeated and the tip moves along the blade's own line. The guard, the
+tip's shape, the width and the drawn lines keep their size.
+"""
+import cv2
+import numpy as np
+from scipy import ndimage as ndi
+
+BLADE = 84  # game px from the teal star in the guard to the tip, as on the key drawing
+CUT = 0.6  # where along the blade the slice is cut or repeated, from the star
+
+
+def masks(rgb):
+    r, g, b = rgb.astype(int).transpose(2, 0, 1)
+    gold = (r > 170) & (g > 90) & (b < 90) & (r - b > 110)
+    teal = (r < 70) & (g > 70) & (b > 70) & (abs(g - b) < 45)
+    white = (rgb.min(-1) > 175) & (rgb.max(-1).astype(int) - rgb.min(-1) < 50)
+    return gold, teal, white
+
+
+def find(rgb, bg):
+    """(star x, y, tip x, y) in drawing px, or None: the teal star is a small teal blob closed in by gold, and the blade is
+    the way out from it that runs furthest over teal and white."""
+    gold, teal, white = masks(rgb)
+    lab, n = ndi.label(teal)
+    best = None
+    for i, box in enumerate(ndi.find_objects(lab), 1):
+        size = (lab[box] == i).sum()
+        if not 60 < size < 4000:
+            continue
+        y0, x0 = max(0, box[0].start - 14), max(0, box[1].start - 14)
+        win = (slice(y0, box[0].stop + 14), slice(x0, box[1].stop + 14))
+        blob = lab[win] == i
+        ring = ndi.binary_dilation(blob, iterations=12) & ~ndi.binary_dilation(blob, iterations=5)
+        share = (gold[win] & ring).sum() / ring.sum()
+        if best is None or share > best[0]:
+            best = share, ndi.center_of_mass(blob), (y0, x0)
+    if best is None or best[0] < 0.45:
+        return None
+    cy, cx = best[1][0] + best[2][0], best[1][1] + best[2][1]
+    h, w = rgb.shape[:2]
+    figure = (np.abs(rgb.astype(int) - np.array(bg)).max(-1) > 40) | teal  # the dark teal is close to the background
+    figure = ndi.binary_closing(figure, iterations=2)
+    figure &= ndi.binary_dilation(gold | teal | white, iterations=10)  # so no way out runs on across her clothes
+    runs = []
+    for deg in np.arange(0, 360, 0.5):
+        d = np.array([np.cos(np.radians(deg)), np.sin(np.radians(deg))])
+        t = np.arange(0, 600)
+        x, y = (cx + t * d[0]).astype(int), (cy + t * d[1]).astype(int)
+        ok = (x >= 0) & (y >= 0) & (x < w) & (y < h)
+        x, y = x[ok], y[ok]
+        out = np.nonzero(~figure[y, x])[0]
+        end = out[0] if len(out) else len(x)
+        runs.append((teal[y[:end], x[:end]].sum(), end, deg))
+    most = max(r[0] for r in runs)
+    if most < 60:
+        return None
+    # the blade's own line is the longest run among the directions that hold most of its teal line
+    _, end, deg = max((r for r in runs if r[0] > 0.8 * most), key=lambda r: r[1])
+    return cx, cy, cx + end * np.cos(np.radians(deg)), cy + end * np.sin(np.radians(deg))
+
+
+def set_length(rgb, mark, want, half):
+    """The drawing with its blade `want` drawing px long. half: how far either side of the blade's line is moved with it."""
+    sx, sy, tx, ty = mark
+    have = float(np.hypot(tx - sx, ty - sy))
+    ux, uy = (tx - sx) / have, (ty - sy) / have
+    h, w = rgb.shape[:2]
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    u, v = (x - sx) * ux + (y - sy) * uy, -(x - sx) * uy + (y - sy) * ux
+    cut = CUT * min(have, want)
+    longest = max(have, want) + 12
+    on = (np.abs(v) <= half) & (u > cut) & (u < longest)
+    src = np.where(on, np.maximum(u + have - want, cut), u)
+    # past the old tip the drawing's own background fills in
+    mx, my = (sx + src * ux - v * uy).astype(np.float32), (sy + src * uy + v * ux).astype(np.float32)
+    moved = cv2.remap(rgb, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    out = rgb.copy()
+    out[on] = moved[on]
+    return out
