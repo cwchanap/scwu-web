@@ -196,6 +196,8 @@ const hudScene = () => {
     underPower: () => [images[1], images[2]],
     marks: () => [rects[0], rects[1]],
     glows: () => [rects[2], rects[3]],
+    // The read-out's backing strips come after those, as one is first needed.
+    backs: () => rects.slice(4),
     tag: () => texts[0],
     cuts: () => [texts[1], texts[2]],
     counter: () => texts[3],
@@ -211,6 +213,50 @@ const hudScene = () => {
     texts: () => [...texts],
   };
 };
+
+// HPA-1080: 5-TIMES's wake pips and ×5 stand on a dark, see-through strip
+// clear of his name; no other read-out has one.
+it.each([0, 1])('backs 5-TIMES’s wake read-out alone, side %i', (side) => {
+  const hud = hudScene();
+  const update = createHud(hud.as, (key) => key);
+  for (const name of hud.names())
+    Object.assign(name, { displayWidth: 100, displayHeight: 20 });
+  const sides: ['fivetimes', 'shuwa'] | ['shuwa', 'fivetimes'] = side
+    ? ['shuwa', 'fivetimes']
+    : ['fivetimes', 'shuwa'];
+  const before = hud.images().length;
+  update(new Match('practice', false, 0, sides), undefined);
+  const [back, ...others] = hud.backs();
+  expect(others).toEqual([]);
+  expect(back.visible).toBe(true);
+
+  const plate = hud.names()[side];
+  const tag = hud.texts().find((text) => text.text === '×5')!;
+  // His five diamonds, on his side of the screen, over the strip.
+  const pips = hud
+    .images()
+    .slice(before)
+    .filter((pip) => pip.visible && pip.x > 480 === !!side);
+  expect(pips).toHaveLength(5);
+  const top = back.y;
+  const edge = plate.x + (side ? plate.displayWidth : 0);
+  const width = (back as unknown as { size: { width: number } }).size.width;
+  // It starts below the name, reaches past the first pip at the plate's face
+  // edge and past the far end of the tag, and lies under the pips.
+  expect(top).toBeGreaterThan(plate.y + plate.displayHeight);
+  expect(back.x).toBe(side ? edge + 3 : edge - 3);
+  const end = back.x + (side ? -width : width);
+  const tagEnd = tag.x + (side ? -tag.width : tag.width);
+  expect(side ? end < tagEnd : end > tagEnd).toBe(true);
+  for (const pip of pips) {
+    expect(pip.y).toBeGreaterThan(top);
+    expect(pip.depth).toBeGreaterThan(back.depth);
+  }
+
+  // Another fighter in the slot: the strip goes with the diamonds.
+  update(new Match('practice', false, 0, ['ryuko', 'ryuko']), undefined);
+  expect(back.visible).toBe(false);
+});
 
 it('draws the Damage cut labels over the face strips and names', () => {
   const hud = hudScene();

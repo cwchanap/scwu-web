@@ -238,7 +238,7 @@ export function wakeRead(
 
 // The HUD's read-out: a gold pip for him, then one for each of the wake, filled
 // while it waits and hollow while empty, and the count he is with them all out,
-// lit then. Undefined for a fighter with no wake.
+// lit then, on a backing strip. Undefined for a fighter with no wake.
 export function wakeRow(f: Fighter) {
   const spec = wakeOf(f.who);
   if (!spec) return undefined;
@@ -251,6 +251,7 @@ export function wakeRow(f: Fighter) {
       ),
     ],
     tag: { text: `×${spec.most + 1}`, lit: out === spec.most },
+    backed: true,
   };
 }
 
