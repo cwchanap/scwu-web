@@ -127,6 +127,37 @@ describe('5-TIMES: the wake', () => {
 });
 
 describe('5-TIMES: CATCH UP', () => {
+  // The wind (rules/wind.ts) carries shots, and a gale stalls one flying into
+  // it: a called afterimage is neither, and still comes straight to him.
+  it.each([1, -1] as const)(
+    'comes to him the same way through a gale blowing to %i',
+    (dir) => {
+      const paths = (wind: Match['wind']) => {
+        const { match, one, two } = fight(['fivetimes', 'ryuko'], 700);
+        place(match, 960, 1700);
+        for (const [x, y] of [
+          [300, 0],
+          [600, -200],
+          [1300, 0],
+          [1600, -250],
+        ])
+          leave(match, one, x, y);
+        match.wind = wind;
+        call(match);
+        const seen: number[][] = [];
+        for (let t = 0; t < 200 && one.action === 'script'; t++) {
+          match.step({}, {});
+          seen.push(called(match).flatMap((e) => [e.x, e.y]));
+        }
+        expect(one.action).toBe('idle');
+        return { seen, hp: two.hp };
+      };
+      const still = paths({ dir: 0, gale: false });
+      expect(still.seen.some((at) => at.length === 8)).toBe(true);
+      expect(paths({ dir, gale: true })).toEqual(still);
+    },
+  );
+
   it.each([
     ['facing right', 900, 600, 1],
     ['facing left', 600, 900, -1],

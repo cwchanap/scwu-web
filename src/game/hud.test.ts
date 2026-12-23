@@ -197,7 +197,7 @@ const hudScene = () => {
     marks: () => [rects[0], rects[1]],
     glows: () => [rects[2], rects[3]],
     // The read-out's backing strips come after those, as one is first needed.
-    backs: () => rects.slice(4),
+    backs: () => rects.slice(16),
     tag: () => texts[0],
     cuts: () => [texts[1], texts[2]],
     counter: () => texts[3],

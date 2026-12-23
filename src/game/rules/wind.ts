@@ -263,8 +263,8 @@ const boxed = (e: Effect) =>
 // The wind's say over an object after moveObjects' motion. True once a
 // stalled shot reaches the floor with nothing queued, which the match takes
 // as delete it. Only a shot — anyone's owned object with a box and sideways
-// motion, no stage layer, screen object, follower or afterimage body — ever
-// moves here. One of the grabbing move never does while its owner holds the
+// motion, no stage layer, screen object, follower or afterimage (ECHO's body,
+// or one a wake's call dashes to its fighter) — ever moves here. One of the grabbing move never does while its owner holds the
 // victim: it is part of the throw's or super's choreography — the doll
 // chasing EN Chuck's victim, *viper fire striking VIPER FINAL's — placed to
 // meet a victim who cannot move, which the wind must not blow wide. The
@@ -302,6 +302,7 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     e.screen ||
     e.follow ||
     e.echo ||
+    e.dash ||
     !boxed(e) ||
     e.vx === 0 ||
     grabMove
