@@ -1645,9 +1645,7 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
     expect(tile(select)).toEqual([[31, forms, 0]]);
     // The chip is the driven side's alone.
     expect([select.chip(0), select.chip(1)]).toEqual([{ forms, lit: 0 }, null]);
-    // The face leaves for a tick, as on leaving a cell, and SHIN-Z's comes in.
-    select.step({ ex: true });
-    expect([select.hover[0], faces(select, 0)]).toEqual([-1, []]);
+    // SHIN-Z's face takes the other's place at once.
     select.step({ ex: true });
     expect([select.hover[0], faces(select, 0)]).toEqual([31, ['shinz']]);
     expect(faces(select, 1)).toEqual(['zmega']);
@@ -1659,6 +1657,28 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
     run(select, [{}, { ex: true }, {}]);
     expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([0, ['zmega']]);
     expect(tile(select)).toEqual([[31, forms, 0]]);
+  });
+
+  it('takes a button pressed on the tick after a flip, for each side', () => {
+    const select = onZMega();
+    select.step({ ex: true });
+    select.step({ punch: true });
+    expect(select.decided).toEqual([true, false]);
+    run(select, [{}, { ex: true }]);
+    select.step({ punch: true });
+    while (!select.done) select.step({ punch: true });
+    expect(select.done).toEqual(['shinz', 'shinz']);
+
+    const joined = new CharacterSelect(
+      [[...Z_MEGA], [...Z_MEGA]],
+      false,
+      null,
+      true,
+    );
+    joined.step();
+    joined.step({}, { ex: true });
+    joined.step({}, { punch: true });
+    expect(joined.decided).toEqual([false, true]);
   });
 
   it('never chooses and never joins 2P, whose EX drives the solo side too', () => {

@@ -638,8 +638,7 @@ export class CharacterSelect extends Screen {
     return true;
   }
 
-  // A side's face and lettering leave, and its cursor rests on no one for a
-  // tick.
+  // A side's face and lettering leave, and its cursor rests on no one.
   private leave(p: number) {
     const seat = this.team ? 4 * p + 3 : p;
     for (const o of this.objects)
@@ -648,14 +647,14 @@ export class CharacterSelect extends Screen {
   }
 
   // EX flips the form under the cursor (authored, HPA-1082): the portrait
-  // leaves and the other's comes in as when a cursor enters a cell.
+  // leaves and the other's comes in at once, without the empty tick of a move
+  // between cells, which would spend a button pressed right after EX.
   private flip(p: number) {
     const index = this.cellUnder(p);
-    const two = this.twoForms.find((each) => each.cell === index);
-    if (!two) return;
+    if (!this.twoForms.some((two) => two.cell === index)) return;
     if (!this.flipped[p].delete(index)) this.flipped[p].add(index);
-    two.shown = this.lit(p, index);
     this.leave(p);
+    this.rest(p, 0);
   }
 
   // VS multi's button (0x40754c) seats the player as the side's next member
