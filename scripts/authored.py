@@ -518,6 +518,11 @@ MOVE_EVENTS = {
     # (HPA-1010, src/game/rules/phase.ts) `phase` puts the owner in the phase its spec's `phase` block names, whose settings
     # then apply to the end of the round.
     "phase": dict(),
+    # (HPA-1080, src/game/rules/wake.ts) `wake` leaves a still afterimage where the owner stands (with `gap`, none sooner than
+    # the spec's `wake.gap` after the last so left); `rally` calls those that wait to dash to him, each hitting for `damage`
+    # with the responses `ids` (as `responses` gives them), the call's last contact with `last` when all `wake.most` were out.
+    "wake": dict(gap=False),
+    "rally": dict(damage=0, ids=[0] * 6, last=None),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 
@@ -853,6 +858,49 @@ def echo_data(who, spec, scripts):
     return dict(echo)
 
 
+WAKE_FIELDS = ("most", "ticks", "gap", "speed", "spacing", "fade", "tint", "box", "dash", "streak")
+WAKE_BOX_FIELDS = ("x", "y", "w", "h", "kind")
+
+
+def wake_keys(wake):
+    """The scripts a wake's called afterimages are drawn by (spec.json `wake`), which only the runtime enters."""
+    return [wake["dash"], wake["streak"]]
+
+
+def wake_data(who, spec, scripts):
+    """A wake (HPA-1080, spec.json `wake`, src/game/rules/wake.ts): `most` still afterimages wait, each `ticks` ticks,
+    fading over the last `fade`, and one an event asks to space out is left no sooner than `gap` ticks after another. Called,
+    each dashes at `speed` (source velocity) `spacing` ticks after the one before it, hitting with `box` (`x`, `y`, `w`, `h`
+    and `kind`, as a `box` event's; the call gives its damage), drawn with `tint`, an op 0x23 colour, by the script `dash`,
+    with the script `streak` behind it. `most`, `ticks`, `speed` and `fade` are whole numbers from 1, `gap` and `spacing`
+    from 0, and both scripts are the fighter's. Passed through as written, once it is whole. None without a block (an
+    omitted key: one that is there is checked, even empty)."""
+    if "wake" not in spec:
+        return None
+    wake = spec["wake"]
+    if not isinstance(wake, dict):
+        sys.exit(f"{who}'s wake is {json.dumps(wake)}, not an object; refusing to export.")
+    if lost := [k for k in WAKE_FIELDS if k not in wake]:
+        sys.exit(f"{who}'s wake lacks {lost}; refusing to export.")
+    if extra := sorted(set(wake) - set(WAKE_FIELDS)):
+        sys.exit(f"{who}'s wake has {extra}, which are not wake settings; refusing to export.")
+    whole = lambda v: type(v) is int
+    least = dict(most=1, ticks=1, gap=0, speed=1, spacing=0, fade=1)
+    if bad := [k for k, n in least.items() if not whole(wake[k]) or wake[k] < n]:
+        sys.exit(f"{who}'s wake has {bad}, which are not whole numbers of their least or more {least}; refusing to export.")
+    tint = wake["tint"]
+    if not isinstance(tint, dict) or set(tint) != set(GLOW_FIELDS) or any(not whole(v) for v in tint.values()):
+        sys.exit(f"{who}'s wake tint is {json.dumps(tint)}, not whole numbers for {list(GLOW_FIELDS)}; refusing to export.")
+    box = wake["box"]
+    if (not isinstance(box, dict) or set(box) != set(WAKE_BOX_FIELDS) or any(not whole(v) for v in box.values())
+            or box["w"] < 1 or box["h"] < 1):
+        sys.exit(f"{who}'s wake box is {json.dumps(box)}, not whole numbers for {list(WAKE_BOX_FIELDS)} with a width and "
+                 "a height; refusing to export.")
+    if lost := sorted(k for k in wake_keys(wake) if str(k) not in scripts):
+        sys.exit(f"{who}'s wake names {lost}, which it lacks; refusing to export.")
+    return dict(wake)
+
+
 PHASE_FIELDS = ("at", "move")
 PHASE_OPTIONAL = ("stocks", "tint", "swap", "aura", "memory", "guard", "walk", "armour", "cpu")
 CPU_FIELDS = ("flags", "probability", "min", "max", "steps")
@@ -1098,13 +1146,17 @@ def export_authored(fighter, folder, donors, originals=()):
     memory = memory_data(who, spec, scripts, folder)  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
     echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
+    wake = wake_data(who, spec, scripts)  # likewise: a called afterimage and its streak are drawn by their scripts
     # The donor's result poses that play from a script (one that rolls, HPA-1080), but those `results` replaces.
     results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
+    if not wake and any(e["op"] in ("wake", "rally") for script in scripts.values() for e in script["events"]):
+        sys.exit(f"{who}'s moves leave or call a wake, which needs a wake block; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),
-                                    *(echo_keys(echo) if echo else []), *results.values()])
+                                    *(echo_keys(echo) if echo else []), *(wake_keys(wake) if wake else []),
+                                    *results.values()])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
@@ -1443,6 +1495,8 @@ def export_authored(fighter, folder, donors, originals=()):
         data["phase"] = phase
     if echo:
         data["echo"] = echo
+    if wake:
+        data["wake"] = wake
     # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a fighter
     # that opens only in VS single.
     data.update(spec["stats"], select=dict(source["select"], actions=select),

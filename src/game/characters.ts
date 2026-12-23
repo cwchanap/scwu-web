@@ -197,6 +197,8 @@ export type FighterData = typeof ryuko & {
   // Authored (HPA-1010): an afterimage that plays one of his moves again
   // (rules/echo.ts).
   echo?: EchoSpec;
+  // Authored (HPA-1080): afterimages he leaves and calls (rules/wake.ts).
+  wake?: WakeSpec;
 };
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
@@ -338,6 +340,24 @@ export type EchoSpec = {
   tint: Color;
   moves: EchoMove[];
 };
+// A fighter's wake (HPA-1080, rules/wake.ts; spec.json `wake`): at most `most`
+// still afterimages wait, each for `ticks` ticks, the last `fade` of them fading
+// out, with one left no sooner than `gap` ticks after another by an event that
+// asks it. Called, each dashes at `speed` (source velocity) `spacing` ticks
+// after the one before, hitting with `box`; it is drawn with the colour `tint`
+// (op 0x23's), by the script `dash`, with the script `streak` behind it.
+export type WakeSpec = {
+  most: number;
+  ticks: number;
+  gap: number;
+  speed: number;
+  spacing: number;
+  fade: number;
+  tint: Color;
+  box: { x: number; y: number; w: number; h: number; kind: number };
+  dash: number;
+  streak: number;
+};
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it
 // plays as it goes up (`raise`), stands (`stance`), walks forward (`walk`) and
@@ -450,6 +470,9 @@ export const phaseOf = (who: Who): PhaseSpec | undefined =>
 // DELTA's ECHO (HPA-1010); no other fighter has one.
 export const echoOf = (who: Who): EchoSpec | undefined =>
   (CHARACTERS[who] as { echo?: EchoSpec } | undefined)?.echo;
+// 5-TIMES's wake (HPA-1080); no other fighter has one.
+export const wakeOf = (who: Who): WakeSpec | undefined =>
+  (CHARACTERS[who] as { wake?: WakeSpec } | undefined)?.wake;
 // Whether sound `index` of an authored fighter is one of his voice lines or
 // reactions (the exported `voiceSounds`); none of a recovered fighter's is.
 export const isVoiceSound = (who: Who, index: number): boolean =>

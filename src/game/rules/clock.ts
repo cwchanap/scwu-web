@@ -148,7 +148,15 @@ export function clockStep(match: ClockMatch, f: Fighter) {
 // The HUD's lamps (hud.ts), nearest his face first: one lit for each minute
 // left, the last minute's blinking red, a dark one for each minute gone. At
 // the low-life line all blink red.
-export type Pip = 'lit' | 'red' | 'dark';
+export type Pip =
+  | 'lit'
+  | 'red'
+  | 'dark'
+  // Authored (HPA-1080): 5-TIMES's wake's diamonds (rules/wake.ts): his own,
+  // one that waits and an empty one.
+  | 'gold'
+  | 'ruby'
+  | 'hollow';
 export function clockPips(match: ClockMatch, f: Fighter): Pip[] | undefined {
   const lamp = lampOf(f.who);
   if (!lamp) return undefined;

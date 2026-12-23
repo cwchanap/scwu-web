@@ -12,11 +12,13 @@
       ["drill", 4],
       ["axe", 5],
       ["iori", 6],
-      ["dash", 10]
+      ["dash", 10],
+      ["ex", 7]
     ],
     "backDash": 11,
     "labels": {
-      "iori": "Dash P"
+      "iori": "Dash P",
+      "ex": "Catch up"
     },
     "lowLifeSupers": []
   },
@@ -30,12 +32,41 @@
     "en": 400
   },
   "commands": {
-    "keep": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    "keep": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    "new": {
+      "7": {
+        "window": 40,
+        "near": 18001,
+        "far": 18001,
+        "air": 0,
+        "crouch": 18001,
+        "steps": [12288, 12292, 12288, 12294, 8320]
+      }
+    },
+    "names": { "7": "CATCH UP" }
+  },
+  "moves": "moves.json",
+  "levels": { "18001": 31 },
+  "wake": {
+    "most": 4,
+    "ticks": 400,
+    "gap": 100,
+    "speed": 2400,
+    "spacing": 4,
+    "fade": 60,
+    "tint": { "mode": 1, "r": 8, "g": -16, "b": -12, "fade": 0 },
+    "box": { "x": 10, "y": -60, "w": 40, "h": 52, "kind": 4 },
+    "dash": 18010,
+    "streak": 18011
   },
   "keepDrawings": "accents.json",
   "patch": [
     { "script": "2", "op": "motion", "vx": 350, "set": { "vx": 455 } },
     { "script": "3", "op": "motion", "vx": -300, "set": { "vx": -390 } },
+    { "script": "6", "add": { "op": "wake", "gap": false, "t": 30 } },
+    { "script": "11", "add": { "op": "wake", "gap": true, "t": 0 } },
+    { "script": "12", "add": { "op": "wake", "gap": true, "t": 0 } },
+    { "script": "327", "add": { "op": "wake", "gap": true, "t": 0 } },
     { "script": "11", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
     { "script": "327", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
     {

@@ -1,0 +1,515 @@
+// 5-TIMES's wake and CATCH UP (HPA-1080, rules/wake.ts): the still afterimages
+// he leaves, and the call that dashes them all to him.
+import { describe, expect, it } from 'vitest';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
+import { readout } from './rules';
+import { wakeImages, wakeLeave } from './rules/wake';
+import { CharacterSelect } from './select';
+
+type Side = 'fivetimes' | 'ryuko';
+
+// A practice match, the two `gap` apart.
+function fight(sides: [Side, Side] = ['fivetimes', 'ryuko'], gap = 300) {
+  const match = new Match('practice', false, 3, sides);
+  const [one, two] = match.fighters;
+  two.x = one.x + gap;
+  for (let t = 0; t < 2; t++) match.step({}, {});
+  return { match, one, two };
+}
+const run = (match: Match, ticks: number, one: Input = {}, two: Input = {}) => {
+  for (let t = 0; t < ticks; t++) match.step(one, two);
+};
+// Places `f` at x, and its opponent at `foe`, both still and facing each other.
+function place(match: Match, x: number, foe: number) {
+  const [one, two] = match.fighters;
+  [one.x, two.x] = [x, foe];
+  run(match, 20);
+  expect([one.action, two.action]).toEqual(['idle', 'idle']);
+  [one.x, two.x] = [x, foe];
+}
+// Leaves one of `f`'s at (x, y), as his `wake` events do, without moving him.
+function leave(match: Match, f: Fighter, x: number, y = 0) {
+  const at = { x: f.x, y: f.y };
+  Object.assign(f, { x, y });
+  wakeLeave(f, false, match.roundTicks);
+  Object.assign(f, at);
+}
+const called = (match: Match, owner = 0) =>
+  match.effects.filter((e) => e.dash && e.owner === owner);
+// CATCH UP by its key, held one tick.
+const call = (match: Match, two: Input = {}) => match.step({ ex: true }, two);
+// Runs until the call pose ends, at most 200 ticks.
+function untilFree(match: Match, two: Input = {}) {
+  const [one] = match.fighters;
+  for (let t = 0; t < 200 && one.action === 'script'; t++) match.step({}, two);
+  expect(one.action).toBe('idle');
+}
+
+describe('5-TIMES: the wake', () => {
+  it('leaves one at the start of a run or a back dash, once a second at most, shared', () => {
+    const { match, one } = fight();
+    const at = one.x;
+    run(match, 3, { dash: true, right: true });
+    expect(one.branch).toBe(11);
+    expect(one.wake.waiting.map((w) => w.x)).toEqual([at]);
+    run(match, 80);
+    expect(one.action).toBe('idle');
+    // The back dash within a second of the run leaves none.
+    run(match, 3, { dash: true, left: true });
+    expect(one.branch).toBe(12);
+    expect(one.wake.waiting).toHaveLength(1);
+    run(match, 120);
+    const from = one.x;
+    run(match, 3, { dash: true, left: true });
+    expect(one.wake.waiting.map((w) => w.x)).toEqual([at, from]);
+  });
+
+  it('leaves one where a high jump is highest', () => {
+    const { match, one } = fight(['fivetimes', 'ryuko'], 900);
+    run(match, 12, { dash: true, right: true });
+    run(match, 2, { dash: true, right: true, jump: true });
+    expect(one.branch).toBe(6);
+    let top = 0;
+    let x = 0;
+    for (let t = 0; t < 100 && one.action === 'script'; t++) {
+      match.step({}, {});
+      if (one.y < top) [top, x] = [one.y, one.x];
+    }
+    expect(top).toBeLessThan(-300);
+    expect(one.wake.waiting).toHaveLength(2);
+    expect(one.wake.waiting[1]).toMatchObject({ x, y: top });
+  });
+
+  it('keeps four, a fifth taking the oldest one’s place', () => {
+    const { match, one } = fight();
+    for (const x of [100, 200, 300, 400, 500]) leave(match, one, x);
+    expect(one.wake.waiting.map((w) => w.x)).toEqual([200, 300, 400, 500]);
+  });
+
+  it('fades each after 4 s, a super’s freeze holding its time', () => {
+    const { match, one } = fight();
+    leave(match, one, 100);
+    run(match, 339);
+    // Solid until its last 0.6 s.
+    expect(wakeImages(one)[0].alpha).toBe(1);
+    run(match, 31);
+    expect(wakeImages(one)[0].alpha).toBeCloseTo(0.5, 5);
+    match.freeze = 50;
+    run(match, 30);
+    expect(wakeImages(one)[0].alpha).toBeCloseTo(0.5, 5);
+    run(match, 20 + 29);
+    expect(one.wake.waiting).toHaveLength(1);
+    run(match, 1);
+    expect(one.wake.waiting).toHaveLength(0);
+  });
+
+  it('lights a pip for each that waits, and ×5 with all four', () => {
+    const { match, one } = fight();
+    const row = () => {
+      const read = readout(match, one);
+      return [read?.pips?.join(' '), read?.tag];
+    };
+    expect(row()).toEqual([
+      'gold hollow hollow hollow hollow',
+      { text: '×5', lit: false },
+    ]);
+    for (const x of [100, 200]) leave(match, one, x);
+    expect(row()[0]).toBe('gold ruby ruby hollow hollow');
+    for (const x of [300, 400]) leave(match, one, x);
+    expect(row()).toEqual([
+      'gold ruby ruby ruby ruby',
+      { text: '×5', lit: true },
+    ]);
+    expect(readout(match, match.fighters[1])).toBeUndefined();
+  });
+});
+
+describe('5-TIMES: CATCH UP', () => {
+  it.each([
+    ['facing right', 900, 600, 1],
+    ['facing left', 600, 900, -1],
+  ] as const)('is ↓←G, %s', (_, x, foe, facing) => {
+    const { match, one } = fight();
+    place(match, x, foe);
+    // He faces the opponent; back is away from him.
+    expect(one.facing).toBe(-facing);
+    const back: Input = facing === 1 ? { right: true } : { left: true };
+    run(match, 3, { crouch: true });
+    run(match, 3, { crouch: true, ...back });
+    run(match, 3, back);
+    run(match, 2, { ...back, punch: true });
+    expect(one.branch).toBe(18003);
+  });
+
+  it('is a short feint with none out', () => {
+    const { match, one, two } = fight();
+    call(match);
+    expect(one.branch).toBe(18003);
+    run(match, 29);
+    expect(one.branch).toBe(18003);
+    run(match, 2);
+    expect(one.action).toBe('idle');
+    expect(called(match)).toEqual([]);
+    expect(two.hp).toBe(two.maxHp);
+  });
+
+  it.each([
+    ['punch', { punch: true }],
+    ['kick', { kick: true }],
+  ] as const)('cancels his %s that reaches into CATCH UP', (_, input) => {
+    const { match, one, two } = fight(['fivetimes', 'ryuko'], 90);
+    run(match, 1, input);
+    for (let t = 0; t < 60 && two.hp === two.maxHp; t++) match.step({}, {});
+    expect(two.hp).toBeLessThan(two.maxHp);
+    // Still in the move, its hit-stop passing: the key cuts it short.
+    expect(one.action).not.toBe('idle');
+    for (let t = 0; t < 30 && one.branch !== 18003; t++)
+      match.step({ ex: t % 2 === 0 }, {});
+    expect(one.branch).toBe(18003);
+  });
+
+  it('ends the pose when those it called for fade before they can leave', () => {
+    const { match, one, two } = fight();
+    leave(match, one, 100);
+    run(match, 395);
+    call(match);
+    expect(one.branch).toBe(18001);
+    untilFree(match);
+    expect([one.wake.waiting, called(match)]).toEqual([[], []]);
+    expect(two.hp).toBe(two.maxHp);
+  });
+
+  it('dashes each in a straight line to him, the nearest first, holding the pose until the last arrives', () => {
+    const { match, one, two } = fight();
+    place(match, 1200, 700);
+    two.y = 0;
+    const spots = [
+      [200, 0],
+      [400, -250],
+      [500, 0],
+      [900, 0],
+    ];
+    for (const [x, y] of spots) leave(match, one, x, y);
+    call(match);
+    run(match, 12);
+    expect(one.wake.waiting).toEqual([]);
+    const dashes = called(match);
+    // Nearest first, a spacing apart.
+    expect(dashes.map((e) => e.x)).toEqual([900, 500, 400, 200]);
+    expect(dashes.map((e) => e.dash!.wait)).toEqual([0, 4, 8, 12]);
+    const starts = dashes.map((e) => [e.x, e.y]);
+    const paths = dashes.map(() => [] as [number, number][]);
+    let ticks = 0;
+    for (; called(match).length; ticks++) {
+      expect(one.branch).toBe(18001);
+      dashes.forEach((e, i) => paths[i].push([e.x, e.y]));
+      match.step({}, {});
+      expect(ticks).toBeLessThan(100);
+    }
+    dashes.forEach((e, i) => {
+      const [sx, sy] = starts[i];
+      for (const [x, y] of paths[i])
+        expect((x - sx) * (one.y - sy) - (y - sy) * (one.x - sx)).toBeCloseTo(
+          0,
+          3,
+        );
+      expect([e.x, e.y]).toEqual([
+        expect.closeTo(one.x, 6),
+        expect.closeTo(one.y, 6),
+      ]);
+    });
+    // One from the air comes down at an angle.
+    expect(paths[2].some(([, y]) => y < -20 && y > -230)).toBe(true);
+    // At 36 canvas px a tick, the far one, 1000 px off, takes 28; it left 12
+    // after the first.
+    expect(ticks).toBeGreaterThanOrEqual(40);
+    // Recovery: 20 ticks once the last has arrived.
+    let after = 0;
+    for (; one.action === 'script'; after++) match.step({}, {});
+    expect(after).toBeGreaterThanOrEqual(19);
+    expect(after).toBeLessThanOrEqual(23);
+  });
+
+  it('hits once each for 18, the last of four knocking him down', () => {
+    const { match, one, two } = fight();
+    place(match, 1000, 700);
+    for (const x of [200, 300, 400, 500]) leave(match, one, x);
+    call(match);
+    const losses: [number, string][] = [];
+    for (let t = 0; t < 100 && one.action === 'script'; t++) {
+      const hp = two.hp;
+      match.step({}, {});
+      if (two.hp < hp) losses.push([hp - two.hp, two.action]);
+    }
+    expect(losses.map(([d]) => d)).toEqual([18, 18, 18, 18]);
+    run(match, 1);
+    expect(two.action).toBe('launchAway');
+    expect(match.fighters[0].damage).toBe(72);
+  });
+
+  it('gives the knockdown to the last one that crosses him, of those a full call brings', () => {
+    const { match, one, two } = fight();
+    place(match, 1000, 700);
+    // The nearest never crosses him: it starts on the far side of him.
+    for (const x of [200, 300, 400, 900]) leave(match, one, x);
+    call(match);
+    let hits = 0;
+    const seen: string[] = [];
+    for (let t = 0; t < 100 && one.action === 'script'; t++) {
+      const hp = two.hp;
+      match.step({}, {});
+      if (two.hp < hp) {
+        hits++;
+        seen.push(two.action);
+      }
+    }
+    expect(hits).toBe(3);
+    run(match, 1);
+    expect(two.action).toBe('launchAway');
+  });
+
+  it('knocks nobody down with fewer than four out', () => {
+    const { match, one, two } = fight();
+    place(match, 1000, 700);
+    for (const x of [300, 400, 500]) leave(match, one, x);
+    call(match);
+    for (let t = 0; t < 100 && one.action === 'script'; t++) {
+      match.step({}, {});
+      expect(two.action).not.toBe('launchAway');
+    }
+    expect(two.maxHp - two.hp).toBe(54);
+  });
+
+  it.each([
+    // He is to the opponent's right, the afterimage behind him on the left.
+    ['held away from him, it is guarded', { left: true }, 5],
+    ['held away from the afterimage, it is not', { right: true }, 18],
+  ] as const)(
+    'judges guard from his side, from behind the opponent: %s',
+    (_, input, loss) => {
+      const { match, one, two } = fight();
+      place(match, 1000, 700);
+      leave(match, one, 250);
+      call(match, input);
+      untilFree(match, input);
+      expect(two.maxHp - two.hp).toBe(loss);
+    },
+  );
+
+  it('keeps those that wait and finishes those called when he is hit', () => {
+    const { match, one, two } = fight();
+    place(match, 1000, 1060);
+    for (const x of [200, 300]) leave(match, one, x);
+    call(match);
+    run(match, 14);
+    expect(called(match)).toHaveLength(2);
+    leave(match, one, 100);
+    // The opponent punches him while he holds the pose.
+    run(match, 1, {}, { punch: true });
+    for (let t = 0; t < 30 && one.action === 'script'; t++) match.step({}, {});
+    expect(one.action).toMatch(/hit/);
+    expect(one.wake.waiting).toHaveLength(1);
+    expect(called(match).length).toBeGreaterThan(0);
+    run(match, 100);
+    expect(called(match)).toEqual([]);
+    expect(two.hp).toBeLessThan(two.maxHp);
+    expect(one.action).toBe('idle');
+    expect(one.wake.waiting).toHaveLength(1);
+  });
+
+  it('crosses an opponent in either corner', () => {
+    const { match, one, two } = fight();
+    // Him in the middle, the opponent against the left end.
+    place(match, 500, 80);
+    for (const x of [80, 120]) leave(match, one, x, -250);
+    call(match);
+    untilFree(match);
+    expect(two.maxHp - two.hp).toBe(36);
+    // Him against the left end, the opponent before him.
+    run(match, 200);
+    place(match, 80, 220);
+    two.hp = two.maxHp;
+    leave(match, one, 700);
+    call(match);
+    untilFree(match);
+    expect(two.maxHp - two.hp).toBe(18);
+  });
+
+  it('holds both those that wait and those called through a super’s freeze', () => {
+    const { match, one } = fight();
+    place(match, 1200, 700);
+    leave(match, one, 200);
+    call(match);
+    run(match, 16);
+    leave(match, one, 900);
+    const [dash] = called(match);
+    const [x, left] = [dash.x, one.wake.waiting[0].left];
+    match.freeze = 40;
+    run(match, 30);
+    expect([dash.x, one.wake.waiting[0].left]).toEqual([x, left]);
+    run(match, 40);
+    expect(dash.x).toBeGreaterThan(x);
+    expect(one.wake.waiting[0].left).toBeLessThan(left);
+  });
+
+  it('counts each 5-TIMES’s own apart', () => {
+    const { match, one, two } = fight(['fivetimes', 'fivetimes']);
+    place(match, 900, 500);
+    for (const x of [100, 200, 300, 400]) leave(match, one, x);
+    for (const x of [1100, 1200]) leave(match, two, x);
+    expect(readout(match, one)?.tag?.lit).toBe(true);
+    expect(readout(match, two)?.tag?.lit).toBe(false);
+    call(match);
+    run(match, 13);
+    expect([called(match, 0).length, called(match, 1).length]).toEqual([4, 0]);
+    expect(two.wake.waiting).toHaveLength(2);
+    untilFree(match);
+    expect(two.wake.waiting).toHaveLength(2);
+    expect(two.maxHp - two.hp).toBe(72);
+    expect(one.hp).toBe(one.maxHp);
+  });
+
+  it.each([
+    ['one', [100], 18, undefined],
+    ['all four', [100, 200, 300, 400], 72, 'launchAway'],
+  ] as const)(
+    'hits every opponent %s of its dashes cross, a summoned helper too',
+    (_, spots, loss, downed) => {
+      const { match, one, two } = fight();
+      place(match, 1200, 800);
+      const helper = match.summon('ryuko', -1)!;
+      expect(match.hostile(0, 2)).toBe(true);
+      // Stood still, between the afterimages and him.
+      match.cpus[2] = null;
+      run(match, 20);
+      [one.x, two.x, helper.x] = [1200, 850, 700];
+      for (const x of spots) leave(match, one, x);
+      call(match);
+      untilFree(match);
+      expect(helper.maxHp - helper.hp).toBe(loss);
+      expect(two.maxHp - two.hp).toBe(loss);
+      if (downed) expect([two.action, helper.action]).toEqual([downed, downed]);
+    },
+  );
+});
+
+// The match VS single's select hands over for Vs. CPU, 5-TIMES picked by EX
+// on 3-TIMES's cell (29) and Ryuko on cell 0.
+function picked(sides: Side[]) {
+  const select = new CharacterSelect(
+    sides.map((who): [number, number] =>
+      who === 'fivetimes' ? [5, 3] : [0, 0],
+    ),
+  );
+  const tap = (one: Input) => {
+    select.step(one, {});
+    select.step();
+  };
+  select.step();
+  for (const who of sides) {
+    if (who === 'fivetimes') tap({ ex: true });
+    tap({ punch: true });
+  }
+  while (!select.done) select.step();
+  const match = new Match(
+    'cpu',
+    true,
+    0,
+    select.done,
+    'court',
+    true,
+    null,
+    undefined,
+    select.globals,
+  );
+  while (match.roundTicks <= match.fightTick) match.step();
+  match.step();
+  return match;
+}
+
+describe('5-TIMES: the wake and the round', () => {
+  it.each([
+    ['first', 10],
+    // So low on life his hits are cut down: four take 42, the first three 32.
+    ['last', 40],
+  ] as const)(
+    'ends a round with the %s called afterimage’s KO, which takes them all, and the next round starts clear',
+    (_, life) => {
+      const match = picked(['fivetimes', 'ryuko']);
+      const [one, two] = match.fighters;
+      // The CPU presses and guards nothing.
+      match.cpus[1]!.input = () => ({});
+      match.cpus[1]!.guards = () => false;
+      [one.x, two.x] = [1000, 700];
+      two.hp = life;
+      for (const x of [200, 300, 400, 500]) leave(match, one, x);
+      match.step({ ex: true }, {});
+      for (let t = 0; t < 100 && !match.winner; t++) match.step({}, {});
+      expect(match.winner).toBe('player');
+      match.step({}, {});
+      expect(called(match)).toEqual([]);
+      expect(one.wake.waiting).toEqual([]);
+      // The pose ends with the dashes gone, however many there were.
+      for (let t = 0; t < 200 && one.branch === 18001; t++) match.step({}, {});
+      expect(one.branch).not.toBe(18001);
+      for (let t = 0; t < 3000 && match.round === 1; t++) match.step({}, {});
+      expect(match.round).toBe(2);
+      expect(match.fighters.map((f) => f.wake.waiting)).toEqual([[], []]);
+    },
+  );
+
+  it('takes them all at a time out', () => {
+    const match = picked(['fivetimes', 'ryuko']);
+    const [one] = match.fighters;
+    for (const x of [200, 300]) leave(match, one, x);
+    match.ticks = 5990;
+    for (let t = 0; t < 100 && !match.winner; t++) match.step({}, {});
+    expect(match.winner).toBe('draw');
+    match.step({}, {});
+    expect(one.wake.waiting).toEqual([]);
+  });
+
+  // Vs. CPU on either side, to the end of a match: runs, high jumps, calls
+  // and whatever the CPU does, with nothing thrown and no dash left stuck.
+  it.each([
+    ['as 1P', ['fivetimes', 'ryuko']],
+    ['as the CPU', ['ryuko', 'fivetimes']],
+    ['in the mirror', ['fivetimes', 'fivetimes']],
+  ] as const)('plays a whole Vs. CPU match %s', (_, sides) => {
+    const match = picked([...sides]);
+    const script: [number, Input][] = [
+      [3, { dash: true, right: true }],
+      [12, { dash: true, right: true, jump: true }],
+      [40, {}],
+      [3, { dash: true, left: true }],
+      [40, {}],
+      [2, { ex: true }],
+      [60, {}],
+      [2, { punch: true }],
+      [30, {}],
+      [2, { axe: true }],
+      [80, {}],
+    ];
+    let at = 0;
+    let left = 0;
+    let calls = 0;
+    for (let t = 0; t < 60000 && match.winner === null; t++) {
+      if (!left--) {
+        at = (at + 1) % script.length;
+        left = script[at][0];
+      }
+      match.step(script[at][1]);
+      for (const e of match.effects)
+        if (e.dash) {
+          calls++;
+          expect(e.age).toBeLessThan(200);
+        }
+    }
+    expect(match.winner).not.toBeNull();
+    // The scripted 1P's own calls brought some.
+    if (sides[0] === 'fivetimes') expect(calls).toBeGreaterThan(0);
+    for (let t = 0; t < 400; t++) match.step();
+    expect(match.effects.filter((e) => e.dash)).toEqual([]);
+  });
+});

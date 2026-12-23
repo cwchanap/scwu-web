@@ -1,0 +1,294 @@
+import type { Color, Pose, SourceEvent } from '../animations';
+import { ART_SCALE, wakeOf } from '../characters';
+import type { WakeSpec } from '../characters';
+import { FIGHTER_Z, fighterPose, newEffect, startTrail } from '../matchActors';
+import { struck } from '../matchReactions';
+import type { Effect, Fighter, ScriptBox } from '../matchTypes';
+import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
+
+// Authored (HPA-1080): the wake, a match rule kept outside match.ts like DELTA's
+// afterimage. A fighter leaves still afterimages of himself where he has been,
+// and calls them all to him: each dashes in a straight line to where he then
+// stands and hits what it crosses. The rule is written for any fighter whose
+// spec has a `wake` block (spec.json, art/shuwa/README.md "The game's spec"):
+// nothing in it knows whose it is (5-TIMES's is the first).
+//
+// Waiting. A `wake` event of his scripts leaves one where he stands, facing
+// his way, frozen in the drawing he shows. With `gap` (his run and back dash)
+// none is left within the spec's `gap` ticks of the last one so left. At most
+// `most` wait; another replaces the oldest, and each fades out after `ticks`.
+// They are only drawn: nothing meets them, they block nothing and they do
+// nothing, and being hit leaves them where they are. A super's freeze holds
+// their time.
+//
+// Called. A `rally` event turns every one that waits into an object of his that
+// dashes to the spot he stands on, `speed` fast, `spacing` ticks after the one
+// before it, the nearest first. Each hits once, for the event's damage, with
+// its responses (guarded as any blow: holding away from him, wherever the
+// afterimage comes from). It is struck, clashed with, reflected and destroyed
+// by nothing, gives him no hit-stop and no cancel, and ends on arriving; being
+// hit does not call it back. When `most` were out, the call's last contact
+// takes the event's `last` responses (wakeResponses).
+//
+// The round's end takes them all.
+
+// The player variables his scripts test (match.ts reads them through
+// wakeRead): how many wait, and how many he called are still on their way.
+export const WAKE_OUT = 40;
+export const WAKE_CALLED = 41;
+
+// The afterimages a called one leaves as it dashes, in the spec's colour.
+const TRAIL = { count: 3, interval: 2, mode: 0, tint: 1, fade: 20 };
+
+// One afterimage that waits: where and in what drawing it stands, and the ticks
+// it has left.
+export interface Waiting {
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  pose: Pose;
+  left: number;
+}
+
+// A fighter's wake: those that wait, oldest first, and the tick the last one
+// limited by the spec's `gap` was left on.
+export interface Wake {
+  waiting: Waiting[];
+  gapped: number;
+}
+
+// A called afterimage on its way, as the object's `dash`: the call it came of
+// (the tick), the drawing it holds until it sets off and `wait`, the ticks
+// until then; the ticks of motion it has left, its velocity (canvas px a tick),
+// the way it dashes, the box that hits from then on and the responses its
+// contact takes if it is the last of a full call, else null.
+export interface Dash {
+  call: number;
+  pose: Pose;
+  wait: number;
+  launched: boolean;
+  left: number;
+  vx: number;
+  vy: number;
+  facing: -1 | 1;
+  box: ScriptBox;
+  last: number[] | null;
+  // The fighters it has hit: each once.
+  met: Fighter[];
+}
+
+// A `wake` event: leave an afterimage where he stands. `now` is the round's
+// tick.
+export function wakeLeave(f: Fighter, gap: boolean, now: number) {
+  const spec = wakeOf(f.who);
+  if (!spec || (gap && now - f.wake.gapped < spec.gap)) return;
+  if (gap) f.wake.gapped = now;
+  f.wake.waiting.push({
+    x: f.x,
+    y: f.y,
+    facing: f.facing,
+    pose: fighterPose(f),
+    left: spec.ticks,
+  });
+  if (f.wake.waiting.length > spec.most) f.wake.waiting.shift();
+}
+
+// Once a tick, outside a super's freeze: the waiting ones' time runs out.
+export function wakeStep(f: Fighter) {
+  if (!f.wake.waiting.length) return;
+  for (const w of f.wake.waiting) w.left--;
+  f.wake.waiting = f.wake.waiting.filter((w) => w.left > 0);
+}
+
+// The round is decided.
+export function wakeEnd(f: Fighter) {
+  f.wake.waiting = [];
+}
+
+// A `rally` event of his: the objects that the waiting ones become, nearest
+// first, for the match to take. None waiting, none.
+export function wakeRally(
+  f: Fighter,
+  owner: number,
+  event: Extract<SourceEvent, { op: 'rally' }>,
+  now: number,
+): Effect[] {
+  const spec = wakeOf(f.who);
+  if (!spec) return [];
+  const { waiting } = f.wake;
+  const full = waiting.length === spec.most;
+  f.wake.waiting = [];
+  const speed = spec.speed * SOURCE_VELOCITY_SCALE;
+  return waiting
+    .map((w) => ({ w, far: Math.hypot(f.x - w.x, f.y - w.y) }))
+    .sort((a, b) => a.far - b.far)
+    .map(({ w, far }, i) => {
+      // The whole way in equal steps, so it ends exactly on the spot.
+      const steps = Math.max(1, Math.ceil(far / speed));
+      const dx = f.x - w.x;
+      return newEffect({
+        clip: spec.dash,
+        who: f.who,
+        x: w.x,
+        y: w.y,
+        facing: w.facing,
+        z: FIGHTER_Z + 1,
+        owner,
+        slot: -1,
+        color: spec.tint,
+        responses: event.ids,
+        dash: {
+          call: now,
+          pose: w.pose,
+          wait: i * spec.spacing,
+          launched: false,
+          left: steps,
+          vx: dx / steps,
+          vy: (f.y - w.y) / steps,
+          facing: dx > 0 ? 1 : dx < 0 ? -1 : w.facing,
+          box: { ...spec.box, damage: event.damage },
+          last: full ? (event.last ?? null) : null,
+          met: [],
+        },
+      });
+    });
+}
+
+// A dash's step, before the tick's hit test and motion: false once it has had
+// its hit test on the spot it was called to.
+export function wakeDash(e: Effect): boolean {
+  const dash = e.dash!;
+  const spec = wakeOf(e.who as Fighter['who'])!;
+  if (dash.wait > 0) {
+    dash.wait--;
+    return true;
+  }
+  if (!dash.launched) {
+    dash.launched = true;
+    e.box = dash.box;
+    e.facing = dash.facing;
+    e.trail = startTrail({
+      ...TRAIL,
+      r: spec.tint.r,
+      g: spec.tint.g,
+      b: spec.tint.b,
+    });
+  } else if (!e.vx && !e.vy) return false;
+  if (dash.left > 0) {
+    dash.left--;
+    [e.vx, e.vy] = [dash.vx, dash.vy];
+  } else e.vx = e.vy = 0;
+  return true;
+}
+
+// Whether the dash touches `target` where it is.
+const touches = (e: Effect, target: Fighter) =>
+  !!e.box && !!struck(e, e.facing, e.box, target);
+
+// Whether the dash, which has yet to hit, would still cross `target`, as he
+// stands now, on what is left of its way.
+function crosses(e: Effect, target: Fighter) {
+  const { box, vx, vy, facing, left, launched } = e.dash!;
+  // The motion of this tick is still to come for one that has set off.
+  const steps = left + (launched && (e.vx || e.vy) ? 1 : 0);
+  for (let k = 0; k <= steps; k++)
+    if (struck({ x: e.x + vx * k, y: e.y + vy * k }, facing, box, target))
+      return true;
+  return false;
+}
+
+// The responses a dash's contact with `target` takes: the call's finisher if it
+// is a full call's last to reach him, else its own. One that touches him this
+// tick and comes before it among the objects has had its turn; one that comes
+// after, or has him ahead, is still to.
+export function wakeResponses(
+  e: Effect,
+  target: Fighter,
+  effects: Effect[],
+): number[] {
+  const { last, call } = e.dash!;
+  if (!last) return e.responses;
+  const at = effects.indexOf(e);
+  const more = effects.some(
+    (o, i) =>
+      o !== e &&
+      o.owner === e.owner &&
+      o.dash?.call === call &&
+      !o.dash.met.includes(target) &&
+      (touches(o, target) ? i > at : crosses(o, target)),
+  );
+  return more ? e.responses : last;
+}
+
+// The player variable `variable` as his scripts read it: how many wait, or how
+// many of his are on their way (`effects` are the match's). Undefined for any
+// other, and for a fighter with no wake.
+export function wakeRead(
+  f: Fighter,
+  variable: number,
+  effects: () => Effect[],
+  owner: () => number,
+) {
+  if (!wakeOf(f.who)) return undefined;
+  if (variable === WAKE_OUT) return f.wake.waiting.length;
+  if (variable !== WAKE_CALLED) return undefined;
+  const by = owner();
+  return effects().filter((e) => e.dash && e.owner === by).length;
+}
+
+// The HUD's read-out: a gold pip for him, then one for each of the wake, filled
+// while it waits and hollow while empty, and the count he is with them all out,
+// lit then. Undefined for a fighter with no wake.
+export function wakeRow(f: Fighter) {
+  const spec = wakeOf(f.who);
+  if (!spec) return undefined;
+  const out = f.wake.waiting.length;
+  return {
+    pips: [
+      'gold' as const,
+      ...Array.from({ length: spec.most }, (_, i) =>
+        i < out ? ('ruby' as const) : ('hollow' as const),
+      ),
+    ],
+    tag: { text: `×${spec.most + 1}`, lit: out === spec.most },
+  };
+}
+
+// The waiting afterimages as the screen draws them: each its drawing where it
+// stands, the spec's colour, and how much of it shows (it fades over the last
+// `fade` ticks).
+export function wakeImages(f: Fighter): {
+  x: number;
+  y: number;
+  facing: -1 | 1;
+  pose: Pose;
+  color: Color;
+  alpha: number;
+}[] {
+  const spec = wakeOf(f.who);
+  if (!spec) return [];
+  return f.wake.waiting.map(({ left, ...w }) => ({
+    ...w,
+    color: spec.tint,
+    alpha: Math.min(1, left / spec.fade),
+  }));
+}
+
+// The drawing a called one holds until it sets off, or undefined once it has (it
+// draws its script's).
+export const dashPose = (e: Effect) =>
+  e.dash && !e.dash.launched ? e.dash.pose : undefined;
+
+// The streak behind a dash that has set off: the script that draws it, where its
+// head is (canvas px, the middle of the box that hits) and the way it points.
+export function wakeStreak(e: Effect) {
+  const dash = e.dash;
+  const spec: WakeSpec | undefined = wakeOf(e.who as Fighter['who']);
+  if (!spec || !dash?.launched || (!dash.vx && !dash.vy)) return undefined;
+  return {
+    clip: spec.streak,
+    x: e.x,
+    y: e.y + dash.box.y * ART_SCALE,
+    angle: Math.atan2(dash.vy, dash.vx),
+  };
+}

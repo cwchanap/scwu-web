@@ -1316,6 +1316,7 @@ interface Spec {
   volumes?: Record<string, number>;
   cues?: { clip?: string; at: Record<string, number>; replace?: number }[];
   moves: string;
+  wake?: object;
 }
 interface Authored {
   key: string;
@@ -4948,6 +4949,20 @@ describe("5-TIMES's authored export", () => {
     expect([data.life, data.stocks, data.chip]).toEqual([550, 5, 30]);
   });
 
+  it('leaves a wake at a run, a back dash and the high jump, and calls it with CATCH UP', () => {
+    const events = (key: string, op: string) =>
+      data.scripts[key].events.filter((e) => e.op === op);
+    for (const [key, gap, t] of [
+      ['6', false, 30],
+      ['11', true, 0],
+      ['12', true, 0],
+      ['327', true, 0],
+    ] as const)
+      expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap, t }]);
+    expect(events('18001', 'rally')).toMatchObject([{ damage: 18, t: 12 }]);
+    expect((data as { wake?: unknown }).wake).toEqual(spec.wake);
+  });
+
   it("changes only the scripts its patches, its opening and its life call for, and keeps 3-TIMES's rolling win", () => {
     const changed = Object.keys(donor.scripts).filter(
       (k) =>
@@ -4959,6 +4974,10 @@ describe("5-TIMES's authored export", () => {
         '2',
         '3',
         '11',
+        // Where the wake is left: the high jump's peak and the back dash (the
+        // run and the CPU's dash are above and below).
+        '6',
+        '12',
         // The opening charge (`opening`), and the life marks of the reactions
         // that test them, moved to 550 life.
         '71',
@@ -5160,10 +5179,13 @@ describe("5-TIMES's authored export", () => {
               '    except SystemExit as exit:',
               '        return str(exit)',
               '    return "exported"',
-              // Its punch as a move of its own, showing the axe swing (127).
+              // Its punch as a move of its own too, showing the axe swing
+              // (127).
               'move = dict(frames=[dict(image=127, dx=-5, dy=3, ticks=10, body=[])], events=[])',
-              '(tmp / "game/moves.json").write_text(json.dumps(dict(bodies={}, moves={"208": move})), encoding="utf8")',
-              'good = run(lambda s: s.update(moves="moves.json"))',
+              'moves = json.loads((tmp / "game/moves.json").read_text(encoding="utf8"))',
+              'moves["moves"]["208"] = move',
+              '(tmp / "game/moves.json").write_text(json.dumps(moves), encoding="utf8")',
+              'good = run()',
               'made = json.loads((tmp / "generated/fivetimes.json").read_text(encoding="utf8"))',
               'frame = made["scripts"]["208"]["frames"][0]',
               'print(json.dumps(dict(good=good,',
@@ -5172,7 +5194,12 @@ describe("5-TIMES's authored export", () => {
               '    patch=run(lambda s: s["patch"].append(dict(script="2", op="motion", vx=1, set=dict(vx=2)))),',
               '    script=run(lambda s: s["patch"].append(dict(script="999", add=dict(op="sound", index=1, t=0)))),',
               '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
-              '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=113)))))',
+              '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=113)),',
+              // The wake: events with no block, a setting out of range and a
+              // script it lacks.
+              '    noWake=run(lambda s: s.pop("wake")),',
+              '    wakeMost=run(lambda s: s["wake"].update(most=0)),',
+              '    wakeDash=run(lambda s: s["wake"].update(dash=999)))))',
             ].join('\n'),
           ),
         ) as Record<string, unknown>;
@@ -5189,6 +5216,9 @@ describe("5-TIMES's authored export", () => {
         expect(refused.script).toContain('matches no event of TIMES');
         expect(refused.pose).toContain("places the donor's images [9999]");
         expect(refused.portrait).toContain('ui.portraitAt');
+        expect(refused.noWake).toContain('needs a wake block');
+        expect(refused.wakeMost).toContain("wake has ['most']");
+        expect(refused.wakeDash).toContain('wake names [999]');
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }

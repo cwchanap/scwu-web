@@ -1,0 +1,73 @@
+{
+  "bodies": {
+    "stand": [[-1, -92, 37, 102, 3, 120]]
+  },
+  "moves": {
+    "18001": {
+      "name": "CATCH UP: he winds up, points and calls the wake; he holds the point until the last has arrived",
+      "loop": 2,
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 12, "body": ["stand"] },
+        { "draw": "call", "ticks": 2, "body": ["stand"] },
+        { "draw": "call", "ticks": 2, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 104,
+          "compare": 3,
+          "value": 1,
+          "action": 18003
+        },
+        { "t": 0, "op": "power", "selfPower": 8 },
+        {
+          "t": 12,
+          "op": "rally",
+          "damage": 18,
+          "ids": [15, 15, 16, 25, 26, 27],
+          "last": [17, 17, 18, 25, 26, 27]
+        },
+        {
+          "t": 14,
+          "op": "test",
+          "selector": 105,
+          "compare": 3,
+          "value": 1,
+          "action": 18002
+        }
+      ]
+    },
+    "18002": {
+      "name": "CATCH UP: recovery, once the last has arrived",
+      "frames": [
+        { "draw": "call", "ticks": 8, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 12, "body": ["stand"] }
+      ],
+      "events": []
+    },
+    "18003": {
+      "name": "CATCH UP with none out: a short feint",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 10, "body": ["stand"] },
+        { "draw": "call", "ticks": 12, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 8, "body": ["stand"] }
+      ],
+      "events": []
+    },
+    "18010": {
+      "name": "a called afterimage: the axe swing as it dashes",
+      "loop": 0,
+      "frames": [{ "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": [] }],
+      "events": []
+    },
+    "18011": {
+      "name": "the streak behind a called afterimage",
+      "own": true,
+      "loop": 0,
+      "frames": [{ "draw": "catch-up-streak", "ticks": 10, "body": [] }],
+      "events": []
+    }
+  }
+}

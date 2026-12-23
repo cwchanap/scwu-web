@@ -10,6 +10,7 @@ import {
   NAME_TICKS,
 } from './memory';
 import { phaseAura, phaseSwap, phaseTint } from './phase';
+import { dashPose, wakeImages, wakeRow, wakeStreak } from './wake';
 import { dazedStars, plantedSink, STARS_RISE } from './stun';
 import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
@@ -24,15 +25,16 @@ import type { Name, ShardState, ShardView } from './memory';
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
-export { NAME_TICKS, STARS_RISE };
+export { dashPose, NAME_TICKS, STARS_RISE, wakeImages, wakeStreak };
 export type { Name, Pip, ShardState, ShardView };
 // The wind while it blows (hud.ts's arrow and streaks), nothing while off.
 export { windShown } from './wind';
 
-// What the slot shows: one of two reads, a fighter having at most one.
+// What the slot shows: one of two reads, a fighter having at most one. A row of
+// pips may end with a tag, lit or dim (5-TIMES's ×5).
 export type Readout =
-  | { pips: Pip[]; shards?: undefined }
-  | { shards: ShardView[]; pips?: undefined };
+  | { pips: Pip[]; tag?: { text: string; lit: boolean }; shards?: undefined }
+  | { shards: ShardView[]; pips?: undefined; tag?: undefined };
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
 // this tick, if any (scene.ts): its lamp's, else its timed state's, else its
@@ -62,13 +64,14 @@ export const names = (f: Fighter): readonly Name[] => memoryNames(f);
 
 // The read-out under the fighter's name plate (hud.ts), the one slot of the
 // HUD: a row of pips, nearest the face first (SHUWA's clock), else a row of
-// shards, nearest the face first (DELTA's memory), else none.
+// shards, nearest the face first (DELTA's memory), else (HPA-1080) 5-TIMES's
+// wake's diamonds, else none.
 export function readout(match: ClockMatch, f: Fighter): Readout | undefined {
   const pips = clockPips(match, f);
   if (pips) return { pips };
   const shards = memoryRow(f);
   if (shards) return { shards };
-  return undefined;
+  return wakeRow(f);
 }
 
 // How far the fighter's drawing sinks into the floor, in source pixels, for

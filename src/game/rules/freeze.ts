@@ -43,10 +43,12 @@ export function freezeCatch(match: FreezeMatch, e: Effect) {
 }
 
 // Authored (HPA-1010): an afterimage and what it spawns hold too, as the fighter
-// it follows does: the freeze stops the moves it plays again.
+// it follows does: the freeze stops the moves it plays again. So does (HPA-1080)
+// a called afterimage on its way (rules/wake.ts).
 function holds(e: Effect) {
   return (
     e.echo !== undefined ||
+    e.dash !== undefined ||
     (exported(e.clip, e.who) && script(e.clip, e.who).freeze === 'hold')
   );
 }

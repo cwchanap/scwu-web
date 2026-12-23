@@ -255,6 +255,13 @@ export type SourceEvent =
   // Authored (HPA-1010, rules/echo.ts): `echo` leaves the fighter's afterimage,
   // which plays again the move he last began, from where it began.
   | { op: 'echo' }
+  // Authored (HPA-1080, rules/wake.ts): `wake` leaves a still afterimage where
+  // the fighter stands (with `gap`, none sooner than the spec's after the last
+  // so left); `rally` calls those that wait to dash to him, each hitting for
+  // `damage` with the responses `ids`, the call's last contact with `last` when
+  // all the spec's most were out.
+  | { op: 'wake'; gap: boolean }
+  | { op: 'rally'; damage: number; ids: number[]; last: number[] | null }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;
