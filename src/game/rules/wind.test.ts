@@ -330,6 +330,26 @@ describe('the wind rule (HPA-1050)', () => {
       }
     });
 
+    it('exempts only the grabbing move’s objects while its owner holds a victim', () => {
+      const owner = fighter({ action: 'script', entry: 18 });
+      owner.grabbed = fighter();
+      const m = { ...windMatch(-1), fighters: [owner] };
+      const own = effect({ entry: 18, vx: 4 });
+      const earlier = effect({ entry: 6, vx: 4 });
+      expect(windShot(m, own)).toBe(false);
+      expect(own.x).toBe(0);
+      expect(windShot(m, earlier)).toBe(false);
+      expect(earlier.x).toBeCloseTo(-2);
+      // The same line decides the gale's upwind travel log.
+      const galeOwn = effect({ entry: 18, vx: 4 });
+      const galeEarlier = effect({ entry: 6, vx: 4 });
+      const galeMatch = { ...windMatch(-1, true), fighters: [owner] };
+      windShot(galeMatch, galeOwn);
+      windShot(galeMatch, galeEarlier);
+      expect(galeOwn.wind).toBeUndefined();
+      expect(galeEarlier.wind).toEqual({ travel: 2, fall: 0, stalled: false });
+    });
+
     it('in a gale an upwind shot flies at ×0.5, then stalls and drops', () => {
       const m = windMatch(1, true);
       const e = effect({ vx: -4, y: -100 });
@@ -1368,6 +1388,39 @@ describe('the wind review fixes (HPA-1050)', () => {
   it("plays FENG's ICE punch to its full damage in a gale", () => {
     expect(superDamage('feng', { musashi: true }, WIND_OFF)).toBe(80);
     expect(superDamage('feng', { musashi: true }, galeLeft)).toBe(80);
+  });
+
+  it('keeps an earlier shot under the wind while a later grab holds its victim', () => {
+    const match = new Match('practice', false, 0, ['ryuko', 'ryuko']);
+    match.wind = { dir: -1, gale: false };
+    const [thrower, victim] = match.fighters;
+    thrower.x = 450;
+    victim.x = 605;
+    thrower.facing = 1;
+    victim.facing = -1;
+    const rows = new Map<number, { dx: number; vx: number }>();
+    for (let t = 0; t < 93; t++) {
+      const axeBefore = match.effects.find((e) => base(e.clip) === RYUKO.axe);
+      const xBefore = axeBefore?.x;
+      match.step(
+        t === 20 ? { axe: true } : t === 79 ? { throw: true } : {},
+        t === 2 ? { jump: true } : {},
+      );
+      const axe = match.effects.find((e) => base(e.clip) === RYUKO.axe);
+      if (axe && axe === axeBefore && xBefore !== undefined)
+        rows.set(t, { dx: axe.x - xBefore, vx: axe.vx });
+    }
+    const axe = match.effects.find((e) => base(e.clip) === RYUKO.axe);
+    // The grab really connected (tick 86) while the axe in flight was the
+    // earlier fire command's, not the chuck's.
+    expect(thrower.grabbed).toBe(victim);
+    expect(thrower.entry).toBe(18);
+    expect(axe?.entry).toBe(6);
+    for (const t of [85, 86, 87]) {
+      const row = rows.get(t);
+      expect(row, `axe row at tick ${t}`).toBeDefined();
+      expect(row!.dx).toBeCloseTo(row!.vx * (1 - WIND.shot), 3);
+    }
   });
 
   // A victim hung in the air by op 0x16's hang, as hiso.test.ts queues

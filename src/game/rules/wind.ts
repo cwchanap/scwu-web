@@ -28,10 +28,11 @@ import type { Wind, WindSetting } from '../wind';
 // Shots, anyone's, move ×1.5 downwind and ×0.5 into the wind (the gale's
 // ×2 downwind only). In a gale an upwind shot flies at ×0.5, and the tick
 // its travel reaches 150 px it stalls at once — its motion zeroes and it
-// falls from that tick — and the floor deletes it. A move's own objects
-// are no shots while it holds its victim: the finishing shot of a throw or
-// super — VIPER FINAL's *viper fire, EN Chuck's doll — is choreographed
-// to a victim who cannot move, and the wind must not blow it wide.
+// falls from that tick — and the floor deletes it. Objects of the
+// grabbing move are no shots while its owner holds the victim: the
+// finishing shot of a throw or super — VIPER FINAL's *viper fire, EN
+// Chuck's doll — is choreographed to meet a victim who cannot move, and
+// the wind must not blow it wide.
 // The numbers live in WIND (../wind.ts); every value is a starting one.
 
 // What the rule reads of the match.
@@ -263,10 +264,12 @@ const boxed = (e: Effect) =>
 // stalled shot reaches the floor with nothing queued, which the match takes
 // as delete it. Only a shot — anyone's owned object with a box and sideways
 // motion, no stage layer, screen object, follower or afterimage body — ever
-// moves here. One whose owner holds a victim never does: the object is part
-// of the throw's or super's choreography — the doll chasing EN Chuck's
-// victim, *viper fire striking VIPER FINAL's — placed to meet a victim who
-// cannot move, which the wind must not blow wide.
+// moves here. One of the grabbing move never does while its owner holds the
+// victim: it is part of the throw's or super's choreography — the doll
+// chasing EN Chuck's victim, *viper fire striking VIPER FINAL's — placed to
+// meet a victim who cannot move, which the wind must not blow wide. The
+// object carries the move's command entry as Effect.entry, so an earlier
+// move's shot still in flight keeps the wind.
 export function windShot(match: WindMatch, e: Effect): boolean {
   // A stalled shot comes first, before the moving test and the wind-off
   // test: zeroing its vx must not drop it from the rule, and turning the
@@ -291,6 +294,8 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     return e.y >= 0 && e.pending === undefined;
   }
   if (match.wind.dir === 0) return false;
+  const owner = match.fighters?.[e.owner];
+  const grabMove = Boolean(owner?.grabbed) && e.entry === owner?.entry;
   if (
     e.owner < 0 ||
     e.stage ||
@@ -299,7 +304,7 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     e.echo ||
     !boxed(e) ||
     e.vx === 0 ||
-    match.fighters?.[e.owner]?.grabbed
+    grabMove
   )
     return false;
   // The gale doubles the downwind aid; into the wind a shot flies at ×0.5,
