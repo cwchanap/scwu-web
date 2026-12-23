@@ -31,10 +31,21 @@ export type { Name, Pip, ShardState, ShardView };
 export { windShown } from './wind';
 
 // What the slot shows: one of two reads, a fighter having at most one. A row of
-// pips may end with a tag, lit or dim (5-TIMES's ×5).
+// pips may end with a tag, lit or dim (5-TIMES's ×5), and may ask for a dark
+// backing behind it (his wake's).
 export type Readout =
-  | { pips: Pip[]; tag?: { text: string; lit: boolean }; shards?: undefined }
-  | { shards: ShardView[]; pips?: undefined; tag?: undefined };
+  | {
+      pips: Pip[];
+      tag?: { text: string; lit: boolean };
+      backed?: boolean;
+      shards?: undefined;
+    }
+  | {
+      shards: ShardView[];
+      pips?: undefined;
+      tag?: undefined;
+      backed?: undefined;
+    };
 
 // Which of the fighter's colour swaps (its spec's `swaps`) its drawings show
 // this tick, if any (scene.ts): its lamp's, else its timed state's, else its

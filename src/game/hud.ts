@@ -405,6 +405,12 @@ const TAG_DIM = '#6b3a46';
 const PIP_SIZE = PIP.length;
 const PIP_STEP = PIP_SIZE + 3;
 const PIP_GAP = 3;
+// Authored (HPA-1080): a backed row (the wake's) has a dark, see-through strip
+// reaching this far around its pips and tag, so it reads on a bright stage; its
+// pips stand that much lower, leaving the strip clear of the name.
+const BACK_PAD = 2;
+const BACK_COLOR = 0x0c1018;
+const BACK_ALPHA = 0.65;
 const pipTexture = (scene: Phaser.Scene, state: Pip) => {
   const key = `hud-pip-${state}`;
   if (scene.textures.exists(key)) return key;
@@ -605,14 +611,20 @@ export function createHud(
   // Authored (HPA-1080): the tag after a row (the wake's ×5), one a side,
   // made as a fighter first needs it.
   const tags: Phaser.GameObjects.Text[] = [];
-  const showTag = (index: number, after: number, tag: Readout['tag']) => {
+  const backs: Phaser.GameObjects.Rectangle[] = [];
+  // How far in from the plate's face-side edge `x` game pixels is.
+  const inward = (index: number, x: number) =>
+    index ? names[index].x + names[index].displayWidth - x : names[index].x + x;
+  const showTag = (
+    index: number,
+    after: number,
+    top: number,
+    tag: Readout['tag'],
+  ) => {
     tags[index]?.setVisible(!!tag);
     if (!tag) return;
-    const plate = names[index];
-    const x = index
-      ? plate.x + plate.displayWidth - after * PIP_STEP * scale
-      : plate.x + after * PIP_STEP * scale;
-    const y = plate.y + plate.displayHeight + (PIP_GAP + PIP_SIZE / 2) * scale;
+    const x = inward(index, after * PIP_STEP * scale);
+    const y = top + (PIP_SIZE / 2) * scale;
     const text = (tags[index] ??= scene.add
       .text(0, 0, '', TAG_TEXT)
       .setOrigin(index, 0.5)
@@ -622,15 +634,38 @@ export function createHud(
     if (text.style.color !== color) text.setColor(color);
     text.setText(tag.text).setPosition(x, y).setVisible(true);
   };
-  const showReadout = (index: number, shown: Pip[], tag?: Readout['tag']) => {
-    showTag(index, shown.length, tag);
+  const showBack = (index: number, after: number, top: number) => {
+    // To the tag's far end, or the last pip's.
+    const length = tags[index]?.visible
+      ? after * PIP_STEP * scale + tags[index].width
+      : (after * PIP_STEP - PIP_GAP) * scale;
+    (backs[index] ??= scene.add
+      .rectangle(0, 0, 1, 1, BACK_COLOR, BACK_ALPHA)
+      .setOrigin(index, 0)
+      .setScrollFactor(0)
+      .setDepth(screenDepth(0x18)))
+      .setSize(length + 2 * BACK_PAD * scale, (PIP_SIZE + 2 * BACK_PAD) * scale)
+      .setPosition(inward(index, -BACK_PAD * scale), top - BACK_PAD * scale)
+      .setVisible(true);
+  };
+  const showReadout = (
+    index: number,
+    shown: Pip[],
+    tag?: Readout['tag'],
+    backed?: boolean,
+  ) => {
     const plate = names[index];
-    const top = plate.y + plate.displayHeight + PIP_GAP * scale;
+    const top =
+      plate.y +
+      plate.displayHeight +
+      (PIP_GAP + (backed ? BACK_PAD : 0)) * scale;
+    showTag(index, shown.length, top, tag);
+    if (backed) showBack(index, shown.length, top);
+    else backs[index]?.setVisible(false);
     pips[index].forEach((pip, i) => pip.setVisible(i < shown.length));
     shown.forEach((state, i) => {
-      const x = index
-        ? plate.x + plate.displayWidth - (PIP_SIZE + PIP_STEP * i) * scale
-        : plate.x + PIP_STEP * i * scale;
+      // A 2P pip's left edge is its own size further in.
+      const x = inward(index, (PIP_STEP * i + (index ? PIP_SIZE : 0)) * scale);
       (pips[index][i] ??= scene.add
         .image(0, 0, '__DEFAULT')
         .setScrollFactor(0)
@@ -909,7 +944,7 @@ export function createHud(
       names[index].setVisible(name !== null);
       if (name !== null) names[index].setTexture(fighterImage(f.who, name));
       const read = readout(match, f);
-      showReadout(index, read?.pips ?? [], read?.tag);
+      showReadout(index, read?.pips ?? [], read?.tag, read?.backed);
       showShards(index, read?.shards ?? []);
     });
     const dim = [0, -5, -10, -15, -20, -15, -10, -5][
