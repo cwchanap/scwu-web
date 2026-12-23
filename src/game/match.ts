@@ -5419,6 +5419,8 @@ export class Match {
       else if (stands)
         this.standStruck(target, reaction, own, attackerStop, bonus);
       else if (!(this.br && target.hp === 0)) {
+        // Authored (HPA-1080): his own timeline is a script as the leap's are.
+        target.vault = null;
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
       }

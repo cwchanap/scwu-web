@@ -560,7 +560,7 @@ describe('5-TIMES: the wake and the round', () => {
     expect(one.wake.waiting).toEqual([]);
   });
 
-  // Vs. CPU on either side, to the end of a match: runs, high jumps, calls
+  // Vs. CPU on either side, to the end of a match, all its rounds: runs, high jumps, calls
   // and whatever the CPU does, with nothing thrown and no dash left stuck.
   it.each([
     ['as 1P', ['fivetimes', 'ryuko']],
@@ -584,7 +584,7 @@ describe('5-TIMES: the wake and the round', () => {
     let at = 0;
     let left = 0;
     let calls = 0;
-    for (let t = 0; t < 60000 && match.winner === null; t++) {
+    for (let t = 0; t < 60000 && !match.resultReady; t++) {
       if (!left--) {
         at = (at + 1) % script.length;
         left = script[at][0];
@@ -596,7 +596,7 @@ describe('5-TIMES: the wake and the round', () => {
           expect(e.age).toBeLessThan(200);
         }
     }
-    expect(match.winner).not.toBeNull();
+    expect(match.matchWinner).not.toBeNull();
     // The scripted 1P's own calls brought some.
     if (sides[0] === 'fivetimes') expect(calls).toBeGreaterThan(0);
     for (let t = 0; t < 400; t++) match.step();
