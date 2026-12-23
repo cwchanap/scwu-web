@@ -312,7 +312,7 @@ cut from the game.
 
 ### `spec.json`
 
-- `donor`: `ryuko`, one of the donors `main()` registers (`donors`). The donor's own export (for RYUKO `assets.json`'s data,
+- `donor`: `ryuko`, one of the donors `main()` registers (`donors`; the others are `chung`, TOPPA's, and `times`, 5-TIMES's). The donor's own export (for RYUKO `assets.json`'s data,
   built in `main()`) supplies every script, clip, box, response, CPU and held table, the sounds, the idle program, the
   palettes and the twins. His data is that export with the changes below.
 - `seat`: his cell on the CHAR SELECT grid, 42 (eight cells a row from 0, so row 5, column 2): a free GATE LOCK cell (33, 42,
@@ -369,7 +369,8 @@ cut from the game.
   drawings were drawn against (`tools/donor_data.py`'s order).
 - `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
 - `opening` (optional): `{script, en}`, the EN his gauge charges to as a round opens, in place of the donor's. `script` is the
-  donor's opening charge (RYUKO's is 39) and `en` an even share of its steps, up to his full gauge. DELTA's is 400, as the bosses'.
+  donor's opening charge (RYUKO's is 39, 3-TIMES's 71) and `en` an even share of its steps, up to his full gauge. DELTA's is
+  400, as the bosses'. It charges only where the donor's script does: not in VS single from CHAR SELECT.
 - `commands`: his command table. Entries keep the donor's numbering, because the CPU table and the shortcut keys (`commands.ts`
   `CONTROLS`) name entries by number. `keep` lists the donor entries he has. Every other entry becomes the inert entry
   (`INERT_COMMAND`: `name "--------"`, window 10, no actions, `steps [0x2000]`, RYUKO's own entry 21), except the `swallow` entries: a removed move's entry keeps the
@@ -382,8 +383,14 @@ cut from the game.
   13229, 14347, below). ULTRA SLASH takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G
   (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
   (`game.keys`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
+- `keepDrawings` (optional, HPA-1080): the name of an accents file in this folder (`accents.json`), for a fighter who keeps his
+  donor's drawings and needs none of his own (see "Keeping the donor's drawings" below).
+- `patch` (optional, HPA-1080): changes to the donor's scripts, in the donor's terms, for what a fighter changes of a move he
+  otherwise keeps: a walk's speed, a shot's, a cancel window. It is a graft's `patch` (under "Grafts") applied to his own export:
+  `[{script, op, ...match, set | drop}]`, or `{script, add}`, which puts the event `add` after the events of its tick. With
+  `variants` `true` the script's `+offset` timelines take it too. A patch that finds nothing to change stops the export.
 - `images`: donor image id -> drawing name. Every image a fighter-owned script, clip, held or idle record shows must be here (or in
-  `fx`, `scriptImages` or `clipImages`). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
+  `fx`, `scriptImages` or `clipImages`, unless `keepDrawings` files it). Objects' images (hit sparks, dust, the super flash) are not listed and stay the donor's.
   An image he shows is exported as his own: `filename shuwa/<id>.png` (the drawing's bytes), the drawing's width and height.
   His drawings and portrait take his colour schemes; effects, the HUD face and the name are `own: true` (so no palette
   swap touches them).
@@ -399,7 +406,8 @@ cut from the game.
 - `blockImpact` names the `images` IDs for standing, low and airborne contact (`stand`, `low`, `air`). The held guard
   stays separate. The block keeps its boxes, events and timing as it returns to that guard.
 - `results` supplies `winStand`, `win` and `draw` as sequences of `[image, ticks]` pairs. The shared lead-in
-  `winStand` plays once. The scene holds the last pose. Add voice lines with `cues` on the chosen frame.
+  `winStand` plays once. The scene holds the last pose. Add voice lines with `cues` on the chosen frame. A donor's result pose
+  that plays from a script instead (3-TIMES's rolling win) stays unless `results` replaces it.
 - `cutSpawns` lists donor object actions to omit from the fighter's scripts, including branches at offsets.
 - The eight new SHUWA drawings (lantern, block, exhaustion and KO) are game-size originals under `game/drawings/`.
   The raw art builder keeps them on rebuild. TOPPA's counterparts live in her `sprites/` folder.
@@ -413,7 +421,9 @@ cut from the game.
   while down is held, which sets variable 0 to 10, her EX mode; he has none, so 37 is cut. Her EX Fire (231, his SPECIUM)
   enters its forward-held charge (its check at age 18 into 237 and 238); SPECIUM is one shot a press, so both are cut.
 - `ui`: his select and HUD art. `portrait` replaces the donor's 419 and `name` her 464 (the select programs' face and
-  lettering, found from the donor's select programs; the exporter refuses if they show any other image). `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
+  lettering, found from the donor's select programs; the exporter refuses if they show any other image). `portraitAt` (optional,
+  HPA-1080), `{image, dx, dy}`, is for a donor whose face shows no close-up (3-TIMES's small figure, moving in place): every
+  display of the face shows the portrait instead, as image `image` (a number the donor does not use) at `dx`, `dy`. `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
   (`select/13.png`, `select/30.png`), or of the forms sheet for a second form. `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
 - Files beginning with `voice-` in `sounds` and `cues` produce the exported `voiceSounds` map. The mixer treats hit and knockdown cries as reactions and the other vocals as lines.
@@ -586,6 +596,16 @@ roots), the exporter follows every script the move reaches (its next script, jum
 
 Grafted scripts may not use op 0x07's held poses (the exporter refuses them), and their life thresholds are scaled like his own.
 
+#### Keeping the donor's drawings
+
+A fighter who is the donor in other colours (HPA-1080, 5-TIMES) sets `keepDrawings` and draws no body. Each of the donor's images
+his body shows (in a script, clip, held or idle record) or the accents file places, and that `images` does not map, is filed as
+`<fighter>/<image>.png` under the donor's own number, so every placement, offset and box of the donor's holds unchanged. The
+pixels are the donor's with the accents painted on (`scripts/authored_accents.py`; the file's format and the algorithm are
+`art/fivetimes/README.md`, "Shared drawings"), written as RGBA; his colour schemes and `swaps` then recolour them as they do a
+drawing. An image the donor draws in a palette of its own (`own`: a cameo's, an effect's) is copied as it is, unless the file
+places it. A pose that names an image the donor lacks stops the export.
+
 #### His own moves
 
 `moves.json` holds moves written for him rather than taken from a donor (HPA-1359: his ten basic attacks; HPA-1360: ULTRA SLASH
@@ -608,7 +628,8 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     mirrored about its anchor: the image flips and is placed so its anchor stays where it would stand unmirrored, and `at` is
     not mirrored (x is forward either way; DELTA's second pass of CRASH INTRUDE comes back the other way). An object's frame (the ring)
     shows an effect image instead: `image` (one of the donor's images, the ring's 424 to 428, which `fx` redraws) with the
-    donor's `dx` and `dy` and no `draw` or `at`.
+    donor's `dx` and `dy` and no `draw` or `at`. With `keepDrawings` a body's frame may be written the same way: the donor's
+    body image at the donor's `dx` and `dy`, in the fighter's colours.
   - An event: `t`, the tick of the move it runs on (from 0), and `op` with the fields the export's events have (`MOVE_EVENTS`
     in the exporter: window, variable, handler, sound, responses, box, motion, power, spawn, screen, command, test, stock,
     freeze, stop, apply, hold, mark, pick, place, stick, alter, setoff, plant, life, close, fuse, state). A field left out takes its default in `MOVE_EVENTS` (0 or `false`, except `life`'s `below`, which is `true`). Events on one tick run in the order written.
@@ -788,7 +809,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 
 - every action in `commands` exists in the donor's scripts;
 - nothing of his reaches a `cutInputs` action once its checks are cut;
-- every graft patch matches an event, every `host` target is his, no graft action or image clashes with his or another graft's;
+- every `patch`, his own or a graft's, finds an event, every `host` target is his, no graft action or image clashes with his or
+  another graft's; `ui.portraitAt`'s image number is one the donor does not use; every `keepDrawings` pose names a donor image;
 - every fighter-shown image of every script those actions reach maps to a drawing, is an effect or kept (list the exceptions);
 - every `images`/`scriptImages`/`clipImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor
   image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;

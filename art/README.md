@@ -42,8 +42,8 @@ export and its own art. The exporter finds every one (`authored.fighters()`, sor
 sheets at the cell its `seat` names. No script or list names it, so adding the folder is all it takes.
 
 `art/shuwa/README.md`, "The game's spec", is the contract: every key `spec.json` takes and what the exporter checks.
-`donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`: RYUKO, SHUWA's, and CHUNG, TOPPA's, from
-`DONORS`); a new donor is one entry there (a `FIGHTERS` key added to `DONORS` keeps its export), giving its export, the actions its own timeline plays besides its moves (the roots the authored
+`donor` names one of the donors `main()` registers (`donors` in `scripts/export_assets.py`: RYUKO, SHUWA's, and CHUNG, TOPPA's, and 3-TIMES,
+5-TIMES's, from `DONORS`); a new donor is one entry there (a `FIGHTERS` key added to `DONORS` keeps its export), giving its export, the actions its own timeline plays besides its moves (the roots the authored
 fighter's shown-image and `cutInputs` checks walk from) and its twins. The roots must hold its guard reactions (RYUKO's
 149 to 170, CHUNG's their twins): their `command` events are the only way the walk reaches its Counter Hit. A `seat` is a free
 GATE LOCK cell (33, 42, 43 or 44) or a cell that takes a second form (29, 3-TIMES's), each for one fighter, and `player` is the
