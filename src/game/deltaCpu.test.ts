@@ -146,12 +146,17 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       ).toBeGreaterThan(0);
     for (const command of [WALL, RECALL, VOLTEKKA])
       expect(pressing(blaster, command), `blaster ${command}`).toEqual([]);
-    // CRASH INTRUDE is the one he plays often there, from any distance.
-    const crash = pressing(blaster, CRASH).find(
-      (e) => !presses(e).includes(ECHO),
-    )!;
-    expect([crash.min, crash.max]).toEqual([0, 1180]);
-    expect(crash.probability).toBeGreaterThanOrEqual(30);
+    // CRASH INTRUDE is the one he plays often there, but only from 200 source
+    // pixels and more: nothing can hit him off the screen, so closer than
+    // that he starts no leap and fights (the chains, LUNGE, PASS and PRY).
+    const crash = pressing(blaster, CRASH);
+    expect(crash.map((e) => [e.min, e.max])).toEqual([
+      [200, 1180],
+      [200, 1180],
+    ]);
+    const odds = 1 - crash.reduce((no, e) => no * (1 - e.probability / 100), 1);
+    expect(odds).toBeGreaterThan(0.25);
+    expect(odds).toBeLessThan(0.35);
   });
 
   // The CPU draws one roll a slot: an entry matches by its odds, and the last
@@ -317,10 +322,11 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 // Four whole matches against RYUKO's CPU, played by the first test that reads
 // them and shared. The CPU's rolls follow the tables, so a seed that played
 // every move below for one table may not for another: these two do for these
-// (FLASHBACK, BLASTER's last row at 5 in 100, is played in one of the four).
+// (FLASHBACK, BLASTER’s last row at 5 in 100, is played by only 4 of the seeds
+// 1 to 24, these two among them).
 let sampled: Played[] | undefined;
 const sample = () =>
-  (sampled ??= [7, 11].flatMap((seed) =>
+  (sampled ??= [10, 12].flatMap((seed) =>
     ([0, 1] as const).map((side) => match('ryuko', seed, side)),
   ));
 const union = (key: 'calm' | 'blaster') =>

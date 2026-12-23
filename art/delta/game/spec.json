@@ -613,8 +613,8 @@
       },
       {
         "flags": 0,
-        "probability": 35,
-        "min": 0,
+        "probability": 25,
+        "min": 200,
         "max": 1180,
         "steps": [
           {
@@ -641,8 +641,8 @@
       },
       {
         "flags": 0,
-        "probability": 10,
-        "min": 0,
+        "probability": 8,
+        "min": 200,
         "max": 1180,
         "steps": [
           {
