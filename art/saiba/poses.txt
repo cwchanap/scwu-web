@@ -10,3 +10,59 @@ angel-study  study4   -      ../out/raw/city+concept+../out/style     1536x1024
 angel-fit    study5   -      ../out/raw/city+../out/raw/angel-study   1536x1024
 angel-short  study6   -      ../out/raw/angel-fit                     1536x1024
 six-wing     angel    -      ../out/raw/angel-short                   1536x1024
+
+# SCWU-79. Her everyday body and basic attacks, drawn by draw.sh from the repository root:
+#   DIR=art/saiba ENGINE=codex ASSETS=public/assets GENERATED=src/game/generated bash art/shuwa/draw.sh body
+# Every drawing is an edit of refs/city.png (form city). guide is RYUKO's sprite for the same pose, cut from the game into
+# out/posrefs/ by tools/posref.py and never committed (- draws from the prompt alone). The idles come from the key drawing
+# by code (tools/build.py), so they have no row.
+walk-1       body     ryuko-9   city  1024x1536
+walk-2       body     ryuko-10  city  1024x1536
+walk-3       body     ryuko-11  city  1024x1536
+jump-1       body     ryuko-12  city  1024x1536
+jump-2       body     ryuko-13  city  1024x1536
+jump-3       body     ryuko-14  city  1024x1536
+fall         body     ryuko-16  city  1024x1536
+crouch       body     -         city  1024x1536
+guard        body     -         city  1024x1536
+crouch-guard body     -         city  1024x1536
+air-guard    body     -         city  1024x1536
+hit          body     ryuko-47  city  1024x1536
+air-hit      body     ryuko-52  city  1024x1536
+tumble       body     ryuko-60  city  1024x1536
+fly          body     ryuko-61  city  1536x1024
+down         body     ryuko-63  city  1536x1024
+getup        body     -         city  1024x1536
+ko           body     -         city  1536x1024
+timeover     body     -         city  1024x1536
+dash         body     -         city  1536x1024
+air-dash     body     -         city  1536x1024
+win          body     -         city  1024x1536
+# The basic attacks. -1 is the wind-up and the last drawing of a move is the strike.
+sword1-1     attacks  -         city  1024x1536
+sword1-2     attacks  -         city  1536x1024
+sword2-1     attacks  -         city  1024x1536
+sword2-2     attacks  -         city  1536x1024
+sword3-1     attacks  -         city  1024x1536
+sword3-2     attacks  -         city  1536x1024
+kick1-1      attacks  -         city  1024x1536
+kick1-2      attacks  -         city  1024x1536
+kick2-1      attacks  -         city  1024x1536
+kick2-2      attacks  -         city  1536x1024
+kick3-1      attacks  -         city  1024x1536
+kick3-2      attacks  -         city  1024x1536
+kick3-3      attacks  -         city  1536x1024
+lowcut-1     attacks  -         city  1024x1536
+lowcut-2     attacks  -         city  1536x1024
+sweep-1      attacks  -         city  1024x1536
+sweep-2      attacks  -         city  1536x1024
+aircut-1     attacks  -         city  1024x1536
+aircut-2     attacks  -         city  1536x1024
+airheel-1    attacks  -         city  1024x1536
+airheel-2    attacks  -         city  1024x1536
+updraft-1    attacks  -         city  1024x1536
+updraft-2    attacks  -         city  1024x1536
+updraft-3    attacks  -         city  1024x1536
+peace-1      attacks  -         city  1024x1536
+peace-2      attacks  -         city  1024x1536
+peace-3      attacks  -         city  1024x1536
