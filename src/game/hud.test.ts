@@ -248,6 +248,8 @@ it.each([0, 1])('backs 5-TIMES’s wake read-out alone, side %i', (side) => {
   const end = back.x + (side ? -width : width);
   const tagEnd = tag.x + (side ? -tag.width : tag.width);
   expect(side ? end < tagEnd : end > tagEnd).toBe(true);
+  // 1P's row ends short of the nearest round mark, drawn from x 171.
+  if (!side) expect(end).toBeLessThanOrEqual(171.5 * 1.5);
   for (const pip of pips) {
     expect(pip.y).toBeGreaterThan(top);
     expect(pip.depth).toBeGreaterThan(back.depth);

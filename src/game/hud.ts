@@ -407,8 +407,10 @@ const PIP_STEP = PIP_SIZE + 3;
 const PIP_GAP = 3;
 // Authored (HPA-1080): a backed row (the wake's) has a dark, see-through strip
 // reaching this far around its pips and tag, so it reads on a bright stage; its
-// pips stand that much lower, leaving the strip clear of the name.
+// pips stand that much lower, leaving the strip clear of the name, and closer
+// together, so its tag ends short of 1P's nearest round mark (from x 171).
 const BACK_PAD = 2;
+const BACK_STEP = PIP_SIZE + 1;
 const BACK_COLOR = 0x0c1018;
 const BACK_ALPHA = 0.65;
 const pipTexture = (scene: Phaser.Scene, state: Pip) => {
@@ -623,7 +625,7 @@ export function createHud(
   ) => {
     tags[index]?.setVisible(!!tag);
     if (!tag) return;
-    const x = inward(index, after * PIP_STEP * scale);
+    const x = inward(index, after * scale);
     const y = top + (PIP_SIZE / 2) * scale;
     const text = (tags[index] ??= scene.add
       .text(0, 0, '', TAG_TEXT)
@@ -636,9 +638,8 @@ export function createHud(
   };
   const showBack = (index: number, after: number, top: number) => {
     // To the tag's far end, or the last pip's.
-    const length = tags[index]?.visible
-      ? after * PIP_STEP * scale + tags[index].width
-      : (after * PIP_STEP - PIP_GAP) * scale;
+    const length =
+      after * scale + (tags[index]?.visible ? tags[index].width : 0);
     (backs[index] ??= scene.add
       .rectangle(0, 0, 1, 1, BACK_COLOR, BACK_ALPHA)
       .setOrigin(index, 0)
@@ -659,13 +660,16 @@ export function createHud(
       plate.y +
       plate.displayHeight +
       (PIP_GAP + (backed ? BACK_PAD : 0)) * scale;
-    showTag(index, shown.length, top, tag);
-    if (backed) showBack(index, shown.length, top);
+    const step = backed ? BACK_STEP : PIP_STEP;
+    // Where the row ends, which the tag follows.
+    const after = step * shown.length;
+    showTag(index, after, top, tag);
+    if (backed) showBack(index, after, top);
     else backs[index]?.setVisible(false);
     pips[index].forEach((pip, i) => pip.setVisible(i < shown.length));
     shown.forEach((state, i) => {
       // A 2P pip's left edge is its own size further in.
-      const x = inward(index, (PIP_STEP * i + (index ? PIP_SIZE : 0)) * scale);
+      const x = inward(index, (step * i + (index ? PIP_SIZE : 0)) * scale);
       (pips[index][i] ??= scene.add
         .image(0, 0, '__DEFAULT')
         .setScrollFactor(0)
