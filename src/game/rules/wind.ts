@@ -4,7 +4,7 @@ import { BACK_DASH, entriesOf, KEYS } from '../commands';
 import type { Who } from '../characters';
 import type { Effect, Fighter, Mode } from '../matchTypes';
 import { sourceKey } from '../matchActors';
-import { guards } from '../matchReactions';
+import { frozenReactions, guards } from '../matchReactions';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind, WindSetting } from '../wind';
 
@@ -16,21 +16,28 @@ import type { Wind, WindSetting } from '../wind';
 //
 // 1. Plain walking (the free state's walk step) gains ±20% of its own step
 //    this tick, ±40% in a gale.
-// 2. Dashing — the dash or back-dash command entry, a typed → → included —
-//    gains the same share of its speed.
+// 2. Dashing — the dash or back-dash command entry, a typed → → and the
+//    CPU's own dash entries included — gains the same share of its speed.
+//    The dash's share ends where the run does: a jump or an attack out of
+//    it plays as the scripted skill it is.
 // 3. A body in free flight (jump, fall, launch, knockback through the air)
-//    drifts 60 px/s downwind, 120 in a gale. Held victims, win and draw
-//    animations and branched KO landings are left out.
+//    drifts 60 px/s downwind, 120 in a gale. Held victims, fighters frozen
+//    in mid-air, win and draw animations and branched KO landings are left
+//    out.
 //
 // Shots, anyone's, move ×1.5 downwind and ×0.5 into the wind (the gale's
 // ×2 downwind only). In a gale an upwind shot flies at ×0.5, and the tick
 // its travel reaches 150 px it stalls at once — its motion zeroes and it
-// falls from that tick — and the floor deletes it.
+// falls from that tick — and the floor deletes it. A move's own objects
+// are no shots while it holds its victim: the finishing shot of a throw or
+// super — VIPER FINAL's *viper fire, EN Chuck's doll — is choreographed
+// to a victim who cannot move, and the wind must not blow it wide.
 // The numbers live in WIND (../wind.ts); every value is a starting one.
 
 // What the rule reads of the match.
 export interface WindMatch {
   wind: Wind;
+  fighters?: readonly Fighter[];
 }
 
 const SETTINGS: Record<WindSetting, Wind> = {
@@ -64,21 +71,33 @@ export function startGale(match: WindMatch): void {
   match.wind.gale = true;
 }
 
-// Every timeline a script can move its fighter into: its handlers, its input,
-// test, random, stock, life, pick and command branches, the busy jump of
-// its spawns, and its closing jump. Victim reactions are not among them: they
-// are queued by the hit test, not branched to by the move's own script.
+// The action a key belongs to: 14 for both 14 and '14+7'.
+const actionOf = (key: ObjectKey) => Number(String(key).split('+')[0]);
+
+// Every timeline of the dash itself that a script can move its fighter
+// into: its handlers, its test, random, stock, life and pick branches, the
+// busy jump of its spawns, its closing jump inside the action, and the
+// input and command branches it shares an action with — the run's own
+// loops and continuations. What leaves the action is no longer the dash:
+// a jump out of the run (an ↑ check or command) or an attack cancelled
+// from it (YINAN's Savage) plays as the scripted skill it is, with none of
+// the dash's share. Victim reactions are not among them either: they are
+// queued by the hit test, not branched to by the move's own script.
 function branchesOf(key: ObjectKey, who: Who): ObjectKey[] {
   const { events, end, next, offset = 0 } = script(key, who);
+  const action = actionOf(key);
   const branches: ObjectKey[] = [];
   for (const event of events) {
     switch (event.op) {
-      case 'handler':
       case 'input':
+      case 'command':
+        if (event.action && event.action === action)
+          branches.push(sourceKey(event.action, event.offset));
+        break;
+      case 'handler':
       case 'test':
       case 'random':
       case 'pick':
-      case 'command':
         if (event.action) branches.push(sourceKey(event.action, event.offset));
         break;
       case 'stock':
@@ -90,8 +109,43 @@ function branchesOf(key: ObjectKey, who: Who): ObjectKey[] {
         break;
     }
   }
-  if (end === 'jump' && next !== null) branches.push(sourceKey(next, offset));
+  if (end === 'jump' && next !== null && next === action)
+    branches.push(sourceKey(next, offset));
   return branches;
+}
+
+// The machinery a strike or super carries and a run never does: a hitting
+// box, or the attack bookkeeping of variables, stocks, randomness and
+// stops. A script with none of it that moves its fighter sideways at a
+// run's speed is a ground run — how the CPU's own dash entries (ZOMA's CPU
+// DASHF 341, ANMC's 374, copies of the player's dash) are told from the
+// attacks sitting beside them in the CPU tables, whatever their names.
+function groundRun(key: ObjectKey, who: Who): boolean {
+  if (!exported(key, who)) return false;
+  let fast = false;
+  for (const event of script(key, who).events) {
+    switch (event.op) {
+      case 'motion':
+        if (Math.abs(event.vx) > 1500) return false;
+        if (Math.abs(event.vx) >= 400) fast = true;
+        break;
+      case 'box':
+        if (event.w && event.h) return false;
+        break;
+      case 'test':
+      case 'stock':
+      case 'life':
+      case 'random':
+      case 'pick':
+      case 'freeze':
+      case 'stop':
+      case 'power':
+      case 'responses':
+      case 'color':
+        return false;
+    }
+  }
+  return fast;
 }
 
 // Each fighter's dash entries — every 'dash' key's command entry (DASH F)
@@ -109,6 +163,19 @@ function dashesOf(who: Who): { entries: number[]; scripts: Set<ObjectKey> } {
           .filter(([control]) => control === 'dash')
           .map(([, entry]) => entry),
         BACK_DASH[who],
+        // The CPU's separate dash entries (cpu dash, CPU DASHF, CPU D…):
+        // the wind acts on the CPU as on a player, so a CPU at a run takes
+        // the player's share. The entries are told by their scripts, not
+        // their names, which the sources truncate and mistype.
+        ...entriesOf(who).flatMap((command, index) => {
+          const actions = [
+            ...new Set([command.near, command.far].filter(Boolean)),
+          ];
+          return actions.length &&
+            actions.every((action) => groundRun(action, who))
+            ? [index + 1]
+            : [];
+        }),
       ]),
     ];
     const scripts = new Set<ObjectKey>();
@@ -172,6 +239,7 @@ export function windPush(match: WindMatch, f: Fighter): number {
     f.action !== 'script' &&
     f.action !== 'superHeld' &&
     !guards.has(f.action) &&
+    !frozenReactions.has(f.action) &&
     f.action !== 'win' &&
     f.action !== 'draw' &&
     f.action !== 'koLand' &&
@@ -191,10 +259,10 @@ const boxed = (e: Effect) =>
 // stalled shot reaches the floor with nothing queued, which the match takes
 // as delete it. Only a shot — anyone's owned object with a box and sideways
 // motion, no stage layer, screen object, follower or afterimage body — ever
-// moves here.
-// ponytail: a grab super whose own unattached objects move with a box would
-// be pushed; also exclude objects whose owner holds a victim
-// (fighters[e.owner].grabbed) if the equivalence tests catch one.
+// moves here. One whose owner holds a victim never does: the object is part
+// of the throw's or super's choreography — the doll chasing EN Chuck's
+// victim, *viper fire striking VIPER FINAL's — placed to meet a victim who
+// cannot move, which the wind must not blow wide.
 export function windShot(match: WindMatch, e: Effect): boolean {
   // A stalled shot comes first, before the moving test and the wind-off
   // test: zeroing its vx must not drop it from the rule, and turning the
@@ -226,7 +294,8 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     e.follow ||
     e.echo ||
     !boxed(e) ||
-    e.vx === 0
+    e.vx === 0 ||
+    match.fighters?.[e.owner]?.grabbed
   )
     return false;
   // The gale doubles the downwind aid; into the wind a shot flies at ×0.5,
