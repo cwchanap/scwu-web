@@ -566,6 +566,20 @@ variants?, ready?}`: `steps` the scripts of it in the order he plays them (a lis
   non-object is refused): all four fields and no other; every script it names is one of his; `starts` are steps; `ready` keys are
   steps or variants and its ticks whole from 0; and a move with an `echo` event needs the block. The engine reads it from
   `CHARACTERS[who].echo` (`echoOf`); a fighter whose spec has none makes none.
+- `wake`: still afterimages a fighter leaves behind him and calls to him, a match rule (`src/game/rules/wake.ts`, 5-TIMES's
+  wake, HPA-1080), written for any fighter whose spec asks: `{most, ticks, gap, speed, spacing, fade, tint, box, dash, streak}`,
+  all required. A `wake` event of his (below) leaves one where he stands, in the drawing he shows and the way he faces. At most
+  `most` wait, a further one taking the oldest one's place; each waits `ticks` ticks, fading over the last `fade`; `gap` is the
+  least time between two left by events that ask for it. They are drawn still, with `tint` (an op 0x23 colour `{mode, r, g, b,
+fade}`), and do nothing: nothing meets them and they block nothing. His being hit leaves them; the round's end takes them. A
+  `rally` event calls all that wait: each becomes an object of his that dashes in a straight line, in the air at an angle, at
+  `speed` (source velocity) to the spot he stood on at the call, the nearest first and `spacing` ticks apart, holding its own
+  drawing until it sets off and then drawn by the script `dash`, with the script `streak` behind it, turned to point the way it
+  goes (its drawing's head faces right). Each hits every opponent it crosses once, with `box` (`{x, y, w, h, kind}`, as a `box`
+  event's) and the call's damage; guard is judged from his side, not the afterimage's (hold away from him). Nothing strikes,
+  clashes with or reflects one, it stops no one but its victim, and its blow is no move of his (it opens no cancel and is none a
+  memory learns). A super's freeze holds the waiting and the called. HUD: beside his name, a pip for him and one for each of
+  `most`, and the count `most + 1`, lit while all wait. The engine reads the block from `CHARACTERS[who].wake` (`wakeOf`).
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -767,12 +781,22 @@ fighter's last recording; it does nothing without a recording, or for a fighter 
 afterimage on the stage: the move guards itself with a `veto` on selector 103 (below). It uses the recording up, so a second `echo` needs a
 new move.
 
+The wake's (HPA-1080; `rules/wake.ts`): `wake` `{gap}` leaves a still afterimage where the fighter stands (with `gap` true, none
+sooner than the spec's `wake.gap` after the last left that way: a run's and a back dash's, which share it). `rally`
+`{damage, ids, last}` calls the waiting ones: `damage` is each one's hit, `ids` the responses (the six `[stand, crouch, air,
+guard stand, guard crouch, guard air]`), and `last`, six more or `null`, those of the call's last contact with each opponent
+when all `most` were waiting at the call. Both are written on his moves, or added to a donor script by `patch`, and do nothing in
+a decided round or for a fighter with no `wake`. A move that calls holds itself in its pose by testing how many are still on the
+way (selector 105, below).
+
 A move reads the rule through `test` selectors 99 (the number of learned shards, 0 while burnt or in a recall), 100 (the recall: 0 off, 1
 running, 2 out of time or in its payback, which reads 0 once the payback's script is over) and 101 (1 when the recall's command does anything: one running, which it fires early, or none and life above `above`, which it starts): the donor's
 variables 35 to 37 with the 0x40 bit, as the exporter's `test` selectors are written. The phase rule adds selector 102 (variable 38, `PHASE_ON`:
 1 while the phase is on, else 0), which a move tests to refuse itself in the phase (DELTA's LANCE WALL) or only in it (BLASTER VOLTEKKA).
 The afterimage adds selector 103 (variable 39, `ECHO_MAY`: 1 while he may make one: he plays a recorded move (from its `ready` tick) or left it
 within `window` ticks, and no afterimage of his is on the stage; else 0), which the move that makes it tests with a `veto`.
+The wake adds selectors 104 (variable 40, `WAKE_OUT`: how many of his wait) and 105 (variable 41, `WAKE_CALLED`: how many he
+called are still on the way).
 
 #### Placing a drawing
 
@@ -837,5 +861,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `{slots, learnAt}` of whole numbers from 1, `slots` from his own memory's to 5 (his spec needs a `memory`), a `cpu` list of entries that press only commands
   of his, and no other setting;
 - an `echo` (only an omitted key is none: `{}` or a non-object is refused) has `window`, `damage`, `tint` and `moves`, no other setting, `window` and `damage` whole numbers (`window` from 1, `damage` from 1 to 100), a `tint` of five whole numbers, `moves` a list of moves each with whole-number lists `starts` and `steps` (and `variants`) of scripts of his, `starts` among the steps, `ready` keys among the steps and variants with ticks from 0, and no other setting; a script with an `echo` event needs the block;
+- a `wake` (likewise) has all ten of its fields and no other setting: `most`, `ticks`, `speed` and `fade` whole numbers from 1,
+  `gap` and `spacing` from 0, a `tint` of five whole numbers, a `box` of five with a width and a height, and `dash` and `streak`
+  scripts of his; a script with a `wake` or `rally` event needs the block;
 - a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

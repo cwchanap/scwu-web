@@ -3901,6 +3901,12 @@ export const GUIDES_DATA = {
             desc: 'He walks and runs 30% faster than 3-TIMES. The run goes on while → is held; ↑ leaps into a high jump. No Hit Up, chuck, double jump or air dash.',
             cost: 0,
           },
+          {
+            name: 'THE WAKE',
+            input: 'run, back dash or high jump',
+            desc: 'Leaves a still red copy of him, the run and back dash once a second at most. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
+            cost: 0,
+          },
         ],
       },
       {
@@ -3918,6 +3924,12 @@ export const GUIDES_DATA = {
             name: 'FIRE',
             input: '<span class="motion">↓→</span><kbd>H</kbd>',
             desc: "A pink crescent that flies across the screen, 15% faster than 3-TIMES's.",
+            cost: 0,
+          },
+          {
+            name: 'CATCH UP',
+            input: '<span class="motion">↓←</span><kbd>G</kbd> or <kbd>E</kbd>',
+            desc: 'Calls every copy to him in straight lines, each hitting once whatever it crosses; guard by holding away from him. With all four out, the last knocks down.',
             cost: 0,
           },
           {

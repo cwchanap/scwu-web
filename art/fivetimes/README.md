@@ -51,8 +51,8 @@ hit poses. For HPA-1080, apply the accents to the shared frames before the stand
    The new poses and portrait already use Commander colours.
 
 HPA-1080 and HPA-1081 cover integration. `game/spec.json` builds him on 3-TIMES's export (the keys are in
-[`../shuwa/README.md`](../shuwa/README.md), "The game's spec"); its `keepDrawings` files the shared frames with these accents. THE WAKE uses up to four stored poses tinted red at 50% opacity.
-The sheet simulates this effect. There are no separate afterimage sprites.
+[`../shuwa/README.md`](../shuwa/README.md), "The game's spec"); its `keepDrawings` files the shared frames with these accents. THE WAKE uses up to four stored poses tinted red (spec.json `wake`), and CATCH UP's
+called ones dash on the axe swing with `catch-up-streak` behind them. There are no separate afterimage sprites.
 
 ## Review only
 

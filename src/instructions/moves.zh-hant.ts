@@ -44,6 +44,9 @@ const text: GuideText = {
       '能量條：他的每格有 90 能量，最多 5 格——蓄滿時他會挑釁，讓對手獲得 20 能量。',
   },
   inputs: {
+    'run, back dash or high jump': '奔跑、後撤步或高高躍起',
+    '<span class="motion">↓←</span><kbd>G</kbd> or <kbd>E</kbd>':
+      '<span class="motion">↓←</span><kbd>G</kbd> 或 <kbd>E</kbd>',
     '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>any attack':
       '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>任一攻擊鍵',
     'Menu button': '「選單」按鈕',
@@ -1794,12 +1797,20 @@ const text: GuideText = {
             name: '奔跑',
             desc: '步行與奔跑都比 3-TIMES 快 30%。按住 → 持續奔跑；按 ↑ 高高躍起。沒有挑空、投技、二段跳與空中衝刺。',
           },
+          'THE WAKE': {
+            name: '殘影',
+            desc: '原地留下靜止的紅色分身（奔跑與後撤步合計每秒最多 1 個）。最多 4 個，各停留 4 秒；打不到，被召喚前毫無動作。4 個到齊時 ×5 亮起。',
+          },
         },
         Specials: {
           SHORYU: { name: '昇龍', desc: '向前上升的弦月斬。' },
           FIRE: {
             name: '火焰',
             desc: '橫飛過畫面的粉紅弦月，比 3-TIMES 的快 15%。',
+          },
+          'CATCH UP': {
+            name: '集結',
+            desc: '把所有分身沿直線召回身邊，各自對穿過的對手打一次；往遠離本體的方向防禦。4 個到齊時，最後一擊會擊倒。',
           },
           'DASH P': {
             name: '衝刺拳',
