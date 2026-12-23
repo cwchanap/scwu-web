@@ -1200,6 +1200,11 @@ interface Frame {
 }
 interface Event {
   op: string;
+  t?: number;
+  mode?: number;
+  min?: number;
+  max?: number;
+  vx?: number;
   slot?: number;
   action?: number;
   offset?: number;
@@ -1264,7 +1269,12 @@ interface Spec {
   drop?: Record<string, number[]>;
   cutInputs: number[];
   form?: Record<string, number | number[]>;
+  // A fighter who keeps his donor's drawings (HPA-1080): every donor image he
+  // shows is his own file, and the named file places accents on it.
+  keepDrawings?: string;
   ui: {
+    // A donor whose face shows no close-up: the portrait's image and offset.
+    portraitAt?: { image: number; dx: number; dy: number };
     portrait: string;
     name: string;
     tile: string;
@@ -1434,8 +1444,9 @@ const ownDrawings = (F: Authored) => {
 };
 // The donor's select programs (select.ts): its face slides the portrait in
 // and jumps, at global 3 = 100, to its TEAM VS card, which an authored
-// fighter has none of; the other program shows the *NAME.
-function selectOf(donor: Export) {
+// fighter has none of; the other program shows the *NAME. A spec with
+// `ui.portraitAt` (HPA-1080) puts its portrait in the face's displays.
+function selectOf(donor: Export, at?: Spec['ui']['portraitAt']) {
   const { actions, face } = donor.select;
   const shownBy = (keys: string[]) => [
     ...new Set(
@@ -1452,11 +1463,20 @@ function selectOf(donor: Export) {
       .filter((r) => r[0] === 0x1f && r[1] | (r[2] << 8))
       .map(target),
   );
-  const [portrait] = shownBy([`${face}`]);
+  const portrait = at?.image ?? shownBy([`${face}`])[0];
   const [name] = shownBy(
     Object.keys(actions).filter((k) => k !== `${face}` && !cards.has(k)),
   );
-  return { face: `${face}`, cards, portrait, name, target };
+  // A display (op 0x0c) with the portrait's image and offset in its place.
+  const portrayed = (r: number[]) => {
+    if (!at || r[0] !== 0x0c) return r;
+    const out = Buffer.from(r);
+    out.writeUInt16LE(at.image | (out.readUInt16LE(3) & ~8191), 3);
+    out.writeInt16LE(at.dx, 5);
+    out.writeInt16LE(at.dy, 7);
+    return [...out];
+  };
+  return { face: `${face}`, cards, portrait, name, target, portrayed };
 }
 // Op 0x07's held poses draw from the image's corner (heldPlacement), the rest
 // from its bottom centre (placement). A drawing's anchor stands for the point
@@ -1622,6 +1642,9 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         ),
         // Its own moves' drawings that no image shows, from 20000 up.
         ...ownDrawings(F).map((_, i) => 20000 + i),
+        // Or every image of its donor's, which it keeps (HPA-1080); they
+        // must be filed as its own all the same, below.
+        ...(spec.keepDrawings ? donor.images.map((i) => i.index) : []),
       ]);
       expect([...shown].filter((image) => !mapped.has(image))).toEqual([]);
       const its = new Set(
@@ -1758,7 +1781,10 @@ describe.each(authored.map((f) => [f.key, f] as const))(
     );
 
     it("seats its portrait and name in its donor's select programs (HPA-1308)", () => {
-      const { face, cards, portrait, name, target } = selectOf(donor);
+      const { face, cards, portrait, name, target, portrayed } = selectOf(
+        donor,
+        spec.ui.portraitAt,
+      );
       const images = new Map(own.images.map((image) => [image.index, image]));
       // The donor's portrait and *NAME are its own art; the portrait takes
       // its schemes, the lettering keeps its colours.
@@ -1785,7 +1811,7 @@ describe.each(authored.map((f) => [f.key, f] as const))(
                 ? records.map((r) =>
                     r[0] === 0x1f && cards.has(target(r))
                       ? [r[0], 0, 0, ...r.slice(3)]
-                      : r,
+                      : portrayed(r),
                   )
                 : records,
             ]),
@@ -1814,7 +1840,7 @@ describe.each(authored.map((f) => [f.key, f] as const))(
       // Its drawings take them; its effects (the fx images and the drawings
       // of its moves marked `own`), HUD face and lettering keep their own
       // colours.
-      const { portrait, name } = selectOf(donor);
+      const { portrait, name } = selectOf(donor, spec.ui.portraitAt);
       const flags = new Map(own.images.map((i) => [i.index, i.own === true]));
       const effects = effectDrawings(F);
       const numbered = ownDrawings(F).map(
@@ -1834,9 +1860,27 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         ...numbered.filter(([d]) => effects.has(d)).map(([, image]) => image),
       ])
         expect(flags.get(image), `${image}`).toBe(true);
+      // A kept donor image takes them where the donor's did, and only there.
+      if (spec.keepDrawings) {
+        const theirs = new Map(donor.images.map((i) => [i.index, !!i.own]));
+        for (const image of shownImages(F))
+          if (
+            theirs.has(image) &&
+            image !== name &&
+            !spec.ui.hudFaceImages.includes(image)
+          )
+            expect(flags.get(image), `${image}`).toBe(theirs.get(image));
+      }
     });
 
     it("holds its drawings where the donor's held poses and frames held its images", () => {
+      // Kept drawings stand where the donor's did: nothing is placed anew.
+      if (spec.keepDrawings && !Object.keys(spec.images).length) {
+        expect(own.held).toEqual(donor.held);
+        for (const [k, { frames }] of Object.entries(donor.scripts))
+          if (!(k in moves)) expect(own.scripts[k].frames, k).toEqual(frames);
+        return;
+      }
       const { held } = placedHeld(F);
       expect(held.length).toBeGreaterThan(0);
     });
@@ -4876,6 +4920,277 @@ describe("B.R. LONG's authored sign (HPA-1251)", () => {
         expect(after.mtimeMs).toBe(before.mtimeMs);
       } finally {
         rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+// 5-TIMES's export (HPA-1080): 3-TIMES's, with its own numbers, its drawings
+// kept with the Commander accents placed on them (art/fivetimes/README.md,
+// "Shared drawings") and the spec's patches of 3-TIMES's scripts.
+describe("5-TIMES's authored export", () => {
+  const five = fighter('fivetimes');
+  const { spec, dir, donor: times, own } = five;
+  type Data = Export & {
+    life: number;
+    stocks: number;
+    chip: number;
+    resultScripts: Record<string, string>;
+    scripts: Record<
+      string,
+      { events: (Event & Record<string, unknown> & { t: number })[] }
+    >;
+  };
+  const data = own as Data;
+  const donor = times as Data;
+
+  it('has 550 life, five stocks and 30% chip', () => {
+    expect([data.life, data.stocks, data.chip]).toEqual([550, 5, 30]);
+  });
+
+  it("changes only the scripts its patches, its opening and its life call for, and keeps 3-TIMES's rolling win", () => {
+    const changed = Object.keys(donor.scripts).filter(
+      (k) =>
+        JSON.stringify(data.scripts[k]) !== JSON.stringify(donor.scripts[k]),
+    );
+    expect(changed.sort()).toEqual(
+      [
+        // Walk and back walk, the run and the CPU's.
+        '2',
+        '3',
+        '11',
+        // The opening charge (`opening`), and the life marks of the reactions
+        // that test them, moved to 550 life.
+        '71',
+        '77',
+        '78',
+        '79',
+        '82',
+        '83',
+        '84',
+        // The grenade's and the shots' cancels.
+        '211',
+        '215',
+        // FIRE's crescent, in every timeline of it that moves.
+        '227',
+        ...[16, 24, 32, 40, 48, 56, 65, 73, 81, 89, 97].map((o) => `227+${o}`),
+        '327',
+      ].sort(),
+    );
+    expect(data.resultScripts).toEqual(donor.resultScripts);
+    expect(data.resultScripts).toEqual({ win: '94' });
+  });
+
+  it('walks and runs 1.3 times as fast, and flies FIRE 15% faster', () => {
+    const speeds = (of: Data, key: string) => [
+      ...new Set(
+        of.scripts[key].events
+          .filter((e) => e.op === 'motion' && e.vx && e.vx !== 30000)
+          .map((e) => e.vx),
+      ),
+    ];
+    for (const [key, theirs, mine] of [
+      ['2', [350], [455]],
+      ['3', [-300], [-390]],
+      // The run's and the CPU dash's, with their skid as it was.
+      ['11', [800, 200], [1040, 200]],
+      ['327', [800, 200], [1040, 200]],
+      ['227', [1200], [1380]],
+      ['227+97', [1200], [1380]],
+    ] as const)
+      expect([speeds(donor, key), speeds(data, key)], key).toEqual([
+        theirs,
+        mine,
+      ]);
+  });
+
+  it("opens the grenade's and the shots' windows on contact, which a box nothing reaches arms", () => {
+    const windows = (of: Data, key: string) =>
+      of.scripts[key].events
+        .filter((e) => e.op === 'window')
+        .map(({ mode, min, max, t }) => [t, mode, min, max]);
+    expect(windows(donor, '211')).toEqual([
+      [0, 0, 30, 50],
+      [15, 0, 30, 50],
+    ]);
+    expect(windows(data, '211')).toEqual([
+      [0, 1, 30, 50],
+      [15, 1, 30, 50],
+    ]);
+    // The shots (level 22) no longer take themselves.
+    expect(windows(donor, '215')[0]).toEqual([0, 1, 22, 255]);
+    expect(windows(data, '215')[0]).toEqual([0, 1, 30, 255]);
+    for (const key of ['211', '215']) {
+      const boxes = (of: Data) =>
+        of.scripts[key].events.filter((e) => e.op === 'box');
+      expect(boxes(donor), key).toEqual([]);
+      expect(boxes(data), key).toEqual([
+        {
+          op: 'box',
+          slot: 0,
+          x: 0,
+          y: 30000,
+          w: 1,
+          h: 1,
+          kind: 1,
+          damage: 0,
+          t: 0,
+        },
+      ]);
+    }
+  });
+
+  it("shows its portrait, 3-TIMES's face having none, flush with the screen's corner", () => {
+    const { actions, face } = own.select;
+    const displays = actions[`${face}`].filter((r) => r[0] === 0x0c);
+    expect(displays.length).toBeGreaterThan(0);
+    for (const r of displays) {
+      const record = Buffer.from(r);
+      expect([
+        record.readUInt16LE(3),
+        record.readInt16LE(5),
+        record.readInt16LE(7),
+      ]).toEqual([419, 79, 10]);
+    }
+    const [width] = pngSize(`${dir}/${spec.ui.portrait}`);
+    // The 1P's spot is (100, 470) on the 640 x 480 screen (select.ts).
+    expect([100 + 79 - Math.floor(width / 2), 470 + 10]).toEqual([0, 480]);
+  });
+
+  it("files every image of 3-TIMES's body it shows as its own", () => {
+    const mine = new Map(own.images.map((i) => [i.index, i]));
+    for (const image of times.images)
+      if (shownImages(five).has(image.index) && image.index !== 8191)
+        expect(mine.get(image.index)?.filename, `${image.index}`).toBe(
+          `fivetimes/${image.index}.png`,
+        );
+  });
+
+  // Pixels picked by hand well inside and well outside the shapes of
+  // accents.json: the source colour, and what the README's rule makes of it.
+  // 113 is the frame the shapes are drawn on, 203 lies turned a quarter, 208
+  // is mirrored and 3001 is half as big again.
+  itWithArt('places the Commander accents on the shared frames', () => {
+    for (const [image, x, y, before, after] of [
+      [113, 97, 111, 'a01010', '680818'], // the base red
+      [113, 83, 21, 'c82020', 'f8c828'], // the gold crest
+      [113, 108, 87, 'c82020', '504050'], // graphite
+      [113, 70, 35, '583830', '980838'], // the visor's glass
+      [113, 64, 66, 'f0a098', 'f0a098'], // skin, kept
+      [203, 35, 28, 'f0a098', 'f848a0'],
+      [203, 8, 32, 'c82020', 'f8c828'],
+      [208, 21, 35, 'c84860', '980838'],
+      [208, 35, 15, 'a01010', 'd8a020'],
+      [3001, 128, 32, 'c82020', 'f8c828'],
+      [3001, 62, 56, 'a01010', '302830'],
+    ] as const) {
+      const colour = (folder: string) => {
+        const [r, g, b, a] = pixelAt(
+          decodePng(readFileSync(`public/assets/${folder}/${image}.png`)),
+          x,
+          y,
+        );
+        expect(a).toBe(255);
+        return ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+      };
+      expect(
+        [colour('times'), colour('fivetimes')],
+        `${image} ${x} ${y}`,
+      ).toEqual([before, after]);
+    }
+  });
+
+  itWithArt(
+    'keeps every silhouette, and the pictures 3-TIMES draws in their own palettes',
+    () => {
+      const theirs = new Map(times.images.map((i) => [i.index, i]));
+      let accented = 0;
+      let kept = 0;
+      for (const image of own.images) {
+        if (!image.filename.startsWith('fivetimes/')) continue;
+        const source = theirs.get(image.index);
+        if (!source || image.index === 139 || image.index === 2001) continue;
+        const read = (name: string) => readFileSync(`public/assets/${name}`);
+        if (image.own) {
+          expect(read(image.filename), image.filename).toEqual(
+            read(source.filename),
+          );
+          kept++;
+          continue;
+        }
+        const [a, b] = [source, image].map((i) => decodePng(read(i.filename)));
+        expect([b.width, b.height]).toEqual([a.width, a.height]);
+        for (let at = 3; at < a.rgba.length; at += 4)
+          if (a.rgba[at] !== b.rgba[at])
+            throw new Error(`${image.filename}'s silhouette differs at ${at}`);
+        accented++;
+      }
+      expect([accented > 40, kept > 40]).toEqual([true, true]);
+    },
+  );
+
+  itWithArt(
+    "shows a donor's drawing in a move of its own, and refuses patches, accents and portraits that fit nothing",
+    () => {
+      const tmp = mkdtempSync(join(tmpdir(), 'kept-'));
+      try {
+        cpSync(dir, join(tmp, 'game'), { recursive: true });
+        const refused = JSON.parse(
+          python(
+            [
+              'import json, pathlib, sys',
+              'sys.path.insert(0, "scripts")',
+              'import authored',
+              `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+              'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+              'authored.PUBLIC.mkdir()',
+              'authored.GENERATED.mkdir()',
+              'donor = json.loads(pathlib.Path("src/game/generated/times.json").read_text(encoding="utf8"))',
+              'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+              'spec_path, accents_path = tmp / "game/spec.json", tmp / "game/accents.json"',
+              'spec_text, accents_text = spec_path.read_text(encoding="utf8"), accents_path.read_text(encoding="utf8")',
+              'def run(change=lambda s: None, place=lambda a: None):',
+              '    spec, accents = json.loads(spec_text), json.loads(accents_text)',
+              '    change(spec)',
+              '    place(accents)',
+              '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+              '    accents_path.write_text(json.dumps(accents), encoding="utf8")',
+              '    try:',
+              '        authored.export_authored("fivetimes", tmp / "game", {"times": (json.loads(json.dumps(donor)), roots, donor["twins"])})',
+              '    except SystemExit as exit:',
+              '        return str(exit)',
+              '    return "exported"',
+              // Its punch as a move of its own, showing the axe swing (127).
+              'move = dict(frames=[dict(image=127, dx=-5, dy=3, ticks=10, body=[])], events=[])',
+              '(tmp / "game/moves.json").write_text(json.dumps(dict(bodies={}, moves={"208": move})), encoding="utf8")',
+              'good = run(lambda s: s.update(moves="moves.json"))',
+              'made = json.loads((tmp / "generated/fivetimes.json").read_text(encoding="utf8"))',
+              'frame = made["scripts"]["208"]["frames"][0]',
+              'print(json.dumps(dict(good=good,',
+              '    frame=[frame[k] for k in ("image", "dx", "dy", "width", "height")],',
+              '    image=next(i for i in made["images"] if i["index"] == 127),',
+              '    patch=run(lambda s: s["patch"].append(dict(script="2", op="motion", vx=1, set=dict(vx=2)))),',
+              '    script=run(lambda s: s["patch"].append(dict(script="999", add=dict(op="sound", index=1, t=0)))),',
+              '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
+              '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=113)))))',
+            ].join('\n'),
+          ),
+        ) as Record<string, unknown>;
+        expect(refused.good).toBe('exported');
+        const { width, height } = times.images.find((i) => i.index === 127)!;
+        expect(refused.frame).toEqual([127, -5, 3, width, height]);
+        expect(refused.image).toEqual({
+          index: 127,
+          width,
+          height,
+          filename: 'fivetimes/127.png',
+        });
+        expect(refused.patch).toContain('matches no event of TIMES');
+        expect(refused.script).toContain('matches no event of TIMES');
+        expect(refused.pose).toContain("places the donor's images [9999]");
+        expect(refused.portrait).toContain('ui.portraitAt');
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
       }
     },
   );

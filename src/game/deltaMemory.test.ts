@@ -1291,6 +1291,7 @@ const SKILLS: Partial<Record<Who, Pick>> = {
   shuwa: [8, 'SHUWATCH'],
   toppa: [4, 'DRILL'],
   delta: [6, 'LUNGE'],
+  fivetimes: [6, 'DASH'],
 };
 const SHOTS: Partial<Record<Who, Pick>> = {
   ryuko: [5, 'hidden sup'],
@@ -1331,10 +1332,11 @@ const SHOTS: Partial<Record<Who, Pick>> = {
   rario: [6, 'HADO'],
   shuwa: [6, 'ULTRA SLASH'],
   toppa: [1, 'GIGA DRILL'],
+  fivetimes: [4, 'SHORYU'],
 };
 // The fighters whose basic attack throws an object (their kick is a shot), and
 // the one whose kick only reaches from farther.
-const SHOT_BASICS = new Set(['times kick', 'zaku kick']);
+const SHOT_BASICS = new Set(['times kick', 'fivetimes kick', 'zaku kick']);
 const FAR_BASICS: Record<string, number> = { 'zaku kick': 140 };
 // The practice dummy has no strike: its P takes 100 life with no blow.
 const FIGHTERS = (Object.keys(CHARACTERS) as Who[]).filter(

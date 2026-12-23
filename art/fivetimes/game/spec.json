@@ -1,0 +1,90 @@
+{
+  "name": "5-TIMES",
+  "donor": "times",
+  "seat": 29,
+  "player": 53,
+  "game": {
+    "modes": ["single"],
+    "keys": [
+      ["getterBeam", 2],
+      ["musashi", 3],
+      ["changeAttack", 1],
+      ["drill", 4],
+      ["axe", 5],
+      ["iori", 6],
+      ["dash", 10]
+    ],
+    "backDash": 11,
+    "labels": {
+      "iori": "Dash P"
+    },
+    "lowLifeSupers": []
+  },
+  "stats": {
+    "life": 550,
+    "stocks": 5,
+    "chip": 30
+  },
+  "opening": {
+    "script": 71,
+    "en": 400
+  },
+  "commands": {
+    "keep": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+  },
+  "keepDrawings": "accents.json",
+  "patch": [
+    { "script": "2", "op": "motion", "vx": 350, "set": { "vx": 455 } },
+    { "script": "3", "op": "motion", "vx": -300, "set": { "vx": -390 } },
+    { "script": "11", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
+    { "script": "327", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
+    {
+      "script": "227",
+      "variants": true,
+      "op": "motion",
+      "vx": 1200,
+      "set": { "vx": 1380 }
+    },
+    { "script": "211", "op": "window", "set": { "mode": 1 } },
+    {
+      "script": "211",
+      "add": {
+        "op": "box",
+        "slot": 0,
+        "x": 0,
+        "y": 30000,
+        "w": 1,
+        "h": 1,
+        "kind": 1,
+        "damage": 0,
+        "t": 0
+      }
+    },
+    { "script": "215", "op": "window", "mode": 1, "set": { "min": 30 } },
+    {
+      "script": "215",
+      "add": {
+        "op": "box",
+        "slot": 0,
+        "x": 0,
+        "y": 30000,
+        "w": 1,
+        "h": 1,
+        "kind": 1,
+        "damage": 0,
+        "t": 0
+      }
+    }
+  ],
+  "cutInputs": [],
+  "images": {},
+  "ui": {
+    "portrait": "ui/portrait.png",
+    "portraitAt": { "image": 419, "dx": 79, "dy": 10 },
+    "name": "ui/name.png",
+    "tile": "ui/tile.png",
+    "hudFace": "ui/hud-face.png",
+    "hudFaceImages": [2001],
+    "palettes": "ui/palettes.json"
+  }
+}

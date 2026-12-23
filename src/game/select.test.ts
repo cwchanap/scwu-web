@@ -229,6 +229,19 @@ describe('character select (object type 10, VS single)', () => {
         expect(pixel(file, 120, 347)).toEqual([0, 0, 0, 0]);
       }
       expect(pixel('demo11/13.png', 110, 380)).toEqual([254, 254, 254, 255]);
+      // 5-TIMES's (art/fivetimes/game/ui/tile.png, HPA-1080) fills 3-TIMES's
+      // cell, 29, on the forms sheet, its (x, y) at the sheet's (129 + x,
+      // 213 + y): his crest's gold, his helmet, its brow band, the visor's
+      // pink lens and its line of light, and his cheek. The corners the
+      // cell's slant cuts stay clear.
+      expect(pixel('select/8000.png', 147, 221)).toEqual([248, 200, 40, 255]);
+      expect(pixel('select/8000.png', 135, 221)).toEqual([104, 8, 24, 255]);
+      expect(pixel('select/8000.png', 132, 233)).toEqual([152, 104, 8, 255]);
+      expect(pixel('select/8000.png', 140, 246)).toEqual([248, 168, 224, 255]);
+      expect(pixel('select/8000.png', 131, 246)).toEqual([248, 224, 240, 255]);
+      expect(pixel('select/8000.png', 131, 266)).toEqual([240, 160, 152, 255]);
+      expect(pixel('select/8000.png', 151, 214)).toEqual([0, 0, 0, 0]);
+      expect(pixel('select/8000.png', 130, 271)).toEqual([0, 0, 0, 0]);
     },
   );
 
@@ -290,7 +303,9 @@ describe('character select (object type 10, VS single)', () => {
 
   // Each authored fighter's seat lets VS single pick it (HPA-1308,
   // HPA-1265): its donor's face program slides its own portrait in and calls
-  // the *NAME program with its lettering, the 2P side's faces left.
+  // the *NAME program with its lettering, the 2P side's faces left. A second
+  // form (HPA-1080) stands behind its cell's fighter until a side's EX, so
+  // both sides join there to flip to it.
   it.each(Object.entries(AUTHORED_SETTINGS))(
     'lets VS single pick authored %s on its seat',
     (who, { seat, nameImage }) => {
@@ -300,9 +315,11 @@ describe('character select (object type 10, VS single)', () => {
         seat % LAYOUT.cols,
         Math.floor(seat / LAYOUT.cols),
       ];
-      const picker = new CharacterSelect([cell, [...cell]]);
+      const form = GRID[seat]?.form === who;
+      const picker = new CharacterSelect([cell, [...cell]], false, null, form);
       picker.step();
       expect(picker.hover).toEqual([seat, seat]);
+      if (form) picker.step({ ex: true }, { ex: true });
       for (let t = 0; t < 30; t++) picker.step();
       const name = Number(Object.keys(programs).find((k) => +k !== face));
       const portrait = programs[face].find((r) => r[0] === 0x0c)!;
@@ -317,7 +334,8 @@ describe('character select (object type 10, VS single)', () => {
       ]);
       // J chooses it in palette 3, then K the 2P side's in palette 0.
       run(picker, tap({ punch: true }));
-      run(picker, tap({ kick: true }));
+      if (form) picker.step({}, { kick: true });
+      else run(picker, tap({ kick: true }));
       while (!picker.done) picker.step();
       expect(picker.done).toEqual([who, who]);
       expect(picker.palettes).toEqual([3, 0]);
@@ -325,19 +343,29 @@ describe('character select (object type 10, VS single)', () => {
   );
 
   it('opens an authored fighter in story mode only where its spec has a story, and never in TEAM VS (HPA-1308, HPA-1265, HPA-1072)', () => {
-    for (const { seat, modes } of Object.values(AUTHORED_SETTINGS)) {
+    for (const [who, { seat, modes }] of Object.entries(AUTHORED_SETTINGS)) {
       const cell: [number, number] = [
         seat % LAYOUT.cols,
         Math.floor(seat / LAYOUT.cols),
       ];
+      // A second form (HPA-1080) leaves the cell to its own fighter here, and
+      // EX does not flip to it.
+      const base = GRID[seat]?.form === who ? GRID[seat]!.base : null;
       const story = new CharacterSelect([cell], true);
       story.step();
-      expect(story.hover[0]).toBe(modes.includes('story') ? seat : -1);
+      if (base) {
+        story.step({ ex: true });
+        expect(story.objects.some((o) => o.container === who)).toBe(
+          modes.includes('story'),
+        );
+      } else expect(story.hover[0]).toBe(modes.includes('story') ? seat : -1);
       const team = new CharacterSelect([cell, [0, 0]], false, teamDemo as Demo);
       team.step();
-      expect(team.hover[0]).toBe(-1);
-      run(team, tap({ punch: true }));
-      expect(team.members[0]).toEqual([]);
+      expect(team.hover[0]).toBe(base ? seat : -1);
+      run(team, [...tap({ ex: true }), ...tap({ punch: true })]);
+      expect(team.teams[0].map((member) => member.who)).toEqual(
+        base ? [base] : [],
+      );
     }
   });
 
@@ -1637,12 +1665,16 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
   ];
   const tile = (select: CharacterSelect) =>
     select.twoForms.map(({ cell, forms, shown }) => [cell, forms, shown]);
+  // 3-TIMES's cell, the other two-form one (HPA-1080), which these leave be.
+  const TIMES = [29, ['times', 'fivetimes'], 0];
+  const zMegaTile = (select: CharacterSelect) =>
+    select.twoForms.find(({ cell }) => cell === 31)!.shown;
 
   it('flips the portrait, the chip and the tile on a fresh EX press, and back', () => {
     const select = onZMega();
     const forms = ['zmega', 'shinz'];
     expect(select.hover).toEqual([31, 31]);
-    expect(tile(select)).toEqual([[31, forms, 0]]);
+    expect(tile(select)).toEqual([TIMES, [31, forms, 0]]);
     // The chip is the driven side's alone.
     expect([select.chip(0), select.chip(1)]).toEqual([{ forms, lit: 0 }, null]);
     // SHIN-Z's face takes the other's place at once.
@@ -1650,13 +1682,13 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
     expect([select.hover[0], faces(select, 0)]).toEqual([31, ['shinz']]);
     expect(faces(select, 1)).toEqual(['zmega']);
     expect(select.chip(0)).toEqual({ forms, lit: 1 });
-    expect(tile(select)).toEqual([[31, forms, 1]]);
+    expect(tile(select)).toEqual([TIMES, [31, forms, 1]]);
     // Held, it does not repeat.
     for (let t = 0; t < 120; t++) select.step({ ex: true });
     expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([1, ['shinz']]);
     run(select, [{}, { ex: true }, {}]);
     expect([select.chip(0)!.lit, faces(select, 0)]).toEqual([0, ['zmega']]);
-    expect(tile(select)).toEqual([[31, forms, 0]]);
+    expect(tile(select)).toEqual([TIMES, [31, forms, 0]]);
   });
 
   it('takes a button pressed on the tick after a flip, for each side', () => {
@@ -1731,28 +1763,22 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
       ['zmega'],
       ['shinz'],
     ]);
-    expect(select.twoForms[0].shown).toBe(1);
+    expect(zMegaTile(select)).toBe(1);
     // 1P leaves and comes back: entering lights its base on the tile.
     run(select, [{ right: true }, {}]);
-    expect([select.chip(0), select.twoForms[0].shown]).toEqual([null, 1]);
+    expect([select.chip(0), zMegaTile(select)]).toEqual([null, 1]);
     run(select, [{ left: true }, {}]);
-    expect([faces(select, 0), select.twoForms[0].shown]).toEqual([
-      ['zmega'],
-      0,
-    ]);
+    expect([faces(select, 0), zMegaTile(select)]).toEqual([['zmega'], 0]);
     // 2P leaves and comes back, to the form it left there.
     select.step({}, { right: true });
     select.step();
     select.step({}, { left: true });
     select.step();
-    expect([faces(select, 1), select.twoForms[0].shown]).toEqual([
-      ['shinz'],
-      1,
-    ]);
+    expect([faces(select, 1), zMegaTile(select)]).toEqual([['shinz'], 1]);
     // Leaving keeps the tile.
     select.step({}, { right: true });
     select.step();
-    expect(select.twoForms[0].shown).toBe(1);
+    expect(zMegaTile(select)).toBe(1);
     select.step({}, { left: true });
     select.step();
     select.step({ punch: true });
