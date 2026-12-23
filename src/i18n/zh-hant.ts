@@ -22,7 +22,7 @@ const windValues: Record<WindSetting, string> = {
   galeLeft: '左強風',
 };
 const windNotes: Record<WindSetting, string> = {
-  off: '沒有風。',
+  off: '沒有風（場上有自帶風的角色時除外）。',
   right:
     '吹向右邊。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift}\u00a0px，飛行道具順風 ×{withIt}、逆風 ×{intoIt}。',
   left: '吹向左邊。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift}\u00a0px，飛行道具順風 ×{withIt}、逆風 ×{intoIt}。',
@@ -214,7 +214,7 @@ export const zhHant: Dictionary = {
     previousWind: '上一個風向',
     nextWind: '下一個風向',
     windHelp:
-      '僅限練習。預設關閉。對局中以 HUD 箭頭顯示，風的線條會飄過場景；VS 與 STORY 沒有風。',
+      '此設定僅限練習，預設關閉。場上有自帶風的角色時，Vs. CPU、Vs. 2P 以及設定為「關閉」的練習中，風會從該角色背後吹來；STORY 沒有風。對局中以 HUD 箭頭顯示，風的線條會飄過場景。',
     windValues,
     windNotes,
     select: '角色選擇',

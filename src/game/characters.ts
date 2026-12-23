@@ -68,6 +68,7 @@ import shuwa from './generated/shuwa.json';
 import toppa from './generated/toppa.json';
 import delta from './generated/delta.json';
 import fivetimes from './generated/fivetimes.json';
+import saiba from './generated/saiba.json';
 import stages from './generated/stages.json';
 import { AUTHORED_SETTINGS } from './authored';
 import type { Color } from './animations';
@@ -154,6 +155,7 @@ const authored = partitionAvailableAuthored({
   toppa,
   delta,
   fivetimes,
+  saiba,
 });
 export const AUTHORED = authored.available;
 // Empty outside a preview build; only stubbed fighter keys inside one.

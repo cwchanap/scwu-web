@@ -1728,7 +1728,7 @@ export class TrainingScene extends Phaser.Scene {
   setPractice(options: PracticeOptions) {
     this.practice = { ...options };
     // Authored (HPA-1050): the settings just chosen carry the whole-stage
-    // wind for free practice alone (rules/wind.ts).
+    // wind option, which counts in free practice alone (rules/wind.ts).
     this.match.usePractice(options);
   }
   // The Menu's cheat settings only ever update the pending values; begin

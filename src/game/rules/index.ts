@@ -21,7 +21,7 @@ import type { Name, ShardState, ShardView } from './memory';
 // (rules/armour.ts: DELTA's armour, worn while he fights; rules/clock.ts: SHUWA's three-minute clock; rules/freeze.ts: authored
 // shots holding through a super's freeze; rules/stun.ts: a fighter stuck in
 // the floor or dazed; rules/timed.ts: a state a fighter is in for a while;
-// rules/wind.ts: the whole-stage wind of free practice), and these
+// rules/wind.ts: the whole-stage wind), and these
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 

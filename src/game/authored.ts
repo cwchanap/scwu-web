@@ -49,6 +49,9 @@ export interface AuthoredSettings {
   // (not a story's or TEAM VS's), where it has one (spec.json `game.stage`; the exporter checks it is a stage
   // of the catalog).
   stage?: Stage;
+  // Whether the fighter brings the wind to a match it is in (HPA-1051,
+  // rules/wind.ts roundWind).
+  wind?: boolean;
 }
 
 // Every authored fighter's settings. A fighter missing here, or here without

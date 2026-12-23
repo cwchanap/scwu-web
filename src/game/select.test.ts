@@ -229,6 +229,18 @@ describe('character select (object type 10, VS single)', () => {
         expect(pixel(file, 120, 347)).toEqual([0, 0, 0, 0]);
       }
       expect(pixel('demo11/13.png', 110, 380)).toEqual([254, 254, 254, 255]);
+      // SAIBA's (art/saiba/game/ui/tile.png, HPA-1051) fills seat 33's cell,
+      // its (x, y) at the sheet's (25 + x, 282 + y): her gold hair clip, her
+      // teal eye and its white, her cheek and her hair. TEAM VS's grid keeps
+      // the GATE LOCK lettering.
+      for (const file of ['select/13.png', 'select/30.png']) {
+        expect(pixel(file, 28, 302)).toEqual([248, 200, 48, 255]);
+        expect(pixel(file, 35, 317)).toEqual([40, 176, 176, 255]);
+        expect(pixel(file, 30, 315)).toEqual([248, 248, 248, 255]);
+        expect(pixel(file, 37, 308)).toEqual([248, 216, 192, 255]);
+        expect(pixel(file, 33, 285)).toEqual([240, 192, 136, 255]);
+      }
+      expect(pixel('demo11/13.png', 28, 302)).toEqual([254, 254, 254, 255]);
       // 5-TIMES's (art/fivetimes/game/ui/tile.png, HPA-1080) fills 3-TIMES's
       // cell, 29, on the forms sheet, its (x, y) at the sheet's (129 + x,
       // 213 + y): his crest's gold, his helmet, its brow band, the visor's
@@ -248,8 +260,8 @@ describe('character select (object type 10, VS single)', () => {
   itWithArt(
     'lifts SHIN-Z’s face to the forms sheet on Z-MEGA’s cell and locks his own (HPA-1082)',
     () => {
-      // The cell he left, with the bars above and below it, is GATE LOCK on
-      // story's grid as on VS single's.
+      // The cell he left (SAIBA's since HPA-1051), with the bars above and
+      // below it, is the same on story's grid as on VS single's.
       for (let y = 275; y < 348; y++)
         for (let x = 25; x < 49; x++)
           expect(pixel('select/13.png', x, y), `${x},${y}`).toEqual(
@@ -404,22 +416,18 @@ describe('character select (object type 10, VS single)', () => {
   });
 
   it('leaves locked cells empty and unchoosable', () => {
-    const select = fresh();
+    // VS single has no empty cell since SAIBA took 33 (HPA-1051), so a locked
+    // one is read on story's grid: hers, as she has no story.
+    const select = new CharacterSelect([[1, 4]], true);
     select.step();
-    // Cell 33, empty since SHIN-Z became Z-MEGA's second form: down 4, right
-    // 1.
-    run(select, [
-      ...tap({ crouch: true }),
-      ...tap({ crouch: true }),
-      ...tap({ crouch: true }),
-      ...tap({ crouch: true }),
-      ...tap({ right: true }),
-    ]);
-    run(select, [{}, {}]);
     expect(select.hover[0]).toBe(-1);
     run(select, tap({ punch: true }));
     expect(select.decided).toEqual([false, false]);
-    expect(select.objects.some((o) => o.container === 'shinz')).toBe(false);
+    expect(
+      select.objects.some(
+        (o) => o.container === 'saiba' || o.container === 'shinz',
+      ),
+    ).toBe(false);
   });
 
   it('chooses with any button, hands the keys to 2P, and starts the battle 101 ticks after both choose', () => {

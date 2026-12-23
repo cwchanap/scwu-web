@@ -26,6 +26,7 @@ const text: GuideText = {
     'Supers & system': '超必殺技とシステム',
     'Memory, the burn & BLASTER': '記憶・焼却・ブラスター',
     'Training buttons': 'トレーニング用ボタン',
+    'The wind': '風',
   },
   notes: {
     'No stock cost': 'ストック消費なし',
@@ -38,6 +39,8 @@ const text: GuideText = {
     'Power gauge: hits, blocking and taking damage fill it — up to three stocks. She has no EX mode.':
       'パワーゲージ: 攻撃のヒット、ガード、被ダメージで溜まる。最大 3 ストック。EX モードはない。',
     'Power gauge: hits, blocking and taking damage fill it — up to five stocks. He has no EX mode.':
+      'パワーゲージ: 攻撃のヒット、ガード、被ダメージで溜まる。最大 5 ストック。EX モードはない。',
+    'Power gauge: hits, blocking and taking damage fill it — up to five stocks. She has no EX mode.':
       'パワーゲージ: 攻撃のヒット、ガード、被ダメージで溜まる。最大 5 ストック。EX モードはない。',
     Automatic: '自動発動',
     'Power gauge: his stocks hold 90 power each, up to five — once full he taunts, giving the opponent 20.':
@@ -117,6 +120,7 @@ const text: GuideText = {
       '<kbd>F</kbd> か <span class="motion">↓→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
     'hold <kbd>E</kbd>': '<kbd>E</kbd> を押し続ける',
     'under his name': '名前の下',
+    'every round': '毎ラウンド',
     'a learned move': '学習した技',
     'every super': 'すべての超必殺技',
     'at 30% life': '体力 30% で',
@@ -3014,6 +3018,66 @@ const text: GuideText = {
           BLASTER: {
             name: 'ブラスター',
             desc: '体力 500 が初めて 150 まで削られた一撃で鎧が割れる（1 ラウンドに 1 回）。衝撃波が、近くの地上にいてガードしていない相手を気絶させ（ジャンプでかわせる）、ストックは 3 まで満たされる。その後はラウンド終了まで、緑色になって排気口が光る。一切ガードできなくなる代わりに、歩きが速くなり、欠片は 5 つになって最初に食らった時点で学習し、ブラスターボルテッカが使える。',
+          },
+        },
+      },
+    },
+    saiba: {
+      role: '体力 520 の新キャラクター',
+      tag: '体力 520、5 ストックで、風を連れてくる女剣士。各ラウンドは彼女の背後から吹く風で始まり、投げは相手を風下へ飛ばす。剣と蹴りのチェーンを持つ。必殺技と超必殺技はまだない。',
+      sections: {
+        'Movement & basics': {
+          'Walk / Crouch': {
+            name: '歩き / しゃがみ',
+            desc: '1 人プレイでは矢印キーでも移動できる。2 人の VS では、矢印キーは 2P の方向キーになる。<kbd>S</kbd> か ↓ を押し続けるとしゃがむ。',
+          },
+          Guard: {
+            name: 'ガード',
+            desc: 'ジャンプ攻撃はしゃがみガードを崩す。',
+          },
+          'Jump / Double Jump': {
+            name: 'ジャンプ / 二段ジャンプ',
+            desc: '空中で方向キーをすべて離してから、もう一度ジャンプを押す。左右で軌道を操作できる。',
+          },
+          'Dash / Backdash': {
+            name: 'ダッシュ / バックステップ',
+            desc: '同じ方向を一度離してから素早く 2 回入力する。後ろ入れしながら <kbd>⇧</kbd> でバックステップ。空中では空中ダッシュになる。',
+          },
+          'Punch chain': {
+            name: 'パンチチェーン',
+            desc: '剣の連撃。斬り、返し斬り、そしてチェーンを締めてダウンを奪う突きの順。斬りがヒットするかガードされたらもう一度押し、次は返し斬りが出た瞬間にもう一度押す（空振りでもよい）。代わりに <kbd>H</kbd> を押すと、キックチェーンの次の段に移る。',
+          },
+          'Kick chain': {
+            name: 'キックチェーン',
+            desc: '膝蹴り、かかと蹴り、そしてチェーンを締める回し蹴りの順。膝蹴りがヒットするかガードされたらもう一度押し、次はかかと蹴りが出た瞬間にもう一度押す（空振りでもよい）。代わりに <kbd>G</kbd> を押すと、剣のチェーンの次の段に移る。',
+          },
+          'Crouch punch / kick': {
+            name: 'しゃがみパンチ / キック',
+            desc: '下段斬りはリーチの長い下段の斬り。足払いはダウンを奪う。',
+          },
+          'Air punch / kick': {
+            name: '空中パンチ / キック',
+            desc: '下斬りは剣を振り下ろす。かかと落としはかかとを振り下ろす。空中ダッシュや二段ジャンプの後は、どちらも性能が変わる。',
+          },
+          'Hit Up <em>+ chase</em>': {
+            name: '打ち上げ <em>+ 追撃</em>',
+            desc: 'アップドラフト。斬り上げて打ち上げる。ヒットストップの終わり際にジャンプを押すと、空中へ追撃する。',
+          },
+          Chuck: {
+            name: '投げ',
+            desc: 'ゴー・イン・ピース: ガードを無視してつかむ。片手で相手を頭上に持ち上げて手を開くと、どちら側からつかんでも、相手は風下へ投げ飛ばされる。',
+          },
+        },
+        'Supers & system': {
+          'Counter Hit': {
+            name: 'COUNTER HIT',
+            desc: 'ガード中に 1 ストックを消費して出す。',
+          },
+        },
+        'The wind': {
+          'Her wind': {
+            name: '彼女の風',
+            desc: '練習、Vs. CPU、Vs. 2P では、彼女がいるラウンドは毎回、彼女の背後から相手に向かって吹く風で始まる（両方が彼女なら 1P の背後から）。立ち位置が入れ替わっても向きは変わらない。歩きとダッシュは追い風で速く、向かい風で遅くなり、空中のキャラクターは風下へ流され、飛び道具の速さも同じように変わる。練習では、メニューで選んだ風が優先される。',
           },
         },
       },

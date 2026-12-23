@@ -518,6 +518,8 @@ describe('exporter fingerprint', () => {
           '    flagKey=refusal(dict(game, keys=[["dash", True]])),',
           '    stage=authored.game_settings("NEWBIE", dict(spec, game=dict(game, stage="spacenight")), 7)["stage"],',
           '    badStage=refusal(dict(game, stage=7)),',
+          '    wind=authored.game_settings("NEWBIE", dict(spec, game=dict(game, wind=True)), 7)["wind"],',
+          '    badWind=refusal(dict(game, wind=1)),',
           '    team=refusal(dict(game, modes=["single", "story", "team"])),',
           '    storyOnly=refusal(dict(game, modes=["story"])),',
           '    noStoryBlock=refusal(game, single),',
@@ -549,6 +551,9 @@ describe('exporter fingerprint', () => {
     // A home stage (HPA-1011) is optional, and a stage's key when there.
     expect(refused.stage).toBe('spacenight');
     expect(refused.badStage).toContain('game.stage');
+    // So is the wind it brings (HPA-1051), a true or false.
+    expect(refused.wind).toBe(true);
+    expect(refused.badWind).toContain('game.wind');
     // VS single opens an authored seat, and story mode when the spec has a
     // story block (HPA-1072), no more: TEAM VS needs a card and a tile,
     // which the export does not make.
@@ -5387,4 +5392,91 @@ describe("5-TIMES's authored export", () => {
       }
     },
   );
+});
+
+// SAIBA's export (HPA-1051): RYUKO's, with her numbers, her own basic attacks
+// and the wind she brings.
+describe("SAIBA's authored export", () => {
+  const { spec, moves, own, donor: ryuko } = fighter('saiba');
+  const events = (key: string, op: string) =>
+    own.scripts[key].events.filter((e) => e.op === op) as unknown as Record<
+      string,
+      number
+    >[];
+
+  it('takes her life, stocks and guard chip from the spec: 520, five and 30', () => {
+    const data = own as Export & {
+      life: number;
+      stocks: number;
+      chip: number;
+    };
+    expect(spec.stats).toEqual({ life: 520, stocks: 5, chip: 30 });
+    expect([data.life, data.stocks, data.chip]).toEqual([520, 5, 30]);
+  });
+
+  it('brings the wind, with no home stage', () => {
+    const entry = json<Record<string, { wind?: boolean; stage?: string }>>(
+      'src/game/generated/authored.json',
+    ).saiba;
+    expect(entry.wind).toBe(true);
+    expect(entry.stage).toBeUndefined();
+  });
+
+  // The jumps, the dashes, Hit Up, the throw, P and K.
+  it('keeps no skill, super or shot command of RYUKO’s', () => {
+    expect(
+      own.commands.entries.flatMap((entry, i) =>
+        actionsOf(entry).length ? [i + 1] : [],
+      ),
+    ).toEqual([10, 11, 12, 13, 14, 17, 18, 19, 20]);
+  });
+
+  // The cast's sounds are RYUKO's until her own are wired: the export needs
+  // none of hers.
+  it('plays RYUKO’s sounds', () => {
+    expect(spec.sounds).toBeUndefined();
+    expect(own.sounds.map((s) => s.index)).toEqual(
+      ryuko.sounds.map((s) => s.index),
+    );
+  });
+
+  it('gives each attack its damage', () => {
+    const damage = Object.fromEntries(
+      Object.keys(moves)
+        .map((key) => [
+          key,
+          events(key, 'box')
+            .filter((e) => e.w && e.damage)
+            .map((e) => e.damage),
+        ])
+        .filter(([, hits]) => hits.length),
+    );
+    expect(damage).toEqual({
+      '178': [16],
+      '180': [16],
+      '181': [26],
+      '182': [16],
+      '183': [16],
+      '184': [16],
+      '185': [20],
+      '186': [10],
+      '188': [12],
+      '189': [18],
+      '191': [14],
+      '192': [14],
+      '193': [14],
+      '194': [24],
+      '200': [15],
+    });
+  });
+
+  // GO IN PEACE (HPA-1051): the turn downwind comes with him over her head,
+  // and the release 16 ticks later takes 36.
+  it('turns downwind on the throw, then lets him go and takes 36', () => {
+    expect(events('197', 'turn')).toEqual([{ op: 'turn', downwind: 1, t: 28 }]);
+    expect(events('197', 'hold').filter((e) => e.t === 28)).toMatchObject([
+      { x: 0, y: -175 },
+    ]);
+    expect(events('197', 'power')).toMatchObject([{ otherLife: -36, t: 44 }]);
+  });
 });

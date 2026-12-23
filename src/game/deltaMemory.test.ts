@@ -1474,8 +1474,9 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
     30_000,
   );
 
-  it('meets a skill of every fighter but the practice dummy, and a shot of all but nine', () => {
-    expect(FIGHTERS.filter((who) => !SKILLS[who])).toEqual([]);
+  it('meets a skill of every fighter but SAIBA and the practice dummy, and a shot of all but ten', () => {
+    // SAIBA has no skill yet (HPA-1051), nor a shot.
+    expect(FIGHTERS.filter((who) => !SKILLS[who])).toEqual(['saiba']);
     // Six throw none; YINAN's, DORA's and DELTA's entries once taken for shots
     // are strikes of the body (turned aside only while the lance was tested
     // against hurtboxes), and are met at point blank below.
@@ -1489,6 +1490,7 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       'yinan',
       'dora',
       'delta',
+      'saiba',
     ]);
   });
 

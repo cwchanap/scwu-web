@@ -1,5 +1,6 @@
 import { exported, script } from '../animations';
 import type { ObjectKey } from '../animations';
+import { authoredOf } from '../authored';
 import { BACK_DASH, entriesOf, KEYS } from '../commands';
 import type { Who } from '../characters';
 import type { Effect, Fighter, Mode } from '../matchTypes';
@@ -11,7 +12,8 @@ import type { Wind, WindSetting } from '../wind';
 // Authored (HPA-1050): the whole-stage wind, a match rule outside match.ts.
 // One wind blows across the whole stage — off, right or left, normal or
 // gale — and it belongs to the match, not a fighter, so it keeps its
-// direction when the fighters change sides. It adds to motion the fighter's
+// direction when the fighters change sides. The free-practice option sets it,
+// or a fighter who brings it (HPA-1051, roundWind). It adds to motion the fighter's
 // own physics makes, never to a scripted position, in three cases:
 //
 // 1. Plain walking (the free state's walk step) gains ±20% of its own step
@@ -49,15 +51,25 @@ const SETTINGS: Record<WindSetting, Wind> = {
   galeLeft: { dir: -1, gale: true },
 };
 
-// The free-practice option's wind. Windless everywhere else: VS, Vs. CPU,
-// story and B.R. stay windless until SAIBA brings the wind (HPA-1051).
-export function practiceWind(
-  match: { mode: Mode; versus: boolean },
+// A round's wind, asked as it starts and again when the free-practice
+// option's wind changes (Match.usePractice). In free practice an option other
+// than Off wins. Else, in free practice, Vs. CPU and 2P versus, the first
+// seated fighter whose spec brings the wind (`game.wind`), the 1P first, makes
+// it blow from behind it, no gale; a summoned fighter holds no seat
+// (HPA-1051). Story and B.R. have none. The match owns and mutates its copy.
+export function roundWind(
+  match: { mode: Mode; versus: boolean; natives: readonly Fighter[] },
   setting: WindSetting,
 ): Wind {
-  if (match.mode !== 'practice' || match.versus) return { ...WIND_OFF };
-  // A fresh wind: the match owns and mutates its copy.
-  return { ...SETTINGS[setting] };
+  if (match.mode === 'story') return { ...WIND_OFF };
+  if (match.mode === 'practice' && !match.versus && setting !== 'off')
+    return { ...SETTINGS[setting] };
+  const seat = match.natives.findIndex((f) => authoredOf(f.who)?.wind);
+  // A round starts with the 1P facing right and the 2P left. It is read off
+  // the seat, since a changed option asks mid-round, when they may have turned
+  // or changed sides.
+  if (seat < 0) return { ...WIND_OFF };
+  return { dir: seat === 0 ? 1 : -1, gale: false };
 }
 
 // The wind turns about (for BE STILL, ADVENT…): no-op while off.

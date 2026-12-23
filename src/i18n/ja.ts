@@ -22,7 +22,7 @@ const windValues: Record<WindSetting, string> = {
   galeLeft: '左の強風',
 };
 const windNotes: Record<WindSetting, string> = {
-  off: '風はなし。',
+  off: '風はなし（風を呼ぶキャラクターがいる場合を除く）。',
   right:
     '右へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
   left: '左へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
@@ -215,7 +215,7 @@ export const ja: Dictionary = {
     previousWind: '前の風',
     nextWind: '次の風',
     windHelp:
-      '練習のみ。初期状態はなし。試合中は HUD の矢印で表示され、風の筋がステージを流れる。VS と STORY には風がない。',
+      'この設定は練習専用で、初期状態はなし。風を呼ぶキャラクターがいると、Vs. CPU と Vs. 2P、そして設定が「なし」の練習では、そのキャラクターの背後から風が吹く。STORY には風がない。試合中は HUD の矢印で表示され、風の筋がステージを流れる。',
     windValues,
     windNotes,
     select: 'キャラクター選択',

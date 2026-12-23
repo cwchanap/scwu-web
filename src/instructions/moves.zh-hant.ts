@@ -26,6 +26,7 @@ const text: GuideText = {
     'Supers & system': '超必殺技與系統',
     'Memory, the burn & BLASTER': '記憶、燒毀與 BLASTER',
     'Training buttons': '訓練按鍵',
+    'The wind': '風',
   },
   notes: {
     'No stock cost': '不消耗格數',
@@ -39,6 +40,8 @@ const text: GuideText = {
       '能量條：命中、防禦與受到傷害都會累積——最多 3 格。她沒有 EX 模式。',
     'Power gauge: hits, blocking and taking damage fill it — up to five stocks. He has no EX mode.':
       '能量條：命中、防禦與受到傷害都會累積——最多 5 格。他沒有 EX 模式。',
+    'Power gauge: hits, blocking and taking damage fill it — up to five stocks. She has no EX mode.':
+      '能量條：命中、防禦與受到傷害都會累積——最多 5 格。她沒有 EX 模式。',
     Automatic: '自動發動',
     'Power gauge: his stocks hold 90 power each, up to five — once full he taunts, giving the opponent 20.':
       '能量條：他的每格有 90 能量，最多 5 格——蓄滿時他會挑釁，讓對手獲得 20 能量。',
@@ -116,6 +119,7 @@ const text: GuideText = {
       '<kbd>F</kbd> 或 <span class="motion">↓→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
     'hold <kbd>E</kbd>': '按住 <kbd>E</kbd>',
     'under his name': '名字下方',
+    'every round': '每回合',
     'a learned move': '已記住的招式',
     'every super': '每次超必殺技',
     'at 30% life': '血量剩 30% 時',
@@ -2656,6 +2660,66 @@ const text: GuideText = {
           BLASTER: {
             name: 'BLASTER',
             desc: '第一次讓他的 500 血量降到 150 的打擊會使他爆裂，每回合一次。爆裂的衝擊讓附近沒有防禦的地面角色暈眩（跳躍可避開），他的格數補滿至 3。之後直到回合結束，他都是綠色、通風口發亮：完全無法防禦、步行速度變快、碎片增為 5 塊、招式第一次打中他就會記住，並可使用 BLASTER 伏特光砲。',
+          },
+        },
+      },
+    },
+    saiba: {
+      role: '體力 520 的新角色',
+      tag: '帶來風的女劍士，體力 520、5 格能量。每回合開始時風從她背後吹來，她的投技會把對手拋向下風處。擁有劍招與踢技連段；還沒有必殺技與超必殺技。',
+      sections: {
+        'Movement & basics': {
+          'Walk / Crouch': {
+            name: '步行 / 蹲下',
+            desc: '單人遊玩時方向鍵也能移動；雙人 VS 中方向鍵是 2P 的方向。按住 <kbd>S</kbd> 或 ↓ 蹲下。',
+          },
+          Guard: {
+            name: '防禦',
+            desc: '跳躍攻擊會打破蹲防。',
+          },
+          'Jump / Double Jump': {
+            name: '跳躍 / 二段跳',
+            desc: '在空中先放開所有方向，再按一次跳躍；可用左右控制軌道。',
+          },
+          'Dash / Backdash': {
+            name: '衝刺 / 後撤步',
+            desc: '同一方向放開後再按一次（連按兩下）。按住後方再按 <kbd>⇧</kbd> 後撤步。在空中則是空中衝刺。',
+          },
+          'Punch chain': {
+            name: '拳連段',
+            desc: '劍招：斬擊、反手斬，最後以突刺收尾並擊倒。斬擊命中或被防住後再按一次，反手斬出手時再按一次（揮空亦可）。改按 <kbd>H</kbd> 則接踢連段的下一招。',
+          },
+          'Kick chain': {
+            name: '踢連段',
+            desc: '膝擊、後跟踢，最後以迴旋踢收尾。膝擊命中或被防住後再按一次，後跟踢出手時再按一次（揮空亦可）。改按 <kbd>G</kbd> 則接劍招連段的下一招。',
+          },
+          'Crouch punch / kick': {
+            name: '蹲拳 / 蹲踢',
+            desc: '下段斬是距離很長的下段斬擊。掃腿會擊倒對手。',
+          },
+          'Air punch / kick': {
+            name: '空中拳 / 空中踢',
+            desc: '下劈斬是揮劍向下斬。腳跟落下是以腳跟往下砸。空中衝刺或二段跳之後，兩者都會改變。',
+          },
+          'Hit Up <em>+ chase</em>': {
+            name: '挑空 <em>+ 追擊</em>',
+            desc: '上升氣流：向上斬擊並將對手打上空中。在命中停頓快結束時按跳躍，即可追到空中。',
+          },
+          Chuck: {
+            name: '投技',
+            desc: '安然上路：無視防禦的抓取。她單手將對手舉過頭頂後放開手，無論從哪一側抓住，對手都會被拋向下風處。',
+          },
+        },
+        'Supers & system': {
+          'Counter Hit': {
+            name: 'COUNTER HIT',
+            desc: '防禦中消耗 1 格能量出招。',
+          },
+        },
+        'The wind': {
+          'Her wind': {
+            name: '她的風',
+            desc: '在練習、Vs. CPU 與 Vs. 2P 中，只要她在場，每回合開始時風都從她背後吹向對手（兩邊都是她時，從 1P 背後吹）。雙方換邊後風向不變。順風時步行與衝刺變快、逆風時變慢，空中的角色會飄向下風處，飛行道具的速度也同樣改變。練習中以選單選擇的風優先。',
           },
         },
       },
