@@ -127,3 +127,19 @@ the hit boxes should follow these numbers:
 | `kick2-2`   | 144     | 130    |
 | `kick3-3`   | 160     | 138    |
 | `airheel-2` | 85      | 44     |
+
+## The game folder
+
+`art/saiba/game/` builds the fighter (HPA-1051): `spec.json` (the contract is `art/shuwa/README.md`,
+"The game's spec"), `moves.json`, `ui/` (tile, HUD face, portrait, name and palettes), and `drawings/`
+with `anchors.json`, which `tools/game_art.py` writes from `sprites/`:
+
+```sh
+dvc pull art/saiba/sprites/*.png.dvc
+python3 -I art/saiba/tools/game_art.py
+```
+
+It is TOPPA's builder pointed at this folder: it lays each sprite out at its anchor, checks every
+colour is in `ui/palettes.json`, and copies a drawing under each of the names that stand in for a
+hover or a second use. `moves.json`'s hit boxes and the throw's hold points are written
+against these poses: check them when a drawing changes (`saiba.test.ts` pins the reaches).
