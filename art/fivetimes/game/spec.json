@@ -256,6 +256,7 @@
   "ui": {
     "portrait": "ui/portrait.png",
     "portraitAt": { "image": 2003, "dy": -2 },
+    "aura": { "drawings": "ui/aura", "image": 8100, "ticks": 5, "dy": 6 },
     "name": "ui/name.png",
     "tile": "ui/tile.png",
     "hudFace": "ui/hud-face.png",

@@ -1276,6 +1276,9 @@ interface Spec {
   ui: {
     // A donor whose face shows no close-up: the portrait's image and offset.
     portraitAt?: { image: number; dy: number };
+    // The drawings that burn behind his select face (HPA-1080), images from
+    // `image` on.
+    aura?: { drawings: string; image: number; ticks: number; dy: number };
     portrait: string;
     name: string;
     tile: string;
@@ -1793,9 +1796,43 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         filename: `${key}/${name}.png`,
         own: true,
       });
+      // An aura (HPA-1080) is one program more, a ring of its drawings, which
+      // the face calls behind itself right after its *NAME: its loop then
+      // starts a record later.
+      const actions = structuredClone(own.select.actions);
+      const { aura } = spec.ui;
+      if (aura) {
+        const records = actions[face];
+        const called = records.findIndex((r) => r[0] === 0x04) + 1;
+        const [call] = records.splice(called, 1);
+        const ring = `${call[2] | (call[3] << 8)}`;
+        expect([call[0], call[13]]).toEqual([0x04, 0x4f]);
+        for (const r of records)
+          if (r[0] === 0x0a && target(r) === face) r[3]--;
+        const drawings = readdirSync(`${dir}/${aura.drawings}`).filter((f) =>
+          f.endsWith('.png'),
+        );
+        expect(drawings.length).toBeGreaterThan(1);
+        const shown = actions[ring].slice(0, -1);
+        expect(
+          shown.map((r) => [r[0], r[1], r[3] | (r[4] << 8), r[7]]),
+        ).toEqual(
+          drawings.map((_, i) => [0x0c, aura.ticks, aura.image + i, aura.dy]),
+        );
+        expect(actions[ring].at(-1)!.slice(0, 4)).toEqual([
+          0x0a,
+          call[2],
+          call[3],
+          0,
+        ]);
+        // They take his schemes, as his drawings do.
+        for (let i = 0; i < drawings.length; i++)
+          expect(images.get(aura.image + i)!.own).toBeUndefined();
+        delete actions[ring];
+      }
       // The donor's programs without its TEAM VS card, which its face's op
       // 0x1f no longer jumps to.
-      expect(own.select.actions).toEqual(
+      expect(actions).toEqual(
         Object.fromEntries(
           Object.entries(donor.select.actions)
             .filter(([k]) => !cards.has(k))
@@ -5303,6 +5340,8 @@ describe("5-TIMES's authored export", () => {
               '        dict(op="wakes", t=0), dict(op="wake", gaps=True, t=0), dict(op="wake"), dict(op="wake", t=9999), 7)],',
               '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
               '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=419)),',
+              '    auras=[run(lambda s: s["ui"]["aura"].update(at)) for at in (',
+              '        dict(image=2003), dict(image=8190), dict(drawings="ui/none"))],',
               '    portraits=[run(lambda s: s["ui"].update(portraitAt=at)) for at in (',
               '        "x", dict(image=2003), dict(image=2003, dy="1"), dict(image=2003, dy=True), dict(image=2003, dy=1, dx=1))],',
               // The wake: events with no block, a setting out of range and a
@@ -5333,6 +5372,9 @@ describe("5-TIMES's authored export", () => {
           ),
         );
         expect(refused.portrait).toContain('ui.portraitAt');
+        expect(refused.auras).toEqual(
+          Array(3).fill(expect.stringContaining('ui.aura is')),
+        );
         expect(refused.portraits).toEqual(
           Array(5).fill(expect.stringContaining('ui.portraitAt is')),
         );
