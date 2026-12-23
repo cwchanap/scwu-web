@@ -3,7 +3,7 @@
 // tab, and under a side's name lettering the chip naming both forms and the
 // key that flips them. The state is CharacterSelect's; this only draws it.
 import Phaser from 'phaser';
-import { COLS, FORMS_IMAGE, XS, YS } from './grid';
+import { FORMS_IMAGE, tileOrigin } from './grid';
 import { ART_SCALE } from './characters';
 import type { CharacterSelect, FormChip, SelectObject } from './select';
 import { fighterName } from '../instructions/fighters';
@@ -82,8 +82,7 @@ export class FormOverlay {
   ) {
     for (let i = 0; i < select.twoForms.length; i++) {
       const { cell, shown } = select.twoForms[i];
-      const x = XS[cell % COLS];
-      const y = YS[Math.floor(cell / COLS)] + (cell % 2 ? 7 : 0);
+      const [x, y] = tileOrigin(cell);
       // The base tile is the sheet's own. A preview on main's export has no
       // forms sheet (scripts/build.sh), and then keeps it.
       if (shown && this.scene.textures.exists(FORMS)) {

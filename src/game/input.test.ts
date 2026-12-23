@@ -767,6 +767,16 @@ describe('the EX cap', () => {
     input.key('KeyE', true);
     expect(input.onPad).toBe(false);
   });
+
+  it('knows which player pressed last', () => {
+    const [one, two] = [stream(), stream()];
+    expect(two.pressedAt).toBe(one.pressedAt);
+    two.pad(pad());
+    two.pad(pad([4]));
+    expect(two.pressedAt).toBeGreaterThan(one.pressedAt);
+    one.key('KeyE', true);
+    expect(one.pressedAt).toBeGreaterThan(two.pressedAt);
+  });
 });
 
 describe('mergeInput', () => {

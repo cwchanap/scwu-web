@@ -24,6 +24,7 @@ import {
   Title,
   TITLE,
 } from './select';
+import { GRID, tileOrigin } from './grid';
 import type { Demo } from './select';
 import type { Authored, Who } from './characters';
 import type { Input } from './matchTypes';
@@ -241,15 +242,22 @@ describe('character select (object type 10, VS single)', () => {
           expect(pixel('select/13.png', x, y), `${x},${y}`).toEqual(
             pixel('select/30.png', x, y),
           );
-      // The forms sheet is clear but for his face in cell 31's own shape (its
-      // box starts at 182, 213), his red eye in it.
+      // The forms sheet is clear but in the two-form cells, each in its own
+      // shape, and cell 31 holds his face, his red eye in it.
+      const boxes = GRID.flatMap((cell, i) =>
+        cell?.form ? [[i, ...tileOrigin(i)]] : [],
+      );
       let drawn = 0;
       for (let y = 0; y < 417; y++)
         for (let x = 0; x < 206; x++) {
           if (!pixel('select/8000.png', x, y)[3]) continue;
-          expect(x >= 182 && y >= 213 && y < 273, `${x},${y}`).toBe(true);
+          const box = boxes.find(
+            ([, left, top]) =>
+              x >= left && x < left + 24 && y >= top && y < top + 60,
+          );
+          expect(box, `${x},${y}`).toBeDefined();
           expect(pixel('select/13.png', x, y)[3], `${x},${y}`).toBe(255);
-          drawn++;
+          if (box![0] === 31) drawn++;
         }
       expect(drawn).toBe(1300);
       expect(pixel('select/8000.png', 193, 235)).toEqual([246, 10, 10, 255]);
