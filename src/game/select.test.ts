@@ -1666,7 +1666,8 @@ describe('character select: two forms on one cell (HPA-1082)', () => {
     expect(select.decided).toEqual([true, false]);
     run(select, [{}, { ex: true }]);
     select.step({ punch: true });
-    while (!select.done) select.step({ punch: true });
+    expect(select.decided).toEqual([true, true]);
+    while (!select.done) select.step();
     expect(select.done).toEqual(['shinz', 'shinz']);
 
     const joined = new CharacterSelect(
