@@ -3862,7 +3862,7 @@ export const GUIDES_DATA = {
     art: FACES.fivetimes,
     nameplate: 'fivetimes/139.png',
     role: "3-TIMES's commander form",
-    tag: 'The commander behind 3-TIMES on his cell (EX flips it): 550 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from every ground attack that connects.',
+    tag: 'The commander behind 3-TIMES on his cell (EX flips it): 550 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from every ground attack that hits or is guarded.',
     ex: false,
     sections: [
       {
@@ -3873,19 +3873,19 @@ export const GUIDES_DATA = {
           {
             name: 'Dashing axe swing',
             input: '<kbd>G</kbd>',
-            desc: 'Strikes three times; once it connects it cancels into <kbd>J</kbd>, a special or a super.',
+            desc: 'Strikes three times; once it hits or is guarded it cancels into <kbd>J</kbd>, a special or a super.',
             cost: 0,
           },
           {
             name: 'Grenade',
             input: '<kbd>H</kbd>',
-            desc: 'Lobbed to hop along the floor. If it connects before he recovers from the throw, he can cancel into a special or a super.',
+            desc: 'Lobbed to hop along the floor. If it hits or is guarded before he recovers from the throw, he can cancel into a special or a super.',
             cost: 0,
           },
           {
             name: 'Heavy axe swing',
             input: '<kbd>J</kbd>',
-            desc: 'Shakes the screen, standing or crouching; once it connects it cancels into a special or a super.',
+            desc: 'Shakes the screen, standing or crouching; once it hits or is guarded it cancels into a special or a super.',
             cost: 0,
           },
           {

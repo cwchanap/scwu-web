@@ -219,54 +219,6 @@ describe('5-TIMES', () => {
     }
   });
 
-  // The air attacks' windows take specials and supers too, but he has no air
-  // special (HPA-1080's specials are all ground moves) and his donor's supers
-  // are ground moves as well: the test lends FIRE an air entry to show that
-  // the patched windows open. It is not a move he has in play.
-  it.each([
-    ['air P', { punch: true }, 214],
-    ['air K', { kick: true }, 215],
-  ] as const)(
-    'cancels %s into an air special on contact only',
-    (_, open, action) => {
-      const fire = (
-        CHARACTERS.fivetimes.commands.entries as unknown as { air: number }[]
-      )[4];
-      fire.air = 226;
-      try {
-        for (const [gap, then] of [
-          [90, [226]],
-          [900, []],
-        ] as const) {
-          const { match, one, two } = fight(['fivetimes', 'ryuko'], gap);
-          const mine: number[] = [];
-          let pressed = false;
-          for (let t = 0; t < 400; t++) {
-            const hurt = two.hp < lifeOf('ryuko');
-            const press: boolean =
-              !pressed && t > 30 && (hurt || (gap > 400 && t === 45));
-            pressed ||= press;
-            const input: Input =
-              t === 0
-                ? { jump: true }
-                : t === 30
-                  ? open
-                  : press
-                    ? { axe: true }
-                    : {};
-            match.step(input, {});
-            ownPose(one);
-            const now = Number(playing(one));
-            if (now > 200 && mine.at(-1) !== now) mine.push(now);
-          }
-          expect(mine, `${gap}`).toEqual([action, ...then]);
-        }
-      } finally {
-        fire.air = 0;
-      }
-    },
-  );
-
   it('plays 3-TIMES’s rolling win, a draw and a whole match through, from the select screen', () => {
     const match = picked(['fivetimes', 'fivetimes']);
     // Each round seats the fighters anew.

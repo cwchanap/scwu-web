@@ -7,7 +7,7 @@ import { readout } from './rules';
 import { wakeImages, wakeLeave } from './rules/wake';
 import { CharacterSelect } from './select';
 
-type Side = 'fivetimes' | 'ryuko';
+type Side = 'fivetimes' | 'ryuko' | 'delta';
 
 // A practice match, the two `gap` apart.
 function fight(sides: [Side, Side] = ['fivetimes', 'ryuko'], gap = 300) {
@@ -317,6 +317,29 @@ describe('5-TIMES: CATCH UP', () => {
     expect(one.action).toBe('idle');
     expect(one.wake.waiting).toHaveLength(1);
   });
+
+  // DELTA's PRY holds him: were DELTA hit out of it, nothing would let him go.
+  it.each([1, -1])(
+    'passes through a DELTA that is throwing him, who lets him go (facing %i)',
+    (dir) => {
+      let thrown = 0;
+      for (const at of [6, 8, 10, 12, 14]) {
+        const { match, one } = fight(['fivetimes', 'delta'], 90);
+        place(match, 960 - dir * 45, 960 + dir * 45);
+        for (const far of [700, 760, 820, 880])
+          leave(match, one, one.x + dir * far);
+        call(match);
+        let held = false;
+        for (let t = 0; t < 600; t++) {
+          match.step({}, t === at ? { throw: true } : {});
+          held ||= one.action === 'superHeld';
+        }
+        thrown += Number(held);
+        expect(one.action, `${at}`).toBe('idle');
+      }
+      expect(thrown).toBeGreaterThan(0);
+    },
+  );
 
   it('crosses an opponent in either corner', () => {
     const { match, one, two } = fight();

@@ -652,7 +652,8 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
       (its own held table's, op 0x07), each at `x`, `y` from the holder, with the op's `flags`. The grab is a `box` of kind 168
       with the grab's `responses` (30), the throw a script of its own the grab's `handler` (slot 2) enters, which holds the
       opponent each tick it matters and `apply`s the flight (37) with a `power` event for the damage. The grafts cannot
-      carry a `hold` (`graft` refuses it).
+      carry a `hold` (`graft` refuses it). Give the displays it holds through no `body`, as the cast's throws have none:
+      a holder struck out of a hold never lets its victim go.
     - A floor mark (HPA-1267, TOPPA's holes, `art/toppa/README.md`; the rule is `src/game/rules/marks.ts`) is made by three more
       events: `mark` (`action`, `offset`, `z`) marks the floor where the move's fighter stands and spawns the drawing
       object `action` (its own scripts and every object they spawn are the mark's; a closing script goes in handler slot 6,

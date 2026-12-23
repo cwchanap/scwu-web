@@ -45,7 +45,7 @@
       "events": [{ "t": 0, "op": "window", "mode": 2, "min": 40, "max": 50 }]
     },
     "233": {
-      "name": "COMET RISE: 3-TIMES's rising crescent, twice, from where he stands; an afterimage stays where he cast it",
+      "name": "COMET RISE: 3-TIMES's rising crescent from where he stands; an afterimage stays where he cast it",
       "frames": [
         { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["stand"] },
         { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["stand"] },
@@ -73,26 +73,31 @@
           "x": 59,
           "y": -102
         },
-        {
-          "t": 8,
-          "op": "spawn",
-          "flags": 5,
-          "action": 18012,
-          "x": 59,
-          "y": -102
-        },
         { "t": 8, "op": "window", "mode": 2, "min": 40, "max": 50 }
       ]
     },
     "18012": {
-      "name": "COMET RISE's second crescent: it shows where the first was cast once that one has risen clear, and follows it",
+      "name": "COMET RISE's crescent once it meets someone: it steps back to where it struck (the hit handler answers one flight step late) and hangs there, strikes again as its second display begins (the box's kind bit 1) for the launch, and flies on",
       "freeze": "hold",
       "frames": [
-        { "image": 8191, "dx": 0, "dy": 0, "ticks": 12, "body": [] },
+        { "image": 152, "dx": -37, "dy": 114, "ticks": 12, "body": [] },
         { "image": 152, "dx": -37, "dy": 114, "ticks": 27, "body": [] }
       ],
       "events": [
+        { "t": 0, "op": "motion", "vx": -900, "vy": 1000 },
+        { "t": 0, "op": "trail" },
         { "t": 0, "op": "responses", "ids": [58, 58, 58, 25, 26, 27] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": -10,
+          "y": 4,
+          "w": 102,
+          "h": 55,
+          "kind": 6,
+          "damage": 18
+        },
+        { "t": 1, "op": "motion" },
         { "t": 12, "op": "color", "mode": 2 },
         {
           "t": 12,
@@ -105,17 +110,7 @@
           "g": -25,
           "b": -5
         },
-        {
-          "t": 12,
-          "op": "box",
-          "x": -10,
-          "y": 4,
-          "w": 102,
-          "h": 55,
-          "kind": 4,
-          "damage": 18
-        },
-        { "t": 12, "op": "motion", "vx": 900, "vy": -1000 },
+        { "t": 13, "op": "motion", "vx": 900, "vy": -1000 },
         { "t": 30, "op": "box" },
         {
           "t": 30,
@@ -168,7 +163,7 @@
       ]
     },
     "18002": {
-      "name": "CATCH UP and FIVE!: recovery, once the last has arrived",
+      "name": "CATCH UP: recovery, once the last has arrived",
       "frames": [
         { "draw": "call", "ticks": 8, "body": ["stand"] },
         { "image": 113, "dx": 0, "dy": 12, "ticks": 12, "body": ["stand"] }
@@ -234,7 +229,7 @@
       "name": "ONE met: the chop runs out, and H calls TWO",
       "frames": [
         { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 20, "body": ["stand"] }
       ],
       "events": [
         {
@@ -467,9 +462,17 @@
           "selector": 105,
           "compare": 3,
           "value": 1,
-          "action": 18002
+          "action": 18061
         }
       ]
+    },
+    "18061": {
+      "name": "FIVE!: recovery, once the last has arrived, the call held before he eases off; long enough that ONE again, after a dash or a walk up, no longer meets the one it launched",
+      "frames": [
+        { "draw": "call", "ticks": 30, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 23, "body": ["stand"] }
+      ],
+      "events": []
     }
   }
 }
