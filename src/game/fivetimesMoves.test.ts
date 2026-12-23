@@ -720,6 +720,21 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     expect([rows.at(-1)!.mine, one.y]).toEqual(['idle', 0]);
   });
 
+  // Nothing drops him early now, but the floor is the leap's end all the same:
+  // else it would go on steering him, and the opponent, from there.
+  it('ends FOUR’s leap on the floor, before its time too', () => {
+    const it = fight();
+    let since = 0;
+    five(it, 1, [20, 20, 20, 30], undefined, (row) => {
+      if (row?.mine !== '18050' || ++since !== 8) return;
+      expect(it.one.vault!.left).toBeGreaterThan(1);
+      Object.assign(it.one, { y: 0, vy: 1 });
+      it.match.step({}, {});
+      expect(it.one.vault).toBeNull();
+    });
+    expect(since).toBeGreaterThanOrEqual(8);
+  });
+
   it.each([
     ['RED WAKE', 'redWake', 14],
     ['COMET RISE, before the cast', 'cometRise', 5],

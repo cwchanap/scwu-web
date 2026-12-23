@@ -329,9 +329,24 @@ def story_scenario(key, spec, donors, originals):
     return steps
 
 
+def move_event(e, last, where):
+    """An event a spec writes (moves.json, or a patch's `add`), whole: its op one of MOVE_EVENTS, no field but its own,
+    those it leaves out at their defaults, on a tick from 0 to `last`. `where` names what it is in, for a refusal."""
+    shape = MOVE_EVENTS.get(e.get("op")) if isinstance(e, dict) else None
+    if shape is None or set(e) - set(shape) - {"op", "t"} or type(e.get("t")) is not int or not 0 <= e["t"] <= last:
+        sys.exit(f"{where} has an event the exporter cannot take: {e}; refusing to export.")
+    # The match reads these as the command enters the move (command), never as it plays.
+    if e["t"] and (e["op"] == "veto" or e.get("refuse")):
+        sys.exit(f"{where} has a `{e['op']}` that is not on its first tick ({e}), which the match reads as the command "
+                 "enters and ignores after; refusing to export.")
+    if e.get("refuse") and e.get("atLeast"):
+        sys.exit(f"{where} has `refuse` on {e}, which refuses only a stock it pays; refusing to export.")
+    return dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}})
+
+
 def patch_scripts(scripts, patches, who, donor):
     """A donor's scripts patched in place (the spec's own `patch`, or a graft's): each patch names a `script` and either
-    the event to `add` to it, or the fields that pick its events, which take the fields in `set` or, with `drop`, go.
+    the event to `add` to it (as moves.json writes one, move_event), or the fields that pick its events, which take the fields in `set` or, with `drop`, go.
     With `variants`, the script's `+offset` timelines take it too. One that finds nothing to work on is refused."""
     for p in patches:
         key = p["script"]
@@ -341,8 +356,10 @@ def patch_scripts(scripts, patches, who, donor):
         for k in keys:
             events = scripts[k]["events"]
             if "add" in p:  # after the events of its tick
-                at = next((i for i, e in enumerate(events) if e["t"] > p["add"]["t"]), len(events))
-                events.insert(at, dict(p["add"]))
+                end = scripts[k]["frames"][-1]
+                add = move_event(p["add"], end["t"] + end["duration"], f"{who} patch of script {k}")
+                at = next((i for i, e in enumerate(events) if e["t"] > add["t"]), len(events))
+                events.insert(at, add)
                 found += 1
                 continue
             hits = [i for i, e in enumerate(events) if all(e.get(f) == v for f, v in match.items())]
@@ -587,16 +604,7 @@ def own_moves(spec, anchors, images, sizes, who, donor):
                      "not loop); refusing to export.")
         events = []
         for e in move["events"]:
-            shape = MOVE_EVENTS.get(e["op"])
-            if shape is None or set(e) - set(shape) - {"op", "t"} or not 0 <= e["t"] <= t - (not hold):
-                sys.exit(f"{who}'s move {key} has an event the exporter cannot take: {e}; refusing to export.")
-            # The match reads these as the command enters the move (command), never as it plays.
-            if e["t"] and (e["op"] == "veto" or e.get("refuse")):
-                sys.exit(f"{who}'s move {key} has a `{e['op']}` that is not on its first tick ({e}), which the match reads as the command "
-                         "enters and ignores after; refusing to export.")
-            if e.get("refuse") and e.get("atLeast"):
-                sys.exit(f"{who}'s move {key} has `refuse` on {e}, which refuses only a stock it pays; refusing to export.")
-            events.append(dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}}))
+            events.append(move_event(e, t - (not hold), f"{who}'s move {key}"))
         # An object that holds through a super's freeze (rules/freeze.ts), as the cast's shots do.
         if move.get("freeze", "hold") != "hold":
             sys.exit(f"{who}'s move {key} has freeze {move['freeze']!r}; only \"hold\" is known; refusing to export.")
@@ -1288,9 +1296,10 @@ def export_authored(fighter, folder, donors, originals=()):
     # the face stays that figure, as his drawings have it, and the portrait is the VS card's picture, the donor's image
     # `image`, each display of it at `dy`.
     if at := spec["ui"].get("portraitAt"):
-        pictures = [f for s in scripts.values() for f in s["frames"] if f["image"] == at.get("image")]
-        if set(at) != {"image", "dy"} or not pictures:
-            sys.exit(f"{who}'s ui.portraitAt is {json.dumps(at)}, not {{image, dy}} with an image {donor}'s scripts show; "
+        whole = isinstance(at, dict) and set(at) == {"image", "dy"} and all(type(v) is int for v in at.values())
+        pictures = [f for s in scripts.values() for f in s["frames"] if whole and f["image"] == at["image"]]
+        if not pictures:
+            sys.exit(f"{who}'s ui.portraitAt is {json.dumps(at)}, not whole numbers {{image, dy}} with an image {donor}'s scripts show; "
                      "refusing to export.")
         width, height = png_size((folder / spec["ui"]["portrait"]).read_bytes())
         for f in pictures:

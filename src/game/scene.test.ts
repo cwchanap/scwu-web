@@ -8626,6 +8626,14 @@ it('draws a wake’s still afterimages, and a streak behind each once it is call
   expect(down).toBeGreaterThan(Math.PI / 2);
   expect(down).toBeLessThan(Math.PI);
 
+  // A screen opened now hides them; the match behind it draws them again.
+  view.select = new CharacterSelect();
+  update();
+  expect(shown('streakSprites')).toHaveLength(0);
+  view.select = null;
+  update();
+  expect(shown('streakSprites')).toHaveLength(2);
+
   // Arrived: nothing of them is drawn.
   for (let t = 0; t < 80; t++) match.step({}, {});
   update();

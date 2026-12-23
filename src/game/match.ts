@@ -3405,6 +3405,8 @@ export class Match {
     if (f.y < 0 || f.vy <= 0) return false;
     f.y = 0;
     f.vx = f.vy = 0;
+    // Authored (HPA-1080): a leap over the opponent ends on the floor.
+    f.vault = null;
     if (f.action === 'script') {
       f.variables[1] = 0;
       if (!f.onLand) {
