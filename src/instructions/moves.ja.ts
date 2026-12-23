@@ -44,6 +44,9 @@ const text: GuideText = {
       'パワーゲージ: ストックは 1 つにつきパワー 90 で、最大 5 ストック。満タンになると挑発し、相手にパワー 20 を与える。',
   },
   inputs: {
+    'run, back dash or high jump': '走り、バックステップ、ハイジャンプ',
+    '<span class="motion">↓←</span><kbd>G</kbd> or <kbd>E</kbd>':
+      '<span class="motion">↓←</span><kbd>G</kbd> か <kbd>E</kbd>',
     '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>any attack':
       '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>攻撃キー',
     'Menu button': 'メニューボタン',
@@ -2077,12 +2080,20 @@ const text: GuideText = {
             name: '走り',
             desc: '歩きと走りは 3-TIMES より 30% 速い。→ を押している間は走り続け、↑ でハイジャンプ。打ち上げ、投げ、二段ジャンプ、空中ダッシュはない。',
           },
+          'THE WAKE': {
+            name: '残像',
+            desc: '動かない赤い分身をその場に残す（走りとバックステップは 1 秒に 1 体まで）。最大 4 体で各 4 秒。攻撃は当たらず、呼ぶまで何もしない。4 体そろうと ×5 が点灯する。',
+          },
         },
         Specials: {
           SHORYU: { name: '昇龍', desc: '前方へ上昇する三日月斬り。' },
           FIRE: {
             name: 'ファイア',
             desc: 'ピンクの三日月の刃が画面を飛んでいく。3-TIMES のものより 15% 速い。',
+          },
+          'CATCH UP': {
+            name: '集結',
+            desc: '分身すべてを自分のもとへ直線で呼び寄せる。各分身は通り道の相手に 1 回ずつ当たり、ガードは本体と逆の方向に入れる。4 体そろっていれば最後の 1 発でダウン。',
           },
           'DASH P': {
             name: 'ダッシュ P',
