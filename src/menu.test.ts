@@ -533,16 +533,16 @@ describe('wind option (HPA-1050)', () => {
       'The wind is off.',
     );
     expect(t('match.windNotes.right', windNoteArgs('right'))).toBe(
-      'Blows right. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
+      'Blows right. Walking and dashing ±20%, bodies in the air drift 60\u00a0px/s, shots ×1.5 with it and ×0.5 into it.',
     );
     expect(t('match.windNotes.left', windNoteArgs('left'))).toBe(
-      'Blows left. Walking and dashing ±20%, bodies in the air drift 60 px/s, shots ×1.5 with it and ×0.5 into it.',
+      'Blows left. Walking and dashing ±20%, bodies in the air drift 60\u00a0px/s, shots ×1.5 with it and ×0.5 into it.',
     );
     expect(t('match.windNotes.galeRight', windNoteArgs('galeRight'))).toBe(
-      'Gale right. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
+      'Gale right. Walking and dashing ±40%, bodies in the air drift 120\u00a0px/s, shots ×2 with it; a shot fired into it stalls after 150\u00a0px.',
     );
     expect(t('match.windNotes.galeLeft', windNoteArgs('galeLeft'))).toBe(
-      'Gale left. Walking and dashing ±40%, bodies in the air drift 120 px/s, shots ×2 with it; a shot fired into it stalls after 150 px.',
+      'Gale left. Walking and dashing ±40%, bodies in the air drift 120\u00a0px/s, shots ×2 with it; a shot fired into it stalls after 150\u00a0px.',
     );
   });
 

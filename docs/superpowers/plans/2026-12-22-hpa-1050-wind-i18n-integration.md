@@ -43,7 +43,7 @@
 - Consumes: `refs/backup/hpa-1050-pre-rebase` (a ref to the branch's top before the rebase).
 - Produces: a branch whose first parent line is `origin/main`; every commit of the first run replayed; the Wind row still in English (Task 2 translates it).
 
-- [ ] **Step 1: Record the starting point**
+- [x] **Step 1: Record the starting point**
 
 Run:
 
@@ -56,11 +56,11 @@ git rev-parse --short refs/backup/hpa-1050-pre-rebase
 
 Expected: two hashes printed; the working tree clean (`git status --porcelain` empty).
 
-- [ ] **Step 2: Rebase and resolve each stop**
+- [x] **Step 2: Rebase and resolve each stop**
 
 Run `git rebase origin/main`. At each stop read the conflict hunks and resolve them by one rule: keep `main`'s structure (its `t()` lookups, the Language row, the Moves tab, its rewritten `menu.ts`) and add the replayed commit's own Wind change on top of it, in English, exactly as that commit wrote it. Then `git add` the resolved files and `git rebase --continue`. Never pass `-X ours` or `-X theirs`, never drop or squash a commit. If a hunk's right resolution is not clear, `git rebase --abort` and report BLOCKED with the hunk.
 
-- [ ] **Step 3: Prove the replay**
+- [x] **Step 3: Prove the replay**
 
 `git range-diff` omits merge commits, so the dropped merge is shown structurally and the replay is proven in two pieces around it. Run:
 
@@ -73,11 +73,11 @@ git log --first-parent --oneline 5edb995b..refs/backup/hpa-1050-pre-rebase | tai
 
 Expected: (a) 3 pairs, all `=`; (b) 28 pairs, 27 `=` and as `!` exactly the commits that stopped on a conflict (one in this run: the Wind row's first commit), each `!` pair's diff of diffs touching only the Wind hunks and the import block; no merge in the new history (`0`); the old first-parent chain ending at `1c4d0c2f Merge …`.
 
-- [ ] **Step 4: Gates on the replayed head**
+- [x] **Step 4: Gates on the replayed head**
 
 Run `bun run check` (expected: 0 errors), `bunx vitest run src/menu.test.ts src/i18n/i18n.test.ts` (expected: all passing) and `bun run test:fast`.
 
-- [ ] **Step 5: Report**
+- [x] **Step 5: Report**
 
 No commit and no push: the rebase carries the history. Report each stop and its resolution, the two counts from Step 3, and the gates' summary lines.
 
@@ -95,7 +95,7 @@ No commit and no push: the rebase carries the history. Report each stop and its 
 - Consumes: `t(key: Key, params?: Params): string` and `type Params = Record<string, string | number>` from `src/i18n/index.ts`; `WindSetting` and `WIND` from `src/game/wind.ts`.
 - Produces: dictionary keys `match.wind`, `match.previousWind`, `match.nextWind`, `match.windHelp`, `match.windValues.<setting>`, `match.windNotes.<setting>` for each of the five settings; `windNoteArgs(setting: WindSetting): Record<string, string>` in `src/menu.ts`.
 
-- [ ] **Step 1: Write the failing unit tests**
+- [x] **Step 1: Write the failing unit tests**
 
 In `src/menu.test.ts`: drop `windLabel` from the import and delete its test (the dictionary's type now guarantees the five labels). Replace the `windNote` tests with:
 
@@ -126,7 +126,7 @@ In `src/i18n/i18n.test.ts` add:
 ```ts
 it('words the Wind row in every language, its notes with their placeholders', () => {
   expect(en.match.windValues.right).toBe('Right');
-  expect(ja.match.windValues.galeLeft).toBe('左の暴風');
+  expect(ja.match.windValues.galeLeft).toBe('左の強風');
   expect(zhHant.match.windValues.off).toBe('關閉');
   expect(en.match.windNotes.galeRight).toContain('{stall}');
   expect(ja.match.windNotes.left).toContain('{intoIt}');
@@ -134,12 +134,12 @@ it('words the Wind row in every language, its notes with their placeholders', ()
 });
 ```
 
-- [ ] **Step 2: Run them and see RED**
+- [x] **Step 2: Run them and see RED**
 
 Run `bunx vitest run src/menu.test.ts src/i18n/i18n.test.ts`.
 Expected: FAIL — `windNoteArgs` is not exported, `match.windValues` does not exist.
 
-- [ ] **Step 3: Add the dictionaries**
+- [x] **Step 3: Add the dictionaries**
 
 Each of `en.ts`, `ja.ts`, `zh-hant.ts` gains `import type { WindSetting } from '../game/wind';` beside its other type imports, two consts in the style of `partners`, and the keys in its `match` section after `lowHealth`. English (the source):
 
@@ -154,12 +154,12 @@ const windValues: Record<WindSetting, string> = {
 const windNotes: Record<WindSetting, string> = {
   off: 'The wind is off.',
   right:
-    'Blows right. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it and ×{intoIt} into it.',
-  left: 'Blows left. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it and ×{intoIt} into it.',
+    'Blows right. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it and ×{intoIt} into it.',
+  left: 'Blows left. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it and ×{intoIt} into it.',
   galeRight:
-    'Gale right. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall} px.',
+    'Gale right. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall}\u00a0px.',
   galeLeft:
-    'Gale left. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall} px.',
+    'Gale left. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall}\u00a0px.',
 };
 ```
 
@@ -182,18 +182,18 @@ const windValues: Record<WindSetting, string> = {
   off: 'なし',
   right: '右',
   left: '左',
-  galeRight: '右の暴風',
-  galeLeft: '左の暴風',
+  galeRight: '右の強風',
+  galeLeft: '左の強風',
 };
 const windNotes: Record<WindSetting, string> = {
   off: '風はなし。',
   right:
-    '右へ吹く。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}、向かい風で×{intoIt}。',
-  left: '左へ吹く。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}、向かい風で×{intoIt}。',
+    '右へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
+  left: '左へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
   galeRight:
-    '右の暴風。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}。向かい風に放った飛び道具は{stall}px先で失速する。',
+    '右の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall}\u00a0px 先で失速する。',
   galeLeft:
-    '左の暴風。歩きとダッシュは±{walk}%、空中の体は毎秒{drift}px流され、飛び道具は追い風で×{withIt}。向かい風に放った飛び道具は{stall}px先で失速する。',
+    '左の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall}\u00a0px 先で失速する。',
 };
 ```
 
@@ -204,7 +204,7 @@ and in `match`:
     previousWind: '前の風',
     nextWind: '次の風',
     windHelp:
-      '練習のみ。初期設定はなし。試合中は HUD の矢印で表示され、風の筋がステージを流れる。VS と STORY には風がない。',
+      '練習のみ。初期状態はなし。試合中は HUD の矢印で表示され、風の筋がステージを流れる。VS と STORY には風がない。',
     windValues,
     windNotes,
 ```
@@ -222,12 +222,12 @@ const windValues: Record<WindSetting, string> = {
 const windNotes: Record<WindSetting, string> = {
   off: '沒有風。',
   right:
-    '吹向右邊。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}、逆風×{intoIt}。',
-  left: '吹向左邊。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}、逆風×{intoIt}。',
+    '吹向右邊。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift}\u00a0px，飛行道具順風 ×{withIt}、逆風 ×{intoIt}。',
+  left: '吹向左邊。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift}\u00a0px，飛行道具順風 ×{withIt}、逆風 ×{intoIt}。',
   galeRight:
-    '右強風。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}；逆風發射的飛行道具在{stall}px後失速。',
+    '右強風。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift}\u00a0px，飛行道具順風 ×{withIt}；逆風發射的飛行道具在 {stall}\u00a0px 後失速。',
   galeLeft:
-    '左強風。步行與衝刺±{walk}%，空中身體每秒飄移{drift}px，飛行道具順風×{withIt}；逆風發射的飛行道具在{stall}px後失速。',
+    '左強風。步行與衝刺 ±{walk}%，空中的角色每秒飄移 {drift}\u00a0px，飛行道具順風 ×{withIt}；逆風發射的飛行道具在 {stall}\u00a0px 後失速。',
 };
 ```
 
@@ -238,12 +238,12 @@ and in `match`:
     previousWind: '上一個風向',
     nextWind: '下一個風向',
     windHelp:
-      '僅限練習。預設關閉。比賽中以 HUD 箭頭顯示，風的線條會飄過場景；VS 與 STORY 沒有風。',
+      '僅限練習。預設關閉。對局中以 HUD 箭頭顯示，風的線條會飄過場景；VS 與 STORY 沒有風。',
     windValues,
     windNotes,
 ```
 
-- [ ] **Step 4: Reduce `menu.ts` to the numbers and render with `t()`**
+- [x] **Step 4: Reduce `menu.ts` to the numbers and render with `t()`**
 
 In `src/menu.ts` delete `windLabel`, `windNote` and any comment that described them; add:
 
@@ -259,11 +259,11 @@ with the body returning `{}` for `'off'`, else `{ walk, drift, withIt }` from `w
 
 In `src/Menu.svelte`'s Wind card: `Wind` becomes `{t('match.wind')}`; `{windLabel(practice.wind)}` becomes ``{t(`match.windValues.${practice.wind}`)}``; `{windNote(practice.wind)}` becomes ``{t(`match.windNotes.${practice.wind}`, windNoteArgs(practice.wind))}``; the two `aria-label`s become `{t('match.previousWind')}` and `{t('match.nextWind')}`; the help paragraph's text becomes `{t('match.windHelp')}`. Drop `windLabel` from the `./menu` import.
 
-- [ ] **Step 5: GREEN and the shape check**
+- [x] **Step 5: GREEN and the shape check**
 
 Run `bunx vitest run src/menu.test.ts src/i18n/i18n.test.ts` (expected: all passing) and `bun run check` (expected: 0 errors — it is what proves `ja.ts` and `zh-hant.ts` match `en.ts`).
 
-- [ ] **Step 6: E2E in two languages**
+- [x] **Step 6: E2E in two languages**
 
 In `e2e/unconfigured/wind.spec.ts` import `en` from `../../src/i18n/en` and `ja` from `../../src/i18n/ja` (as `main`'s `language.spec.ts` does) and add one case to the desktop describe:
 
@@ -301,7 +301,7 @@ test('the Wind row follows a language switch while the Menu is open', async ({
 Run `bun run e2e -- wind.spec.ts` (one run; the webServer builds first).
 Expected: all cases passing (6 before the split, 7 after).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/i18n/en.ts src/i18n/ja.ts src/i18n/zh-hant.ts src/menu.ts src/Menu.svelte src/menu.test.ts src/i18n/i18n.test.ts e2e/unconfigured/wind.spec.ts
@@ -321,23 +321,23 @@ git commit -m "feat(menu): the Wind row reads from the three dictionaries (HPA-1
 - Consumes: `sampleScene`'s per-rect result from Task 6 of the first run (`{ lum, gold, cyan, cyanLeft, cyanRight }`).
 - Produces: `arrow: number` on that result — pixels whose channels are each within 16 of `#7fe3ff` (127, 227, 255), the normal arrow's fill.
 
-- [ ] **Step 1: Add the `arrow` count**
+- [x] **Step 1: Add the `arrow` count**
 
 In `sampleScene` count `arrow` beside `cyan` with its own test in the pixel loop (the `cyan` test's first clause, the `#7fe3ff` one, alone) and add it to the result type and to every caller's typing.
 
-- [ ] **Step 2: Read absence from it**
+- [x] **Step 2: Read absence from it**
 
 In `wind.spec.ts`: `arrowSample` stays; the Right presence case asserts `right.arrow` is greater than `SHOWN_MIN` too (Review Focus 4); `arrowAbsent` counts `arrow === 0` for its two consecutive reads; the Off case asserts `off.arrow` to be `0` as well as `off.cyan`. The comment above `arrowAbsent` says why: the CPU's near-white effects pass the gale colour's tolerance and never the normal fill's.
 
-- [ ] **Step 3: The evidence sentence**
+- [x] **Step 3: The evidence sentence**
 
 In `docs/evidence.md`'s wind entry, the HUD sentence that says the arrow's colour is re-set only on a change says the stroke is too.
 
-- [ ] **Step 4: Tick the first plan**
+- [x] **Step 4: Tick the first plan**
 
 In `docs/superpowers/plans/2026-12-20-hpa-1050-saiba-wind.md` turn every `- [ ]` into `- [x]` except the `**Owner playtest:**` line. Check: `grep -c '^- \[x\]'` prints 34 and `grep -c '^- \[ \]'` prints 1.
 
-- [ ] **Step 5: Gates and commit**
+- [x] **Step 5: Gates and commit**
 
 Run `bun run e2e -- wind.spec.ts` (expected: all passing) and `bunx prettier --check docs/evidence.md docs/superpowers/plans/2026-12-20-hpa-1050-saiba-wind.md`.
 

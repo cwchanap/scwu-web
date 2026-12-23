@@ -157,38 +157,42 @@ const dashes = new Map<Who, { entries: number[]; scripts: Set<ObjectKey> }>();
 function dashesOf(who: Who): { entries: number[]; scripts: Set<ObjectKey> } {
   let dash = dashes.get(who);
   if (!dash) {
-    const entries = [
-      ...new Set([
-        ...KEYS[who]
-          .filter(([control]) => control === 'dash')
-          .map(([, entry]) => entry),
-        BACK_DASH[who],
-        // The CPU's separate dash entries (cpu dash, CPU DASHF, CPU D…):
-        // the wind acts on the CPU as on a player, so a CPU at a run takes
-        // the player's share. The entries are told by their scripts, not
-        // their names, which the sources truncate and mistype.
-        ...entriesOf(who).flatMap((command, index) => {
-          const actions = [
-            ...new Set([command.near, command.far].filter(Boolean)),
-          ];
-          return actions.length &&
-            actions.every((action) => groundRun(action, who))
-            ? [index + 1]
-            : [];
-        }),
-      ]),
+    const keyEntries = [
+      ...KEYS[who]
+        .filter(([control]) => control === 'dash')
+        .map(([, entry]) => entry),
+      BACK_DASH[who],
     ];
+    // The CPU's separate dash entries (cpu dash, CPU DASHF, CPU D…):
+    // the wind acts on the CPU as on a player, so a CPU at a run takes
+    // the player's share. The entries are told by their scripts, not
+    // their names, which the sources truncate and mistype.
+    const cpuEntries = entriesOf(who).flatMap((command, index) => {
+      const actions = [...new Set([command.near, command.far].filter(Boolean))];
+      return actions.length && actions.every((action) => groundRun(action, who))
+        ? [index + 1]
+        : [];
+    });
+    const entries = [...new Set([...keyEntries, ...cpuEntries])];
+    const keyedEntries = new Set(keyEntries);
     const scripts = new Set<ObjectKey>();
     const queue: ObjectKey[] = [];
     for (const entry of entries) {
       const command = entriesOf(who)[entry - 1];
-      for (const action of [
-        command.air,
-        command.near,
-        command.far,
-        command.crouch,
-      ])
-        if (action) queue.push(action);
+      if (!command) continue;
+      // A key's own dash entry may have an air dash beside its ground run.
+      // An entry the CPU check found has only its near/far actions proven;
+      // its other stances join them only when they pass the same check.
+      const actions = keyedEntries.has(entry)
+        ? [command.air, command.near, command.far, command.crouch]
+        : [
+            command.near,
+            command.far,
+            ...[command.air, command.crouch].filter(
+              (action) => action && groundRun(action, who),
+            ),
+          ];
+      for (const action of actions) if (action) queue.push(action);
     }
     for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
       if (scripts.has(key) || !exported(key, who)) continue;

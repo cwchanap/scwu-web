@@ -24,12 +24,12 @@ const windValues: Record<WindSetting, string> = {
 const windNotes: Record<WindSetting, string> = {
   off: '風はなし。',
   right:
-    '右へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
-  left: '左へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
+    '右へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
+  left: '左へ吹く。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}、向かい風で ×{intoIt}。',
   galeRight:
-    '右の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall} px 先で失速する。',
+    '右の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall}\u00a0px 先で失速する。',
   galeLeft:
-    '左の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift} px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall} px 先で失速する。',
+    '左の強風。歩きとダッシュは ±{walk}%、空中のキャラクターは毎秒 {drift}\u00a0px 流され、飛び道具は追い風で ×{withIt}。向かい風に放った飛び道具は {stall}\u00a0px 先で失速する。',
 };
 
 export const ja: Dictionary = {

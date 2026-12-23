@@ -202,12 +202,12 @@ const windValues: Record<WindSetting, string> = {
 const windNotes: Record<WindSetting, string> = {
   off: 'The wind is off.',
   right:
-    'Blows right. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it and ×{intoIt} into it.',
-  left: 'Blows left. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it and ×{intoIt} into it.',
+    'Blows right. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it and ×{intoIt} into it.',
+  left: 'Blows left. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it and ×{intoIt} into it.',
   galeRight:
-    'Gale right. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall} px.',
+    'Gale right. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall}\u00a0px.',
   galeLeft:
-    'Gale left. Walking and dashing ±{walk}%, bodies in the air drift {drift} px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall} px.',
+    'Gale left. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it; a shot fired into it stalls after {stall}\u00a0px.',
 };
 
 export const en = {

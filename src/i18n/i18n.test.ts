@@ -192,6 +192,15 @@ describe('the dictionaries', () => {
     expect(ja.match.windNotes.left).toContain('{intoIt}');
     expect(zhHant.match.windHelp).toContain('僅限練習');
   });
+
+  it('keeps every Wind note number and px unit together', () => {
+    for (const dictionary of [en, ja, zhHant]) {
+      for (const key of ['right', 'left', 'galeRight', 'galeLeft'] as const)
+        expect(dictionary.match.windNotes[key]).toContain('{drift}\u00a0px');
+      for (const key of ['galeRight', 'galeLeft'] as const)
+        expect(dictionary.match.windNotes[key]).toContain('{stall}\u00a0px');
+    }
+  });
 });
 
 describe('lookup', () => {

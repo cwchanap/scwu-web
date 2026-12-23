@@ -5,6 +5,8 @@ import { Match } from '../match';
 import type { Effect, Fighter, Input, Mode } from '../matchTypes';
 import { firstStrike } from '../matchReactions';
 import type { Action } from '../animations';
+import { BACK_DASH, entriesOf } from '../commands';
+import type { CommandEntry } from '../commands';
 import { walkSpeed } from '../matchWorld';
 import { base, enter, playing, RYUKO, spawn, strike } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
@@ -184,6 +186,41 @@ describe('the wind rule (HPA-1050)', () => {
           fighter({ action: 'script', entry: 13, branch: 138, vx: 5 }),
         ),
       ).toBe(0);
+    });
+
+    it('seeds only the checked run actions of a CPU-detected dash entry', () => {
+      // A future CPU entry whose near/far actions look like a run but whose
+      // air/crouch action is an attack: the unchecked stances are not the
+      // dash. TRAINING has no CPU dash entry of its own, so the case adds
+      // one to it for the probe. The impossible back-dash index besides
+      // proves one bad future entry cannot break the whole lookup.
+      const entries = entriesOf('training') as unknown as CommandEntry[];
+      const backDash = BACK_DASH.training;
+      const fake: CommandEntry = {
+        name: 'test cpu dash',
+        window: 0,
+        air: 142,
+        near: 10,
+        far: 10,
+        crouch: 142,
+        steps: [],
+      };
+      entries.push(fake);
+      BACK_DASH.training = entries.length + 100;
+      try {
+        const entry = entries.length;
+        const probe = (branch: number) =>
+          fighter({ who: 'training', action: 'script', entry, branch, vx: 5 });
+        let run = 0;
+        expect(() => {
+          run = windPush(windMatch(1), probe(10));
+        }).not.toThrow();
+        expect(run).toBeCloseTo(1);
+        expect(windPush(windMatch(1), probe(142))).toBe(0);
+      } finally {
+        BACK_DASH.training = backDash;
+        entries.pop();
+      }
     });
 
     it('drifts a body in free flight', () => {

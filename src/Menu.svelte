@@ -1622,7 +1622,7 @@
                       >
                         {WIND_GLYPHS[practice.wind]}
                       </span>
-                      <span data-wind-value>
+                      <span data-wind-value id="wind-value" aria-live="polite">
                         {t(`match.windValues.${practice.wind}`)}
                       </span>
                     </span>
@@ -1636,6 +1636,7 @@
                       <button
                         data-minus
                         aria-label={t('match.previousWind')}
+                        aria-describedby="wind-value"
                         disabled={optionsDisabled}
                         onclick={() =>
                           onpractice({ wind: windStep(practice.wind, -1) })}
@@ -1645,6 +1646,7 @@
                       <button
                         data-plus
                         aria-label={t('match.nextWind')}
+                        aria-describedby="wind-value"
                         disabled={optionsDisabled}
                         onclick={() =>
                           onpractice({ wind: windStep(practice.wind, 1) })}
