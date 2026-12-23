@@ -1205,6 +1205,7 @@ interface Event {
   min?: number;
   max?: number;
   vx?: number;
+  damage?: number;
   slot?: number;
   action?: number;
   offset?: number;
@@ -4990,6 +4991,12 @@ describe("5-TIMES's authored export", () => {
         // The grenade's and the shots' cancels.
         '211',
         '215',
+        // RED WAKE and COMET RISE, his own scripts in their place, and the
+        // crescent COMET RISE casts, in every timeline of it with a box.
+        '221',
+        '233',
+        '230',
+        ...[8, 14, 20].map((o) => `230+${o}`),
         // FIRE's crescent, in every timeline of it that moves.
         '227',
         ...[16, 24, 32, 40, 48, 56, 65, 73, 81, 89, 97].map((o) => `227+${o}`),
@@ -4998,6 +5005,61 @@ describe("5-TIMES's authored export", () => {
     );
     expect(data.resultScripts).toEqual(donor.resultScripts);
     expect(data.resultScripts).toEqual({ win: '94' });
+  });
+
+  it('puts his specials in the place of 3-TIMES’s, with their damage and afterimages', () => {
+    const entries = (of: Data) =>
+      (
+        of as unknown as {
+          commands: {
+            entries: { name: string; near: number; steps: number[] }[];
+          };
+        }
+      ).commands.entries;
+    const mine = entries(data);
+    // Entries 4 (SHORYU) and 6 (DASH P) keep their inputs; CATCH UP and the
+    // chain are 7 and 8, on his quarter back.
+    for (const [entry, name, near] of [
+      [4, 'COMET RISE', 233],
+      [6, 'RED WAKE', 221],
+      [7, 'CATCH UP', 18001],
+      [8, 'ONE to FIVE!', 18020],
+    ] as const)
+      expect(mine[entry - 1]).toMatchObject({ name, near });
+    expect(mine[3].steps).toEqual(entries(donor)[3].steps);
+    expect(mine[5].steps).toEqual(entries(donor)[5].steps);
+
+    const events = (key: string, op: string) =>
+      data.scripts[key].events.filter((e) => e.op === op);
+    // Each blow: RED WAKE, COMET RISE's two, then ONE to FOUR.
+    for (const [key, damage] of [
+      ['221', 24],
+      ['230', 14],
+      ['18012', 18],
+      ['18020', 10],
+      ['18030', 10],
+      ['18040', 10],
+      ['18050', 12],
+    ] as const)
+      expect(
+        [...new Set(events(key, 'box').map((e) => e.damage))].filter(Boolean),
+        key,
+      ).toEqual([damage]);
+    for (const [key, t] of [
+      ['221', 0],
+      ['233', 8],
+      ['18020', 0],
+      ['18030', 0],
+      ['18040', 0],
+      ['18050', 13],
+    ] as const)
+      expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap: false, t }]);
+    expect(events('18060', 'rally')).toMatchObject([
+      { damage: 14, last: [17, 17, 18, 25, 26, 27], t: 2 },
+    ]);
+    expect(events('18050', 'vault')).toEqual([
+      { op: 'vault', ticks: 24, rise: 160, past: 110, t: 4 },
+    ]);
   });
 
   it('walks and runs 1.3 times as fast, and flies FIRE 15% faster', () => {

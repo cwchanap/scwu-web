@@ -523,6 +523,12 @@ MOVE_EVENTS = {
     # with the responses `ids` (as `responses` gives them), the call's last contact with `last` when all `wake.most` were out.
     "wake": dict(gap=False),
     "rally": dict(damage=0, ids=[0] * 6, last=None),
+    # (HPA-1080, src/game/rules/vault.ts) `vault` leaps the owner over the opponent it met, in an arc of `ticks` ticks,
+    # `rise` px high, down `past` px beyond it (source px).
+    "vault": dict(ticks=0, rise=0, past=0),
+    # An object's blit (op 0x23) and its afterimages (op 0x25), as the donor's own shots set them.
+    "color": dict(mode=0, r=0, g=0, b=0, fade=0),
+    "trail": dict(count=0, interval=0, mode=0, tint=0, r=0, g=0, b=0, fade=0),
 }
 BODY_FIELDS = ("x", "y", "w", "h", "kind", "taken")
 

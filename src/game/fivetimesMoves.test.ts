@@ -1,0 +1,871 @@
+// 5-TIMES's specials (HPA-1080, art/fivetimes/game/moves.json): RED WAKE,
+// COMET RISE and ONE · TWO · THREE · FOUR · FIVE!, pressed as a player does,
+// facing either way.
+import { describe, expect, it } from 'vitest';
+import { lifeOf } from './characters';
+import type { Who } from './characters';
+import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
+import { Match } from './match';
+import type { Fighter, Input } from './matchTypes';
+import { readout } from './rules';
+import { wakeLeave } from './rules/wake';
+import { playing, spawn } from './testing';
+
+type Side = 'fivetimes' | 'ryuko';
+type Dir = 1 | -1;
+const DIRS: [string, Dir][] = [
+  ['right', 1],
+  ['left', -1],
+];
+// The stage's ends, in canvas px (50 and width - 50 source px).
+const LEFT_WALL = 75;
+const RIGHT_WALL = 1845;
+
+// A practice match: 1P facing `dir`, the two `gap` apart about `at`.
+function fight(
+  dir: Dir = 1,
+  gap = 160,
+  { sides = ['fivetimes', 'ryuko'] as [Side, Side], at = 960 } = {},
+) {
+  const match = new Match('practice', false, 3, sides);
+  const [one, two] = match.fighters;
+  const stand = () =>
+    ([one.x, two.x] = [at - (dir * gap) / 2, at + (dir * gap) / 2]);
+  stand();
+  // The camera comes over and they turn to each other.
+  for (let t = 0; t < 40; t++) match.step({}, {});
+  stand();
+  expect([one.action, two.action]).toEqual(['idle', 'idle']);
+  expect(one.facing).toBe(dir);
+  return { match, one, two };
+}
+// The same with the opponent against the wall 1P faces.
+const cornered = (dir: Dir, gap = 120) =>
+  fight(dir, gap, {
+    at: dir === 1 ? RIGHT_WALL - gap / 2 : LEFT_WALL + gap / 2,
+  });
+
+const toward = (dir: Dir) => (dir === 1 ? 'right' : 'left');
+const away = (dir: Dir) => (dir === 1 ? 'left' : 'right');
+// The motions, a tick a step.
+const quarter = (side: 'left' | 'right', button: 'punch' | 'kick'): Input[] => [
+  { crouch: true },
+  { crouch: true, [side]: true },
+  { [side]: true },
+  { [side]: true, [button]: true },
+];
+const MOVES = {
+  redWake: (dir: Dir) => quarter(toward(dir), 'punch'),
+  cometRise: (dir: Dir): Input[] => [
+    { [toward(dir)]: true },
+    { [toward(dir)]: true },
+    { crouch: true },
+    { crouch: true },
+    { crouch: true, [toward(dir)]: true },
+    { crouch: true, [toward(dir)]: true, punch: true },
+  ],
+  catchUp: (dir: Dir) => quarter(away(dir), 'punch'),
+  fire: (dir: Dir) => quarter(toward(dir), 'kick'),
+  one: (dir: Dir) => quarter(away(dir), 'kick'),
+};
+const press = (match: Match, inputs: Input[], two: Input = {}) => {
+  for (const input of inputs) match.step(input, two);
+};
+const run = (match: Match, ticks: number, one: Input = {}, two: Input = {}) => {
+  for (let t = 0; t < ticks; t++) match.step(one, two);
+};
+// Leaves one of `f`'s at (x, y), as his `wake` events do, without moving him.
+function leave(match: Match, f: Fighter, x: number, y = 0) {
+  const at = { x: f.x, y: f.y };
+  Object.assign(f, { x, y });
+  wakeLeave(f, false, match.roundTicks);
+  Object.assign(f, at);
+}
+const dashes = (match: Match) => match.effects.filter((e) => e.dash);
+
+// The five steps, in turn.
+const STEPS = [18020, 18030, 18040, 18050, 18060];
+const REELING = ['hit', 'airHit', 'hitHeavy', 'airHitHeavy'];
+
+interface Row {
+  t: number;
+  mine: string;
+  theirs: string;
+  hp: number;
+  x: number;
+  y: number;
+  foe: number;
+  waiting: { x: number; y: number }[];
+  dashes: number;
+}
+
+// Plays the five-step from ONE's motion: H again `at[i]` ticks after step i
+// began, for the step after it (null: not pressed), with what `two` holds and
+// `each` does before every tick. Rows until both are free again.
+function five(
+  { match, one, two }: ReturnType<typeof fight>,
+  dir: Dir,
+  at: (number | null)[] = [20, 20, 20, 30],
+  two_: (row: Row | undefined) => Input = () => ({}),
+  each: (row: Row | undefined) => void = () => {},
+  ticks = 420,
+) {
+  press(match, MOVES.one(dir).slice(0, 3), two_(undefined));
+  const rows: Row[] = [];
+  const began: number[] = [];
+  for (let t = 0; t < ticks; t++) {
+    const last = rows.at(-1);
+    const due = began.some((b, i) => at[i] !== null && t === b + at[i]!);
+    const input: Input =
+      t === 0 ? MOVES.one(dir)[3] : due ? { kick: true } : {};
+    each(last);
+    match.step(input, two_(last));
+    const step = STEPS.indexOf(
+      one.action === 'script' ? Number(playing(one)) : 0,
+    );
+    if (step >= 0 && began[step] === undefined) began[step] = t;
+    rows.push({
+      t,
+      mine: String(playing(one)),
+      theirs: two.action,
+      hp: two.hp,
+      x: one.x,
+      y: one.y,
+      foe: two.x,
+      waiting: one.wake.waiting.map(({ x, y }) => ({ x, y })),
+      dashes: dashes(match).length,
+    });
+  }
+  return { rows, began, match, one, two };
+}
+// The scripts he played, one after another.
+const played = (rows: Row[]) =>
+  rows.map((r) => r.mine).filter((m, i, all) => m !== all[i - 1]);
+// What each contact took.
+const blows = (rows: Row[]) =>
+  rows.flatMap((r, i) => {
+    const before = i ? rows[i - 1].hp : r.hp;
+    return r.hp < before ? [{ t: r.t, took: before - r.hp }] : [];
+  });
+const took = (rows: Row[]) => blows(rows).map((b) => b.took);
+// Whether the victim reels on every tick from its first blow to its last.
+const held = (rows: Row[]) => {
+  const all = blows(rows);
+  if (!all.length) return true;
+  const span = rows.filter((r) => r.t >= all[0].t + 1 && r.t <= all.at(-1)!.t);
+  return span.every((r) => REELING.includes(r.theirs));
+};
+const WHOLE = [
+  '18020',
+  '18021',
+  '18030',
+  '18031',
+  '18040',
+  '18041',
+  '18050',
+  '18051',
+  '18060',
+  '18002',
+  'idle',
+];
+const ALL = [10, 10, 10, 12, 14, 14, 14, 14];
+
+describe('5-TIMES: the motions', () => {
+  it.each(DIRS)('start each special, facing %s', (_, dir) => {
+    for (const [name, script] of [
+      ['redWake', 221],
+      ['cometRise', 233],
+      ['catchUp', 18003],
+      ['fire', 226],
+      ['one', 18020],
+    ] as const) {
+      const { match, one } = fight(dir, 600);
+      press(match, MOVES[name](dir));
+      match.step({}, {});
+      expect(playing(one), name).toBe(script);
+      expect(one.facing).toBe(dir);
+    }
+    // RED WAKE and CATCH UP by their keys too.
+    for (const [input, script] of [
+      [{ iori: true }, 221],
+      [{ ex: true }, 18003],
+    ] as const) {
+      const { match, one } = fight(dir, 600);
+      match.step(input, {});
+      match.step({}, {});
+      expect(playing(one)).toBe(script);
+    }
+  });
+});
+
+describe('5-TIMES: RED WAKE', () => {
+  it.each(DIRS)(
+    'dashes into one blow of 24, leaving an afterimage where it began, facing %s',
+    (_, dir) => {
+      for (const gap of [120, 260, 380]) {
+        const { match, one, two } = fight(dir, gap);
+        press(match, MOVES.redWake(dir));
+        const from = one.x;
+        const hits: number[] = [];
+        for (let t = 0, hp = two.hp; t < 120; t++, hp = two.hp) {
+          match.step({}, {});
+          if (two.hp < hp) hits.push(hp - two.hp);
+        }
+        expect(hits, `${gap}`).toEqual([24]);
+        expect(one.wake.waiting.map((w) => w.x)).toEqual([from]);
+        expect(dir * (one.x - from)).toBeGreaterThan(gap / 3);
+        expect(one.action).toBe('idle');
+      }
+      // Out of reach it still leaves one.
+      const { match, one, two } = fight(dir, 900);
+      press(match, MOVES.redWake(dir));
+      run(match, 80);
+      expect([two.hp, one.wake.waiting.length, one.action]).toEqual([
+        two.maxHp,
+        1,
+        'idle',
+      ]);
+    },
+  );
+
+  it.each(DIRS)(
+    'lets a super cancel it on a hit, not on a miss or a guard, facing %s',
+    (_, dir) => {
+      for (const [gap, guard, cancels] of [
+        [200, false, true],
+        [900, false, false],
+        [200, true, false],
+      ] as const) {
+        const { match, one, two } = fight(dir, gap);
+        one.stock = 3;
+        press(match, MOVES.redWake(dir), { guard });
+        const mine: unknown[] = [];
+        let pressed = false;
+        for (let t = 0; t < 40; t++) {
+          // SB, as soon as the blow is in (or would have been).
+          const now: boolean = !pressed && (two.hp < two.maxHp || t === 30);
+          pressed ||= now;
+          match.step(now ? { musashi: true } : {}, { guard });
+          if (mine.at(-1) !== playing(one)) mine.push(playing(one));
+        }
+        expect(mine, `${gap} ${guard}`).toEqual(
+          cancels ? [221, 18100, 238] : [221],
+        );
+      }
+    },
+  );
+});
+
+describe('5-TIMES: COMET RISE', () => {
+  it.each(DIRS)(
+    'sends the crescent twice, 14 then 18, without leaving the floor, facing %s',
+    (_, dir) => {
+      for (const gap of [112, 160, 240]) {
+        const { match, one, two } = fight(dir, gap);
+        press(match, MOVES.cometRise(dir));
+        let from: number | undefined;
+        const hits: [number, string][] = [];
+        let y = 0;
+        for (let t = 0, hp = two.hp; t < 150; t++, hp = two.hp) {
+          match.step({}, {});
+          if (one.wake.waiting.length) from ??= one.x;
+          y = Math.min(y, one.y);
+          if (two.hp < hp) hits.push([hp - two.hp, two.action]);
+          else if (hits.length === 2 && hits[1][1] !== 'launchAway')
+            hits[1][1] = two.action;
+        }
+        expect(
+          hits.map(([took]) => took),
+          `${gap}`,
+        ).toEqual([14, 18]);
+        expect(hits[1][1]).toBe('launchAway');
+        // Where it was cast, which is where he stands.
+        expect(one.wake.waiting.map((w) => [w.x, w.y])).toEqual([[from, 0]]);
+        expect([y, one.action]).toEqual([0, 'idle']);
+      }
+    },
+  );
+
+  it.each(DIRS)('is guarded for chip both times, facing %s', (_, dir) => {
+    const { match, two } = fight(dir, 140);
+    press(match, MOVES.cometRise(dir), { guard: true });
+    const hits: number[] = [];
+    for (let t = 0, hp = two.hp; t < 150; t++, hp = two.hp) {
+      match.step({}, { guard: true });
+      if (two.hp < hp) hits.push(hp - two.hp);
+    }
+    expect(hits).toEqual([4, 5]);
+  });
+
+  it('holds its second crescent through a super’s freeze', () => {
+    const { match } = fight(1, 900);
+    press(match, MOVES.cometRise(1));
+    run(match, 30);
+    // The first holds or goes on as 3-TIMES's own does.
+    const second = () =>
+      match.effects.find((e) => String(e.clip).startsWith('18012'))!;
+    const at = [second().x, second().y];
+    match.freeze = 30;
+    run(match, 20);
+    expect([second().x, second().y]).toEqual(at);
+    run(match, 100);
+    expect(second()).toBeUndefined();
+  });
+});
+
+describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
+  it.each(DIRS)(
+    'takes 98, holds the victim from ONE to the last and ends behind it, facing %s',
+    (_, dir) => {
+      for (const gap of [112, 160, 260, 360]) {
+        const { rows, one, two } = five(fight(dir, gap), dir);
+        expect(played(rows), `${gap}`).toEqual(WHOLE);
+        expect(took(rows)).toEqual(ALL);
+        expect(held(rows)).toBe(true);
+        // The last launches, and he is on its far side from where he began.
+        const last = blows(rows).at(-1)!;
+        expect(rows.find((r) => r.t === last.t + 1)!.theirs).toBe('launchAway');
+        expect(dir * (one.x - two.x)).toBeGreaterThan(0);
+        expect(one.facing).toBe(-dir);
+      }
+    },
+  );
+
+  it.each(DIRS)(
+    'leaves one where each step began and one at FOUR’s peak, five of him as FIVE! is called, facing %s',
+    (_, dir) => {
+      const { rows, began, match, one } = five(fight(dir), dir);
+      const [ones, two, three, four, call] = began;
+      // Each step's own, where he stood as it began.
+      const starts = [ones, two, three].map((t) => rows[t - 1]?.x ?? rows[0].x);
+      const spots = rows[call].waiting;
+      expect(spots.slice(0, 3).map((w) => w.y)).toEqual([0, 0, 0]);
+      spots
+        .slice(0, 3)
+        .forEach((w, i) => expect(w.x).toBeCloseTo(starts[i], 0));
+      // FOUR's hangs in the air, between where he leapt from and came down.
+      expect(spots[3].y).toBeLessThan(-150);
+      expect(dir * (spots[3].x - rows[four].x)).toBeGreaterThan(0);
+      expect(dir * (rows[call].x - spots[3].x)).toBeGreaterThan(0);
+      // Four wait and he calls: five of him, lit on the read-out.
+      expect(spots).toHaveLength(4);
+      expect(rows[call].dashes).toBe(0);
+      expect(rows.slice(call).find((r) => r.dashes)!.dashes).toBe(4);
+      // The read-out before the call: all five.
+      const again = five(
+        fight(dir),
+        dir,
+        [20, 20, 20, null],
+        undefined,
+        undefined,
+        call,
+      );
+      expect(again.one.wake.waiting).toHaveLength(4);
+      expect(readout(again.match, again.one)?.tag).toMatchObject({ lit: true });
+      expect([match.effects.filter((e) => e.dash), one.wake.waiting]).toEqual([
+        [],
+        [],
+      ]);
+    },
+  );
+
+  it.each(DIRS)(
+    'takes the place of the afterimages already out, facing %s',
+    (_, dir) => {
+      const it = fight(dir);
+      const old = [100, 500, 1400, 1800];
+      for (const x of old) leave(it.match, it.one, x);
+      const { rows, began } = five(it, dir);
+      const spots = rows[began[4]].waiting;
+      expect(spots).toHaveLength(4);
+      expect(spots.map((w) => w.x).filter((x) => old.includes(x))).toEqual([]);
+      expect(took(rows)).toEqual(ALL);
+    },
+  );
+
+  // Every tick a press may come on, for each step: the ones that bring the
+  // next step all hold the victim until it lands.
+  it.each(DIRS)(
+    'takes each press from early in a step to late, never freeing the victim, facing %s',
+    (_, dir) => {
+      const accepted = [0, 1, 2, 3].map((step) => {
+        const ticks: number[] = [];
+        for (let at = 1; at <= 60; at++) {
+          const presses: (number | null)[] = [20, 20, 20, 30];
+          presses[step] = at;
+          const { rows, began } = five(fight(dir), dir, presses);
+          if (began[step + 1] === undefined) continue;
+          expect(held(rows), `step ${step} at ${at}`).toBe(true);
+          expect(took(rows), `step ${step} at ${at}`).toEqual(ALL);
+          ticks.push(at);
+        }
+        // One run of ticks, with no hole in it.
+        expect(ticks.at(-1)! - ticks[0] + 1).toBe(ticks.length);
+        return [ticks[0], ticks.at(-1)!];
+      });
+      // Ticks after the step began, with a blow on tick 14 (ONE) or 10.
+      expect(accepted).toEqual([
+        [4, 37],
+        [4, 33],
+        [4, 31],
+        [9, 42],
+      ]);
+    },
+  );
+
+  it('comes of a mashed H all the same', () => {
+    const it = fight();
+    press(it.match, MOVES.one(1).slice(0, 3));
+    it.match.step(MOVES.one(1)[3], {});
+    // Until FIVE!'s recovery, past which H throws his grenade again.
+    for (let t = 0; t < 400 && playing(it.one) !== 18002; t++)
+      it.match.step(t % 2 ? { kick: true } : {}, {});
+    expect([playing(it.one), it.two.maxHp - it.two.hp]).toEqual([18002, 98]);
+  });
+
+  it.each(DIRS)(
+    'gives nothing after a ONE on nothing but its own afterimage, facing %s',
+    (_, dir) => {
+      const { rows, one } = five(
+        fight(dir, 600),
+        dir,
+        [20, 20, 20, 30],
+        undefined,
+        undefined,
+        100,
+      );
+      expect(played(rows)).toEqual(['18020', 'idle']);
+      expect(one.wake.waiting).toHaveLength(1);
+      // Mashing H, out of reach: no TWO, and no second ONE after it.
+      const it = fight(dir, 600);
+      press(it.match, MOVES.one(dir));
+      const mine: unknown[] = [];
+      for (let t = 0; t < 100; t++) {
+        it.match.step(t % 2 ? { kick: true } : {}, {});
+        if (mine.at(-1) !== playing(it.one)) mine.push(playing(it.one));
+      }
+      // 211 is his grenade, H's own.
+      expect(mine.filter((m) => m !== 'idle').slice(0, 2)).toEqual([
+        18020, 211,
+      ]);
+      expect(it.one.wake.waiting).toHaveLength(1);
+    },
+  );
+
+  it.each([1, 2, 3])(
+    'goes on from step %i only if that step met the opponent',
+    (step) => {
+      const it = fight();
+      // Gone before the step's blow: nothing to meet.
+      let at = 0;
+      const { rows, began } = five(
+        it,
+        1,
+        [20, 20, 20, 30],
+        undefined,
+        (row) => {
+          if (row?.mine === `${STEPS[step]}` && !at) at = row.t;
+          if (at) it.two.x = 1800;
+        },
+      );
+      expect(began[step]).toBeDefined();
+      expect(began[step + 1]).toBeUndefined();
+      expect(took(rows)).toEqual(ALL.slice(0, step));
+      // FOUR lands through its other landing, and he is free.
+      expect(rows.at(-1)!.mine).toBe('idle');
+      if (step === 3) expect(played(rows)).toContain('18053');
+    },
+  );
+
+  it.each([0, 1, 2, 3])(
+    'may be stopped after %i more presses, leaving the afterimages out',
+    (presses) => {
+      const at = [20, 20, 20, null].map((t, i) => (i < presses ? t : null));
+      const it = fight();
+      const { rows, one } = five(it, 1, at, undefined, undefined, 220);
+      expect(took(rows)).toEqual(ALL.slice(0, presses + 1));
+      expect([one.action, one.wake.waiting.length]).toEqual([
+        'idle',
+        presses + 1,
+      ]);
+      // They wait their 4 s out, and CATCH UP can call them.
+      press(it.match, MOVES.catchUp(one.facing));
+      run(it.match, 3);
+      expect(playing(one)).toBe(18001);
+    },
+  );
+
+  it.each(DIRS)(
+    'draws a cornered opponent out to come down behind it, facing %s',
+    (_, dir) => {
+      const wall = dir === 1 ? RIGHT_WALL : LEFT_WALL;
+      for (const gap of [112, 180, 300]) {
+        const it = cornered(dir, gap);
+        expect(it.two.x).toBe(wall);
+        const { rows, one, two } = five(it, dir);
+        expect(took(rows), `${gap}`).toEqual(ALL);
+        expect(held(rows)).toBe(true);
+        expect(dir * (one.x - two.x)).toBeGreaterThan(100);
+        expect(dir * (wall - one.x)).toBeGreaterThanOrEqual(0);
+        // Drawn over the leap's ticks, never snatched across the stage.
+        const steps = rows.map((r, i) => (i ? r.foe - rows[i - 1].foe : 0));
+        expect(Math.max(...steps.map(Math.abs))).toBeLessThan(25);
+      }
+      // His own back to the wall, the opponent in front.
+      const back = fight(dir, 130, {
+        at: dir === 1 ? LEFT_WALL + 65 : RIGHT_WALL - 65,
+      });
+      const { rows, one, two } = five(back, dir);
+      expect(took(rows)).toEqual(ALL);
+      expect(dir * (one.x - two.x)).toBeGreaterThan(100);
+    },
+  );
+
+  it.each(DIRS)(
+    'goes on when guarded, for chip, and FIVE! is guarded too, facing %s',
+    (_, dir) => {
+      const { rows, two } = five(fight(dir), dir, [20, 20, 20, 30], () => ({
+        guard: true,
+      }));
+      expect(played(rows)).toEqual(WHOLE);
+      expect(took(rows)).toEqual([3, 3, 3, 3, 4, 4, 4, 4]);
+      expect(rows.map((r) => r.theirs)).not.toContain('launchAway');
+      expect(two.maxHp - two.hp).toBe(28);
+      // Stopping on a guard, he recovers as after any other step.
+      const stopped = five(fight(dir), dir, [null, null, null, null], () => ({
+        guard: true,
+      }));
+      expect(played(stopped.rows)).toEqual(['18020', '18021', 'idle']);
+    },
+  );
+
+  it.each(DIRS)(
+    'holds one who guards too late, or lets the guard go too soon, facing %s',
+    (_, dir) => {
+      // Guard and attack, mashed from the first blow on: still the whole 98.
+      const late = five(fight(dir), dir, [20, 20, 20, 30], (row) =>
+        row && blows([row]).length === 0 && row.hp < lifeOf('ryuko')
+          ? { guard: row.t % 4 < 2, punch: row.t % 4 === 2 }
+          : {},
+      );
+      expect(late.two.maxHp - late.two.hp).toBe(98);
+      expect(held(late.rows)).toBe(true);
+      // Guarding ONE and nothing after: in block stun it goes on guarding,
+      // FIVE!'s four from the other side too.
+      const early = five(fight(dir), dir, [20, 20, 20, 30], (row) =>
+        row && row.hp < lifeOf('ryuko') ? {} : { guard: true },
+      );
+      expect(took(early.rows)).toEqual([3, 3, 3, 3, 4, 4, 4, 4]);
+    },
+  );
+
+  // A CPU opponent guards by chance while free, and not out of a reaction.
+  it('holds a CPU opponent that would guard at every chance but the first', () => {
+    const it = fight();
+    it.match.mode = 'cpu';
+    const cpu = it.match.cpus[1]!;
+    (it.match as unknown as { cpuDriven: boolean }).cpuDriven = true;
+    cpu.input = () => ({});
+    cpu.guards = () => it.two.hp < it.two.maxHp;
+    const { rows, two } = five(it, 1);
+    expect(took(rows)).toEqual(ALL);
+    expect(two.maxHp - two.hp).toBe(98);
+  });
+
+  it('lands on another 5-TIMES, whose own afterimages stay', () => {
+    const it = fight(1, 160, { sides: ['fivetimes', 'fivetimes'] });
+    leave(it.match, it.two, 300);
+    const { rows, two } = five(
+      it,
+      1,
+      [20, 20, 20, 30],
+      undefined,
+      undefined,
+      250,
+    );
+    expect(took(rows)).toEqual(ALL);
+    expect(held(rows)).toBe(true);
+    expect(two.wake.waiting).toHaveLength(1);
+  });
+
+  it('plays on through a super’s freeze, mid-leap and with the call out', () => {
+    for (const [script, after] of [
+      ['18050', 8],
+      ['18050', 20],
+      ['18060', 3],
+      ['18030', 5],
+    ] as const) {
+      const it = fight();
+      let since = 0;
+      const { rows, one, two } = five(
+        it,
+        1,
+        [20, 20, 20, 30],
+        undefined,
+        (row) => {
+          if (row?.mine === script) since++;
+          if (since === after) it.match.freeze = 40;
+        },
+      );
+      expect(took(rows), `${script}+${after}`).toEqual(ALL);
+      expect(one.x).toBeGreaterThan(two.x);
+      expect(one.action).toBe('idle');
+    }
+  });
+
+  // A blow of the other side's, wherever he is: Ryuko's screen-wide object.
+  const blow = (match: Match, f: Fighter) => {
+    const facing = f.x < 960 ? -1 : 1;
+    spawn(match, 1, 324, {
+      x: f.x - facing * 644 * 1.5,
+      y: f.y - 60,
+      facing,
+    });
+  };
+
+  it.each([
+    ['ONE, hopping', '18020', 6],
+    ['ONE, met', '18021', 3],
+    ['TWO', '18030', 4],
+    ['THREE', '18040', 4],
+    ['FOUR, crouched', '18050', 2],
+    ['FOUR, rising', '18050', 8],
+    ['FOUR, carrying over', '18051', 3],
+    ['FOUR, landed', '18052', 1],
+    ['FIVE!, winding up', '18060', 1],
+    ['FIVE!, its call out', '18060', 4],
+  ] as const)('is hit out of %s and left free', (_, script, after) => {
+    const it = fight();
+    let since = 0;
+    let out = 0;
+    const { rows, match, one, two } = five(
+      it,
+      1,
+      // Unpressed, he stands on FOUR's landing.
+      [20, 20, 20, script === '18052' ? null : 30],
+      undefined,
+      (row) => {
+        if (row?.mine === script && ++since === after) blow(it.match, it.one);
+        if (since >= after && it.one.action !== 'script') out++;
+      },
+    );
+    expect(out).toBeGreaterThan(0);
+    expect(rows.at(-1)!.mine).toBe('idle');
+    expect([one.vault, dashes(match)]).toEqual([null, []]);
+    expect([one.y, two.action]).toEqual([0, 'idle']);
+  });
+
+  it.each([
+    ['RED WAKE', 'redWake', 14],
+    ['COMET RISE, before the cast', 'cometRise', 5],
+    ['COMET RISE, after it', 'cometRise', 20],
+  ] as const)('is hit out of %s and left free', (_, move, after) => {
+    const { match, one } = fight(1, 900);
+    press(match, MOVES[move](1));
+    run(match, after);
+    blow(match, one);
+    run(match, 4);
+    expect(one.action).not.toBe('script');
+    run(match, 500);
+    expect(one.action).toBe('idle');
+  });
+
+  it.each([
+    ['ONE', 18020, 1],
+    ['TWO', 18030, 1],
+    ['THREE', 18040, 1],
+    ['FOUR', 18050, 1],
+    ['FIVE!’s first', 18060, 1],
+    // On low life each of the four takes 8, not 14: the fourth kills.
+    ['FIVE!’s last', 18060, 28],
+  ] as const)('ends the round with a KO by %s blow', (step, script, left) => {
+    const it = fight();
+    it.match.mode = 'cpu';
+    let set = false;
+    const { match, one, two } = five(
+      it,
+      1,
+      [20, 20, 20, 30],
+      undefined,
+      (row) => {
+        if (row?.mine === `${script}` && !set) {
+          set = true;
+          it.two.hp = left;
+        }
+      },
+    );
+    expect([two.hp, match.winner]).toEqual([0, 'player']);
+    for (let t = 0; t < 2000 && !match.resultReady; t++) match.step({}, {});
+    expect(match.resultReady, `${step}`).toBe(true);
+    expect([one.vault, one.wake.waiting, dashes(match)]).toEqual([
+      null,
+      [],
+      [],
+    ]);
+    expect(one.y).toBe(0);
+  });
+
+  it.each(['18020', '18031', '18040', '18050', '18051', '18052', '18060'])(
+    'takes the result when the clock runs out in %s',
+    (script) => {
+      const it = fight();
+      it.match.mode = 'cpu';
+      let set = false;
+      const { match, one } = five(
+        it,
+        1,
+        [20, 20, 20, script === '18052' ? null : 30],
+        undefined,
+        (row) => {
+          if (row?.mine === script && !set) {
+            set = true;
+            it.one.hp = 500;
+            it.two.hp = 300;
+            it.match.ticks = 5995;
+          }
+        },
+      );
+      expect(set).toBe(true);
+      expect(match.winner).toBe('player');
+      for (let t = 0; t < 2000 && !match.resultReady; t++) match.step({}, {});
+      expect(match.resultReady).toBe(true);
+      expect([one.vault, one.y, dashes(match)]).toEqual([null, 0, []]);
+    },
+  );
+});
+
+// A seeded generator (mulberry32), so a failure can be played again.
+function seeded(seed: number) {
+  let a = seed;
+  return (n: number) => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return (((t ^ (t >>> 14)) >>> 0) % n) | 0;
+  };
+}
+// Random play: a walk, a jump, a dash, a guard, a button or a whole motion,
+// with H mashed now and then for the chain.
+function player(seed: number) {
+  const random = seeded(seed);
+  let queue: Input[] = [];
+  return () => {
+    if (!queue.length) {
+      const dir: Dir = random(2) ? 1 : -1;
+      const side = toward(dir);
+      const hold = (input: Input, ticks: number) =>
+        Array<Input>(ticks).fill(input);
+      const kinds: (() => Input[])[] = [
+        () => hold({}, 1 + random(20)),
+        () => hold({ [side]: true }, 5 + random(40)),
+        () => hold({ crouch: true }, 1 + random(10)),
+        () => hold({ guard: true }, 1 + random(30)),
+        () => hold({ jump: true, [side]: true }, 2),
+        () => [...hold({ dash: true, [side]: true }, 8), { jump: true }],
+        () => [{ punch: true }, {}],
+        () => [{ kick: true }, {}],
+        () => [{ throw: true }, {}],
+        () => [{ musashi: true }, {}],
+        () => MOVES.redWake(dir),
+        () => MOVES.cometRise(dir),
+        () => MOVES.catchUp(dir),
+        () => MOVES.fire(dir),
+        () => MOVES.one(dir),
+        () => MOVES.one(dir),
+        // Up to him, then the chain with H mashed.
+        () => [
+          ...hold({ [side]: true }, 20 + random(60)),
+          ...MOVES.one(dir),
+          ...Array.from({ length: 120 }, (_, t): Input =>
+            t % 6 ? {} : { kick: true },
+          ),
+        ],
+      ];
+      queue = [...kinds[random(kinds.length)]()];
+    }
+    return queue.shift()!;
+  };
+}
+
+// Nothing is NaN, and nobody keeps one script for over 10 s.
+function watch(match: Match) {
+  const since: { script: unknown; at: number }[] = [];
+  return () => {
+    match.fighters.forEach((f, i) => {
+      expect([f.x, f.y, f.vx, f.vy, f.hp].every(Number.isFinite)).toBe(true);
+      const script = f.action === 'script' ? f.branch : null;
+      if (script === null || since[i]?.script !== script)
+        since[i] = { script, at: match.ticks };
+      expect(match.ticks - since[i].at, `${f.who} ${script}`).toBeLessThan(
+        1000,
+      );
+    });
+    for (const e of match.effects)
+      expect([e.x, e.y].every(Number.isFinite)).toBe(true);
+  };
+}
+
+describe('5-TIMES: random play', () => {
+  it('throws nothing over 32000 ticks of it, and plays every special', () => {
+    const seen = new Set<unknown>();
+    for (const [seed, sides] of [
+      [1, ['fivetimes', 'ryuko']],
+      [2, ['ryuko', 'fivetimes']],
+      [3, ['fivetimes', 'fivetimes']],
+      [4, ['fivetimes', 'fivetimes']],
+    ] as const) {
+      const match = new Match('practice', false, seed, [...sides]);
+      const [a, b] = [player(seed), player(seed + 100)];
+      const sound = watch(match);
+      for (let t = 0; t < 8000; t++) {
+        // Three stocks and full life again now and then.
+        if (t % 500 === 0)
+          for (const f of match.fighters)
+            Object.assign(f, { stock: 3, hp: f.maxHp });
+        match.step(a(), b());
+        sound();
+        for (const f of match.fighters)
+          if (f.who === 'fivetimes') seen.add(playing(f));
+      }
+    }
+    for (const script of [221, 233, 18001, ...STEPS])
+      expect(seen, `${script}`).toContain(script);
+  }, 120_000);
+});
+
+describe('5-TIMES: Vs. CPU', () => {
+  it.each([
+    ['fivetimes', 'ryuko'],
+    ['fivetimes', 'zoma'],
+    ['fivetimes', 'delta'],
+    ['fivetimes', 'shuwa'],
+    ['fivetimes', 'fivetimes'],
+    ['times', 'fivetimes'],
+    ['toppa', 'fivetimes'],
+    ['kiki', 'fivetimes'],
+    ['giant', 'fivetimes'],
+    ['yinan', 'fivetimes'],
+  ] as [Who, Who][])(
+    'plays %s against %s to the match’s end, a CPU on each side',
+    (first, second) => {
+      const match = new Match('cpu', true, 7, [first, second], 'court', true);
+      const one = new CpuVM(
+        CPU_TABLES[first],
+        CPU_LEVEL,
+        11,
+        CPU_CONTROLS[first],
+      );
+      const sound = watch(match);
+      let t = 0;
+      for (; t < 120_000 && !match.resultReady; t++) {
+        const [f] = match.fighters;
+        match.step(f.target ? one.input(f, f.target) : {});
+        sound();
+      }
+      expect(match.resultReady).toBe(true);
+      expect(match.matchWinner).not.toBeNull();
+      expect(lifeOf(second)).toBeGreaterThan(0);
+    },
+    120_000,
+  );
+});

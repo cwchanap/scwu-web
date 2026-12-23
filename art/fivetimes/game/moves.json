@@ -1,8 +1,136 @@
 {
   "bodies": {
-    "stand": [[-1, -92, 37, 102, 3, 120]]
+    "stand": [[-1, -92, 37, 102, 3, 120]],
+    "leap": [[-1, -92, 37, 102, 2, 120]]
   },
   "moves": {
+    "221": {
+      "name": "RED WAKE: he winds the axe back, dashes and swings; an afterimage stays where he began",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 10, "body": ["stand"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 8, "body": ["stand"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "handler", "slot": 2, "action": 18100 },
+        { "t": 0, "op": "wake" },
+        { "t": 0, "op": "power", "selfPower": 8 },
+        { "t": 0, "op": "sound", "index": 2 },
+        { "t": 10, "op": "sound", "index": 57 },
+        { "t": 10, "op": "spawn", "flags": 5, "action": 315 },
+        { "t": 10, "op": "motion", "vx": 1500 },
+        { "t": 18, "op": "motion" },
+        { "t": 18, "op": "responses", "ids": [15, 15, 16, 25, 26, 27] },
+        {
+          "t": 18,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 7,
+          "damage": 24
+        },
+        { "t": 26, "op": "box" }
+      ]
+    },
+    "18100": {
+      "name": "RED WAKE on a hit: the swing runs out, and a super may cancel it",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 12, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [{ "t": 0, "op": "window", "mode": 2, "min": 40, "max": 50 }]
+    },
+    "233": {
+      "name": "COMET RISE: 3-TIMES's rising crescent, twice, from where he stands; an afterimage stays where he cast it",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["stand"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["stand"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 24, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "min": 40, "max": 50 },
+        { "t": 0, "op": "power", "selfPower": 8 },
+        { "t": 0, "op": "sound", "index": 3 },
+        { "t": 8, "op": "wake" },
+        { "t": 8, "op": "spawn", "flags": 5, "action": 313 },
+        { "t": 8, "op": "sound", "index": 58 },
+        {
+          "t": 8,
+          "op": "screen",
+          "x": { "type": 4, "amplitude": 8, "frames": 5 },
+          "y": { "type": 4, "amplitude": 5, "frames": 5 }
+        },
+        {
+          "t": 8,
+          "op": "spawn",
+          "flags": 5,
+          "action": 230,
+          "x": 59,
+          "y": -102
+        },
+        {
+          "t": 8,
+          "op": "spawn",
+          "flags": 5,
+          "action": 18012,
+          "x": 59,
+          "y": -102
+        },
+        { "t": 8, "op": "window", "mode": 2, "min": 40, "max": 50 }
+      ]
+    },
+    "18012": {
+      "name": "COMET RISE's second crescent: it shows where the first was cast once that one has risen clear, and follows it",
+      "freeze": "hold",
+      "frames": [
+        { "image": 8191, "dx": 0, "dy": 0, "ticks": 12, "body": [] },
+        { "image": 152, "dx": -37, "dy": 114, "ticks": 27, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [58, 58, 58, 25, 26, 27] },
+        { "t": 12, "op": "color", "mode": 2 },
+        {
+          "t": 12,
+          "op": "trail",
+          "count": 3,
+          "interval": 2,
+          "mode": 2,
+          "tint": 2,
+          "r": -25,
+          "g": -25,
+          "b": -5
+        },
+        {
+          "t": 12,
+          "op": "box",
+          "x": -10,
+          "y": 4,
+          "w": 102,
+          "h": 55,
+          "kind": 4,
+          "damage": 18
+        },
+        { "t": 12, "op": "motion", "vx": 900, "vy": -1000 },
+        { "t": 30, "op": "box" },
+        {
+          "t": 30,
+          "op": "motion",
+          "ax": -24,
+          "vx": 1100,
+          "vy": -1000,
+          "ay": 40,
+          "flags": 6
+        },
+        { "t": 30, "op": "color", "mode": 2, "r": -10, "g": -10, "b": -10 },
+        { "t": 34, "op": "color", "mode": 2, "r": -20, "g": -20, "b": -20 },
+        { "t": 37, "op": "color", "mode": 2, "r": -25, "g": -25, "b": -25 }
+      ]
+    },
     "18001": {
       "name": "CATCH UP: he winds up, points and calls the wake; he holds the point until the last has arrived",
       "loop": 2,
@@ -40,7 +168,7 @@
       ]
     },
     "18002": {
-      "name": "CATCH UP: recovery, once the last has arrived",
+      "name": "CATCH UP and FIVE!: recovery, once the last has arrived",
       "frames": [
         { "draw": "call", "ticks": 8, "body": ["stand"] },
         { "image": 113, "dx": 0, "dy": 12, "ticks": 12, "body": ["stand"] }
@@ -68,6 +196,280 @@
       "loop": 0,
       "frames": [{ "draw": "catch-up-streak", "ticks": 10, "body": [] }],
       "events": []
+    },
+    "18020": {
+      "name": "ONE: a hop-in chop; an afterimage stays where he hopped from",
+      "frames": [
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": ["stand"] },
+        { "image": 119, "dx": 0, "dy": -30, "ticks": 5, "body": ["stand"] },
+        { "image": 127, "dx": 51, "dy": -13, "ticks": 5, "body": ["stand"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 16, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "handler", "slot": 2, "action": 18021 },
+        { "t": 0, "op": "handler", "slot": 3, "action": 18021 },
+        { "t": 0, "op": "wake" },
+        { "t": 0, "op": "power", "selfPower": 8 },
+        { "t": 0, "op": "sound", "index": 2 },
+        { "t": 4, "op": "motion", "vx": 700 },
+        { "t": 14, "op": "motion" },
+        { "t": 14, "op": "sound", "index": 8 },
+        { "t": 14, "op": "responses", "ids": [1, 1, 1, 22, 23, 24] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 90,
+          "y": -80,
+          "w": 60,
+          "h": 70,
+          "kind": 7,
+          "damage": 10
+        },
+        { "t": 20, "op": "box" }
+      ]
+    },
+    "18021": {
+      "name": "ONE met: the chop runs out, and H calls TWO",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 6,
+          "op": "command",
+          "action": 18030,
+          "window": 28,
+          "steps": [8208]
+        },
+        {
+          "t": 12,
+          "op": "command",
+          "action": 18030,
+          "window": 6,
+          "steps": [8208]
+        }
+      ]
+    },
+    "18030": {
+      "name": "TWO: a spin cut; an afterimage stays where he began it",
+      "frames": [
+        { "draw": "two-windup", "ticks": 10, "body": ["stand"] },
+        { "draw": "two-cut", "ticks": 14, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "handler", "slot": 2, "action": 18031 },
+        { "t": 0, "op": "handler", "slot": 3, "action": 18031 },
+        { "t": 0, "op": "wake" },
+        { "t": 0, "op": "power", "selfPower": 3 },
+        { "t": 0, "op": "motion", "vx": 700 },
+        { "t": 8, "op": "motion" },
+        { "t": 8, "op": "sound", "index": 8 },
+        { "t": 10, "op": "responses", "ids": [1, 1, 1, 22, 23, 24] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 80,
+          "y": -80,
+          "w": 80,
+          "h": 70,
+          "kind": 7,
+          "damage": 10
+        },
+        { "t": 16, "op": "box" }
+      ]
+    },
+    "18031": {
+      "name": "TWO met: the cut runs out, and H calls THREE",
+      "frames": [
+        { "draw": "two-cut", "ticks": 8, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 6,
+          "op": "command",
+          "action": 18040,
+          "window": 24,
+          "steps": [8208]
+        },
+        {
+          "t": 12,
+          "op": "command",
+          "action": 18040,
+          "window": 6,
+          "steps": [8208]
+        }
+      ]
+    },
+    "18040": {
+      "name": "THREE: a low axe sweep; an afterimage stays where he began it",
+      "frames": [
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 10, "body": ["stand"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 14, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "handler", "slot": 2, "action": 18041 },
+        { "t": 0, "op": "handler", "slot": 3, "action": 18041 },
+        { "t": 0, "op": "wake" },
+        { "t": 0, "op": "power", "selfPower": 3 },
+        { "t": 0, "op": "motion", "vx": 700 },
+        { "t": 8, "op": "motion" },
+        { "t": 8, "op": "spawn", "flags": 5, "action": 315 },
+        { "t": 8, "op": "sound", "index": 8 },
+        { "t": 10, "op": "responses", "ids": [1, 1, 1, 22, 23, 24] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 100,
+          "y": -35,
+          "w": 85,
+          "h": 40,
+          "kind": 7,
+          "damage": 10
+        },
+        { "t": 18, "op": "box" }
+      ]
+    },
+    "18041": {
+      "name": "THREE met: the sweep runs out, and H calls FOUR",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+      ],
+      "events": [
+        {
+          "t": 6,
+          "op": "command",
+          "action": 18050,
+          "window": 24,
+          "steps": [8208]
+        },
+        {
+          "t": 10,
+          "op": "command",
+          "action": 18050,
+          "window": 4,
+          "steps": [8208]
+        }
+      ]
+    },
+    "18050": {
+      "name": "FOUR: a leaping cut over the opponent; an afterimage stays at its peak",
+      "end": "hold",
+      "frames": [
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": ["stand"] },
+        { "image": 119, "dx": 0, "dy": 0, "ticks": 6, "body": ["leap"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": ["leap"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["leap"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 6, "body": ["leap"] },
+        { "image": 119, "dx": 0, "dy": 0, "ticks": 0, "body": ["leap"] }
+      ],
+      "events": [
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "turn" },
+        { "t": 0, "op": "handler", "slot": 1, "action": 18053 },
+        { "t": 0, "op": "handler", "slot": 2, "action": 18051 },
+        { "t": 0, "op": "handler", "slot": 3, "action": 18051 },
+        { "t": 0, "op": "power", "selfPower": 3 },
+        { "t": 4, "op": "sound", "index": 57 },
+        { "t": 4, "op": "vault", "ticks": 24, "rise": 160, "past": 110 },
+        { "t": 13, "op": "wake" },
+        { "t": 14, "op": "sound", "index": 8 },
+        { "t": 14, "op": "responses", "ids": [1, 1, 1, 22, 23, 24] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 0,
+          "y": -70,
+          "w": 110,
+          "h": 90,
+          "kind": 7,
+          "damage": 12
+        },
+        { "t": 20, "op": "box" }
+      ]
+    },
+    "18051": {
+      "name": "FOUR met: he carries over",
+      "end": "hold",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 6, "body": ["leap"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 8, "body": ["leap"] },
+        { "image": 119, "dx": 0, "dy": 0, "ticks": 0, "body": ["leap"] }
+      ],
+      "events": [{ "t": 0, "op": "handler", "slot": 1, "action": 18052 }]
+    },
+    "18052": {
+      "name": "FOUR met, landed behind: he turns, and H calls FIVE!",
+      "frames": [
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 8, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "turn" },
+        {
+          "t": 0,
+          "op": "command",
+          "action": 18060,
+          "window": 30,
+          "steps": [8208]
+        },
+        {
+          "t": 4,
+          "op": "command",
+          "action": 18060,
+          "window": 4,
+          "steps": [8208]
+        }
+      ]
+    },
+    "18053": {
+      "name": "FOUR on nothing, landed: he turns",
+      "frames": [
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 12, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [{ "t": 0, "op": "turn" }]
+    },
+    "18060": {
+      "name": "FIVE!: he turns and calls the wake; he holds the point until the last has arrived",
+      "loop": 2,
+      "frames": [
+        { "draw": "call", "ticks": 2, "body": ["stand"] },
+        { "draw": "call", "ticks": 2, "body": ["stand"] },
+        { "draw": "call", "ticks": 2, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "turn" },
+        { "t": 0, "op": "sound", "index": 4 },
+        {
+          "t": 2,
+          "op": "rally",
+          "damage": 14,
+          "ids": [15, 15, 16, 25, 26, 27],
+          "last": [17, 17, 18, 25, 26, 27]
+        },
+        {
+          "t": 4,
+          "op": "test",
+          "selector": 105,
+          "compare": 3,
+          "value": 1,
+          "action": 18002
+        }
+      ]
     }
   }
 }

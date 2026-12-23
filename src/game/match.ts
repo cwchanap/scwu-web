@@ -147,6 +147,7 @@ import {
   wakeStep,
 } from './rules/wake';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
+import { vaultBegin, vaultStep } from './rules/vault';
 import {
   chargeAlter,
   chargeIn,
@@ -2456,6 +2457,10 @@ export class Match {
           for (const dash of wakeRally(self, owner, event, this.roundTicks))
             this.take(dash);
         break;
+      // Authored (HPA-1080): a leap over the opponent he met (rules/vault.ts).
+      case 'vault':
+        if (actor === self && other) vaultBegin(self, other, event);
+        break;
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
       // parent, as a held object does), takes no slot of the owner's object
@@ -3337,6 +3342,8 @@ export class Match {
   private travel(f: Fighter) {
     let walled = false;
     if (f.hitStop === 0) {
+      // Authored (HPA-1080): a leap over the opponent steers before he moves.
+      vaultStep(f, this.stageWidth);
       if (f.action === 'script' || f.moving === 'velocity') {
         f.vx += f.ax;
         f.vy += f.gravity;

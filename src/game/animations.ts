@@ -262,6 +262,9 @@ export type SourceEvent =
   // all the spec's most were out.
   | { op: 'wake'; gap: boolean }
   | { op: 'rally'; damage: number; ids: number[]; last: number[] | null }
+  // Authored (HPA-1080, rules/vault.ts): a leap over the opponent, `ticks`
+  // long and `rise` px high, down `past` px beyond it (source px).
+  | { op: 'vault'; ticks: number; rise: number; past: number }
   // Authored (HPA-1267, rules/charge.ts): `stick` fixes the object `action` to
   // the opponent the move met, at (x, y) from it and priority `z`, as its
   // owner's charge; `alter` sends the charge in to the script `action`;

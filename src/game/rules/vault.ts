@@ -1,0 +1,54 @@
+import type { Fighter } from '../matchTypes';
+
+// Authored (HPA-1080): a leap over the opponent, a match rule kept outside
+// match.ts like the clock: a move's `vault` event throws the leaper in an arc
+// `ticks` ticks long and `rise` source px high that comes down `past` source px
+// beyond the opponent he met, on its far side from where he began. He steers
+// for that spot each tick, so a slide or a push under him does not spoil it.
+// Where the stage's end leaves too little room beyond the opponent, it is drawn
+// out from the wall over the same ticks, so he still comes down behind it. A
+// blow that takes him out of the script, or a KO of the opponent, ends it.
+// Nothing in it knows whose it is.
+
+export interface Vault {
+  foe: Fighter;
+  // The side of the opponent he comes down on: its far side from where he began.
+  dir: -1 | 1;
+  // How far beyond it, in canvas px.
+  past: number;
+  // Ticks of the arc still to come.
+  left: number;
+}
+
+export function vaultBegin(
+  f: Fighter,
+  foe: Fighter,
+  { ticks, rise, past }: { ticks: number; rise: number; past: number },
+) {
+  const dir = (Math.sign(foe.x - f.x) || f.facing) as -1 | 1;
+  f.vault = { foe, dir, past: past * 1.5, left: ticks };
+  f.ax = 0;
+  // n ticks up and down: y(n) = n vy + g n (n + 1) / 2, back at 0 after `ticks`.
+  f.gravity = (8 * rise * 1.5) / (ticks + 1) ** 2;
+  f.vy = (-f.gravity * (ticks + 1)) / 2;
+}
+
+// Each tick of the arc, before he moves: `stageWidth` in source px.
+export function vaultStep(f: Fighter, stageWidth: number) {
+  const { vault } = f;
+  if (!vault) return;
+  // One KO'd flies off on its own: he finishes the arc where it was heading.
+  if (f.action !== 'script' || !vault.left || !vault.foe.hp) {
+    f.vault = null;
+    return;
+  }
+  const { foe, dir, past, left } = vault;
+  // The stage's ends, 50 source px in (match.ts wallsOf).
+  const to = Math.max(
+    75,
+    Math.min((stageWidth - 50) * 1.5, foe.x + dir * past),
+  );
+  f.vx = (to - f.x) / left;
+  foe.x -= (dir * Math.max(0, past - dir * (to - foe.x))) / left;
+  vault.left--;
+}
