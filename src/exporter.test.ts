@@ -5165,6 +5165,9 @@ describe("5-TIMES's authored export", () => {
       [208, 35, 15, 'a01010', 'd8a020'],
       [3001, 128, 32, 'c82020', 'f8c828'],
       [3001, 62, 56, 'a01010', '302830'],
+      [128, 207, 99, 'f8d028', 'f8c828'], // the axe blade, as his own
+      [129, 162, 82, 'f89018', 'd8a020'], // drawings have it
+      [137, 211, 153, 'f89018', 'f89018'], // the muzzle flame, kept
     ] as const) {
       const colour = (folder: string) => {
         const [r, g, b, a] = pixelAt(

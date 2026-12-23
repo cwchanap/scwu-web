@@ -747,6 +747,36 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     expect(one.y).toBe(0);
   });
 
+  // The KO'd fly off on their own: he neither follows one nor draws it from
+  // the wall any further.
+  it.each(DIRS)(
+    'finishes FOUR’s leap where it was heading once the opponent is KO’d, facing %s',
+    (_, dir) => {
+      const it = cornered(dir, 180);
+      it.match.mode = 'cpu';
+      let set = false;
+      const after: number[] = [];
+      five(
+        it,
+        dir,
+        [20, 20, 20, 30],
+        undefined,
+        (row) => {
+          if (row?.mine === '18050' && !set) {
+            set = true;
+            it.two.hp = 1;
+          }
+          if (!it.two.hp && it.one.y < 0) after.push(it.one.vx);
+        },
+        300,
+      );
+      expect(it.two.hp).toBe(0);
+      // The first is the KO's own tick, before the leap has seen it.
+      expect(after.length).toBeGreaterThan(3);
+      expect(new Set(after).size).toBe(1);
+    },
+  );
+
   it.each(['18020', '18031', '18040', '18050', '18051', '18052', '18060'])(
     'takes the result when the clock runs out in %s',
     (script) => {
@@ -776,10 +806,40 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
   );
 });
 
-// The two ways the chain could come round again for ever, at no stock. From
-// the first hit on the victim holds guard: it must get the guard up before
-// the next one.
+// The ways a move could come round again for ever, at no stock. From the
+// first hit on the victim holds guard: it must get the guard up before the
+// next one.
 describe('5-TIMES: no way round again', () => {
+  // COMET RISE's crescent launches, and against a wall the victim comes down
+  // within reach of another. The key is mashed through the recovery, so a
+  // buffered press counts too: 233's last display is what gives the time.
+  it.each(SIZES.flatMap((foe) => DIRS.map((side) => [foe, ...side] as const)))(
+    'lets a cornered %s guard the COMET that follows COMET, facing %s',
+    (foe, _, dir) => {
+      for (const gap of [240, 300, 360])
+        for (const phase of [0, 1]) {
+          const { match, two } = cornered(dir, gap, ['fivetimes', foe]);
+          press(match, MOVES.cometRise(dir));
+          const open: number[] = [];
+          // One crescent a cast.
+          const cast = new Set<unknown>();
+          for (let t = 0; t < 250; t++) {
+            const hit = two.hp < two.maxHp;
+            const hp = two.hp;
+            match.step(hit && t % 2 === phase ? { drill: true } : {}, {
+              guard: hit,
+            });
+            crescents(match).forEach((e) => cast.add(e));
+            // More than a guard's chip.
+            if (hp - two.hp > 5) open.push(hp - two.hp);
+          }
+          const at = `gap ${gap} phase ${phase}`;
+          expect(cast.size, at).toBeGreaterThan(1);
+          expect(open, at).toEqual([14, 18]);
+        }
+    },
+  );
+
   // After FIVE!'s launch, a wait, a short dash and ONE again. What the second
   // ONE takes is chip, or nothing: never an open victim's full blow. FIVE!'s
   // recovery (18061) is what gives the launched one the time.

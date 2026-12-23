@@ -6,6 +6,7 @@ import type { Fighter, Input } from './matchTypes';
 import { readout } from './rules';
 import { wakeImages, wakeLeave } from './rules/wake';
 import { CharacterSelect } from './select';
+import { enter, made, playing, scriptsOf, spawn } from './testing';
 
 type Side = 'fivetimes' | 'ryuko' | 'delta';
 
@@ -341,6 +342,56 @@ describe('5-TIMES: CATCH UP', () => {
     },
   );
 
+  // An object of the other side's, standing where a called one passes: 3 s of
+  // one blank drawing with `body`, running `events`.
+  const inTheWay = (events: object[], body: object[] = []) => {
+    const KEY = 99200;
+    const script = made('ryuko', [300], events);
+    Object.assign(script.frames[0], { body });
+    scriptsOf('ryuko')[KEY] = script;
+    const { match, one, two } = fight();
+    place(match, 1000, 700);
+    leave(match, one, 250);
+    const object = spawn(match, 1, KEY, { x: 450, y: 0 });
+    call(match);
+    untilFree(match);
+    delete scriptsOf('ryuko')[KEY];
+    return { object, lost: two.maxHp - two.hp };
+  };
+
+  it('clashes with no box, so a shot it passes keeps its own and it its hit', () => {
+    const { object, lost } = inTheWay([
+      // A shot's: meeting a box, it goes on as its clash handler says.
+      { t: 0, op: 'handler', slot: 5, action: 99200, offset: 0 },
+      // prettier-ignore
+      { t: 0, op: 'box', slot: 0, x: -20, y: -100, w: 40, h: 100, kind: 7, damage: 10 },
+    ]);
+    expect(object.box).not.toBeNull();
+    expect(lost).toBe(18);
+  });
+
+  it('is not used up on an object’s body', () => {
+    const body = [{ x: -20, y: -100, w: 40, h: 100, kind: 3, taken: 100 }];
+    expect(inTheWay([], body).lost).toBe(18);
+  });
+
+  // His punch may be cancelled once it has connected, which a called one's
+  // blow is not.
+  it('opens no cancel for the move he is in as it lands', () => {
+    const { match, one, two } = fight();
+    place(match, 1200, 700);
+    leave(match, one, 100);
+    call(match);
+    run(match, 13);
+    // Punching at nothing, out of his own reach, as it sets off.
+    enter(match, one, 208);
+    for (let t = 0; t < 30 && two.hp === two.maxHp; t++) match.step({}, {});
+    expect([two.maxHp - two.hp, playing(one)]).toEqual([18, 208]);
+    // COMET RISE's key, which a connected punch takes.
+    for (let t = 0; t < 8; t++) match.step({ drill: t % 2 === 0 }, {});
+    expect(playing(one)).toBe(208);
+  });
+
   it('crosses an opponent in either corner', () => {
     const { match, one, two } = fight();
     // Him in the middle, the opponent against the left end.
@@ -481,6 +532,22 @@ describe('5-TIMES: the wake and the round', () => {
       expect(match.fighters.map((f) => f.wake.waiting)).toEqual([[], []]);
     },
   );
+
+  it('leaves none by a move that runs on once the round is decided', () => {
+    const { match, one, two } = fight();
+    match.mode = 'cpu';
+    // COMET RISE, which leaves one as it casts, on its 8th tick.
+    match.step({ drill: true }, {});
+    two.hp = 0;
+    // The round is decided before he casts: its stops hold him a while first.
+    let cast = false;
+    for (let t = 0; t < 200; t++) {
+      match.step({}, {});
+      cast ||= match.effects.some((e) => e.clip === 230);
+      expect(one.wake.waiting).toEqual([]);
+    }
+    expect([match.winner, cast]).toEqual(['player', true]);
+  });
 
   it('takes them all at a time out', () => {
     const match = picked(['fivetimes', 'ryuko']);

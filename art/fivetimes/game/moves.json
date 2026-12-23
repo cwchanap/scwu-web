@@ -50,7 +50,7 @@
         { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["stand"] },
         { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["stand"] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 24, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 34, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "window", "min": 40, "max": 50 },

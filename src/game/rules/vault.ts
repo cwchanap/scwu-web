@@ -1,4 +1,6 @@
+import { ART_SCALE } from '../characters';
 import type { Fighter } from '../matchTypes';
+import { FIGHTER_MARGIN } from '../matchWorld';
 
 // Authored (HPA-1080): a leap over the opponent, a match rule kept outside
 // match.ts like the clock: a move's `vault` event throws the leaper in an arc
@@ -26,10 +28,10 @@ export function vaultBegin(
   { ticks, rise, past }: { ticks: number; rise: number; past: number },
 ) {
   const dir = (Math.sign(foe.x - f.x) || f.facing) as -1 | 1;
-  f.vault = { foe, dir, past: past * 1.5, left: ticks };
+  f.vault = { foe, dir, past: past * ART_SCALE, left: ticks };
   f.ax = 0;
   // n ticks up and down: y(n) = n vy + g n (n + 1) / 2, back at 0 after `ticks`.
-  f.gravity = (8 * rise * 1.5) / (ticks + 1) ** 2;
+  f.gravity = (8 * rise * ART_SCALE) / (ticks + 1) ** 2;
   f.vy = (-f.gravity * (ticks + 1)) / 2;
 }
 
@@ -43,10 +45,10 @@ export function vaultStep(f: Fighter, stageWidth: number) {
     return;
   }
   const { foe, dir, past, left } = vault;
-  // The stage's ends, 50 source px in (match.ts wallsOf).
+  // Within the stage's end walls (match.ts wallsOf).
   const to = Math.max(
-    75,
-    Math.min((stageWidth - 50) * 1.5, foe.x + dir * past),
+    FIGHTER_MARGIN,
+    Math.min(stageWidth * ART_SCALE - FIGHTER_MARGIN, foe.x + dir * past),
   );
   f.vx = (to - f.x) / left;
   foe.x -= (dir * Math.max(0, past - dir * (to - foe.x))) / left;
