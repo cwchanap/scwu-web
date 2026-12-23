@@ -1920,17 +1920,17 @@
         {
           "draw": "pry-1",
           "ticks": 10,
-          "body": ["stand"]
+          "body": []
         },
         {
           "draw": "pry-2",
           "ticks": 12,
-          "body": ["stand"]
+          "body": []
         },
         {
           "draw": "pry-3",
           "ticks": 20,
-          "body": ["stand"]
+          "body": []
         },
         {
           "draw": "idle",

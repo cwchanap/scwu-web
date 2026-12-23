@@ -4988,9 +4988,8 @@ describe("5-TIMES's authored export", () => {
         '82',
         '83',
         '84',
-        // The grenade's and the shots' cancels.
+        // The grenade's cancels.
         '211',
-        '215',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
         // crescent COMET RISE casts, in every timeline of it with a box.
         '221',
@@ -5031,6 +5030,13 @@ describe("5-TIMES's authored export", () => {
 
     const events = (key: string, op: string) =>
       data.scripts[key].events.filter((e) => e.op === op);
+    // COMET RISE's one crescent, which its hit or its guard sends into its
+    // second strike.
+    expect(events('233', 'spawn').map((e) => e.action)).toEqual([313, 230]);
+    expect(events('230', 'handler').map((e) => [e.slot, e.action])).toEqual([
+      [2, 18012],
+      [3, 18012],
+    ]);
     // Each blow: RED WAKE, COMET RISE's two, then ONE to FOUR.
     for (const [key, damage] of [
       ['221', 24],
@@ -5085,7 +5091,7 @@ describe("5-TIMES's authored export", () => {
       ]);
   });
 
-  it("opens the grenade's and the shots' windows on contact, which a box nothing reaches arms", () => {
+  it("opens the grenade's window on contact, which a box nothing reaches arms", () => {
     const windows = (of: Data, key: string) =>
       of.scripts[key].events
         .filter((e) => e.op === 'window')
@@ -5098,27 +5104,22 @@ describe("5-TIMES's authored export", () => {
       [0, 1, 30, 50],
       [15, 1, 30, 50],
     ]);
-    // The shots (level 22) no longer take themselves.
-    expect(windows(donor, '215')[0]).toEqual([0, 1, 22, 255]);
-    expect(windows(data, '215')[0]).toEqual([0, 1, 30, 255]);
-    for (const key of ['211', '215']) {
-      const boxes = (of: Data) =>
-        of.scripts[key].events.filter((e) => e.op === 'box');
-      expect(boxes(donor), key).toEqual([]);
-      expect(boxes(data), key).toEqual([
-        {
-          op: 'box',
-          slot: 0,
-          x: 0,
-          y: 30000,
-          w: 1,
-          h: 1,
-          kind: 1,
-          damage: 0,
-          t: 0,
-        },
-      ]);
-    }
+    const boxes = (of: Data) =>
+      of.scripts['211'].events.filter((e) => e.op === 'box');
+    expect(boxes(donor)).toEqual([]);
+    expect(boxes(data)).toEqual([
+      {
+        op: 'box',
+        slot: 0,
+        x: 0,
+        y: 30000,
+        w: 1,
+        h: 1,
+        kind: 1,
+        damage: 0,
+        t: 0,
+      },
+    ]);
   });
 
   it("shows its portrait, 3-TIMES's face having none, flush with the screen's corner", () => {
