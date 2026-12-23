@@ -4174,7 +4174,7 @@ FIGHTERS = {
     ),
 }
 # The FIGHTERS an authored fighter (art/<key>/game) may name as its `donor`, besides Ryuko; main() keeps their exports.
-DONORS = ("chung",)
+DONORS = ("chung", "times")
 
 
 def unlock_vs(p):

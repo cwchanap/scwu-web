@@ -14,6 +14,7 @@ import struct
 import sys
 import zlib
 
+from authored_accents import kept_drawings
 from export_io import GENERATED, PUBLIC, ROOT, s16, u16, write_if_changed, write_json
 
 
@@ -328,6 +329,31 @@ def story_scenario(key, spec, donors, originals):
     return steps
 
 
+def patch_scripts(scripts, patches, who, donor):
+    """A donor's scripts patched in place (the spec's own `patch`, or a graft's): each patch names a `script` and either
+    the event to `add` to it, or the fields that pick its events, which take the fields in `set` or, with `drop`, go.
+    With `variants`, the script's `+offset` timelines take it too. One that finds nothing to work on is refused."""
+    for p in patches:
+        key = p["script"]
+        keys = [k for k in scripts if k == key or p.get("variants") and k.startswith(f"{key}+")]
+        match = {k: v for k, v in p.items() if k not in ("script", "variants", "add", "set", "drop")}
+        found = 0
+        for k in keys:
+            events = scripts[k]["events"]
+            if "add" in p:  # after the events of its tick
+                at = next((i for i, e in enumerate(events) if e["t"] > p["add"]["t"]), len(events))
+                events.insert(at, dict(p["add"]))
+                found += 1
+                continue
+            hits = [i for i, e in enumerate(events) if all(e.get(f) == v for f, v in match.items())]
+            found += len(hits)
+            for i in hits:
+                events[i] = None if p.get("drop") else dict(events[i], **p["set"])
+            scripts[k]["events"] = [e for e in events if e]
+        if not found:
+            sys.exit(f"{who} patch {p} matches no event of {donor}'s script; refusing to export.")
+
+
 def graft(g, life, anchors, host_keys, who, donors):
     """One move grafted from another fighter (spec.json `grafts`; the spec's contract, "Grafts"): the donor's scripts
     from its roots, renumbered into the fighter's tables (actions, images and sounds at `base` + the donor's number), with its
@@ -343,15 +369,7 @@ def graft(g, life, anchors, host_keys, who, donors):
     variables = {int(a): b for a, b in g.get("variables", {}).items()}
     images = {int(m): d for m, d in g["images"].items()}
     src = json.loads(json.dumps(donor["scripts"]))
-    for p in g.get("patch", []):
-        events = src[p["script"]]["events"]
-        match = {k: v for k, v in p.items() if k not in ("script", "set", "drop")}
-        hits = [i for i, e in enumerate(events) if all(e.get(k) == v for k, v in match.items())]
-        if not hits:
-            sys.exit(f"{who}'s {g['move']} patch {p} matches no event of {g['donor']}'s script; refusing to export.")
-        for i in hits:
-            events[i] = None if p.get("drop") else dict(events[i], **p["set"])
-        src[p["script"]]["events"] = [e for e in events if e]
+    patch_scripts(src, g.get("patch", []), f"{who}'s {g['move']}", g["donor"])
 
     def action(a):
         return host.get(a, base + a) if a else 0
@@ -1003,6 +1021,9 @@ def export_authored(fighter, folder, donors, originals=()):
     data = json.loads(json.dumps(source))
     scripts, clips = data["scripts"], data["clips"]
     life = spec["stats"]["life"]
+    # Its own changes to the donor's scripts (HPA-1080, spec.json `patch`), written in the donor's terms as a graft's are:
+    # a walk's speed, a cancel window, a shot's speed, without a copy of the script.
+    patch_scripts(scripts, spec.get("patch", []), who, donor)
     for s in scripts.values():
         scale_life(s, life, source["life"])
     open_gauge(who, spec, scripts, data["stocks"], data["perStock"])
@@ -1077,11 +1098,13 @@ def export_authored(fighter, folder, donors, originals=()):
     memory = memory_data(who, spec, scripts, folder)  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
     echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
+    # The donor's result poses that play from a script (one that rolls, HPA-1080), but those `results` replaces.
+    results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),
-                                    *(echo_keys(echo) if echo else [])])
+                                    *(echo_keys(echo) if echo else []), *results.values()])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for action, images in spec.get("drop", {}).items():
@@ -1203,6 +1226,18 @@ def export_authored(fighter, folder, donors, originals=()):
     # fighter's: TEAM VS keeps an authored fighter's seat shut, so the card goes and the jump to it is zeroed.
     programs, face = source["select"]["actions"], str(source["select"]["face"])
     cards = {str(u16(bytes(r), 1)) for r in programs[face] if r[0] == 0x1f and u16(bytes(r), 1)}
+    # A donor whose face shows no close-up but its small figure, moving in place (HPA-1080, spec.json `ui.portraitAt`):
+    # every display of its face shows the portrait instead, as image `image` at (`dx`, `dy`).
+    if at := spec["ui"].get("portraitAt"):
+        if set(at) != {"image", "dx", "dy"} or at["image"] in sizes or not 0 < at["image"] < 8191:
+            sys.exit(f"{who}'s ui.portraitAt is {json.dumps(at)}, not {{image, dx, dy}} with an image number {donor} "
+                     "does not use; refusing to export.")
+
+        def portrayed(r):
+            flags = u16(bytes(r), 3) & ~8191
+            return [*r[:3], *struct.pack("<Hhh", flags | at["image"], at["dx"], at["dy"]), *r[9:]]
+
+        programs = dict(programs, **{face: [portrayed(r) if r[0] == 0x0c else r for r in programs[face]]})
 
     def shown_by(keys):
         return sorted({u16(bytes(r), 3) & 8191 for k in keys for r in programs[k] if r[0] == 0x0c})
@@ -1234,6 +1269,13 @@ def export_authored(fighter, folder, donors, originals=()):
     shown |= {f["image"] for name, frames in clips.items() if name != "black" for f in frames}
     shown |= {h["image"] for h in data["held"]}
     shown |= {u16(r, 3) & 8191 for r in idle if r[0] == 0x0c}
+    # A fighter who keeps his donor's drawings (HPA-1080, spec.json `keepDrawings`) files each one he shows, or the
+    # accents place, as his own, under its number: the donor's placements, offsets and boxes stay as they are.
+    kept = {}
+    if "keepDrawings" in spec:
+        taken = set(files) | set(graft_images) | {0, 8191}
+        kept = kept_drawings(folder, spec["keepDrawings"], source["images"], shown, taken, who)
+        files.update({image: content for image, (content, _) in kept.items()})
     if unmapped := sorted(shown - set(files) - set(graft_images) - {0, 8191}):
         sys.exit(f"{who} shows {donor}'s images {unmapped}, which spec.json does not map; refusing to export.")
     (PUBLIC / fighter).mkdir(exist_ok=True)
@@ -1241,7 +1283,8 @@ def export_authored(fighter, folder, donors, originals=()):
         write_if_changed(PUBLIC / f"{fighter}/{image}.png", content)
     # Its drawings and portrait take its colour schemes (palettes below); its effects, HUD face and lettering
     # keep their own colours.
-    schemed = (set(drawings) - effects) | set(grafted) | {portrait}
+    bodies = {image for image, (_, own) in kept.items() if not own}
+    schemed = (set(drawings) - effects) | set(grafted) | bodies | {portrait}
     own_images = [dict(index=i, width=png_size(c)[0], height=png_size(c)[1], filename=f"{fighter}/{i}.png",
                        **({} if i in schemed else {"own": True})) for i, c in files.items()]
     data["images"] = sorted([i for i in source["images"] if i["index"] not in files] + own_images + list(graft_images.values()),
@@ -1289,7 +1332,7 @@ def export_authored(fighter, folder, donors, originals=()):
     if "swaps" in spec:
         # A phase's swap (HPA-1010, phase_data) is worn next to any other, as one more swap that has both's pairs.
         swaps = {**spec["swaps"], **(phase_swaps(who, spec["swaps"], phase["swap"]) if phase and "swap" in phase else {})}
-        data["swaps"] = dict(images=sorted((set(drawings) - effects) | set(grafted)),
+        data["swaps"] = dict(images=sorted((set(drawings) - effects) | set(grafted) | bodies),
                              colors={name: [[int(a, 16), int(b, 16)] for a, b in pairs.items()]
                                      for name, pairs in swaps.items()})
     # The swap its timed state wears (spec.json `stateSwap`, src/game/rules/timed.ts), one of the swaps above.
@@ -1404,7 +1447,7 @@ def export_authored(fighter, folder, donors, originals=()):
     # that opens only in VS single.
     data.update(spec["stats"], select=dict(source["select"], actions=select),
                 scenario=story_scenario(fighter, spec, donors, originals) if "story" in spec else [],
-                resultScripts={}, aliases={}, counters={}, neutralTests={}, twins=twins)
+                resultScripts=results, aliases={}, counters={}, neutralTests={}, twins=twins)
     write_json(GENERATED / f"{fighter}.json", data)
     write_if_changed(GENERATED / f"{fighter}.d.json.ts",
                      b"declare const data: import('../characters').FighterData;\nexport default data;\n")
