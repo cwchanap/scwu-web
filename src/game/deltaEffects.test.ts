@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hurtboxes } from './animations';
 import { CHARACTERS } from './characters';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
@@ -73,6 +74,7 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     ['CRASH INTRUDE', 17030, [17053, 17055]],
     ['its second pass', 17031, [17054, 17055]],
     ['its dive', 17032, [17055, 17056]],
+    ['its drop back in', 17033, [17055]],
     ['RIPOSTE', 17060, [17075]],
     ['VOLTEKKA', 17110, [371, 17114]],
     ['FLASHBACK', 17120, [371, 17070, 17075]],
@@ -94,23 +96,38 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     expect(match.effects.filter((e) => Number(e.clip) >= 17050).length).toBe(0);
   });
 
+  // Three scripts: after a jump, an air dash and a double jump.
+  it.each([191, 192, 193])('SCISSOR (%i) draws its crossed slash', (key) => {
+    const { match, f } = duel(side);
+    f.y = -300;
+    enter(match, f, key);
+    let drawn = false;
+    for (let t = 0; t < 30; t++) {
+      match.step({});
+      drawn ||= match.effects.some((e) => e.clip === 17072);
+    }
+    expect(drawn).toBe(true);
+  });
+
   it.each([
     ['VOLTEKKA', 17110],
     ['FLASHBACK', 17120],
     ['BLASTER VOLTEKKA', 17160],
   ] as const)(
-    '%s opens with the cast’s super flash, the opponent held through it',
+    '%s opens with the cast’s super flash, the opponent held and himself out of reach through it',
     (_, key) => {
       const { match, f, other } = duel(side);
       f.stock = f.maxStock;
       enter(match, f, key);
       match.step({});
       const press = { punch: true };
-      for (let t = 1; t < 46; t++) {
+      for (let t = 1; t < 50; t++) {
         const input = t % 2 ? press : {};
         match.step(...((side ? [input, {}] : [{}, input]) as [object, object]));
         expect(playing(f)).toBe(key);
         expect(other.action, `tick ${t}`).toBe('idle');
+        if (f.age < 50)
+          expect(hurtboxes(playing(f) as number, f.age, 'delta')).toEqual([]);
       }
     },
   );

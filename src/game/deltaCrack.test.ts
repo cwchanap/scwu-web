@@ -37,6 +37,9 @@ const BV_LANDING = 17162;
 const WALL = 17040;
 // RYUKO's throw: its box lasts one tick.
 const THROW = 196;
+// The super flash his supers open with: he has no body in it, and the
+// opponent is held.
+const FLASH = 50;
 const VOLTEKKA = 17110;
 const FULL_RECALL = 17130;
 const PAYBACKS = [17140, 17141, 17142];
@@ -576,7 +579,7 @@ describe.each([0, 1] as const)(
         d.f.hp = MARK + 10;
         d.f.stock = d.f.maxStock;
         d.step({ command: SUPER.voltekka });
-        d.run(20);
+        d.run(FLASH + 20);
         expect(playing(d.f)).toBe(VOLTEKKA);
         enter(d.match, d.other, TAP);
         d.run(3);
@@ -766,16 +769,23 @@ describe.each([0, 1] as const)(
         const seen = new Set<unknown>();
         let crack = -1;
         let struck = d.f.hp;
+        // The tick the blow lands on: a super's flash holds it, so that it
+        // lands as the flash ends.
+        let landed = -1;
         for (let t = 0; t < 420; t++) {
           if (t === landing) blow(d, blowKey);
+          const before = d.f.hp;
           d.step(press.inputs[t - from] ?? {});
-          // In a move of his own he takes more of the blow: his life as it left it.
-          if (t === landing) struck = d.f.hp;
+          if (landed < 0 && d.f.hp < before) {
+            landed = t;
+            // In a move of his own he takes more of the blow: his life as it left it.
+            struck = d.f.hp;
+          }
           const key = playing(d.f);
           // His own move, on any tick after the one the blow lands on.
-          if (t > landing && typeof key === 'number' && key !== CRACK)
-            if (key !== BURST_POSE) seen.add(key);
-          if (crack < 0 && key === CRACK) crack = t - landing;
+          if (landed >= 0 && t > landed && typeof key === 'number')
+            if (key !== CRACK && key !== BURST_POSE) seen.add(key);
+          if (crack < 0 && key === CRACK) crack = t - landed;
         }
         return { d, crack, seen, rival, struck };
       };
@@ -955,7 +965,9 @@ describe.each([0, 1] as const)(
                   // Never a move of his own while nothing can hit him.
                   expect(phaseSafe(d.f), label).toBe(false);
                   const wanted = key;
-                  // The blow lands in it and takes it from him.
+                  // The blow lands in it, once a super's flash is over, and
+                  // takes it from him.
+                  if (name === 'VOLTEKKA') d.run(FLASH);
                   const hp = d.f.hp;
                   enter(d.match, d.other, TAP);
                   d.run(3);
@@ -988,7 +1000,7 @@ describe.each([0, 1] as const)(
           // RYUKO, free of the daze, punches him in the wind-up.
           d.other.action = 'idle';
           d.other.stunTicks = 0;
-          d.run(20);
+          d.run(FLASH + 20);
           const lost = d.f.hp;
           enter(d.match, d.other, TAP);
           d.run(3);

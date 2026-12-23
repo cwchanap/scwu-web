@@ -726,14 +726,15 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     ]);
   });
 
-  it('calls BLASTER VOLTEKKA from the moment he rises, so that its second word comes with the beams', () => {
+  it('calls BLASTER VOLTEKKA as he starts to rise, so that its second word comes with the beams', () => {
     const call = said(300, {
       mine: (t) => ({ command: t === 2 ? 4 : 0 }),
       setup: ({ f }) => phaseBegin(f, false, null),
     });
-    expect(call).toEqual([['17160', 0, 'voice-blaster-voltekka']]);
-    // The clip is 2.7 s, 1.3 s of beams after the rise of 1.2 s: its first word
-    // is over by tick 93 and its second begins at about 147 (peak at 207).
+    expect(call).toEqual([['17160', 50, 'voice-blaster-voltekka']]);
+    // The rise starts as the super flash ends (50) and the beams fire at 170.
+    // The clip is 2.7 s: its first word is over by tick 143 and its second
+    // begins at about 197 (peak at 257).
     expect(ticksOf('voice-blaster-voltekka')).toBe(270);
   });
 
