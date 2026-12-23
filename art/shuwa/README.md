@@ -345,6 +345,10 @@ cut from the game.
     battle plays its route's stage. It does not change the Menu's saved Stage choice: with Street Night chosen, a pick of
     him plays Space Night, while the next pair with no home stage and the Menu's own fighter and opponent pickers play Street
     Night again. The exporter refuses a key that is no stage once it has exported them. SHUWA and TOPPA have none.
+  - `wind` (optional, HPA-1051): `true` for a fighter who brings the wind, SAIBA's alone so far. In free practice, Vs. CPU
+    and 2P versus, a match with such a fighter starts each round with the wind blowing from behind the first of them, 1P
+    first (`rules/wind.ts` `roundWind`; a free-practice Menu wind other than Off wins; story and B.R. have none, and a
+    fighter summoned mid-round brings none).
   - Not set here, because the exporter or the game knows it: the lettering image (`nameImage`, from the donor's select
     programs) and the styles he follows. His reactions are the donor's, so `match.ts` looks up the tables it keys by the
     fighter taking a hit (guard slides, launch speeds, reaction power, KO shapes, the bounce after HISA Down) as his
@@ -775,7 +779,8 @@ Two more are for any fighter (HPA-1010; `match.ts`): `veto` (`selector`, `compar
 command that enters the move refuse itself while the variable passes (`compare` 1 ==, 2 >, 3 <): nothing is entered, spent or cancelled
 (a cancel window keeps its contact too), and the press is used up (the history keeps only the buttons held now, as SHUWA's SWING does), so
 it does not fall through to a shorter command or enter again from its window. It is read as the command enters, never as the move plays.
-`turn` turns the fighter to the opponent he fights.
+`turn` turns the fighter to the opponent he fights; with `downwind` 1 (HPA-1051) it turns him to where the wind blows instead,
+and with no wind he keeps his facing.
 
 One more is the phase rule's (HPA-1010, part 2; `rules/phase.ts`): `phase` (no fields) begins the phase the fighter's spec names, at the
 tick of the move it is written on (the crack's burst); it does nothing for a fighter with no `phase`, or in a decided round.
