@@ -110,7 +110,8 @@ def main(root=ROOT, copies=COPIES, max_spread=MAX_SPREAD, crystal=None, floor_ko
             sys.exit(f"{n} stands in for donor images whose hovers are {spread}, more than {max_spread} px apart: "
                      "map the odd one to a second drawing (COPIES); nothing written")
     names = used(spec, game)
-    fx_anchors = json.loads((fx_dir / "anchors.json").read_text(encoding="utf8"))
+    fx_file = fx_dir / "anchors.json"  # none for a fighter without effects
+    fx_anchors = json.loads(fx_file.read_text(encoding="utf8")) if fx_file.exists() else {}
     sprite = lambda n: copies.get(n, n)  # the sprite a drawing is made from
     effects = [n for n in names if sprite(n) not in sprite_anchors and n in fx_anchors]  # her fx/ drawings
 
