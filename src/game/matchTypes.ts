@@ -19,6 +19,7 @@ import type { Memory } from './rules/memory';
 import type { Phase } from './rules/phase';
 import type { Stars } from './rules/stun';
 import type { Timed } from './rules/timed';
+import type { Vault } from './rules/vault';
 import type { Dash, Wake } from './rules/wake';
 import type { Charge } from './rules/charge';
 import type { WindSetting } from './wind';
@@ -230,6 +231,8 @@ export interface Fighter {
   recording: Recording | null;
   // Authored (HPA-1080): the afterimages that wait for his call (rules/wake.ts).
   wake: Wake;
+  // Authored (HPA-1080): the leap over an opponent he is in (rules/vault.ts).
+  vault: Vault | null;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;

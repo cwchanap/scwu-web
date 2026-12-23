@@ -1291,7 +1291,7 @@ const SKILLS: Partial<Record<Who, Pick>> = {
   shuwa: [8, 'SHUWATCH'],
   toppa: [4, 'DRILL'],
   delta: [6, 'LUNGE'],
-  fivetimes: [6, 'DASH'],
+  fivetimes: [6, 'RED WAKE'],
 };
 const SHOTS: Partial<Record<Who, Pick>> = {
   ryuko: [5, 'hidden sup'],
@@ -1332,7 +1332,7 @@ const SHOTS: Partial<Record<Who, Pick>> = {
   rario: [6, 'HADO'],
   shuwa: [6, 'ULTRA SLASH'],
   toppa: [1, 'GIGA DRILL'],
-  fivetimes: [4, 'SHORYU'],
+  fivetimes: [4, 'COMET RISE'],
 };
 // The fighters whose basic attack throws an object (their kick is a shot), and
 // the one whose kick only reaches from farther.

@@ -219,8 +219,10 @@ describe('5-TIMES', () => {
     }
   });
 
-  // The air attacks' windows take specials and supers too, but none has an air
-  // version yet (HPA-1080's part 3 gives him one), so the test lends FIRE one.
+  // The air attacks' windows take specials and supers too, but he has no air
+  // special (HPA-1080's specials are all ground moves) and his donor's supers
+  // are ground moves as well: the test lends FIRE an air entry to show that
+  // the patched windows open. It is not a move he has in play.
   it.each([
     ['air P', { punch: true }, 214],
     ['air K', { kick: true }, 215],
