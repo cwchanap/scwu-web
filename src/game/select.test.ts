@@ -243,7 +243,8 @@ describe('character select (object type 10, VS single)', () => {
             pixel('select/30.png', x, y),
           );
       // The forms sheet is clear but in the two-form cells, each in its own
-      // shape, and cell 31 holds his face, his red eye in it.
+      // shape (the exporter's columns are a pixel off tileOrigin's in some),
+      // and cell 31 holds his face, his red eye in it.
       const boxes = GRID.flatMap((cell, i) =>
         cell?.form ? [[i, ...tileOrigin(i)]] : [],
       );
@@ -253,7 +254,7 @@ describe('character select (object type 10, VS single)', () => {
           if (!pixel('select/8000.png', x, y)[3]) continue;
           const box = boxes.find(
             ([, left, top]) =>
-              x >= left && x < left + 24 && y >= top && y < top + 60,
+              x >= left - 1 && x < left + 25 && y >= top && y < top + 60,
           );
           expect(box, `${x},${y}`).toBeDefined();
           expect(pixel('select/13.png', x, y)[3], `${x},${y}`).toBe(255);

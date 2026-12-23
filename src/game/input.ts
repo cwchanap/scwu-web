@@ -529,8 +529,11 @@ const SIGNS: Record<string, string> = {
 // select's chip caps it: the key, and the pad button; null where unbound.
 export function exCaps(binding: Binding) {
   const code = Object.keys(binding.keys).find((k) => binding.keys[k] === 'ex');
-  const button = binding.pad.find((entry) => entry.control === 'ex')
-    ?.buttons[0];
+  // The mapping outlives its pad: a player with none assigned keeps it.
+  const button =
+    binding.slot === null
+      ? undefined
+      : binding.pad.find((entry) => entry.control === 'ex')?.buttons[0];
   return {
     key: code ? (SIGNS[code] ?? keyLabel(code)) : null,
     pad: button === undefined ? null : buttonLabel(button),

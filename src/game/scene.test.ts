@@ -16,6 +16,7 @@ import type { CheatOptions } from './cheats';
 import type { SkillEffects } from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
+import type { InputStream } from './input';
 import { ART_SCALE } from './characters';
 import { animationDuration } from './animations';
 import type { ObjectKey } from './animations';
@@ -1086,6 +1087,31 @@ it('keeps a joined VS select across R and ends it at the title', () => {
   // R over that unjoined select recreates an unjoined one too.
   r(view);
   expect((view.select as CharacterSelect).joined).toBe(false);
+});
+
+// HPA-1082: the form chip's cap, in the select the scene is showing.
+it('caps the form chip for whoever pressed last, and for each side once 2P joins', () => {
+  const { scene, view } = boot();
+  const [one, two] = view.inputs as [InputStream, InputStream];
+  const cap = view.exCap as (side: number) => string | null;
+  view.select = new CharacterSelect();
+  expect(cap(0)).toBe('E');
+  // Both players' controls drive the one cursor of an unjoined select.
+  two.key('Quote', true);
+  expect(cap(0)).toBe("'");
+  two.pad(pad([], 1));
+  two.pad(pad([4], 1));
+  expect(cap(0)).toBe('LB');
+  one.key('KeyE', true);
+  expect(cap(0)).toBe('E');
+  view.select = new CharacterSelect(undefined, false, null, true);
+  expect([cap(0), cap(1)]).toEqual(['E', 'LB']);
+  // With no pad left for 2P, the key is the way in.
+  const config = structuredClone(defaultControls());
+  config[1].slot = null;
+  scene.setModal(true);
+  scene.setBindings(toBindings(config));
+  expect(cap(1)).toBe("'");
 });
 
 it('returns a joined VS to a joined select after the match, never an unjoined one', () => {

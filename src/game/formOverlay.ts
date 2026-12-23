@@ -128,7 +128,8 @@ export class FormOverlay {
   }
 
   // The page's Exo 2 (arcade.css) may not have been asked for yet: a chip
-  // drawn before it lands is drawn again.
+  // drawn before it lands is drawn again. Its one face, italic 900, is the
+  // upright key's too.
   private askFont() {
     if (this.fontAsked) return;
     this.fontAsked = true;
