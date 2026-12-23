@@ -13,6 +13,7 @@ import { CHARACTERS, lifeOf, STAGES, stocksOf, swapsOf } from './characters';
 import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
+import { WIND_OFF } from './wind';
 import type { SkillEffects } from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
@@ -996,6 +997,34 @@ it('lets a menu reset unpause, as before', () => {
   scene.togglePause();
   scene.reset('practice');
   expect(scene.paused).toBe(false);
+});
+
+it('applies the practice wind now, gates it outside free practice, and carries it across resets', () => {
+  const { scene, view, artIn } = boot();
+  artIn();
+  const windy = { ...scene.match.practice, wind: 'galeLeft' as const };
+  scene.setPractice(windy);
+  expect(scene.match.mode).toBe('practice');
+  expect(scene.match.wind).toEqual({ dir: -1, gale: true });
+  // A practice reset begins a fresh match with the standing wind.
+  scene.reset('practice');
+  expect(scene.match.mode).toBe('practice');
+  expect(scene.match.wind).toEqual({ dir: -1, gale: true });
+  // Vs. CPU reads the same practice settings and stays windless.
+  scene.reset('cpu');
+  expect(scene.match.mode).toBe('cpu');
+  expect(scene.match.versus).toBe(false);
+  expect(scene.match.wind).toEqual(WIND_OFF);
+  // So does a direct change while that match is live.
+  scene.setPractice(windy);
+  expect(scene.match.wind).toEqual(WIND_OFF);
+  // A local VS joins as a CPU-mode round with no CPU in the second seat.
+  view.joined = true;
+  scene.reset('cpu');
+  expect(scene.match.versus).toBe(true);
+  expect(scene.match.wind).toEqual(WIND_OFF);
+  scene.setPractice(windy);
+  expect(scene.match.wind).toEqual(WIND_OFF);
 });
 
 it('opens the character select unpaused, dropping the held pause', () => {

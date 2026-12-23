@@ -739,8 +739,8 @@ export function createHud(
   // The arrow's colour and stroke thickness as last applied: setting either
   // redraws the text, so each is applied only on change, held here rather
   // than read back from the text's own style.
-  let appliedColor: string | undefined;
-  let appliedStroke: number | undefined;
+  let appliedColor = '#7fe3ff';
+  let appliedStroke = 3;
   // Authored (HPA-1050): a pool of 12 streaks drifting down the play area
   // with the wind (rules/wind.ts), above the stage backgrounds and below
   // the bars and fighters. Each keeps a fixed seed, lane and length; the

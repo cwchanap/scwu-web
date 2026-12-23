@@ -162,10 +162,21 @@ const hudScene = () => {
         rects.push(s);
         return s;
       },
-      text: (x = 0, y = 0) => {
+      text: (
+        x = 0,
+        y = 0,
+        text = '',
+        style?: { color?: string; stroke?: string; strokeThickness?: number },
+      ) => {
         const s = sprite();
         s.x = x;
         s.y = y;
+        s.text = text;
+        s.style.color = style?.color ?? '';
+        s.stroke = {
+          color: style?.stroke ?? '',
+          thickness: style?.strokeThickness ?? 0,
+        };
         texts.push(s);
         return s;
       },
@@ -1216,11 +1227,11 @@ it('hides the wind arrow and streaks while the wind is off', () => {
   expect(hud.streaks().map((streak) => streak.visible)).toEqual(
     Array(12).fill(false),
   );
-  // The colour and the stroke draw the text again, so a second wind-off
-  // update re-sets neither: the first set each once, this one leaves both.
+  // The colour and the stroke draw the text again, and creation already
+  // applied both: neither wind-off update re-sets them.
   update(match, match.enemiesRemaining);
-  expect(hud.windTag().colorSets).toBe(1);
-  expect(hud.windTag().strokeSets).toBe(1);
+  expect(hud.windTag().colorSets).toBe(0);
+  expect(hud.windTag().strokeSets).toBe(0);
 });
 
 it('sets the arrow colour and stroke once per change as the wind turns', () => {
@@ -1228,19 +1239,19 @@ it('sets the arrow colour and stroke once per change as the wind turns', () => {
   const update = createHud(hud.as, (key) => key);
   const match = new Match('practice', false, 0, ['ryuko', 'chung']);
   update(match, match.enemiesRemaining);
-  // The first update applies the wind-off colour and stroke.
-  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
+  // Creation already applied the wind-off colour and stroke.
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([0, 0]);
   update(match, match.enemiesRemaining);
   // A second identical update re-sets neither.
-  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([0, 0]);
   match.wind = { dir: 1, gale: false };
   update(match, match.enemiesRemaining);
   // Off → right: the same colour and thickness, so still nothing new.
-  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([0, 0]);
   match.wind = { dir: 1, gale: true };
   update(match, match.enemiesRemaining);
   // Right → gale right: the change sets each once, colour and thickness.
-  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([2, 2]);
+  expect([hud.windTag().colorSets, hud.windTag().strokeSets]).toEqual([1, 1]);
   expect(hud.windTag().style.color).toBe('#e0fbff');
   expect(hud.windTag().stroke.thickness).toBe(5);
 });
@@ -1280,10 +1291,10 @@ it('shows WIND ▶ for a right wind, streaks drifting right', () => {
     const span = 960 + len;
     expect(streak.x).toBe(((((i * 83 + 300 * 6) % span) + span) % span) - len);
   });
-  // And the arrow's colour and stroke are set only on a change: the second
-  // update at the same wind re-set neither.
-  expect(hud.windTag().colorSets).toBe(1);
-  expect(hud.windTag().strokeSets).toBe(1);
+  // And the arrow's colour and stroke are set only on a change: creation
+  // already applied them, and neither update at the same wind re-set them.
+  expect(hud.windTag().colorSets).toBe(0);
+  expect(hud.windTag().strokeSets).toBe(0);
 });
 
 it("shows WIND ◀◀ with the thicker stroke in a gale, streaks at the gale's alpha", () => {

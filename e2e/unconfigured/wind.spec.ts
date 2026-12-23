@@ -84,8 +84,13 @@ test('the Wind row steps through its five values and wraps both ways', async ({
   const { menu, dialog } = await bootIntoBattle(page);
   await openMatchTab(menu, dialog);
   const value = dialog.locator('[data-wind-value]');
+  const previous = dialog.getByRole('button', { name: 'Previous wind' });
   const next = dialog.getByRole('button', { name: 'Next wind' });
   await expect(value).toHaveText('Off');
+  await expect(value).toHaveId('wind-value');
+  await expect(value).toHaveAttribute('aria-live', 'polite');
+  await expect(previous).toHaveAttribute('aria-describedby', 'wind-value');
+  await expect(next).toHaveAttribute('aria-describedby', 'wind-value');
   for (const label of ['Right', 'Left', 'Gale right', 'Gale left']) {
     await next.click();
     await expect(value).toHaveText(label);
