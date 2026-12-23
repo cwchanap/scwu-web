@@ -412,6 +412,40 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     },
   );
 
+  // The copy is where the leap was highest, whatever FOUR meets on the way up:
+  // on a hit or a guard he is in 18051 by then, on a miss still in 18050.
+  it.each(
+    DIRS.flatMap(([name, dir]) =>
+      (['hit', 'guarded', 'on nothing', 'over a cornered one'] as const).map(
+        (how) => [how, name, dir] as const,
+      ),
+    ),
+  )(
+    'leaves FOUR’s at the very top of the leap, %s, facing %s',
+    (how, _, dir) => {
+      const it = how === 'over a cornered one' ? cornered(dir) : fight(dir);
+      const { rows, began, two } = five(
+        it,
+        dir,
+        undefined,
+        () => (how === 'guarded' ? { guard: true } : {}),
+        (row) => {
+          // Gone as FOUR begins, and kept out of its reach.
+          if (how === 'on nothing' && Number(row?.mine) >= 18050)
+            it.two.x = dir === 1 ? RIGHT_WALL : LEFT_WALL;
+        },
+      );
+      const leap = rows.slice(began[3]).filter((r) => r.y < 0);
+      expect(leap.some((r) => r.mine === '18051')).toBe(how !== 'on nothing');
+      const top = leap.reduce((a, b) => (b.y < a.y ? b : a));
+      // The 12th of the 24 ticks of motion: y = 12 vy + 78 g, by the arc's sum.
+      expect(top.y).toBeCloseTo(-221.2, 1);
+      const after = rows.find((r) => r.t === top.t + 1)!;
+      expect(after.waiting.at(-1)).toEqual({ x: top.x, y: top.y });
+      expect(two.hp).toBeGreaterThan(0);
+    },
+  );
+
   it.each(DIRS)(
     'takes the place of the afterimages already out, facing %s',
     (_, dir) => {

@@ -793,10 +793,11 @@ when all `most` were waiting at the call. Both are written on his moves, or adde
 a decided round or for a fighter with no `wake`. A move that calls holds itself in its pose by testing how many are still on the
 way (selector 105, below).
 
-The leap's (HPA-1080; `rules/vault.ts`): `vault` `{ticks, rise, past}`, written on a move, leaps the fighter over the opponent he
+The leap's (HPA-1080; `rules/vault.ts`): `vault` `{ticks, rise, past, wake}`, written on a move, leaps the fighter over the opponent he
 fights to `past` source pixels beyond it, `ticks` ticks long and `rise` source pixels high. It steers each tick to where the
 opponent is, so he comes down behind one that is knocked about; against a wall it moves the opponent out to make the room. A blow
-that takes him out of the script, or the opponent's KO, ends it. The move's `onLand` handler is what reads the landing.
+that takes him out of the script, or the opponent's KO, ends it. With `wake` (`false` by default) he leaves an afterimage at its
+top, whichever script he has gone on to by then. The move's `onLand` handler is what reads the landing.
 
 A move of his own may also write the donor's `color` (op 0x23, `{mode, r, g, b, fade}`) and `trail` (op 0x25, `{count, interval,
 mode, tint, r, g, b, fade}`) events, as an exported script carries them (5-TIMES's second crescent).

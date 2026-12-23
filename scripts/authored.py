@@ -541,8 +541,9 @@ MOVE_EVENTS = {
     "wake": dict(gap=False),
     "rally": dict(damage=0, ids=[0] * 6, last=None),
     # (HPA-1080, src/game/rules/vault.ts) `vault` leaps the owner over the opponent it met, in an arc of `ticks` ticks,
-    # `rise` px high, down `past` px beyond it (source px).
-    "vault": dict(ticks=0, rise=0, past=0),
+    # `rise` px high, down `past` px beyond it (source px). With `wake`, he leaves an afterimage at its top, whichever
+    # script he is in by then.
+    "vault": dict(ticks=0, rise=0, past=0, wake=False),
     # An object's blit (op 0x23) and its afterimages (op 0x25), as the donor's own shots set them.
     "color": dict(mode=0, r=0, g=0, b=0, fade=0),
     "trail": dict(count=0, interval=0, mode=0, tint=0, r=0, g=0, b=0, fade=0),
@@ -1165,7 +1166,7 @@ def export_authored(fighter, folder, donors, originals=()):
     results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
-    if not wake and any(e["op"] in ("wake", "rally") for script in scripts.values() for e in script["events"]):
+    if not wake and any(e["op"] in ("wake", "rally") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves leave or call a wake, which needs a wake block; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),

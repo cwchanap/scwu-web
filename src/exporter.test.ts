@@ -5100,14 +5100,15 @@ describe("5-TIMES's authored export", () => {
       ['18020', 0],
       ['18030', 0],
       ['18040', 0],
-      ['18050', 13],
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap: false, t }]);
     expect(events('18060', 'rally')).toMatchObject([
       { damage: 14, last: [17, 17, 18, 25, 26, 27], t: 2 },
     ]);
+    // FOUR's comes of the leap's top, not of a tick of the script.
+    expect(events('18050', 'wake')).toEqual([]);
     expect(events('18050', 'vault')).toEqual([
-      { op: 'vault', ticks: 24, rise: 160, past: 110, t: 4 },
+      { op: 'vault', ticks: 24, rise: 160, past: 110, wake: true, t: 4 },
     ]);
   });
 
