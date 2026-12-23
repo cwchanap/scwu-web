@@ -9,7 +9,14 @@ import {
   vi,
 } from 'vitest';
 import type Phaser from 'phaser';
-import { CHARACTERS, lifeOf, STAGES, stocksOf, swapsOf } from './characters';
+import {
+  CHARACTERS,
+  lifeOf,
+  STAGES,
+  stocksOf,
+  swapsOf,
+  wakeOf,
+} from './characters';
 import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
@@ -55,6 +62,7 @@ import ui from './generated/ui.json';
 import type { GameStatus } from './scene';
 import type { AchievementFact } from '../achievements/rules';
 import { PackFile } from './packLoader';
+import { wakeLeave } from './rules/wake';
 import { itWithArt, made, scriptsOf, spawn } from './testing';
 import { placement } from './standing';
 import {
@@ -196,6 +204,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
         // for a bare call, which clears the crop.
         if (method === 'setCrop') o.crop = args.length ? args : undefined;
         if (method === 'setFlip') o.flip = args;
+        if (method === 'setRotation') o.rotation = args[0];
         if (method === 'setPosition') {
           o.x = args[0] as number;
           o.y = args[1] as number;
@@ -8559,6 +8568,68 @@ it('draws an armour flash over its fighter and hides it under a screen', () => {
   view.select = new CharacterSelect();
   draw();
   expect(flashes.every((sprite) => !sprite.visible)).toBe(true);
+});
+
+// HPA-1080: 5-TIMES's wake: the afterimages that wait, then, called, each with a
+// streak behind it pointing the way it dashes.
+it('draws a wake’s still afterimages, and a streak behind each once it is called', () => {
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('HTMLButtonElement', class {});
+  const { scene, view, artIn } = boot();
+  artIn();
+  scene.reset('practice');
+  const match = new Match('practice', true, 0, ['fivetimes', 'ryuko']);
+  while (match.roundTicks <= match.fightTick) match.step({}, {});
+  view.match = match;
+  (view as unknown as { paused: boolean }).paused = true;
+  const update = () => (view.update as (t: number, d: number) => void)(0, 10);
+  const shown = (name: string) =>
+    (
+      view[name] as {
+        visible: boolean;
+        alpha: number;
+        x: number;
+        rotation?: number;
+      }[]
+    ).filter((sprite) => sprite.visible);
+  const [f] = match.fighters;
+  // One on the floor behind him, one in the air ahead, half faded.
+  f.x = 400;
+  wakeLeave(f, false, 0);
+  Object.assign(f, { x: 1400, y: -200 });
+  wakeLeave(f, false, 0);
+  Object.assign(f, { x: 900, y: 0 });
+  const [, late] = f.wake.waiting;
+  late.left = wakeOf('fivetimes')!.fade / 2;
+  update();
+  const waiting = shown('trailSprites');
+  expect(waiting).toHaveLength(2);
+  expect(waiting[1].alpha).toBeCloseTo(waiting[0].alpha / 2, 5);
+  expect(shown('streakSprites')).toHaveLength(0);
+
+  // Called: the nearer sets off first, each streak on its own one's line.
+  late.left = 400;
+  match.step({ ex: true }, {});
+  const dashes = () => match.effects.filter((e) => e.dash);
+  for (let t = 0; t < 60 && dashes().length < 2; t++) match.step({}, {});
+  expect(dashes().some((e) => !e.dash!.launched)).toBe(true);
+  update();
+  for (let t = 0; t < 8 && !dashes().every((e) => e.dash!.launched); t++)
+    match.step({}, {});
+  update();
+  const streaks = shown('streakSprites');
+  expect(streaks).toHaveLength(2);
+  const angles = streaks.map((sprite) => sprite.rotation!);
+  expect(angles).toContain(0);
+  // The other comes down from the right.
+  const down = angles.find((angle) => angle !== 0)!;
+  expect(down).toBeGreaterThan(Math.PI / 2);
+  expect(down).toBeLessThan(Math.PI);
+
+  // Arrived: nothing of them is drawn.
+  for (let t = 0; t < 80; t++) match.step({}, {});
+  update();
+  expect(shown('streakSprites')).toHaveLength(0);
 });
 
 describe('scene phase aura and dazed stars (HPA-1010)', () => {
