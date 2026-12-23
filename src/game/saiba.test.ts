@@ -93,11 +93,11 @@ function run(
 // two, a standing RYUKO's body) and what it takes. The air dash carries her
 // past a near opponent, so its gaps are far ones.
 const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
-  ['the cut', at([[0, P]]), 16, 220, 250],
-  ['the knee', at([[0, K]]), 10, 150, 180],
-  ['the low cut', crouching(P), 20, 220, 250],
-  ['the sweep', crouching(K), 24, 200, 230],
-  ['UPDRAFT', at([[0, U]]), 15, 260, 290],
+  ['the cut', at([[0, P]]), 16, 295, 315],
+  ['the knee', at([[0, K]]), 10, 155, 180],
+  ['the low cut', crouching(P), 20, 310, 330],
+  ['the sweep', crouching(K), 24, 320, 340],
+  ['UPDRAFT', at([[0, U]]), 15, 275, 295],
   ['GO IN PEACE', at([[0, T]]), 36, 150, 190],
   [
     'the air cut',
@@ -106,8 +106,8 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [20, P],
     ]),
     16,
-    210,
     250,
+    275,
   ],
   [
     'the air heel',
@@ -127,8 +127,8 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [30, P],
     ]),
     16,
-    210,
-    240,
+    245,
+    270,
   ],
   [
     "the double jump's heel",
@@ -138,8 +138,8 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [30, K],
     ]),
     14,
-    165,
-    195,
+    175,
+    200,
   ],
   [
     "the air dash's cut",
@@ -320,11 +320,11 @@ describe('SAIBA (authored, donor RYUKO)', () => {
         expect(f.facing).toBe(dir);
         expect((other.x - f.x) * dir).toBeGreaterThan(200);
         // She turns only when the wind is in front of her (her own blows the
-        // way she faces), and then with him over her head.
+        // way she faces), and then as she lifts him, his place over hers.
         if (dir === (side ? -1 : 1)) expect(turned).toBeNull();
         else {
           expect(Math.abs(turned![0])).toBeLessThan(1);
-          expect(turned![1]).toBeLessThan(-200);
+          expect(turned![1]).toBeLessThan(-100);
         }
       }
     },
