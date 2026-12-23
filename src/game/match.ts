@@ -3344,7 +3344,8 @@ export class Match {
     let walled = false;
     if (f.hitStop === 0) {
       // Authored (HPA-1080): a leap over the opponent steers before he moves.
-      vaultStep(f, this.stageWidth);
+      // At its top he may leave an afterimage, in whichever script he is by then.
+      if (vaultStep(f, this.stageWidth)) wakeLeave(f, false, this.roundTicks);
       if (f.action === 'script' || f.moving === 'velocity') {
         f.vx += f.ax;
         f.vy += f.gravity;

@@ -377,8 +377,14 @@
         { "t": 0, "op": "handler", "slot": 3, "action": 18051 },
         { "t": 0, "op": "power", "selfPower": 3 },
         { "t": 4, "op": "sound", "index": 57 },
-        { "t": 4, "op": "vault", "ticks": 24, "rise": 160, "past": 110 },
-        { "t": 13, "op": "wake" },
+        {
+          "t": 4,
+          "op": "vault",
+          "ticks": 24,
+          "rise": 160,
+          "past": 110,
+          "wake": true
+        },
         { "t": 14, "op": "sound", "index": 8 },
         { "t": 14, "op": "responses", "ids": [1, 1, 1, 22, 23, 24] },
         {
