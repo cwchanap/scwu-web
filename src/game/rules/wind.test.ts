@@ -4,6 +4,7 @@ import type { Who } from '../characters';
 import { Match } from '../match';
 import type { Effect, Fighter, Input, Mode } from '../matchTypes';
 import { firstStrike } from '../matchReactions';
+import type { Action } from '../animations';
 import { walkSpeed } from '../matchWorld';
 import { base, enter, playing, RYUKO, spawn, strike } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
@@ -1284,6 +1285,193 @@ describe('the wind moving a fighter through Match (HPA-1050)', () => {
     expect(assigned.jumpedTo).toEqual(untouched.jumpedTo);
     expect(assigned.jumpedTo[2]).not.toBe('idle');
     expect(assigned.walked).toEqual(untouched.walked);
+  });
+});
+
+// The five review fixes (HPA-1050): the wind never moves the finishing
+// shot of a move that holds its victim, never slides a fighter frozen in
+// mid-air, and never lends the dash's share to what the dash cancels into
+// — a jump out of the run or an attack — while the CPU's own dash entries
+// take the same share as the player's.
+describe('the wind review fixes (HPA-1050)', () => {
+  // One super or throw run to its end: the damage it dealt. The key
+  // presses on the first input tick, as each fighter's own tests drive
+  // the move.
+  const superDamage = (who: Who, key: Input, wind: Wind, gap = 90) => {
+    const match = new Match('practice', false, 3, [who, 'ryuko']);
+    match.wind = { ...wind };
+    const [user, victim] = match.fighters;
+    victim.x = user.x + gap;
+    user.stock = 3;
+    match.step({}, {});
+    match.step({}, {});
+    for (let t = 0; t < 3000; t++) {
+      match.step(t === 0 ? key : {}, {});
+      if (user.action === 'idle' && t > 30) break;
+    }
+    return lifeOf('ryuko') - victim.hp;
+  };
+  const galeLeft = { dir: -1, gale: true } as Wind;
+
+  it("plays YINAN's EN Chuck to its full damage in a gale: the doll's chase is no shot of the wind's while she holds the victim", () => {
+    // Wind off, Venom Doll Hit takes 50 and Doll Hit 2 chases the victim
+    // to strike 50 more (yinan.test.ts). In a gale the chase is the
+    // move's own — no upwind stall, no push — so the same 100 lands.
+    expect(superDamage('yinan', { blackRush: true }, WIND_OFF)).toBe(100);
+    expect(superDamage('yinan', { blackRush: true }, galeLeft)).toBe(100);
+  });
+
+  it("plays REAR's VIPER FINAL to its full damage in a gale: *viper fire still strikes the wall", () => {
+    // Wind off: Viper hit flings the victim into the wall, where *viper
+    // fire (253) strikes 50 more, 101 in all (rear.test.ts).
+    expect(superDamage('rear', { musashi: true }, WIND_OFF)).toBe(101);
+    expect(superDamage('rear', { musashi: true }, galeLeft)).toBe(101);
+  });
+
+  it("plays FENG's ICE punch to its full damage in a gale", () => {
+    expect(superDamage('feng', { musashi: true }, WIND_OFF)).toBe(80);
+    expect(superDamage('feng', { musashi: true }, galeLeft)).toBe(80);
+  });
+
+  // A victim hung in the air by op 0x16's hang, as hiso.test.ts queues
+  // them: 42 ticks frozen, then the launch.
+  const frozenDrift = (action: Action, wind: Wind) => {
+    const match = new Match('practice', false, 3, ['hiso', 'ryuko']);
+    match.wind = { ...wind };
+    const ryuko = match.fighters[1];
+    ryuko.y = -150;
+    (
+      match as unknown as {
+        queue(f: Fighter, a: Action, s: number, a2: number): void;
+      }
+    ).queue(ryuko, action, 0, 0);
+    const start = ryuko.x;
+    for (let t = 0; t < 42; t++) match.step();
+    return { drift: ryuko.x - start, action: ryuko.action, y: ryuko.y };
+  };
+
+  it('hangs a mid-air frozen victim truly still through a gale — ice punch, HISO stop, inatuma', () => {
+    for (const action of [
+      'airIcePunch',
+      'airHisoStop',
+      'airInatuma',
+    ] as const) {
+      const frozen = frozenDrift(action, { dir: 1, gale: true });
+      // The hang really happened: still the reaction at its 42nd tick,
+      // still at the height it was frozen at.
+      expect(frozen.action).toBe(action);
+      expect(frozen.y).toBe(-150);
+      // And a frozen body is no free flight: not a pixel of drift.
+      expect(frozen.drift).toBe(0);
+    }
+  });
+
+  // The arc of a jump out of YINAN's dash, or of her Savage cancelled
+  // out of it, tick by tick: each moving tick of the branch, its dx
+  // against its own velocity. The victim stands far out, past the whole
+  // arc, and the camera wall eats the last ticks of the jump the same in
+  // every wind, so only ticks short of x 1000 count.
+  const dashCancelTicks = (wind: Wind, finisher: 'jump' | 'savage') => {
+    const match = new Match('practice', false, 3, ['yinan', 'ryuko']);
+    match.wind = { ...wind };
+    const [yinan, other] = match.fighters;
+    yinan.x = 300;
+    other.x = yinan.x + 1200;
+    const want = finisher === 'jump' ? 14 : 389;
+    const ticks: { dx: number; vx: number }[] = [];
+    let entered = -1;
+    for (let t = 0; t < 200; t++) {
+      const input: Input =
+        t === 0
+          ? { dash: true }
+          : t < 20
+            ? { right: true }
+            : finisher === 'jump' && t >= 20 && t < 30
+              ? { right: true, jump: true }
+              : finisher === 'savage' && t === 20
+                ? { right: true, kick: true }
+                : {};
+      const before = yinan.x;
+      match.step(input, {});
+      const branch =
+        typeof yinan.branch === 'number'
+          ? yinan.branch
+          : Number(String(yinan.branch).split('+')[0]);
+      if (entered < 0 && branch === want) entered = t;
+      if (
+        branch === want &&
+        yinan.vx &&
+        yinan.x < 1000 &&
+        (finisher === 'savage' || yinan.y < 0)
+      )
+        ticks.push({ dx: yinan.x - before, vx: yinan.vx });
+      if (yinan.action === 'idle' && t > 30) break;
+    }
+    return { ticks, entered };
+  };
+
+  it('lends a jump out of a dash none of the dash share: every tick of the scripted arc moves by its own velocity alone, gale or not', () => {
+    for (const wind of [WIND_OFF, { dir: 1, gale: true } as Wind]) {
+      const run = dashCancelTicks(wind, 'jump');
+      // The jump really fired and flew.
+      expect(run.entered).toBeGreaterThan(0);
+      expect(run.ticks.length).toBeGreaterThan(20);
+      run.ticks.forEach((tick) => expect(tick.dx).toBeCloseTo(tick.vx, 3));
+    }
+  });
+
+  it("lends a Savage cancelled out of a dash none of the dash share, as its CPU entry's Savage gets none", () => {
+    for (const wind of [WIND_OFF, { dir: 1, gale: true } as Wind]) {
+      const run = dashCancelTicks(wind, 'savage');
+      expect(run.entered).toBeGreaterThan(0);
+      expect(run.ticks.length).toBeGreaterThan(20);
+      run.ticks.forEach((tick) => expect(tick.dx).toBeCloseTo(tick.vx, 3));
+    }
+  });
+
+  // ZOMA's CPU DASHF (command 22, action 341), its command written at the
+  // first tick as his CPU writes it, then left alone: each scripted tick's
+  // dx against its own velocity.
+  const cpuDashTicks = (wind: Wind) => {
+    const match = new Match('practice', false, 3, ['zoma', 'ryuko']);
+    match.wind = { ...wind };
+    const [zoma, other] = match.fighters;
+    other.x = zoma.x + 900;
+    match.step({}, {});
+    match.step({}, {});
+    const ticks: { dx: number; vx: number; script: boolean }[] = [];
+    for (let t = 0; t < 90; t++) {
+      const before = zoma.x;
+      match.step(t === 0 ? { command: 22 } : {}, {});
+      if (zoma.vx)
+        ticks.push({
+          dx: zoma.x - before,
+          vx: zoma.vx,
+          script: zoma.action === 'script',
+        });
+      if (zoma.action === 'idle' && t > 45) break;
+    }
+    return ticks;
+  };
+
+  it("pushes the CPU's own dash entry by the dash share, as the player's dash", () => {
+    // Only the fast burst counts: the slow tail slides into the victim,
+    // whose body split is no business of the wind's.
+    const burst = (ticks: { dx: number; vx: number; script: boolean }[]) =>
+      ticks.filter((t) => t.script && t.vx > 8);
+    const off = burst(cpuDashTicks(WIND_OFF));
+    // The dash really ran: its fast burst covers ground with the wind
+    // off, every scripted tick moving by its velocity alone.
+    expect(off.length).toBeGreaterThan(20);
+    off.forEach((tick) => expect(tick.dx).toBeCloseTo(tick.vx, 3));
+    // In the gale the same ticks move by their velocity and the share.
+    const gale = burst(cpuDashTicks({ dir: 1, gale: true }));
+    expect(gale).toHaveLength(off.length);
+    gale.forEach((tick, i) => {
+      const share = Math.abs(tick.vx) * WIND.walk * 2;
+      expect(tick.dx).toBeCloseTo(tick.vx + share, 3);
+      expect(tick.dx - off[i].dx).toBeCloseTo(share, 3);
+    });
   });
 });
 

@@ -65,6 +65,16 @@ export const AIR_FORMS: Partial<Record<Action, Action>> = {
   inatuma: 'airInatuma',
   hisoStop: 'airHisoStop',
 };
+// The freeze reactions, grounded or hung in mid-air: the victim is in the
+// stop's grip, no free flight — the wind never drifts one (rules/wind.ts).
+export const frozenReactions = new Set<Action>([
+  'inatuma',
+  'airInatuma',
+  'icePunch',
+  'airIcePunch',
+  'hisoStop',
+  'airHisoStop',
+]);
 // Air reactions without a landing handler play the op 0x01 commands of their
 // flattened scripts; land() ends them (0x411810).
 export const AIR_REACTIONS: Partial<Record<Action, number>> = {
