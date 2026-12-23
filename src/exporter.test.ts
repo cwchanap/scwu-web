@@ -5297,8 +5297,14 @@ describe("5-TIMES's authored export", () => {
               '    image=next(i for i in made["images"] if i["index"] == 127),',
               '    patch=run(lambda s: s["patch"].append(dict(script="2", op="motion", vx=1, set=dict(vx=2)))),',
               '    script=run(lambda s: s["patch"].append(dict(script="999", add=dict(op="sound", index=1, t=0)))),',
+              // An event to add that the match does not know, with a field that
+              // is not its own, or on no tick of the script.
+              '    adds=[run(lambda s: s["patch"].append(dict(script="2", add=add))) for add in (',
+              '        dict(op="wakes", t=0), dict(op="wake", gaps=True, t=0), dict(op="wake"), dict(op="wake", t=9999), 7)],',
               '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
               '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=419)),',
+              '    portraits=[run(lambda s: s["ui"].update(portraitAt=at)) for at in (',
+              '        "x", dict(image=2003), dict(image=2003, dy="1"), dict(image=2003, dy=True), dict(image=2003, dy=1, dx=1))],',
               // The wake: events with no block, a setting out of range and a
               // script it lacks.
               '    noWake=run(lambda s: s.pop("wake")),',
@@ -5319,7 +5325,17 @@ describe("5-TIMES's authored export", () => {
         expect(refused.patch).toContain('matches no event of TIMES');
         expect(refused.script).toContain('matches no event of TIMES');
         expect(refused.pose).toContain("places the donor's images [9999]");
+        expect(refused.adds).toEqual(
+          Array(5).fill(
+            expect.stringContaining(
+              'patch of script 2 has an event the exporter cannot take',
+            ),
+          ),
+        );
         expect(refused.portrait).toContain('ui.portraitAt');
+        expect(refused.portraits).toEqual(
+          Array(5).fill(expect.stringContaining('ui.portraitAt is')),
+        );
         expect(refused.noWake).toContain('needs a wake block');
         expect(refused.wakeMost).toContain("wake has ['most']");
         expect(refused.wakeDash).toContain('wake names [999]');
