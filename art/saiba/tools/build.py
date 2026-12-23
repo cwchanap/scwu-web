@@ -6,9 +6,10 @@ usage: python3 -I tools/build.py BATCH|POSE... [--raw DIR] [--out DIR]     BATCH
   committed.
 
 Every drawing is pixelled at the key drawing's scale (sprites/city.png is 236 px tall), corrected by the size of her head
-where the head template finds it. SIZE holds the factors set by eye where it does not (lying, tumbling, a bowed head).
+where the head template finds it. BY_EYE holds the corrections where it does not (lying, tumbling, a bowed head).
 """
 import argparse
+import hashlib
 import json
 import sys
 from multiprocessing import Pool
@@ -30,19 +31,46 @@ ROOT = HERE.parent
 BG = (40, 88, 156)
 RAMPS = keys.RAMPS | keys.CITY
 FOLD = 107  # the idle's breathing folds rows away here, under her chin: the hand on the sword and the sword stay still
-# drawings whose anchor is the bottom centre of the whole sprite, not the soles
+# drawings with no soles to stand on: their anchor is on the lowest point of her body, the sword left out
 LYING = {"tumble", "fly", "down", "ko", "air-dash"}
-SURE = 0.5  # a head match below this score is named at the end, to check by eye and correct in SIZE if it is wrong
-SIZE = {"ko": 1.12, "timeover": 1.05, "air-hit": 0.91, "tumble": 0.88, "fly": 0.74, "down": 0.95, "aircut-2": 0.83, "airheel-1": 0.91,
-        "airheel-2": 0.93, "updraft-3": 0.87}
-# (star x, y, tip x, y) in drawing px, read by eye where sword.find() is wrong (the star or the blade is partly hidden)
-MARK = {"kick3-3": (515, 461, 317, 468)}
-# drawn too tall for the pose: the part below her chin is made this much shorter
-SHORT = {"walk-2": 0.84, "jump-2": 0.8, "crouch": 0.85, "crouch-guard": 0.78, "sword1-1": 0.92, "lowcut-2": 0.92,
-         "kick2-2": 0.93, "kick3-2": 0.85, "kick3-3": 0.9, "updraft-2": 0.9, "updraft-3": 0.85, "peace-2": 0.92,
-         "peace-3": 0.88}
+# drawings where the boots do not show where she stands (in the air, or one leg swung out): their anchor is as far behind
+# her pendant as the idle's, so her body stays in place from one drawing to the next
+BY_PENDANT = {"jump-2", "jump-3", "fall", "air-guard", "air-hit", "air-dash", "sweep-1", "sweep-2", "aircut-1", "aircut-2",
+              "airheel-1", "airheel-2", "updraft-2", "updraft-3"}
+PENDANT = 16
+SURE = 0.5  # a head match below this score is named at the end, to check by eye and correct in BY_EYE if it is wrong
+# Corrections made by eye, each for one drawing: pose -> (the start of the drawing's md5, the correction). A pose drawn
+# again has another md5, so its old correction is left out and named at the end.
+#   size: her head's size against the key drawing's, where the head template gets it wrong
+#   short: she is drawn too tall for the pose, so the part below her chin is made this much shorter
+#   mark: (star x, y, tip x, y) in drawing px, where sword.find() is wrong
+BY_EYE = {
+    "air-hit": ("fbb232aa", dict(size=0.91)),
+    "aircut-2": ("02c7db99", dict(size=0.83)),
+    "airheel-1": ("e833cb96", dict(size=0.91)),
+    "airheel-2": ("fd61b993", dict(size=0.93)),
+    "crouch": ("20a1b978", dict(short=0.85)),
+    "crouch-guard": ("cb429b56", dict(short=0.78)),
+    "down": ("d659236c", dict(size=0.95)),
+    "fly": ("8f9a0ab0", dict(size=0.74)),
+    "jump-2": ("d4ad43ef", dict(short=0.8)),
+    "kick2-2": ("c2e35969", dict(short=0.93)),
+    "kick3-2": ("c75dfb8e", dict(short=0.85)),
+    "kick3-3": ("bc461407", dict(short=0.9, mark=(515, 461, 317, 468))),
+    "ko": ("19e07f59", dict(size=1.12)),
+    "lowcut-2": ("49dc798d", dict(short=0.92)),
+    "peace-2": ("f886e036", dict(short=0.92)),
+    "peace-3": ("6a5297c2", dict(short=0.88)),
+    "sword1-1": ("60396107", dict(short=0.92)),
+    "timeover": ("3e3039f1", dict(size=1.05)),
+    "tumble": ("931bb6dc", dict(size=0.88)),
+    "updraft-2": ("b160c8d5", dict(short=0.9)),
+    "updraft-3": ("75d0a6af", dict(size=0.87, short=0.85)),
+    "walk-2": ("7dcc102f", dict(short=0.84)),
+}
 PAD = 200
 LEAST = {"coat": 40, "skirt": 90, "boots": 160}  # px, costume()
+IN_HAIR = {"coat": 0.25, "skirt": 0.4, "boots": 0.1}  # the share of its edge a garment may have on her hair: boots never touch it
 
 
 def load(path):
@@ -66,24 +94,26 @@ def is_col(spr, cols):
 
 
 def costume(spr):
-    """The colour schemes recolour the coat, skirt and boots by exact colour, so the same shade anywhere else (a glint in
-    her hair, a shadow on the turtleneck) takes the fixed copy with red reduced by 8, as keys.separate_costume() does with
-    regions drawn by hand. Here a blob of garment colours is the garment when it has at least LEAST pixels and is not
-    mostly closed in by hair and skin. On the key drawing this agrees with the hand-drawn regions on 99.6% of her
-    pixels."""
+    """The colour schemes recolour the coat, skirt and boots by exact colour, so the same shade anywhere else (a shadow or a
+    glint in her hair, the outline of the grip) takes the fixed copy with red reduced by 8, as keys.separate_costume() does
+    with regions drawn by hand. Here a garment is a patch at least 3 px thick that has LEAST pixels or more and is not lying
+    in her hair, with the lines and edges that touch it."""
     out = spr.copy()
-    head = is_col(spr, keys.colours(RAMPS["hair"]) + keys.colours(RAMPS["skin"]))
-    head = ndi.binary_dilation(head, np.ones((3, 3)))
+    hair = ndi.binary_dilation(is_col(spr, keys.colours(RAMPS["hair"])[:2]), iterations=2)
     for name, ramp in keys.CITY.items():
         cols = keys.colours(ramp)
-        lab, _ = ndi.label(is_col(spr, cols), np.ones((3, 3)))
+        every = is_col(spr, cols)
+        core = ndi.binary_opening(every, np.ones((3, 3)))
+        lab, _ = ndi.label(core)
+        worn = np.zeros(core.shape, bool)
         for i, box in enumerate(ndi.find_objects(lab), 1):
             blob = lab[box] == i
             edge = blob & ~ndi.binary_erosion(blob)
-            if blob.sum() >= LEAST[name] and (head[box] & edge).sum() < 0.7 * edge.sum():
-                continue
-            for r, g, b in cols:
-                out[box][blob & (spr[box][..., :3] == (r, g, b)).all(-1), 0] = r - 8
+            if blob.sum() >= LEAST[name] and (hair[box] & edge).sum() < IN_HAIR[name] * edge.sum():
+                worn[box] |= blob
+        fixed = every & ~ndi.binary_dilation(worn, np.ones((3, 3)), iterations=4, mask=every)
+        for r, g, b in cols:
+            out[fixed & (spr[..., :3] == (r, g, b)).all(-1), 0] = r - 8
     return out
 
 
@@ -154,21 +184,25 @@ def one(job):
     p, path, ref, scale = job
     rgb, check = load(path), []
     f, chin, score = head_size(ref, rgb)
-    if p in SHORT:
-        body = cv2.resize(rgb[chin:], None, fx=1, fy=SHORT[p], interpolation=cv2.INTER_AREA)
+    made_for, fix = BY_EYE.get(p, ("", {}))
+    if fix and hashlib.md5(path.read_bytes()).hexdigest()[:8] != made_for:
+        check.append(f"{p} (drawn again: its BY_EYE entry was not used)")
+        fix = {}
+    if "short" in fix:
+        body = cv2.resize(rgb[chin:], None, fx=1, fy=fix["short"], interpolation=cv2.INTER_AREA)
         rgb = np.concatenate([rgb[:chin], body])
-    use = SIZE.get(p, f)
-    if p not in SIZE and score < SURE:
+    use = fix.get("size", f)
+    if "size" not in fix and score < SURE:
         check.append(f"{p} (head)")
-    mark, blade = MARK.get(p) or sword.find(rgb, BG), "no sword found"
+    mark, blade = fix.get("mark") or sword.find(rgb, BG), "no sword found"
     if mark:
         # room for a blade drawn short at the canvas's edge
         rgb = cv2.copyMakeBorder(rgb, PAD, PAD, PAD, PAD, cv2.BORDER_CONSTANT, value=BG)
         mark = [m + PAD for m in mark]
         drawn = np.hypot(mark[2] - mark[0], mark[3] - mark[1]) * scale / use
-        rgb = sword.set_length(rgb, mark, sword.BLADE * use / scale, half=38 * use)
-        blade = f"blade {drawn:.0f} set by MARK"
-        if p not in MARK:
+        rgb = sword.set_length(rgb, mark, sword.BLADE * use / scale, half=round(42 * use), line=round(2.4 * use / scale))
+        blade = f"blade {drawn:.0f} marked by eye"
+        if "mark" not in fix:
             now = sword.find(rgb, BG)
             now = np.hypot(now[2] - now[0], now[3] - now[1]) * scale / use if now else 0
             blade = f"blade {drawn:.0f} -> {now:.1f}"
@@ -189,17 +223,27 @@ def fold(spr, n):
     return out
 
 
+def patches(spr, names, least):
+    """The pixels in these materials' colours, in patches of `least` px or more, with their outline."""
+    on = is_col(spr, [c for n in names for c in keys.colours(RAMPS[n])])
+    on = ndi.binary_dilation(on, iterations=2) & (spr[..., 3] > 0)
+    lab, n = ndi.label(on)
+    return np.isin(lab, 1 + np.nonzero(ndi.sum(on, lab, range(1, n + 1)) >= least)[0])
+
+
 def anchor(name, spr):
     if name in LYING:
-        ys, xs = np.nonzero(spr[..., 3] > 0)
-        return (xs.min() + xs.max()) // 2, ys.max() + 1
-    # between the boots, on their soles: feet() would stand her on the tip of a sword held lower than they are
-    boots = ndi.binary_dilation(is_col(spr, keys.colours(RAMPS["boots"])), iterations=2) & (spr[..., 3] > 0)
-    lab, n = ndi.label(boots)
-    boots = np.isin(lab, 1 + np.nonzero(ndi.sum(boots, lab, range(1, n + 1)) >= LEAST["boots"])[0])
-    bottom = np.nonzero(boots.any(1))[0].max()
-    xs = np.nonzero(boots[bottom - 24:].any(0))[0]
-    return (xs.min() + xs.max()) // 2, bottom + 1
+        ys = np.nonzero(patches(spr, ("coat", "skirt", "boots"), 400))[0]
+        xs = np.nonzero(spr[..., 3] > 0)[1]
+        x, y = (xs.min() + xs.max()) // 2, ys.max() + 1
+    else:  # between the boots, on their soles: not the tip of a sword held lower than they are
+        boots = patches(spr, ("boots",), LEAST["boots"])
+        y = np.nonzero(boots.any(1))[0].max() + 1
+        xs = np.nonzero(boots[y - 25:].any(0))[0]
+        x = (xs.min() + xs.max()) // 2
+    if name in BY_PENDANT:
+        x = int(np.median(np.nonzero(is_col(spr, keys.colours(RAMPS["ruby"])[:2]))[1])) - PENDANT
+    return x, y
 
 
 def main():
@@ -240,7 +284,7 @@ def main():
     lines = [f'  "{k}": {{ "anchor": {v["anchor"]}, "size": {v["size"]} }}' for k, v in sorted(old.items())]
     path.write_text("{\n" + ",\n".join(lines) + "\n}\n")  # one drawing a line, as Prettier keeps it
     if unsure:
-        print("check by eye and set SIZE or MARK:", ", ".join(unsure))
+        print("check by eye, and correct in BY_EYE:", ", ".join(unsure))
 
 
 if __name__ == "__main__":

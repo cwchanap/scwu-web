@@ -68,8 +68,9 @@ The boundaries and sword landmarks belong to these two poses only.
 
 Codex drew every pose as an edit of `refs/city.png`, one prompt each (`prompts/<pose>.txt`, all filled from
 `prompts/_pose.txt`). `sprites/` holds the results at game size, one PNG per drawing, and `sprites/anchors.json` the
-point that stands on her position (`anchor`: between her boots at the soles, or the bottom centre when she lies or flies
-flat) and the `size` of each. The names are the ones the game reads.
+point that stands on her position (`anchor`: between her boots at the soles, or behind her pendant by the idle's
+distance when the boots do not show where she stands, and on the lowest point of her body, not the sword, when she lies)
+and the `size` of each. The names are the ones the game reads.
 
 | Set           | Drawings                                                                                                                                                                                                        |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,7 +81,7 @@ To draw poses again and rebuild them (Pillow, NumPy, SciPy and OpenCV installed,
 run once for the pose guides):
 
 ```sh
-dvc pull art/saiba/refs.dvc
+dvc pull art/saiba/refs.dvc art/saiba/sprites/*.png.dvc
 DIR=art/saiba ENGINE=codex bash art/shuwa/draw.sh sword1-2 walk-2   # or a batch: body, attacks
 python3 -I art/saiba/tools/build.py sword1-2 walk-2                 # or a batch
 python3 -I art/saiba/tools/preview.py                               # out/preview.html, her clips beside RYUKO and SHUWA
@@ -92,22 +93,24 @@ The drawings land in `out/raw/` and are not committed. The pose guides are RYUKO
 What `tools/build.py` does to each drawing:
 
 - **Size.** Every drawing is pixelled at the key drawing's scale, corrected by the size of her head, which the key
-  drawing's head finds. `SIZE` holds the factors set by eye where it is wrong (lying, tumbling, a bowed head). `SHORT`
-  makes the part below her chin shorter on the few drawings that came out too tall for the pose.
+  drawing's head finds. `BY_EYE` holds the corrections made by eye: her size where the head misleads (lying, tumbling, a
+  bowed head), and a shorter body on the few drawings that came out too tall for the pose. Each belongs to one drawing.
+  When you draw a pose again, the build leaves its old correction out and says so.
 - **Sword.** The model drew the blade anywhere from 58 to 110 px long. `tools/sword.py` finds the teal star in the guard
-  and the tip, and cuts out or repeats a slice of the blade's straight part, so it is 84 px on every sprite, as on the key
-  drawing. The build measures it again afterwards and names any drawing that is off by more than 1.5 px.
-- **Colours.** The table above, and nothing else. The coat, skirt and boots keep their own shades for the colour schemes,
-  and the same shade anywhere else has its red reduced by eight, as in the key drawings.
+  and the tip, and cuts out or repeats a slice of the blade's straight part, so it is 84 px on every sprite, as on the
+  key drawing. Only the blade moves, not her hair or hand beside it. The build measures it again afterwards and names
+  any drawing that is off by more than 1.5 px.
+- **Colours.** The table above, and nothing else. The coat, skirt and boots keep their own shades for the colour
+  schemes, and the same shade anywhere else has its red reduced by eight, as in the key drawings.
 - **Idle.** `idle` is the key drawing. `idle-2` and `idle-3` lower her head by one and two pixels at the neck, and her
   hand and the planted sword stay still.
 
-`check/preview.png` (DVC) is the preview page's screenshot: her clips between RYUKO's and SHUWA's, then every sprite with
-its anchor.
+`check/preview.png` (DVC) is the preview page's screenshot: her clips between RYUKO's and SHUWA's, then every sprite
+with its anchor.
 
-How far each strike reaches, in game pixels from the anchor to the front edge of the sprite (the sword's tip, or the boot
-on a kick). SCWU-79 asks for about 120 px on the sword strikes. The 84 px blade held out by a bent arm already ends
-further out than that, so the hit boxes should follow these numbers:
+How far each strike reaches, in game pixels from the anchor to the front edge of the sprite (the sword's tip, or the
+boot on a kick). SCWU-79 asks for about 120 px on the sword strikes. On the ground the 84 px blade held out by a bent
+arm ends further out than that, so the hit boxes should follow these numbers:
 
 | Strike      | Reach | Height above her soles |
 | ----------- | ----- | ---------------------- |
@@ -115,11 +118,11 @@ further out than that, so the hit boxes should follow these numbers:
 | `sword2-2`  | 169   | 173                    |
 | `sword3-2`  | 215   | 99                     |
 | `lowcut-2`  | 180   | 81                     |
-| `sweep-2`   | 168   | 56                     |
-| `aircut-2`  | 177   | -3                     |
-| `updraft-2` | 154   | 287                    |
-| `updraft-3` | 116   | 279                    |
+| `sweep-2`   | 189   | 56                     |
+| `aircut-2`  | 137   | -3                     |
+| `updraft-2` | 124   | 287                    |
+| `updraft-3` | 93    | 279                    |
 | `kick1-2`   | 78    | 86                     |
 | `kick2-2`   | 143   | 130                    |
 | `kick3-3`   | 159   | 138                    |
-| `airheel-2` | 43    | 216                    |
+| `airheel-2` | 89    | 216                    |

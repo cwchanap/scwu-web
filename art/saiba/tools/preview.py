@@ -68,6 +68,10 @@ def cast_clip(who, export, name, images):
 
 def main(page=ROOT / "out/preview.html"):
     anchors = json.loads((ROOT / "sprites/anchors.json").read_text())
+    here = {k: v for k, v in anchors.items() if (ROOT / "sprites" / f"{k}.png").exists()}
+    if len(here) < len(anchors):
+        print("not on disk (dvc pull art/saiba/sprites/*.png.dvc):", ", ".join(sorted(set(anchors) - set(here))))
+    anchors = here
     images = {f"saiba/{k}": uri(ROOT / "sprites" / f"{k}.png") for k in anchors}
     exports = {who: json.loads((GEN / f"{name}.json").read_text()) for who, name in CAST.items()}
     groups, order = {}, []
