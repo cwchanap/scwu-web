@@ -5,7 +5,7 @@ import type { Original, Who } from './characters';
 import { LIFE, ROUNDS_TO_WIN } from './matchWorld';
 import type { Match } from './match';
 import { readout, windShown } from './rules';
-import type { Pip, ShardState, ShardView } from './rules';
+import type { Pip, Readout, ShardState, ShardView } from './rules';
 import ui from './generated/ui.json';
 
 // A KGT lettering: displays (image, ticks, top-left dx/dy in the 640 × 480
@@ -345,6 +345,18 @@ const PIP = [
   '.aceeeea.',
   '..aaaaa..',
 ];
+// Authored (HPA-1080): 5-TIMES's wake pips are diamonds, the same size.
+const DIAMOND = [
+  '....a....',
+  '...aba...',
+  '..abdca..',
+  '.abdbcca.',
+  'abbbcccea',
+  '.abcccea.',
+  '..accea..',
+  '...aea...',
+  '....a....',
+];
 const PIP_COLORS: Record<Pip, Record<string, string>> = {
   lit: { a: '#102868', b: '#68c8f8', c: '#1870d8', d: '#ffffff', e: '#1058b0' },
   red: { a: '#a81018', b: '#f88088', c: '#e82028', d: '#ffffff', e: '#c01820' },
@@ -355,7 +367,40 @@ const PIP_COLORS: Record<Pip, Record<string, string>> = {
     d: '#6c7684',
     e: '#30353f',
   },
+  gold: {
+    a: '#fff0b8',
+    b: '#ffd46a',
+    c: '#ecbe46',
+    d: '#ffffff',
+    e: '#b98a1c',
+  },
+  ruby: {
+    a: '#ff8da2',
+    b: '#ff6078',
+    c: '#e8243f',
+    d: '#ffffff',
+    e: '#a81430',
+  },
+  // Empty: its outline alone.
+  hollow: {
+    a: '#8a4a58',
+    b: '#20121a',
+    c: '#20121a',
+    d: '#20121a',
+    e: '#20121a',
+  },
 };
+const DIAMONDS: ReadonlySet<Pip> = new Set(['gold', 'ruby', 'hollow']);
+// The tag after a row (HPA-1080, the wake's ×5): lit gold, else dim.
+const TAG_TEXT = {
+  fontFamily: 'monospace',
+  fontSize: '14px',
+  fontStyle: 'bold italic',
+  stroke: '#0c1018',
+  strokeThickness: 3,
+};
+const TAG_LIT = '#ffd46a';
+const TAG_DIM = '#6b3a46';
 // Pips stand 3 game pixels apart, 3 under the name plate.
 const PIP_SIZE = PIP.length;
 const PIP_STEP = PIP_SIZE + 3;
@@ -364,7 +409,7 @@ const pipTexture = (scene: Phaser.Scene, state: Pip) => {
   const key = `hud-pip-${state}`;
   if (scene.textures.exists(key)) return key;
   const canvas = scene.textures.createCanvas(key, PIP_SIZE, PIP_SIZE)!;
-  PIP.forEach((row, y) =>
+  (DIAMONDS.has(state) ? DIAMOND : PIP).forEach((row, y) =>
     [...row].forEach((tone, x) => {
       if (tone === '.') return;
       canvas.context.fillStyle = PIP_COLORS[state][tone];
@@ -557,7 +602,28 @@ export function createHud(
   // made as a fighter first needs them: from the plate's face-side edge,
   // nearest the face first (rightward for 1P, leftward for 2P).
   const pips: Phaser.GameObjects.Image[][] = [[], []];
-  const showReadout = (index: number, shown: Pip[]) => {
+  // Authored (HPA-1080): the tag after a row (the wake's ×5), one a side,
+  // made as a fighter first needs it.
+  const tags: Phaser.GameObjects.Text[] = [];
+  const showTag = (index: number, after: number, tag: Readout['tag']) => {
+    tags[index]?.setVisible(!!tag);
+    if (!tag) return;
+    const plate = names[index];
+    const x = index
+      ? plate.x + plate.displayWidth - after * PIP_STEP * scale
+      : plate.x + after * PIP_STEP * scale;
+    const y = plate.y + plate.displayHeight + (PIP_GAP + PIP_SIZE / 2) * scale;
+    const text = (tags[index] ??= scene.add
+      .text(0, 0, '', TAG_TEXT)
+      .setOrigin(index, 0.5)
+      .setScrollFactor(0)
+      .setDepth(screenDepth(0x19)));
+    const color = tag.lit ? TAG_LIT : TAG_DIM;
+    if (text.style.color !== color) text.setColor(color);
+    text.setText(tag.text).setPosition(x, y).setVisible(true);
+  };
+  const showReadout = (index: number, shown: Pip[], tag?: Readout['tag']) => {
+    showTag(index, shown.length, tag);
     const plate = names[index];
     const top = plate.y + plate.displayHeight + PIP_GAP * scale;
     pips[index].forEach((pip, i) => pip.setVisible(i < shown.length));
@@ -843,7 +909,7 @@ export function createHud(
       names[index].setVisible(name !== null);
       if (name !== null) names[index].setTexture(fighterImage(f.who, name));
       const read = readout(match, f);
-      showReadout(index, read?.pips ?? []);
+      showReadout(index, read?.pips ?? [], read?.tag);
       showShards(index, read?.shards ?? []);
     });
     const dim = [0, -5, -10, -15, -20, -15, -10, -5][

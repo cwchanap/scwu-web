@@ -61,6 +61,7 @@ import type { Binding, RawPadEdge } from './input';
 import {
   aura,
   colorSwap,
+  dashPose,
   drawnPose,
   glow,
   NAME_TICKS,
@@ -68,6 +69,8 @@ import {
   overlay,
   STARS_RISE,
   stars,
+  wakeImages,
+  wakeStreak,
   sunk,
 } from './rules';
 import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
@@ -80,7 +83,12 @@ import {
   script,
 } from './animations';
 import type { Color, ObjectKey, Pose } from './animations';
-import { afterimageColor, drawnColor, fighterPose } from './matchActors';
+import {
+  afterimageColor,
+  drawnColor,
+  FIGHTER_Z,
+  fighterPose,
+} from './matchActors';
 import { FixedClock, GROUND, HEIGHT, stepShake, WIDTH } from './matchWorld';
 import { Match } from './match';
 import type {
@@ -404,6 +412,7 @@ export class TrainingScene extends Phaser.Scene {
   private exCaps: ReturnType<typeof exCaps>[];
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
+  private streakSprites: Phaser.GameObjects.Image[] = [];
   // A story's life bars (lifeBars) and their digits.
   private bars?: Phaser.GameObjects.Graphics;
   private digitSprites: Phaser.GameObjects.Image[] = [];
@@ -2713,6 +2722,34 @@ export class TrainingScene extends Phaser.Scene {
       .setAlpha(color.mode === 1 ? 0.5 : 1 - color.fade / 32);
   }
 
+  // Authored (HPA-1080): behind each called afterimage that has set off, its
+  // streak, the drawing's head on it and turned along its way (rules/wake.ts).
+  private drawStreaks(effects: readonly Effect[], setup: number) {
+    const streaks = effects.flatMap((e) => {
+      const streak = wakeStreak(e);
+      return streak ? [{ ...streak, e }] : [];
+    });
+    this.pool(this.streakSprites, streaks.length).forEach((sprite, i) => {
+      const streak = streaks[i];
+      sprite.setVisible(!!streak);
+      if (!streak) return;
+      const pose = animationFrame(streak.clip, 0, streak.e.who);
+      const x = streak.x / ART_SCALE;
+      const y = (GROUND + streak.y) / ART_SCALE;
+      // Where the drawing's anchor falls in it, which it turns about.
+      const at = placement(pose, pose.width, pose.height, x, y, false);
+      this.paint(sprite, pose, NORMAL_COLOR, streak.e.who)
+        .setDepth(objectDepth(streak.e, setup) - 2e-8)
+        .setOrigin(
+          (Math.trunc(x) - at.left) / pose.width,
+          (Math.trunc(y) - at.top) / pose.height,
+        )
+        .setPosition(x * ART_SCALE, y * ART_SCALE)
+        .setFlip(false, false)
+        .setRotation(streak.angle);
+    });
+  }
+
   private place(
     sprite: Phaser.GameObjects.Image,
     who: Container,
@@ -3040,7 +3077,11 @@ export class TrainingScene extends Phaser.Scene {
         sprite.setVisible(!!effect && effect.age >= 0);
         if (!effect || effect.age < 0) return;
         // Viewport objects (op 0x04 flag 0x40) ignore the camera.
-        const pose = animationFrame(effect.clip, effect.age, effect.who);
+        // Authored (HPA-1080): a called afterimage holds the drawing it waited
+        // in until it sets off (rules/wake.ts).
+        const pose =
+          dashPose(effect) ??
+          animationFrame(effect.clip, effect.age, effect.who);
         // A KGT object draws its display's top left at its offset (0x40d39b),
         // with no player's fader or palette.
         if (effect.who === 'kgt') {
@@ -3168,23 +3209,39 @@ export class TrainingScene extends Phaser.Scene {
           }));
         },
       );
-      this.pool(this.trailSprites, afterimages.length).forEach(
-        (sprite, index) => {
-          const image = afterimages[index];
-          sprite.setVisible(!!image);
-          if (!image) return;
-          this.place(
-            sprite.setDepth(image.depth).setScrollFactor(image.screen ? 0 : 1),
-            image.who,
-            image.pose,
-            image.x,
-            image.screen ? image.y : GROUND + image.y,
-            image.facing,
-            image.color,
-            image.palette,
-          );
-        },
+      // Authored (HPA-1080): the still afterimages of a wake (rules/wake.ts),
+      // behind both players, from the same sprites.
+      const waiting = this.match.fighters.flatMap((f, index) =>
+        wakeImages(f).map((image, i) => ({
+          ...image,
+          who: f.who,
+          palette: this.paletteOf(f.who, index),
+          depth: depthOf(FIGHTER_Z - 2, index) + i * 1e-10,
+          screen: false,
+        })),
       );
+      const stills: ((typeof afterimages)[number] & { alpha?: number })[] = [
+        ...waiting,
+        ...afterimages,
+      ];
+      this.pool(this.trailSprites, stills.length).forEach((sprite, index) => {
+        const image = stills[index];
+        sprite.setVisible(!!image);
+        if (!image) return;
+        this.place(
+          sprite.setDepth(image.depth).setScrollFactor(image.screen ? 0 : 1),
+          image.who,
+          image.pose,
+          image.x,
+          image.screen ? image.y : GROUND + image.y,
+          image.facing,
+          image.color,
+          image.palette,
+        );
+        if (image.alpha !== undefined)
+          sprite.setAlpha(sprite.alpha * image.alpha);
+      });
+      this.drawStreaks(effects, setup);
       this.skillEffects.draw(this.match, this.effectSprites);
       this.drawLifeBars();
       this.drawNames();

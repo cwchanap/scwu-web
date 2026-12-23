@@ -19,6 +19,7 @@ import type { Memory } from './rules/memory';
 import type { Phase } from './rules/phase';
 import type { Stars } from './rules/stun';
 import type { Timed } from './rules/timed';
+import type { Dash, Wake } from './rules/wake';
 import type { Charge } from './rules/charge';
 import type { WindSetting } from './wind';
 
@@ -227,6 +228,8 @@ export interface Fighter {
   // Authored (HPA-1010): the last move of his spec's afterimage he began
   // (rules/echo.ts).
   recording: Recording | null;
+  // Authored (HPA-1080): the afterimages that wait for his call (rules/wake.ts).
+  wake: Wake;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -429,6 +432,9 @@ export interface Effect {
   // the same one for its body, the effect it stands in, and everything it
   // spawns.
   echo?: Echo;
+  // Authored (HPA-1080): a called afterimage of its owner's wake on its way
+  // (rules/wake.ts).
+  dash?: Dash;
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };

@@ -137,6 +137,15 @@ import {
   echoTick,
   echoWaits,
 } from './rules/echo';
+import {
+  wakeDash,
+  wakeEnd,
+  wakeLeave,
+  wakeRally,
+  wakeRead,
+  wakeResponses,
+  wakeStep,
+} from './rules/wake';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import {
   chargeAlter,
@@ -2214,6 +2223,12 @@ export class Match {
                   (e) => e.echo && e.owner === this.fighters.indexOf(self),
                 ),
               ) ??
+              wakeRead(
+                self,
+                selector & 0x3f,
+                () => this.effects,
+                () => this.fighters.indexOf(self),
+              ) ??
               self.variables[selector & 0x3f] ??
               0);
     return compare === 1
@@ -2429,6 +2444,18 @@ export class Match {
         if (body) this.take(body);
         break;
       }
+      // Authored (HPA-1080): the fighter leaves a still afterimage where he
+      // stands, or calls those that wait (rules/wake.ts), which the match takes
+      // as it would any object. A decided round leaves and calls none.
+      case 'wake':
+        if (actor === self && !this.winner && !this.picking)
+          wakeLeave(self, event.gap, this.roundTicks);
+        break;
+      case 'rally':
+        if (actor === self && !this.winner && !this.picking)
+          for (const dash of wakeRally(self, owner, event, this.roundTicks))
+            this.take(dash);
+        break;
       // Authored (HPA-1267): a stuck charge (rules/charge.ts). The object
       // follows the opponent the move met (spawn flags 0x26: it follows its
       // parent, as a held object does), takes no slot of the owner's object
@@ -3513,8 +3540,11 @@ export class Match {
   // reaches it (0x40f0d0): a box takes every victim it reaches that tick.
   private boxContact(source: Fighter | Effect, owner: number) {
     if (source.connected) return [];
+    // Authored (HPA-1080): a called afterimage meets each fighter it crosses
+    // once, so it never counts as connected.
+    const met = 'clip' in source ? source.dash?.met : undefined;
     return this.fighters.flatMap((target, i) =>
-      this.hostile(owner, i) && target.shown
+      this.hostile(owner, i) && target.shown && !met?.includes(target)
         ? this.contact(source, owner, target)
         : [],
     );
@@ -3567,14 +3597,15 @@ export class Match {
       target,
       bodies,
     )!;
+    // Authored (HPA-1080): the last contact of a full call takes its finisher
+    // (rules/wake.ts).
+    const responses =
+      'clip' in source && source.dash
+        ? wakeResponses(source, target, this.effects)
+        : source.responses;
     // Authored (HPA-1009): a strike that reaches a fighter behind his walking
     // guard from the front is guarded at any height (rules/guardwalk.ts).
-    const wall = guardWalkSlot(
-      target,
-      this.origin(source).x,
-      box,
-      source.responses,
-    );
+    const wall = guardWalkSlot(target, this.origin(source).x, box, responses);
     const guarding = wall !== undefined || this.guarding(target, box);
     let slot = wall ?? responseSlot(target, guarding, crouching);
     // 0x40f4c9, 0x40f4fa: a CPU guarding on its feet whose guard response
@@ -3584,10 +3615,10 @@ export class Match {
       slot < 5 &&
       guarding &&
       this.driven(target) &&
-      HIT_RESPONSES.has(source.responses[slot])
+      HIT_RESPONSES.has(responses[slot])
     )
       slot = 7 - slot;
-    const response = source.responses[slot];
+    const response = responses[slot];
     // 0x40f539: a response id selects the victim action from the victim's
     // own table. Another player's follows its Ryuko twin's rules
     // (export_fighter), so `victim` is Ryuko's number for it; the reactions
@@ -3625,9 +3656,10 @@ export class Match {
         hitStop: reaction?.stop ?? 0,
         // The reaction's other stop (0x4136ae) reaches the striker's owner
         // whether its body or one of its objects struck.
-        // Authored (HPA-1010): an afterimage's blow stops no one but its victim.
+        // Authored (HPA-1010): an afterimage's blow stops no one but its victim,
+        // nor (HPA-1080) a called one's.
         attackerStop:
-          'clip' in source && source.echo
+          'clip' in source && (source.echo || source.dash)
             ? 0
             : (reaction?.attackerStop ?? reaction?.stop ?? 0),
         reaction: reaction?.action as AnimatedAction | undefined,
@@ -3677,9 +3709,10 @@ export class Match {
     type Holder = Fighter | Effect;
     const holders: [Holder, number][] = [
       ...this.fighters.map((f, owner): [Holder, number] => [f, owner]),
-      // Authored (HPA-1010): an afterimage's boxes meet no other box.
+      // Authored (HPA-1010): an afterimage's boxes meet no other box, nor
+      // (HPA-1080) a called one's.
       ...this.effects
-        .filter((e) => !e.echo)
+        .filter((e) => !e.echo && !e.dash)
         .map((e): [Holder, number] => [e, e.owner]),
     ];
     const boxAt = (o: Holder, slot: number) =>
@@ -3772,7 +3805,9 @@ export class Match {
         if (body.kind & 6) bodies.push([at, body, e]);
       // Every slot: ALEX's REF OBJ (265) strikes 2000 pixels down from slot
       // 0 (PC 3842).
-      if (!e.connected) strikers.push([at, [e.box, ...e.boxes], e]);
+      // Authored (HPA-1080): a called afterimage strikes fighters alone, so no
+      // object's body uses up its one hit.
+      if (!e.connected && !e.dash) strikers.push([at, [e.box, ...e.boxes], e]);
     }
     this.fighters.forEach((f, owner) => {
       if (f.connected) return;
@@ -4761,6 +4796,12 @@ export class Match {
     // Authored (HPA-1360): an authored shot holds through a super's freeze
     // (rules/freeze.ts), a handler it queued kept until the freeze ends.
     if (freezeHold(this, e)) return;
+    // Authored (HPA-1080): a called afterimage moves as the wake's rule says
+    // and runs no script of its own (rules/wake.ts).
+    if (e.dash) {
+      if (!wakeDash(e)) this.delete(e);
+      return;
+    }
     // Authored (HPA-1010): an afterimage's body enters the next step it
     // recorded when its tick comes, with nothing of the last step's left on it.
     if (e.echo?.body === e) {
@@ -5019,6 +5060,9 @@ export class Match {
         timedStep(f);
         this.burnt(owner, memoryStep(f));
         echoStep(f, this.roundTicks);
+        // Authored (HPA-1080): his waiting afterimages fade, but for a
+        // super's freeze (rules/wake.ts).
+        if (!this.freeze) wakeStep(f);
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its
@@ -5042,9 +5086,11 @@ export class Match {
         timedStep(f, true);
         fuseStep(f, true);
         memoryEnd(f);
+        wakeEnd(f);
       }
-      // Authored (HPA-1010): and of every afterimage, with the objects it spawned.
-      for (const e of this.effects) if (e.echo) this.delete(e);
+      // Authored (HPA-1010): and of every afterimage, with the objects it spawned,
+      // and (HPA-1080) every called one.
+      for (const e of this.effects) if (e.echo || e.dash) this.delete(e);
     }
     // Authored (HPA-1008): his armour goes on and off with the drawing he
     // showed last (rules/armour.ts), through a decided round too: it comes
@@ -5303,13 +5349,15 @@ export class Match {
         refused.add(contact);
         continue;
       }
-      source.connected = true;
+      if ('clip' in source && source.dash) source.dash.met.push(target);
+      else source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
       // Authored (HPA-1010): an afterimage's blow is none a move memory knows,
-      // and opens no cancel for the fighter (rules/echo.ts).
-      const echoed = 'clip' in source && source.echo;
+      // and opens no cancel for the fighter (rules/echo.ts), nor (HPA-1080) is a
+      // called one's (rules/wake.ts).
+      const echoed = 'clip' in source && (source.echo || source.dash);
       if (!error && !echoed && memoryMeets(this, contact, (e) => this.cut(e)))
         continue;
       // 0x40f384 raises the striker's player's armed counter before the
