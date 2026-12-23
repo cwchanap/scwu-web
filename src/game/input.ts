@@ -869,6 +869,9 @@ export class InputStream {
   // Whether this player's last press came from a pad, so a prompt names the
   // pad's button over the key.
   onPad = false;
+  // When it was, in presses counted over every stream: 0 before the first.
+  pressedAt = 0;
+  private static presses = 0;
 
   constructor(binding: Binding) {
     this.keys = binding.keys;
@@ -1035,6 +1038,7 @@ export class InputStream {
   private hold(source: string, control: Control) {
     if (this.blocked.has(source)) return;
     this.onPad = source.startsWith('pad:');
+    this.pressedAt = ++InputStream.presses;
     this.down.set(source, control);
     if (!this.held(control, source))
       this.queued.set(control, (this.queued.get(control) ?? 0) + 1);

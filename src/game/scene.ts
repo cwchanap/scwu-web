@@ -1668,11 +1668,15 @@ export class TrainingScene extends Phaser.Scene {
       this.formOverlay.draw(picking, grid, picking === select, this.exCap);
     else this.formOverlay.hide();
   }
-  // The key or button that flips a side's forms (HPA-1082): 1P drives both
-  // sides of a solo select (HPA-1219), and each its own once 2P has joined.
+  // The key or button that flips a side's forms (HPA-1082): each player's own
+  // once 2P has joined, and before, when both players' controls drive a solo
+  // select (HPA-1219), those last pressed.
   private exCap = (side: number) => {
+    const [one, two] = this.inputs;
     const player =
-      this.select instanceof CharacterSelect && this.select.joined ? side : 0;
+      this.select instanceof CharacterSelect && this.select.joined
+        ? side
+        : Number(two.pressedAt > one.pressedAt);
     const { key, pad } = this.exCaps[player];
     return this.inputs[player].onPad ? (pad ?? key) : (key ?? pad);
   };
