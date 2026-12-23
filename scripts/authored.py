@@ -1285,22 +1285,22 @@ def export_authored(fighter, folder, donors, originals=()):
     programs, face = source["select"]["actions"], str(source["select"]["face"])
     cards = {str(u16(bytes(r), 1)) for r in programs[face] if r[0] == 0x1f and u16(bytes(r), 1)}
     # A donor whose face shows no close-up but its small figure, moving in place (HPA-1080, spec.json `ui.portraitAt`):
-    # every display of its face shows the portrait instead, as image `image` at (`dx`, `dy`).
+    # the face stays that figure, as his drawings have it, and the portrait is the VS card's picture, the donor's image
+    # `image`, each display of it at `dy`.
     if at := spec["ui"].get("portraitAt"):
-        if set(at) != {"image", "dx", "dy"} or at["image"] in sizes or not 0 < at["image"] < 8191:
-            sys.exit(f"{who}'s ui.portraitAt is {json.dumps(at)}, not {{image, dx, dy}} with an image number {donor} "
-                     "does not use; refusing to export.")
-
-        def portrayed(r):
-            flags = u16(bytes(r), 3) & ~8191
-            return [*r[:3], *struct.pack("<Hhh", flags | at["image"], at["dx"], at["dy"]), *r[9:]]
-
-        programs = dict(programs, **{face: [portrayed(r) if r[0] == 0x0c else r for r in programs[face]]})
+        pictures = [f for s in scripts.values() for f in s["frames"] if f["image"] == at.get("image")]
+        if set(at) != {"image", "dy"} or not pictures:
+            sys.exit(f"{who}'s ui.portraitAt is {json.dumps(at)}, not {{image, dy}} with an image {donor}'s scripts show; "
+                     "refusing to export.")
+        width, height = png_size((folder / spec["ui"]["portrait"]).read_bytes())
+        for f in pictures:
+            f.update(dx=0, dy=at["dy"], width=width, height=height)
 
     def shown_by(keys):
         return sorted({u16(bytes(r), 3) & 8191 for k in keys for r in programs[k] if r[0] == 0x0c})
 
-    portraits, names = shown_by([face]), shown_by([k for k in programs if k != face and k not in cards])
+    faces, names = shown_by([face]), shown_by([k for k in programs if k != face and k not in cards])
+    portraits = [at["image"]] if at else faces
     if len(portraits) != 1 or len(names) != 1:
         sys.exit(f"{donor}'s select programs show {portraits} and {names}, not one portrait and one name; "
                  "refusing to export.")
@@ -1327,6 +1327,7 @@ def export_authored(fighter, folder, donors, originals=()):
     shown |= {f["image"] for name, frames in clips.items() if name != "black" for f in frames}
     shown |= {h["image"] for h in data["held"]}
     shown |= {u16(r, 3) & 8191 for r in idle if r[0] == 0x0c}
+    shown |= set(faces)
     # A fighter who keeps his donor's drawings (HPA-1080, spec.json `keepDrawings`) files each one he shows, or the
     # accents place, as his own, under its number: the donor's placements, offsets and boxes stay as they are.
     kept = {}
@@ -1489,7 +1490,7 @@ def export_authored(fighter, folder, donors, originals=()):
     for r in select[face]:
         if r[0] == 0x1f and str(u16(bytes(r), 1)) in cards:
             r[1:3] = [0, 0]
-    if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {portrait, name}:
+    if shown := {u16(bytes(r), 3) & 8191 for v in select.values() for r in v if r[0] == 0x0c} - {*faces, name}:
         sys.exit(f"{who}'s select programs show {donor}'s images {sorted(shown)}; refusing to export.")
     if armour:
         data["armour"] = armour

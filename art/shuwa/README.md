@@ -422,8 +422,9 @@ cut from the game.
   enters its forward-held charge (its check at age 18 into 237 and 238); SPECIUM is one shot a press, so both are cut.
 - `ui`: his select and HUD art. `portrait` replaces the donor's 419 and `name` her 464 (the select programs' face and
   lettering, found from the donor's select programs; the exporter refuses if they show any other image). `portraitAt` (optional,
-  HPA-1080), `{image, dx, dy}`, is for a donor whose face shows no close-up (3-TIMES's small figure, moving in place): every
-  display of the face shows the portrait instead, as image `image` (a number the donor does not use) at `dx`, `dy`. `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
+  HPA-1080), `{image, dy}`, is for a donor whose face shows no close-up (3-TIMES's small figure, moving in place): the face
+  stays that figure, in the fighter's `keepDrawings`, and the portrait stands on his VS card instead of the donor's image
+  `image`, `dy` from its bottom (at most 216 x 236, inside the card's frame). `tile` is painted over his `seat`'s cell of the CHAR SELECT sheets
   (`select/13.png`, `select/30.png`), or of the forms sheet for a second form. `hudFaceImages` take `hudFace` (their own width and height). `palettes` is his eight
   schemes: his rows replace the donor's rows for the same colours, and his drawings and portrait take them.
 - Files beginning with `voice-` in `sounds` and `cues` produce the exported `voiceSounds` map. The mixer treats hit and knockdown cries as reactions and the other vocals as lines.
@@ -843,7 +844,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
 - every action in `commands` exists in the donor's scripts;
 - nothing of his reaches a `cutInputs` action once its checks are cut;
 - every `patch`, his own or a graft's, finds an event, every `host` target is his, no graft action or image clashes with his or
-  another graft's; `ui.portraitAt`'s image number is one the donor does not use; every `keepDrawings` pose names a donor image;
+  another graft's; `ui.portraitAt`'s image is one the donor's scripts show; every `keepDrawings` pose names a donor image;
 - every fighter-shown image of every script those actions reach maps to a drawing, is an effect or kept (list the exceptions);
 - every `images`/`scriptImages`/`clipImages` drawing and every `fx` file exists and has an anchor; each `fx` file has the donor
   image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;

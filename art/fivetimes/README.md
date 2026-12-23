@@ -9,7 +9,7 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 
 ## Game art
 
-- `game/ui/` contains the select close-up, cell 29 tile (24 × 60), HUD face (70 × 21), lettering (115 × 20)
+- `game/ui/` contains the VS card's portrait (214 × 219), cell 29 tile (24 × 60), HUD face (70 × 21), lettering (115 × 20)
   and eight schemes in `palettes.json`. The first colour in each row is the Commander source colour.
   Apply the schemes to the portrait, the new poses and the accented shared poses. Keep the other UI and
   effects in their original colours.
@@ -27,7 +27,7 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 
 ## Shared drawings
 
-`game/accents.json` places the Commander colours on 44 shared 3-TIMES frames. Keep their silhouettes,
+`game/accents.json` places the Commander colours on 43 shared 3-TIMES frames. Keep their silhouettes,
 alpha and anchors. The HTML sheet uses this data for all three idle frames, the run, jump, axe and two
 hit poses. For HPA-1080, apply the accents to the shared frames before the standard palette swap.
 
@@ -47,7 +47,7 @@ hit poses. For HPA-1080, apply the accents to the shared frames before the stand
    `(x1, y1)`–`(x2, y2)` counts when `(y1 > py) !== (y2 > py)` and
    `px < x1 + (x2 - x1) × (py - y1) / (y2 - y1)`; horizontal edges do not count. This keeps the visor
    light off the helmet outline and leaves the empty eye openings on 155–162 clear.
-   The `blade` group gives the axe on 127–129 and 2003 the gold of his own drawings, so it takes each scheme's trim
+   The `blade` group gives the axe on 127–129 the gold of his own drawings, so it takes each scheme's trim
    as theirs does; only those frames, as 137 and 138 use one of the two colours on their muzzle flame.
 3. Use the result for Commander and as the source for the other seven schemes in `ui/palettes.json`.
    The new poses and portrait already use Commander colours.
@@ -63,6 +63,8 @@ drawings as `{"image": n, "dx", "dy"}` frames and these drawings by `draw`: `cal
 ## Review only
 
 - `studies/commander.png` shows the final pieces beside 3-TIMES idle 113 and SHIN-Z select 318.
+- `studies/portrait.png` is the portrait as drawn (358 × 367), which `game/ui/portrait.png` reduces to the card's size in
+  the same colours. The select screen shows his whole body, as 3-TIMES's does (the owner's choice).
 - `studies/selection.png` compares the original Ruby, Imperial and Flare proposals on the idle and portrait.
 - `studies/commanders.png` holds the three concept portraits in that order, in 724 px square cells.
 
