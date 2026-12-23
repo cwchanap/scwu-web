@@ -82,9 +82,7 @@ export const numberAuthored = (
   players: readonly (Original | null)[],
 ): (Original | Authored | null)[] => {
   const out: (Original | Authored | null)[] = [...players];
-  // A Workers preview runs branch code on main's export (scripts/build.sh),
-  // whose entries may predate `player`: there the seat is still the number.
-  for (const [who, { player, seat }] of Object.entries(AUTHORED_SETTINGS))
-    out[player ?? seat] = who as Authored;
+  for (const [who, { player }] of Object.entries(AUTHORED_SETTINGS))
+    out[player] = who as Authored;
   return out;
 };

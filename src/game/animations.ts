@@ -1,3 +1,4 @@
+import { authoredOf } from './authored';
 import { CHARACTERS, STAGES, twin } from './characters';
 import type { Container, Who } from './characters';
 import ui from './generated/ui.json';
@@ -500,6 +501,9 @@ export function heldFrame(
 // falling under gravity 50 (PC 398) until the fall reaches the floor 13
 // source pixels down on his 9th move, into Round 1 + 27 (slot 1, PC 399).
 export const DORA_LANDING = 267;
+// Authored (HPA-1080): an authored fighter's result and get-up clips take
+// its donor's shapes, as its reactions do (matchReactions.ts styleOf).
+const shapeOf = (who: Who): Who => authoredOf(who)?.donor ?? who;
 // How many times each win calls its stand demo: twice, ZAKU's and
 // PAC-HELO's four times, TRAINING's three (PC 366), otherwise once.
 const winStands = (who: Who) =>
@@ -799,6 +803,7 @@ function twinAnimations(
   z = fighterClips[who],
   yowai = false,
 ) {
+  const shape = shapeOf(who);
   const timeline = (index: number) =>
     (yowai ? yowaiClip : scriptClip)(twin(who, index), who);
   const table: Partial<Record<AnimatedAction, Clip>> = {
@@ -862,7 +867,7 @@ function twinAnimations(
     // MASA's and 3-TIMES's pass calls its two displays ten times (PCs 2038,
     // 1938).
     musicAttack: silent(
-      who === 'masa' || who === 'times'
+      shape === 'masa' || shape === 'times'
         ? Array(10).fill(z.musicAttack).flat()
         : z.musicAttack,
     ),
@@ -877,7 +882,7 @@ function twinAnimations(
     knockdown: clip(z.knockdown),
     // MASA's and 3-TIMES's voice comes from their rolls (Match.action).
     getUp: clip(
-      who === 'masa' || who === 'times'
+      shape === 'masa' || shape === 'times'
         ? z.getUp.map((pose) => ({
             ...pose,
             events: pose.events?.filter((e) => e.op !== 'sound'),
@@ -934,42 +939,42 @@ function twinAnimations(
     // KAY's 勝ち (57) plays flattened up to its hop, waiting on its display
     // (PC 581) until the match lands it into 57 + 10 (rollResult).
     win: clip(
-      who === 'kay' ||
-        who === 'lizard' ||
-        who === 'dido' ||
-        who === 'sakuya' ||
-        who === 'alex' ||
-        who === 'sou' ||
-        who === 'hiso' ||
-        who === 'erus' ||
-        who === 'feng' ||
-        who === 'zenka' ||
-        who === 'masa'
+      shape === 'kay' ||
+        shape === 'lizard' ||
+        shape === 'dido' ||
+        shape === 'sakuya' ||
+        shape === 'alex' ||
+        shape === 'sou' ||
+        shape === 'hiso' ||
+        shape === 'erus' ||
+        shape === 'feng' ||
+        shape === 'zenka' ||
+        shape === 'masa'
         ? [...z.win, ...(z.winLoop ?? [])]
         : z.winRp
           ? [
               ...z.winStand,
               ...z.win.slice(0, -1),
-              ...Array(who === 'kiki' ? 3 : 7)
+              ...Array(shape === 'kiki' ? 3 : 7)
                 .fill(z.winRp)
                 .flat(),
               ...z.win.slice(-1),
             ]
           : [
-              ...Array<Pose[]>(winStands(who)).fill(z.winStand).flat(),
+              ...Array<Pose[]>(winStands(shape)).fill(z.winStand).flat(),
               ...z.win,
               ...(z.winLoop ?? []),
             ],
-      who === 'masa'
+      shape === 'masa'
         ? z.win.length
         : z.winLoop
-          ? z.winStand.length * winStands(who) + z.win.length
+          ? z.winStand.length * winStands(shape) + z.win.length
           : false,
       // OS FENG's holds its last pose with a zero-length display (PC
       // 734), as KAY's (PC 581) and AYA's (PC 605) do.
-      who === 'feng' || who === 'kay'
+      shape === 'feng' || shape === 'kay'
         ? waits(z.win)
-        : who === 'aya'
+        : shape === 'aya'
           ? waits([...z.winStand, ...z.win])
           : undefined,
     ),
@@ -977,17 +982,17 @@ function twinAnimations(
     // the match steps it back at raw −200 (PC 944, rollResult).
     draw: clip(
       [
-        ...Array<Pose[]>(drawStands(who)).fill(z.winStand).flat(),
+        ...Array<Pose[]>(drawStands(shape)).fill(z.winStand).flat(),
         ...z.draw,
         ...(z.drawLoop ?? []),
       ],
-      who === 'sww'
+      shape === 'sww'
         ? z.winStand.length
         : z.drawLoop
-          ? z.winStand.length * drawStands(who) + z.draw.length
+          ? z.winStand.length * drawStands(shape) + z.draw.length
           : false,
       waits([
-        ...Array<Pose[]>(drawStands(who)).fill(z.winStand).flat(),
+        ...Array<Pose[]>(drawStands(shape)).fill(z.winStand).flat(),
         ...z.draw,
         ...(z.drawLoop ?? []),
       ]),

@@ -5,7 +5,7 @@ import type { Who } from '../game/characters';
 
 // Stocks on a full power gauge when it differs from three (characters.ts
 // stocksOf): one for ZAKU and PAC-HELO, two for GOLF and ASURA, five for
-// ZENKA, Z-MEGA, ALPHA, DoraEmon and DELTA, six for SHIN-Z.
+// ZENKA, Z-MEGA, ALPHA, DoraEmon, DELTA and 5-TIMES, six for SHIN-Z.
 export const STOCKS: Partial<Record<Who, number>> = {
   zaku: 1,
   pachelo: 1,
@@ -16,6 +16,7 @@ export const STOCKS: Partial<Record<Who, number>> = {
   alpha: 5,
   dora: 5,
   delta: 5,
+  fivetimes: 5,
   shinz: 6,
 };
 
@@ -95,6 +96,8 @@ export const FACES: Record<Who, string> = {
   toppa: 'toppa/116.png',
   // His select portrait: RYUKO's 419, his drawing of it (HPA-1008).
   delta: 'delta/419.png',
+  // His select portrait (HPA-1080), drawn as 3-TIMES's face has none.
+  fivetimes: 'fivetimes/419.png',
   dora: 'dora/140.png',
   rario: 'rario/234.png',
   training: 'training/234.png',
@@ -3830,6 +3833,104 @@ export const GUIDES_DATA = {
       {
         title: 'Supers & system',
         note: 'Power gauge: hits, blocking and taking damage fill it — each full gauge becomes one stock, up to three for most fighters.',
+        cost: true,
+        rows: [
+          {
+            name: 'Rambu',
+            input: '<span class="motion">↓→↓←</span><kbd>G</kbd>',
+            desc: "His armour bursting off for a dash into a rush of the other fighters' shadows.",
+            cost: 1,
+          },
+          {
+            name: 'SB',
+            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
+            desc: 'Fifteen grenades lobbed in a spread.',
+            cost: 1,
+          },
+          {
+            name: 'MESATSU',
+            input:
+              '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
+            desc: 'For three stocks: a cut-in, then a dash that grabs into a flurry.',
+            cost: 3,
+          },
+        ],
+      },
+    ],
+  },
+  fivetimes: {
+    art: FACES.fivetimes,
+    nameplate: 'fivetimes/139.png',
+    role: "3-TIMES's commander form",
+    tag: 'The commander behind 3-TIMES on his cell (EX flips it): 550 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from every ground attack that connects.',
+    ex: false,
+    sections: [
+      {
+        title: 'Movement & basics',
+        note: '',
+        cost: false,
+        rows: [
+          {
+            name: 'Dashing axe swing',
+            input: '<kbd>G</kbd>',
+            desc: 'Strikes three times; once it connects it cancels into <kbd>J</kbd>, a special or a super.',
+            cost: 0,
+          },
+          {
+            name: 'Grenade',
+            input: '<kbd>H</kbd>',
+            desc: 'Lobbed to hop along the floor. If it connects before he recovers from the throw, he can cancel into a special or a super.',
+            cost: 0,
+          },
+          {
+            name: 'Heavy axe swing',
+            input: '<kbd>J</kbd>',
+            desc: 'Shakes the screen, standing or crouching; once it connects it cancels into a special or a super.',
+            cost: 0,
+          },
+          {
+            name: 'Air attack',
+            input:
+              '<kbd>G</kbd><span class="sep">/</span><kbd>J</kbd> or <kbd>H</kbd> in air',
+            desc: '<kbd>G</kbd> or <kbd>J</kbd> swings the axe; <kbd>H</kbd> fires two shots angled down.',
+            cost: 0,
+          },
+          {
+            name: 'Run',
+            input: '<kbd>⇧</kbd> or <span class="motion">→→</span>',
+            desc: 'He walks and runs 30% faster than 3-TIMES. The run goes on while → is held; ↑ leaps into a high jump. No Hit Up, chuck, double jump or air dash.',
+            cost: 0,
+          },
+        ],
+      },
+      {
+        title: 'Specials',
+        note: 'No stock cost',
+        cost: false,
+        rows: [
+          {
+            name: 'SHORYU',
+            input: '<span class="motion">→↓↘</span><kbd>G</kbd>',
+            desc: 'A crescent slash that rises forward.',
+            cost: 0,
+          },
+          {
+            name: 'FIRE',
+            input: '<span class="motion">↓→</span><kbd>H</kbd>',
+            desc: "A pink crescent that flies across the screen, 15% faster than 3-TIMES's.",
+            cost: 0,
+          },
+          {
+            name: 'DASH P',
+            input: '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>G</kbd>',
+            desc: 'A dashing swing with two shadows of himself; cancels into a super.',
+            cost: 0,
+          },
+        ],
+      },
+      {
+        title: 'Supers & system',
+        note: 'Power gauge: hits, blocking and taking damage fill it — up to five stocks. He has no EX mode.',
         cost: true,
         rows: [
           {
