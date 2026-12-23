@@ -1001,12 +1001,13 @@ def forms_sheet(grids, width, height):
     for y in range(y0, y0 + h):
         row = slice((y * width + x0) * 4, (y * width + x0 + w) * 4)
         grids[13][row] = grids[30][row]
-    # An authored second form's tile takes its cell's whole body: paint_cell draws over what is lit there.
+    # An authored second form's cell starts as GATE LOCK (cell 33's, whose column shears as FORM_CELLS' do), as a free
+    # cell does, so paint_cell keeps the lock's dark edge around the tile and none of the base fighter's face.
     for cell in authored.face_tiles().keys() & set(authored.FORM_CELLS):
         x0, y0 = authored.cell_origin(cell)
         for x, y in authored.cell_body(grids[30], width, cell):
-            at = ((y0 + y) * width + x0 + x) * 4
-            forms[at:at + 4] = b"\xff\xff\xff\xff"
+            at, to = ((from_y + y) * width + from_x + x) * 4, ((y0 + y) * width + x0 + x) * 4
+            forms[to:to + 4] = grids[30][at:at + 4]
     authored.paint_tiles(forms, width, authored.FORM_CELLS)
     return forms
 

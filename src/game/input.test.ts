@@ -756,6 +756,10 @@ describe('the EX cap', () => {
       pad: null,
     });
     expect(exCaps({ slot: 0, keys: {}, pad: [] }).key).toBeNull();
+    expect(exCaps({ ...DEFAULT_BINDINGS[0], slot: null })).toEqual({
+      key: 'E',
+      pad: null,
+    });
   });
 
   it('follows whether the player last pressed on a pad', () => {
