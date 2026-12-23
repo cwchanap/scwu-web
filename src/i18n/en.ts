@@ -200,7 +200,7 @@ const windValues: Record<WindSetting, string> = {
   galeLeft: 'Gale left',
 };
 const windNotes: Record<WindSetting, string> = {
-  off: 'The wind is off.',
+  off: 'No wind, unless a fighter in the match brings it.',
   right:
     'Blows right. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it and ×{intoIt} into it.',
   left: 'Blows left. Walking and dashing ±{walk}%, bodies in the air drift {drift}\u00a0px/s, shots ×{withIt} with it and ×{intoIt} into it.',
@@ -315,7 +315,7 @@ export const en = {
     previousWind: 'Previous wind',
     nextWind: 'Next wind',
     windHelp:
-      'Free practice only. Off by default. In the match an arrow on the HUD shows it and wind streaks drift across the stage; VS and story keep no wind.',
+      'This setting works in free practice only, Off by default. A fighter who brings the wind makes it blow from behind them in Vs. CPU and Vs. 2P, and in free practice while this is Off; story has none. In the match an arrow on the HUD shows the wind and streaks drift across the stage.',
     windValues,
     windNotes,
     select: 'Character select',

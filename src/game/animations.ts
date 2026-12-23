@@ -249,9 +249,10 @@ export type SourceEvent =
   // Authored (HPA-1010, match.ts command): `veto` refuses the command that
   // enters the move while its variable (as `test` reads it) is == (1), > (2) or
   // < (3) `value`: nothing is entered, spent or cancelled, and the presses are
-  // used up. `turn` turns the fighter to the opponent he fights.
+  // used up. `turn` turns the fighter to the opponent he fights, or with
+  // `downwind` (HPA-1051) to where the wind blows.
   | { op: 'veto'; selector: number; compare: number; value: number }
-  | { op: 'turn' }
+  | { op: 'turn'; downwind: number }
   // Authored (HPA-1010, rules/echo.ts): `echo` leaves the fighter's afterimage,
   // which plays again the move he last began, from where it began.
   | { op: 'echo' }

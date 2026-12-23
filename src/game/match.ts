@@ -90,7 +90,7 @@ import {
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { leavesHeld, oneGrab, opensHold } from './rules/grab';
-import { practiceWind, windPush, windShot } from './rules/wind';
+import { roundWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
 import type { Wind } from './wind';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
@@ -432,9 +432,9 @@ export class Match {
     enemyBars: false,
     wind: 'off',
   };
-  // Authored (HPA-1050): the whole-stage wind, set by usePractice out of
-  // the practice option, or by a test (rules/wind.ts). Each match owns its
-  // own copy, never the module constant — a later ticket may write
+  // Authored (HPA-1050): the whole-stage wind, set as each round starts and
+  // by usePractice, or by a test (rules/wind.ts roundWind). Each match owns
+  // its own copy, never the module constant — a later ticket may write
   // match.wind.dir.
   wind: Wind = { ...WIND_OFF };
   // Authored (HPA-767). Only useCheats installs the frozen snapshot.
@@ -557,13 +557,13 @@ export class Match {
     useCheats(this);
   }
   // Authored (HPA-1050): the Menu's practice settings, which carry the
-  // whole-stage wind for free practice alone (rules/wind.ts).
-  // ponytail: this recomputes the wind from the practice option on every
-  // practice change — HPA-1051 must revisit once a match turns its own
-  // wind (turnWind/startGale), so a Menu toggle does not reset it.
+  // whole-stage wind for free practice alone. The wind is asked again only
+  // when its option changes (HPA-1051), so another toggle leaves a match's
+  // wind as it is, turned or risen (rules/wind.ts turnWind, startGale).
   usePractice(options: PracticeOptions) {
+    const changed = options.wind !== this.practice.wind;
     this.practice = { ...options };
-    this.wind = practiceWind(this, options.wind);
+    if (changed) this.wind = roundWind(this, options.wind);
   }
   private cheatSeat(f: Fighter, i: number) {
     cheatSeat(this, f, i);
@@ -697,6 +697,7 @@ export class Match {
         }),
       );
     this.clearInput();
+    this.wind = roundWind(this, this.practice.wind);
     // Round setup makes KGT 13 after the stage's objects (0x408ce9).
     if (intro) this.hold(0x65, openingLife(this));
   }
@@ -982,6 +983,7 @@ export class Match {
     this.results = [];
     this.enemy = -1;
     this.enemyTicks = 0;
+    this.wind = roundWind(this, this.practice.wind);
     this.clearInput();
   }
 
@@ -2429,11 +2431,14 @@ export class Match {
           memoryName(self, event.index, event.x, event.y);
         break;
       // Authored (HPA-1010): the fighter turns to the opponent he fights, as
-      // FLASHBACK's cuts do before each dash. A `veto` is read as the command
-      // enters the move (`command`), never as it plays.
+      // FLASHBACK's cuts do before each dash, or with `downwind` (HPA-1051)
+      // to where the wind blows, keeping his facing while there is none. A
+      // `veto` is read as the command enters the move (`command`), never as it
+      // plays.
       case 'turn':
-        if (actor === self && self.target)
-          self.facing = self.target.x < self.x ? -1 : 1;
+        if (actor !== self) break;
+        if (event.downwind) self.facing = this.wind.dir || self.facing;
+        else if (self.target) self.facing = self.target.x < self.x ? -1 : 1;
         break;
       case 'veto':
         break;

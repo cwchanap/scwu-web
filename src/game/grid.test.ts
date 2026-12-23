@@ -51,7 +51,8 @@ describe('the select grid (HPA-1082)', () => {
   it('finds a fighter’s cell in either form, and its tile on the sheets', () => {
     expect([cellOf('zmega'), cellOf('shinz')]).toEqual([31, 31]);
     expect(gridFighters().filter((who) => who === 'shinz')).toHaveLength(1);
-    expect(GRID[33]).toBeNull();
+    // SAIBA has taken the cell SHIN-Z left (HPA-1051).
+    expect(GRID[33]).toEqual({ base: 'saiba' });
     // Odd columns sit 7 lower.
     expect([tileOrigin(0), tileOrigin(31)]).toEqual([
       [0, 0],

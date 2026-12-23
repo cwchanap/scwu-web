@@ -530,7 +530,7 @@ describe('wind option (HPA-1050)', () => {
   it('renders each setting’s English note exactly, through t()', () => {
     setLanguage('en');
     expect(t('match.windNotes.off', windNoteArgs('off'))).toBe(
-      'The wind is off.',
+      'No wind, unless a fighter in the match brings it.',
     );
     expect(t('match.windNotes.right', windNoteArgs('right'))).toBe(
       'Blows right. Walking and dashing ±20%, bodies in the air drift 60\u00a0px/s, shots ×1.5 with it and ×0.5 into it.',

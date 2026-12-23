@@ -12,7 +12,7 @@ import { base, enter, playing, RYUKO, spawn, strike } from '../testing';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind } from '../wind';
 import {
-  practiceWind,
+  roundWind,
   startGale,
   turnWind,
   windPush,
@@ -24,7 +24,6 @@ import {
 // stubs with no Match: walking and dashing, bodies in free flight, and
 // shots, the last with the gale's stall and fall.
 
-const free = { mode: 'practice' as Mode, versus: false };
 const windMatch = (dir: -1 | 0 | 1, gale = false) => ({ wind: { dir, gale } });
 
 const fighter = (over: Partial<Fighter> = {}) =>
@@ -68,25 +67,54 @@ const step = (m: { wind: Wind }, e: Effect) => {
 };
 
 describe('the wind rule (HPA-1050)', () => {
-  describe('practiceWind', () => {
-    it('maps each setting to its wind', () => {
-      expect(practiceWind(free, 'off')).toEqual({ dir: 0, gale: false });
-      expect(practiceWind(free, 'right')).toEqual({ dir: 1, gale: false });
-      expect(practiceWind(free, 'left')).toEqual({ dir: -1, gale: false });
-      expect(practiceWind(free, 'galeRight')).toEqual({ dir: 1, gale: true });
-      expect(practiceWind(free, 'galeLeft')).toEqual({ dir: -1, gale: true });
+  // The seated fighters the round's wind looks among, 1P first.
+  const round = (mode: Mode, who: Who[] = ['ryuko', 'ryuko']) => ({
+    mode,
+    versus: false,
+    natives: who.map((w) => fighter({ who: w })),
+  });
+
+  describe('roundWind', () => {
+    it('maps each free-practice setting to its wind', () => {
+      const free = round('practice');
+      expect(roundWind(free, 'off')).toEqual({ dir: 0, gale: false });
+      expect(roundWind(free, 'right')).toEqual({ dir: 1, gale: false });
+      expect(roundWind(free, 'left')).toEqual({ dir: -1, gale: false });
+      expect(roundWind(free, 'galeRight')).toEqual({ dir: 1, gale: true });
+      expect(roundWind(free, 'galeLeft')).toEqual({ dir: -1, gale: true });
     });
 
-    it('is off outside free practice', () => {
-      expect(practiceWind({ mode: 'cpu', versus: false }, 'right')).toEqual(
-        WIND_OFF,
-      );
+    it('takes the setting in free practice alone', () => {
+      expect(roundWind(round('cpu'), 'right')).toEqual(WIND_OFF);
+      expect(roundWind(round('story'), 'galeLeft')).toEqual(WIND_OFF);
       expect(
-        practiceWind({ mode: 'story', versus: false }, 'galeLeft'),
+        roundWind({ ...round('practice'), versus: true }, 'right'),
       ).toEqual(WIND_OFF);
-      expect(practiceWind({ mode: 'practice', versus: true }, 'right')).toEqual(
+    });
+
+    // HPA-1051: a fighter whose spec has `game.wind` brings it.
+    it('blows from behind a fighter who brings it, the 1P first', () => {
+      for (const mode of ['practice', 'cpu'] as const) {
+        const blows = (who: Who[]) => roundWind(round(mode, who), 'off');
+        expect(blows(['saiba', 'ryuko'])).toEqual({ dir: 1, gale: false });
+        expect(blows(['ryuko', 'saiba'])).toEqual({ dir: -1, gale: false });
+        expect(blows(['saiba', 'saiba'])).toEqual({ dir: 1, gale: false });
+      }
+      expect(roundWind(round('story', ['saiba', 'ryuko']), 'off')).toEqual(
         WIND_OFF,
       );
+    });
+
+    it('lets a free-practice setting other than Off win over it', () => {
+      const mine: Who[] = ['saiba', 'ryuko'];
+      expect(roundWind(round('practice', mine), 'galeLeft')).toEqual({
+        dir: -1,
+        gale: true,
+      });
+      expect(roundWind(round('cpu', mine), 'galeLeft')).toEqual({
+        dir: 1,
+        gale: false,
+      });
     });
   });
 

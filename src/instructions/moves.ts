@@ -17,6 +17,7 @@ export const STOCKS: Partial<Record<Who, number>> = {
   dora: 5,
   delta: 5,
   fivetimes: 5,
+  saiba: 5,
   shinz: 6,
 };
 
@@ -98,6 +99,8 @@ export const FACES: Record<Who, string> = {
   delta: 'delta/419.png',
   // His VS card's portrait (HPA-1080): his select face is a small figure.
   fivetimes: 'fivetimes/2003.png',
+  // Her select portrait, installed as her 419 (HPA-1051).
+  saiba: 'saiba/419.png',
   dora: 'dora/140.png',
   rario: 'rario/234.png',
   training: 'training/234.png',
@@ -5643,6 +5646,113 @@ export const GUIDES_DATA = {
             name: 'BLASTER',
             input: 'at 30% life',
             desc: 'The first hit that takes him to 150 of his 500 life cracks him, once a round. A burst dazes the grounded fighters nearby who are not guarding (jumping avoids it), and his stocks are filled to three. Then he is green with lit vents until the round ends: no guard of any kind, a faster walk, five shards learned at the first landing, and BLASTER VOLTEKKA.',
+            cost: 0,
+          },
+        ],
+      },
+    ],
+  },
+  saiba: {
+    art: FACES.saiba,
+    nameplate: 'saiba/464.png',
+    role: 'New fighter with 520 life',
+    tag: 'A swordswoman who brings the wind, with 520 life and five stocks. It blows from behind her as each round starts, and her throw sends the opponent downwind. Sword and kick chains; no specials or supers yet.',
+    ex: false,
+    sections: [
+      {
+        title: 'Movement & basics',
+        note: '',
+        cost: false,
+        rows: [
+          {
+            name: 'Walk / Crouch',
+            input:
+              '<kbd>A</kbd><kbd>D</kbd><span class="sep">/</span><kbd>S</kbd>',
+            desc: 'Solo play lets the arrow keys move too; in a two-player VS they are player 2’s directions. Hold <kbd>S</kbd> or ↓ to crouch.',
+            cost: 0,
+          },
+          {
+            name: 'Guard',
+            input: 'hold away',
+            desc: 'Jumping attacks break a crouching guard.',
+            cost: 0,
+          },
+          {
+            name: 'Jump / Double Jump',
+            input: '<kbd>W</kbd><span class="sep">,</span> <kbd>W</kbd> in air',
+            desc: 'In the air, release every direction then press jump again; steer with left or right.',
+            cost: 0,
+          },
+          {
+            name: 'Dash / Backdash',
+            input: '<kbd>⇧</kbd> or <span class="motion">→→</span>',
+            desc: 'Double-tap a direction, letting go in between. Hold away with <kbd>⇧</kbd> to backdash. In the air it is an air dash.',
+            cost: 0,
+          },
+          {
+            name: 'Punch chain',
+            input:
+              '<kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
+            desc: 'Sword work: CUT, BACKHAND, then THRUST, which ends the chain and knocks down. Tap again once CUT hits or is blocked, then again as BACKHAND strikes, hit or miss; <kbd>H</kbd> takes the kick chain’s next step instead.',
+            cost: 0,
+          },
+          {
+            name: 'Kick chain',
+            input:
+              '<kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
+            desc: 'KNEE, HEEL, then SPINNING KICK, which ends the chain. Tap again once KNEE hits or is blocked, then again as HEEL strikes, hit or miss; <kbd>G</kbd> takes the sword chain’s next step instead.',
+            cost: 0,
+          },
+          {
+            name: 'Crouch punch / kick',
+            input:
+              '<span class="motion">↓</span><kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
+            desc: 'LOW CUT, a long low slash. SWEEP knocks them down.',
+            cost: 0,
+          },
+          {
+            name: 'Air punch / kick',
+            input: 'in air <kbd>G</kbd><span class="sep">/</span><kbd>H</kbd>',
+            desc: 'DOWNWARD CUT slashes down with the sword. HEEL DROP brings her heel down. An air dash or a double jump changes both.',
+            cost: 0,
+          },
+          {
+            name: 'Hit Up <em>+ chase</em>',
+            input:
+              '<kbd>K</kbd><span class="sep">,</span> then <kbd>W</kbd> on hit',
+            desc: 'UPDRAFT, a rising cut that launches. Press Jump near the end of the impact pause to chase into the air.',
+            cost: 0,
+          },
+          {
+            name: 'Chuck',
+            input: '<kbd>J</kbd> close',
+            desc: 'GO IN PEACE: a grab, even through guard. She lifts the opponent overhead in one hand and opens it, and they are thrown downwind, whichever side she grabbed from.',
+            cost: 0,
+          },
+        ],
+      },
+      {
+        title: 'Supers & system',
+        note: 'Power gauge: hits, blocking and taking damage fill it — up to five stocks. She has no EX mode.',
+        cost: true,
+        rows: [
+          {
+            name: 'Counter Hit',
+            input: '<kbd>K</kbd> while blocking',
+            desc: 'Spend a stock while guarding.',
+            cost: 1,
+          },
+        ],
+      },
+      {
+        title: 'The wind',
+        note: 'Automatic',
+        cost: false,
+        rows: [
+          {
+            name: 'Her wind',
+            input: 'every round',
+            desc: 'In free practice, Vs. CPU and Vs. 2P, each round she is in starts with the wind blowing from behind her, toward the opponent (with two of her, from behind the 1P). It keeps its direction when the fighters change sides. Walking and dashing are faster with it and slower into it, bodies in the air drift downwind, and shots fly the same way. A wind chosen in the Menu wins in free practice.',
             cost: 0,
           },
         ],

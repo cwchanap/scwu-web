@@ -55,8 +55,8 @@ export interface PracticeOptions {
   // Live enemy HP bars (authored, HPA-972): a session option, off by
   // default, applied through TrainingScene.setPractice in every mode.
   enemyBars: boolean;
-  // The whole-stage wind (authored, HPA-1050), off by default; free
-  // practice only (rules/wind.ts practiceWind).
+  // The whole-stage wind (authored, HPA-1050), off by default; the setting is
+  // free practice's alone (rules/wind.ts roundWind).
   wind: WindSetting;
 }
 export interface Fighter {

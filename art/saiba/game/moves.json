@@ -1,0 +1,735 @@
+{
+  "bodies": {
+    "stand": [[-1, -92, 37, 102, 3, 120]],
+    "crouch": [[6, -67, 29, 82, 3, 120]],
+    "air": [
+      [0, -136, 41, 34, 3, 120],
+      [7, -60, 50, 43, 2, 120]
+    ],
+    "fall": [
+      [-3, -141, 39, 52, 3, 100],
+      [-2, -72, 39, 22, 2, 100]
+    ]
+  },
+  "moves": {
+    "178": {
+      "name": "CUT (sword 1)",
+      "frames": [
+        { "draw": "sword1-1", "ticks": 10, "body": ["stand"] },
+        { "draw": "sword1-2", "ticks": 14, "body": ["stand"] },
+        { "draw": "sword1-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 10, "op": "handler", "slot": 2, "action": 179 },
+        { "t": 10, "op": "handler", "slot": 3, "action": 179 },
+        { "t": 10, "op": "sound", "index": 39 },
+        { "t": 10, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 65,
+          "y": -120,
+          "w": 55,
+          "h": 14,
+          "kind": 3,
+          "damage": 16
+        },
+        { "t": 16, "op": "variable", "index": 2 },
+        { "t": 16, "op": "box" }
+      ]
+    },
+    "179": {
+      "name": "CUT, on contact",
+      "frames": [
+        { "draw": "sword1-2", "ticks": 14, "body": ["stand"] },
+        { "draw": "sword1-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 2, "min": 30, "max": 50 },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 180,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 188,
+          "window": 20,
+          "steps": [12289, 8208]
+        },
+        { "t": 6, "op": "variable", "index": 2 }
+      ]
+    },
+    "180": {
+      "name": "BACKHAND (sword 2)",
+      "frames": [
+        { "draw": "sword2-1", "ticks": 10, "body": ["stand"] },
+        { "draw": "sword2-2", "ticks": 14, "body": ["stand"] },
+        { "draw": "sword2-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "power", "selfPower": 3 },
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "motion", "vx": 400 },
+        { "t": 0, "op": "spawn", "action": 395 },
+        { "t": 8, "op": "motion" },
+        { "t": 10, "op": "handler", "slot": 2, "action": 180, "offset": 100 },
+        { "t": 10, "op": "handler", "slot": 3, "action": 180, "offset": 100 },
+        { "t": 10, "op": "sound", "index": 38 },
+        { "t": 10, "op": "responses", "ids": [8, 8, 9, 22, 23, 9] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 60,
+          "y": -115,
+          "w": 60,
+          "h": 18,
+          "kind": 3,
+          "damage": 16
+        },
+        { "t": 16, "op": "handler", "slot": 2 },
+        { "t": 16, "op": "handler", "slot": 3 },
+        {
+          "t": 16,
+          "op": "command",
+          "action": 181,
+          "window": 16,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 16,
+          "op": "command",
+          "action": 189,
+          "window": 16,
+          "steps": [12289, 8208]
+        },
+        { "t": 16, "op": "variable", "index": 2 },
+        { "t": 16, "op": "box" }
+      ]
+    },
+    "180+100": {
+      "name": "BACKHAND, on contact",
+      "frames": [
+        { "draw": "sword2-2", "ticks": 14, "body": ["stand"] },
+        { "draw": "sword2-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "idle", "ticks": 6, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 2, "min": 30, "max": 50 },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 181,
+          "window": 19,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 189,
+          "window": 19,
+          "steps": [12289, 8208]
+        },
+        { "t": 5, "op": "variable", "index": 2 }
+      ]
+    },
+    "181": {
+      "name": "THRUST (sword 3)",
+      "frames": [
+        { "draw": "sword3-1", "ticks": 14, "body": ["stand"] },
+        { "draw": "sword3-2", "ticks": 22, "body": ["stand"] },
+        { "draw": "idle", "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "power", "selfPower": 3 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "responses" },
+        { "t": 0, "op": "box" },
+        { "t": 8, "op": "motion", "vx": 400 },
+        { "t": 14, "op": "motion" },
+        { "t": 14, "op": "sound", "index": 37 },
+        { "t": 14, "op": "power", "selfPower": 20 },
+        { "t": 14, "op": "responses", "ids": [17, 17, 17, 25, 26, 27] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 65,
+          "y": -105,
+          "w": 55,
+          "h": 14,
+          "damage": 26
+        },
+        { "t": 22, "op": "variable", "index": 2 },
+        { "t": 22, "op": "box" }
+      ]
+    },
+    "185": {
+      "name": "LOW CUT (crouch sword)",
+      "frames": [
+        { "draw": "lowcut-1", "ticks": 10, "body": ["crouch"] },
+        { "draw": "lowcut-2", "ticks": 12, "body": ["crouch"] },
+        { "draw": "lowcut-1", "ticks": 8, "body": ["crouch"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 10, "op": "sound", "index": 37 },
+        { "t": 10, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 65,
+          "y": -45,
+          "w": 55,
+          "h": 14,
+          "kind": 1,
+          "damage": 20
+        },
+        { "t": 16, "op": "variable", "index": 2 },
+        { "t": 16, "op": "box" }
+      ]
+    },
+    "186": {
+      "name": "KNEE (kick 1)",
+      "frames": [
+        { "draw": "kick1-1", "ticks": 5, "body": ["stand"] },
+        { "draw": "kick1-2", "ticks": 9, "body": ["stand"] },
+        { "draw": "kick1-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 5, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 5, "op": "handler", "slot": 2, "action": 187 },
+        { "t": 5, "op": "handler", "slot": 3, "action": 187 },
+        { "t": 5, "op": "sound", "index": 39 },
+        { "t": 5, "op": "responses", "ids": [1, 1, 2, 22, 23, 2] },
+        {
+          "t": 5,
+          "op": "box",
+          "x": 40,
+          "y": -75,
+          "w": 32,
+          "h": 22,
+          "kind": 3,
+          "damage": 10
+        },
+        { "t": 10, "op": "variable", "index": 2 },
+        { "t": 10, "op": "box" }
+      ]
+    },
+    "187": {
+      "name": "KNEE, on contact",
+      "frames": [
+        { "draw": "kick1-2", "ticks": 9, "body": ["stand"] },
+        { "draw": "kick1-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 5, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 2, "min": 30, "max": 50 },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 180,
+          "window": 19,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 188,
+          "window": 19,
+          "steps": [12289, 8208]
+        },
+        { "t": 5, "op": "variable", "index": 2 }
+      ]
+    },
+    "188": {
+      "name": "HEEL (kick 2)",
+      "frames": [
+        { "draw": "kick2-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "kick2-2", "ticks": 9, "body": ["stand"] },
+        { "draw": "kick2-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 5, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "power", "selfPower": 3 },
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "motion", "vx": 400 },
+        { "t": 5, "op": "motion" },
+        { "t": 6, "op": "handler", "slot": 2, "action": 188, "offset": 100 },
+        { "t": 6, "op": "handler", "slot": 3, "action": 188, "offset": 100 },
+        { "t": 6, "op": "sound", "index": 37 },
+        { "t": 6, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 6,
+          "op": "box",
+          "x": 50,
+          "y": -110,
+          "w": 38,
+          "h": 24,
+          "kind": 3,
+          "damage": 12
+        },
+        { "t": 11, "op": "handler", "slot": 2 },
+        { "t": 11, "op": "handler", "slot": 3 },
+        {
+          "t": 11,
+          "op": "command",
+          "action": 181,
+          "window": 10,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 11,
+          "op": "command",
+          "action": 189,
+          "window": 10,
+          "steps": [12289, 8208]
+        },
+        { "t": 11, "op": "variable", "index": 2 },
+        { "t": 11, "op": "box" }
+      ]
+    },
+    "188+100": {
+      "name": "HEEL, on contact",
+      "frames": [
+        { "draw": "kick2-2", "ticks": 9, "body": ["stand"] },
+        { "draw": "kick2-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "idle", "ticks": 5, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 2, "min": 30, "max": 50 },
+        {
+          "t": 4,
+          "op": "command",
+          "action": 181,
+          "window": 21,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 4,
+          "op": "command",
+          "action": 189,
+          "window": 21,
+          "steps": [12289, 8208]
+        },
+        { "t": 4, "op": "variable", "index": 2 }
+      ]
+    },
+    "189": {
+      "name": "SPINNING KICK (kick 3)",
+      "frames": [
+        { "draw": "kick3-1", "ticks": 8, "body": ["stand"] },
+        { "draw": "kick3-2", "ticks": 10, "body": ["stand"] },
+        { "draw": "kick3-3", "ticks": 10, "body": ["stand"] },
+        { "draw": "idle", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "responses" },
+        { "t": 0, "op": "box" },
+        { "t": 0, "op": "motion", "vx": 300 },
+        { "t": 8, "op": "sound", "index": 26 },
+        { "t": 8, "op": "power", "selfPower": 16 },
+        { "t": 8, "op": "responses", "ids": [3, 3, 4, 25, 26, 4] },
+        {
+          "t": 8,
+          "op": "box",
+          "x": 55,
+          "y": -100,
+          "w": 45,
+          "h": 22,
+          "damage": 18
+        },
+        { "t": 14, "op": "variable", "index": 2 },
+        { "t": 14, "op": "box" },
+        { "t": 18, "op": "motion" }
+      ]
+    },
+    "194": {
+      "name": "SWEEP (crouch kick)",
+      "frames": [
+        { "draw": "sweep-1", "ticks": 8, "body": ["crouch"] },
+        { "draw": "sweep-2", "ticks": 12, "body": ["crouch"] },
+        { "draw": "sweep-1", "ticks": 8, "body": ["crouch"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 8, "op": "sound", "index": 37 },
+        { "t": 8, "op": "responses", "ids": [7, 7, 7, 25, 26, 7] },
+        {
+          "t": 8,
+          "op": "box",
+          "x": 60,
+          "y": -20,
+          "w": 45,
+          "h": 20,
+          "kind": 1,
+          "damage": 24
+        },
+        { "t": 14, "op": "variable", "index": 2 },
+        { "t": 14, "op": "box" }
+      ]
+    },
+    "182": {
+      "name": "DOWNWARD CUT (air sword)",
+      "end": "hold",
+      "frames": [
+        { "draw": "jump-3", "ticks": 6, "body": ["air"] },
+        { "draw": "aircut-1", "ticks": 8, "body": ["air"] },
+        { "draw": "aircut-2", "ticks": 20, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["fall"] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 65,
+          "compare": 1,
+          "value": 10,
+          "action": 184
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 65,
+          "compare": 1,
+          "value": 20,
+          "action": 183
+        },
+        { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 255 },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 8, "op": "sound", "index": 37 },
+        { "t": 14, "op": "responses", "ids": [5, 5, 4, 28, 5, 27] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 55,
+          "y": -35,
+          "w": 55,
+          "h": 55,
+          "kind": 1,
+          "damage": 16
+        },
+        { "t": 26, "op": "variable", "index": 2 },
+        { "t": 26, "op": "box" },
+        { "t": 34, "op": "variable", "index": 1 },
+        { "t": 34, "op": "window", "mode": 2, "max": 250 },
+        { "t": 34, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 34, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
+      ]
+    },
+    "183": {
+      "name": "DOWNWARD CUT (air sword), from an air dash",
+      "end": "hold",
+      "frames": [
+        { "draw": "jump-3", "ticks": 6, "body": ["air"] },
+        { "draw": "aircut-1", "ticks": 8, "body": ["air"] },
+        { "draw": "aircut-2", "ticks": 20, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["fall"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 50 },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "motion", "ay": 45, "flags": 14 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 8, "op": "sound", "index": 37 },
+        { "t": 14, "op": "responses", "ids": [5, 5, 4, 28, 5, 27] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 55,
+          "y": -35,
+          "w": 55,
+          "h": 55,
+          "kind": 1,
+          "damage": 16
+        },
+        { "t": 26, "op": "variable", "index": 2 },
+        { "t": 26, "op": "box" },
+        { "t": 34, "op": "window", "mode": 2, "max": 250 },
+        { "t": 34, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 34, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
+      ]
+    },
+    "184": {
+      "name": "DOWNWARD CUT (air sword), from a double jump",
+      "end": "hold",
+      "frames": [
+        { "draw": "jump-3", "ticks": 6, "body": ["air"] },
+        { "draw": "aircut-1", "ticks": 8, "body": ["air"] },
+        { "draw": "aircut-2", "ticks": 20, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["fall"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 50 },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 8, "op": "sound", "index": 37 },
+        { "t": 14, "op": "responses", "ids": [5, 5, 4, 28, 5, 27] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 55,
+          "y": -35,
+          "w": 55,
+          "h": 55,
+          "kind": 1,
+          "damage": 16
+        },
+        { "t": 26, "op": "variable", "index": 2 },
+        { "t": 26, "op": "box" },
+        { "t": 34, "op": "window", "mode": 2, "max": 250 },
+        { "t": 34, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 34, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
+      ]
+    },
+    "191": {
+      "name": "HEEL DROP (air kick)",
+      "end": "hold",
+      "frames": [
+        { "draw": "jump-3", "ticks": 6, "body": ["air"] },
+        { "draw": "airheel-1", "ticks": 6, "body": ["air"] },
+        { "draw": "airheel-2", "ticks": 16, "body": ["air"] },
+        { "draw": "airheel-1", "ticks": 6, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["fall"] }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 65,
+          "compare": 1,
+          "value": 10,
+          "action": 193
+        },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 65,
+          "compare": 1,
+          "value": 20,
+          "action": 192
+        },
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 255 },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 12, "op": "sound", "index": 38 },
+        { "t": 12, "op": "responses", "ids": [6, 6, 11, 28, 6, 27] },
+        {
+          "t": 12,
+          "op": "box",
+          "x": 35,
+          "y": -25,
+          "w": 45,
+          "h": 45,
+          "kind": 3,
+          "damage": 14
+        },
+        { "t": 26, "op": "variable", "index": 2 },
+        { "t": 26, "op": "box" },
+        { "t": 34, "op": "variable", "index": 1 },
+        { "t": 34, "op": "window", "mode": 2, "max": 250 },
+        { "t": 34, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 34, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
+      ]
+    },
+    "192": {
+      "name": "HEEL DROP (air kick), from an air dash",
+      "end": "hold",
+      "frames": [
+        { "draw": "jump-3", "ticks": 6, "body": ["air"] },
+        { "draw": "airheel-1", "ticks": 6, "body": ["air"] },
+        { "draw": "airheel-2", "ticks": 16, "body": ["air"] },
+        { "draw": "airheel-1", "ticks": 6, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["fall"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "motion", "ay": 45, "flags": 14 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 12, "op": "sound", "index": 38 },
+        { "t": 12, "op": "responses", "ids": [6, 6, 11, 28, 6, 27] },
+        {
+          "t": 12,
+          "op": "box",
+          "x": 35,
+          "y": -25,
+          "w": 45,
+          "h": 45,
+          "kind": 3,
+          "damage": 14
+        },
+        { "t": 26, "op": "variable", "index": 2 },
+        { "t": 26, "op": "box" },
+        { "t": 34, "op": "window", "mode": 2, "max": 250 },
+        { "t": 34, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 34, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
+      ]
+    },
+    "193": {
+      "name": "HEEL DROP (air kick), from a double jump",
+      "end": "hold",
+      "frames": [
+        { "draw": "jump-3", "ticks": 6, "body": ["air"] },
+        { "draw": "airheel-1", "ticks": 6, "body": ["air"] },
+        { "draw": "airheel-2", "ticks": 16, "body": ["air"] },
+        { "draw": "airheel-1", "ticks": 6, "body": ["air"] },
+        { "draw": "fall", "ticks": 0, "body": ["fall"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 12, "op": "sound", "index": 38 },
+        { "t": 12, "op": "responses", "ids": [6, 6, 11, 28, 6, 27] },
+        {
+          "t": 12,
+          "op": "box",
+          "x": 35,
+          "y": -25,
+          "w": 45,
+          "h": 45,
+          "kind": 3,
+          "damage": 14
+        },
+        { "t": 26, "op": "variable", "index": 2 },
+        { "t": 26, "op": "box" },
+        { "t": 34, "op": "window", "mode": 2, "max": 250 },
+        { "t": 34, "op": "handler", "slot": 1, "action": 9 },
+        { "t": 34, "op": "motion", "vy": -1450, "ay": 80, "flags": 14 }
+      ]
+    },
+    "196": {
+      "name": "GO IN PEACE (Chuck): the grab",
+      "frames": [
+        { "draw": "peace-1", "ticks": 17, "body": ["stand"] },
+        { "draw": "peace-1", "ticks": 20, "body": ["stand"] },
+        { "draw": "idle", "ticks": 10, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 0, "op": "handler", "slot": 2, "action": 197 },
+        { "t": 7, "op": "responses", "ids": [30, 30, 30, 30, 30, 30] },
+        { "t": 7, "op": "box", "x": 35, "y": 6, "w": 41, "h": 3, "kind": 168 },
+        { "t": 8, "op": "box" },
+        { "t": 17, "op": "sound", "index": 40 },
+        { "t": 17, "op": "variable", "index": 2 }
+      ]
+    },
+    "197": {
+      "name": "GO IN PEACE (Chuck): the lift and release",
+      "frames": [
+        { "draw": "peace-1", "ticks": 14, "body": [] },
+        { "draw": "peace-2", "ticks": 30, "body": [] },
+        { "draw": "peace-3", "ticks": 14, "body": [] },
+        { "draw": "idle", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "variable", "index": 3, "value": 30 },
+        { "t": 0, "op": "sound", "index": 25 },
+        { "t": 0, "op": "sound", "index": 10 },
+        { "t": 0, "op": "apply", "response": 30, "x": 60 },
+        { "t": 5, "op": "sound", "index": 37 },
+        { "t": 5, "op": "hold", "flags": 5, "pose": 1, "x": 60, "y": 0 },
+        { "t": 12, "op": "hold", "flags": 5, "pose": 1, "x": 45, "y": -70 },
+        { "t": 20, "op": "hold", "flags": 5, "pose": 1, "x": 20, "y": -140 },
+        { "t": 28, "op": "turn", "downwind": 1 },
+        { "t": 28, "op": "hold", "flags": 5, "pose": 1, "x": 0, "y": -175 },
+        { "t": 44, "op": "sound", "index": 37 },
+        { "t": 44, "op": "apply", "response": 17, "x": 0, "y": -175 },
+        {
+          "t": 44,
+          "op": "power",
+          "selfPower": 5,
+          "otherLife": -36,
+          "otherPower": 5
+        },
+        { "t": 44, "op": "variable", "index": 3 }
+      ]
+    },
+    "200": {
+      "name": "UPDRAFT (Hit Up)",
+      "frames": [
+        { "draw": "updraft-1", "ticks": 6, "body": ["stand"] },
+        { "draw": "updraft-2", "ticks": 14, "body": ["stand"] },
+        { "draw": "updraft-3", "ticks": 20, "body": ["stand"] },
+        { "draw": "idle", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 0, "op": "window", "mode": 1, "type": 1, "action": 202 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 6, "op": "motion", "vx": 250 },
+        { "t": 6, "op": "sound", "index": 12 },
+        { "t": 6, "op": "sound", "index": 40 },
+        {
+          "t": 6,
+          "op": "screen",
+          "y": { "type": 4, "amplitude": 3, "frames": 5 }
+        },
+        { "t": 6, "op": "handler", "slot": 2, "action": 201 },
+        { "t": 6, "op": "responses", "ids": [19, 19, 17, 25, 26, 17] },
+        {
+          "t": 6,
+          "op": "box",
+          "x": 60,
+          "y": -125,
+          "w": 55,
+          "h": 100,
+          "kind": 1,
+          "damage": 15
+        },
+        { "t": 20, "op": "variable", "index": 2 },
+        { "t": 20, "op": "box" },
+        { "t": 30, "op": "motion" }
+      ]
+    },
+    "201": {
+      "name": "UPDRAFT, on a hit: the chase window",
+      "frames": [
+        { "draw": "updraft-2", "ticks": 14, "body": ["stand"] },
+        { "draw": "updraft-3", "ticks": 20, "body": ["stand"] },
+        { "draw": "idle", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 2, "type": 1, "action": 202 },
+        { "t": 0, "op": "variable", "index": 2 },
+        { "t": 0, "op": "motion", "vx": 250 },
+        {
+          "t": 5,
+          "op": "command",
+          "action": 202,
+          "window": 20,
+          "steps": [8203]
+        },
+        { "t": 24, "op": "motion" }
+      ]
+    }
+  }
+}

@@ -68,7 +68,11 @@ def game_settings(who, spec, name_image):
     # it names a stage of the catalog once the stages are exported.
     if "stage" in game and not isinstance(game["stage"], str):
         sys.exit(f"{who}'s game.stage is {game['stage']!r}, not a stage's key; refusing to export.")
-    if unknown := sorted(set(game) - set(checks) - {"stage"}):
+    # Optional: whether the fighter brings the wind (HPA-1051, src/game/rules/wind.ts roundWind).
+    if "wind" in game and type(game["wind"]) is not bool:
+        sys.exit(f"{who}'s game.wind is {game['wind']!r}, not true or false; refusing to export.")
+    optional = [s for s in ("stage", "wind") if s in game]
+    if unknown := sorted(set(game) - set(checks) - set(optional)):
         sys.exit(f"{who}'s game block has {unknown}, which the exporter does not know; refusing to export.")
     # The screens its seat opens in (select.ts selectable): VS single, and story mode when the spec names the story it
     # runs (`story`, story_scenario). TEAM VS needs a card of the fighter's and a tile on its grid (export_authored cuts
@@ -79,7 +83,7 @@ def game_settings(who, spec, name_image):
                  "the spec has a story block naming the route it runs; TEAM VS needs a card and a tile of the "
                  "fighter's, which the export does not make; refusing to export.")
     return dict(name=spec["name"], seat=spec["seat"], player=player, donor=spec["donor"], nameImage=name_image,
-                **{setting: game[setting] for setting in [*checks, *(["stage"] if "stage" in game else [])]})
+                **{setting: game[setting] for setting in [*checks, *optional]})
 
 
 def face_tiles():
@@ -522,13 +526,13 @@ MOVE_EVENTS = {
     # the stage the name of its `index`th learned shard at (x, y) from it (x along its facing). (src/game/match.ts, `command`)
     # `veto` makes the command that enters the move refuse itself while the variable `selector` is (`compare` 1 ==, 2 >,
     # 3 <) `value`, as `test` reads it: nothing is entered, spent or cancelled and its presses are used up. `turn` turns
-    # the fighter to the opponent he fights.
+    # the fighter to the opponent he fights, or with `downwind` 1 (HPA-1051) to where the wind blows.
     "burn": dict(later=0),
     "recall": dict(start=0),
     "payback": dict(),
     "name": dict(index=0, x=0, y=0),
     "veto": dict(selector=0, compare=0, value=0),
-    "turn": dict(),
+    "turn": dict(downwind=0),
     # (HPA-1010, src/game/rules/echo.ts) `echo` leaves the owner's afterimage, which plays again the move he last began, from
     # where it began, as its spec's `echo` block says.
     "echo": dict(),
