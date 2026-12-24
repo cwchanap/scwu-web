@@ -249,9 +249,9 @@ Each hit box spans his body to the tip of the lance or boot, so THRUST reaches a
 
 SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life, five stocks and a 30% guard chip. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules, reactions and sounds are RYUKO's. She has no EX mode and, for now, no skills or supers.
 
-- **Punches.** The <kbd>G</kbd> chain is a cut (16), a backhand (16) and a thrust (26) that knocks down, reaching about 120 source pixels in front of her.
+- **Punches.** The <kbd>G</kbd> chain is a cut (16), a backhand (16) and a thrust (26) that knocks down. The cut and the backhand reach about 170 source pixels in front of her, the thrust about 210.
 - **Kicks.** The <kbd>H</kbd> chain is a knee (10), a heel (12) and a spinning kick (18). The chains cross as RYUKO's do, on a hit or a guard.
-- **Crouching.** <kbd>↓</kbd><kbd>G</kbd> is a low cut (20); <kbd>↓</kbd><kbd>H</kbd> is a sweep (24) that knocks down.
+- **Crouching.** <kbd>↓</kbd><kbd>G</kbd> is a low cut (20); <kbd>↓</kbd><kbd>H</kbd> is a sweep (24) that knocks down and, unlike her other basics, does not cancel into a dash.
 - **In the air.** <kbd>G</kbd> is a downward cut (16) and <kbd>H</kbd> a heel drop (14), with the double jump's and the air dash's variants.
 - **Hit Up** is UPDRAFT (15): a rising cut that launches. Press Jump near the end of the impact pause to chase into the air, as the cast's.
 - **Chuck** is GO IN PEACE (36): she lifts the opponent overhead in one hand and opens it, and the wind carries him off, downwind whichever side she grabbed him from.

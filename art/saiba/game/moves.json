@@ -368,7 +368,7 @@
         { "draw": "sweep-1", "ticks": 8, "body": ["crouch"] }
       ],
       "events": [
-        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "window", "mode": 1, "min": 31, "max": 50 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 0, "op": "power", "selfPower": 5 },
         { "t": 8, "op": "sound", "index": 37 },
@@ -700,9 +700,9 @@
           "t": 6,
           "op": "box",
           "x": 65,
-          "y": -140,
+          "y": -160,
           "w": 57,
-          "h": 110,
+          "h": 130,
           "kind": 1,
           "damage": 15
         },
