@@ -188,7 +188,7 @@ Measured on the drawings, in game pixels from the anchor, for SCWU-31's hit boxe
 | ADVENT, the plunge    | `advent-4`  | 18                   | 32 below |
 | OVERSHADOW            | `shadow-5`  | 197                  | 125      |
 | AKASHIC, the thrust   | `bird-2`    | 201                  | 155      |
-| AKASHIC, the fly-past | `dive-4`    | 166                  | 199      |
+| AKASHIC, the fly-past | `dive-4`    | 180                  | 212      |
 | SANCTUS, the catch    | `sanctus-3` | 93, her open hand    | 184      |
 
 ### Effects

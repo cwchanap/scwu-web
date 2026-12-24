@@ -93,6 +93,7 @@ BY_EYE = {
     "walk-2": ("7dcc102f", dict(short=0.84)),
 }
 GEM = {}  # six-wing drawings that hide her gem: where it would be on the sprite, x, y
+LEAST_GEM = 15  # px of red with its outline: the smallest patch gem() takes for her gem. Partly hidden, on shadow-4, it is 18
 PAD = 200
 LEAST = {"coat": 40, "skirt": 90, "boots": 160}  # px, costume()
 IN_HAIR = {"coat": 0.25, "skirt": 0.4, "boots": 0.1}  # the share of its edge a garment may have on her hair: boots never touch it
@@ -186,6 +187,26 @@ def browns(spr):
     return spr
 
 
+def gem(spr):
+    """Her red gem on a six-wing sprite, as a mask, or None where it is hidden: the red patch with the most of the cuirass and
+    the gold along its edge. Her open mouth is as red, but only skin touches it, and a speck on the gold is smaller."""
+    lab, n = ndi.label(is_col(spr, keys.colours(ANGEL["ruby"])), np.ones((3, 3)))
+    worn = is_col(spr, keys.colours(ANGEL["armour"]) + keys.colours(ANGEL["gold"]) + keys.colours(keys.BANDS))
+    best, most = None, 0
+    for i in range(1, n + 1):
+        blob = lab == i
+        touch = (ndi.binary_dilation(blob) & ~blob & worn).sum()
+        if blob.sum() >= LEAST_GEM and touch > most:
+            best, most = blob, touch
+    return best
+
+
+def middle(spr, blob):
+    """The gem's middle, x, y: of its two flat tones, without its outline."""
+    ys, xs = np.nonzero(blob & is_col(spr, keys.colours(ANGEL["ruby"])[:2]))
+    return int(np.median(xs)), int(np.median(ys))
+
+
 def stray(spr):
     """Four mistakes of the colour step on the six-wing drawings: a line in her hair that took the skin's outline goes back to
     the hair's shadow, a warm patch of a few pixels on the robe to the robe's shadow, orange specks in her hair's
@@ -206,18 +227,17 @@ def stray(spr):
     gold = keys.colours(ANGEL["gold"])  # the halo and the clasp on her hair are drawn with gold's light tone, its shadow is not
     orange = is_col(spr, gold[1:]) & ~ndi.binary_dilation(is_col(spr, gold[:1]), iterations=2)
     out[orange & (ndi.uniform_filter(is_col(spr, hair).astype(np.float32), 9) > 0.2), :3] = hair[1]
-    lab, n = ndi.label(is_col(spr, keys.colours(ANGEL["ruby"])), np.ones((3, 3)))
-    if n:
-        rings = [ndi.binary_dilation(lab == i) & (lab != i) for i in range(1, n + 1)]
-        worn = is_col(spr, keys.colours(ANGEL["armour"]) + keys.colours(ANGEL["gold"]))
+    jewel = gem(spr)
+    if jewel is not None:
+        gx, gy = middle(spr, jewel)
         flesh = is_col(spr, skin)
-        middles = ndi.center_of_mass(lab > 0, lab, range(1, n + 1))
-        gem = max(range(n), key=lambda i: (rings[i] & worn).sum())
-        for i, (y, x) in enumerate(middles):
-            on_skin = (rings[i] & flesh).sum() > 0.4 * rings[i].sum()
-            mouth = on_skin and middles[gem][0] - y > 15 and abs(x - middles[gem][1]) < 45
-            if i != gem and not mouth:
-                out[lab == i + 1, :3] = skin[2] if on_skin else keys.colours(ANGEL["gold"])[2]
+        lab, n = ndi.label(is_col(spr, keys.colours(ANGEL["ruby"])) & ~jewel, np.ones((3, 3)))
+        for i, (y, x) in enumerate(ndi.center_of_mass(lab > 0, lab, range(1, n + 1)), 1):
+            ring = ndi.binary_dilation(lab == i) & (lab != i)
+            on_skin = (ring & flesh).sum() > 0.4 * ring.sum()
+            mouth = on_skin and gy - y > 15 and abs(x - gx) < 45
+            if not mouth:
+                out[lab == i, :3] = skin[2] if on_skin else keys.colours(ANGEL["gold"])[2]
     return out
 
 
@@ -227,10 +247,11 @@ def trims(spr, star):
     teal lining or cuirass along its edge, and not on the sword's guard (star: its middle, in sprite px)."""
     out = spr.copy()
     y, x = np.indices(spr.shape[:2])
-    gem = np.nonzero(is_col(spr, keys.colours(ANGEL["ruby"])[:2]))
+    jewel = gem(spr)
     far = np.ones(spr.shape[:2], bool)
-    if gem[0].size:
-        far = np.hypot(x - np.median(gem[1]), y - np.median(gem[0])) > 28
+    if jewel is not None:
+        gx, gy = middle(spr, jewel)
+        far = np.hypot(x - gx, y - gy) > 28
     armour = is_col(spr, keys.colours(ANGEL["armour"]))
     for r, g, b in keys.colours(ANGEL["armour"]):
         out[far & (spr[..., :3] == (r, g, b)).all(-1), 0] = r - 8
@@ -336,11 +357,11 @@ def patches(spr, names, least):
 
 def hover(name, spr):
     """The anchor of a six-wing drawing (HANG, LANDED)."""
-    ruby = np.nonzero(is_col(spr, keys.colours(ANGEL["ruby"])[:2]))
+    jewel = gem(spr)
     if name in GEM:
         x, y = GEM[name]
-    elif ruby[0].size:
-        x, y = int(np.median(ruby[1])), int(np.median(ruby[0]))
+    elif jewel is not None:
+        x, y = middle(spr, jewel)
     else:
         sys.exit(f"{name}: her gem is hidden. Put where it would be in GEM.")
     if name in LANDED:
