@@ -25,10 +25,11 @@ CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED
 SCRIPTS = {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
            "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196"}
 LONGEST = 1500  # ms: a held frame shows this long before the clip starts again
+GAP = 16  # px between two fighters' furthest reach, and at a card's edges
 
 PAGE = """<!doctype html><meta charset="utf-8"><title>SAIBA animation preview</title>
 <style>body{margin:24px;background:#1b2230;color:#e8e8f0;font:14px system-ui}h1,h2{font-weight:600}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(560px,1fr));gap:16px}
+.grid{display:flex;flex-wrap:wrap;gap:16px}
 .card,.cell{background:#28589c;border-radius:6px;padding:8px}.card canvas,.cell img{image-rendering:pixelated;display:block}
 .sheet{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.cell{position:relative}
 .cell i{position:absolute;width:7px;height:7px;margin:-3px;border-radius:4px;background:#f33}</style>
@@ -38,12 +39,12 @@ const D=/*DATA*/null,img={},t0=performance.now(),cards=[];
 for(const k in D.images){img[k]=new Image();img[k].src=D.images[k]}
 for(const [g,rows] of Object.entries(D.groups)){const h=document.createElement('h2');h.textContent=g;const d=document.createElement('div');
  d.className='grid';clips.append(h,d);for(const r of rows){const c=document.createElement('div');c.className='card';c.textContent=r.name;
- const v=document.createElement('canvas');v.width=560;v.height=490;c.append(v);d.append(c);cards.push([v.getContext('2d'),r])}}
+ const v=document.createElement('canvas');v.width=r.w;v.height=490;c.append(v);d.append(c);cards.push([v.getContext('2d'),r])}}
 for(const s of D.sheet){const c=document.createElement('div');c.className='cell';const m=new Image();m.src=D.images['saiba/'+s.name];
  const a=document.createElement('i');a.style.left=8+s.anchor[0]+'px';a.style.top=8+s.anchor[1]+'px';c.append(m,a,s.name+' '+s.size.join(' x '));sheet.append(c)}
 function at(fr,t){t%=fr.reduce((a,f)=>a+f.ms,0);for(const f of fr){if(t<f.ms)return f;t-=f.ms}}
-(function draw(now){const t=(window.freeze??now-t0);for(const [x,r] of cards){x.clearRect(0,0,560,490);x.fillStyle='#183c70';x.fillRect(0,456,560,2);
- [['ryuko',90],['saiba',270],['shuwa',470]].forEach(([w,cx])=>{if(!r[w])return;const f=at(r[w],Math.max(0,t)),m=img[f.img];if(!m.complete)return;
+(function draw(now){const t=(window.freeze??now-t0);for(const [x,r] of cards){x.clearRect(0,0,r.w,490);x.fillStyle='#183c70';x.fillRect(0,456,r.w,2);
+ Object.entries(r.x).forEach(([w,cx])=>{const f=at(r[w],Math.max(0,t)),m=img[f.img];if(!m.complete)return;
  x.save();x.translate(cx,456);if(f.flip)x.scale(-1,1);x.drawImage(m,-f.ax,-f.ay);x.restore()})}requestAnimationFrame(draw)})(t0)
 </script>"""
 
@@ -66,6 +67,21 @@ def cast_clip(who, export, name, images):
     return frames or None
 
 
+def lay(row, widths):
+    """Each fighter's origin x and the card's width, from how far the clip's frames reach to each side, so that none is
+    cut off or drawn over another."""
+    x, at = GAP, {}
+    for who in ("ryuko", "saiba", "shuwa"):
+        if not row.get(who):
+            continue
+        sides = [(f["ax"], widths[f["img"]] - f["ax"]) for f in row[who]]
+        sides = [s[::-1] if f.get("flip") else s for f, s in zip(row[who], sides)]
+        left = max(s[0] for s in sides)
+        at[who] = x + left
+        x += left + max(s[1] for s in sides) + GAP
+    return at, x
+
+
 def main(page=ROOT / "out/preview.html"):
     anchors = json.loads((ROOT / "sprites/anchors.json").read_text())
     here = {k: v for k, v in anchors.items() if (ROOT / "sprites" / f"{k}.png").exists()}
@@ -86,6 +102,10 @@ def main(page=ROOT / "out/preview.html"):
                 dict(img=f"saiba/{k}", ax=anchors[k]["anchor"][0] - dx, ay=anchors[k]["anchor"][1] - dy, ms=min(t * 10, LONGEST))
                 for k, t, dx, dy in frames], **{who: cast_clip(who, exports[who], name, images) for who in CAST}))
             order += [f[0] for f in frames]
+    widths = {k: int.from_bytes(base64.b64decode(v.split(",")[1])[16:20]) for k, v in images.items()}  # PNG's IHDR
+    for rows in groups.values():
+        for row in rows:
+            row["x"], row["w"] = lay(row, widths)
     sheet = [dict(name=k, **anchors[k]) for k in dict.fromkeys(order + list(anchors))]
     page = Path(page)
     page.parent.mkdir(parents=True, exist_ok=True)
