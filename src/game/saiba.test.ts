@@ -261,7 +261,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
         steps,
       );
       // Her basics are strikes a guard stops whole: only a kind with bit 4
-      // chips (Counter Hit, and her skills to come).
+      // chips (her skills to come).
       expect(guarded.other.hp).toBe(LIFE);
     }
   });
