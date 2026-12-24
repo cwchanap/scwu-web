@@ -102,7 +102,7 @@ def main(page=ROOT / "out/preview.html"):
                 dict(img=f"saiba/{k}", ax=anchors[k]["anchor"][0] - dx, ay=anchors[k]["anchor"][1] - dy, ms=min(t * 10, LONGEST))
                 for k, t, dx, dy in frames], **{who: cast_clip(who, exports[who], name, images) for who in CAST}))
             order += [f[0] for f in frames]
-    widths = {k: int.from_bytes(base64.b64decode(v.split(",")[1])[16:20]) for k, v in images.items()}  # PNG's IHDR
+    widths = {k: int.from_bytes(base64.b64decode(v.split(",")[1])[16:20], "big") for k, v in images.items()}  # PNG's IHDR
     for rows in groups.values():
         for row in rows:
             row["x"], row["w"] = lay(row, widths)
