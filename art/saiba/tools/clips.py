@@ -11,6 +11,7 @@ CLIPS = {
         "walk": [("walk-1", 13, 0, 0), ("walk-2", 13, 0, 0), ("walk-3", 13, 0, 0), ("walk-2", 13, 0, 0)],
         "backwalk": [("walk-2", 13, 0, 0), ("walk-3", 13, 0, 0), ("walk-2", 13, 0, 0), ("walk-1", 13, 0, 0)],
         "jump": [("jump-1", 8, 0, 0), ("jump-2", 13, 0, -20), ("jump-3", 20, 0, -60), ("fall", 40, 0, -30)],
+        "land": [("crouch", 5, 0, 0), ("jump-1", 3, 0, 0)],
         "crouch": [("crouch", 35, 0, 0)],
         "guard": [("guard", 60, 0, 0), ("idle", 30, 0, 0)],
         "crouchGuard": [("crouch-guard", 60, 0, 0), ("crouch", 30, 0, 0)],

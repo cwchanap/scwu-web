@@ -285,10 +285,11 @@ def main():
             print(line, flush=True)
     path = a.out / "anchors.json"
     old = json.loads(path.read_text()) if path.exists() else {}
-    for name, spr in done.items():
-        Image.fromarray(spr).save(a.out / f"{name}.png", optimize=True)
+    for name, spr in done.items():  # every anchor first: a pose without one stops the build before a drawing is replaced
         x, y = anchor(name, spr)
         old[name] = dict(anchor=[int(x), int(y)], size=[spr.shape[1], spr.shape[0]])
+    for name, spr in done.items():
+        Image.fromarray(spr).save(a.out / f"{name}.png", optimize=True)
     lines = [f'  "{k}": {{ "anchor": {v["anchor"]}, "size": {v["size"]} }}' for k, v in sorted(old.items())]
     path.write_text("{\n" + ",\n".join(lines) + "\n}\n")  # one drawing a line, as Prettier keeps it
     if unsure:
