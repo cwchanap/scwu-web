@@ -182,7 +182,7 @@ def gusts():
         out[f"gust-{f + 1}"] = (c, (0, H))
         c = canvas(140, 150)
         m, core = np.zeros(c.shape[:2], bool), np.zeros(c.shape[:2], bool)
-        for i, (y0, r) in enumerate(((112, 22), (92, 30), (128, 16))):  # each stream runs in and curls up over itself
+        for i, (y0, r) in enumerate(((111, 22), (92, 30), (28, 16))):  # each stream runs in and curls up over itself
             cx, cy = 52 + 14 * i, 150 - 96 + y0 - 26 - r + 6
             d, ang, dx, dy = grid(c, cx, cy)
             turn = (90 - ang) % 360  # 0 at the bottom, growing the way the curl goes: right, up, back over
