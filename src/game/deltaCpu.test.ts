@@ -148,7 +148,7 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       expect(pressing(blaster, command), `blaster ${command}`).toEqual([]);
     // CRASH INTRUDE is the one he plays often there, but only from 200 source
     // pixels and more: nothing can hit him off the screen, so closer than
-    // that he starts no leap and fights (the chains, LUNGE, PASS and PRY).
+    // that the CPU chooses his other moves (the chains, LUNGE, PASS and PRY).
     const crash = pressing(blaster, CRASH);
     expect(crash.map((e) => [e.min, e.max])).toEqual([
       [200, 1180],
