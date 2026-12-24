@@ -423,6 +423,31 @@ describe("SAIBA's wind", () => {
     expect(m.wind).toEqual({ dir: -1, gale: true });
   });
 
+  it.each([
+    ['Vs. CPU', 'cpu', false],
+    ['2P versus', 'practice', true],
+  ] as const)(
+    'keeps a turned wind in %s when the Wind row changes',
+    (_name, mode, versus) => {
+      const m = new Match(
+        mode,
+        false,
+        3,
+        ['saiba', 'ryuko'],
+        'court',
+        false,
+        null,
+        undefined,
+        undefined,
+        false,
+        versus,
+      );
+      m.wind = { dir: -1, gale: true };
+      m.usePractice(practice('right'));
+      expect(m.wind).toEqual({ dir: -1, gale: true });
+    },
+  );
+
   // Her CPU plays RYUKO's table for the commands she keeps.
   it('plays Vs. CPU rounds in her wind with only her own drawings', () => {
     for (const roster of [

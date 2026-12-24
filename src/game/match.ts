@@ -558,12 +558,13 @@ export class Match {
   }
   // Authored (HPA-1050): the Menu's practice settings, which carry the
   // whole-stage wind for free practice alone. The wind is asked again only
-  // when its option changes (HPA-1051), so another toggle leaves a match's
-  // wind as it is, turned or risen (rules/wind.ts turnWind, startGale).
+  // when its option changes, and only there (HPA-1051), so another toggle or
+  // match keeps its wind, turned or risen (rules/wind.ts turnWind, startGale).
   usePractice(options: PracticeOptions) {
     const changed = options.wind !== this.practice.wind;
     this.practice = { ...options };
-    if (changed) this.wind = roundWind(this, options.wind);
+    if (changed && this.mode === 'practice' && !this.versus)
+      this.wind = roundWind(this, options.wind);
   }
   private cheatSeat(f: Fighter, i: number) {
     cheatSeat(this, f, i);
