@@ -43,7 +43,7 @@ SURE = 0.5  # a head match below this score is named at the end, to check by eye
 # again has another md5, so its old correction is left out and named at the end.
 #   size: her head's size against the key drawing's, where the head template gets it wrong
 #   short: she is drawn too tall for the pose, so the part below her chin is made this much shorter
-#   mark: (star x, y, tip x, y) in drawing px, where sword.find() is wrong
+#   mark: (star x, y, tip x, y) in drawing px, where sword.find() is wrong. It is read after `short`, on the shortened drawing
 BY_EYE = {
     "air-hit": ("fbb232aa", dict(size=0.91)),
     "aircut-2": ("02c7db99", dict(size=0.83)),
@@ -188,7 +188,9 @@ def one(job):
     if fix and hashlib.md5(path.read_bytes()).hexdigest()[:8] != made_for:
         check.append(f"{p} (drawn again: its BY_EYE entry was not used)")
         fix = {}
-    if "short" in fix:
+    if "short" in fix and chin >= len(rgb):
+        check.append(f"{p} (short: no chin found, the head match is wrong)")
+    elif "short" in fix:
         body = cv2.resize(rgb[chin:], None, fx=1, fy=fix["short"], interpolation=cv2.INTER_AREA)
         rgb = np.concatenate([rgb[:chin], body])
     use = fix.get("size", f)
@@ -238,11 +240,16 @@ def anchor(name, spr):
         x, y = (xs.min() + xs.max()) // 2, ys.max() + 1
     else:  # between the boots, on their soles: not the tip of a sword held lower than they are
         boots = patches(spr, ("boots",), LEAST["boots"])
+        if not boots.any():
+            sys.exit(f"{name}: no boots found to stand her on. Add it to LYING.")
         y = np.nonzero(boots.any(1))[0].max() + 1
-        xs = np.nonzero(boots[y - 25:].any(0))[0]
+        xs = np.nonzero(boots[max(0, y - 25):].any(0))[0]
         x = (xs.min() + xs.max()) // 2
     if name in BY_PENDANT:
-        x = int(np.median(np.nonzero(is_col(spr, keys.colours(RAMPS["ruby"])[:2]))[1])) - PENDANT
+        ruby = np.nonzero(is_col(spr, keys.colours(RAMPS["ruby"])[:2]))[1]
+        if not ruby.size:
+            sys.exit(f"{name}: her pendant is hidden. Take it out of BY_PENDANT.")
+        x = int(np.median(ruby)) - PENDANT
     return x, y
 
 
@@ -253,7 +260,8 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT / "sprites")
     a = ap.parse_args()
     rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
-    want = [r[0] for r in rows if r[1] in ("body", "attacks") and (r[0] in a.names or r[1] in a.names)]
+    rows = [r for r in rows if r[1] in ("body", "attacks")]  # the key drawings' rows are tools/keys.py's
+    want = [r[0] for r in rows if r[0] in a.names or r[1] in a.names]
     unknown = [n for n in a.names if not any(n in r[:2] for r in rows)]
     if unknown:
         sys.exit(f"unknown batch or pose: {' '.join(unknown)}")

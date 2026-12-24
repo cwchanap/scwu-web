@@ -78,6 +78,8 @@ def set_length(rgb, mark, want, half, line):
     steel = ndi.binary_closing((teal | white) & (np.abs(v) <= half) & (u > 0) & (u < have + line), iterations=4)
     lab, _ = ndi.label(steel)
     on = lab[(np.abs(v) < 2) & steel & (u > 0.3 * have)]  # the blade is what lies on its own line
+    if not on.size:
+        return rgb  # nothing on the line: left as drawn, and the build's measure names it
     blade = ndi.binary_dilation(lab == np.bincount(on).argmax(), iterations=line)
     blade |= (u > have - 4 * line) & (u < have + line) & (np.abs(v) < 2 * line)  # the outline's own sharp tip
     blade &= np.abs(v) <= half

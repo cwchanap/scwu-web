@@ -38,13 +38,13 @@ const D=/*DATA*/null,img={},t0=performance.now(),cards=[];
 for(const k in D.images){img[k]=new Image();img[k].src=D.images[k]}
 for(const [g,rows] of Object.entries(D.groups)){const h=document.createElement('h2');h.textContent=g;const d=document.createElement('div');
  d.className='grid';clips.append(h,d);for(const r of rows){const c=document.createElement('div');c.className='card';c.textContent=r.name;
- const v=document.createElement('canvas');v.width=560;v.height=380;c.append(v);d.append(c);cards.push([v.getContext('2d'),r])}}
+ const v=document.createElement('canvas');v.width=560;v.height=490;c.append(v);d.append(c);cards.push([v.getContext('2d'),r])}}
 for(const s of D.sheet){const c=document.createElement('div');c.className='cell';const m=new Image();m.src=D.images['saiba/'+s.name];
  const a=document.createElement('i');a.style.left=8+s.anchor[0]+'px';a.style.top=8+s.anchor[1]+'px';c.append(m,a,s.name+' '+s.size.join(' x '));sheet.append(c)}
 function at(fr,t){t%=fr.reduce((a,f)=>a+f.ms,0);for(const f of fr){if(t<f.ms)return f;t-=f.ms}}
-(function draw(now){const t=(window.freeze??now-t0);for(const [x,r] of cards){x.clearRect(0,0,560,380);x.fillStyle='#183c70';x.fillRect(0,356,560,2);
+(function draw(now){const t=(window.freeze??now-t0);for(const [x,r] of cards){x.clearRect(0,0,560,490);x.fillStyle='#183c70';x.fillRect(0,456,560,2);
  [['ryuko',90],['saiba',270],['shuwa',470]].forEach(([w,cx])=>{if(!r[w])return;const f=at(r[w],Math.max(0,t)),m=img[f.img];if(!m.complete)return;
- x.save();x.translate(cx,356);if(f.flip)x.scale(-1,1);x.drawImage(m,-f.ax,-f.ay);x.restore()})}requestAnimationFrame(draw)})(t0)
+ x.save();x.translate(cx,456);if(f.flip)x.scale(-1,1);x.drawImage(m,-f.ax,-f.ay);x.restore()})}requestAnimationFrame(draw)})(t0)
 </script>"""
 
 

@@ -108,21 +108,22 @@ What `tools/build.py` does to each drawing:
 `check/preview.png` (DVC) is the preview page's screenshot: her clips between RYUKO's and SHUWA's, then every sprite
 with its anchor.
 
-How far each strike reaches, in game pixels from the anchor to the front edge of the sprite (the sword's tip, or the
-boot on a kick). SCWU-79 asks for about 120 px on the sword strikes. On the ground the 84 px blade held out by a bent
-arm ends further out than that, so the hit boxes should follow these numbers:
+Where each strike lands, in game pixels from the anchor: how far forward, and how high above it. The point is the
+blade's tip on a sword strike, the front of the kicking boot on a kick, and the knee on `kick1-2`. SCWU-79 asks for
+about 120 px on the sword strikes. On the ground the 84 px blade held out by a bent arm ends further out than that, so
+the hit boxes should follow these numbers:
 
-| Strike      | Reach | Height above her soles |
-| ----------- | ----- | ---------------------- |
-| `sword1-2`  | 171   | 60                     |
-| `sword2-2`  | 169   | 173                    |
-| `sword3-2`  | 215   | 99                     |
-| `lowcut-2`  | 180   | 81                     |
-| `sweep-2`   | 189   | 56                     |
-| `aircut-2`  | 137   | -3                     |
-| `updraft-2` | 124   | 287                    |
-| `updraft-3` | 93    | 279                    |
-| `kick1-2`   | 78    | 86                     |
-| `kick2-2`   | 143   | 130                    |
-| `kick3-3`   | 159   | 138                    |
-| `airheel-2` | 89    | 216                    |
+| Strike      | Forward | Height |
+| ----------- | ------- | ------ |
+| `sword1-2`  | 171     | 60     |
+| `sword2-2`  | 169     | 171    |
+| `sword3-2`  | 216     | 99     |
+| `lowcut-2`  | 181     | 80     |
+| `sweep-2`   | 189     | 55     |
+| `aircut-2`  | 136     | -4     |
+| `updraft-2` | 124     | 289    |
+| `updraft-3` | 66      | 369    |
+| `kick1-2`   | 78      | 96     |
+| `kick2-2`   | 144     | 130    |
+| `kick3-3`   | 160     | 138    |
+| `airheel-2` | 85      | 44     |
