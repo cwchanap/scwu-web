@@ -1,0 +1,6 @@
+outs:
+- md5: 534a0341816143348aa32874ffaa1efb.dir
+  size: 19827802
+  nfiles: 12
+  hash: md5
+  path: handover
