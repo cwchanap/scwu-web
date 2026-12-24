@@ -1,0 +1,5 @@
+outs:
+- md5: a4d279e9fd324c16ef5c5f533a6b9ed9
+  size: 32600
+  hash: md5
+  path: nova-2.png

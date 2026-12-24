@@ -1,0 +1,5 @@
+outs:
+- md5: 4b9bf9716bfbbf14c595266d6835deda
+  size: 31235
+  hash: md5
+  path: advent-3.png
