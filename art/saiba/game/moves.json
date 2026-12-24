@@ -663,6 +663,7 @@
         { "t": 18, "op": "hold", "flags": 5, "pose": 1, "x": -25, "y": -150 },
         { "t": 23, "op": "hold", "flags": 5, "pose": 1, "x": -50, "y": -195 },
         { "t": 44, "op": "sound", "index": 37 },
+        { "t": 44, "op": "turn", "downwind": 1 },
         { "t": 44, "op": "apply", "response": 17, "x": -50, "y": -195 },
         {
           "t": 44,

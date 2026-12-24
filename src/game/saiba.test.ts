@@ -341,6 +341,27 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     },
   );
 
+  it('releases downwind when the wind is changed during the lift', () => {
+    for (const side of [0, 1]) {
+      const { match, f, other, step } = duel(side, 100);
+      const changed = side ? 'right' : 'left';
+      match.usePractice(practice(side ? 'left' : 'right'));
+      let t = 0;
+      // Held as high as she lifts him.
+      while (playing(f) !== RYUKO.throw || other.y - f.y > -280) {
+        expect(t).toBeLessThan(160);
+        step(at([[0, T]])(t++));
+      }
+      match.usePractice(practice(changed));
+      const { dir } = match.wind;
+      expect(f.facing).toBe(-dir);
+      for (let i = 0; i < 160; i++) step({});
+      expect(other.hp).toBe(LIFE - 36);
+      expect(f.facing).toBe(dir);
+      expect((other.x - f.x) * dir).toBeGreaterThan(200);
+    }
+  });
+
   // At a wall the released fighter cannot fly past it: whichever side of her
   // the wall is on, nobody leaves the stage and he still ends downwind.
   it.each([-1, 1] as const)(
