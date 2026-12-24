@@ -1,16 +1,16 @@
 """Build one batch of SAIBA's drawings into game-size sprites.
 
-usage: python3 -I tools/build.py BATCH|POSE... [--raw DIR] [--out DIR]     BATCH: body or attacks (poses.txt)
+usage: python3 -I tools/build.py BATCH|POSE... [--raw DIR] [--out DIR]     BATCH: body, attacks or skills (poses.txt)
   Reads out/raw/<pose>.png, whichever of the named drawings are there, and writes sprites/<pose>.png and its entry in
   sprites/anchors.json. The body batch also writes the idles from the key drawing, refs/city.png. The drawings are not
   committed.
 
-Every drawing is pixelled at the key drawing's scale (sprites/city.png is 236 px tall), corrected by the size of her head
-where the head template finds it. BY_EYE holds the corrections where it does not (lying, tumbling, a bowed head).
+Every drawing is pixelled at its key drawing's scale (sprites/city.png is 236 px tall; the skills' key is
+sprites/six-wing.png), corrected by the size of her head where the head template finds it. BY_EYE holds the corrections where
+it does not (lying, tumbling, a bowed head, a face behind her wings). The cats and the birds are tools/beasts.py's.
 """
 import argparse
 import hashlib
-import json
 import sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -25,11 +25,19 @@ sys.path.insert(0, str(HERE))
 import keys  # noqa: E402  (puts SHUWA's tools on the path)
 import crisp  # noqa: E402
 import sword  # noqa: E402
+from save import save  # noqa: E402
 from v4 import Ref  # noqa: E402
 
 ROOT = HERE.parent
 BG = (40, 88, 156)
 RAMPS = keys.RAMPS | keys.CITY
+ANGEL = keys.RAMPS | keys.ANGEL
+ANGEL_SCALE = 0.286  # tools/keys.py's, for the six-wing key drawing
+FACE = slice(165, 480), slice(640, 980)  # her head on the six-wing key drawing, between the wings: rows, columns
+# A skill stands on the point below her gem, as far under it as the key's hover is above the floor: 10 px under her toes there.
+HANG = 145
+# but on these she has landed: the lowest point of her robe and boots is on the floor
+LANDED = {"advent-5", "advent-6", "shadow-4", "shadow-5", "nova-6"}
 FOLD = 107  # the idle's breathing folds rows away here, under her chin: the hand on the sword and the sword stay still
 # drawings with no soles to stand on: their anchor is on the lowest point of her body, the sword left out
 LYING = {"tumble", "fly", "down", "ko", "air-dash"}
@@ -68,6 +76,7 @@ BY_EYE = {
     "updraft-3": ("75d0a6af", dict(size=0.87, short=0.85)),
     "walk-2": ("7dcc102f", dict(short=0.84)),
 }
+GEM = {}  # six-wing drawings that hide her gem: where it would be on the sprite, x, y
 PAD = 200
 LEAST = {"coat": 40, "skirt": 90, "boots": 160}  # px, costume()
 IN_HAIR = {"coat": 0.25, "skirt": 0.4, "boots": 0.1}  # the share of its edge a garment may have on her hair: boots never touch it
@@ -161,6 +170,60 @@ def browns(spr):
     return spr
 
 
+def stray(spr):
+    """Two mistakes of the colour step on the six-wing drawings: a line in her hair that took the skin's outline goes back to
+    the hair's shadow, and a warm patch of a few pixels on the robe to the robe's shadow."""
+    out = spr.copy()
+    skin, hair = keys.colours(ANGEL["skin"]), keys.colours(ANGEL["hair"])
+    robe = ANGEL["white"][0] + keys.colours(ANGEL["teal"]) + keys.colours(ANGEL["gold"])
+    for cols, near, most, into in ((skin[2:], hair + skin[:1], 60, hair[1]), (skin[:2], robe, 40, ANGEL["white"][0][1])):
+        lab, _ = ndi.label(is_col(spr, cols), np.ones((3, 3)))
+        by = is_col(spr, near)
+        for i, box in enumerate(ndi.find_objects(lab), 1):
+            win = tuple(slice(max(0, b.start - 1), b.stop + 1) for b in box)
+            blob = lab[win] == i
+            ring = ndi.binary_dilation(blob) & ~blob
+            if blob.sum() <= most and (by[win] & ring).sum() > 0.85 * ring.sum():
+                out[win][blob, :3] = into
+    return out
+
+
+def trims(spr, star):
+    """The six-wing form's costume(): the schemes recolour the cuirass and the robe's gold bands, so the cuirass's shades more
+    than 28 px from her gem take the fixed copy, and gold becomes a band where it is sewn on the robe: a patch with robe white,
+    teal lining or cuirass along its edge, and not on the sword's guard (star: its middle, in sprite px)."""
+    out = spr.copy()
+    y, x = np.indices(spr.shape[:2])
+    gem = np.nonzero(is_col(spr, keys.colours(ANGEL["ruby"])[:2]))
+    far = np.ones(spr.shape[:2], bool)
+    if gem[0].size:
+        far = np.hypot(x - np.median(gem[1]), y - np.median(gem[0])) > 28
+    armour = is_col(spr, keys.colours(ANGEL["armour"]))
+    for r, g, b in keys.colours(ANGEL["armour"]):
+        out[far & (spr[..., :3] == (r, g, b)).all(-1), 0] = r - 8
+    robe = is_col(spr, ANGEL["white"][0] + keys.colours(ANGEL["teal"])) | (armour & ~far)
+    gold = is_col(spr, keys.colours(ANGEL["gold"]))
+    if star:
+        gold &= np.hypot(x - star[0], y - star[1]) > 24
+    lab, _ = ndi.label(gold, np.ones((3, 3)))
+    sewn = np.zeros(gold.shape, bool)
+    for i, box in enumerate(ndi.find_objects(lab), 1):
+        win = tuple(slice(max(0, b.start - 2), b.stop + 2) for b in box)
+        blob = lab[win] == i
+        ring = ndi.binary_dilation(blob, iterations=2) & ~blob
+        sewn[win] |= blob & ((robe[win] & ring).sum() > 0.3 * ring.sum())
+    for a, b in zip(keys.colours(ANGEL["gold"]), keys.colours(keys.BANDS)):
+        out[sewn & (spr[..., :3] == a).all(-1), :3] = b
+    return out
+
+
+def angel(rgb, scale, star=None):
+    """A drawing of the six-wing form. star: the sword's teal star, in drawing px."""
+    spr, _, (x0, y0) = crisp.sprite(rgb, BG, scale=scale, ramps=ANGEL, corners=True, iris="teal",
+                                    keep_small={"white", "ink", "teal", "ruby"})
+    return trims(stray(spr), star and ((star[0] - x0) * scale, (star[1] - y0) * scale))
+
+
 def pixel(rgb, scale):
     rgb = even(rgb)
     spr, _, _ = crisp.sprite(rgb, BG, scale=scale, ramps=RAMPS, corners=True, iris="teal",
@@ -181,7 +244,7 @@ def head_size(ref, rgb):
 
 def one(job):
     """One drawing: (pose, sprite, its report line, what to check by eye)."""
-    p, path, ref, scale = job
+    p, path, ref, scale, form = job
     rgb, check = load(path), []
     f, chin, score = head_size(ref, rgb)
     made_for, fix = BY_EYE.get(p, ("", {}))
@@ -193,10 +256,13 @@ def one(job):
     elif "short" in fix:
         body = cv2.resize(rgb[chin:], None, fx=1, fy=fix["short"], interpolation=cv2.INTER_AREA)
         rgb = np.concatenate([rgb[:chin], body])
+    if score < SURE and form == "six-wing":  # codex keeps the key's size when it edits, so the key's is the better guess
+        f = 1.0
     use = fix.get("size", f)
     if "size" not in fix and score < SURE:
         check.append(f"{p} (head)")
-    mark, blade = fix.get("mark") or sword.find(rgb, BG), "no sword found"
+    wings = form == "six-wing"
+    mark, blade = fix.get("mark") or sword.find(rgb, BG, wings), "no sword found"
     if mark:
         # room for a blade drawn short at the canvas's edge
         rgb = cv2.copyMakeBorder(rgb, PAD, PAD, PAD, PAD, cv2.BORDER_CONSTANT, value=BG)
@@ -205,14 +271,14 @@ def one(job):
         rgb = sword.set_length(rgb, mark, sword.BLADE * use / scale, half=round(42 * use), line=round(2.4 * use / scale))
         blade = f"blade {drawn:.0f} marked by eye"
         if "mark" not in fix:
-            now = sword.find(rgb, BG)
+            now = sword.find(rgb, BG, wings)
             now = np.hypot(now[2] - now[0], now[3] - now[1]) * scale / use if now else 0
             blade = f"blade {drawn:.0f} -> {now:.1f}"
             if abs(now - sword.BLADE) > 1.5:
                 check.append(f"{p} (blade)")
     else:
         check.append(f"{p} (blade)")
-    spr = pixel(rgb, scale / use)
+    spr = angel(rgb, scale / use, mark) if wings else pixel(rgb, scale / use)
     line = f"{p:13s} {spr.shape[1]:3d}x{spr.shape[0]:3d}  head {f:.3f} score {score:.2f} used {use:.3f}  {blade}"
     return p, spr, line, check
 
@@ -233,7 +299,26 @@ def patches(spr, names, least):
     return np.isin(lab, 1 + np.nonzero(ndi.sum(on, lab, range(1, n + 1)) >= least)[0])
 
 
-def anchor(name, spr):
+def hover(name, spr):
+    """The anchor of a six-wing drawing (HANG, LANDED)."""
+    ruby = np.nonzero(is_col(spr, keys.colours(ANGEL["ruby"])[:2]))
+    if name in GEM:
+        x, y = GEM[name]
+    elif ruby[0].size:
+        x, y = int(np.median(ruby[1])), int(np.median(ruby[0]))
+    else:
+        sys.exit(f"{name}: her gem is hidden. Put where it would be in GEM.")
+    if name in LANDED:
+        body = is_col(spr, keys.colours(ANGEL["white"]) + keys.colours(keys.BANDS))
+        lab, n = ndi.label(ndi.binary_dilation(body, iterations=2))
+        body &= lab == 1 + np.argmax(ndi.sum(body, lab, range(1, n + 1)))
+        return x - PENDANT, np.nonzero(body)[0].max() + 1
+    return x - PENDANT, y + HANG
+
+
+def anchor(name, spr, form):
+    if form == "six-wing":
+        return hover(name, spr)
     if name in LYING:
         ys = np.nonzero(patches(spr, ("coat", "skirt", "boots"), 400))[0]
         xs = np.nonzero(spr[..., 3] > 0)[1]
@@ -260,22 +345,26 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT / "sprites")
     a = ap.parse_args()
     rows = [ln.split() for ln in (ROOT / "poses.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
-    rows = [r for r in rows if r[1] in ("body", "attacks")]  # the key drawings' rows are tools/keys.py's
+    rows = [r for r in rows if r[1] in ("body", "attacks", "skills")]  # the key drawings' rows are tools/keys.py's
     want = [r[0] for r in rows if r[0] in a.names or r[1] in a.names]
     unknown = [n for n in a.names if not any(n in r[:2] for r in rows)]
     if unknown:
         sys.exit(f"unknown batch or pose: {' '.join(unknown)}")
-    a.out.mkdir(parents=True, exist_ok=True)
     key = load(ROOT / "refs/city.png")
     ref = Ref(key, np.array(BG))
     ys = np.nonzero(crisp.figure_mask(key, BG).any(1))[0]
     scale = 236 / (ys[-1] - ys[0] + 1)
 
+    six = load(ROOT / "refs/six-wing.png")
+    face = Ref.__new__(Ref)
+    face.tpl = cv2.cvtColor(six[FACE], cv2.COLOR_RGB2GRAY)
+    form = {r[0]: "six-wing" if r[1] == "skills" else "city" for r in rows}
+
     done, unsure = {}, []
     if "body" in a.names:
         idle = pixel(key, scale)
         done |= {"idle": idle, "idle-2": fold(idle, 1), "idle-3": fold(idle, 2)}
-    jobs = [(p, a.raw / f"{p}.png", ref, scale) for p in want if (a.raw / f"{p}.png").exists()]
+    jobs = [(p, a.raw / f"{p}.png", *((face, ANGEL_SCALE) if form[p] == "six-wing" else (ref, scale)), form[p]) for p in want if (a.raw / f"{p}.png").exists()]
     if len(jobs) < len(want):
         print("no drawing yet:", ", ".join(sorted(set(want) - {j[0] for j in jobs})))
     with Pool(4) as pool:
@@ -283,15 +372,8 @@ def main():
             done[p] = spr
             unsure += check
             print(line, flush=True)
-    path = a.out / "anchors.json"
-    old = json.loads(path.read_text()) if path.exists() else {}
-    for name, spr in done.items():  # every anchor first: a pose without one stops the build before a drawing is replaced
-        x, y = anchor(name, spr)
-        old[name] = dict(anchor=[int(x), int(y)], size=[spr.shape[1], spr.shape[0]])
-    for name, spr in done.items():
-        Image.fromarray(spr).save(a.out / f"{name}.png", optimize=True)
-    lines = [f'  "{k}": {{ "anchor": {v["anchor"]}, "size": {v["size"]} }}' for k, v in sorted(old.items())]
-    path.write_text("{\n" + ",\n".join(lines) + "\n}\n")  # one drawing a line, as Prettier keeps it
+    # every anchor first: a pose without one stops the build before a drawing is replaced
+    save({name: (spr, anchor(name, spr, form.get(name, "city"))) for name, spr in done.items()}, a.out)
     if unsure:
         print("check by eye, and correct in BY_EYE:", ", ".join(unsure))
 

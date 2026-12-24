@@ -1,8 +1,9 @@
 """Build SAIBA's preview page (one self-contained HTML file): every clip at game size between RYUKO's and SHUWA's same clip
-(for an attack, their own move on the button), and every drawing on a contact sheet with its anchor.
+(for an attack, their own move on the button), every skill with its effects on the stage, RYUKO standing in as the opponent,
+and every drawing and effect on a contact sheet with its anchor.
 
 usage: python3 -I tools/preview.py [PAGE]   (default out/preview.html)
-Reads her sprites/ and tools/clips.py, and RYUKO's and SHUWA's clips and sprites from src/game/generated and public/assets
+Reads her sprites/, fx/ and tools/clips.py, and RYUKO's and SHUWA's clips and sprites from src/game/generated and public/assets
 (GENERATED and ASSETS point elsewhere). The page holds their sprites, so it stays in out/ and is never committed. Clips
 whose drawings are not all made yet are left out and named.
 """
@@ -14,7 +15,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from clips import CLIPS  # noqa: E402
+from clips import CARRIED, CLIPS, FOE, LEFTWARD, SCENES, SKILLS  # noqa: E402
+
+sys.path.insert(0, str(HERE.parent.parent / "shuwa/tools"))
+from build_page import uri_stage  # noqa: E402
 
 ROOT = HERE.parent
 REPO = ROOT.parent.parent
@@ -28,6 +32,7 @@ SCRIPTS = {"punch1": "178", "punch2": "180", "punch3": "181+18", "kick1": "186",
            "dashForward": "13", "airDash": "16"}
 CLIP_NAMES = {"timeOver": "draw"}  # clips the cast's exports know by another name
 LONGEST = 1500  # ms: a held frame shows this long before the clip starts again
+STAND = 170  # px from the left of the screen to where she stands in a skill
 GAP = 16  # px between two fighters' furthest reach, and at a card's edges
 
 PAGE = """<!doctype html><meta charset="utf-8"><title>SAIBA animation preview</title>
@@ -37,16 +42,27 @@ PAGE = """<!doctype html><meta charset="utf-8"><title>SAIBA animation preview</t
 .sheet{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.cell{position:relative}
 .cell i{position:absolute;width:7px;height:7px;margin:-3px;border-radius:4px;background:#f33}</style>
 <h1>SAIBA beside RYUKO and SHUWA, at game size</h1><div id="clips"></div><h2>Every drawing (red: its anchor)</h2>
-<div class="sheet" id="sheet"></div><script>
+<div class="sheet" id="sheet"></div><h2>Every effect</h2><div class="sheet" id="fxsheet"></div><script>
 const D=/*DATA*/null,img={},t0=performance.now(),cards=[];
 for(const k in D.images){img[k]=new Image();img[k].src=D.images[k]}
 for(const [g,rows] of Object.entries(D.groups)){const h=document.createElement('h2');h.textContent=g;const d=document.createElement('div');
  d.className='grid';clips.append(h,d);for(const r of rows){const c=document.createElement('div');c.className='card';c.textContent=r.name;
- const v=document.createElement('canvas');v.width=r.w;v.height=490;c.append(v);d.append(c);cards.push([v.getContext('2d'),r])}}
-for(const s of D.sheet){const c=document.createElement('div');c.className='cell';const m=new Image();m.src=D.images['saiba/'+s.name];
- const a=document.createElement('i');a.style.left=8+s.anchor[0]+'px';a.style.top=8+s.anchor[1]+'px';c.append(m,a,s.name+' '+s.size.join(' x '));sheet.append(c)}
+ const v=document.createElement('canvas');v.width=r.w;v.height=r.solo?480:490;c.append(v);d.append(c);cards.push([v.getContext('2d'),r])}}
+for(const [id,dir] of [['sheet','saiba/'],['fxsheet','fx/']])for(const s of D[id]){const c=document.createElement('div');c.className='cell';const m=new Image();m.src=D.images[dir+s.name];
+ const a=document.createElement('i');a.style.left=8+s.anchor[0]+'px';a.style.top=8+s.anchor[1]+'px';c.append(m,a,s.name+' '+s.size.join(' x '));document.getElementById(id).append(c)}
 function at(fr,t){t%=fr.reduce((a,f)=>a+f.ms,0);for(const f of fr){if(t<f.ms)return f;t-=f.ms}}
-(function draw(now){const t=(window.freeze??now-t0);for(const [x,r] of cards){x.clearRect(0,0,r.w,490);x.fillStyle='#183c70';x.fillRect(0,456,r.w,2);
+const put=(x,f,px,py)=>{const m=img[f.img];if(!m||!m.complete)return;x.save();x.translate(Math.round(px),Math.round(py));if(f.flip)x.scale(-1,1);
+ x.drawImage(m,-f.ax,-f.ay);x.restore()};
+function path(p,t){let i=p.findIndex(q=>q[0]>t);if(i<0)i=p.length;if(!i)return p[0].slice(1);if(i==p.length)return p[i-1].slice(1);
+ const [a,b]=[p[i-1],p[i]],k=(t-a[0])/(b[0]-a[0]);return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]}
+function solo(x,r,t){t%=r.ms;const X=D.stand,Y=424,way=r.left?-1:1,W=img['fx/'+r.wind],slide=Math.floor(t*(r.wind=='gale'?.9:.4)%320);
+ x.drawImage(img.stage,0,24);x.drawImage(img.stage,0,0,640,24,0,0,640,24);
+ for(let k=-1;k<3;k++){x.save();if(r.left){x.translate(640,0);x.scale(-1,1)}x.drawImage(W,k*320+slide,60);x.restore()}
+ const [fx,fy]=path(r.path,t/10),things=back=>{for(const o of r.fx){const a=t/10-o.at;if(o.back!=back||a<0||a>=o.life)continue;const k=a/o.life;
+  put(x,o.frames[Math.floor(a/o.each)%o.frames.length],X+o.x+(o.to[0]-o.x)*k,Y+o.y+(o.to[1]-o.y)*k)}};
+ const f=at(r.saiba,t),him=()=>put(x,at(D.foe,t),X+fx,Y+fy);
+ things(true);if(!r.left)him();if(f.img)put(x,f,X+f.dx,Y+f.dy);if(r.left)him();things(false)}
+(function draw(now){const t=(window.freeze??now-t0);for(const [x,r] of cards){if(r.solo){solo(x,r,Math.max(0,t));continue}x.clearRect(0,0,r.w,490);x.fillStyle='#183c70';x.fillRect(0,456,r.w,2);
  Object.entries(r.x).forEach(([w,cx])=>{const f=at(r[w],Math.max(0,t)),m=img[f.img];if(!m.complete)return;
  x.save();x.translate(cx,456);if(f.flip)x.scale(-1,1);x.drawImage(m,-f.ax,-f.ay);x.restore()})}requestAnimationFrame(draw)})(t0)
 </script>"""
@@ -85,6 +101,24 @@ def lay(row, widths):
     return at, x
 
 
+def solo(name, frames, things, anchors, fxa):
+    """One skill's card, or None if a drawing it plays is not made yet."""
+    def pic(key):
+        flip, key = key.startswith("~"), key.lstrip("~")
+        folder, at = ("fx", fxa[key]) if key in fxa else ("saiba", anchors[key])
+        x, y = at["anchor"]
+        return dict(img=f"{folder}/{key}", ax=x, ay=y, flip=flip)
+    names = [f[0] for f in frames if f[0]] + [n for t in things for n in t["names"]]
+    missing = sorted({n.lstrip("~") for n in names} - set(anchors) - set(fxa))
+    if missing:
+        print(f"{name}: left out, no {', '.join(missing)}")
+        return None
+    return dict(name=name, solo=True, w=640, wind="gale" if "gale" in name else "wind", left=name in LEFTWARD,
+                path=CARRIED.get(name, [(0, FOE, 0)]), ms=10 * sum(f[1] for f in frames),
+                saiba=[dict(pic(k) if k else {}, ms=t * 10, dx=dx, dy=dy) for k, t, dx, dy in frames],
+                fx=[dict({k: v for k, v in t.items() if k != "names"}, frames=[pic(n) for n in t["names"]]) for t in things])
+
+
 def main(page=ROOT / "out/preview.html"):
     anchors = json.loads((ROOT / "sprites/anchors.json").read_text())
     here = {k: v for k, v in anchors.items() if (ROOT / "sprites" / f"{k}.png").exists()}
@@ -92,6 +126,8 @@ def main(page=ROOT / "out/preview.html"):
         print("not on disk (dvc pull art/saiba/sprites/*.png.dvc):", ", ".join(sorted(set(anchors) - set(here))))
     anchors = here
     images = {f"saiba/{k}": uri(ROOT / "sprites" / f"{k}.png") for k in anchors}
+    fxa = json.loads((ROOT / "fx/anchors.json").read_text())
+    images |= {f"fx/{k}": uri(ROOT / "fx" / f"{k}.png") for k in fxa}
     exports = {who: json.loads((GEN / f"{name}.json").read_text()) for who, name in CAST.items()}
     groups, order = {}, []
     for group, clips in CLIPS.items():
@@ -109,10 +145,17 @@ def main(page=ROOT / "out/preview.html"):
     for rows in groups.values():
         for row in rows:
             row["x"], row["w"] = lay(row, widths)
+    images["stage"] = uri_stage(ASSETS / "stages/gi/0.png")
+    foe = [f | dict(flip=not f["flip"]) for f in cast_clip("ryuko", exports["ryuko"], "idle", images)]
+    for group, clips in (("Skills and supers, with their effects", SKILLS), ("The wind", SCENES)):
+        groups[group] = [r for name, (frames, things) in clips.items() if (r := solo(name, frames, things, anchors, fxa))]
+        order += [f[0].lstrip("~") for name, (frames, _) in clips.items() for f in frames if f[0]]
+    order = [k for k in order if k in anchors]
     sheet = [dict(name=k, **anchors[k]) for k in dict.fromkeys(order + list(anchors))]
     page = Path(page)
     page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(PAGE.replace("/*DATA*/null", json.dumps(dict(groups=groups, sheet=sheet, images=images))))
+    page.write_text(PAGE.replace("/*DATA*/null", json.dumps(dict(
+        groups=groups, sheet=sheet, fxsheet=[dict(name=k, **v) for k, v in fxa.items()], images=images, foe=foe, stand=STAND))))
     print(page, round(page.stat().st_size / 1024), "KB")
 
 

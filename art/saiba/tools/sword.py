@@ -21,12 +21,13 @@ def masks(rgb):
     return gold, teal, white
 
 
-def find(rgb, bg):
+def find(rgb, bg, wings=False):
     """(star x, y, tip x, y) in drawing px, or None: the teal star is a small teal blob closed in by gold, and the blade is
-    the way out from it that runs furthest over teal and white."""
+    the way out from it that runs furthest over teal and white. wings: her white wings can lie behind the blade, so it is the
+    way out over the most teal, as far as the first dark line past the end of that teal: the outline of the tip."""
     gold, teal, white = masks(rgb)
     lab, n = ndi.label(teal)
-    best = None
+    best, ways = None, []
     for i, box in enumerate(ndi.find_objects(lab), 1):
         size = (lab[box] == i).sum()
         if not 60 < size < 4000:
@@ -36,8 +37,14 @@ def find(rgb, bg):
         blob = lab[win] == i
         ring = ndi.binary_dilation(blob, iterations=12) & ~ndi.binary_dilation(blob, iterations=5)
         share = (gold[win] & ring).sum() / ring.sum()
+        if wings and share > 0.45 and size < 900:  # her robe's lining is teal edged with gold too, but in bigger patches
+            cy, cx = ndi.center_of_mass(blob)
+            ways.append(along_teal(rgb, bg, teal, cx + x0, cy + y0))
         if best is None or share > best[0]:
             best = share, ndi.center_of_mass(blob), (y0, x0)
+    if wings:
+        size, mark = max((w for w in ways if w), default=(0, None))
+        return mark
     if best is None or best[0] < 0.45:
         return None
     cy, cx = best[1][0] + best[2][0], best[1][1] + best[2][1]
@@ -61,6 +68,38 @@ def find(rgb, bg):
     # the blade's own line is the longest run among the directions that hold most of its teal line
     _, end, deg = max((r for r in runs if r[0] > 0.8 * most), key=lambda r: r[1])
     return cx, cy, cx + end * np.cos(np.radians(deg)), cy + end * np.sin(np.radians(deg))
+
+
+def along_teal(rgb, bg, teal, cx, cy):
+    """(how much teal the blade's line holds, the mark) from a star at (cx, cy), or None if no straight teal line leaves it."""
+    h, w = rgb.shape[:2]
+    t = np.arange(0, 620)
+
+    def way(deg):
+        a = np.radians(deg)
+        x, y = (cx + t * np.cos(a)).astype(int), (cy + t * np.sin(a)).astype(int)
+        ok = (x >= 0) & (y >= 0) & (x < w) & (y < h)
+        return x[ok], y[ok]
+    best = (0, 0, 0)
+    for deg in np.arange(0, 360, 0.5):
+        x, y = way(deg)
+        on = np.nonzero(teal[y, x] & (t[:len(x)] > 40))[0]
+        if on.size < 60:
+            continue
+        cuts = np.nonzero(np.diff(on) > 30)[0]  # one line, not the teal of her robe further on
+        on = on[:cuts[0] + 1] if cuts.size else on
+        if on[0] < 110:
+            best = max(best, (on.size, deg, on[-1]))
+    size, deg, end = best
+    if size < 60:
+        return None
+    x, y = way(deg)
+    pix = rgb[y, x].astype(int)
+    stop = (pix.max(-1) < 110) | (np.abs(pix - np.array(bg)).max(-1) < 40)
+    out = np.nonzero(stop & (t[:len(x)] > end + 8))[0]
+    tip = (out[0] if out.size else len(x)) + 5  # the outline's own width
+    a = np.radians(deg)
+    return size, (cx, cy, cx + tip * np.cos(a), cy + tip * np.sin(a))
 
 
 def set_length(rgb, mark, want, half, line):

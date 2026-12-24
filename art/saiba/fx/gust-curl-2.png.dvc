@@ -1,0 +1,5 @@
+outs:
+- md5: b2239352a9260613e2bbf74cce0c573f
+  size: 990
+  hash: md5
+  path: gust-curl-2.png

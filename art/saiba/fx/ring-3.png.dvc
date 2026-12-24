@@ -1,0 +1,5 @@
+outs:
+- md5: 32cef64a4ec085844c313cf9b52a623e
+  size: 1932
+  hash: md5
+  path: ring-3.png

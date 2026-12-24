@@ -1,0 +1,5 @@
+outs:
+- md5: 42ee512c485c2cbbc9ef8450685a7c36
+  size: 300
+  hash: md5
+  path: light-3.png
