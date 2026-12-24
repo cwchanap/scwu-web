@@ -29,7 +29,7 @@ KURO = {"fur": ([(56, 64, 88), (32, 24, 40)], (16, 16, 24)), "gold": GOLD, "ruby
 SHIRO = {"white": WHITE, "gold": GOLD, "ruby": RUBY, "ink": keys.RAMPS["ink"], "pink": PINK}
 FIRE = {"white": ([(248, 248, 248), (240, 232, 208)], (200, 120, 8)), "gold": GOLD, "ruby": RUBY}
 SILVER = {"white": WHITE, "steel": ([(176, 184, 208), (104, 112, 144)], (56, 64, 88)), "sky": SKY, "gold": GOLD,
-          "ruby": RUBY, "ink": keys.RAMPS["ink"]}
+          "teal": keys.RAMPS["teal"], "ruby": RUBY, "ink": keys.RAMPS["ink"]}
 # set -> (its colours, "w" or "h" and how many game px its first drawing is across or high, where its anchor is)
 SETS = {
     "kuro-run": (KURO, "w", 88, "floor"),
@@ -46,7 +46,7 @@ def one(path, first, look):
     ys, xs = np.nonzero(crisp.figure_mask(load(first), BG))
     across = np.ptp(xs if side == "w" else ys) + 1
     spr, _, _ = crisp.sprite(load(path), BG, scale=size / across, ramps=ramps, corners=True, face=False,
-                             keep_small={"gold", "ruby", "ink"})
+                             keep_small={"gold", "ruby", "ink", "teal"})
     if where == "floor":
         return spr, (spr.shape[1] // 2, spr.shape[0])
     ys, xs = np.nonzero(spr[..., 3])

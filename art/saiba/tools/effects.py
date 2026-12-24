@@ -278,8 +278,9 @@ def gone():
     put(c, m, WIND[1])
     put(c, m & (np.abs(dy) <= half * 0.7), WIND[0])
     put(c, m & (np.abs(dy) <= half * 0.4), WHITE)
-    put(c, edge(np.pad(m, ((0, 0), (0, 1)), mode="edge"))[:, :-1], WIND[2])
-    c[(np.abs(dy) > 24 * 0.45) & (dy % 4 == 0) & (np.abs(dy) != 24)] = 0
+    border = edge(np.pad(m, ((0, 0), (0, 1)), mode="edge"))[:, :-1]
+    put(c, border, WIND[2])
+    c[(np.abs(dy) > 24 * 0.45) & (dy % 4 == 0) & ~border] = 0
     out["trail-tail"] = trim(c, (120, H // 2))
     return out
 
@@ -494,10 +495,11 @@ def main(out=ROOT / "fx"):
     every = {}
     for make in (feathers, changes, streaks, clouds, gusts, halos, arcs, gone, shafts, cyflash, circles, glories, novas):
         every.update(make())
-    fixed = set(json.loads((ROOT / "game/ui/palettes.json").read_text())["colors"])
+    colours = json.loads((ROOT / "game/ui/palettes.json").read_text())["colors"]
+    fixed = {k for k, schemes in colours.items() if len(set(schemes)) == 1}  # the rest change with her colour scheme
     used = {"%02x%02x%02x" % tuple(px) for c, _ in every.values() for px in np.unique(c[c[..., 3] > 0][:, :3], axis=0)}
     if used - fixed:
-        sys.exit(f"colours not in game/ui/palettes.json: {used - fixed}")
+        sys.exit(f"colours that are not fixed ones of game/ui/palettes.json: {used - fixed}")
     save(every, Path(out))
     print(f"{len(every)} effect sprites, {len(used)} colours -> {out}")
 

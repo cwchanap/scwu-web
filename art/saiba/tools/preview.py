@@ -55,8 +55,8 @@ const put=(x,f,px,py)=>{const m=img[f.img];if(!m||!m.complete)return;x.save();x.
  x.drawImage(m,-f.ax,-f.ay);x.restore()};
 function path(p,t){let i=p.findIndex(q=>q[0]>t);if(i<0)i=p.length;if(!i)return p[0].slice(1);if(i==p.length)return p[i-1].slice(1);
  const [a,b]=[p[i-1],p[i]],k=(t-a[0])/(b[0]-a[0]);return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]}
-function solo(x,r,t){t%=r.ms;const X=D.stand,Y=424,way=r.left?-1:1,W=img['fx/'+r.wind],slide=Math.floor(t*(r.wind=='gale'?.9:.4)%320);
- x.drawImage(img.stage,0,24);x.drawImage(img.stage,0,0,640,24,0,0,640,24);
+function solo(x,r,t){t%=r.ms;const X=D.stand,Y=424,W=img['fx/'+r.wind],slide=Math.floor(t*(r.wind=='gale'?.9:.4)%320);
+ if(!img.stage.complete||!W.complete)return;x.drawImage(img.stage,0,24);x.drawImage(img.stage,0,0,640,24,0,0,640,24);
  for(let k=-1;k<3;k++){x.save();if(r.left){x.translate(640,0);x.scale(-1,1)}x.drawImage(W,k*320+slide,60);x.restore()}
  const [fx,fy]=path(r.path,t/10),things=back=>{for(const o of r.fx){const a=t/10-o.at;if(o.back!=back||a<0||a>=o.life)continue;const k=a/o.life;
   put(x,o.frames[Math.floor(a/o.each)%o.frames.length],X+o.x+(o.to[0]-o.x)*k,Y+o.y+(o.to[1]-o.y)*k)}};
@@ -108,25 +108,31 @@ def solo(name, frames, things, anchors, fxa):
         folder, at = ("fx", fxa[key]) if key in fxa else ("saiba", anchors[key])
         x, y = at["anchor"]
         return dict(img=f"{folder}/{key}", ax=x, ay=y, flip=flip)
-    names = [f[0] for f in frames if f[0]] + [n for t in things for n in t["names"]]
+    wind = "gale" if "gale" in name else "wind"
+    names = [wind] + [f[0] for f in frames if f[0]] + [n for t in things for n in t["names"]]
     missing = sorted({n.lstrip("~") for n in names} - set(anchors) - set(fxa))
     if missing:
         print(f"{name}: left out, no {', '.join(missing)}")
         return None
-    return dict(name=name, solo=True, w=640, wind="gale" if "gale" in name else "wind", left=name in LEFTWARD,
+    return dict(name=name, solo=True, w=640, wind=wind, left=name in LEFTWARD,
                 path=CARRIED.get(name, [(0, FOE, 0)]), ms=10 * sum(f[1] for f in frames),
                 saiba=[dict(pic(k) if k else {}, ms=t * 10, dx=dx, dy=dy) for k, t, dx, dy in frames],
                 fx=[dict({k: v for k, v in t.items() if k != "names"}, frames=[pic(n) for n in t["names"]]) for t in things])
 
 
-def main(page=ROOT / "out/preview.html"):
-    anchors = json.loads((ROOT / "sprites/anchors.json").read_text())
-    here = {k: v for k, v in anchors.items() if (ROOT / "sprites" / f"{k}.png").exists()}
+def on_disk(folder):
+    """The anchors of the drawings in this folder that have been pulled or built. The rest are named."""
+    anchors = json.loads((ROOT / folder / "anchors.json").read_text())
+    here = {k: v for k, v in anchors.items() if (ROOT / folder / f"{k}.png").exists()}
     if len(here) < len(anchors):
-        print("not on disk (dvc pull art/saiba/sprites/*.png.dvc):", ", ".join(sorted(set(anchors) - set(here))))
-    anchors = here
+        print(f"not on disk (dvc pull art/saiba/{folder}/*.png.dvc):", ", ".join(sorted(set(anchors) - set(here))))
+    return here
+
+
+def main(page=ROOT / "out/preview.html"):
+    anchors = on_disk("sprites")
     images = {f"saiba/{k}": uri(ROOT / "sprites" / f"{k}.png") for k in anchors}
-    fxa = json.loads((ROOT / "fx/anchors.json").read_text())
+    fxa = on_disk("fx")
     images |= {f"fx/{k}": uri(ROOT / "fx" / f"{k}.png") for k in fxa}
     exports = {who: json.loads((GEN / f"{name}.json").read_text()) for who, name in CAST.items()}
     groups, order = {}, []
