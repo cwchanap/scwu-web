@@ -52,11 +52,23 @@ SURE = 0.5  # a head match below this score is named at the end, to check by eye
 #   size: her head's size against the key drawing's, where the head template gets it wrong
 #   short: she is drawn too tall for the pose, so the part below her chin is made this much shorter
 #   mark: (star x, y, tip x, y) in drawing px, where sword.find() is wrong. It is read after `short`, on the shortened drawing
+#   paint: (colour, corners in drawing px) of areas painted flat before anything else, to take out or close up a small fault
 BY_EYE = {
+    "advent-2": ("00afb09d", dict(paint=[
+        ((4, 13, 74), [(595, 488), (681, 488), (668, 499), (648, 522), (644, 533), (595, 532)]),
+        ((236, 238, 250), [(595, 492), (675, 492), (664, 500), (646, 522), (643, 528), (595, 526)]),
+        ((138, 189, 238), [(600, 514), (653, 513), (646, 522), (643, 528), (595, 526)]),
+    ])),
     "air-hit": ("fbb232aa", dict(size=0.91)),
     "aircut-2": ("02c7db99", dict(size=0.83)),
     "airheel-1": ("e833cb96", dict(size=0.91)),
     "airheel-2": ("fd61b993", dict(size=0.93)),
+    "bird-1": ("0e5c851c", dict(paint=[
+        (BG, [(375, 601), (420, 601), (442, 606), (468, 612), (469, 624), (482, 626), (497, 615), (511, 600),
+            (499, 620), (487, 650), (487, 664), (500, 669), (490, 678), (465, 692), (375, 692)]),
+        (BG, [(817, 647), (831, 646), (865, 659), (880, 650), (900, 636), (945, 637), (992, 634), (992, 722),
+            (875, 722), (856, 708), (833, 678), (815, 653)]),
+    ])),
     "crouch": ("20a1b978", dict(short=0.85)),
     "crouch-guard": ("cb429b56", dict(short=0.78)),
     "down": ("d659236c", dict(size=0.95)),
@@ -67,6 +79,10 @@ BY_EYE = {
     "kick3-3": ("bc461407", dict(short=0.9, mark=(515, 461, 317, 468))),
     "ko": ("19e07f59", dict(size=1.12)),
     "lowcut-2": ("49dc798d", dict(short=0.92)),
+    "nova-3": ("68772e9f", dict(size=0.87, mark=(340, 460, 208, 309))),
+    "nova-5": ("4873cccd", dict(paint=[
+        (BG, [(905, 416), (925, 416), (939, 406), (941, 410), (930, 428), (922, 432), (914, 434), (908, 430)]),
+    ])),
     "peace-2": ("f886e036", dict(short=0.92)),
     "peace-3": ("6a5297c2", dict(short=0.88)),
     "sword1-1": ("60396107", dict(short=0.92)),
@@ -171,9 +187,10 @@ def browns(spr):
 
 
 def stray(spr):
-    """Three mistakes of the colour step on the six-wing drawings: a line in her hair that took the skin's outline goes back to
-    the hair's shadow, a warm patch of a few pixels on the robe to the robe's shadow, and a line on her hands or on the gold
-    that took the red of her gem to the outline of what it lies on. Her open mouth keeps its red."""
+    """Four mistakes of the colour step on the six-wing drawings: a line in her hair that took the skin's outline goes back to
+    the hair's shadow, a warm patch of a few pixels on the robe to the robe's shadow, orange specks in her hair's
+    shadow to that shadow, and a line on her hands or on the gold that took the red of her gem to the outline of what it lies
+    on. Her open mouth keeps its red."""
     out = spr.copy()
     skin, hair = keys.colours(ANGEL["skin"]), keys.colours(ANGEL["hair"])
     robe = ANGEL["white"][0] + keys.colours(ANGEL["teal"]) + keys.colours(ANGEL["gold"])
@@ -186,6 +203,9 @@ def stray(spr):
             ring = ndi.binary_dilation(blob) & ~blob
             if blob.sum() <= most and (by[win] & ring).sum() > 0.85 * ring.sum():
                 out[win][blob, :3] = into
+    gold = keys.colours(ANGEL["gold"])  # the halo and the clasp on her hair are drawn with gold's light tone, its shadow is not
+    orange = is_col(spr, gold[1:]) & ~ndi.binary_dilation(is_col(spr, gold[:1]), iterations=2)
+    out[orange & (ndi.uniform_filter(is_col(spr, hair).astype(np.float32), 9) > 0.2), :3] = hair[1]
     lab, n = ndi.label(is_col(spr, keys.colours(ANGEL["ruby"])), np.ones((3, 3)))
     if n:
         rings = [ndi.binary_dilation(lab == i) & (lab != i) for i in range(1, n + 1)]
@@ -264,6 +284,8 @@ def one(job):
     if fix and hashlib.md5(path.read_bytes()).hexdigest()[:8] != made_for:
         check.append(f"{p} (drawn again: its BY_EYE entry was not used)")
         fix = {}
+    for colour, corners in fix.get("paint", ()):
+        cv2.fillPoly(rgb, [np.array(corners, np.int32)], colour)
     if "short" in fix and chin >= len(rgb):
         check.append(f"{p} (short: no chin found, the head match is wrong)")
     elif "short" in fix:
@@ -322,8 +344,8 @@ def hover(name, spr):
     else:
         sys.exit(f"{name}: her gem is hidden. Put where it would be in GEM.")
     if name in LANDED:
-        body = is_col(spr, keys.colours(ANGEL["white"]) + keys.colours(keys.BANDS))
-        lab, n = ndi.label(ndi.binary_dilation(body, iterations=2))
+        body = is_col(spr, keys.colours(ANGEL["white"]) + keys.colours(keys.BANDS) + keys.colours(ANGEL["gold"]))
+        lab, n = ndi.label(ndi.binary_dilation(body, iterations=6))
         body &= lab == 1 + np.argmax(ndi.sum(body, lab, range(1, n + 1)))
         return x - PENDANT, np.nonzero(body)[0].max() + 1
     return x - PENDANT, y + HANG

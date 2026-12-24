@@ -1,6 +1,7 @@
 # SAIBA sprites · HPA-1047, SCWU-79
 
-The two key drawings come first, then [her everyday body and basic attacks](#everyday-body-and-basic-attacks--scwu-79).
+The two key drawings come first, then [her everyday body and basic attacks](#everyday-body-and-basic-attacks--scwu-79), then
+[her six-wing skills, cats and effects](#six-wing-skills-cats-and-effects--scwu-80).
 
 ## Key drawings
 
@@ -127,6 +128,94 @@ the hit boxes should follow these numbers:
 | `kick2-2`   | 144     | 130    |
 | `kick3-3`   | 160     | 138    |
 | `airheel-2` | 85      | 44     |
+
+## Six-wing skills, cats and effects · SCWU-80
+
+Her skills and supers are drawn in the six-wing form, so the wings are the sign that one is coming. Codex drew each one as
+an edit of `refs/six-wing.png` (`prompts/<pose>.txt`, all filled from `prompts/_wings.txt`), and the cats and birds from
+`refs/kuro.png`, `refs/shiro.png` and the key drawing. The second and third drawings of a cat or bird are edits of its first.
+
+| Set              | Drawings                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| BE STILL         | `still-1`, `-2`                                                                                                    |
+| CUT · CUT · GONE | `cut1-1`, `-2`, `cut2-1`, `-2`, `gone-1` to `-3`                                                                   |
+| KURO · SHIRO     | `kuro-1`, `-2`, `shiro-1`, `-2`; the cats: `kuro-run`, `kuro-cling`, `shiro-leap`, `shiro-cling` (`-1`, `-2` each) |
+| ADVENT           | `advent-1` to `-6`                                                                                                 |
+| OVERSHADOW       | `shadow-1` to `-5`                                                                                                 |
+| CYFLASH          | `cyflash-1` to `-3`                                                                                                |
+| AKASHIC BUSTER   | `circle-1` to `-3`, `bird-1`, `-2`, `dive-1` to `-5`; the birds, in `fx/`: `fire-1` to `-3`, `silver-1`, `-2`      |
+| FEAR NOT         | `fear-1` to `-4`                                                                                                   |
+| COSMO NOVA       | `nova-1` to `-6`                                                                                                   |
+| SANCTUS          | `sanctus-1` to `-9`                                                                                                |
+
+```sh
+dvc pull art/saiba/refs.dvc art/saiba/sprites/*.png.dvc art/saiba/fx/*.png.dvc
+DIR=art/saiba ENGINE=codex bash art/shuwa/draw.sh gone-2 fire-1   # or a batch: skills, then beasts, then beasts2
+python3 -I art/saiba/tools/build.py gone-2                        # or skills: her drawings -> sprites/
+python3 -I art/saiba/tools/beasts.py fire-1                       # or no name: cats -> sprites/, birds -> fx/
+python3 -I art/saiba/tools/effects.py                             # the plain effects, drawn in code -> fx/
+python3 -I art/saiba/tools/preview.py                             # each skill with its effects on a stage
+```
+
+`check/skills.png` (DVC) shows three moments of each skill as the preview page plays it.
+
+What differs from the everyday drawings:
+
+- **Size.** The scale is the six-wing key's (0.286). Where her head cannot be matched (a bowed head, a face behind her
+  wings), the drawing keeps the key's own size, because codex keeps it when it edits.
+- **Anchor.** She hovers, so a skill drawing's anchor is a fixed step below her red gem: 145 px down and 16 px back, 10 px
+  under her toes in the key drawing. Her body then stays in place from one drawing to the next, whatever her legs do. The
+  drawings where she has landed (`LANDED` in `tools/build.py`) stand on the lowest point of her robe and boots. The game
+  lifts her for the ones in the air: `SKILLS` in `tools/clips.py` has a first guess of each height.
+- **Colours.** The cuirass keeps the Armour shades within 28 px of her gem, and gold sewn on the robe takes the Bands
+  shades; everything else is fixed. The cats and birds use fixed shades only.
+- **Sword hand.** It is in her front hand for the strikes, and in the other one, out of the way, where the front hand gives
+  a sign, calls a cat or catches. It also trails in the other hand on `advent-2`, `shadow-2`, `shadow-3` and `dive-5`, where
+  codex would not draw it across her body.
+- **Corrections.** `BY_EYE` in `tools/build.py` also paints over small faults: two wings too many on `bird-1`, a wing that
+  ended short of her on `advent-2`, a loose fleck of hair on `nova-5`. The heads `build.py` names at the end were all checked.
+- **Folded wings.** `sanctus-5` and `-6` hide her face behind two wings and her feet behind two, as the seraphs do.
+
+### How far the strikes reach
+
+Measured on the drawings, in game pixels from the anchor, for SCWU-31's hit boxes. The height is above the anchor.
+
+| Strike                | Drawing     | Sword's tip, forward | Height   |
+| --------------------- | ----------- | -------------------- | -------- |
+| CUT, downward         | `cut1-2`    | 180                  | 87       |
+| CUT, backhand         | `cut2-2`    | 170                  | 250      |
+| GONE                  | `gone-2`    | 190                  | 157      |
+| ADVENT, the plunge    | `advent-4`  | 18                   | 32 below |
+| OVERSHADOW            | `shadow-5`  | 197                  | 125      |
+| AKASHIC, the thrust   | `bird-2`    | 201                  | 155      |
+| AKASHIC, the fly-past | `dive-4`    | 166                  | 199      |
+| SANCTUS, the catch    | `sanctus-3` | 93, her open hand    | 184      |
+
+### Effects
+
+`tools/effects.py` draws them in code: flat colours from the table above, hard pixel edges, no glow or gradient. The same
+code makes the same pixels every time. Every one is drawn for a wind that blows to the right, and `fx/anchors.json` gives
+the point the game places:
+
+| Effect            | Sprites                                            | Anchor                                   | Notes                                                                                                                 |
+| ----------------- | -------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The change        | `change-1` to `-3`                                 | her middle, 118 px up                    | The flash into the six-wing form. `change-2` covers her body: swap the drawing under it                               |
+| Back to human     | `back-1` to `-3`                                   | the same                                 | A burst of feathers, as a skill ends or she is hit out of it                                                          |
+| Feather           | `feather-1` to `-4`                                | its middle                               | Loops: it turns over as it falls                                                                                      |
+| Wind, gale        | `wind`, `gale`                                     | top left corner                          | 320 x 300 px, tiles from side to side; slide it downwind                                                              |
+| Gale halo         | `halo-1`, `-2`                                     | its middle, above her head               | Over her everyday head from the gale until the round ends                                                             |
+| Cat's wind        | `cloud-1` to `-3`                                  | its middle, under the cat                | Loops                                                                                                                 |
+| Slash arcs        | `arc-short`, `arc-rise`, `arc-long` (`-1` to `-3`) | the swing's centre, her shoulder         | Radius 118 (down, and up for the backhand cut) and 156 (OVERSHADOW)                                                   |
+| GONE's trail      | `trail-tail`, `trail-1` to `-3`                    | right end; left end, on the blade's line | The tail where she started, then a 32 px piece that tiles; `-2`, `-3` are the same piece fading                       |
+| ADVENT's shaft    | `shaft-1` to `-4`                                  | the floor in its middle                  | 440 px tall. Thin, full (two that flicker), broken up                                                                 |
+| CYFLASH           | `ring-1` to `-3`, `ring-fly-1` to `-3`             | its middle, her middle                   | It bursts to 70 px each way (her reach upwind), then a tall ring flies downwind, a loop                               |
+| AKASHIC's circle  | `seal-1` to `-5`                                   | its middle                               | Cut a third, two thirds, whole; then two that turn                                                                    |
+| Fire bird         | `fire-1` to `-3`                                   | its middle                               | Drawn by codex, 180 px wide; loops                                                                                    |
+| Silver bird       | `silver-1`, `-2`                                   | its middle                               | Drawn by codex: her, on the way to the fire bird                                                                      |
+| FEAR NOT          | `glory-1` to `-4`, `glory-burst-1` to `-3`         | the floor under her                      | The ring closes on her over 0.6 s from its reach, 150 px upwind and 300 downwind; the burst fills the same floor      |
+| COSMO NOVA        | `light-1` to `-3`, `ball-1` to `-6`                | its middle                               | Four lights gather; the ball grows (80, 150 px), then `ball-3` to `-6` roll, 220 px wide, a loop                      |
+| SANCTUS's gust    | `gust-1`, `-2`, `gust-curl-1`, `-2`                | left end, on the floor                   | A 64 px piece that tiles from the upwind edge of the screen, and its curl at her arms. He stands upwind, so mirror it |
+| SANCTUS's pillars | `pillar-1` to `pillar-3` (`-1` to `-3` each)       | the floor in its middle                  | One for each chord, each wider: thin, full, broken up                                                                 |
 
 ## The game folder
 

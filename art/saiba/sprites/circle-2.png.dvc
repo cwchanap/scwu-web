@@ -1,0 +1,5 @@
+outs:
+- md5: 592ebdabcb12558c318904ff9716e0a6
+  size: 30880
+  hash: md5
+  path: circle-2.png
