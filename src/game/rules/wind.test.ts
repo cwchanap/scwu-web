@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CHEATS } from '../cheats';
 import { lifeOf } from '../characters';
 import type { Who } from '../characters';
 import { Match } from '../match';
@@ -115,6 +116,23 @@ describe('the wind rule (HPA-1050)', () => {
         dir: 1,
         gale: false,
       });
+    });
+
+    it('blows from behind her in 2P versus whatever the setting', () => {
+      for (const mode of ['practice', 'cpu'] as const) {
+        const blows = (who: Who[]) =>
+          roundWind({ ...round(mode, who), versus: true }, 'galeLeft');
+        expect(blows(['saiba', 'ryuko'])).toEqual({ dir: 1, gale: false });
+        expect(blows(['ryuko', 'saiba'])).toEqual({ dir: -1, gale: false });
+      }
+    });
+
+    it('takes none from a summoned fighter who brings it', () => {
+      const match = new Match();
+      match.useCheats({ ...DEFAULT_CHEATS, enabled: true });
+      expect(match.summon('saiba', 1)).toBeTruthy();
+      expect(match.fighters.map((f) => f.who)).toContain('saiba');
+      expect(roundWind(match, 'off')).toEqual(WIND_OFF);
     });
   });
 
