@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { phaseOf } from './characters';
+import { memoryOf, phaseOf } from './characters';
 import type { Who } from './characters';
 import { CpuVM, CPU_CONTROLS, CPU_LEVEL, CPU_TABLES } from './cpu';
 import type { CpuEntry } from './cpu';
@@ -157,6 +157,11 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
     const odds = 1 - crash.reduce((no, e) => no * (1 - e.probability / 100), 1);
     expect(odds).toBeGreaterThan(0.25);
     expect(odds).toBeLessThan(0.35);
+    // Most of it is the row that costs nothing: the one that ends in ECHO
+    // waits for a stock, and a DELTA with none still leaps.
+    const free = crash.filter((e) => !presses(e).includes(ECHO));
+    expect(free.map((e) => e.stocks ?? 0)).toEqual([0]);
+    expect(free[0].probability).toBeGreaterThanOrEqual(20);
   });
 
   // The CPU draws one roll a slot: an entry matches by its odds, and the last
@@ -321,12 +326,12 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 };
 // Four whole matches against RYUKO's CPU, played by the first test that reads
 // them and shared. The CPU's rolls follow the tables, so a seed that played
-// every move below for one table may not for another: these two do for these
-// (FLASHBACK, BLASTER’s last row at 5 in 100, is played by only 4 of the seeds
-// 1 to 24, these two among them).
+// every move below for one table may not for another: these two do for these.
+// FLASHBACK is not asked of them (5 in 100, and only with a stock and a learned
+// shard, so few matches play it): its row has a test of its own below.
 let sampled: Played[] | undefined;
 const sample = () =>
-  (sampled ??= [10, 12].flatMap((seed) =>
+  (sampled ??= [7, 11].flatMap((seed) =>
     ([0, 1] as const).map((side) => match('ryuko', seed, side)),
   ));
 const union = (key: 'calm' | 'blaster') =>
@@ -370,11 +375,9 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
     const blaster = union('blaster');
     expect([...blaster]).toEqual(
       expect.arrayContaining([
-        // CRASH INTRUDE, BLASTER VOLTEKKA, FLASHBACK and ECHO, the skills and
-        // the chains.
+        // CRASH INTRUDE, BLASTER VOLTEKKA and ECHO, the skills and the chains.
         ...PRESSED.crash,
         ...PRESSED.blaster,
-        ...PRESSED.flashback,
         ...PRESSED.echo,
         ...PRESSED.lance,
         ...PRESSED.lunge.slice(0, 1),
@@ -633,6 +636,53 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       expect(hit.has(PASS_2)).toBe(true);
       expect(hit.has(DIVE)).toBe(true);
     });
+  });
+
+  // BLASTER's FLASHBACK row as the only entry the CPU rolls. The gate holds it
+  // back without a stock, and the move itself refuses a press with no learned
+  // shard, which spends nothing.
+  it('plays FLASHBACK from its row with a stock and a learned shard, and never without both', () => {
+    const rows = pressing(phaseOf('delta')!.cpu!, FLASHBACK);
+    expect(rows.length).toBe(1);
+    expect(rows[0].probability).toBeGreaterThan(0);
+    const table = [{ ...rows[0], probability: 100 }];
+    const flash = (seed: number, stock: number, shard: boolean) =>
+      duel(seed, {
+        table,
+        setup: (_, delta) => {
+          delta.stock = stock;
+          if (shard)
+            delta.memory = {
+              slots: [
+                {
+                  who: 'ryuko',
+                  entry: PUNCH,
+                  count: memoryOf('delta')!.learnAt,
+                  met: 1,
+                },
+              ],
+              met: 1,
+              burnt: 0,
+              recall: 0,
+            };
+        },
+        ticks: 600,
+      });
+    for (const seed of [1, 2, 3, 4]) {
+      const played = flash(seed, 1, true);
+      expect(played.keys, `seed ${seed}`).toContain(PRESSED.flashback[0]);
+      expect(played.delta.stock, `seed ${seed}`).toBe(0);
+      for (const [stock, shard] of [
+        [1, false],
+        [0, true],
+      ] as const) {
+        const { keys, delta } = flash(seed, stock, shard);
+        const label = `seed ${seed} stock ${stock} shard ${shard}`;
+        expect(keys, label).not.toContain(PRESSED.flashback[0]);
+        expect(keys, label).not.toContain(NO_SUPER);
+        expect(delta.stock, label).toBe(stock);
+      }
+    }
   });
 
   // The CPU rolls a row whenever its timer is out, whatever he is doing: in
