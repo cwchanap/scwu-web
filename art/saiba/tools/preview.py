@@ -21,9 +21,12 @@ REPO = ROOT.parent.parent
 GEN = Path(os.environ.get("GENERATED", REPO / "src/game/generated"))
 ASSETS = Path(os.environ.get("ASSETS", REPO / "public/assets"))
 CAST = {"ryuko": "assets", "shuwa": "shuwa"}  # who -> their export in GENERATED
-# an attack the cast plays from a script, not a clip: clip name -> the script for the same button
-SCRIPTS = {"punch1": "178", "punch2": "179", "punch3": "180", "kick1": "186", "kick2": "187", "kick3": "188",
-           "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196"}
+# what the cast plays from a script, not a clip: clip name -> the script for the same button or move. Chain steps 2 and 3
+# skip the on-hit repeats (179, 187). 181+18 is punch 3 from its second landing: all of 181 holds through both hops.
+SCRIPTS = {"punch1": "178", "punch2": "180", "punch3": "181+18", "kick1": "186", "kick2": "188", "kick3": "189",
+           "crouchPunch": "185", "crouchKick": "194", "airPunch": "182", "airKick": "191", "hitUp": "200", "chuck": "196",
+           "dashForward": "13", "airDash": "16"}
+CLIP_NAMES = {"timeOver": "draw"}  # clips the cast's exports know by another name
 LONGEST = 1500  # ms: a held frame shows this long before the clip starts again
 GAP = 16  # px between two fighters' furthest reach, and at a card's edges
 
@@ -54,7 +57,7 @@ def uri(path):
 
 
 def cast_clip(who, export, name, images):
-    clip = export["scripts"].get(SCRIPTS[name]) if name in SCRIPTS else export["clips"].get(name)
+    clip = export["scripts"].get(SCRIPTS[name]) if name in SCRIPTS else export["clips"].get(CLIP_NAMES.get(name, name))
     frames = []
     for f in (clip if isinstance(clip, list) else (clip or {}).get("frames", [])):
         png = ASSETS / who / f"{f['image']}.png"
