@@ -5470,12 +5470,12 @@ describe("SAIBA's authored export", () => {
     });
   });
 
-  // GO IN PEACE (HPA-1051): the turn downwind comes with him over her head,
-  // and the release 16 ticks later takes 36.
+  // GO IN PEACE (HPA-1051): the turn downwind comes with him in front of her
+  // body, and the release 30 ticks later takes 36.
   it('turns downwind on the throw, then lets him go and takes 36', () => {
-    expect(events('197', 'turn')).toEqual([{ op: 'turn', downwind: 1, t: 28 }]);
-    expect(events('197', 'hold').filter((e) => e.t === 28)).toMatchObject([
-      { x: 0, y: -175 },
+    expect(events('197', 'turn')).toEqual([{ op: 'turn', downwind: 1, t: 14 }]);
+    expect(events('197', 'hold').filter((e) => e.t === 14)).toMatchObject([
+      { x: 0, y: -90 },
     ]);
     expect(events('197', 'power')).toMatchObject([{ otherLife: -36, t: 44 }]);
   });

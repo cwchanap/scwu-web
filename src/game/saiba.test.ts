@@ -260,8 +260,9 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       expect(guarded.mine.filter((a) => steps.includes(a as never))).toEqual(
         steps,
       );
-      // Chip alone: less than a fifth of what the hits take.
-      expect(LIFE - guarded.other.hp).toBeLessThan(10);
+      // Her basics are strikes a guard stops whole: only a kind with bit 4
+      // chips (Counter Hit, and her skills to come).
+      expect(guarded.other.hp).toBe(LIFE);
     }
   });
 
@@ -278,6 +279,16 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     ['the low cut', crouching(P)],
   ])('leaves him on his feet after %s', (_name, input) => {
     expect(run(input, { gap: 100, ticks: 400 }).his).not.toContain('getUp');
+  });
+
+  // Sweep, dash, sweep held ASTROMAN and TTRO, whose bodies hang low in the
+  // fall, to a knock-out: her sweep alone refuses the dash the others take.
+  it('does not cancel the sweep into a dash', () => {
+    const dashing = (button: Input) => (t: number) =>
+      t < 3 ? crouching(button)(t) : { dash: t % 2 === 0 };
+    // 13 is the dash; both basics are over, uncancelled, by tick 43.
+    expect(run(dashing(P), { gap: 100, ticks: 40 }).mine).toContain(13);
+    expect(run(dashing(K), { gap: 100, ticks: 40 }).mine).not.toContain(13);
   });
 
   it('launches with UPDRAFT and chases into an air hit', () => {
