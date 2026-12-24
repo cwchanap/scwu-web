@@ -171,8 +171,9 @@ def browns(spr):
 
 
 def stray(spr):
-    """Two mistakes of the colour step on the six-wing drawings: a line in her hair that took the skin's outline goes back to
-    the hair's shadow, and a warm patch of a few pixels on the robe to the robe's shadow."""
+    """Three mistakes of the colour step on the six-wing drawings: a line in her hair that took the skin's outline goes back to
+    the hair's shadow, a warm patch of a few pixels on the robe to the robe's shadow, and a line on her hands or on the gold
+    that took the red of her gem to the outline of what it lies on. Her open mouth keeps its red."""
     out = spr.copy()
     skin, hair = keys.colours(ANGEL["skin"]), keys.colours(ANGEL["hair"])
     robe = ANGEL["white"][0] + keys.colours(ANGEL["teal"]) + keys.colours(ANGEL["gold"])
@@ -185,6 +186,18 @@ def stray(spr):
             ring = ndi.binary_dilation(blob) & ~blob
             if blob.sum() <= most and (by[win] & ring).sum() > 0.85 * ring.sum():
                 out[win][blob, :3] = into
+    lab, n = ndi.label(is_col(spr, keys.colours(ANGEL["ruby"])), np.ones((3, 3)))
+    if n:
+        rings = [ndi.binary_dilation(lab == i) & (lab != i) for i in range(1, n + 1)]
+        worn = is_col(spr, keys.colours(ANGEL["armour"]) + keys.colours(ANGEL["gold"]))
+        flesh = is_col(spr, skin)
+        middles = ndi.center_of_mass(lab > 0, lab, range(1, n + 1))
+        gem = max(range(n), key=lambda i: (rings[i] & worn).sum())
+        for i, (y, x) in enumerate(middles):
+            on_skin = (rings[i] & flesh).sum() > 0.4 * rings[i].sum()
+            mouth = on_skin and middles[gem][0] - y > 15 and abs(x - middles[gem][1]) < 45
+            if i != gem and not mouth:
+                out[lab == i + 1, :3] = skin[2] if on_skin else keys.colours(ANGEL["gold"])[2]
     return out
 
 
