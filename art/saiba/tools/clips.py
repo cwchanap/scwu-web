@@ -54,6 +54,7 @@ CLIPS = {
 FOE = 300
 HEART = -118  # the middle of her body
 ARM = -152  # her shoulder, as she hovers
+BLADE = -157  # her level blade on `gone-2`
 
 
 def fx(names, at, each, x, y, to=None, life=None, back=False):
@@ -81,8 +82,8 @@ def skill(frames, *things):
 def trail(x0, x1, at, each):
     """GONE's trail from where she started: a piece each 32 px, each one laid as she passes and then fading."""
     n = (x1 - x0) // 32
-    return [fx("trail-tail", at, 18, x0, -96, back=True)] + [
-        fx(run("trail", 3), at + each * k // n, 7, x0 + 32 * k, -96, back=True) for k in range(n)]
+    return [fx("trail-tail", at, 18, x0, BLADE, back=True)] + [
+        fx(run("trail", 3), at + each * k // n, 7, x0 + 32 * k, BLADE, back=True) for k in range(n)]
 
 
 def gust(at, life):
