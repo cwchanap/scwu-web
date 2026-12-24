@@ -6,6 +6,7 @@ import { CpuVM, CPU_CONTROLS, CPU_LEVEL, CPU_TABLES } from './cpu';
 import type { CpuEntry } from './cpu';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
+import { phaseBegin } from './rules/phase';
 import { enter, playing } from './testing';
 
 // HPA-1011: a CPU DELTA from his two tables (art/delta/game/spec.json): `cpu`
@@ -638,7 +639,9 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
     });
   });
 
-  // BLASTER's FLASHBACK row as the only entry the CPU rolls. The gate holds it
+  // BLASTER's FLASHBACK row as the only entry the CPU rolls, in BLASTER: the
+  // phase begins without the CPU, which would give it the whole table, and his
+  // stock is set after it, since the phase grants him some. The gate holds it
   // back without a stock, and the move itself refuses a press with no learned
   // shard, which spends nothing.
   it('plays FLASHBACK from its row with a stock and a learned shard, and never without both', () => {
@@ -650,6 +653,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       duel(seed, {
         table,
         setup: (_, delta) => {
+          phaseBegin(delta, false);
           delta.stock = stock;
           if (shard)
             delta.memory = {
@@ -672,6 +676,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       const played = flash(seed, 1, true);
       expect(played.keys, `seed ${seed}`).toContain(PRESSED.flashback[0]);
       expect(played.delta.stock, `seed ${seed}`).toBe(0);
+      expect(played.delta.phase?.on, `seed ${seed}`).toBe(true);
       for (const [stock, shard] of [
         [1, false],
         [0, true],
