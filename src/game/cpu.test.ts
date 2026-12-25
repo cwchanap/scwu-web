@@ -275,20 +275,22 @@ describe('CPU entries gated on stocks (HPA-1114)', () => {
 
   // SCWU-81: the press lasts up to 50 ticks past the super it entered, and
   // pressed again with the stock spent it would play NO SUPER.
-  it.each([1, 2, 3])(
-    'gives the entry up once its super is paid for from %i stock(s), though its step lasts on',
-    (stocks) => {
-      const press = [step(0, 1, 9)];
-      const vm = new CpuVM([entry(press, { stocks: 1 })], 100, 0, {});
-      expect(pick(vm, stocks)).toEqual({ command: 1 });
-      expect(pick(vm, stocks)).toEqual({ command: 1 });
-      expect(pick(vm, stocks - 1)).toEqual({});
-      // An entry with no gate plays on, whatever its fighter spends.
-      const open = new CpuVM([entry(press)], 100, 0, {});
-      pick(open, stocks);
-      expect(pick(open, stocks - 1)).toEqual({ command: 1 });
-    },
-  );
+  it('gives the entry up once its super is paid for, though its step lasts on', () => {
+    const press = [step(0, 1, 9)];
+    // What it does on the next tick, with nothing left to pick.
+    const afterPaying = (table: CpuEntry[]) => {
+      const vm = new CpuVM(table, 100, 0, {});
+      expect(pick(vm, 1)).toEqual({ command: 1 });
+      expect(pick(vm, 1)).toEqual({ command: 1 });
+      vm.paid();
+      vm.entries = [];
+      // A stock earned back meanwhile changes nothing.
+      return pick(vm, 1);
+    };
+    expect(afterPaying([entry(press, { stocks: 1 })])).toEqual({});
+    // An entry with no gate plays on, whatever its fighter spends.
+    expect(afterPaying([entry(press)])).toEqual({ command: 1 });
+  });
 
   it("still draws every slot's roll when it skips an entry", () => {
     const seed = 7;
@@ -362,7 +364,7 @@ describe('CPU entries that ask of their fighter (SCWU-81)', () => {
     new CpuVM([entry([step(2)], { needs: need })], 100).input(
       { ...at(300), ...self },
       at(600),
-      sight,
+      () => sight,
     );
   const yes = { right: true };
 
@@ -389,6 +391,8 @@ describe('CPU entries that ask of their fighter (SCWU-81)', () => {
   it('picks a `lowLife` entry only at or below the life line, out of its timed state', () => {
     expect(pick('lowLife', { hp: 31 })).toEqual({});
     expect(pick('lowLife', { hp: 30 })).toEqual(yes);
+    // Not knocked out, whatever the line.
+    expect(pick('lowLife', { hp: 0 })).toEqual({});
     expect(pick('lowLife', { hp: 1, timed: { ticks: 5 } })).toEqual({});
     expect(pick('lowLife', { hp: 1, timed: { ticks: null } })).toEqual({});
   });

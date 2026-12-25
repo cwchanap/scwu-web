@@ -222,6 +222,29 @@ describe("CPU TOPPA's entries wait for their use and their move (SCWU-81)", () =
     expect(toppa.marks).toHaveLength(0);
   });
 
+  it.each([1, 2, 3])(
+    'does not press a super cut short again, whatever stocks she holds (%i)',
+    (stocks) => {
+      // A step as long as the CPU's level ever makes it, so presses are left.
+      const entry = entryOf(2);
+      const { match, ryuko, toppa, run } = duel({
+        ...entry,
+        steps: [{ ...entry.steps[0], duration: 50 }],
+      });
+      toppa.marks.push({ x: ryuko.x });
+      toppa.stock = stocks;
+      for (let t = 0; t < 60 && toppa.stock === stocks; t++) match.step({});
+      expect(toppa.stock).toBe(stocks - 1);
+      // Out of it as she pays, with the stock earned back before she thinks.
+      (match as unknown as { action(f: Fighter, a: string): void }).action(
+        toppa,
+        'idle',
+      );
+      toppa.stock = stocks;
+      expect(run(60)).toEqual([]);
+    },
+  );
+
   it('dives into MOLE RUN only with a hole by the target, and presses through all its pops', () => {
     const entry = entryOf(7);
     const none = duel(entry);
