@@ -622,7 +622,7 @@ describe('exporter fingerprint', () => {
           '    unknown=build(mate=1), invalid=build(skipDemos=None), lacking=build(drop=["skipDemos"]),',
           '    flags=build(skipDemos=[True]), mixed=build(skipDemos=[30, "31"]), nested=build(skipDemos=[[30]]),',
           '    boss=build(route="boss"), lone=build(route="lone"),',
-          '    blocks=[build_block(v) for v in (None, [], "ryuko")], paths=paths)))',
+          '    blocks=[build_block(v) for v in (None, [], "ryuko")], paths=paths, coded=build_block("boss"))))',
         ].join('\n'),
       ),
     );
@@ -684,9 +684,12 @@ describe('exporter fingerprint', () => {
     // string or a list is refused, not a crash.
     for (const refusal of [out.flags, out.mixed, out.nested])
       expect(refusal).toContain('is not a list of demos');
-    // A story block that is no block of settings is refused, not a crash.
+    // A story block that is no block of settings is refused, not a crash,
+    // save "boss", a story the game's code builds (story.ts), which exports
+    // no scenario.
     for (const refusal of out.blocks)
       expect(refusal).toContain('not a block of settings');
+    expect(out.coded).toEqual([]);
     // A route whose story has no finale with an ally at step 65 (a boss's,
     // a sign fighter's) is no regular fighter: refused, not a crash.
     expect(out.boss).toContain('story route boss is no regular fighter');

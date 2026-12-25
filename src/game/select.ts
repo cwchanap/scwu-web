@@ -101,11 +101,12 @@ const formCells = (bit: number, team: boolean) =>
     return [{ two, chips }];
   });
 
-// Authored (HPA-858): the four boss characters, players 30, 32, 33 and 45.
+// Authored (HPA-858): the boss characters, players 30, 32, 33 and 45 and,
+// authored (owner, 25 Dec 2026), DELTA's 52.
 // The quick mode selector opens them for STORY or B.R. MODE, and their B.R.
 // ANOTHER route is generated (br-another.ts), which imports this list —
 // never the reverse, which would cycle through story.ts.
-export const BOSSES = ['zenka', 'alpha', 'shinz', 'dora'] as const;
+export const BOSSES = ['zenka', 'alpha', 'shinz', 'dora', 'delta'] as const;
 
 export interface SelectObject {
   container: SelectContainer;

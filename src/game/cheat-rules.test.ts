@@ -995,7 +995,7 @@ describe('B.R. No partner (HPA-972)', () => {
     expect(seatsOf(match)).toEqual(nativeSeats.filter((s) => s !== dropped[0]));
   });
 
-  it('drops every stage-3 ally without moving the four enemies’ seats or watch chain', () => {
+  it('drops every stage-3 ally without moving the five enemies’ seats or watch chain', () => {
     const battle = brAnotherStages('ryuko').stage3;
     expect(battle.slots.filter((slot) => slot!.flags & 0x200)).toHaveLength(3);
     const native = Match.story('ryuko', battle, 0, undefined, undefined, true);
@@ -1005,6 +1005,7 @@ describe('B.R. No partner (HPA-972)', () => {
       'alpha',
       'dora',
       'zenka',
+      'delta',
       'zoma',
       'zmega',
       'rario',
@@ -1013,35 +1014,37 @@ describe('B.R. No partner (HPA-972)', () => {
     match.useCheats(cheats({ enabled: true, brNoPartner: true }));
     for (const [i, vm] of match.cpus.entries()) if (i) vm!.input = () => ({});
     // The waiting ZOMA and both immediate partners are the three dropped
-    // ally seats; only the 1P and the four bosses remain.
+    // ally seats; only the 1P and the five bosses remain.
     expect(match.fighters.map((f) => f.who)).toEqual([
       'ryuko',
       'shinz',
       'alpha',
       'dora',
       'zenka',
+      'delta',
     ]);
     const internals = (m: Match) =>
       m as unknown as { seats: number[]; slots: (Slot | null)[] };
     const nativeSeats = internals(native).seats;
     const seats = internals(match).seats;
     const dropped = nativeSeats.filter((s) => !seats.includes(s));
-    expect(dropped).toEqual([5, 6, 7]);
+    expect(dropped).toEqual([6, 7, 8]);
     for (const seat of dropped)
       expect(native.fighters[nativeSeats.indexOf(seat)].enemies & 1).toBe(0);
     expect(seats).toEqual(nativeSeats.filter((s) => !dropped.includes(s)));
     // The enemy seat numbers and watch indices are the native battle's own:
-    // seat 2 watches 1, seat 3 watches 2 and seat 4 watches 3.
-    expect(seats.slice(1)).toEqual([1, 2, 3, 4]);
+    // seat 2 watches 1, seat 3 watches 2 and so on to seat 5 watching 4.
+    expect(seats.slice(1)).toEqual([1, 2, 3, 4, 5]);
     expect(
       internals(match)
         .slots.slice(1)
         .map((slot) => slot!.watch),
-    ).toEqual([0, 1, 2, 3]);
+    ).toEqual([0, 1, 2, 3, 4]);
     toFight(match);
     expect(match.fighters.map((f) => f.present)).toEqual([
       true,
       true,
+      false,
       false,
       false,
       false,
@@ -1050,6 +1053,7 @@ describe('B.R. No partner (HPA-972)', () => {
       [match.fighters[1]!, match.fighters[2]!],
       [match.fighters[2]!, match.fighters[3]!],
       [match.fighters[3]!, match.fighters[4]!],
+      [match.fighters[4]!, match.fighters[5]!],
     ] as const) {
       watched.hp = desperationOf(watched.who);
       match.step();
@@ -1059,7 +1063,7 @@ describe('B.R. No partner (HPA-972)', () => {
       expect(next.present, `${next.who} below the mark`).toBe(true);
       watched.hp = watched.maxHp;
     }
-    expect(match.fighters).toHaveLength(5);
+    expect(match.fighters).toHaveLength(6);
   });
 
   it('leaves no duplicated pre-fight objects', () => {

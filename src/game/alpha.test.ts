@@ -448,6 +448,7 @@ describe('ALPHA (33 ALPHA.PLAYER)', () => {
       'zenka',
       'alpha',
       'dora',
+      'delta',
       'chung',
       'zmega',
       'rario',

@@ -123,13 +123,14 @@ describe('B.R. CHAOS donor pool (HPA-770)', () => {
     ]);
   });
 
-  it('numbers the four bosses as the roster does', () => {
-    expect(BOSS_PLAYERS).toEqual([30, 32, 33, 45]);
+  it('numbers the five bosses as the roster does', () => {
+    expect(BOSS_PLAYERS).toEqual([30, 32, 33, 45, 52]);
     expect(BOSS_PLAYERS.map((player) => ROSTER[player])).toEqual([
       'zenka',
       'alpha',
       'shinz',
       'dora',
+      'delta',
     ]);
   });
 
@@ -161,7 +162,7 @@ describe('brChaosBattle seeded lineup', () => {
   // Independent oracle: the same LCG (rand) and Fisher–Yates the seeded
   // shuffle ships, run here on the canonical 17-pair pool, prelude groups,
   // then the bosses, pinning the exact stream — one seed.
-  it('pins seed 7’s ordered pair, prelude and boss permutation for Z-MEGA (48 enemies)', () => {
+  it('pins seed 7’s ordered pair, prelude and boss permutation for Z-MEGA (49 enemies)', () => {
     const battle = brChaosBattle('zmega', 7);
     expect(pairNamesOf(battle).join(' ')).toBe(
       'feng sean giant suneo erus hiso toppa shuwa sakuya dido ogi ziro ' +
@@ -170,22 +171,24 @@ describe('brChaosBattle seeded lineup', () => {
     );
     expect(bossLaneEntriesOf(battle)).toEqual([
       ...SEED7_PRELUDE_PLAYERS,
-      32,
       30,
+      52,
       45,
+      32,
       33,
     ]);
     expect(namesOf(battle).slice(34)).toEqual([
       ...SEED7_PRELUDE_NAMES,
-      'alpha',
       'zenka',
+      'delta',
       'dora',
+      'alpha',
       'shinz',
       'rario',
     ]);
   });
 
-  it('pins seed 7’s permutation for Ryuko, his own pair dropped (46 enemies)', () => {
+  it('pins seed 7’s permutation for Ryuko, his own pair dropped (47 enemies)', () => {
     const battle = brChaosBattle('ryuko', 7);
     // Z-MEGA's seed-7 order less the Ryuko/Zoma pair, the bosses unchanged.
     expect(pairNamesOf(battle).join(' ')).toBe(
@@ -195,9 +198,10 @@ describe('brChaosBattle seeded lineup', () => {
     );
     expect(bossLaneEntriesOf(battle)).toEqual([
       ...SEED7_PRELUDE_PLAYERS,
-      32,
       30,
+      52,
       45,
+      32,
       33,
     ]);
   });
@@ -210,7 +214,7 @@ describe('brChaosBattle seeded lineup', () => {
         'remu rear kate gon masa times',
     );
     expect(bossLaneEntriesOf(battle)).toEqual([
-      35, 34, 35, 34, 36, 37, 31, 46, 38, 39, 33, 32, 30, 45,
+      35, 34, 35, 34, 36, 37, 31, 46, 38, 39, 32, 52, 33, 30, 45,
     ]);
   });
 
@@ -279,19 +283,19 @@ describe('brChaosBattle seeded lineup', () => {
     expect(orderOf(3)).toBe('zoma/ryuko');
   });
 
-  it('seats a boss against every pair and only the other three bosses, with no partner', () => {
+  it('seats a boss against every pair and only the other four bosses, with no partner', () => {
     for (const boss of BOSSES) {
       const battle = brChaosBattle(boss, 7);
       const self = ROSTER.indexOf(boss);
       expect(pairEntriesOf(battle), `${boss} pair lane`).toHaveLength(34);
-      expect(bossLaneEntriesOf(battle), `${boss} boss lane`).toHaveLength(13);
-      expect(allEnemiesOf(battle), `${boss} enemies`).toHaveLength(47);
+      expect(bossLaneEntriesOf(battle), `${boss} boss lane`).toHaveLength(14);
+      expect(allEnemiesOf(battle), `${boss} enemies`).toHaveLength(48);
       expect(
         battle.slots.some((slot) => slot!.flags & 0x200),
         boss,
       ).toBe(false);
       expect(allEnemiesOf(battle), `${boss} mirror`).not.toContain(self);
-      const bosses = bossLaneEntriesOf(battle).slice(-3);
+      const bosses = bossLaneEntriesOf(battle).slice(-4);
       expect(new Set(bosses), `${boss} boss distinct`).toEqual(
         new Set(BOSS_PLAYERS.filter((player) => player !== self)),
       );
@@ -299,14 +303,14 @@ describe('brChaosBattle seeded lineup', () => {
     }
   });
 
-  it('seats exactly 46 enemies for pair members, 48 for Z-MEGA/RARIO — no own pair, only the signs repeated', () => {
+  it('seats exactly 47 enemies for pair members, 49 for Z-MEGA/RARIO — no own pair, only the signs repeated', () => {
     for (const who of ELIGIBLE)
       for (const seed of [7, 8]) {
         const battle = brChaosBattle(who, seed);
         const enemies = allEnemiesOf(battle);
         const unpaired = UNPAIRED.includes(who);
         expect(enemies, `${who} seed ${seed} total`).toHaveLength(
-          unpaired ? 48 : 46,
+          unpaired ? 49 : 47,
         );
         // ZAKU and PAC-HELO alone repeat, once each.
         expect(new Set(enemies).size, `${who} seed ${seed} distinct`).toBe(
@@ -324,10 +328,10 @@ describe('brChaosBattle seeded lineup', () => {
             );
         }
         // Every enemy is a canonical pair member, a prelude fighter or a boss;
-        // pair entries outnumber the 4 bosses 32/34 and bosses never repeat.
+        // pair entries outnumber the 5 bosses 32/34 and bosses never repeat.
         expectPreludeGroups(preludeNamesOf(battle));
-        const bosses = bossLaneEntriesOf(battle).slice(-4);
-        expect(new Set(bosses).size, `${who} seed ${seed} bosses`).toBe(4);
+        const bosses = bossLaneEntriesOf(battle).slice(-5);
+        expect(new Set(bosses).size, `${who} seed ${seed} bosses`).toBe(5);
         for (const player of bosses)
           expect(BOSS_PLAYERS, `${who} seed ${seed} boss`).toContain(player);
       }
@@ -441,7 +445,7 @@ describe('brChaosBattle slots and header', () => {
       const { pairCount } = battle.chaos!;
       const prelude = battle.slots.slice(pairCount, pairCount + 10);
       const preludeSeats = prelude.map((_, i) => pairCount + i + 1);
-      const bossSeats = [0, 1, 2, 3].map((i) => pairCount + 11 + i);
+      const bossSeats = [0, 1, 2, 3, 4].map((i) => pairCount + 11 + i);
       const allySeat = battle.slots.length;
       const hostileSeats = [
         0,
@@ -467,7 +471,7 @@ describe('brChaosBattle slots and header', () => {
 
   it('gives a boss CHAOS complete lane hostility with no partner seat', () => {
     const battle = brChaosBattle('zenka', 7);
-    const enemyCount = 47;
+    const enemyCount = 48;
     expect(battle.slots).toHaveLength(enemyCount);
     for (const [i, slot] of battle.slots.entries()) {
       const seat = i + 1;
@@ -615,18 +619,22 @@ describe('Story on the br-chaos route', () => {
   });
 
   it('rejects an ineligible fighter outright', () => {
-    // The four bosses route CHAOS too; an authored fighter with no story
-    // (DELTA) and the CPU-only fighters never do.
+    // The five bosses route CHAOS too; an authored fighter with no story
+    // and the CPU-only fighters never do.
     for (const who of [
       'zaku',
       'pachelo',
       'golf',
       'training',
-      ...Object.keys(AUTHORED).filter((who) => !ELIGIBLE.includes(who as Who)),
+      ...Object.keys(AUTHORED).filter(
+        (who) =>
+          !ELIGIBLE.includes(who as Who) &&
+          !(BOSSES as readonly string[]).includes(who),
+      ),
     ] as Who[])
       expect(() => new Story(who, 'br-chaos'), who).toThrow();
     // The 36 eligible fighters, SHUWA and TOPPA (HPA-1072) among them, and
-    // the four bosses all build.
+    // the five bosses all build.
     for (const who of [...ELIGIBLE, ...BOSSES])
       expect(new Story(who, 'br-chaos', 7).route, who).toBe('br-chaos');
   });
@@ -693,7 +701,7 @@ describe('the immutable CHAOS snapshot', () => {
     // Nothing moved: the lineup the retry replays is the seeded one.
     expect(slot.player).toBe(brChaosBattle('ryuko', 7).slots[0]!.player);
     expect(entry.player).toBe(6);
-    expect(battle.slots).toHaveLength(47);
+    expect(battle.slots).toHaveLength(48);
     expect(BR_CHAOS_STAGES).toContain(STAGE_ORDER[battle.stage - 1]!);
   });
 
@@ -701,14 +709,14 @@ describe('the immutable CHAOS snapshot', () => {
     const battle = brChaosBattle('ryuko', 7);
     const match = Match.story('ryuko', battle, 0, undefined, undefined, true);
     for (let t = 0; t < 200; t++) match.step();
-    expect(match.fighters).toHaveLength(48);
+    expect(match.fighters).toHaveLength(49);
     // The cheat paths read the frozen slots without a write: a No-partner
     // reseat drops the ally onto its own copy, the battle object unchanged.
     const cheaty = Match.story('ryuko', battle, 0, undefined, undefined, true);
     cheaty.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner: true });
     for (let t = 0; t < 200; t++) cheaty.step();
-    expect(cheaty.fighters).toHaveLength(47);
-    expect(battle.slots).toHaveLength(47);
+    expect(cheaty.fighters).toHaveLength(48);
+    expect(battle.slots).toHaveLength(48);
     expect(battle.slots.at(-1)!.player).toBe(ROSTER.indexOf('zoma'));
     // The source data the builders read is never frozen by a build.
     const donor = sourceStep('ryuko', finaleIndex('ryuko'));
@@ -726,7 +734,7 @@ describe('brChaosBattle in Match', () => {
 
   it('seats the full lineup and opens with the first enemy from each lane', () => {
     const match = open();
-    expect(match.fighters).toHaveLength(48);
+    expect(match.fighters).toHaveLength(49);
     expect(bossLane).toBe(33);
     expect(match.fighters.filter((f) => f.present).map((f) => f.who)).toEqual([
       'ryuko',
@@ -797,7 +805,7 @@ describe('brChaosBattle in Match', () => {
       expect(match.winner, `after ${i + 1} KOs`).toBe(null);
     }
 
-    expect(match.enemiesRemaining).toBe(42);
+    expect(match.enemiesRemaining).toBe(43);
 
     const loss = open();
     toFight(loss);

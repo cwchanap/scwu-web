@@ -1285,7 +1285,7 @@ describe('BR Another stages', () => {
     const third = Match.story('ryuko', brAnotherStages('ryuko').stage3);
     fight(third);
     const [player] = third.fighters;
-    const [zoma, zmega, rario] = third.fighters.slice(5);
+    const [zoma, zmega, rario] = third.fighters.slice(6);
     expect(zoma.who).toBe('zoma');
     expect([zmega.who, rario.who]).toEqual(['zmega', 'rario']);
     expect(zoma.present).toBe(false);
@@ -1347,23 +1347,23 @@ describe('BR Another stages', () => {
     for (const [who, names, stage, presence, allies] of [
       [
         'ryuko',
-        ['shinz', 'alpha', 'dora', 'zenka'],
-        'boss',
-        [true, true, false, false, false, false, true, true],
+        ['shinz', 'alpha', 'dora', 'zenka', 'delta'],
+        'spacenight',
+        [true, true, false, false, false, false, false, true, true],
         ['zoma', 'zmega', 'rario'],
       ],
       [
         'zmega',
-        ['alpha', 'shinz', 'zenka', 'dora'],
+        ['delta', 'alpha', 'shinz', 'zenka', 'dora'],
         'streetnight',
-        [true, true, false, false, false, false, true, true],
+        [true, true, false, false, false, false, false, true, true],
         ['rario', 'masa', 'times'],
       ],
       [
         'rario',
-        ['zenka', 'alpha', 'shinz', 'dora'],
+        ['zenka', 'alpha', 'shinz', 'delta', 'dora'],
         'streetnight',
-        [true, true, false, false, false, false, true, true],
+        [true, true, false, false, false, false, false, true, true],
         ['zmega', 'masa', 'times'],
       ],
     ] as const) {
@@ -1377,14 +1377,14 @@ describe('BR Another stages', () => {
         ...brAnotherStages(who).stage3.slots.map((s) => ROSTER[s!.player]!),
       ]);
       expect(
-        match.fighters.slice(1, 5).map((f) => f.who),
+        match.fighters.slice(1, 6).map((f) => f.who),
         who,
       ).toEqual(names);
       expect(
-        match.fighters.slice(5).map((f) => f.who),
+        match.fighters.slice(6).map((f) => f.who),
         who,
       ).toEqual(allies);
-      // The 1P and its allies fight exactly the four bosses (bits 1–4);
+      // The 1P and its allies fight exactly the five bosses (bits 1–5);
       // each boss fights every seat but its own — symmetric either way.
       const all = (1 << match.fighters.length) - 1;
       expect(
@@ -1392,7 +1392,7 @@ describe('BR Another stages', () => {
         who,
       ).toEqual(
         match.fighters.map((_, k) =>
-          k === 0 || k > 4 ? 0b11110 : all & ~(1 << k),
+          k === 0 || k > 5 ? 0b111110 : all & ~(1 << k),
         ),
       );
       for (const [i, a] of match.fighters.entries())
@@ -1408,14 +1408,14 @@ describe('BR Another stages', () => {
         who,
       ).toEqual(presence);
       // The immediates draw their partner bars once shown.
-      const immediates = match.fighters.slice(5).filter((f) => f.present);
+      const immediates = match.fighters.slice(6).filter((f) => f.present);
       for (let t = 0; t < 100 && immediates.some((f) => !f.shown); t++)
         match.step();
       expect(match.lifeBars, who).toEqual(immediates);
       // The delayed usual partner enters only below the 1P's mark, then
       // takes its bar ahead of the immediates in seat order.
       const [player] = match.fighters;
-      const delayed = match.fighters[5]!;
+      const delayed = match.fighters[6]!;
       player.hp = desperationOf(who);
       match.step();
       expect(delayed.present, `${who} delayed at mark`).toBe(false);
@@ -1429,6 +1429,7 @@ describe('BR Another stages', () => {
         [match.fighters[1]!, match.fighters[2]!],
         [match.fighters[2]!, match.fighters[3]!],
         [match.fighters[3]!, match.fighters[4]!],
+        [match.fighters[4]!, match.fighters[5]!],
       ] as const) {
         watched.hp = desperationOf(watched.who);
         match.step();
@@ -1444,7 +1445,7 @@ describe('BR Another stages', () => {
     for (const who of ['zmega', 'ryuko'] as const) {
       const match = Match.story(who, brAnotherStages(who).stage3);
       fight(match);
-      const [one, first, striker, , last] = match.fighters;
+      const [one, first, striker, , , last] = match.fighters;
       one.hp = 100;
       one.power = 0;
       one.points = 0;
@@ -1469,47 +1470,45 @@ describe('BR Another stages', () => {
       true,
     );
     fight(match);
-    const [one, boss1, boss2, boss3, boss4] = match.fighters;
-    const zmega = match.fighters[6]!;
-    const rario = match.fighters[7]!;
+    const [one, boss1, boss2, boss3, boss4, boss5] = match.fighters;
+    const zmega = match.fighters[7]!;
+    const rario = match.fighters[8]!;
     expect([zmega.who, rario.who]).toEqual(['zmega', 'rario']);
     // An ally's fall is no part of the win: Z-MEGA goes down before any
-    // boss and the brawl still only counts the four hostiles.
+    // boss and the brawl still only counts the five hostiles.
     knockOut(match, zmega, boss1!);
     match.step();
     expect(match.winner).toBeNull();
-    // The first three bosses fall in chain order, each admission entering
+    // The first four bosses fall in chain order, each admission entering
     // the next.
-    for (const boss of [boss1!, boss2!]) {
+    for (const boss of [boss1!, boss2!, boss3!]) {
       expect(boss.present, boss.who).toBe(true);
       knockOut(match, boss, one!);
       match.step();
       expect(match.winner).toBeNull();
     }
-    expect(boss3!.present, boss3!.who).toBe(true);
-    knockOut(match, boss3!, one!);
+    expect(boss4!.present, boss4!.who).toBe(true);
+    knockOut(match, boss4!, one!);
     // The last boss is held in reserve: its watched predecessor's corpse
     // reads full life, so nothing admits it while the window a premature
     // result would need — picking, then the result, then the credit over
     // three ticks, as the win below resolves — fully passes. Every
-    // entered hostile is down, so only the waiting fourth boss can be
+    // entered hostile is down, so only the waiting fifth boss can be
     // what keeps the brawl live.
-    boss3!.hp = boss3!.maxHp;
+    boss4!.hp = boss4!.maxHp;
     for (let t = 0; t < 5; t++) match.step();
-    expect([boss1!.downed, boss2!.downed, boss3!.downed]).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    expect(boss4!.present).toBe(false);
+    expect([boss1!, boss2!, boss3!, boss4!].map((boss) => boss.downed)).toEqual(
+      [true, true, true, true],
+    );
+    expect(boss5!.present).toBe(false);
     expect(match.winner).toBeNull();
     expect(match.matchOver).toBe(false);
     // Let the last boss in — the corpse's life reads empty again — and
     // fell it; the final blow may be an ally's, RARIO's here.
-    boss3!.hp = 0;
+    boss4!.hp = 0;
     match.step();
-    expect(boss4!.present, boss4!.who).toBe(true);
-    knockOut(match, boss4!, rario);
+    expect(boss5!.present, boss5!.who).toBe(true);
+    knockOut(match, boss5!, rario);
     for (let t = 0; t < 3; t++) match.step();
     expect(match.winner).toBe('player');
     expect(match).toMatchObject({ wins: [1, 0], lost: 0 });
@@ -1526,7 +1525,7 @@ describe('BR Another stages', () => {
     fight(loss);
     knockOut(loss, loss.fighters[0]!, loss.fighters[1]!);
     for (let t = 0; t < 3; t++) loss.step();
-    expect(loss.fighters[7]!.hp).toBeGreaterThan(0);
+    expect(loss.fighters[8]!.hp).toBeGreaterThan(0);
     expect(loss).toMatchObject({ winner: 'opponent', wins: [0, 1], lost: 1 });
   });
 
@@ -1593,7 +1592,7 @@ describe('BR Another stages', () => {
       playerHpMultiplier: 2,
     });
     fight(scaledOne);
-    const [one, , , , , zoma] = scaledOne.fighters;
+    const [one, , , , , , zoma] = scaledOne.fighters;
     expect(one.maxHp).toBe(1020);
     one.hp = 200;
     scaledOne.step();
@@ -1602,7 +1601,7 @@ describe('BR Another stages', () => {
     fight(plain);
     plain.fighters[0]!.hp = 200;
     plain.step();
-    expect(plain.fighters[5]!.present).toBe(false);
+    expect(plain.fighters[6]!.present).toBe(false);
   });
 
   it('carries the seats’ palettes from stage 2 into stage 3 on the shared held array', () => {
@@ -1618,8 +1617,11 @@ describe('BR Another stages', () => {
     expect(second.palettes).toEqual([0, 1, 2, 3, 4, 5, 6, 0]);
     const third = Match.story('zmega', stage3, 0, held);
     expect(third.held).toBe(held);
-    expect(third.palettes).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    expect(held).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    // Nine seats on eight palettes: the last ally repeats one, which another
+    // fighter wears.
+    expect(third.palettes).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0]);
+    expect(held).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0]);
+    expect(third.fighters[8]!.who).not.toBe(third.fighters[0]!.who);
   });
 
   it('plays each folded fighter’s stage 1 as one three-pair battle on Sakura Street', () => {
@@ -1683,6 +1685,7 @@ describe('BR Another stages', () => {
       'zenka',
       'alpha',
       'dora',
+      'delta',
       'chung',
       'zmega',
       'rario',
@@ -1690,7 +1693,7 @@ describe('BR Another stages', () => {
     for (const [i, vm] of match.cpus.entries())
       if (i) vm!.input = i === 4 ? () => ({ ex: true }) : () => ({});
     fight(match);
-    const [one, first, second, third, dora] = match.fighters;
+    const [one, first, second, third, dora, behind] = match.fighters;
     for (const [watched, next] of [
       [first, second],
       [second, third],
@@ -1724,7 +1727,8 @@ describe('BR Another stages', () => {
     }
     expect(path.some((a) => a === 72 || a === 74)).toBe(false);
     expect([dora.hp, dora.stock, dora.downed]).toEqual([0, 4, true]);
-    for (const boss of [first, second, third]) {
+    expect(behind.present).toBe(true);
+    for (const boss of [first, second, third, behind]) {
       knockOut(match, boss, one);
       match.step();
     }
@@ -1814,27 +1818,32 @@ describe('boss B.R. ANOTHER', () => {
     }
   });
 
-  it('seats the fixed pair and mirror after the seeded bosses, every entry native and hostile, and wins only after the sixth', () => {
+  it('seats the fixed pair and mirror after the seeded bosses, every entry native and hostile, and wins only after the seventh', () => {
     for (const [who, names, stage] of [
       [
         'zenka',
-        ['dora', 'shinz', 'alpha', 'astroman', 'ttro', 'zenka'],
+        ['delta', 'dora', 'shinz', 'alpha', 'astroman', 'ttro', 'zenka'],
         'office2',
       ],
       [
         'alpha',
-        ['dora', 'zenka', 'shinz', 'ttro', 'astroman', 'alpha'],
+        ['delta', 'dora', 'zenka', 'shinz', 'ttro', 'astroman', 'alpha'],
         'brboss',
       ],
       [
         'shinz',
-        ['alpha', 'zenka', 'dora', 'ttro', 'astroman', 'shinz'],
+        ['alpha', 'zenka', 'delta', 'dora', 'ttro', 'astroman', 'shinz'],
         'streetnight',
       ],
       [
         'dora',
-        ['zenka', 'shinz', 'alpha', 'astroman', 'ttro', 'dora'],
+        ['zenka', 'shinz', 'delta', 'alpha', 'astroman', 'ttro', 'dora'],
         'office2',
+      ],
+      [
+        'delta',
+        ['alpha', 'zenka', 'dora', 'shinz', 'astroman', 'ttro', 'delta'],
+        'brboss',
       ],
     ] as const) {
       const match = Match.story(
@@ -1847,14 +1856,14 @@ describe('boss B.R. ANOTHER', () => {
       );
       for (const vm of match.cpus) if (vm) vm.input = () => ({});
       expect(match.stage, who).toBe(stage);
-      expect(match.fighters, who).toHaveLength(7);
+      expect(match.fighters, who).toHaveLength(8);
       expect(match.fighters[0]!.who, who).toBe(who);
       expect(
         match.fighters.slice(1).map((f) => f.who),
         who,
       ).toEqual([...names]);
-      expect(match.fighters[6]!.who, `${who} mirror`).toBe(who);
-      const all = (1 << 7) - 1;
+      expect(match.fighters[7]!.who, `${who} mirror`).toBe(who);
+      const all = (1 << 8) - 1;
       expect(
         match.fighters.map((f) => f.enemies),
         who,
@@ -1872,8 +1881,8 @@ describe('boss B.R. ANOTHER', () => {
       expect(
         match.fighters.map((f) => f.present),
         who,
-      ).toEqual([true, true, false, false, false, false, false]);
-      for (let k = 2; k <= 6; k++) {
+      ).toEqual([true, true, false, false, false, false, false, false]);
+      for (let k = 2; k <= 7; k++) {
         const watched = match.fighters[k - 1]!;
         const next = match.fighters[k]!;
         const mark = desperationOf(watched.who);
@@ -1887,11 +1896,11 @@ describe('boss B.R. ANOTHER', () => {
       }
       expect(
         match.fighters.every((f) => f.present),
-        `${who} all seven entered`,
+        `${who} all eight entered`,
       ).toBe(true);
-      expect(match.palettes, who).toHaveLength(7);
-      expect(new Set(match.palettes).size, `${who} unique palettes`).toBe(7);
-      expect(match.palettes[6], `${who} mirror palette`).not.toBe(
+      expect(match.palettes, who).toHaveLength(8);
+      expect(new Set(match.palettes).size, `${who} unique palettes`).toBe(8);
+      expect(match.palettes[7], `${who} mirror palette`).not.toBe(
         match.palettes[0],
       );
       const [one, ...enemies] = match.fighters;
@@ -1901,13 +1910,13 @@ describe('boss B.R. ANOTHER', () => {
       }
       for (let t = 0; t < 3; t++) match.step();
       expect(match.winner, `${who} after the third`).toBeNull();
-      for (const boss of enemies.slice(3, 5)) {
+      for (const boss of enemies.slice(3, 6)) {
         knockOut(match, boss, one);
         match.step();
       }
       for (let t = 0; t < 3; t++) match.step();
-      expect(match.winner, `${who} after the fifth`).toBeNull();
-      knockOut(match, enemies[5]!, one);
+      expect(match.winner, `${who} after the sixth`).toBeNull();
+      knockOut(match, enemies[6]!, one);
       for (let t = 0; t < 3; t++) match.step();
       expect(match.winner, who).toBe('player');
       expect(match, `${who} won`).toMatchObject({ wins: [1, 0], lost: 0 });

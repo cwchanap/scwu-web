@@ -2422,7 +2422,7 @@ it('cancels a story demo still loading when Escape returns to the title', async 
   const { view, finishLoad } = boot();
   // GOLF's story select confirmed: his opening demo (6) starts loading
   // while the select screen stays. A still-excluded non-boss story, since
-  // the four bosses open the mode select instead (HPA-858).
+  // the bosses open the mode select instead (HPA-858).
   const select = new CharacterSelect(undefined, true);
   view.select = select;
   select.done = ['golf', 'golf'];
@@ -3757,7 +3757,7 @@ describe('mode select (HPA-765)', () => {
   it('keeps an excluded story on its direct start', () => {
     const { view } = boot();
     // GOLF opens no mode select and starts his story directly (HPA-858:
-    // only the 34 regular Chii openers and the four bosses take the
+    // only the 34 regular Chii openers and the bosses take the
     // selector).
     const select = new CharacterSelect(undefined, true);
     view.select = select;
@@ -4350,7 +4350,7 @@ describe('mode select (HPA-765)', () => {
     ]).toEqual([`toppa-${drawing}`, `toppa-${effect}`, `toppa-${drawing}`]);
   });
 
-  it("paints DELTA's crystals and vents in the swap on top of each of his eight schemes, and his suit in the scheme (HPA-1011)", () => {
+  it("paints DELTA's crystals and vents in the swap on top of each of his eight schemes and the generated ones, and his suit in the scheme (HPA-1011)", () => {
     const { view } = boot();
     type Canvas = {
       context: { drawImage(source: { key?: string }): void };
@@ -4415,9 +4415,17 @@ describe('mode select (HPA-765)', () => {
       colors[swap].find(([from]) => from === color)?.[1] ?? color;
     // His suit's red (c82030) is the first colour a scheme moves.
     const suit = palettes.find((row) => row[0] === 0xc82030)!;
-    for (let scheme = 0; scheme < 8; scheme++) {
+    // Authored (owner, 25 Dec 2026): a gauntlet's CPU seats wear the
+    // generated schemes too, past the eight.
+    for (let scheme = 0; scheme < 8 + GENERATED_PALETTE_COUNT; scheme++) {
+      const worn =
+        scheme < GENERATED_PALETTE_BASE
+          ? suit[scheme]
+          : generatedColor(0xc82030, scheme);
       // Plain: the scheme alone paints the suit and leaves the crystals.
-      expect(wear(0xc82030, scheme)).toBe(suit[scheme]);
+      expect(wear(0xc82030, scheme)).toBe(worn);
+      for (const key of Object.values(colors).flat())
+        expect(wear(key[0], scheme), `plain ${scheme}`).toBe(key[0]);
       for (const swap of Object.keys(colors)) {
         // The swap finds each key as the scheme left it, and leaves the suit
         // as the scheme painted it: the tell reads, and BLASTER's vents are
@@ -4427,7 +4435,7 @@ describe('mode select (HPA-765)', () => {
             swapOf(swap, key),
           );
         expect(wear(0xc82030, scheme, swap), `${swap} suit ${scheme}`).toBe(
-          suit[scheme],
+          worn,
         );
       }
     }
@@ -4683,7 +4691,7 @@ describe('mode select (HPA-765)', () => {
   });
 });
 
-// HPA-858: the four bosses join the selector, and each of their signs
+// HPA-858: the bosses join the selector, and each of their signs
 // starts its own story path — STORY their default story, B.R. the
 // generated route a new Story owns.
 describe('mode select (HPA-858 bosses)', () => {
@@ -4701,7 +4709,7 @@ describe('mode select (HPA-858 bosses)', () => {
     return view.select as ModeSelect;
   };
 
-  it('opens the selector for each of the four bosses instead of a direct start', () => {
+  it('opens the selector for each boss instead of a direct start', () => {
     const { view } = boot();
     for (const who of BOSSES) {
       const mode = openBossPick(view, who);
@@ -4725,7 +4733,7 @@ describe('mode select (HPA-858 bosses)', () => {
       expect(story.who).toBe(who);
       expect(story.route).toBeNull();
       expect(story.br).toBe(false);
-      // All four open on their own demo 3.
+      // Each opens on its own demo 3.
       expect(story.step).toBe(0);
       await vi.waitFor(() => expect(completes).toHaveLength(1));
       finishLoad();
@@ -5207,7 +5215,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(scene.match.battle?.type).toBe(1);
     expect(scene.match.battle?.rounds).toBe(1);
     expect(scene.match.battle?.time).toBe(0);
-    expect(scene.match.fighters).toHaveLength(48);
+    expect(scene.match.fighters).toHaveLength(49);
     expect(scene.match.fighters[0]!.who).toBe('ryuko');
     expect(
       scene.match.fighters.flatMap((f, i) => (f.present ? [i] : [])),
@@ -5235,8 +5243,8 @@ describe('mode select (HPA-770 CHAOS route)', () => {
 
     expect(scene.match.br).toBe(true);
     expect(scene.match.battle).toEqual(brChaosBattle('zenka', 5));
-    expect(scene.match.fighters).toHaveLength(48);
-    expect(scene.match.enemiesOfOne).toHaveLength(47);
+    expect(scene.match.fighters).toHaveLength(49);
+    expect(scene.match.enemiesOfOne).toHaveLength(48);
     expect(scene.match.fighters.slice(1).map((f) => f.who)).not.toContain(
       'zenka',
     );
@@ -5247,7 +5255,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
       scene.match.fighters.filter(
         (f, i) => i > 0 && (BOSSES as readonly Who[]).includes(f.who),
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
     const bossLane = scene.match.battle!.chaos!.pairCount + 1;
     expect(bossLane).toBe(35);
     expect(
@@ -5268,7 +5276,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
     // The live battle announces its full derived count.
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(47);
     const originalLineup = first.fighters.map((f) => f.who);
     const one = first.fighters[0]!;
     const foe = first.fighters[1]!;
@@ -5279,9 +5287,9 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     for (let t = 0; t < 120 && !successor.present; t++) first.step();
     expect(first.fighters[1]).toBe(foe);
     expect(successor.present).toBe(true);
-    expect(first.enemiesRemaining).toBe(45);
+    expect(first.enemiesRemaining).toBe(46);
     (view.report as () => void)();
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(45);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
     // The 1P falls at 0 life: the battle's Continue flag (bit 0) opens
     // the screen.
     one.hp = 0;
@@ -5301,15 +5309,15 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     expect(second).not.toBe(first);
     expect(view.select).toBeNull();
     expect(second.battle).toBe(first.battle);
-    expect(second.fighters).toHaveLength(48);
+    expect(second.fighters).toHaveLength(49);
     expect(story.route).toBe('br-chaos');
     expect(second.fighters.map((f) => f.who)).toEqual(originalLineup);
     expect(second.palettes).toEqual(palettes);
     expect(second.fighters[1]!.hp).toBe(second.fighters[1]!.maxHp);
     expect(second.fighters[2]!.present).toBe(false);
-    expect(second.enemiesRemaining).toBe(46);
+    expect(second.enemiesRemaining).toBe(47);
     expect(second.fighters[0]!.hp).toBe(second.fighters[0]!.maxHp);
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(47);
   });
 
   it('a lost CHAOS battle’s Continue NO exits to the title with the count gone', async () => {
@@ -5322,7 +5330,7 @@ describe('mode select (HPA-770 CHAOS route)', () => {
     stepSelect(view);
     await passRouteDemo(view, completes, finishLoad, 23);
     const first = scene.match;
-    expect(statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(statuses.at(-1)?.enemiesRemaining).toBe(47);
     first.fighters[0]!.hp = 0;
     for (let i = 0; i < 4000 && !first.resultReady; i++) first.step();
     (view.matchOver as () => void)();
@@ -6556,7 +6564,7 @@ describe('CHAOS pack loading', () => {
       state: 'present',
     });
     for (let i = 0; i < 500 && !match.corpses.length; i++) b.upd();
-    expect(match.enemiesRemaining).toBe(45);
+    expect(match.enemiesRemaining).toBe(46);
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(b.view.corpseTextures).toEqual([expect.stringMatching(/^corpse-/)]);
     expect(b.canvasCopies).toContainEqual({
@@ -7576,7 +7584,7 @@ describe('CHAOS pack loading', () => {
   it('reports enemiesRemaining while its CHAOS battle is live, falling on each KO', () => {
     const b = chaosBoot();
     const match = b.begin();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(47);
     // A real KO drops the announced count.
     const one = match.fighters[0]!;
     const first = match.fighters[1]!;
@@ -7587,7 +7595,7 @@ describe('CHAOS pack loading', () => {
     ).knockOut(first, false);
     match.step({});
     (b.view.report as () => void)();
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(45);
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(46);
   });
 
   it('reports zero, then hides the count over a screen or a newer load', () => {
@@ -7653,8 +7661,8 @@ describe('CHAOS pack loading', () => {
     const match = b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 46');
-    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(46);
+    expect(counter().text).toBe('ENEMIES LEFT: 47');
+    expect(b.statuses.at(-1)?.enemiesRemaining).toBe(47);
     tinted.length = 0;
     // The 1P falls: matchOver's Continue load is itself the transition —
     // both outputs are gone before the screen even exists.
@@ -7682,7 +7690,7 @@ describe('CHAOS pack loading', () => {
     b.begin();
     b.upd();
     expect(counter().visible).toBe(true);
-    expect(counter().text).toBe('ENEMIES LEFT: 46');
+    expect(counter().text).toBe('ENEMIES LEFT: 47');
     tinted.length = 0;
     (b.view.openTitle as () => void)();
     expect(counter().visible).toBe(false);

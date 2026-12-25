@@ -85,10 +85,26 @@ const DORA_PLAYERS: Record<number, number[]> = {
   11: [7, 22, 18, 1, 12, 2, 37],
   15: [28, 27, 29, 25, 39, 38, 31],
 };
-const doraStory = (): Step[] => {
-  const route = CHARACTERS.shinz.scenario as readonly Step[];
-  const steps = route.slice(0, 23).map((step, i) => {
-    const players = DORA_PLAYERS[i];
+// Authored (owner, 25 Dec 2026): DELTA has no original file, so his story is
+// built here too (his spec's `"story": "boss"`). It runs SHIN-Z's steps 0–21
+// with these players, one seeded draw of the regulars, SHUWA and TOPPA as the
+// brawls' allies and Z-MEGA as step 15's, beside SHIN-Z's own enemies there;
+// then demo 8 and ALPHA's SHIN-Z battle (21) on its own stage, then SHIN-Z's
+// steps 22 on: the staff roll, DoraEmon's entrance, the secret DoraEmon
+// battle, its scene and the ending. So the fifth boss meets the other four.
+const DELTA_PLAYERS: Record<number, number[]> = {
+  1: [19],
+  3: [3],
+  5: [20, 26, 2, 13, 18, 1, 50],
+  7: [0, 11, 4, 6, 22, 15, 51],
+  9: [9, 10, 14, 12, 8, 23, 50],
+  11: [21, 27, 5, 17, 16, 7, 51],
+  15: [24, 25, 28, 29, 38, 39, 31],
+};
+// SHIN-Z's route with a boss's players in the listed steps, slot by slot.
+const shinzRoute = (cast: Record<number, number[]>): Step[] =>
+  (CHARACTERS.shinz.scenario as readonly Step[]).map((step, i) => {
+    const players = cast[i];
     if (!players || step.type !== 1) return step;
     let slot = 0;
     return {
@@ -97,27 +113,36 @@ const doraStory = (): Step[] => {
       slots: step.slots.map((s) => s && { ...s, player: players[slot++] }),
     };
   });
-  const shinz = (CHARACTERS.alpha.scenario as readonly Step[])[21] as Battle;
-  return [
-    ...steps,
-    { type: 2, demo: 8 },
-    { ...shinz, stage: 3 },
+const alphasShinz = (
+  CHARACTERS.alpha.scenario as readonly Step[]
+)[21] as Battle;
+const DEMO_8: Step = { type: 2, demo: 8 };
+const deltaRoute = shinzRoute(DELTA_PLAYERS);
+const BOSS_STORIES: Partial<Record<Who, readonly Step[]>> = {
+  dora: [
+    ...shinzRoute(DORA_PLAYERS).slice(0, 23),
+    DEMO_8,
+    { ...alphasShinz, stage: 3 },
     { type: 2, demo: 89 },
     { type: 4 },
-  ];
+  ],
+  delta: [
+    ...deltaRoute.slice(0, 22),
+    DEMO_8,
+    alphasShinz,
+    ...deltaRoute.slice(22),
+  ],
 };
-const DORA_STORY = doraStory();
 
 export const scenarioOf = (who: Who) =>
-  who === 'dora'
-    ? DORA_STORY
-    : (BR_ANOTHER_STORIES.get(who) ??
-      (CHARACTERS[who].scenario as readonly Step[]));
+  BOSS_STORIES[who] ??
+  BR_ANOTHER_STORIES.get(who) ??
+  (CHARACTERS[who].scenario as readonly Step[]);
 
 // The routes a mode-select battle's Chii signs offer (docs/evidence.md,
 // Globals): striking a sign KO's it into taking the 1P's life by its take —
 // 100 for Easy, 346 for Hard, 347 for BR ZERO and 348 for BR Another —
-// which steps 1–3's jumps read. The generated routes — the four bosses'
+// which steps 1–3's jumps read. The generated routes — the bosses'
 // B.R. ANOTHER ('boss-br'), B.R. LONG ('br-long', HPA-1035 §3/§8) and
 // B.R. CHAOS ('br-chaos', HPA-770) — carry no Chii-sign take.
 export type SignRoute = 'story-easy' | 'story-hard' | 'br-zero' | 'br-another';
@@ -162,7 +187,7 @@ export const opensOnModeSelect = (who: Who) =>
   isModeSelectBattle(scenarioOf(who)[0]);
 
 // Whether picking the fighter in story mode opens ModeSelect (the 36 Chii
-// fighters plus the four bosses).
+// fighters plus the bosses).
 export const hasModeSelect = (who: Who) =>
   opensOnModeSelect(who) || (BOSSES as readonly Who[]).includes(who);
 
@@ -235,7 +260,7 @@ export class Story {
     route: Route | null = null,
     seed?: number,
   ) {
-    // Authored (HPA-770): the 36 mode-select fighters and the four bosses
+    // Authored (HPA-770): the 36 mode-select fighters and the bosses
     // route CHAOS; the non-mode-select fighters never do, however the
     // constructor is reached.
     if (route === 'br-chaos') {
