@@ -184,6 +184,12 @@ export class CpuVM {
       this.entry = null;
       return this.emit({});
     }
+    // The opponent may have left the exit before a held press can cancel.
+    if (
+      this.entry.needs === 'piercer' &&
+      !needMet('piercer', self, opponent, sight())
+    )
+      return this.emit({});
     return this.emit(this.stepInput(step, self, opponent));
   }
 

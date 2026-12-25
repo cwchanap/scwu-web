@@ -297,6 +297,7 @@ export type SourceEvent =
   | { op: 'phase' }
   | {
       op: 'power';
+      spendMarks?: number[];
       selfLife: number;
       selfPower: number;
       otherLife: number;

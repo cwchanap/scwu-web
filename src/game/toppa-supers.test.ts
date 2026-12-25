@@ -1617,3 +1617,121 @@ describe('Counter Hit (HPA-1267)', () => {
     expect(f.hp).toBe(lifeOf('ryuko'));
   });
 });
+
+describe('HEAVEN PIERCER', () => {
+  const keys = 'd b d b b+G';
+  const catchMove = 16202;
+  function setUp(holes: number, side = 0) {
+    const r = rig(side, 108);
+    if (holes === 2) r.bore(600);
+    if (holes) r.bore(990);
+    r.f.x = side ? 1920 - (holes ? 620 : 900) : holes ? 620 : 900;
+    r.other.x = side ? 912 : 1008;
+    r.idle(60);
+    return r;
+  }
+  it.each([0, 1, 2])('refuses the super with %i stocks', (stocks) => {
+    const r = setUp(1);
+    r.f.stock = stocks;
+    r.press(motion(keys));
+    expect(r.now()).toBe(NO_SUPER);
+    expect(r.f.stock).toBe(stocks);
+    expect(r.f.marks).toHaveLength(1);
+  });
+  it.each([
+    [0, 180],
+    [1, 200],
+    [2, 230],
+  ])(
+    'grabs through guard with %i holes for %i, then releases into a slam',
+    (holes, damage) => {
+      for (const side of [0, 1]) {
+        const r = setUp(holes, side);
+        const guard = { crouch: true, [side ? 'left' : 'right']: true };
+        const hp = r.other.hp;
+        r.press(motion(keys, side), guard);
+        expect(r.now()).toBe(holes ? 16200 : 16201);
+        expect(r.f.stock).toBe(0);
+        if (holes) {
+          r.until(() => r.clips(DUST).length > 0, 30, {}, guard);
+          expect(r.clips(DUST)[0].x).toBeCloseTo(side ? 930 : 990, 0);
+        }
+        r.until(() => r.now() === catchMove, 50, {}, guard);
+        r.idle(12);
+        expect(r.other.action).toBe('superHeld');
+        r.until(() => r.f.age === 277);
+        expect(r.other.hp).toBe(hp);
+        r.until(() => r.other.action === 'drillDown', 6);
+        expect(r.f.marks).toHaveLength(holes);
+        expect(r.other.hp).toBe(hp);
+        expect(r.other.held).toBeNull();
+        expect(r.other.y).toBeLessThan(-500);
+        r.until(() => r.other.action === 'slamBounce', 35);
+        expect(r.f.marks).toHaveLength(0);
+        expect(r.now()).toBe(16204);
+        expect(hp - r.other.hp).toBe(damage);
+        r.calm();
+        expect(hp - r.other.hp).toBe(damage);
+      }
+    },
+  );
+  it('spends exactly three even with a raised stock cap and finishes a lethal grab', () => {
+    const r = setUp(2);
+    r.f.maxStock = r.f.stock = 5;
+    r.other.hp = 3;
+    r.press(motion(keys));
+    expect(r.f.stock).toBe(2);
+    r.until(() => r.other.action === 'drillDown', 350);
+    expect(r.other.y).toBeLessThan(-500);
+    expect(r.other.hp).toBe(3);
+    r.until(() => r.other.hp === 0, 35);
+    expect(r.other).toMatchObject({ y: 0, action: 'slamBounce' });
+    expect(r.now()).toBe(16204);
+    r.until(() => r.other.action === 'koLand', 150);
+    expect(r.other.held).toBeNull();
+    expect(r.f.marks).toHaveLength(0);
+    expect(r.other.hp).toBe(0);
+  });
+
+  it('returns to the stage when a fighter joins mid-throw and lands once', () => {
+    const r = setUp(1);
+    const hp = r.other.hp;
+    r.press(motion(keys));
+    r.until(() => r.now() === catchMove && r.f.age === 120);
+    const ally = r.match.summon('zaku', 1)!;
+    ally.hitStop = 150;
+    r.step();
+    expect(r.now()).toBe(16203);
+    expect(r.other.held?.holder).toBe(r.f);
+    r.until(() => r.now() === 16204, 100);
+    expect(r.other.y).toBe(0);
+    expect(r.other.hp).toBe(hp - 200);
+    expect(r.f.marks).toHaveLength(0);
+  });
+
+  it('allows a grounded opponent to retreat from the unmarked grab', () => {
+    const r = rig(0, 390);
+    r.press(motion(keys));
+    expect(r.now()).toBe(16201);
+    r.idle(105);
+    expect(r.now()).toBe('idle');
+    expect(r.f.stock).toBe(0);
+    expect(r.other.hp).toBe(lifeOf('ryuko'));
+  });
+
+  it('lets a jump escape after the warning, spending the meter but keeping the holes', () => {
+    const r = setUp(2);
+    r.press(motion(keys));
+    r.until(() => r.clips(DUST).length > 0);
+    r.step({}, { jump: true });
+    r.until(() => r.f.age === 41, 40);
+    expect(r.now()).toBe(16200);
+    expect(r.f.stock).toBe(0);
+    r.idle(79);
+    expect(r.now()).toBe(16200);
+    r.idle(2);
+    expect(r.now()).toBe('idle');
+    expect(r.other.hp).toBe(lifeOf('ryuko'));
+    expect(r.f.marks).toHaveLength(2);
+  });
+});

@@ -181,8 +181,8 @@ function chain(
 describe('TOPPA: BORE (HPA-1267)', () => {
   it('is ↓↓G, in her table with its name and no stocks to pay', () => {
     const names = entriesOf('toppa').map(({ name }) => name);
-    expect(names.slice(5, 7)).toEqual(['BORE', 'MOLE RUN']);
-    expect(entriesOf('toppa')[5]).toMatchObject({
+    expect(names.slice(6, 8)).toEqual(['MOLE RUN', 'BORE']);
+    expect(entriesOf('toppa')[7]).toMatchObject({
       crouch: BORE,
       near: BORE,
       far: BORE,

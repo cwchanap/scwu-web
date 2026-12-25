@@ -352,6 +352,8 @@ def move_event(e, last, where):
     """An event a spec writes (moves.json, or a patch's `add`), whole: its op one of MOVE_EVENTS, no field but its own,
     those it leaves out at their defaults, on a tick from 0 to `last`. `where` names what it is in, for a refusal."""
     shape = MOVE_EVENTS.get(e.get("op")) if isinstance(e, dict) else None
+    if shape is not None and e["op"] == "power" and "spendMarks" in e:
+        shape = dict(shape, spendMarks=[])
     if shape is None or set(e) - set(shape) - {"op", "t"} or type(e.get("t")) is not int or not 0 <= e["t"] <= last:
         sys.exit(f"{where} has an event the exporter cannot take: {e}; refusing to export.")
     # The match reads these as the command enters the move (command), never as it plays.
@@ -1066,7 +1068,7 @@ def phase_swaps(who, swaps, name):
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("hole", "lowLife", "untimed", "wake")
+CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake")
 
 
 def check_cpu(who, cpu, scripts):

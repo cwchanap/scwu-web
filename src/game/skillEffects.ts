@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ART_SCALE } from './characters';
 import { FIGHTER_Z } from './matchActors';
+import { STAGE_PIERCER } from './rules/piercer';
 import { GROUND } from './matchWorld';
 import type { Match } from './match';
 import type { Effect, Fighter } from './matchTypes';
@@ -173,8 +174,9 @@ export class SkillEffects {
     } else if (f.who === 'toppa') {
       // During the super freeze the raised object stays at age -1. The
       // fighter's wind-up is the clock that advances until the charge.
-      if (drill(f) && t >= 0 && t < 55) {
-        const length = 80 + 1.3 * t;
+      const lift = f.branch === STAGE_PIERCER && t >= 14 && t < 54;
+      if (lift || (drill(f) && t >= 0 && t < 55)) {
+        const length = lift ? 56 + 2 * (t - 14) : 80 + 1.3 * t;
         this.stamp(
           Math.floor(t / 3) % 3,
           x,

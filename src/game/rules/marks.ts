@@ -177,6 +177,21 @@ export function cutObject(
   remove(e);
 }
 
+// Spend open marks together on the damage tick. A column already bursting
+// owns its mark until it closes, so it cannot also boost a throw.
+export function spendMarks(
+  f: Marked,
+  owner: number,
+  effects: readonly Effect[],
+  bonuses: readonly number[],
+  remove: (e: Effect) => void,
+) {
+  const closing = marksClosing(effects, owner);
+  const spent = f.marks.filter((mark) => !closing.has(mark));
+  for (const mark of spent) markEnd(f, mark, effects, remove);
+  return bonuses[spent.length - 1] ?? 0;
+}
+
 // A lit fuse: the object it spawns at each mark when it burns down (`action`
 // and `offset` name it, `z` is its priority), and whether the move that lit it
 // was a super and which command entry it was in (HPA-1009: the move memory's),
