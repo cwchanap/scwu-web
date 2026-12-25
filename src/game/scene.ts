@@ -1158,7 +1158,7 @@ export class TrainingScene extends Phaser.Scene {
     // The story's first step (0x4069b0), its counter reset by the title.
     if (select.story) {
       // A story the mode select opens for offers it first (authored,
-      // HPA-765; HPA-858 adds the four bosses): the finished select shows
+      // HPA-765; HPA-858 adds the bosses): the finished select shows
       // underneath it once its sign pack is resident.
       if (hasModeSelect(select.done[0])) return this.openModeSelect(select);
       // A story route picked starts a fresh run for its cheated mark.
@@ -2480,12 +2480,22 @@ export class TrainingScene extends Phaser.Scene {
     if (this.textures.exists(recolored)) return recolored;
     const { images, palettes } = CHARACTERS[who as Who];
     if (images.find((i) => i.index === image)?.own) return key;
+    // Authored: a generated scheme keeps the colours a swap turns (DELTA's
+    // crystals and vents, SHUWA's lamp), as the eight schemes do, or `swapped`
+    // would not find them.
+    const kept = new Set(
+      Object.values(swapsOf(who as Who)?.colors ?? {}).flatMap((pairs) =>
+        pairs.map(([from]) => from),
+      ),
+    );
     const colors = new Map(
       palettes.map((row) => [
         row[0],
-        palette >= GENERATED_PALETTE_BASE
-          ? generatedColor(row[0], palette)
-          : row[palette],
+        palette < GENERATED_PALETTE_BASE
+          ? row[palette]
+          : kept.has(row[0])
+            ? row[0]
+            : generatedColor(row[0], palette),
       ]),
     );
     const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
