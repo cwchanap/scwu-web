@@ -332,9 +332,9 @@ cut from the game.
   - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
     Recharge).
   - `modes`: the select screens his seat opens in: `["single"]` (VS single), and `["single", "story"]` when the spec has a
-    `story` block (below), which the exporter then requires. It refuses `team`: TEAM VS needs a card of his (the exporter cuts
-    the donor's) and a tile on its grid (which keeps his cell GATE LOCK). A spec with a `story` block and `["single"]`, or
-    `["single", "story"]` and no block, is refused, naming the modes it must have.
+    `story` (below: a block, or `"boss"`), which the exporter then requires. It refuses `team`: TEAM VS needs a card of his
+    (the exporter cuts the donor's) and a tile on its grid (which keeps his cell GATE LOCK). A spec with a `story` and
+    `["single"]`, or `["single", "story"]` and no `story`, is refused, naming the modes it must have.
   - `lowLifeSupers`: the scripts of his supers whose op 0x11 jumps into the desperation form at his desperation mark, 30% of
     his life (`desperationOf`, 144 of 480), where the Low HP line and the cheats' at-any-HP bypass act on them
     (`SUPER_GATES`). His are SPECIUM RAY's three (263, 264, 265). The exporter checks each holds that one jump at that mark.
@@ -355,7 +355,9 @@ cut from the game.
     `donor` (`styleOf`; RYUKO's, for the bounce). It does not look EX mode up so: an authored fighter has none, so a
     donor's entry jumps into EX mode must be cut (`cutInputs`, as his Chage Character 37 is).
 - `story`: the route his story mode runs (HPA-1072), required when `game.modes` has `story` and read by the exporter alone:
-  `{route, partner, skipDemos}`. The exporter builds his `scenario` (the story the game's runner plays, which is empty
+  `"boss"` or `{route, partner, skipDemos}`. `"boss"` (owner, 25 Dec 2026; DELTA's) is a boss's story, which the game's own
+  code builds (`story.ts`, as it does DoraEmon's): the exporter writes an empty `scenario` and derives nothing, and any other
+  string is refused. From a block, the exporter builds his `scenario` (the story the game's runner plays, which is empty
   without this block) from the export of the fighter named by `route`, SHUWA's RYUKO, which it copies step by step, with three
   changes. The route must be a regular fighter's (never MASA, 3-TIMES, Z-MEGA, RARIO, YINAN or AYA, whose B.R. steps the game
   finds by the fighter's own key, not by the route he runs). `partner`, the authored fighter (TOPPA, a fighter with a seat of its
@@ -868,7 +870,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   image's size; every `clipImages` clip is the donor's and shows the image, and no image gets two drawings from the swaps;
 - every `moves.json` drawing has an anchor, only a held last frame has 0 ticks, every event is an op and fields it knows on a
   tick inside its move, and every action a move jumps to, enters or spawns is his;
-- `game.modes` is `["single", "story"]` with a `story` block and `["single"]` without one (never `team`); the block's `route`
+- `game.modes` is `["single", "story"]` with a `story` (a block or `"boss"`) and `["single"]` without one (never `team`); a block's `route`
   is a recovered fighter's key (`FIGHTERS` or `ryuko`, checked before any file is read) and a regular fighter whose export
   has a story, with an ally at its finale (step 65; not MASA, 3-TIMES, Z-MEGA, RARIO, YINAN or AYA), its `partner` another
   authored fighter with a seat and every `skipDemos` entry a demo the route plays, and none of its keys is unknown or of the
