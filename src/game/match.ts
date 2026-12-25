@@ -139,6 +139,7 @@ import {
 } from './rules/echo';
 import {
   wakeCommand,
+  wakePaid,
   wakeDash,
   wakeEnd,
   wakeEvent,
@@ -2921,7 +2922,12 @@ export class Match {
           Math.min(self.maxStock, self.stock + event.add),
         );
         if (self.stock === self.maxStock) self.power = 0;
-        if (event.add < 0) this.cpus[this.fighters.indexOf(self)]?.paid();
+        if (event.add < 0) {
+          const i = this.fighters.indexOf(self);
+          this.cpus[i]?.paid();
+          // Authored (HPA-1081): a super leaves its afterimage once paid for.
+          this.cue(i, wakePaid(self, this.roundTicks));
+        }
         break;
       case 'life': {
         // Authored (HPA-972, HPA-1251): every fighter's tabled super gates
