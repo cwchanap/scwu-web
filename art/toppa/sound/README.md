@@ -1,15 +1,36 @@
 # TOPPA's voice and sounds
 
-Her voice and effects use 32 ElevenLabs clips, including four new reaction performances. Every clip was generated from the
+Her voice and effects use 40 ElevenLabs clips, including eight HEAVEN PIERCER calls. Every clip was generated from the
 prompts below, so nothing is cut from the game or from any show (she nods to Gurren Lagann, but no clip imitates or
 reuses its audio). The WAVs live in `../game/sound/`, beside where her exported art will sit, like SHUWA's; this folder
 only holds the README.
 
-The fighter spec maps all 32 clips to her actions. Her landing, counters, hit reactions and KO use the corresponding
+The fighter spec maps all 40 clips to her actions. Her landing, counters, hit reactions and KO use the corresponding
 sound numbers. Move-specific cues cover attacks, tools, supers and the victory line. Files prefixed `voice-` get
 a separate playback level from effects. The scene plays one line at a time per fighter.
 
 All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at 80% volume. The game boosts quieter syllables in move calls, dialogue and KOs and lowers competing sounds while they play.
+
+## HEAVEN PIERCER
+
+Eight performances from the same **TOPPA** voice (`lonyB7dt6JIGe1TbHCor`) use ElevenLabs `eleven_v4` in flow `u3492ovKdjfMWxS94yfz`.
+The editor trimmed pauses and held vowels, crossfaded the joins, and adjusted tempo at the original pitch to fit the 100 Hz move clock.
+The clips use short edge fades and soft limiting. Each plays on TOPPA's existing voice channel.
+
+Both starts cue the cast after the stock check. The miss plays only if the attempt continues past the grab window.
+A duel catch leads into the two halves of her challenge and the name shout. The on-stage lift uses a single shorter line instead.
+Both versions cue the salute near the end of her pose after landing.
+
+| File                       | Script and tick            | Prompt                                       | Generation             | Duration | RMS / peak (dBFS) |
+| -------------------------- | -------------------------- | -------------------------------------------- | ---------------------- | -------- | ----------------- |
+| `voice-piercer-cast.wav`   | 16200 and 16201 at 0       | `[excited] [rapidly] いっくよーっ！`         | `gLr1laXbTJohkKbeifaW` | 0.355 s  | -14.4 / -2.8      |
+| `voice-piercer-catch.wav`  | 16202 at 24                | `[playful] [rapidly] 捕まえたっ！`           | `9M5as7uiuaSsKIXkLlso` | 0.436 s  | -14.4 / -2.3      |
+| `voice-piercer-path.wav`   | 16202 at 71                | `[serious] [fast] 道がないなら……`            | `Cuxo4Mj7ApGqaVgvIdeu` | 0.608 s  | -14.2 / -2.8      |
+| `voice-piercer-dig.wav`    | 16202 at 136               | `[determined] [shouting] あたしが掘るっ！`   | `FFJ5ojJbkCaQc13Qy73b` | 0.636 s  | -14.4 / -2.0      |
+| `voice-piercer-shout.wav`  | 16202 at 203               | `[shouting] ヘブン・ピアサァァァーッ！！`    | `tYOVRGk8mek5HOyJyNTt` | 1.105 s  | -14.3 / -3.0      |
+| `voice-piercer-salute.wav` | 16204 at 33                | `[cheerful] [playful] 工事完了っ！`          | `S3blAiaRhBOkOhstFv1r` | 0.849 s  | -14.3 / -3.2      |
+| `voice-piercer-miss.wav`   | 16200 at 55 or 16201 at 43 | `[surprised] あれっ？！`                     | `tHCz3kwAHPd0RNH74OKa` | 0.499 s  | -14.4 / -2.6      |
+| `voice-piercer-crowd.wav`  | 16203 at 20                | `[shouting] [fast] 天までぶち抜けぇーっ！！` | `bNnmrmVLyyEb795SD5bq` | 0.790 s  | -14.4 / -2.5      |
 
 ## Dedicated skill calls
 
@@ -142,7 +163,7 @@ Notes on the others:
 clip at one tick of one script, keeping or replacing what was there (the second). Her own scripts (16000 and up) have
 no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav`. A cue of
 a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-hit` 24, `voice-toppa` 4, `voice-win` 7), so
-no clip is packed twice for a cue; the other 24 cues' clips are published as `sounds/toppa-20000.wav` to `-20023.wav`,
+no clip is packed twice for a cue; the other 32 cues' clips are published as `sounds/toppa-20000.wav` to `-20031.wav`,
 in the order they first appear in `cues`.
 
 | Clip              | CHUNG's sound (`sounds`) | Plays on                                                     |
@@ -187,7 +208,7 @@ in the order they first appear in `cues`.
 | `spiral-on`        | 16150: 0, 16152: 0                                    | SPIRAL ON                                                         |
 | `voice-spiral-on`  | 16150: 0, 16152: 0                                    | SPIRAL ON                                                         |
 
-All 32 clips are used. `toppa.test.ts` walks every script she can reach, her opening and reactions' twins among them, and fails if one cues a
+All 40 clips are used. `toppa.test.ts` walks every script she can reach, her opening and reactions' twins among them, and fails if one cues a
 CHUNG voice she has no clip for; it also plays a round of VS single and of the Menu's Vs. CPU from tick 0 and fails if
 her intro or anything after plays a file of CHUNG's voice.
 
@@ -215,7 +236,7 @@ exactly that role.
 
 ## How a take becomes a clip
 
-Every ElevenLabs take (an mp3) was converted the way SHUWA's were (`../../shuwa/sound/README.md`), with a short numpy and
+The original ElevenLabs takes (MP3) were converted the way SHUWA's were (`../../shuwa/sound/README.md`), with a short numpy and
 ffmpeg script that is not committed:
 
 1. Decode to mono at 22050 Hz.
@@ -226,7 +247,7 @@ ffmpeg script that is not committed:
    -1 dBFS. The gain in step 4 is solved so the RMS after the knee and the ceiling lands on the target.
 6. Write 16-bit PCM.
 
-## Choosing the takes
+## Choosing the original takes
 
 Nobody listened to these clips: the picks were made by measurement (level, envelope, spectrogram and pitch; for the
 voice, the louder and steadier take). **Listen to all of them in the game.** Everything was generated in two ElevenLabs

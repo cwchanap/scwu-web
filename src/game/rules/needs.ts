@@ -1,3 +1,4 @@
+import { piercerInReach } from './piercer';
 import type { Fighter } from '../matchTypes';
 import type { Mark } from './marks';
 import { wakeBehind } from './wake';
@@ -20,7 +21,13 @@ import { wakeBehind } from './wake';
 // - wake (HPA-1081): WAKE_CROSSING of its afterimages wait on the far side of the
 //   target, so calling them brings them through it (CATCH UP).
 
-export const CPU_NEEDS = ['hole', 'lowLife', 'untimed', 'wake'] as const;
+export const CPU_NEEDS = [
+  'piercer',
+  'hole',
+  'lowLife',
+  'untimed',
+  'wake',
+] as const;
 export type CpuNeed = (typeof CPU_NEEDS)[number];
 
 // How near its target a mark must lie for `hole`, in canvas pixels.
@@ -49,6 +56,8 @@ export function needMet(
   sight: CpuSight,
 ) {
   switch (need) {
+    case 'piercer':
+      return piercerInReach(self.marks, target.x, sight.closing);
     case 'hole':
       return (
         !self.fuse &&

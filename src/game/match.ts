@@ -89,6 +89,12 @@ import {
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
+import {
+  crowdedPiercer,
+  piercerHolder,
+  STAGE_PIERCER,
+  PIERCER_IMPACT,
+} from './rules/piercer';
 import { leavesHeld, oneGrab, opensHold } from './rules/grab';
 import { roundWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
@@ -121,6 +127,7 @@ import {
   markMake,
   markPick,
   marksClosing,
+  spendMarks,
   NEAREST_TO_ME,
   TIE_BEHIND,
 } from './rules/marks';
@@ -2012,6 +2019,10 @@ export class Match {
   // Runs a scripted fighter's events once per action age.
   private fireEvents(f: Fighter) {
     if (f.action !== 'script' || f.fired === f.age) return;
+    if (crowdedPiercer(f, this.fighters)) {
+      this.branchTo(f, STAGE_PIERCER);
+      return;
+    }
     f.fired = f.age;
     const owner = this.fighters.indexOf(f);
     const key = timeline(f);
@@ -2864,9 +2875,14 @@ export class Match {
         if (event.otherLife > 0)
           this.gainLife(other, lifeAmount(other, event.otherLife));
         if (event.otherLife < 0 && !phaseSafe(other)) {
+          const bonus = event.spendMarks
+            ? spendMarks(self, owner, this.effects, event.spendMarks, (e) =>
+                this.delete(e),
+              )
+            : 0;
           const damage = this.loseLife(
             other,
-            outgoingDamage(this, self, other, -event.otherLife),
+            outgoingDamage(this, self, other, -event.otherLife + bonus),
           );
           self.hits++;
           self.damage += damage;
@@ -3517,6 +3533,10 @@ export class Match {
     f.variables[1] = 0;
     const launch = launchMotion[f.action];
     if (launch) {
+      // Resolve the throw at the floor. A lethal take queues KO after the
+      // descent, so it cannot replace the drill fall in midair.
+      const holder = piercerHolder(f);
+      if (holder) this.enterSource(holder, PIERCER_IMPACT);
       this.action(
         f,
         f.action === 'slamBounce' && !BOUNCE_DOWN.includes(styleOf(f.who))

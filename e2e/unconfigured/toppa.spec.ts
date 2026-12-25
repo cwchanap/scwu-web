@@ -345,10 +345,15 @@ test('guide opens her page with her specials and supers', async ({ page }) => {
     ['DRILL · PACK · BLAST', '↓→G→G→G'],
     ['GIGA DRILL', '↓→↓→G'],
     ['SPIRAL ON', 'E or ↓→↓→H'],
+    ['HEAVEN PIERCER', '↓←↓←G'],
   ])
     await expect(row(name).locator('.input'), name).toHaveText(input);
+  await expect(row('HEAVEN PIERCER').locator('.cost')).toHaveText('3 stocks');
+  await expect(row('HEAVEN PIERCER').locator('.pips .on')).toHaveCount(3);
   await expect(page.getByText('still to come')).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('toppa-guide.png') });
+  await row('HEAVEN PIERCER').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('toppa-supers.png') });
   expect(errors).toEqual([]);
 });
 
@@ -394,5 +399,49 @@ test('TOPPA is the Vs. CPU opponent', async ({ page }) => {
   await expect.poll(clock, { timeout: 30_000 }).toBeLessThan(start);
   await page.screenshot({ path: test.info().outputPath('toppa-vs-cpu.png') });
   await expect(failed).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('HEAVEN PIERCER catches, cuts to space and returns to the stage', async ({
+  page,
+}) => {
+  const { errors, opponent } = await bootToppa(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await menu.getByLabel('Max stock').check();
+  await menu.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(page.locator('[aria-label="Match health"]')).toContainText(
+    'Round: live',
+  );
+  await type(page, [
+    [[], 25],
+    [['KeyD'], 160],
+    [[], 12],
+  ]);
+  const calls = ['cast', 'catch', 'path', 'dig', 'shout', 'salute'];
+  const callCounts = () =>
+    Promise.all(calls.map((name) => heard(page, 'voice-piercer-' + name)));
+  const initial = await callCounts();
+  const before = await heard(page, 'drill-giant');
+  await type(page, [
+    [['KeyS'], 3],
+    [['KeyA'], 3],
+    [['KeyS'], 3],
+    [['KeyA'], 2],
+    [['KeyA', 'KeyG'], 2],
+  ]);
+  await expect
+    .poll(() => heard(page, 'drill-giant'), { timeout: 10000 })
+    .toBeGreaterThan(before);
+  await expect
+    .poll(() => pixelsOf(page, [0x60ffc9, 0x19c48f]), {
+      intervals: [50],
+      timeout: 5000,
+    })
+    .toBeGreaterThan(10);
+  await page.screenshot({ path: test.info().outputPath('piercer.png') });
+  await expect(opponent).toHaveText('330', { timeout: 10000 });
+  await expect.poll(() => pixelsOf(page, [0x60ffc9, 0x19c48f])).toBe(0);
+  await expect.poll(callCounts).toEqual(initial.map((n) => n + 1));
   expect(errors).toEqual([]);
 });

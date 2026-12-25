@@ -53,6 +53,29 @@ function cpuMatch(
 const keyOf = (f: Fighter) => Number(String(playing(f)).split('+')[0]);
 
 describe('CPU TOPPA (HPA-1269)', () => {
+  it('checks the exit before picking HEAVEN PIERCER and on repeated presses', () => {
+    const { toppa, ryuko } = duel(entryOf(6), 108);
+    toppa.stock = 3;
+    const cpu = () =>
+      new CpuVM([entryOf(6)], CPU_LEVEL, 66, CPU_CONTROLS.toppa);
+    const far = { x: ryuko.x - 400 },
+      near = { x: ryuko.x };
+    expect(cpu().input(toppa, ryuko).command).toBe(6);
+    toppa.marks.push(far);
+    expect(cpu().input(toppa, ryuko).command).toBeUndefined();
+    toppa.marks.push(near);
+    expect(
+      cpu().input(toppa, ryuko, () => ({
+        closing: new Set([near]),
+        lifeLine: 0,
+      })).command,
+    ).toBeUndefined();
+    const held = cpu();
+    expect(held.input(toppa, ryuko).command).toBe(6);
+    ryuko.x -= 100;
+    expect(held.input(toppa, ryuko).command).toBeUndefined();
+  });
+
   it('plays both her chains and all seven skills through whole matches, and never NO SUPER', () => {
     const played = new Set<number>();
     // Against the ticket's RYUKO, on two seeds and both seats, so her moves
