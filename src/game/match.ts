@@ -88,7 +88,7 @@ import {
   superPressed,
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
-import { freezeCatch, freezeHold, isPlaced } from './rules/freeze';
+import { freezeCatch, freezeHold } from './rules/freeze';
 import { leavesHeld, oneGrab, opensHold } from './rules/grab';
 import { roundWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
@@ -360,6 +360,10 @@ function wallsOf(f: Fighter, width: number) {
   // (50..1230 on the recovered 1280 stage, 0x40fac3).
   return { left, right: left + span - 100 };
 }
+// Authored (HPA-1081): an object set down rather than shot (`placed`, a
+// grenade), which no clash (clashBoxes) and no object's body (objectHits) meets.
+const isPlaced = (e: Effect) =>
+  exported(e.clip, e.who) && Boolean(script(e.clip, e.who).placed);
 const wallX = (f: Fighter, x: number, width: number) => {
   const { left, right } = wallsOf(f, width);
   return Math.max((left + 50) * 1.5, Math.min((right + 50) * 1.5, x));

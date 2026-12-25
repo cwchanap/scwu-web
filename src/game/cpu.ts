@@ -4,7 +4,6 @@
 import { CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { CONTROLS } from './commands';
-import { wakeBehind } from './rules/wake';
 import type { Control, Fighter, Input } from './matchTypes';
 import { needMet } from './rules/needs';
 import type { CpuNeed, CpuSight, Needy } from './rules/needs';
@@ -36,10 +35,6 @@ export interface CpuEntry {
   // Authored (SCWU-81): a condition of its fighter's state the pick asks for as
   // well (rules/needs.ts).
   needs?: CpuNeed;
-  // Authored (HPA-1081): the afterimages of its fighter's wake that must wait
-  // on the far side of the opponent before the CPU may pick the entry, so it
-  // calls them when they would cross him (spec.json `cpuWake`).
-  behind?: number;
 }
 // Ryuko's table: 100 slots of 111 bytes after the held-pose table, 43 used;
 // Zoma's uses 44, Kiki's 43, Chung's 40, Amiro's 37, ANMC P's 45, Giant's 43,
@@ -93,10 +88,9 @@ const DIRECTIONS = [
   '',
 ];
 type Body = Pick<Fighter, 'x' | 'y'>;
-// The CPU's own fighter, whose stock, wake and state gate the entries that name
-// them, and whose script a step may wait on.
-type Self = Pick<Fighter, 'x' | 'y' | 'stock' | 'wake' | 'action' | 'branch'> &
-  Needy;
+// The CPU's own fighter, whose stock and state gate the entries that name them,
+// and whose script a step may wait on.
+type Self = Pick<Fighter, 'x' | 'y' | 'stock' | 'action' | 'branch'> & Needy;
 const airborne = (f: Body) => f.y < 0;
 // The script its fighter plays, without its "+offset" (16030+5 is 16030).
 const scriptKey = (f: Pick<Fighter, 'branch'>) =>
@@ -164,7 +158,6 @@ export class CpuVM {
           distance <= entry.max &&
           self.stock >= (entry.stocks ?? 0) &&
           (!entry.needs || needMet(entry.needs, self, opponent, sight())) &&
-          (!entry.behind || wakeBehind(self, opponent) >= entry.behind) &&
           Boolean(entry.flags & 1) === airborne(self) &&
           Boolean(entry.flags & 2) === airborne(opponent) &&
           !entry.steps.some((s) => this.blockedCommands.has(s.command))

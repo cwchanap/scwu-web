@@ -1066,7 +1066,7 @@ def phase_swaps(who, swaps, name):
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("hole", "lowLife")
+CPU_NEEDS = ("hole", "lowLife", "untimed", "wake")
 
 
 def check_cpu(who, cpu, scripts):
@@ -1098,7 +1098,6 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
     a whole number (not a boolean) from 1 to the stocks he has (`stats.stocks`, else the donor's, `donor_stocks`, as
     `data.update(spec["stats"])` leaves them), on a command of his (`keep` or `new`); his stocks are read only when there are
     gates. No donor entry has the field, so no original fighter's CPU reads one."""
-    wake_gates = cpu_wake(who, spec, commands)
     gates = spec.get("cpuStocks", {})
     if not isinstance(gates, dict):
         sys.exit(f"{who}'s cpuStocks is {json.dumps(gates)}, not an object of {{command: stocks}}; refusing to export.")
@@ -1112,32 +1111,9 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
             sys.exit(f"{who}'s CPU entries gate on {bad} stocks, not 1 to his {most}; refusing to export.")
     if any("stocks" in c for c in cpu):
         sys.exit(f"{who}'s CPU entries carry their own stocks, a gate is set in cpuStocks; refusing to export.")
-    if any("behind" in c for c in cpu):
-        sys.exit(f"{who}'s CPU entries carry their own `behind`, a gate is set in cpuWake; refusing to export.")
-    for field, by_command in (("stocks", {int(n): g for n, g in gates.items()}), ("behind", wake_gates)):
-        needs = [max((by_command.get(t["command"], 0) for t in c["steps"]), default=0) for c in cpu]
-        cpu = [dict(c, **{field: n}) if n else c for c, n in zip(cpu, needs)]
-    return cpu
-
-
-def cpu_wake(who, spec, commands):
-    """The wake his CPU must have behind the opponent before it picks an entry (`behind`, cpu.ts; HPA-1081): spec.json
-    `cpuWake` is `{command: afterimages}`, a whole number from 1 to his wake's `most`, on a command of his, gating every
-    entry that presses it. Returns {command number: count}; none without the key."""
-    gates = spec.get("cpuWake", {})
-    if not isinstance(gates, dict):
-        sys.exit(f"{who}'s cpuWake is {json.dumps(gates)}, not an object of {{command: afterimages}}; refusing to export.")
-    if not gates:
-        return {}
-    if "wake" not in spec:
-        sys.exit(f"{who}'s cpuWake needs a wake block; refusing to export.")
-    known = {str(n) for n in commands["keep"]} | {str(n) for n in commands.get("new", {})}
-    if unknown := sorted(set(gates) - known):
-        sys.exit(f"{who}'s cpuWake gate {unknown}, which are not commands of his; refusing to export.")
-    most = spec["wake"]["most"]  # wake_data has checked it
-    if bad := [g for g in gates.values() if type(g) is not int or not 1 <= g <= most]:
-        sys.exit(f"{who}'s cpuWake gates on {bad} afterimages, not 1 to the {most} his wake holds; refusing to export.")
-    return {int(n): g for n, g in gates.items()}
+    by_command = {int(n): g for n, g in gates.items()}
+    needs = [max((by_command.get(t["command"], 0) for t in c["steps"]), default=0) for c in cpu]
+    return [dict(c, stocks=n) if n else c for c, n in zip(cpu, needs)]
 
 
 def open_gauge(who, spec, scripts, donor_stocks, per_stock):
@@ -1216,8 +1192,6 @@ def export_authored(fighter, folder, donors, originals=()):
     scripts.update(written)
     if lost := missing_targets(written, set(scripts) | set(data["neutral"])):
         sys.exit(f"{who}'s moves reach {lost}, which it lacks; refusing to export.")
-    # Read before the CPU's table, whose `cpuWake` gates count against its `most`.
-    wake = wake_data(who, spec, scripts, folder)  # a called afterimage and its streak are drawn by their scripts
     # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest are inert
     # (INERT_COMMAND). A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance the
     # donor's move had, it ends the scan (commands.ts), so the shorter motions inside it do nothing too (HPA-1356).
@@ -1262,6 +1236,7 @@ def export_authored(fighter, folder, donors, originals=()):
     memory = memory_data(who, spec, scripts, folder)  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
     echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
+    wake = wake_data(who, spec, scripts, folder)  # likewise: a called afterimage and its streak are drawn by their scripts
     # The donor's result poses that play from a script (one that rolls, HPA-1080), but those `results` replaces.
     results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):

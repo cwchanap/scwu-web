@@ -1,25 +1,32 @@
 import type { Fighter } from '../matchTypes';
 import type { Mark } from './marks';
+import { wakeBehind } from './wake';
 
 // Authored (SCWU-81): what a CPU entry may ask of its fighter before the CPU
 // picks it, beyond the distance, the odds, who is airborne and its stocks
 // (`needs`, cpu.ts), so an authored fighter's CPU presses a move only when it
 // has a use for it. It is written for any fighter: a condition reads only the
-// state the match rules keep (marks.ts, timed.ts), and nothing in it knows what
-// a move does with that state (TOPPA's MOLE RUN, FIRE IN THE HOLE and SPIRAL ON
-// are its first users). The recovered tables never ask.
+// state the match rules keep (marks.ts, timed.ts, wake.ts), and nothing in it
+// knows what a move does with that state (TOPPA's MOLE RUN, FIRE IN THE HOLE and
+// SPIRAL ON are its first users). The recovered tables never ask.
 //
 // - hole: a floor mark within HOLE_REACH of the target that is not closing (a
 //   mark a fuse's column is out of is as good as gone), and no fuse of its own
 //   burning (a second one is refused).
 // - lowLife: alive, at or below the low-life line, where a low-life super takes its
 //   desperation form, and not already in its timed state.
+// - untimed (HPA-1081): not already in its timed state, so a super that gives it
+//   is not paid for again while it runs (FIVE TIMES FASTER).
+// - wake (HPA-1081): WAKE_CROSSING of its afterimages wait on the far side of the
+//   target, so calling them brings them through it (CATCH UP).
 
-export const CPU_NEEDS = ['hole', 'lowLife'] as const;
+export const CPU_NEEDS = ['hole', 'lowLife', 'untimed', 'wake'] as const;
 export type CpuNeed = (typeof CPU_NEEDS)[number];
 
 // How near its target a mark must lie for `hole`, in canvas pixels.
 export const HOLE_REACH = 120;
+// How many afterimages must wait past its target for `wake`.
+export const WAKE_CROSSING = 2;
 
 // What the conditions read of the match beyond the two fighters: the marks that
 // are closing (marks.ts, marksClosing) and the fighter's low-life line, in
@@ -30,7 +37,10 @@ export interface CpuSight {
 }
 
 // What they read of the fighter itself.
-export type Needy = Pick<Fighter, 'marks' | 'fuse' | 'hp' | 'timed'>;
+export type Needy = Pick<
+  Fighter,
+  'x' | 'marks' | 'fuse' | 'hp' | 'timed' | 'wake'
+>;
 
 export function needMet(
   need: CpuNeed,
@@ -50,5 +60,9 @@ export function needMet(
       );
     case 'lowLife':
       return self.hp > 0 && self.hp <= sight.lifeLine && !self.timed;
+    case 'untimed':
+      return !self.timed;
+    case 'wake':
+      return wakeBehind(self, target) >= WAKE_CROSSING;
   }
 }

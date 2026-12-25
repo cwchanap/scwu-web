@@ -4,6 +4,7 @@ import type { CpuEntry, CpuStep } from './cpu';
 import { DEFAULT_CHEATS } from './cheats';
 import { CHARACTERS, ORIGINALS } from './characters';
 import { Match } from './match';
+import { WAKE_CROSSING } from './rules/needs';
 import type { Fighter } from './matchTypes';
 import { rand } from './standing';
 
@@ -54,7 +55,13 @@ const at = (x: number, y = 0) => ({
   fuse: null as Fighter['fuse'],
   hp: 100,
   timed: null as Fighter['timed'],
-  wake: { waiting: [], gapped: -Infinity, stood: null, trail: null, pace: 1 },
+  wake: {
+    waiting: [],
+    gapped: -Infinity,
+    stood: null,
+    trail: null,
+    pace: 1,
+  } as Fighter['wake'],
 });
 const step = (direction: number, command = 0, duration = 3): CpuStep => ({
   direction,
@@ -396,6 +403,28 @@ describe('CPU entries that ask of their fighter (SCWU-81)', () => {
     expect(pick('lowLife', { hp: 0 })).toEqual({});
     expect(pick('lowLife', { hp: 1, timed: { ticks: 5 } })).toEqual({});
     expect(pick('lowLife', { hp: 1, timed: { ticks: null } })).toEqual({});
+  });
+
+  it('picks an `untimed` entry only out of its timed state', () => {
+    expect(pick('untimed')).toEqual(yes);
+    expect(pick('untimed', { timed: { ticks: 5 } })).toEqual({});
+    expect(pick('untimed', { timed: { ticks: null } })).toEqual({});
+  });
+
+  it('picks a `wake` entry only with WAKE_CROSSING afterimages past the target', () => {
+    // It stands at 300, its target at 600.
+    type Waiting = Fighter['wake']['waiting'][number];
+    const waiting = (...xs: number[]) => ({
+      wake: { ...at(300).wake, waiting: xs.map((x) => ({ x }) as Waiting) },
+    });
+    const past = Array.from({ length: WAKE_CROSSING }, (_, i) => 700 + i * 50);
+    expect(pick('wake')).toEqual({});
+    expect(pick('wake', waiting(...past.slice(1)))).toEqual({});
+    // On its own side of the target they would not cross it.
+    expect(pick('wake', waiting(100, 500))).toEqual({});
+    expect(pick('wake', waiting(100, ...past.slice(1)))).toEqual({});
+    expect(pick('wake', waiting(...past))).toEqual(yes);
+    expect(pick('wake', waiting(100, ...past))).toEqual(yes);
   });
 
   it("draws every slot's roll whether the condition holds or not", () => {

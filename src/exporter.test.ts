@@ -5504,16 +5504,14 @@ describe("5-TIMES's authored export", () => {
   );
 
   itWithArt(
-    'refuses a pace, sounds, a CPU’s wait, cues and a move set down that fit nothing',
+    'refuses a pace, sounds, cues and a move set down that fit nothing',
     () => {
       const refused = JSON.parse(
         exported([
-          // HPA-1081: the pace and the sounds of the wake, the CPU's wait
-          // for it, a cue of the donor's sound at its own gain, and a move
-          // set down.
+          // HPA-1081: the pace and the sounds of the wake, a cue of the
+          // donor's sound at its own gain, and a move set down.
           'def wake(**change): return run(lambda s: s["wake"].update(change))',
           'def cue(**change): return run(lambda s: s["cues"][0].update(change))',
-          'def waits(gates): return run(lambda s: s.update(cpuWake=gates))',
           'def placed(value):',
           '    path = tmp / "game/moves.json"',
           '    was = path.read_text(encoding="utf8")',
@@ -5528,20 +5526,14 @@ describe("5-TIMES's authored export", () => {
           '    faster=[wake(faster=f) for f in (dict(scale=0, scripts=[2]), dict(scale=1.5, scripts=[]), dict(scale=1.5))],',
           '    fasterScript=wake(faster=dict(scale=1.5, scripts=[999])),',
           '    sounds=[wake(sounds=v) for v in (dict(leave="wake-leave.wav"), dict(leave="wake-leave.wav", **{"return": "none.wav"}))],',
-          '    waits=[waits(g) for g in (7, {"7": 5}, {"7": True}, {"7": 0})],',
-          '    waitsFor=waits({"99": 2}),',
-          '    behind=run(lambda s: s["cpu"][0].update(behind=2)),',
           '    cues=[cue(index=99999), cue(clip="victory.wav")],',
           '    gain=[cue(gain=g) for g in (2, -0.1, "0.5", True)],',
           '    voice=cue(voice=False),',
           '    patched=run(lambda s: s["patch"].append(dict(script="2", add=dict(op="sound", index=30, gain=3, t=0)))),',
           '    placed=placed("yes"))))',
         ]),
-      ) as Record<
-        'fasterScript' | 'waitsFor' | 'behind' | 'voice' | 'patched' | 'placed',
-        string
-      > &
-        Record<'faster' | 'sounds' | 'waits' | 'cues' | 'gain', string[]>;
+      ) as Record<'fasterScript' | 'voice' | 'patched' | 'placed', string> &
+        Record<'faster' | 'sounds' | 'cues' | 'gain', string[]>;
       const all = (refusals: string[], says: string) =>
         expect(refusals).toEqual(
           refusals.map(() => expect.stringContaining(says)),
@@ -5549,10 +5541,6 @@ describe("5-TIMES's authored export", () => {
       all(refused.faster, 'wake faster is');
       expect(refused.fasterScript).toContain('wake faster names [999]');
       all(refused.sounds, 'wake sounds are');
-      expect(refused.waits[0]).toContain('cpuWake is 7, not an object');
-      all(refused.waits.slice(1), 'afterimages, not 1 to the 4 his wake holds');
-      expect(refused.waitsFor).toContain('not commands of his');
-      expect(refused.behind).toContain('carry their own `behind`');
       all(refused.cues, 'names sound');
       all(refused.gain, 'not a number from 0 to 1');
       expect(refused.voice).toContain('has a voice of false, not true');

@@ -443,7 +443,7 @@ cut from the game.
   that sound at that tick plays the clip instead (the exporter refuses a tick with no such event). Otherwise the clip is added there.
   A cue with `replace` and no `clip` silences that sound at those ticks (HPA-1011: DELTA's entrance, whose name call he has no clip for); one with neither is refused.
   `index` (HPA-1081) plays one of the donor's own sounds there in place of a `clip` (not both), as 5-TIMES's round-start and victory lines do.
-  `gain` (a number from 0 to 1) is that playback's volume and `voice: true` makes it one of the fighter's lines, for a donor sound that
+  `gain` (a number from 0 to 1) multiplies that playback's volume (`volumes` below) and `voice: true` makes it one of the fighter's lines, for a donor sound that
   no `voice-` clip name marks: it ducks the other sounds and his next line cuts it, but it skips the lift the mixer gives `voice-`
   lines, so `gain` is what is heard, and the same number played without it stays as it was. A `sound` event of `moves.json` takes both
   the same way, and a silence takes neither.
@@ -464,10 +464,11 @@ cut from the game.
   The last entry that matches wins and each slot takes one roll, as the donor's does. An entry carries no gate of its own: it gets
   its `stocks`, the stocks he must hold before the CPU may pick it, from `cpuStocks` (an entry without one needs none, and an
   original fighter's has none).
-  Two optional fields say what a distance and a roll cannot (SCWU-81; TOPPA uses both, no original's table has either). An
+  Two optional fields say what a distance and a roll cannot (SCWU-81; TOPPA uses both, 5-TIMES the first, no original's table has either). An
   entry's `needs` names a state the CPU's fighter must be in at the pick (`src/game/rules/needs.ts`): `hole` (a floor mark of
   its own within 120 arena px of its target that no column is closing, and no fuse burning) or `lowLife` (alive, at or below
-  its life line, 30% or the cheats' Low HP line, its timed state not running). It is tested after the slot's roll is drawn, as `stocks` is, so no later roll moves.
+  its life line, 30% or the cheats' Low HP line, its timed state not running), `untimed` (its timed state not running) or
+  `wake` (two of its afterimages wait on the far side of its target; both HPA-1081, 5-TIMES's FIVE TIMES FASTER and CATCH UP). It is tested after the slot's roll is drawn, as `stocks` is, so no later roll moves.
   A step's `during` lists scripts of the fighter (their keys without "+offset"): the step presses its command only while the
   fighter plays one of them, and ends the entry as soon as the fighter is out of any script (the move is over, or it was hit),
   so a follow-up press waits for its move's window and never comes out as a plain attack. The step still lasts its `duration`
@@ -487,11 +488,6 @@ cut from the game.
   whole number (not `true`) from 1 to his stocks (`stats.stocks`, else the donor's), on a command of his (`keep` or `new`); the
   exporter refuses any other, a key that is no command number, a `cpuStocks` that is not an object (`null` too) and a CPU entry
   that carries `stocks` itself.
-- `cpuWake`: `{command: afterimages}`, optional (HPA-1081), the wake's gate beside `cpuStocks`: every CPU entry that presses the command
-  takes that number as its `behind`, which `src/game/cpu.ts` tests at the pick: unless that many of his afterimages wait on the far side of
-  the opponent from him, the entry is skipped, its slot's roll still drawn. A gate is a whole number from 1 to the `wake`'s `most`, on a
-  command of his; the exporter refuses any other, a spec with no `wake` and a CPU entry that carries `behind` itself. 5-TIMES's `{"7": 2}`
-  keeps CATCH UP until two wait past the opponent.
 - `form`: his giant form (HPA-1357, "In the game" above; `src/game/rules/giant.ts`): `grow`, the script that enters it (the form
   starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
   play) and `shrink` (what plays as the form ends on the clock or the round). The form lasts one clock, the fighter's `lamp`'s, so

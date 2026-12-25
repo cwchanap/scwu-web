@@ -2259,7 +2259,7 @@ export class TrainingScene extends Phaser.Scene {
     this.battleMix.duck(speaking);
   }
 
-  // `gain` is the volume of this one playback, where its event gives one, and
+  // `gain` scales this one playback's volume, where its event gives one, and
   // `marked` one its event calls a line (HPA-1081).
   private play(
     key: string,
@@ -2289,7 +2289,7 @@ export class TrainingScene extends Phaser.Scene {
     }
     voice.stop();
     // A cached sound keeps the volume it last played at, so each play names it.
-    voice.play({ volume: (level / copies) * (gain ?? volume) });
+    voice.play({ volume: (level / copies) * volume * (gain ?? 1) });
   }
 
   // Grow a hidden sprite pool to the current object count.
