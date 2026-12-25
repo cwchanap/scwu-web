@@ -1425,7 +1425,7 @@ describe('B.R. LONG route', () => {
     expect(firstPair(1)).toBe('sww/gigi');
   });
 
-  it('opens on the HERE COMES A NEW CHALLENGER screen for all 40 fighters', () => {
+  it('opens on the HERE COMES A NEW CHALLENGER screen for all 41 fighters', () => {
     expect(BR_LONG_DEMO).toBe(24);
     for (const who of [...rows.map(([who]) => who), ...BOSSES])
       expect(brLongStory(who)[0], who).toEqual({ type: 2, demo: 24 });
