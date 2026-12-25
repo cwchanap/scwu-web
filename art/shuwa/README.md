@@ -467,7 +467,8 @@ cut from the game.
   plus its random 0 to 50 ticks at the most.
 - `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry on stocks: every CPU entry that presses the command, the
   donor's, a graft's or his own, takes that many stocks as its `stocks` (the highest, when it presses two), which `src/game/cpu.ts`
-  tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. His are
+  tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. An entry already
+  picked ends once he holds fewer (SCWU-81), so a super paid for and cut short is not pressed again. His are
   `{"2": 3, "3": 1, "4": 1}`: each move's own cost, so the CPU never presses THREE MINUTES below three stocks, or GIANT STEP or SPECIUM RAY below one, where
   the press would only play NO SUPER (251) and waste the decision. A gate banks nothing: SPECIUM RAY is not banked and still fires
   from one stock, and the gate on THREE MINUTES only keeps his entries for it out of the pick until he holds three. What lets a CPU

@@ -893,26 +893,28 @@ Authored throughout. CPU SHUWA never cast GIANT STEP (no entry) and CPU TOPPA ne
 
 | SHUWA                    | Seed 1 before | Seed 1 after | Seeds 2, 3 after |
 | ------------------------ | ------------- | ------------ | ---------------- |
-| Matches won / rounds won | 35% / 39%     | 38% / 41%    | 35% / 40%        |
-| GIANT STEP               | 0             | 0.48         | 0.47             |
-| THREE MINUTES            | 0.33          | 0.19         | 0.22             |
-| Time as the giant        | 5.7%          | 2.9%         |                  |
-| NO SUPER (251), plays    | 1             | 0            | 2                |
+| Matches won / rounds won | 35% / 39%     | 34% / 40%    | 29% / 36%        |
+| GIANT STEP               | 0             | 0.44         | 0.47             |
+| THREE MINUTES            | 0.33          | 0.19         | 0.20             |
+| Time as the giant        | 5.7%          | 2.9%         | 2.9%             |
+| NO SUPER (251), plays    | 1             | 2            | 1                |
 
 | TOPPA                    | Seed 1 before | Seed 1 after | Seeds 2, 3 after |
 | ------------------------ | ------------- | ------------ | ---------------- |
-| Matches won / rounds won | 24% / 30%     | 25% / 32%    | 28% / 34%        |
-| WRENCH TAP (181)         | 5.29          | 1.79         | 1.84             |
-| SHIN KICK (192)          | 5.36          | 3.23         | 3.12             |
-| DRILL (16030)            | 2.75          | 3.26         | 3.63             |
-| DIG (16050)              | 1.79          | 2.50         | 2.64             |
-| BORE                     | 0.60          | 2.01         | 1.86             |
-| GIGA DRILL (all sizes)   | 0.98          | 0.75         | 0.76             |
-| MOLE RUN (16020)         | 0             | 1.63         | 1.58             |
-| FIRE IN THE HOLE (16110) | 0             | 0.55         | 0.57             |
+| Matches won / rounds won | 24% / 30%     | 19% / 27%    | 28% / 33%        |
+| WRENCH TAP (181)         | 5.29          | 1.90         | 1.90             |
+| SHIN KICK (192)          | 5.36          | 3.08         | 3.19             |
+| DRILL (16030)            | 2.75          | 3.54         | 3.50             |
+| DIG (16050)              | 1.79          | 2.46         | 2.60             |
+| BORE                     | 0.60          | 1.98         | 1.91             |
+| GIGA DRILL (all sizes)   | 0.98          | 0.80         | 0.73             |
+| MOLE RUN (16020)         | 0             | 1.60         | 1.64             |
+| FIRE IN THE HOLE (16110) | 0             | 0.53         | 0.60             |
 | SPIRAL ON, free (16152)  | 0             | 0.67         | 0.67             |
-| NO SUPER (276), plays    | 1             | 0            | 2                |
+| NO SUPER (276), plays    | 1             | 0            | 0                |
 
-- **What is left.** The punches and kicks that remain are the entries that ask for them: in the seed 1 sweep no WRENCH TAP started from the DRILL entry and no SHIN KICK from the DIG entry (they come from the donor's rows that press P or K, its P K P, P P P and air rows, and from her H H H chain). The boot tap of a hole-less MOLE RUN (16026) happens 0.29 times a round, every one from the second H with only one hole, none from the first press. Her full punch and kick chains are rarer too, since the leftover presses also drove them: a round, BACKHAND (183) 1.85 to 0.61, HAND DRILL JAB (185) 1.52 to 0.33, TOE STOMP (194) 2.16 to 1.02 and TOP SPIN (195) 1.73 to 0.75 (seed 1); `toppa.test.ts`'s CPU rounds gained a fourth seed (9) so that HAND DRILL JAB is still seen. GIGA DRILL fell and her time at no stock rose (45.9% to 61.0%) because FIRE IN THE HOLE spends stocks. SHUWA's time as the giant about halved: GIANT STEP spends stocks he would have banked.
-- **NO SUPER is rare, not gone** (one or two plays in the hundreds of rounds above), as before this change. A one-command entry keeps pressing for its step's 0 to 50 extra ticks, so a super that is cast and cut short by a hit is pressed again once the fighter is free, with its stock spent: both of TOPPA's in seeds 2 and 3 went this way (FIRE IN THE HOLE, GIGA DRILL); SHUWA's two follow SPECIUM RAY's entry, which this change did not touch. The opening step's timing is the engine's and was left alone.
+One seed is worth about 4 points of rounds won either way. SHUWA's table without the GIANT STEP entry wins 37% of rounds on seeds 2 and 3, so the entry costs him nothing.
+
+- **What is left.** The punches and kicks that remain are the entries that ask for them: in the sweeps no WRENCH TAP started from the DRILL entry and no SHIN KICK from the DIG entry (they come from the donor's rows that press P or K, its P K P, P P P and air rows, and from her H H H chain). The boot tap of a hole-less MOLE RUN (16026) happens about 0.3 times a round, every one from the second H with only one hole, none from the first press. Her full punch and kick chains are rarer too, since the leftover presses also drove them: a round, BACKHAND (183) 1.85 to 0.62, HAND DRILL JAB (185) 1.52 to 0.34, TOE STOMP (194) 2.16 to 1.04 and TOP SPIN (195) 1.73 to 0.78 (seed 1); `toppa.test.ts`'s CPU rounds gained a fourth seed (9) so that HAND DRILL JAB is still seen. GIGA DRILL fell and her time at no stock rose (45.9% to 64.7%) because FIRE IN THE HOLE spends stocks. SHUWA's time as the giant about halved: GIANT STEP spends stocks he would have banked.
+- **A super is not pressed again once it is paid for.** A one-command entry keeps pressing for its step's 0 to 50 extra ticks, so a super cast and cut short by a hit was pressed again with its stock spent, which played NO SUPER. An entry with `stocks` now ends once its fighter holds fewer (`cpu.ts`), for every authored table, DELTA's too (rounds won against the cast, seed 1: 71% before, 75% after, within noise). TOPPA plays none in the 1,048 rounds above. SHUWA's few left are a SPECIUM RAY pressed out of BARRIER with one stock: the cancel form costs two (265), RYUKO's rule.
 - **Tests.** `toppa-cpu.test.ts` (all seven skills across whole matches, no 276; for each combo, no plain attack after a miss or a landed chain, with the entry without `during` as the control; FIRE IN THE HOLE and MOLE RUN only with a hole; SPIRAL ON once, at 132 life and not at 133), `shuwa.test.ts` (GIANT STEP cast for one stock, never with none; the Vs. CPU round that grows by itself moved from seed 2 to 3), `cpu.test.ts` and `exporter.test.ts` (the two fields and their refusals).

@@ -179,8 +179,12 @@ export class CpuVM {
     const step = this.entry.steps[this.step];
     // Authored (SCWU-81): a step that waits on a move gives the entry up once
     // its fighter is out of every move (free again, or struck), so the CPU
-    // decides again.
-    if (step.during && self.action !== 'script') {
+    // decides again. So does an entry whose stocks its fighter no longer holds:
+    // its super is paid for, and a press again would play NO SUPER.
+    if (
+      (step.during && self.action !== 'script') ||
+      self.stock < (this.entry.stocks ?? 0)
+    ) {
       this.entry = null;
       return this.emit({});
     }
