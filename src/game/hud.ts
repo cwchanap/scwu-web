@@ -805,13 +805,13 @@ export function createHud(
       .setVisible(false),
   );
   // Authored (HPA-770): the CHAOS route's enemies-left counter, centred
-  // under the timer where the ticket's in-match mockup puts it — its
-  // centre near (480, 108) on the 960×720 canvas, clear of the CHEAT
-  // tag's line above. It rides the same derived count
+  // under the timer — its centre at (480, 156) on the 960×720 canvas, below
+  // DELTA's five shards and their names, which reach its columns (the mockup
+  // had it at y 108, before he met it). It rides the same derived count
   // GameStatus.enemiesRemaining announces — hidden off the route,
   // where the count is undefined, and counting down to a still-shown zero.
   const enemiesTag = scene.add
-    .text(320 * scale, 72 * scale, '', {
+    .text(320 * scale, 104 * scale, '', {
       fontFamily: 'monospace',
       fontSize: '15px',
       fontStyle: 'italic bold',
@@ -824,7 +824,7 @@ export function createHud(
     .setDepth(screenDepth(0x19))
     .setVisible(false);
   // Authored (HPA-1050): the wind's arrow, centred under the clock between
-  // the CHEAT tag (y 44) and the CHAOS counter (y 72, which free practice
+  // the CHEAT tag (y 44) and the CHAOS counter (y 104, which free practice
   // never shows) — the CHEAT tag's style in pale cyan. Its text, colour and
   // stroke, and the streaks below, follow rules/wind.ts's windShown read
   // each update.
