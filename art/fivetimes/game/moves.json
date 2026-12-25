@@ -496,7 +496,7 @@
         { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": ["stand"] },
         { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": ["stand"] },
         { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": ["stand"] },
-        { "image": 133, "dx": 13, "dy": 7, "ticks": 26, "body": ["stand"] }
+        { "image": 133, "dx": 13, "dy": 7, "ticks": 18, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "window" },

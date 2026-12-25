@@ -79,13 +79,14 @@ export interface Waiting {
 
 // A fighter's wake: those that wait, oldest first, and the tick the last one
 // limited by the spec's `gap` was left on; while quickened, the move an
-// afterimage was left for in place of its own next `wake`, and the trail the
-// rule gave him.
+// afterimage was left for in place of its own next `wake`, the trail the rule
+// gave him and the scale of the motion he was last set in.
 export interface Wake {
   waiting: Waiting[];
   gapped: number;
   stood: ObjectKey | null;
   trail: Trail | null;
+  pace: number;
 }
 
 // A called afterimage on its way, as the object's `dash`: the call it came of
@@ -156,22 +157,25 @@ export function wakeCommand(f: Fighter, key: ObjectKey, now: number) {
   return wakeLeave(f, false, now);
 }
 
+// Whether the spec's `faster` names the script `key`.
+const paced = (f: Fighter, key: ObjectKey | null | undefined) =>
+  key !== null &&
+  key !== undefined &&
+  Boolean(
+    wakeOf(f.who)?.faster?.scripts.includes(Number(String(key).split('+')[0])),
+  );
+
 // How much the motion of script `key` is scaled for him now: 1 unless he is
 // quickened and it is one of the scripts the spec names.
-export function wakePace(f: Fighter, key: ObjectKey | null | undefined) {
-  const quick = faster(f);
-  if (!quick || key === null || key === undefined) return 1;
-  return quick.scripts.includes(Number(String(key).split('+')[0]))
-    ? quick.scale
-    : 1;
-}
+export const wakePace = (f: Fighter, key: ObjectKey | null | undefined) =>
+  (paced(f, key) && faster(f)?.scale) || 1;
 
 // A `motion` event of his script, as it moves him now.
 export function wakeMotion(
   f: Fighter,
   event: Extract<SourceEvent, { op: 'motion' }>,
 ) {
-  const pace = wakePace(f, f.branch);
+  const pace = (f.wake.pace = wakePace(f, f.branch));
   return pace === 1 ? event : { ...event, vx: event.vx * pace };
 }
 
@@ -191,10 +195,19 @@ export function wakeSpend(f: Fighter): Waiting[] {
   return waiting;
 }
 
-// The trail a quickened fighter is given, where no script of his sets one, and
-// loses with the state.
+// The state is over: he loses the trail the rule gave him, and a script it
+// quickened slows down again. A held run sets its motion once, as it starts.
+function slowDown(f: Fighter) {
+  if (f.trail && f.trail === f.wake.trail) f.trail = null;
+  const { pace } = f.wake;
+  if (pace === 1) return;
+  f.wake.pace = 1;
+  if (paced(f, f.branch)) f.vx /= pace;
+}
+
+// The trail a quickened fighter is given, where no script of his sets one.
 function quickTrail(f: Fighter) {
-  if (!faster(f)) dropTrail(f);
+  if (!faster(f)) slowDown(f);
   else if (!f.trail) {
     const { mode, r, g, b, fade } = wakeOf(f.who)!.tint;
     f.trail = f.wake.trail = {
@@ -203,9 +216,6 @@ function quickTrail(f: Fighter) {
       samples: [],
     };
   }
-}
-function dropTrail(f: Fighter) {
-  if (f.trail && f.trail === f.wake.trail) f.trail = null;
 }
 
 // Once a tick, outside a super's freeze: the waiting ones' time runs out, and a
@@ -220,7 +230,7 @@ export function wakeStep(f: Fighter) {
 // The round is decided.
 export function wakeEnd(f: Fighter) {
   f.wake.waiting = [];
-  dropTrail(f);
+  slowDown(f);
 }
 
 // A `rally` event of his: the objects that the waiting ones become, nearest

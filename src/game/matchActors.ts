@@ -492,7 +492,7 @@ export const fighter = (
   memory: null,
   phase: null,
   recording: null,
-  wake: { waiting: [], gapped: -Infinity, stood: null, trail: null },
+  wake: { waiting: [], gapped: -Infinity, stood: null, trail: null, pace: 1 },
   vault: null,
   locals: {},
   stopped: 0,

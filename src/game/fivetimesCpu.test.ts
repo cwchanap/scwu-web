@@ -191,7 +191,7 @@ describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
     ).toBeGreaterThan(0.95);
   });
 
-  // Its script outlasts the row's step, so the step's presses end with it.
+  // The row ends as the super pays (`paid`, cpu.ts), so its step presses no more.
   it('does not press FASTER again on the gauge it emptied', () => {
     const spent = (_: Match, __: Fighter, five: Fighter) => (five.stock = 1);
     expect(
