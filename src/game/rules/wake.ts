@@ -148,13 +148,25 @@ const calls = (f: Fighter, key: ObjectKey) =>
   exported(key, f.who) &&
   script(key, f.who).events.some((e) => e.op === 'rally');
 
+// Whether the move `key` costs stocks: its script takes them, or refuses it.
+const costs = (f: Fighter, key: ObjectKey) =>
+  exported(key, f.who) &&
+  script(key, f.who).events.some((e) => e.op === 'stock' && e.add < 0);
+
 // A command is about to enter the move `key`: a quickened fighter leaves an
-// afterimage where he starts it, unless the move is the call.
+// afterimage where he starts it, unless the move is the call. One that costs
+// stocks leaves it as it pays (wakePaid), so a refused super leaves none.
 export function wakeCommand(f: Fighter, key: ObjectKey, now: number) {
   f.wake.stood = null;
   if (!faster(f) || calls(f, key)) return;
   f.wake.stood = key;
-  return wakeLeave(f, false, now);
+  if (!costs(f, key)) return wakeLeave(f, false, now);
+}
+
+// His script has paid its stocks: a quickened fighter's super is on.
+export function wakePaid(f: Fighter, now: number) {
+  if (faster(f) && f.wake.stood !== null && f.wake.stood === f.branch)
+    return wakeLeave(f, false, now);
 }
 
 // Whether the spec's `faster` names the script `key`.

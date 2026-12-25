@@ -606,7 +606,7 @@ fade}`), and do nothing: nothing meets them and they block nothing. His being hi
   memory learns). A super's freeze holds the waiting and the called. HUD: beside his name, a pip for him and one for each of
   `most`, and the count `most + 1`, lit while all wait. The engine reads the block from `CHARACTERS[who].wake` (`wakeOf`).
   `faster` `{scale, scripts}` quickens him while his timed state runs (a `state` event: FIVE TIMES FASTER's): every command of his that
-  starts a move leaves an afterimage where he starts it, in place of that move's own next `wake` (a move that calls, one with a `rally`,
+  starts a move leaves an afterimage where he starts it, in place of that move's own next `wake` (one that costs stocks as it pays them, so a refused super leaves none; a move that calls, one with a `rally`,
   leaves none), the horizontal `motion` of `scripts` is multiplied by `scale`, and he trails the `tint` where no script of his gives him a
   trail. `sounds` `{leave, return}` are clips of the fighter's `sound/` folder, numbered like a cue's: `leave` plays as an afterimage
   is left, and `return` once for a call, at 0.50, 0.67, 0.83 or 1.00 of its level for one to four called.

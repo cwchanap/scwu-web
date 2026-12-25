@@ -91,6 +91,36 @@ describe('5-TIMES: the supers', () => {
 });
 
 describe('5-TIMES: FIVE TIMES FASTER', () => {
+  // The super is paid for as its script opens, after the command: only then
+  // does its afterimage stay, or a refused one would push out the oldest.
+  it.each([
+    ['FIVE TIMES FASTER', KEYS.faster, 1],
+    ['PIN 5', KEYS.pin, 1],
+    ['FIVE-POINT COMET', KEYS.comet, 3],
+  ] as const)(
+    'leaves one for %s only once it is paid for',
+    (_, input, cost) => {
+      const { match, one } = fight(1200);
+      quicken(match);
+      const four = [700, 800, 900, 1000];
+      const waiting = (stock: number) => {
+        one.wake.waiting = [];
+        for (const x of four) leave(match, one, x);
+        one.stock = stock;
+        // A press, and the ticks in which its script opens.
+        match.step(input, {});
+        run(match, 2);
+        return one.wake.waiting.map((w) => w.x);
+      };
+      expect(waiting(cost - 1)).toEqual(four);
+      expect([playing(one), one.stock]).toEqual([NO_SUPER, cost - 1]);
+      for (let t = 0; t < 200 && one.action !== 'idle'; t++) match.step({}, {});
+      expect(one.timed).not.toBeNull();
+      expect(waiting(cost)).toEqual([...four.slice(1), one.x]);
+      expect(one.stock).toBe(0);
+    },
+  );
+
   // What waits after each move, begun with none out.
   it.each([
     ['P', { punch: true }, 1],
