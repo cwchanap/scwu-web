@@ -15,7 +15,7 @@ import { animationDuration, animationFrame, script } from './animations';
 import type { Who } from './characters';
 import { cellOf } from './grid';
 import { Match } from './match';
-import { ROSTER } from './select';
+import { BOSSES, ROSTER } from './select';
 import { scenarioOf } from './story';
 
 // Every authored fighter's folder: art/<key>/game/spec.json (art/README.md),
@@ -32,6 +32,7 @@ const specs = Object.fromEntries(
         seat: number;
         player: number;
         donor: string;
+        story?: unknown;
         game: Record<string, unknown>;
       },
     ]),
@@ -141,6 +142,18 @@ describe('authored stories', () => {
     expect(open).toContain('delta');
     for (const who of open)
       expect(scenarioOf(who).length, who).toBeGreaterThan(0);
+  });
+
+  // A spec's `"story": "boss"` opens his seat to story; BOSSES (select.ts) is
+  // what gives him the bosses' mode select and B.R. routes.
+  it('has every boss of the specs among the bosses, and no other authored fighter', () => {
+    const bosses = Object.keys(specs).filter(
+      (who) => specs[who].story === 'boss',
+    );
+    expect(bosses).toContain('delta');
+    expect(BOSSES.filter((who) => who in AUTHORED).sort()).toEqual(
+      bosses.sort(),
+    );
   });
 });
 

@@ -115,7 +115,8 @@ const fell = (match: Match) => {
 
 // Steps `match` until its result is in, the 1P kept alive (a DELTA only above
 // his mark, with his gauge filled now and then), `watch` each tick: finite
-// positions, nobody stuck, and the player's win.
+// positions, nobody stuck, no riposte turned to a fighter whose seat was
+// cleared, and the player's win.
 const run = (match: Match, seed: number, watch: (t: number) => void) => {
   const one = match.fighters[0];
   const input = player(match, seed);
@@ -135,6 +136,9 @@ const run = (match: Match, seed: number, watch: (t: number) => void) => {
         throw new Error(`an object at tick ${t}: ${e.x}, ${e.y}`);
     for (const f of match.fighters) {
       if (!f.present) continue;
+      // Only a DELTA has a move memory, so only his can name a cleared seat.
+      if (f.memory?.riposteTarget?.present === false)
+        throw new Error(`a riposte turned to a cleared seat at tick ${t}`);
       if (![f.x, f.y, f.hp].every(Number.isFinite))
         throw new Error(`${f.who} at tick ${t}: ${f.x}, ${f.y}, ${f.hp}`);
       if (f.downed) continue;
@@ -273,7 +277,10 @@ describe('DELTA in a crowd', () => {
     expect(match.effects.filter((e) => e.owner === seat && e.echo)).toEqual([]);
   }, 120_000);
 
-  it('as the 1P in B.R. CHAOS, cracks and wins', () => {
+  // A riposte's catch is staged, since these runs seldom see a learned move land
+  // on him: his memory names an enemy in the ring, and once that seat is cleared
+  // the next one, so `run` finds any seat cleared with his name still on it.
+  it('as the 1P in B.R. CHAOS, cracks, wins and forgets each riposte’s catch whose seat is cleared', () => {
     const match = Match.story(
       'delta',
       brChaosBattle('delta', 7),
@@ -284,6 +291,7 @@ describe('DELTA in a crowd', () => {
     );
     const [one] = match.fighters;
     let on = 0;
+    let named = 0;
     run(match, 13, (t) => {
       if (t % 200 === 199)
         for (const f of match.fighters.slice(1))
@@ -291,7 +299,14 @@ describe('DELTA in a crowd', () => {
             f.hp = Math.min(f.hp, desperationOf(f.who) - 1);
       if (t >= 600) brink(one);
       if (one.phase?.on) on++;
+      const { memory } = one;
+      if (!memory || memory.riposteTarget) return;
+      memory.riposteTarget = match.enemiesOfOne.find(
+        (f) => f.present && !f.downed,
+      );
+      if (memory.riposteTarget) named++;
     });
     expect(on).toBeGreaterThan(CRACKED);
+    expect(named).toBeGreaterThan(5);
   }, 120_000);
 });

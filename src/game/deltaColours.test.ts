@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { script } from './animations';
 import type { ObjectKey } from './animations';
 import { CHARACTERS, phaseOf, swapsOf } from './characters';
+import type { Who } from './characters';
 import {
   GENERATED_PALETTE_BASE,
   GENERATED_PALETTE_COUNT,
@@ -85,20 +86,6 @@ describe("DELTA's colours (HPA-1011)", () => {
       for (const [from] of palettes)
         if (keys.has(paint(scheme, from)))
           expect(from, `scheme ${scheme}`).toBe(paint(scheme, from));
-    }
-  });
-
-  // Authored (owner, 25 Dec 2026): a gauntlet's CPU seats wear the generated
-  // schemes, which keep each swap's key (scene.ts paletted).
-  it('paints no colour onto a crystal or vent colour in any generated scheme', () => {
-    for (let i = 0; i < GENERATED_PALETTE_COUNT; i++) {
-      const scheme = GENERATED_PALETTE_BASE + i;
-      for (const [from] of palettes)
-        if (!keys.has(from))
-          expect(
-            keys.has(generatedColor(from, scheme)),
-            `scheme ${scheme} ${from.toString(16)}`,
-          ).toBe(false);
     }
   });
 
@@ -236,5 +223,36 @@ describe("DELTA's colours (HPA-1011)", () => {
             expect(shown[image.filename][key] ?? 0, image.filename).toBe(0);
       },
     );
+  });
+});
+
+// Authored (owner, 25 Dec 2026): a gauntlet's CPU seats wear the generated
+// schemes, which keep each swap's key (scene.ts paletted). In none of them may
+// another colour turn into a key, which the swap would then repaint, or into a
+// swap's own colour, which would hide the tell.
+describe('the generated schemes of every fighter with colour swaps', () => {
+  const swapped = (Object.keys(CHARACTERS) as Who[]).filter((who) =>
+    swapsOf(who),
+  );
+
+  it('covers SHUWA, TOPPA and DELTA', () => {
+    expect(swapped).toEqual(
+      expect.arrayContaining(['shuwa', 'toppa', 'delta']),
+    );
+  });
+
+  it.each(swapped)('paints none of %s’s colours onto a swap’s', (who) => {
+    const pairs = Object.values(swapsOf(who)!.colors).flat();
+    const kept = new Set(pairs.map(([from]) => from));
+    const used = new Set(pairs.flat());
+    for (let i = 0; i < GENERATED_PALETTE_COUNT; i++) {
+      const scheme = GENERATED_PALETTE_BASE + i;
+      for (const [from] of CHARACTERS[who].palettes)
+        if (!kept.has(from))
+          expect(
+            used.has(generatedColor(from, scheme)),
+            `scheme ${scheme} ${from.toString(16)}`,
+          ).toBe(false);
+    }
   });
 });

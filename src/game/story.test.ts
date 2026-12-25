@@ -181,6 +181,33 @@ describe('story runner', () => {
     expect(story.retry()).toEqual(sean);
   });
 
+  // SHIN-Z's and ALPHA's steps are battles, demos and an end: none jumps (type
+  // 3), so the two steps DELTA adds at 22 move no jump's target. A type-3 step
+  // reads the 1P's life and lost rounds, so both ways of winning a battle are
+  // stepped through to the end.
+  it.each([
+    ['unhurt', 9999, 0],
+    ['on his last point of life, a round lost', 1, 1],
+  ])("steps through DELTA's whole story, winning %s", (_, life, lost) => {
+    const steps = scenarioOf('delta');
+    expect(steps.filter((step) => step.type === 3)).toEqual([]);
+    const story = new Story('delta');
+    const seen: number[] = [];
+    let next = story.next();
+    for (; next.kind !== 'title'; next = story.next(life, lost)) {
+      seen.push(at(story));
+      expect(next, `${at(story)}`).toEqual(
+        next.kind === 'battle'
+          ? { kind: 'battle', battle: steps[at(story)] }
+          : { kind: 'demo', demo: (steps[at(story)] as { demo: number }).demo },
+      );
+      // A Continue plays the lost battle again, past the added steps too.
+      if (next.kind === 'battle') expect(story.retry()).toEqual(next);
+    }
+    expect(seen).toEqual([...steps.keys()].slice(0, -1));
+    expect(next).toEqual({ kind: 'title', completed: true });
+  });
+
   it('opens the mode select only where a Chii battle leads', () => {
     // Every story that opens on the Chii battle (its slots only ZAKU and
     // PAC-HELO) takes each route to a distinct battle or demo step; the

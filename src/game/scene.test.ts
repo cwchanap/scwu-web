@@ -4417,7 +4417,11 @@ describe('mode select (HPA-765)', () => {
     const suit = palettes.find((row) => row[0] === 0xc82030)!;
     // Authored (owner, 25 Dec 2026): a gauntlet's CPU seats wear the
     // generated schemes too, past the eight.
-    for (let scheme = 0; scheme < 8 + GENERATED_PALETTE_COUNT; scheme++) {
+    for (
+      let scheme = 0;
+      scheme < GENERATED_PALETTE_BASE + GENERATED_PALETTE_COUNT;
+      scheme++
+    ) {
       const worn =
         scheme < GENERATED_PALETTE_BASE
           ? suit[scheme]
