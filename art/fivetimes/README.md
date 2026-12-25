@@ -22,7 +22,7 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 | Move               | Drawings                | Anchor                          |
 | ------------------ | ----------------------- | ------------------------------- |
 | CATCH UP and FIVE! | `call`                  | Ground between boots            |
-| TWO                | `two-windup`, `two-cut` | Ground between boots            |
+| TWO, COMET's four  | `two-windup`, `two-cut` | Ground between boots            |
 | FIVE-POINT COMET   | `comet-finish`          | Ground between boots            |
 | CATCH UP           | `catch-up-streak`       | Right tip, trailing to the left |
 | PIN 5              | `pin-5`, `pin-5-blast`  | Centre                          |
@@ -59,9 +59,11 @@ HPA-1080 and HPA-1081 cover integration. `game/spec.json` builds him on 3-TIMES'
 [`../shuwa/README.md`](../shuwa/README.md), "The game's spec"); its `keepDrawings` files the shared frames with these accents. THE WAKE uses up to four stored poses tinted red (spec.json `wake`), and CATCH UP's
 called ones dash on the axe swing with `catch-up-streak` behind them. There are no separate afterimage sprites.
 
-His own moves are in `game/moves.json` (RED WAKE, COMET RISE, CATCH UP and the ONE to FIVE! chain): they show the donor's
-drawings as `{"image": n, "dx", "dy"}` frames and these drawings by `draw`: `call` (CATCH UP and FIVE!), `two-windup` and
-`two-cut` (TWO).
+His own moves are in `game/moves.json` (RED WAKE, COMET RISE, CATCH UP, the ONE to FIVE! chain and the supers, FIVE TIMES
+FASTER, PIN 5 and FIVE-POINT COMET): they show the donor's drawings as `{"image": n, "dx", "dy"}` frames and these drawings
+by `draw`: `call` (CATCH UP and FIVE!), `two-windup` and `two-cut` (TWO, and COMET's four copies), `pin-5` and `pin-5-blast`
+(PIN 5's grenades), `comet-star` and `comet-finish`. His calls on the donor's voice and the wake's two effects
+(`game/sound/`) are set out in [`sound/README.md`](sound/README.md) and wired by `moves.json` and `spec.json`.
 
 ## Review only
 

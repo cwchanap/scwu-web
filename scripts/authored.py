@@ -196,7 +196,7 @@ def script_edges(script):
         if e["op"] == "spawn":
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
             out += [(script_key(e["busy"], e["busyOffset"]), False)] * bool(e["busy"])
-        elif e["op"] in ("mark", "stick", "alter", "fuse"):  # makes the object that draws a floor mark, sticks a charge, works it, lights a fuse
+        elif e["op"] in ("mark", "stick", "alter", "fuse", "spend"):  # makes the object that draws a floor mark, sticks a charge, works it, lights a fuse, or takes a wake's afterimages' places
             out += [(script_key(e["action"], e["offset"]), True)] * bool(e["action"])
         elif e["op"] == "daze" and e["stars"]:  # the object the scene draws over the head of the one it dazes
             out.append((str(e["stars"]), True))
@@ -337,6 +337,17 @@ def story_scenario(key, spec, donors, originals):
     return steps
 
 
+def line_fields(e, where):
+    """A sound's optional `gain` (HPA-1081: a number from 0 to 1, the playback's volume) and `voice` (true: one of the
+    fighter's lines, mixed as one, src/game/scene.ts), as a `sound` event or a cue writes them; returns those there."""
+    out = {k: e[k] for k in ("gain", "voice") if e.get(k) is not None}
+    if "gain" in out and (type(out["gain"]) not in (int, float) or not 0 <= out["gain"] <= 1):
+        sys.exit(f"{where} has a gain of {json.dumps(out['gain'])}, not a number from 0 to 1; refusing to export.")
+    if "voice" in out and out["voice"] is not True:
+        sys.exit(f"{where} has a voice of {json.dumps(out['voice'])}, not true; refusing to export.")
+    return out
+
+
 def move_event(e, last, where):
     """An event a spec writes (moves.json, or a patch's `add`), whole: its op one of MOVE_EVENTS, no field but its own,
     those it leaves out at their defaults, on a tick from 0 to `last`. `where` names what it is in, for a refusal."""
@@ -349,7 +360,10 @@ def move_event(e, last, where):
                  "enters and ignores after; refusing to export.")
     if e.get("refuse") and e.get("atLeast"):
         sys.exit(f"{where} has `refuse` on {e}, which refuses only a stock it pays; refusing to export.")
-    return dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}})
+    out = dict(op=e["op"], **{**shape, **{k: v for k, v in e.items() if k != "op"}})
+    if e["op"] == "sound":  # a sound that sets neither is written as the donor's are
+        out = {**{k: v for k, v in out.items() if k not in ("gain", "voice")}, **line_fields(out, where)}
+    return out
 
 
 def patch_scripts(scripts, patches, who, donor):
@@ -476,7 +490,7 @@ MOVE_EVENTS = {
     "window": dict(mode=0, type=0, min=0, max=0, action=0),
     "variable": dict(index=0, value=0),
     "handler": dict(slot=0, action=0, offset=0),
-    "sound": dict(index=0),
+    "sound": dict(index=0, gain=None, voice=None),
     "responses": dict(ids=[0] * 6),
     "box": dict(slot=0, x=0, y=0, w=0, h=0, kind=0, damage=0),
     "motion": dict(ax=0, vx=0, vy=0, ay=0, flags=0),
@@ -548,6 +562,9 @@ MOVE_EVENTS = {
     # with the responses `ids` (as `responses` gives them), the call's last contact with `last` when all `wake.most` were out.
     "wake": dict(gap=False),
     "rally": dict(damage=0, ids=[0] * 6, last=None),
+    # (HPA-1081) `spend` takes every afterimage that waits: each becomes the object `action` (priority `z`) where it stood,
+    # or with action 0 is only gone.
+    "spend": dict(action=0, offset=0, z=0),
     # (HPA-1080, src/game/rules/vault.ts) `vault` leaps the owner over the opponent it met, in an arc of `ticks` ticks,
     # `rise` px high, down `past` px beyond it (source px). With `wake`, he leaves an afterimage at its top, whichever
     # script he is in by then.
@@ -568,8 +585,8 @@ def own_moves(spec, anchors, images, sizes, who, donor):
     shows takes the next number from OWN_IMAGES. An object's frame (a thrown ring, HPA-1360) shows `image`, one of
     the donor's image numbers (`fx` redraws keep their size, `sizes`), placed by the export's own `dx`, `dy` instead. `freeze: "hold"` marks an object that holds through a
     super's freeze, `own: true` one whose drawings keep their own colours (an effect's: no colour scheme touches
-    them, as an `fx` file's do), and `loop` (a frame number) one that plays on from that frame for ever (a hole that
-    stays open). Returns (scripts, {image: drawing} for the new numbers, the image numbers that keep their colours)."""
+    them, as an `fx` file's do), `placed: true` one set down rather than shot, which no clash or object's body meets, and
+    `loop` (a frame number) one that plays on from that frame for ever (a hole that stays open). Returns (scripts, {image: drawing} for the new numbers, the image numbers that keep their colours)."""
     ids, new, out, effects = dict(images), {}, {}, set()
     own = {d: False for d in images}  # each drawing's colour policy: its own colours (an effect's) or the schemes'
     for key, move in spec["moves"].items():
@@ -625,6 +642,11 @@ def own_moves(spec, anchors, images, sizes, who, donor):
                 (i for i, e in enumerate(events) if e["t"] >= frames[loop]["t"]), len(events)))
         if "freeze" in move:
             out[key]["freeze"] = "hold"
+        # An object set down, not a shot (HPA-1081, a grenade): no clash and no object's body uses up its box (src/game/match.ts).
+        if "placed" in move:
+            if move["placed"] is not True:
+                sys.exit(f"{who}'s move {key} has placed {move['placed']!r}, not true; refusing to export.")
+            out[key]["placed"] = True
     return out, new, effects
 
 
@@ -882,6 +904,9 @@ def echo_data(who, spec, scripts):
 
 
 WAKE_FIELDS = ("most", "ticks", "gap", "speed", "spacing", "fade", "tint", "box", "dash", "streak")
+# Optional (HPA-1081): what a timed state of the fighter's quickens, and the clips of its two effects.
+WAKE_OPTIONAL = ("faster", "sounds")
+WAKE_SOUNDS = ("leave", "return")
 WAKE_BOX_FIELDS = ("x", "y", "w", "h", "kind")
 
 
@@ -890,14 +915,16 @@ def wake_keys(wake):
     return [wake["dash"], wake["streak"]]
 
 
-def wake_data(who, spec, scripts):
+def wake_data(who, spec, scripts, folder):
     """A wake (HPA-1080, spec.json `wake`, src/game/rules/wake.ts): `most` still afterimages wait, each `ticks` ticks,
     fading over the last `fade`, and one an event asks to space out is left no sooner than `gap` ticks after another. Called,
     each dashes at `speed` (source velocity) `spacing` ticks after the one before it, hitting with `box` (`x`, `y`, `w`, `h`
     and `kind`, as a `box` event's; the call gives its damage), drawn with `tint`, an op 0x23 colour, by the script `dash`,
     with the script `streak` behind it. `most`, `ticks`, `speed` and `fade` are whole numbers from 1, `gap` and `spacing`
-    from 0, and both scripts are the fighter's. Passed through as written, once it is whole. None without a block (an
-    omitted key: one that is there is checked, even empty)."""
+    from 0, and both scripts are the fighter's. Optional: `faster` (`scale`, a number above 0, and `scripts`, his scripts
+    whose motion it scales while the fighter's timed state runs) and `sounds` (`leave` and `return`, clips in sound/,
+    numbered in export_authored). Passed through as written, once it is whole. None without a block (an omitted key: one
+    that is there is checked, even empty)."""
     if "wake" not in spec:
         return None
     wake = spec["wake"]
@@ -905,7 +932,7 @@ def wake_data(who, spec, scripts):
         sys.exit(f"{who}'s wake is {json.dumps(wake)}, not an object; refusing to export.")
     if lost := [k for k in WAKE_FIELDS if k not in wake]:
         sys.exit(f"{who}'s wake lacks {lost}; refusing to export.")
-    if extra := sorted(set(wake) - set(WAKE_FIELDS)):
+    if extra := sorted(set(wake) - set(WAKE_FIELDS) - set(WAKE_OPTIONAL)):
         sys.exit(f"{who}'s wake has {extra}, which are not wake settings; refusing to export.")
     whole = lambda v: type(v) is int
     least = dict(most=1, ticks=1, gap=0, speed=1, spacing=0, fade=1)
@@ -921,6 +948,20 @@ def wake_data(who, spec, scripts):
                  "a height; refusing to export.")
     if lost := sorted(k for k in wake_keys(wake) if str(k) not in scripts):
         sys.exit(f"{who}'s wake names {lost}, which it lacks; refusing to export.")
+    if "faster" in wake:
+        faster = wake["faster"]
+        if (not isinstance(faster, dict) or set(faster) != {"scale", "scripts"} or type(faster["scale"]) not in (int, float)
+                or faster["scale"] <= 0 or not isinstance(faster["scripts"], list) or not faster["scripts"]
+                or any(not whole(k) for k in faster["scripts"])):
+            sys.exit(f"{who}'s wake faster is {json.dumps(faster)}, not a `scale` above 0 and a list of `scripts`; refusing to export.")
+        if lost := sorted(k for k in faster["scripts"] if str(k) not in scripts):
+            sys.exit(f"{who}'s wake faster names {lost}, which it lacks; refusing to export.")
+    if "sounds" in wake:
+        sounds = wake["sounds"]
+        if (not isinstance(sounds, dict) or set(sounds) != set(WAKE_SOUNDS)
+                or any(type(c) is not str or not (folder / "sound" / c).is_file() for c in sounds.values())):
+            sys.exit(f"{who}'s wake sounds are {json.dumps(sounds)}, not a clip in sound/ for each of {list(WAKE_SOUNDS)}; "
+                     "refusing to export.")
     return dict(wake)
 
 
@@ -1057,6 +1098,7 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
     a whole number (not a boolean) from 1 to the stocks he has (`stats.stocks`, else the donor's, `donor_stocks`, as
     `data.update(spec["stats"])` leaves them), on a command of his (`keep` or `new`); his stocks are read only when there are
     gates. No donor entry has the field, so no original fighter's CPU reads one."""
+    wake_gates = cpu_wake(who, spec, commands)
     gates = spec.get("cpuStocks", {})
     if not isinstance(gates, dict):
         sys.exit(f"{who}'s cpuStocks is {json.dumps(gates)}, not an object of {{command: stocks}}; refusing to export.")
@@ -1070,9 +1112,32 @@ def gate_cpu(who, spec, cpu, commands, donor_stocks):
             sys.exit(f"{who}'s CPU entries gate on {bad} stocks, not 1 to his {most}; refusing to export.")
     if any("stocks" in c for c in cpu):
         sys.exit(f"{who}'s CPU entries carry their own stocks, a gate is set in cpuStocks; refusing to export.")
-    by_command = {int(n): g for n, g in gates.items()}
-    needs = [max((by_command.get(t["command"], 0) for t in c["steps"]), default=0) for c in cpu]
-    return [dict(c, stocks=n) if n else c for c, n in zip(cpu, needs)]
+    if any("behind" in c for c in cpu):
+        sys.exit(f"{who}'s CPU entries carry their own `behind`, a gate is set in cpuWake; refusing to export.")
+    for field, by_command in (("stocks", {int(n): g for n, g in gates.items()}), ("behind", wake_gates)):
+        needs = [max((by_command.get(t["command"], 0) for t in c["steps"]), default=0) for c in cpu]
+        cpu = [dict(c, **{field: n}) if n else c for c, n in zip(cpu, needs)]
+    return cpu
+
+
+def cpu_wake(who, spec, commands):
+    """The wake his CPU must have behind the opponent before it picks an entry (`behind`, cpu.ts; HPA-1081): spec.json
+    `cpuWake` is `{command: afterimages}`, a whole number from 1 to his wake's `most`, on a command of his, gating every
+    entry that presses it. Returns {command number: count}; none without the key."""
+    gates = spec.get("cpuWake", {})
+    if not isinstance(gates, dict):
+        sys.exit(f"{who}'s cpuWake is {json.dumps(gates)}, not an object of {{command: afterimages}}; refusing to export.")
+    if not gates:
+        return {}
+    if "wake" not in spec:
+        sys.exit(f"{who}'s cpuWake needs a wake block; refusing to export.")
+    known = {str(n) for n in commands["keep"]} | {str(n) for n in commands.get("new", {})}
+    if unknown := sorted(set(gates) - known):
+        sys.exit(f"{who}'s cpuWake gate {unknown}, which are not commands of his; refusing to export.")
+    most = spec["wake"]["most"]  # wake_data has checked it
+    if bad := [g for g in gates.values() if type(g) is not int or not 1 <= g <= most]:
+        sys.exit(f"{who}'s cpuWake gates on {bad} afterimages, not 1 to the {most} his wake holds; refusing to export.")
+    return {int(n): g for n, g in gates.items()}
 
 
 def open_gauge(who, spec, scripts, donor_stocks, per_stock):
@@ -1151,6 +1216,8 @@ def export_authored(fighter, folder, donors, originals=()):
     scripts.update(written)
     if lost := missing_targets(written, set(scripts) | set(data["neutral"])):
         sys.exit(f"{who}'s moves reach {lost}, which it lacks; refusing to export.")
+    # Read before the CPU's table, whose `cpuWake` gates count against its `most`.
+    wake = wake_data(who, spec, scripts, folder)  # a called afterimage and its streak are drawn by their scripts
     # The command table: kept entries keep their numbers, new ones take theirs from spec.json, the rest are inert
     # (INERT_COMMAND). A removed move's entry (`swallow`) keeps its motion but enters nothing: matched in a stance the
     # donor's move had, it ends the scan (commands.ts), so the shorter motions inside it do nothing too (HPA-1356).
@@ -1195,12 +1262,11 @@ def export_authored(fighter, folder, donors, originals=()):
     memory = memory_data(who, spec, scripts, folder)  # likewise: the riposte, the spark, the slash and the swipe are entered by the rule
     phase = phase_data(who, spec, scripts, commands, data["stocks"])  # likewise: its move is entered by the rule
     echo = echo_data(who, spec, scripts)  # likewise: its steps are entered by the afterimage
-    wake = wake_data(who, spec, scripts)  # likewise: a called afterimage and its streak are drawn by their scripts
     # The donor's result poses that play from a script (one that rolls, HPA-1080), but those `results` replaces.
     results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
-    if not wake and any(e["op"] in ("wake", "rally") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
+    if not wake and any(e["op"] in ("wake", "rally", "spend") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves leave or call a wake, which needs a wake block; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),
@@ -1492,11 +1558,19 @@ def export_authored(fighter, folder, donors, originals=()):
 
     for cue in spec.get("cues", []):
         old = cue.get("replace")
+        # (HPA-1081) `index` plays one of the donor's own numbers instead of a clip; `gain` and `voice` go on the events.
+        line = line_fields(cue, f"{who}'s cue at {list(cue['at'])}")
+        donor_sound = cue.get("index")
+        if donor_sound is not None and ("clip" in cue or donor_sound not in {s["index"] for s in data["sounds"]}):
+            sys.exit(f"{who}'s cue at {list(cue['at'])} names sound {donor_sound}, which it lacks or gives a clip too; "
+                     "refusing to export.")
         # A cue with `replace` and no clip silences that sound there (a donor voice the fighter has no clip for).
-        label = cue.get("clip", f"(silence of {old})")
-        if "clip" not in cue and old is None:
+        label = cue.get("clip", f"sound {donor_sound}" if donor_sound is not None else f"(silence of {old})")
+        if "clip" not in cue and donor_sound is None and old is None:
             sys.exit(f"{who}'s cue at {list(cue['at'])} has no clip and replaces no sound; refusing to export.")
-        index = own_sound(cue["clip"]) if "clip" in cue else None
+        index = own_sound(cue["clip"]) if "clip" in cue else donor_sound
+        if line and index is None:
+            sys.exit(f"{who}'s cue {label} silences a sound and gives it a gain or a voice; refusing to export.")
         for target, t in cue["at"].items():
             # Reaction branches draw the script's poses directly. Their sounds live
             # on the display, whereas attack cues run on the script clock.
@@ -1515,14 +1589,16 @@ def export_authored(fighter, folder, donors, originals=()):
                 events[:] = [e for e in events if not any(e is gone for gone in same)]
             elif old is not None:
                 for e in same:
-                    e["index"] = index
+                    e.update(index=index, **line)
             elif frames is not None:
-                events.append(dict(op="sound", index=index))
+                events.append(dict(op="sound", index=index, **line))
             else:
                 events.insert(next((i for i, e in enumerate(events) if e["t"] > t), len(events)),
-                              dict(op="sound", index=index, t=t))
+                              dict(op="sound", index=index, t=t, **line))
     if memory:
         memory.update({k: own_sound(memory[k]) for k in MEMORY_CLIPS})
+    if wake and "sounds" in wake:
+        wake["sounds"] = {k: own_sound(clip) for k, clip in wake["sounds"].items()}
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
     # `volumes` ({clip: volume, 0 to 1}, HPA-1011) lowers a clip the mixer plays (scene.ts): as written, under every
@@ -1542,6 +1618,9 @@ def export_authored(fighter, folder, donors, originals=()):
         n: "reaction" if clip in ("voice-flinch.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
         for n, clip in clips_by_index.items() if clip.startswith("voice-")
     }
+    # (HPA-1081) Events that mark lines make him a voiced fighter with no `voice-` clip of his (scene.ts).
+    if any(e.get("voice") for s in scripts.values() for e in s["events"]):
+        data["markedLines"] = True
     # Its select programs (its seat, select.ts): the donor's, without the TEAM VS card (above).
     select = {k: [list(r) for r in v] for k, v in programs.items() if k not in cards}
     for r in select[face]:

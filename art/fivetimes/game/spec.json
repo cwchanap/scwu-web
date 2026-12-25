@@ -18,6 +18,9 @@
     ],
     "backDash": 11,
     "labels": {
+      "getterBeam": "Faster",
+      "musashi": "Pin 5",
+      "changeAttack": "Comet",
       "iori": "Red wake",
       "ex": "Catch up"
     },
@@ -33,8 +36,40 @@
     "en": 400
   },
   "commands": {
-    "keep": [1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+    "keep": [4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19],
     "new": {
+      "1": {
+        "window": 85,
+        "near": 18090,
+        "far": 18090,
+        "air": 0,
+        "crouch": 18090,
+        "steps": [12417, 12417, 12290, 12304, 8321]
+      },
+      "2": {
+        "window": 50,
+        "near": 18070,
+        "far": 18070,
+        "air": 0,
+        "crouch": 18070,
+        "steps": [12288, 12292, 12288, 12290, 12288, 12301, 12288, 12290, 8320]
+      },
+      "3": {
+        "window": 50,
+        "near": 18080,
+        "far": 18080,
+        "air": 0,
+        "crouch": 18080,
+        "steps": [12288, 12292, 12288, 12290, 12288, 12301, 12288, 12290, 8208]
+      },
+      "16": {
+        "window": 10,
+        "near": 18090,
+        "far": 18090,
+        "air": 0,
+        "crouch": 0,
+        "steps": [12292, 12290, 12292, 12290, 8768]
+      },
       "7": {
         "window": 40,
         "near": 18001,
@@ -53,6 +88,10 @@
       }
     },
     "names": {
+      "1": "FIVE-POINT COMET",
+      "2": "FIVE TIMES FASTER",
+      "3": "PIN 5",
+      "16": "---cpu---",
       "4": "COMET RISE",
       "6": "RED WAKE",
       "7": "CATCH UP",
@@ -60,7 +99,13 @@
     }
   },
   "moves": "moves.json",
-  "levels": { "18001": 31, "18020": 31 },
+  "levels": {
+    "18001": 31,
+    "18020": 31,
+    "18070": 41,
+    "18080": 41,
+    "18090": 42
+  },
   "wake": {
     "most": 4,
     "ticks": 400,
@@ -71,9 +116,71 @@
     "tint": { "mode": 1, "r": 8, "g": -16, "b": -12, "fade": 0 },
     "box": { "x": 10, "y": -60, "w": 40, "h": 52, "kind": 4 },
     "dash": 18010,
-    "streak": 18011
+    "streak": 18011,
+    "faster": { "scale": 1.5, "scripts": [2, 3, 11, 327] },
+    "sounds": { "leave": "wake-leave.wav", "return": "wake-return.wav" }
   },
   "keepDrawings": "accents.json",
+  "swaps": {
+    "faster": {
+      "980838": "f86000",
+      "006888": "f86000",
+      "804018": "f86000",
+      "381888": "f86000",
+      "106040": "f86000",
+      "802008": "f86000",
+      "184898": "f86000",
+      "880010": "f86000",
+      "e83068": "f8b800",
+      "00c0e0": "f8b800",
+      "e87810": "f8b800",
+      "6848e8": "f8b800",
+      "18c870": "f8b800",
+      "f87800": "f8b800",
+      "2880e8": "f8b800",
+      "e81838": "f8b800",
+      "f848a0": "f8f8a0",
+      "38e0f8": "f8f8a0",
+      "f8b820": "f8f8a0",
+      "8878f8": "f8f8a0",
+      "58f898": "f8f8a0",
+      "f8c828": "f8f8a0",
+      "68c0f8": "f8f8a0",
+      "f83850": "f8f8a0",
+      "f8a8e0": "f8f8d0",
+      "90f8f8": "f8f8d0",
+      "f8e068": "f8f8d0",
+      "c8b0f8": "f8f8d0",
+      "b8f8c8": "f8f8d0",
+      "f8e898": "f8f8d0",
+      "a8e0f8": "f8f8d0",
+      "f87888": "f8f8d0",
+      "f8e0f0": "f8f8f8",
+      "e0f8f8": "f8f8f8",
+      "f8f8d8": "f8f8f8",
+      "e8e0f8": "f8f8f8",
+      "e8f8e0": "f8f8f8",
+      "f8f8e0": "f8f8f8",
+      "e8f8f8": "f8f8f8",
+      "f8d0c8": "f8f8f8",
+      "d8a020": "f8b800",
+      "b0b0c8": "f8b800",
+      "d09828": "f8b800",
+      "c02038": "f8b800",
+      "50b8c8": "f8b800",
+      "5880b0": "f8b800",
+      "d08028": "f8b800",
+      "d01820": "f8b800",
+      "e0e8f8": "f8f8a0",
+      "f8e870": "f8f8a0",
+      "f85058": "f8f8a0",
+      "98f8f8": "f8f8a0",
+      "98d0f8": "f8f8a0",
+      "f8c858": "f8f8a0",
+      "f85030": "f8f8a0"
+    }
+  },
+  "stateSwap": "faster",
   "patch": [
     { "script": "86", "op": "test", "action": 88, "drop": true },
     { "script": "87", "op": "test", "action": 88, "drop": true },
@@ -251,6 +358,100 @@
       }
     }
   ],
+  "cues": [
+    {
+      "index": 30,
+      "replace": 30,
+      "gain": 0.54,
+      "voice": true,
+      "at": {
+        "44": 100,
+        "45+5": 95,
+        "46": 95,
+        "46+7": 95,
+        "46+9": 95,
+        "46+11": 95,
+        "49": 95,
+        "49+4": 95,
+        "49+7": 95,
+        "50": 95,
+        "50+8": 95,
+        "50+10": 95,
+        "50+12": 95,
+        "52": 76,
+        "52+4": 26,
+        "52+8": 76,
+        "64": 111,
+        "65": 76
+      }
+    },
+    {
+      "index": 23,
+      "replace": 23,
+      "gain": 0.54,
+      "voice": true,
+      "at": { "94": 52, "clip:win": 0 }
+    }
+  ],
+  "cpu": [
+    {
+      "flags": 0,
+      "probability": 30,
+      "min": 60,
+      "max": 220,
+      "steps": [
+        { "direction": 0, "command": 8, "duration": 1 },
+        { "direction": 0, "command": 15, "duration": 20 },
+        { "direction": 0, "command": 15, "duration": 20 },
+        { "direction": 0, "command": 15, "duration": 20 },
+        { "direction": 0, "command": 15, "duration": 20 }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 8,
+      "min": 200,
+      "max": 1400,
+      "steps": [{ "direction": 0, "command": 2, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "probability": 10,
+      "min": 40,
+      "max": 180,
+      "steps": [{ "direction": 0, "command": 3, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "probability": 8,
+      "min": 0,
+      "max": 300,
+      "steps": [{ "direction": 0, "command": 16, "duration": 1 }]
+    },
+    {
+      "flags": 2,
+      "probability": 5,
+      "min": 60,
+      "max": 180,
+      "steps": [{ "direction": 0, "command": 16, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "probability": 60,
+      "min": 0,
+      "max": 1400,
+      "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
+    },
+    {
+      "flags": 2,
+      "probability": 20,
+      "min": 0,
+      "max": 1400,
+      "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
+    }
+  ],
+  "cpuStocks": { "1": 3, "2": 1, "3": 1, "16": 3 },
+  "cpuWake": { "7": 2 },
   "cutInputs": [],
   "images": {},
   "ui": {

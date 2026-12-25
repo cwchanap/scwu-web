@@ -115,8 +115,12 @@ const soundVolumes = new Map<string, number>();
 for (const [who, fighter] of Object.entries(AUTHORED)) {
   for (const [index, volume] of Object.entries(fighter.soundVolumes ?? {}))
     soundVolumes.set(`${who}-sound-${index}`, volume);
-  if (!Object.keys(fighter.voiceSounds ?? {}).length) continue;
-  voicedFighters.add(who);
+  const voiced = Object.keys(fighter.voiceSounds ?? {}).length;
+  // One whose events mark his lines is voiced too (HPA-1081, 5-TIMES): no sound
+  // of his is a line by its number, so none takes a kind here.
+  if (voiced || ('markedLines' in fighter && fighter.markedLines))
+    voicedFighters.add(who);
+  if (!voiced) continue;
   for (const { index } of fighter.sounds) {
     soundKinds.set(
       `${who}-sound-${index}`,
@@ -124,6 +128,14 @@ for (const [who, fighter] of Object.entries(AUTHORED)) {
     );
   }
 }
+
+// A playback an event marked a line (HPA-1081) is cached on its own, under
+// this mark, so the same sound played unmarked keeps its own level.
+const MARKED = ':line';
+const kindOf = (id: string, key: string) =>
+  id.endsWith(MARKED) ? 'line' : soundKinds.get(key);
+// The sound a cached voice's id names, past its owner.
+const soundOf = (id: string) => id.split(':')[1];
 
 declare const __SCWU_E2E__: boolean;
 
@@ -1606,7 +1618,7 @@ export class TrainingScene extends Phaser.Scene {
     if (!this.retiredSounds.size) return;
     const busy = new Set<string>();
     for (const [id, voice] of this.voices) {
-      const key = id.slice(id.indexOf(':') + 1);
+      const key = soundOf(id);
       if (this.retiredSounds.has(key) && (voice.isPlaying || voice.isPaused))
         busy.add(key);
     }
@@ -1635,7 +1647,7 @@ export class TrainingScene extends Phaser.Scene {
       this.cache.audio.remove(key);
     }
     for (const id of this.voices.keys())
-      if (sounds.has(id.slice(id.indexOf(':') + 1))) this.voices.delete(id);
+      if (sounds.has(soundOf(id))) this.voices.delete(id);
   }
   // Demo and KGT objects draw their display's top left at their offset; a
   // player's select face and name stand on their ground point (placement).
@@ -2142,11 +2154,20 @@ export class TrainingScene extends Phaser.Scene {
       : 1;
   }
 
-  private routeVoice(voice: Phaser.Sound.BaseSound) {
-    const kind = soundKinds.get(voice.key);
+  private routeVoice(id: string, voice: Phaser.Sound.BaseSound) {
+    const key = soundOf(id);
+    const kind = soundKinds.get(key);
+    const [who] = key.split('-sound-');
     this.battleMix?.route(
       voice,
-      kind === 'line' ? 'line' : kind ? 'effect' : 'opponent',
+      // A marked line keeps its gain, past the lines' lift (HPA-1081).
+      id.endsWith(MARKED)
+        ? 'marked'
+        : kind === 'line'
+          ? 'line'
+          : kind || voicedFighters.has(who)
+            ? 'effect'
+            : 'opponent',
     );
   }
 
@@ -2154,7 +2175,7 @@ export class TrainingScene extends Phaser.Scene {
     if (enabled === !!this.battleMix) return;
     if (enabled && 'destination' in this.sound) {
       this.battleMix = new BattleMix(this.sound.destination);
-      for (const voice of this.voices.values()) this.routeVoice(voice);
+      for (const [id, voice] of this.voices) this.routeVoice(id, voice);
       if (this.track) this.battleMix.route(this.track, 'effect');
     } else if (this.battleMix) {
       for (const voice of this.voices.values())
@@ -2197,7 +2218,7 @@ export class TrainingScene extends Phaser.Scene {
 
   private playMatchSounds() {
     const { fighters, sounds } = this.match;
-    for (const { owner, index } of sounds) {
+    for (const { owner, index, gain, voice } of sounds) {
       if (owner < 0) {
         this.stageSound(index);
         continue;
@@ -2212,12 +2233,15 @@ export class TrainingScene extends Phaser.Scene {
       // Mirror entrances play the same waveform in sync. Share its gain
       // while keeping each owner's channel independently interruptible.
       const copies =
-        soundKinds.get(key) === 'line' && sounds.length > 1
+        (voice || soundKinds.get(key) === 'line') && sounds.length > 1
           ? sounds.filter(
-              (cue) => cue.index === index && fighters[cue.owner]?.who === who,
+              (cue) =>
+                cue.index === index &&
+                cue.voice === voice &&
+                fighters[cue.owner]?.who === who,
             ).length
           : 1;
-      this.play(key, owner, copies);
+      this.play(key, owner, copies, gain, voice);
     }
     this.refreshBattleMix();
   }
@@ -2227,7 +2251,7 @@ export class TrainingScene extends Phaser.Scene {
     let speaking = false;
     for (const id of this.lastLine.values()) {
       const voice = this.voices.get(id);
-      if (voice?.isPlaying && soundKinds.get(voice.key) === 'line') {
+      if (voice?.isPlaying && kindOf(id, voice.key) === 'line') {
         speaking = true;
         break;
       }
@@ -2235,9 +2259,17 @@ export class TrainingScene extends Phaser.Scene {
     this.battleMix.duck(speaking);
   }
 
-  private play(key: string, owner = 0, copies = 1) {
-    const id = `${owner}:${key}`;
-    const kind = soundKinds.get(key);
+  // `gain` is the volume of this one playback, where its event gives one, and
+  // `marked` one its event calls a line (HPA-1081).
+  private play(
+    key: string,
+    owner = 0,
+    copies = 1,
+    gain?: number,
+    marked = false,
+  ) {
+    const id = `${owner}:${key}${marked ? MARKED : ''}`;
+    const kind = kindOf(id, key);
     if (kind === 'line' || kind === 'reaction') {
       // A chain can reach its next shout before the last has finished.
       const last = this.lastLine.get(owner);
@@ -2247,16 +2279,17 @@ export class TrainingScene extends Phaser.Scene {
       if (last && last !== id) this.voices.get(last)?.stop();
       this.lastLine.set(owner, id);
     }
+    const level = kind ? mix[kind] : 1;
     const volume = soundVolumes.get(key) ?? 1;
     let voice = this.voices.get(id);
     if (!voice) {
-      voice = this.sound.add(key, { volume: (kind ? mix[kind] : 1) * volume });
-      this.routeVoice(voice);
+      voice = this.sound.add(key, { volume: level * volume });
+      this.routeVoice(id, voice);
       this.voices.set(id, voice);
     }
     voice.stop();
-    if (kind === 'line') voice.play({ volume: (mix.line / copies) * volume });
-    else voice.play();
+    // A cached sound keeps the volume it last played at, so each play names it.
+    voice.play({ volume: (level / copies) * (gain ?? volume) });
   }
 
   // Grow a hidden sprite pool to the current object count.

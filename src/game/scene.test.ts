@@ -739,6 +739,72 @@ it('plays a sound its fighter’s spec gives a volume at the mix times that volu
   });
 });
 
+it('plays a sound an event gives a gain at that volume, told each time, and a voice one as its fighter’s line (HPA-1081)', () => {
+  const { scene, view, sound, audio } = boot();
+  const added = new Map<
+    string,
+    {
+      volume: number;
+      play: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    }
+  >();
+  Object.assign(sound, {
+    add(key: string, { volume }: { volume: number }) {
+      const instance = {
+        volume,
+        play: vi.fn(),
+        stop: vi.fn(),
+        isPlaying: true,
+      };
+      added.set(key, instance);
+      return instance;
+    },
+  });
+  audio.exists = () => true;
+  scene.match = new Match('practice', false, 0, ['fivetimes', 'ryuko']);
+  const tick = (...sounds: Match['sounds']) => {
+    scene.match.sounds = sounds;
+    (view.playMatchSounds as () => void)();
+  };
+  const [one, three, back] = [8, 3, 20001].map((i) => `fivetimes-sound-${i}`);
+  tick({ owner: 0, index: 8, gain: 0.32, voice: true });
+  expect(added.get(one)!.play).toHaveBeenLastCalledWith({ volume: 0.32 });
+  // The next line stops the last; an effect stops neither.
+  const stops = added.get(one)!.stop.mock.calls.length;
+  tick({ owner: 0, index: 20001, gain: 0.5 });
+  expect(added.get(back)!.play).toHaveBeenLastCalledWith({ volume: 0.5 });
+  expect(added.get(one)!.stop).toHaveBeenCalledTimes(stops);
+  tick({ owner: 0, index: 3, gain: 0.35, voice: true });
+  expect(added.get(one)!.stop).toHaveBeenCalledTimes(stops + 1);
+  expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 0.35 });
+  // A cached sound is told its volume again, its own without a gain.
+  tick({ owner: 0, index: 20001, gain: 1 });
+  expect(added.get(back)!.play).toHaveBeenLastCalledWith({ volume: 1 });
+  // The same number played unmarked is another voice, at its own level as
+  // before, and no line: it stops none. The marked one is cached apart.
+  const marked = added.get(one)!;
+  const cuts = added.get(three)!.stop.mock.calls.length;
+  tick({ owner: 0, index: 8 });
+  const unmarked = added.get(one)!;
+  expect(unmarked).not.toBe(marked);
+  expect(unmarked.volume).toBe(1);
+  expect(unmarked.play).toHaveBeenLastCalledWith({ volume: 1 });
+  expect(added.get(three)!.stop).toHaveBeenCalledTimes(cuts);
+  tick({ owner: 0, index: 8, gain: 0.32, voice: true });
+  expect(marked.play).toHaveBeenCalledTimes(2);
+  expect(unmarked.play).toHaveBeenCalledOnce();
+  // A mirror's lines in one tick share the gain; the unmarked one does not.
+  scene.match = new Match('practice', false, 0, ['fivetimes', 'fivetimes']);
+  tick(
+    { owner: 0, index: 8, gain: 0.32, voice: true },
+    { owner: 1, index: 8, gain: 0.32, voice: true },
+    { owner: 1, index: 3 },
+  );
+  expect(marked.play).toHaveBeenLastCalledWith({ volume: 0.16 });
+  expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 1 });
+});
+
 it('boosts calls, ducks other sounds until the last speaker finishes and restores cached outputs', () => {
   const { scene, view, sound, audio, artIn } = boot();
   artIn();
@@ -830,6 +896,40 @@ it('boosts calls, ducks other sounds until the last speaker finishes and restore
   (view.update as (time: number, delta: number) => void)(0, 10);
   expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
   hold.mockRestore();
+  // 5-TIMES's own sounds that are no line duck with the effects, as a voiced
+  // fighter's do, not with the opponent's (HPA-1081).
+  scene.match = new Match('practice', false, 0, ['fivetimes', 'ryuko']);
+  reset();
+  scene.match.sounds = [
+    { owner: 0, index: 20001, gain: 0.5 },
+    { owner: 1, index: 9 },
+  ];
+  tick();
+  expect(outputs.get('fivetimes-sound-20001')!.connect).toHaveBeenCalledWith(
+    gainNodes[0],
+  );
+  expect(outputs.get('ryuko-sound-9')!.connect).toHaveBeenCalledWith(
+    gainNodes[1],
+  );
+  // The number played unmarked is one of his effects, and ducks nothing.
+  scene.match.sounds = [{ owner: 0, index: 8 }];
+  tick();
+  expect(outputs.get('fivetimes-sound-8')!.connect).toHaveBeenCalledWith(
+    gainNodes[0],
+  );
+  expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
+  // A line his event marks goes into the sum, past the lines' lift, so it keeps
+  // its gain; it ducks the rest as any line.
+  scene.match.sounds = [{ owner: 0, index: 8, gain: 0.32, voice: true }];
+  tick();
+  expect(outputs.get('fivetimes-sound-8')!.connect).toHaveBeenCalledWith(
+    gainNodes[2],
+  );
+  expect(gains[1]).toHaveBeenLastCalledWith(0.5, 7, 0.012);
+  playing.set('fivetimes-sound-8', false);
+  scene.match.sounds = [];
+  tick();
+  expect(gains[1]).toHaveBeenLastCalledWith(1, 7, 0.045);
   scene.match = new Match('practice', false, 0, ['ryuko', 'chung']);
   reset();
   expect(output.connect).toHaveBeenLastCalledWith(destination);
@@ -853,7 +953,13 @@ it('restores the stage mix when the same court track plays without an authored f
   });
   audio.exists = () => true;
   view.cue = STAGES.court.sounds[0];
-  for (const who of ['toppa', 'shuwa', 'ryuko', 'delta'] as const) {
+  for (const who of [
+    'toppa',
+    'shuwa',
+    'ryuko',
+    'delta',
+    'fivetimes',
+  ] as const) {
     scene.match = new Match('practice', false, 0, ['chung', who]);
     (view.playMusic as () => void)();
     expect(play).toHaveBeenLastCalledWith({

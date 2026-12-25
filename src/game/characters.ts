@@ -178,6 +178,9 @@ export type FighterData = typeof ryuko & {
   neutralTests: Record<string, GlobalTest[]>;
   // The authored sound indices that carry spoken lines and battle cries.
   voiceSounds?: Partial<Record<number, 'line' | 'reaction'>>;
+  // Authored (HPA-1081): some of his sound events mark their playback a line
+  // (`voice`), so he is mixed as a voiced fighter (scene.ts).
+  markedLines?: true;
   // Authored (HPA-1011): the volume (0 to 1) the mixer plays some of its
   // sounds at, against the rest of the cast's.
   soundVolumes?: Record<number, number>;
@@ -348,6 +351,9 @@ export type EchoSpec = {
 // asks it. Called, each dashes at `speed` (source velocity) `spacing` ticks
 // after the one before, hitting with `box`; it is drawn with the colour `tint`
 // (op 0x23's), by the script `dash`, with the script `streak` behind it.
+// Optional (HPA-1081): `faster` scales the motion of his `scripts` while the
+// fighter's timed state runs, and `sounds` are the numbers of the sounds one
+// left and a call play.
 export type WakeSpec = {
   most: number;
   ticks: number;
@@ -359,6 +365,8 @@ export type WakeSpec = {
   box: { x: number; y: number; w: number; h: number; kind: number };
   dash: number;
   streak: number;
+  faster?: { scale: number; scripts: number[] };
+  sounds?: { leave: number; return: number };
 };
 // A fighter's guard that walks (HPA-1009, rules/guardwalk.ts; spec.json
 // `guardWalk`): the control that holds it up, and the keys of the scripts it
