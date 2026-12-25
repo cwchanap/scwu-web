@@ -253,8 +253,8 @@ The match plays the form by the rules in `src/game/rules/giant.ts`; the scripts 
 - A CPU SHUWA with three stocks and a lit lamp presses THREE MINUTES (the spec's `cpuStocks` keeps his entries for it out of the
   pick until he holds three, so the press never plays NO SUPER; `cpuStocks` below) like any other super and, as a giant, walks at his
   target and swings (the stomp at one lying down, `knockdown` or `bounceDown`, the chop otherwise). The table's own keys are not used
-  inside the form. His CPU never presses GIANT STEP (it has no entry: it would spend a stock he is waiting to hold three of); a
-  player still does.
+  inside the form. His CPU also stamps with GIANT STEP now and then (SCWU-81: his own entry, 12 in 100 from 60 to 230 source px, one
+  stock), which spends a stock he could have saved for this: he grows less often for it.
 - Worth: RYUKO's beam did 240 to a standing fighter from three stocks. The giant's chop does 60 (four of them make 240) and the
   stomp 80 (three), over a clock, with him open to every hit that is not a super.
 
@@ -451,21 +451,30 @@ cut from the game.
   only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
   are dropped. His are ULTRA SLASH (from 200 to 450 px: throw it, wait 40 ticks, then walk forward 90 behind it) and SPECIUM
-  (400 to 700 px), both 55 in 100 (they cost no stock, so waiting for the stocks is spent on them), and THREE MINUTES (0 to 450 px,
-  80 in 100). The grafts add their donors' entries too (`grafts[].cpu`; REMU's GIANT STEP maps none, so his CPU has no entry for it).
+  (400 to 700 px), both 55 in 100 (they cost no stock, so waiting for the stocks is spent on them), GIANT STEP (60 to 230 px,
+  12 in 100, SCWU-81) and, after it so that with three stocks he grows rather than stamps, THREE MINUTES (0 to 450 px, 80 in 100).
+  The grafts add their donors' entries too (`grafts[].cpu`; REMU's GIANT STEP maps none, so his entry for it is this one).
   The last entry that matches wins and each slot takes one roll, as the donor's does. An entry carries no gate of its own: it gets
   its `stocks`, the stocks he must hold before the CPU may pick it, from `cpuStocks` (an entry without one needs none, and an
   original fighter's has none).
-- `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry: every CPU entry that presses the command, the
+  Two optional fields say what a distance and a roll cannot (SCWU-81; TOPPA uses both, no original's table has either). An
+  entry's `needs` names a state the CPU's fighter must be in at the pick (`src/game/rules/needs.ts`): `hole` (a floor mark of
+  its own within 120 arena px of its target that no column is closing, and no fuse burning) or `lowLife` (at or below its 30%
+  life line, its timed state not running). It is tested after the slot's roll is drawn, as `stocks` is, so no later roll moves.
+  A step's `during` lists scripts of the fighter (their keys without "+offset"): the step presses its command only while the
+  fighter plays one of them, and ends the entry as soon as the fighter is out of any script (the move is over, or it was hit),
+  so a follow-up press waits for its move's window and never comes out as a plain attack. The step still lasts its `duration`
+  plus its random 0 to 50 ticks at the most.
+- `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry on stocks: every CPU entry that presses the command, the
   donor's, a graft's or his own, takes that many stocks as its `stocks` (the highest, when it presses two), which `src/game/cpu.ts`
   tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. His are
-  `{"2": 3, "4": 1}`: each super's own cost, so the CPU never presses THREE MINUTES below three stocks or SPECIUM RAY below one, where
+  `{"2": 3, "3": 1, "4": 1}`: each move's own cost, so the CPU never presses THREE MINUTES below three stocks, or GIANT STEP or SPECIUM RAY below one, where
   the press would only play NO SUPER (251) and waste the decision. A gate banks nothing: SPECIUM RAY is not banked and still fires
   from one stock, and the gate on THREE MINUTES only keeps his entries for it out of the pick until he holds three. What lets a CPU
-  SHUWA reach three is the rest of the table: GIANT STEP (3, one stock) has no CPU entry (the REMU graft maps none, and gated at
-  three it would fire only from a full bank and spend it, so he never presses it), and his free moves, ULTRA SLASH and SPECIUM,
+  SHUWA reach three is the rest of the table: his free moves, ULTRA SLASH and SPECIUM,
   which cost no stock, went from 20 to 55 in 100: they come after SPECIUM RAY's entries and the last matching entry wins, so they
-  take decisions that would have spent a stock (`docs/evidence.md`, HPA-1114); stocks themselves
+  take decisions that would have spent a stock (`docs/evidence.md`, HPA-1114). GIANT STEP's entry (SCWU-81, 12 in 100) takes a
+  few of those decisions back and costs growth (`docs/evidence.md`, SCWU-81); stocks themselves
   come from power, mostly from being hit. Over the ticket's 176 swept rounds he grew in none before and in 6 after. A gate is a
   whole number (not `true`) from 1 to his stocks (`stats.stocks`, else the donor's), on a command of his (`keep` or `new`); the
   exporter refuses any other, a key that is no command number, a `cpuStocks` that is not an object (`null` too) and a CPU entry
@@ -610,7 +619,7 @@ roots), the exporter follows every script the move reaches (its next script, jum
   move shows (its effects and objects) stays the donor's picture, exported as `own` under the donor's filename.
 - `level`: the roots' cancel level, else the donor's.
 - `cpu`: `{donor command: his}`, optional. The donor's CPU entries whose commands are all listed are added with his numbers (none for
-  REMU's GIANT STEP, which his CPU never presses).
+  REMU's GIANT STEP: his CPU's entry for it is his own, in `cpu`).
 - `patch`: `[{script, op, ...match, set | drop}]`. Each changes (`set`) or removes (`drop`) the donor events of `script` that match
   every other field (`t`, `slot`, `action`, ...); a patch that matches nothing stops the export. GIANT STEP's patches spend one stock
   (REMU spends three), spawn his foot, make the dive a straight stamp down about 250 px ahead and set its box at the sole, for 100.
@@ -865,6 +874,8 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   wrong type;
 - `cpuStocks` is an object (not `null`), each key a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
   CPU entry carries `stocks` of its own;
+- a `cpu` or `phase.cpu` entry's `needs` is `hole` or `lowLife`, and a step's `during` is a non-empty list of whole numbers
+  that are scripts of his, on a step that presses a command;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
   `punch` and `kick`;
 - an `armour` names only drawings with an anchor, none both plain and hurt, and a flash that is two of his own moves
