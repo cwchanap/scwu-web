@@ -167,14 +167,17 @@ function duel(entry: CpuEntry, gap = 360, cheats = DEFAULT_CHEATS) {
   while (match.roundTicks <= match.fightTick) match.step({});
   const [ryuko, toppa] = match.fighters;
   ryuko.x = toppa.x - gap;
-  // The scripts she enters, in order, over the next `ticks` ticks.
+  // The scripts she enters, in order, over the next `ticks` ticks: one cast
+  // counts once, and the same one again after a pause counts again.
   const run = (ticks: number, hold: () => void = () => {}) => {
     const entered: number[] = [];
+    let last = 0;
     for (let t = 0; t < ticks; t++) {
       hold();
       match.step({});
       const key = toppa.action === 'script' ? keyOf(toppa) : 0;
-      if (key && entered.at(-1) !== key) entered.push(key);
+      if (key && key !== last) entered.push(key);
+      last = key;
     }
     return entered;
   };
