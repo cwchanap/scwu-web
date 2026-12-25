@@ -662,7 +662,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     const moves = new Set<unknown>();
     // Seeds whose rounds reach every move of his table: ULTRA SLASH from
     // mid range (200 to 450), SPECIUM from far (400 to 700).
-    for (const seed of [5, 17]) {
+    for (const seed of [6, 12]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       for (let t = 0; t < 8000 && !match.resultReady; t++) {
