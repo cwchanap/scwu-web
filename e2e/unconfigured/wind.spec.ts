@@ -15,7 +15,7 @@ import {
 
 // The arrow's rectangle under the clock (hud.ts): the 15px italic bold
 // tag centred at canvas (480, 87) between the CHEAT tag above (source
-// y 44) and the B.R. CHAOS counter below (source y 72, which none of
+// y 44) and the B.R. CHAOS counter below (source y 104, which none of
 // these battles shows). Wide enough for "WIND ◀◀" with its stroke; the
 // sampleScene cyan count is tight (16 a channel) so the stage sky behind
 // the arrow misses it and the count stays the arrow's solid glyphs.

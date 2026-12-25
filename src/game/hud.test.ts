@@ -376,11 +376,10 @@ it('shows ENEMIES LEFT only on the CHAOS route, counting KOs down to zero', () =
   expect(hud.counter().visible).toBe(true);
   expect(hud.counter().text).toBe('ENEMIES LEFT: 47');
   expect(hud.counter().depth).toBe(screenDepth(0x19));
-  // The mockup's spot: centred under the timer, its centre near
-  // (480, 108) on the 960×720 canvas — below the CHEAT tag's line (66).
+  // Centred under the timer, below DELTA's five shards and their names
+  // (down to about 144), which reach its columns.
   expect(hud.counter().x).toBe(480);
-  expect(hud.counter().y).toBe(108);
-  expect(hud.counter().y).toBeGreaterThan(hud.tag().y);
+  expect(hud.counter().y).toBe(156);
   // An actual KO drops the count. Waiting enemies are still counted.
   const one = chaos.fighters[0]!;
   const first = chaos.fighters[1]!;

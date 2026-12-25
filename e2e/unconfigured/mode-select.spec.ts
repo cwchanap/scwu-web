@@ -49,10 +49,10 @@ const B4_ANOTHER: Rect = { x: 325, y: 310, w: 130, h: 80 };
 const B4_CHAOS: Rect = { x: 505, y: 310, w: 130, h: 80 };
 const B4_LONG: Rect = { x: 685, y: 310, w: 130, h: 80 };
 const HEADER: Rect = { x: 440, y: 65, w: 80, h: 65 };
-// The CHAOS counter's canvas tag: centred at (480, 108) under the timer,
-// clear of the CHEAT line above (hud.ts). Strict gold pixels in this band
+// The CHAOS counter's canvas tag: centred at (480, 156) under the timer,
+// below DELTA's shards (hud.ts). Strict gold pixels in this band
 // are the rendered text, not the sr-only status.
-const ENEMIES_TAG: Rect = { x: 390, y: 92, w: 180, h: 32 };
+const ENEMIES_TAG: Rect = { x: 390, y: 140, w: 180, h: 32 };
 // The full bobbing bounds of KGT action 84's 29×26 image 170.
 const ROW4: Record<'a' | 'b' | 'c' | 'd', Rect> = {
   a: { x: 162, y: 218, w: 56, h: 55 },
