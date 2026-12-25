@@ -3907,7 +3907,7 @@ export const GUIDES_DATA = {
           {
             name: 'THE WAKE',
             input: 'run, back dash or high jump',
-            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
+            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too, and under FIVE TIMES FASTER every move does. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
             cost: 0,
           },
         ],
@@ -3956,22 +3956,22 @@ export const GUIDES_DATA = {
         cost: true,
         rows: [
           {
-            name: 'Rambu',
-            input: '<span class="motion">↓→↓←</span><kbd>G</kbd>',
-            desc: "His armour bursting off for a dash into a rush of the other fighters' shadows.",
+            name: 'FIVE TIMES FASTER',
+            input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
+            desc: 'For 5 s every attack, dash, special and super he starts leaves a copy where it began, he walks and runs half as fast again, his visor and trim burn hot, and he trails red. CATCH UP leaves none meanwhile, and recovers as slowly as FIVE!.',
             cost: 1,
           },
           {
-            name: 'SB',
+            name: 'PIN 5',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Fifteen grenades lobbed in a spread.',
+            desc: 'Sets a grenade ahead of him and one on each waiting copy, which is spent. After a short fuse all burst, each for 30; guard them by holding away from him. With no copy out it is one grenade.',
             cost: 1,
           },
           {
-            name: 'MESATSU',
+            name: 'FIVE-POINT COMET',
             input:
               '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
-            desc: 'For three stocks: a cut-in, then a dash that grabs into a flurry.',
+            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all.',
             cost: 3,
           },
         ],

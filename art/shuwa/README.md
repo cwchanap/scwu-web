@@ -438,10 +438,15 @@ cut from the game.
 - Files beginning with `voice-` in `sounds` and `cues` produce the exported `voiceSounds` map. The mixer treats hit and knockdown cries as reactions and the other vocals as lines.
 - `sounds`: `{donor sound index: clip}`, a clip under `sound/` that the export publishes as `sounds/shuwa-<index>.wav` in
   place of the donor's sound, wherever it is cued (HPA-1307). The exporter refuses an index he has no sound for.
-- `cues`: `[{clip, at: {target: tick}, replace?: index}]`, for a donor sound that more than one move shares. `target` is a script key
+- `cues`: `[{clip?, index?, at: {target: tick}, replace?: index, gain?, voice?}]`, for a donor sound that more than one move shares. `target` is a script key
   (`"226"`, `"319+5"`) and `tick` the tick of its sound event, or `clip:<name>` and a frame of that clip. With `replace` the event of
   that sound at that tick plays the clip instead (the exporter refuses a tick with no such event). Otherwise the clip is added there.
   A cue with `replace` and no `clip` silences that sound at those ticks (HPA-1011: DELTA's entrance, whose name call he has no clip for); one with neither is refused.
+  `index` (HPA-1081) plays one of the donor's own sounds there in place of a `clip` (not both), as 5-TIMES's round-start and victory lines do.
+  `gain` (a number from 0 to 1) is that playback's volume and `voice: true` makes it one of the fighter's lines, for a donor sound that
+  no `voice-` clip name marks: it ducks the other sounds and his next line cuts it, but it skips the lift the mixer gives `voice-`
+  lines, so `gain` is what is heard, and the same number played without it stays as it was. A `sound` event of `moves.json` takes both
+  the same way, and a silence takes neither.
   For a reaction that reads the displays of a script directly, `pose:<script key>` addresses its frame number. This includes alternate branches such as `pose:75+16`.
   Each clip is published as `sounds/shuwa-<n>.wav`, `n` counted from 20000 (`OWN_SOUNDS`), clear of the donor's 1 to 47 and the grafts'.
 - `volumes`: `{clip: volume}`, optional (HPA-1011), how loud the mixer plays a clip of `sounds`, `cues`, the memory or the lamp against the cast's
@@ -482,6 +487,11 @@ cut from the game.
   whole number (not `true`) from 1 to his stocks (`stats.stocks`, else the donor's), on a command of his (`keep` or `new`); the
   exporter refuses any other, a key that is no command number, a `cpuStocks` that is not an object (`null` too) and a CPU entry
   that carries `stocks` itself.
+- `cpuWake`: `{command: afterimages}`, optional (HPA-1081), the wake's gate beside `cpuStocks`: every CPU entry that presses the command
+  takes that number as its `behind`, which `src/game/cpu.ts` tests at the pick: unless that many of his afterimages wait on the far side of
+  the opponent from him, the entry is skipped, its slot's roll still drawn. A gate is a whole number from 1 to the `wake`'s `most`, on a
+  command of his; the exporter refuses any other, a spec with no `wake` and a CPU entry that carries `behind` itself. 5-TIMES's `{"7": 2}`
+  keeps CATCH UP until two wait past the opponent.
 - `form`: his giant form (HPA-1357, "In the game" above; `src/game/rules/giant.ts`): `grow`, the script that enters it (the form
   starts as its timeline runs out), `stance`, `walk` and `back` (two steps each, taken in turn), `punch` and `kick` (what G and H
   play) and `shrink` (what plays as the form ends on the clock or the round). The form lasts one clock, the fighter's `lamp`'s, so
@@ -587,7 +597,7 @@ variants?, ready?}`: `steps` the scripts of it in the order he plays them (a lis
   `CHARACTERS[who].echo` (`echoOf`); a fighter whose spec has none makes none.
 - `wake`: still afterimages a fighter leaves behind him and calls to him, a match rule (`src/game/rules/wake.ts`, 5-TIMES's
   wake, HPA-1080), written for any fighter whose spec asks: `{most, ticks, gap, speed, spacing, fade, tint, box, dash, streak}`,
-  all required. A `wake` event of his (below) leaves one where he stands, in the drawing he shows and the way he faces. At most
+  all required, with `faster` and `sounds` optional (HPA-1081, below). A `wake` event of his (below) leaves one where he stands, in the drawing he shows and the way he faces. At most
   `most` wait, a further one taking the oldest one's place; each waits `ticks` ticks, fading over the last `fade`; `gap` is the
   least time between two left by events that ask for it. They are drawn still, with `tint` (an op 0x23 colour `{mode, r, g, b,
 fade}`), and do nothing: nothing meets them and they block nothing. His being hit leaves them; the round's end takes them. A
@@ -599,6 +609,11 @@ fade}`), and do nothing: nothing meets them and they block nothing. His being hi
   clashes with or reflects one, it stops no one but its victim, and its blow is no move of his (it opens no cancel and is none a
   memory learns). A super's freeze holds the waiting and the called. HUD: beside his name, a pip for him and one for each of
   `most`, and the count `most + 1`, lit while all wait. The engine reads the block from `CHARACTERS[who].wake` (`wakeOf`).
+  `faster` `{scale, scripts}` quickens him while his timed state runs (a `state` event: FIVE TIMES FASTER's): every command of his that
+  starts a move leaves an afterimage where he starts it, in place of that move's own next `wake` (a move that calls, one with a `rally`,
+  leaves none), the horizontal `motion` of `scripts` is multiplied by `scale`, and he trails the `tint` where no script of his gives him a
+  trail. `sounds` `{leave, return}` are clips of the fighter's `sound/` folder, numbered like a cue's: `leave` plays as an afterimage
+  is left, and `return` once for a call, at 0.50, 0.67, 0.83 or 1.00 of its level for one to four called.
 - `grafts`: moves taken from other fighters, each `{move, donor, base, actions, ...}` (see "Grafts" below).
 
 The donor's op 0x11 life thresholds (native HP of the fighter's own bar) are scaled from the donor's life to his
@@ -651,7 +666,8 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
   damage he takes.
 - `moves`: `{script key: move}`. A move has a `name` (for people), `frames` and `events`; `end: "hold"` marks one that holds its
   last frame until a landing ends it (the air attacks, whose last frame has 0 ticks), and `freeze: "hold"` an object that holds
-  still through a super's freeze, as the cast's shots do (`src/game/rules/freeze.ts`; ULTRA SLASH's ring).
+  still through a super's freeze, as the cast's shots do (`src/game/rules/freeze.ts`; ULTRA SLASH's ring). `placed: true` (HPA-1081)
+  marks an object set down rather than shot (PIN 5's grenade): no clash and no object's body uses up its box.
   A move's `loop` (HPA-1267) is the index of the frame it repeats from once it has played through (`end` is then `"loop"`), for
   an object that lasts as long as its owner makes it (the hole), and `own: true` keeps its drawings' own colours and leaves
   them out of the colour-scheme swap (an effect, not a body).
@@ -808,7 +824,9 @@ sooner than the spec's `wake.gap` after the last left that way: a run's and a ba
 guard stand, guard crouch, guard air]`), and `last`, six more or `null`, those of the call's last contact with each opponent
 when all `most` were waiting at the call. Both are written on his moves, or added to a donor script by `patch`, and do nothing in
 a decided round or for a fighter with no `wake`. A move that calls holds itself in its pose by testing how many are still on the
-way (selector 105, below).
+way (selector 105, below). `spend` `{action, offset, z}` (HPA-1081) takes every one that waits, without calling: each becomes the
+object `action` (priority `z`) where it stood, or with `action` 0 is only gone (PIN 5's grenades; FIVE-POINT COMET clears the wake
+with it).
 
 The leap's (HPA-1080; `rules/vault.ts`): `vault` `{ticks, rise, past, wake}`, written on a move, leaps the fighter over the opponent he
 fights to `past` source pixels beyond it, `ticks` ticks long and `rise` source pixels high. It steers each tick to where the
@@ -893,8 +911,9 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   `{slots, learnAt}` of whole numbers from 1, `slots` from his own memory's to 5 (his spec needs a `memory`), a `cpu` list of entries that press only commands
   of his, and no other setting;
 - an `echo` (only an omitted key is none: `{}` or a non-object is refused) has `window`, `damage`, `tint` and `moves`, no other setting, `window` and `damage` whole numbers (`window` from 1, `damage` from 1 to 100), a `tint` of five whole numbers, `moves` a list of moves each with whole-number lists `starts` and `steps` (and `variants`) of scripts of his, `starts` among the steps, `ready` keys among the steps and variants with ticks from 0, and no other setting; a script with an `echo` event needs the block;
-- a `wake` (likewise) has all ten of its fields and no other setting: `most`, `ticks`, `speed` and `fade` whole numbers from 1,
-  `gap` and `spacing` from 0, a `tint` of five whole numbers, a `box` of five with a width and a height, and `dash` and `streak`
-  scripts of his; a script with a `wake` or `rally` event needs the block;
+- a `wake` (likewise) has all ten of its fields and no setting but `faster` and `sounds`: `most`, `ticks`, `speed` and `fade` whole
+  numbers from 1, `gap` and `spacing` from 0, a `tint` of five whole numbers, a `box` of five with a width and a height, and `dash` and
+  `streak` scripts of his; `faster` has a `scale` above 0 and a list of his `scripts`, and `sounds` has `leave` and `return`, files of
+  `sound/`; a script with a `wake`, `rally` or `spend` event needs the block;
 - a `guardWalk` (likewise) has all five fields, its four moves whole numbers, names only moves of his, and its `key` is a `game.keys` control whose command entry enters its `raise`; `flip` is only for a frame that shows a `draw`;
 - nothing under `art/` is a file of the game (the test compares hashes with `public/assets`).

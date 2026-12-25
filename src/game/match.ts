@@ -88,7 +88,7 @@ import {
   superPressed,
 } from './rules/giant';
 import { binds, boundLost, boundTo } from './rules/bound';
-import { freezeCatch, freezeHold } from './rules/freeze';
+import { freezeCatch, freezeHold, isPlaced } from './rules/freeze';
 import { leavesHeld, oneGrab, opensHold } from './rules/grab';
 import { roundWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
@@ -138,14 +138,20 @@ import {
   echoWaits,
 } from './rules/echo';
 import {
+  wakeCommand,
   wakeDash,
   wakeEnd,
+  wakeEvent,
   wakeLeave,
+  wakeMotion,
+  wakePace,
   wakeRally,
   wakeRead,
   wakeResponses,
+  wakeSpend,
   wakeStep,
 } from './rules/wake';
+import type { Cue } from './rules/wake';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import { vaultBegin, vaultStep } from './rules/vault';
 import {
@@ -411,7 +417,7 @@ export class Match {
   private koStop = 0;
   // This tick's op 0x03 cues: each fighter's sound table (+0x221c), or the
   // stage's (owner −1), and index.
-  sounds: { owner: number; index: number }[] = [];
+  sounds: { owner: number; index: number; gain?: number; voice?: true }[] = [];
   // Authored (HPA-771): the achievement facts this tick produced, cleared
   // at the next step's entry and drained by the scene at once. The scene
   // alone decides whether a fact qualifies (practice, cheats).
@@ -2457,12 +2463,30 @@ export class Match {
       // ticks takes them all before any script runs, so a call finds none.
       case 'wake':
         if (actor === self && !this.winner && !this.picking)
-          wakeLeave(self, event.gap, this.roundTicks);
+          this.cue(owner, wakeEvent(self, event.gap, this.roundTicks));
         break;
       case 'rally':
+        if (actor === self) {
+          const { dashes, cue } = wakeRally(
+            self,
+            owner,
+            event,
+            this.roundTicks,
+          );
+          this.cue(owner, cue);
+          dashes.forEach((dash) => this.take(dash));
+        }
+        break;
+      // Authored (HPA-1081): every afterimage that waits becomes the event's
+      // object where it stood, in no slot, or is only gone.
+      case 'spend':
         if (actor === self)
-          for (const dash of wakeRally(self, owner, event, this.roundTicks))
-            this.take(dash);
+          for (const { x, y, facing } of wakeSpend(self))
+            this.spawnObject(
+              { x, y, facing, super: actor.super, entry: actor.entry },
+              owner,
+              { ...event, flags: 6, x: 0, y: 0, slot: 0 },
+            );
         break;
       // Authored (HPA-1080): a leap over the opponent he met (rules/vault.ts).
       case 'vault':
@@ -2516,7 +2540,8 @@ export class Match {
         if (actor === self) phaseBegin(self, this.over, this.cpus[owner]);
         break;
       case 'motion':
-        motion(actor, event);
+        // Authored (HPA-1081): quickened, some of his scripts move him faster.
+        motion(actor, actor === self ? wakeMotion(self, event) : event);
         break;
       case 'sound':
         // Authored (HPA-1011): an afterimage plays the move's effects again but
@@ -2526,9 +2551,14 @@ export class Match {
           'clip' in actor &&
           actor.echo &&
           self &&
-          isVoiceSound(self.who, event.index)
+          (event.voice || isVoiceSound(self.who, event.index))
         ))
-          this.sounds.push({ owner, index: event.index });
+          this.sounds.push({
+            owner,
+            index: event.index,
+            gain: event.gain,
+            voice: event.voice,
+          });
         break;
       case 'box': {
         // A zero width or height clears the slot (0x412cfc, 0x412d0f).
@@ -3352,7 +3382,11 @@ export class Match {
     if (f.hitStop === 0) {
       // Authored (HPA-1080): a leap over the opponent steers before he moves.
       // At its top he may leave an afterimage, in whichever script he is by then.
-      if (vaultStep(f, this.stageWidth)) wakeLeave(f, false, this.roundTicks);
+      if (vaultStep(f, this.stageWidth))
+        this.cue(
+          this.fighters.indexOf(f),
+          wakeLeave(f, false, this.roundTicks),
+        );
       if (f.action === 'script' || f.moving === 'velocity') {
         f.vx += f.ax;
         f.vy += f.gravity;
@@ -3728,9 +3762,9 @@ export class Match {
     const holders: [Holder, number][] = [
       ...this.fighters.map((f, owner): [Holder, number] => [f, owner]),
       // Authored (HPA-1010): an afterimage's boxes meet no other box, nor
-      // (HPA-1080) a called one's.
+      // (HPA-1080) a called one's, nor (HPA-1081) a placed object's.
       ...this.effects
-        .filter((e) => !e.echo && !e.dash)
+        .filter((e) => !e.echo && !e.dash && !isPlaced(e))
         .map((e): [Holder, number] => [e, e.owner]),
     ];
     const boxAt = (o: Holder, slot: number) =>
@@ -3825,7 +3859,9 @@ export class Match {
       // 0 (PC 3842).
       // Authored (HPA-1080): a called afterimage strikes fighters alone, so no
       // object's body uses up its one hit.
-      if (!e.connected && !e.dash) strikers.push([at, [e.box, ...e.boxes], e]);
+      // (HPA-1081) Nor does a placed object's.
+      if (!e.connected && !e.dash && !isPlaced(e))
+        strikers.push([at, [e.box, ...e.boxes], e]);
     }
     this.fighters.forEach((f, owner) => {
       if (f.connected) return;
@@ -3903,6 +3939,11 @@ export class Match {
         ? bits === 0 && this.cpus[this.fighters.indexOf(target)]!.guards()
         : (bits === 0 && this.holdsBack(target)) || guards.has(target.action));
     return guard && !(box.kind & 0x40);
+  }
+
+  // Authored (HPA-1081): the sound a rule asks for.
+  private cue(owner: number, cue: Cue | undefined) {
+    if (cue) this.sounds.push({ owner, ...cue });
   }
 
   // Authored (HPA-1011): the sound of the shards he holds starting to burn,
@@ -4002,6 +4043,9 @@ export class Match {
     // Authored (HPA-1236): a command ends the seat's opening walls (wallsOf),
     // as a CPU can move straight out of its opening's last display.
     f.opening = false;
+    // Authored (HPA-1081): quickened, an afterimage stays where he starts it.
+    const i = this.fighters.indexOf(f);
+    this.cue(i, wakeCommand(f, index, this.roundTicks));
     this.enterSource(f, index);
     // Authored (HPA-1010): his last move is his last move: an attack, a skill or
     // a super he enters (a command with a button in its last step, not a dash)
@@ -4009,7 +4053,6 @@ export class Match {
     // (rules/echo.ts).
     if (entry.steps[entry.steps.length - 1] & 0x3f0) echoLose(f, index);
     clockPressed(f, index);
-    const i = this.fighters.indexOf(f);
     if (this.keyed[i]) [this.keyed[i], this.spent[i]] = [false, 0];
     // Authored (HPA-1010): a command of his own ends the safety his phase's move
     // gave him, as that move ends.
@@ -4551,7 +4594,9 @@ export class Match {
             f,
             walkSpeed(f.who, direction !== f.facing),
             walkSpeed(f.who, false),
-          );
+          ) *
+          // Authored (HPA-1081): quickened, he walks faster (rules/wake.ts).
+          wakePace(f, CHARACTERS[f.who].walks[Number(direction !== f.facing)]);
     this.action(
       f,
       airborne

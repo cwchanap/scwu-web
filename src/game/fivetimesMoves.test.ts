@@ -262,7 +262,7 @@ describe('5-TIMES: RED WAKE', () => {
           if (mine.at(-1) !== playing(one)) mine.push(playing(one));
         }
         expect(mine, `${gap} ${guard}`).toEqual(
-          cancels ? [221, 18100, 238] : [221],
+          cancels ? [221, 18100, 18080] : [221],
         );
       }
     },

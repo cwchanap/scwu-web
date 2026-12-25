@@ -1,9 +1,10 @@
-import type { Color, Pose, SourceEvent } from '../animations';
+import { exported, script } from '../animations';
+import type { Color, ObjectKey, Pose, SourceEvent } from '../animations';
 import { ART_SCALE, wakeOf } from '../characters';
 import type { WakeSpec } from '../characters';
 import { FIGHTER_Z, fighterPose, newEffect, startTrail } from '../matchActors';
 import { struck } from '../matchReactions';
-import type { Effect, Fighter, ScriptBox } from '../matchTypes';
+import type { Effect, Fighter, ScriptBox, Trail } from '../matchTypes';
 import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
 
 // Authored (HPA-1080): the wake, a match rule kept outside match.ts like DELTA's
@@ -30,6 +31,21 @@ import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
 // hit does not call it back. When `most` were out, the call's last contact
 // takes the event's `last` responses (wakeResponses).
 //
+// Spent. A `spend` event (HPA-1081) takes every one that waits: the match puts
+// the event's object where each stood (5-TIMES's PIN 5), or nothing with no
+// object (FIVE-POINT COMET).
+//
+// Quickened (HPA-1081, `faster`). While the fighter's timed state runs
+// (rules/timed.ts; FIVE TIMES FASTER), each command he enters leaves one where
+// he starts it, which stands in for that move's own next `wake` event, the
+// motion of the scripts the spec names is scaled, and he trails the wake's
+// colour where no script of his trails him. The call (a command whose script
+// has a `rally`) leaves none: it would call one at his own feet at once, and
+// cast after cast would hold whoever stands beside him.
+//
+// Heard. With `sounds`, one left plays `leave`, and a call `return` once,
+// louder the more come.
+//
 // The round's end takes them all.
 
 // The player variables his scripts test (match.ts reads them through
@@ -39,6 +55,17 @@ export const WAKE_CALLED = 41;
 
 // The afterimages a called one leaves as it dashes, in the spec's colour.
 const TRAIL = { count: 3, interval: 2, mode: 0, tint: 1, fade: 20 };
+// What a quickened fighter trails, drawn as the waiting ones are.
+const QUICK_TRAIL = { count: 3, interval: 4, tint: 1 };
+// The volume of a call's one sound, by how many it calls, up to four (the sound
+// README's, art/fivetimes/sound).
+const RECALL_GAINS = [0.5, 0.67, 0.83, 1];
+
+// A sound of the fighter's a rule asks the match to play, at `gain`.
+export interface Cue {
+  index: number;
+  gain?: number;
+}
 
 // One afterimage that waits: where and in what drawing it stands, and the ticks
 // it has left.
@@ -51,10 +78,14 @@ export interface Waiting {
 }
 
 // A fighter's wake: those that wait, oldest first, and the tick the last one
-// limited by the spec's `gap` was left on.
+// limited by the spec's `gap` was left on; while quickened, the move an
+// afterimage was left for in place of its own next `wake`, and the trail the
+// rule gave him.
 export interface Wake {
   waiting: Waiting[];
   gapped: number;
+  stood: ObjectKey | null;
+  trail: Trail | null;
 }
 
 // A called afterimage on its way, as the object's `dash`: the call it came of
@@ -77,9 +108,16 @@ export interface Dash {
   met: Fighter[];
 }
 
-// A `wake` event: leave an afterimage where he stands. `now` is the round's
-// tick.
-export function wakeLeave(f: Fighter, gap: boolean, now: number) {
+// What quickens the fighter now: his spec's `faster` while his timed state runs.
+const faster = (f: Fighter) => (f.timed ? wakeOf(f.who)?.faster : undefined);
+
+// Leaves an afterimage where he stands, unless `gap` finds one left too lately;
+// returns its sound. `now` is the round's tick.
+export function wakeLeave(
+  f: Fighter,
+  gap: boolean,
+  now: number,
+): Cue | undefined {
   const spec = wakeOf(f.who);
   if (!spec || (gap && now - f.wake.gapped < spec.gap)) return;
   if (gap) f.wake.gapped = now;
@@ -91,10 +129,89 @@ export function wakeLeave(f: Fighter, gap: boolean, now: number) {
     left: spec.ticks,
   });
   if (f.wake.waiting.length > spec.most) f.wake.waiting.shift();
+  return spec.sounds && { index: spec.sounds.leave };
 }
 
-// Once a tick, outside a super's freeze: the waiting ones' time runs out.
+// A `wake` event of his move: none where the quickened state has already left
+// one for this start.
+export function wakeEvent(f: Fighter, gap: boolean, now: number) {
+  if (f.wake.stood !== null && f.wake.stood === f.branch) {
+    f.wake.stood = null;
+    return;
+  }
+  return wakeLeave(f, gap, now);
+}
+
+// Whether the move `key` is a call: one of its events is a `rally`.
+const calls = (f: Fighter, key: ObjectKey) =>
+  exported(key, f.who) &&
+  script(key, f.who).events.some((e) => e.op === 'rally');
+
+// A command is about to enter the move `key`: a quickened fighter leaves an
+// afterimage where he starts it, unless the move is the call.
+export function wakeCommand(f: Fighter, key: ObjectKey, now: number) {
+  f.wake.stood = null;
+  if (!faster(f) || calls(f, key)) return;
+  f.wake.stood = key;
+  return wakeLeave(f, false, now);
+}
+
+// How much the motion of script `key` is scaled for him now: 1 unless he is
+// quickened and it is one of the scripts the spec names.
+export function wakePace(f: Fighter, key: ObjectKey | null | undefined) {
+  const quick = faster(f);
+  if (!quick || key === null || key === undefined) return 1;
+  return quick.scripts.includes(Number(String(key).split('+')[0]))
+    ? quick.scale
+    : 1;
+}
+
+// A `motion` event of his script, as it moves him now.
+export function wakeMotion(
+  f: Fighter,
+  event: Extract<SourceEvent, { op: 'motion' }>,
+) {
+  const pace = wakePace(f, f.branch);
+  return pace === 1 ? event : { ...event, vx: event.vx * pace };
+}
+
+// The afterimages that wait on the far side of `opponent` from him, which his
+// CPU's `behind` gate reads (cpu.ts).
+export const wakeBehind = (
+  f: Pick<Fighter, 'x' | 'wake'>,
+  opponent: Pick<Fighter, 'x'>,
+) =>
+  f.wake.waiting.filter((w) => (w.x - opponent.x) * (f.x - opponent.x) < 0)
+    .length;
+
+// A `spend` event: every one that waits, oldest first, taken for the match.
+export function wakeSpend(f: Fighter): Waiting[] {
+  const { waiting } = f.wake;
+  f.wake.waiting = [];
+  return waiting;
+}
+
+// The trail a quickened fighter is given, where no script of his sets one, and
+// loses with the state.
+function quickTrail(f: Fighter) {
+  if (!faster(f)) dropTrail(f);
+  else if (!f.trail) {
+    const { mode, r, g, b, fade } = wakeOf(f.who)!.tint;
+    f.trail = f.wake.trail = {
+      spec: { ...QUICK_TRAIL, mode, r, g, b, fade },
+      counter: 0,
+      samples: [],
+    };
+  }
+}
+function dropTrail(f: Fighter) {
+  if (f.trail && f.trail === f.wake.trail) f.trail = null;
+}
+
+// Once a tick, outside a super's freeze: the waiting ones' time runs out, and a
+// quickened fighter keeps his trail.
 export function wakeStep(f: Fighter) {
+  quickTrail(f);
   if (!f.wake.waiting.length) return;
   for (const w of f.wake.waiting) w.left--;
   f.wake.waiting = f.wake.waiting.filter((w) => w.left > 0);
@@ -103,23 +220,31 @@ export function wakeStep(f: Fighter) {
 // The round is decided.
 export function wakeEnd(f: Fighter) {
   f.wake.waiting = [];
+  dropTrail(f);
 }
 
 // A `rally` event of his: the objects that the waiting ones become, nearest
-// first, for the match to take. None waiting, none.
+// first, for the match to take, and the call's one sound. None waiting, none.
 export function wakeRally(
   f: Fighter,
   owner: number,
   event: Extract<SourceEvent, { op: 'rally' }>,
   now: number,
-): Effect[] {
+): { dashes: Effect[]; cue?: Cue } {
   const spec = wakeOf(f.who);
-  if (!spec) return [];
+  if (!spec) return { dashes: [] };
   const { waiting } = f.wake;
   const full = waiting.length === spec.most;
   f.wake.waiting = [];
   const speed = spec.speed * SOURCE_VELOCITY_SCALE;
-  return waiting
+  const cue =
+    spec.sounds && waiting.length
+      ? {
+          index: spec.sounds.return,
+          gain: RECALL_GAINS[Math.min(waiting.length, RECALL_GAINS.length) - 1],
+        }
+      : undefined;
+  const dashes = waiting
     .map((w) => ({ w, far: Math.hypot(f.x - w.x, f.y - w.y) }))
     .sort((a, b) => a.far - b.far)
     .map(({ w, far }, i) => {
@@ -152,6 +277,7 @@ export function wakeRally(
         },
       });
     });
+  return { dashes, cue };
 }
 
 // A dash's step, before the tick's hit test and motion: false once it has had

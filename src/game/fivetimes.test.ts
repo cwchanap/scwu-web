@@ -200,7 +200,7 @@ describe('5-TIMES', () => {
     (_, open, action) => {
       for (const [key, then] of [
         [{ axe: true }, 226], // FIRE
-        [{ musashi: true }, 238], // SB
+        [{ musashi: true }, 18080], // PIN 5
       ] as const) {
         const { mine, began } = cancel(open, key, 90);
         expect(mine.slice(0, 2)).toEqual([action, then]);

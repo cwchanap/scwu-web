@@ -55,7 +55,9 @@ export class BattleMix {
 
   route(
     sound: Phaser.Sound.BaseSound,
-    group: 'line' | 'effect' | 'opponent' | 'bypass',
+    // `marked` (HPA-1081): a line whose event gives its gain, so it takes the
+    // headroom and the ceiling but not the lines' lift.
+    group: 'line' | 'marked' | 'effect' | 'opponent' | 'bypass',
   ) {
     if (!('volumeNode' in sound)) return;
     const web = sound as Phaser.Sound.WebAudioSound;
@@ -66,9 +68,11 @@ export class BattleMix {
         ? this.destination
         : group === 'line'
           ? this.lines
-          : group === 'opponent'
-            ? this.opponents
-            : this.effects,
+          : group === 'marked'
+            ? this.sum
+            : group === 'opponent'
+              ? this.opponents
+              : this.effects,
     );
   }
 

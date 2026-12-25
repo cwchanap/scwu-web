@@ -5095,7 +5095,11 @@ describe("5-TIMES's authored export", () => {
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap, t }]);
     expect(events('18001', 'rally')).toMatchObject([{ damage: 18, t: 12 }]);
-    expect((data as { wake?: unknown }).wake).toEqual(spec.wake);
+    // Its two sounds take numbers of the fighter's own.
+    expect((data as { wake?: unknown }).wake).toEqual({
+      ...spec.wake,
+      sounds: { leave: 20000, return: 20001 },
+    });
   });
 
   it("changes only the scripts its patches, its opening and its life call for, and keeps 3-TIMES's rolling win", () => {
@@ -5124,6 +5128,9 @@ describe("5-TIMES's authored export", () => {
         '84',
         // The VS card: no strangers, and one for the 2P too.
         ...['50', '50+8', '50+10', '50+12', '86', '86+4', '87', '87+4'],
+        // His cues' round-start and victory lines, at their own gain.
+        ...['44', '45+5', '46', '46+7', '46+9', '46+11'],
+        ...['49', '49+4', '49+7', '52', '52+4', '52+8', '64', '65', '94'],
         // The grenade's cancels.
         '211',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
@@ -5153,8 +5160,13 @@ describe("5-TIMES's authored export", () => {
       ).commands.entries;
     const mine = entries(data);
     // Entries 4 (SHORYU) and 6 (DASH P) keep their inputs; CATCH UP and the
-    // chain are 7 and 8, on his quarter back.
+    // chain are 7 and 8, on his quarter back. His supers (HPA-1081) take the
+    // donor's: Rambu's, SB's and MESATSU's two.
     for (const [entry, name, near] of [
+      [1, 'FIVE-POINT COMET', 18090],
+      [2, 'FIVE TIMES FASTER', 18070],
+      [3, 'PIN 5', 18080],
+      [16, '---cpu---', 18090],
       [4, 'COMET RISE', 233],
       [6, 'RED WAKE', 221],
       [7, 'CATCH UP', 18001],
@@ -5379,105 +5391,173 @@ describe("5-TIMES's authored export", () => {
             throw new Error(`${image.filename}'s silhouette differs at ${at}`);
         accented++;
       }
-      expect([accented > 40, kept > 40]).toEqual([true, true]);
+      // Most of the pictures 3-TIMES draws in palettes of their own are the
+      // cameos of its supers, which his leave unshown (HPA-1081).
+      expect([accented > 40, kept >= 6]).toEqual([true, true]);
     },
   );
+
+  // Exports him from a copy of his folder by the Python `lines`, which call
+  // `run` with a change to his spec or to his accents file: what they print.
+  function exported(lines: string[]) {
+    const tmp = mkdtempSync(join(tmpdir(), 'kept-'));
+    try {
+      cpSync(dir, join(tmp, 'game'), { recursive: true });
+      return python(
+        [
+          'import json, pathlib, sys',
+          'sys.path.insert(0, "scripts")',
+          'import authored',
+          `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
+          'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
+          'authored.PUBLIC.mkdir()',
+          'authored.GENERATED.mkdir()',
+          'donor = json.loads(pathlib.Path("src/game/generated/times.json").read_text(encoding="utf8"))',
+          'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
+          'spec_path, accents_path = tmp / "game/spec.json", tmp / "game/accents.json"',
+          'spec_text, accents_text = spec_path.read_text(encoding="utf8"), accents_path.read_text(encoding="utf8")',
+          'def run(change=lambda s: None, place=lambda a: None):',
+          '    spec, accents = json.loads(spec_text), json.loads(accents_text)',
+          '    change(spec)',
+          '    place(accents)',
+          '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
+          '    accents_path.write_text(json.dumps(accents), encoding="utf8")',
+          '    try:',
+          '        authored.export_authored("fivetimes", tmp / "game", {"times": (json.loads(json.dumps(donor)), roots, donor["twins"])})',
+          '    except SystemExit as exit:',
+          '        return str(exit)',
+          '    return "exported"',
+          ...lines,
+        ].join('\n'),
+      ) as string;
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
 
   itWithArt(
     "shows a donor's drawing in a move of its own, and refuses patches, accents and portraits that fit nothing",
     () => {
-      const tmp = mkdtempSync(join(tmpdir(), 'kept-'));
-      try {
-        cpSync(dir, join(tmp, 'game'), { recursive: true });
-        const refused = JSON.parse(
-          python(
-            [
-              'import json, pathlib, sys',
-              'sys.path.insert(0, "scripts")',
-              'import authored',
-              `tmp = pathlib.Path(${JSON.stringify(tmp)})`,
-              'authored.PUBLIC, authored.GENERATED = tmp / "public", tmp / "generated"',
-              'authored.PUBLIC.mkdir()',
-              'authored.GENERATED.mkdir()',
-              'donor = json.loads(pathlib.Path("src/game/generated/times.json").read_text(encoding="utf8"))',
-              'roots = [r for r in donor["responses"] if r] + [donor["start"], *donor["jumps"], *donor["walks"], donor["fall"]]',
-              'spec_path, accents_path = tmp / "game/spec.json", tmp / "game/accents.json"',
-              'spec_text, accents_text = spec_path.read_text(encoding="utf8"), accents_path.read_text(encoding="utf8")',
-              'def run(change=lambda s: None, place=lambda a: None):',
-              '    spec, accents = json.loads(spec_text), json.loads(accents_text)',
-              '    change(spec)',
-              '    place(accents)',
-              '    spec_path.write_text(json.dumps(spec), encoding="utf8")',
-              '    accents_path.write_text(json.dumps(accents), encoding="utf8")',
-              '    try:',
-              '        authored.export_authored("fivetimes", tmp / "game", {"times": (json.loads(json.dumps(donor)), roots, donor["twins"])})',
-              '    except SystemExit as exit:',
-              '        return str(exit)',
-              '    return "exported"',
-              // Its punch as a move of its own too, showing the axe swing
-              // (127).
-              'move = dict(frames=[dict(image=127, dx=-5, dy=3, ticks=10, body=[])], events=[])',
-              'moves = json.loads((tmp / "game/moves.json").read_text(encoding="utf8"))',
-              'moves["moves"]["208"] = move',
-              '(tmp / "game/moves.json").write_text(json.dumps(moves), encoding="utf8")',
-              'good = run()',
-              'made = json.loads((tmp / "generated/fivetimes.json").read_text(encoding="utf8"))',
-              'frame = made["scripts"]["208"]["frames"][0]',
-              'print(json.dumps(dict(good=good,',
-              '    frame=[frame[k] for k in ("image", "dx", "dy", "width", "height")],',
-              '    image=next(i for i in made["images"] if i["index"] == 127),',
-              '    patch=run(lambda s: s["patch"].append(dict(script="2", op="motion", vx=1, set=dict(vx=2)))),',
-              '    script=run(lambda s: s["patch"].append(dict(script="999", add=dict(op="sound", index=1, t=0)))),',
-              // An event to add that the match does not know, with a field that
-              // is not its own, or on no tick of the script.
-              '    adds=[run(lambda s: s["patch"].append(dict(script="2", add=add))) for add in (',
-              '        dict(op="wakes", t=0), dict(op="wake", gaps=True, t=0), dict(op="wake"), dict(op="wake", t=9999), 7)],',
-              '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
-              '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=419)),',
-              '    auras=[run(lambda s: s["ui"]["aura"].update(at)) for at in (',
-              '        dict(image=2003), dict(image=8190), dict(drawings="ui/none"))],',
-              '    portraits=[run(lambda s: s["ui"].update(portraitAt=at)) for at in (',
-              '        "x", dict(image=2003), dict(image=2003, dy="1"), dict(image=2003, dy=True), dict(image=2003, dy=1, dx=1))],',
-              // The wake: events with no block, a setting out of range and a
-              // script it lacks.
-              '    noWake=run(lambda s: s.pop("wake")),',
-              '    wakeMost=run(lambda s: s["wake"].update(most=0)),',
-              '    wakeDash=run(lambda s: s["wake"].update(dash=999)))))',
-            ].join('\n'),
+      const refused = JSON.parse(
+        exported([
+          // Its punch as a move of its own too, showing the axe swing
+          // (127).
+          'move = dict(frames=[dict(image=127, dx=-5, dy=3, ticks=10, body=[])], events=[])',
+          'moves = json.loads((tmp / "game/moves.json").read_text(encoding="utf8"))',
+          'moves["moves"]["208"] = move',
+          '(tmp / "game/moves.json").write_text(json.dumps(moves), encoding="utf8")',
+          'good = run()',
+          'made = json.loads((tmp / "generated/fivetimes.json").read_text(encoding="utf8"))',
+          'frame = made["scripts"]["208"]["frames"][0]',
+          'print(json.dumps(dict(good=good,',
+          '    frame=[frame[k] for k in ("image", "dx", "dy", "width", "height")],',
+          '    image=next(i for i in made["images"] if i["index"] == 127),',
+          '    patch=run(lambda s: s["patch"].append(dict(script="2", op="motion", vx=1, set=dict(vx=2)))),',
+          '    script=run(lambda s: s["patch"].append(dict(script="999", add=dict(op="sound", index=1, t=0)))),',
+          // An event to add that the match does not know, with a field that
+          // is not its own, or on no tick of the script.
+          '    adds=[run(lambda s: s["patch"].append(dict(script="2", add=add))) for add in (',
+          '        dict(op="wakes", t=0), dict(op="wake", gaps=True, t=0), dict(op="wake"), dict(op="wake", t=9999), 7)],',
+          '    pose=run(place=lambda a: a["poses"].update({"9999": [0, 0, 0, 1]})),',
+          '    portrait=run(lambda s: s["ui"]["portraitAt"].update(image=419)),',
+          '    auras=[run(lambda s: s["ui"]["aura"].update(at)) for at in (',
+          '        dict(image=2003), dict(image=8190), dict(drawings="ui/none"))],',
+          '    portraits=[run(lambda s: s["ui"].update(portraitAt=at)) for at in (',
+          '        "x", dict(image=2003), dict(image=2003, dy="1"), dict(image=2003, dy=True), dict(image=2003, dy=1, dx=1))],',
+          // The wake: events with no block, a setting out of range and a
+          // script it lacks.
+          '    noWake=run(lambda s: s.pop("wake")),',
+          '    wakeMost=run(lambda s: s["wake"].update(most=0)),',
+          '    wakeDash=run(lambda s: s["wake"].update(dash=999)))))',
+        ]),
+      ) as Record<string, unknown>;
+      expect(refused.good).toBe('exported');
+      const { width, height } = times.images.find((i) => i.index === 127)!;
+      expect(refused.frame).toEqual([127, -5, 3, width, height]);
+      expect(refused.image).toEqual({
+        index: 127,
+        width,
+        height,
+        filename: 'fivetimes/127.png',
+      });
+      expect(refused.patch).toContain('matches no event of TIMES');
+      expect(refused.script).toContain('matches no event of TIMES');
+      expect(refused.pose).toContain("places the donor's images [9999]");
+      expect(refused.adds).toEqual(
+        Array(5).fill(
+          expect.stringContaining(
+            'patch of script 2 has an event the exporter cannot take',
           ),
-        ) as Record<string, unknown>;
-        expect(refused.good).toBe('exported');
-        const { width, height } = times.images.find((i) => i.index === 127)!;
-        expect(refused.frame).toEqual([127, -5, 3, width, height]);
-        expect(refused.image).toEqual({
-          index: 127,
-          width,
-          height,
-          filename: 'fivetimes/127.png',
-        });
-        expect(refused.patch).toContain('matches no event of TIMES');
-        expect(refused.script).toContain('matches no event of TIMES');
-        expect(refused.pose).toContain("places the donor's images [9999]");
-        expect(refused.adds).toEqual(
-          Array(5).fill(
-            expect.stringContaining(
-              'patch of script 2 has an event the exporter cannot take',
-            ),
-          ),
+        ),
+      );
+      expect(refused.portrait).toContain('ui.portraitAt');
+      expect(refused.auras).toEqual(
+        Array(3).fill(expect.stringContaining('ui.aura is')),
+      );
+      expect(refused.portraits).toEqual(
+        Array(5).fill(expect.stringContaining('ui.portraitAt is')),
+      );
+      expect(refused.noWake).toContain('needs a wake block');
+      expect(refused.wakeMost).toContain("wake has ['most']");
+      expect(refused.wakeDash).toContain('wake names [999]');
+    },
+  );
+
+  itWithArt(
+    'refuses a pace, sounds, a CPU’s wait, cues and a move set down that fit nothing',
+    () => {
+      const refused = JSON.parse(
+        exported([
+          // HPA-1081: the pace and the sounds of the wake, the CPU's wait
+          // for it, a cue of the donor's sound at its own gain, and a move
+          // set down.
+          'def wake(**change): return run(lambda s: s["wake"].update(change))',
+          'def cue(**change): return run(lambda s: s["cues"][0].update(change))',
+          'def waits(gates): return run(lambda s: s.update(cpuWake=gates))',
+          'def placed(value):',
+          '    path = tmp / "game/moves.json"',
+          '    was = path.read_text(encoding="utf8")',
+          '    changed = json.loads(was)',
+          '    changed["moves"]["18081"]["placed"] = value',
+          '    path.write_text(json.dumps(changed), encoding="utf8")',
+          '    try:',
+          '        return run()',
+          '    finally:',
+          '        path.write_text(was, encoding="utf8")',
+          'print(json.dumps(dict(',
+          '    faster=[wake(faster=f) for f in (dict(scale=0, scripts=[2]), dict(scale=1.5, scripts=[]), dict(scale=1.5))],',
+          '    fasterScript=wake(faster=dict(scale=1.5, scripts=[999])),',
+          '    sounds=[wake(sounds=v) for v in (dict(leave="wake-leave.wav"), dict(leave="wake-leave.wav", **{"return": "none.wav"}))],',
+          '    waits=[waits(g) for g in (7, {"7": 5}, {"7": True}, {"7": 0})],',
+          '    waitsFor=waits({"99": 2}),',
+          '    behind=run(lambda s: s["cpu"][0].update(behind=2)),',
+          '    cues=[cue(index=99999), cue(clip="victory.wav")],',
+          '    gain=[cue(gain=g) for g in (2, -0.1, "0.5", True)],',
+          '    voice=cue(voice=False),',
+          '    patched=run(lambda s: s["patch"].append(dict(script="2", add=dict(op="sound", index=30, gain=3, t=0)))),',
+          '    placed=placed("yes"))))',
+        ]),
+      ) as Record<
+        'fasterScript' | 'waitsFor' | 'behind' | 'voice' | 'patched' | 'placed',
+        string
+      > &
+        Record<'faster' | 'sounds' | 'waits' | 'cues' | 'gain', string[]>;
+      const all = (refusals: string[], says: string) =>
+        expect(refusals).toEqual(
+          refusals.map(() => expect.stringContaining(says)),
         );
-        expect(refused.portrait).toContain('ui.portraitAt');
-        expect(refused.auras).toEqual(
-          Array(3).fill(expect.stringContaining('ui.aura is')),
-        );
-        expect(refused.portraits).toEqual(
-          Array(5).fill(expect.stringContaining('ui.portraitAt is')),
-        );
-        expect(refused.noWake).toContain('needs a wake block');
-        expect(refused.wakeMost).toContain("wake has ['most']");
-        expect(refused.wakeDash).toContain('wake names [999]');
-      } finally {
-        rmSync(tmp, { recursive: true, force: true });
-      }
+      all(refused.faster, 'wake faster is');
+      expect(refused.fasterScript).toContain('wake faster names [999]');
+      all(refused.sounds, 'wake sounds are');
+      expect(refused.waits[0]).toContain('cpuWake is 7, not an object');
+      all(refused.waits.slice(1), 'afterimages, not 1 to the 4 his wake holds');
+      expect(refused.waitsFor).toContain('not commands of his');
+      expect(refused.behind).toContain('carry their own `behind`');
+      all(refused.cues, 'names sound');
+      all(refused.gain, 'not a number from 0 to 1');
+      expect(refused.voice).toContain('has a voice of false, not true');
+      expect(refused.patched).toContain('has a gain of 3');
+      expect(refused.placed).toContain("has placed 'yes', not true");
     },
   );
 });

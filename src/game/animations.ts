@@ -144,7 +144,9 @@ export type SourceEvent =
     }
   | { op: 'handler'; slot: number; action: number; offset: number }
   // Op 0x03 plays sound `index` of the running container's table.
-  | { op: 'sound'; index: number }
+  // Authored (HPA-1081): a sound may carry its playback's `gain` (0 to 1) and
+  // be one of its fighter's lines (`voice`), mixed as one (scene.ts).
+  | { op: 'sound'; index: number; gain?: number; voice?: true }
   // Op 0x0b calls an action without displays once (228/229 for the EX ball).
   | { op: 'call'; action: number }
   // Op 0x16 jumps when input condition r[7] holds, or fails with `negate`.
@@ -263,6 +265,10 @@ export type SourceEvent =
   // all the spec's most were out.
   | { op: 'wake'; gap: boolean }
   | { op: 'rally'; damage: number; ids: number[]; last: number[] | null }
+  // Authored (HPA-1081, rules/wake.ts): every afterimage that waits is taken:
+  // each becomes the object `action` (priority `z`) where it stood, or with 0
+  // is only gone.
+  | { op: 'spend'; action: number; offset: number; z: number }
   // Authored (HPA-1080, rules/vault.ts): a leap over the opponent, `ticks`
   // long and `rise` px high, down `past` px beyond it (source px); with
   // `wake`, he leaves an afterimage at its top.
@@ -362,6 +368,9 @@ export interface Script {
   // Authored (HPA-1360): an authored object that holds through a super's
   // freeze (rules/freeze.ts).
   freeze?: 'hold';
+  // Authored (HPA-1081): an object set down, not a shot: no clash meets its
+  // boxes, and no object's body uses them up.
+  placed?: true;
 }
 const scripts = Object.fromEntries(
   [

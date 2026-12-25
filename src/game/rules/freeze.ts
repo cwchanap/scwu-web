@@ -58,3 +58,8 @@ function hold(e: Effect) {
   e.held ??= { box, boxes, vx, vy, ax, gravity };
   Object.assign(e, { box: null, boxes: [], vx: 0, vy: 0, ax: 0, gravity: 0 });
 }
+
+// Authored (HPA-1081): an object set down rather than shot (`placed`, a
+// grenade), which no clash and no object's body meets (match.ts).
+export const isPlaced = (e: Effect) =>
+  exported(e.clip, e.who) && Boolean(script(e.clip, e.who).placed);
