@@ -4,6 +4,7 @@ import type { CpuEntry, CpuStep } from './cpu';
 import { DEFAULT_CHEATS } from './cheats';
 import { CHARACTERS, ORIGINALS } from './characters';
 import { Match } from './match';
+import type { Fighter } from './matchTypes';
 import { rand } from './standing';
 
 describe('recovered CPU table', () => {
@@ -42,7 +43,18 @@ describe('recovered CPU table', () => {
 
 // At level 100 each jitter is rand % 1 = 0 and every probability of 100
 // passes, so selection and timing are exact without re-deriving the LCG.
-const at = (x: number, y = 0) => ({ x, y, stock: 0 });
+// The CPU's own fighter also carries the state an entry may ask for.
+const at = (x: number, y = 0) => ({
+  x,
+  y,
+  stock: 0,
+  action: 'idle' as Fighter['action'],
+  branch: null as Fighter['branch'],
+  marks: [] as Fighter['marks'],
+  fuse: null as Fighter['fuse'],
+  hp: 100,
+  timed: null as Fighter['timed'],
+});
 const step = (direction: number, command = 0, duration = 3): CpuStep => ({
   direction,
   command,
@@ -320,5 +332,120 @@ describe('CPU entries gated on stocks (HPA-1114)', () => {
       steps: [{ direction: 0, command: 2, duration: 1 }],
       stocks: 3,
     });
+  });
+});
+
+// SCWU-81: an authored entry may ask for a condition of its fighter's state
+// (`needs`, rules/needs.ts), and a step may wait on her move (`during`). The
+// recovered tables set neither.
+describe('CPU entries that ask of their fighter (SCWU-81)', () => {
+  const mark = (x: number) => ({ x });
+  const pick = (
+    need: CpuEntry['needs'],
+    self: Partial<ReturnType<typeof at>> = {},
+    sight = { closing: new Set<{ x: number }>(), lifeLine: 30 },
+  ) =>
+    new CpuVM([entry([step(2)], { needs: need })], 100).input(
+      { ...at(300), ...self },
+      at(600),
+      sight,
+    );
+  const yes = { right: true };
+
+  it('picks a `hole` entry only with a usable mark near the target', () => {
+    expect(pick('hole')).toEqual({});
+    expect(pick('hole', { marks: [mark(600)] })).toEqual(yes);
+    // Within HOLE_REACH (120) of the target, either side, and no farther.
+    expect(pick('hole', { marks: [mark(480)] })).toEqual(yes);
+    expect(pick('hole', { marks: [mark(721)] })).toEqual({});
+    expect(pick('hole', { marks: [mark(100), mark(720)] })).toEqual(yes);
+    // Not while its own fuse burns, nor on a mark that is closing.
+    const fuse = { ticks: 9, action: 1, offset: 0, z: 1, super: true };
+    expect(pick('hole', { marks: [mark(600)], fuse })).toEqual({});
+    const closing = mark(600);
+    expect(
+      pick(
+        'hole',
+        { marks: [closing] },
+        { closing: new Set([closing]), lifeLine: 30 },
+      ),
+    ).toEqual({});
+  });
+
+  it('picks a `lowLife` entry only at or below the life line, out of its timed state', () => {
+    expect(pick('lowLife', { hp: 31 })).toEqual({});
+    expect(pick('lowLife', { hp: 30 })).toEqual(yes);
+    expect(pick('lowLife', { hp: 1, timed: { ticks: 5 } })).toEqual({});
+    expect(pick('lowLife', { hp: 1, timed: { ticks: null } })).toEqual({});
+  });
+
+  it("draws every slot's roll whether the condition holds or not", () => {
+    const seed = 7;
+    const after = (entries: CpuEntry[]) => {
+      const vm = new CpuVM(entries, 100, seed);
+      vm.input(at(300), at(600));
+      return vm.seed;
+    };
+    const unmatched = entry([step(2)], { probability: 0 });
+    expect(after([entry([step(2)], { needs: 'hole' })])).toBe(
+      after([unmatched]),
+    );
+  });
+
+  // A command step, then one that presses 19 while its fighter plays 16021 or
+  // 16024, holding forward.
+  const waiting = () =>
+    new CpuVM(
+      [
+        entry([
+          step(0, 7, 0),
+          { direction: 2, command: 19, duration: 9, during: [16021, 16024] },
+        ]),
+      ],
+      100,
+      0,
+      {},
+    );
+  const playingScript = (branch: Fighter['branch']) => ({
+    ...at(300),
+    action: 'script' as const,
+    branch,
+  });
+
+  it('presses a `during` step only while its fighter plays one of those scripts', () => {
+    const vm = waiting();
+    const given = (branch: Fighter['branch']) =>
+      vm.input(playingScript(branch), at(600));
+    expect(given(16020)).toEqual({ command: 7 });
+    // Another script: the direction is held, and nothing is pressed.
+    expect(given(16020)).toEqual({ right: true });
+    // A listed one, at its start or a later offset.
+    expect(given(16021)).toEqual({ right: true, command: 19 });
+    expect(given('16024+3')).toEqual({ right: true, command: 19 });
+    expect(given(16023)).toEqual({ right: true });
+  });
+
+  it('gives a `during` step its entry up once its fighter plays no script, and picks again', () => {
+    for (const action of ['idle', 'hit'] as const) {
+      const vm = waiting();
+      vm.input(playingScript(16020), at(600));
+      vm.input(playingScript(16021), at(600));
+      expect(vm.input({ ...at(300), action }, at(600)), action).toEqual({});
+      // The next tick picks afresh: its command step again, not the rest of
+      // the old entry.
+      expect(vm.input(at(300), at(600)), action).toEqual({ command: 7 });
+    }
+  });
+
+  it("is set by none of the recovered fighters' tables", () => {
+    for (const who of Object.keys(ORIGINALS))
+      expect(
+        CPU_TABLES[who as keyof typeof CPU_TABLES].some(
+          (e) =>
+            e.needs !== undefined ||
+            e.steps.some((s) => s.during !== undefined),
+        ),
+        who,
+      ).toBe(false);
   });
 });

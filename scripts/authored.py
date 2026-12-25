@@ -994,7 +994,8 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
     if "cpu" in phase:
         table = phase["cpu"]
         live = {n for n in commands["keep"]} | {int(n) for n in commands.get("new", {})}
-        if (not isinstance(table, list) or not table or any(not isinstance(c, dict) or set(c) != set(CPU_FIELDS) for c in table)
+        if (not isinstance(table, list) or not table
+                or any(not isinstance(c, dict) or set(c) - {"needs"} != set(CPU_FIELDS) for c in table)
                 or any(not isinstance(c["steps"], list) or not c["steps"] for c in table)):
             sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)}; refusing to export.")
         if lacking := [t for c in table for t in c["steps"] if not isinstance(t, dict) or "command" not in t]:
@@ -1017,6 +1018,31 @@ def phase_swaps(who, swaps, name):
             sys.exit(f"{who}'s swaps {other!r} and {name!r} both recolour {clash}, so they cannot be worn together; refusing to export.")
         out[f"{other}+{name}"] = {**pairs, **swaps[name]}
     return out
+
+
+# The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
+CPU_NEEDS = ("hole", "lowLife")
+
+
+def check_cpu(who, cpu, scripts):
+    """The optional fields of an authored fighter's CPU entries (SCWU-81, the spec's `cpu`), passed through
+    as written: an entry's `needs` is one of CPU_NEEDS, and a step's `during` a non-empty list of whole numbers that are
+    scripts of the fighter (`scripts`, their keys without "+offset"), on a step that presses a command. No donor entry
+    has either field."""
+    for entry in cpu:
+        if "needs" in entry and entry["needs"] not in CPU_NEEDS:
+            sys.exit(f"{who}'s CPU entry needs {json.dumps(entry['needs'])}, not one of {list(CPU_NEEDS)}; refusing to export.")
+        for step in entry["steps"]:
+            if "during" not in step:
+                continue
+            during = step["during"]
+            if not isinstance(during, list) or not during or any(type(k) is not int for k in during):
+                sys.exit(f"{who}'s CPU step has a during of {json.dumps(during)}, not a list of whole numbers; refusing to "
+                         "export.")
+            if lost := sorted(set(during) - scripts):
+                sys.exit(f"{who}'s CPU step's during names {lost}, which it lacks; refusing to export.")
+            if not step["command"]:
+                sys.exit(f"{who}'s CPU step {json.dumps(step)} has a during and presses no command; refusing to export.")
 
 
 def gate_cpu(who, spec, cpu, commands, donor_stocks):
@@ -1178,6 +1204,8 @@ def export_authored(fighter, folder, donors, originals=()):
                                     *results.values()])
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
+    for table in [data["cpu"], *([phase["cpu"]] if phase and "cpu" in phase else [])]:
+        check_cpu(who, table, {int(k.split("+")[0]) for k in own})
     for action, images in spec.get("drop", {}).items():
         for k in fighter_scripts(scripts, [action]):
             scripts[k] = drop_frames(scripts[k], set(images), who)

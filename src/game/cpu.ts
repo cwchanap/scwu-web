@@ -5,12 +5,20 @@ import { CHARACTERS } from './characters';
 import type { Who } from './characters';
 import { CONTROLS } from './commands';
 import type { Control, Fighter, Input } from './matchTypes';
+import { needMet } from './rules/needs';
+import type { CpuNeed, CpuSight, Needy } from './rules/needs';
 import { rand } from './standing';
 
 export interface CpuStep {
   direction: number;
   command: number;
   duration: number;
+  // Authored (SCWU-81): the scripts of its fighter (keys without their
+  // "+offset") in which alone the step presses its command, so a combo's next
+  // press is not thrown as a plain attack once the combo has missed or ended.
+  // Once its fighter plays no script at all, the entry ends. Only an authored
+  // fighter's table sets it, as `needs` below.
+  during?: number[];
 }
 export interface CpuEntry {
   flags: number;
@@ -24,6 +32,9 @@ export interface CpuEntry {
   // sets it (spec.json `cpuStocks`, art/shuwa/README.md); the recovered tables
   // never do, and read as 0.
   stocks?: number;
+  // Authored (SCWU-81): a condition of its fighter's state the pick asks for as
+  // well (rules/needs.ts).
+  needs?: CpuNeed;
 }
 // Ryuko's table: 100 slots of 111 bytes after the held-pose table, 43 used;
 // Zoma's uses 44, Kiki's 43, Chung's 40, Amiro's 37, ANMC P's 45, Giant's 43,
@@ -77,9 +88,13 @@ const DIRECTIONS = [
   '',
 ];
 type Body = Pick<Fighter, 'x' | 'y'>;
-// The CPU's own fighter, whose stock gates the entries that name one.
-type Self = Pick<Fighter, 'x' | 'y' | 'stock'>;
+// The CPU's own fighter, whose stock and state gate the entries that name
+// them, and whose script a step may wait on.
+type Self = Pick<Fighter, 'x' | 'y' | 'stock' | 'action' | 'branch'> & Needy;
 const airborne = (f: Body) => f.y < 0;
+// The script its fighter plays, without its "+offset" (16030+5 is 16030).
+const scriptKey = (f: Pick<Fighter, 'branch'>) =>
+  Number(String(f.branch).split('+')[0]);
 // Authored (HPA-1236): the widest gap a 1280 stage allows (its walls at 50
 // and 1230), the farthest the CPU tables were written for. On a wider stage
 // (Z Carrier Deck) a CPU farther away reads this gap, and so still walks in
@@ -87,6 +102,8 @@ const airborne = (f: Body) => f.y < 0;
 // hold no entry and the fighter would stand still.
 const WIDEST_GAP = 1180;
 const EMPTY_COMMANDS: ReadonlySet<number> = new Set();
+// A CPU given no sight of the match: no mark closing, and no life low.
+const NO_SIGHT: CpuSight = { closing: new Set(), lifeLine: 0 };
 
 export class CpuVM {
   // Player +0xdf7d (decision timer), +0xdf75 (active entry), +0xdf81 (step)
@@ -119,7 +136,7 @@ export class CpuVM {
     return value;
   }
 
-  input(self: Self, opponent: Body): Input {
+  input(self: Self, opponent: Body, sight = NO_SIGHT): Input {
     if (!this.entry) {
       if (!this.level || --this.timer > 0) return this.emit({});
       this.timer = (this.random() % (101 - this.level)) - this.level + 50;
@@ -140,6 +157,7 @@ export class CpuVM {
           distance >= entry.min &&
           distance <= entry.max &&
           self.stock >= (entry.stocks ?? 0) &&
+          (!entry.needs || needMet(entry.needs, self, opponent, sight)) &&
           Boolean(entry.flags & 1) === airborne(self) &&
           Boolean(entry.flags & 2) === airborne(opponent) &&
           !entry.steps.some((s) => this.blockedCommands.has(s.command))
@@ -158,9 +176,15 @@ export class CpuVM {
       this.stepTimer = duration + (this.random() % (101 - this.level));
     }
     if (!this.entry) return this.emit({});
-    return this.emit(
-      this.stepInput(this.entry.steps[this.step], self, opponent),
-    );
+    const step = this.entry.steps[this.step];
+    // Authored (SCWU-81): a step that waits on a move gives the entry up once
+    // its fighter is out of every move (free again, or struck), so the CPU
+    // decides again.
+    if (step.during && self.action !== 'script') {
+      this.entry = null;
+      return this.emit({});
+    }
+    return this.emit(this.stepInput(step, self, opponent));
   }
 
   // 0x40f3a2: a CPU victim ignores its input and guards on rand % 100 < level.
@@ -193,7 +217,7 @@ export class CpuVM {
   // rewrites the command, so a command step re-enters it each time; a port
   // button needs a release to count again, so it presses every other time
   // (authored). A command without a key goes to the match to write.
-  private stepInput(step: CpuStep, self: Body, opponent: Body): Input {
+  private stepInput(step: CpuStep, self: Self, opponent: Body): Input {
     const toward = self.x > opponent.x ? 'left' : 'right';
     const away = toward === 'left' ? 'right' : 'left';
     const input: Input = {};
@@ -204,12 +228,15 @@ export class CpuVM {
       if (direction.includes('D')) input.crouch = true;
     };
     hold(DIRECTIONS[step.direction]);
-    const command = this.controls[step.command];
+    // Authored (SCWU-81): outside its `during` scripts it presses nothing.
+    const id =
+      !step.during || step.during.includes(scriptKey(self)) ? step.command : 0;
+    const command = this.controls[id];
     if (command) {
       const [control, direction] = command;
       hold(direction);
       input[control] = !this.last[control];
-    } else if (step.command) input.command = step.command;
+    } else if (id) input.command = id;
     return input;
   }
 
