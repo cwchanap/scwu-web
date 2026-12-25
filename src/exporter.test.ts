@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { STAGES } from './game/characters';
+import { CPU_NEEDS } from './game/rules/needs';
 import { STAGE_CATALOG, STAGE_ORDER } from './game/stages';
 import { bytesOf, parsePack } from './game/packs';
 import {
@@ -988,6 +989,62 @@ describe('exporter fingerprint', () => {
     expect(tooMany.status).not.toBe(0);
     expect(tooMany.stderr).toContain('gate on [6] stocks, not 1 to his 5');
     expect(tooMany.stderr).not.toContain('Traceback');
+  });
+
+  it("checks an authored fighter's CPU entries' needs and during steps", () => {
+    // authored.check_cpu (SCWU-81, art/shuwa/README.md's `cpu`): the standard
+    // library only, so this runs on CI too. The fighter's scripts are 16031
+    // and 16033.
+    const check = (entry: object) =>
+      spawnSync(
+        'python3',
+        [
+          '-B',
+          '-c',
+          [
+            'import json, sys',
+            'sys.path.insert(0, "scripts")',
+            'import authored',
+            `entry = json.loads(${JSON.stringify(JSON.stringify(entry))})`,
+            'authored.check_cpu("NEWBIE", [entry], {16031, 16033})',
+            'print(json.dumps(authored.CPU_NEEDS))',
+          ].join('\n'),
+        ],
+        { encoding: 'utf8' },
+      );
+    const pressing = (step: object, rest: object = {}) => ({
+      steps: [{ direction: 0, command: 18, duration: 1, ...step }],
+      ...rest,
+    });
+    // The conditions the exporter knows are the game's.
+    const plain = check(pressing({}));
+    expect([plain.status, JSON.parse(plain.stdout)]).toEqual([0, CPU_NEEDS]);
+    for (const good of [
+      ...CPU_NEEDS.map((needs) => pressing({}, { needs })),
+      pressing({ during: [16031] }),
+      pressing({ during: [16031, 16033] }),
+    ])
+      expect(check(good).status, JSON.stringify(good)).toBe(0);
+    for (const [bad, message] of [
+      [pressing({}, { needs: 'mood' }), 'needs "mood", not one of'],
+      [pressing({}, { needs: null }), 'needs null, not one of'],
+      [pressing({}, { needs: ['hole'] }), 'needs ["hole"], not one of'],
+      [pressing({ during: [] }), 'a during of [], not a list'],
+      [pressing({ during: 16031 }), 'a during of 16031, not a list'],
+      [pressing({ during: ['16031'] }), 'a during of ["16031"], not a list'],
+      [pressing({ during: [true] }), 'a during of [true], not a list'],
+      [pressing({ during: [16031, 99] }), 'during names [99], which it lacks'],
+      [
+        pressing({ command: 0, during: [16031] }),
+        'has a during and presses no command',
+      ],
+    ] as const) {
+      const refused = check(bad);
+      expect(refused.status, message).not.toBe(0);
+      expect(refused.stderr, message).toContain(message);
+      expect(refused.stderr, message).toContain('refusing to export');
+      expect(refused.stderr, message).not.toContain('Traceback');
+    }
   });
 
   it("refuses a move that reaches a script the fighter lacks, a stock event's target too", () => {
@@ -2844,10 +2901,15 @@ describe("DELTA's authored export", () => {
             'def extra(s): s["phase"]["reach"] = 1',
             'def cpu(s): s["phase"]["cpu"] = [dict(flags=0, probability=1, min=0, max=9, steps=[dict(command=99, a=0, b=0)])]',
             'def cpu_steps(s): s["phase"]["cpu"] = [dict(flags=0, probability=1, min=0, max=9, steps=[dict(a=0, b=0)])]',
+            // SCWU-81: a CPU entry's `needs` and `during`, in either table.
+            'def row(during, **rest): return dict(flags=0, probability=1, min=0, max=9, steps=[dict(direction=0, command=base["commands"]["keep"][0], duration=1, during=during)], **rest)',
+            'def asks(s): s["phase"]["cpu"] = [row([17150], needs="hole")]',
+            'def asks_mood(s): s["phase"]["cpu"] = [row([17150], needs="mood")]',
+            'def own_during(s): s["cpu"] = [row([99999])]',
             'def clash(s): s["swaps"]["dark"]["606078"] = "000000"',
             'def no_event(mv): mv["17150"]["events"] = [e for e in mv["17150"]["events"] if e["op"] != "phase"]',
             'def none(s): del s["phase"]',
-            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), cut_aura=run(cut_aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), shrink=run(shrink), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
+            'out = dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), lost=run(lost), aura=run(aura), cut_aura=run(cut_aura), many=run(many), tint=run(tint), swap=run(swap), tell=run(tell), slots=run(slots), shrink=run(shrink), flag=run(flag), no_armour=run(no_armour), extra=run(extra), cpu=run(cpu), cpu_steps=run(cpu_steps), asks=run(asks), asks_mood=run(asks_mood), own_during=run(own_during), clash=run(clash), no_event=run(change_moves=no_event), no_memory=run(no_memory), none=run(none))',
             'print(json.dumps(out))',
           ].join('\n'),
         ),
@@ -2876,6 +2938,11 @@ describe("DELTA's authored export", () => {
       expect(refused.cpu).toContain('presses [99]');
       // A step with no command is refused with a message, not a KeyError.
       expect(refused.cpu_steps).toContain('press no command');
+      // A phase's entry may ask of its fighter and wait on its move, as the
+      // spec's may (SCWU-81), and both tables are checked.
+      expect(refused.asks).toBe('exported');
+      expect(refused.asks_mood).toContain('needs "mood"');
+      expect(refused.own_during).toContain('during names [99999]');
       // The swap the phase wears next to another cannot recolour a colour that
       // one recolours too: the pair would be ambiguous.
       expect(refused.clash).toContain("swaps 'dark' and 'vents' both recolour");

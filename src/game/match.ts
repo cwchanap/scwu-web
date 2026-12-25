@@ -3866,8 +3866,13 @@ export class Match {
   private think(f: Fighter) {
     const i = this.fighters.indexOf(f);
     // With no target it clears its history and enters nothing (0x4112a1).
+    // Authored (SCWU-81): the CPU's entries may ask of the match the marks
+    // closing and the low-life line (rules/needs.ts).
     const input = (this.inputs[i] = f.target
-      ? this.cpus[i]!.input(f, f.target)
+      ? this.cpus[i]!.input(f, f.target, {
+          closing: marksClosing(this.effects, i),
+          lifeLine: this.lifeLineMark(f),
+        })
       : {});
     this.record(i, input, true);
     return input;
