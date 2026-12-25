@@ -1969,8 +1969,8 @@ describe("DoraEmon's modes and seats (authored, HPA-858)", () => {
     const vm = match.cpus[4]!;
     const real = vm.input.bind(vm);
     const commands: (number | undefined)[] = [];
-    vm.input = (self, opponent) => {
-      const fed = real(self, opponent);
+    vm.input = (...seen) => {
+      const fed = real(...seen);
       commands.push(fed.command);
       return fed;
     };
@@ -2040,10 +2040,7 @@ describe("DoraEmon's modes and seats (authored, HPA-858)", () => {
     const vm = match.cpus[4]!;
     const real = vm.input.bind(vm);
     let thinks = 0;
-    vm.input = (self: Fighter, opponent: Fighter) => (
-      thinks++,
-      real(self, opponent)
-    );
+    vm.input = (...seen) => (thinks++, real(...seen));
     // The intro poses carry no body boxes, so a hostile strike neither hits
     // nor pushes him: kiki punches at him for the whole intro.
     const x = dora.x;

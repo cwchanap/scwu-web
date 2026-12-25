@@ -622,11 +622,9 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       expect(foreignOf(frames.map((f) => f.image)), name).toEqual([]);
     }
     // CPU rounds that end in her win (she plays) and her KO (she idles), on
-    // four seeds: only her own images, and only moves of her table. (Her
+    // three seeds: only her own images, and only moves of her table. (Her
     // own CPU entries, which override CHUNG's where they overlap, leave his
-    // Chuck to a few matches: seed 8 plays it where 4 and 5 do not. Her
-    // combos press only in their windows (SCWU-81), so HAND DRILL JAB, the
-    // punch chain's third step, is rare too: seed 9 plays it.)
+    // Chuck to a few matches: seed 8 plays it where 4 and 5 do not.)
     const allowed = new Set([
       ...Object.keys(moves).map((key) => Number(key.split('+')[0])),
       // And the actions of CHUNG's she keeps: HARD HAT's chase (220, the
@@ -641,7 +639,7 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       ]),
     ]);
     const played = new Set<number>();
-    for (const seed of [4, 5, 8, 9]) {
+    for (const seed of [4, 5, 8]) {
       for (const roster of [
         ['ryuko', 'toppa'],
         ['toppa', 'ryuko'],

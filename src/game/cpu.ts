@@ -113,6 +113,8 @@ export class CpuVM {
   private step = -1;
   private stepTimer = 0;
   private last: Input = {};
+  // Authored (SCWU-81): its fighter's stocks at the last decision tick.
+  private stock = 0;
 
   constructor(
     public entries: readonly CpuEntry[] = RYUKO_CPU,
@@ -137,6 +139,14 @@ export class CpuVM {
   }
 
   input(self: Self, opponent: Body, sight = NO_SIGHT): Input {
+    const spent = self.stock < this.stock;
+    this.stock = self.stock;
+    // Authored (SCWU-81): an entry gated on stocks ends once its fighter pays:
+    // its super is cast, and a press again would cast another or NO SUPER.
+    if (spent && this.entry?.stocks) {
+      this.entry = null;
+      return this.emit({});
+    }
     if (!this.entry) {
       if (!this.level || --this.timer > 0) return this.emit({});
       this.timer = (this.random() % (101 - this.level)) - this.level + 50;
@@ -179,12 +189,8 @@ export class CpuVM {
     const step = this.entry.steps[this.step];
     // Authored (SCWU-81): a step that waits on a move gives the entry up once
     // its fighter is out of every move (free again, or struck), so the CPU
-    // decides again. So does an entry whose stocks its fighter no longer holds:
-    // its super is paid for, and a press again would play NO SUPER.
-    if (
-      (step.during && self.action !== 'script') ||
-      self.stock < (this.entry.stocks ?? 0)
-    ) {
+    // decides again.
+    if (step.during && self.action !== 'script') {
       this.entry = null;
       return this.emit({});
     }

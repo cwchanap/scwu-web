@@ -202,13 +202,11 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
 class Watcher extends CpuVM {
   scans = 0;
   empty = 0;
-  override input(
-    self: Parameters<CpuVM['input']>[0],
-    opponent: Parameters<CpuVM['input']>[1],
-  ) {
+  override input(...seen: Parameters<CpuVM['input']>) {
+    const [self] = seen;
     const inner = this as unknown as { entry: unknown; timer: number };
     const scans = !inner.entry && this.level > 0 && inner.timer <= 1;
-    const result = super.input(self, opponent);
+    const result = super.input(...seen);
     if (scans && self.y >= 0) {
       this.scans++;
       if (!inner.entry) this.empty++;
