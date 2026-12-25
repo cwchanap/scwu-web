@@ -292,6 +292,7 @@
   },
   "cpuStocks": {
     "2": 3,
+    "3": 1,
     "4": 1
   },
   "cpu": [
@@ -327,6 +328,19 @@
         {
           "direction": 0,
           "command": 9,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 12,
+      "min": 60,
+      "max": 230,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 3,
           "duration": 1
         }
       ]

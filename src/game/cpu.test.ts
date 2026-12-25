@@ -296,7 +296,7 @@ describe('CPU entries gated on stocks (HPA-1114)', () => {
     expect(left.seed).toBe(same.seed);
   });
 
-  it("is set by none of the recovered fighters' tables, and gates SHUWA's supers on their stocks", () => {
+  it("is set by none of the recovered fighters' tables, and gates SHUWA's skills on their stocks", () => {
     for (const who of Object.keys(ORIGINALS))
       expect(
         CPU_TABLES[who as keyof typeof CPU_TABLES].some(
@@ -305,15 +305,12 @@ describe('CPU entries gated on stocks (HPA-1114)', () => {
         who,
       ).toBe(false);
     // His commands that CPU entries gate: THREE MINUTES 2 costs all three
-    // stocks, SPECIUM RAY 4 costs one; every entry of his table that presses
-    // one names that many (the highest, when it presses both), and the rest
-    // of the table (skills that cost none) names none. GIANT STEP (3, one
-    // stock) has no entry: he never presses it, so no stock of his is spent
-    // on it when he could bank three.
-    const gate: Record<number, number> = { 2: 3, 4: 1 };
+    // stocks, GIANT STEP 3 and SPECIUM RAY 4 one each; every entry of his
+    // table that presses one names that many (the highest, when it presses
+    // two), and the rest of the table (skills that cost none) names none.
+    const gate: Record<number, number> = { 2: 3, 3: 1, 4: 1 };
     const table = CPU_TABLES.shuwa;
     const pressed = (e: CpuEntry) => e.steps.map((t) => t.command);
-    expect(table.some((e) => pressed(e).includes(3))).toBe(false);
     expect(table.filter((e) => e.stocks !== undefined).length).toBeGreaterThan(
       0,
     );

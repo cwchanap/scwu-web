@@ -3795,29 +3795,47 @@ describe("TOPPA's authored export", () => {
       });
       const { levels, cpu } = toppa as unknown as {
         levels: Record<string, number>;
-        cpu: { stocks?: number; steps: { command: number }[] }[];
+        cpu: {
+          stocks?: number;
+          needs?: string;
+          steps: { command: number; during?: number[] }[];
+        }[];
       };
       expect([levels['16030'], levels['16050']]).toEqual([31, 31]);
       // The donor's rows the export keeps (the first 24) press none of her
-      // new entries (1 to 7), and her own five (HPA-1269, `cpu` in the spec)
-      // press GIGA DRILL (1) behind one stock, DRILL (4), DIG (5), BORE (6)
-      // and her G and H (18 and 19), with a step of nothing (0) in the H
-      // chain, and no entry of her other supers.
+      // new entries (1 to 7), and her own eight (HPA-1269, SCWU-81, `cpu` in
+      // the spec) press all seven and her G and H (18 and 19), with a step of
+      // nothing (0) in the H chain; GIGA DRILL (1) and FIRE IN THE HOLE (2)
+      // wait for one stock.
       const pressed = (rows: typeof cpu) =>
         rows.flatMap((row) => row.steps.map((s) => s.command));
-      expect(cpu).toHaveLength(29);
+      expect(cpu).toHaveLength(32);
       expect(pressed(cpu.slice(0, 24)).length).toBeGreaterThan(0);
       for (let entry = 1; entry <= 7; entry++)
         expect(pressed(cpu.slice(0, 24))).not.toContain(entry);
       expect(
         [...new Set(pressed(cpu.slice(24)))].sort((a, b) => a - b),
-      ).toEqual([0, 1, 4, 5, 6, 18, 19]);
-      expect(cpu.slice(24).map((row) => row.stocks)).toEqual([
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        1,
+      ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 18, 19]);
+      // H H H, BORE, DRILL, DIG, GIGA DRILL, MOLE RUN, FIRE IN THE HOLE and
+      // SPIRAL ON, in that order (where two match, the later wins).
+      expect(cpu.slice(24).map((row) => [row.stocks, row.needs])).toEqual([
+        [undefined, undefined],
+        [undefined, undefined],
+        [undefined, undefined],
+        [undefined, undefined],
+        [1, undefined],
+        [undefined, 'hole'],
+        [1, 'hole'],
+        [undefined, 'lowLife'],
+      ]);
+      expect(
+        cpu.flatMap((row) =>
+          row.steps.flatMap((s) => (s.during ? [s.during] : [])),
+        ),
+      ).toEqual([
+        [16031, 16033, 16034],
+        [16051, 16053],
+        [16021, 16024, 16133, 16135, 16137],
       ]);
       expect(cpu.slice(0, 24).filter((row) => row.stocks)).toEqual([]);
     });
