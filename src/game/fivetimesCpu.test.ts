@@ -16,7 +16,6 @@ interface Spec {
   commands: { names: Record<string, string> };
   cpu: CpuEntry[];
   cpuStocks: Record<string, number>;
-  cpuWake: Record<string, number>;
 }
 const spec = JSON.parse(
   readFileSync('art/fivetimes/game/spec.json', 'utf8'),
@@ -55,61 +54,20 @@ const row = (command: number, flags: number) => {
 const keyOf = (f: Fighter) => Number(String(playing(f)).split('+')[0]);
 
 describe('CPU 5-TIMES’s table (HPA-1081)', () => {
-  it('ends with his own rows, gated by stocks and by the wake as the spec says', () => {
-    const gate = (entry: CpuEntry, gates: Record<string, number>) =>
-      Math.max(0, ...presses(entry).map((c) => gates[c] ?? 0));
-    expect(
-      own.map(({ stocks, behind, ...rest }) => [
-        rest,
-        stocks ?? 0,
-        behind ?? 0,
-      ]),
-    ).toEqual(
+  it('ends with his own rows, gated by stocks as the spec says', () => {
+    expect(own.map(({ stocks, ...rest }) => [rest, stocks ?? 0])).toEqual(
       spec.cpu.map((entry) => [
         entry,
-        gate(entry, spec.cpuStocks),
-        gate(entry, spec.cpuWake),
+        Math.max(0, ...presses(entry).map((c) => spec.cpuStocks[c] ?? 0)),
       ]),
     );
     expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 1, 16: 3 });
-    expect(spec.cpuWake).toEqual({ [CATCH_UP]: 2 });
+    // CATCH UP waits for afterimages to call, FASTER for the last to end.
+    for (const flags of [0, 2]) expect(row(CATCH_UP, flags).needs).toBe('wake');
+    expect(row(FASTER, 0).needs).toBe('untimed');
     // None of 3-TIMES's rows for his supers is left.
     for (const entry of table.slice(0, -own.length))
       for (const c of [1, 2, 3, COMET]) expect(presses(entry)).not.toContain(c);
-  });
-
-  it('calls the wake only with two waiting on the far side of the opponent', () => {
-    const enters = (waiting: number[]) => {
-      const cpu = new CpuVM(
-        [{ ...row(CATCH_UP, 0), probability: 100 }],
-        CPU_LEVEL,
-        1,
-        CPU_CONTROLS.fivetimes,
-      );
-      // He is right of his opponent, at 1000.
-      const self = {
-        x: 1400,
-        y: 0,
-        stock: 0,
-        wake: {
-          waiting: waiting.map((x) => ({ x })),
-        } as unknown as Fighter['wake'],
-        action: 'idle' as const,
-        branch: null,
-        marks: [],
-        fuse: null,
-        hp: 100,
-        timed: null,
-      };
-      return cpu.input(self, { x: 1000, y: 0 }).command === CATCH_UP;
-    };
-    expect(enters([])).toBe(false);
-    expect(enters([500])).toBe(false);
-    // On his own side of the opponent they would not cross him.
-    expect(enters([1200, 1600])).toBe(false);
-    expect(enters([500, 1600])).toBe(false);
-    expect(enters([500, 700])).toBe(true);
-    expect(enters([500, 700, 1600])).toBe(true);
   });
 });
 
@@ -189,6 +147,14 @@ describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
         keys.has(SCRIPT.faster),
       ),
     ).toBeGreaterThan(0.95);
+  });
+
+  it('does not quicken again while he still is', () => {
+    const quick = (_: Match, __: Fighter, five: Fighter) =>
+      (five.timed = { ticks: null });
+    expect(
+      share(row(FASTER, 0), { gap: 500, setup: quick }, ({ began }) => began),
+    ).toBe(0);
   });
 
   // The row ends as the super pays (`paid`, cpu.ts), so its step presses no more.

@@ -11,7 +11,7 @@ import { colorSwap, readout } from './rules';
 import { ROSTER } from './select';
 import { heldPlacement } from './standing';
 import type { Battle } from './story';
-import { objects, playing, scriptsOf } from './testing';
+import { objects, playing, scriptsOf, spawn } from './testing';
 import { wakeLeave } from './rules/wake';
 import type { Who } from './characters';
 
@@ -399,6 +399,36 @@ describe('5-TIMES: PIN 5', () => {
     const still = paths({ dir: 0, gale: false });
     expect(still.seen.some((at) => at.length === 6)).toBe(true);
     expect(paths({ dir, gale: true })).toEqual(still);
+  });
+
+  // Set down, not shot (`placed`): no attack that meets shots cancels it, and
+  // nothing but a fighter uses up its blast.
+  it('bursts through a box that beats a shot, ASTROMAN’s punch as it starts', () => {
+    const PUNCH = 7; // of his command table
+    const { match, two } = fight(200, 'astroman');
+    match.step(KEYS.pin, {});
+    let blast = 0;
+    for (let t = 1; t < 95; t++) {
+      match.step({}, t === 40 ? { command: PUNCH } : {});
+      if (objects(match, 18081).some((e) => e.box)) blast++;
+    }
+    expect([blast, two.maxHp - two.hp]).toEqual([6, 30]);
+  });
+
+  it('spends its blast on no object: YINAN’s dash copy stands in it, and she runs in after', () => {
+    const { match, one, two } = fight(700, 'yinan');
+    match.step(KEYS.pin, {});
+    run(match, 40);
+    const copy = spawn(match, 1, 21, { x: one.x + 150, y: 0 }, undefined, 22);
+    for (let t = 0; t < 40; t++) {
+      match.step({}, {});
+      if (objects(match, 18081)[0]?.box) break;
+    }
+    expect(match.effects).toContain(copy);
+    expect(two.hp).toBe(two.maxHp);
+    two.x = one.x + 150;
+    run(match, 3);
+    expect(two.maxHp - two.hp).toBe(30);
   });
 });
 

@@ -180,7 +180,7 @@ export function wakeMotion(
 }
 
 // The afterimages that wait on the far side of `opponent` from him, which his
-// CPU's `behind` gate reads (cpu.ts).
+// CPU's `wake` condition reads (needs.ts).
 export const wakeBehind = (
   f: Pick<Fighter, 'x' | 'wake'>,
   opponent: Pick<Fighter, 'x'>,

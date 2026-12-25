@@ -803,6 +803,13 @@ it('plays a sound an event gives a gain at that volume, told each time, and a vo
   );
   expect(marked.play).toHaveBeenLastCalledWith({ volume: 0.16 });
   expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 1 });
+  // A gain multiplies the volume the spec gives the clip (DELTA's thrust).
+  scene.match = new Match('practice', false, 0, ['delta', 'ryuko']);
+  tick({ owner: 0, index: 20000, gain: 0.5 });
+  const thrust = added.get('delta-sound-20000')!;
+  expect(thrust.volume).toBeCloseTo(0.35 * 0.7, 9);
+  const [[{ volume }]] = thrust.play.mock.calls as [[{ volume: number }]];
+  expect(volume).toBeCloseTo(0.35 * 0.7 * 0.5, 9);
 });
 
 it('boosts calls, ducks other sounds until the last speaker finishes and restores cached outputs', () => {

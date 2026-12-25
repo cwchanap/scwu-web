@@ -412,6 +412,7 @@
       "probability": 8,
       "min": 200,
       "max": 1400,
+      "needs": "untimed",
       "steps": [{ "direction": 0, "command": 2, "duration": 1 }]
     },
     {
@@ -440,6 +441,7 @@
       "probability": 60,
       "min": 0,
       "max": 1400,
+      "needs": "wake",
       "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
     },
     {
@@ -447,11 +449,11 @@
       "probability": 20,
       "min": 0,
       "max": 1400,
+      "needs": "wake",
       "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
     }
   ],
   "cpuStocks": { "1": 3, "2": 1, "3": 1, "16": 3 },
-  "cpuWake": { "7": 2 },
   "cutInputs": [],
   "images": {},
   "ui": {
