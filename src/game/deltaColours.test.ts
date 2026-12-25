@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { script } from './animations';
 import type { ObjectKey } from './animations';
 import { CHARACTERS, phaseOf, swapsOf } from './characters';
+import {
+  GENERATED_PALETTE_BASE,
+  GENERATED_PALETTE_COUNT,
+  generatedColor,
+} from './palettes';
 import { itWithArt } from './testing';
 
 // DELTA's colours (HPA-1011): his eight schemes (art/delta/game/ui/palettes.json)
@@ -80,6 +85,20 @@ describe("DELTA's colours (HPA-1011)", () => {
       for (const [from] of palettes)
         if (keys.has(paint(scheme, from)))
           expect(from, `scheme ${scheme}`).toBe(paint(scheme, from));
+    }
+  });
+
+  // Authored (owner, 25 Dec 2026): a gauntlet's CPU seats wear the generated
+  // schemes, which keep each swap's key (scene.ts paletted).
+  it('paints no colour onto a crystal or vent colour in any generated scheme', () => {
+    for (let i = 0; i < GENERATED_PALETTE_COUNT; i++) {
+      const scheme = GENERATED_PALETTE_BASE + i;
+      for (const [from] of palettes)
+        if (!keys.has(from))
+          expect(
+            keys.has(generatedColor(from, scheme)),
+            `scheme ${scheme} ${from.toString(16)}`,
+          ).toBe(false);
     }
   });
 

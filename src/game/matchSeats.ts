@@ -284,6 +284,9 @@ function clearDefeatedSeat(match: Match, index: number, old: Fighter) {
     if (f === old) continue;
     if (f.target === old) f.target = null;
     if (f.struckBy === old) f.struckBy = null;
+    // Authored (owner, 25 Dec 2026): a move memory's riposte turns to whom it
+    // caught (rules/memory.ts), which a crowd's third fighter can fell.
+    if (f.memory?.riposteTarget === old) f.memory.riposteTarget = undefined;
     // `grabbed` keeps the frozen body: the move that caught him still meets
     // no one else until it ends (`Match.action` clears it), and a seat's next
     // fighter is another object (rules/grab.ts).
