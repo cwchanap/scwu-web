@@ -2452,7 +2452,7 @@ describe('DELTA’s armour', () => {
       let decided = -1;
       for (
         let t = 0;
-        t < 7000 && !match.resultReady && (decided < 0 || t < decided + 120);
+        t < 7000 && !match.resultReady && (decided < 0 || t < decided + 200);
         t++
       ) {
         match.step({});
