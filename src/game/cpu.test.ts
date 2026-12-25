@@ -275,13 +275,20 @@ describe('CPU entries gated on stocks (HPA-1114)', () => {
 
   // SCWU-81: the press lasts up to 50 ticks past the super it entered, and
   // pressed again with the stock spent it would play NO SUPER.
-  it('gives the entry up once its stocks are spent, though its step lasts on', () => {
-    const vm = new CpuVM([entry([step(0, 1, 9)], { stocks: 1 })], 100, 0, {});
-    expect(pick(vm, 1)).toEqual({ command: 1 });
-    expect(pick(vm, 1)).toEqual({ command: 1 });
-    expect(pick(vm, 0)).toEqual({});
-    expect(pick(vm, 0)).toEqual({});
-  });
+  it.each([1, 2, 3])(
+    'gives the entry up once its super is paid for from %i stock(s), though its step lasts on',
+    (stocks) => {
+      const press = [step(0, 1, 9)];
+      const vm = new CpuVM([entry(press, { stocks: 1 })], 100, 0, {});
+      expect(pick(vm, stocks)).toEqual({ command: 1 });
+      expect(pick(vm, stocks)).toEqual({ command: 1 });
+      expect(pick(vm, stocks - 1)).toEqual({});
+      // An entry with no gate plays on, whatever its fighter spends.
+      const open = new CpuVM([entry(press)], 100, 0, {});
+      pick(open, stocks);
+      expect(pick(open, stocks - 1)).toEqual({ command: 1 });
+    },
+  );
 
   it("still draws every slot's roll when it skips an entry", () => {
     const seed = 7;

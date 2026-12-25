@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CpuVM, CPU_CONTROLS, CPU_LEVEL, CPU_TABLES } from './cpu';
 import type { CpuEntry } from './cpu';
 import type { Who } from './characters';
+import { DEFAULT_CHEATS } from './cheats';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
 import { playing } from './testing';
 
 // HPA-1269, SCWU-81: a CPU TOPPA from her spec's `cpu` entries (art/toppa/game/
 // spec.json): her chains and her seven skills. Most tests play whole Vs. CPU
-// matches, a CPU on each side (the second seat is the match's own CPU; the
-// first is seated here); the rest give her one entry alone against a RYUKO who
+// matches, a CPU seated on each side; the rest give her one entry alone against a RYUKO who
 // stands still. Both assert on the moves she enters, not on how many ticks a
 // match takes.
 
@@ -38,12 +38,12 @@ function cpuMatch(
   };
   const seat = (a: Who, entries: readonly CpuEntry[]) =>
     new CpuVM(entries, CPU_LEVEL, seed + 101, CPU_CONTROLS[a]);
-  inner.cpus[side] = seat(who, table);
-  if (side) match.cpu = inner.cpus[1];
-  else {
-    inner.cpus[0].shared = inner.cpus[1];
-    inner.cpus[1].reset(CPU_TABLES[versus], CPU_CONTROLS[versus]);
-  }
+  inner.cpus = [who, versus].map((a) =>
+    seat(a, a === who ? table : CPU_TABLES[a]),
+  );
+  if (side) inner.cpus.reverse();
+  match.cpu = inner.cpus[1];
+  inner.cpus[0].shared = match.cpu;
   inner.driven = (f) =>
     inner.cpuDriven && Boolean(inner.cpus[match.fighters.indexOf(f)]);
   return { match, toppa: () => match.fighters[side] };
@@ -160,8 +160,9 @@ const entryOf = (command: number) => {
   expect(rows).toHaveLength(1);
   return { ...rows[0], probability: 100, min: 0, max: 2000 };
 };
-function duel(entry: CpuEntry, gap = 360) {
+function duel(entry: CpuEntry, gap = 360, cheats = DEFAULT_CHEATS) {
   const match = new Match('cpu', false, 0, ['ryuko', 'toppa']);
+  match.useCheats(cheats);
   match.cpu = new CpuVM([entry], 100, 0, CPU_CONTROLS.toppa);
   while (match.roundTicks <= match.fightTick) match.step({});
   const [ryuko, toppa] = match.fighters;
@@ -251,5 +252,16 @@ describe("CPU TOPPA's entries wait for their use and their move (SCWU-81)", () =
     expect(run(1500)).toEqual([16152]);
     // Free: her stock is kept.
     expect(toppa.stock).toBe(1);
+  });
+
+  it("reads the cheats' Low HP line for SPIRAL ON", () => {
+    const cheats = { ...DEFAULT_CHEATS, enabled: true, lowHpLine: 50 };
+    const { match, toppa, run } = duel(entryOf(3), 360, cheats);
+    const line = match.lifeLineMark(toppa);
+    expect(line).toBeGreaterThan(132);
+    toppa.hp = line + 1;
+    expect(run(400)).toEqual([]);
+    toppa.hp = line;
+    expect(run(400)).toEqual([16152]);
   });
 });

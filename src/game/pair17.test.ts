@@ -461,9 +461,9 @@ describe('the pair’s partner on B.R. routes', () => {
         const real = vm.input.bind(vm);
         let thinks = 0;
         let presses = 0;
-        vm.input = (self, opponent) => {
+        vm.input = (...seen) => {
           thinks++;
-          const input = real(self, opponent);
+          const input = real(...seen);
           if (Object.values(input).some(Boolean)) presses++;
           return input;
         };
