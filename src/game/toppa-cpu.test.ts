@@ -9,9 +9,9 @@ import { playing } from './testing';
 
 // HPA-1269, SCWU-81: a CPU TOPPA from her spec's `cpu` entries (art/toppa/game/
 // spec.json): her chains and her seven skills. Most tests play whole Vs. CPU
-// matches, a CPU seated on each side; the rest give her one entry alone against a RYUKO who
-// stands still. Both assert on the moves she enters, not on how many ticks a
-// match takes.
+// matches, a CPU seated on each side; the rest give her one entry alone against
+// a RYUKO who stands still. Both assert on the moves she enters, not on how
+// many ticks a match takes.
 
 // The GIGA DRILL she plays with one, two and three stocks, and the refusal a
 // press plays without one (NO SUPER).
