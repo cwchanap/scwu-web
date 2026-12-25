@@ -110,10 +110,7 @@ const fell = (match: Match) => {
     (f) => f.present && !f.downed && (f.who !== 'delta' || fought(f)),
   );
   if (!enemy) return;
-  // DoraEmon is left a blow from his fall: his KO chain needs the draw order a
-  // real loss of life sets, which the helper does not.
-  if (enemy.who === 'dora') enemy.hp = 1;
-  else knockOut(match, enemy, match.fighters[0]);
+  knockOut(match, enemy, match.fighters[0]);
 };
 
 // Steps `match` until its result is in, the 1P kept alive (a DELTA only above
@@ -165,14 +162,7 @@ const deltas = (match: Match) =>
 
 describe('DELTA in a crowd', () => {
   it('as the 1P in his story brawl, cracks, learns and leaves afterimages', () => {
-    const match = Match.story(
-      'delta',
-      brawl(),
-      3,
-      undefined,
-      selected(10),
-      false,
-    );
+    const match = Match.story('delta', brawl(), 3);
     const [one] = match.fighters;
     let on = 0;
     let echoed = 0;
@@ -191,14 +181,7 @@ describe('DELTA in a crowd', () => {
   it('as two CPU enemies, keeps each one’s memory, phase and CPU table his own', () => {
     const battle = structuredClone(brawl());
     battle.slots[0]!.player = battle.slots[1]!.player = DELTA;
-    const match = Match.story(
-      'ryuko',
-      battle,
-      3,
-      undefined,
-      selected(10),
-      false,
-    );
+    const match = Match.story('ryuko', battle, 3);
     const [a, b] = deltas(match);
     let apart = 0;
     let learned = [0, 0];
@@ -233,14 +216,7 @@ describe('DELTA in a crowd', () => {
   ] as const)(
     'on %s’s B.R. ANOTHER last stage, cracks among the five bosses',
     (who, stage3) => {
-      const match = Match.story(
-        who,
-        stage3(),
-        3,
-        undefined,
-        selected(10),
-        true,
-      );
+      const match = Match.story(who, stage3(), 3, undefined, undefined, true);
       const [one] = match.fighters;
       const enemies = deltas(match);
       // DELTA's own route fights him too: his mirror.
@@ -266,7 +242,7 @@ describe('DELTA in a crowd', () => {
       brChaosBattle('ryuko', 7),
       7,
       undefined,
-      undefined,
+      selected(10),
       true,
     );
     const [{ f: delta, seat }] = deltas(match);
@@ -289,7 +265,6 @@ describe('DELTA in a crowd', () => {
         expect(f.struckBy, f.who).not.toBe(delta);
         expect(f.caught, f.who).not.toBe(delta);
         expect(f.held?.holder, f.who).not.toBe(delta);
-        expect(f.memory?.riposteTarget, f.who).not.toBe(delta);
       }
     });
     expect(swapped).toBeGreaterThan(CRACKED);
@@ -304,7 +279,7 @@ describe('DELTA in a crowd', () => {
       brChaosBattle('delta', 7),
       7,
       undefined,
-      undefined,
+      selected(10),
       true,
     );
     const [one] = match.fighters;

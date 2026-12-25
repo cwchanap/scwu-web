@@ -394,9 +394,11 @@ export function chuckKO(side: number, victim: Who) {
   return { match, path, entry };
 }
 
-// A fighter's KO as a blow of `by` ends it, through the match's own KO path.
+// A fighter's KO as a blow of `by` ends it, through the match's own KO path,
+// and with the draw order a loss of life leaves him (some KO chains read it).
 export const knockOut = (match: Match, f: Fighter, by: Fighter) => {
   f.hp = 0;
+  f.z = 0x3c;
   f.caught = by;
   (
     match as unknown as { knockOut(f: Fighter, wasOut: boolean): void }
