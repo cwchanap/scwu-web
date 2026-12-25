@@ -72,11 +72,13 @@ const STAGE_TWO_PAIRS: readonly (readonly [number, number])[] = [
 ];
 const PAIR_17_PLAYERS = PAIR_17.map((who) => ROSTER.indexOf(who));
 const BOSS_PLAYERS = BOSSES.map((who) => ROSTER.indexOf(who));
+const DELTA = ROSTER.indexOf('delta');
 const ARENAS: ReadonlyMap<number, number> = new Map([
   [30, 12],
   [32, 14],
   [33, 15],
   [45, 18],
+  [52, 17],
 ]);
 const HEADER_KEYS = [
   'type',
@@ -260,9 +262,8 @@ const expectRoles = (
     battle.slots.map((s) => s!.x),
     who,
   ).toEqual([
-    ...enemies.map((_, i) =>
-      i === enemies.length - 1 ? 450 : i % 2 === 0 ? 850 : 450,
-    ),
+    // The enemies alternate sides, so five leave the last on the right.
+    ...enemies.map((_, i) => (i % 2 === 0 ? 850 : 450)),
     // A delayed ally keeps its donor's x; the immediates the ticket's
     // player-relative pair.
     ...allies.map((s) => immediateXOf(s!) ?? ally.x),
@@ -282,7 +283,7 @@ const expectRoles = (
 // Stage 3's ally layout: the usual partner delayed first, then the
 // immediate partners on stage from the first tick — Z-MEGA and RARIO for
 // ordinary fighters, MASA and 3-TIMES for a Z-MEGA or RARIO player —
-// eight native seats with the 1P for everyone.
+// nine native seats with the 1P for everyone.
 // Returns the expected ally layout as [partner, x] pairs for the caller's
 // own pins.
 const expectStage3Allies = (who: Who, stage3: Battle, finale: Battle) => {
@@ -301,9 +302,9 @@ const expectStage3Allies = (who: Who, stage3: Battle, finale: Battle) => {
   const seats = stage3.slots.map((s) => s!.player);
   expect(seats, `${who} no self`).not.toContain(self);
   expect(new Set(seats).size, `${who} no duplicate`).toBe(seats.length);
-  // Four enemies, then the three allies: 1 + 4 + 3 = 8 seats.
-  expect(stage3.slots, who).toHaveLength(7);
-  const allies = stage3.slots.slice(4);
+  // Five enemies, then the three allies: 1 + 5 + 3 = 9 seats.
+  expect(stage3.slots, who).toHaveLength(8);
+  const allies = stage3.slots.slice(5);
   expect(
     allies.map((s) => [ROSTER[s!.player], s!.x]),
     who,
@@ -362,7 +363,7 @@ describe('BR Another approved lineups', () => {
       for (const key of HEADER_KEYS)
         expect(stage2[key], `${who} stage2 ${key}`).toBe(finale[key]);
       expectRoles(who, stage2, finale, true);
-      expect(namesOf(stage3).slice(0, 4), `${who} stage 3`).toEqual([
+      expect(namesOf(stage3).slice(0, 5), `${who} stage 3`).toEqual([
         ...row.stage3,
       ]);
       expect(stage3.stage, who).toBe(
@@ -402,9 +403,9 @@ describe('BR Another approved lineups', () => {
       26, 27, 24, 25, 40, 41, 1,
     ]);
     expect(stage3.slots.map((s) => s!.player)).toEqual([
-      33, 32, 45, 30, 1, 31, 46,
+      33, 32, 45, 30, 52, 1, 31, 46,
     ]);
-    expect(stage3.stage).toBe(ARENAS.get(30));
+    expect(stage3.stage).toBe(ARENAS.get(52));
     expect(stage1.stage).toBe(9);
     expect(stage2.stage).toBe(3);
     expect(namesOf(stage1).slice(0, 6)).toEqual([
@@ -522,19 +523,24 @@ describe('BR Another approved lineups', () => {
     }
   });
 
-  it('meets §7 stage-3 spread: all 24 boss orders (10 twice, never pair mates), 8-9 per boss per position, arenas 8/9/8/9', () => {
+  // Authored (owner, 25 Dec 2026): DELTA is slotted into each approved order
+  // of four, so the §7 bounds hold for what is left once he is dropped, and
+  // the last of those four is counted for the arenas.
+  it('meets §7 stage-3 spread with DELTA dropped: all 24 boss orders (10 twice, never pair mates), 8-9 per boss per position, arenas 8/9/8/9', () => {
     const perPos = Array.from({ length: 4 }, () => new Map<string, number>());
     const orders = new Map<string, Who[]>();
     const arenas = new Map<number, number>();
     for (const who of SPREAD) {
       const { stage3 } = brAnotherStages(who);
-      const bosses = stage3.slots.slice(0, 4).map((s) => s!.player);
+      const five = stage3.slots.slice(0, 5).map((s) => s!.player);
+      const bosses = five.filter((player) => player !== DELTA);
       expect(
         [...bosses].sort((a, b) => a - b),
         who,
-      ).toEqual(BOSS_PLAYERS);
-      expect(stage3.stage, who).toBe(ARENAS.get(bosses.at(-1)!));
-      arenas.set(stage3.stage, (arenas.get(stage3.stage) ?? 0) + 1);
+      ).toEqual(BOSS_PLAYERS.filter((player) => player !== DELTA));
+      expect(stage3.stage, who).toBe(ARENAS.get(five.at(-1)!));
+      const approved = ARENAS.get(bosses.at(-1)!)!;
+      arenas.set(approved, (arenas.get(approved) ?? 0) + 1);
       orders.set(bosses.join(','), [
         ...(orders.get(bosses.join(',')) ?? []),
         who,
@@ -561,6 +567,20 @@ describe('BR Another approved lineups', () => {
     expect(arenas.get(ARENAS.get(32)!)).toBe(9);
     expect(arenas.get(ARENAS.get(33)!)).toBe(8);
     expect(arenas.get(ARENAS.get(45)!)).toBe(9);
+  });
+
+  it('places DELTA 7 or 8 times in each of the five places over the 36 rows', () => {
+    const places = [0, 0, 0, 0, 0];
+    for (const who of ELIGIBLE)
+      places[
+        brAnotherStages(who)
+          .stage3.slots.slice(0, 5)
+          .findIndex((s) => s!.player === DELTA)
+      ]!++;
+    for (const [place, n] of places.entries()) {
+      expect(n, `place ${place}`).toBeGreaterThanOrEqual(7);
+      expect(n, `place ${place}`).toBeLessThanOrEqual(8);
+    }
   });
 
   it('preserves the spread of the 34 approved ordinary LONG rows', () => {
@@ -815,22 +835,22 @@ describe('BR Another approved lineups', () => {
     }
   });
 
-  it('seats the approved four-boss sequence and picks the arena by the last one', () => {
+  it('seats the approved five-boss sequence and picks the arena by the last one', () => {
     const landed = new Map<number, Who[]>();
     for (const who of ELIGIBLE) {
       const { stage3 } = brAnotherStages(who);
-      // Four enemies, the delayed usual partner and the two immediates.
-      expect(stage3.slots, who).toHaveLength(7);
-      const bosses = stage3.slots.slice(0, 4).map((s) => s!.player);
+      // Five enemies, the delayed usual partner and the two immediates.
+      expect(stage3.slots, who).toHaveLength(8);
+      const bosses = stage3.slots.slice(0, 5).map((s) => s!.player);
       expect(
         [...bosses].sort((a, b) => a - b),
         who,
       ).toEqual(BOSS_PLAYERS);
-      expect(stage3.slots[4]!.player, who).toBe(finaleOf(who).slots[6]!.player);
-      expect(stage3.stage, who).toBe(ARENAS.get(bosses[3]!));
-      landed.set(bosses[3]!, [...(landed.get(bosses[3]!) ?? []), who]);
+      expect(stage3.slots[5]!.player, who).toBe(finaleOf(who).slots[6]!.player);
+      expect(stage3.stage, who).toBe(ARENAS.get(bosses[4]!));
+      landed.set(bosses[4]!, [...(landed.get(bosses[4]!) ?? []), who]);
     }
-    expect([...landed.keys()].sort((a, b) => a - b)).toEqual([30, 32, 33, 45]);
+    expect([...landed.keys()].sort((a, b) => a - b)).toEqual(BOSS_PLAYERS);
     for (const who of ELIGIBLE) {
       const { stage3 } = brAnotherStages(who);
       const finale = finaleOf(who);
@@ -844,12 +864,12 @@ describe('BR Another approved lineups', () => {
         },
       ),
     ).toEqual([
-      ['times', 12, [32, 33, 45, 30, 28, 31, 46]],
-      ['ryuko', 12, [33, 32, 45, 30, 1, 31, 46]],
-      ['masa', 12, [45, 33, 32, 30, 29, 31, 46]],
-      ['kiki', 18, [33, 30, 32, 45, 3, 31, 46]],
-      ['zmega', 18, [32, 33, 30, 45, 46, 28, 29]],
-      ['rario', 18, [30, 32, 33, 45, 31, 28, 29]],
+      ['times', 12, [52, 32, 33, 45, 30, 28, 31, 46]],
+      ['ryuko', 17, [33, 32, 45, 30, 52, 1, 31, 46]],
+      ['masa', 12, [45, 33, 32, 52, 30, 29, 31, 46]],
+      ['kiki', 17, [33, 30, 32, 45, 52, 3, 31, 46]],
+      ['zmega', 18, [52, 32, 33, 30, 45, 46, 28, 29]],
+      ['rario', 18, [30, 32, 33, 52, 45, 31, 28, 29]],
     ]);
   });
 
@@ -886,17 +906,17 @@ describe('BR Another approved lineups', () => {
     expect(desperationOf('dora')).toBe(180);
     const times = brAnotherStages('times').stage3;
     expect(times.slots.map((s) => s?.player)).toEqual([
-      32, 33, 45, 30, 28, 31, 46,
+      52, 32, 33, 45, 30, 28, 31, 46,
     ]);
     expect(times.slots.map((s) => s?.below)).toEqual([
-      0, 150, 240, 180, 120, 120, 120,
+      0, 150, 150, 240, 180, 120, 120, 120,
     ]);
     const masa = brAnotherStages('masa').stage3;
     expect(masa.slots.map((s) => s?.player)).toEqual([
-      45, 33, 32, 30, 29, 31, 46,
+      45, 33, 32, 52, 30, 29, 31, 46,
     ]);
     expect(masa.slots.map((s) => s?.below)).toEqual([
-      0, 180, 240, 150, 135, 135, 135,
+      0, 180, 240, 150, 150, 135, 135, 135,
     ]);
     for (const who of ELIGIBLE)
       for (const battle of built(brAnotherStages(who))) {
@@ -1045,9 +1065,9 @@ describe('boss B.R. ANOTHER route', () => {
     });
   };
 
-  it('shares the one boss list with the selector, seated at 30, 32, 33 and 45', () => {
-    expect([...BOSSES]).toEqual(['zenka', 'alpha', 'shinz', 'dora']);
-    expect(BOSSES.map((who) => ROSTER.indexOf(who))).toEqual([30, 32, 33, 45]);
+  it('shares the one boss list with the selector, seated at 30, 32, 33, 45 and 52', () => {
+    expect([...BOSSES]).toEqual(['zenka', 'alpha', 'shinz', 'dora', 'delta']);
+    expect(BOSS_PLAYERS).toEqual([30, 32, 33, 45, 52]);
   });
 
   it('plays ANOTHER’s loading screens before its three battles, then ends, every stage permitting Continue', () => {
@@ -1075,7 +1095,7 @@ describe('boss B.R. ANOTHER route', () => {
       const [stage1, stage2, stage3] = battlesOf(who);
       expect(stage1.slots, who).toHaveLength(6);
       expect(stage2.slots, who).toHaveLength(6);
-      expect(stage3.slots, who).toHaveLength(6);
+      expect(stage3.slots, who).toHaveLength(7);
       const own = ROSTER.indexOf(who);
       for (const battle of [stage1, stage2, stage3])
         for (const slot of battle.slots) {
@@ -1087,7 +1107,7 @@ describe('boss B.R. ANOTHER route', () => {
           expect(slot!.player, who).not.toBe(own);
       expect(
         stage3.slots
-          .slice(0, 3)
+          .slice(0, 4)
           .map((s) => s!.player)
           .sort((a, b) => a - b),
         who,
@@ -1097,7 +1117,7 @@ describe('boss B.R. ANOTHER route', () => {
         who,
       ).not.toContain(own);
       expect(stage3.slots.at(-1)!.player, who).toBe(own);
-      expect(new Set(stage3.slots.map((s) => s!.player)).size, who).toBe(6);
+      expect(new Set(stage3.slots.map((s) => s!.player)).size, who).toBe(7);
     }
   });
 
@@ -1120,33 +1140,39 @@ describe('boss B.R. ANOTHER route', () => {
       zenka: {
         stage1: [2, 3, 0, 1, 18, 19],
         stage2: [24, 25, 26, 27, 28, 29],
-        stage3: [45, 33, 32, 39, 38, 30],
+        stage3: [52, 45, 33, 32, 39, 38, 30],
         arena: 14,
       },
       alpha: {
         stage1: [8, 9, 10, 11, 4, 5],
         stage2: [24, 25, 28, 29, 26, 27],
-        stage3: [45, 30, 33, 38, 39, 32],
+        stage3: [52, 45, 30, 33, 38, 39, 32],
         arena: 15,
       },
       shinz: {
         stage1: [18, 19, 12, 13, 16, 17],
         stage2: [28, 29, 24, 25, 26, 27],
-        stage3: [32, 30, 45, 38, 39, 33],
+        stage3: [32, 30, 52, 45, 38, 39, 33],
         arena: 18,
       },
       dora: {
         stage1: [14, 15, 4, 5, 22, 23],
         stage2: [28, 29, 40, 41, 24, 25],
-        stage3: [30, 33, 32, 39, 38, 45],
+        stage3: [30, 33, 52, 32, 39, 38, 45],
         arena: 14,
+      },
+      delta: {
+        stage1: [4, 5, 0, 1, 12, 13],
+        stage2: [28, 29, 40, 41, 24, 25],
+        stage3: [32, 30, 45, 33, 39, 38, 52],
+        arena: 15,
       },
     });
     for (const who of BOSSES)
       expect(bossBrAnotherStory(who), who).toEqual(bossBrAnotherStory(who));
   });
 
-  it('keeps drawn pairs whole, omits exactly one extra pair, and stages on 9/3/the original third boss’s arena', () => {
+  it('keeps drawn pairs whole, omits exactly one extra pair, and stages on 9/3/the last of the four others’ arena', () => {
     for (const who of BOSSES) {
       const [stage1, stage2, stage3] = battlesOf(who);
       for (const [battle, pool] of [
@@ -1170,7 +1196,7 @@ describe('boss B.R. ANOTHER route', () => {
       expect(omitted, who).toHaveLength(1);
       expect(stage1.stage, who).toBe(9);
       expect(stage2.stage, who).toBe(3);
-      expect(stage3.stage, who).toBe(ARENAS.get(stage3.slots[2]!.player));
+      expect(stage3.stage, who).toBe(ARENAS.get(stage3.slots[3]!.player));
     }
   });
 
@@ -1220,7 +1246,7 @@ describe('boss B.R. ANOTHER route', () => {
       }
   });
 
-  it('donates ryuko’s source steps 63 and 65 for headers and roles, the final scorer on the sixth stage-3 enemy', () => {
+  it('donates ryuko’s source steps 63 and 65 for headers and roles, the final scorer on the seventh stage-3 enemy', () => {
     const opener = sourceStep('ryuko', 63);
     const finale = sourceStep('ryuko', 65);
     for (const who of BOSSES) {
@@ -1238,7 +1264,7 @@ describe('boss B.R. ANOTHER route', () => {
       for (const [index, role] of [
         [0, finale.slots[0]!],
         [2, finale.slots[1]!],
-        [5, finale.slots[5]!],
+        [6, finale.slots[5]!],
       ] as const) {
         expect(stage3.slots[index], `${who} role ${index}`).toMatchObject({
           flags: role.flags,

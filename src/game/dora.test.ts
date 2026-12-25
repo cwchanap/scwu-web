@@ -1996,6 +1996,11 @@ describe("DoraEmon's modes and seats (authored, HPA-858)", () => {
       true,
     );
     // Defense-in-depth: injecting command 42 directly at command() still blocks it.
+    // His last move ends first, so no gain of its own lands on the gauge below.
+    vm.input = () => ({});
+    for (let t = 0; t < 400 && dora.action !== 'idle'; t++) match.step();
+    expect(dora.action).toBe('idle');
+    prev = now(dora);
     vm.input = () => ({ command: 42 });
     const hold = total();
     const injectStart = entered.length;

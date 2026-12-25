@@ -132,6 +132,55 @@ describe('story runner', () => {
     expect(story.retry()).toEqual(giant);
   });
 
+  it("runs DELTA's authored story on SHIN-Z's route, with ALPHA's SHIN-Z battle after ALPHA", () => {
+    const delta = scenarioOf('delta');
+    const shinz = scenarioOf('shinz');
+    const namesAt = (step: number) =>
+      (delta[step] as Battle).slots.flatMap((s) =>
+        s ? [ROSTER[s.player]] : [],
+      );
+    // Authored (owner, 25 Dec 2026): DELTA's own opponents, the list's last
+    // of each the ally (RARIO at step 13 the source's).
+    expect(
+      [1, 3, 5, 7, 9, 11, 15].map((step) => [step, namesAt(step)]),
+    ).toEqual([
+      [1, ['sean']],
+      [3, ['chung']],
+      [5, ['gon', 'ogi', 'kiki', 'sakuya', 'feng', 'zoma', 'shuwa']],
+      [7, ['ryuko', 'kay', 'amiro', 'giant', 'remu', 'sou', 'toppa']],
+      [9, ['sin', 'lizard', 'alex', 'dido', 'yo', 'rear', 'shuwa']],
+      [11, ['kate', 'ziro', 'anmc', 'erus', 'hiso', 'suneo', 'toppa']],
+      [15, ['gigi', 'sww', 'masa', 'times', 'ttro', 'astroman', 'zmega']],
+    ]);
+    // His seats are SHIN-Z's, and only their players differ; step 1's loss
+    // offers Continue.
+    const seatless = (step: Step) =>
+      step.type === 1
+        ? { ...step, slots: step.slots.map((s) => s && { ...s, player: 0 }) }
+        : step;
+    expect(seatless(delta[1]!)).toEqual(
+      seatless({ ...(shinz[1] as Battle), flags: 1 }),
+    );
+    for (const step of shinz.keys())
+      if (step !== 1)
+        expect(
+          seatless(delta[step < 22 ? step : step + 2]!),
+          `${step}`,
+        ).toEqual(seatless(shinz[step]!));
+    expect(delta.slice(22, 24)).toEqual([
+      { type: 2, demo: 8 },
+      scenarioOf('alpha')[21],
+    ]);
+    expect(delta).toHaveLength(shinz.length + 2);
+    const story = new Story('delta');
+    expect(story.next()).toEqual({ kind: 'demo', demo: 3 });
+    const sean = story.next();
+    expect(sean.kind === 'battle' && sean.battle.slots[0]?.player).toBe(
+      ROSTER.indexOf('sean'),
+    );
+    expect(story.retry()).toEqual(sean);
+  });
+
   it('opens the mode select only where a Chii battle leads', () => {
     // Every story that opens on the Chii battle (its slots only ZAKU and
     // PAC-HELO) takes each route to a distinct battle or demo step; the
@@ -158,14 +207,15 @@ describe('story runner', () => {
       '4/21/47/62',
       '6/23/49/64',
     ]);
-    // Stories without the Chii opener never open this menu, nor does the
-    // empty one of an authored fighter with no story (DELTA; SHUWA's and
-    // TOPPA's open it, HPA-1072).
+    // Stories without the Chii opener never open this menu, DELTA's among
+    // them, nor does the empty one of an authored fighter with no story
+    // (SHUWA's and TOPPA's open it, HPA-1072).
     expect(excluded.sort()).toEqual(
       [
         'alpha',
         'astroman',
         'asura',
+        'delta',
         'dora',
         'golf',
         'pachelo',
@@ -194,7 +244,7 @@ describe('story runner', () => {
   });
 
   it('keeps the mode-select predicate to its 34 regular fighters and the seventeenth pair', () => {
-    // The bosses (30, 32, 33, 45) join the selector through BOSSES in
+    // The bosses (30, 32, 33, 45, 52) join the selector through BOSSES in
     // scene.ts, never through this predicate, whose callers build the
     // source-specific B.R. stories (authored, HPA-858). SHUWA and TOPPA
     // (HPA-1072) open on the Chii battle of the route they run.
@@ -1425,7 +1475,7 @@ describe('source route reachability', () => {
         if (eligible.includes(who)) {
           expect(scenarioOf(who), who).not.toBe(base);
           expect(base, who).toEqual(source(who));
-        } else if (who !== 'dora') {
+        } else if (who !== 'dora' && who !== 'delta') {
           expect(scenarioOf(who), who).toBe(base);
         }
       }

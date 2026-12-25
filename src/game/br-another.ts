@@ -67,6 +67,8 @@ const BOSS_ARENAS: Record<Boss, number> = {
   alpha: 14,
   shinz: 15,
   dora: 18,
+  // Authored (owner, 25 Dec 2026): DELTA's home stage, Space Night.
+  delta: 17,
 };
 // Authored (HPA-1148): the fixed stage-3 suffix between the seeded bosses
 // and the player's mirror.
@@ -75,6 +77,7 @@ const BOSS_STAGE3_SUFFIX: Record<Boss, readonly [Who, Who]> = {
   alpha: ['ttro', 'astroman'],
   shinz: ['ttro', 'astroman'],
   dora: ['astroman', 'ttro'],
+  delta: ['astroman', 'ttro'],
 };
 const bossArena = (player: number): number => {
   const who = ROSTER[player];
@@ -95,19 +98,24 @@ export const deepFreeze = <T>(value: T): T => {
 };
 
 // One seeded Fisher–Yates stream per generated run. Each shuffle advances
-// the stream, including between stages of the bosses' B.R. ANOTHER.
+// the stream, including between stages of the bosses' B.R. ANOTHER, as does
+// a single `draw` below `n`.
 export const seededShuffle = (start: number) => {
   let seed = start;
-  return <T>(units: readonly T[]): T[] => {
+  const draw = (n: number) => {
+    const [next, pick] = rand(seed);
+    seed = next;
+    return pick % n;
+  };
+  const shuffle = <T>(units: readonly T[]): T[] => {
     const shuffled = [...units];
     for (let i = shuffled.length - 1; i > 0; i--) {
-      const [next, pick] = rand(seed);
-      seed = next;
-      const j = pick % (i + 1);
+      const j = draw(i + 1);
       [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
     }
     return shuffled;
   };
+  return Object.assign(shuffle, { draw });
 };
 
 // Generated gauntlets draw both the pair order and each pair's entering order.
@@ -232,8 +240,9 @@ const stage3PartnerX = (playerX: number, index: number) => {
 // except the folded four, whose source stage-1 slot (45) is a native stage
 // battle — they keep HPA-766's donation: ryuko's step 63 for roles, their
 // own step 45 for the header, stage 9, the finale's ally. Stage 2 seats
-// three of the four extra pairs (the fighter's own is out), stage 3 the four
-// bosses in approved order with the last boss's arena; both keep the source
+// three of the four extra pairs (the fighter's own is out), stage 3 the five
+// bosses in approved order with the last boss's arena (authored, owner, 25 Dec
+// 2026: DELTA slotted into the approved four); both keep the source
 // finale's roles, header and ally. assemble derives each seat's watch/below
 // from its actual predecessor, and a donated ally is rebuilt to watch the
 // 1P at the 1P's own desperation mark rather than keeping the donor's stale
@@ -279,18 +288,23 @@ export const brAnotherStages = (who: Who): BrAnotherStages => {
   return { stage1, stage2, stage3 };
 };
 
-// Authored (HPA-858, extended HPA-1148): the four bosses' B.R. ANOTHER
-// stages — three pure battles with no ally. Ryuko's source steps donate the
-// roles and header: 63 for stage 1, 65 for stages 2 and 3; both flags' bit 0
-// keeps Continue. One seed stream from the boss's player number draws stage
-// 1's three of the twelve regular pairs, stage 2's three of the four extra
-// pairs (one seeded omission) and the original three other bosses in order.
-// The fixed ASTROMAN/TTRO pair and the player's mirror append without
-// another draw; the original third boss's arena hosts stage 3. Stages 1–2
-// mark all six enemy slots tough (Slot.tough; match.ts applies the stats),
-// while stage 3 stays native.
+// Authored (HPA-858, extended HPA-1148): the bosses' B.R. ANOTHER stages —
+// three pure battles with no ally. Ryuko's source steps donate the roles and
+// header: 63 for stage 1, 65 for stages 2 and 3; both flags' bit 0 keeps
+// Continue. One seed stream from the boss's player number draws stage 1's
+// three of the twelve regular pairs, stage 2's three of the four extra pairs
+// (one seeded omission) and the other bosses of the original four in order.
+// Authored (owner, 25 Dec 2026): DELTA joins them. One further draw of the
+// same stream places him before, between or after the three, so stages 1–2
+// and the three's own order stay as they were; DELTA's own run draws the
+// four others alone. The fixed ASTROMAN/TTRO pair and the player's mirror
+// append without another draw; the last of those bosses' arena hosts stage 3.
+// Stages 1–2 mark all six enemy slots tough (Slot.tough; match.ts applies the
+// stats), while stage 3 stays native.
 export const bossBrAnotherStages = (who: Boss): BrAnotherStages => {
-  const shuffle = seededShuffle(ROSTER.indexOf(who));
+  const self = ROSTER.indexOf(who);
+  const delta = ROSTER.indexOf('delta');
+  const shuffle = seededShuffle(self);
   const opener = sourceStep('ryuko', 63);
   const finale = sourceStep('ryuko', 65);
   const stage1 = assemble(
@@ -308,14 +322,21 @@ export const bossBrAnotherStages = (who: Boss): BrAnotherStages => {
     3,
   );
   const seeded = shuffle(
-    BOSS_PLAYERS.filter((player) => player !== ROSTER.indexOf(who)),
+    BOSS_PLAYERS.filter((player) => player !== self && player !== delta),
   );
+  if (who !== 'delta') seeded.splice(shuffle.draw(4), 0, delta);
   const bosses = [
     ...seeded,
     ...BOSS_STAGE3_SUFFIX[who].map((partner) => ROSTER.indexOf(partner)),
-    ROSTER.indexOf(who),
+    self,
   ];
-  const stage3 = assemble(finale, finale, bosses, false, bossArena(seeded[2]!));
+  const stage3 = assemble(
+    finale,
+    finale,
+    bosses,
+    false,
+    bossArena(seeded.at(-1)!),
+  );
   for (const battle of [stage1, stage2])
     for (const slot of battle.slots) slot!.tough = true;
   return { stage1, stage2, stage3 };

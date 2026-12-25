@@ -205,7 +205,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
       name: 'DELTA',
       seat: 44,
       donor: 'ryuko',
-      modes: ['single'],
+      modes: ['single', 'story'],
       lowLifeSupers: [],
     });
   });

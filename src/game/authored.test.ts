@@ -16,6 +16,7 @@ import type { Who } from './characters';
 import { cellOf } from './grid';
 import { Match } from './match';
 import { ROSTER } from './select';
+import { scenarioOf } from './story';
 
 // Every authored fighter's folder: art/<key>/game/spec.json (art/README.md),
 // skipping dot-folders as the exporter's fighters() and the fingerprint do.
@@ -111,22 +112,35 @@ describe('authored fighters', () => {
 
 // HPA-1011: DELTA's select cell, read from his spec and no list of the code's:
 // the last GATE LOCK cell, open in VS single (a 1P or 2P pick, practice and the
-// Menu's fighter lists with it) and shut to story, TEAM VS and B.R. (a fighter
-// with no story is no B.R. enemy: its pair is a story's), with TRAINING still
-// on cell 47, and his home stage.
+// Menu's fighter lists with it) and, authored (owner, 25 Dec 2026), to story
+// and B.R. as a boss, shut to TEAM VS, with TRAINING still on cell 47, and his
+// home stage.
 describe('DELTA’s seat', () => {
-  it('is cell 44, VS single only, on Space Night, with his own name lettering', () => {
+  it('is cell 44, VS single and story, on Space Night, with his own name lettering', () => {
     expect(authoredOf('delta')).toMatchObject({
       name: 'DELTA',
       seat: 44,
       player: 52,
-      modes: ['single'],
+      modes: ['single', 'story'],
       stage: 'spacenight',
     });
     expect(authoredOf('delta')!.nameImage).toBeGreaterThan(0);
     expect(ROSTER[52]).toBe('delta');
     expect(cellOf('delta')).toBe(44);
     expect(ROSTER[47]).toBe('training');
+  });
+});
+
+// Authored (owner, 25 Dec 2026): a seat that opens in story has a story to
+// play, exported or, for a boss, built by the game (story.ts).
+describe('authored stories', () => {
+  it('has a scenario for every authored fighter whose seat opens in story', () => {
+    const open = Object.keys(AUTHORED).filter((who) =>
+      authoredOf(who as Who)!.modes.includes('story'),
+    ) as Who[];
+    expect(open).toContain('delta');
+    for (const who of open)
+      expect(scenarioOf(who).length, who).toBeGreaterThan(0);
   });
 });
 

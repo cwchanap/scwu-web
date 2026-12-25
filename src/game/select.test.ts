@@ -1252,7 +1252,7 @@ describe('mode select (authored, HPA-765)', () => {
   });
 });
 
-// HPA-858: the four bosses' selector — STORY confirms outright; B.R.
+// HPA-858: the bosses' selector — STORY confirms outright; B.R.
 // opens its generated ANOTHER/CHAOS/LONG route step.
 describe('mode select (authored, HPA-858 bosses)', () => {
   // A finished story select whose pick is the boss, for the menu to sit

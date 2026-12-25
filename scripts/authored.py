@@ -74,14 +74,15 @@ def game_settings(who, spec, name_image):
     optional = [s for s in ("stage", "wind") if s in game]
     if unknown := sorted(set(game) - set(checks) - set(optional)):
         sys.exit(f"{who}'s game block has {unknown}, which the exporter does not know; refusing to export.")
-    # The screens its seat opens in (select.ts selectable): VS single, and story mode when the spec names the story it
-    # runs (`story`, story_scenario). TEAM VS needs a card of the fighter's and a tile on its grid (export_authored cuts
-    # the donor's card, paint_tiles paints no TEAM VS cell), so no seat opens there yet.
+    # The screens its seat opens in (select.ts selectable): VS single, and story mode when the spec says what story it
+    # runs (`story`: a block naming a route, story_scenario, or "boss", a story the game's code builds, story.ts). TEAM
+    # VS needs a card of the fighter's and a tile on its grid (export_authored cuts the donor's card, paint_tiles paints
+    # no TEAM VS cell), so no seat opens there yet.
     modes = ["single", "story"] if "story" in spec else ["single"]
     if game["modes"] != modes:
         sys.exit(f"{who}'s game.modes is {game['modes']!r}, but it must be {modes!r}: VS single, and story mode when "
-                 "the spec has a story block naming the route it runs; TEAM VS needs a card and a tile of the "
-                 "fighter's, which the export does not make; refusing to export.")
+                 "the spec has a story block naming the route it runs, or \"boss\"; TEAM VS needs a card and a tile "
+                 "of the fighter's, which the export does not make; refusing to export.")
     return dict(name=spec["name"], seat=spec["seat"], player=player, donor=spec["donor"], nameImage=name_image,
                 **{setting: game[setting] for setting in [*checks, *optional]})
 
@@ -275,7 +276,8 @@ def donor_export(key, donors):
 
 
 def story_scenario(key, spec, donors, originals):
-    """The scenario of an authored fighter's story (spec.json `story`, the spec's contract, "The game's spec"): the
+    """The scenario of an authored fighter's story (spec.json `story`, the spec's contract, "The game's spec"). "boss"
+    is a boss's, which the game's own code builds (story.ts), as it does DoraEmon's: none is exported. A block is the
     exported scenario of the fighter whose route it runs (`route`, one of `originals`, the keys of the recovered
     fighters, checked before any file is read), with that fighter's own partner (the player number of its
     finale's ally, step 65) replaced by `partner`, another authored fighter, in every slot of every battle (the brawls'
@@ -284,8 +286,10 @@ def story_scenario(key, spec, donors, originals):
     to 3 in every route: the Chii sign picks, which read the life left after the sign's take) moved by the fighter's
     life less the route fighter's, since the takes are the same whoever picks them."""
     who, story = spec["name"], spec["story"]
+    if story == "boss":
+        return []
     if not isinstance(story, dict):
-        sys.exit(f"{who}'s story is {story!r}, not a block of settings; refusing to export.")
+        sys.exit(f"{who}'s story is {story!r}, not a block of settings or \"boss\"; refusing to export.")
     kinds = dict(route=str, partner=str, skipDemos=list)
     for setting, kind in kinds.items():
         if setting not in story:
@@ -1569,8 +1573,8 @@ def export_authored(fighter, folder, donors, originals=()):
         data["echo"] = echo
     if wake:
         data["wake"] = wake
-    # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a fighter
-    # that opens only in VS single.
+    # Its story: the scenario of the route its spec names (story_scenario), or none (an empty scenario) for a boss's,
+    # which the game builds, and for a fighter that opens only in VS single.
     data.update(spec["stats"], select=dict(source["select"], actions=select),
                 scenario=story_scenario(fighter, spec, donors, originals) if "story" in spec else [],
                 resultScripts=results, aliases={}, counters={}, neutralTests={}, twins=twins)

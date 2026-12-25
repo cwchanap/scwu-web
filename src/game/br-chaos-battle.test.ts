@@ -226,7 +226,7 @@ describe('CHAOS permanent fighters', () => {
     toFight(match);
     const [one, first, second] = match.fighters;
     knockOut(match, first!, one!);
-    expect(match.enemiesRemaining).toBe(45);
+    expect(match.enemiesRemaining).toBe(46);
     let airborne = false;
     for (let i = 0; i < 500 && !match.corpses.length; i++) {
       airborne ||= first!.y < 0;
@@ -239,7 +239,7 @@ describe('CHAOS permanent fighters', () => {
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
-    expect(match.enemiesRemaining).toBe(45);
+    expect(match.enemiesRemaining).toBe(46);
   });
 
   it('keeps a defeated enemy summon’s own palette on its corpse', () => {
@@ -531,7 +531,7 @@ describe('CHAOS permanent fighters', () => {
     expect(chung.present).toBe(false);
     expect(kiki.who).toBe('kiki');
     expect(kiki.downed || kiki.hp < mark).toBe(true);
-    expect(match.enemiesRemaining).toBe(45);
+    expect(match.enemiesRemaining).toBe(46);
     expect(one.hp).toBeGreaterThan(0);
 
     const readyAll = () => true;
@@ -605,6 +605,9 @@ describe('CHAOS permanent fighters', () => {
     one!.caught = first!;
     watcher!.target = first!;
     watcher!.struckBy = first!;
+    // Authored (owner, 25 Dec 2026): a move memory's catch (DELTA's) too.
+    watcher!.memory = { slots: [], met: 0, burnt: 0, recall: 0 };
+    watcher!.memory.riposteTarget = first!;
     settledKo(first!);
     match.step();
     expect(match.corpses[0]?.fighter).toBe(first);
@@ -612,6 +615,7 @@ describe('CHAOS permanent fighters', () => {
     expect(one!.caught).toBeNull();
     expect(watcher!.target).toBeNull();
     expect(watcher!.struckBy).toBeNull();
+    expect(watcher!.memory.riposteTarget).toBeUndefined();
   });
 
   it('releases a living victim when its defeated holder’s corpse settles', () => {
@@ -699,10 +703,10 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', false, 48, 4, 52],
-    ['ryuko', true, 47, 5, 52],
-    ['zmega', false, 50, 3, 53],
-    ['zmega', true, 49, 4, 53],
+    ['ryuko', false, 49, 4, 53],
+    ['ryuko', true, 48, 5, 53],
+    ['zmega', false, 51, 2, 53],
+    ['zmega', true, 50, 3, 53],
   ] as const)(
     '%s with brNoPartner=%s starts with %i fighters and allows %i summons (%i total)',
     (who, brNoPartner, natives, summons, total) => {
@@ -737,10 +741,10 @@ describe('CHAOS permanent fighters', () => {
       const match = open('zmega');
       match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
       const { fighters } = match;
-      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 4 bosses and the
+      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 5 bosses and the
       // mate (RARIO) on the 1P's side.
       const pairs = match.battle!.chaos!.pairCount;
-      const mate = pairs + 15;
+      const mate = pairs + 16;
       expect(pairs).toBe(34);
       for (const i of fighters.keys())
         for (const j of fighters.keys()) {
@@ -772,8 +776,8 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', 46],
-    ['zmega', 48],
+    ['ryuko', 47],
+    ['zmega', 49],
   ] as const)(
     'wins %s’s full %i-enemy battle with stable seat identities',
     (who, total) => {

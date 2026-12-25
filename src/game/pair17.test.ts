@@ -501,7 +501,7 @@ describe('the pair as enemies', () => {
       for (const seat of SEATS) expect(pair).not.toContain(seat);
   });
 
-  it('seats them as a pair in B.R. CHAOS for the 34 fighters: 48 fighters, 46 of them enemies', () => {
+  it('seats them as a pair in B.R. CHAOS for the 34 fighters: 49 fighters, 47 of them enemies', () => {
     for (const who of ['ryuko', 'kiki', 'sww', 'yinan'] as const) {
       for (const seed of [0, 1, 7, 12345]) {
         const battle = brChaosBattle(who, seed);
@@ -513,7 +513,7 @@ describe('the pair as enemies', () => {
         const mate = at % 2 === 0 ? lane[at + 1] : lane[at - 1];
         expect(mate, `${who} ${seed}`).toBe(SEATS[1]);
         expect(lane).toHaveLength(32);
-        expect(players.length + 1, `${who} ${seed}`).toBe(48);
+        expect(players.length + 1, `${who} ${seed}`).toBe(49);
         // The Match seats every one of them.
         const match = Match.story(
           who,
@@ -523,7 +523,7 @@ describe('the pair as enemies', () => {
           undefined,
           true,
         );
-        expect(match.fighters).toHaveLength(48);
+        expect(match.fighters).toHaveLength(49);
         expect(match.fighters.map((f) => f.who)).toEqual(
           expect.arrayContaining(['shuwa', 'toppa']),
         );
@@ -531,11 +531,11 @@ describe('the pair as enemies', () => {
     }
   });
 
-  it('leaves their own pair out of their own CHAOS, with the partner as the delayed ally: 48 fighters', () => {
+  it('leaves their own pair out of their own CHAOS, with the partner as the delayed ally: 49 fighters', () => {
     for (const who of PAIR) {
       const battle = brChaosBattle(who, 7);
       const match = Match.story(who, battle, 7, undefined, undefined, true);
-      expect(match.fighters).toHaveLength(48);
+      expect(match.fighters).toHaveLength(49);
       expect(
         battle.slots.flatMap((slot) => (slot ? [slot.player] : [])),
       ).toEqual(expect.not.arrayContaining([ROSTER.indexOf(who)]));
@@ -600,7 +600,7 @@ describe('the pair’s own B.R. rows (owner, HPA-1072)', () => {
         ['masa', 'times'],
         ['ziro', 'ogi'],
       ],
-      stage3: ['zenka', 'dora', 'alpha', 'shinz'],
+      stage3: ['delta', 'zenka', 'dora', 'alpha', 'shinz'],
     });
     expect(BR_LONG_LINEUPS.shuwa).toEqual([
       ['erus', 'hiso'],
@@ -624,7 +624,7 @@ describe('the pair’s own B.R. rows (owner, HPA-1072)', () => {
         ['sww', 'gigi'],
         ['yinan', 'aya'],
       ],
-      stage3: ['dora', 'alpha', 'shinz', 'zenka'],
+      stage3: ['delta', 'dora', 'alpha', 'shinz', 'zenka'],
     });
     expect(BR_LONG_LINEUPS.toppa).toEqual([
       ['kiki', 'chung'],

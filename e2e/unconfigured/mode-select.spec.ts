@@ -842,7 +842,7 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
 // on a stage of the CHAOS pool (Z Carrier Deck or Chaos Rift, the run
 // seed's pick; HPA-1236) with the canvas counter and the
-// accessible status both reading the same 46 enemies for Ryuko.
+// accessible status both reading the same 47 enemies for Ryuko.
 test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with the counter', async ({
   page,
 }) => {
@@ -914,14 +914,14 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with t
   await expect.poll(() => stageOk, { timeout: 30_000 }).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
-  await expect(health).toContainText('Enemies left: 46', { timeout: 30_000 });
+  await expect(health).toContainText('Enemies left: 47', { timeout: 30_000 });
   const chaos = await waitForStatus(
     page,
     (st) =>
       st.screen === 'battle' &&
-      st.seats.filter((r) => r.side === 'hostile').length === 46,
+      st.seats.filter((r) => r.side === 'hostile').length === 47,
     30_000,
-    'CHAOS never showed 46 hostile seat rows',
+    'CHAOS never showed 47 hostile seat rows',
   );
   expect(chaos.seats[0]).toMatchObject({ key: 'ryuko', side: 'player' });
   // CHAOS still seats its prefetched partner: one ally row (Zoma).
@@ -1340,7 +1340,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   expect(errors).toEqual([]);
 });
 
-// The four bosses (HPA-858) joined the selector with a direct B.R. start;
+// The first four bosses (HPA-858) joined the selector with a direct B.R. start;
 // HPA-1251 keeps their STORY confirm on the first step — while the
 // selector is up after it the route step's header band must stay the mode
 // step's dark backdrop, and it is not read once the arena renders — and
@@ -1397,8 +1397,8 @@ test('bosses: B.R. MODE opens the three-sign route step, CHAOS starts partnerles
   await confirmRoute(() => press('Enter'));
   const bossChaos = await skipToBattle();
 
-  // ZENKA's CHAOS seats her and 47 ordinary-life hostiles: all seventeen
-  // pairs, the prelude and the other three bosses, with no partner and
+  // ZENKA's CHAOS seats her and 48 ordinary-life hostiles: all seventeen
+  // pairs, the prelude and the other four bosses, with no partner and
   // no ZENKA mirror. The accessible count is the whole remaining lane.
   expect(bossChaos.seats[0]).toMatchObject({
     key: 'zenka',
@@ -1406,14 +1406,14 @@ test('bosses: B.R. MODE opens the three-sign route step, CHAOS starts partnerles
     state: 'present',
   });
   const hostiles = bossChaos.seats.slice(1);
-  expect(bossChaos.seats).toHaveLength(48);
-  expect(hostiles).toHaveLength(47);
+  expect(bossChaos.seats).toHaveLength(49);
+  expect(hostiles).toHaveLength(48);
   expect(hostiles.every((r) => r.side === 'hostile')).toBe(true);
   expect(bossChaos.seats.some((r) => r.side === 'ally')).toBe(false);
   expect(hostiles.map((r) => r.key)).not.toContain('zenka');
-  for (const boss of ['alpha', 'shinz', 'dora'])
+  for (const boss of ['alpha', 'shinz', 'dora', 'delta'])
     expect(hostiles.filter((r) => r.key === boss)).toHaveLength(1);
-  expect(bossChaos.enemiesLeft).toBe(47);
+  expect(bossChaos.enemiesLeft).toBe(48);
   const exported = nativeStats(hostiles[0].key);
   expect(hostiles[0].maxHp).toBe(exported.life);
 
@@ -1588,5 +1588,60 @@ test('bosses: SHIN-Z routes to B.R. ANOTHER, DoraEmon his own story', async ({
     timeout: 30_000,
   });
   await expect(health).toContainText(/Time: \d/);
+  expect(errors).toEqual([]);
+});
+
+// DELTA, the fifth boss (owner, 25 Dec 2026): his B.R. opens the boss route
+// step, and ANOTHER's stage 1 seats him native against the drawn pairs.
+test('bosses: DELTA takes B.R. MODE into ANOTHER against doubled pairs', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const {
+    errors,
+    player,
+    opponent,
+    health,
+    press,
+    boards,
+    confirmRoute,
+    shown,
+    skipToBattle,
+  } = await openArena(page);
+
+  // Title → SINGLE → DELTA (cell 4,5): four rights, five downs, pick.
+  await press('g');
+  await press('g');
+  for (const key of ['d', 'd', 'd', 'd', 's', 's', 's', 's', 's'])
+    await press(key);
+  await press('g');
+  await shown('mode select', 'story');
+  await expect
+    .poll(() => boards(MODE_LEFT, MODE_RIGHT), VIEW)
+    .toBeGreaterThan(40);
+
+  // Right to B.R. and Enter: the three-sign route step, ANOTHER picked.
+  await press('d');
+  await shown('mode select', 'br');
+  await press('Enter');
+  await shown('route select', 'boss-br');
+  await confirmRoute(() => press('Enter'));
+  const battle = await skipToBattle();
+
+  expect(battle.seats[0]).toMatchObject({
+    key: 'delta',
+    side: 'player',
+    state: 'present',
+  });
+  const hostiles = battle.seats.slice(1);
+  expect(hostiles).toHaveLength(6);
+  expect(hostiles.every((r) => r.side === 'hostile')).toBe(true);
+  const doubled = 2 * nativeStats(hostiles[0].key).life;
+  expect(hostiles[0].maxHp).toBe(doubled);
+  await expect(player).toHaveAttribute('aria-valuemax', '500');
+  await expect(opponent).toHaveAttribute('aria-valuemax', String(doubled), {
+    timeout: 30_000,
+  });
+  await expect(health).toContainText('Time: Unlimited');
   expect(errors).toEqual([]);
 });
