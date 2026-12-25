@@ -218,6 +218,31 @@ describe('5-TIMES: FIVE TIMES FASTER', () => {
     if (!('dash' in input)) expect(ratio).toBeCloseTo(scale, 1);
   });
 
+  // The run sets its motion once, as it starts, however long it is held.
+  it('slows a run it ends in, held on', () => {
+    const { match, one, two } = fight(600);
+    // Each tick begins with them where they were, so neither meets a wall.
+    const [at, foe] = [one.x, two.x];
+    const speed = (ticks: number, input: Input = { right: true }) => {
+      for (let t = 0; t < ticks; t++) {
+        [one.x, two.x] = [at, foe];
+        match.step(input, {});
+      }
+      return one.x - at;
+    };
+    speed(1, { dash: true, right: true });
+    const plain = speed(20);
+    speed(60, {});
+    quicken(match);
+    speed(1, { dash: true, right: true });
+    expect(speed(20) / plain).toBeCloseTo(1.5, 2);
+    one.timed!.ticks = 1;
+    speed(2);
+    expect(playing(one)).toContain('11');
+    expect(one.timed).toBeNull();
+    expect(speed(1)).toBeCloseTo(plain, 6);
+  });
+
   it('shows a red trail while it runs, and takes it back', () => {
     const { match, one } = fight(1200);
     expect(one.trail).toBeNull();

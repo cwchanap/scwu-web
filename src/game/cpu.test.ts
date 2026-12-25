@@ -54,7 +54,7 @@ const at = (x: number, y = 0) => ({
   fuse: null as Fighter['fuse'],
   hp: 100,
   timed: null as Fighter['timed'],
-  wake: { waiting: [], gapped: -Infinity, stood: null, trail: null },
+  wake: { waiting: [], gapped: -Infinity, stood: null, trail: null, pace: 1 },
 });
 const step = (direction: number, command = 0, duration = 3): CpuStep => ({
   direction,
