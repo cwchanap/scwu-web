@@ -2483,15 +2483,17 @@ export class TrainingScene extends Phaser.Scene {
     // Authored: a generated scheme keeps the colours a swap turns (DELTA's
     // crystals and vents, SHUWA's lamp), as the eight schemes do, or `swapped`
     // would not find them.
+    const generated = palette >= GENERATED_PALETTE_BASE;
+    const swaps = generated ? swapsOf(who as Who)?.colors : undefined;
     const kept = new Set(
-      Object.values(swapsOf(who as Who)?.colors ?? {}).flatMap((pairs) =>
+      Object.values(swaps ?? {}).flatMap((pairs) =>
         pairs.map(([from]) => from),
       ),
     );
     const colors = new Map(
       palettes.map((row) => [
         row[0],
-        palette < GENERATED_PALETTE_BASE
+        !generated
           ? row[palette]
           : kept.has(row[0])
             ? row[0]

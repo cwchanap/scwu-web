@@ -324,7 +324,7 @@ export const bossBrAnotherStages = (who: Boss): BrAnotherStages => {
   const seeded = shuffle(
     BOSS_PLAYERS.filter((player) => player !== self && player !== delta),
   );
-  if (who !== 'delta') seeded.splice(shuffle.draw(4), 0, delta);
+  if (who !== 'delta') seeded.splice(shuffle.draw(seeded.length + 1), 0, delta);
   const bosses = [
     ...seeded,
     ...BOSS_STAGE3_SUFFIX[who].map((partner) => ROSTER.indexOf(partner)),
