@@ -12,7 +12,7 @@ import type { Mark } from './marks';
 // - hole: a floor mark within HOLE_REACH of the target that is not closing (a
 //   mark a fuse's column is out of is as good as gone), and no fuse of its own
 //   burning (a second one is refused).
-// - lowLife: at or below the low-life line, where a low-life super takes its
+// - lowLife: alive, at or below the low-life line, where a low-life super takes its
 //   desperation form, and not already in its timed state.
 
 export const CPU_NEEDS = ['hole', 'lowLife'] as const;
@@ -49,6 +49,6 @@ export function needMet(
         )
       );
     case 'lowLife':
-      return self.hp <= sight.lifeLine && !self.timed;
+      return self.hp > 0 && self.hp <= sight.lifeLine && !self.timed;
   }
 }

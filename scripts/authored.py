@@ -997,7 +997,7 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
         if (not isinstance(table, list) or not table
                 or any(not isinstance(c, dict) or set(c) - {"needs"} != set(CPU_FIELDS) for c in table)
                 or any(not isinstance(c["steps"], list) or not c["steps"] for c in table)):
-            sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)}; refusing to export.")
+            sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)} (and a needs, if any); refusing to export.")
         if lacking := [t for c in table for t in c["steps"] if not isinstance(t, dict) or "command" not in t]:
             sys.exit(f"{who}'s phase cpu has the steps {json.dumps(lacking)}, which press no command; refusing to export.")
         if lost := sorted({t["command"] for c in table for t in c["steps"] if t["command"] and t["command"] not in live}):

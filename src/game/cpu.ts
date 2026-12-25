@@ -113,8 +113,6 @@ export class CpuVM {
   private step = -1;
   private stepTimer = 0;
   private last: Input = {};
-  // Authored (SCWU-81): its fighter's stocks at the last decision tick.
-  private stock = 0;
 
   constructor(
     public entries: readonly CpuEntry[] = RYUKO_CPU,
@@ -138,15 +136,7 @@ export class CpuVM {
     return value;
   }
 
-  input(self: Self, opponent: Body, sight = NO_SIGHT): Input {
-    const spent = self.stock < this.stock;
-    this.stock = self.stock;
-    // Authored (SCWU-81): an entry gated on stocks ends once its fighter pays:
-    // its super is cast, and a press again would cast another or NO SUPER.
-    if (spent && this.entry?.stocks) {
-      this.entry = null;
-      return this.emit({});
-    }
+  input(self: Self, opponent: Body, sight = () => NO_SIGHT): Input {
     if (!this.entry) {
       if (!this.level || --this.timer > 0) return this.emit({});
       this.timer = (this.random() % (101 - this.level)) - this.level + 50;
@@ -167,7 +157,7 @@ export class CpuVM {
           distance >= entry.min &&
           distance <= entry.max &&
           self.stock >= (entry.stocks ?? 0) &&
-          (!entry.needs || needMet(entry.needs, self, opponent, sight)) &&
+          (!entry.needs || needMet(entry.needs, self, opponent, sight())) &&
           Boolean(entry.flags & 1) === airborne(self) &&
           Boolean(entry.flags & 2) === airborne(opponent) &&
           !entry.steps.some((s) => this.blockedCommands.has(s.command))
@@ -195,6 +185,13 @@ export class CpuVM {
       return this.emit({});
     }
     return this.emit(this.stepInput(step, self, opponent));
+  }
+
+  // Authored (SCWU-81): its fighter's script has paid stocks. An entry gated on
+  // them ends there: its super is cast, and a press again, in what is left of
+  // the step, would cast another or play NO SUPER.
+  paid() {
+    if (this.entry?.stocks) this.entry = null;
   }
 
   // 0x40f3a2: a CPU victim ignores its input and guards on rand % 100 < level.

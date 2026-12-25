@@ -459,8 +459,8 @@ cut from the game.
   original fighter's has none).
   Two optional fields say what a distance and a roll cannot (SCWU-81; TOPPA uses both, no original's table has either). An
   entry's `needs` names a state the CPU's fighter must be in at the pick (`src/game/rules/needs.ts`): `hole` (a floor mark of
-  its own within 120 arena px of its target that no column is closing, and no fuse burning) or `lowLife` (at or below its 30%
-  life line, its timed state not running). It is tested after the slot's roll is drawn, as `stocks` is, so no later roll moves.
+  its own within 120 arena px of its target that no column is closing, and no fuse burning) or `lowLife` (alive, at or below
+  its life line, 30% or the cheats' Low HP line, its timed state not running). It is tested after the slot's roll is drawn, as `stocks` is, so no later roll moves.
   A step's `during` lists scripts of the fighter (their keys without "+offset"): the step presses its command only while the
   fighter plays one of them, and ends the entry as soon as the fighter is out of any script (the move is over, or it was hit),
   so a follow-up press waits for its move's window and never comes out as a plain attack. The step still lasts its `duration`
@@ -468,7 +468,7 @@ cut from the game.
 - `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry on stocks: every CPU entry that presses the command, the
   donor's, a graft's or his own, takes that many stocks as its `stocks` (the highest, when it presses two), which `src/game/cpu.ts`
   tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. An entry already
-  picked ends once his stocks fall (SCWU-81), so a super paid for and cut short is not pressed again. His are
+  picked ends once he pays stocks (SCWU-81), so a super paid for and cut short is not pressed again. His are
   `{"2": 3, "3": 1, "4": 1}`: each move's own cost, so the CPU never presses THREE MINUTES below three stocks, or GIANT STEP or SPECIUM RAY below one, where
   the press would only play NO SUPER (251) and waste the decision. A gate banks nothing: SPECIUM RAY is not banked and still fires
   from one stock, and the gate on THREE MINUTES only keeps his entries for it out of the pick until he holds three. What lets a CPU
