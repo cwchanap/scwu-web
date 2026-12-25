@@ -675,9 +675,8 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       expect.arrayContaining([
         RYUKO.axeThrow,
         RYUKO.hitUp,
-        // HPA-1305's SPECIUM, SHUWATCH and BARRIER. Not GIANT STEP (14347):
-        // his CPU has no entry for it since HPA-1114, so it never spends a
-        // stock of the three THREE MINUTES costs.
+        // HPA-1305's SPECIUM, SHUWATCH and BARRIER. GIANT STEP (14347), a
+        // rare entry, has a test of its own below.
         RYUKO.exFire,
         11278,
         12261,
@@ -687,6 +686,43 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       ]),
     );
     expect(lacks.filter((action) => moves.has(action))).toEqual([]);
+  });
+
+  it('stamps with GIANT STEP from mid range for one stock, and never without it (SCWU-81)', () => {
+    // His GIANT STEP entry alone, against RYUKO standing 230 source pixels
+    // away, the far end of its range.
+    const rows = CPU_TABLES.shuwa.filter((e) => e.steps[0].command === 3);
+    expect(rows).toEqual([
+      {
+        flags: 0,
+        probability: 12,
+        min: 60,
+        max: 230,
+        steps: [{ direction: 0, command: 3, duration: 1 }],
+        stocks: 1,
+      },
+    ]);
+    const run = (stock: number) => {
+      const match = new Match('cpu', false, 1, ['ryuko', 'shuwa']);
+      match.cpu = new CpuVM(rows, CPU_LEVEL, 1, CPU_CONTROLS.shuwa);
+      const [ryuko, shuwa] = match.fighters;
+      while (match.roundTicks <= match.fightTick) match.step({});
+      ryuko.x = shuwa.x - 345;
+      shuwa.stock = stock;
+      const played = new Set<unknown>();
+      for (let t = 0; t < 2000 && !played.has(14347); t++) {
+        match.step({});
+        played.add(playing(shuwa));
+      }
+      return { played, stock: shuwa.stock };
+    };
+    const paid = run(1);
+    expect([paid.played.has(14347), paid.stock]).toEqual([true, 0]);
+    const broke = run(0);
+    expect([broke.played.has(14347), broke.played.has(251)]).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it('never presses THREE MINUTES below three stocks (no NO SUPER), and still fires SPECIUM RAY from fewer (HPA-1114)', () => {
@@ -2996,10 +3032,11 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     it('grows in a Vs. CPU round of his own, banking the stocks for it (HPA-1114)', () => {
       // Two CPUs, as the sweep that measured his CPU did: the match drives
       // only the 2P seat, so 1P takes a CPU of its own on the opponent's
-      // table. Seeded (a round of asura, who sits on the left, grows him at
-      // about tick 5000); nothing is set up for it, so the stocks he spends
-      // are the ones he has banked, from three, by being hit and by hitting.
-      const seed = 2;
+      // table. Seeded (a round of asura, who sits on the left, grows him);
+      // nothing is set up for it, so the stocks he spends are the ones he has
+      // banked, from three, by being hit and by hitting. GIANT STEP (SCWU-81)
+      // spends one now and then, so not every seed banks three.
+      const seed = 3;
       const match = new Match(
         'cpu',
         true,
