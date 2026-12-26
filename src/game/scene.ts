@@ -3309,6 +3309,7 @@ export class TrainingScene extends Phaser.Scene {
           const { trail } = actor;
           if (!trail) return [];
           const object = 'clip' in actor ? actor : null;
+          if (object && this.skillEffects.replacesSpark(object)) return [];
           const depth = object
             ? objectDepth(object, setup)
             : this.sprites[index].depth;

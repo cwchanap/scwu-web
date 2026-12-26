@@ -552,6 +552,150 @@ describe('SHUWA and TOPPA skill effects', () => {
     expect(view.error).toContain('Could not load boot');
   });
 
+  it.each([1, -1] as const)(
+    'draws DRILL contact at the overlap facing %i, with a separate guard and no spark on a miss',
+    (d) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const fx = view.skillEffects as SkillEffects;
+      const added = vi.spyOn(scene.add, 'image');
+      const side = d === 1 ? 0 : 1;
+      for (const result of ['hit', 'guard', 'miss']) {
+        const match = new Match(
+          'practice',
+          false,
+          3,
+          side ? ['ryuko', 'toppa'] : ['toppa', 'ryuko'],
+        );
+        const f = match.fighters[side];
+        match.fighters[1 - side].x = f.x + d * (result === 'miss' ? 460 : 150);
+        const forward = d === 1 ? { right: true } : { left: true };
+        const guard = result === 'guard' ? forward : {};
+        const step = (keys: Input) =>
+          side ? match.step(guard, keys) : match.step(keys, guard);
+        for (const keys of [
+          { crouch: true },
+          forward,
+          { ...forward, punch: true },
+        ]) {
+          step(keys);
+          step(keys);
+        }
+        expect(f.branch).toBe(16030);
+        for (let i = 0; i < 13; i++) step({});
+        const sparks = match.effects.filter((e) => e.spark);
+        const originals = match.effects.map(() =>
+          scene.add.image(0, 0, 'original').setVisible(true),
+        );
+        fx.draw(match, originals);
+        const lights = added.mock.results
+          .map((r) => r.value as Phaser.GameObjects.Image)
+          .filter((i) => i.visible && String(i.texture) === 'skill-effects');
+        if (result === 'miss') {
+          expect(sparks).toHaveLength(0);
+          expect(lights).toHaveLength(0);
+          continue;
+        }
+        const [spark] = sparks;
+        expect(spark).toMatchObject({
+          originBranch: 16030,
+          spark: { blocked: result === 'guard' },
+        });
+        expect(sparks.length).toBe(result === 'guard' ? 1 : 2);
+        expect(
+          sparks.every((e) => !originals[match.effects.indexOf(e)].visible),
+        ).toBe(true);
+        expect(lights[0]).toMatchObject({
+          frame: result === 'guard' ? 7 : 10,
+          x: spark.x,
+          y: GROUND + spark.y,
+        });
+        if (result === 'hit')
+          expect((lights[2].x - spark.x) * d).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  it('anchors the opening burst to the rim and lets it clear during the plant stop', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['toppa', 'ryuko']);
+    Object.assign(match.fighters[0], { branch: 16061, age: 0, x: 600 });
+    const rim = spawn(match, 0, 16010, { x: 778, y: 0 });
+    match.effects = [rim];
+    const original = scene.add.image(0, 0, 'original').setVisible(true);
+    const added = vi.spyOn(scene.add, 'image');
+    rim.age = 0;
+    fx.draw(match, [original]);
+    const burst = added.mock.results[1].value as Phaser.GameObjects.Image;
+    expect(burst).toMatchObject({
+      frame: 11,
+      x: 778,
+      y: GROUND,
+      visible: true,
+    });
+    rim.age = 22;
+    fx.draw(match, [original]);
+    expect(burst.visible).toBe(false);
+    expect(original.visible).toBe(true);
+  });
+
+  it('keeps the raised drill on the hands until the pose changes and separates the launch from the rapid sparks', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['toppa', 'ryuko']);
+    const [f, other] = match.fighters;
+    f.stock = 1;
+    other.x = f.x + 150;
+    for (const key of [
+      { crouch: true },
+      { right: true },
+      { crouch: true },
+      { right: true },
+      { right: true, punch: true },
+    ]) {
+      match.step(key, {});
+      match.step(key, {});
+    }
+    expect(f.branch).toBe(16100);
+    const added = vi.spyOn(scene.add, 'image');
+    const draw = () => {
+      fx.draw(
+        match,
+        match.effects.map(() =>
+          scene.add.image(0, 0, 'original').setVisible(true),
+        ),
+      );
+      return added.mock.results
+        .map((r) => r.value as Phaser.GameObjects.Image)
+        .filter((i) => i.visible && String(i.texture) === 'skill-effects');
+    };
+    for (let i = 0; i < 55 && f.age < 54; i++) match.step({}, {});
+    expect(f.age).toBe(54);
+    expect(draw()[1].x).toBeCloseTo(f.x);
+    match.step({}, {});
+    expect(draw()[1].x).toBeCloseTo(f.x + 107 * ART_SCALE);
+    // Both strikes use the same inherited flash. Only the last hit gets a ring.
+    for (const hit of [1, 9]) {
+      for (let i = 0; i < 40 && f.hits < hit; i++) match.step({}, {});
+      expect(f.hits).toBe(hit);
+      match.step({}, {});
+      const spark = match.effects.find(
+        (e) => e.spark && e.age === 0 && e.clip === e.impact,
+      )!;
+      expect(spark).toMatchObject({
+        originBranch: 16106,
+        spark: { kind: hit === 1 ? 6 : 4 },
+      });
+      const atHit = draw().filter(
+        (i) => i.x === spark.x && i.y === GROUND + spark.y,
+      );
+      expect(atHit.map((i) => i.frame)).toEqual(hit === 1 ? [10] : [10, 9]);
+    }
+  });
+
   it('keeps the drill behind the victim, mirrors it and releases it on interruption', () => {
     const { scene, view, artIn } = boot();
     artIn();

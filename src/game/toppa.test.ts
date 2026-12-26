@@ -146,9 +146,10 @@ describe('TOPPA (authored, donor CHUNG)', () => {
     ]);
     // Everything else is gone: his skills and supers (1 to 9, but her GIGA
     // DRILL, FIRE IN THE HOLE and SPIRAL ON take 1 to 3, her DRILL and DIG 4
-    // and 5, HEAVEN PIERCER, BORE and MOLE RUN 6 to 8), the EX entry (13, `--TYPE--`,
+    // and 5, HEAVEN PIERCER, BORE, MOLE RUN and DRILL TOSS 6 to 9),
+    // the EX entry (13, `--TYPE--`,
     // which Changes to his EX mode) and the CPU's rows.
-    expect(names.slice(0, 8)).toEqual([
+    expect(names.slice(0, 9)).toEqual([
       'GIGA DRILL',
       'FIRE IN THE HOLE',
       'SPIRAL ON',
@@ -157,8 +158,9 @@ describe('TOPPA (authored, donor CHUNG)', () => {
       'HEAVEN PIERCER',
       'BORE',
       'MOLE RUN',
+      'DRILL TOSS',
     ]);
-    for (const entry of [8, 12, 19, 20, 21]) {
+    for (const entry of [12, 19, 20, 21]) {
       expect(names[entry]).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -1116,6 +1118,7 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       { gap: 400, ticks: 220 },
       ['voice-bore', 'bore', 'mole-dive', 'mole-burst'],
     ],
+    ['DRILL TOSS', motion('d b b+G'), { gap: 360 }, ['drill-hand']],
     ['DRILL', motion('d f f+G'), {}, ['drill-big']],
     [
       'DRILL · PACK · BLAST',

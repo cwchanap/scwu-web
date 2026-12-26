@@ -351,6 +351,7 @@ export type Spawner = {
   // The originating action an object spawner inherited, if it was one.
   originBranch?: ObjectKey;
   impact?: number;
+  spark?: Effect['spark'];
   // Authored (HPA-1009): the command entry its spawner was in.
   entry?: number;
   mark?: Mark;
@@ -421,6 +422,8 @@ export interface Effect {
   originBranch?: ObjectKey;
   // The hit response that started this spark and its child effects.
   impact?: number;
+  // The strike box can change before the spark's first drawing.
+  spark?: { kind: number; blocked: boolean };
   // Authored (HPA-1357): whether a super made it, as a hit by it ends a giant
   // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
   // an object's own).

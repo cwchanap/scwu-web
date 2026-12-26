@@ -3826,7 +3826,7 @@ describe("TOPPA's authored export", () => {
     };
     const LIGHT = [1, 1, 2, 22, 23, 2];
 
-    it('puts DRILL (↓→G) and DIG (↓←H) in entries 4 and 5, a window of 30 each', () => {
+    it('puts DRILL, DIG and DRILL TOSS in entries 4, 5 and 9 with a 30-tick window', () => {
       const entries = toppa.commands.entries as unknown as Record<
         string,
         unknown
@@ -3859,24 +3859,37 @@ describe("TOPPA's authored export", () => {
           steps: { command: number; during?: number[] }[];
         }[];
       };
-      expect([levels['16030'], levels['16050']]).toEqual([31, 31]);
+      expect(entries[8]).toEqual({
+        name: 'DRILL TOSS',
+        window: 30,
+        air: 0,
+        near: 16080,
+        far: 16080,
+        crouch: 16080,
+        steps: [any, down, any, back, 0x2080],
+      });
+      expect([levels['16030'], levels['16050'], levels['16080']]).toEqual([
+        31, 31, 31,
+      ]);
+      expect(strike(16081)).toEqual([18, LIGHT]);
       // The donor's rows the export keeps (the first 24) press none of her
-      // new entries (1 to 8), and her own nine (HPA-1269, SCWU-81, `cpu` in
-      // the spec) press all eight and her G and H (18 and 19), with a step of
+      // new entries (1 to 9), and her own ten (HPA-1269, SCWU-81, `cpu` in
+      // the spec) press all nine and her G and H (18 and 19), with a step of
       // nothing (0) in the H chain; GIGA DRILL (1) and FIRE IN THE HOLE (2)
       // wait for one stock.
       const pressed = (rows: typeof cpu) =>
         rows.flatMap((row) => row.steps.map((s) => s.command));
-      expect(cpu).toHaveLength(33);
+      expect(cpu).toHaveLength(34);
       expect(pressed(cpu.slice(0, 24)).length).toBeGreaterThan(0);
-      for (let entry = 1; entry <= 8; entry++)
+      for (let entry = 1; entry <= 9; entry++)
         expect(pressed(cpu.slice(0, 24))).not.toContain(entry);
       expect(
         [...new Set(pressed(cpu.slice(24)))].sort((a, b) => a - b),
-      ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 19]);
-      // H H H, BORE, DRILL, DIG, GIGA DRILL, MOLE RUN, FIRE IN THE HOLE,
+      ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 18, 19]);
+      // H H H, BORE, DRILL, DIG, DRILL TOSS, GIGA DRILL, MOLE RUN, FIRE IN THE HOLE,
       // SPIRAL ON and HEAVEN PIERCER, in that order (where two match, the later wins).
       expect(cpu.slice(24).map((row) => [row.stocks, row.needs])).toEqual([
+        [undefined, undefined],
         [undefined, undefined],
         [undefined, undefined],
         [undefined, undefined],

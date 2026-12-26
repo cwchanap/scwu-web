@@ -3361,6 +3361,7 @@ export class Match {
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
       originBranch: parent.branch ?? parent.originBranch,
       impact: parent.impact,
+      spark: parent.spark,
       // Authored (HPA-1357): a super's objects are known for one (HPA-1009:
       // and for the move it was, which the move memory reads).
       super: parent.super,
@@ -5613,6 +5614,7 @@ export class Match {
             originBranch:
               'clip' in source ? source.clip : (source.branch ?? undefined),
             impact: effect,
+            spark: { kind: box.kind, blocked },
           },
           this.fighters.indexOf(f),
           {
