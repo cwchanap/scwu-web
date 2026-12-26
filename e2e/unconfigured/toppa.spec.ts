@@ -11,11 +11,15 @@ import { setOpponent } from '../training';
 // of hers on the select screen (HPA-1269), her voice and sounds heard from the
 // browser, her guide page, and the Menu's Vs. CPU with her as the opponent.
 
-// The e2e bundle's hook on the running scene (scene.ts, __SCWU_E2E__): her
-// marks and the effect objects of the match.
+// The e2e bundle's scene hook reads her marks and holds the cutaway for a screenshot.
 type E2EScene = {
+  scene: { pause(): void; resume(): void };
   match: {
-    fighters: { marks: { x: number }[] }[];
+    fighters: {
+      marks: { x: number }[];
+      branch: number | string | null;
+      age: number;
+    }[];
     effects: { clip: number | string; mark?: unknown }[];
   };
 };
@@ -430,16 +434,30 @@ test('HEAVEN PIERCER catches, cuts to space and returns to the stage', async ({
     [['KeyA'], 2],
     [['KeyA', 'KeyG'], 2],
   ]);
-  // The helix only appears on ticks 95–229. Check it immediately after
-  // the motion: waiting on the sound poll can miss the whole ascent on
-  // a busy runner. The audio recorder keeps every start for us.
+  // Space lasts only from tick 167 to 229. Watch each frame in the browser
+  // and pause Phaser there so a slow CI screenshot still sees the helix.
+  const paused = await page.waitForFunction(
+    () => {
+      const { match, scene } = (
+        globalThis as typeof globalThis & { __scwuScene: E2EScene }
+      ).__scwuScene;
+      const toppa = match.fighters[0];
+      if (toppa.branch !== 16202 || toppa.age < 167 || toppa.age >= 230) return;
+      scene.pause();
+      return scene;
+    },
+    undefined,
+    { timeout: 10000 },
+  );
   const helix = [0x60ffc9, 0x19c48f];
-  await expect
-    .poll(() => pixelsOf(page, helix), {
-      timeout: 10000,
-    })
-    .toBeGreaterThan(10);
-  await page.screenshot({ path: test.info().outputPath('piercer.png') });
+  try {
+    await expect.poll(() => pixelsOf(page, helix)).toBeGreaterThan(10);
+    await page.screenshot({ path: test.info().outputPath('piercer.png') });
+  } finally {
+    await paused.evaluate((scene) => {
+      scene!.resume();
+    });
+  }
   await expect(opponent).toHaveText('330', { timeout: 10000 });
   await expect.poll(() => pixelsOf(page, helix)).toBe(0);
   await expect
