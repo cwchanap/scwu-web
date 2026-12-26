@@ -5561,6 +5561,18 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
+            name: 'REAP',
+            input: '<span class="motion">↓←</span><kbd>H</kbd>',
+            desc: 'Slide forward and sweep the legs with the split lance. A standing guard gets knocked down. Block low to take chip damage and create space. The pushback puts you out of jab range.',
+            cost: 0,
+          },
+          {
+            name: 'ROUND',
+            input: '<span class="motion">↓↓</span><kbd>G</kbd>',
+            desc: 'Tap down twice and punch to spin immediately. The lance knocks down enemies on both sides. A block leaves you open for 0.5 seconds.',
+            cost: 0,
+          },
+          {
             name: 'PASS · BACK · ROUND',
             input:
               '<span class="motion">↓←</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
@@ -5614,7 +5626,7 @@ export const GUIDES_DATA = {
           {
             name: 'ECHO',
             input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
-            desc: 'His armour repeats his last move from where he began it, at 70% damage: a lance or split chain, LUNGE, PASS or CRASH INTRUDE, entered while he plays it (CRASH INTRUDE only from its landing onward, never off screen) or within 1.0 second after. With nothing to repeat, or no stock, it does nothing and spends nothing. One afterimage at a time.',
+            desc: 'His armour repeats his last move from where he began it, at 70% damage: a lance or split chain, LUNGE, PASS, ROUND or CRASH INTRUDE, entered while he plays it (CRASH INTRUDE only from its landing onward, never off screen) or within 1.0 second after. With nothing to repeat, or no stock, it does nothing and spends nothing. One afterimage at a time.',
             cost: 1,
           },
           {

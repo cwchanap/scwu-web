@@ -1863,8 +1863,11 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
 
   // A blow that lands on his bare standing (no guard, no move) leaves him the
   // 42 ticks the HPA-1010 test counted: the reaction, then the crack.
-  it('cracks 42 ticks after a blow that finds him standing (seed 3)', () => {
+  it('cracks 42 ticks after a blow that finds him standing', () => {
     const match = new Match('cpu', false, 3, ['ryuko', 'delta']);
+    // Isolate the standing hit from the opening roll. The cases above play
+    // the full table, which can now start by walking or raising LANCE WALL.
+    match.cpu = new CpuVM([], 0);
     while (match.roundTicks <= match.fightTick) match.step({});
     const [ryuko, delta] = match.fighters;
     delta.x = ryuko.x + 100;

@@ -99,7 +99,16 @@ interface Move {
   // Whether `key` at `age` is a tick to press the next step's button on.
   press: (key: unknown, age: number) => boolean;
 }
-const VARIANTS = new Set(['17011', '17013', '17021', '17023', '179', '187']);
+const VARIANTS = new Set([
+  '17011',
+  '17017',
+  '17013',
+  '17021',
+  '17026',
+  '17023',
+  '179',
+  '187',
+]);
 const MOVES: Move[] = [
   {
     name: 'the Lance chain',
@@ -248,6 +257,15 @@ describe.each([0, 1] as const)(
           17031: 87,
           17032: 51,
         });
+      });
+
+      it('echoes a standalone ROUND as a single spin', () => {
+        const d = duel(side, 120);
+        press(d, 8);
+        expect(playing(d.f)).toBe(17024);
+        d.run(90);
+        press(d);
+        expect(d.body()?.echo?.steps).toEqual([{ key: 17024, at: 0 }]);
       });
 
       it('is entry 5, ↓←↓←G, for one stock, and takes the cast’s super level', () => {
@@ -605,7 +623,7 @@ describe.each([0, 1] as const)(
         ],
         [
           'in the window of SPLIT',
-          (d: Duel) => base(d.f.branch) === 17011 && d.f.age === 2,
+          (d: Duel) => base(d.f.branch) === 17017 && d.f.age === 2,
           2,
         ],
       ] as const)(
@@ -787,7 +805,9 @@ describe.each([0, 1] as const)(
       // his and where his began, the blow's branch taken as his script takes
       // it (the move stops where it lands) instead of running on.
       const how = [
-        ['on a hit', 120, {}],
+        // Leave room for LUNGE's step. At point blank the opponent pushes
+        // Delta back, while the afterimage has no solid body.
+        ['on a hit', 210, {}],
         ['on a guard', 120, 'guard'],
         ['on a whiff', 700, {}],
       ] as const;
@@ -845,7 +865,7 @@ describe.each([0, 1] as const)(
       // gaps are where the second step reaches no further than the first and
       // the last does.
       const rows: [string, number, Move, number][] = [
-        ...[250, 300, 350, 400].map(
+        ...[290, 300, 350, 400].map(
           (gap) =>
             [MOVES[2].name, gap, MOVES[2], 17013] as [
               string,

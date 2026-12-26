@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
+import { animationFrame } from './animations';
 import { ART_SCALE } from './characters';
 import { FIGHTER_Z } from './matchActors';
 import { STAGE_PIERCER } from './rules/piercer';
-import { GROUND } from './matchWorld';
+import { GROUND, WIDTH } from './matchWorld';
 import type { Match } from './match';
 import type { Effect, Fighter } from './matchTypes';
 import { depthOf } from './hud';
@@ -36,6 +37,96 @@ const countGlyph = (e: Effect) =>
 // A struck fighter drops one layer below the normal fighter layer.
 const behind = depthOf(FIGHTER_Z - 2, 0),
   front = depthOf(84, 0);
+
+// CRASH INTRUDE offsets the drawing away from the fighter's position.
+// Only the launch stance and planted landing have a body at that position.
+export function inCrashFlight(f: Fighter) {
+  return (
+    f.who === 'delta' &&
+    f.action === 'script' &&
+    typeof f.branch === 'number' &&
+    f.branch >= 17030 &&
+    f.branch <= 17033 &&
+    !animationFrame(f.branch, f.age, f.who).body?.length
+  );
+}
+
+// Hide superseded lettering only on screen. Freeing the objects early would
+// change the slot order of later spawns. Simultaneous hits can share an age.
+export function olderCount(e: Effect, effects: readonly Effect[]) {
+  const group = e.glyphOf;
+  return (
+    !!group &&
+    effects.some((other) => {
+      const next = other.glyphOf;
+      return (
+        next &&
+        next !== group &&
+        next.victim === group.victim &&
+        (next.striker === 'delta' || group.striker === 'delta') &&
+        other.age >= 0 &&
+        (other.age < e.age || (other.age === e.age && next.count > group.count))
+      );
+    })
+  );
+}
+
+// Move the entire count by the same amount. A clipped count sits one row
+// higher so shifting it inward doesn't cover the next opponent's count.
+export function deltaCountShift(
+  e: Effect,
+  effects: readonly Effect[],
+  scroll: number,
+) {
+  const group = e.glyphOf;
+  if (group?.striker !== 'delta') return 0;
+  const { label, digits, width } = ui.combo;
+  const anchor = effects.find(
+    (other) => other.glyphOf === group && other.clip === label,
+  );
+  if (!anchor) return 0;
+  const x = anchor.x - scroll;
+  const text = animationFrame(label, e.age, 'kgt');
+  const digit = animationFrame(digits[0], e.age, 'kgt');
+  const left =
+    (width * (String(group.count).length - 1) - digit.dx) * ART_SCALE;
+  const right = (text.dx + text.width) * ART_SCALE;
+  if (x + right <= 0 || x - left >= WIDTH) return 0;
+  return Math.max(left, Math.min(WIDTH - right, x)) - x;
+}
+
+// Only the nine rapid pulses use response 406. The knockdown (340) spawns
+// some of the same particles, so use their original response, not their clip.
+export function fadeVoltekka(e: Effect, sprite: Phaser.GameObjects.Image) {
+  if (e.who !== 'delta' || e.originBranch !== 17160 || e.impact !== 406) return;
+  const peak = e.clip === 406 ? 0.8 : 0.4;
+  sprite.setAlpha(sprite.alpha * peak * Math.max(0, 1 - e.age / 13));
+}
+
+// Use the existing art on the effect's clock, including an ECHO replay.
+// JOIN's weapon spark still plays on block or miss. Only a clean contact
+// replaces the shared knockdown flash (340) with the larger green star.
+export function deltaAccent(e: Effect) {
+  if (e.who !== 'delta') return;
+  if (e.originBranch === 17014 && e.clip === 340) {
+    const pose = animationFrame(17074, Math.floor(e.age / 2), e.who);
+    return { pose, x: e.x, y: e.y, scaleX: 2.3, scaleY: 2.3, angle: 0 };
+  }
+  if (e.originBranch === 17016 && e.clip === 17075) {
+    // Turn the short slash along the floor. Keep its pivot fixed as the
+    // later frames break away and their cropped heights change.
+    const pose = animationFrame(17073, Math.floor((e.age * 3) / 4), e.who);
+    const offset = pose.dy - pose.height / 2;
+    return {
+      pose,
+      x: e.x - e.facing * (75 + offset) * ART_SCALE,
+      y: e.y + (pose.dx * 0.55 - 14) * ART_SCALE,
+      scaleX: 0.55,
+      scaleY: 1,
+      angle: (e.facing * Math.PI) / 2,
+    };
+  }
+}
 
 // All accents sample the actor's current clock. A paused or interrupted
 // move never leaves an independent tween running in the next screen.

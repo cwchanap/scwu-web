@@ -59,7 +59,9 @@
       "2": "FLASHBACK",
       "3": "FULL RECALL",
       "4": "BLASTER VOLTEKKA",
-      "5": "ECHO"
+      "5": "ECHO",
+      "7": "REAP",
+      "8": "ROUND"
     },
     "new": {
       "6": {
@@ -133,6 +135,22 @@
         "air": 0,
         "crouch": 17170,
         "steps": [12288, 12292, 12288, 12294, 12288, 12292, 12288, 12294, 8320]
+      },
+      "7": {
+        "window": 40,
+        "near": 17016,
+        "far": 17016,
+        "air": 0,
+        "crouch": 17016,
+        "steps": [12288, 12292, 12288, 12294, 8208]
+      },
+      "8": {
+        "window": 30,
+        "near": 17024,
+        "far": 17024,
+        "air": 0,
+        "crouch": 17024,
+        "steps": [12292, 12289, 12292, 8320]
       }
     }
   },
@@ -144,7 +162,9 @@
     "17120": 41,
     "17130": 41,
     "17160": 41,
-    "17170": 41
+    "17170": 41,
+    "17016": 31,
+    "17024": 31
   },
   "cutInputs": [37],
   "clipImages": {
@@ -534,19 +554,16 @@
           {
             "direction": 0,
             "command": 9,
-            "duration": 1
+            "duration": 0
           },
           {
             "direction": 0,
             "command": 19,
-            "duration": 40
-          },
-          {
-            "direction": 0,
-            "command": 19,
-            "duration": 40
+            "duration": 68,
+            "during": [17021, 17026, 17023]
           }
-        ]
+        ],
+        "fixedTiming": true
       },
       {
         "flags": 0,
@@ -557,21 +574,32 @@
           {
             "direction": 0,
             "command": 9,
-            "duration": 1
+            "duration": 0
           },
           {
             "direction": 0,
             "command": 19,
-            "duration": 40
-          },
-          {
-            "direction": 0,
-            "command": 19,
-            "duration": 40
+            "duration": 69,
+            "during": [17021, 17026, 17023]
           },
           {
             "direction": 0,
             "command": 5,
+            "duration": 1,
+            "during": [17024, 17025]
+          }
+        ],
+        "fixedTiming": true
+      },
+      {
+        "flags": 0,
+        "probability": 30,
+        "min": 60,
+        "max": 190,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 7,
             "duration": 1
           }
         ]
@@ -702,6 +730,89 @@
             "command": 2,
             "duration": 1
           }
+        ],
+        "needs": "learned"
+      },
+      {
+        "flags": 0,
+        "probability": 25,
+        "min": 0,
+        "max": 1180,
+        "needs": "br",
+        "steps": [
+          {
+            "direction": 0,
+            "command": 15,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 220,
+            "during": [17030, 17031]
+          }
+        ]
+      },
+      {
+        "flags": 2,
+        "probability": 42,
+        "min": 0,
+        "max": 1180,
+        "needs": "br",
+        "steps": [
+          {
+            "direction": 0,
+            "command": 15,
+            "duration": 1
+          },
+          {
+            "direction": 0,
+            "command": 20,
+            "duration": 220,
+            "during": [17030, 17031]
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 45,
+        "min": 0,
+        "max": 115,
+        "needs": "brCrowd",
+        "steps": [
+          {
+            "direction": 0,
+            "command": 8,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 100,
+        "min": 0,
+        "max": 1180,
+        "needs": "brCrowd",
+        "steps": [
+          {
+            "direction": 0,
+            "command": 4,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 2,
+        "probability": 100,
+        "min": 0,
+        "max": 1180,
+        "needs": "brCrowd",
+        "steps": [
+          {
+            "direction": 0,
+            "command": 4,
+            "duration": 1
+          }
         ]
       }
     ]
@@ -733,12 +844,12 @@
       {
         "starts": [17010],
         "steps": [17010, 17012, 17014],
-        "variants": [17011, 17013, 17015]
+        "variants": [17011, 17017, 17013, 17015]
       },
       {
-        "starts": [17020],
+        "starts": [17020, 17024],
         "steps": [17020, 17022, 17024],
-        "variants": [17021, 17023, 17025]
+        "variants": [17021, 17023, 17025, 17026]
       },
       {
         "starts": [17030],
@@ -809,7 +920,8 @@
         "183": 9,
         "184": 9,
         "185": 8,
-        "17060": 16
+        "17060": 16,
+        "17016": 18
       },
       "replace": 37
     },
@@ -1022,6 +1134,19 @@
       ]
     },
     {
+      "flags": 0,
+      "probability": 55,
+      "min": 150,
+      "max": 1400,
+      "steps": [
+        {
+          "direction": 2,
+          "command": 0,
+          "duration": 20
+        }
+      ]
+    },
+    {
       "flags": 2,
       "probability": 100,
       "min": 0,
@@ -1116,53 +1241,48 @@
     {
       "flags": 0,
       "probability": 40,
-      "min": 110,
-      "max": 220,
+      "min": 70,
+      "max": 160,
       "steps": [
         {
           "direction": 0,
           "command": 6,
-          "duration": 1
+          "duration": 0
         },
         {
           "direction": 0,
           "command": 19,
-          "duration": 40
-        },
-        {
-          "direction": 0,
-          "command": 19,
-          "duration": 40
+          "duration": 38,
+          "during": [17011, 17017, 17013]
         }
-      ]
+      ],
+      "fixedTiming": true
     },
     {
       "flags": 0,
       "probability": 25,
-      "min": 110,
-      "max": 220,
+      "min": 70,
+      "max": 90,
       "steps": [
         {
           "direction": 0,
           "command": 6,
-          "duration": 1
+          "duration": 0
         },
         {
           "direction": 0,
           "command": 19,
-          "duration": 40
-        },
-        {
-          "direction": 0,
-          "command": 19,
-          "duration": 40
+          "duration": 38,
+          "during": [17011, 17017, 17013]
         },
         {
           "direction": 0,
           "command": 5,
-          "duration": 1
+          "duration": 1,
+          "during": [17014, 17015]
         }
-      ]
+      ],
+      "fixedTiming": true
     },
     {
       "flags": 0,
@@ -1173,17 +1293,53 @@
         {
           "direction": 0,
           "command": 9,
+          "duration": 0
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 68,
+          "during": [17021, 17026, 17023]
+        }
+      ],
+      "fixedTiming": true
+    },
+    {
+      "flags": 0,
+      "probability": 20,
+      "min": 0,
+      "max": 150,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 9,
+          "duration": 0
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 69,
+          "during": [17021, 17026, 17023]
+        },
+        {
+          "direction": 0,
+          "command": 5,
+          "duration": 1,
+          "during": [17024, 17025]
+        }
+      ],
+      "fixedTiming": true
+    },
+    {
+      "flags": 0,
+      "probability": 30,
+      "min": 60,
+      "max": 190,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 7,
           "duration": 1
-        },
-        {
-          "direction": 0,
-          "command": 19,
-          "duration": 40
-        },
-        {
-          "direction": 0,
-          "command": 19,
-          "duration": 40
         }
       ]
     },
@@ -1253,6 +1409,95 @@
           "duration": 1
         }
       ]
+    },
+    {
+      "flags": 0,
+      "probability": 24,
+      "min": 100,
+      "max": 600,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 2,
+          "duration": 1
+        }
+      ],
+      "needs": "learned"
+    },
+    {
+      "flags": 0,
+      "probability": 25,
+      "min": 0,
+      "max": 1180,
+      "needs": "br",
+      "steps": [
+        {
+          "direction": 0,
+          "command": 15,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 220,
+          "during": [17030, 17031]
+        }
+      ]
+    },
+    {
+      "flags": 2,
+      "probability": 42,
+      "min": 0,
+      "max": 1180,
+      "needs": "br",
+      "steps": [
+        {
+          "direction": 0,
+          "command": 15,
+          "duration": 1
+        },
+        {
+          "direction": 0,
+          "command": 20,
+          "duration": 220,
+          "during": [17030, 17031]
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 45,
+      "min": 0,
+      "max": 115,
+      "needs": "brCrowd",
+      "steps": [
+        {
+          "direction": 0,
+          "command": 8,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 60,
+      "min": 0,
+      "max": 190,
+      "needs": "outsideBr",
+      "steps": [
+        {
+          "direction": 0,
+          "command": 9,
+          "duration": 0
+        },
+        {
+          "direction": 0,
+          "command": 19,
+          "duration": 68,
+          "during": [17021, 17026, 17023]
+        }
+      ],
+      "fixedTiming": true
     }
   ],
   "cpuStocks": {
@@ -1261,5 +1506,40 @@
     "3": 3,
     "4": 3,
     "5": 1
-  }
+  },
+  "patch": [
+    {
+      "script": "32",
+      "add": {
+        "t": 49,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 17080
+      }
+    },
+    {
+      "script": "32+3",
+      "add": {
+        "t": 0,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 17080
+      }
+    },
+    {
+      "script": "33",
+      "add": {
+        "t": 55,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 17080
+      }
+    }
+  ]
 }

@@ -123,11 +123,19 @@ const ready = (f: Fighter, rec: Recording) =>
 
 // A script of the fighter's begins (match.ts enterSource): the first step of one
 // of his spec's moves starts a recording, a later step of it adds to it.
-export function echoNote(f: Fighter, key: number, offset: number, now: number) {
+export function echoNote(
+  f: Fighter,
+  key: number,
+  offset: number,
+  now: number,
+  chained = false,
+) {
   const spec = echoOf(f.who);
   if (!spec || offset) return;
   const start = spec.moves.find((move) => move.starts.includes(key));
-  if (start)
+  // A finisher can also be entered directly. A jump within its own
+  // chain keeps the opening steps, while a fresh command starts anew.
+  if (start && !(chained && f.recording?.move === start))
     f.recording = {
       move: start,
       x: f.x,

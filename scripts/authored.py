@@ -1042,9 +1042,9 @@ def phase_data(who, spec, scripts, commands, donor_stocks):
         table = phase["cpu"]
         live = {n for n in commands["keep"]} | {int(n) for n in commands.get("new", {})}
         if (not isinstance(table, list) or not table
-                or any(not isinstance(c, dict) or set(c) - {"needs"} != set(CPU_FIELDS) for c in table)
+                or any(not isinstance(c, dict) or set(c) - {"needs", "fixedTiming"} != set(CPU_FIELDS) for c in table)
                 or any(not isinstance(c["steps"], list) or not c["steps"] for c in table)):
-            sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)} (and a needs, if any); refusing to export.")
+            sys.exit(f"{who}'s phase cpu is not a list of entries with {list(CPU_FIELDS)} (optionally needs and fixedTiming); refusing to export.")
         if lacking := [t for c in table for t in c["steps"] if not isinstance(t, dict) or "command" not in t]:
             sys.exit(f"{who}'s phase cpu has the steps {json.dumps(lacking)}, which press no command; refusing to export.")
         if lost := sorted({t["command"] for c in table for t in c["steps"] if t["command"] and t["command"] not in live}):
@@ -1068,15 +1068,17 @@ def phase_swaps(who, swaps, name):
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake")
+CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr")
 
 
 def check_cpu(who, cpu, scripts):
     """The optional fields of an authored fighter's CPU entries (SCWU-81, the spec's `cpu`), passed through
     as written: an entry's `needs` is one of CPU_NEEDS, and a step's `during` a non-empty list of whole numbers that are
     scripts of the fighter (`scripts`, their keys without "+offset"), on a step that presses a command. No donor entry
-    has either field."""
+    has these fields. An entry may also opt into fixed step timing."""
     for entry in cpu:
+        if "fixedTiming" in entry and not isinstance(entry["fixedTiming"], bool):
+            sys.exit(f"{who}'s CPU entry fixedTiming must be true or false; refusing to export.")
         if "needs" in entry and entry["needs"] not in CPU_NEEDS:
             sys.exit(f"{who}'s CPU entry needs {json.dumps(entry['needs'])}, not one of {list(CPU_NEEDS)}; refusing to export.")
         for step in entry["steps"]:

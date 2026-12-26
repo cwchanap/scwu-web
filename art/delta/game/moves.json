@@ -2127,7 +2127,7 @@
           "t": 10,
           "op": "handler",
           "slot": 3,
-          "action": 17011
+          "action": 17017
         },
         {
           "t": 10,
@@ -2173,7 +2173,7 @@
       ]
     },
     "17011": {
-      "name": "LUNGE, on a hit or a guard: the window for SPLIT",
+      "name": "LUNGE, on a hit, step into range: the window for SPLIT",
       "frames": [
         {
           "draw": "lunge-2",
@@ -2201,11 +2201,16 @@
         },
         {
           "t": 0,
-          "op": "motion"
+          "op": "motion",
+          "vx": 550
         },
         {
           "t": 0,
           "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "motion"
         },
         {
           "t": 6,
@@ -2502,6 +2507,55 @@
         }
       ]
     },
+    "17017": {
+      "name": "LUNGE, on guard: the window for SPLIT",
+      "frames": [
+        {
+          "draw": "lunge-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "lunge-1",
+          "ticks": 8,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
+        },
+        {
+          "t": 0,
+          "op": "motion"
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "command",
+          "action": 17012,
+          "window": 20,
+          "steps": [12289, 8320]
+        },
+        {
+          "t": 6,
+          "op": "variable",
+          "index": 2
+        }
+      ]
+    },
     "17020": {
       "name": "PASS (down back punch): a low thrust as he steps in, 14",
       "frames": [
@@ -2560,7 +2614,7 @@
           "t": 8,
           "op": "handler",
           "slot": 3,
-          "action": 17021
+          "action": 17026
         },
         {
           "t": 8,
@@ -2606,7 +2660,7 @@
       ]
     },
     "17021": {
-      "name": "PASS, on a hit or a guard: the window for BACK",
+      "name": "PASS, on a hit: the window for BACK",
       "frames": [
         {
           "draw": "pass-2",
@@ -7733,6 +7787,359 @@
         }
       ],
       "events": []
+    },
+    "17016": {
+      "name": "REAP (down back kick): sliding low lance sweep",
+      "frames": [
+        {
+          "draw": "pass-1",
+          "ticks": 6,
+          "body": ["stand"]
+        },
+        {
+          "draw": "sweep-1",
+          "ticks": 12,
+          "body": ["crouch"]
+        },
+        {
+          "draw": "sweep-2",
+          "ticks": 12,
+          "body": ["crouch", [75, -44, 55, 16, 2, 120]]
+        },
+        {
+          "draw": "sweep-1",
+          "ticks": 12,
+          "body": ["crouch"]
+        },
+        {
+          "draw": "armed-crouch",
+          "ticks": 9,
+          "body": ["crouch"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 5,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "power",
+          "selfPower": 6
+        },
+        {
+          "t": 10,
+          "op": "motion",
+          "vx": 400
+        },
+        {
+          "t": 18,
+          "op": "sound",
+          "index": 37
+        },
+        {
+          "t": 18,
+          "op": "responses",
+          "ids": [7, 7, 7, 7, 26, 7]
+        },
+        {
+          "t": 18,
+          "op": "box",
+          "x": 72,
+          "y": -40,
+          "w": 60,
+          "h": 29,
+          "kind": 7,
+          "damage": 40
+        },
+        {
+          "t": 18,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17075,
+          "x": 129,
+          "y": -48
+        },
+        {
+          "t": 24,
+          "op": "motion",
+          "vx": 0
+        },
+        {
+          "t": 24,
+          "op": "box"
+        }
+      ]
+    },
+    "17026": {
+      "name": "PASS, on guard: follow the pushback and let guard recover before BACK",
+      "frames": [
+        {
+          "draw": "pass-2",
+          "ticks": 14,
+          "body": ["stand"]
+        },
+        {
+          "draw": "pass-1",
+          "ticks": 10,
+          "body": ["stand"]
+        },
+        {
+          "draw": "idle",
+          "ticks": 6,
+          "body": ["stand"]
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "window",
+          "mode": 2,
+          "type": 1,
+          "action": 17170
+        },
+        {
+          "t": 0,
+          "op": "motion",
+          "vx": 0
+        },
+        {
+          "t": 0,
+          "op": "box"
+        },
+        {
+          "t": 6,
+          "op": "variable",
+          "index": 2
+        },
+        {
+          "t": 7,
+          "op": "motion",
+          "vx": 300
+        },
+        {
+          "t": 22,
+          "op": "motion",
+          "vx": 0
+        },
+        {
+          "t": 22,
+          "op": "command",
+          "action": 17022,
+          "window": 36,
+          "steps": [12289, 8320]
+        }
+      ]
+    },
+    "17080": {
+      "name": "One step ahead: walk into the waiting Echo after the round or VS banner",
+      "frames": [
+        {
+          "draw": "idle",
+          "ticks": 12,
+          "body": []
+        },
+        {
+          "draw": "idle-2",
+          "ticks": 12,
+          "body": []
+        },
+        {
+          "draw": "idle-3",
+          "ticks": 27,
+          "body": []
+        },
+        {
+          "draw": "walk-1",
+          "ticks": 12,
+          "body": []
+        },
+        {
+          "draw": "walk-2",
+          "ticks": 16,
+          "body": []
+        },
+        {
+          "draw": "walk-3",
+          "ticks": 18,
+          "body": []
+        },
+        {
+          "draw": "walk-2",
+          "ticks": 16,
+          "body": []
+        },
+        {
+          "draw": "walk-1",
+          "ticks": 18,
+          "body": []
+        },
+        {
+          "draw": "idle",
+          "ticks": 10,
+          "body": []
+        },
+        {
+          "draw": "idle-2",
+          "ticks": 10,
+          "body": []
+        },
+        {
+          "draw": "idle-3",
+          "ticks": 14,
+          "body": []
+        },
+        {
+          "draw": "idle",
+          "ticks": 34,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion",
+          "vx": 0
+        },
+        {
+          "t": 13,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17074,
+          "x": 3,
+          "y": -116
+        },
+        {
+          "t": 13,
+          "op": "spawn",
+          "flags": 4,
+          "action": 17081,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "t": 51,
+          "op": "motion",
+          "vx": 125
+        },
+        {
+          "t": 131,
+          "op": "motion",
+          "vx": 0
+        },
+        {
+          "t": 131,
+          "op": "spawn",
+          "flags": 5,
+          "action": 17074,
+          "x": 3,
+          "y": -116
+        }
+      ]
+    },
+    "17081": {
+      "name": "Entrance Echo: lead by one stride, plant the lance, dissolve",
+      "frames": [
+        {
+          "draw": "armed-walk-1",
+          "ticks": 9,
+          "body": []
+        },
+        {
+          "draw": "armed-walk-2",
+          "ticks": 10,
+          "body": []
+        },
+        {
+          "draw": "armed-walk-3",
+          "ticks": 12,
+          "body": []
+        },
+        {
+          "draw": "armed-walk-2",
+          "ticks": 10,
+          "body": []
+        },
+        {
+          "draw": "armed-walk-1",
+          "ticks": 9,
+          "body": []
+        },
+        {
+          "draw": "armed-idle",
+          "ticks": 70,
+          "body": []
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "op": "motion",
+          "vx": 200
+        },
+        {
+          "t": 0,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 26
+        },
+        {
+          "t": 5,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 18
+        },
+        {
+          "t": 10,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 9
+        },
+        {
+          "t": 50,
+          "op": "motion",
+          "vx": 0
+        },
+        {
+          "t": 90,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 13
+        },
+        {
+          "t": 100,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 18
+        },
+        {
+          "t": 110,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 24
+        },
+        {
+          "t": 115,
+          "op": "color",
+          "r": -18,
+          "g": 10,
+          "b": 3,
+          "fade": 29
+        }
+      ]
     }
   }
 }

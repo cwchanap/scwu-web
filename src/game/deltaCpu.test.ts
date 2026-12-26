@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { brChaosBattle } from './br-chaos';
 import { memoryOf, phaseOf } from './characters';
 import type { Who } from './characters';
 import { CpuVM, CPU_CONTROLS, CPU_LEVEL, CPU_TABLES } from './cpu';
@@ -7,6 +8,7 @@ import type { CpuEntry } from './cpu';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
 import { phaseBegin } from './rules/phase';
+import { ROSTER } from './select';
 import { enter, playing } from './testing';
 
 // HPA-1011: a CPU DELTA from his two tables (art/delta/game/spec.json): `cpu`
@@ -110,12 +112,14 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
     for (const table of [calm, blaster])
       for (const entry of table)
         for (const c of presses(entry)) expect(all.has(c), `${c}`).toBe(true);
-    // Calm: the lance and split chains, LUNGE, PASS and PRY, LANCE WALL's
+    // Calm: the chains, LUNGE, REAP, PASS, PRY, FLASHBACK, LANCE WALL's
     // walk-in, CRASH INTRUDE and VOLTEKKA from afar, FULL RECALL and ECHO.
     for (const command of [
       PUNCH,
       KICK,
       LUNGE,
+      FLASHBACK,
+      COMMAND.REAP,
       PASS,
       PRY,
       WALL,
@@ -135,6 +139,7 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       KICK,
       LUNGE,
       PASS,
+      COMMAND.REAP,
       PRY,
       CRASH,
       BLASTER_VOLTEKKA,
@@ -147,10 +152,10 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       ).toBeGreaterThan(0);
     for (const command of [WALL, RECALL, VOLTEKKA])
       expect(pressing(blaster, command), `blaster ${command}`).toEqual([]);
-    // CRASH INTRUDE is the one he plays often there, but only from 200 source
+    // In a duel, CRASH INTRUDE is the one he plays often there, but only from 200 source
     // pixels and more: nothing can hit him off the screen, so closer than
     // that the CPU chooses his other moves (the chains, LUNGE, PASS and PRY).
-    const crash = pressing(blaster, CRASH);
+    const crash = pressing(blaster, CRASH).filter((e) => !e.needs);
     expect(crash.map((e) => [e.min, e.max])).toEqual([
       [200, 1180],
       [200, 1180],
@@ -326,8 +331,7 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 // Four whole matches against RYUKO's CPU, played by the first test that reads
 // them and shared. The CPU's rolls follow the tables, so a seed that played
 // every move below for one table may not for another: these two do for these.
-// FLASHBACK is not asked of them (5 in 100, and only with a stock and a learned
-// shard, so few matches play it): its row has a test of its own below.
+// FLASHBACK also needs a learned shard. Each phase’s row is tested below.
 let sampled: Played[] | undefined;
 const sample = () =>
   (sampled ??= [7, 11].flatMap((seed) =>
@@ -358,7 +362,7 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
       ]),
     );
     // Not the ones that wait for BLASTER.
-    for (const key of [...PRESSED.blaster, ...PRESSED.flashback])
+    for (const key of PRESSED.blaster)
       expect(calm.has(key), `${key}`).toBe(false);
   });
 
@@ -407,7 +411,8 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
   it('never presses a super he cannot pay for: no NO SUPER, where the same table without its gates plays it', () => {
     const gated = play('ryuko', 1, 1, CPU_TABLES.delta, 0);
     expect(gated.noSuper).toBe(false);
-    expect(gated.calm.has(PRESSED.lunge[0])).toBe(true);
+    // This seed uses the free PASS chain with no stock for its ECHO branch.
+    expect([...gated.calm]).toEqual(expect.arrayContaining(PRESSED.pass));
     for (const key of [
       ...PRESSED.voltekka,
       ...PRESSED.recall,
@@ -517,6 +522,92 @@ function once(
 }
 
 describe('CPU DELTA against what a player does (HPA-1011)', () => {
+  it.each([0, 1])(
+    'finishes the free LUNGE at midrange with %i stock',
+    (stock) => {
+      const rows = pressing(CPU_TABLES.delta, LUNGE).map((e) => ({
+        ...e,
+        probability: 100,
+      }));
+      const { taken, delta } = duel(1, {
+        table: rows,
+        setup: (ryuko, delta) => {
+          delta.x = ryuko.x + 240;
+          delta.stock = stock;
+        },
+        ticks: 100,
+      });
+      expect(taken).toEqual([
+        [17010, 16],
+        [17012, 20],
+        [17014, 34],
+      ]);
+      expect(delta.stock).toBe(stock);
+    },
+  );
+
+  it('cancels JOIN into ECHO up close so all three replay hits reach', () => {
+    const row = pressing(CPU_TABLES.delta, LUNGE).find((e) =>
+      presses(e).includes(ECHO),
+    )!;
+    const { taken, delta } = duel(1, {
+      table: [{ ...row, probability: 100 }],
+      setup: (ryuko, delta) => {
+        delta.x = ryuko.x + 120;
+        delta.stock = 1;
+      },
+      ticks: 150,
+    });
+    expect(taken.map(([, damage]) => damage)).toEqual([16, 20, 11, 14, 24]);
+    expect(delta.stock).toBe(0);
+  });
+
+  // Play just the stock-gated PASS row once. A late G used to start a
+  // jab after ROUND, replacing the recording before ECHO could spend it.
+  it.each([
+    { guard: false, x: 930, damage: 47 },
+    { guard: true, x: 930, damage: 14 },
+    // Near the wall the first repeated stab also reaches her for 4 chip.
+    { guard: true, x: 300, damage: 18 },
+  ])(
+    'echoes the whole PASS chain at x=$x (guard $guard) for $damage more damage',
+    ({ guard, x, damage }) => {
+      for (const table of [CPU_TABLES.delta, phaseOf('delta')!.cpu!]) {
+        const row = pressing(table, PASS).find((e) =>
+          presses(e).includes(ECHO),
+        )!;
+        for (const level of [CPU_LEVEL, 100]) {
+          const match = new Match('cpu', false, 1, ['ryuko', 'delta']);
+          const cpu = new CpuVM(
+            [{ ...row, probability: 100 }],
+            level,
+            102,
+            CPU_CONTROLS.delta,
+          );
+          match.cpu = cpu;
+          const [ryuko, delta] = match.fighters;
+          if (table !== CPU_TABLES.delta) phaseBegin(delta, false);
+          delta.stock = 1;
+          ryuko.x = x;
+          delta.x = ryuko.x + 130;
+          const input = { guard };
+          match.step(input);
+          cpu.entries = [];
+          for (let t = 0; t < 150 && delta.stock; t++) match.step(input);
+          const echo = match.effects.find((e) => e.echo?.body === e)?.echo;
+          expect(echo?.steps.map((step) => step.key)).toEqual(PRESSED.pass);
+          expect(delta.stock).toBe(0);
+          const afterRound = ryuko.hp;
+          expect(afterRound).toBe(ryuko.maxHp - (guard ? 25 : 68));
+          // The recording alone is not enough. One tick too early and
+          // every strike passes over her as she goes down.
+          for (let t = 0; t < 100; t++) match.step(input);
+          expect(afterRound - ryuko.hp).toBe(damage);
+        }
+      }
+    },
+  );
+
   // A CPU presses no key: the step that writes LANCE WALL's command with
   // forward holds the guard up and walks him in at its slow pace, and he drops
   // it as the step ends (rules/guardwalk.ts).
@@ -610,95 +701,201 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       });
     const [PASS_1, PASS_2, DIVE] = PRESSED.crash;
 
-    it('standing: all three passes', () => {
-      const hit = new Set<number>();
-      for (const seed of [1, 2]) {
-        const { keys, taken } = away(seed, false);
-        expect(keys, `seed ${seed}`).toEqual(
-          expect.arrayContaining(PRESSED.crash),
-        );
-        taken.forEach(([key]) => hit.add(key));
-      }
-      expect([...hit]).toEqual(expect.arrayContaining(PRESSED.crash));
-    });
+    // The new walk can close the gap before a CRASH roll. Check both
+    // approaches with the full table and the same retreating target.
+    it.each([1, 2])(
+      'walks her down and reaches her with REAP (seed %i)',
+      (seed) => {
+        const { taken } = away(seed, false);
+        expect(taken.some(([key]) => key === 17016)).toBe(true);
+      },
+    );
 
-    it('crouching: the second pass and the dive, none of the first', () => {
-      const hit = new Set<number>();
-      for (const seed of [1, 2]) {
-        const { keys, taken } = away(seed, true);
-        expect(keys, `seed ${seed}`).toEqual(
-          expect.arrayContaining(PRESSED.crash),
-        );
-        taken.forEach(([key]) => hit.add(key));
-      }
-      expect(hit.has(PASS_1)).toBe(false);
-      expect(hit.has(PASS_2)).toBe(true);
-      expect(hit.has(DIVE)).toBe(true);
-    });
+    it.each([false, true])(
+      'a CRASH opening hits on all passes except the high pass over a duck (crouch %s)',
+      (crouch) => {
+        const { keys, taken } = away(4, crouch);
+        expect(keys).toEqual(expect.arrayContaining(PRESSED.crash));
+        const hits = new Set(taken.map(([key]) => key));
+        expect(hits.has(PASS_1)).toBe(!crouch);
+        expect(hits.has(PASS_2)).toBe(true);
+        expect(hits.has(DIVE)).toBe(true);
+      },
+    );
   });
 
-  // BLASTER's FLASHBACK row as the only entry the CPU rolls, in BLASTER: the
+  // FLASHBACK as the only entry the CPU rolls, in either phase. The
   // phase begins without the CPU, which would give it the whole table, and his
-  // stock is set after it, since the phase grants him some. The gate holds it
-  // back without a stock, and the move itself refuses a press with no learned
-  // shard, which spends nothing.
-  it('plays FLASHBACK from its row with a stock and a learned shard, and never without both', () => {
-    const rows = pressing(phaseOf('delta')!.cpu!, FLASHBACK);
-    expect(rows.length).toBe(1);
-    expect(rows[0].probability).toBeGreaterThan(0);
-    const table = [{ ...rows[0], probability: 100 }];
-    const flash = (seed: number, stock: number, shard: boolean) =>
-      duel(seed, {
-        table,
-        setup: (_, delta) => {
-          phaseBegin(delta, false);
-          delta.stock = stock;
-          if (shard)
-            delta.memory = {
-              slots: [
-                {
-                  who: 'ryuko',
-                  entry: PUNCH,
-                  count: memoryOf('delta')!.learnAt,
-                  met: 1,
-                },
-              ],
-              met: 1,
-              burnt: 0,
-              recall: 0,
-            };
-        },
-        ticks: 600,
-      });
-    for (const seed of [1, 2, 3, 4]) {
-      const played = flash(seed, 1, true);
-      expect(played.keys, `seed ${seed}`).toContain(PRESSED.flashback[0]);
-      expect(played.delta.stock, `seed ${seed}`).toBe(0);
-      expect(played.delta.phase?.on, `seed ${seed}`).toBe(true);
-      for (const [stock, shard] of [
-        [1, false],
-        [0, true],
-      ] as const) {
-        const { keys, delta } = flash(seed, stock, shard);
-        const label = `seed ${seed} stock ${stock} shard ${shard}`;
-        expect(keys, label).not.toContain(PRESSED.flashback[0]);
-        expect(keys, label).not.toContain(NO_SUPER);
-        expect(delta.stock, label).toBe(stock);
+  // stock is set after it, since the phase grants him some. Both the stock
+  // gate and the learned-shard condition must hold for the CPU to pick it.
+  it.each([false, true])(
+    'plays FLASHBACK only with a stock and a learned shard (Blaster %s)',
+    (blaster) => {
+      const rows = pressing(
+        blaster ? phaseOf('delta')!.cpu! : CPU_TABLES.delta,
+        FLASHBACK,
+      );
+      expect(rows[0].needs).toBe('learned');
+      expect(rows.length).toBe(1);
+      expect(rows[0].probability).toBeGreaterThan(0);
+      const table = [{ ...rows[0], probability: 100 }];
+      const flash = (seed: number, stock: number, shard: boolean) =>
+        duel(seed, {
+          table,
+          setup: (_, delta) => {
+            if (blaster) phaseBegin(delta, false);
+            delta.stock = stock;
+            if (shard)
+              delta.memory = {
+                slots: [
+                  {
+                    who: 'ryuko',
+                    entry: PUNCH,
+                    count: memoryOf('delta')!.learnAt,
+                    met: 1,
+                  },
+                ],
+                met: 1,
+                burnt: 0,
+                recall: 0,
+              };
+          },
+          ticks: 600,
+        });
+      for (const seed of [1, 2, 3, 4]) {
+        const played = flash(seed, 1, true);
+        expect(played.keys, `seed ${seed}`).toContain(PRESSED.flashback[0]);
+        expect(played.delta.stock, `seed ${seed}`).toBe(0);
+        expect(!!played.delta.phase?.on, `seed ${seed}`).toBe(blaster);
+        for (const [stock, shard] of [
+          [1, false],
+          [0, true],
+        ] as const) {
+          const { keys, delta } = flash(seed, stock, shard);
+          const label = `seed ${seed} stock ${stock} shard ${shard}`;
+          expect(keys, label).not.toContain(PRESSED.flashback[0]);
+          expect(keys, label).not.toContain(NO_SUPER);
+          expect(delta.stock, label).toBe(stock);
+        }
       }
+    },
+  );
+
+  it('prioritizes BLASTER VOLTEKKA in a B.R. crowd, with the usual stock gate', () => {
+    const battle = structuredClone(brChaosBattle('zenka', 1));
+    battle.slots[0]!.player = ROSTER.indexOf('delta');
+    const match = Match.story('zenka', battle, 1, undefined, undefined, true);
+    while (match.roundTicks < match.fightTick) match.step();
+    const delta = match.fighters[1];
+    phaseBegin(delta, false, match.cpu);
+    expect(delta.stock).toBeGreaterThanOrEqual(3);
+    const stock = delta.stock;
+    match.step();
+    expect(playing(delta)).toBe(PRESSED.blaster[0]);
+    expect(delta.stock).toBe(stock - 3);
+  });
+
+  it('can choose PASS over raising the wall again at midrange outside B.R.', () => {
+    const [self, target] = new Match('practice', false, 1, ['delta', 'ryuko'])
+      .fighters;
+    self.stock = 0;
+    target.x = self.x + 270;
+    const rows = CPU_TABLES.delta
+      .filter(
+        (row) => presses(row).includes(WALL) || presses(row).includes(PASS),
+      )
+      .map((row) => ({ ...row, probability: 100 }));
+    const choose = (br: boolean) =>
+      new CpuVM(rows, CPU_LEVEL, 1, CPU_CONTROLS.delta).input(
+        self,
+        target,
+        () => ({
+          closing: new Set<never>(),
+          lifeLine: 0,
+          br,
+        }),
+      ).command;
+    expect(choose(false)).toBe(PASS);
+    expect(choose(true)).toBe(WALL);
+    target.x = self.x + 330;
+    expect(choose(false)).toBe(WALL);
+  });
+
+  it('restricts crowd responses to B.R. and keeps a close option with no stock', () => {
+    const table = phaseOf('delta')!.cpu!.filter((e) => e.needs === 'brCrowd');
+    const choose = (br: boolean, crowd: boolean, stock: number, y = 0) => {
+      const [self, target] = new Match('practice', false, 1, ['delta', 'ryuko'])
+        .fighters;
+      self.stock = stock;
+      target.x = self.x + 100;
+      target.y = y;
+      const vm = new CpuVM(
+        table.map((row) => ({ ...row, probability: 100 })),
+        CPU_LEVEL,
+        1,
+        CPU_CONTROLS.delta,
+      );
+      return vm.input(self, target, () => ({
+        closing: new Set(),
+        lifeLine: 0,
+        br,
+        crowd,
+      })).command;
+    };
+    expect(choose(false, true, 3)).toBeUndefined();
+    expect(choose(true, false, 3)).toBeUndefined();
+    expect(choose(true, true, 2)).toBe(COMMAND.ROUND);
+    expect(choose(true, true, 3)).toBe(BLASTER_VOLTEKKA);
+    expect(choose(true, true, 3, -50)).toBe(BLASTER_VOLTEKKA);
+  });
+
+  const crashRows = [
+    ...pressing(CPU_TABLES.delta.slice(29), CRASH),
+    ...pressing(phaseOf('delta')!.cpu!, CRASH),
+  ];
+  const duelCrashes = crashRows.filter((row) => !row.needs);
+
+  it('only adds the close CRASH option in B.R. and drops follow-ups after an interruption', () => {
+    const rows = crashRows.filter((row) => row.needs === 'br');
+    expect(rows.map((row) => row.flags)).toEqual([0, 2, 0, 2]);
+    const [self, target] = new Match('practice', false, 1, ['delta', 'ryuko'])
+      .fighters;
+    for (const row of rows) {
+      target.x = self.x + 100;
+      target.y = row.flags === 2 ? -60 : 0;
+      const vm = new CpuVM(
+        [{ ...row, probability: 100 }],
+        100,
+        1,
+        CPU_CONTROLS.delta,
+      );
+      expect(vm.input(self, target)).toEqual({});
+      const sight = () => ({
+        closing: new Set<never>(),
+        lifeLine: 0,
+        br: true,
+      });
+      const next = () => vm.input(self, target, sight);
+      expect(next().command).toBe(CRASH);
+      self.action = 'script';
+      self.branch = PRESSED.crash[0];
+      next();
+      expect(next().command).toBe(KICK);
+      self.branch = PRESSED.crash[1];
+      expect(next().command).toBe(KICK);
+      self.action = 'hit';
+      expect(next().command).toBeUndefined();
+      self.action = 'idle';
     }
   });
 
-  // The CPU rolls a row whenever its timer is out, whatever he is doing: in
+  // In a duel the CPU rolls a row whenever its timer is out, even in
   // BLASTER VOLTEKKA, in the crack, getting up. The row's CRASH step is then
   // dropped (he reads no command he cannot enter), and what the steps after it
   // press plays once he is free. They press CRASH INTRUDE's own command, so
   // that is the leap: H steps (his kick's command) played the split chain
   // (186 to 189), which no row of this table means to play.
   it('takes a CRASH INTRUDE row that starts while he is busy to the leap once he is free, and plays no split chain', () => {
-    const rows = [
-      ...pressing(CPU_TABLES.delta.slice(29), CRASH),
-      ...pressing(phaseOf('delta')!.cpu!, CRASH),
-    ];
     // VOLTEKKA from the end of its super flash (185 ticks), and BLASTER
     // VOLTEKKA from its 280th tick (120 more).
     const busy: [number, number][] = [
@@ -706,7 +903,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       [PRESSED.blaster[0], 280],
     ];
     for (const move of busy)
-      for (const row of rows) {
+      for (const row of duelCrashes) {
         let leapt = 0;
         const runs = 12;
         for (let seed = 1; seed <= runs; seed++) {
@@ -729,13 +926,9 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
   // second pass's window and then the dive's, which a row of CRASH alone never
   // did (the passes opened only on a lucky hit-stop), and the row that ends in
   // ECHO ends in it.
-  it('takes every CRASH INTRUDE row to the second pass and the dive, a duck or not', () => {
-    const rows = [
-      ...pressing(CPU_TABLES.delta.slice(29), CRASH),
-      ...pressing(phaseOf('delta')!.cpu!, CRASH),
-    ];
-    expect(rows.length).toBe(3);
-    for (const row of rows) {
+  it('takes every duel CRASH INTRUDE row to the second pass and the dive, a duck or not', () => {
+    expect(duelCrashes).toHaveLength(3);
+    for (const row of duelCrashes) {
       const echoes = presses(row).includes(ECHO);
       for (const crouch of [false, true]) {
         const reached = { second: 0, dive: 0, echo: 0, hurt: 0 };

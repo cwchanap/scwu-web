@@ -169,12 +169,13 @@ describe.each([0, 1] as const)(
   'DELTA’s supers (HPA-1010), as player %i',
   (side) => {
     describe('the commands', () => {
-      it('are ↓→↓→G, ↓←↓←H and ↓→↓→H, and the skills’ shorter motions stay LUNGE and CRASH INTRUDE', () => {
+      it('distinguish the double motions of supers from LUNGE, REAP and CRASH INTRUDE', () => {
         for (const [text, key] of [
           ['d f d f f+G', VOLTEKKA],
           ['d b d b b+H', FLASHBACK],
           ['d f d f f+H', FULL_RECALL],
           ['d f f+G', 17010],
+          ['d b b+H', 17016],
           ['d f f+H', 17030],
         ] as const) {
           const d = duel(side);

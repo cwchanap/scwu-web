@@ -1024,11 +1024,13 @@ describe('exporter fingerprint', () => {
     expect([plain.status, JSON.parse(plain.stdout)]).toEqual([0, CPU_NEEDS]);
     for (const good of [
       ...CPU_NEEDS.map((needs) => pressing({}, { needs })),
+      pressing({}, { fixedTiming: true }),
       pressing({ during: [16031] }),
       pressing({ during: [16031, 16033] }),
     ])
       expect(check(good).status, JSON.stringify(good)).toBe(0);
     for (const [bad, message] of [
+      [pressing({}, { fixedTiming: 1 }), 'fixedTiming must be true or false'],
       [pressing({}, { needs: 'mood' }), 'needs "mood", not one of'],
       [pressing({}, { needs: null }), 'needs null, not one of'],
       [pressing({}, { needs: ['hole'] }), 'needs ["hole"], not one of'],
@@ -2190,9 +2192,9 @@ describe("DELTA's authored export", () => {
         // the same, CRASH INTRUDE's three passes and its landing once the
         // round is decided, LANCE WALL's four scripts and the objects that
         // draw a lane line.
-        17010, 17011, 17012, 17013, 17014, 17015, 17020, 17021, 17022, 17023,
-        17024, 17025, 17030, 17031, 17032, 17033, 17040, 17041, 17042, 17043,
-        17050, 17051, 17052,
+        17010, 17011, 17012, 17013, 17014, 17015, 17016, 17017, 17020, 17021,
+        17022, 17023, 17024, 17025, 17026, 17030, 17031, 17032, 17033, 17040,
+        17041, 17042, 17043, 17050, 17051, 17052,
         // CRASH INTRUDE's trails, the dive's speed lines and its landing.
         17053, 17054, 17055, 17056,
         // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
@@ -2200,6 +2202,8 @@ describe("DELTA's authored export", () => {
         17060, 17061, 17062, 17063,
         // The lance's own effects: the arcs, the join's spark and the streaks.
         17070, 17071, 17072, 17073, 17074, 17075, 17076,
+        // The entrance walk and its non-attacking projection.
+        17080, 17081,
         // His supers (HPA-1010): VOLTEKKA and its three beam objects,
         // its charge, FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
         // after a hit, the skid after a guard and the trail.
