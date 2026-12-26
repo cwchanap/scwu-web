@@ -1,88 +1,124 @@
 {
-  "air-dash": { "anchor": [156, 251], "size": [377, 211], "head": [185, 3] },
+  "air-dash": { "anchor": [156, 251], "size": [377, 211], "head": [185, 3, 2] },
   "air-dash-back": {
     "anchor": [156, 211],
     "size": [377, 211],
-    "head": [185, 3]
+    "head": [185, 3, 2]
   },
-  "air-guard": { "anchor": [102, 296], "size": [204, 265], "head": [124, 0] },
+  "air-guard": {
+    "anchor": [102, 296],
+    "size": [204, 265],
+    "head": [124, 0, 4]
+  },
   "air-hit": { "anchor": [113, 271], "size": [245, 261], "head": [107, 10] },
   "air-hit-up": { "anchor": [113, 261], "size": [245, 261], "head": [107, 10] },
-  "aircut-1": { "anchor": [129, 300], "size": [201, 300], "head": [141, 54] },
-  "aircut-2": { "anchor": [90, 236], "size": [228, 241], "head": [115, 9] },
-  "airheel-1": { "anchor": [135, 272], "size": [257, 272], "head": [142, 2] },
-  "airheel-2": { "anchor": [142, 295], "size": [232, 295], "head": [171, 20] },
-  "crouch": { "anchor": [102, 201], "size": [222, 201], "head": [122, 0] },
+  "aircut-1": {
+    "anchor": [129, 300],
+    "size": [201, 300],
+    "head": [141, 54, 4]
+  },
+  "aircut-2": { "anchor": [90, 236], "size": [228, 241], "head": [115, 9, 4] },
+  "airheel-1": {
+    "anchor": [135, 272],
+    "size": [257, 272],
+    "head": [142, 2, 4]
+  },
+  "airheel-2": {
+    "anchor": [142, 295],
+    "size": [232, 295],
+    "head": [171, 20, 4]
+  },
+  "crouch": { "anchor": [102, 201], "size": [222, 201], "head": [122, 0, 5] },
   "crouch-guard": {
     "anchor": [110, 196],
     "size": [206, 206],
-    "head": [125, 0]
+    "head": [125, 0, 5]
   },
-  "dash": { "anchor": [163, 185], "size": [306, 193], "head": [240, 1] },
-  "dash-up": { "anchor": [163, 221], "size": [306, 193], "head": [240, 1] },
+  "dash": { "anchor": [163, 185], "size": [306, 193], "head": [240, 1, 2] },
+  "dash-up": { "anchor": [163, 221], "size": [306, 193], "head": [240, 1, 2] },
   "down": { "anchor": [137, 101], "size": [275, 132], "head": [78, 59] },
-  "fall": { "anchor": [100, 310], "size": [241, 279], "head": [119, 16] },
-  "fall-low": { "anchor": [100, 279], "size": [241, 279], "head": [119, 16] },
+  "fall": { "anchor": [100, 310], "size": [241, 279], "head": [119, 16, 4] },
+  "fall-low": {
+    "anchor": [100, 279],
+    "size": [241, 279],
+    "head": [119, 16, 4]
+  },
   "fly": { "anchor": [152, 185], "size": [306, 153], "head": [76, 65] },
-  "getup": { "anchor": [91, 216], "size": [185, 229], "head": [109, 0] },
-  "guard": { "anchor": [100, 237], "size": [189, 238], "head": [109, 0] },
+  "getup": { "anchor": [91, 216], "size": [185, 229], "head": [109, 0, 5] },
+  "guard": { "anchor": [100, 237], "size": [189, 238], "head": [109, 0, 2] },
   "hit": { "anchor": [144, 241], "size": [248, 246], "head": [101, 0] },
-  "idle": { "anchor": [102, 234], "size": [183, 236], "head": [110, 0] },
-  "idle-2": { "anchor": [102, 233], "size": [183, 236], "head": [110, 1] },
-  "idle-3": { "anchor": [102, 234], "size": [183, 236], "head": [110, 2] },
-  "jump-1": { "anchor": [81, 191], "size": [196, 215], "head": [115, 4] },
-  "jump-2": { "anchor": [113, 259], "size": [211, 261], "head": [117, 0] },
-  "jump-3": { "anchor": [98, 277], "size": [240, 249], "head": [121, 0] },
-  "jump-3-low": { "anchor": [98, 249], "size": [240, 249], "head": [121, 0] },
-  "kick1-1": { "anchor": [101, 251], "size": [203, 251], "head": [130, 2] },
-  "kick1-2": { "anchor": [93, 255], "size": [172, 267], "head": [110, 0] },
+  "idle": { "anchor": [102, 234], "size": [183, 236], "head": [110, 0, 6] },
+  "idle-2": { "anchor": [102, 233], "size": [183, 236], "head": [110, 1, 6] },
+  "idle-3": { "anchor": [102, 234], "size": [183, 236], "head": [110, 2, 6] },
+  "jump-1": { "anchor": [81, 191], "size": [196, 215], "head": [115, 4, 3] },
+  "jump-2": { "anchor": [113, 259], "size": [211, 261], "head": [117, 0, 5] },
+  "jump-3": { "anchor": [98, 277], "size": [240, 249], "head": [121, 0, 4] },
+  "jump-3-low": {
+    "anchor": [98, 249],
+    "size": [240, 249],
+    "head": [121, 0, 4]
+  },
+  "kick1-1": { "anchor": [101, 251], "size": [203, 251], "head": [130, 2, 3] },
+  "kick1-2": { "anchor": [93, 255], "size": [172, 267], "head": [110, 0, 4] },
   "kick2-1": { "anchor": [105, 275], "size": [198, 278], "head": [119, 0] },
-  "kick2-2": { "anchor": [134, 242], "size": [278, 242], "head": [127, 0] },
-  "kick3-1": { "anchor": [82, 248], "size": [177, 248], "head": [119, 0] },
+  "kick2-2": { "anchor": [134, 242], "size": [278, 242], "head": [127, 0, 3] },
+  "kick3-1": { "anchor": [82, 248], "size": [177, 248], "head": [119, 0, 5] },
   "kick3-2": { "anchor": [105, 265], "size": [265, 265], "head": [138, 0] },
-  "kick3-3": { "anchor": [218, 256], "size": [378, 256], "head": [237, 5] },
+  "kick3-3": { "anchor": [218, 256], "size": [378, 256], "head": [237, 5, 4] },
   "ko": { "anchor": [145, 125], "size": [292, 162], "head": [98, 53] },
-  "lowcut-1": { "anchor": [93, 202], "size": [187, 202], "head": [130, 2] },
-  "lowcut-2": { "anchor": [91, 192], "size": [273, 192], "head": [131, 0] },
-  "peace-1": { "anchor": [101, 249], "size": [198, 263], "head": [110, 0] },
-  "peace-2": { "anchor": [92, 253], "size": [175, 270], "head": [105, 4] },
-  "peace-3": { "anchor": [92, 266], "size": [196, 282], "head": [112, 19] },
-  "sweep-1": { "anchor": [179, 197], "size": [270, 197], "head": [197, 0] },
-  "sweep-2": { "anchor": [94, 174], "size": [284, 174], "head": [128, 0] },
-  "sword1-1": { "anchor": [107, 264], "size": [204, 264], "head": [113, 18] },
-  "sword1-2": { "anchor": [102, 222], "size": [274, 222], "head": [138, 0] },
-  "sword2-1": { "anchor": [102, 238], "size": [186, 238], "head": [126, 0] },
+  "lowcut-1": { "anchor": [93, 202], "size": [187, 202], "head": [130, 2, 5] },
+  "lowcut-2": { "anchor": [91, 192], "size": [273, 192], "head": [131, 0, 4] },
+  "peace-1": { "anchor": [101, 249], "size": [198, 263], "head": [110, 0, 6] },
+  "peace-2": { "anchor": [92, 253], "size": [175, 270], "head": [105, 4, 6] },
+  "peace-3": { "anchor": [92, 266], "size": [196, 282], "head": [112, 19, 6] },
+  "sweep-1": { "anchor": [179, 197], "size": [270, 197], "head": [197, 0, 5] },
+  "sweep-2": { "anchor": [94, 174], "size": [284, 174], "head": [128, 0, 2] },
+  "sword1-1": {
+    "anchor": [107, 264],
+    "size": [204, 264],
+    "head": [113, 18, 4]
+  },
+  "sword1-2": { "anchor": [102, 222], "size": [274, 222], "head": [138, 0, 3] },
+  "sword2-1": { "anchor": [102, 238], "size": [186, 238], "head": [126, 0, 4] },
   "sword2-2": { "anchor": [88, 212], "size": [258, 212], "head": [122, 1] },
   "sword2-2-up": { "anchor": [88, 232], "size": [258, 212], "head": [122, 1] },
-  "sword3-1": { "anchor": [106, 232], "size": [224, 232], "head": [125, 0] },
-  "sword3-2": { "anchor": [101, 202], "size": [318, 202], "head": [168, 0] },
+  "sword3-1": { "anchor": [106, 232], "size": [224, 232], "head": [125, 0, 3] },
+  "sword3-2": { "anchor": [101, 202], "size": [318, 202], "head": [168, 0, 2] },
   "timeover": { "anchor": [84, 235], "size": [196, 263], "head": [114, 3] },
   "tumble": { "anchor": [135, 238], "size": [271, 208], "head": [99, 47] },
   "tumble-low": { "anchor": [135, 198], "size": [271, 208], "head": [99, 47] },
-  "updraft-1": { "anchor": [122, 217], "size": [212, 217], "head": [154, 0] },
-  "updraft-2": { "anchor": [92, 290], "size": [217, 290], "head": [98, 14] },
-  "updraft-3": { "anchor": [131, 370], "size": [225, 370], "head": [124, 92] },
-  "walk-1": { "anchor": [92, 239], "size": [205, 247], "head": [109, 0] },
-  "walk-2": { "anchor": [80, 236], "size": [201, 239], "head": [113, 0] },
-  "walk-3": { "anchor": [94, 247], "size": [208, 250], "head": [116, 0] },
-  "win": { "anchor": [99, 240], "size": [184, 239], "head": [107, 0] },
+  "updraft-1": {
+    "anchor": [122, 217],
+    "size": [212, 217],
+    "head": [154, 0, 5]
+  },
+  "updraft-2": { "anchor": [92, 290], "size": [217, 290], "head": [98, 14, 4] },
+  "updraft-3": {
+    "anchor": [131, 370],
+    "size": [225, 370],
+    "head": [124, 92, 4]
+  },
+  "walk-1": { "anchor": [92, 239], "size": [205, 247], "head": [109, 0, 5] },
+  "walk-2": { "anchor": [80, 236], "size": [201, 239], "head": [113, 0, 5] },
+  "walk-3": { "anchor": [94, 247], "size": [208, 250], "head": [116, 0, 5] },
+  "win": { "anchor": [99, 240], "size": [184, 239], "head": [107, 0, 6] },
   "still-1": {
     "anchor": [190, 289],
     "size": [370, 278],
     "source": "sprites",
-    "head": [193, 36]
+    "head": [193, 36, 3]
   },
   "still-2": {
     "anchor": [131, 288],
     "size": [227, 276],
     "source": "sprites",
-    "head": [132, 35]
+    "head": [132, 35, 3]
   },
   "cut1-1": {
     "anchor": [169, 291],
     "size": [377, 283],
     "source": "sprites",
-    "head": [193, 22]
+    "head": [193, 22, 2]
   },
   "cut1-2": {
     "anchor": [182, 296],
@@ -94,7 +130,7 @@
     "anchor": [163, 283],
     "size": [369, 279],
     "source": "sprites",
-    "head": [191, 36]
+    "head": [191, 36, 3]
   },
   "cut2-2": {
     "anchor": [205, 296],
@@ -124,43 +160,43 @@
     "anchor": [144, 292],
     "size": [249, 282],
     "source": "sprites",
-    "head": [152, 22]
+    "head": [152, 22, 3]
   },
   "kuro-2": {
     "anchor": [172, 286],
     "size": [349, 263],
     "source": "sprites",
-    "head": [186, 36]
+    "head": [186, 36, 3]
   },
   "shiro-1": {
     "anchor": [138, 287],
     "size": [236, 277],
     "source": "sprites",
-    "head": [141, 35]
+    "head": [141, 35, 3]
   },
   "shiro-2": {
     "anchor": [191, 289],
     "size": [370, 278],
     "source": "sprites",
-    "head": [192, 36]
+    "head": [192, 36, 3]
   },
   "advent-1": {
     "anchor": [175, 289],
     "size": [352, 280],
     "source": "sprites",
-    "head": [182, 23]
+    "head": [182, 23, 3]
   },
   "advent-2": {
     "anchor": [231, 292],
     "size": [314, 278],
     "source": "sprites",
-    "head": [251, 27]
+    "head": [251, 27, 4]
   },
   "advent-3": {
     "anchor": [139, 337],
     "size": [278, 369],
     "source": "sprites",
-    "head": [147, 88]
+    "head": [147, 88, 2]
   },
   "advent-4": {
     "anchor": [133, 348],
@@ -178,13 +214,13 @@
     "anchor": [128, 264],
     "size": [256, 266],
     "source": "sprites",
-    "head": [133, 36]
+    "head": [133, 36, 3]
   },
   "shadow-1": {
     "anchor": [128, 288],
     "size": [237, 277],
     "source": "sprites",
-    "head": [128, 36]
+    "head": [128, 36, 3]
   },
   "shadow-4": {
     "anchor": [126, 250],
@@ -196,7 +232,7 @@
     "anchor": [210, 272],
     "size": [309, 274],
     "source": "sprites",
-    "head": [191, 30]
+    "head": [191, 30, 2]
   },
   "shadow-3": {
     "anchor": [196, 306],
@@ -214,7 +250,7 @@
     "anchor": [133, 285],
     "size": [262, 278],
     "source": "sprites",
-    "head": [139, 36]
+    "head": [139, 36, 3]
   },
   "cyflash-2": {
     "anchor": [196, 290],
@@ -226,13 +262,13 @@
     "anchor": [186, 289],
     "size": [360, 278],
     "source": "sprites",
-    "head": [189, 36]
+    "head": [189, 36, 3]
   },
   "circle-1": {
     "anchor": [193, 292],
     "size": [354, 285],
     "source": "sprites",
-    "head": [193, 37]
+    "head": [193, 37, 3]
   },
   "circle-2": {
     "anchor": [189, 297],
@@ -244,13 +280,13 @@
     "anchor": [177, 301],
     "size": [364, 276],
     "source": "sprites",
-    "head": [209, 35]
+    "head": [209, 35, 3]
   },
   "bird-1": {
     "anchor": [125, 287],
     "size": [278, 279],
     "source": "sprites",
-    "head": [132, 21]
+    "head": [132, 21, 3]
   },
   "bird-2": {
     "anchor": [198, 290],
@@ -286,19 +322,19 @@
     "anchor": [191, 288],
     "size": [345, 278],
     "source": "sprites",
-    "head": [189, 22]
+    "head": [189, 22, 2]
   },
   "fear-1": {
     "anchor": [183, 291],
     "size": [364, 281],
     "source": "sprites",
-    "head": [189, 39]
+    "head": [189, 39, 3]
   },
   "fear-2": {
     "anchor": [192, 276],
     "size": [373, 279],
     "source": "sprites",
-    "head": [185, 34]
+    "head": [185, 34, 3]
   },
   "fear-3": {
     "anchor": [191, 283],
@@ -310,19 +346,19 @@
     "anchor": [181, 288],
     "size": [345, 277],
     "source": "sprites",
-    "head": [183, 35]
+    "head": [183, 35, 3]
   },
   "nova-1": {
     "anchor": [170, 268],
     "size": [313, 277],
     "source": "sprites",
-    "head": [163, 32]
+    "head": [163, 32, 3]
   },
   "nova-2": {
     "anchor": [157, 309],
     "size": [304, 319],
     "source": "sprites",
-    "head": [157, 53]
+    "head": [157, 53, 4]
   },
   "nova-3": {
     "anchor": [192, 307],
@@ -340,7 +376,7 @@
     "anchor": [207, 290],
     "size": [400, 299],
     "source": "sprites",
-    "head": [202, 30]
+    "head": [202, 30, 3]
   },
   "nova-6": {
     "anchor": [195, 257],
@@ -352,25 +388,25 @@
     "anchor": [130, 287],
     "size": [240, 275],
     "source": "sprites",
-    "head": [131, 33]
+    "head": [131, 33, 3]
   },
   "sanctus-2": {
     "anchor": [189, 287],
     "size": [367, 276],
     "source": "sprites",
-    "head": [191, 35]
+    "head": [191, 35, 3]
   },
   "sanctus-3": {
     "anchor": [190, 288],
     "size": [370, 277],
     "source": "sprites",
-    "head": [191, 35]
+    "head": [191, 35, 3]
   },
   "sanctus-4": {
     "anchor": [190, 288],
     "size": [370, 277],
     "source": "sprites",
-    "head": [192, 36]
+    "head": [192, 36, 3]
   },
   "sanctus-5": {
     "anchor": [189, 288],
@@ -388,7 +424,7 @@
     "anchor": [187, 289],
     "size": [363, 282],
     "source": "sprites",
-    "head": [188, 36]
+    "head": [188, 36, 3]
   },
   "sanctus-8": {
     "anchor": [200, 284],
@@ -400,7 +436,7 @@
     "anchor": [120, 287],
     "size": [226, 274],
     "source": "sprites",
-    "head": [135, 34]
+    "head": [135, 34, 3]
   },
   "change-1": { "anchor": [52, 112], "size": [104, 224], "source": "fx" },
   "change-2": { "anchor": [120, 150], "size": [240, 300], "source": "fx" },

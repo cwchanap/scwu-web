@@ -169,7 +169,9 @@ export const CHARACTERS = { ...ORIGINALS, ...AUTHORED };
 // (*.d.json.ts), since inferring every fighter's JSON took most of the type
 // check.
 export type FighterData = typeof ryuko & {
-  headPivots?: Partial<Record<number, [number, number]>>;
+  headPivots?: Partial<
+    Record<number, [x: number, y: number, collarLift?: number]>
+  >;
   expressions?: Partial<
     Record<number, import('./saibaExpression').SaibaExpression>
   >;

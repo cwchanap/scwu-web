@@ -4,7 +4,7 @@
 // Sample whole pixels once when caching the texture to keep palette edges.
 export function fitSaibaHead(
   { data, width, height }: Pick<ImageData, 'data' | 'width' | 'height'>,
-  [cx, cy]: [number, number],
+  [cx, cy, collarLift = 0]: [number, number, number?],
 ) {
   const pixels = new Uint32Array(data.buffer, data.byteOffset, width * height);
   const source = pixels.slice();
@@ -18,12 +18,22 @@ export function fitSaibaHead(
     const below = (Math.min(height - 3, cy + 240) - y) / 40;
     const shift =
       Math.min(84, dy) * (8 / 84) * Math.max(0, Math.min(1, above, below));
+    // Shorten the exposed neck under the jaw. Peak at the collar seam,
+    // then taper through the shoulders. Reactions can keep their own tilt.
+    const collar =
+      collarLift * Math.max(0, Math.min((dy - 84) / 7, (128 - dy) / 37));
     for (let x = Math.max(0, cx - 156); x < Math.min(width, cx + 156); x++) {
       // Fade before the outer wings and weapon tips.
       const dx = x - cx;
       const weight = Math.min(1, (156 - Math.abs(dx)) / 66);
-      const u = Math.round(x + dx * (0.11 * head - 0.04 * shoulders) * weight);
-      const v = Math.round(y + shift * weight);
+      const lift = collar * Math.min(1, Math.max(0, (52 - Math.abs(dx)) / 42));
+      // Widen the raised collar towards the chin, keeping the nape in place.
+      const u = Math.round(
+        x +
+          dx * (0.11 * head - 0.04 * shoulders) * weight -
+          ((dx + 10) * lift) / 32,
+      );
+      const v = Math.round(y + shift * weight + lift);
       pixels[y * width + x] =
         u < 0 || u >= width || v < 0 || v >= height ? 0 : source[v * width + u];
     }
