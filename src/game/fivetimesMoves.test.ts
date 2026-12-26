@@ -265,6 +265,41 @@ describe('5-TIMES: five strikes per complete attack', () => {
     expect([one.hits, one.damage, two.struck]).toEqual([5, 24, 5]);
   });
 
+  it.each(DIRS)(
+    'scores a late RED WAKE in full at time-up, facing %s',
+    (_, dir) => {
+      const { match, one, two } = fight(dir);
+      match.mode = 'cpu';
+      one.hp = 535;
+      // 535/550 beats 486/510, but would lose to 505/510 after just one hit.
+      match.step({ iori: true }, {});
+      run(match, 18);
+      expect([one.hits, two.hp]).toEqual([1, 505]);
+      match.ticks = 5999;
+      run(match, 3);
+      expect([match.winner, one.hits, two.hp]).toEqual(['player', 5, 486]);
+      run(match, 20);
+      expect(one.damage).toBe(24);
+    },
+  );
+
+  it.each([2, 9])(
+    'scores both sides of a lethal trade with 1P at %i HP',
+    (hp) => {
+      const { match, one, two } = fight(1, 120, {
+        sides: ['fivetimes', 'fivetimes'],
+      });
+      match.mode = 'cpu';
+      one.hp = hp;
+      two.hp = 11 - hp;
+      match.step({ iori: true }, { iori: true });
+      run(match, 22);
+      expect([one.hp, two.hp, match.winner]).toEqual([0, 0, 'draw']);
+      run(match, 200);
+      expect([one.action, two.action]).toEqual(['koLand', 'koLand']);
+    },
+  );
+
   it('keeps 3-TIMES’s dashing axe at three hits', () => {
     const { match, one } = fight(1, 130, { sides: ['times', 'ryuko'] });
     match.step({ punch: true }, {});

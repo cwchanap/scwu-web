@@ -21,7 +21,12 @@ import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { WIND_OFF } from './wind';
-import { type SkillEffects, inCrashFlight, deltaAccent } from './skillEffects';
+import {
+  type SkillEffects,
+  inCrashFlight,
+  deltaAccent,
+  olderCount,
+} from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import type { InputStream } from './input';
@@ -457,6 +462,29 @@ describe('DELTA visual feedback', () => {
     };
     return { scene, draw };
   };
+
+  it('shows a single 25-hit label when 5-TIMES’s copies finish', () => {
+    const m = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [one, two] = m.fighters;
+    two.x = one.x + 160;
+    for (let t = 0; t < 240 && one.hits < 25; t++)
+      m.step(
+        t ? { kick: [21, 48, 75, 106].includes(t) } : { blackRush: true },
+        {},
+      );
+    expect(one.hits).toBe(25);
+    // Allow the counter to spawn and display its digits.
+    m.step({}, {});
+    m.step({}, {});
+    const glyphs = m.effects.filter(
+      (e) => e.glyphOf?.victim === two && e.age >= 0,
+    );
+    const visible = glyphs.filter((e) => !olderCount(e, m.effects));
+    const { label, digits } = ui.combo;
+    expect(visible.map((e) => e.clip).sort()).toEqual(
+      [label, digits[2], digits[5]].sort(),
+    );
+  });
 
   it('fades the repeated Voltekka sparks before the next pulse, keeping the finish and guard bright', () => {
     for (const guard of [false, true]) {
