@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { heldFrame, script } from './animations';
 import { authoredOf } from './authored';
-import { CHARACTERS, lifeOf } from './characters';
+import { ART_SCALE, CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { entriesOf } from './commands';
@@ -667,6 +667,57 @@ function cast(motion: string, side = 0, gap = 360, upwind = false, stocks = 3) {
   };
   return { match, f, other, tick, wait, hits, moves, states, dir };
 }
+
+it.each([1, -1] as const)(
+  'finishes BOTH across a wide stage in a gale blowing %i',
+  (dir) => {
+    // Use stage walls with practice inputs. VS walls cap the gap at 540 px.
+    const battle = scenarioOf('ryuko')[0] as Battle;
+    const m = new Match(
+      'practice',
+      false,
+      3,
+      ['saiba', 'ryuko'],
+      'court',
+      false,
+      {
+        ...battle,
+        letterings: 0,
+        slots: [{ ...battle.slots[0]!, player: 0 }],
+      },
+    );
+    const [f, other] = m.fighters;
+    for (
+      let t = 0;
+      t < 400 && (playing(f) !== 'idle' || playing(other) !== 'idle');
+      t++
+    )
+      m.step({}, {});
+    m.wind = { dir, gale: true };
+    f.x = ((m.stageWidth - dir * 750) / 2) * ART_SCALE;
+    other.x = f.x + dir * 750 * ART_SCALE;
+    f.facing = dir;
+    other.facing = dir === 1 ? -1 : 1;
+    const hits = [];
+    for (let t = 0; t < 180 && hits.length < 3; t++) {
+      const before = other.hp;
+      m.step(
+        {
+          crouch: t === 0,
+          right: dir === 1 && t === 1,
+          left: dir === -1 && t === 1,
+          kick: [2, 23, 54].includes(t),
+        },
+        {},
+      );
+      if (other.hp < before) hits.push(before - other.hp);
+    }
+    expect(Math.abs(other.x - f.x)).toBeGreaterThan(640 * ART_SCALE);
+    expect(hits).toEqual([14, 14, 20]);
+    m.step({}, {});
+    expect(other.hitStop).toBe(70);
+  },
+);
 
 describe.each([0, 1])('SAIBA, seat %i', (side) => {
   it.each([

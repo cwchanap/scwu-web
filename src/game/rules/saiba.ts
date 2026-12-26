@@ -4,7 +4,7 @@ import { commanded } from '../commands';
 import { ART_SCALE as px } from '../characters';
 import { lifeMark } from '../matchActors';
 import type { Match } from '../match';
-import type { Effect, Fighter } from '../matchTypes';
+import type { Effect, Fighter, ScriptBox } from '../matchTypes';
 import { FIGHTER_MARGIN, WIDTH } from '../matchWorld';
 import { startGale, turnWind } from './wind';
 
@@ -283,6 +283,15 @@ export function windReaches(
       return w.cat === target;
   }
   return true;
+}
+
+// BOTH scratches where the cats clung, even beyond the camera in a gale.
+// The script's box offsets are local to SAIBA and mirrored by her facing.
+export function placeScratch(f: Fighter, box: ScriptBox) {
+  const target = f.wings?.cat;
+  if (f.branch !== BOTH || !target) return;
+  box.x += ((target.x - f.x) * f.facing) / px;
+  box.y += (target.y - f.y) / px;
 }
 
 export function launch(m: Match, f: Fighter, e: Effect) {
