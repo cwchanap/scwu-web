@@ -19,6 +19,7 @@ import type { Memory } from './rules/memory';
 import type { Phase } from './rules/phase';
 import type { Stars } from './rules/stun';
 import type { Timed } from './rules/timed';
+import type { Wings } from './rules/saiba';
 import type { Vault } from './rules/vault';
 import type { Dash, Wake } from './rules/wake';
 import type { Charge } from './rules/charge';
@@ -233,6 +234,8 @@ export interface Fighter {
   wake: Wake;
   // Authored (HPA-1080): the leap over an opponent he is in (rules/vault.ts).
   vault: Vault | null;
+  wings?: Wings;
+  gale?: boolean;
   // The object's own variables (+0x131, op 0x1f below selector 0x40):
   // YINAN's Fist S and p90 count their passes in 0.
   locals: Record<number, number>;
@@ -407,6 +410,7 @@ export interface Effect {
   // Authored (HPA-1360): what holding through a super's freeze took off it
   // (rules/freeze.ts), given back when the freeze ends.
   held?: Pick<Effect, 'box' | 'boxes' | 'vx' | 'vy' | 'ax' | 'gravity'>;
+  flight?: { from: number; range: number };
   // Authored (HPA-1050): a gale-stall record, made for an upwind shot only
   // (rules/wind.ts): how far it has flown into the wind, its growing fall,
   // and whether it has stalled past WIND.stall.

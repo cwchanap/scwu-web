@@ -3228,6 +3228,7 @@ export class TrainingScene extends Phaser.Scene {
             this.sprites[i].y - STARS_RISE * ART_SCALE,
             1,
           );
+          sprite.setAlpha(above.alpha);
         },
       );
       // Each object draws its afterimages, oldest first, just before itself

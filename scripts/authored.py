@@ -1353,7 +1353,9 @@ def export_authored(fighter, folder, donors, originals=()):
     # HUD face.
     files = {}
     for image, d in drawings.items():
-        files[image] = (folder / f"drawings/{d}.png").read_bytes()
+        shared = anchors[d].get("source")
+        path = folder.parent / shared if shared else folder / "drawings"
+        files[image] = (path / f"{d}.png").read_bytes()
         if png_size(files[image]) != tuple(anchors[d]["size"]):
             sys.exit(f"{who}'s drawing {d} is not the size anchors.json gives; refusing to export.")
     for image in spec.get("fx", []):

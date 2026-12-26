@@ -65,7 +65,7 @@ const ZOMA_TWINS_PY = [
 
 // A fingerprint copy of the checkout: the exporter's scripts and all of art/
 // (its game/ folders and the authoring files beside them, which are no
-// input), plus, for Python, the sources dom_art() scans and the handoff
+// input unless shared by an anchor table), plus, for Python, the sources dom_art() scans and the handoff
 // parsers the script imports.
 const repoRoot = fileURLToPath(new URL('../', import.meta.url));
 const copyFingerprintTree = (root: string) => {
@@ -122,7 +122,19 @@ const ruleSha = (root: string) => {
   const sha = (bytes: Buffer | string) =>
     createHash('sha256').update(bytes).digest('hex');
   return sha(
-    [...code, ...art]
+    [
+      ...code,
+      ...art,
+      ...art
+        .filter((file) => file.endsWith('/game/anchors.json'))
+        .flatMap((file) =>
+          Object.entries(
+            JSON.parse(readFileSync(join(root, file), 'utf8')) as Anchors,
+          ).flatMap(([name, { source }]) =>
+            source ? [`${dirname(dirname(file))}/${source}/${name}.png`] : [],
+          ),
+        ),
+    ]
       .map((name) => `${sha(readFileSync(join(root, name)))}  ${name}\n`)
       .join(''),
   );
@@ -168,7 +180,7 @@ const digests = (root: string, hashOverrides?: NodeJS.ProcessEnv) => {
   const shimSha = join(root, 'shim-sha');
   if (!existsSync(shim)) {
     for (const dir of [shim, shimSha]) mkdirSync(dir, { recursive: true });
-    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk'])
+    for (const tool of ['bash', 'cat', 'find', 'sort', 'awk', 'python3'])
       symlinkSync(shellRun(`command -v ${tool}`, root), join(shim, tool));
     const hasShasum = spawnSync('bash', ['-c', 'command -v shasum'], {
       encoding: 'utf8',
@@ -283,7 +295,7 @@ describe('exporter fingerprint', () => {
     expect(ruleSha(repoRoot)).toBe(want);
   });
 
-  it('covers the exporter code and every art/*/game folder, and nothing else, in an isolated copy', () => {
+  it('covers the exporter, game folders and referenced shared drawings in an isolated copy', () => {
     // Edit a copy of the checkout, never the real tree. Each change must
     // move every consumer together (or none), and the rule's own working
     // must agree; then it is undone and the value comes back.
@@ -324,6 +336,7 @@ describe('exporter fingerprint', () => {
       // The committed art the exporter reads, and its code.
       for (const name of [
         'art/hud/game/en-700.png',
+        'art/saiba/sprites/still-1.png',
         'art/dora/game/name.png',
         'art/signs/game/br-chaos.png',
         'art/signs/game/br-long.png',
@@ -1314,6 +1327,7 @@ type Anchors = Record<
     anchor: [number, number];
     size: [number, number];
     crystal?: [number, number];
+    source?: string;
   }
 >;
 // A move's frames (HPA-1359): the drawings they show, in order. An object's
@@ -1788,7 +1802,10 @@ describe.each(authored.map((f) => [f.key, f] as const))(
         ...moveDrawings(F),
       ]);
       for (const name of drawings) {
-        const path = `${dir}/drawings/${name}.png`;
+        const source = anchors[name]?.source;
+        const path = source
+          ? `${dir}/../${source}/${name}.png`
+          : `${dir}/drawings/${name}.png`;
         expect(existsSync(path), path).toBe(true);
         expect(pngSize(path), path).toEqual(anchors[name]?.size);
       }
@@ -5578,22 +5595,22 @@ describe("SAIBA's authored export", () => {
     expect(entry.stage).toBeUndefined();
   });
 
-  // The jumps, the dashes, Hit Up, the throw, P and K.
-  it('keeps no skill, super or shot command of RYUKO’s', () => {
+  it('adds ten ground commands to her basics and movement', () => {
     expect(
       own.commands.entries.flatMap((entry, i) =>
         actionsOf(entry).length ? [i + 1] : [],
       ),
-    ).toEqual([10, 11, 12, 13, 14, 17, 18, 19, 20]);
+    ).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20,
+    ]);
   });
 
-  // The cast's sounds are RYUKO's until her own are wired: the export needs
-  // none of hers.
-  it('plays RYUKO’s sounds', () => {
-    expect(spec.sounds).toBeUndefined();
-    expect(own.sounds.map((s) => s.index)).toEqual(
-      ryuko.sounds.map((s) => s.index),
-    );
+  it('adds the gale howl to the donor sounds', () => {
+    expect(own.sounds.map((s) => s.index)).toEqual([
+      ...ryuko.sounds.map((s) => s.index),
+      20000,
+    ]);
+    expect(events('19104', 'sound')).toMatchObject([{ t: 0, index: 20000 }]);
   });
 
   it('gives each attack its damage', () => {
@@ -5623,6 +5640,20 @@ describe("SAIBA's authored export", () => {
       '193': [14],
       '194': [24],
       '200': [15],
+      '19005': [16],
+      '19006': [18],
+      '19007': [30],
+      '19012': [20],
+      '19020': [12, 26],
+      '19027': [28],
+      '19031': [20],
+      '19033': [70],
+      '19040': [20],
+      '19110': [14],
+      '19111': [14],
+      '19120': [110],
+      '19123': [40],
+      '19142': [260],
     });
   });
 

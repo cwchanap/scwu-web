@@ -53,6 +53,7 @@ if [ -z "${COMMIT:-}" ] && [ -z "${DRY_RUN:-}" ]; then
   fi
   pointers=(scwu-web-handoff/research.dvc)
   while IFS= read -r -d '' file; do pointers+=("$file"); done < <(git ls-files -z -- ':(glob)art/*/game/**/*.dvc')
+  while IFS= read -r file; do pointers+=("$file.dvc"); done < <(python3 scripts/shared_drawings.py)
   handoff=$(dvc status --json "${pointers[@]}")
   if [ "$handoff" != "{}" ]; then
     echo "the hand-off or the game art does not match HEAD's DVC pointers: $handoff" >&2

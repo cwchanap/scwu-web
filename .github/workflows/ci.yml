@@ -46,7 +46,7 @@ jobs:
       - name: Pack the export
         shell: bash
         run: |
-          tar -cf "$RUNNER_TEMP/generated.tar" src/game/generated src/game/__fixtures__ art/*/game
+          tar -cf "$RUNNER_TEMP/generated.tar" src/game/generated src/game/__fixtures__ art/*/game -T <(python3 scripts/shared_drawings.py)
           python3 -c 'import json; print("\n".join(json.load(open("src/game/generated/assets-version.json"))["files"]))' |
             tar -cf "$RUNNER_TEMP/published.tar" -C public/assets -T -
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

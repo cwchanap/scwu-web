@@ -256,7 +256,7 @@ Each hit box spans his body to the tip of the lance or boot, so THRUST reaches a
 
 ## SAIBA
 
-SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life, five stocks and a 30% guard chip. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules, reactions and sounds are RYUKO's. She has no EX mode and, for now, no skills or supers.
+SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life, five stocks and a 30% guard chip. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules, reactions and sounds are RYUKO's. She has no EX mode. Her skills and supers give her six wings until the move ends or she takes a hit.
 
 - **Punches.** The <kbd>G</kbd> chain is a cut (16), a backhand (16) and a thrust (26) that knocks down. The cut and the backhand reach about 170 source pixels in front of her, the thrust about 210.
 - **Kicks.** The <kbd>H</kbd> chain is a knee (10), a heel (12) and a spinning kick (18). The chains cross as RYUKO's do, on a hit or a guard.
@@ -266,3 +266,22 @@ SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 f
 - **Chuck** is GO IN PEACE (36): she lifts the opponent overhead in one hand and opens it, and the wind carries him off, downwind whichever side she grabbed him from.
 - **COUNTER HIT**, <kbd>K</kbd> while guarding with a stock, is the cast's.
 - **Her wind.** In a match with SAIBA each round starts with the wind (see **Wind** under Modes) blowing from behind her, toward her opponent: in VS single, Vs. CPU, 2P VS, and free practice while the Menu's Wind row is Off. With one on each side it is player 1's. A Wind row other than Off decides free practice instead.
+
+### Six wings
+
+The wind arrow decides which way the attack travels when the move begins. Turning around or crossing the opponent leaves that direction unchanged. Directions below assume SAIBA faces right.
+
+| Move                | Input       | Stocks | Effect                                                                                                                                                  |
+| ------------------- | ----------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| BE STILL            | ↓↓G         | 0      | Silence the wind for 0.6 s, then reverse it. A hit interrupts the change.                                                                               |
+| CUT · CUT · GONE    | ↓←G, G, G   | 0      | Cut twice, then thrust through to the downwind wall for 16, 18 and 30. Guard the thrust to punish her at the wall.                                      |
+| KURO · SHIRO · BOTH | ↓→H, H, H   | 0      | Guard low against black and high against white. Each deals 14 and travels 420 px downwind. If either hits, both cling for 0.7 s and deal 20.            |
+| ADVENT              | F or ↓↓H    | 0      | Clip the opponent for 12 on the way out, then plunge for 26 at the shaft of light on the upwind side.                                                   |
+| OVERSHADOW          | →↓←H        | 0      | For 0.4 s a strike sends her over the attacker for a 28-point knockdown. Throws and shots beat it.                                                      |
+| CYFLASH             | ↓→↓→G       | 1      | A ring deals 110 across the stage downwind and reaches 70 px upwind.                                                                                    |
+| AKASHIC BUSTER      | ↓←↓←G, G, G | 1      | Cut a circle, release a fire bird and dive into it for 20, 40 and 70. Wait 1.5 s for each automatic follow-up or press G again to advance early.        |
+| FEAR NOT            | ↓←↓←H       | 2      | After 0.6 s, deal 20 and daze grounded opponents for 1.2 s, 300 px downwind or 150 px upwind. Jump to escape.                                           |
+| COSMO NOVA          | ↓→↓→H       | 3      | Rise invincibly and send a 220 px nova downwind for 260 or 90 through guard. She lands open for 0.8 s.                                                  |
+| SANCTUS             | GG→HG       | 3      | Catch a grounded opponent anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 60, 60, 90 and 40, leaving them downwind. |
+
+A hit that leaves SAIBA at 156 life or less raises a gale for the rest of the round. Listen for the howl and look for her faint halo and the doubled arrow. BE STILL now takes 0.2 s and the cats cross the whole stage.
