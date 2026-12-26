@@ -7,13 +7,12 @@ import {
   waitForStatus,
 } from '../training';
 
-// Two forms on one select cell (HPA-1082): Z-MEGA's cell 31 also holds
-// SHIN-Z, and EX flips between them. The select screen's own rules are
-// select.test.ts's; here only that the production bundle flips, picks and
-// shows the second form, by keys and by the touch pad.
+// EX flips 3-TIMES to 5-TIMES on cell 29 and Z-MEGA to SHIN-Z on cell 31.
+// Exercise both the keyboard and touch pad in the production bundle.
 
-// Cell 31, column 7 of row 3, from Ryuko's cell 0, where the cursor starts.
+// From Ryuko's cell 0, wrap left to column 7 and move down to row 3.
 const TO_Z_MEGA = ['a', 's', 's', 's'];
+const TO_3_TIMES = [...TO_Z_MEGA, 'a', 'a'];
 
 // The title's menu to a select screen: a button skips T2, `keys` choose the
 // menu item.
@@ -50,6 +49,29 @@ test('EX flips Z-MEGA to SHIN-Z in VS single, and he is picked', async ({
     page.getByRole('dialog').getByText('SHIN-Z', { exact: true }),
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('5-TIMES loads from 3-TIMES’s cell and announces his wake controls', async ({
+  page,
+}) => {
+  await openSelect(page, ['s', 'g']);
+  for (const key of [...TO_3_TIMES, 'e', 'g', 'g']) await pressKey(page, key);
+  await expect(player(page)).toHaveAttribute('aria-valuemax', '550', {
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('application')).toHaveAccessibleName(
+    /F for RED WAKE, E for CATCH UP/,
+  );
+
+  // The opening gap on Sport Court is in range of RED WAKE.
+  const opponent = page.getByRole('meter', { name: 'Opponent health' });
+  await expect(page.locator('[aria-label="Match health"]')).toContainText(
+    'Action: idle',
+    { timeout: 20_000 },
+  );
+  await pressKey(page, 'f');
+  await expect(opponent).toHaveText('486');
+  await page.screenshot({ path: test.info().outputPath('red-wake.png') });
 });
 
 test('story mode flips to SHIN-Z and fights as him', async ({ page }) => {
@@ -98,6 +120,32 @@ test.describe('by touch', () => {
       timeout: 30_000,
     });
   });
+});
+
+test('the guide switches to 5-TIMES’s wake and supers and back to 3-TIMES', async ({
+  page,
+}) => {
+  await page.goto('/instructions.html#times');
+  const forms = page.getByRole('navigation', { name: 'Form' });
+  await forms.getByRole('link', { name: '5-TIMES' }).click();
+  await expect(page).toHaveURL(/#fivetimes$/);
+  await expect(page.getByText(/In VS, press EX on 3-TIMES/)).toBeVisible();
+  const moves = [
+    'THE WAKE',
+    'CATCH UP',
+    'FIVE TIMES FASTER',
+    'PIN 5',
+    'FIVE-POINT COMET',
+  ];
+  for (const name of moves)
+    await expect(page.getByRole('cell', { name, exact: true })).toBeVisible();
+
+  await forms.getByRole('link', { name: '3-TIMES' }).click();
+  await expect(page).toHaveURL(/#times$/);
+  await expect(
+    page.getByRole('heading', { name: '3-TIMES', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'THE WAKE' })).toHaveCount(0);
 });
 
 test('the guide switches between a cell’s two forms', async ({ page }) => {

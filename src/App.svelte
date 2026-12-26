@@ -539,7 +539,13 @@
   // The arena description follows the live keyboard bindings (HPA-1220):
   // defaults keep their phrasing, a remapped or unbound action reads as its
   // new key. Touch labels stay the defaults, as before.
-  const arenaLabel = $derived(arenaControlsLabel(controls, status.versus));
+  const arenaLabel = $derived(
+    arenaControlsLabel(
+      controls,
+      status.versus,
+      status.selecting ? undefined : status.fighters,
+    ),
+  );
   function press(event: PointerEvent, control: Control) {
     if (!status.ready || status.paused || (status.winner && !status.selecting))
       return;
