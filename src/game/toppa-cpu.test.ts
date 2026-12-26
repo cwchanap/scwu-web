@@ -272,7 +272,7 @@ describe("CPU TOPPA's entries wait for their use and their move (SCWU-81)", () =
   );
 
   it('dives into MOLE RUN only with a hole by the target, and presses through all its pops', () => {
-    const entry = entryOf(7);
+    const entry = entryOf(8);
     const none = duel(entry);
     expect(none.run(400)).toEqual([]);
     // Two holes, the second past him: every pop lands and no press is left

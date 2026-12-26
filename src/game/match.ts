@@ -92,6 +92,7 @@ import { freezeCatch, freezeHold } from './rules/freeze';
 import {
   crowdedPiercer,
   piercerHolder,
+  piercerPending,
   STAGE_PIERCER,
   PIERCER_IMPACT,
 } from './rules/piercer';
@@ -3536,7 +3537,7 @@ export class Match {
       // Resolve the throw at the floor. A lethal take queues KO after the
       // descent, so it cannot replace the drill fall in midair.
       const holder = piercerHolder(f);
-      if (holder) this.enterSource(holder, PIERCER_IMPACT);
+      if (holder && !this.over) this.enterSource(holder, PIERCER_IMPACT);
       this.action(
         f,
         f.action === 'slamBounce' && !BOUNCE_DOWN.includes(styleOf(f.who))
@@ -5339,7 +5340,12 @@ export class Match {
         const [a, b] = [perMille(one), perMille(two)];
         this.picking.winner = a === b ? 'draw' : a > b ? 'player' : 'opponent';
       }
-    } else if (!this.winner && (over || this.seconds === 0))
+    } else if (
+      !this.winner &&
+      // A connected HEAVEN PIERCER deals its damage at the floor. Score
+      // time-up after that landing, without delaying a KO or a missed grab.
+      (over || (this.seconds === 0 && !this.fighters.some(piercerPending)))
+    )
       this.picking = { winner: null };
     // It spawns the result states' letterings that hold a display: 1P or 2P
     // WIN, PERFECT, and KGT 14.

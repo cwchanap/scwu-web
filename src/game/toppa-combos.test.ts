@@ -160,7 +160,7 @@ function drilled(r: Rig, theirs: Input = {}) {
 }
 
 describe('her command entries (HPA-1267)', () => {
-  it('DRILL is ↓→G and DIG ↓←H, entries 4 and 5, beside BORE and MOLE RUN (8, 7)', () => {
+  it('DRILL is ↓→G and DIG ↓←H, entries 4 and 5, beside BORE and MOLE RUN (7, 8)', () => {
     const entries = entriesOf('toppa');
     expect(entries[3]).toMatchObject({
       name: 'DRILL',
@@ -178,7 +178,7 @@ describe('her command entries (HPA-1267)', () => {
       crouch: DIG[0],
       air: 0,
     });
-    expect([entries[7].name, entries[6].name]).toEqual(['BORE', 'MOLE RUN']);
+    expect([entries[6].name, entries[7].name]).toEqual(['BORE', 'MOLE RUN']);
   });
 });
 
