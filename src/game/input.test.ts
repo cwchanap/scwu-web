@@ -1257,6 +1257,24 @@ describe('Controls config', () => {
     ).toBe(false);
   });
 
+  it('announces 5-TIMES’s moves on the keys of his own seat', () => {
+    const controls = assign(
+      defaultControls(),
+      0,
+      { device: 'keyboard', action: 'ex' },
+      'KeyM',
+    ).config;
+    const solo = arenaControlsLabel(controls, false, ['fivetimes', 'ryuko']);
+    expect(solo).toContain('F for RED WAKE');
+    expect(solo).toContain('M for CATCH UP');
+    expect(solo).not.toMatch(/IORI|EX mode|double jump|Hit Up|grab|air dash/);
+
+    const versus = arenaControlsLabel(controls, true, ['ryuko', 'fivetimes']);
+    expect(versus).toContain('M to switch EX mode');
+    expect(versus).toContain('L for RED WAKE');
+    expect(versus).toContain('Quote for CATCH UP');
+  });
+
   it('describes the arena from the live keyboard config', () => {
     expect(arenaControlsLabel(defaultControls(), false)).toBe(
       'Training arena. A and D to move, W to jump or double jump, S to crouch, ' +

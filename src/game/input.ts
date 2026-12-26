@@ -2,6 +2,7 @@
 // (HPA-1219). The scene owns the listeners, the polling and the clock; this
 // file owns the bindings and the per-player edge history.
 import { t } from '../i18n';
+import type { Who } from './characters';
 import type { Control, Input } from './matchTypes';
 
 // The fields of a Gamepad the sampler reads: a real pad satisfies it, and the
@@ -547,20 +548,25 @@ export function exCaps(binding: Binding) {
 export function arenaControlsLabel(
   controls: Controls,
   versus: boolean,
+  fighters?: readonly [Who, Who],
 ): string {
   // Solo play merges both players' keys (mergeInput), so a cleared 1P key
   // still plays through 2P's: describe that key rather than "unbound".
   // Versus keeps the seats separate.
-  const describe = (
-    player: PlayerControls,
-    fallback: PlayerControls | null,
-    last = false,
-  ) => {
+  const describe = (seat: 0 | 1) => {
+    const player = controls[seat];
+    const fallback = versus ? null : controls[1];
     const key = (action: BindableControl) => {
       const code = player.keys[action] ?? fallback?.keys[action] ?? null;
       return code === null ? t('arena.unbound') : keyLabel(code);
     };
-    return t(last ? 'arena.keysLast' : 'arena.keys', {
+    const message =
+      fighters?.[seat] === 'fivetimes'
+        ? 'arena.fivetimes'
+        : seat === 1
+          ? 'arena.keysLast'
+          : 'arena.keys';
+    return t(message, {
       left: key('left'),
       right: key('right'),
       jump: key('jump'),
@@ -575,12 +581,12 @@ export function arenaControlsLabel(
     });
   };
   const first = t('arena.solo', {
-    keys: describe(controls[0], versus ? null : controls[1]),
+    keys: describe(0),
   });
   return versus
     ? t('arena.versus', {
         solo: first,
-        keys: describe(controls[1], null, true),
+        keys: describe(1),
       })
     : first;
 }

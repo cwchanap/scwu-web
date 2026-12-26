@@ -118,7 +118,7 @@ export const SHARED: FighterGuide['sections'] = [
         name: 'Character select',
         input:
           '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>any attack',
-        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. A cell marked ⇄ holds two forms, as Z-MEGA's holds SHIN-Z: <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) flips the one under your cursor before you choose, in story mode too. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
+        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. On a cell marked ⇄, press <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) before choosing to switch forms. VS offers 5-TIMES on 3-TIMES's cell and SHIN-Z on Z-MEGA's. Story only offers the SHIN-Z switch. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
         cost: 0,
       },
       {
@@ -3865,7 +3865,7 @@ export const GUIDES_DATA = {
     art: FACES.fivetimes,
     nameplate: 'fivetimes/139.png',
     role: "3-TIMES's commander form",
-    tag: 'The commander behind 3-TIMES on his cell (EX flips it): 550 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from every ground attack that hits or is guarded.',
+    tag: 'In VS, press EX on 3-TIMES’s cell to pick 5-TIMES. He has 550 life, five stocks (four charged in Vs. CPU from the Menu), 30% chip and faster movement. Every ground basic can cancel into a special or super on hit or block.',
     ex: false,
     sections: [
       {
@@ -3907,7 +3907,7 @@ export const GUIDES_DATA = {
           {
             name: 'THE WAKE',
             input: 'run, back dash or high jump',
-            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too, and under FIVE TIMES FASTER every move does. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
+            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too, and FIVE TIMES FASTER adds copies to other attacks and dashes. CATCH UP never leaves a copy. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
             cost: 0,
           },
         ],
