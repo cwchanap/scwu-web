@@ -5229,9 +5229,9 @@ export class Match {
       this.hitTest();
       return;
     }
+    this.stepFlurries();
     if (!this.winner && !this.picking) {
       this.ticks++;
-      this.stepFlurries();
       // Authored (HPA-1356): SHUWA's clock runs, and beeps as it blinks red.
       this.fighters.forEach((f, owner) => {
         const beep = clockStep(this, f);
@@ -5444,11 +5444,7 @@ export class Match {
     this.hitTest();
   }
 
-  private spark(
-    f: Fighter,
-    effect: number,
-    at: Spawner,
-  ) {
+  private spark(f: Fighter, effect: number, at: Spawner) {
     // 0x40f567: a box with damage spawns its response's effect action (word
     // 2 of the entry) through 0x406570 at the contact, facing the striker,
     // in no slot at priority 0x5d (0x40f5d3; flags 4 | 2).
@@ -5464,7 +5460,11 @@ export class Match {
       });
   }
 
-  private showCount(f: Fighter, target: Fighter, centre: { x: number; y: number }) {
+  private showCount(
+    f: Fighter,
+    target: Fighter,
+    centre: { x: number; y: number },
+  ) {
     // 0x40f81e: past the victim's first, a hit that takes life spawns its
     // hit count (object type 7) at the struck body box's centre, at 0x5e.
     // It has no display, so the draw and the hit test pass it (age −1).
@@ -5476,7 +5476,12 @@ export class Match {
           age: -1,
           ...centre,
           z: 0x5e,
-          counter: { count: target.struck, victim: target, steps: 0, striker: f.who },
+          counter: {
+            count: target.struck,
+            victim: target,
+            steps: 0,
+            striker: f.who,
+          },
         }),
       );
   }
@@ -5485,22 +5490,31 @@ export class Match {
   // shots, but only a freeze that stops the victim holds a confirmed hit.
   private stepFlurries() {
     if (!this.flurries.length) return;
+    // The round compares life on the tick after time-up or a KO. Pay
+    // confirmed contacts before that comparison, including both sides of
+    // a trade, without giving either fighter another tick to attack.
+    const scoring = this.picking?.winner === null;
     this.flurries = this.flurries.filter((burst) => {
       const { f, target, facing, remaining } = burst;
       if (!target.present || !target.hp || phaseSafe(target)) return false;
-      if (this.freeze && target.hitStop > 0) return true;
-      if (--burst.delay) return true;
+      if (!scoring) {
+        if (this.freeze && target.hitStop > 0) return true;
+        if (--burst.delay) return true;
+      }
       burst.delay = BEAT;
-      const loss = Math.ceil(burst.damage / remaining);
-      burst.damage -= loss;
-      f.damage += this.applyLoss(target, loss);
-      f.hits++;
-      target.struck++;
+      do {
+        const loss = Math.ceil(burst.damage / burst.remaining);
+        burst.damage -= loss;
+        burst.remaining--;
+        f.damage += this.applyLoss(target, loss);
+        f.hits++;
+        target.struck++;
+      } while (scoring && burst.remaining && target.hp && !phaseSafe(target));
       if (!target.hp) this.knockOut(target);
       const [dx, dy] = OFFSETS[remaining - 1];
       const x = target.x + burst.x;
       const y = target.y + burst.y;
-      const last = --burst.remaining === 0 || !target.hp;
+      const last = !burst.remaining || !target.hp || phaseSafe(target);
       // Use the light axe spark between contacts to keep launches legible.
       this.spark(f, 274, { x: x + facing * dx, y: y + dy, facing });
       if (last) this.showCount(f, target, { x, y });

@@ -94,7 +94,9 @@ export function olderCount(e: Effect, effects: readonly Effect[]) {
         next &&
         next !== group &&
         next.victim === group.victim &&
-        (next.striker === 'delta' || group.striker === 'delta') &&
+        (next.striker === 'delta' ||
+          group.striker === 'delta' ||
+          (next.striker === 'fivetimes' && group.striker === 'fivetimes')) &&
         other.age >= 0 &&
         (other.age < e.age || (other.age === e.age && next.count > group.count))
       );
