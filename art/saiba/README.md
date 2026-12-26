@@ -237,3 +237,7 @@ HPA-1052 uses the existing skill poses and effects directly. Their entries in `g
 point to the original DVC files in `sprites/` and `fx/`. A gameplay edit only needs
 `bun run assets:pull`. A full drawing rebuild with the tool above also needs
 `dvc pull art/saiba/fx/*.png.dvc` and repacks those shared drawings into `game/drawings/`.
+
+Keep the head pivots and expressions in `game/spec.json` so rebuilding `game/anchors.json`
+preserves them. Each `headPivots` entry gives the crown’s x and y in the drawing and an
+optional collar lift in source pixels. Check these points when a pose changes.

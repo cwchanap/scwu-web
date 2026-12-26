@@ -2,6 +2,7 @@
 // These are the parts that depend on the stage or on another moving actor.
 import { commanded } from '../commands';
 import { ART_SCALE as px } from '../characters';
+import { lifeMark } from '../matchActors';
 import type { Match } from '../match';
 import type { Effect, Fighter } from '../matchTypes';
 import { FIGHTER_MARGIN, WIDTH } from '../matchWorld';
@@ -64,11 +65,12 @@ function draw(
 
 export const halo = (f: Fighter) =>
   f.gale && !f.wings
-    ? { who: f.who, clip: 19103, age: f.age, alpha: 0.55 }
+    ? { who: f.who, clip: 19103, age: f.age, alpha: 0.55, atHead: true }
     : undefined;
 
 export function galeHit(m: Match, f: Fighter) {
-  if (f.who !== 'saiba' || f.hp > 156 || !f.hp || f.gale || m.over) return;
+  if (f.who !== 'saiba' || f.hp > lifeMark(f, 156) || !f.hp || f.gale || m.over)
+    return;
   f.gale = true;
   // A blow can also interrupt the calm. The wind returns as a gale.
   if (f.wings?.calm) m.wind.dir = f.wings.dir;

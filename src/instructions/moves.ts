@@ -5830,7 +5830,7 @@ export const GUIDES_DATA = {
           {
             name: 'Her wind',
             input: 'every round',
-            desc: 'In free practice, Vs. CPU and Vs. 2P, each round she is in starts with the wind blowing from behind her, toward the opponent (with two of her, from behind the 1P). It keeps its direction when the fighters change sides. Walking and dashing are faster with it and slower into it, bodies in the air drift downwind, and shots fly the same way. A wind chosen in the Menu wins in free practice. A hit that leaves her at 156 life or less raises a gale for the rest of the round. BE STILL takes 0.2 seconds and the cats can cross the stage.',
+            desc: 'In free practice, Vs. CPU and Vs. 2P, each round she is in starts with the wind blowing from behind her, toward the opponent (with two of her, from behind the 1P). It keeps its direction when the fighters change sides. Walking and dashing are faster with it and slower into it, bodies in the air drift downwind, and shots fly the same way. A wind chosen in the Menu wins in free practice. A hit that leaves her at 30% life or less (normally 156 HP) raises a gale for the rest of the round. BE STILL takes 0.2 seconds and the cats can cross the stage.',
             cost: 0,
           },
         ],
