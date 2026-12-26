@@ -3,9 +3,10 @@ import { animationFrame } from './animations';
 import { ART_SCALE } from './characters';
 import { FIGHTER_Z } from './matchActors';
 import { STAGE_PIERCER } from './rules/piercer';
-import { GROUND, WIDTH } from './matchWorld';
+import { GROUND, HEIGHT, WIDTH } from './matchWorld';
 import type { Match } from './match';
 import type { Effect, Fighter } from './matchTypes';
+import { lampState } from './rules/clock';
 import { depthOf } from './hud';
 import ui from './generated/ui.json';
 
@@ -31,6 +32,15 @@ const ray = (f: Fighter) =>
   [263, 264, 265, 278, 279, 280].includes(Number(f.branch));
 const drill = (f: Fighter) =>
   f.who === 'toppa' && [16100, 16102, 16103].includes(Number(f.branch));
+const rapidHits = (f: Fighter) =>
+  ray(f) || drill(f) || (f.who === 'shuwa' && f.branch === 16000);
+function flashLight(match: Match, f: Fighter) {
+  const lamp = lampState(match, f);
+  return {
+    colour: lamp === 'red' ? GOLD : BLUE,
+    power: lamp === 'dark' ? 0.7 : 1,
+  };
+}
 const combo = new Set([ui.combo.label, ...ui.combo.digits]);
 const countGlyph = (e: Effect) =>
   e.who === 'kgt' && e.age >= 0 && combo.has(Number(e.clip));
@@ -133,9 +143,13 @@ export function deltaAccent(e: Effect) {
 export class SkillEffects {
   private pool: Phaser.GameObjects.Image[] = [];
   private used = 0;
+  private shade?: Phaser.GameObjects.Rectangle;
+  private rayLines?: Phaser.GameObjects.Graphics;
   constructor(private scene: Phaser.Scene) {}
 
   clear() {
+    this.shade?.setVisible(false).setAlpha(0);
+    this.rayLines?.clear();
     while (this.used) this.pool[--this.used].setVisible(false);
   }
 
@@ -202,34 +216,194 @@ export class SkillEffects {
     );
   }
 
-  private fighter(f: Fighter) {
+  // Between the stage (12) and HUD (15+). Simultaneous rays share one shade.
+  private shadeStage(alpha: number) {
+    this.shade ??= this.scene.add
+      .rectangle(0, 0, WIDTH, HEIGHT, 0x060923)
+      .setAlpha(0)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(depthOf(14, 0));
+    this.shade.setVisible(true).setAlpha(Math.max(this.shade.alpha, alpha));
+  }
+
+  private rayCharge(
+    x: number,
+    y: number,
+    d: number,
+    t: number,
+    colour: number,
+  ) {
+    const k = t / 95;
+    const focus = Math.max(0, (t - 75) / 20);
+    const cx = x + d * 67 * focus;
+    this.shadeStage(0.65 * k);
+    // The two lights spiral in from opposite sides as he crosses his arms.
+    const angle = d * t * 0.078;
+    const radius = 156 * (1 - k);
+    this.light(colour, cx, y, 320 - 180 * k, angle, 0.9, behind);
+    for (const side of [-1, 1]) {
+      this.light(
+        colour + 1,
+        cx + side * radius * Math.cos(angle),
+        y + side * radius * Math.sin(angle),
+        24 + 40 * k,
+        -angle,
+      );
+    }
+    this.light(colour + 1, cx, y, 30 + 65 * k, -angle);
+    if (focus > 0) this.stamp(colour + 1, cx, y, 840 * focus, 26, focus);
+  }
+
+  private speciumRay(x: number, y: number, d: number, t: number, hot: boolean) {
+    const power = Math.min(1, (222 - t) / 30);
+    if (power <= 0) return;
+    const colour = hot ? GOLD : BLUE;
+    const burst = Math.max(0, 1 - t / 22, 1 - Math.abs(t - 190) / 16);
+    const size =
+      ((hot ? 108 : 90) + 38 * burst + 5 * Math.sin(t * 0.31)) * power;
+    this.shadeStage(0.6 * power);
+
+    // Keep the solid core behind the victim so the hit reaction reads
+    // through the current. The narrow streaks stream out from the hands.
+    const lines = (this.rayLines ??= this.scene.add
+      .graphics()
+      .setDepth(behind));
+    const band = (
+      offset: number,
+      distance: number,
+      length: number,
+      height: number,
+      tint: number,
+      alpha: number,
+    ) => {
+      lines
+        .fillStyle(tint, alpha * power)
+        .fillRect(
+          (x + d * distance) * ART_SCALE,
+          GROUND + (y + offset - height / 2) * ART_SCALE,
+          d * length * ART_SCALE,
+          height * ART_SCALE,
+        );
+    };
+    const edge = hot ? 0xff5010 : 0x2755ff;
+    const glow = hot ? 0xffcb3d : 0x48eeff;
+    band(0, -8, 660, size, edge, 0.48);
+    band(0, -8, 660, size * 0.72, glow, 0.84);
+    band(0, -8, 660, size * 0.36, 0xffffff, 1);
+    for (let i = 0; i < 12; i++) {
+      const distance = (t * 14 + i * 167) % 640;
+      const offset = (i % 2 ? 1 : -1) * size * (0.4 + (i % 5) * 0.08);
+      band(offset, distance, 36 + (i % 3) * 24, 2, glow, 0.9);
+    }
+    const frame = (hot ? 5 : 3) + (Math.floor(t / 5) % 2);
+    this.stamp(frame, x + d * 322, y, 664, size * 2.1, 0.64 * power).setFlip(
+      d < 0,
+      false,
+    );
+
+    // A standing halo at the muzzle and a travelling shock front.
+    if (t >= 190) {
+      const release = (t - 190) / 32;
+      this.light(
+        colour,
+        x,
+        y,
+        130 + 290 * release,
+        d * t * 0.1,
+        1 - release,
+        behind,
+      );
+    }
+    const wave = (t % 32) / 32;
+    this.stamp(
+      colour,
+      x + d * wave * 535,
+      y,
+      148 * power,
+      size * (1.6 + wave),
+      1 - wave,
+    );
+    this.stamp(colour, x, y, 184 * power, size * 2.35, 1, d * 0.13);
+    this.light(colour + 1, x - d * 13, y, size * 1.58, -d * t * 0.08);
+    this.stamp(colour + 1, x, y, 110 * power, size * (2.6 + burst), 0.9);
+  }
+
+  private fighter(f: Fighter, match: Match) {
     const x = f.x / ART_SCALE,
       y = f.y / ART_SCALE,
       d = f.facing,
       t = f.age;
     if (f.who === 'shuwa') {
-      if (ray(f) && t < 95) {
-        const colour = Number(f.branch) >= 278 ? GOLD : BLUE;
-        const k = t / 95;
-        this.light(
-          colour,
-          x,
-          y - 116,
-          280 - 175 * k,
-          t * 0.068 * d,
-          0.85,
-          behind,
-        );
-        this.light(
-          colour + 1,
-          x + d * (t < 80 ? 4 : 64),
-          y - 110,
-          22 + 82 * k,
-          -t * 0.04,
-          0.9,
-        );
+      if (ray(f)) {
+        // The alternate startup (265/279) fires ten ticks earlier.
+        const charge = t + (f.branch === 265 || f.branch === 279 ? 10 : 0);
+        if (charge <= 95)
+          this.rayCharge(
+            x,
+            y - 109,
+            d,
+            charge,
+            Number(f.branch) >= 278 ? GOLD : BLUE,
+          );
       }
       switch (f.branch) {
+        case 16000: {
+          // FLASH BEAM
+          const { colour, power } = flashLight(match, f);
+          if (t <= 53) {
+            // Gather at the lamp, then pull the light into the crossed hands.
+            const focus = Math.max(0, (t - 39) / 14);
+            const cx = x + d * 55 * focus;
+            this.light(
+              colour,
+              cx,
+              y - 109,
+              212 - 3 * t,
+              d * t * 0.12,
+              Math.min(1, t / 6) * power,
+              behind,
+            );
+            this.light(
+              colour + 1,
+              cx,
+              y - 109,
+              18 + t * 0.8 + 40 * focus,
+              -d * t * 0.08,
+              power,
+            );
+          } else if (t < 84) {
+            const wave = (t - 54) / 30;
+            this.stamp(
+              colour,
+              x,
+              -3,
+              150 + 390 * wave,
+              22 + 40 * wave,
+              power * (1 - wave),
+            );
+          } else if (t < 109) {
+            // The last spark stays on the hands until the arms open.
+            const fade = (109 - t) / 25;
+            this.light(
+              colour,
+              x + d * 55,
+              y - 109,
+              170 - 120 * fade,
+              d * t * 0.12,
+              fade * power,
+            );
+            this.light(
+              colour + 1,
+              x + d * 55,
+              y - 109,
+              65 * fade,
+              -d * t * 0.1,
+              fade * power,
+            );
+          }
+          break;
+        }
         case 13229: // RECHARGE
           if (t >= 13 && t < 81)
             this.light(BLUE, x, y - 114, 190 - 2 * (t - 13), t * 0.1, 0.8);
@@ -318,49 +492,107 @@ export class SkillEffects {
     }
   }
 
-  private shuwa(e: Effect, f: Fighter, sprite: Phaser.GameObjects.Image) {
+  // THREE MINUTES. The 21-tick contact spark runs through hit-stop.
+  // Follow its fixed point of impact, even as the victim launches.
+  private giantHit(x: number, y: number, d: number, t: number, stomp: boolean) {
+    const k = t / 21;
+    const fade = 1 - k;
+    const colour = stomp ? GOLD : BLUE;
+    const radius = 1 - fade * fade;
+    this.light(colour + 1, x, y, 168 * fade, d * k, fade);
+    if (stomp) {
+      // A vertical blow flattens into a shock wave on the floor.
+      this.stamp(GOLD + 1, x, y - 32 * fade, 135 * fade, 282 * fade, fade);
+      this.stamp(GOLD, x, -5, 190 + 560 * radius, 45 + 56 * radius, fade);
+      this.stamp(
+        GROUND_BURST,
+        x,
+        0,
+        310 + 140 * k,
+        210 * fade,
+        fade,
+        0,
+        behind,
+      );
+    } else {
+      // Sweep down through the contact, then open the arc along the launch.
+      this.stamp(BLUE + 1, x, y, 690 * fade, 72 * fade, fade, d * 0.95);
+      this.stamp(
+        BLUE,
+        x + d * 35 * radius,
+        y,
+        150 + 225 * radius,
+        90 + 155 * radius,
+        fade,
+        -d * 0.45,
+      );
+    }
+    // Fan out from the centre. Stomp sparks kick up, chop sparks fly forward.
+    for (let i = -3; i <= 3; i++) {
+      const angle = (stomp ? -Math.PI / 2 : -0.24) + i * 0.44;
+      const distance = (i % 2 ? 124 : 168) * radius;
+      this.stamp(
+        i % 2 ? colour + 1 : GOLD + 1,
+        x + d * distance * Math.cos(angle),
+        y + distance * Math.sin(angle) + 36 * k * k,
+        205 * fade,
+        23 * fade,
+        fade,
+        d * angle,
+      );
+    }
+  }
+
+  private shuwa(
+    e: Effect,
+    f: Fighter,
+    sprite: Phaser.GameObjects.Image,
+    match: Match,
+  ) {
     const x = e.x / ART_SCALE,
       y = e.y / ART_SCALE,
       t = e.age,
       d = e.facing;
     switch (e.clip) {
+      case 16001: {
+        // FLASH BEAM
+        sprite.setVisible(false);
+        const { colour, power } = flashLight(match, f);
+        // The pilot grows to full reach before the first active tick.
+        // Each hit sends a fresh wave down the shaft, with a longer finish.
+        const length = 650 * Math.min(1, (t + 1) / 6);
+        const age = t < 13 ? t - 6 : t < 20 ? t - 13 : t - 20;
+        const pulse = age < 0 ? 0 : Math.max(0, 1 - age / (t < 20 ? 5 : 10));
+        const size = (42 + (t < 20 ? 66 : 90) * pulse) * power;
+        const frame = (colour === GOLD ? 5 : 3) + (Math.floor(t / 2) % 2);
+        this.stamp(frame, x + (d * length) / 2, y, length, size, power).setFlip(
+          d < 0,
+          false,
+        );
+        if (age >= 0 && age < 7)
+          this.stamp(
+            colour,
+            x + d * (20 + age * 72),
+            y,
+            size,
+            size * 1.25,
+            power * (1 - age / 8),
+          );
+        this.light(colour + 1, x, y, 40 + size * 0.65, -d * t * 0.15, power);
+        break;
+      }
+      case 343:
+      case 344: // Heavy hit sparks shared with the rest of his moves
+        if (e.originBranch === 15006 || e.originBranch === 15007)
+          this.giantHit(x, y, d, t, e.originBranch === 15007);
+        break;
       case 271: // The muzzle is drawn with the beam.
         sprite.setVisible(false);
         break;
       case 273: {
         sprite.setVisible(false);
         const origin = Number(e.originBranch ?? f.branch);
-        const hot = origin >= 278 && origin <= 280;
-        const colour = hot ? GOLD : BLUE;
-        const power = Math.max(0, Math.min(1, (222 - t) / 30));
-        if (!power) break;
-        const height = (hot ? 106 : 86) * power;
-        // Start at the crossed arms. Slide the second current inside the beam.
-        this.stamp(
-          (hot ? 5 : 3) + (Math.floor(t / 5) % 2),
-          x + d * 322,
-          y,
-          664,
-          height,
-          0.98,
-        ).setFlip(d < 0, false);
-        const wave = (t % 32) / 32;
-        this.light(
-          colour,
-          x + d * (wave * 455),
-          y,
-          110 * power,
-          t * 0.07,
-          0.75 * (1 - wave),
-        );
-        this.light(colour, x, y, 130 * power, d * t * 0.09, 0.94);
-        this.light(
-          colour + 1,
-          x,
-          y,
-          (104 + 12 * Math.sin(t * 0.29)) * power,
-          -d * t * 0.04,
-        );
+        this.speciumRay(x, y, d, t, origin >= 278 && origin <= 280);
         break;
       }
       case 233:
@@ -501,11 +733,10 @@ export class SkillEffects {
     if (!this.scene.textures.exists(SKILL_SHEET)) return;
     const { fighters, effects } = match;
     if (!fighters.some((f) => f.who === 'shuwa' || f.who === 'toppa')) return;
-    for (const f of fighters) if (f.present && f.shown) this.fighter(f);
+    for (const f of fighters) if (f.present && f.shown) this.fighter(f, match);
     // Each count spawns a label and digits at the same age. Keep the newest
-    // group together during the two-player rapid supers, including the finish.
-    const rapid =
-      fighters.length === 2 && fighters.some((f) => ray(f) || drill(f));
+    // group together during the two-player rapid hits, including the finish.
+    const rapid = fighters.length === 2 && fighters.some(rapidHits);
     let newest = Infinity;
     if (rapid)
       effects.forEach((e, i) => {
@@ -522,12 +753,12 @@ export class SkillEffects {
       }
       const owner = fighters[e.owner];
       if (!owner) return;
-      if ((ray(owner) || drill(owner)) && e.z >= 91 && e.z <= 94) {
+      if (rapidHits(owner) && e.z >= 91 && e.z <= 94) {
         // A new hit can arrive every three ticks. Fade old sparks before
         // they obscure the launch and the next contact.
         sprite.setAlpha(sprite.alpha * Math.max(0, 0.6 - e.age / 24));
       }
-      if (e.who === 'shuwa') this.shuwa(e, owner, sprite);
+      if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
     });
   }

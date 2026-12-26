@@ -5224,7 +5224,7 @@ export const GUIDES_DATA = {
           {
             name: 'Three-minute clock',
             input: '3 lamps',
-            desc: 'Each round starts with his lamp full and the clock still; his first skill or super starts it. It runs three “minutes” of about 4 seconds, whatever he does, and the three lamps under his name go dark one a minute: only time uses the lamp up, not his skills (supers still take their stocks). In the last minute the lamp blinks red and his beams hit harder. Once dark, any skill or super press plays RECHARGE instead; basic attacks, Hit Up and Chuck still work. At 30% life or less the lamp stays red and never goes dark.',
+            desc: 'Only time drains the three lamps under his name. The first special or super starts the clock. A lamp goes out every 4 seconds. In the last 4 seconds the lamp flashes red and his beams hit harder. When all three go dark, skills still work at about 80% damage. Basic attacks, Hit Up and Chuck keep their strength. At 30% life or less the lamp stays red.',
             cost: 0,
           },
           {
@@ -5237,6 +5237,12 @@ export const GUIDES_DATA = {
             name: 'SPECIUM',
             input: '<span class="motion">↓→</span><kbd>G</kbd>',
             desc: 'A crossed-arm energy shot. It hits about 30% harder in the red minute.',
+            cost: 0,
+          },
+          {
+            name: 'FLASH BEAM',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'A three-hit beam from the ground. Slower than SPECIUM, it reaches across the arena and costs no stock. It deals 60 damage, 78 in red or 48 in the dark.',
             cost: 0,
           },
           {
@@ -5278,7 +5284,7 @@ export const GUIDES_DATA = {
           },
           {
             name: 'GIANT STEP',
-            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            input: '<span class="motion">→↓←→</span><kbd>G</kbd>',
             desc: 'He leaps off the screen and a giant foot stamps the spot ahead, slamming the opponent down.',
             cost: 1,
           },

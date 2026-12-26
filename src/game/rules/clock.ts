@@ -6,17 +6,16 @@ import type { Effect, Fighter } from '../matchTypes';
 // rule kept outside match.ts. The match holds each fighter's clock
 // (`Fighter.clock`) and calls in at five points: a command entering a move
 // (clockPressed), a script reading or writing the lamp's variable (clockRead,
-// clockWrite), an object setting a box (clockBoost), and the end of each tick
+// clockWrite), a skill setting a box (clockDamage), and the end of each tick
 // (clockStep).
 // The HUD and the scene read it through rules/index.ts.
 //
 // The lamp starts each round full, the clock still. The first skill or super
 // he begins starts it, and it runs in real time: `minutes` minutes of
 // `minute` ticks. Skills cost nothing while it runs. The last minute is red:
-// his beams hit harder. Then it is dark, and his scripts' own test plays
-// RECHARGE for any skill or super pressed (export_authored), which stands it
-// full and still again. A landed Chuck gives a minute back. At the low-life
-// line the lamp stays red and never goes dark.
+// his beams hit harder. Once dark, skills hit less hard until a manual
+// RECHARGE resets the clock. A landed Chuck gives a minute back. At the
+// low-life line the lamp stays red and never goes dark.
 
 // What the clock reads of the match.
 export interface ClockMatch {
@@ -80,8 +79,8 @@ export function clockRead(match: ClockMatch, f: Fighter, index: number) {
   return gone * lamp.step;
 }
 
-// After a command entered `action`: a skill that began (not turned into
-// RECHARGE, a refused super or a busy stand) starts a still clock.
+// Only a skill that began starts a still clock. A refused super or a busy
+// stand leaves it alone.
 export function clockPressed(f: Fighter, action: number) {
   if (
     f.clock === null &&
@@ -114,18 +113,30 @@ export function clockWrite(
   return true;
 }
 
-// The damage of a box an object sets: while its owner's lamp is red, the
-// shots the lamp names (`boost`: SPECIUM's) hit harder.
-export function clockBoost(
+// Check each hit when its box opens, including a projectile already in flight.
+// SHUWA's damaging objects all come from skills. His direct attacks also
+// include basics and throws, which keep their damage on a dark lamp.
+export function clockDamage(
   match: ClockMatch,
   self: Fighter | undefined,
   actor: Fighter | Effect,
   damage: number,
 ) {
-  if (!self || !damage || !('clip' in actor)) return damage;
-  const percent = lampOf(self.who)?.boost[String(actor.clip)];
-  if (!percent || lampState(match, self) !== 'red') return damage;
-  return Math.round((damage * percent) / 100);
+  if (!self || !damage) return damage;
+  const lamp = lampOf(self.who);
+  if (!lamp) return damage;
+  const state = lampState(match, self);
+  if (
+    state === 'dark' &&
+    ('clip' in actor ||
+      (typeof actor.branch === 'number' && lamp.skills.includes(actor.branch)))
+  )
+    return Math.round((damage * lamp.darkPercent) / 100);
+  if (state === 'red' && 'clip' in actor) {
+    const percent = lamp.boost[actor.clip];
+    if (percent) return Math.round((damage * percent) / 100);
+  }
+  return damage;
 }
 
 // The end of a tick: a running clock moves on, and a red lamp beeps as each

@@ -1068,7 +1068,7 @@ def phase_swaps(who, swaps, name):
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr")
+CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr", "dark")
 
 
 def check_cpu(who, cpu, scripts):
@@ -1461,8 +1461,8 @@ def export_authored(fighter, folder, donors, originals=()):
                             key=lambda i: i["index"])
     # A lamp (HPA-1356, spec.json `lamp`) is a three-minute clock that the match runs (src/game/rules/clock.ts). It
     # keeps the minutes gone, `step` each, in the fighter's variable `variable`: 0 full, step * (minutes - 1) red (the
-    # last minute, and always at low life), step * minutes dark. A skill or super pressed on a dark lamp plays `empty`
-    # (a reload that sets it back to 0) instead; the first one begun on a full lamp starts the clock. While the lamp is
+    # last minute, and always at low life), step * minutes dark. The first skill on a full lamp starts the clock.
+    # Dark reduces damage at the box, leaving every command and its stock check intact. While the lamp is
     # red, the `strong` scripts' low-life op 0x11s jump to their stronger forms, and `boost`'s shots hit harder
     # (percent, applied by the match). A landed `refund` script (a Chuck) gives a minute back.
     lamp = spec.get("lamp")
@@ -1480,8 +1480,6 @@ def export_authored(fighter, folder, donors, originals=()):
         if missing := sorted(k for k in [*lamp["skills"], *lamp["strong"], *lamp["boost"], *lamp["refund"]]
                              if k not in scripts):
             sys.exit(f"{who}'s lamp names {missing}, which it lacks; refusing to export.")
-        for key in lamp["skills"]:  # before a super pays its stock
-            scripts[key]["events"].insert(0, lamp_test(step * minutes, lamp["empty"], 0, 0))
         for key in lamp["strong"]:
             events = scripts[key]["events"]
             lows = [i for i, e in enumerate(events) if e["op"] == "life" and e["below"]]
@@ -1492,7 +1490,7 @@ def export_authored(fighter, folder, donors, originals=()):
         for key, t in lamp["refund"].items():
             insert(key, dict(op="add", index=var, value=-step, t=t))
         data["lamp"] = dict(variable=var, step=step, minutes=minutes, minute=lamp["minute"],
-                            skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"])
+                            skills=sorted(int(k) for k in lamp["skills"]), boost=lamp["boost"], darkPercent=lamp["darkPercent"])
     # A giant form (HPA-1357, spec.json `form`), checked whole by form_data above.
     if form:
         data["form"] = form

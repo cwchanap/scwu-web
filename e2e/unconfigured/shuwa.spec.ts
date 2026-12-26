@@ -224,6 +224,41 @@ const pips = (page: Page) =>
     PIPS,
   );
 
+test('SHUWA can fire FLASH BEAM with a dark lamp and recharge manually', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/');
+  const { health } = await bootIntoBattle(
+    page,
+    ['w', 'd', 'd', 'j', 'g'],
+    '480 510',
+  );
+  const opponent = page.getByRole('meter', { name: 'Opponent health' });
+  const beam = async (hp: number) => {
+    await expect(health).toContainText('Action: idle');
+    // Keep ↓←↓← H inside the 50-tick window even on slow renderers.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    for (const key of ['s', 'a', 's', 'a']) {
+      await page.keyboard.down(key);
+      await page.clock.runFor(40);
+      await page.keyboard.up(key);
+    }
+    await page.keyboard.press('h');
+    await page.clock.resume();
+    await expect(opponent).toHaveText(String(hp), { timeout: 10_000 });
+  };
+  await beam(510 - 60);
+  await expect
+    .poll(() => pips(page), { timeout: 40_000 })
+    .toBe('dark dark dark');
+  await beam(510 - 60 - 48);
+  await expect(health).toContainText('Action: idle');
+  await expect.poll(() => pips(page)).toBe('dark dark dark');
+  await page.keyboard.press('e');
+  await expect.poll(() => pips(page)).toBe('lit lit lit');
+});
+
 test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   page,
 }) => {
@@ -339,11 +374,20 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   expect(dark, 'his chest lamp out').toMatchObject({ blue: 0, red: 0 });
   await page.screenshot({ path: test.info().outputPath('shuwa-dark.png') });
 
-  // Dark, BARRIER's key plays RECHARGE instead: its line is heard, and the
-  // lamp relights full and still.
+  // A dark lamp leaves BARRIER on F. Only the explicit E press refills it.
   const recharged = await heard(page, 'voice-jp-recharge');
+  const barriers = await heard(page, 'barrier-rise');
   await expect(async () => {
     await page.keyboard.press('f');
+    await expect
+      .poll(() => heard(page, 'barrier-rise'), { timeout: 1_000 })
+      .toBeGreaterThan(barriers);
+  }).toPass({ timeout: 10_000 });
+  await expect(health).toContainText('Action: idle');
+  await expect.poll(() => pips(page)).toBe('dark dark dark');
+  expect(await heard(page, 'voice-jp-recharge')).toBe(recharged);
+  await expect(async () => {
+    await page.keyboard.press('e');
     await expect
       .poll(() => heard(page, 'voice-jp-recharge'), { timeout: 1_000 })
       .toBeGreaterThan(recharged);

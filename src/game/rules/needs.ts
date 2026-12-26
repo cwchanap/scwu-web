@@ -11,6 +11,7 @@ import { wakeBehind } from './wake';
 // knows what a move does with that state (TOPPA's MOLE RUN, FIRE IN THE HOLE and
 // SPIRAL ON are its first users). The recovered tables never ask.
 //
+// - dark: the chest lamp is out and could be recharged.
 // - hole: a floor mark within HOLE_REACH of the target that is not closing (a
 //   mark a fuse's column is out of is as good as gone), and no fuse of its own
 //   burning (a second one is refused).
@@ -34,6 +35,7 @@ export const CPU_NEEDS = [
   'br',
   'brCrowd',
   'outsideBr',
+  'dark',
 ] as const;
 export type CpuNeed = (typeof CPU_NEEDS)[number];
 
@@ -51,6 +53,7 @@ export interface CpuSight {
   learned?: number;
   br?: boolean;
   crowd?: boolean;
+  dark?: boolean;
 }
 
 // What they read of the fighter itself.
@@ -68,6 +71,8 @@ export function needMet(
   switch (need) {
     case 'piercer':
       return piercerInReach(self.marks, target.x, sight.closing);
+    case 'dark':
+      return !!sight.dark;
     case 'hole':
       return (
         !self.fuse &&

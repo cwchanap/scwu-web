@@ -931,6 +931,84 @@
         { "t": 60, "op": "box" }
       ]
     },
+    "16000": {
+      "name": "FLASH BEAM (down, back, down, back, H)",
+      "frames": [
+        { "draw": "crouch-24", "ticks": 6, "body": ["stand"] },
+        { "draw": "r-321", "ticks": 8, "body": ["stand"] },
+        { "draw": "r-322", "ticks": 8, "body": ["stand"] },
+        { "draw": "p-charge", "ticks": 23, "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 8, "at": [2, 0], "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 6, "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 3, "at": [-2, 0], "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 4, "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 3, "at": [-2, 0], "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 4, "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 4, "at": [-3, 0], "body": ["stand"] },
+        { "draw": "p-fire", "ticks": 12, "body": ["stand"] },
+        { "draw": "p-charge", "ticks": 10, "body": ["stand"] },
+        { "draw": "r-321", "ticks": 10, "body": ["stand"] },
+        { "draw": "crouch-24", "ticks": 14, "body": ["stand"] },
+        { "draw": "idle-a", "ticks": 8, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 53, "op": "sound", "index": 26 },
+        {
+          "t": 53,
+          "op": "spawn",
+          "flags": 33,
+          "action": 16001,
+          "x": 55,
+          "y": -109,
+          "slot": 7
+        }
+      ]
+    },
+    "16001": {
+      "name": "FLASH BEAM",
+      "freeze": "hold",
+      "frames": [
+        { "image": 319, "ticks": 6, "dx": 628, "dy": 10, "body": [] },
+        { "image": 318, "ticks": 4, "dx": 628, "dy": 58, "body": [] },
+        { "image": 319, "ticks": 3, "dx": 628, "dy": 10, "body": [] },
+        { "image": 318, "ticks": 4, "dx": 628, "dy": 58, "body": [] },
+        { "image": 319, "ticks": 3, "dx": 628, "dy": 10, "body": [] },
+        { "image": 318, "ticks": 10, "dx": 628, "dy": 58, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [51, 51, 76, 34, 35, 36] },
+        {
+          "t": 6,
+          "op": "box",
+          "x": 628,
+          "w": 628,
+          "h": 30,
+          "kind": 7,
+          "damage": 20
+        },
+        { "t": 10, "op": "box" },
+        {
+          "t": 13,
+          "op": "box",
+          "x": 628,
+          "w": 628,
+          "h": 30,
+          "kind": 7,
+          "damage": 20
+        },
+        { "t": 17, "op": "box" },
+        {
+          "t": 20,
+          "op": "box",
+          "x": 628,
+          "w": 628,
+          "h": 30,
+          "kind": 7,
+          "damage": 20
+        }
+      ]
+    },
     "292": {
       "name": "THREE MINUTES (down, forward, down, forward, H)",
       "frames": [

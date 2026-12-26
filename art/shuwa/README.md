@@ -327,7 +327,7 @@ cut from the game.
   `src/game/authored.ts` reads the file as it is.
   - `keys`: `[[control, command entry]]`, the port's command keys in the order one is taken when several are pressed together
     (`KEYS` in `commands.ts`), each writing its entry's steps. His are the donor's keys for the same numbers, BARRIER (15) on
-    F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) has none. The exporter checks every entry enters an action.
+    F (her IORI key) and RECHARGE (16) on E (her EX key); SPECIUM (9) and FLASH BEAM (5) are motion only. The exporter checks every entry enters an action.
   - `backDash`: the command entry of his back dash (DASH B), taken for the dash key while back is held (`BACK_DASH`).
   - `labels`: `{control: label}`, the touch buttons' labels where they differ from the control's own (`iori` Barrier, `ex`
     Recharge).
@@ -384,8 +384,8 @@ cut from the game.
   motion up, so the shorter motions inside it do nothing too (1 ULTRA SWING and 7 SWING, HPA-1356). `names` renames entries; `steps` replaces an entry's steps
   (the steps are the donor's raw words: `commands.ts` documents the bits). `near` stays the donor's.
   `new` fills entries he does not keep: `{entry: fields}` over the inert entry (its `name` from `names`), with `window`, the `near`,
-  `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 6 ULTRA SLASH, 8 SHUWATCH, 9 SPECIUM, 15 BARRIER and
-  16 RECHARGE; their actions are his own (226, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278, 12261,
+  `far`, `air` and `crouch` actions and the `steps`. His are 3 GIANT STEP, 5 FLASH BEAM, 6 ULTRA SLASH, 8 SHUWATCH, 9 SPECIUM, 15 BARRIER and
+  16 RECHARGE; their actions are his own (226 and 16000, "His own moves" below), the donor's (231, her EX Fire) or a graft's (11278, 12261,
   13229, 14347, below). ULTRA SLASH takes the ticket's input: the donor's axe entry is down, forward, P, his is down, back, G
   (G is the P button, H the K button), standing near or far and crouching (HPA-1360). The shortcut keys of those entries
   (`game.keys`) are the donor's keys for the same numbers, BARRIER on F (her IORI) and RECHARGE on E (her EX).
@@ -457,7 +457,8 @@ cut from the game.
 - `levels`: `{action: level}` over the donor's (the header byte a cancel window tests). The donor's 231 has none, since she enters it
   only in EX mode; SPECIUM gives it 31, her fire's (226) level, which ULTRA SLASH keeps.
 - `cpu`: CPU entries (the export's `cpu` shape) added to the donor's table, after the donor's entries for commands he does not `keep`
-  are dropped. His are ULTRA SLASH (from 200 to 450 px: throw it, wait 40 ticks, then walk forward 90 behind it) and SPECIUM
+  are dropped. His are FLASH BEAM (180 to 700 px), RECHARGE (250 to 700 px with a dark lamp),
+  ULTRA SLASH (from 200 to 450 px: throw it, wait 40 ticks, then walk forward 90 behind it) and SPECIUM
   (400 to 700 px), both 55 in 100 (they cost no stock, so waiting for the stocks is spent on them), GIANT STEP (60 to 230 px,
   12 in 100, SCWU-81) and, after it so that with three stocks he grows rather than stamps, THREE MINUTES (0 to 450 px, 80 in 100).
   The grafts add their donors' entries too (`grafts[].cpu`; REMU's GIANT STEP maps none, so his entry for it is this one).
@@ -466,6 +467,7 @@ cut from the game.
   original fighter's has none).
   Authored CPU tables can limit choices by state and time follow-up commands.
   An entry's `needs` names a condition checked after its roll, like `stocks`, so later rolls stay in sequence.
+  SHUWA uses `dark` to recharge when his lamp goes out.
   TOPPA uses `piercer` for Heaven Piercer range, `hole` for a usable floor mark within 120 arena px of the target
   with no fuse burning, and `lowLife` when alive at or below the life line with no timed state active.
   5-TIMES uses `untimed` when his timed state is inactive and `wake` when two afterimages wait beyond the target
@@ -501,11 +503,11 @@ cut from the game.
 - `lamp`: his chest lamp, a three-minute clock that the match runs (`src/game/rules/clock.ts`, HPA-1356). `minutes` minutes of
   `minute` ticks; the clock starts on the first of the `skills` (script keys) a command enters, and runs on its own. Player variable
   `variable` (10, which RYUKO never uses) reads as the minutes gone × `step` in the scripts' tests, worked out at the read, 20 at his
-  low-life line (`lifeLineMark`) whatever the clock. The exporter puts a test first in each skill: at `step × minutes` (dark), jump to `empty`
-  (RECHARGE, whose own `variable 10 = 0` sets the clock back to full and still). Each `strong` script (SPECIUM RAY's) gets a test
+  low-life line (`lifeLineMark`) whatever the clock. At `step × minutes` (dark), skills keep working at `darkPercent` of their normal damage.
+  Only manual RECHARGE sets variable 10 to 0 to stop the clock at full. Each `strong` script (SPECIUM RAY's) gets a test
   before its one low-life jump (op 0x11): at `step × (minutes − 1)` (red), take that jump. Each `refund` script (`{action: age}`, a
   landed Chuck) gets an add of `-step` there, first in its tick, which takes a minute off a running clock. `boost` is
-  `{object clip: percent}`, the damage of that object's boxes while the lamp is red (SPECIUM's shot, 130).
+  `{object clip: percent}`, the damage of that object's boxes while the lamp is red (SPECIUM and FLASH BEAM, 130).
   `beep` is a clip under `sound/`: the engine plays it each time the red blink begins (every 50 ticks while red; not from a fighter at 0 life, knocked out, e.g. a downed story or B.R. ally).
 - `swaps`: `{set: {from: to}}` (hex RGB), the colour sets the scene paints over his drawings: `red` (the blink) and `dark` (out),
   each from the lamp's three blues. The export lists his own drawings (not the donor's effects) as `swaps.images`, the images the
