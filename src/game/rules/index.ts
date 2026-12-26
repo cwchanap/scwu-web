@@ -12,6 +12,7 @@ import {
 import { phaseAura, phaseSwap, phaseTint } from './phase';
 import { dashPose, wakeImages, wakeRow, wakeStreak } from './wake';
 import { dazedStars, plantedSink, STARS_RISE } from './stun';
+import { halo } from './saiba';
 import { timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
 import type { Name, ShardState, ShardView } from './memory';
@@ -65,9 +66,11 @@ export const glow = (f: Fighter): Color | undefined =>
 // of its object and how much of it shows.
 export const aura = (f: Fighter) => phaseAura(f);
 
-// The stars over a dazed fighter's head (scene.ts): its stun's object, drawn
-// from the pack of the fighter who dazed it, and its age.
-export const stars = (f: Fighter) => dazedStars(f);
+// Daze takes priority over the faint gale halo above SAIBA's head.
+export const stars = (f: Fighter) => {
+  const stun = dazedStars(f);
+  return stun ? { ...stun, alpha: 1 } : halo(f);
+};
 
 // The names flashing on the stage for the fighter now, in canvas px (scene.ts):
 // DELTA's FLASHBACK's cuts say what they were.
