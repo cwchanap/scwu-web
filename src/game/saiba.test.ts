@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { heldFrame } from './animations';
 import { authoredOf } from './authored';
 import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
-import { fighterPose } from './matchActors';
+import { fighterPlacement, fighterPose } from './matchActors';
 import { LIFE } from './matchWorld';
 import type { Input, Mode, PracticeOptions } from './matchTypes';
 import { scenarioOf, type Battle } from './story';
@@ -174,6 +175,35 @@ const KICKS = (...presses: Input[]) =>
   at(presses.map((input, i) => [[0, 10, 40][i], input]));
 
 describe('SAIBA (authored, donor RYUKO)', () => {
+  it('stands as tall as RYUKO and mirrors about her feet', () => {
+    const { f, other } = duel();
+    const pose = fighterPose(f);
+    const right = fighterPlacement(f.who, pose, 300, 400, false);
+    const left = fighterPlacement(f.who, pose, 300, 400, true);
+    const ryuko = fighterPlacement(
+      other.who,
+      fighterPose(other),
+      500,
+      400,
+      true,
+    );
+    expect(ryuko.scale).toBe(1);
+    expect(right.top).toBeCloseTo(ryuko.top);
+    expect(left.top).toBeCloseTo(right.top);
+    expect(left.left + pose.width * left.scale).toBeCloseTo(600 - right.left);
+  });
+
+  it('keeps the same scale about the grip when held upside down', () => {
+    const pose = heldFrame(1, 8, 'saiba');
+    const held = fighterPlacement('saiba', pose, 200, 150, true);
+    const { f } = duel();
+    expect(held.scale).toBe(
+      fighterPlacement(f.who, fighterPose(f), 0, 0, false).scale,
+    );
+    expect(held.left + (pose.dx + pose.width) * held.scale).toBeCloseTo(200);
+    expect(held.top + (pose.dy + pose.height) * held.scale).toBeCloseTo(150);
+  });
+
   it("takes spec.json's 520 life, five stocks and chip 30, and seat 33", () => {
     expect(lifeOf('saiba')).toBe(520);
     expect(CHARACTERS.saiba).toMatchObject({ stocks: 5, chip: 30 });
