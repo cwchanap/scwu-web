@@ -80,8 +80,14 @@ describe('CPU TOPPA (HPA-1269)', () => {
     const { toppa, ryuko } = duel(entryOf(6), 108);
     toppa.stock = 3;
     toppa.marks.push({ x: ryuko.x });
-    // Seed 588 gives a 46-tick hold and a 20-tick decision delay.
-    const cpu = new CpuVM(CPU_TABLES.toppa, CPU_LEVEL, 588, CPU_CONTROLS.toppa);
+    // Keep DRILL as the fallback when the exit goes out of reach. The seed
+    // sets the 46-tick hold and 20-tick delay independently of other moves.
+    const cpu = new CpuVM(
+      [entryOf(4), entryOf(6)],
+      CPU_LEVEL,
+      588,
+      CPU_CONTROLS.toppa,
+    );
     const press = () => cpu.input(toppa, ryuko).command;
     expect(press()).toBe(6);
     ryuko.x -= 100;
