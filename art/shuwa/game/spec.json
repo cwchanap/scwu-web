@@ -54,6 +54,7 @@
       "1": "ULTRA SWING",
       "2": "THREE MINUTES",
       "4": "SPECIUM RAY",
+      "5": "FLASH BEAM",
       "6": "ULTRA SLASH",
       "7": "SWING",
       "3": "GIANT STEP",
@@ -72,6 +73,14 @@
         "far": 14347,
         "air": 0,
         "crouch": 0,
+        "steps": [12288, 12290, 12288, 12301, 12288, 12294, 12288, 12290, 8320]
+      },
+      "5": {
+        "window": 50,
+        "near": 16000,
+        "far": 16000,
+        "air": 0,
+        "crouch": 16000,
         "steps": [12288, 12292, 12288, 12294, 12288, 12301, 12288, 12294, 8208]
       },
       "6": {
@@ -288,7 +297,8 @@
     "45": "voice-shuwa.wav"
   },
   "levels": {
-    "231": 31
+    "231": 31,
+    "16000": 31
   },
   "cpuStocks": {
     "2": 3,
@@ -296,6 +306,21 @@
     "4": 1
   },
   "cpu": [
+    {
+      "flags": 0,
+      "probability": 35,
+      "min": 180,
+      "max": 700,
+      "steps": [{ "direction": 0, "command": 5, "duration": 1 }]
+    },
+    {
+      "flags": 0,
+      "needs": "dark",
+      "probability": 80,
+      "min": 250,
+      "max": 700,
+      "steps": [{ "direction": 0, "command": 16, "duration": 1 }]
+    },
     {
       "flags": 0,
       "probability": 55,
@@ -373,10 +398,11 @@
     "step": 10,
     "minutes": 3,
     "minute": 400,
-    "empty": 13229,
+    "darkPercent": 80,
     "skills": [
       "226",
       "231",
+      "16000",
       "11278",
       "11280",
       "12261",
@@ -387,7 +413,8 @@
     ],
     "strong": ["263", "264", "265"],
     "boost": {
-      "233": 130
+      "233": 130,
+      "16001": 130
     },
     "refund": {
       "197": 0
@@ -545,7 +572,11 @@
   "cues": [
     { "clip": "ring-spin.wav", "at": { "226": 16 }, "replace": 41 },
     { "clip": "voice-jp-specium.wav", "at": { "231": 18 } },
-    { "clip": "specium-shot.wav", "at": { "231": 18 }, "replace": 26 },
+    {
+      "clip": "specium-shot.wav",
+      "at": { "231": 18, "16000": 53 },
+      "replace": 26
+    },
     {
       "clip": "specium-ray.wav",
       "at": { "263": 95, "264": 95, "278": 95, "280": 95 },

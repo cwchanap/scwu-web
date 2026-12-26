@@ -70,11 +70,12 @@ import {
   WIN_TICK,
 } from './hud';
 import {
-  clockBoost,
+  clockDamage,
   clockPressed,
   clockRead,
   clockStep,
   clockWrite,
+  lampState,
 } from './rules/clock';
 import {
   formBrain,
@@ -2614,14 +2615,17 @@ export class Match {
                 y: event.y,
                 w: event.w,
                 h: event.h,
-                // Authored (HPA-1356): SPECIUM's in SHUWA's red minute;
-                // (HPA-1010) DELTA's payback's for the moves he caught.
                 damage:
                   'clip' in actor && actor.echo
                     ? echoDamage(actor.echo, event.damage)
-                    : actor === self
-                      ? memoryBoost(self, event.damage)
-                      : clockBoost(this, self, actor, event.damage),
+                    : clockDamage(
+                        this,
+                        self,
+                        actor,
+                        actor === self
+                          ? memoryBoost(self, event.damage)
+                          : event.damage,
+                      ),
                 kind: event.kind,
               }
             : null;
@@ -3969,10 +3973,11 @@ export class Match {
     const i = this.fighters.indexOf(f);
     // With no target it clears its history and enters nothing (0x4112a1).
     // Authored (SCWU-81): the CPU's entries may ask of the match the marks
-    // closing and the low-life line (rules/needs.ts), read only when one does.
+    // closing, lamp and low-life line (rules/needs.ts), read only when one does.
     const input = (this.inputs[i] = f.target
       ? this.cpus[i]!.input(f, f.target, () => ({
           closing: marksClosing(this.effects, i),
+          dark: lampState(this, f) === 'dark',
           lifeLine: this.lifeLineMark(f),
           learned: memoryRead(f, MEMORY_LEARNED),
           br: this.br,

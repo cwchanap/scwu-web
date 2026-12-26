@@ -133,21 +133,20 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       'THREE MINUTES',
       'GIANT STEP',
       'SPECIUM RAY',
-      '--------',
+      'FLASH BEAM',
       'ULTRA SLASH',
       'SWING',
       'SHUWATCH',
       'SPECIUM',
     ]);
     expect(names.slice(14, 16)).toEqual(['BARRIER', 'RECHARGE']);
-    for (const entry of [5, 22])
-      expect(entriesOf('shuwa')[entry - 1]).toMatchObject({
-        air: 0,
-        near: 0,
-        far: 0,
-        crouch: 0,
-        steps: [0x2000],
-      });
+    expect(entriesOf('shuwa')[21]).toMatchObject({
+      air: 0,
+      near: 0,
+      far: 0,
+      crouch: 0,
+      steps: [0x2000],
+    });
     // HPA-1356 took out ULTRA SWING (1) and SWING (7), RYUKO's grabs: their
     // entries keep the motions, enter nothing and swallow them where her
     // grabs played.
@@ -464,6 +463,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   // takes the first entry that matches.
   it.each([
     ['d b b+P', 'ULTRA SLASH', 200, 226],
+    ['d b d b b+K', 'FLASH BEAM', 200, 16000],
     ['d f d f f+P', 'SPECIUM RAY', 200, 264],
     ['d f d f f+K', 'THREE MINUTES', 200, 292],
     // HPA-1305's: SPECIUM is her EX Fire (231), the others grafted
@@ -473,7 +473,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     ['f d df df+P', 'SHUWATCH', 200, 11278],
     ['d f f+K', 'BARRIER', 200, 12261],
     ['d n d d+P', 'RECHARGE', 200, 13229],
-    ['d b d b b+K', 'GIANT STEP', 250, 14347],
+    ['f d b f f+P', 'GIANT STEP', 250, 14347],
   ] as const)('enters %s as %s', (text, _name, gap, action) => {
     for (const side of [0, 1]) {
       const { path } = run('shuwa', motion(text, side), {
@@ -483,6 +483,51 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       });
       expect(firstMove(path)).toBe(action);
     }
+  });
+
+  it("matches ZOMA's G Beam hit timing, base damage and recovery", () => {
+    const at = { gap: 400, ticks: 200 };
+    const zoma = run('zoma', motion('d f d f f+K'), at);
+    const shuwa = run('shuwa', motion('d b d b b+K'), at);
+    expect(zoma.damage).toBe(60);
+    expect(shuwa.damage).toBe(zoma.damage);
+    expect(shuwa.struck).toEqual(zoma.struck);
+    expect(shuwa.path.at(-1)).toEqual(zoma.path.at(-1));
+  });
+
+  it.each([
+    [null, 20, 169],
+    [800, 26, 980],
+    [1200, 16, 1200],
+  ] as const)(
+    'fires FLASH BEAM with zero stock at clock %s',
+    (clock, damage, after) => {
+      for (const side of [0, 1]) {
+        const { f, other, step } = duel('shuwa', side, 600);
+        f.stock = 0;
+        f.clock = clock;
+        const keys = motion('d b d b b+K', side);
+        const hits = [];
+        for (let t = 0; t < 180; t++) {
+          const before = other.hp;
+          step(keys(t));
+          if (before !== other.hp) hits.push(before - other.hp);
+        }
+        expect(hits).toEqual([damage, damage, damage]);
+        expect(playing(f)).toBe('idle');
+        expect(f.clock).toBe(after);
+      }
+    },
+  );
+
+  it('allows guarding each FLASH BEAM pulse and taking only chip damage', () => {
+    const guard = run('shuwa', motion('d b d b b+K'), {
+      gap: 500,
+      ticks: 180,
+      theirs: { right: true },
+    });
+    expect(guard.struck).toHaveLength(3);
+    expect(guard.damage).toBe(12);
   });
 
   // HPA-1356 took out SWING (←↓→H) and ULTRA SWING (→↓←→↓←G), RYUKO's
@@ -662,7 +707,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     const moves = new Set<unknown>();
     // Seeds whose rounds reach every move of his table: ULTRA SLASH from
     // mid range (200 to 450), SPECIUM from far (400 to 700).
-    for (const seed of [6, 12]) {
+    for (const seed of [6, 12, 17, 3]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       for (let t = 0; t < 8000 && !match.resultReady; t++) {
@@ -680,9 +725,8 @@ describe('SHUWA (authored, donor RYUKO)', () => {
         RYUKO.exFire,
         11278,
         12261,
-        // RECHARGE, which he has no CPU entry for: a press that found his
-        // lamp dark (HPA-1356).
         13229,
+        16000,
       ]),
     );
     expect(lacks.filter((action) => moves.has(action))).toEqual([]);
@@ -731,7 +775,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     // form) costs one and goes when he has it. Seeded rounds with his stocks
     // held at two: the giant never starts, the beam does.
     const played = new Set<unknown>();
-    for (const seed of [3, 5, 17]) {
+    for (const seed of [3, 5, 10, 17]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       shuwa.stock = 2;
@@ -1443,7 +1487,6 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     lamp: { beep: string };
   };
   const SOUNDS = new URL('../../art/shuwa/game/sound/', import.meta.url);
-  const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
   // The clip behind each of his sounds: spec.sounds' own numbers, then the
   // cues' and the lamp's clips from OWN_SOUNDS (20000) on, in the order the
   // exporter meets them (a cue of a clip spec.sounds maps plays its number).
@@ -1504,6 +1547,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   const his = (played: string[]) => played.filter((s) => !s.startsWith('#'));
 
   it('has every clip behind one of his sounds, published as his own', () => {
+    const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
     expect([...new Set(names.values())].sort()).toEqual(clips.sort());
     const published = new Map(
       CHARACTERS.shuwa.sounds.map((s) => [s.index, s.filename]),
@@ -1832,7 +1876,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       }
     });
 
-    it('plays RECHARGE instead once the lamp is dark, the stocks unspent', () => {
+    it('grows even from a dark lamp, paying all three stocks', () => {
       const duelled = duel('shuwa', 0, 300);
       duelled.f.stock = 3;
       duelled.f.clock = CLOCK;
@@ -1843,9 +1887,10 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
         duelled.step(keys(t));
         path.add(playing(duelled.f));
       }
-      expect(path.has(13229)).toBe(true);
-      expect(path.has(form.grow)).toBe(false);
-      expect([duelled.f.form, duelled.f.stock]).toEqual([null, 3]);
+      expect(path.has(13229)).toBe(false);
+      expect(path.has(form.grow)).toBe(true);
+      expect(duelled.f.form).not.toBeNull();
+      expect(duelled.f.stock).toBe(0);
     });
 
     it('is the only way in: the beam is gone', () => {
@@ -2118,7 +2163,11 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       gap: number,
       other: Partial<Fighter> = {},
     ) {
-      const duelled = grown(gap);
+      // Grow facing forward first. Starting with a target behind him
+      // would reverse the motion and cast FLASH BEAM.
+      const duelled = grown(Math.abs(gap));
+      expect(duelled.f.form).not.toBeNull();
+      if (gap < 0) duelled.other.x = 2 * duelled.f.x - duelled.other.x;
       enter(duelled.match, duelled.f, key, age);
       Object.assign(duelled.other, other);
       const before = duelled.other.hp;
@@ -2127,6 +2176,34 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
     }
     const BOX = (key: number) =>
       script(key, 'shuwa').events.find((e) => e.op === 'box' && e.w);
+
+    it.each([
+      [form.punch, 22, 344],
+      [form.kick, 26, 343],
+    ])(
+      'distinguishes the impact of %i from a guard spark',
+      (move, tick, clip) => {
+        const contact = (gap: number, guard: boolean) => {
+          const duel = grown(gap);
+          play(
+            duel,
+            (t) => ({
+              punch: !t && move === form.punch,
+              kick: !t && move === form.kick,
+            }),
+            tick + 1,
+            () => ({ guard }),
+          );
+          return duel.match.effects.find((e) => e.z === 0x5d && e.owner === 0);
+        };
+        expect(contact(150, false)).toMatchObject({ clip, originBranch: move });
+        expect(contact(150, true)).toMatchObject({
+          clip: 370,
+          originBranch: move,
+        });
+        expect(contact(600, false)).toBeUndefined();
+      },
+    );
 
     it('swings 62 ticks, striking at tick 22 for 60 and knocking the opponent away', () => {
       const duelled = grown(150);
@@ -2718,11 +2795,9 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect(colorSwap(match, f)).toBe('dark');
       for (let t = 0; t < SHRINK + 5; t++) step();
       expect([playing(f), f.form]).toEqual(['idle', null]);
-      // A skill now plays RECHARGE, and the beep and the blink stay quiet.
-      f.stock = 3;
-      step({ megaBeam: true });
-      expect(playing(f)).toBe(13229);
-      expect(f.stock).toBe(3);
+      // The worker can cast as soon as he finishes shrinking.
+      step({ iori: true });
+      expect(playing(f)).toBe(12261);
     });
 
     it('is as small after it: a worker who flinches and walks', () => {
@@ -2750,7 +2825,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       }
       expect(ticks).toBe(CLOCK);
       expect(playing(f)).toBe(form.shrink);
-      // Red at that life, never dark: a skill plays instead of RECHARGE.
+      // The low-life override keeps the lamp red as he shrinks.
       expect(lampState(match, f)).toBe('red');
       for (let t = 0; t < SHRINK + 5; t++) step();
       step({ axe: true });
@@ -3036,7 +3111,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       // nothing is set up for it, so the stocks he spends are the ones he has
       // banked, from three, by being hit and by hitting. GIANT STEP (SCWU-81)
       // spends one now and then, so not every seed banks three.
-      const seed = 3;
+      const seed = 12;
       const match = new Match(
         'cpu',
         true,

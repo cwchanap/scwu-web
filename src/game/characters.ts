@@ -214,8 +214,8 @@ export type FighterData = typeof ryuko & {
 // SHUWA's lamp (rules/clock.ts): `minutes` minutes of `minute` ticks, the
 // minutes gone kept as `step` each in his variable `variable` for his
 // scripts' tests; the actions that start it (`skills`); the objects whose
-// boxes hit harder while it is red, by percent (`boost`); and the beep as it
-// turns red (HPA-1307).
+// boxes hit harder while red (`boost`), skill damage while dark
+// (`darkPercent`), and the beep as it turns red (HPA-1307).
 export type Lamp = {
   variable: number;
   step: number;
@@ -223,6 +223,7 @@ export type Lamp = {
   minute: number;
   skills: number[];
   boost: Record<string, number>;
+  darkPercent: number;
   beep?: number;
 };
 // A fighter's colour swaps by name (scene.ts): each pair's first colour drawn

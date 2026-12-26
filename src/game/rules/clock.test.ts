@@ -136,16 +136,45 @@ describe('the three-minute clock (HPA-1356)', () => {
     ['SHUWATCH', { drill: true }, 11278],
     ['BARRIER', { iori: true }, 12261],
   ] as const)(
-    'turns %s into RECHARGE once dark, its stock unspent',
+    'casts %s with the usual stock cost even when dark',
     (_name, input, action) => {
       const lit = duel();
       expect(press(lit, input, 0)).toBe(action);
       const dark = duel();
       dark.f.clock = 3 * MINUTE;
       dark.step();
-      expect([press(dark, input, 0), dark.f.stock]).toEqual([13229, 3]);
+      expect([press(dark, input, 0), dark.f.stock]).toEqual([
+        action,
+        lit.f.stock,
+      ]);
     },
   );
+
+  it.each([
+    ['GIANT STEP', { musashi: true }, 250, 80],
+    ['SPECIUM RAY', { getterBeam: true }, 300, 80],
+    ['ULTRA SLASH', ring, 300, 25],
+    ['punch', { punch: true }, 100, 10],
+  ] as const)(
+    'deals the dark-lamp damage for %s',
+    (_name, input, gap, damage) => {
+      const dark = duel(gap);
+      dark.f.clock = 3 * MINUTE;
+      dark.step();
+      press(dark, input, 600);
+      expect(LIFE - dark.other.hp).toBe(damage);
+      expect(dark.f.clock).toBe(3 * MINUTE);
+    },
+  );
+
+  it('still refuses an unpaid super while dark', () => {
+    const dark = duel();
+    dark.f.clock = 3 * MINUTE;
+    dark.f.stock = 0;
+    dark.step();
+    expect(press(dark, { getterBeam: true })).toBe(251);
+    expect(dark.f.clock).toBe(3 * MINUTE);
+  });
 
   it('keeps basic attacks, Hit Up and Chuck working on a dark lamp', () => {
     for (const [input, action] of [
@@ -172,7 +201,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     }
   });
 
-  it('plays RECHARGE for an air skill once dark, which landing ends before the refill', () => {
+  it('casts both air skills while dark without recharging', () => {
     for (const input of [{ drill: true }, { getterBeam: true }]) {
       const { f, step } = duel(600);
       f.clock = 3 * MINUTE;
@@ -181,8 +210,9 @@ describe('the three-minute clock (HPA-1356)', () => {
         step(t < 2 ? { jump: true } : t === 25 ? input : {});
         if (path.at(-1) !== playing(f)) path.push(playing(f));
       }
-      expect(path).toContain(13229);
-      expect([f.y, playing(f), f.clock]).toEqual([0, 'idle', 3 * MINUTE]);
+      expect(path).toContain('drill' in input ? 11280 : 263);
+      expect(path).not.toContain(13229);
+      expect(f.clock).toBe(3 * MINUTE);
     }
   });
 
@@ -334,9 +364,12 @@ describe('the three-minute clock (HPA-1356)', () => {
         step(t < 6 ? motion[t >> 1] : t === 6 ? { punch: true } : {});
       return LIFE - other.hp;
     };
-    expect([specium(null), specium(MINUTE), specium(2 * MINUTE)]).toEqual([
-      30, 30, 39,
-    ]);
+    expect([
+      specium(null),
+      specium(MINUTE),
+      specium(2 * MINUTE),
+      specium(3 * MINUTE),
+    ]).toEqual([30, 30, 39, 24]);
     for (const [clock, action] of [
       [MINUTE, 264],
       [2 * MINUTE, 278],
@@ -374,12 +407,13 @@ describe('the three-minute clock (HPA-1356)', () => {
     const low = duel(200);
     low.f.hp = 144;
     expect(press(low, { getterBeam: true }, 0)).toBe(278);
-    // One life above the line, the dark lamp recharges.
+    // One life above the line, the dark lamp stays dark as he casts.
     const above = duel();
     above.f.hp = 145;
     above.f.clock = 3 * MINUTE;
     above.step();
-    expect(press(above, ring, 0)).toBe(13229);
+    expect(press(above, ring, 0)).toBe(226);
+    expect(lampState(above.match, above.f)).toBe('dark');
   });
 
   it('starts every round full and still', () => {
