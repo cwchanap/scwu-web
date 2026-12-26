@@ -851,7 +851,8 @@ describe('DELTA’s catch (HPA-1009)', () => {
       for (let t = 0; t < 140; t++) {
         a.match.step(
           {},
-          t === 0 ? { command: 6 } : t > 12 ? { punch: t % 2 === 0 } : {},
+          // One follow-up press. Mashing after recovery also teaches PUNCH.
+          t === 0 ? { command: 6 } : t === 20 ? { punch: true } : {},
         );
         if (a.o.action === 'script') played.add(a.o.branch);
       }

@@ -26,6 +26,9 @@ export interface CpuEntry {
   min: number;
   max: number;
   steps: CpuStep[];
+  // Authored chains with narrow input windows can keep their step lengths
+  // at every CPU level. The decision timer and choice of entry still roll.
+  fixedTiming?: boolean;
   // Authored (HPA-1114): the stocks its fighter must hold before the CPU may
   // pick the entry, so an authored fighter's CPU never presses a super it
   // cannot pay for (the press plays NO SUPER). Only an authored fighter's table
@@ -171,9 +174,10 @@ export class CpuVM {
     if (this.entry && --this.stepTimer < 0) {
       this.step++;
       const duration = this.entry.steps[this.step]?.duration ?? 0;
-      if (this.step >= this.entry.steps.length) this.entry = null;
       // Drawn even as the entry ends.
-      this.stepTimer = duration + (this.random() % (101 - this.level));
+      const extra = this.random() % (101 - this.level);
+      this.stepTimer = duration + (this.entry.fixedTiming ? 0 : extra);
+      if (this.step >= this.entry.steps.length) this.entry = null;
     }
     if (!this.entry) return this.emit({});
     const step = this.entry.steps[this.step];

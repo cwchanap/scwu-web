@@ -289,7 +289,9 @@ describe("DELTA's guide page (HPA-1011)", () => {
     steps
       .map((step) =>
         step & 0xf
-          ? ({ 4: '↓', 2: '→', 6: '←' } as Record<number, string>)[step & 0xf]
+          ? ({ 1: '', 4: '↓', 2: '→', 6: '←' } as Record<number, string>)[
+              step & 0xf
+            ]
           : (({ 0x80: 'G', 0x10: 'H', 0x40: 'E' } as Record<number, string>)[
               step & 0xf0
             ] ?? ''),
@@ -318,6 +320,8 @@ describe("DELTA's guide page (HPA-1011)", () => {
     for (const name of [
       'LUNGE · SPLIT · JOIN',
       'PASS · BACK · ROUND',
+      'REAP',
+      'ROUND',
       'CRASH INTRUDE',
       'LANCE WALL',
     ])

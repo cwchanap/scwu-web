@@ -350,6 +350,7 @@ export type Spawner = {
   branch?: ObjectKey | null;
   // The originating action an object spawner inherited, if it was one.
   originBranch?: ObjectKey;
+  impact?: number;
   // Authored (HPA-1009): the command entry its spawner was in.
   entry?: number;
   mark?: Mark;
@@ -418,6 +419,8 @@ export interface Effect {
   // The scripted action of the fighter that spawned it, captured then: an
   // effect outliving that move still draws its originating variant.
   originBranch?: ObjectKey;
+  // The hit response that started this spark and its child effects.
+  impact?: number;
   // Authored (HPA-1357): whether a super made it, as a hit by it ends a giant
   // (rules/giant.ts). Set as it spawns, from its spawner (a fighter's mark or
   // an object's own).
@@ -449,7 +452,9 @@ export interface Effect {
   stage?: { home: number; x: number; y: number };
   // Object type 7 (0x40ab10), a victim's hit count: the count it shows
   // (+0x156), whose count it watches (+0x15e) and its steps (+0x15a).
-  counter?: { count: number; victim: Fighter; steps: number };
+  counter?: { count: number; victim: Fighter; steps: number; striker: Who };
+  // The label and all its digits share one count, even in a crowd.
+  glyphOf?: Effect['counter'];
 }
 // Op 0x25's slot (+0x151; 100 samples at 0x447f80 + 0x650 each): the
 // countdown and the samples to draw, oldest first.

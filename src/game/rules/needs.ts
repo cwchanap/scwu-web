@@ -14,6 +14,9 @@ import { wakeBehind } from './wake';
 // - hole: a floor mark within HOLE_REACH of the target that is not closing (a
 //   mark a fuse's column is out of is as good as gone), and no fuse of its own
 //   burning (a second one is refused).
+// - br: a battle on a B.R. route. brCrowd also requires a second live target.
+// - outsideBr: only when the battle is outside B.R.
+// - learned: at least one learned shard available to spend.
 // - lowLife: alive, at or below the low-life line, where a low-life super takes its
 //   desperation form, and not already in its timed state.
 // - untimed (HPA-1081): not already in its timed state, so a super that gives it
@@ -27,6 +30,10 @@ export const CPU_NEEDS = [
   'lowLife',
   'untimed',
   'wake',
+  'learned',
+  'br',
+  'brCrowd',
+  'outsideBr',
 ] as const;
 export type CpuNeed = (typeof CPU_NEEDS)[number];
 
@@ -41,6 +48,9 @@ export const WAKE_CROSSING = 2;
 export interface CpuSight {
   closing: ReadonlySet<Mark>;
   lifeLine: number;
+  learned?: number;
+  br?: boolean;
+  crowd?: boolean;
 }
 
 // What they read of the fighter itself.
@@ -67,6 +77,14 @@ export function needMet(
             Math.abs(mark.x - target.x) <= HOLE_REACH,
         )
       );
+    case 'br':
+      return !!sight.br;
+    case 'outsideBr':
+      return !sight.br;
+    case 'brCrowd':
+      return !!sight.br && !!sight.crowd;
+    case 'learned':
+      return (sight.learned ?? 0) > 0;
     case 'lowLife':
       return self.hp > 0 && self.hp <= sight.lifeLine && !self.timed;
     case 'untimed':

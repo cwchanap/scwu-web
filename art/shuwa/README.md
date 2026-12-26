@@ -464,15 +464,18 @@ cut from the game.
   The last entry that matches wins and each slot takes one roll, as the donor's does. An entry carries no gate of its own: it gets
   its `stocks`, the stocks he must hold before the CPU may pick it, from `cpuStocks` (an entry without one needs none, and an
   original fighter's has none).
-  Two optional fields say what a distance and a roll cannot (SCWU-81; TOPPA uses both, 5-TIMES the first, no original's table has either). An
-  entry's `needs` names a state the CPU's fighter must be in at the pick (`src/game/rules/needs.ts`): `hole` (a floor mark of
-  its own within 120 arena px of its target that no column is closing, and no fuse burning) or `lowLife` (alive, at or below
-  its life line, 30% or the cheats' Low HP line, its timed state not running), `untimed` (its timed state not running) or
-  `wake` (two of its afterimages wait on the far side of its target; both HPA-1081, 5-TIMES's FIVE TIMES FASTER and CATCH UP). It is tested after the slot's roll is drawn, as `stocks` is, so no later roll moves.
+  Authored CPU tables can limit choices by state and time follow-up commands.
+  An entry's `needs` names a condition checked after its roll, like `stocks`, so later rolls stay in sequence.
+  TOPPA uses `piercer` for Heaven Piercer range, `hole` for a usable floor mark within 120 arena px of the target
+  with no fuse burning, and `lowLife` when alive at or below the life line with no timed state active.
+  5-TIMES uses `untimed` when his timed state is inactive and `wake` when two afterimages wait beyond the target
+  (HPA-1081, FIVE TIMES FASTER and CATCH UP). DELTA uses `learned` when he has a learned shard available,
+  `br` on B.R. routes, `brCrowd` with at least two living, visible enemies in B.R., and `outsideBr` elsewhere.
   A step's `during` lists scripts of the fighter (their keys without "+offset"): the step presses its command only while the
   fighter plays one of them, and ends the entry as soon as the fighter is out of any script (the move is over, or it was hit),
   so a follow-up press waits for its move's window and never comes out as a plain attack. The step still lasts its `duration`
-  plus its random 0 to 50 ticks at the most.
+  plus the usual random delay. An entry with `fixedTiming: true` skips that delay for each step. Each step then runs
+  for `duration + 1` CPU inputs. The decision timer and random draws stay in place.
 - `cpuStocks`: `{command: stocks}`, optional (HPA-1114), the one way to gate an entry on stocks: every CPU entry that presses the command, the
   donor's, a graft's or his own, takes that many stocks as its `stocks` (the highest, when it presses two), which `src/game/cpu.ts`
   tests at the pick: below it the entry is skipped, and its slot's roll is still drawn, so no later roll moves. An entry already
@@ -891,7 +894,7 @@ image's bottom centre `(w_m // 2, h_m)` when the donor shows `m` only held. Held
   wrong type;
 - `cpuStocks` is an object (not `null`), each key a command of his (`keep` or `new`) and its gate a whole number (not a boolean) from 1 to his stocks, and no
   CPU entry carries `stocks` of its own;
-- a `cpu` or `phase.cpu` entry's `needs` is `hole` or `lowLife`, and a step's `during` is a non-empty list of whole numbers
+- a `cpu` or `phase.cpu` entry's `needs` is one of the values in `src/game/rules/needs.ts`, `fixedTiming` is boolean, and a step's `during` is a non-empty list of whole numbers
   that are scripts of his, on a step that presses a command;
 - a `form` has a `lamp`, every key, two scripts in each of `walk` and `back`, a script of his for each key, and a box with a width in
   `punch` and `kick`;

@@ -3,7 +3,16 @@ import { fitSaibaHead } from './saibaSprite';
 import { drawSaibaExpression } from './saibaExpression';
 import { BattleMix } from './battleMix';
 import { HeavenPiercer, piercerSink } from './heavenPiercer';
-import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
+import {
+  loadSkillEffects,
+  SkillEffects,
+  SKILL_SHEET,
+  inCrashFlight,
+  deltaAccent,
+  deltaCountShift,
+  fadeVoltekka,
+  olderCount,
+} from './skillEffects';
 import { FormOverlay, isGridSheet } from './formOverlay';
 import { ASSET_BASE as BASE } from './assetBase';
 import {
@@ -3169,6 +3178,32 @@ export class TrainingScene extends Phaser.Scene {
         // (0x404df1), and one yet to step has no display.
         sprite.setVisible(!!effect && effect.age >= 0);
         if (!effect || effect.age < 0) return;
+        // A pooled sprite may have drawn a rotated sweep on the last frame.
+        sprite.setScale(ART_SCALE).setRotation(0);
+        if (olderCount(effect, effects)) {
+          sprite.setVisible(false);
+          return;
+        }
+        const accent = deltaAccent(effect);
+        if (accent) {
+          this.paint(
+            sprite,
+            accent.pose,
+            this.faded(effect, effect.owner),
+            effect.who,
+            this.paletteOf(effect.who, effect.owner),
+          )
+            .setDepth(
+              Math.max(objectDepth(effect, setup), depthOf(FIGHTER_Z + 2, 0)),
+            )
+            .setScrollFactor(1)
+            .setOrigin(0.5)
+            .setScale(accent.scaleX * ART_SCALE, accent.scaleY * ART_SCALE)
+            .setPosition(accent.x, GROUND + accent.y)
+            .setFlip(effect.facing === -1, false)
+            .setRotation(accent.angle);
+          return;
+        }
         // Viewport objects (op 0x04 flag 0x40) ignore the camera.
         // Authored (HPA-1080): a called afterimage holds the drawing it waited
         // in until it sets off (rules/wake.ts).
@@ -3178,14 +3213,25 @@ export class TrainingScene extends Phaser.Scene {
         // A KGT object draws its display's top left at its offset (0x40d39b),
         // with no player's fader or palette.
         if (effect.who === 'kgt') {
-          this.paint(sprite, pose, effect.color, effect.who)
+          const shift = deltaCountShift(
+            effect,
+            effects,
+            this.cameras.main.scrollX,
+          );
+          // Additive lettering loses its outline over the white rays.
+          const color =
+            effect.glyphOf?.striker === 'delta' ? NORMAL_COLOR : effect.color;
+          this.paint(sprite, pose, color, effect.who)
             .setDepth(objectDepth(effect, setup))
             .setScrollFactor(1)
             .setOrigin(0)
             .setFlip(false, false)
             .setPosition(
-              effect.x + pose.dx * ART_SCALE,
-              GROUND + effect.y + pose.dy * ART_SCALE,
+              effect.x + pose.dx * ART_SCALE + shift,
+              GROUND +
+                effect.y +
+                pose.dy * ART_SCALE -
+                Math.min(24 * ART_SCALE, Math.abs(shift) * 2),
             );
           return;
         }
@@ -3201,6 +3247,7 @@ export class TrainingScene extends Phaser.Scene {
           this.faded(effect, effect.owner),
           this.paletteOf(effect.who, effect.owner),
         );
+        fadeVoltekka(effect, sprite);
       });
       // His armour's flash (HPA-1008, rules/armour.ts) is no object of the
       // match's: the frame the fighter's own state gives, over him (in front
@@ -3238,7 +3285,7 @@ export class TrainingScene extends Phaser.Scene {
         (sprite, i) => {
           const f = this.match.fighters[i];
           const shown = f?.present && f.shown && this.sprites[i].visible;
-          const behind = shown ? aura(f) : undefined;
+          const behind = shown && !inCrashFlight(f) ? aura(f) : undefined;
           sprite.setVisible(!!behind);
           if (!f || !behind) return;
           this.place(

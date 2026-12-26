@@ -34,11 +34,12 @@ describe('DELTA’s EN', () => {
     }
   });
 
-  it('earns 8 as a skill starts and 3 for each step after it, hit or not', () => {
+  it('earns 6 for REAP, 8 for the other strikes and 3 for follow-ups, hit or not', () => {
     for (const [key, gain] of [
       [17010, 8],
       [17012, 3],
       [17014, 3],
+      [17016, 6],
       [17020, 8],
       [17022, 3],
       [17024, 3],
@@ -59,6 +60,44 @@ describe('DELTA’s EN', () => {
 });
 
 describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
+  it.each([false, true])(
+    'the entrance double leads, meets him and fades before play (VS %s)',
+    (vs) => {
+      const match = new Match(
+        'cpu',
+        true,
+        3,
+        side ? ['ryuko', 'delta'] : ['delta', 'ryuko'],
+        'court',
+        vs,
+      );
+      const f = match.fighters[side];
+      const stepTo = (tick: number) => {
+        while (match.roundTicks < tick) match.step({});
+      };
+      const start = vs ? 156 : 51;
+      stepTo(start);
+      expect(playing(f)).toBe(17080);
+      const mark = f.x + 150 * f.facing;
+      stepTo(start + 64);
+      const projection = () =>
+        match.effects.find((e) => e.owner === side && e.clip === 17081);
+      expect(projection()?.x).toBeCloseTo(mark, 0);
+      expect(Math.abs(f.x - mark)).toBeGreaterThan(100);
+      stepTo(start + 131);
+      expect(f.x).toBeCloseTo(mark, 0);
+      expect(f.armour).toBe(0);
+      expect(
+        match.effects.some((e) => e.owner === side && e.clip === 17074),
+      ).toBe(true);
+      stepTo(start + 199);
+      expect(playing(f)).toBe('idle');
+      expect(projection()).toBeUndefined();
+      expect(f.hp).toBe(500);
+      expect(match.fighters[1 - side].hp).toBe(510);
+    },
+  );
+
   // Each move with the effects it draws.
   it.each([
     ['OVERHEAD SLAM', 181, [17070]],
@@ -67,6 +106,7 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
     ['SMALL JOIN', 189, [17074]],
     ['LUNGE', 17010, [17075]],
     ['SPLIT', 17012, [17072]],
+    ['REAP', 17016, [17075]],
     ['JOIN', 17014, [17074]],
     ['PASS', 17020, [17075]],
     ['BACK', 17022, [17076]],

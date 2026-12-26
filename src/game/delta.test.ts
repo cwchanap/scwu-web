@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { script } from './animations';
 import type { ObjectKey } from './animations';
 import { authoredOf } from './authored';
+import { brChaosBattle } from './br-chaos';
 import { armourOf, CHARACTERS, lifeOf, responsesOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, KEYS } from './commands';
@@ -16,6 +17,7 @@ import type { Fighter, Input, Trail } from './matchTypes';
 import { armourPose } from './rules/armour';
 import { guardWalkUp } from './rules/guardwalk';
 import type { ArmourFlash } from './rules/armour';
+import { ROSTER } from './select';
 import { enter, playing, RYUKO } from './testing';
 
 // DELTA (authored: art/delta/game) plays RYUKO's export with his drawings,
@@ -240,9 +242,10 @@ describe('DELTA (authored, donor RYUKO)', () => {
       'DASH B',
     ]);
     expect(names.slice(16, 20)).toEqual(['VAULT', 'PRY', 'P', 'K']);
+    expect(names.slice(6, 8)).toEqual(['REAP', 'ROUND']);
     // Everything else is gone: RYUKO's other skills and supers and the rows
     // after K.
-    for (const entry of [6, 7, 20, 21, 22]) {
+    for (const entry of [20, 21, 22]) {
       expect(names[entry], `entry ${entry}`).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -966,7 +969,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
       ]),
     ]);
     const played = new Set<number>();
-    for (const seed of [7, 10]) {
+    // The first seed covers the punch chain, the second the kick chain.
+    for (const seed of [7, 2]) {
       for (const roster of [
         ['ryuko', 'delta'],
         ['delta', 'ryuko'],
@@ -1200,12 +1204,13 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
   };
 
   it.each([0, 1])(
-    'starts from ↓→G, ↓←G, ↓→H, F and E, and the buttons alone stay his basics (side %i)',
+    'starts from ↓→G, ↓←G, ↓→H, ↓←H, F and E, and the buttons alone stay his basics (side %i)',
     (side) => {
       for (const [inputs, key] of [
         [motion('punch', side), LUNGE],
         [motion('punch', side, true), PASS],
         [motion('kick', side), CRASH[0]],
+        [motion('kick', side, true), 17016],
         [[{ iori: true }], CRASH[0]],
         [[{ ex: true }], WALL.raise],
         [[{ punch: true }], RYUKO.punch],
@@ -1250,6 +1255,24 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           'getUp',
           'idle',
         ]);
+      },
+    );
+
+    it.each([0, 1])(
+      'follows a clean midrange LUNGE but stays put on guard (side %i)',
+      (side) => {
+        const chain = (gap: number, guard = false) =>
+          losses(
+            skill(LUNGE, {
+              side,
+              gap,
+              presses: { 14: G, 50: G },
+              theirs: () => ({ guard }),
+            }).rows,
+          );
+        expect(chain(270)).toEqual([16, 20, 34]);
+        expect(chain(270, true)).toEqual([6]);
+        expect(chain(300)).toEqual([16]);
       },
     );
 
@@ -1298,7 +1321,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         const one = skill(LUNGE, { side, theirs, presses: chain, ticks: 260 });
         expect(played(one.rows)).toEqual([
           LUNGE,
-          17011,
+          17017,
           SPLIT,
           17013,
           JOIN,
@@ -1330,7 +1353,112 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     );
   });
 
+  it.each([0, 1])(
+    '↓↓G starts ROUND directly without stocks, with the same hit and guard recovery (side %i)',
+    (side) => {
+      const round = (guard: boolean) =>
+        skill(null, {
+          side,
+          presses: {
+            0: { crouch: true },
+            2: { crouch: true },
+            3: { crouch: true, punch: true },
+          },
+          before: (t, d) => {
+            if (!t) d.f.stock = 0;
+          },
+          theirs: () => ({ guard }),
+        });
+      const hit = round(false);
+      expect(hit.rows[3].action).toBe(ROUND);
+      expect(lost(hit.rows)).toEqual([[17, 32]]);
+      expect(victims(hit.rows)).toContain('knockdown');
+      const blocked = round(true);
+      expect(losses(blocked.rows)).toEqual([12]);
+      expect(
+        blocked.rows.filter((r) => r.action === ROUND_BLOCKED && !r.stop),
+      ).toHaveLength(50);
+    },
+  );
+
+  it('knocks down both opponents with the same ROUND in CHAOS', () => {
+    const battle = structuredClone(brChaosBattle('delta', 1));
+    for (const slot of battle.slots)
+      if (slot) slot.player = ROSTER.indexOf('ryuko');
+    const match = Match.story('delta', battle, 1, undefined, undefined, true);
+    while (match.roundTicks < match.fightTick) match.step({}, {});
+    const [delta] = match.fighters;
+    const rivals = match.enemiesOfOne.filter((f) => f.shown);
+    expect(rivals).toHaveLength(2);
+    rivals[0].x = delta.x - 100;
+    rivals[1].x = delta.x + 100;
+    match.step({ command: 8 }, {});
+    for (let t = 0; t < 16; t++) match.step({}, {});
+    for (const rival of rivals) {
+      expect(rival.maxHp - rival.hp).toBe(32);
+      expect(rival.action).toBe('sweep');
+    }
+  });
+
+  it.each([0, 1])(
+    'REAP slides into a low knockdown and can be blocked crouching (side %i)',
+    (side) => {
+      const reap = (theirs: Input, gap = 240) =>
+        skill(null, {
+          side,
+          gap,
+          theirs: () => theirs,
+          presses: { 0: { command: 7 } },
+        });
+      const standing = reap({ guard: true });
+      expect(lost(standing.rows)).toEqual([[18, 40]]);
+      expect(victims(standing.rows)).toContain('knockdown');
+      const blocked = reap({ guard: true, crouch: true });
+      expect(losses(blocked.rows)).toEqual([16]);
+      expect(blocked.rows[61].victim).toBe('crouchGuard');
+      expect(blocked.rows[65].action).toBe(17016);
+      // She recovers first but is pushed out of jab range, even up close.
+      const jab = skill(null, {
+        side,
+        gap: 100,
+        presses: { 0: { command: 7 } },
+        theirs: (t) =>
+          t < 61 ? { guard: true, crouch: true } : t === 61 ? G : {},
+        ticks: 100,
+      });
+      expect(jab.rows[61].victim).toBe(RYUKO.punch);
+      expect(Math.abs(jab.rows[61].ox - jab.rows[61].x)).toBeGreaterThan(300);
+      expect(jab.f.hp).toBe(jab.f.maxHp);
+      expect(victims(blocked.rows)).not.toContain('knockdown');
+      const miss = reap({}, 380);
+      expect(losses(miss.rows)).toEqual([]);
+      expect(miss.rows.find((r) => r.action === 'idle')?.t).toBe(56);
+      expect(Math.abs(miss.f.x - miss.rows[0].x)).toBeCloseTo(84, 0);
+    },
+  );
+
   describe('PASS, BACK and ROUND', () => {
+    it.each([0, 1])(
+      'requires a new guard direction after blocking PASS (side %i)',
+      (side) => {
+        for (const gap of [80, 130, 190, 250]) {
+          const defend = (reverse: boolean) =>
+            skill(PASS, {
+              side,
+              gap,
+              presses: { 14: G, 54: G },
+              ticks: 150,
+              theirs: (t) =>
+                (side === 0) !== (reverse && t >= 48)
+                  ? { right: true }
+                  : { left: true },
+            });
+          expect(losses(defend(false).rows), String(gap)).toEqual([5, 22, 32]);
+          expect(losses(defend(true).rows), String(gap)).toEqual([5, 8, 12]);
+        }
+      },
+    );
+
     it.each([0, 1])(
       'hits for 14, 22 and 32 with a press for each step, and ROUND knocks down (side %i)',
       (side) => {
@@ -1453,7 +1581,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       const one = skill(PASS, { theirs, presses: chain, ticks: 260 });
       expect(played(one.rows)).toEqual([
         PASS,
-        17021,
+        17026,
         BACK,
         17023,
         ROUND,

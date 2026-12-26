@@ -21,15 +21,15 @@ import type { PhaseSpec, Stage, Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import type { CheatOptions } from './cheats';
 import { WIND_OFF } from './wind';
-import type { SkillEffects } from './skillEffects';
+import { type SkillEffects, inCrashFlight, deltaAccent } from './skillEffects';
 import { createHud, depthOf } from './hud';
 import { assign, defaultControls, toBindings } from './input';
 import type { InputStream } from './input';
 import { ART_SCALE } from './characters';
-import { animationDuration } from './animations';
+import { animationDuration, animationFrame } from './animations';
 import type { ObjectKey } from './animations';
 import { fighterPose, FIGHTER_Z } from './matchActors';
-import { GROUND } from './matchWorld';
+import { GROUND, WIDTH } from './matchWorld';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
 import {
@@ -196,6 +196,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
         if (method === 'setFlip') o.flipX = args[0];
         if (method === 'setScale') o.scale = args[0];
         if (method === 'setDepth') o.depth = args[0];
+        if (method === 'setBlendMode') o.blendMode = args[0];
         if (method === 'setText' && typeof args[0] === 'string')
           o.text = args[0];
         if (method === 'setAlpha') o.alpha = args[0];
@@ -295,7 +296,14 @@ const boot = (onMenu?: () => void, seed?: number) => {
       text: () => object(),
       graphics: () => object(),
     },
-    cameras: { main: { setScroll: () => {} } },
+    cameras: {
+      main: {
+        scrollX: 0,
+        setScroll(x: number) {
+          this.scrollX = x;
+        },
+      },
+    },
     events: {
       once: (_event: string, done: () => void) => void shutdowns.push(done),
       off: (_event: string, done: () => void) => {
@@ -343,6 +351,182 @@ const boot = (onMenu?: () => void, seed?: number) => {
     },
   };
 };
+
+describe('DELTA visual feedback', () => {
+  it.each([0, 1] as const)(
+    'shows the Blaster aura only on planted CRASH INTRUDE poses, seat %i',
+    (side) => {
+      const match = new Match(
+        'practice',
+        false,
+        3,
+        side ? ['ryuko', 'delta'] : ['delta', 'ryuko'],
+      );
+      const f = match.fighters[side];
+      for (const [branch, landing] of [
+        [17030, 125],
+        [17031, 101],
+        [17032, 65],
+        [17033, 14],
+      ]) {
+        f.action = 'script';
+        f.branch = branch;
+        for (const age of [0, 12, landing - 1, landing]) {
+          f.age = age;
+          expect(inCrashFlight(f)).toBe(
+            age < landing && !(branch === 17030 && age === 0),
+          );
+        }
+      }
+    },
+  );
+
+  it.each([false, true])(
+    'reserves the big JOIN star for clean hits (guard %s)',
+    (guard) => {
+      const m = new Match('practice', false, 3, ['delta', 'ryuko']);
+      const [f, other] = m.fighters;
+      other.x = f.x + 120;
+      for (let t = 0; t <= 69; t++)
+        m.step(
+          t === 0
+            ? { command: 6 }
+            : t === 14 || t === 50
+              ? { punch: true }
+              : {},
+          { guard },
+        );
+      expect(m.effects.some((e) => e.clip === 17074)).toBe(true);
+      const stars = m.effects.filter((e) => deltaAccent(e));
+      expect(stars.map((e) => e.clip)).toEqual(guard ? [] : [340]);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    'rotates only the low sweep toward the floor, seat %i',
+    (side) => {
+      const m = new Match(
+        'practice',
+        false,
+        3,
+        side ? ['ryuko', 'delta'] : ['delta', 'ryuko'],
+      );
+      const f = m.fighters[side];
+      for (let t = 0; t <= 19; t++) {
+        const input = t === 0 ? { command: 7 } : {};
+        if (side) m.step({}, input);
+        else m.step(input, {});
+      }
+      const trail = m.effects.find((e) => e.clip === 17075)!;
+      const arc = deltaAccent(trail)!;
+      expect(arc.angle).toBe((f.facing * Math.PI) / 2);
+      expect(arc.y).toBeLessThan(0);
+      expect(deltaAccent({ ...trail, originBranch: 17010 })).toBeUndefined();
+    },
+  );
+
+  const voltekka = (m: Match) => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('HTMLButtonElement', class {});
+    const { scene, view, artIn } = boot();
+    artIn();
+    scene.reset('practice');
+    for (const p of m.packFighters) view.players.add(p.who);
+    (view.begin as (match: Match, paused: boolean) => void)(m, true);
+    const f = m.fighters[0];
+    f.phase = {
+      due: false,
+      safe: false,
+      on: true,
+      age: 0,
+      fade: 0,
+      wait: 0,
+      table: null,
+    };
+    f.stock = 3;
+    const draw = () => {
+      scene.update(0, 10);
+      expect(view.error).toBeFalsy();
+      const sprites = view.effectSprites as Phaser.GameObjects.Image[];
+      return m.effects.flatMap((e, i) =>
+        sprites[i].visible ? [{ e, sprite: sprites[i] }] : [],
+      );
+    };
+    return { scene, draw };
+  };
+
+  it('fades the repeated Voltekka sparks before the next pulse, keeping the finish and guard bright', () => {
+    for (const guard of [false, true]) {
+      const m = new Match('practice', false, 3, ['delta', 'ryuko']);
+      const { draw } = voltekka(m);
+      const [f, target] = m.fighters;
+      target.x = f.x + 300;
+      const alpha = (clip: number) =>
+        draw().find(({ e }) => e.clip === clip)?.sprite.alpha;
+      for (let t = 0; t <= (guard ? 181 : 290); t++) {
+        m.step(t ? {} : { command: 4 }, { guard });
+        if (t === 181 && guard) expect(alpha(370)).toBe(1);
+        if (guard) continue;
+        if (t === 172) expect(alpha(406)).toBeGreaterThan(0.5);
+        if (t === 181) {
+          expect(alpha(406)).toBeLessThan(0.25);
+          expect(alpha(347)).toBeLessThan(0.5);
+          expect(alpha(17161)).toBe(1);
+        }
+        if (t === 290) expect(alpha(340)).toBe(1);
+      }
+    }
+  });
+
+  it.each([-1, 1])(
+    'draws separate ten-hit counts for two B.R. opponents at the screen edge (direction %i)',
+    (direction) => {
+      const battle = structuredClone(brChaosBattle('delta', 1));
+      // Two identical fighters must still get independent counts.
+      for (const slot of battle.slots)
+        if (slot) slot.player = ROSTER.indexOf('ryuko');
+      const m = Match.story('delta', battle, 1, undefined, undefined, true);
+      while (m.roundTicks < m.fightTick) m.step({}, {});
+      // Keep both targets still without removing the CPU that rolls spark variants.
+      Object.assign(m, { driven: () => false });
+      const { scene, draw } = voltekka(m);
+      const f = m.fighters[0];
+      const targets = m.enemiesOfOne.filter((r) => r.shown);
+      expect(targets).toHaveLength(2);
+      f.x = direction === 1 ? m.stageWidth * ART_SCALE - 520 : 520;
+      targets[0].x = f.x + direction * 260;
+      targets[1].x = f.x + direction * 390;
+      const { label, digits } = ui.combo;
+      for (let t = 0; t <= 300; t++) {
+        m.step(t ? {} : { command: 4 }, {});
+        // At 290 the ninth count still exists. By 300 the lettering has
+        // switched to additive blending in the original script.
+        if (t !== 290 && t !== 300) continue;
+        const visible = draw();
+        const rows = targets.map((victim) => {
+          const group = visible.filter(({ e }) => e.glyphOf?.victim === victim);
+          expect(group.map(({ e }) => e.clip).sort()).toEqual(
+            [label, digits[1], digits[0]].sort(),
+          );
+          for (const { e, sprite } of group) {
+            expect(sprite.blendMode).toBe(phaserStub.BlendModes.NORMAL);
+            // The final impact shakes the camera off the match's aim.
+            const x = sprite.x - scene.cameras.main.scrollX;
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(
+              x + animationFrame(e.clip, e.age, 'kgt').width * ART_SCALE,
+            ).toBeLessThanOrEqual(WIDTH);
+          }
+          return group.find(({ e }) => e.clip === label)!.sprite.y;
+        });
+        if (direction === 1)
+          expect(Math.abs(rows[1] - rows[0])).toBeGreaterThanOrEqual(
+            21 * ART_SCALE,
+          );
+      }
+    },
+  );
+});
 
 describe('SHUWA and TOPPA skill effects', () => {
   it('keeps the original beam and drill when the optional sheet fails', () => {

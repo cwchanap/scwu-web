@@ -125,6 +125,7 @@ import {
   memoryMeets,
   memoryName,
   memoryPayback,
+  MEMORY_LEARNED,
   memoryRead,
   memorySettle,
   memoryStep,
@@ -2192,7 +2193,7 @@ export class Match {
       // Authored (HPA-1010): a chain's next step goes on the afterimage's
       // recording, entered by a `command` event's jump as it is.
       const [id, entered = 0] = String(key).split('+').map(Number);
-      echoNote(actor, id, entered, this.roundTicks);
+      echoNote(actor, id, entered, this.roundTicks, true);
       actor.branch = key;
       actor.fired = -1;
       this.fireEvents(actor);
@@ -3355,6 +3356,7 @@ export class Match {
       screen,
       follow: event.flags & 0x20 ? { parent, x: event.x, y: event.y } : null,
       originBranch: parent.branch ?? parent.originBranch,
+      impact: parent.impact,
       // Authored (HPA-1357): a super's objects are known for one (HPA-1009:
       // and for the move it was, which the move memory reads).
       super: parent.super,
@@ -3972,6 +3974,17 @@ export class Match {
       ? this.cpus[i]!.input(f, f.target, () => ({
           closing: marksClosing(this.effects, i),
           lifeLine: this.lifeLineMark(f),
+          learned: memoryRead(f, MEMORY_LEARNED),
+          br: this.br,
+          crowd:
+            this.br &&
+            this.fighters.some(
+              (other, j) =>
+                other !== f.target &&
+                other.hp > 0 &&
+                other.shown &&
+                this.hostile(i, j),
+            ),
         }))
       : {});
     this.record(i, input, true);
@@ -4909,7 +4922,15 @@ export class Match {
       const { label, digits, width } = ui.combo;
       const show = (action: number, x: number) =>
         this.take(
-          newEffect({ clip: action, who: 'kgt', age: -1, x, y: e.y, z: 0x65 }),
+          newEffect({
+            clip: action,
+            who: 'kgt',
+            age: -1,
+            x,
+            y: e.y,
+            z: 0x65,
+            glyphOf: counter,
+          }),
         );
       show(label, e.x);
       for (let n = counter.count, x = e.x; n; n = Math.trunc(n / 10)) {
@@ -5579,15 +5600,26 @@ export class Match {
       // 2 of the entry) through 0x406570 at the contact, facing the striker,
       // in no slot at priority 0x5d (0x40f5d3; flags 4 | 2).
       if (effect)
-        this.spawnObject({ x, y, facing }, this.fighters.indexOf(f), {
-          flags: 6,
-          action: effect,
-          offset: 0,
-          x: 0,
-          y: 0,
-          slot: 0,
-          z: 0x5d,
-        });
+        this.spawnObject(
+          {
+            x,
+            y,
+            facing,
+            originBranch:
+              'clip' in source ? source.clip : (source.branch ?? undefined),
+            impact: effect,
+          },
+          this.fighters.indexOf(f),
+          {
+            flags: 6,
+            action: effect,
+            offset: 0,
+            x: 0,
+            y: 0,
+            slot: 0,
+            z: 0x5d,
+          },
+        );
       // 0x40f81e: past the victim's first, a hit that takes life spawns its
       // hit count (object type 7) at the struck body box's centre, at 0x5e.
       // It has no display, so the draw and the hit test pass it (age −1).
@@ -5599,7 +5631,12 @@ export class Match {
             age: -1,
             ...centre,
             z: 0x5e,
-            counter: { count: target.struck, victim: target, steps: 0 },
+            counter: {
+              count: target.struck,
+              victim: target,
+              steps: 0,
+              striker: f.who,
+            },
           }),
         );
     }
