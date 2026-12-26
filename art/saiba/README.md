@@ -232,3 +232,8 @@ It is TOPPA's builder pointed at this folder: it lays each sprite out at its anc
 colour is in `ui/palettes.json`, and copies a drawing under each of the names that stand in for a
 hover or a second use. `moves.json`'s hit boxes and the throw's hold points are written
 against these poses: check them when a drawing changes (`saiba.test.ts` pins the reaches).
+
+HPA-1052 uses the existing skill poses and effects directly. Their entries in `game/anchors.json`
+point to the original DVC files in `sprites/` and `fx/`. A gameplay edit only needs
+`bun run assets:pull`. A full drawing rebuild with the tool above also needs
+`dvc pull art/saiba/fx/*.png.dvc` and repacks those shared drawings into `game/drawings/`.

@@ -4,7 +4,7 @@ usage: python3 -I art/saiba/tools/game_art.py
 
 The same code as TOPPA's (art/toppa/tools/game_art.py, which says what it does and why), run on her own folder: her
 drawings come from `sprites/` (with `sprites/anchors.json`), the ones her `game/spec.json` and `game/moves.json` show,
-written to `game/drawings/` with `game/anchors.json`. She has no effects, so no `fx/`. The donor is RYUKO, whose export
+written to `game/drawings/` with `game/anchors.json`. A full rebuild also packs the shared sprites and effects from `fx/`. The donor is RYUKO, whose export
 the hover of each donor image is read from (`src/game/generated/assets.json`, which `bun run assets` writes).
 """
 import importlib.util

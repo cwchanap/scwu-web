@@ -5,9 +5,12 @@
   "player": 54,
   "game": {
     "modes": ["single"],
-    "keys": [["dash", 13]],
+    "keys": [
+      ["iori", 15],
+      ["dash", 13]
+    ],
     "backDash": 14,
-    "labels": {},
+    "labels": { "iori": "Advent" },
     "lowLifeSupers": [],
     "wind": true
   },
@@ -29,31 +32,160 @@
     "200",
     "202"
   ],
-  "stats": {
-    "life": 520,
-    "stocks": 5,
-    "chip": 30
-  },
+  "stats": { "life": 520, "stocks": 5, "chip": 30 },
   "commands": {
     "keep": [10, 11, 12, 13, 14, 17, 18, 19, 20],
-    "names": {
-      "17": "UPDRAFT",
-      "18": "GO IN PEACE"
+    "names": { "17": "UPDRAFT", "18": "GO IN PEACE" },
+    "new": {
+      "1": {
+        "name": "SANCTUS",
+        "window": 85,
+        "steps": [12417, 12417, 12290, 12304, 8321],
+        "near": 19050,
+        "far": 19050,
+        "crouch": 19050
+      },
+      "2": {
+        "name": "CYFLASH",
+        "window": 50,
+        "steps": [12292, 12290, 12292, 12290, 8320],
+        "near": 19030,
+        "far": 19030,
+        "crouch": 19030
+      },
+      "3": {
+        "name": "AKASHIC BUSTER",
+        "window": 50,
+        "steps": [12292, 12294, 12292, 12294, 8320],
+        "near": 19031,
+        "far": 19031,
+        "crouch": 19031
+      },
+      "4": {
+        "name": "FEAR NOT",
+        "window": 50,
+        "steps": [12292, 12294, 12292, 12294, 8208],
+        "near": 19040,
+        "far": 19040,
+        "crouch": 19040
+      },
+      "5": {
+        "name": "COSMO NOVA",
+        "window": 50,
+        "steps": [12292, 12290, 12292, 12290, 8208],
+        "near": 19045,
+        "far": 19045,
+        "crouch": 19045
+      },
+      "6": {
+        "name": "OVERSHADOW",
+        "window": 30,
+        "steps": [12290, 12292, 12294, 8208],
+        "near": 19025,
+        "far": 19025,
+        "crouch": 19025
+      },
+      "7": {
+        "name": "BE STILL",
+        "window": 20,
+        "steps": [12292, 12289, 12292, 8320],
+        "near": 19000,
+        "far": 19000,
+        "crouch": 19000
+      },
+      "8": {
+        "name": "CUT · CUT · GONE",
+        "window": 30,
+        "steps": [12292, 12294, 8320],
+        "near": 19005,
+        "far": 19005,
+        "crouch": 19005
+      },
+      "9": {
+        "name": "KURO · SHIRO · BOTH",
+        "window": 30,
+        "steps": [12292, 12290, 8208],
+        "near": 19010,
+        "far": 19010,
+        "crouch": 19010
+      },
+      "15": {
+        "name": "ADVENT",
+        "window": 30,
+        "steps": [12292, 12289, 12292, 8208],
+        "near": 19020,
+        "far": 19020,
+        "crouch": 19020
+      }
     }
   },
   "cutInputs": [37],
-  "clipImages": {
-    "down": {
-      "63": "ko"
-    }
-  },
+  "clipImages": { "down": { "63": "ko" } },
   "scriptImages": {
-    "13": {
-      "12": "dash",
-      "14": "dash-up",
-      "15": "dash-up",
-      "16": "dash-up"
-    }
+    "13": { "12": "dash", "14": "dash-up", "15": "dash-up", "16": "dash-up" }
+  },
+  "expressions": {
+    "4": ["blink", 130, 79],
+    "win": ["wink", 132, 83],
+    "air-dash": ["focus", 207, 92],
+    "air-dash-back": ["focus", 207, 92],
+    "air-guard": ["focus", 143, 85],
+    "aircut-1": ["focus", 157, 136],
+    "airheel-1": ["focus", 157, 88],
+    "crouch": ["focus", 143, 85],
+    "crouch-guard": ["focus", 142, 84],
+    "dash": ["focus", 266, 84],
+    "dash-up": ["focus", 266, 84],
+    "jump-1": ["focus", 140, 84],
+    "kick1-1": ["focus", 145, 91],
+    "kick2-1": ["focus", 139, 81],
+    "kick3-1": ["focus", 138, 83],
+    "lowcut-1": ["focus", 148, 82],
+    "sweep-1": ["focus", 216, 85],
+    "sword1-1": ["focus", 131, 104],
+    "sword2-1": ["focus", 143, 87],
+    "sword3-1": ["focus", 142, 86],
+    "updraft-1": ["focus", 178, 78],
+    "cut1-1": ["focus", 217, 117],
+    "cut2-1": ["focus", 211, 116],
+    "advent-1": ["focus", 203, 116],
+    "advent-2": ["focus", 277, 116],
+    "shadow-1": ["focus", 147, 114],
+    "circle-1": ["focus", 213, 118],
+    "bird-1": ["focus", 156, 115],
+    "sanctus-1": ["focus", 154, 113, -4],
+    "sanctus-3": ["focus", 212, 115],
+    "guard": ["grit", 130, 81],
+    "kick1-2": ["grit", 132, 78],
+    "kick3-2": ["grit", 158, 82, -1],
+    "lowcut-2": ["grit", 143, 89],
+    "sword1-2": ["grit", 154, 85],
+    "updraft-2": ["grit", 120, 93],
+    "airheel-2": ["grit", 185, 113, 5],
+    "cut1-2": ["grit", 229, 130],
+    "advent-5": ["grit", 208, 117],
+    "shadow-2": ["grit", 222, 94, -5],
+    "aircut-2": ["cry", 141, 98, 5],
+    "kick2-2": ["cry", 149, 80],
+    "kick3-3": ["cry", 268, 95],
+    "sword2-2": ["cry", 145, 80],
+    "sword2-2-up": ["cry", 145, 80],
+    "sword3-2": ["cry", 189, 84],
+    "sweep-2": ["cry", 144, 82],
+    "updraft-3": ["cry", 147, 169],
+    "cut2-2": ["cry", 233, 118, -3],
+    "gone-2": ["cry", 299, 120],
+    "shadow-5": ["cry", 211, 119],
+    "sanctus-8": ["cry", 211, 108, -5],
+    "still-1": ["calm", 211, 115],
+    "still-2": ["calm", 152, 114],
+    "cyflash-1": ["calm", 157, 116],
+    "fear-1": ["calm", 208, 118],
+    "sanctus-2": ["calm", 210, 114],
+    "sanctus-4": ["calm", 211, 115],
+    "peace-2": ["smile", 122, 84],
+    "kuro-2": ["smile", 202, 117],
+    "shiro-2": ["smile", 211, 115]
   },
   "images": {
     "1": "idle-2",
@@ -133,5 +265,18 @@
     "hudFace": "ui/hud-face.png",
     "hudFaceImages": [2000, 2001, 2002],
     "palettes": "ui/palettes.json"
-  }
+  },
+  "levels": {
+    "19050": 41,
+    "19030": 41,
+    "19031": 41,
+    "19040": 41,
+    "19045": 41,
+    "19025": 31,
+    "19000": 31,
+    "19005": 31,
+    "19010": 31,
+    "19020": 31
+  },
+  "cues": [{ "clip": "gale-howl.wav", "at": { "19104": 0 } }]
 }

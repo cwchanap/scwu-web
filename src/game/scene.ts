@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { fitSaibaHead } from './saibaSprite';
+import { drawSaibaExpression } from './saibaExpression';
 import { BattleMix } from './battleMix';
 import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
 import { FormOverlay, isGridSheet } from './formOverlay';
@@ -48,7 +50,7 @@ import {
   letteringSounds,
   screenDepth,
 } from './hud';
-import { heldPlacement, placement } from './standing';
+import { placement } from './standing';
 import {
   DEFAULT_BINDINGS,
   boundKey,
@@ -87,6 +89,7 @@ import {
   afterimageColor,
   drawnColor,
   FIGHTER_Z,
+  fighterPlacement,
   fighterPose,
 } from './matchActors';
 import { FixedClock, GROUND, HEIGHT, stepShake, WIDTH } from './matchWorld';
@@ -2508,11 +2511,30 @@ export class TrainingScene extends Phaser.Scene {
 
   private paletted(image: number, who: Container, palette: number) {
     const key = this.imageKey(who, image);
-    if (!palette || !(who in CHARACTERS)) return key;
+    const head =
+      who === 'saiba' ? CHARACTERS.saiba.headPivots?.[image] : undefined;
+    if ((!palette && !head) || !(who in CHARACTERS)) return key;
     const recolored = `${key}@${palette}`;
     if (this.textures.exists(recolored)) return recolored;
     const { images, palettes } = CHARACTERS[who as Who];
     if (images.find((i) => i.index === image)?.own) return key;
+    const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const canvas = this.textures.createCanvas(
+      recolored,
+      source.width,
+      source.height,
+    )!;
+    canvas.context.drawImage(source, 0, 0);
+    const pixels = canvas.getData(0, 0, source.width, source.height);
+    if (head) {
+      const expression = CHARACTERS.saiba.expressions?.[image];
+      if (expression) drawSaibaExpression(pixels, expression);
+      fitSaibaHead(pixels, head);
+    }
+    if (!palette) {
+      canvas.putData(pixels, 0, 0).refresh();
+      return recolored;
+    }
     // Authored: a generated scheme keeps the colours a swap turns (DELTA's
     // crystals and vents, SHUWA's lamp), as the eight schemes do, or `swapped`
     // would not find them.
@@ -2533,14 +2555,6 @@ export class TrainingScene extends Phaser.Scene {
             : generatedColor(row[0], palette),
       ]),
     );
-    const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
-    const canvas = this.textures.createCanvas(
-      recolored,
-      source.width,
-      source.height,
-    )!;
-    canvas.context.drawImage(source, 0, 0);
-    const pixels = canvas.getData(0, 0, source.width, source.height);
     const { data } = pixels;
     for (let i = 0; i < data.length; i += 4) {
       const color = colors.get(
@@ -3005,10 +3019,9 @@ export class TrainingScene extends Phaser.Scene {
           if (!corpse || !texture) return;
           const f = corpse.fighter;
           const pose = drawnPose(f, fighterPose(f));
-          const p = (pose.held ? heldPlacement : placement)(
+          const p = fighterPlacement(
+            f.who,
             pose,
-            pose.width,
-            pose.height,
             f.x / ART_SCALE,
             (GROUND + f.y) / ART_SCALE,
             (pose.held ? (f.held?.holder?.facing ?? f.facing) : f.facing) ===
@@ -3026,6 +3039,7 @@ export class TrainingScene extends Phaser.Scene {
             )
             .setDepth(depthOf(f.z, corpse.order))
             .setOrigin(0)
+            .setScale(ART_SCALE * p.scale)
             .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
             .setFlip(p.flip_x, p.flip_y);
           this.corpseShadows[index]
@@ -3055,17 +3069,16 @@ export class TrainingScene extends Phaser.Scene {
           f.held?.holder ??
           (by && !('clip' in by) ? by : this.match.fighters[1 - i]) ??
           f;
-        const p = (pose.held ? heldPlacement : placement)(
+        const p = fighterPlacement(
+          f.who,
           pose,
-          pose.width,
-          pose.height,
           f.x / ART_SCALE,
           (GROUND + f.y) / ART_SCALE,
           (pose.held ? holder : f).facing === -1,
         );
         // A planted fighter's drawing sinks into the floor and is cut off at
         // the floor line (HPA-1267, rules/stun.ts).
-        const sink = sunk(f, pose.height);
+        const sink = sunk(f, pose.height) * p.scale;
         this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
         // once for the crop and once for the flip, so a left-facing sunk
@@ -3075,7 +3088,7 @@ export class TrainingScene extends Phaser.Scene {
         // batchSprite stops mirroring twice.
         const back =
           sink && p.flip_x && this.game.renderer.type === Phaser.CANVAS
-            ? pose.width
+            ? pose.width * p.scale
             : 0;
         // SHUWA's chest lamp shows his clock (HPA-1356), and DELTA's full
         // recall glows white (HPA-1010).
@@ -3088,6 +3101,7 @@ export class TrainingScene extends Phaser.Scene {
           colorSwap(this.match, f),
         )
           .setDepth(depthOf(f.z, i))
+          .setScale(ART_SCALE * p.scale)
           .setPosition((p.left - back) * ART_SCALE, (p.top + sink) * ART_SCALE)
           .setFlip(p.flip_x, p.flip_y);
         if (sink)
@@ -3095,7 +3109,7 @@ export class TrainingScene extends Phaser.Scene {
             0,
             0,
             pose.width,
-            Math.max(0, (GROUND + f.y) / ART_SCALE - p.top - sink),
+            Math.max(0, ((GROUND + f.y) / ART_SCALE - p.top - sink) / p.scale),
           );
         else sprite.setCrop();
         const { shown } = f.black;
@@ -3228,6 +3242,7 @@ export class TrainingScene extends Phaser.Scene {
             this.sprites[i].y - STARS_RISE * ART_SCALE,
             1,
           );
+          sprite.setAlpha(above.alpha);
         },
       );
       // Each object draws its afterimages, oldest first, just before itself

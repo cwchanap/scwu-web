@@ -5656,7 +5656,7 @@ export const GUIDES_DATA = {
     art: FACES.saiba,
     nameplate: 'saiba/464.png',
     role: 'New fighter with 520 life',
-    tag: 'A swordswoman who brings the wind, with 520 life and five stocks. It blows from behind her as each round starts, and her throw sends the opponent downwind. Sword and kick chains; no specials or supers yet.',
+    tag: 'A swordswoman with 520 life and five stocks. Her six wings appear during skills and supers. Check the wind arrow before attacking.',
     ex: false,
     sections: [
       {
@@ -5732,10 +5732,82 @@ export const GUIDES_DATA = {
         ],
       },
       {
+        title: 'Specials',
+        note: 'No stock cost',
+        cost: false,
+        rows: [
+          {
+            name: 'BE STILL',
+            input: '<span class="motion">↓↓</span><kbd>G</kbd>',
+            desc: 'Still the air for 0.6 seconds, then reverse the wind. A hit interrupts the change.',
+            cost: 0,
+          },
+          {
+            name: 'CUT · CUT · GONE',
+            input:
+              '<span class="motion">↓←</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd>',
+            desc: 'Cut twice, then thrust through to the downwind edge of the screen. A guard leaves her open there for half a second.',
+            cost: 0,
+          },
+          {
+            name: 'KURO · SHIRO · BOTH',
+            input:
+              '<span class="motion">↓→</span><kbd>H</kbd><span class="sep">,</span><kbd>H</kbd><span class="sep">,</span><kbd>H</kbd>',
+            desc: 'Send the cats downwind. Guard low against black and high against white. If either hits, the last press makes both cling for 0.7 seconds.',
+            cost: 0,
+          },
+          {
+            name: 'ADVENT',
+            input:
+              '<kbd>F</kbd><span class="sep">/</span><span class="motion">↓↓</span><kbd>H</kbd>',
+            desc: 'Fly downwind, then plunge sword first at the opposite edge. Watch the shaft of light for the landing point.',
+            cost: 0,
+          },
+          {
+            name: 'OVERSHADOW',
+            input: '<span class="motion">→↓←</span><kbd>H</kbd>',
+            desc: 'Catch a strike within 0.4 seconds to leap behind the attacker and cut them down. Throws and shots beat the stance.',
+            cost: 0,
+          },
+        ],
+      },
+      {
         title: 'Supers & system',
         note: 'Power gauge: hits, blocking and taking damage fill it — up to five stocks. She has no EX mode.',
         cost: true,
         rows: [
+          {
+            name: 'CYFLASH',
+            input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
+            desc: 'A ring sweeps downwind for 110 damage. It reaches only 70 px upwind. She is vulnerable during startup.',
+            cost: 1,
+          },
+          {
+            name: 'AKASHIC BUSTER',
+            input:
+              '<span class="motion">↓←↓←</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd><span class="sep">,</span><kbd>G</kbd>',
+            desc: 'Cut a circle, send a fire bird downwind, then dive into it. Press again to advance early or wait 1.5 seconds per step.',
+            cost: 1,
+          },
+          {
+            name: 'FEAR NOT',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'After 0.6 seconds, daze grounded foes for 1.2 seconds within 300 px downwind or 150 px upwind. Guarding fails. Jump to escape.',
+            cost: 2,
+          },
+          {
+            name: 'COSMO NOVA',
+            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
+            desc: 'Rise invincibly and launch a nova downwind for 260 damage, or 90 through guard. Landing leaves her open for 0.8 seconds.',
+            cost: 3,
+          },
+          {
+            name: 'SANCTUS',
+            input:
+              '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
+            desc: 'Pull in a grounded foe anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 250. Jump to escape.',
+            cost: 3,
+          },
           {
             name: 'Counter Hit',
             input: '<kbd>K</kbd> while blocking',
@@ -5752,7 +5824,7 @@ export const GUIDES_DATA = {
           {
             name: 'Her wind',
             input: 'every round',
-            desc: 'In free practice, Vs. CPU and Vs. 2P, each round she is in starts with the wind blowing from behind her, toward the opponent (with two of her, from behind the 1P). It keeps its direction when the fighters change sides. Walking and dashing are faster with it and slower into it, bodies in the air drift downwind, and shots fly the same way. A wind chosen in the Menu wins in free practice.',
+            desc: 'In free practice, Vs. CPU and Vs. 2P, each round she is in starts with the wind blowing from behind her, toward the opponent (with two of her, from behind the 1P). It keeps its direction when the fighters change sides. Walking and dashing are faster with it and slower into it, bodies in the air drift downwind, and shots fly the same way. A wind chosen in the Menu wins in free practice. A hit that leaves her at 156 life or less raises a gale for the rest of the round. BE STILL takes 0.2 seconds and the cats can cross the stage.',
             cost: 0,
           },
         ],

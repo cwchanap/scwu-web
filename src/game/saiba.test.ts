@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { heldFrame, script } from './animations';
 import { authoredOf } from './authored';
 import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
-import { fighterPose } from './matchActors';
+import { fighterPlacement, fighterPose } from './matchActors';
 import { LIFE } from './matchWorld';
 import type { Input, Mode, PracticeOptions } from './matchTypes';
-import { playing, RYUKO } from './testing';
+import { scenarioOf, type Battle } from './story';
+import { drawSaibaExpression } from './saibaExpression';
+import { fitSaibaHead } from './saibaSprite';
+import { wingsStep } from './rules/saiba';
+import { stars } from './rules';
+import { playing, RYUKO, spawn } from './testing';
 import type { WindSetting } from './wind';
 
 // SAIBA (authored: art/saiba/game, HPA-1051) plays RYUKO's export with her
@@ -171,6 +177,86 @@ const KICKS = (...presses: Input[]) =>
   at(presses.map((input, i) => [[0, 10, 40][i], input]));
 
 describe('SAIBA (authored, donor RYUKO)', () => {
+  it('stands as tall as RYUKO and mirrors about her feet', () => {
+    const { f, other } = duel();
+    const pose = fighterPose(f);
+    const right = fighterPlacement(f.who, pose, 300, 400, false);
+    const left = fighterPlacement(f.who, pose, 300, 400, true);
+    const ryuko = fighterPlacement(
+      other.who,
+      fighterPose(other),
+      500,
+      400,
+      true,
+    );
+    expect(ryuko.scale).toBe(1);
+    expect(right.top).toBeCloseTo(ryuko.top);
+    expect(left.top).toBeCloseTo(right.top);
+    expect(left.left + pose.width * left.scale).toBeCloseTo(600 - right.left);
+  });
+
+  it('fits the head to 36% of the stance and keeps the crown and soles fixed', () => {
+    const { image, width, height } = fighterPose(duel().f);
+    const pivot = CHARACTERS.saiba.headPivots![image]!;
+    const [x, y] = pivot;
+    // Each pixel identifies its source position so this checks the actual
+    // mapping independent of palette or the animation's idle frame.
+    const data = new Uint8ClampedArray(width * height * 4);
+    const pixels = new Uint32Array(data.buffer);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = i + 1;
+    fitSaibaHead({ data, width, height }, pivot);
+    const sourceRow = (row: number) =>
+      Math.floor((pixels[row * width + x] - 1) / width);
+    expect(sourceRow(y)).toBe(y);
+    expect(sourceRow(y + 84)).toBe(y + 92);
+    expect(sourceRow(height - 3)).toBe(height - 3);
+  });
+
+  it('blinks on one idle frame and changes expression as attacks land', () => {
+    const { expressions, clips } = CHARACTERS.saiba;
+    const face = ({ image }: { image: number }) => expressions?.[image]?.[0];
+    expect(clips.idle.filter(face).map((f) => [face(f), f.duration])).toEqual([
+      ['blink', 7],
+    ]);
+    expect(script(178, 'saiba').frames.map(face)).toEqual([
+      'focus',
+      'grit',
+      'focus',
+      undefined,
+    ]);
+    expect(script(181, 'saiba').frames.map(face)).toEqual([
+      'focus',
+      'cry',
+      undefined,
+    ]);
+    expect(script(19000, 'saiba').frames.map(face)).toEqual(['calm', 'calm']);
+    expect(clips.win.map(face).at(-1)).toBe('wink');
+  });
+
+  it('draws each expression on a registered pose without changing its alpha mask', () => {
+    const { expressions, images, headPivots } = CHARACTERS.saiba;
+    for (const { index, width, height } of images) {
+      const face = expressions?.[index];
+      if (!face) continue;
+      expect(headPivots?.[index]).toBeDefined();
+      const data = new Uint8ClampedArray(width * height * 4);
+      drawSaibaExpression({ data, width }, face);
+      expect(data.some((value) => value !== 0)).toBe(true);
+      expect(data.every((value, i) => i % 4 !== 3 || value === 0)).toBe(true);
+    }
+  });
+
+  it('keeps the same scale about the grip when held upside down', () => {
+    const pose = heldFrame(1, 8, 'saiba');
+    const held = fighterPlacement('saiba', pose, 200, 150, true);
+    const { f } = duel();
+    expect(held.scale).toBe(
+      fighterPlacement(f.who, fighterPose(f), 0, 0, false).scale,
+    );
+    expect(held.left + (pose.dx + pose.width) * held.scale).toBeCloseTo(200);
+    expect(held.top + (pose.dy + pose.height) * held.scale).toBeCloseTo(150);
+  });
+
   it("takes spec.json's 520 life, five stocks and chip 30, and seat 33", () => {
     expect(lifeOf('saiba')).toBe(520);
     expect(CHARACTERS.saiba).toMatchObject({ stocks: 5, chip: 30 });
@@ -186,16 +272,26 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     });
   });
 
-  it('has no skill, super or shot command yet, and keeps the jumps and dashes', () => {
+  it('takes her own skills and supers before the basic buttons', () => {
     const names = entriesOf('saiba')
       .map(({ name }) => name)
       .filter((name) => name !== '--------');
     expect(names).toEqual([
+      'SANCTUS',
+      'CYFLASH',
+      'AKASHIC BUSTER',
+      'FEAR NOT',
+      'COSMO NOVA',
+      'OVERSHADOW',
+      'BE STILL',
+      'CUT · CUT · GONE',
+      'KURO · SHIRO · BOTH',
       'Jump 2',
       'Jump 2 F',
       'Jump 2 B',
       'DASH F',
       'DASH B',
+      'ADVENT',
       'UPDRAFT',
       'GO IN PEACE',
       'P',
@@ -393,12 +489,13 @@ describe('SAIBA (authored, donor RYUKO)', () => {
   });
 });
 
+const nextRound = (m: Match) =>
+  (m as unknown as { nextRound(): void }).nextRound();
+
 // HPA-1051: she brings the wind to every match she is in.
 describe("SAIBA's wind", () => {
   const match = (characters: [Who, Who], mode: Mode = 'practice') =>
     new Match(mode, false, 3, characters);
-  const nextRound = (m: Match) =>
-    (m as unknown as { nextRound(): void }).nextRound();
 
   it.each(['practice', 'cpu'] as const)(
     'blows from behind her in %s, 1P first, with no gale',
@@ -486,5 +583,305 @@ describe("SAIBA's wind", () => {
       expect(m.resultReady, `${roster}`).toBe(true);
       expect([...foreign]).toEqual([]);
     }
+  });
+});
+
+// Inputs typed from neutral, one tick per symbol. D = down, B/F = back/forward,
+// G/H the two attacks. Each follow-up is a fresh press, including in hit-stop.
+function cast(motion: string, side = 0, gap = 360, upwind = false, stocks = 3) {
+  const { match, f, other, step } = duel(side, gap);
+  const dir = side ? -1 : 1;
+  f.stock = stocks;
+  match.wind.dir = upwind ? (side ? 1 : -1) : dir;
+  const moves: ReturnType<typeof playing>[] = [],
+    hits: number[] = [],
+    states: ReturnType<typeof playing>[] = [];
+  function tick(symbol = '', foe: Input = {}) {
+    const hp = other.hp;
+    step(
+      {
+        left: symbol === (side ? 'F' : 'B'),
+        right: symbol === (side ? 'B' : 'F'),
+        crouch: symbol === 'D',
+        punch: symbol === 'G',
+        kick: symbol === 'H',
+        iori: symbol === 'X',
+      },
+      foe,
+    );
+    if (other.hp < hp) hits.push(hp - other.hp);
+    if (moves.at(-1) !== playing(f)) moves.push(playing(f));
+    if (states.at(-1) !== playing(other)) states.push(playing(other));
+  }
+  for (const s of motion) tick(s);
+  const wait = (n: number, foe: Input = {}) => {
+    for (let i = 0; i < n; i++) tick('', foe);
+  };
+  return { match, f, other, tick, wait, hits, moves, states, dir };
+}
+
+describe.each([0, 1])('SAIBA, seat %i', (side) => {
+  it.each([
+    ['DFDFG', 1, 19030],
+    ['DBDBG', 1, 19031],
+    ['DBDBH', 2, 19040],
+    ['DFDFH', 3, 19045],
+    ['G.G.FHG', 3, 19050],
+  ] as const)(
+    'pays once for %s or refuses the whole motion',
+    (input, cost, action) => {
+      for (const stocks of [cost - 1, cost]) {
+        const { f, moves, wait } = cast(input, side, 400, false, stocks);
+        wait(45);
+        if (stocks === cost) {
+          expect(moves).toContain(action);
+          expect(f.stock).toBe(0);
+        } else {
+          expect(f.stock).toBe(stocks);
+          expect(moves.filter((a) => Number(a) >= 19000)).toEqual([]);
+        }
+      }
+    },
+  );
+  it('keeps the wings through both cuts, thrusts through the opponent and stops at the wall', () => {
+    const { match, f, other, tick, wait, hits, dir } = cast('DBG', side, 135);
+    wait(16);
+    tick('G');
+    wait(30);
+    tick('G');
+    wait(30);
+    expect(f.wings?.dir).toBe(dir);
+    wait(40);
+    expect(hits).toEqual([16, 18, 30]);
+    expect((f.x - other.x) * dir).toBeGreaterThan(0);
+    wait(70);
+    expect(f.wings).toBeUndefined();
+    expect(f.x - match.cameraX).toBeCloseTo(side ? 75 : 885, 0);
+  });
+  it('stops GONE at the starting screen edge on a wide stage', () => {
+    // She has no story seat yet. Run the thrust on a wide battle with a
+    // camera that has already scrolled away from its starting position.
+    const match = Match.story('saiba', scenarioOf('delta')[5] as Battle);
+    const f = match.fighters[0];
+    const dir = side ? -1 : 1;
+    f.branch = 19007;
+    f.age = 32;
+    f.wings = { dir, left: 480, start: 960 };
+    wingsStep(match, f, []);
+    expect(f.x).toBe(side ? 480 : 1440);
+  });
+  it('sends the last cut away from an upwind target', () => {
+    const { f, tick, wait, hits, dir } = cast('DBG', side, 400, true);
+    const start = f.x;
+    wait(18);
+    tick('G');
+    wait(19);
+    tick('G');
+    wait(100);
+    expect(hits).toEqual([]);
+    expect((f.x - start) * dir).toBeLessThan(-100);
+  });
+  it('sends the cats low then high, and both cling for 70 ticks', () => {
+    const { other, tick, wait, hits } = cast('DFH', side);
+    wait(18);
+    tick('H');
+    wait(30);
+    tick('H');
+    for (let i = 0; i < 100 && hits.length < 3; i++) tick();
+    expect(hits).toEqual([14, 14, 20]);
+    tick();
+    expect(other.hitStop).toBe(70);
+    const x = other.x;
+    wait(70, { jump: true });
+    expect(other.x).toBe(x);
+  });
+  it('requires the right guard for each cat', () => {
+    for (const crouch of [false, true]) {
+      const { tick, wait, hits } = cast('DFH', side);
+      const guard = { guard: true, crouch };
+      wait(24, guard);
+      tick('H', guard);
+      wait(120, guard);
+      expect(hits).toEqual([14]);
+    }
+  });
+  it('leaves downwind, catches the opponent with a wing and lands at the shaft', () => {
+    for (const input of ['X', 'D.DH']) {
+      const { match, f, wait, hits, dir } = cast(input, side);
+      const x = f.x;
+      wait(15);
+      const shaft = match.effects.find((e) => e.clip === 19115)!;
+      expect((shaft.x - x) * dir).toBeLessThan(0);
+      wait(110);
+      expect(hits).toEqual([12]);
+      expect(f.x).toBeCloseTo(shaft.x, 0);
+      expect(f.y).toBe(0);
+    }
+  });
+  it('counters a body blow with a leap and knockdown, but loses to a throw', () => {
+    const counter = cast('FDBH', side, 130);
+    counter.wait(8);
+    counter.tick('', P);
+    counter.wait(160);
+    expect(counter.f.hp).toBe(520);
+    expect(counter.hits).toEqual([28]);
+    expect(counter.states).toContain('knockdown');
+    expect((counter.f.x - counter.other.x) * counter.dir).toBeGreaterThan(0);
+    const grab = cast('FDBH', side, 110);
+    grab.tick('', T);
+    grab.wait(170);
+    expect(grab.f.hp).toBeLessThan(520);
+    expect(grab.hits).toEqual([]);
+  });
+  it.each([
+    ['DFDFG', 110],
+    ['DFDFH', 260],
+    ['DFH', 14],
+  ] as const)(
+    'keeps the starting wind through %s, even after it turns',
+    (motion, damage) => {
+      for (const upwind of [false, true]) {
+        const { match, hits, wait } = cast(motion, side, 420, upwind);
+        match.wind.dir = match.wind.dir === 1 ? -1 : 1;
+        wait(250);
+        expect(hits).toEqual(upwind ? [] : [damage]);
+      }
+    },
+  );
+  it('starts a gale on a hit, howls once, and resets the halo with the round', () => {
+    const { match, f, other, tick, wait } = cast('', side, 128);
+    let howls = 0;
+    function punch() {
+      other.x = f.x + f.facing * 128;
+      tick('', P);
+      for (let i = 0; i < 95; i++) {
+        tick();
+        howls += match.sounds.filter((s) => s.index === 20000).length;
+      }
+    }
+    f.hp = 180;
+    punch();
+    const damage = 180 - f.hp;
+    expect(damage).toBeGreaterThan(0);
+    expect(match.wind.gale).toBe(false);
+    f.hp = 156 + damage;
+    punch();
+    expect(f.hp).toBe(156);
+    expect(match.wind.gale).toBe(true);
+    expect(stars(f)?.clip).toBe(19103);
+    punch();
+    expect(f.hp).toBeLessThan(156);
+    expect(howls).toBe(1);
+    match.usePractice(practice('left'));
+    wait(1);
+    expect(match.wind.gale).toBe(true);
+    nextRound(match);
+    expect(match.wind.gale).toBe(false);
+    expect(stars(match.fighters[side])).toBeUndefined();
+  });
+  it('extends the cats beyond 420 px only in a gale', () => {
+    for (const gale of [true, false]) {
+      const { match, wait, hits } = cast('DFH', side, 710);
+      match.wind.gale = gale;
+      wait(135);
+      expect(hits).toEqual(gale ? [14] : []);
+    }
+  });
+  it('takes a shot during OVERSHADOW and a punch during the glory', () => {
+    const { match, f, hits, wait, moves } = cast('FDBH', side, 280);
+    spawn(match, 1 - side, RYUKO.axe, {
+      x: f.x + f.facing * 95,
+      y: -8,
+      facing: side ? 1 : -1,
+    });
+    wait(100);
+    expect(f.hp).toBeLessThan(520);
+    expect(moves).not.toContain(19026);
+    expect(hits).toEqual([]);
+    const fear = cast('DBDBH', side, 130);
+    fear.tick('', P);
+    fear.wait(110);
+    expect(fear.f.hp).toBeLessThan(520);
+    expect(fear.hits).toEqual([]);
+    expect(fear.f.wings).toBeUndefined();
+  });
+  it('plunges on a fighter at the upwind edge', () => {
+    const { hits, wait } = cast('X', side, 705, true);
+    wait(170);
+    expect(hits).toEqual([26]);
+  });
+  it('lets a jump escape the floor gust', () => {
+    const { hits, wait, tick, other } = cast('G.G.FHG', side, 430, true);
+    tick('', J);
+    wait(120);
+    expect(hits).toEqual([]);
+    expect(other.held).toBeFalsy();
+  });
+  it('takes 90 through guard with a nova', () => {
+    const { wait, hits } = cast('DFDFH', side);
+    wait(250, { guard: true });
+    expect(hits).toEqual([90]);
+  });
+  it('takes early G presses or follows the fire bird by itself', () => {
+    for (const early of [true, false]) {
+      const { tick, wait, hits, moves } = cast('DBDBG', side, 130);
+      if (early) {
+        wait(23);
+        tick('G');
+        wait(36);
+        tick('G');
+      }
+      wait(400);
+      expect(moves).toEqual(expect.arrayContaining([19031, 19032, 19033]));
+      expect(hits).toEqual([20, 40, 70]);
+    }
+  });
+  it('dazes through guard to 300 source px downwind and 150 upwind, only on the floor', () => {
+    for (const upwind of [false, true]) {
+      const edge = upwind ? 225 : 450;
+      for (const gap of [edge, edge + 2]) {
+        const { wait, hits, other } = cast('DBDBH', side, gap, upwind);
+        wait(62, { guard: true });
+        expect(hits).toEqual(gap === edge ? [20] : []);
+        if (gap === edge)
+          expect(other).toMatchObject({ action: 'dazed', stunTicks: 120 });
+      }
+    }
+    const air = cast('DBDBH', side, 200);
+    air.wait(40);
+    air.tick('', J);
+    air.wait(80);
+    expect(air.hits).toEqual([]);
+  });
+  it('draws a grounded opponent in, strikes three chords and releases downwind', () => {
+    for (const [upwind, gap] of [
+      [true, 610],
+      [false, 140],
+      [false, 170],
+    ] as const) {
+      const { wait, hits, f, other, dir } = cast('G.G.FHG', side, gap, upwind);
+      wait(290, { guard: true });
+      if (!upwind && gap > 150) expect(hits).toEqual([]);
+      else {
+        expect(hits).toEqual([60, 60, 90, 40]);
+        expect((other.x - f.x) * dir * (upwind ? -1 : 1)).toBeGreaterThan(0);
+      }
+    }
+  });
+  it('drops the wind for 60 ticks, or 20 in a gale, and restores it if interrupted', () => {
+    for (const gale of [false, true]) {
+      const { match, wait, dir } = cast('D.DG', side);
+      match.wind.gale = gale;
+      wait(gale ? 19 : 59);
+      expect(match.wind.dir).toBe(0);
+      wait(1);
+      expect(match.wind.dir).toBe(-dir);
+    }
+    const { f, tick, wait, match, dir } = cast('D.DG', side, 130);
+    tick('', P);
+    wait(14);
+    expect(f.wings).toBeUndefined();
+    expect(match.wind.dir).toBe(dir);
+    expect(match.effects.some((e) => e.clip === 19101)).toBe(true);
   });
 });

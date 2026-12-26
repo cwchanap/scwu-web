@@ -1352,8 +1352,16 @@ def export_authored(fighter, folder, donors, originals=()):
     # Its files: the drawings, its effects (the donor image's size, so the donor's offsets and boxes stay true) and the
     # HUD face.
     files = {}
+    expressions = spec.get("expressions", {})
     for image, d in drawings.items():
-        files[image] = (folder / f"drawings/{d}.png").read_bytes()
+        # A single idle frame may blink even when its drawing is shared with other poses.
+        if expression := expressions.get(str(image), expressions.get(d)):
+            data.setdefault("expressions", {})[str(image)] = expression
+        if head := anchors[d].get("head"):
+            data.setdefault("headPivots", {})[str(image)] = head
+        shared = anchors[d].get("source")
+        path = folder.parent / shared if shared else folder / "drawings"
+        files[image] = (path / f"{d}.png").read_bytes()
         if png_size(files[image]) != tuple(anchors[d]["size"]):
             sys.exit(f"{who}'s drawing {d} is not the size anchors.json gives; refusing to export.")
     for image in spec.get("fx", []):

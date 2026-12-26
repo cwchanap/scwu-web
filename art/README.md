@@ -7,12 +7,13 @@ so a fresh clone holds only the binaries' pointers until `bun run assets:pull` (
 
 ## What the exporter reads
 
-Only `game/` folders. `scripts/export_assets.py` and `scripts/authored.py` read:
+The `game/` folders and the individual shared drawings their anchor tables name. `scripts/export_assets.py` and `scripts/authored.py` read:
 
 - `hud/game/en-<stocks>00.png`: the EN read-outs for 7 to 10 stocks (`hud/README.md`).
 - `dora/game/name.png`: DoraEmon's name lettering (`dora/README.md`).
 - `signs/game/br-chaos.png`, `br-long.png`: the B.R. CHAOS and B.R. LONG signs.
-- `<fighter>/game/spec.json`, with the files it names: an authored fighter (below).
+- `<fighter>/game/spec.json` and the files it names for an authored fighter (below).
+- A drawing with `source` in `game/anchors.json` uses the existing PNG under the fighter’s `sprites/` or `fx/` folder. The other drawings live in `game/drawings/`. The asset pull, fingerprint and CI archive use `scripts/shared_drawings.py` to include just those extra files.
 
 `stages/game/<stage>.png` (the four B.R. stage backgrounds, `stages/README.md`) is not read yet: HPA-1236 adds the stages.
 

@@ -9,7 +9,9 @@
     "fall": [
       [-3, -141, 39, 52, 3, 100],
       [-2, -72, 39, 22, 2, 100]
-    ]
+    ],
+    "wing": [[0, -106, 35, 116, 3, 120]],
+    "pass": [[0, -106, 35, 116, 2, 120]]
   },
   "moves": {
     "178": {
@@ -21,7 +23,8 @@
         { "draw": "idle", "ticks": 6, "body": ["stand"] }
       ],
       "events": [
-        { "t": 0, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 0, "op": "window", "mode": 2, "type": 1, "action": 19050 },
+        { "t": 10, "op": "window", "mode": 1, "min": 30, "max": 50 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "t": 10, "op": "handler", "slot": 2, "action": 179 },
         { "t": 10, "op": "handler", "slot": 3, "action": 179 },
@@ -732,6 +735,966 @@
         },
         { "t": 24, "op": "motion" }
       ]
+    },
+    "19000": {
+      "name": "BE STILL",
+      "frames": [
+        { "draw": "still-1", "ticks": 14, "body": ["wing"] },
+        { "draw": "still-2", "ticks": 46, "body": ["wing"] }
+      ],
+      "events": [{ "t": 0, "op": "window" }]
+    },
+    "19005": {
+      "name": "CUT",
+      "frames": [
+        { "draw": "cut1-1", "ticks": 9, "body": ["wing"] },
+        { "draw": "cut1-2", "ticks": 16, "body": ["wing"] },
+        { "draw": "cut1-1", "ticks": 14, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 9,
+          "op": "spawn",
+          "action": 19105,
+          "x": 10,
+          "y": -152,
+          "flags": 5
+        },
+        { "t": 9, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 9,
+          "op": "box",
+          "x": 95,
+          "y": -95,
+          "w": 85,
+          "h": 60,
+          "damage": 16,
+          "kind": 1
+        },
+        { "t": 16, "op": "box" }
+      ]
+    },
+    "19006": {
+      "name": "CUT again",
+      "frames": [
+        { "draw": "cut2-1", "ticks": 9, "body": ["wing"] },
+        { "draw": "cut2-2", "ticks": 16, "body": ["wing"] },
+        { "draw": "cut2-1", "ticks": 14, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 9,
+          "op": "spawn",
+          "action": 19106,
+          "x": 10,
+          "y": -132,
+          "flags": 5
+        },
+        { "t": 9, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 9,
+          "op": "box",
+          "x": 90,
+          "y": -150,
+          "w": 80,
+          "h": 98,
+          "damage": 18,
+          "kind": 1
+        },
+        { "t": 16, "op": "box" }
+      ]
+    },
+    "19007": {
+      "name": "GONE",
+      "frames": [
+        { "draw": "gone-1", "ticks": 12, "body": ["wing"] },
+        { "draw": "gone-2", "ticks": 20, "body": ["pass"] },
+        { "draw": "gone-3", "ticks": 50, "body": ["pass"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 12, "op": "responses", "ids": [17, 17, 17, 25, 26, 27] },
+        {
+          "t": 12,
+          "op": "box",
+          "x": 90,
+          "y": -120,
+          "w": 100,
+          "h": 92,
+          "damage": 30,
+          "kind": 1
+        },
+        { "t": 32, "op": "box" }
+      ]
+    },
+    "19010": {
+      "name": "KURO",
+      "frames": [
+        { "draw": "kuro-1", "ticks": 12, "body": ["wing"] },
+        { "draw": "kuro-2", "ticks": 58, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 12,
+          "op": "spawn",
+          "action": 19110,
+          "x": 44,
+          "y": -2,
+          "flags": 5
+        }
+      ]
+    },
+    "19011": {
+      "name": "SHIRO",
+      "frames": [
+        { "draw": "shiro-1", "ticks": 12, "body": ["wing"] },
+        { "draw": "shiro-2", "ticks": 100, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 12,
+          "op": "spawn",
+          "action": 19111,
+          "x": 44,
+          "y": -95,
+          "flags": 5
+        }
+      ]
+    },
+    "19012": {
+      "name": "BOTH",
+      "frames": [
+        { "draw": "shiro-2", "ticks": 65, "body": ["wing"] },
+        { "draw": "shiro-1", "ticks": 12, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": -95,
+          "w": 640,
+          "h": 105,
+          "damage": 20,
+          "kind": 65
+        },
+        { "t": 1, "op": "box" }
+      ]
+    },
+    "19020": {
+      "name": "ADVENT",
+      "frames": [
+        { "draw": "advent-1", "ticks": 14, "body": ["wing"] },
+        { "draw": "advent-2", "ticks": 10, "body": [] },
+        { "draw": "advent-2", "ticks": 3, "body": [], "at": [94, 0] },
+        { "draw": "advent-2", "ticks": 3, "body": [], "at": [205, 0] },
+        { "draw": "advent-2", "ticks": 24, "body": [], "at": [0, -900] },
+        { "draw": "advent-3", "ticks": 15, "body": [] },
+        { "draw": "advent-4", "ticks": 6, "body": [] },
+        { "draw": "advent-5", "ticks": 34, "body": ["wing"] },
+        { "draw": "advent-6", "ticks": 16, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 14, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 45,
+          "y": -110,
+          "w": 82,
+          "h": 110,
+          "damage": 12,
+          "kind": 1
+        },
+        { "t": 30, "op": "box" },
+        { "t": 69, "op": "responses", "ids": [17, 17, 17, 25, 26, 27] },
+        {
+          "t": 69,
+          "op": "box",
+          "x": 20,
+          "y": -60,
+          "w": 85,
+          "h": 95,
+          "damage": 26,
+          "kind": 3
+        },
+        { "t": 75, "op": "box" }
+      ]
+    },
+    "19025": {
+      "name": "OVERSHADOW",
+      "frames": [
+        { "draw": "shadow-1", "ticks": 40, "body": ["wing"] },
+        { "draw": "shadow-4", "ticks": 40, "body": ["wing"] }
+      ],
+      "events": [{ "t": 0, "op": "window" }]
+    },
+    "19026": {
+      "name": "OVERSHADOW, carried over",
+      "frames": [
+        { "draw": "shadow-2", "ticks": 8, "body": [] },
+        { "draw": "shadow-3", "ticks": 22, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "handler", "action": 19027, "slot": 1 },
+        { "t": 0, "op": "vault", "ticks": 24, "rise": 166, "past": 92 }
+      ]
+    },
+    "19027": {
+      "name": "OVERSHADOW, cut",
+      "frames": [
+        { "draw": "shadow-4", "ticks": 5, "body": [] },
+        { "draw": "shadow-5", "ticks": 30, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "turn" },
+        {
+          "t": 5,
+          "op": "spawn",
+          "action": 19107,
+          "x": 10,
+          "y": -120,
+          "flags": 5
+        },
+        { "t": 5, "op": "responses", "ids": [7, 7, 17, 7, 7, 17] },
+        {
+          "t": 5,
+          "op": "box",
+          "x": 94,
+          "y": -112,
+          "w": 103,
+          "h": 85,
+          "damage": 28,
+          "kind": 65
+        },
+        { "t": 13, "op": "box" }
+      ]
+    },
+    "19030": {
+      "name": "CYFLASH",
+      "frames": [
+        { "draw": "cyflash-1", "ticks": 50, "body": ["wing"] },
+        { "draw": "cyflash-2", "ticks": 24, "body": [], "at": [0, -14] },
+        { "draw": "cyflash-3", "ticks": 40, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 1,
+          "min": 0,
+          "add": -1,
+          "refuse": true
+        },
+        {
+          "t": 49,
+          "op": "spawn",
+          "action": 19120,
+          "x": 0,
+          "y": -118,
+          "flags": 5
+        }
+      ]
+    },
+    "19031": {
+      "name": "CIRCLE",
+      "frames": [
+        { "draw": "circle-1", "ticks": 10, "body": ["wing"] },
+        { "draw": "circle-2", "ticks": 10, "body": ["wing"] },
+        { "draw": "circle-3", "ticks": 131, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 1,
+          "min": 0,
+          "add": -1,
+          "refuse": true
+        },
+        {
+          "t": 0,
+          "op": "spawn",
+          "action": 19122,
+          "x": 118,
+          "y": -132,
+          "flags": 5
+        },
+        { "t": 10, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 10,
+          "op": "box",
+          "x": 88,
+          "y": -112,
+          "w": 85,
+          "h": 76,
+          "damage": 20,
+          "kind": 1
+        },
+        { "t": 18, "op": "box" }
+      ]
+    },
+    "19032": {
+      "name": "BIRD",
+      "frames": [
+        { "draw": "bird-1", "ticks": 14, "body": ["wing"] },
+        { "draw": "bird-2", "ticks": 137, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 14,
+          "op": "spawn",
+          "action": 19123,
+          "x": 70,
+          "y": -130,
+          "flags": 5
+        }
+      ]
+    },
+    "19033": {
+      "name": "DIVE",
+      "frames": [
+        { "draw": "dive-1", "ticks": 6, "body": ["wing"] },
+        { "draw": "dive-2", "ticks": 4, "body": [], "at": [0, -20] },
+        { "draw": "dive-3", "ticks": 4, "body": [], "at": [0, -10] },
+        { "draw": "dive-3", "ticks": 10, "body": [], "at": [0, -900] },
+        { "draw": "dive-4", "ticks": 14, "body": ["pass"], "at": [0, -30] },
+        { "draw": "dive-5", "ticks": 18, "body": ["pass"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 14,
+          "op": "spawn",
+          "action": 19124,
+          "x": 0,
+          "y": -150,
+          "flags": 37
+        },
+        {
+          "t": 24,
+          "op": "spawn",
+          "action": 19100,
+          "x": 0,
+          "y": -120,
+          "flags": 5
+        },
+        { "t": 24, "op": "responses", "ids": [17, 17, 17, 25, 26, 27] },
+        {
+          "t": 24,
+          "op": "box",
+          "x": 38,
+          "y": -118,
+          "w": 145,
+          "h": 118,
+          "damage": 70,
+          "kind": 1
+        },
+        { "t": 35, "op": "box" }
+      ]
+    },
+    "19040": {
+      "name": "FEAR NOT",
+      "frames": [
+        { "draw": "fear-1", "ticks": 24, "body": ["wing"] },
+        { "draw": "fear-2", "ticks": 36, "body": ["wing"], "at": [0, -12] },
+        { "draw": "fear-3", "ticks": 15, "body": ["wing"], "at": [0, -20] },
+        { "draw": "fear-4", "ticks": 15, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 1,
+          "min": 1,
+          "add": -2,
+          "refuse": true
+        },
+        { "t": 0, "op": "spawn", "action": 19130, "x": 0, "y": -2, "flags": 4 },
+        {
+          "t": 60,
+          "op": "spawn",
+          "action": 19131,
+          "x": 0,
+          "y": -2,
+          "flags": 5
+        },
+        { "t": 60, "op": "handler", "action": 19041, "slot": 2 },
+        { "t": 60, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 60,
+          "op": "box",
+          "x": 75,
+          "y": -95,
+          "w": 225,
+          "h": 100,
+          "damage": 20,
+          "kind": 97
+        },
+        { "t": 61, "op": "box" }
+      ]
+    },
+    "19041": {
+      "name": "FEAR NOT, dazed",
+      "frames": [
+        { "draw": "fear-3", "ticks": 14, "body": ["wing"], "at": [0, -20] },
+        { "draw": "fear-4", "ticks": 15, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "daze", "ticks": 120, "stars": 19132 }
+      ]
+    },
+    "19045": {
+      "name": "COSMO NOVA",
+      "frames": [
+        { "draw": "nova-1", "ticks": 14, "body": [], "at": [0, -20] },
+        { "draw": "nova-1", "ticks": 14, "body": [], "at": [0, -60] },
+        { "draw": "nova-2", "ticks": 72, "body": [], "at": [0, -90] },
+        { "draw": "nova-3", "ticks": 14, "body": ["wing"], "at": [0, -90] },
+        { "draw": "nova-4", "ticks": 14, "body": ["wing"], "at": [0, -84] },
+        { "draw": "nova-5", "ticks": 12, "body": ["wing"], "at": [0, -40] },
+        { "draw": "nova-6", "ticks": 80, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 1,
+          "min": 2,
+          "add": -3,
+          "refuse": true
+        },
+        {
+          "t": 74,
+          "op": "spawn",
+          "action": 19141,
+          "x": 0,
+          "y": -365,
+          "flags": 37
+        },
+        {
+          "t": 100,
+          "op": "spawn",
+          "action": 19142,
+          "x": 0,
+          "y": -365,
+          "flags": 5
+        }
+      ]
+    },
+    "19050": {
+      "name": "SANCTUS",
+      "frames": [
+        { "draw": "sanctus-1", "ticks": 12, "body": ["wing"] },
+        { "draw": "sanctus-2", "ticks": 30, "body": ["wing"] },
+        { "draw": "sanctus-3", "ticks": 60, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "stock",
+          "target": 1,
+          "min": 2,
+          "add": -3,
+          "refuse": true
+        },
+        { "t": 12, "op": "handler", "action": 19051, "slot": 2 },
+        { "t": 12, "op": "responses", "ids": [30, 30, 30, 30, 30, 30] },
+        {
+          "t": 12,
+          "op": "box",
+          "x": 270,
+          "y": -96,
+          "w": 370,
+          "h": 100,
+          "damage": 0,
+          "kind": 96
+        },
+        { "t": 13, "op": "box" }
+      ]
+    },
+    "19051": {
+      "name": "SANCTUS, three pillars",
+      "frames": [
+        { "draw": "sanctus-2", "ticks": 29, "body": [] },
+        { "draw": "sanctus-3", "ticks": 16, "body": [] },
+        { "draw": "sanctus-4", "ticks": 14, "body": [] },
+        { "draw": "sanctus-5", "ticks": 44, "body": [] },
+        { "draw": "sanctus-6", "ticks": 44, "body": [], "at": [0, -8] },
+        { "draw": "sanctus-7", "ticks": 14, "body": [] },
+        { "draw": "sanctus-8", "ticks": 30, "body": [] },
+        { "draw": "sanctus-9", "ticks": 24, "body": ["wing"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "hold", "flags": 5, "pose": 1, "x": 84 },
+        { "t": 29, "op": "hold", "flags": 5, "pose": 1, "x": 84, "y": -14 },
+        { "t": 45, "op": "hold", "flags": 5, "pose": 1, "x": 84, "y": -40 },
+        {
+          "t": 60,
+          "op": "spawn",
+          "action": 19152,
+          "x": 84,
+          "y": 0,
+          "flags": 5
+        },
+        { "t": 60, "op": "power", "otherLife": -60 },
+        {
+          "t": 88,
+          "op": "spawn",
+          "action": 19153,
+          "x": 84,
+          "y": 0,
+          "flags": 5
+        },
+        { "t": 88, "op": "power", "otherLife": -60 },
+        {
+          "t": 118,
+          "op": "spawn",
+          "action": 19154,
+          "x": 84,
+          "y": 0,
+          "flags": 5
+        },
+        { "t": 118, "op": "power", "otherLife": -90 },
+        { "t": 150, "op": "hold", "flags": 5, "pose": 1, "x": 55, "y": -75 },
+        { "t": 156, "op": "hold", "flags": 5, "pose": 1, "x": 0, "y": -140 },
+        { "t": 161, "op": "apply", "response": 17, "x": 60, "y": -180 },
+        { "t": 161, "op": "power", "otherLife": -40 }
+      ]
+    },
+    "19100": {
+      "name": "change",
+      "frames": [
+        { "draw": "change-1", "ticks": 3, "body": [] },
+        { "draw": "change-2", "ticks": 3, "body": [] },
+        { "draw": "change-3", "ticks": 3, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19101": {
+      "name": "back",
+      "frames": [
+        { "draw": "back-1", "ticks": 5, "body": [] },
+        { "draw": "back-2", "ticks": 5, "body": [] },
+        { "draw": "back-3", "ticks": 5, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19102": {
+      "name": "feather",
+      "frames": [
+        { "draw": "feather-1", "ticks": 9, "body": [] },
+        { "draw": "feather-2", "ticks": 9, "body": [] },
+        { "draw": "feather-3", "ticks": 9, "body": [] },
+        { "draw": "feather-4", "ticks": 9, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "motion", "vx": 123, "vy": 215 }],
+      "own": true
+    },
+    "19103": {
+      "name": "halo",
+      "frames": [
+        { "draw": "halo-1", "ticks": 12, "body": [] },
+        { "draw": "halo-2", "ticks": 12, "body": [] }
+      ],
+      "events": [],
+      "own": true,
+      "loop": 0
+    },
+    "19104": {
+      "name": "feather",
+      "frames": [
+        { "draw": "feather-1", "ticks": 9, "body": [] },
+        { "draw": "feather-2", "ticks": 9, "body": [] },
+        { "draw": "feather-3", "ticks": 9, "body": [] },
+        { "draw": "feather-4", "ticks": 9, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "motion", "vx": 220, "vy": 130 }],
+      "own": true
+    },
+    "19105": {
+      "name": "arc-short",
+      "frames": [
+        { "draw": "arc-short-1", "ticks": 4, "body": [] },
+        { "draw": "arc-short-2", "ticks": 4, "body": [] },
+        { "draw": "arc-short-3", "ticks": 4, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19106": {
+      "name": "arc-rise",
+      "frames": [
+        { "draw": "arc-rise-1", "ticks": 4, "body": [] },
+        { "draw": "arc-rise-2", "ticks": 4, "body": [] },
+        { "draw": "arc-rise-3", "ticks": 4, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19107": {
+      "name": "arc-long",
+      "frames": [
+        { "draw": "arc-long-1", "ticks": 4, "body": [] },
+        { "draw": "arc-long-2", "ticks": 4, "body": [] },
+        { "draw": "arc-long-3", "ticks": 4, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19108": {
+      "name": "GONE tail",
+      "frames": [{ "draw": "trail-tail", "ticks": 15, "body": [] }],
+      "events": [],
+      "own": true
+    },
+    "19109": {
+      "name": "trail",
+      "frames": [
+        { "draw": "trail-1", "ticks": 6, "body": [] },
+        { "draw": "trail-2", "ticks": 6, "body": [] },
+        { "draw": "trail-3", "ticks": 6, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19110": {
+      "name": "kuro-run",
+      "frames": [
+        { "draw": "kuro-run-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-run-2", "ticks": 6, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "spawn", "action": 19114, "x": 0, "y": 1, "flags": 36 },
+        { "t": 0, "op": "responses", "ids": [1, 1, 2, 1, 23, 27] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": -18,
+          "w": 34,
+          "h": 52,
+          "damage": 14,
+          "kind": 1
+        }
+      ],
+      "own": true,
+      "loop": 0,
+      "freeze": "hold"
+    },
+    "19111": {
+      "name": "shiro-leap",
+      "frames": [
+        { "draw": "shiro-leap-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-leap-2", "ticks": 6, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "spawn", "action": 19114, "x": 0, "y": 1, "flags": 36 },
+        { "t": 0, "op": "responses", "ids": [1, 1, 2, 22, 1, 27] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": 0,
+          "w": 34,
+          "h": 52,
+          "damage": 14,
+          "kind": 1
+        }
+      ],
+      "own": true,
+      "loop": 0,
+      "freeze": "hold"
+    },
+    "19112": {
+      "name": "kuro-cling",
+      "frames": [
+        { "draw": "kuro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "kuro-cling-2", "ticks": 4, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19113": {
+      "name": "shiro-cling",
+      "frames": [
+        { "draw": "shiro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-2", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-1", "ticks": 6, "body": [] },
+        { "draw": "shiro-cling-2", "ticks": 4, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19114": {
+      "name": "cloud",
+      "frames": [
+        { "draw": "cloud-1", "ticks": 5, "body": [] },
+        { "draw": "cloud-2", "ticks": 5, "body": [] },
+        { "draw": "cloud-3", "ticks": 5, "body": [] }
+      ],
+      "events": [],
+      "own": true,
+      "loop": 0
+    },
+    "19115": {
+      "name": "Shaft",
+      "frames": [
+        { "draw": "shaft-1", "ticks": 8, "body": [] },
+        { "draw": "shaft-2", "ticks": 12, "body": [] },
+        { "draw": "shaft-3", "ticks": 12, "body": [] },
+        { "draw": "shaft-2", "ticks": 12, "body": [] },
+        { "draw": "shaft-3", "ticks": 12, "body": [] },
+        { "draw": "shaft-4", "ticks": 10, "body": [] }
+      ],
+      "events": []
+    },
+    "19120": {
+      "name": "CYFLASH ring",
+      "frames": [
+        { "draw": "ring-1", "ticks": 5, "body": [] },
+        { "draw": "ring-2", "ticks": 5, "body": [] },
+        { "draw": "ring-3", "ticks": 5, "body": [] },
+        { "draw": "ring-fly-1", "ticks": 4, "body": [] },
+        { "draw": "ring-fly-2", "ticks": 4, "body": [] },
+        { "draw": "ring-fly-3", "ticks": 4, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [17, 17, 17, 25, 26, 27] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": 0,
+          "w": 70,
+          "h": 115,
+          "damage": 110,
+          "kind": 1
+        }
+      ],
+      "loop": 3,
+      "own": true,
+      "freeze": "hold"
+    },
+    "19122": {
+      "name": "Seal",
+      "frames": [
+        { "draw": "seal-1", "ticks": 10, "body": [] },
+        { "draw": "seal-2", "ticks": 10, "body": [] },
+        { "draw": "seal-3", "ticks": 10, "body": [] },
+        { "draw": "seal-4", "ticks": 10, "body": [] },
+        { "draw": "seal-5", "ticks": 10, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "bind" }],
+      "loop": 3,
+      "own": true
+    },
+    "19123": {
+      "name": "fire",
+      "frames": [
+        { "draw": "fire-1", "ticks": 7, "body": [] },
+        { "draw": "fire-2", "ticks": 7, "body": [] },
+        { "draw": "fire-3", "ticks": 7, "body": [] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [1, 1, 2, 22, 23, 27] },
+        {
+          "t": 0,
+          "op": "box",
+          "x": 0,
+          "y": 0,
+          "w": 75,
+          "h": 60,
+          "damage": 40,
+          "kind": 1
+        }
+      ],
+      "own": true,
+      "loop": 0,
+      "freeze": "hold"
+    },
+    "19124": {
+      "name": "silver",
+      "frames": [
+        { "draw": "silver-1", "ticks": 5, "body": [] },
+        { "draw": "silver-2", "ticks": 5, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19130": {
+      "name": "glory",
+      "frames": [
+        { "draw": "glory-1", "ticks": 15, "body": [] },
+        { "draw": "glory-2", "ticks": 15, "body": [] },
+        { "draw": "glory-3", "ticks": 15, "body": [] },
+        { "draw": "glory-4", "ticks": 15, "body": [] }
+      ],
+      "events": [{ "t": 0, "op": "bind" }],
+      "own": true
+    },
+    "19131": {
+      "name": "glory-burst",
+      "frames": [
+        { "draw": "glory-burst-1", "ticks": 9, "body": [] },
+        { "draw": "glory-burst-2", "ticks": 9, "body": [] },
+        { "draw": "glory-burst-3", "ticks": 9, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19132": {
+      "name": "light",
+      "frames": [
+        { "draw": "light-1", "ticks": 6, "body": [] },
+        { "draw": "light-2", "ticks": 6, "body": [] },
+        { "draw": "light-3", "ticks": 6, "body": [] }
+      ],
+      "events": [],
+      "own": true,
+      "loop": 0
+    },
+    "19140": {
+      "name": "light",
+      "frames": [
+        { "draw": "light-1", "ticks": 6, "body": [] },
+        { "draw": "light-2", "ticks": 6, "body": [] },
+        { "draw": "light-3", "ticks": 6, "body": [] },
+        { "draw": "light-1", "ticks": 6, "body": [] },
+        { "draw": "light-2", "ticks": 6, "body": [] },
+        { "draw": "light-3", "ticks": 6, "body": [] },
+        { "draw": "light-1", "ticks": 6, "body": [] },
+        { "draw": "light-2", "ticks": 6, "body": [] },
+        { "draw": "light-3", "ticks": 6, "body": [] },
+        { "draw": "light-1", "ticks": 6, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19141": {
+      "name": "ball",
+      "frames": [
+        { "draw": "ball-1", "ticks": 13, "body": [] },
+        { "draw": "ball-2", "ticks": 13, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19142": {
+      "name": "ball",
+      "frames": [
+        { "draw": "ball-3", "ticks": 5, "body": [] },
+        { "draw": "ball-4", "ticks": 5, "body": [] },
+        { "draw": "ball-5", "ticks": 5, "body": [] },
+        { "draw": "ball-6", "ticks": 5, "body": [] }
+      ],
+      "events": [
+        { "t": 14, "op": "responses", "ids": [17, 17, 17, 25, 26, 27] },
+        {
+          "t": 14,
+          "op": "box",
+          "x": 0,
+          "y": 0,
+          "w": 110,
+          "h": 110,
+          "damage": 260,
+          "kind": 5
+        }
+      ],
+      "own": true,
+      "loop": 0,
+      "freeze": "hold"
+    },
+    "19150": {
+      "name": "gust",
+      "frames": [
+        { "draw": "gust-1", "ticks": 6, "body": [] },
+        { "draw": "gust-2", "ticks": 6, "body": [] },
+        { "draw": "gust-1", "ticks": 6, "body": [] },
+        { "draw": "gust-2", "ticks": 6, "body": [] },
+        { "draw": "gust-1", "ticks": 6, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19151": {
+      "name": "gust-curl",
+      "frames": [
+        { "draw": "gust-curl-1", "ticks": 6, "body": [] },
+        { "draw": "gust-curl-2", "ticks": 6, "body": [] },
+        { "draw": "gust-curl-1", "ticks": 6, "body": [] },
+        { "draw": "gust-curl-2", "ticks": 6, "body": [] },
+        { "draw": "gust-curl-1", "ticks": 6, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19152": {
+      "name": "pillar-1",
+      "frames": [
+        { "draw": "pillar-1-1", "ticks": 7, "body": [] },
+        { "draw": "pillar-1-2", "ticks": 7, "body": [] },
+        { "draw": "pillar-1-3", "ticks": 7, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19153": {
+      "name": "pillar-2",
+      "frames": [
+        { "draw": "pillar-2-1", "ticks": 7, "body": [] },
+        { "draw": "pillar-2-2", "ticks": 7, "body": [] },
+        { "draw": "pillar-2-3", "ticks": 7, "body": [] }
+      ],
+      "events": [],
+      "own": true
+    },
+    "19154": {
+      "name": "pillar-3",
+      "frames": [
+        { "draw": "pillar-3-1", "ticks": 7, "body": [] },
+        { "draw": "pillar-3-2", "ticks": 7, "body": [] },
+        { "draw": "pillar-3-3", "ticks": 7, "body": [] }
+      ],
+      "events": [],
+      "own": true
     }
   }
 }

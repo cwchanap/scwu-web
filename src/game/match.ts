@@ -90,6 +90,20 @@ import {
 import { binds, boundLost, boundTo } from './rules/bound';
 import { freezeCatch, freezeHold } from './rules/freeze';
 import { leavesHeld, oneGrab, opensHold } from './rules/grab';
+import {
+  wingMove,
+  novaChip,
+  wingsBegin,
+  wingsStep,
+  foldWings,
+  windReaches,
+  wingHit,
+  overshadow,
+  galeHit,
+  gustHold,
+  launch,
+  flightStep,
+} from './rules/saiba';
 import { roundWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
 import type { Wind } from './wind';
@@ -574,8 +588,10 @@ export class Match {
   usePractice(options: PracticeOptions) {
     const changed = options.wind !== this.practice.wind;
     this.practice = { ...options };
-    if (changed && this.mode === 'practice' && !this.versus)
+    if (changed && this.mode === 'practice' && !this.versus) {
       this.wind = roundWind(this, options.wind);
+      if (this.fighters.some((f) => f.gale)) this.wind.gale = true;
+    }
   }
   private cheatSeat(f: Fighter, i: number) {
     cheatSeat(this, f, i);
@@ -1220,6 +1236,7 @@ export class Match {
     if (incoming && f === this.fighters[0] && f.hp < before)
       this.tookDamage = true;
     if (loss) [f.lost, f.lostDelay] = f.hp ? [f.lost + loss, 20] : [0, 0];
+    if (incoming && f.hp < before) galeHit(this, f);
     // Authored (HPA-1010): a hit that takes him to his phase's life mark puts
     // him in it, once a round (rules/phase.ts).
     // The hold a move of the opponent's had on him is lost to it: that move
@@ -1429,6 +1446,7 @@ export class Match {
       this.passes(f, f, e),
     );
     if (test) return this.enterSource(f, test.action, test.offset);
+    if (f.wings && action !== 'script') foldWings(this, f);
     if (f.who === 'dora' && action !== 'script') f.pierceCastTick = undefined;
     if (action !== 'jump') f.jump = 0;
     // KO Normal's PC 607 adds ten stop ticks to the other fighter.
@@ -2015,6 +2033,10 @@ export class Match {
     f.fired = f.age;
     const owner = this.fighters.indexOf(f);
     const key = timeline(f);
+    if (f.wings) {
+      const step = wingsStep(this, f, this.history[owner]);
+      if (step) return this.enterSource(f, step);
+    }
     rearm(f, key, f.age);
     // A branch has run its own events instead.
     for (const event of eventsAt(key, f.age, f.who))
@@ -2040,6 +2062,7 @@ export class Match {
     // Authored (HPA-1010): a move of his afterimage's spec begins or goes on
     // (rules/echo.ts).
     echoNote(f, index, offset, this.roundTicks);
+    if (f.wings && !wingMove(index)) foldWings(this, f);
     const ryuko = twinOf(f.who, index) ?? 0;
     const named =
       (offset ? undefined : NEUTRAL[f.who][index]) ??
@@ -2330,7 +2353,10 @@ export class Match {
           this.effects.some((e) => e.owner === owner && e.slot === event.slot)
         )
           return this.branchTo(actor, sourceKey(event.busy, event.busyOffset));
-        this.spawnObject(actor, owner, event);
+        {
+          const child = this.spawnObject(actor, owner, event);
+          if (child && self?.wings && actor === self) launch(this, self, child);
+        }
         break;
       // Authored (HPA-1267): floor marks (rules/marks.ts). The object that
       // draws a mark stands on the floor with no slot, at the event's
@@ -2729,7 +2755,7 @@ export class Match {
         other.held = {
           pose: event.pose,
           flags: event.flags,
-          x: event.x,
+          x: gustHold(self, other, event.x),
           y: event.y,
           holder: self,
         };
@@ -3434,7 +3460,7 @@ export class Match {
         e.y += e.vy;
         // Authored (HPA-1050): after its motion the wind has its say over a
         // shot, and a gale-stalled one falls out of the air (rules/wind.ts).
-        if (windShot(this, e)) floored.push(e);
+        if (e.flight ? flightStep(this, e) : windShot(this, e)) floored.push(e);
       }
       if (e.follow) {
         const { parent, x, y } = e.follow;
@@ -3629,6 +3655,7 @@ export class Match {
     // the hit that took him to its mark, until its move is over (rules/phase.ts).
     if (phaseSafe(target)) return [];
     const attacker = this.fighters[owner];
+    if (!windReaches(attacker, source, target)) return [];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
     // against it (rules/memory.ts).
@@ -4056,6 +4083,7 @@ export class Match {
     // Authored (HPA-1081): quickened, an afterimage stays where he starts it.
     const i = this.fighters.indexOf(f);
     this.cue(i, wakeCommand(f, index, this.roundTicks));
+    wingsBegin(this, f, index);
     this.enterSource(f, index);
     // Authored (HPA-1010): his last move is his last move: an attack, a skill or
     // a super he enters (a command with a button in its last step, not a dash)
@@ -5427,6 +5455,13 @@ export class Match {
         refused.add(contact);
         continue;
       }
+      const counter = overshadow(target, source, contact.grabs, box.damage);
+      if (counter) {
+        source.connected = true;
+        refused.add(contact);
+        this.queueKey(target, counter);
+        continue;
+      }
       if ('clip' in source && source.dash) source.dash.met.push(target);
       else source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
@@ -5464,7 +5499,8 @@ export class Match {
         this,
         f,
         target,
-        boxDamage(box, taken, blocked, f.who, target.struck),
+        (blocked ? novaChip(source) : undefined) ??
+          boxDamage(box, taken, blocked, f.who, target.struck),
       );
       const loss = this.loseLife(target, strength);
       // Authored (HPA-1357): a giant that stands takes the damage and the
@@ -5494,6 +5530,8 @@ export class Match {
         if (timeline) this.queueKey(target, timeline);
         else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
       }
+      if (!blocked && !stands && f.who === 'saiba')
+        wingHit(this, f, source, target);
       // A mushroom's own life can empty a giant at the hit (standStruck): he
       // falls as a KO does, turned to the striker.
       if (!stands || target.hp === 0) {

@@ -169,6 +169,10 @@ export const CHARACTERS = { ...ORIGINALS, ...AUTHORED };
 // (*.d.json.ts), since inferring every fighter's JSON took most of the type
 // check.
 export type FighterData = typeof ryuko & {
+  headPivots?: Partial<Record<number, [number, number]>>;
+  expressions?: Partial<
+    Record<number, import('./saibaExpression').SaibaExpression>
+  >;
   // The win's and draw's timelines when they roll, test or move
   // (export_fighter).
   resultScripts: Partial<Record<'win' | 'draw', string>>;
