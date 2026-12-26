@@ -3649,6 +3649,9 @@ export class Match {
     // Authored (HPA-1010): nothing meets a fighter whose phase has begun with
     // the hit that took him to its mark, until its move is over (rules/phase.ts).
     if (phaseSafe(target)) return [];
+    // HEAVEN PIERCER deals damage on landing. A third fighter's hit would
+    // replace the drill fall and cancel the slam after the catch.
+    if (piercerHolder(target)) return [];
     const attacker = this.fighters[owner];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
