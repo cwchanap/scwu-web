@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { fitSaibaHead } from './saibaSprite';
+import { drawSaibaExpression } from './saibaExpression';
 import { BattleMix } from './battleMix';
 import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
 import { FormOverlay, isGridSheet } from './formOverlay';
@@ -2525,7 +2526,11 @@ export class TrainingScene extends Phaser.Scene {
     )!;
     canvas.context.drawImage(source, 0, 0);
     const pixels = canvas.getData(0, 0, source.width, source.height);
-    if (head) fitSaibaHead(pixels, head);
+    if (head) {
+      const expression = CHARACTERS.saiba.expressions?.[image];
+      if (expression) drawSaibaExpression(pixels, expression);
+      fitSaibaHead(pixels, head);
+    }
     if (!palette) {
       canvas.putData(pixels, 0, 0).refresh();
       return recolored;

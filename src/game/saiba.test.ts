@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heldFrame } from './animations';
+import { heldFrame, script } from './animations';
 import { authoredOf } from './authored';
 import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
@@ -9,6 +9,7 @@ import { fighterPlacement, fighterPose } from './matchActors';
 import { LIFE } from './matchWorld';
 import type { Input, Mode, PracticeOptions } from './matchTypes';
 import { scenarioOf, type Battle } from './story';
+import { drawSaibaExpression } from './saibaExpression';
 import { fitSaibaHead } from './saibaSprite';
 import { wingsStep } from './rules/saiba';
 import { stars } from './rules';
@@ -209,6 +210,40 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     expect(sourceRow(y)).toBe(y);
     expect(sourceRow(y + 84)).toBe(y + 92);
     expect(sourceRow(height - 3)).toBe(height - 3);
+  });
+
+  it('blinks on one idle frame and changes expression as attacks land', () => {
+    const { expressions, clips } = CHARACTERS.saiba;
+    const face = ({ image }: { image: number }) => expressions?.[image]?.[0];
+    expect(clips.idle.filter(face).map((f) => [face(f), f.duration])).toEqual([
+      ['blink', 7],
+    ]);
+    expect(script(178, 'saiba').frames.map(face)).toEqual([
+      'focus',
+      'grit',
+      'focus',
+      undefined,
+    ]);
+    expect(script(181, 'saiba').frames.map(face)).toEqual([
+      'focus',
+      'cry',
+      undefined,
+    ]);
+    expect(script(19000, 'saiba').frames.map(face)).toEqual(['calm', 'calm']);
+    expect(clips.win.map(face).at(-1)).toBe('wink');
+  });
+
+  it('draws each expression on a registered pose without changing its alpha mask', () => {
+    const { expressions, images, headPivots } = CHARACTERS.saiba;
+    for (const { index, width, height } of images) {
+      const face = expressions?.[index];
+      if (!face) continue;
+      expect(headPivots?.[index]).toBeDefined();
+      const data = new Uint8ClampedArray(width * height * 4);
+      drawSaibaExpression({ data, width }, face);
+      expect(data.some((value) => value !== 0)).toBe(true);
+      expect(data.every((value, i) => i % 4 !== 3 || value === 0)).toBe(true);
+    }
   });
 
   it('keeps the same scale about the grip when held upside down', () => {
