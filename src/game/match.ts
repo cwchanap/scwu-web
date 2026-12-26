@@ -105,6 +105,7 @@ import {
   foldWings,
   windReaches,
   wingHit,
+  placeScratch,
   overshadow,
   galeHit,
   gustHold,
@@ -2623,6 +2624,7 @@ export class Match {
                 kind: event.kind,
               }
             : null;
+        if (box && actor === self && self.wings) placeScratch(self, box);
         // 0x40f010 tries every slot against every body. Ryuko's slot 1 boxes
         // sit 2000 pixels down, where only objects meet; DIDO's Raiden att
         // handen (301) strikes with slots 0–7 (PCs 4146–4153).
