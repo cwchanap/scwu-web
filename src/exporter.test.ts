@@ -295,6 +295,38 @@ describe('exporter fingerprint', () => {
     expect(ruleSha(repoRoot)).toBe(want);
   });
 
+  it('rejects a partial drawing list before pulling or fingerprinting assets', () => {
+    const root = mkdtempSync(join(tmpdir(), 'shared-drawings-'));
+    try {
+      cpSync(join(repoRoot, 'scripts'), join(root, 'scripts'), {
+        recursive: true,
+      });
+      execFileSync('git', ['init', '-q'], { cwd: root });
+      mkdirSync(join(root, 'art/test/game'), { recursive: true });
+      mkdirSync(join(root, 'art/test/fx'));
+      writeFileSync(join(root, 'art/test/fx/first.png'), '');
+      writeFileSync(
+        join(root, 'art/test/game/anchors.json'),
+        JSON.stringify({
+          first: { source: 'fx' },
+          second: { source: 'invalid' },
+        }),
+      );
+      for (const script of ['pull_assets', 'fingerprint']) {
+        const result = spawnSync('bash', [`scripts/${script}.sh`], {
+          cwd: root,
+          encoding: 'utf8',
+          env: { ...process.env, DVC: 'echo' },
+        });
+        expect(result.stderr).toContain('Invalid shared drawing');
+        expect(result.status).not.toBe(0);
+        expect(result.stdout).toBe('');
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('covers the exporter, game folders and referenced shared drawings in an isolated copy', () => {
     // Edit a copy of the checkout, never the real tree. Each change must
     // move every consumer together (or none), and the rule's own working

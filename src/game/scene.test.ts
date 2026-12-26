@@ -4274,6 +4274,30 @@ describe('mode select (HPA-765)', () => {
     expect(calls).toEqual(['zaku-8001']);
   });
 
+  it('caches SAIBA’s fitted idle and blink even on the default palette', () => {
+    const { view, canvasCopies } = boot();
+    // The blink is painted at the idle drawing’s source resolution.
+    const { width, height } = CHARACTERS.saiba.images.find(
+      (i) => i.index === 4,
+    )!;
+    Object.assign(view.textures as object, {
+      get: (key: string) => ({
+        getSourceImage: () => ({ key, width, height }),
+      }),
+    });
+    const recolor = view.recolored as (
+      image: number,
+      who: Who,
+      palette: number,
+    ) => string;
+    for (const image of [3, 4]) {
+      const key = recolor.call(view, image, 'saiba', 0);
+      expect(key).toBe(`saiba-${image}@0`);
+      expect(canvasCopies).toContainEqual({ key, sourceKey: `saiba-${image}` });
+    }
+    expect(recolor.call(view, 4, 'saiba', 1)).toBe('saiba-4@1');
+  });
+
   it('paints fixed and generated palettes through the recolour cache', () => {
     const { view } = boot();
     type Canvas = {

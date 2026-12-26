@@ -516,6 +516,49 @@ describe("SAIBA's wind", () => {
     },
   );
 
+  const still = at([
+    [0, { crouch: true }],
+    [2, { crouch: true }],
+    [3, P],
+  ]);
+
+  it('keeps a gale triggered by a lingering cat through the other SAIBA’s calm', () => {
+    const m = match(['saiba', 'saiba']);
+    const [caster, target] = m.fighters;
+    target.hp = 165;
+    for (let t = 0; t < 4; t++) m.step(still(t), {});
+    expect(caster.wings?.calm).toBe(true);
+    spawn(m, 0, 19110, { x: target.x, y: 0 });
+    for (let t = 0; t < 4; t++) m.step({}, {});
+    expect(target.gale).toBe(true);
+    expect(m.wind.dir).toBe(0);
+    expect(m.wind.gale).toBe(true);
+    for (let t = 0; t < 80; t++) m.step({}, {});
+    expect(m.wind).toEqual({ dir: -1, gale: true });
+  });
+
+  it.each(['neither', 'first', 'second'])(
+    'keeps the other calm when %s cast is interrupted',
+    (interrupted) => {
+      const m = match(['saiba', 'saiba']);
+      const [first, second] = m.fighters;
+      for (let t = 0; t < 64; t++) {
+        if (t === 30 && interrupted === 'first')
+          spawn(m, 1, 19110, { x: first.x, y: 0, facing: -1 });
+        m.step(still(t), still(t - 20));
+      }
+      expect(first.wings).toBeUndefined();
+      expect(first.hp < 520).toBe(interrupted === 'first');
+      expect(second.wings?.calm).toBe(true);
+      expect(m.wind.dir).toBe(0);
+      if (interrupted === 'second') spawn(m, 0, 19110, { x: second.x, y: 0 });
+      for (let t = 0; t < 30; t++) m.step({}, {});
+      expect(second.hp < 520).toBe(interrupted === 'second');
+      expect(second.wings).toBeUndefined();
+      expect(m.wind.dir).toBe(-1);
+    },
+  );
+
   it('comes back each round, however the last one left it', () => {
     for (const [characters, dir] of [
       [['saiba', 'ryuko'], 1],

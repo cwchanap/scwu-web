@@ -72,16 +72,24 @@ export function galeHit(m: Match, f: Fighter) {
   if (f.who !== 'saiba' || f.hp > lifeMark(f, 156) || !f.hp || f.gale || m.over)
     return;
   f.gale = true;
-  // A blow can also interrupt the calm. The wind returns as a gale.
-  if (f.wings?.calm) m.wind.dir = f.wings.dir;
   if (!m.wind.gale) {
     startGale(m);
     draw(m, f, 19104, f.x, f.y - 175 * px);
   }
 }
 
+// A completed cast leaves its reversal pending through any other calm.
+// An interrupted cast releases only its own hold on the wind.
+function releaseCalm(m: Match, w: Wings) {
+  w.calm = false;
+  if (m.wind.resume && !m.fighters.some((o) => o.wings?.calm)) {
+    m.wind.dir = m.wind.resume;
+    delete m.wind.resume;
+  }
+}
+
 export function foldWings(m: Match, f: Fighter) {
-  if (f.wings?.calm && !m.wind.dir) m.wind.dir = f.wings.dir;
+  if (f.wings?.calm) releaseCalm(m, f.wings);
   f.wings = undefined;
   draw(m, f, 19101, f.x, f.y - 118 * px);
   for (const x of [-60, 10, 50])
@@ -92,11 +100,11 @@ export const wingMove = (key: number) => key >= STILL && key <= CHOIR;
 
 export function wingsBegin(m: Match, f: Fighter, key: number) {
   if (f.who !== 'saiba' || !wingMove(key)) return;
-  const dir =
-    m.wind.dir || m.fighters.find((o) => o.wings?.calm)?.wings?.dir || f.facing;
+  const dir = m.wind.dir || m.wind.resume || f.facing;
   f.wings = { dir, left: m.cameraX, start: f.x };
   if (key === STILL) {
     f.wings.calm = true;
+    m.wind.resume = dir;
     m.wind.dir = 0;
   }
   if ([KURO, ADVENT, FLASH, FEAR, NOVA].includes(key)) f.facing = dir;
@@ -117,9 +125,8 @@ export function wingsStep(m: Match, f: Fighter, history: number[]) {
   switch (f.branch) {
     case STILL:
       if (t >= (m.wind.gale ? 20 : 60)) {
-        m.wind.dir = dir;
-        turnWind(m);
-        w.calm = false;
+        turnWind(m, dir);
+        releaseCalm(m, w);
         f.age = 60;
       }
       break;

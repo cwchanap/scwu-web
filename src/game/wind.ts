@@ -11,6 +11,8 @@ export type WindSetting = 'off' | 'right' | 'left' | 'galeRight' | 'galeLeft';
 export interface Wind {
   dir: -1 | 0 | 1;
   gale: boolean;
+  // BE STILL silences movement until the last cast ends.
+  resume?: -1 | 1;
 }
 
 export const WIND_OFF: Wind = { dir: 0, gale: false };
