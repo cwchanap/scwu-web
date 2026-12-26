@@ -8810,7 +8810,7 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     (view as unknown as { paused: boolean }).paused = true;
     const update = () => (view.update as (t: number, d: number) => void)(0, 10);
     const pool = (name: string) =>
-      view[name] as { visible: boolean; alpha: number; y: number }[];
+      view[name] as { visible: boolean; alpha: number; x: number; y: number }[];
     return { scene, view, update, pool };
   };
 
@@ -8849,6 +8849,38 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     update();
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
   });
+
+  it.each([0, 1])(
+    'keeps the gale halo over SAIBA’s crown in seat %i',
+    (seat) => {
+      const { view, update, pool } = draw();
+      for (const dash of [true, false]) {
+        const match = new Match(
+          'practice',
+          false,
+          3,
+          seat ? ['ryuko', 'saiba'] : ['saiba', 'ryuko'],
+        );
+        view.match = match;
+        const f = match.fighters[seat];
+        f.gale = match.wind.gale = true;
+        const input = dash ? { dash: true } : { hitUp: true };
+        match.step(...(seat ? [{}, input] : [input, {}]));
+        if (!dash) for (let i = 0; i < 20; i++) match.step({}, {});
+        update();
+        const ring = pool('starSprites')[seat];
+        const body = pool('sprites')[seat];
+        expect(ring.visible).toBe(true);
+        // The halo is about 62 by 17 source pixels. Dash leans 77 px
+        // ahead of her feet. Hit Up raises the sword 92 px above her.
+        const scale = (ART_SCALE * 203) / 234;
+        const x = f.x + f.facing * (dash ? 77 : -7) * scale;
+        const y = body.y + (dash ? 1 : 92) * scale - 10 * ART_SCALE;
+        expect(Math.abs(ring.x + 31 * ART_SCALE - x)).toBeLessThan(5);
+        expect(Math.abs(ring.y + 9 * ART_SCALE - y)).toBeLessThan(4);
+      }
+    },
+  );
 
   it('draws a dazed fighter’s stars over his head, and none on a planted or free one', () => {
     const { scene, update, pool } = draw();

@@ -3051,8 +3051,12 @@ export class TrainingScene extends Phaser.Scene {
         },
       );
       this.growFighters(this.match.fighters.length);
+      const overhead = this.pool(this.starSprites, this.sprites.length);
       this.sprites.forEach((sprite, i) => {
         const f = this.match.fighters[i];
+        const star = overhead[i];
+        const above = f?.present && f.shown ? stars(f) : undefined;
+        star.setVisible(!!above);
         // A story's player draws once it has entered and shown a display.
         if (!f?.present || !f.shown) {
           sprite.setVisible(false);
@@ -3116,6 +3120,30 @@ export class TrainingScene extends Phaser.Scene {
             Math.max(0, ((GROUND + f.y) / ART_SCALE - p.top - sink) / p.scale),
           );
         else sprite.setCrop();
+        // Daze stars sit above the sprite. The gale halo follows the crown
+        // even when SAIBA leans forward or raises her sword above her head.
+        if (above) {
+          const head =
+            above.atHead && CHARACTERS.saiba.headPivots?.[pose.image];
+          const x = head
+            ? (p.left + (p.flip_x ? pose.width - head[0] : head[0]) * p.scale) *
+              ART_SCALE
+            : f.x;
+          const y = head
+            ? (p.flip_y ? pose.height - head[1] : head[1]) * p.scale
+            : 0;
+          this.place(
+            star
+              .setDepth(depthOf(Math.min(127, f.z + 1), HUD_ORDER))
+              .setScrollFactor(1),
+            above.who,
+            animationFrame(above.clip, above.age, above.who),
+            x,
+            sprite.y + (y - STARS_RISE) * ART_SCALE,
+            1,
+          );
+          star.setAlpha(above.alpha);
+        }
         const { shown } = f.black;
         if (shown === 'none') this.blacks[i].setVisible(false);
         else
@@ -3225,28 +3253,6 @@ export class TrainingScene extends Phaser.Scene {
             NORMAL_COLOR,
           );
           sprite.setAlpha(behind.alpha);
-        },
-      );
-      // A dazed fighter's stars (rules/stun.ts): the stunning move's looping
-      // object, from the pack of the fighter who dazed him, centred over his
-      // head, in front of him.
-      this.pool(this.starSprites, this.match.fighters.length).forEach(
-        (sprite, i) => {
-          const f = this.match.fighters[i];
-          const above = f?.present && f.shown ? stars(f) : undefined;
-          sprite.setVisible(!!above);
-          if (!f || !above) return;
-          this.place(
-            sprite
-              .setDepth(depthOf(Math.min(127, f.z + 1), HUD_ORDER))
-              .setScrollFactor(1),
-            above.who,
-            animationFrame(above.clip, above.age, above.who),
-            f.x,
-            this.sprites[i].y - STARS_RISE * ART_SCALE,
-            1,
-          );
-          sprite.setAlpha(above.alpha);
         },
       );
       // Each object draws its afterimages, oldest first, just before itself

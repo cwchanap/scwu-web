@@ -5589,6 +5589,21 @@ describe("SAIBA's authored export", () => {
     expect([data.life, data.stocks, data.chip]).toEqual([520, 5, 30]);
   });
 
+  it('keeps the crown and collar in the spec across both forms', () => {
+    // The drawing builder replaces anchors.json on every full rebuild.
+    const { headPivots } = spec as Spec & {
+      headPivots: Record<string, number[]>;
+    };
+    const exported = (own as Export & { headPivots: Record<number, number[]> })
+      .headPivots;
+    expect(headPivots.idle).toEqual([110, 0, 6]);
+    expect(exported[3]).toEqual(headPivots.idle);
+    expect(headPivots['still-1']).toEqual([193, 36, 3]);
+    expect(exported[own.scripts['19000'].frames[0].image]).toEqual(
+      headPivots['still-1'],
+    );
+  });
+
   it('brings the wind, with no home stage', () => {
     const entry = json<Record<string, { wind?: boolean; stage?: string }>>(
       'src/game/generated/authored.json',

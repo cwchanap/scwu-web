@@ -69,7 +69,7 @@ export const aura = (f: Fighter) => phaseAura(f);
 // Daze takes priority over the faint gale halo above SAIBA's head.
 export const stars = (f: Fighter) => {
   const stun = dazedStars(f);
-  return stun ? { ...stun, alpha: 1 } : halo(f);
+  return stun ? { ...stun, alpha: 1, atHead: false } : halo(f);
 };
 
 // The names flashing on the stage for the fighter now, in canvas px (scene.ts):

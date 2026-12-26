@@ -3,6 +3,7 @@ import { heldFrame, script } from './animations';
 import { authoredOf } from './authored';
 import { CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
+import { DEFAULT_CHEATS } from './cheats';
 import { entriesOf } from './commands';
 import { Match } from './match';
 import { fighterPlacement, fighterPose } from './matchActors';
@@ -752,6 +753,25 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       }
     },
   );
+  it('raises a gale at 30% of doubled life', () => {
+    const { match, f, other, tick, wait } = cast('', side, 128);
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerHpMultiplier: 2,
+      enemyHpMultiplier: 2,
+    });
+    expect(f.maxHp).toBe(1040);
+    for (const hp of [313, 312]) {
+      other.x = f.x + f.facing * 128;
+      f.hp = hp + 10;
+      tick('', P);
+      wait(95);
+      expect(f.hp).toBe(hp);
+      expect(match.wind.gale).toBe(hp === 312);
+    }
+  });
+
   it('starts a gale on a hit, howls once, and resets the halo with the round', () => {
     const { match, f, other, tick, wait } = cast('', side, 128);
     let howls = 0;

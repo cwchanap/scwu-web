@@ -286,4 +286,4 @@ The wind arrow decides which way the attack travels when the move begins. Turnin
 | COSMO NOVA          | ↓→↓→H       | 3      | Rise invincibly and send a 220 px nova downwind for 260 or 90 through guard. She lands open for 0.8 s.                                                  |
 | SANCTUS             | GG→HG       | 3      | Catch a grounded opponent anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 60, 60, 90 and 40, leaving them downwind. |
 
-A hit that leaves SAIBA at 156 life or less raises a gale for the rest of the round. Listen for the howl and look for her faint halo and the doubled arrow. BE STILL now takes 0.2 s and the cats cross the whole stage.
+A hit that leaves SAIBA at 30% life or less (normally 156 HP) raises a gale for the rest of the round. Listen for the howl and look for her faint halo and the doubled arrow. BE STILL now takes 0.2 s and the cats cross the whole stage.
