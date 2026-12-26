@@ -55,35 +55,35 @@ const heard = (page: Page, clip: string) =>
     seconds(clip),
   );
 
-// Counts the pixels of the drawn canvas that are one of `colours`, read from a
-// copy made inside a frame (a WebGL canvas reads back only while its frame is
-// drawn), as shuwa.spec.ts reads his scheme.
-const pixelsOf = (page: Page, colours: number[]) =>
-  page.evaluate(
-    (colours) =>
-      new Promise<number>((done) =>
-        requestAnimationFrame(() => {
-          const game = document.querySelector('canvas')!;
-          const copy = document.createElement('canvas');
-          [copy.width, copy.height] = [game.width, game.height];
-          const context = copy.getContext('2d', {
-            willReadFrequently: true,
-          })!;
-          context.drawImage(game, 0, 0);
-          const { data } = context.getImageData(0, 0, copy.width, copy.height);
-          let count = 0;
-          for (let i = 0; i < data.length; i += 4)
-            if (
-              colours.includes(
-                (data[i] << 16) | (data[i + 1] << 8) | data[i + 2],
-              )
-            )
-              count++;
-          done(count);
-        }),
-      ),
-    colours,
+// Counts the pixels of the composited page that are one of `colours`. Reading
+// the WebGL canvas directly races Phaser's frame and can read a blank buffer
+// even while the scene is visibly drawn, so decode a browser screenshot back
+// inside the page instead.
+const pixelsOf = async (page: Page, colours: number[]) => {
+  const shot = await page.screenshot();
+  return page.evaluate(
+    async ({ shot, colours }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${shot}`;
+      await image.decode();
+      const copy = document.createElement('canvas');
+      [copy.width, copy.height] = [image.width, image.height];
+      const context = copy.getContext('2d', {
+        willReadFrequently: true,
+      })!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, copy.width, copy.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (
+          colours.includes((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+        )
+          count++;
+      return count;
+    },
+    { shot: shot.toString('base64'), colours },
   );
+};
 
 // Her jacket's mid and dark colours in two of her eight schemes (the rows of
 // CHUNG's 304098 and 182060 in `art/toppa/game/ui/palettes.json`): Desert (the
@@ -436,7 +436,6 @@ test('HEAVEN PIERCER catches, cuts to space and returns to the stage', async ({
   const helix = [0x60ffc9, 0x19c48f];
   await expect
     .poll(() => pixelsOf(page, helix), {
-      intervals: [50],
       timeout: 10000,
     })
     .toBeGreaterThan(10);
