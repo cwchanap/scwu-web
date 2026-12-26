@@ -76,6 +76,20 @@ describe('CPU TOPPA (HPA-1269)', () => {
     expect(held.input(toppa, ryuko).command).toBeUndefined();
   });
 
+  it('drops a held HEAVEN PIERCER when the opponent leaves the exit', () => {
+    const { toppa, ryuko } = duel(entryOf(6), 108);
+    toppa.stock = 3;
+    toppa.marks.push({ x: ryuko.x });
+    // Seed 588 gives a 46-tick hold and a 20-tick decision delay.
+    const cpu = new CpuVM(CPU_TABLES.toppa, CPU_LEVEL, 588, CPU_CONTROLS.toppa);
+    const press = () => cpu.input(toppa, ryuko).command;
+    expect(press()).toBe(6);
+    ryuko.x -= 100;
+    expect(press()).toBeUndefined();
+    for (let t = 1; t < 20; t++) expect(press()).toBeUndefined();
+    expect(press()).toBe(4); // DRILL
+  });
+
   it('plays both her chains and all seven skills through whole matches, and never NO SUPER', () => {
     const played = new Set<number>();
     // Against the ticket's RYUKO, on two seeds and both seats, so her moves

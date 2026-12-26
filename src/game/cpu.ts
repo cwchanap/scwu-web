@@ -188,8 +188,10 @@ export class CpuVM {
     if (
       this.entry.needs === 'piercer' &&
       !needMet('piercer', self, opponent, sight())
-    )
+    ) {
+      this.entry = null;
       return this.emit({});
+    }
     return this.emit(this.stepInput(step, self, opponent));
   }
 

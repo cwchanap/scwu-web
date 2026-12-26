@@ -178,7 +178,7 @@ Each hit box spans her body to the tip of the tool or boot, so WRENCH TAP reache
 | MOLE RUN             | up to 675                                      | 40 in 100, **only with a hole**         | dives, and presses H after each pop that hits                                                  |
 | FIRE IN THE HOLE     | any                                            | 35 in 100, **a hole and a stock**       | drops the stick down the hole                                                                  |
 | SPIRAL ON            | 225 and more                                   | 40 in 100, **only at 30% life or less** | the free cast that lasts to the round's end                                                    |
-| HEAVEN PIERCER       | 0 to 114                                       | 12 in 100 with three stocks             | close grab or dive if an open hole is in reach of the opponent                                 |
+| HEAVEN PIERCER       | 0 to 114                                       | 12 in 100 with three stocks             | grabs up close or dives through a hole, cancelling the input if the opponent leaves its reach  |
 
 "Only with a hole" means one of hers within 120 arena pixels of the opponent, not already closing, with no fuse burning. Her punch chain is the table's (CHUNG's P P P and P K P). Each decision is a fresh roll and the last matching entry wins. A combo's follow-up presses come only while the move that can take them plays, so a first press that whiffs ends the combo there, and the CPU decides again. With only one hole her second MOLE RUN press taps the floor, as a player's does. Her impacts, swishes and dust are still CHUNG's.
 
