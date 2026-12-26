@@ -949,6 +949,7 @@ One seed is worth about 4 points of rounds won either way. SHUWA's table without
 
 The move timings and damage in [gameplay](gameplay.md#six-wings) come from HPA-1052. Her existing poses and effects are from HPA-1047. The game runs 100 ticks per second and scales the ticket’s 640 px view to 960 canvas pixels.
 
+- Both forms draw at 203/234 of their original size around the pose anchor. This matches RYUKO’s standing height without changing hit boxes, movement or effect sizes.
 - `art/saiba/game/spec.json` and `moves.json` define the commands, costs, poses, hit boxes, holds and reactions. The human body remains the target while the wings and halo are visible. The first punch accepts SANCTUS during startup.
 - `rules/saiba.ts` remembers the wind across follow-ups. GONE uses the moving VS wall or the original screen edge in a wide battle. ADVENT gives 40 ticks of warning before the return. FEAR NOT uses the shared daze and guard bypass. SANCTUS starts the hold at the victim’s position and draws them to the grip over 30 ticks.
 - The low-life hit calls `startGale` once. Only the gale howl is added to her donor sounds. The normal round reset clears her halo and wind bonus.
