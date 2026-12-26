@@ -195,7 +195,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     expect(left.left + pose.width * left.scale).toBeCloseTo(600 - right.left);
   });
 
-  it('fits the head to 36% of the stance and keeps the crown and soles fixed', () => {
+  it('raises the idle collar without moving the chin, crown or soles', () => {
     const { image, width, height } = fighterPose(duel().f);
     const pivot = CHARACTERS.saiba.headPivots![image]!;
     const [x, y] = pivot;
@@ -205,10 +205,14 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     const pixels = new Uint32Array(data.buffer);
     for (let i = 0; i < pixels.length; i++) pixels[i] = i + 1;
     fitSaibaHead({ data, width, height }, pivot);
-    const sourceRow = (row: number) =>
-      Math.floor((pixels[row * width + x] - 1) / width);
+    const sourceRow = (row: number, col = x) =>
+      Math.floor((pixels[row * width + col] - 1) / width);
     expect(sourceRow(y)).toBe(y);
     expect(sourceRow(y + 84)).toBe(y + 92);
+    // Six pixels of lift at the neck, fading out before the sword arm.
+    expect(sourceRow(y + 91)).toBe(y + 105);
+    expect(sourceRow(y + 91, x + 55)).toBe(y + 99);
+    expect(sourceRow(y + 128)).toBe(y + 136);
     expect(sourceRow(height - 3)).toBe(height - 3);
   });
 
