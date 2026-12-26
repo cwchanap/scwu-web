@@ -1940,23 +1940,25 @@ describe.each(authored.map((f) => [f.key, f] as const))(
       // colours.
       const { portrait, name } = selectOf(donor, spec.ui.portraitAt);
       const flags = new Map(own.images.map((i) => [i.index, i.own === true]));
-      const effects = effectDrawings(F);
-      const numbered = ownDrawings(F).map(
-        (drawing, i) => [drawing, 20000 + i] as const,
-      );
+      // Python assigns images in file order. JS enumerates numeric move keys
+      // in ascending order, so use the image each exported frame actually shows.
+      for (const [key, move] of Object.entries(moves)) {
+        const { frames } = own.scripts[key];
+        move.frames.forEach((frame, i) => {
+          if (!('draw' in frame)) return;
+          const { image } = frames[i];
+          expect(flags.get(image), `${key} ${frame.draw} (${image})`).toBe(
+            move.own === true,
+          );
+        });
+      }
       for (const image of [
         ...Object.keys(spec.images).map(Number),
         ...swapped(F).keys(),
-        ...numbered.filter(([d]) => !effects.has(d)).map(([, image]) => image),
         portrait,
       ])
         expect(flags.get(image), `${image}`).toBe(false);
-      for (const image of [
-        ...(spec.fx ?? []),
-        ...spec.ui.hudFaceImages,
-        name,
-        ...numbered.filter(([d]) => effects.has(d)).map(([, image]) => image),
-      ])
+      for (const image of [...(spec.fx ?? []), ...spec.ui.hudFaceImages, name])
         expect(flags.get(image), `${image}`).toBe(true);
       // A kept donor image takes them where the donor's did, and only there.
       if (spec.keepDrawings) {
