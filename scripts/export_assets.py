@@ -21,6 +21,7 @@ from scwu_images import Container, indexed_png
 from scwu_animation import Program, StandingVM, display_record
 import authored
 import authored_stages
+from shared_drawings import shared_drawings
 
 
 # The op 0x1f globals (0x4456b0) the match keeps beside 3 and 6 (0x80 up).
@@ -4549,8 +4550,9 @@ def main():
     # A directory target left with only dotfiles (a Finder .DS_Store) after its files went counts as missing.
     def pulled(target):
         return target.is_file() or (target.is_dir() and any(not c.name.startswith(".") for c in target.iterdir()))
-    if missing := [str(p.relative_to(ROOT).with_suffix("")) for p in sorted(ROOT.glob("art/*/game/**/*.dvc"))
-                   if not pulled(p.with_suffix(""))]:
+    targets = [p.with_suffix("") for p in sorted(ROOT.glob("art/*/game/**/*.dvc"))]
+    targets.extend(shared_drawings(ROOT / "art"))
+    if missing := [str(p.relative_to(ROOT)) for p in targets if not pulled(p)]:
         more = f" and {len(missing) - 1} more" if len(missing) > 1 else ""
         sys.exit(f"Missing game art ({missing[0]}{more}). Run bun run assets:pull (AGENTS.md, \"Assets in DVC\"), "
                  "then bun run assets.")

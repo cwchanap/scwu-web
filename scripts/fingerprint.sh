@@ -11,7 +11,8 @@
 # lines, so a file's bytes are bound to its path: a renamed file or folder
 # moves it (a folder's name is an authored fighter's key), and so do bytes
 # moved from one file to the next. A new exporter file or a new
-# art/<name>/game/ folder joins with no edit here. It reads the checkout it
+# art/<name>/game/ folder joins with no edit here. Shared drawings follow
+# in anchor-table order (scripts/shared_drawings.py). It reads the checkout it
 # sits in, wherever it is run from.
 set -euo pipefail
 here=${BASH_SOURCE[0]%/*}
@@ -28,6 +29,7 @@ if [ ${#games[@]} -eq 0 ]; then
   exit 1
 fi
 while IFS= read -r -d '' file; do files+=("$file"); done < <(find "${games[@]}" -type f ! -path '*/.*' -print0 | LC_ALL=C sort -z)
+while IFS= read -r file; do files+=("$file"); done < <(python3 scripts/shared_drawings.py)
 if command -v sha256sum >/dev/null 2>&1; then
   digest() { sha256sum "$@"; }
 else
