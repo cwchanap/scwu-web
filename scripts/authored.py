@@ -1353,6 +1353,8 @@ def export_authored(fighter, folder, donors, originals=()):
     # HUD face.
     files = {}
     for image, d in drawings.items():
+        if head := anchors[d].get("head"):
+            data.setdefault("headPivots", {})[str(image)] = head
         shared = anchors[d].get("source")
         path = folder.parent / shared if shared else folder / "drawings"
         files[image] = (path / f"{d}.png").read_bytes()

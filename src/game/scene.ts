@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { fitSaibaHead } from './saibaSprite';
 import { BattleMix } from './battleMix';
 import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
 import { FormOverlay, isGridSheet } from './formOverlay';
@@ -2509,11 +2510,26 @@ export class TrainingScene extends Phaser.Scene {
 
   private paletted(image: number, who: Container, palette: number) {
     const key = this.imageKey(who, image);
-    if (!palette || !(who in CHARACTERS)) return key;
+    const head =
+      who === 'saiba' ? CHARACTERS.saiba.headPivots?.[image] : undefined;
+    if ((!palette && !head) || !(who in CHARACTERS)) return key;
     const recolored = `${key}@${palette}`;
     if (this.textures.exists(recolored)) return recolored;
     const { images, palettes } = CHARACTERS[who as Who];
     if (images.find((i) => i.index === image)?.own) return key;
+    const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const canvas = this.textures.createCanvas(
+      recolored,
+      source.width,
+      source.height,
+    )!;
+    canvas.context.drawImage(source, 0, 0);
+    const pixels = canvas.getData(0, 0, source.width, source.height);
+    if (head) fitSaibaHead(pixels, head);
+    if (!palette) {
+      canvas.putData(pixels, 0, 0).refresh();
+      return recolored;
+    }
     // Authored: a generated scheme keeps the colours a swap turns (DELTA's
     // crystals and vents, SHUWA's lamp), as the eight schemes do, or `swapped`
     // would not find them.
@@ -2534,14 +2550,6 @@ export class TrainingScene extends Phaser.Scene {
             : generatedColor(row[0], palette),
       ]),
     );
-    const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
-    const canvas = this.textures.createCanvas(
-      recolored,
-      source.width,
-      source.height,
-    )!;
-    canvas.context.drawImage(source, 0, 0);
-    const pixels = canvas.getData(0, 0, source.width, source.height);
     const { data } = pixels;
     for (let i = 0; i < data.length; i += 4) {
       const color = colors.get(
