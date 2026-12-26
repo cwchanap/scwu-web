@@ -8,7 +8,5 @@ set -euo pipefail
 here=${BASH_SOURCE[0]%/*}
 if [ "$here" = "${BASH_SOURCE[0]}" ]; then here=.; fi
 CDPATH='' cd -- "$here/.."
-targets=(scwu-web-handoff/research.dvc)
-while IFS= read -r -d '' file; do targets+=("$file"); done < <(git ls-files -z -- ':(glob)art/*/game/**/*.dvc')
-while IFS= read -r file; do targets+=("$file.dvc"); done < <(python3 scripts/shared_drawings.py)
-exec "${DVC:-dvc}" pull "$@" "${targets[@]}"
+. scripts/dvc_pointers.sh
+exec "${DVC:-dvc}" pull "$@" "${pointers[@]}"

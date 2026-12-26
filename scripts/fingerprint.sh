@@ -29,7 +29,10 @@ if [ ${#games[@]} -eq 0 ]; then
   exit 1
 fi
 while IFS= read -r -d '' file; do files+=("$file"); done < <(find "${games[@]}" -type f ! -path '*/.*' -print0 | LC_ALL=C sort -z)
-while IFS= read -r file; do files+=("$file"); done < <(python3 scripts/shared_drawings.py)
+shared=$(python3 scripts/shared_drawings.py)
+if [ -n "$shared" ]; then
+  while IFS= read -r file; do files+=("$file"); done <<< "$shared"
+fi
 if command -v sha256sum >/dev/null 2>&1; then
   digest() { sha256sum "$@"; }
 else

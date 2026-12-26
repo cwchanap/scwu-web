@@ -72,15 +72,18 @@ export function roundWind(
   return { dir: seat === 0 ? 1 : -1, gale: false };
 }
 
-// The wind turns about (for BE STILL, ADVENT…): no-op while off.
-export function turnWind(match: WindMatch): void {
-  if (match.wind.dir === 0) return;
-  match.wind.dir = match.wind.dir === 1 ? -1 : 1;
+// BE STILL reverses the direction captured on entry. Another cast may
+// still be holding the stage quiet when this one finishes.
+export function turnWind(match: WindMatch, from = match.wind.dir): void {
+  if (!from) return;
+  const dir = from === 1 ? -1 : 1;
+  if (match.wind.resume) match.wind.resume = dir;
+  else match.wind.dir = dir;
 }
 
 // The wind rises to a gale (for 30% life): no-op while off.
 export function startGale(match: WindMatch): void {
-  if (match.wind.dir === 0) return;
+  if (!match.wind.dir && !match.wind.resume) return;
   match.wind.gale = true;
 }
 
