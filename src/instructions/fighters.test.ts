@@ -285,18 +285,16 @@ describe("DELTA's guide page (HPA-1011)", () => {
   const plain = (html: string) => html.replace(/<[^>]+>/g, '');
   // A command's steps as the keys the page shows: 0x3000 is any gap, the
   // low nibble a direction (4 down, 2 forward, 6 back), 0x80 G, 0x10 H and 0x40 E.
-  const typed = (steps: number[]) =>
-    steps
-      .map((step) =>
-        step & 0xf
-          ? ({ 1: '', 4: '↓', 2: '→', 6: '←' } as Record<number, string>)[
-              step & 0xf
-            ]
-          : (({ 0x80: 'G', 0x10: 'H', 0x40: 'E' } as Record<number, string>)[
-              step & 0xf0
-            ] ?? ''),
+  // A direction and a button can share a step, as in the second ↓ of ↓↓G.
+  const typed = (steps: number[]) => {
+    const directions: Record<number, string> = { 4: '↓', 2: '→', 6: '←' };
+    const buttons: Record<number, string> = { 0x80: 'G', 0x10: 'H', 0x40: 'E' };
+    return steps
+      .map(
+        (step) => (directions[step & 0xf] ?? '') + (buttons[step & 0xf0] ?? ''),
       )
       .join('');
+  };
 
   it('lists each skill and super under its name with the keys its command steps need', () => {
     for (const [n, { steps }] of Object.entries(spec.commands.new)) {

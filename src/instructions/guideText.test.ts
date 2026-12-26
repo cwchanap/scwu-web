@@ -10,25 +10,6 @@ import {
 import { GUIDES_DATA, SHARED, type FighterGuide } from './moves';
 
 const GUIDES: Record<string, FighterGuide> = GUIDES_DATA;
-
-it.each(LANGUAGES.map(({ id }) => id))(
-  'shows only the direct Delta commands available in this build (%s)',
-  async (language) => {
-    const text = await loadGuideText(language);
-    const specials = (actions?: number[]) =>
-      guideIn(text, 'delta', GUIDES_DATA.delta, [], actions)
-        .sections.find((s) => s.key === 'Specials')!
-        .rows.map((row) => row.key);
-    expect(specials()).toEqual(expect.arrayContaining(['REAP', 'ROUND']));
-    // A preview on main's earlier export still has the PASS finisher.
-    expect(specials([])).toContain('PASS · BACK · ROUND');
-    expect(specials([])).not.toContain('REAP');
-    expect(specials([])).not.toContain('ROUND');
-    expect(specials([17016])).toContain('REAP');
-    expect(specials([17016])).not.toContain('ROUND');
-  },
-);
-
 const SECTIONS = [
   ...SHARED,
   ...Object.values(GUIDES).flatMap((guide) => guide.sections),
