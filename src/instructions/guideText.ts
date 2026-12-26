@@ -3,7 +3,6 @@
 // swaps texts, found by the English section title and row name, never by
 // position, so whatever it lacks reads in English.
 import type { Language } from '../i18n';
-import { authoredOf } from '../game/authored';
 import type { FighterGuide } from './moves';
 
 export interface GuideText {
@@ -67,7 +66,6 @@ const sectionsIn = (
   sections: Sections,
   text: GuideText | undefined,
   own: SectionText | undefined,
-  actions: readonly number[] = [],
 ) =>
   sections.map((section) => ({
     ...section,
@@ -76,18 +74,12 @@ const sectionsIn = (
     key: section.title,
     title: text?.titles[section.title] ?? section.title,
     note: text?.notes[section.note] ?? section.note,
-    rows: section.rows
-      .filter(
-        (row) =>
-          row.requiresAction === undefined ||
-          actions.includes(row.requiresAction),
-      )
-      .map((row) => ({
-        ...row,
-        ...own?.[section.title]?.[row.name],
-        key: row.name,
-        input: text?.inputs[row.input] ?? row.input,
-      })),
+    rows: section.rows.map((row) => ({
+      ...row,
+      ...own?.[section.title]?.[row.name],
+      key: row.name,
+      input: text?.inputs[row.input] ?? row.input,
+    })),
   }));
 
 // A fighter's page as it reads with a language's text, the shared how-to-play
@@ -97,7 +89,6 @@ export const guideIn = (
   who: string,
   guide: FighterGuide,
   shared: Sections,
-  actions = authoredOf(who)?.commandActions,
 ) => {
   const own = text?.fighters[who];
   return {
@@ -105,7 +96,7 @@ export const guideIn = (
     tag: own?.tag ?? guide.tag,
     sections: [
       ...sectionsIn(shared, text, text?.shared),
-      ...sectionsIn(guide.sections, text, own?.sections, actions),
+      ...sectionsIn(guide.sections, text, own?.sections),
     ],
   };
 };

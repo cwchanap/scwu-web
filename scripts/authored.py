@@ -1406,8 +1406,6 @@ def export_authored(fighter, folder, donors, originals=()):
                  "refusing to export.")
     (portrait,), (name,) = portraits, names
     light = game_settings(who, spec, name)
-    # Instructions can check direct commands without loading the fighter's data.
-    light["commandActions"] = sorted(moves)
     # Its keys and back dash name command entries that enter an action, and each low-life super's script holds the one op
     # 0x11 jump into it at its desperation mark (30% of its life, as scale_life moved the donor's).
     live = {n for n, e in enumerate(entries, 1) if any(e[k] for k in stances)}

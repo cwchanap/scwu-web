@@ -38,9 +38,6 @@ export interface AuthoredSettings {
   // The command keys, in the order one is taken when several are pressed
   // together: the control and the command entry it enters (commands.ts).
   keys: [Control, number][];
-  // Actions reachable directly from the exported command table. Workers
-  // previews can still be serving an earlier export without this list.
-  commandActions?: number[];
   // The command entry of its back dash.
   backDash: number;
   // The touch buttons' labels where they differ from the control's own.

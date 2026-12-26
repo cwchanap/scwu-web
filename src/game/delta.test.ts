@@ -1211,6 +1211,11 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         [motion('punch', side, true), PASS],
         [motion('kick', side), CRASH[0]],
         [motion('kick', side, true), 17016],
+        [
+          [{ crouch: true }, { [side ? 'right' : 'left']: true, kick: true }],
+          17016,
+        ],
+        [[{ crouch: true }, {}, { crouch: true, punch: true }], ROUND],
         [[{ iori: true }], CRASH[0]],
         [[{ ex: true }], WALL.raise],
         [[{ punch: true }], RYUKO.punch],
@@ -1224,6 +1229,23 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       const { f, step } = duel('delta', side);
       for (const input of motion('punch', side).slice(0, 3)) step(input);
       expect(typeof playing(f)).toBe('string');
+    },
+  );
+
+  it.each([0, 1])(
+    'keeps PASS after a crouch and CRASH INTRUDE after a back motion (side %i)',
+    (side) => {
+      for (const gap of [3, 12, 21]) {
+        const { f, step } = duel('delta', side);
+        step({ crouch: true });
+        for (let t = 0; t < gap; t++) step({});
+        for (const input of motion('punch', side, true)) step(input);
+        expect(playing(f), `released for ${gap} ticks`).toBe(PASS);
+      }
+      const { f, step } = duel('delta', side);
+      for (const input of motion('kick', side, true).slice(0, 3)) step(input);
+      for (const input of motion('kick', side)) step(input);
+      expect(playing(f)).toBe(CRASH[0]);
     },
   );
 
