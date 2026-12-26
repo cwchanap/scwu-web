@@ -213,7 +213,8 @@ describe('5-TIMES: FIVE TIMES FASTER', () => {
         if (!dash && t % 100 === 0) leave(match, one, 700);
       }
       expect(hit).toBe(true);
-      expect(open).toBeLessThan(2);
+      // Four follow-ups belong to the first call. The next is guarded.
+      expect(open).toBe(4);
     },
   );
 

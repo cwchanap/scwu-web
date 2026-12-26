@@ -362,6 +362,8 @@ export type Spawner = {
 // Spawned source objects, positioned like characters by the renderer, each
 // running its flattened timeline: spawns, motion, boxes.
 export interface Effect {
+  // Strikes assigned to one of a volley of shots or called copies.
+  strikes?: number;
   clip: ObjectKey;
   // The owner's container, which holds the object's action.
   who: Container;

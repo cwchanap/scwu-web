@@ -181,7 +181,19 @@ const WHOLE = [
   '18061',
   'idle',
 ];
-const ALL = [10, 10, 10, 12, 14, 14, 14, 14];
+const ALL = [
+  ...Array<number>(15).fill(2), // ONE to THREE
+  3,
+  3,
+  2,
+  2,
+  2, // FOUR
+  7,
+  7,
+  14,
+  14,
+  14, // FIVE!
+];
 
 describe('5-TIMES: the motions', () => {
   it.each(DIRS)('start each special, facing %s', (_, dir) => {
@@ -211,9 +223,59 @@ describe('5-TIMES: the motions', () => {
   });
 });
 
+describe('5-TIMES: five strikes per complete attack', () => {
+  it.each([
+    ['G', 'punch', 0, [4, 3, 3, 2, 2]],
+    ['H', 'kick', 0, [3, 3, 3, 3, 3]],
+    ['J', 'throw', 0, [4, 4, 4, 4, 4]],
+    ['air G', 'punch', 14, [4, 4, 4, 4, 4]],
+    ['air J', 'throw', 14, [4, 4, 4, 4, 4]],
+    ['air H', 'kick', 6, [3, 3, 2, 2, 2]],
+    ['FIRE', 'axe', 0, [5, 5, 5, 5, 5]],
+  ] as const)(
+    '%s deals five separate hits in either direction',
+    (_, button, at, expected) => {
+      for (const [, dir] of DIRS) {
+        const { match, one, two } = fight(dir, 130);
+        const losses: number[] = [];
+        for (let t = 0; t < 120; t++) {
+          const hp = two.hp;
+          match.step(
+            t === at ? { [button]: true } : t === 0 ? { jump: true } : {},
+            {},
+          );
+          if (two.hp < hp) losses.push(hp - two.hp);
+        }
+        expect(losses).toEqual(expected);
+        expect(one.hits).toBe(5);
+        expect(one.damage).toBe(two.maxHp - two.hp);
+      }
+    },
+  );
+
+  it('pauses a confirmed RED WAKE during a freeze, then finishes without another cancel', () => {
+    const { match, one, two } = fight();
+    press(match, MOVES.redWake(1));
+    for (let t = 0; t < 40 && !one.hits; t++) match.step({}, {});
+    run(match, 1);
+    match.freeze = two.hitStop = 20;
+    run(match, 19);
+    expect([one.hits, one.damage]).toEqual([1, 5]);
+    run(match, 16);
+    expect([one.hits, one.damage, two.struck]).toEqual([5, 24, 5]);
+  });
+
+  it('keeps 3-TIMES’s dashing axe at three hits', () => {
+    const { match, one } = fight(1, 130, { sides: ['times', 'ryuko'] });
+    match.step({ punch: true }, {});
+    run(match, 100);
+    expect([one.hits, one.damage]).toEqual([3, 14]);
+  });
+});
+
 describe('5-TIMES: RED WAKE', () => {
   it.each(DIRS)(
-    'dashes into one blow of 24, leaving an afterimage where it began, facing %s',
+    'dashes into five strikes for 24, leaving an afterimage where it began, facing %s',
     (_, dir) => {
       for (const gap of [120, 260, 380]) {
         const { match, one, two } = fight(dir, gap);
@@ -224,7 +286,7 @@ describe('5-TIMES: RED WAKE', () => {
           match.step({}, {});
           if (two.hp < hp) hits.push(hp - two.hp);
         }
-        expect(hits, `${gap}`).toEqual([24]);
+        expect(hits, `${gap}`).toEqual([5, 5, 5, 5, 4]);
         expect(one.wake.waiting.map((w) => w.x)).toEqual([from]);
         expect(dir * (one.x - from)).toBeGreaterThan(gap / 3);
         expect(one.action).toBe('idle');
@@ -276,7 +338,7 @@ const crescents = (match: Match) =>
 
 describe('5-TIMES: COMET RISE', () => {
   it.each(DIRS)(
-    'sends one crescent that strikes twice, 14 then 18, without leaving the floor, facing %s',
+    'sends one crescent that strikes five times, twice then three times, without leaving the floor, facing %s',
     (_, dir) => {
       for (const gap of [112, 160, 240]) {
         const { match, one, two } = fight(dir, gap);
@@ -291,14 +353,14 @@ describe('5-TIMES: COMET RISE', () => {
           if (one.wake.waiting.length) from ??= one.x;
           y = Math.min(y, one.y);
           if (two.hp < hp) hits.push([hp - two.hp, two.action]);
-          else if (hits.length === 2 && hits[1][1] !== 'launchAway')
-            hits[1][1] = two.action;
+          else if (hits.length === 3 && hits[2][1] !== 'launchAway')
+            hits[2][1] = two.action;
         }
         expect(
           hits.map(([took]) => took),
           `${gap}`,
-        ).toEqual([14, 18]);
-        expect(hits[1][1]).toBe('launchAway');
+        ).toEqual([7, 7, 6, 6, 6]);
+        expect(hits[2][1]).toBe('launchAway');
         expect(most).toBe(1);
         // Where it was cast, which is where he stands.
         expect(one.wake.waiting.map((w) => [w.x, w.y])).toEqual([[from, 0]]);
@@ -307,11 +369,11 @@ describe('5-TIMES: COMET RISE', () => {
     },
   );
 
-  // Both strikes from touching to the far end of its flight, whatever the
+  // Both contacts from touching to the far end of its flight, whatever the
   // size of the one it meets (CHUNG and KAY stand lower, and it passes over
   // them sooner).
   it.each(PLACES)(
-    'strikes a standing %s twice from any range, %s',
+    'strikes a standing %s five times from any range, %s',
     (foe, place) => {
       for (const dir of [1, -1] as const)
         for (const gap of [40, 130, 220, 310, foe === 'kay' ? 450 : 495]) {
@@ -322,7 +384,7 @@ describe('5-TIMES: COMET RISE', () => {
             match.step({}, {});
             if (two.hp < hp) hits.push(hp - two.hp);
           }
-          expect(hits, `${dir} ${gap}`).toEqual([14, 18]);
+          expect(hits, `${dir} ${gap}`).toEqual([7, 7, 6, 6, 6]);
         }
     },
   );
@@ -364,6 +426,7 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
         const { rows, one, two } = five(fight(dir, gap), dir);
         expect(played(rows), `${gap}`).toEqual(WHOLE);
         expect(took(rows)).toEqual(ALL);
+        expect(one.hits).toBe(25);
         expect(held(rows)).toBe(true);
         // The last launches, and he is on its far side from where he began.
         const last = blows(rows).at(-1)!;
@@ -547,7 +610,7 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
       );
       expect(began[step]).toBeDefined();
       expect(began[step + 1]).toBeUndefined();
-      expect(took(rows)).toEqual(ALL.slice(0, step));
+      expect(took(rows)).toEqual(ALL.slice(0, step * 5));
       // FOUR lands through its other landing, and he is free.
       expect(rows.at(-1)!.mine).toBe('idle');
       if (step === 3) expect(played(rows)).toContain('18053');
@@ -560,7 +623,7 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
       const at = [20, 20, 20, null].map((t, i) => (i < presses ? t : null));
       const it = fight();
       const { rows, one } = five(it, 1, at, undefined, undefined, 220);
-      expect(took(rows)).toEqual(ALL.slice(0, presses + 1));
+      expect(took(rows)).toEqual(ALL.slice(0, (presses + 1) * 5));
       expect([one.action, one.wake.waiting.length]).toEqual([
         'idle',
         presses + 1,
@@ -907,7 +970,7 @@ describe('5-TIMES: no way round again', () => {
           }
           const at = `gap ${gap} phase ${phase}`;
           expect(cast.size, at).toBeGreaterThan(1);
-          expect(open, at).toEqual([14, 18]);
+          expect(open, at).toEqual([7, 7, 6, 6, 6]);
         }
     },
   );
@@ -995,7 +1058,7 @@ describe('5-TIMES: no way round again', () => {
         // G and ONE met it open, and nothing after them did.
         expect([cancelled, open, guarded], `phase ${phase}`).toEqual([
           true,
-          2,
+          7,
           true,
         ]);
       }

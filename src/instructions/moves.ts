@@ -3876,26 +3876,26 @@ export const GUIDES_DATA = {
           {
             name: 'Dashing axe swing',
             input: '<kbd>G</kbd>',
-            desc: 'Strikes three times; once it hits or is guarded it cancels into <kbd>J</kbd>, a special or a super.',
+            desc: 'Five hits in three swings (2 + 2 + 1). On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
             cost: 0,
           },
           {
             name: 'Grenade',
             input: '<kbd>H</kbd>',
-            desc: 'Lobbed to hop along the floor. If it hits or is guarded before he recovers from the throw, he can cancel into a special or a super.',
+            desc: 'A bouncing grenade that hits five times. On hit or block before recovery, cancel into a special or a super.',
             cost: 0,
           },
           {
             name: 'Heavy axe swing',
             input: '<kbd>J</kbd>',
-            desc: 'Shakes the screen, standing or crouching; once it hits or is guarded it cancels into a special or a super.',
+            desc: 'Five hits and a screen shake, standing or crouching. On hit or block, cancel into a special or a super.',
             cost: 0,
           },
           {
             name: 'Air attack',
             input:
               '<kbd>G</kbd><span class="sep">/</span><kbd>J</kbd> or <kbd>H</kbd> in air',
-            desc: '<kbd>G</kbd> or <kbd>J</kbd> swings the axe; <kbd>H</kbd> fires two shots angled down.',
+            desc: '<kbd>G</kbd> or <kbd>J</kbd> swings the axe for five hits. <kbd>H</kbd> fires two shots diagonally down for two hits, then three.',
             cost: 0,
           },
           {
@@ -3920,32 +3920,32 @@ export const GUIDES_DATA = {
           {
             name: 'RED WAKE',
             input: '<kbd>F</kbd> or <span class="motion">↓→</span><kbd>G</kbd>',
-            desc: 'A dashing axe swing that leaves a copy where it began; on a hit it cancels into a super.',
+            desc: 'A five-hit dashing axe swing. Leaves a copy at the start and cancels into a super on hit.',
             cost: 0,
           },
           {
             name: 'COMET RISE',
             input: '<span class="motion">→↓↘</span><kbd>G</kbd>',
-            desc: 'A rising crescent that hits twice while he stays on the ground. It leaves a copy where he cast it, and cancels into a super once cast.',
+            desc: 'He stays grounded and leaves a copy. The rising crescent hits twice, pauses, then hits three times and launches. Cancel into a super once cast.',
             cost: 0,
           },
           {
             name: 'FIRE',
             input: '<span class="motion">↓→</span><kbd>H</kbd>',
-            desc: "A pink crescent that flies across the screen, 15% faster than 3-TIMES's.",
+            desc: 'A five-hit pink crescent that flies 15% faster than 3-TIMES’s.',
             cost: 0,
           },
           {
             name: 'CATCH UP',
             input: '<span class="motion">↓←</span><kbd>G</kbd> or <kbd>E</kbd>',
-            desc: 'Calls every copy to him in straight lines, each hitting once whatever it crosses; guard by holding away from him. With all four out, the last knocks down.',
+            desc: 'Calls every copy straight back to him. They share five hits. A copy that misses loses its share. With four out, the last to connect knocks down. Guard away from him.',
             cost: 0,
           },
           {
             name: 'ONE · TWO · THREE · FOUR · FIVE!',
             input:
               '<span class="motion">↓←</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd><span class="sep">→</span><kbd>H</kbd>',
-            desc: 'A hop-in chop, a spinning cut, a low sweep, a leaping cut over the opponent, then four copies cross them, the last launching. Press <kbd>H</kbd> for each step; each needs the one before to hit or be guarded. Stop early and the copies stay out.',
+            desc: 'Press <kbd>H</kbd> for each step after a hit or block. Chop, spin, sweep, leap over, then call the copies to launch. Five hits per step, 25 in all. Stop early to keep the copies.',
             cost: 0,
           },
         ],
