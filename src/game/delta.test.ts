@@ -1401,6 +1401,34 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
   });
 
   it.each([0, 1])(
+    'one ↓←H starts REAP once from neutral and out of THRUST hit-stop (side %i)',
+    (side) => {
+      for (const cancel of [false, true]) {
+        const { f, other, step } = duel('delta', side);
+        if (cancel) {
+          step(G);
+          for (let t = 1; t < 14; t++) step({});
+          expect(playing(f)).toBe(179);
+          expect(f.hitStop).toBeGreaterThan(0);
+        }
+        const power = f.power;
+        const hp = other.hp;
+        for (const input of motion('kick', side, true)) step(input);
+        // THRUST releases the buffered motion on tick 22.
+        if (cancel) for (let t = 18; t <= 22; t++) step({});
+        expect(playing(f)).toBe(17016);
+        expect(f.age).toBe(0);
+        for (let t = 1; t <= 18; t++) {
+          expect(other.hp).toBe(hp);
+          step({});
+        }
+        expect(f.power).toBe(power + 6);
+        expect(other.hp).toBe(hp - 40);
+      }
+    },
+  );
+
+  it.each([0, 1])(
     'REAP slides into a low knockdown and can be blocked crouching (side %i)',
     (side) => {
       const reap = (theirs: Input, gap = 240) =>

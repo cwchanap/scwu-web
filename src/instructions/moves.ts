@@ -40,7 +40,13 @@ export interface FighterGuide {
     // with it (the mockup's only two note shapes).
     note: string;
     cost: boolean; // the section's table has a Cost column
-    rows: { name: string; input: string; desc: string; cost: number }[];
+    rows: {
+      name: string;
+      input: string;
+      desc: string;
+      cost: number;
+      requiresAction?: number;
+    }[];
   }[];
 }
 
@@ -5562,12 +5568,14 @@ export const GUIDES_DATA = {
           },
           {
             name: 'REAP',
+            requiresAction: 17016,
             input: '<span class="motion">↓←</span><kbd>H</kbd>',
             desc: 'Slide forward and sweep the legs with the split lance. A standing guard gets knocked down. Block low to take chip damage and create space. The pushback puts you out of jab range.',
             cost: 0,
           },
           {
             name: 'ROUND',
+            requiresAction: 17024,
             input: '<span class="motion">↓↓</span><kbd>G</kbd>',
             desc: 'Tap down twice and punch to spin immediately. The lance knocks down enemies on both sides. A block leaves you open for 0.5 seconds.',
             cost: 0,
