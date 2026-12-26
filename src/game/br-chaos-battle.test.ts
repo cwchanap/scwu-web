@@ -851,13 +851,18 @@ describe('CHAOS grabs', () => {
     return { match, one, leader, zaku };
   };
 
-  it('keeps HEAVEN PIERCER on stage while a third fighter plays', () => {
+  const piercerCrowd = () => {
     const { match, one, leader, zaku } = crowd('toppa');
     Object.assign(leader, { stock: 3, x: 1000, y: 0, facing: 1 });
     match.action(one, 'idle', true);
     Object.assign(one, { x: 600, y: 0, facing: 1 });
     match.action(zaku, 'idle', true);
     Object.assign(zaku, { x: 1108, y: 0, facing: -1, hitStop: 20 });
+    return { match, one, leader, zaku };
+  };
+
+  it('keeps HEAVEN PIERCER on stage while a third fighter plays', () => {
+    const { match, one, leader, zaku } = piercerCrowd();
     const hp = zaku.hp;
     strike(match, leader, 16201);
     for (let tick = 0; tick < 40; tick++) match.step({ left: true }, {});
@@ -870,6 +875,24 @@ describe('CHAOS grabs', () => {
     expect(zaku.held).toBeNull();
     expect(zaku.hp).toBeLessThan(hp);
     expect(one.hp).toBe(lifeOf('ryuko'));
+  });
+
+  it('keeps HEAVEN PIERCER’s slam when Ryuko’s axe crosses the falling victim', () => {
+    const { match, one, leader, zaku } = piercerCrowd();
+    const hp = zaku.hp;
+    enter(match, leader, 16200);
+    for (let t = 0; t < 100 && zaku.action !== 'drillDown'; t++)
+      match.step({}, {});
+    for (let t = 0; t < 8; t++) match.step({}, {});
+    expect(zaku.action).toBe('drillDown');
+    expect(zaku.y).toBeLessThan(0);
+    expect(leader.stock).toBe(0);
+    spawn(match, 0, RYUKO.axe, { x: zaku.x - 30, y: zaku.y - 80 });
+    for (let t = 0; t < 20; t++) match.step({}, {});
+    expect(leader.branch).toBe(16204);
+    expect(leader.damage).toBe(180);
+    expect(hp - zaku.hp).toBe(180);
+    expect(one.damage).toBe(0);
   });
 
   // `holder` starts `move` at x = 1000, facing right, and the match steps until
