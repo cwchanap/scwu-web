@@ -3067,7 +3067,9 @@ export class TrainingScene extends Phaser.Scene {
           (pose.held ? holder : f).facing === -1,
         );
         // Cut planted fighters and HEAVEN PIERCER's descent at the floor line.
-        const sink = sunk(f, pose.height) || piercerSink(f, pose.height);
+        const sink =
+          sunk(f, pose.height) ||
+          piercerSink(f, pose.height, this.match.fighters);
         this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
         // once for the crop and once for the flip, so a left-facing sunk

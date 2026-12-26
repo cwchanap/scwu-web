@@ -164,7 +164,7 @@ const drillKey = () => 'drill';
 describe('HEAVEN PIERCER cutaway', () => {
   it('sinks the holder and victim only while the throw enters the ground', () => {
     const holder = fighter({ age: 18 });
-    expect(piercerSink(holder, 100)).toBe(46);
+    expect(piercerSink(holder, 100, [holder])).toBe(46);
 
     const victim = fighter({
       who: 'ryuko',
@@ -172,11 +172,22 @@ describe('HEAVEN PIERCER cutaway', () => {
       branch: null,
       held: { pose: 1, flags: 0, x: 0, y: 0, holder },
     });
-    expect(piercerSink(victim, 100)).toBe(46);
+    holder.grabbed = victim;
+    expect(piercerSink(victim, 100, [holder, victim])).toBe(46);
 
     holder.age = 25;
-    expect(piercerSink(holder, 100)).toBe(0);
-    expect(piercerSink(fighter({ action: 'idle' }), 100)).toBe(0);
+    expect(piercerSink(holder, 100, [holder])).toBe(0);
+    expect(piercerSink(fighter({ action: 'idle' }), 100, [])).toBe(0);
+
+    holder.age = 18;
+    const crowd = fighter({
+      who: 'ryuko',
+      action: 'idle',
+      branch: null,
+      present: true,
+      hp: 100,
+    });
+    expect(piercerSink(holder, 100, [holder, crowd])).toBe(0);
   });
 
   it('leaves the stage untouched until an uncrowded duel hold is visible', () => {
