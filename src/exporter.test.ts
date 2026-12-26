@@ -3428,10 +3428,10 @@ describe("TOPPA's authored export", () => {
     );
   });
 
-  // HPA-1267, part 1 (the holes): BORE and MOLE RUN are entries 6 and 7 of her
+  // HPA-1267, part 1 (the holes): BORE and MOLE RUN are entries 7 and 8 of her
   // table, MOLE RUN also on F (the key SHUWA's BARRIER takes), both skills
   // (level 31), and each press the donor's entries of those numbers had.
-  it('puts BORE (↓↓G) and MOLE RUN (↓↓H) in entries 6 and 7, MOLE RUN on F too', () => {
+  it('puts BORE (↓↓G) and MOLE RUN (↓↓H) in entries 7 and 8, MOLE RUN on F too', () => {
     const entries = toppa.commands.entries as unknown as Record<
       string,
       unknown
@@ -3442,7 +3442,7 @@ describe("TOPPA's authored export", () => {
     // BORE's window is 24, shorter than the 30 it had: the half-time BORE of
     // SPIRAL ON lasts 25 ticks, and a move shorter than its command's window
     // would enter again as it ended.
-    expect(entries[5]).toEqual({
+    expect(entries[6]).toEqual({
       name: 'BORE',
       window: 24,
       air: 0,
@@ -3451,7 +3451,7 @@ describe("TOPPA's authored export", () => {
       crouch: 16001,
       steps: [down, neutral, down, 0x2080],
     });
-    expect(entries[6]).toEqual({
+    expect(entries[7]).toEqual({
       name: 'MOLE RUN',
       window: 30,
       air: 0,
@@ -3465,7 +3465,7 @@ describe("TOPPA's authored export", () => {
     };
     // E is SPIRAL ON (HPA-1267, part 3).
     expect(game.keys).toEqual([
-      ['iori', 7],
+      ['iori', 8],
       ['dash', 14],
       ['ex', 3],
     ]);
@@ -3806,21 +3806,21 @@ describe("TOPPA's authored export", () => {
       };
       expect([levels['16030'], levels['16050']]).toEqual([31, 31]);
       // The donor's rows the export keeps (the first 24) press none of her
-      // new entries (1 to 7), and her own eight (HPA-1269, SCWU-81, `cpu` in
-      // the spec) press all seven and her G and H (18 and 19), with a step of
+      // new entries (1 to 8), and her own nine (HPA-1269, SCWU-81, `cpu` in
+      // the spec) press all eight and her G and H (18 and 19), with a step of
       // nothing (0) in the H chain; GIGA DRILL (1) and FIRE IN THE HOLE (2)
       // wait for one stock.
       const pressed = (rows: typeof cpu) =>
         rows.flatMap((row) => row.steps.map((s) => s.command));
-      expect(cpu).toHaveLength(32);
+      expect(cpu).toHaveLength(33);
       expect(pressed(cpu.slice(0, 24)).length).toBeGreaterThan(0);
-      for (let entry = 1; entry <= 7; entry++)
+      for (let entry = 1; entry <= 8; entry++)
         expect(pressed(cpu.slice(0, 24))).not.toContain(entry);
       expect(
         [...new Set(pressed(cpu.slice(24)))].sort((a, b) => a - b),
-      ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 18, 19]);
-      // H H H, BORE, DRILL, DIG, GIGA DRILL, MOLE RUN, FIRE IN THE HOLE and
-      // SPIRAL ON, in that order (where two match, the later wins).
+      ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 19]);
+      // H H H, BORE, DRILL, DIG, GIGA DRILL, MOLE RUN, FIRE IN THE HOLE,
+      // SPIRAL ON and HEAVEN PIERCER, in that order (where two match, the later wins).
       expect(cpu.slice(24).map((row) => [row.stocks, row.needs])).toEqual([
         [undefined, undefined],
         [undefined, undefined],
@@ -3830,6 +3830,7 @@ describe("TOPPA's authored export", () => {
         [undefined, 'hole'],
         [1, 'hole'],
         [undefined, 'lowLife'],
+        [3, 'piercer'],
       ]);
       expect(
         cpu.flatMap((row) =>
@@ -4034,6 +4035,7 @@ describe("TOPPA's authored export", () => {
         [0, 'GIGA DRILL', 16100, forward, 0x2080],
         [1, 'FIRE IN THE HOLE', 16110, back, 0x2010],
         [2, 'SPIRAL ON', 16150, forward, 0x2010],
+        [5, 'HEAVEN PIERCER', 16200, back, 0x2080],
       ] as const)
         expect(entries[i]).toEqual({
           name,

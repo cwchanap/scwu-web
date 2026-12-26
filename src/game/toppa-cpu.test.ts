@@ -53,6 +53,43 @@ function cpuMatch(
 const keyOf = (f: Fighter) => Number(String(playing(f)).split('+')[0]);
 
 describe('CPU TOPPA (HPA-1269)', () => {
+  it('checks the exit before picking HEAVEN PIERCER and on repeated presses', () => {
+    const { toppa, ryuko } = duel(entryOf(6), 108);
+    toppa.stock = 3;
+    const cpu = () =>
+      new CpuVM([entryOf(6)], CPU_LEVEL, 66, CPU_CONTROLS.toppa);
+    const far = { x: ryuko.x - 400 },
+      near = { x: ryuko.x };
+    expect(cpu().input(toppa, ryuko).command).toBe(6);
+    toppa.marks.push(far);
+    expect(cpu().input(toppa, ryuko).command).toBeUndefined();
+    toppa.marks.push(near);
+    expect(
+      cpu().input(toppa, ryuko, () => ({
+        closing: new Set([near]),
+        lifeLine: 0,
+      })).command,
+    ).toBeUndefined();
+    const held = cpu();
+    expect(held.input(toppa, ryuko).command).toBe(6);
+    ryuko.x -= 100;
+    expect(held.input(toppa, ryuko).command).toBeUndefined();
+  });
+
+  it('drops a held HEAVEN PIERCER when the opponent leaves the exit', () => {
+    const { toppa, ryuko } = duel(entryOf(6), 108);
+    toppa.stock = 3;
+    toppa.marks.push({ x: ryuko.x });
+    // Seed 588 gives a 46-tick hold and a 20-tick decision delay.
+    const cpu = new CpuVM(CPU_TABLES.toppa, CPU_LEVEL, 588, CPU_CONTROLS.toppa);
+    const press = () => cpu.input(toppa, ryuko).command;
+    expect(press()).toBe(6);
+    ryuko.x -= 100;
+    expect(press()).toBeUndefined();
+    for (let t = 1; t < 20; t++) expect(press()).toBeUndefined();
+    expect(press()).toBe(4); // DRILL
+  });
+
   it('plays both her chains and all seven skills through whole matches, and never NO SUPER', () => {
     const played = new Set<number>();
     // Against the ticket's RYUKO, on two seeds and both seats, so her moves
@@ -249,7 +286,7 @@ describe("CPU TOPPA's entries wait for their use and their move (SCWU-81)", () =
   );
 
   it('dives into MOLE RUN only with a hole by the target, and presses through all its pops', () => {
-    const entry = entryOf(7);
+    const entry = entryOf(8);
     const none = duel(entry);
     expect(none.run(400)).toEqual([]);
     // Two holes, the second past him: every pop lands and no press is left

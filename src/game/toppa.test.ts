@@ -146,18 +146,19 @@ describe('TOPPA (authored, donor CHUNG)', () => {
     ]);
     // Everything else is gone: his skills and supers (1 to 9, but her GIGA
     // DRILL, FIRE IN THE HOLE and SPIRAL ON take 1 to 3, her DRILL and DIG 4
-    // and 5, her BORE and MOLE RUN 6 and 7), the EX entry (13, `--TYPE--`,
+    // and 5, HEAVEN PIERCER, BORE and MOLE RUN 6 to 8), the EX entry (13, `--TYPE--`,
     // which Changes to his EX mode) and the CPU's rows.
-    expect(names.slice(0, 7)).toEqual([
+    expect(names.slice(0, 8)).toEqual([
       'GIGA DRILL',
       'FIRE IN THE HOLE',
       'SPIRAL ON',
       'DRILL',
       'DIG',
+      'HEAVEN PIERCER',
       'BORE',
       'MOLE RUN',
     ]);
-    for (const entry of [7, 8, 12, 19, 20, 21]) {
+    for (const entry of [8, 12, 19, 20, 21]) {
       expect(names[entry]).toBe(blank);
       expect(entries[entry]).toMatchObject({
         air: 0,
@@ -171,7 +172,7 @@ describe('TOPPA (authored, donor CHUNG)', () => {
     // Her keys are MOLE RUN's (F), the dash's and SPIRAL ON's (E): none for
     // his skills or DST.
     expect(KEYS.toppa).toEqual([
-      ['iori', 7],
+      ['iori', 8],
       ['dash', 14],
       ['ex', 3],
     ]);
@@ -849,10 +850,10 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     }
   });
 
-  it('has every one of her 32 clips behind one of her sounds, each packed once, published as her own', () => {
-    expect(clips).toHaveLength(32);
+  it('has every one of her 40 clips behind one of her sounds, each packed once, published as her own', () => {
+    expect(clips).toHaveLength(40);
     // No two clips are one file, which `names` would not tell apart.
-    expect(clipOf.size).toBe(32);
+    expect(clipOf.size).toBe(40);
     expect([...new Set(names.values())].sort()).toEqual(clips.sort());
     // `sounds` puts each clip it names on every number it maps; a clip only
     // the cues name has one number of its own. A cue adds no second copy of a
@@ -1135,6 +1136,31 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       ['voice-giga-drill', 'drill-giant', 'blast-big'],
     ],
     [
+      'HEAVEN PIERCER, with no hole',
+      motion('d b d b b+G'),
+      { ticks: 410, gap: 108 },
+      [
+        'voice-piercer-cast',
+        'screw-in',
+        'voice-piercer-catch',
+        'spiral-on',
+        'voice-piercer-path',
+        'drill-giant',
+        'mole-burst',
+        'voice-piercer-dig',
+        'voice-piercer-shout',
+        'blast-big',
+        'drill-hand',
+        'voice-piercer-salute',
+      ],
+    ],
+    [
+      'HEAVEN PIERCER whiff',
+      motion('d b d b b+G'),
+      { ticks: 120, gap: 500 },
+      ['voice-piercer-cast', 'hardhat-bonk', 'voice-piercer-miss'],
+    ],
+    [
       'FIRE IN THE HOLE, with no hole',
       motion('d b d b b+H'),
       { ticks: 200 },
@@ -1154,6 +1180,13 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
     ],
   ] as const)('sounds like her own on %s', (_, mine, options, expected) => {
     expect(heard(mine, [], options).played).toEqual(expected);
+  });
+
+  it('does not call HEAVEN PIERCER when she lacks the stock', () => {
+    const { played } = heard(motion('d b d b b+G'), [], { stock: 2 });
+    expect(played.some((name) => name.startsWith('voice-piercer-'))).toBe(
+      false,
+    );
   });
 
   it('glances off a blocked DRILL with its own clip', () => {
@@ -1199,6 +1232,27 @@ describe("TOPPA's voice and sounds (HPA-1269)", () => {
       [
         [0, 'drill-giant'],
         [78, 'blast-big'],
+      ],
+    ],
+    [
+      'HEAVEN PIERCER, diving to a hole',
+      16200,
+      [
+        [0, 'mole-dive'],
+        [0, 'voice-piercer-cast'],
+        [40, 'mole-burst'],
+        [43, 'hardhat-bonk'],
+        [55, 'voice-piercer-miss'],
+      ],
+    ],
+    [
+      'HEAVEN PIERCER, the short lift in a crowd',
+      16203,
+      [
+        [0, 'screw-in'],
+        [14, 'drill-giant'],
+        [20, 'voice-piercer-crowd'],
+        [50, 'mole-burst'],
       ],
     ],
     ['GIGA DRILL, with one stock', 16100, [[0, 'voice-giga-drill']]],

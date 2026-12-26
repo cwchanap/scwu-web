@@ -179,10 +179,21 @@ function chain(
 }
 
 describe('TOPPA: BORE (HPA-1267)', () => {
+  it('prefers BORE when both buttons complete the double down', () => {
+    const r = rig();
+    r.press([
+      { crouch: true },
+      {},
+      { crouch: true },
+      { crouch: true, punch: true, kick: true },
+    ]);
+    expect(playing(r.f)).toBe(BORE);
+  });
+
   it('is ↓↓G, in her table with its name and no stocks to pay', () => {
     const names = entriesOf('toppa').map(({ name }) => name);
-    expect(names.slice(5, 7)).toEqual(['BORE', 'MOLE RUN']);
-    expect(entriesOf('toppa')[5]).toMatchObject({
+    expect(names.slice(6, 8)).toEqual(['BORE', 'MOLE RUN']);
+    expect(entriesOf('toppa')[6]).toMatchObject({
       crouch: BORE,
       near: BORE,
       far: BORE,
@@ -408,11 +419,11 @@ describe('TOPPA: her skills as skills (HPA-1267)', () => {
 describe('TOPPA: MOLE RUN (HPA-1267)', () => {
   it('is on F and on ↓↓H, then H, H in the chain', () => {
     expect(KEYS.toppa).toEqual([
-      ['iori', 7],
+      ['iori', 8],
       ['dash', 14],
       ['ex', 3],
     ]);
-    expect(entriesOf('toppa')[6]).toMatchObject({
+    expect(entriesOf('toppa')[7]).toMatchObject({
       name: 'MOLE RUN',
       near: MOLE,
       far: MOLE,

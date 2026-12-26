@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { animationDuration } from './animations';
-import { CHARACTERS, desperationOf, twin } from './characters';
+import { CHARACTERS, desperationOf, lifeOf, twin } from './characters';
 import type { Who } from './characters';
 import { DEFAULT_CHEATS } from './cheats';
 import { letteringSounds, openingObjects } from './hud';
@@ -850,6 +850,27 @@ describe('CHAOS grabs', () => {
     const [one, leader, zaku] = seats as [Fighter, Fighter, Fighter];
     return { match, one, leader, zaku };
   };
+
+  it('keeps HEAVEN PIERCER on stage while a third fighter plays', () => {
+    const { match, one, leader, zaku } = crowd('toppa');
+    Object.assign(leader, { stock: 3, x: 1000, y: 0, facing: 1 });
+    match.action(one, 'idle', true);
+    Object.assign(one, { x: 600, y: 0, facing: 1 });
+    match.action(zaku, 'idle', true);
+    Object.assign(zaku, { x: 1108, y: 0, facing: -1, hitStop: 20 });
+    const hp = zaku.hp;
+    strike(match, leader, 16201);
+    for (let tick = 0; tick < 40; tick++) match.step({ left: true }, {});
+    expect(leader.branch).toBe(16203);
+    expect(zaku.held?.holder).toBe(leader);
+    expect(zaku.y).toBeLessThan(-250);
+    expect(one.x).toBeLessThan(600);
+    for (let tick = 0; tick < 38; tick++) match.step({}, {});
+    expect(leader.branch).toBe(16204);
+    expect(zaku.held).toBeNull();
+    expect(zaku.hp).toBeLessThan(hp);
+    expect(one.hp).toBe(lifeOf('ryuko'));
+  });
 
   // `holder` starts `move` at x = 1000, facing right, and the match steps until
   // the fighter he holds is let go (the throw begins), a few ticks more for its

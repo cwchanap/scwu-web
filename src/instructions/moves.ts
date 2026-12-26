@@ -5385,7 +5385,7 @@ export const GUIDES_DATA = {
           {
             name: 'BORE',
             input: '<span class="motion">↓↓</span><kbd>G</kbd>',
-            desc: 'She digs a hole in the floor where she stands, about half a second, and can be hit while she digs. It stays until the round ends.',
+            desc: 'She digs a hole in the floor where she stands, about half a second, and can be hit while she digs. It stays until FIRE IN THE HOLE, a successful HEAVEN PIERCER or the end of the round.',
             cost: 0,
           },
           {
@@ -5412,7 +5412,7 @@ export const GUIDES_DATA = {
           {
             name: 'Holes',
             input: 'BORE, TOPPA!',
-            desc: 'BORE and a TOPPA! hit leave holes in the floor. She keeps two at most (a third closes the oldest) and they stay until FIRE IN THE HOLE or the round ends; nothing the opponent does closes them. MOLE RUN comes up through them.',
+            desc: 'BORE and a TOPPA! hit leave holes in the floor. She keeps two at most (a third closes the oldest) and they stay until FIRE IN THE HOLE, a successful HEAVEN PIERCER or the end of the round; nothing the opponent does closes them. MOLE RUN comes up through them.',
             cost: 0,
           },
           {
@@ -5452,6 +5452,12 @@ export const GUIDES_DATA = {
               '<kbd>E</kbd> or <span class="motion">↓→↓→</span><kbd>H</kbd>',
             desc: 'Red goggles and a green aura for 8 seconds: BLAST launches unpacked, TOPPA! plants for 1.6 seconds, MOLE RUN comes up five times and BORE takes half the time. At 30% life or less it is free and lasts until the round ends.',
             cost: 1,
+          },
+          {
+            name: 'HEAVEN PIERCER',
+            input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
+            desc: 'A grab through guard for 180 damage up close. With holes, she dives to the one nearest her opponent. Jump or step clear when the dust rises! A catch spends all holes for 200 damage with one or 230 with two. A miss leaves her stuck for 0.8 seconds.',
+            cost: 3,
           },
           {
             name: 'Counter Hit',

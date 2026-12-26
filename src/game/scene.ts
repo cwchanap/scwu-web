@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BattleMix } from './battleMix';
+import { HeavenPiercer, piercerSink } from './heavenPiercer';
 import { loadSkillEffects, SkillEffects, SKILL_SHEET } from './skillEffects';
 import { FormOverlay, isGridSheet } from './formOverlay';
 import { ASSET_BASE as BASE } from './assetBase';
@@ -422,6 +423,7 @@ export class TrainingScene extends Phaser.Scene {
   private formOverlay = new FormOverlay(this);
   // Each player's EX key and button, as the select's form chip caps them.
   private exCaps: ReturnType<typeof exCaps>[];
+  private piercer = new HeavenPiercer(this);
   private layerSprites: Phaser.GameObjects.Image[] = [];
   private trailSprites: Phaser.GameObjects.Image[] = [];
   private streakSprites: Phaser.GameObjects.Image[] = [];
@@ -1657,6 +1659,7 @@ export class TrainingScene extends Phaser.Scene {
   // its own signs and arrow above it (authored, HPA-765).
   private drawSelect() {
     this.skillEffects.clear();
+    this.piercer.clear();
     const select = this.select!;
     const objects = this.selectDrawList;
     objects.length = 0;
@@ -3063,9 +3066,10 @@ export class TrainingScene extends Phaser.Scene {
           (GROUND + f.y) / ART_SCALE,
           (pose.held ? holder : f).facing === -1,
         );
-        // A planted fighter's drawing sinks into the floor and is cut off at
-        // the floor line (HPA-1267, rules/stun.ts).
-        const sink = sunk(f, pose.height);
+        // Cut planted fighters and HEAVEN PIERCER's descent at the floor line.
+        const sink =
+          sunk(f, pose.height) ||
+          piercerSink(f, pose.height, this.match.fighters);
         this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
         // once for the crop and once for the flip, so a left-facing sunk
@@ -3290,6 +3294,12 @@ export class TrainingScene extends Phaser.Scene {
       });
       this.drawStreaks(effects, setup);
       this.skillEffects.draw(this.match, this.effectSprites);
+      this.piercer.draw(
+        this.match.fighters,
+        this.sprites,
+        this.shadows,
+        (image) => this.imageKey('toppa', image),
+      );
       this.drawLifeBars();
       this.drawNames();
       this.frame++;

@@ -11,11 +11,15 @@ import { setOpponent } from '../training';
 // of hers on the select screen (HPA-1269), her voice and sounds heard from the
 // browser, her guide page, and the Menu's Vs. CPU with her as the opponent.
 
-// The e2e bundle's hook on the running scene (scene.ts, __SCWU_E2E__): her
-// marks and the effect objects of the match.
+// The e2e bundle's scene hook reads her marks and holds the cutaway for a screenshot.
 type E2EScene = {
+  scene: { pause(): void; resume(): void };
   match: {
-    fighters: { marks: { x: number }[] }[];
+    fighters: {
+      marks: { x: number }[];
+      branch: number | string | null;
+      age: number;
+    }[];
     effects: { clip: number | string; mark?: unknown }[];
   };
 };
@@ -55,35 +59,35 @@ const heard = (page: Page, clip: string) =>
     seconds(clip),
   );
 
-// Counts the pixels of the drawn canvas that are one of `colours`, read from a
-// copy made inside a frame (a WebGL canvas reads back only while its frame is
-// drawn), as shuwa.spec.ts reads his scheme.
-const pixelsOf = (page: Page, colours: number[]) =>
-  page.evaluate(
-    (colours) =>
-      new Promise<number>((done) =>
-        requestAnimationFrame(() => {
-          const game = document.querySelector('canvas')!;
-          const copy = document.createElement('canvas');
-          [copy.width, copy.height] = [game.width, game.height];
-          const context = copy.getContext('2d', {
-            willReadFrequently: true,
-          })!;
-          context.drawImage(game, 0, 0);
-          const { data } = context.getImageData(0, 0, copy.width, copy.height);
-          let count = 0;
-          for (let i = 0; i < data.length; i += 4)
-            if (
-              colours.includes(
-                (data[i] << 16) | (data[i + 1] << 8) | data[i + 2],
-              )
-            )
-              count++;
-          done(count);
-        }),
-      ),
-    colours,
+// Counts the pixels of the composited page that are one of `colours`. Reading
+// the WebGL canvas directly races Phaser's frame and can read a blank buffer
+// even while the scene is visibly drawn, so decode a browser screenshot back
+// inside the page instead.
+const pixelsOf = async (page: Page, colours: number[]) => {
+  const shot = await page.screenshot();
+  return page.evaluate(
+    async ({ shot, colours }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${shot}`;
+      await image.decode();
+      const copy = document.createElement('canvas');
+      [copy.width, copy.height] = [image.width, image.height];
+      const context = copy.getContext('2d', {
+        willReadFrequently: true,
+      })!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, copy.width, copy.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (
+          colours.includes((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+        )
+          count++;
+      return count;
+    },
+    { shot: shot.toString('base64'), colours },
   );
+};
 
 // Her jacket's mid and dark colours in two of her eight schemes (the rows of
 // CHUNG's 304098 and 182060 in `art/toppa/game/ui/palettes.json`): Desert (the
@@ -345,10 +349,15 @@ test('guide opens her page with her specials and supers', async ({ page }) => {
     ['DRILL · PACK · BLAST', '↓→G→G→G'],
     ['GIGA DRILL', '↓→↓→G'],
     ['SPIRAL ON', 'E or ↓→↓→H'],
+    ['HEAVEN PIERCER', '↓←↓←G'],
   ])
     await expect(row(name).locator('.input'), name).toHaveText(input);
+  await expect(row('HEAVEN PIERCER').locator('.cost')).toHaveText('3 stocks');
+  await expect(row('HEAVEN PIERCER').locator('.pips .on')).toHaveCount(3);
   await expect(page.getByText('still to come')).toBeHidden();
   await page.screenshot({ path: test.info().outputPath('toppa-guide.png') });
+  await row('HEAVEN PIERCER').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('toppa-supers.png') });
   expect(errors).toEqual([]);
 });
 
@@ -394,5 +403,66 @@ test('TOPPA is the Vs. CPU opponent', async ({ page }) => {
   await expect.poll(clock, { timeout: 30_000 }).toBeLessThan(start);
   await page.screenshot({ path: test.info().outputPath('toppa-vs-cpu.png') });
   await expect(failed).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('HEAVEN PIERCER catches, cuts to space and returns to the stage', async ({
+  page,
+}) => {
+  const { errors, opponent } = await bootToppa(page);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await menu.getByLabel('Max stock').check();
+  await menu.getByRole('button', { name: '◂ Back to game' }).click();
+  await expect(page.locator('[aria-label="Match health"]')).toContainText(
+    'Round: live',
+  );
+  await type(page, [
+    [[], 25],
+    [['KeyD'], 160],
+    [[], 12],
+  ]);
+  const calls = ['cast', 'catch', 'path', 'dig', 'shout', 'salute'];
+  const callCounts = () =>
+    Promise.all(calls.map((name) => heard(page, 'voice-piercer-' + name)));
+  const initial = await callCounts();
+  const before = await heard(page, 'drill-giant');
+  await type(page, [
+    [['KeyS'], 3],
+    [['KeyA'], 3],
+    [['KeyS'], 3],
+    [['KeyA'], 2],
+    [['KeyA', 'KeyG'], 2],
+  ]);
+  // Space lasts only from tick 167 to 229. Watch each frame in the browser
+  // and pause Phaser there so a slow CI screenshot still sees the helix.
+  const paused = await page.waitForFunction(
+    () => {
+      const { match, scene } = (
+        globalThis as typeof globalThis & { __scwuScene: E2EScene }
+      ).__scwuScene;
+      const toppa = match.fighters[0];
+      if (toppa.branch !== 16202 || toppa.age < 167 || toppa.age >= 230) return;
+      scene.pause();
+      return scene;
+    },
+    undefined,
+    { timeout: 10000 },
+  );
+  const helix = [0x60ffc9, 0x19c48f];
+  try {
+    await expect.poll(() => pixelsOf(page, helix)).toBeGreaterThan(10);
+    await page.screenshot({ path: test.info().outputPath('piercer.png') });
+  } finally {
+    await paused.evaluate((scene) => {
+      scene!.resume();
+    });
+  }
+  await expect(opponent).toHaveText('330', { timeout: 10000 });
+  await expect.poll(() => pixelsOf(page, helix)).toBe(0);
+  await expect
+    .poll(() => heard(page, 'drill-giant'), { timeout: 10000 })
+    .toBeGreaterThan(before);
+  await expect.poll(callCounts).toEqual(initial.map((n) => n + 1));
   expect(errors).toEqual([]);
 });
