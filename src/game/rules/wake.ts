@@ -275,6 +275,9 @@ export function wakeRally(
       const dx = f.x - w.x;
       return newEffect({
         clip: spec.dash,
+        // Divide five strikes as evenly as possible, nearest first.
+        strikes:
+          Math.floor(5 / waiting.length) + Number(i < 5 % waiting.length),
         who: f.who,
         x: w.x,
         y: w.y,

@@ -177,6 +177,7 @@ import {
   wakeSpend,
   wakeStep,
 } from './rules/wake';
+import { BEAT, OFFSETS, strikes, type Flurry } from './rules/flurry';
 import type { Cue } from './rules/wake';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import { vaultBegin, vaultStep } from './rules/vault';
@@ -421,6 +422,7 @@ export class Match {
   round = 1;
   wins: [number, number] = [0, 0];
   effects: Effect[] = [];
+  private flurries: Flurry[] = [];
   // The stage's objects, which step with the others by priority.
   layers: Effect[];
   // Deleted objects, whose slots (state 1, 0x40e505) stay taken until their
@@ -1010,6 +1012,7 @@ export class Match {
     this.picking = null;
     this.endingTicks = 0;
     this.roundTicks = 0;
+    this.flurries = [];
     this.effects = [];
     this.freeing = [];
     this.kgt = [];
@@ -1227,6 +1230,14 @@ export class Match {
   // reaches 1). Authored (HPA-972, HPA-1251): under the battle snapshot's
   // cheats every fighter's reduction follows the Low HP line and the
   // Damage cut × over its native scale; the master off stays native.
+  private reducedLoss(f: Fighter, loss: number, floor = 1) {
+    if (loss && f.hp <= this.lifeLineMark(f)) {
+      const kept = this.lossKeptPercent(f);
+      loss = Math.max(floor, Math.trunc((loss * Math.round(kept * 10)) / 1000));
+    }
+    return loss;
+  }
+
   // Authored (HPA-771): every incoming take on the active 1P seat latches
   // the round's damage mark from the actual HP change; only the power
   // handler's non-take self-cost passes `incoming` false.
@@ -1237,11 +1248,21 @@ export class Match {
     guardOne = false,
     incoming = true,
   ) {
+    return this.applyLoss(
+      f,
+      this.reducedLoss(f, loss, floor),
+      guardOne,
+      incoming,
+    );
+  }
+
+  private applyLoss(
+    f: Fighter,
+    loss: number,
+    guardOne = false,
+    incoming = true,
+  ) {
     const before = f.hp;
-    if (loss && f.hp <= this.lifeLineMark(f)) {
-      const kept = this.lossKeptPercent(f);
-      loss = Math.max(floor, Math.trunc((loss * Math.round(kept * 10)) / 1000));
-    }
     if (guardOne) loss = Math.min(loss, Math.max(0, f.hp - 1));
     f.hp = Math.max(0, f.hp - loss);
     if (incoming && f === this.fighters[0] && f.hp < before)
@@ -2356,7 +2377,7 @@ export class Match {
     const other = self && this.met(self);
     const marked = ('clip' in actor && actor.echo) || self;
     switch (event.op) {
-      case 'spawn':
+      case 'spawn': {
         // 0x412ac0: Zoma's spawn into his slot r[12] while its object lives
         // jumps to r[5:7] instead, if set (FIRE enters P 1 while its
         // fireball flies).
@@ -2368,11 +2389,13 @@ export class Match {
           this.effects.some((e) => e.owner === owner && e.slot === event.slot)
         )
           return this.branchTo(actor, sourceKey(event.busy, event.busyOffset));
-        {
-          const child = this.spawnObject(actor, owner, event);
-          if (child && self?.wings && actor === self) launch(this, self, child);
-        }
+        const child = this.spawnObject(actor, owner, event);
+        if (child && self?.wings && actor === self) launch(this, self, child);
+        // Air H fires at ticks 10 and 19. Either shot can miss.
+        if (child && actor.who === 'fivetimes' && event.action === 216)
+          child.strikes = actor.age < 19 ? 2 : 3;
         break;
+      }
       // Authored (HPA-1267): floor marks (rules/marks.ts). The object that
       // draws a mark stands on the floor with no slot, at the event's
       // priority, and is the mark's: so is each object it spawns.
@@ -5208,6 +5231,7 @@ export class Match {
     }
     if (!this.winner && !this.picking) {
       this.ticks++;
+      this.stepFlurries();
       // Authored (HPA-1356): SHUWA's clock runs, and beeps as it blinks red.
       this.fighters.forEach((f, owner) => {
         const beep = clockStep(this, f);
@@ -5420,6 +5444,70 @@ export class Match {
     this.hitTest();
   }
 
+  private spark(
+    f: Fighter,
+    effect: number,
+    at: Spawner,
+  ) {
+    // 0x40f567: a box with damage spawns its response's effect action (word
+    // 2 of the entry) through 0x406570 at the contact, facing the striker,
+    // in no slot at priority 0x5d (0x40f5d3; flags 4 | 2).
+    if (effect)
+      this.spawnObject(at, this.fighters.indexOf(f), {
+        flags: 6,
+        action: effect,
+        offset: 0,
+        x: 0,
+        y: 0,
+        slot: 0,
+        z: 0x5d,
+      });
+  }
+
+  private showCount(f: Fighter, target: Fighter, centre: { x: number; y: number }) {
+    // 0x40f81e: past the victim's first, a hit that takes life spawns its
+    // hit count (object type 7) at the struck body box's centre, at 0x5e.
+    // It has no display, so the draw and the hit test pass it (age −1).
+    if (target.struck > 1)
+      this.take(
+        newEffect({
+          clip: 0,
+          who: 'kgt',
+          age: -1,
+          ...centre,
+          z: 0x5e,
+          counter: { count: target.struck, victim: target, steps: 0, striker: f.who },
+        }),
+      );
+  }
+
+  // Resolve the remaining strikes during recoil. Global 6 alone holds
+  // shots, but only a freeze that stops the victim holds a confirmed hit.
+  private stepFlurries() {
+    if (!this.flurries.length) return;
+    this.flurries = this.flurries.filter((burst) => {
+      const { f, target, facing, remaining } = burst;
+      if (!target.present || !target.hp || phaseSafe(target)) return false;
+      if (this.freeze && target.hitStop > 0) return true;
+      if (--burst.delay) return true;
+      burst.delay = BEAT;
+      const loss = Math.ceil(burst.damage / remaining);
+      burst.damage -= loss;
+      f.damage += this.applyLoss(target, loss);
+      f.hits++;
+      target.struck++;
+      if (!target.hp) this.knockOut(target);
+      const [dx, dy] = OFFSETS[remaining - 1];
+      const x = target.x + burst.x;
+      const y = target.y + burst.y;
+      const last = --burst.remaining === 0 || !target.hp;
+      // Use the light axe spark between contacts to keep launches legible.
+      this.spark(f, 274, { x: x + facing * dx, y: y + dy, facing });
+      if (last) this.showCount(f, target, { x, y });
+      return !last;
+    });
+  }
+
   // The main loop calls the hit test (0x40ffc0) after each tick's script
   // pass, whatever the round phase (0x404d8b): only the players' commands
   // and CPU read it. Before FIGHT, RARIO's 開始時 object (34) finds the
@@ -5560,7 +5648,24 @@ export class Match {
         (blocked ? novaChip(source) : undefined) ??
           boxDamage(box, taken, blocked, f.who, target.struck),
       );
-      const loss = this.loseLife(target, strength);
+      // Reduce once before sharing the damage. Blocks and armour keep
+      // their original chip, stop and power rules.
+      const total = this.reducedLoss(target, strength);
+      const times =
+        total && !blocked && !formHolds(target) ? strikes(f, source) : 1;
+      const loss = this.applyLoss(target, Math.ceil(total / times));
+      if (times > 1 && target.hp)
+        this.flurries.push({
+          f,
+          target,
+          facing,
+          x: x - target.x,
+          y: y - target.y,
+          delay: BEAT,
+          remaining: times - 1,
+          damage: total - loss,
+        });
+
       // Authored (HPA-1357): a giant that stands takes the damage and the
       // hit's spark, and no reaction: no stop, count, reeling or turn. So
       // does a fighter whose walking guard holds (HPA-1009).
@@ -5602,50 +5707,18 @@ export class Match {
           [target.striker, target.struckBy] = [body ? 'body' : 'object', f];
         target.facing = facing === 1 ? -1 : 1;
       }
-      // 0x40f567: a box with damage spawns its response's effect action (word
-      // 2 of the entry) through 0x406570 at the contact, facing the striker,
-      // in no slot at priority 0x5d (0x40f5d3; flags 4 | 2).
-      if (effect)
-        this.spawnObject(
-          {
-            x,
-            y,
-            facing,
-            originBranch:
-              'clip' in source ? source.clip : (source.branch ?? undefined),
-            impact: effect,
-            spark: { kind: box.kind, blocked },
-          },
-          this.fighters.indexOf(f),
-          {
-            flags: 6,
-            action: effect,
-            offset: 0,
-            x: 0,
-            y: 0,
-            slot: 0,
-            z: 0x5d,
-          },
-        );
-      // 0x40f81e: past the victim's first, a hit that takes life spawns its
-      // hit count (object type 7) at the struck body box's centre, at 0x5e.
-      // It has no display, so the draw and the hit test pass it (age −1).
-      if (!blocked && strength && target.struck > 1)
-        this.take(
-          newEffect({
-            clip: 0,
-            who: 'kgt',
-            age: -1,
-            ...centre,
-            z: 0x5e,
-            counter: {
-              count: target.struck,
-              victim: target,
-              steps: 0,
-              striker: f.who,
-            },
-          }),
-        );
+      this.spark(f, effect, {
+        x,
+        y,
+        facing,
+        originBranch:
+          'clip' in source ? source.clip : (source.branch ?? undefined),
+        impact: effect,
+        spark: { kind: box.kind, blocked },
+      });
+      // One label per contact, once the last strike has landed.
+      if (!blocked && strength && (times === 1 || !target.hp))
+        this.showCount(f, target, centre);
     }
     // 0x40f36a: a player's box meeting an object's body queues its hit
     // handler at the contact, over whatever is queued, a reaction or KO an

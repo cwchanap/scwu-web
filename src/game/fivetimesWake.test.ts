@@ -263,7 +263,7 @@ describe('5-TIMES: CATCH UP', () => {
     expect(after).toBeLessThanOrEqual(23);
   });
 
-  it('hits once each for 18, the last of four knocking him down', () => {
+  it('splits four copies into five strikes for 72, the last of four knocking him down', () => {
     const { match, one, two } = fight();
     place(match, 1000, 700);
     for (const x of [200, 300, 400, 500]) leave(match, one, x);
@@ -274,7 +274,7 @@ describe('5-TIMES: CATCH UP', () => {
       match.step({}, {});
       if (two.hp < hp) losses.push([hp - two.hp, two.action]);
     }
-    expect(losses.map(([d]) => d)).toEqual([18, 18, 18, 18]);
+    expect(losses.map(([d]) => d)).toEqual([9, 9, 18, 18, 18]);
     run(match, 1);
     expect(two.action).toBe('launchAway');
     expect(match.fighters[0].damage).toBe(72);
@@ -417,9 +417,11 @@ describe('5-TIMES: CATCH UP', () => {
     // Punching at nothing, out of his own reach, as it sets off.
     enter(match, one, 208);
     for (let t = 0; t < 30 && two.hp === two.maxHp; t++) match.step({}, {});
-    expect([two.maxHp - two.hp, playing(one)]).toEqual([18, 208]);
+    expect([two.maxHp - two.hp, playing(one)]).toEqual([4, 208]);
     // COMET RISE's key, which a connected punch takes.
     for (let t = 0; t < 8; t++) match.step({ drill: t % 2 === 0 }, {});
+    run(match, 5);
+    expect(two.maxHp - two.hp).toBe(18);
     expect(playing(one)).toBe(208);
   });
 
