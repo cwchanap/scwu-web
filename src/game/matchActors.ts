@@ -19,6 +19,7 @@ import type {
 import { CHARACTERS, lifeOf, perStockOf, STAGES, stocksOf } from './characters';
 import type { Stage, Who } from './characters';
 import { lifeAmountOf, lifeMarkOf, lifeShareOf } from './life';
+import { heldPlacement, placement } from './standing';
 import type { Fighter, Spawner, Effect, Trail, Fader } from './matchTypes';
 
 // 0x40e7c0: at 30% life or less, a loss shrinks to the loser's percentage
@@ -338,6 +339,33 @@ export function drawnColor(
   if (type || kept?.[0] !== color) return [color, color];
   return kept;
 }
+// SAIBA's idle drawing rises 234 px above her feet, RYUKO's 203.
+// Scale each pose about its anchor (the grip when held), including its offsets.
+export function fighterPlacement(
+  who: Who,
+  pose: Pose,
+  x: number,
+  y: number,
+  facingLeft: boolean,
+) {
+  const scale = who === 'saiba' ? 203 / 234 : 1;
+  const offset = (pose.held ? heldPlacement : placement)(
+    pose,
+    pose.width,
+    pose.height,
+    0,
+    0,
+    facingLeft,
+  );
+  return {
+    scale,
+    left: Math.trunc(x) + offset.left * scale,
+    top: Math.trunc(y) + offset.top * scale,
+    flip_x: offset.flip_x,
+    flip_y: offset.flip_y,
+  };
+}
+
 // The display a fighter shows.
 export function fighterPose(f: Fighter): Pose {
   // Op 0x07 replaces a held player's display, whatever its action: Giant's

@@ -49,7 +49,7 @@ import {
   letteringSounds,
   screenDepth,
 } from './hud';
-import { heldPlacement, placement } from './standing';
+import { placement } from './standing';
 import {
   DEFAULT_BINDINGS,
   boundKey,
@@ -88,6 +88,7 @@ import {
   afterimageColor,
   drawnColor,
   FIGHTER_Z,
+  fighterPlacement,
   fighterPose,
 } from './matchActors';
 import { FixedClock, GROUND, HEIGHT, stepShake, WIDTH } from './matchWorld';
@@ -3008,10 +3009,9 @@ export class TrainingScene extends Phaser.Scene {
           if (!corpse || !texture) return;
           const f = corpse.fighter;
           const pose = drawnPose(f, fighterPose(f));
-          const p = (pose.held ? heldPlacement : placement)(
+          const p = fighterPlacement(
+            f.who,
             pose,
-            pose.width,
-            pose.height,
             f.x / ART_SCALE,
             (GROUND + f.y) / ART_SCALE,
             (pose.held ? (f.held?.holder?.facing ?? f.facing) : f.facing) ===
@@ -3029,6 +3029,7 @@ export class TrainingScene extends Phaser.Scene {
             )
             .setDepth(depthOf(f.z, corpse.order))
             .setOrigin(0)
+            .setScale(ART_SCALE * p.scale)
             .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
             .setFlip(p.flip_x, p.flip_y);
           this.corpseShadows[index]
@@ -3058,18 +3059,17 @@ export class TrainingScene extends Phaser.Scene {
           f.held?.holder ??
           (by && !('clip' in by) ? by : this.match.fighters[1 - i]) ??
           f;
-        const p = (pose.held ? heldPlacement : placement)(
+        const p = fighterPlacement(
+          f.who,
           pose,
-          pose.width,
-          pose.height,
           f.x / ART_SCALE,
           (GROUND + f.y) / ART_SCALE,
           (pose.held ? holder : f).facing === -1,
         );
         // Cut planted fighters and HEAVEN PIERCER's descent at the floor line.
         const sink =
-          sunk(f, pose.height) ||
-          piercerSink(f, pose.height, this.match.fighters);
+          (sunk(f, pose.height) ||
+            piercerSink(f, pose.height, this.match.fighters)) * p.scale;
         this.sinks[i] = sink;
         // Phaser's Canvas renderer mirrors a cropped, flipped image twice,
         // once for the crop and once for the flip, so a left-facing sunk
@@ -3079,7 +3079,7 @@ export class TrainingScene extends Phaser.Scene {
         // batchSprite stops mirroring twice.
         const back =
           sink && p.flip_x && this.game.renderer.type === Phaser.CANVAS
-            ? pose.width
+            ? pose.width * p.scale
             : 0;
         // SHUWA's chest lamp shows his clock (HPA-1356), and DELTA's full
         // recall glows white (HPA-1010).
@@ -3092,6 +3092,7 @@ export class TrainingScene extends Phaser.Scene {
           colorSwap(this.match, f),
         )
           .setDepth(depthOf(f.z, i))
+          .setScale(ART_SCALE * p.scale)
           .setPosition((p.left - back) * ART_SCALE, (p.top + sink) * ART_SCALE)
           .setFlip(p.flip_x, p.flip_y);
         if (sink)
@@ -3099,7 +3100,7 @@ export class TrainingScene extends Phaser.Scene {
             0,
             0,
             pose.width,
-            Math.max(0, (GROUND + f.y) / ART_SCALE - p.top - sink),
+            Math.max(0, ((GROUND + f.y) / ART_SCALE - p.top - sink) / p.scale),
           );
         else sprite.setCrop();
         const { shown } = f.black;
