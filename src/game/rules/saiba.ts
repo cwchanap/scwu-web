@@ -8,6 +8,9 @@ import type { Effect, Fighter, ScriptBox } from '../matchTypes';
 import { FIGHTER_MARGIN, WIDTH } from '../matchWorld';
 import { startGale, turnWind } from './wind';
 
+const PUNCH = 8320; // G
+const KICK = 8208; // H
+
 const STILL = 19000,
   CUT = 19005,
   BACKHAND = 19006,
@@ -132,7 +135,7 @@ export function wingsStep(m: Match, f: Fighter, history: number[]) {
       break;
     case CUT:
     case BACKHAND:
-      if (t >= 18 && t < 39 && press(8320))
+      if (t >= 18 && t < 39 && press(PUNCH))
         return f.branch === CUT ? BACKHAND : GONE;
       break;
     case GONE:
@@ -153,10 +156,10 @@ export function wingsStep(m: Match, f: Fighter, history: number[]) {
       }
       break;
     case KURO:
-      if (t >= 24 && t < 70 && press(8208)) return SHIRO;
+      if (t >= 24 && t < 70 && press(KICK)) return SHIRO;
       break;
     case SHIRO:
-      if (t >= 18 && press(8208)) w.scratch = true;
+      if (t >= 18 && press(KICK)) w.scratch = true;
       if (
         w.scratch &&
         w.cat &&
@@ -180,7 +183,7 @@ export function wingsStep(m: Match, f: Fighter, history: number[]) {
     case CIRCLE:
     case BIRD:
       if (f.branch === BIRD) f.facing = dir;
-      if (t === 150 || (t >= 25 && press(8320)))
+      if (t === 150 || (t >= 25 && press(PUNCH)))
         return f.branch === CIRCLE ? BIRD : DIVE;
       break;
     case DIVE:
