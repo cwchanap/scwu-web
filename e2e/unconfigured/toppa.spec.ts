@@ -430,18 +430,22 @@ test('HEAVEN PIERCER catches, cuts to space and returns to the stage', async ({
     [['KeyA'], 2],
     [['KeyA', 'KeyG'], 2],
   ]);
+  // The helix only appears on ticks 95–229. Check it immediately after
+  // the motion: waiting on the sound poll can miss the whole ascent on
+  // a busy runner. The audio recorder keeps every start for us.
+  const helix = [0x60ffc9, 0x19c48f];
   await expect
-    .poll(() => heard(page, 'drill-giant'), { timeout: 10000 })
-    .toBeGreaterThan(before);
-  await expect
-    .poll(() => pixelsOf(page, [0x60ffc9, 0x19c48f]), {
+    .poll(() => pixelsOf(page, helix), {
       intervals: [50],
-      timeout: 5000,
+      timeout: 10000,
     })
     .toBeGreaterThan(10);
   await page.screenshot({ path: test.info().outputPath('piercer.png') });
   await expect(opponent).toHaveText('330', { timeout: 10000 });
-  await expect.poll(() => pixelsOf(page, [0x60ffc9, 0x19c48f])).toBe(0);
+  await expect.poll(() => pixelsOf(page, helix)).toBe(0);
+  await expect
+    .poll(() => heard(page, 'drill-giant'), { timeout: 10000 })
+    .toBeGreaterThan(before);
   await expect.poll(callCounts).toEqual(initial.map((n) => n + 1));
   expect(errors).toEqual([]);
 });
