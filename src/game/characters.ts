@@ -170,6 +170,9 @@ export const CHARACTERS = { ...ORIGINALS, ...AUTHORED };
 // check.
 export type FighterData = typeof ryuko & {
   headPivots?: Partial<Record<number, [number, number]>>;
+  expressions?: Partial<
+    Record<number, import('./saibaExpression').SaibaExpression>
+  >;
   // The win's and draw's timelines when they roll, test or move
   // (export_fighter).
   resultScripts: Partial<Record<'win' | 'draw', string>>;
