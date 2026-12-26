@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { animationDuration } from './animations';
-import { CHARACTERS, formOf } from './characters';
+import { animationDuration, animationFrame } from './animations';
+import { ART_SCALE, CHARACTERS, formOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf } from './commands';
 import { Match } from './match';
@@ -179,6 +179,125 @@ describe('her command entries (HPA-1267)', () => {
       air: 0,
     });
     expect([entries[6].name, entries[7].name]).toEqual(['BORE', 'MOLE RUN']);
+  });
+});
+
+describe('DRILL TOSS (↓←G)', () => {
+  it.each([0, 1])('throws a single free shot forward from side %i', (side) => {
+    const r = rig(side, 420);
+    r.f.stock = 0;
+    const hp = r.other.hp;
+    const shot = () => r.match.effects.find((e) => e.clip === 16081);
+    r.press(motion('d b b+G', side));
+    expect(r.now()).toBe(16080);
+    r.until(() => r.f.age === 15);
+    expect(shot()).toBeUndefined();
+    r.step();
+    const bit = shot()!;
+    expect(bit).toMatchObject({
+      age: -1,
+      facing: r.dir,
+      owner: side,
+      x: r.f.x + r.dir * 75,
+      y: -159,
+    });
+    r.idle(10);
+    const centre = bit.box!.x;
+    expect(animationFrame(bit.clip, bit.age, bit.who).dx).toBe(centre);
+    expect((bit.x - r.f.x) * r.dir + centre * ART_SCALE).toBeCloseTo(238.43, 1);
+    expect(r.other.hp).toBe(hp);
+    r.until(() => bit.clip === BIT_FALLS);
+    expect(bit.box).toBeNull();
+    r.idle(80);
+    expect(hp - r.other.hp).toBe(18);
+    expect(r.f.charge).toBeNull();
+    expect(r.now()).toBe('idle');
+    expect(r.match.effects).not.toContain(bit);
+  });
+
+  it('drops both shots when they clash', () => {
+    const r = rig(0, 510, 'practice', 'toppa');
+    const opposite = motion('d b b+G', 1);
+    motion('d b b+G').forEach((input, i) => r.step(input, opposite[i]));
+    r.until(() => r.bits().length === 2);
+    expect(r.bits().every((e) => e.clip === BIT_FALLS && !e.box)).toBe(true);
+    r.idle(60);
+    expect(r.other.hp).toBe(r.f.hp);
+    expect(r.f.hp).toBe(440);
+  });
+
+  it.each([
+    ['alex', 267],
+    ['shuwa', 12267],
+  ] as const)('lets %s catch the drill and fire back', (who, caught) => {
+    const r = rig(0, 510, 'practice', who);
+    const hp = [r.f.hp, r.other.hp];
+    motion('d b b+G').forEach((input, i) => r.step(input, { iori: i === 2 }));
+    r.until(() => playing(r.other) === caught, 40);
+    r.until(() => r.f.hp < hp[0], 40);
+    expect(r.other.hp).toBe(hp[1]);
+  });
+
+  it.each([
+    ['ryuko', 0],
+    ['shuwa', 30],
+  ] as const)('drops on contact with the projectile from %s', (who, damage) => {
+    // RYUKO's axe breaks too. SHUWA's ring keeps going for five hits.
+    const r = rig(0, 510, 'practice', who);
+    const hp = [r.f.hp, r.other.hp];
+    motion('d b b+G').forEach((input, i) => r.step(input, { axe: i === 2 }));
+    r.until(() => r.bits().some((e) => e.clip === BIT_FALLS), 40);
+    r.idle(200);
+    expect([hp[0] - r.f.hp, hp[1] - r.other.hp]).toEqual([damage, 0]);
+  });
+
+  it('chips a guarding opponent once', () => {
+    const r = rig(0, 360);
+    const hp = r.other.hp;
+    const back = guard(0);
+    r.press(motion('d b b+G'), back);
+    for (let t = 0; t < 100; t++) r.step({}, back);
+    expect(hp - r.other.hp).toBe(3);
+    expect(r.f.charge).toBeNull();
+  });
+
+  it.each([0, 1])('respects a close LANCE WALL from side %i', (side) => {
+    for (const walk of [false, true]) {
+      const r = rig(side, 100, 'practice', 'delta');
+      const hp = r.other.hp;
+      r.until(() => playing(r.other) === 17041, 40, {}, { ex: true });
+      const wall = { ex: true, left: walk && !side, right: walk && !!side };
+      r.press(motion('d b b+G', side), wall);
+      r.until(() => r.other.hp < hp, 50, {}, wall);
+      expect(hp - r.other.hp).toBe(3);
+      r.step({}, wall);
+      expect(playing(r.other)).toBe(walk ? 17042 : 17041);
+    }
+  });
+
+  it('leaves a stuck bit ready for BLAST', () => {
+    const r = rig();
+    drilled(r);
+    r.until(() => r.now() === 'idle');
+    const stuck = r.f.charge!.effect;
+    r.press(motion('d b b+G'));
+    expect(r.now()).toBe(16080);
+    r.until(() => r.now() === 'idle');
+    expect(r.f.charge?.effect).toBe(stuck);
+    r.drill();
+    expect(r.now()).toBe(BLAST);
+  });
+
+  it('expires at range while Toppa recovers', () => {
+    const r = rig();
+    r.put(330, 1140);
+    const hp = r.other.hp;
+    r.press(motion('d b b+G'));
+    r.until(() => r.now() === 'idle');
+    expect(r.match.effects.some((e) => e.clip === 16081)).toBe(true);
+    r.idle(30);
+    expect(r.match.effects.some((e) => e.clip === 16081)).toBe(false);
+    expect(r.other.hp).toBe(hp);
   });
 });
 

@@ -30,10 +30,20 @@ const BLUE = 7,
 const ray = (f: Fighter) =>
   f.who === 'shuwa' &&
   [263, 264, 265, 278, 279, 280].includes(Number(f.branch));
-const drill = (f: Fighter) =>
-  f.who === 'toppa' && [16100, 16102, 16103].includes(Number(f.branch));
-const rapidHits = (f: Fighter) =>
-  ray(f) || drill(f) || (f.who === 'shuwa' && f.branch === 16000);
+// GIGA DRILL's three sizes. The object origins come from moves.json,
+// while the rendered axes meet the hand in the charge pose.
+const drills = [
+  { move: 16100, length: 220, height: 118, origin: 88, axis: 88 },
+  { move: 16102, length: 305, height: 170, origin: 180, axis: 100 },
+  { move: 16103, length: 390, height: 222, origin: 184, axis: 112 },
+];
+// DRILL TOSS checks guard direction at the motor. Its attack box and
+// artwork sit this far ahead of that point, even during a super freeze.
+const TOSS_OFFSET = 24;
+const toppaSpark = (e: Effect) =>
+  e.who === 'toppa' && !!e.spark && Number(e.originBranch) >= 16000;
+const rapidBeam = (f: Fighter) =>
+  ray(f) || (f.who === 'shuwa' && f.branch === 16000);
 
 // In story battles the muzzle can be outside the camera. Extend the usual
 // screen-wide beam by that distance, up to the far edge of its attack box.
@@ -461,9 +471,41 @@ export class SkillEffects {
     } else if (f.who === 'toppa') {
       // During the super freeze the raised object stays at age -1. The
       // fighter's wind-up is the clock that advances until the charge.
-      const lift = f.branch === STAGE_PIERCER && t >= 14 && t < 54;
-      if (lift || (drill(f) && t >= 0 && t < 55)) {
-        const length = lift ? 56 + 2 * (t - 14) : 80 + 1.3 * t;
+      const tier = drills.findIndex((bit) => bit.move === f.branch);
+      if (tier >= 0 && t >= 0 && t <= 55) {
+        // Rotate around the raised hands until the pose changes. The
+        // charge object spawns at 55 but first draws on the next tick.
+        const bit = drills[tier];
+        const swing = Math.max(0, (t - 45) / 10);
+        const angle = ((1 - swing) * Math.PI) / 2;
+        const raised = 80 + 1.5 * Math.min(t, 45) + 28 * tier;
+        const length = raised + swing * (bit.length - raised);
+        const height = 80 + 24 * tier;
+        const baseX = t === 55 ? x + d * 107 : x;
+        const baseY = y - (t === 55 ? bit.axis : t < 20 ? 190 : 182);
+        this.stamp(
+          Math.floor(t / 3) % 3,
+          baseX + (d * Math.cos(angle) * length) / 2,
+          baseY - (Math.sin(angle) * length) / 2,
+          length,
+          height + swing * (bit.height - height),
+          1,
+          -d * angle,
+          behind,
+        ).setFlip(d < 0, false);
+        this.stamp(
+          GOLD,
+          baseX,
+          baseY,
+          230 + 42 * tier,
+          38,
+          0.9,
+          d * (Math.PI / 2 - angle),
+          behind,
+        );
+      }
+      if (f.branch === STAGE_PIERCER && t >= 14 && t < 54) {
+        const length = 56 + 2 * (t - 14);
         this.stamp(
           Math.floor(t / 3) % 3,
           x,
@@ -503,10 +545,41 @@ export class SkillEffects {
               behind,
             );
           break;
-        case 16061:
-        case 16131:
-          this.impact(x + d * 90, t, 140, GOLD);
+        case 16080: // DRILL TOSS hands off to the shot after the release tick.
+          if (t <= 16) {
+            const release = t === 16;
+            this.stamp(
+              Math.floor(t / 2) % 3,
+              x + d * (release ? 74 : -51),
+              y - (release ? 106 : 146),
+              76,
+              40,
+              1,
+              release ? 0 : -d * 1.95,
+            ).setFlip(d < 0, false);
+          }
           break;
+        case 16030: // DRILL
+        case 16050: // DIG
+        case 16052: {
+          // The second DIG leads with the hard hat.
+          const active = f.branch === 16052 ? 12 : 10;
+          const height = f.branch === 16050 ? 55 : 82;
+          const phase = (t - active + 7) / 7;
+          if (phase >= 0 && phase < 1) {
+            // Spin up along the tool. The actual contact draws separately.
+            this.stamp(
+              GOLD,
+              x + d * (38 + 22 * phase),
+              y - height,
+              48,
+              32 + 32 * phase,
+              0.8 * phase,
+              -0.2 * d,
+            );
+          }
+          break;
+        }
         case 222:
           this.impact(x + d * 90, t - 40, 140, GOLD);
           break;
@@ -637,12 +710,68 @@ export class SkillEffects {
     }
   }
 
+  // Replace the donor flash and its star trails as one group. Only the
+  // primary spark draws, at the overlap saved before push and knockback.
+  private toppaContact(e: Effect, spark: NonNullable<Effect['spark']>) {
+    if (e.clip !== e.impact) return;
+    const x = e.x / ART_SCALE,
+      y = e.y / ART_SCALE,
+      t = e.age,
+      d = e.facing;
+    // The same response drawing serves both GIGA DRILL's three-tick
+    // contacts (kind 6) and its final launch (kind 4).
+    const rapid = spark.kind === 6;
+    const life = rapid ? 6 : 16;
+    if (t >= life) return;
+    const p = t / life,
+      fade = 1 - p;
+    if (spark.blocked) {
+      this.stamp(BLUE, x, y, 65 + 55 * p, 70 + 36 * p, fade, -0.14 * d);
+      this.light(BLUE + 1, x, y, 44 * fade, 0, fade);
+      return;
+    }
+
+    const heavy = spark.kind === 4 || e.originBranch === 16025;
+    const size = rapid ? 56 : heavy ? 100 : 68;
+    this.light(GOLD + 1, x, y, size * (1 - p * 0.55), d * p, fade);
+    if (rapid) return;
+    if (heavy && [16106, 16107, 16108].includes(Number(e.originBranch)))
+      this.light(GOLD, x, y, 68 + 125 * p, -d * p, fade * 0.9);
+
+    // Short, directional metal sparks. The planted blow drives down,
+    // launchers throw the spray up, and the jabs drive it forward.
+    const tilt = e.originBranch === 16060 ? 1.3 : heavy ? -1.1 : -0.25;
+    for (const spread of [-0.85, 0, 0.85]) {
+      const angle = tilt + spread;
+      const distance = size * (0.23 + p * (spread ? 0.7 : 1.1));
+      this.stamp(
+        GOLD + 1,
+        x + d * Math.cos(angle) * distance,
+        y + Math.sin(angle) * distance + 14 * p * p,
+        size * fade,
+        8 * fade,
+        fade,
+        d * angle,
+      );
+    }
+  }
+
   private toppa(e: Effect, sprite: Phaser.GameObjects.Image) {
     const x = e.x / ART_SCALE,
       y = e.y / ART_SCALE,
       t = e.age,
       d = e.facing;
+    if (e.spark && toppaSpark(e)) {
+      sprite.setVisible(false);
+      this.toppaContact(e, e.spark);
+      return;
+    }
     switch (e.clip) {
+      case 387: // The super flash belongs behind the raised tool and pose.
+        sprite
+          .setDepth(depthOf(FIGHTER_Z - 3, 0))
+          .setAlpha(sprite.alpha * 0.62);
+        break;
       case 16105:
         sprite.setVisible(false);
         break;
@@ -651,15 +780,16 @@ export class SkillEffects {
       case 16108: {
         sprite.setVisible(false);
         const tier = e.clip - 16106;
-        const length = 220 + 85 * tier,
-          height = 118 + 52 * tier;
+        const bit = drills[tier];
+        const { length, height } = bit;
+        const axis = y + bit.origin - bit.axis;
         // The two larger hit boxes extend beyond the metal tip.
         if (tier) {
           const reach = tier === 1 ? 460 : 640;
           this.stamp(
             5 + (Math.floor(t / 5) % 2),
             x + (d * reach) / 2,
-            y,
+            axis,
             reach,
             height,
             0.67,
@@ -671,71 +801,102 @@ export class SkillEffects {
         this.stamp(
           Math.floor(t / 3) % 3,
           x + d * (length / 2 - 10),
-          y,
+          axis,
           length,
           height,
           1,
           0,
           behind,
         ).setFlip(d < 0, false);
-        this.stamp(GOLD, x, y, height * 0.95, height * 1.2, 0.9);
+        this.stamp(GOLD, x, axis, height * 0.86, height, 0.8, 0, behind);
         const phase = (t % 16) / 16;
         this.stamp(
           BLUE,
           x + d * phase * length,
-          y,
+          axis,
           height * 0.8,
           height * (1.3 - phase),
           0.95 * (1 - phase),
           0,
           behind,
         );
-        this.light(GOLD + 1, x, y, 95, t * 0.12, 0.85);
+        this.light(GOLD + 1, x, axis, 68, t * 0.12, 0.7, behind);
+        break;
+      }
+      case 16074: // The same loose bit also falls from a stuck charge.
+        if (e.originBranch === 16080) sprite.x += d * TOSS_OFFSET * ART_SCALE;
+        break;
+      case 16081: {
+        const centre = x + d * TOSS_OFFSET;
+        sprite.setVisible(false);
+        const wake = Math.min(1, t / 6);
+        this.stamp(
+          5 + (Math.floor(t / 3) % 2),
+          centre - d * 54 * wake,
+          y,
+          110 * wake,
+          32,
+          0.8,
+        ).setFlip(d < 0, false);
+        this.stamp(Math.floor(t / 2) % 3, centre, y, 76, 40).setFlip(
+          d < 0,
+          false,
+        );
+        this.light(GOLD, centre - d * 25, y, 40, d * t * 0.21, 0.85);
         break;
       }
       case 16070:
-      case 16071:
-        this.light(
-          e.clip === 16070 ? BLUE : GOLD,
-          x,
-          y,
-          e.clip === 16070 ? 44 : 70,
-          t * 0.16,
-          0.95,
-        );
+      case 16071: {
+        // The bit's anchor is its point, not the centre of the metal.
+        const packed = e.clip === 16071;
+        const centre = x - d * (packed ? 7 : 11);
+        const size = (packed ? 54 : 38) + 5 * Math.sin(t * 0.23);
+        this.light(packed ? GOLD : BLUE, centre, y, size, d * t * 0.16);
+        if (packed)
+          this.light(GOLD, centre, y, size * 0.66, -d * t * 0.22, 0.75);
         break;
+      }
       case 16072:
       case 16073:
       case 16132:
-      case 16122:
+      case 16122: {
+        const lob = e.clip === 16122;
+        const p = t / (lob ? 29 : e.clip === 16073 ? 19 : 15);
+        const size = lob ? 175 : e.clip === 16072 ? 98 : 145;
+        this.light(GOLD, x, y, size * (0.45 + p), t * 0.1, 1 - p);
+        break;
+      }
+      case 16112:
+      case 16113:
+      case 16121: // Follow the drawing offsets of the lob and drop.
         this.light(
           GOLD + 1,
-          x,
-          y,
-          100 + t * 6,
-          t * 0.04,
-          Math.max(0, 1 - t / 20),
+          sprite.x / ART_SCALE + 6,
+          (sprite.y - GROUND) / ART_SCALE + 5,
+          19 + 5 * Math.sin(t),
+          t * 0.2,
         );
         break;
       case 16015: // Exit dust is the warning before MOLE RUN emerges.
         this.stamp(GOLD, x, y - 4, 250 - 5 * t, 36, 0.88);
         break;
-      case 16014:
+      case 16010: // The back rim opens at the actual BORE or TOPPA! mark.
       case 16016:
-        this.impact(x, t, 115, GOLD);
+        this.impact(x, t, e.clip === 16010 ? 145 : 115, GOLD);
         break;
       case 16114: {
         // A rising current inside each FIRE IN THE HOLE column.
-        const height = 285 * Math.min(1, t / 6, (45 - t) / 10);
+        const height = 270 * Math.min(1, t / 4, (46 - t) / 10);
         if (height > 0) {
           this.stamp(
             5 + (Math.floor(t / 5) % 2),
             x,
             y - height / 2,
             height,
-            132,
-            0.95,
+            118,
+            0.8,
             -Math.PI / 2,
+            behind,
           );
           this.stamp(GOLD, x, y - height * ((t % 18) / 18), 254, 43, 0.95);
         }
@@ -757,6 +918,12 @@ export class SkillEffects {
     }
   }
 
+  // The scene draws afterimages separately from the effect sprite. A
+  // replaced spark must lose both, unless the sheet failed to load.
+  replacesSpark(e: Effect) {
+    return toppaSpark(e) && this.scene.textures.exists(SKILL_SHEET);
+  }
+
   draw(match: Match, sprites: Phaser.GameObjects.Image[]) {
     this.clear();
     if (!this.scene.textures.exists(SKILL_SHEET)) return;
@@ -764,10 +931,18 @@ export class SkillEffects {
     if (!fighters.some((f) => f.who === 'shuwa' || f.who === 'toppa')) return;
     for (const f of fighters) if (f.present && f.shown) this.fighter(f, match);
     // Each count spawns a label and digits at the same age. Keep the newest
-    // group together during the two-player rapid hits, including the finish.
-    const rapid = fighters.length === 2 && fighters.some(rapidHits);
+    // group together through rapid supers and TOPPA's chained skills.
+    const rapid =
+      fighters.length === 2 &&
+      fighters.some(
+        (f) =>
+          rapidBeam(f) ||
+          (f.who === 'toppa' && drills.some((bit) => bit.move === f.branch)),
+      );
+    const singleCount =
+      rapid || (fighters.length === 2 && effects.some(toppaSpark));
     let newest = Infinity;
-    if (rapid)
+    if (singleCount)
       effects.forEach((e, i) => {
         if (countGlyph(e) && sprites[i]?.visible && !e.screen)
           newest = Math.min(newest, e.age);
@@ -775,14 +950,14 @@ export class SkillEffects {
     effects.forEach((e, i) => {
       const sprite = sprites[i];
       if (!sprite.visible || e.screen || e.age < 0) return;
-      if (rapid && countGlyph(e)) {
+      if (singleCount && countGlyph(e)) {
         if (e.age > newest) sprite.setVisible(false);
-        else sprite.y -= 96 * ART_SCALE;
+        else if (rapid) sprite.y -= 96 * ART_SCALE;
         return;
       }
       const owner = fighters[e.owner];
       if (!owner) return;
-      if (rapidHits(owner) && e.z >= 91 && e.z <= 94) {
+      if (rapidBeam(owner) && e.z >= 91 && e.z <= 94) {
         // A new hit can arrive every three ticks. Fade old sparks before
         // they obscure the launch and the next contact.
         sprite.setAlpha(sprite.alpha * Math.max(0, 0.6 - e.age / 24));

@@ -8,7 +8,7 @@ import type { Fighter } from './matchTypes';
 import { playing } from './testing';
 
 // HPA-1269, SCWU-81: a CPU TOPPA from her spec's `cpu` entries (art/toppa/game/
-// spec.json): her chains and her seven skills. Most tests play whole Vs. CPU
+// spec.json): her chains and her eight skills. Most tests play whole Vs. CPU
 // matches, a CPU seated on each side; the rest give her one entry alone against
 // a RYUKO who stands still. Both assert on the moves she enters, not on how
 // many ticks a match takes.
@@ -90,7 +90,7 @@ describe('CPU TOPPA (HPA-1269)', () => {
     expect(press()).toBe(4); // DRILL
   });
 
-  it('plays both her chains and all seven skills through whole matches, and never NO SUPER', () => {
+  it('plays both her chains and all eight skills through whole matches, and never NO SUPER', () => {
     const played = new Set<number>();
     // Against the ticket's RYUKO, on two seeds and both seats, so her moves
     // are played from either side of the screen.
@@ -125,6 +125,8 @@ describe('CPU TOPPA (HPA-1269)', () => {
         16050,
         16052,
         16060,
+        // DRILL TOSS.
+        16080,
         // MOLE RUN.
         16020,
         // GIGA DRILL, FIRE IN THE HOLE, and SPIRAL ON as her low life casts

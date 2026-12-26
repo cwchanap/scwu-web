@@ -5402,6 +5402,12 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
+            name: 'DRILL TOSS',
+            input: '<span class="motion">↓←</span><kbd>G</kbd>',
+            desc: 'Throw a spinning drill straight ahead for one hit at mid-range. It deals 18 damage or 3 on guard. A bit already stuck in the opponent stays ready for BLAST.',
+            cost: 0,
+          },
+          {
             name: 'DRILL · PACK · BLAST',
             input:
               '<span class="motion">↓→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd><span class="sep">→</span><kbd>G</kbd>',
