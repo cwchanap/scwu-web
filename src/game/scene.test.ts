@@ -749,6 +749,34 @@ describe('SHUWA and TOPPA skill effects', () => {
     expect(images.some((i) => Number(i.frame) === 11)).toBe(true);
   });
 
+  it.each([1, -1] as const)(
+    'draws both beams across the view from an offscreen muzzle facing %i',
+    (facing) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const fx = view.skillEffects as SkillEffects;
+      const match = new Match('practice', false, 3, ['shuwa', 'ryuko']);
+      const edge = match.cameraX + (facing > 0 ? WIDTH : 0);
+      const x = edge - facing * (WIDTH + 450);
+      const original = scene.add.image(0, 0, 'original');
+      const added = vi.spyOn(scene.add, 'image');
+      const lines = scene.add.graphics();
+      const bands = vi.spyOn(lines, 'fillRect');
+      vi.spyOn(scene.add, 'graphics').mockReturnValue(lines);
+      for (const clip of [16001, 273]) {
+        const beam = spawn(match, 0, clip, { x, y: -163, facing });
+        beam.age = 6;
+        match.effects = [beam];
+        fx.draw(match, [original.setVisible(true)]);
+        const core = added.mock.results[0].value;
+        const tip = core.x + facing * 160 * core.scale;
+        expect((tip - edge) * facing, String(clip)).toBeGreaterThanOrEqual(0);
+      }
+      const [start, , width] = bands.mock.calls[0];
+      expect((start + width - edge) * facing).toBeGreaterThanOrEqual(0);
+    },
+  );
+
   it('mirrors FLASH BEAM, follows the lamp and clears the charge on interruption', () => {
     const { scene, view, artIn } = boot();
     artIn();

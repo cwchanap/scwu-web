@@ -34,6 +34,17 @@ const drill = (f: Fighter) =>
   f.who === 'toppa' && [16100, 16102, 16103].includes(Number(f.branch));
 const rapidHits = (f: Fighter) =>
   ray(f) || drill(f) || (f.who === 'shuwa' && f.branch === 16000);
+
+// In story battles the muzzle can be outside the camera. Extend the usual
+// screen-wide beam by that distance, up to the far edge of its attack box.
+function beamReach(match: Match, e: Effect) {
+  const edge = match.cameraX + (e.facing > 0 ? WIDTH : 0);
+  const visible = ((edge - e.x) * e.facing) / ART_SCALE;
+  // SPECIUM RAY's display (273) starts 55 pixels ahead of its box (269/282).
+  const reach = e.clip === 16001 ? 2 * 628 : 2 * 644 - 55;
+  return Math.min(reach, Math.max(650, visible + 10));
+}
+
 function flashLight(match: Match, f: Fighter) {
   const lamp = lampState(match, f);
   return {
@@ -255,7 +266,14 @@ export class SkillEffects {
     if (focus > 0) this.stamp(colour + 1, cx, y, 840 * focus, 26, focus);
   }
 
-  private speciumRay(x: number, y: number, d: number, t: number, hot: boolean) {
+  private speciumRay(
+    x: number,
+    y: number,
+    d: number,
+    t: number,
+    hot: boolean,
+    reach: number,
+  ) {
     const power = Math.min(1, (222 - t) / 30);
     if (power <= 0) return;
     const colour = hot ? GOLD : BLUE;
@@ -288,19 +306,23 @@ export class SkillEffects {
     };
     const edge = hot ? 0xff5010 : 0x2755ff;
     const glow = hot ? 0xffcb3d : 0x48eeff;
-    band(0, -8, 660, size, edge, 0.48);
-    band(0, -8, 660, size * 0.72, glow, 0.84);
-    band(0, -8, 660, size * 0.36, 0xffffff, 1);
+    band(0, -8, reach + 8, size, edge, 0.48);
+    band(0, -8, reach + 8, size * 0.72, glow, 0.84);
+    band(0, -8, reach + 8, size * 0.36, 0xffffff, 1);
     for (let i = 0; i < 12; i++) {
-      const distance = (t * 14 + i * 167) % 640;
+      const distance = (t * 14 + i * 167) % (reach - 10);
       const offset = (i % 2 ? 1 : -1) * size * (0.4 + (i % 5) * 0.08);
       band(offset, distance, 36 + (i % 3) * 24, 2, glow, 0.9);
     }
     const frame = (hot ? 5 : 3) + (Math.floor(t / 5) % 2);
-    this.stamp(frame, x + d * 322, y, 664, size * 2.1, 0.64 * power).setFlip(
-      d < 0,
-      false,
-    );
+    this.stamp(
+      frame,
+      x + d * (reach / 2 - 3),
+      y,
+      reach + 14,
+      size * 2.1,
+      0.64 * power,
+    ).setFlip(d < 0, false);
 
     // A standing halo at the muzzle and a travelling shock front.
     if (t >= 190) {
@@ -560,7 +582,7 @@ export class SkillEffects {
         const { colour, power } = flashLight(match, f);
         // The pilot grows to full reach before the first active tick.
         // Each hit sends a fresh wave down the shaft, with a longer finish.
-        const length = 650 * Math.min(1, (t + 1) / 6);
+        const length = beamReach(match, e) * Math.min(1, (t + 1) / 6);
         const age = t < 13 ? t - 6 : t < 20 ? t - 13 : t - 20;
         const pulse = age < 0 ? 0 : Math.max(0, 1 - age / (t < 20 ? 5 : 10));
         const size = (42 + (t < 20 ? 66 : 90) * pulse) * power;
@@ -592,7 +614,14 @@ export class SkillEffects {
       case 273: {
         sprite.setVisible(false);
         const origin = Number(e.originBranch ?? f.branch);
-        this.speciumRay(x, y, d, t, origin >= 278 && origin <= 280);
+        this.speciumRay(
+          x,
+          y,
+          d,
+          t,
+          origin >= 278 && origin <= 280,
+          beamReach(match, e),
+        );
         break;
       }
       case 233:
