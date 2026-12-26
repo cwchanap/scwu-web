@@ -1693,6 +1693,42 @@ describe('HEAVEN PIERCER', () => {
     expect(r.other.hp).toBe(0);
   });
 
+  function timedGrab(ticks: number, hp: number) {
+    const match = new Match('cpu', true, 3, ['toppa', 'ryuko']);
+    while (match.roundTicks <= match.fightTick) match.step({}, {});
+    const [f, other] = match.fighters;
+    Object.assign(f, { x: 900, hp: 50, stock: 3 });
+    Object.assign(other, { x: 1008, hp });
+    match.ticks = ticks;
+    for (const input of motion(keys)) match.step(input, {});
+    return { match, other };
+  }
+
+  it.each([
+    [180, 'player'],
+    [300, 'opponent'],
+  ] as const)(
+    'scores a last-second catch against %i HP after the slam',
+    (hp, winner) => {
+      const { match, other } = timedGrab(5900, hp);
+      for (let t = 0; t < 100; t++) match.step({}, {});
+      expect(match.seconds).toBe(0);
+      expect(other.action).toBe('superHeld');
+      expect(match.over).toBe(false);
+      for (let t = 0; t < 250 && !match.winner; t++) match.step({}, {});
+      expect(other.hp).toBe(hp - 180);
+      expect(match.winner).toBe(winner);
+    },
+  );
+
+  it('cannot damage the winner when time expires before the catch', () => {
+    const { match, other } = timedGrab(5980, 180);
+    for (let t = 0; t < 15; t++) match.step({}, {});
+    expect(match.winner).toBe('opponent');
+    for (let t = 0; t < 320; t++) match.step({}, {});
+    expect(other.hp).toBe(180);
+  });
+
   it('returns to the stage when a fighter joins mid-throw and lands once', () => {
     const r = setUp(1);
     const hp = r.other.hp;

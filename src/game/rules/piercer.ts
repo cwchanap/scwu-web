@@ -21,16 +21,25 @@ export function crowdedPiercer(f: Fighter, fighters: readonly Fighter[]) {
   );
 }
 
+// Both versions keep the same victim from the catch through the fall.
+export function piercerPending(f: Fighter) {
+  return (
+    f.present &&
+    f.who === 'toppa' &&
+    f.action === 'script' &&
+    (f.branch === PIERCER || f.branch === STAGE_PIERCER) &&
+    f.grabbed !== null &&
+    f.caught === f.grabbed
+  );
+}
+
 // Only the drill fall of the fighter this throw caught can finish it.
 export function piercerHolder(victim: Fighter) {
   const f = victim.struckBy;
   if (
     victim.action === 'drillDown' &&
-    f?.who === 'toppa' &&
-    f.action === 'script' &&
-    (f.branch === PIERCER || f.branch === STAGE_PIERCER) &&
-    f.grabbed === victim &&
-    f.caught === victim
+    f?.grabbed === victim &&
+    piercerPending(f)
   )
     return f;
 }

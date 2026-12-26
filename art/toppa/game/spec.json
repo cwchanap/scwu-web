@@ -5,7 +5,7 @@
   "player": 51,
   "game": {
     "keys": [
-      ["iori", 7],
+      ["iori", 8],
       ["dash", 14],
       ["ex", 3]
     ],
@@ -26,11 +26,11 @@
       "4": "DRILL",
       "5": "DIG",
       "6": "HEAVEN PIERCER",
-      "7": "MOLE RUN",
+      "8": "MOLE RUN",
       "1": "GIGA DRILL",
       "2": "FIRE IN THE HOLE",
       "3": "SPIRAL ON",
-      "8": "BORE"
+      "7": "BORE"
     },
     "new": {
       "4": {
@@ -58,12 +58,12 @@
         "steps": [12288, 12292, 12288, 12294, 12288, 12292, 12288, 12294, 8320]
       },
       "7": {
-        "window": 30,
-        "near": 16020,
-        "far": 16020,
+        "window": 24,
+        "near": 16001,
+        "far": 16001,
         "air": 0,
-        "crouch": 16020,
-        "steps": [12292, 12289, 12292, 8208]
+        "crouch": 16001,
+        "steps": [12292, 12289, 12292, 8320]
       },
       "1": {
         "window": 50,
@@ -90,12 +90,12 @@
         "steps": [12288, 12292, 12288, 12290, 12288, 12292, 12288, 12290, 8208]
       },
       "8": {
-        "window": 24,
-        "near": 16001,
-        "far": 16001,
+        "window": 30,
+        "near": 16020,
+        "far": 16020,
         "air": 0,
-        "crouch": 16001,
-        "steps": [12292, 12289, 12292, 8320]
+        "crouch": 16020,
+        "steps": [12292, 12289, 12292, 8208]
       }
     }
   },
@@ -204,7 +204,7 @@
       "probability": 20,
       "min": 200,
       "max": 450,
-      "steps": [{ "direction": 0, "command": 8, "duration": 1 }]
+      "steps": [{ "direction": 0, "command": 7, "duration": 1 }]
     },
     {
       "flags": 0,
@@ -250,7 +250,7 @@
       "max": 450,
       "needs": "hole",
       "steps": [
-        { "direction": 0, "command": 7, "duration": 1 },
+        { "direction": 0, "command": 8, "duration": 1 },
         {
           "direction": 0,
           "command": 19,
