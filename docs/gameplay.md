@@ -258,7 +258,7 @@ Each hit box spans his body to the tip of the lance or boot, so THRUST reaches a
 
 ## SAIBA
 
-SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life, five stocks and a 30% guard chip. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules, reactions and sounds are RYUKO's. She has no EX mode. Her skills and supers give her six wings until the move ends or she takes a hit.
+SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life and five stocks. A guard stops her basics completely. Guarded skills and supers deal 30% damage rounded down, except COSMO NOVA, which deals 90. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules, reactions and sounds are RYUKO's. She has no EX mode. Her skills and supers give her six wings until the move ends or she takes a hit.
 
 - **Punches.** The <kbd>G</kbd> chain is a cut (16), a backhand (16) and a thrust (26) that knocks down. The cut and the backhand reach about 170 source pixels in front of her, the thrust about 210.
 - **Kicks.** The <kbd>H</kbd> chain is a knee (10), a heel (12) and a spinning kick (18). The chains cross as RYUKO's do, on a hit or a guard.
@@ -271,17 +271,17 @@ SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 f
 
 ### Six wings
 
-The wind arrow decides which way the attack travels when the move begins. Turning around or crossing the opponent leaves that direction unchanged. Directions below assume SAIBA faces right.
+The wind arrow decides which way the attack travels when the move begins. Turning around or crossing the opponent leaves that direction unchanged. Directions below assume SAIBA faces right. Her skills gain gauge from the opponent’s reactions and give no bonus for starting a move.
 
 | Move                | Input       | Stocks | Effect                                                                                                                                                  |
 | ------------------- | ----------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| BE STILL            | ↓↓G         | 0      | Silence the wind for 0.6 s, then reverse it. A hit interrupts the change.                                                                               |
+| BE STILL            | ↓↓G         | 0      | Silence the wind for 0.6 s, then reverse it. A hit interrupts the change. A windless stage stays still.                                                 |
 | CUT · CUT · GONE    | ↓←G, G, G   | 0      | Cut twice, then thrust through to the downwind wall for 16, 18 and 30. Guard the thrust to punish her at the wall.                                      |
 | KURO · SHIRO · BOTH | ↓→H, H, H   | 0      | Guard low against black and high against white. Each deals 14 and travels 420 px downwind. If either hits, both cling for 0.7 s and deal 20.            |
 | ADVENT              | F or ↓↓H    | 0      | Clip the opponent for 12 on the way out, then plunge for 26 at the shaft of light on the upwind side.                                                   |
 | OVERSHADOW          | →↓←H        | 0      | For 0.4 s a strike sends her over the attacker for a 28-point knockdown. Throws and shots beat it.                                                      |
 | CYFLASH             | ↓→↓→G       | 1      | A ring deals 110 across the stage downwind and reaches 70 px upwind.                                                                                    |
-| AKASHIC BUSTER      | ↓←↓←G, G, G | 1      | Cut a circle, release a fire bird and dive into it for 20, 40 and 70. Wait 1.5 s for each automatic follow-up or press G again to advance early.        |
+| AKASHIC BUSTER      | ↓←↓←G, G, G | 1      | Circle, bird and dive deal 20, 40 and 70. Each step follows after 1.5 s. Press G early to dive during the bird’s 0.5 s hold before they can guard.      |
 | FEAR NOT            | ↓←↓←H       | 2      | After 0.6 s, deal 20 and daze grounded opponents for 1.2 s, 300 px downwind or 150 px upwind. Jump to escape.                                           |
 | COSMO NOVA          | ↓→↓→H       | 3      | Rise invincibly and send a 220 px nova downwind for 260 or 90 through guard. She lands open for 0.8 s.                                                  |
 | SANCTUS             | GG→HG       | 3      | Catch a grounded opponent anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 60, 60, 90 and 40, leaving them downwind. |

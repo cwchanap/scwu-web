@@ -1292,6 +1292,7 @@ const SKILLS: Partial<Record<Who, Pick>> = {
   toppa: [4, 'DRILL'],
   delta: [6, 'LUNGE'],
   fivetimes: [6, 'RED WAKE'],
+  saiba: [8, 'CUT · CUT · GONE'],
 };
 const SHOTS: Partial<Record<Who, Pick>> = {
   ryuko: [5, 'hidden sup'],
@@ -1333,6 +1334,7 @@ const SHOTS: Partial<Record<Who, Pick>> = {
   shuwa: [6, 'ULTRA SLASH'],
   toppa: [1, 'GIGA DRILL'],
   fivetimes: [4, 'COMET RISE'],
+  saiba: [9, 'KURO · SHIRO · BOTH'],
 };
 // The fighters whose basic attack throws an object (their kick is a shot), and
 // the one whose kick only reaches from farther.
@@ -1474,9 +1476,8 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
     30_000,
   );
 
-  it('meets a skill of every fighter but SAIBA and the practice dummy, and a shot of all but ten', () => {
-    // SAIBA has no skill yet (HPA-1051), nor a shot.
-    expect(FIGHTERS.filter((who) => !SKILLS[who])).toEqual(['saiba']);
+  it('meets a skill of every fighter but the practice dummy, and a shot of all but nine', () => {
+    expect(FIGHTERS.filter((who) => !SKILLS[who])).toEqual([]);
     // Six throw none; YINAN's, DORA's and DELTA's entries once taken for shots
     // are strikes of the body (turned aside only while the lance was tested
     // against hurtboxes), and are met at point blank below.
@@ -1490,7 +1491,6 @@ describe('DELTA’s move memory against every fighter (HPA-1009)', () => {
       'yinan',
       'dora',
       'delta',
-      'saiba',
     ]);
   });
 

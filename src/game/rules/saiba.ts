@@ -105,7 +105,7 @@ export function wingsBegin(m: Match, f: Fighter, key: number) {
   if (f.who !== 'saiba' || !wingMove(key)) return;
   const dir = m.wind.dir || m.wind.resume || f.facing;
   f.wings = { dir, left: m.cameraX, start: f.x };
-  if (key === STILL) {
+  if (key === STILL && (m.wind.dir || m.wind.resume)) {
     f.wings.calm = true;
     m.wind.resume = dir;
     m.wind.dir = 0;
@@ -127,7 +127,7 @@ export function wingsStep(m: Match, f: Fighter, history: number[]) {
   const other = w.left + WIDTH - (edge - w.left);
   switch (f.branch) {
     case STILL:
-      if (t >= (m.wind.gale ? 20 : 60)) {
+      if (w.calm && t >= (m.wind.gale ? 20 : 60)) {
         turnWind(m, dir);
         releaseCalm(m, w);
         f.age = 60;

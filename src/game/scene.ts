@@ -2821,17 +2821,17 @@ export class TrainingScene extends Phaser.Scene {
     facing: -1 | 1,
     color = pose.color ?? NORMAL_COLOR,
     palette = 0,
+    fighter?: Who,
   ) {
-    const p = placement(
-      pose,
-      pose.width,
-      pose.height,
-      x / ART_SCALE,
-      y / ART_SCALE,
-      facing === -1,
-    );
+    const px = x / ART_SCALE,
+      py = y / ART_SCALE;
+    const body =
+      fighter && fighterPlacement(fighter, pose, px, py, facing === -1);
+    const p =
+      body ?? placement(pose, pose.width, pose.height, px, py, facing === -1);
     this.paint(sprite, pose, color, who, palette)
       .setOrigin(0)
+      .setScale(ART_SCALE * (body?.scale ?? 1))
       .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
       .setFlip(p.flip_x, p.flip_y);
   }
@@ -3270,6 +3270,7 @@ export class TrainingScene extends Phaser.Scene {
           return trail.samples.map((sample, i) => ({
             ...sample,
             who: actor.who,
+            fighter: 'clip' in actor ? undefined : actor.who,
             palette: this.paletteOf(actor.who, owner),
             depth: depth - 1e-8 + i * 1e-10,
             screen: object?.screen ?? false,
@@ -3287,6 +3288,7 @@ export class TrainingScene extends Phaser.Scene {
         wakeImages(f).map((image, i) => ({
           ...image,
           who: f.who,
+          fighter: f.who,
           palette: this.paletteOf(f.who, index),
           depth: depthOf(FIGHTER_Z - 2, index) + i * 1e-10,
           screen: false,
@@ -3309,6 +3311,7 @@ export class TrainingScene extends Phaser.Scene {
           image.facing,
           image.color,
           image.palette,
+          image.fighter,
         );
         if (image.alpha !== undefined)
           sprite.setAlpha(sprite.alpha * image.alpha);

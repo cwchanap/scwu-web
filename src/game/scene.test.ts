@@ -194,6 +194,7 @@ const boot = (onMenu?: () => void, seed?: number) => {
           o.texture = args[0];
         if (method === 'setTexture') o.frame = args[1];
         if (method === 'setFlip') o.flipX = args[0];
+        if (method === 'setScale') o.scale = args[0];
         if (method === 'setDepth') o.depth = args[0];
         if (method === 'setText' && typeof args[0] === 'string')
           o.text = args[0];
@@ -8834,7 +8835,13 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     (view as unknown as { paused: boolean }).paused = true;
     const update = () => (view.update as (t: number, d: number) => void)(0, 10);
     const pool = (name: string) =>
-      view[name] as { visible: boolean; alpha: number; x: number; y: number }[];
+      view[name] as {
+        visible: boolean;
+        alpha: number;
+        x: number;
+        y: number;
+        scale: number;
+      }[];
     return { scene, view, update, pool };
   };
 
@@ -8873,6 +8880,34 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     update();
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
   });
+
+  it.each(['back', 'air'])(
+    'scales SAIBA’s %s dash trail with her body and restores full size for object trails',
+    (dash) => {
+      const { view, update, pool } = draw();
+      const m = new Match('practice', false, 3, ['saiba', 'ryuko']);
+      view.match = m;
+      const [f] = m.fighters;
+      if (dash === 'air') {
+        m.step({ jump: true }, {});
+        for (let t = 1; t < 15; t++) m.step({}, {});
+        m.step({ dash: true, right: true }, {});
+      } else m.step({ dash: true, left: true }, {});
+      update();
+      const { x, y, scale } = pool('sprites')[0];
+      m.step({}, {});
+      update();
+      const ghost = pool('trailSprites')[0];
+      expect(ghost).toMatchObject({ visible: true, x, y, scale });
+
+      // Reuse the same pooled sprite for an object owned by SAIBA.
+      const cat = spawn(m, 0, 19110, { x: f.x, y: 0 });
+      cat.trail = f.trail;
+      f.trail = null;
+      update();
+      expect(ghost).toMatchObject({ visible: true, scale: ART_SCALE });
+    },
+  );
 
   it.each([0, 1])(
     'keeps the gale halo over SAIBA’s crown in seat %i',

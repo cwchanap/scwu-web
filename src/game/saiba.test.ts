@@ -12,7 +12,7 @@ import type { Input, Mode, PracticeOptions } from './matchTypes';
 import { scenarioOf, type Battle } from './story';
 import { drawSaibaExpression } from './saibaExpression';
 import { fitSaibaHead } from './saibaSprite';
-import { wingsStep } from './rules/saiba';
+import { wingsBegin, wingsStep } from './rules/saiba';
 import { stars } from './rules';
 import { playing, RYUKO, spawn } from './testing';
 import type { WindSetting } from './wind';
@@ -361,8 +361,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       expect(guarded.mine.filter((a) => steps.includes(a as never))).toEqual(
         steps,
       );
-      // Her basics are strikes a guard stops whole: only a kind with bit 4
-      // chips (her skills to come).
+      // Her basics lack the chip bit (4), so a guard stops them whole.
       expect(guarded.other.hp).toBe(LIFE);
     }
   });
@@ -521,6 +520,18 @@ describe("SAIBA's wind", () => {
     [2, { crouch: true }],
     [3, P],
   ]);
+
+  it('leaves a windless match still when a summoned SAIBA casts BE STILL', () => {
+    const m = match(['ryuko', 'ryuko']);
+    m.useCheats({ ...DEFAULT_CHEATS, enabled: true });
+    const f = m.summon('saiba', 1)!;
+    f.branch = 19000;
+    wingsBegin(m, f, f.branch);
+    expect(m.wind).toEqual({ dir: 0, gale: false });
+    f.age = 60;
+    wingsStep(m, f, []);
+    expect(m.wind).toEqual({ dir: 0, gale: false });
+  });
 
   it('keeps a gale triggered by a lingering cat through the other SAIBA’s calm', () => {
     const m = match(['saiba', 'saiba']);
@@ -801,7 +812,7 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       wait(24, guard);
       tick('H', guard);
       wait(120, guard);
-      expect(hits).toEqual([14]);
+      expect(hits).toEqual(crouch ? [4, 14] : [14, 4]);
     }
   });
   it('leaves downwind, catches the opponent with a wing and lands at the shaft', () => {
@@ -935,6 +946,19 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
     expect(hits).toEqual([]);
     expect(other.held).toBeFalsy();
   });
+  it('chips for 30% on guarded cuts and CYFLASH', () => {
+    const guard = { guard: true };
+    const cuts = cast('DBG', side, 135);
+    cuts.wait(16, guard);
+    cuts.tick('G', guard);
+    cuts.wait(30, guard);
+    cuts.tick('G', guard);
+    cuts.wait(100, guard);
+    expect(cuts.hits).toEqual([4, 5, 9]);
+    const flash = cast('DFDFG', side);
+    flash.wait(180, guard);
+    expect(flash.hits).toEqual([33]);
+  });
   it('takes 90 through guard with a nova', () => {
     const { wait, hits } = cast('DFDFH', side);
     wait(250, { guard: true });
@@ -953,6 +977,12 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       expect(moves).toEqual(expect.arrayContaining([19031, 19032, 19033]));
       expect(hits).toEqual([20, 40, 70]);
     }
+  });
+  it('lets the opponent guard an automatic dive after the bird releases them', () => {
+    const { tick, hits } = cast('DBDBG', side, 130);
+    for (let t = 0; t < 400 && hits.length < 3; t++)
+      tick('', { guard: hits.length === 2 });
+    expect(hits).toEqual([20, 40, 21]);
   });
   it('dazes through guard to 300 source px downwind and 150 upwind, only on the floor', () => {
     for (const upwind of [false, true]) {
