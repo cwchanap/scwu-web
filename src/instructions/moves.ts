@@ -5385,7 +5385,7 @@ export const GUIDES_DATA = {
           {
             name: 'BORE',
             input: '<span class="motion">↓↓</span><kbd>G</kbd>',
-            desc: 'She digs a hole in the floor where she stands, about half a second, and can be hit while she digs. It stays until the round ends.',
+            desc: 'She digs a hole in the floor where she stands, about half a second, and can be hit while she digs. It stays until FIRE IN THE HOLE, a successful HEAVEN PIERCER or the end of the round.',
             cost: 0,
           },
           {

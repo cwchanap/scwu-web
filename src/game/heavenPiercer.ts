@@ -241,9 +241,18 @@ function piercing(f: Fighter) {
 }
 
 // Use the scene's existing floor clipping for both sides of the grab.
-export function piercerSink(f: Fighter, height: number) {
+export function piercerSink(
+  f: Fighter,
+  height: number,
+  fighters: readonly Fighter[],
+) {
   const thrower = f.held?.holder ?? f;
-  if (!piercing(thrower) || thrower.age >= 25) return 0;
+  if (
+    !piercing(thrower) ||
+    thrower.age >= 25 ||
+    crowdedPiercer(thrower, fighters)
+  )
+    return 0;
   return Math.round(height * ramp(thrower.age, 12, 25));
 }
 
