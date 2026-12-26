@@ -9,6 +9,7 @@ import { fighterPlacement, fighterPose } from './matchActors';
 import { LIFE } from './matchWorld';
 import type { Input, Mode, PracticeOptions } from './matchTypes';
 import { scenarioOf, type Battle } from './story';
+import { fitSaibaHead } from './saibaSprite';
 import { wingsStep } from './rules/saiba';
 import { stars } from './rules';
 import { playing, RYUKO, spawn } from './testing';
@@ -191,6 +192,23 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     expect(right.top).toBeCloseTo(ryuko.top);
     expect(left.top).toBeCloseTo(right.top);
     expect(left.left + pose.width * left.scale).toBeCloseTo(600 - right.left);
+  });
+
+  it('fits the head to 36% of the stance and keeps the crown and soles fixed', () => {
+    const { image, width, height } = fighterPose(duel().f);
+    const pivot = CHARACTERS.saiba.headPivots![image]!;
+    const [x, y] = pivot;
+    // Each pixel identifies its source position so this checks the actual
+    // mapping independent of palette or the animation's idle frame.
+    const data = new Uint8ClampedArray(width * height * 4);
+    const pixels = new Uint32Array(data.buffer);
+    for (let i = 0; i < pixels.length; i++) pixels[i] = i + 1;
+    fitSaibaHead({ data, width, height }, pivot);
+    const sourceRow = (row: number) =>
+      Math.floor((pixels[row * width + x] - 1) / width);
+    expect(sourceRow(y)).toBe(y);
+    expect(sourceRow(y + 84)).toBe(y + 92);
+    expect(sourceRow(height - 3)).toBe(height - 3);
   });
 
   it('keeps the same scale about the grip when held upside down', () => {
