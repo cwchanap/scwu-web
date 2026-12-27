@@ -494,6 +494,43 @@ describe('story battles', () => {
     }
   });
 
+  it('credits a delayed KO to 5-TIMES even after another fighter hits the victim', () => {
+    const match = Match.story(
+      'fivetimes',
+      battle({
+        slots: [
+          slot({
+            player: ROSTER.indexOf('ryuko'),
+            flags: 0x100,
+            life: 50,
+            power: 10,
+            scorer: 0,
+            points: 100,
+          }),
+          slot(),
+          null,
+        ],
+      }),
+    );
+    fight(match);
+    const [one, victim, other] = match.fighters;
+    [one.x, victim.x, other.x] = [600, 760, 1300];
+    match.step({ iori: true }, {});
+    for (let t = 0; t < 45 && !one.hits; t++) match.step({}, {});
+    expect(one.hits).toBe(1);
+    match.step({}, {});
+    // An intervening contact leaves the victim at 1 HP and changes caught.
+    victim.caught = other;
+    victim.hp = 1;
+    one.hp = other.hp = 100;
+    one.power = other.power = one.stock = other.stock = 0;
+    match.step({}, {});
+    match.step({}, {});
+    expect([one.hits, victim.hp]).toEqual([2, 0]);
+    expect(one).toMatchObject({ points: 100, hp: 150, power: 10 });
+    expect(other).toMatchObject({ points: 0, hp: 100, power: 0 });
+  });
+
   it("scales the slot's KO bonus with the taker's effective maximum (HPA-767)", () => {
     // The bonus is the fallen slot's `life` (30–100 in the shipped stories),
     // a transfer like any scripted gain: it reads as its share of the

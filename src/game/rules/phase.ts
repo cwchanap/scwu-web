@@ -117,14 +117,14 @@ export interface Phase {
   table: readonly CpuEntry[] | null;
 }
 
-// A hit has taken the fighter's life from `before` to what it is now: he is due
+// Use the whole contact's damage, including any delayed strikes. He is due
 // for his phase if that crosses the spec's mark and leaves him standing. Calls
 // memoryEnd, which ends a full recall for him. Returns whether he is due now.
-export function phaseHit(f: Fighter, before: number) {
+export function phaseHit(f: Fighter, before: number, after: number) {
   const spec = phaseOf(f.who);
-  if (!spec || f.phase || f.hp <= 0) return false;
+  if (!spec || f.phase || after <= 0) return false;
   const mark = lifeMark(f, spec.at);
-  if (before <= mark || f.hp > mark) return false;
+  if (before <= mark || after > mark) return false;
   f.phase = {
     due: true,
     safe: true,
