@@ -18,7 +18,7 @@ import { playing, RYUKO, spawn } from './testing';
 import type { WindSetting } from './wind';
 
 // SAIBA (authored: art/saiba/game, HPA-1051) plays RYUKO's export with her
-// drawings, his sounds and her own basic attacks (moves.json, a greatsword),
+// drawings, her own sounds (saibaSounds.test.ts) and basic attacks (moves.json, a greatsword),
 // and brings the wind (rules/wind.ts roundWind). `side` 0 stands on the left
 // facing right, 1 on the right facing left, `gap` web px from a standing
 // RYUKO, with three stocks.

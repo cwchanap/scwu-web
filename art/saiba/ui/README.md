@@ -37,9 +37,10 @@ to `game/ui/hud-face.png`, then run `python3 -I art/saiba/tools/ui.py bands`.
 eight values in scheme order, starting with the original. The hand-picked
 ramps change only the coat, skirt, boots, robe bands and cuirass described in
 [the key colour table](../README.md#game-colours). The halo and sword retain
-their separate golds. So does the portrait (HPA-1053): `ui.py bands` gives its robe trim the bands' golds,
-so the schemes repaint the trim there too, and its halo, sword, pendant, anklets and cats never change. The nameplate is independent of the
-fighter palette.
+their separate golds. On the portrait `ui.py bands` gives the robe trim the
+bands' golds (HPA-1053), so the schemes repaint the trim there too. Its halo,
+sword, pendant, anklets and cats never change. The nameplate is independent of
+the fighter palette.
 
 With both keys pulled, run `python3 -I art/saiba/tools/ui.py name schemes`
 to rebuild the name and the seven pairs under `ui/schemes/`. Each pair uses
