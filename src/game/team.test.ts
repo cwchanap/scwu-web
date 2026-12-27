@@ -521,12 +521,13 @@ describe('story battles', () => {
     match.step({}, {});
     // An intervening contact leaves the victim at 1 HP and changes caught.
     victim.caught = other;
+    victim.hitStop = 16;
     victim.hp = 1;
     one.hp = other.hp = 100;
     one.power = other.power = one.stock = other.stock = 0;
     match.step({}, {});
     match.step({}, {});
-    expect([one.hits, victim.hp]).toEqual([2, 0]);
+    expect([one.hits, victim.hp, victim.hitStop]).toEqual([2, 0, 0]);
     expect(one).toMatchObject({ points: 100, hp: 150, power: 10 });
     expect(other).toMatchObject({ points: 0, hp: 100, power: 0 });
   });
