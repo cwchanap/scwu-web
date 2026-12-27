@@ -43,6 +43,7 @@ export interface Flurry {
   delay: number;
   remaining: number;
   damage: number;
+  triggeredPhase: boolean;
 }
 
 export const BEAT = 3;

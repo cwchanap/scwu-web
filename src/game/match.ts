@@ -1248,19 +1248,16 @@ export class Match {
     guardOne = false,
     incoming = true,
   ) {
-    return this.applyLoss(
-      f,
-      this.reducedLoss(f, loss, floor),
+    return this.applyLoss(f, this.reducedLoss(f, loss, floor), {
       guardOne,
       incoming,
-    );
+    });
   }
 
   private applyLoss(
     f: Fighter,
     loss: number,
-    guardOne = false,
-    incoming = true,
+    { guardOne = false, incoming = true, remaining = 0 } = {},
   ) {
     const before = f.hp;
     if (guardOne) loss = Math.min(loss, Math.max(0, f.hp - 1));
@@ -1274,7 +1271,7 @@ export class Match {
     // The hold a move of the opponent's had on him is lost to it: that move
     // finds him no more (finds). One who stands in no move (his shot, or his
     // tap, struck last) has no hold to lose: his next move is as against any.
-    if (incoming && phaseHit(f, before))
+    if (incoming && phaseHit(f, before, f.hp - remaining))
       for (const o of this.fighters)
         if (o.caught === f && o.action === 'script') o.broke = f;
     // A loss that leaves no life drops the player to priority 0x3c
@@ -1327,7 +1324,7 @@ export class Match {
   // to +0x12's player (0 the striker, +0xdef9's, n seat n − 1), another's its
   // slot's +0xf to that slot's +0x12; and that slot's KO bonus (bits 7–8)
   // gives its life and power (+0x10, +0x11) to the 1P (1) or the striker (2).
-  private knockOut(f: Fighter) {
+  private knockOut(f: Fighter, by?: Fighter) {
     // The fall counts from the KO: a lose action that restores life on its
     // first step (DoraEmon's KO RELOAD takes him to 1, PC 833; ALPHA's KO
     // Boss, PC 1037) is never seen at 0 by the run loop, which keeps its
@@ -1343,7 +1340,7 @@ export class Match {
     const { battle } = this;
     if (!battle) return;
     const slot = this.slots[this.fighters.indexOf(f)];
-    const { caught } = f;
+    const caught = by || f.caught;
     const striker =
       caught && ('clip' in caught ? this.fighters[caught.owner] : caught);
     const pick = (n: number) =>
@@ -5496,7 +5493,9 @@ export class Match {
     const scoring = this.picking?.winner === null;
     this.flurries = this.flurries.filter((burst) => {
       const { f, target, facing, remaining } = burst;
-      if (!target.present || !target.hp || phaseSafe(target)) return false;
+      if (!target.present || !target.hp) return false;
+      // Only the contact that started the phase may finish through it.
+      if (phaseSafe(target) && !burst.triggeredPhase) return false;
       if (!scoring) {
         if (this.freeze && target.hitStop > 0) return true;
         if (--burst.delay) return true;
@@ -5506,15 +5505,16 @@ export class Match {
         const loss = Math.ceil(burst.damage / burst.remaining);
         burst.damage -= loss;
         burst.remaining--;
-        f.damage += this.applyLoss(target, loss);
+        f.damage += this.applyLoss(target, loss, { remaining: burst.damage });
+        burst.triggeredPhase = phaseSafe(target);
         f.hits++;
         target.struck++;
-      } while (scoring && burst.remaining && target.hp && !phaseSafe(target));
-      if (!target.hp) this.knockOut(target);
+      } while (scoring && burst.remaining && target.hp);
+      if (!target.hp) this.knockOut(target, f);
       const [dx, dy] = OFFSETS[remaining - 1];
       const x = target.x + burst.x;
       const y = target.y + burst.y;
-      const last = !burst.remaining || !target.hp || phaseSafe(target);
+      const last = !burst.remaining || !target.hp;
       // Use the light axe spark between contacts to keep launches legible.
       this.spark(f, 274, { x: x + facing * dx, y: y + dy, facing });
       if (last) this.showCount(f, target, { x, y });
@@ -5665,10 +5665,15 @@ export class Match {
       // Reduce once before sharing the damage. Blocks and armour keep
       // their original chip, stop and power rules.
       const total = this.reducedLoss(target, strength);
+      // An already lethal contact goes straight to the KO action, skipping
+      // the power and stop that a normal hit reaction would grant.
       const times =
-        total && !blocked && !formHolds(target) ? strikes(f, source) : 1;
-      const loss = this.applyLoss(target, Math.ceil(total / times));
-      if (times > 1 && target.hp)
+        total && total < target.hp && !blocked && !formHolds(target)
+          ? strikes(f, source)
+          : 1;
+      const first = Math.ceil(total / times);
+      const loss = this.applyLoss(target, first, { remaining: total - first });
+      if (times > 1)
         this.flurries.push({
           f,
           target,
@@ -5678,6 +5683,7 @@ export class Match {
           delay: BEAT,
           remaining: times - 1,
           damage: total - loss,
+          triggeredPhase: phaseSafe(target),
         });
 
       // Authored (HPA-1357): a giant that stands takes the damage and the
@@ -5731,7 +5737,7 @@ export class Match {
         spark: { kind: box.kind, blocked },
       });
       // One label per contact, once the last strike has landed.
-      if (!blocked && strength && (times === 1 || !target.hp))
+      if (!blocked && strength && times === 1)
         this.showCount(f, target, centre);
     }
     // 0x40f36a: a player's box meeting an object's body queues its hit
