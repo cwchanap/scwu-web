@@ -2,7 +2,8 @@
 
 The 35 one-shots in `../game/sound/` are original ElevenLabs recordings.
 [Production flow](https://elevenlabs.io/app/flows/cXMwY1TrrhSQYe0LZiPv) · No music or game audio was sampled.
-The cue names describe intended uses for HPA-1053.
+HPA-1053 wired them: the `cues`, `sounds` and `volumes` of `../game/spec.json` say which tick plays which.
+SANCTUS and OVERSHADOW have no line of their own, and her kicks keep the cast's whoosh.
 
 ## Voice
 

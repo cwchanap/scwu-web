@@ -297,6 +297,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       'DASH F',
       'DASH B',
       'ADVENT',
+      '---cpu---',
       'UPDRAFT',
       'GO IN PEACE',
       'P',
@@ -879,13 +880,16 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
 
   it('starts a gale on a hit, howls once, and resets the halo with the round', () => {
     const { match, f, other, tick, wait } = cast('', side, 128);
+    // The gale's object plays the howl as it is made.
+    const HOWL = script(19104, 'saiba').events.find((e) => e.op === 'sound')!
+      .index as number;
     let howls = 0;
     function punch() {
       other.x = f.x + f.facing * 128;
       tick('', P);
       for (let i = 0; i < 95; i++) {
         tick();
-        howls += match.sounds.filter((s) => s.index === 20000).length;
+        howls += match.sounds.filter((s) => s.index === HOWL).length;
       }
     }
     f.hp = 180;

@@ -269,7 +269,7 @@ Both tables use REAP from 60 to 190 source pixels. FLASHBACK requires a learned 
 
 ## SAIBA
 
-SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life and five stocks. A guard stops her basics completely. Guarded skills and supers deal 30% damage rounded down, except COSMO NOVA, which deals 90. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules, reactions and sounds are RYUKO's. She has no EX mode. Her skills and supers give her six wings until the move ends or she takes a hit.
+SAIBA is the fifth authored fighter (HPA-1051), on the select screen's cell 33 for VS single and free practice. She has no original file: she plays RYUKO's export with her own drawings, a greatsword in hand, and has 520 life and five stocks. A guard stops her basics completely. Guarded skills and supers deal 30% damage rounded down, except COSMO NOVA, which deals 90. Her walk, jumps, double jump, dashes, air dash, chain and cancel rules and reactions are RYUKO's. She has no EX mode. Her skills and supers give her six wings until the move ends or she takes a hit.
 
 - **Punches.** The <kbd>G</kbd> chain is a cut (16), a backhand (16) and a thrust (26) that knocks down. The cut and the backhand reach about 170 source pixels in front of her, the thrust about 210.
 - **Kicks.** The <kbd>H</kbd> chain is a knee (10), a heel (12) and a spinning kick (18). The chains cross as RYUKO's do, on a hit or a guard.
@@ -298,3 +298,10 @@ The wind arrow decides which way the attack travels when the move begins. Turnin
 | SANCTUS             | GG→HG       | 3      | Catch a grounded opponent anywhere on screen upwind or within 100 px downwind. Three pillars and a throw deal 60, 60, 90 and 40, leaving them downwind. |
 
 A hit that leaves SAIBA at 30% life or less (normally 156 HP) raises a gale for the rest of the round. Listen for the howl and look for her faint halo and the doubled arrow. BE STILL now takes 0.2 s and the cats cross the whole stage.
+
+### Her stage, colours, sounds and CPU
+
+- **Her stage** is the Greek temple (HPA-1053): a VS single or practice pick of her opens on it, as DELTA's opens on Space Night.
+- **Colours.** Her eight schemes repaint her coat, skirt and boots, and her robe's trim and cuirass, in both forms and on her portrait. Her wings, her halo, the two cats and her effects look the same in all of them.
+- **Sounds.** She has her own voice and effects (`art/saiba/sound/README.md`). Each skill and super calls its name but OVERSHADOW, which shouts only as it lands, and SANCTUS, whose three pillars ring three chords. The wings open with a wingbeat and close with a flutter; a gust blows as each round opens, where the cast call their names, and as BE STILL turns the wind. Her kicks keep the cast's whoosh.
+- **Her CPU** asks one thing before it picks a move: is the opponent downwind of her? With the wind right she sends the cats from far, casts CUT · CUT · GONE from anywhere, and now and then CYFLASH, AKASHIC BUSTER, FEAR NOT or COSMO NOVA. With it wrong she turns it with BE STILL from far, takes the other side with ADVENT from the middle, throws or casts OVERSHADOW up close, and now and then SANCTUS. The sword chain is in both. GONE takes her past the opponent, so the two swap many times a round.

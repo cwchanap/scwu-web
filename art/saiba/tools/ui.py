@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage as ndi
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -66,6 +67,29 @@ def variants():
             hud.crop((54, 48, 124, 69)).save(OUT / "hud-face.png")
 
 
+# Golds of the chosen portrait that are no robe trim: the halo, the feather clasp, the sword's guard and pommel, the
+# pendant, the two anklets and the cats' eyes and bells. A gold patch that starts in one of these boxes (left, top,
+# right, bottom) stays gold in every scheme.
+KEEP_GOLD = [(58, 0, 185, 74), (96, 74, 110, 87), (53, 95, 109, 128), (99, 147, 113, 160), (106, 131, 133, 147),
+             (66, 284, 83, 305), (81, 322, 106, 342), (0, 350, 220, 406)]
+
+
+def bands():
+    """Give the portrait's robe trim the bands' golds, one shade off the halo's, so that the schemes recolour the trim
+    alone, as on the six-wing sprites. A portrait that has them is left as it is."""
+    path = GAME / "portrait.png"
+    spr = np.array(Image.open(path).convert("RGBA"))
+    ramp = keys.colours(keys.RAMPS["gold"])
+    gold = spr[..., 3].astype(bool) & np.any([(spr[..., :3] == c).all(-1) for c in ramp], axis=0)
+    lab, _ = ndi.label(gold, np.ones((3, 3)))
+    for i, (rows, cols) in enumerate(ndi.find_objects(lab), 1):
+        if any(l <= cols.start and cols.stop <= r and t <= rows.start and rows.stop <= b for l, t, r, b in KEEP_GOLD):
+            continue
+        for source, target in zip(ramp, keys.colours(keys.BANDS)):
+            spr[(lab == i) & (spr[..., :3] == source).all(-1), :3] = target
+    Image.fromarray(spr).save(path)
+
+
 def schemes():
     table = json.loads((GAME / "palettes.json").read_text())
     SCHEMES.mkdir(parents=True, exist_ok=True)
@@ -77,12 +101,14 @@ def schemes():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("steps", choices=["variants", "name", "schemes"], nargs="+")
+    parser.add_argument("steps", choices=["variants", "bands", "name", "schemes"], nargs="+")
     GAME.mkdir(parents=True, exist_ok=True)
     for step in parser.parse_args().steps:
         if step == "name":
             select_art.lettering("SAIBA").save(GAME / "name.png")
         elif step == "variants":
             variants()
+        elif step == "bands":
+            bands()
         else:
             schemes()

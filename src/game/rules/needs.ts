@@ -24,6 +24,11 @@ import { wakeBehind } from './wake';
 //   is not paid for again while it runs (FIVE TIMES FASTER).
 // - wake (HPA-1081): WAKE_CROSSING of its afterimages wait on the far side of the
 //   target, so calling them brings them through it (CATCH UP).
+// - downwind, upwind (HPA-1053): the side of its fighter the target stands on, by
+//   the stage's wind. Exactly one of the two holds, so a table that puts one on
+//   each of its rows is two tables that swap as the target crosses or the wind
+//   turns (SAIBA). With no wind every target is downwind, since her moves then go
+//   the way she faces, and a wind held still for its turn counts as it blew.
 
 export const CPU_NEEDS = [
   'piercer',
@@ -36,6 +41,8 @@ export const CPU_NEEDS = [
   'brCrowd',
   'outsideBr',
   'dark',
+  'downwind',
+  'upwind',
 ] as const;
 export type CpuNeed = (typeof CPU_NEEDS)[number];
 
@@ -54,6 +61,8 @@ export interface CpuSight {
   br?: boolean;
   crowd?: boolean;
   dark?: boolean;
+  // The way the stage's wind blows: -1 left, 1 right, 0 or absent none.
+  wind?: number;
 }
 
 // What they read of the fighter itself.
@@ -96,5 +105,9 @@ export function needMet(
       return !self.timed;
     case 'wake':
       return wakeBehind(self, target) >= WAKE_CROSSING;
+    case 'downwind':
+      return (target.x - self.x) * (sight.wind ?? 0) >= 0;
+    case 'upwind':
+      return (target.x - self.x) * (sight.wind ?? 0) < 0;
   }
 }

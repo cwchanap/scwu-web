@@ -411,6 +411,27 @@ describe('CPU entries that ask of their fighter (SCWU-81)', () => {
     expect(pick('untimed', { timed: { ticks: null } })).toEqual({});
   });
 
+  it('picks a `downwind` or an `upwind` entry by the side the target stands on, never both', () => {
+    const sight = (wind?: number) => ({
+      closing: new Set<{ x: number }>(),
+      lifeLine: 30,
+      wind,
+    });
+    // It stands at 300, its target at 600: a wind to the right carries to it.
+    expect(pick('downwind', {}, sight(1))).toEqual(yes);
+    expect(pick('upwind', {}, sight(1))).toEqual({});
+    expect(pick('downwind', {}, sight(-1))).toEqual({});
+    expect(pick('upwind', {}, sight(-1))).toEqual(yes);
+    // From the target's other side the two swap.
+    expect(pick('downwind', { x: 900 }, sight(1))).toEqual({});
+    expect(pick('upwind', { x: 900 }, sight(1))).toEqual({ left: true });
+    // With no wind every target is downwind.
+    for (const wind of [0, undefined]) {
+      expect(pick('downwind', {}, sight(wind))).toEqual(yes);
+      expect(pick('upwind', {}, sight(wind))).toEqual({});
+    }
+  });
+
   it('picks a `wake` entry only with WAKE_CROSSING afterimages past the target', () => {
     // It stands at 300, its target at 600.
     type Waiting = Fighter['wake']['waiting'][number];

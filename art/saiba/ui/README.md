@@ -29,7 +29,7 @@ as `portraits.png` and `faces.png`, run `python3 -I art/saiba/tools/ui.py varian
 This puts the candidates and HUD face in `out/ui/`. New drawings
 need new crop coordinates. The owner selected B for both pieces. Copy `out/ui/portrait-b.png`
 to `game/ui/portrait.png`, `out/ui/tile-b.png` to `game/ui/tile.png` and `out/ui/hud-face.png`
-to `game/ui/hud-face.png`.
+to `game/ui/hud-face.png`, then run `python3 -I art/saiba/tools/ui.py bands`.
 
 ## Costume colours
 
@@ -37,8 +37,9 @@ to `game/ui/hud-face.png`.
 eight values in scheme order, starting with the original. The hand-picked
 ramps change only the coat, skirt, boots, robe bands and cuirass described in
 [the key colour table](../README.md#game-colours). The halo and sword retain
-their separate golds. The portrait uses fixed colours throughout, including
-both cats. The nameplate is independent of the fighter palette.
+their separate golds. So does the portrait (HPA-1053): `ui.py bands` gives its robe trim the bands' golds,
+so the schemes repaint the trim there too, and its halo, sword, pendant, anklets and cats never change. The nameplate is independent of the
+fighter palette.
 
 With both keys pulled, run `python3 -I art/saiba/tools/ui.py name schemes`
 to rebuild the name and the seven pairs under `ui/schemes/`. Each pair uses
