@@ -5404,7 +5404,7 @@ export const GUIDES_DATA = {
           {
             name: 'DRILL TOSS',
             input: '<span class="motion">↓←</span><kbd>G</kbd>',
-            desc: 'Throw a spinning drill straight ahead for one hit at mid-range. It deals 18 damage or 3 on guard. A bit already stuck in the opponent stays ready for BLAST.',
+            desc: 'Throw a spinning drill nearly the full width of the screen. It hits once for 18 damage or 3 on guard. A bit already stuck in the opponent stays ready for BLAST.',
             cost: 0,
           },
           {

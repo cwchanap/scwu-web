@@ -288,6 +288,15 @@ describe('DRILL TOSS (↓←G)', () => {
     expect(r.now()).toBe(BLAST);
   });
 
+  it('reaches a standing RYUKO nearly a screen away', () => {
+    const r = rig();
+    r.put(330, 1090);
+    const hp = r.other.hp;
+    r.press(motion('d b b+G'));
+    r.idle(80);
+    expect(hp - r.other.hp).toBe(18);
+  });
+
   it('expires at range while Toppa recovers', () => {
     const r = rig();
     r.put(330, 1140);

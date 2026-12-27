@@ -548,15 +548,13 @@ export class SkillEffects {
         case 16080: // DRILL TOSS hands off to the shot after the release tick.
           if (t <= 16) {
             const release = t === 16;
-            this.stamp(
-              Math.floor(t / 2) % 3,
+            this.tossBit(
               x + d * (release ? 74 : -51),
               y - (release ? 106 : 146),
-              76,
-              40,
-              1,
+              d,
+              t,
               release ? 0 : -d * 1.95,
-            ).setFlip(d < 0, false);
+            );
           }
           break;
         case 16030: // DRILL
@@ -756,6 +754,13 @@ export class SkillEffects {
     }
   }
 
+  private tossBit(x: number, y: number, d: number, age: number, angle = 0) {
+    this.stamp(Math.floor(age / 2) % 3, x, y, 76, 40, 1, angle).setFlip(
+      d < 0,
+      false,
+    );
+  }
+
   private toppa(e: Effect, sprite: Phaser.GameObjects.Image) {
     const x = e.x / ART_SCALE,
       y = e.y / ART_SCALE,
@@ -824,7 +829,10 @@ export class SkillEffects {
         break;
       }
       case 16074: // The same loose bit also falls from a stuck charge.
-        if (e.originBranch === 16080) sprite.x += d * TOSS_OFFSET * ART_SCALE;
+        if (e.originBranch === 16080) {
+          sprite.setVisible(false);
+          this.tossBit(x + d * TOSS_OFFSET, y, d, t);
+        }
         break;
       case 16081: {
         const centre = x + d * TOSS_OFFSET;
@@ -838,10 +846,7 @@ export class SkillEffects {
           32,
           0.8,
         ).setFlip(d < 0, false);
-        this.stamp(Math.floor(t / 2) % 3, centre, y, 76, 40).setFlip(
-          d < 0,
-          false,
-        );
+        this.tossBit(centre, y, d, t);
         this.light(GOLD, centre - d * 25, y, 40, d * t * 0.21, 0.85);
         break;
       }

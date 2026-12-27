@@ -194,7 +194,10 @@ const boot = (onMenu?: () => void, seed?: number) => {
           o.texture = args[0];
         if (method === 'setTexture') o.frame = args[1];
         if (method === 'setFlip') o.flipX = args[0];
-        if (method === 'setScale') o.scale = args[0];
+        if (method === 'setScale') {
+          o.scale = args[0];
+          o.scaleY = args[1] ?? args[0];
+        }
         if (method === 'setDepth') o.depth = args[0];
         if (method === 'setBlendMode') o.blendMode = args[0];
         if (method === 'setText' && typeof args[0] === 'string')
@@ -616,6 +619,90 @@ describe('SHUWA and TOPPA skill effects', () => {
     },
   );
 
+  it.each([1, -1] as const)(
+    'keeps DRILL TOSS full size from wind-up through the fall facing %i',
+    (d) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const fx = view.skillEffects as SkillEffects;
+      const match = new Match('practice', false, 3, ['toppa', 'ryuko']);
+      const f = match.fighters[0];
+      const added = vi.spyOn(scene.add, 'image');
+      const draw = () => {
+        const sprites = match.effects.map(() =>
+          scene.add.image(0, 0, 'original').setVisible(true),
+        );
+        fx.draw(match, sprites);
+        const bits = added.mock.results
+          .map((r) => r.value as Phaser.GameObjects.Image)
+          .filter(
+            (i) =>
+              i.visible &&
+              String(i.texture) === 'skill-effects' &&
+              Number(i.frame) < 3,
+          );
+        return { sprites, bits };
+      };
+      const size = {
+        scale: (76 * ART_SCALE) / 320,
+        scaleY: (40 * ART_SCALE) / 160,
+        flipX: d < 0,
+      };
+      Object.assign(f, { branch: 16080, age: 10, facing: d });
+      expect(draw().bits).toMatchObject([
+        { ...size, x: f.x - d * 51 * ART_SCALE },
+      ]);
+      f.age = 16;
+      expect(draw().bits).toMatchObject([
+        { ...size, x: f.x + d * 74 * ART_SCALE },
+      ]);
+      f.age++;
+      const shot = spawn(match, 0, 16081, { x: 600, y: -159, facing: d });
+      match.effects = [shot];
+      for (const clip of [16081, 16074]) {
+        Object.assign(shot, { clip, age: 4 });
+        const { sprites, bits } = draw();
+        expect(sprites[0].visible).toBe(false);
+        expect(bits).toMatchObject([
+          { ...size, x: shot.x + d * 24 * ART_SCALE, y: GROUND + shot.y },
+        ]);
+      }
+      // A loose bit from a stuck charge still uses its small original sprite.
+      shot.originBranch = 16030;
+      const loose = draw();
+      expect(loose.sprites[0].visible).toBe(true);
+      expect(loose.bits).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    [16030, 10, 82],
+    [16050, 10, 55],
+    [16052, 12, 82],
+  ])(
+    'ends the wind-up flash when strike %i becomes active',
+    (branch, active, height) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const fx = view.skillEffects as SkillEffects;
+      const match = new Match('practice', false, 3, ['toppa', 'ryuko']);
+      const f = match.fighters[0];
+      Object.assign(f, { branch, age: active - 1 });
+      match.effects = [];
+      const added = vi.spyOn(scene.add, 'image');
+      fx.draw(match, []);
+      const flash = added.mock.results[0].value as Phaser.GameObjects.Image;
+      expect(flash).toMatchObject({
+        frame: 9,
+        y: GROUND - height * ART_SCALE,
+        visible: true,
+      });
+      f.age++;
+      fx.draw(match, []);
+      expect(flash.visible).toBe(false);
+    },
+  );
+
   it('anchors the opening burst to the rim and lets it clear during the plant stop', () => {
     const { scene, view, artIn } = boot();
     artIn();
@@ -672,6 +759,7 @@ describe('SHUWA and TOPPA skill effects', () => {
         .map((r) => r.value as Phaser.GameObjects.Image)
         .filter((i) => i.visible && String(i.texture) === 'skill-effects');
     };
+    expect(draw()[1].y).toBeCloseTo(GROUND - 190 * ART_SCALE);
     for (let i = 0; i < 55 && f.age < 54; i++) match.step({}, {});
     expect(f.age).toBe(54);
     expect(draw()[1].x).toBeCloseTo(f.x);
@@ -868,8 +956,11 @@ describe('SHUWA and TOPPA skill effects', () => {
       [16070, 5],
       [16071, 5],
       [16072, 5],
+      [16073, 5],
+      [16122, 5],
       [16015, 5],
       [16014, 5],
+      [16016, 5],
       [16114, 10],
       [16160, 5],
     ];
