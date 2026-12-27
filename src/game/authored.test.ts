@@ -132,6 +132,21 @@ describe('DELTA’s seat', () => {
   });
 });
 
+// HPA-1053: SAIBA's select cell, read from her spec.
+describe('SAIBA’s seat', () => {
+  it('is cell 33, VS single only, on the Greek temple, with her own name lettering', () => {
+    expect(authoredOf('saiba')).toMatchObject({
+      name: 'SAIBA',
+      seat: 33,
+      player: 54,
+      modes: ['single'],
+      stage: 'greek',
+    });
+    expect(authoredOf('saiba')!.nameImage).toBeGreaterThan(0);
+    expect(cellOf('saiba')).toBe(33);
+  });
+});
+
 // Authored (owner, 25 Dec 2026): a seat that opens in story has a story to
 // play, exported or, for a boss, built by the game (story.ts).
 describe('authored stories', () => {

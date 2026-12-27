@@ -29,6 +29,7 @@ const FEAR = 19040,
   NOVA = 19045,
   SANCTUS = 19050,
   CHOIR = 19051;
+const GUST = 19116; // unseen, it plays the turn's gust
 const BLACK = 19110,
   WHITE = 19111,
   RING = 19120,
@@ -130,6 +131,7 @@ export function wingsStep(m: Match, f: Fighter, history: number[]) {
       if (w.calm && t >= (m.wind.gale ? 20 : 60)) {
         turnWind(m, dir);
         releaseCalm(m, w);
+        draw(m, f, GUST);
         f.age = 60;
       }
       break;

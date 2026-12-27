@@ -473,7 +473,9 @@ cut from the game.
   5-TIMES uses `untimed` when his timed state is inactive and `wake` when two afterimages wait beyond the target
   (HPA-1081, FIVE TIMES FASTER and CATCH UP). DELTA uses `learned` when he has a learned shard available,
   `br` on B.R. routes, `brCrowd` with at least two living, visible enemies in B.R., and `outsideBr` elsewhere.
-  A step's `during` lists scripts of the fighter (their keys without "+offset"): the step presses its command only while the
+  SAIBA uses `downwind` and `upwind`, the side of her the opponent stands on by the stage's wind (HPA-1053). Exactly one holds,
+  so her rows are two tables that swap as the opponent crosses or the wind turns.
+  A step's `during` lists scripts of the fighter (their keys without "+offset", the moves only a rule enters included): the step presses its command only while the
   fighter plays one of them, and ends the entry as soon as the fighter is out of any script (the move is over, or it was hit),
   so a follow-up press waits for its move's window and never comes out as a plain attack. The step still lasts its `duration`
   plus the usual random delay. An entry with `fixedTiming: true` skips that delay for each step. Each step then runs

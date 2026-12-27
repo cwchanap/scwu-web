@@ -45,6 +45,8 @@ test('SAIBA is seated, brings the wind and lands a cut in practice', async ({
   await menu.click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(dialog.locator('.card .pickname').nth(0)).toHaveText('SAIBA');
+  // The pick opened on her home stage.
+  await expect(dialog.locator('.card.stage .pickname')).toHaveText('Greek');
   await dialog.getByRole('button', { name: 'Match', exact: true }).click();
   await expect(dialog.locator('[data-wind-value]')).toHaveText('Off');
   await dialog.getByRole('button', { name: '◂ Back to game' }).click();

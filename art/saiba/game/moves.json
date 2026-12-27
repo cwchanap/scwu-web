@@ -1486,6 +1486,12 @@
       ],
       "events": []
     },
+    "19116": {
+      "name": "the wind turns (unseen, for its gust)",
+      "own": true,
+      "frames": [{ "image": 8191, "dx": 0, "dy": 0, "ticks": 1, "body": [] }],
+      "events": []
+    },
     "19120": {
       "name": "CYFLASH ring",
       "frames": [

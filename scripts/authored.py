@@ -1068,7 +1068,8 @@ def phase_swaps(who, swaps, name):
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr", "dark")
+CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr", "dark",
+             "downwind", "upwind")
 
 
 def check_cpu(who, cpu, scripts):
@@ -1254,7 +1255,8 @@ def export_authored(fighter, folder, donors, originals=()):
     if reached := sorted({k for k in own if int(k.split("+")[0]) in cut_inputs}):
         sys.exit(f"{who} still reaches {reached}, which spec.json's cutInputs cuts; refusing to export.")
     for table in [data["cpu"], *([phase["cpu"]] if phase and "cpu" in phase else [])]:
-        check_cpu(who, table, {int(k.split("+")[0]) for k in own})
+        # With its own moves.json: a rule may enter a move that no command or jump reaches.
+        check_cpu(who, table, {int(str(k).split("+")[0]) for k in [*own, *written]})
     for action, images in spec.get("drop", {}).items():
         for k in fighter_scripts(scripts, [action]):
             scripts[k] = drop_frames(scripts[k], set(images), who)

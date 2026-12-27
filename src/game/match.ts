@@ -4001,6 +4001,7 @@ export class Match {
           dark: lampState(this, f) === 'dark',
           lifeLine: this.lifeLineMark(f),
           learned: memoryRead(f, MEMORY_LEARNED),
+          wind: this.wind.dir || this.wind.resume,
           br: this.br,
           crowd:
             this.br &&

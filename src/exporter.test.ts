@@ -5655,30 +5655,31 @@ describe("SAIBA's authored export", () => {
     );
   });
 
-  it('brings the wind, with no home stage', () => {
+  it('brings the wind and opens on the Greek temple', () => {
     const entry = json<Record<string, { wind?: boolean; stage?: string }>>(
       'src/game/generated/authored.json',
     ).saiba;
     expect(entry.wind).toBe(true);
-    expect(entry.stage).toBeUndefined();
+    expect(entry.stage).toBe('greek');
   });
 
-  it('adds ten ground commands to her basics and movement', () => {
+  it('adds ten ground commands and the CPU’s own for SANCTUS to her basics and movement', () => {
     expect(
       own.commands.entries.flatMap((entry, i) =>
         actionsOf(entry).length ? [i + 1] : [],
       ),
     ).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
     ]);
   });
 
-  it('adds the gale howl to the donor sounds', () => {
+  // Which clip plays where is saibaSounds.test.ts's.
+  it('adds her own sounds to the donor’s, the cues’ clips in order', () => {
     expect(own.sounds.map((s) => s.index)).toEqual([
       ...ryuko.sounds.map((s) => s.index),
-      20000,
+      ...Array.from({ length: 32 }, (_, i) => 20000 + i),
     ]);
-    expect(events('19104', 'sound')).toMatchObject([{ t: 0, index: 20000 }]);
+    expect(events('19104', 'sound')).toHaveLength(1);
   });
 
   it('gives each attack its damage', () => {
