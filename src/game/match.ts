@@ -1230,8 +1230,8 @@ export class Match {
   // reaches 1). Authored (HPA-972, HPA-1251): under the battle snapshot's
   // cheats every fighter's reduction follows the Low HP line and the
   // Damage cut × over its native scale; the master off stays native.
-  private reducedLoss(f: Fighter, loss: number, floor = 1) {
-    if (loss && f.hp <= this.lifeLineMark(f)) {
+  private reducedLoss(f: Fighter, loss: number, floor = 1, hp = f.hp) {
+    if (loss && hp <= this.lifeLineMark(f)) {
       const kept = this.lossKeptPercent(f);
       loss = Math.max(floor, Math.trunc((loss * Math.round(kept * 10)) / 1000));
     }
@@ -3637,7 +3637,7 @@ export class Match {
   // foot below the floor (a hold he leaves there, 0x4136fb), he is put on it
   // at once, as the free state's rule in `move` puts one a reaction leaves.
   private runOut(f: Fighter) {
-    f.contact = f.struck = 0;
+    f.contact = f.struck = f.contactsTaken = 0;
     if (f.y < 0) {
       this.fall(f);
       return true;
@@ -4581,7 +4581,7 @@ export class Match {
       return;
     // One that ran out did so into the free state (0x412713).
     if (reactions.has(f.action) || f.action === 'land' || f.action === 'getUp')
-      f.contact = f.struck = 0;
+      f.contact = f.struck = f.contactsTaken = 0;
     if (f.action === 'jumpHit')
       for (const event of script(f.copy ?? twin(f.who, JUMP_HIT), f.who).events)
         if (
@@ -5485,18 +5485,19 @@ export class Match {
 
   // Resolve the remaining strikes during recoil. Global 6 alone holds
   // shots, but only a freeze that stops the victim holds a confirmed hit.
-  private stepFlurries() {
+  private stepFlurries(settle?: Fighter) {
     if (!this.flurries.length) return;
     // The round compares life on the tick after time-up or a KO. Pay
     // confirmed contacts before that comparison, including both sides of
     // a trade, without giving either fighter another tick to attack.
-    const scoring = this.picking?.winner === null;
+    const finish = !!settle || this.picking?.winner === null;
     this.flurries = this.flurries.filter((burst) => {
       const { f, target, facing, remaining } = burst;
+      if (settle && target !== settle) return true;
       if (!target.present || !target.hp) return false;
       // Only the contact that started the phase may finish through it.
       if (phaseSafe(target) && !burst.triggeredPhase) return false;
-      if (!scoring) {
+      if (!finish) {
         if (this.freeze && target.hitStop > 0) return true;
         if (--burst.delay) return true;
       }
@@ -5509,8 +5510,11 @@ export class Match {
         burst.triggeredPhase = phaseSafe(target);
         f.hits++;
         target.struck++;
-      } while (scoring && burst.remaining && target.hp);
-      if (!target.hp) this.knockOut(target, f);
+      } while (finish && burst.remaining && target.hp);
+      if (!target.hp) {
+        target.hitStop = 0;
+        this.knockOut(target, f);
+      }
       const [dx, dy] = OFFSETS[remaining - 1];
       const x = target.x + burst.x;
       const y = target.y + burst.y;
@@ -5660,11 +5664,16 @@ export class Match {
         f,
         target,
         (blocked ? novaChip(source) : undefined) ??
-          boxDamage(box, taken, blocked, f.who, target.struck),
+          boxDamage(box, taken, blocked, f.who, target.contactsTaken),
       );
-      // Reduce once before sharing the damage. Blocks and armour keep
-      // their original chip, stop and power rules.
-      const total = this.reducedLoss(target, strength);
+      // Reduce once against the life left after earlier confirmed hits.
+      // Keep their timing unless this contact would KO the victim.
+      let projectedHp = target.hp;
+      for (const burst of this.flurries)
+        if (burst.target === target) projectedHp -= burst.damage;
+      const total = this.reducedLoss(target, strength, 1, projectedHp);
+      if (projectedHp > 0 && projectedHp < target.hp && total >= projectedHp)
+        this.stepFlurries(target);
       // An already lethal contact goes straight to the KO action, skipping
       // the power and stop that a normal hit reaction would grant.
       const times =
@@ -5692,7 +5701,10 @@ export class Match {
       const stands = (formHolds(target) || walled) && target.hp > 0;
       // He takes no reaction, so his own stop (his blow's) stays.
       if (damaging && !stands) target.hitStop = 0;
-      if (!blocked && strength && !stands) target.struck++;
+      if (!blocked && strength && !stands) {
+        target.struck++;
+        target.contactsTaken++;
+      }
       f.damage += loss;
       if (!blocked) f.hits++;
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose

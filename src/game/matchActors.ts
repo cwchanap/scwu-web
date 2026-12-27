@@ -459,6 +459,7 @@ export const fighter = (
   stopInput: null,
   connected: false,
   struck: 0,
+  contactsTaken: 0,
   hits: 0,
   damage: 0,
   power: 0,

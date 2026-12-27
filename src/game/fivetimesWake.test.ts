@@ -263,6 +263,41 @@ describe('5-TIMES: CATCH UP', () => {
     expect(after).toBeLessThanOrEqual(23);
   });
 
+  // Two near-coincident copies meet four ticks apart, before the first
+  // copy's third strike. Each counts the full damage of the one before it.
+  function overlappingCopies(hp: number) {
+    const { match, one, two } = fight();
+    place(match, 1000, 700);
+    two.hp = hp;
+    for (const x of [200, 202]) leave(match, one, x);
+    call(match);
+    run(match, 28);
+    return { match, one, two };
+  }
+
+  it.each([18, 19, 20])(
+    'knocks out %i HP on the second copy without another reaction',
+    (hp) => {
+      const { match, one, two } = overlappingCopies(hp);
+      expect([two.hp, one.damage]).toEqual([0, 20]);
+      run(match, 1);
+      expect([two.action, two.hitStop, one.power, two.power]).toEqual([
+        'down',
+        0,
+        11,
+        5,
+      ]);
+    },
+  );
+
+  it('applies low-life reduction to the second copy and keeps the five strikes timed', () => {
+    // The first 18 takes Ryuko past 153, though she still shows 156 before its last strike.
+    const { match, one, two } = overlappingCopies(168);
+    expect(one.hits).toBe(3);
+    run(match, 3);
+    expect([one.hits, one.damage, two.hp]).toEqual([5, 28, 140]);
+  });
+
   it('splits four copies into five strikes for 72, the last of four knocking him down', () => {
     const { match, one, two } = fight();
     place(match, 1000, 700);

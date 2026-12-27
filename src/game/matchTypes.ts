@@ -99,6 +99,8 @@ export interface Fighter {
   // Damaging hits taken (+0xdf01, 0x40f807), which a run-out (0x412719) and
   // round set-up (0x411f35) clear.
   struck: number;
+  // Damage decay counts each contact once, even when it displays several hits.
+  contactsTaken: number;
   hits: number;
   damage: number;
   power: number;

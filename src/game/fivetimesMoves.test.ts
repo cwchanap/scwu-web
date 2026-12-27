@@ -13,7 +13,7 @@ import { readout } from './rules';
 import { strikes } from './rules/flurry';
 import { phaseHit } from './rules/phase';
 import { wakeLeave } from './rules/wake';
-import { playing, spawn } from './testing';
+import { enter, playing, spawn } from './testing';
 
 type Dir = 1 | -1;
 const DIRS: [string, Dir][] = [
@@ -373,6 +373,23 @@ describe('5-TIMES: five strikes per complete attack', () => {
       expect([one.action, two.action]).toEqual(['koLand', 'koLand']);
     },
   );
+
+  it('counts RED WAKE once for a summoned DoraEmon’s damage decay', () => {
+    const { match, one, two } = fight();
+    const ally = match.summon('dora', 1)!;
+    match.cpus[2] = null;
+    ally.x = 100;
+    match.step({ iori: true }, {});
+    run(match, 30);
+    expect([one.hits, two.struck]).toEqual([5, 5]);
+
+    // 2% per contact takes nothing off 30 for one contact, but 3 for five.
+    ally.x = two.x - 210;
+    ally.facing = 1;
+    enter(match, ally, 250, 17);
+    run(match, 1);
+    expect([ally.damage, two.struck]).toEqual([30, 6]);
+  });
 
   it('keeps 3-TIMES’s dashing axe at three hits', () => {
     const { match, one } = fight(1, 130, { sides: ['times', 'ryuko'] });
