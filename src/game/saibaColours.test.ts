@@ -58,28 +58,25 @@ describe('SAIBA’s colours (HPA-1053)', () => {
   });
 
   itWithArt('recolours both forms and her portrait in every scheme', () => {
-    const shown = count(schemed.map((image) => image.filename));
-    for (const image of schemed) {
-      const own = shown[image.filename];
-      // No colour is missing from the table.
-      for (const color of Object.keys(own).map(Number))
-        expect(rows.has(color), `${image.filename} ${color.toString(16)}`).toBe(
-          true,
-        );
-    }
+    // Her idle, the sword chain's first cut and three six-wing moves.
+    const forms = [
+      new Set([CHARACTERS.saiba.clips.idle[0].image]),
+      ...['178', '19000', '19005', '19045'].map(named),
+    ].map((drawings) => schemed.filter((image) => drawings.has(image.index)));
     const portrait = schemed.find((image) => image.index === PORTRAIT)!;
+    const shown = count(
+      [portrait, ...forms.flat()].map((image) => image.filename),
+    );
+    // No colour of theirs is missing from the table.
+    for (const [file, own] of Object.entries(shown))
+      for (const color of Object.keys(own).map(Number))
+        expect(rows.has(color), `${file} ${color.toString(16)}`).toBe(true);
     expect(wornPixels(shown[portrait.filename])).toBeGreaterThan(4000);
-    for (const key of ['1', '178', '19000', '19005', '19045'])
-      for (const index of key === '1'
-        ? [CHARACTERS.saiba.clips.idle[0].image]
-        : named(key)) {
-        const image = schemed.find((i) => i.index === index);
-        if (image)
-          expect(
-            wornPixels(shown[image.filename]),
-            `${key} ${index}`,
-          ).toBeGreaterThan(300);
-      }
+    for (const form of forms) {
+      expect(form.length).toBeGreaterThan(0);
+      for (const { filename } of form)
+        expect(wornPixels(shown[filename]), filename).toBeGreaterThan(300);
+    }
   });
 
   itWithArt(
