@@ -254,8 +254,8 @@ describe('CPU decision and playback', () => {
 // needs before the CPU picks it; the recovered fighters' tables never do.
 describe('CPU entries gated on stocks (HPA-1114)', () => {
   const gated = (stocks: number) => entry([step(2)], { stocks });
-  const pick = (vm: CpuVM, stock: number) =>
-    vm.input({ ...at(300), stock }, at(600));
+  const pick = (vm: CpuVM, stock: number, self = {}) =>
+    vm.input({ ...at(300), stock, ...self }, at(600));
   // How many rolls the generator gave from a seed to where the VM stands.
   const draws = (from: number, vm: CpuVM) => {
     let seed = from;
@@ -298,6 +298,28 @@ describe('CPU entries gated on stocks (HPA-1114)', () => {
     expect(afterPaying([entry(press, { stocks: 1 })])).toEqual({});
     // An entry with no gate plays on, whatever its fighter spends.
     expect(afterPaying([entry(press)])).toEqual({ command: 1 });
+  });
+
+  // HPA-1053: AKASHIC BUSTER is paid for as it starts, and pressed on after.
+  it('goes straight on to a follow-up `during` the super it paid for', () => {
+    const vm = new CpuVM(
+      [
+        entry([step(0, 1, 9), { ...step(0, 2, 9), during: [500] }], {
+          stocks: 1,
+        }),
+      ],
+      100,
+      0,
+      {},
+    );
+    const cast = { action: 'script', branch: 500 } as const;
+    expect(pick(vm, 1)).toEqual({ command: 1 });
+    vm.paid();
+    vm.entries = [];
+    expect(pick(vm, 0, cast)).toEqual({ command: 2 });
+    // Out of the super, the entry is over.
+    expect(pick(vm, 0)).toEqual({});
+    expect(pick(vm, 0, cast)).toEqual({});
   });
 
   it("still draws every slot's roll when it skips an entry", () => {

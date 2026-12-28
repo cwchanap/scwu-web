@@ -200,10 +200,14 @@ export class CpuVM {
   }
 
   // Authored (SCWU-81): its fighter's script has paid stocks. An entry gated on
-  // them ends there: its super is cast, and a press again, in what is left of
-  // the step, would cast another or play NO SUPER.
+  // them ends its press there: its super is cast, and a press again, in what is
+  // left of the step, would cast another or play NO SUPER. A next step that
+  // waits on the super's own scripts (`during`) starts at once, a follow-up as
+  // AKASHIC BUSTER's (HPA-1053); without one the entry is over.
   paid() {
-    if (this.entry?.stocks) this.entry = null;
+    if (!this.entry?.stocks) return;
+    if (this.entry.steps[this.step + 1]?.during) this.stepTimer = 0;
+    else this.entry = null;
   }
 
   // 0x40f3a2: a CPU victim ignores its input and guards on rand % 100 < level.
