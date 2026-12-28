@@ -3958,7 +3958,7 @@ export const GUIDES_DATA = {
           {
             name: 'FIVE TIMES FASTER',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE! and failed supers (NO SUPER). CATCH UP takes as long to recover as FIVE!',
+            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE! and failed supers (NO SUPER). During those 5 s, CATCH UP takes as long to recover as FIVE!',
             cost: 1,
           },
           {

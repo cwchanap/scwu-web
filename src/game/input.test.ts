@@ -1265,6 +1265,7 @@ describe('Controls config', () => {
       'KeyM',
     ).config;
     const solo = arenaControlsLabel(controls, false, ['fivetimes', 'ryuko']);
+    expect(solo).toContain('Left Shift or double-tap left or right to dash');
     expect(solo).toContain('F for RED WAKE');
     expect(solo).toContain('M for CATCH UP');
     expect(solo).not.toMatch(/IORI|EX mode|double jump|Hit Up|grab|air dash/);
