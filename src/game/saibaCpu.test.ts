@@ -40,11 +40,17 @@ const UPWIND: [string, number, number, number[]][] = [
   ['SANCTUS', 16, 300, [19050]],
 ];
 
-// One row of hers as the only entry the CPU rolls: RYUKO, in the first seat,
+// One row of hers as the only entry the CPU rolls: `versus`, in the first seat,
 // stands `gap` source px to her left with the wind blowing `wind`; left with no
 // entry once the row has run.
-function duel(entry: CpuEntry, seed: number, gap: number, wind: 1 | -1) {
-  const match = new Match('cpu', false, seed, ['ryuko', 'saiba']);
+function duel(
+  entry: CpuEntry,
+  seed: number,
+  gap: number,
+  wind: 1 | -1,
+  versus: Who = 'ryuko',
+) {
+  const match = new Match('cpu', false, seed, [versus, 'saiba']);
   const cpu = new CpuVM(
     [{ ...entry, probability: 100 }],
     CPU_LEVEL,
@@ -67,7 +73,13 @@ function duel(entry: CpuEntry, seed: number, gap: number, wind: 1 | -1) {
     const key = keyOf(saiba);
     if (saiba.action === 'script' && !at.has(key)) at.set(key, t);
   }
-  return { keys: new Set(at.keys()), at, stock: saiba.stock, began };
+  return {
+    keys: new Set(at.keys()),
+    at,
+    stock: saiba.stock,
+    lost: ryuko.maxHp - ryuko.hp,
+    began,
+  };
 }
 
 describe('CPU SAIBA’s rows (HPA-1053)', () => {
@@ -119,6 +131,22 @@ describe('CPU SAIBA’s rows (HPA-1053)', () => {
     }
     expect(paid).toBe(10);
     expect(early).toBeGreaterThanOrEqual(8);
+  });
+
+  // Pressed early, the dive takes the bird with it, so it must have reached him,
+  // KAY's narrow body too.
+  it('casts AKASHIC BUSTER only as far as its bird flies before the dive', () => {
+    const { min, max } = row(3);
+    for (const versus of ['ryuko', 'kay'] as const)
+      for (const gap of [min, max])
+        for (let seed = 1; seed <= 5; seed++) {
+          const { keys, lost } = duel(row(3), seed, gap, -1, versus);
+          const at = `${versus} ${gap} ${seed}`;
+          expect(keys.has(19033), at).toBe(true);
+          // The bird's 40 and the dive's 70.
+          expect(lost, at).toBeGreaterThanOrEqual(110);
+        }
+    expect(duel(row(3), 1, max + 20, -1).began).toBe(false);
   });
 
   it('plays the sword chain up close whichever way the wind blows', () => {
@@ -193,6 +221,43 @@ describe('CPU SAIBA plays whole matches (HPA-1053)', () => {
     for (const side of ['downwind', 'upwind'] as const)
       expect(used(side).has(NO_SUPER)).toBe(false);
   });
+
+  // Her calm still names the old wind, so she must not choose by it: BE STILL
+  // cast again as it ends turns the wind straight back.
+  it.each([false, true])(
+    'turns the wind only while he stands upwind of her (gale: %s)',
+    (gale) => {
+      let casts = 0;
+      for (let seed = 1; seed <= 9; seed++) {
+        const match = new Match(
+          'cpu',
+          true,
+          seed,
+          ['ryuko', 'saiba'],
+          'greek',
+          true,
+        );
+        const [o, f] = match.fighters;
+        let last = -1; // the age of the BE STILL she plays
+        for (let t = 0; t < 3000 && !match.winner; t++) {
+          // The round begins with the wind against her.
+          if (!match.roundActive) match.wind.dir = 1;
+          match.wind.gale = gale;
+          match.step({});
+          const age = f.action === 'script' && keyOf(f) === 19000 ? f.age : -1;
+          if (age >= 0 && (last < 0 || age < last)) {
+            casts++;
+            expect(
+              (o.x - f.x) * match.wind.resume!,
+              `${seed} at ${t}`,
+            ).toBeLessThan(0);
+          }
+          last = age;
+        }
+      }
+      expect(casts).toBeGreaterThanOrEqual(6);
+    },
+  );
 
   it('beats a player who stands still, never waiting long with the wind wrong', () => {
     const { wins, longest } = play('ryuko', 5, {});

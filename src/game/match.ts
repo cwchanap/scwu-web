@@ -112,6 +112,7 @@ import {
   gustHold,
   launch,
   flightStep,
+  turningWind,
 } from './rules/saiba';
 import { roundWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
@@ -3992,6 +3993,13 @@ export class Match {
   // (0x412390) or held by op 0x07 (+0x40 at -1, 0x412397).
   private think(f: Fighter) {
     const i = this.fighters.indexOf(f);
+    // Authored (HPA-1053): nor while she turns the wind, which each of her own
+    // rows asks for. She drops her press and chooses afresh once it has turned.
+    if (turningWind(f)) {
+      this.cpus[i]!.reset();
+      this.record(i, (this.inputs[i] = {}), true);
+      return {};
+    }
     // With no target it clears its history and enters nothing (0x4112a1).
     // Authored (SCWU-81): the CPU's entries may ask of the match the marks
     // closing, lamp and low-life line (rules/needs.ts), read only when one does.

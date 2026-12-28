@@ -82,6 +82,9 @@ export function galeHit(m: Match, f: Fighter) {
   }
 }
 
+// She is casting BE STILL and the wind has yet to turn.
+export const turningWind = (f: Fighter) => !!f.wings?.calm;
+
 // A completed cast leaves its reversal pending through any other calm.
 // An interrupted cast releases only its own hold on the wind.
 function releaseCalm(m: Match, w: Wings) {
