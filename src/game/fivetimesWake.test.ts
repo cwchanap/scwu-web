@@ -105,6 +105,28 @@ describe('5-TIMES: the wake', () => {
     expect(one.wake.waiting).toHaveLength(0);
   });
 
+  // In a mirror match the 2P's are blue, waiting, called and trailing.
+  it('draws the second of two 5-TIMES in blue', () => {
+    const { match, one, two } = fight(['fivetimes', 'fivetimes'], 400);
+    leave(match, one, 100);
+    leave(match, two, 500);
+    const red = { mode: 1, r: 8, g: -16, b: -12 };
+    const blue = { mode: 1, r: -12, g: -16, b: 8 };
+    expect(wakeImages(one)[0].color).toMatchObject(red);
+    expect(wakeImages(two)[0].color).toMatchObject(blue);
+    match.step({ ex: true }, { ex: true });
+    run(match, 13);
+    const [mine, theirs] = [called(match)[0], called(match, 1)[0]];
+    expect(mine.color).toMatchObject(red);
+    expect(mine.trail!.spec).toMatchObject({ r: 8, b: -12 });
+    expect(theirs.color).toMatchObject(blue);
+    expect(theirs.trail!.spec).toMatchObject({ r: -12, b: 8 });
+    // As the only one of the two, the 2P's are his own red.
+    const alone = fight(['ryuko', 'fivetimes'], 400);
+    leave(alone.match, alone.two, 500);
+    expect(wakeImages(alone.two)[0].color).toMatchObject(red);
+  });
+
   it('lights a pip for each that waits, and ×5 with all four', () => {
     const { match, one } = fight();
     const row = () => {

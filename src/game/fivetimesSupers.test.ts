@@ -286,6 +286,21 @@ describe('5-TIMES: FIVE TIMES FASTER', () => {
     expect([one.timed, one.trail]).toEqual([null, null]);
   });
 
+  // 0.1 s off, 0.1 s on, five times, and then it is over.
+  it('blinks its hot colours over its last second', () => {
+    const { match, one } = fight(900);
+    quicken(match);
+    const lit: boolean[] = [];
+    while (one.timed && lit.length < 1000) {
+      lit.push(colorSwap(match, one) === 'faster');
+      match.step({}, {});
+    }
+    expect(one.timed).toBeNull();
+    expect(lit.slice(0, -100)).not.toContain(false);
+    const blink = [false, true].flatMap((on) => Array<boolean>(10).fill(on));
+    expect(lit.slice(-100)).toEqual(Array(5).fill(blink).flat());
+  });
+
   // Standing still, with no trail to draw: the visor and the trim run hot
   // (spec.json `swaps.faster`), in every scheme (ui/palettes.json).
   it('wears its hot colours while it runs', () => {
