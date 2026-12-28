@@ -548,7 +548,7 @@ export function exCaps(binding: Binding) {
 export function arenaControlsLabel(
   controls: Controls,
   versus: boolean,
-  fighters?: readonly [Who, Who],
+  fighters?: readonly Who[],
 ): string {
   // Solo play merges both players' keys (mergeInput), so a cleared 1P key
   // still plays through 2P's: describe that key rather than "unbound".

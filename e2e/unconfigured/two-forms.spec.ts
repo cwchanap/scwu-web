@@ -51,9 +51,11 @@ test('EX flips Z-MEGA to SHIN-Z in VS single, and he is picked', async ({
   expect(errors).toEqual([]);
 });
 
-test('5-TIMES loads from 3-TIMES’s cell and announces his wake controls', async ({
+test('the arena announces 5-TIMES controls in VS and Ryuko’s on entering Story', async ({
   page,
 }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await openSelect(page, ['s', 'g']);
   for (const key of [...TO_3_TIMES, 'e', 'g', 'g']) await pressKey(page, key);
   await expect(player(page)).toHaveAttribute('aria-valuemax', '550', {
@@ -71,7 +73,37 @@ test('5-TIMES loads from 3-TIMES’s cell and announces his wake controls', asyn
   );
   await pressKey(page, 'f');
   await expect(opponent).toHaveText('486');
-  await page.screenshot({ path: test.info().outputPath('red-wake.png') });
+
+  // Story picks leave the VS menu pair intact. Keep this session alive.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page
+    .getByRole('button', { name: 'Character select', exact: true })
+    .click();
+  const shown = (screen: string) =>
+    waitForStatus(
+      page,
+      (s) => s.screen === screen && !s.loading,
+      30_000,
+      `never reached ${screen}`,
+    );
+  await shown('character select');
+  await pressKey(page, 'Escape');
+  await shown('title');
+  // Skip T2 and move up from the remembered VS choice to Story.
+  for (const key of ['g', 'w', 'g']) await pressKey(page, key);
+  await shown('character select');
+  await settleFrames(page);
+  await pressKey(page, 'g');
+  await shown('mode select');
+  await pressKey(page, 'Enter');
+  await shown('route select');
+  await pressKey(page, 'Enter');
+  const battle = await skipDemoToBattle(page);
+  expect(battle.seats[0].key).toBe('ryuko');
+  await expect(page.getByRole('application')).toHaveAccessibleName(
+    /F for IORI/,
+  );
+  expect(errors).toEqual([]);
 });
 
 test('story mode flips to SHIN-Z and fights as him', async ({ page }) => {
@@ -125,11 +157,16 @@ test.describe('by touch', () => {
 test('the guide switches to 5-TIMES’s wake and supers and back to 3-TIMES', async ({
   page,
 }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/instructions.html#times');
   const forms = page.getByRole('navigation', { name: 'Form' });
   await forms.getByRole('link', { name: '5-TIMES' }).click();
   await expect(page).toHaveURL(/#fivetimes$/);
   await expect(page.getByText(/In VS, press EX on 3-TIMES/)).toBeVisible();
+  await expect(page.getByText(/CATCH UP and FIVE! call copies/)).toContainText(
+    'NO SUPER',
+  );
   const moves = [
     'THE WAKE',
     'CATCH UP',
@@ -146,6 +183,7 @@ test('the guide switches to 5-TIMES’s wake and supers and back to 3-TIMES', as
     page.getByRole('heading', { name: '3-TIMES', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('cell', { name: 'THE WAKE' })).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('the guide switches between a cell’s two forms', async ({ page }) => {
