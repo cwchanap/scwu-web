@@ -44,6 +44,9 @@ const names = new Map<number, string>(
 const isVoice = (clip: string) => clip.startsWith('voice-');
 // RYUKO's voice (deltaSounds.test.ts).
 const RYUKO_VOICE = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 45];
+// The donor's swishes: her sword has a clip of its own, her kicks and her
+// throw's swing keep these.
+const SWISHES = [37, 38, 39, 40];
 
 interface Options {
   mine?: (t: number) => Input;
@@ -339,7 +342,7 @@ describe('SAIBA’s sounds (HPA-1053)', () => {
     ).toEqual(['voice-light', 'voice-win']);
   });
 
-  it('never plays a voice clip or a swish of RYUKO’s in a move of her own', () => {
+  it('never plays a voice clip of RYUKO’s in a move of her own', () => {
     const everything: [number, Options][] = [
       [220, { mine: presses([2, 16, 50], G) }],
       [220, { mine: presses([2, 14, 44], H), gap: 90 }],
@@ -373,5 +376,25 @@ describe('SAIBA’s sounds (HPA-1053)', () => {
     ];
     const seen = new Set(everything.flatMap(([t, o]) => played(t, o)));
     expect(RYUKO_VOICE.filter((n) => seen.has(n) && !names.has(n))).toEqual([]);
+  });
+
+  it('swings her sword without a swish of RYUKO’s', () => {
+    const swings: [string, Options][] = [
+      ['G, G, G', { mine: presses([2, 16, 50], G) }],
+      ['crouching G', { mine: (t) => ({ crouch: t < 3, punch: t === 2 }) }],
+      ['jumping G', { mine: (t) => ({ jump: t < 3, punch: t === 40 }) }],
+      ['Hit Up', { mine: presses([2], { hitUp: true }) }],
+    ];
+    for (const [move, options] of swings) {
+      const heard = played(220, options);
+      expect(
+        heard.map((n) => names.get(n)),
+        move,
+      ).toContain('sword-cut');
+      expect(
+        heard.filter((n) => SWISHES.includes(n)),
+        move,
+      ).toEqual([]);
+    }
   });
 });

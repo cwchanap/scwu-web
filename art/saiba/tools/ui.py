@@ -68,8 +68,8 @@ def variants():
 
 
 # Golds of the chosen portrait that are no robe trim: the halo, the feather clasp, the sword's guard and pommel, the
-# pendant, the two anklets and the cats' eyes and bells. A gold patch that starts in one of these boxes (left, top,
-# right, bottom) stays gold in every scheme.
+# pendant, the two anklets and the cats' eyes and bells. A gold patch that fits inside one of these boxes (left,
+# top, right, bottom) stays gold in every scheme.
 KEEP_GOLD = [(58, 0, 185, 74), (96, 74, 110, 87), (53, 95, 109, 128), (99, 147, 113, 160), (106, 131, 133, 147),
              (66, 284, 83, 305), (81, 322, 106, 342), (0, 350, 220, 406)]
 
