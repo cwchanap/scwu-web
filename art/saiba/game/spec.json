@@ -463,7 +463,7 @@
       "flags": 0,
       "probability": 6,
       "min": 60,
-      "max": 1180,
+      "max": 270,
       "needs": "downwind",
       "steps": [
         { "direction": 0, "command": 3, "duration": 1 },
