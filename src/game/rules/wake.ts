@@ -47,6 +47,9 @@ import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
 // louder the more come.
 //
 // The round's end takes them all.
+//
+// Told apart. Against another of himself the later seat's are drawn in the
+// spec's colour with its red and blue exchanged (wakeTint).
 
 // The player variables his scripts test (match.ts reads them through
 // wakeRead): how many wait, and how many he called are still on their way.
@@ -80,13 +83,15 @@ export interface Waiting {
 // A fighter's wake: those that wait, oldest first, and the tick the last one
 // limited by the spec's `gap` was left on; while quickened, the move an
 // afterimage was left for in place of its own next `wake`, the trail the rule
-// gave him and the scale of the motion he was last set in.
+// gave him, the scale of the motion he was last set in, and whether an earlier
+// seat fights as the same one.
 export interface Wake {
   waiting: Waiting[];
   gapped: number;
   stood: ObjectKey | null;
   trail: Trail | null;
   pace: number;
+  mirrored: boolean;
 }
 
 // A called afterimage on its way, as the object's `dash`: the call it came of
@@ -107,6 +112,11 @@ export interface Dash {
   last: number[] | null;
   // The fighters it has hit: each once.
   met: Fighter[];
+}
+
+// The colour of his afterimages and trails.
+function wakeTint(f: Fighter, { tint }: WakeSpec): Color {
+  return f.wake.mirrored ? { ...tint, r: tint.b, b: tint.r } : tint;
 }
 
 // What quickens the fighter now: his spec's `faster` while his timed state runs.
@@ -221,7 +231,7 @@ function slowDown(f: Fighter) {
 function quickTrail(f: Fighter) {
   if (!faster(f)) slowDown(f);
   else if (!f.trail) {
-    const { mode, r, g, b, fade } = wakeOf(f.who)!.tint;
+    const { mode, r, g, b, fade } = wakeTint(f, wakeOf(f.who)!);
     f.trail = f.wake.trail = {
       spec: { ...QUICK_TRAIL, mode, r, g, b, fade },
       counter: 0,
@@ -231,8 +241,9 @@ function quickTrail(f: Fighter) {
 }
 
 // Once a tick, outside a super's freeze: the waiting ones' time runs out, and a
-// quickened fighter keeps his trail.
-export function wakeStep(f: Fighter) {
+// quickened fighter keeps his trail. `mirrored`: an earlier seat is one of him.
+export function wakeStep(f: Fighter, mirrored: boolean) {
+  f.wake.mirrored = mirrored;
   quickTrail(f);
   if (!f.wake.waiting.length) return;
   for (const w of f.wake.waiting) w.left--;
@@ -285,7 +296,7 @@ export function wakeRally(
         z: FIGHTER_Z + 1,
         owner,
         slot: -1,
-        color: spec.tint,
+        color: wakeTint(f, spec),
         responses: event.ids,
         dash: {
           call: now,
@@ -309,7 +320,6 @@ export function wakeRally(
 // its hit test on the spot it was called to.
 export function wakeDash(e: Effect): boolean {
   const dash = e.dash!;
-  const spec = wakeOf(e.who as Fighter['who'])!;
   if (dash.wait > 0) {
     dash.wait--;
     return true;
@@ -318,12 +328,8 @@ export function wakeDash(e: Effect): boolean {
     dash.launched = true;
     e.box = dash.box;
     e.facing = dash.facing;
-    e.trail = startTrail({
-      ...TRAIL,
-      r: spec.tint.r,
-      g: spec.tint.g,
-      b: spec.tint.b,
-    });
+    const { r, g, b } = e.color;
+    e.trail = startTrail({ ...TRAIL, r, g, b });
   } else if (!e.vx && !e.vy) return false;
   if (dash.left > 0) {
     dash.left--;
@@ -421,7 +427,7 @@ export function wakeImages(f: Fighter): {
   if (!spec) return [];
   return f.wake.waiting.map(({ left, ...w }) => ({
     ...w,
-    color: spec.tint,
+    color: wakeTint(f, spec),
     alpha: Math.min(1, left / spec.fade),
   }));
 }

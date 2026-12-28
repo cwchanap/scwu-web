@@ -5251,7 +5251,11 @@ export class Match {
         echoStep(f, this.roundTicks);
         // Authored (HPA-1080): his waiting afterimages fade, but for a
         // super's freeze (rules/wake.ts).
-        if (!this.freeze) wakeStep(f);
+        if (!this.freeze)
+          wakeStep(
+            f,
+            this.fighters.slice(0, owner).some((o) => o.who === f.who),
+          );
         this.blast(f, owner, fuseStep(f));
       });
       // Authored (HPA-972): round 1's first active tick grants 1P its

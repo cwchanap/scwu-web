@@ -526,6 +526,24 @@ describe('5-TIMES: COMET RISE', () => {
     expect(hits).toEqual([4, 5]);
   });
 
+  // Drawn additively, a crescent at full brightness that hangs still would hide
+  // both fighters behind solid white.
+  it('dims its crescent for as long as it is on the one it met', () => {
+    const { match } = fight(1, 200);
+    press(match, MOVES.cometRise(1));
+    let met = 0;
+    for (let t = 0; t < 100; t++) {
+      match.step({}, {});
+      for (const { clip, color } of crescents(match)) {
+        if (String(clip) !== '18012') continue;
+        met++;
+        expect(color.mode).toBe(2);
+        expect(Math.max(color.r, color.g, color.b)).toBeLessThan(-8);
+      }
+    }
+    expect(met).toBeGreaterThan(30);
+  });
+
   it('holds its crescent through a super’s freeze as it hangs on the one it met', () => {
     const { match, two } = fight(1, 300);
     press(match, MOVES.cometRise(1));
