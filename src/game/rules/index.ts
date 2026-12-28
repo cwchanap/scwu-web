@@ -13,7 +13,7 @@ import { phaseAura, phaseSwap, phaseTint } from './phase';
 import { dashPose, wakeImages, wakeRow, wakeStreak } from './wake';
 import { dazedStars, plantedSink, STARS_RISE } from './stun';
 import { halo } from './saiba';
-import { timedSwap } from './timed';
+import { timedHidden, timedSwap } from './timed';
 import type { ClockMatch, Pip } from './clock';
 import type { Name, ShardState, ShardView } from './memory';
 
@@ -26,7 +26,14 @@ import type { Name, ShardState, ShardView } from './memory';
 // name, for any fighter, what its rules show: a later rule adds its own case
 // here.
 
-export { dashPose, NAME_TICKS, STARS_RISE, wakeImages, wakeStreak };
+export {
+  dashPose,
+  NAME_TICKS,
+  STARS_RISE,
+  timedHidden,
+  wakeImages,
+  wakeStreak,
+};
 export type { Name, Pip, ShardState, ShardView };
 // The wind while it blows (hud.ts's arrow and streaks), nothing while off.
 export { windShown } from './wind';

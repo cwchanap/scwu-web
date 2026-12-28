@@ -81,6 +81,7 @@ import {
   overlay,
   STARS_RISE,
   stars,
+  timedHidden,
   wakeImages,
   wakeStreak,
   sunk,
@@ -3180,7 +3181,10 @@ export class TrainingScene extends Phaser.Scene {
         if (!effect || effect.age < 0) return;
         // A pooled sprite may have drawn a rotated sweep on the last frame.
         sprite.setScale(ART_SCALE).setRotation(0);
-        if (olderCount(effect, effects)) {
+        if (
+          olderCount(effect, effects) ||
+          timedHidden(effect, this.match.fighters[effect.owner])
+        ) {
           sprite.setVisible(false);
           return;
         }
