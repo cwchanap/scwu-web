@@ -58,15 +58,16 @@ function duel(entry: CpuEntry, seed: number, gap: number, wind: 1 | -1) {
   ryuko.x = saiba.x - gap * 1.5;
   match.wind.dir = wind;
   const inner = cpu as unknown as { entry: unknown };
-  const keys = new Set<number>();
+  const at = new Map<number, number>(); // the first tick of each script
   let began = false;
   for (let t = 0; t < 450; t++) {
     if (inner.entry || saiba.stock < 5) began = true;
     if (began && !inner.entry) cpu.entries = [];
     match.step({});
-    if (saiba.action === 'script') keys.add(keyOf(saiba));
+    const key = keyOf(saiba);
+    if (saiba.action === 'script' && !at.has(key)) at.set(key, t);
   }
-  return { keys, began };
+  return { keys: new Set(at.keys()), at, stock: saiba.stock, began };
 }
 
 describe('CPU SAIBA’s rows (HPA-1053)', () => {
@@ -106,6 +107,19 @@ describe('CPU SAIBA’s rows (HPA-1053)', () => {
       expect(done).toBeGreaterThanOrEqual(8);
     },
   );
+
+  // Each step of hers follows by itself after 150 ticks; pressed early, the dive
+  // meets him still held by the bird.
+  it('presses AKASHIC BUSTER on to the bird and the dive once it is paid for', () => {
+    let [paid, early] = [0, 0];
+    for (let seed = 1; seed <= 10; seed++) {
+      const { at, stock } = duel(row(3), seed, 200, -1);
+      if (stock === 4) paid++;
+      if (at.get(19033)! - at.get(19031)! < 100) early++;
+    }
+    expect(paid).toBe(10);
+    expect(early).toBeGreaterThanOrEqual(8);
+  });
 
   it('plays the sword chain up close whichever way the wind blows', () => {
     for (const wind of [-1, 1] as const)
