@@ -258,7 +258,7 @@ export const en = {
     solo: 'Training arena. {keys} P to pause.',
     versus: '{solo} Player 2 uses {keys}',
     fivetimes:
-      '{left} and {right} to move, {jump} to jump, {crouch} to crouch, hold back to guard, {dash} to dash, {punch} for a dashing axe swing, {kick} for a grenade, {throw} for a heavy axe swing, {iori} for RED WAKE, {ex} for CATCH UP to recall afterimages. Use motion commands for specials and supers.',
+      '{left} and {right} to move, {jump} to jump, {crouch} to crouch, hold back to guard, {dash} or double-tap left or right to dash, {punch} for a dashing axe swing, {kick} for a grenade, {throw} for a heavy axe swing, {iori} for RED WAKE, {ex} for CATCH UP to recall afterimages. Use motion commands for specials and supers.',
     keys: '{left} and {right} to move, {jump} to jump or double jump, {crouch} to crouch, hold back to guard, {punch} to punch, {kick} to kick, {hitUp} for Hit Up then {jump} to chase on hit, {iori} for IORI, tap again for each follow-up, {dash} to dash, double-tap left or right to dash on the ground or in the air, {throw} to grab and throw, {ex} to switch EX mode, motion commands for specials and supers.',
     // Player 2's sentence ends the description, so it reads "…, and motion…".
     keysLast:
