@@ -2798,7 +2798,7 @@ export class TrainingScene extends Phaser.Scene {
   // streak, the drawing's head on it and turned along its way (rules/wake.ts).
   private drawStreaks(effects: readonly Effect[], setup: number) {
     const streaks = effects.flatMap((e) => {
-      const streak = wakeStreak(e);
+      const streak = wakeStreak(e, this.match.fighters[e.owner]);
       return streak ? [{ ...streak, e }] : [];
     });
     this.pool(this.streakSprites, streaks.length).forEach((sprite, i) => {
@@ -2810,7 +2810,7 @@ export class TrainingScene extends Phaser.Scene {
       const y = (GROUND + streak.y) / ART_SCALE;
       // Where the drawing's anchor falls in it, which it turns about.
       const at = placement(pose, pose.width, pose.height, x, y, false);
-      this.paint(sprite, pose, NORMAL_COLOR, streak.e.who)
+      this.paint(sprite, pose, streak.color, streak.e.who)
         .setDepth(objectDepth(streak.e, setup) - 2e-8)
         .setOrigin(
           (Math.trunc(x) - at.left) / pose.width,

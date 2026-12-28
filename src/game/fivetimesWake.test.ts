@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
 import { readout } from './rules';
-import { wakeImages, wakeLeave } from './rules/wake';
+import { wakeImages, wakeLeave, wakeStreak } from './rules/wake';
 import { CharacterSelect } from './select';
 import { enter, made, playing, scriptsOf, spawn } from './testing';
 
@@ -121,6 +121,9 @@ describe('5-TIMES: the wake', () => {
     expect(mine.trail!.spec).toMatchObject({ r: 8, b: -12 });
     expect(theirs.color).toMatchObject(blue);
     expect(theirs.trail!.spec).toMatchObject({ r: -12, b: 8 });
+    // So are the streaks behind them.
+    expect(wakeStreak(mine, one)!.color).toMatchObject({ r: 0, b: 0 });
+    expect(wakeStreak(theirs, two)!.color).toMatchObject({ r: -22, b: 22 });
     // As the only one of the two, the 2P's are his own red.
     const alone = fight(['ryuko', 'fivetimes'], 400);
     leave(alone.match, alone.two, 500);
