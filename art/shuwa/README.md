@@ -728,7 +728,8 @@ and CPU reach it as they reached hers. Nothing in it is the donor's: frames, tim
     - A bound object (HPA-1267 Part 3, `src/game/rules/bound.ts`): `bind`, in the script of an object, ties it to what its
       owner is doing as it spawns, and it is gone from its first step once the owner no longer is: with `state` 0 the move
       the owner is playing (GIGA DRILL's drill: a reaction or KO of the owner ends it), with `state` 1 (HPA-1269, SPIRAL ON's
-      aura) the owner's timed state, which also ends it through a freeze that holds the object's own tests still.
+      aura) the owner's timed state, which also ends it through a freeze that holds the object's own tests still
+      and hides it in the dark half of the blinks over a counted state's last second.
 
 How the ten are written, for the next moves of his (ULTRA SLASH and the giant's moves below):
 

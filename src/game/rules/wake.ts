@@ -1,4 +1,4 @@
-import { exported, script } from '../animations';
+import { exported, NORMAL_COLOR, script } from '../animations';
 import type { Color, ObjectKey, Pose, SourceEvent } from '../animations';
 import { ART_SCALE, wakeOf } from '../characters';
 import type { WakeSpec } from '../characters';
@@ -437,14 +437,19 @@ export function wakeImages(f: Fighter): {
 export const dashPose = (e: Effect) =>
   e.dash && !e.dash.launched ? e.dash.pose : undefined;
 
-// The streak behind a dash that has set off: the script that draws it, where its
-// head is (canvas px, the middle of the box that hits) and the way it points.
-export function wakeStreak(e: Effect) {
+// What turns the streak's red drawing blue, for the later of two of him.
+const BLUE_STREAK: Color = { ...NORMAL_COLOR, r: -22, b: 22 };
+
+// The streak behind a dash that has set off: the script that draws it, its
+// colour, where its head is (canvas px, the middle of the box that hits) and the
+// way it points.
+export function wakeStreak(e: Effect, owner: Fighter) {
   const dash = e.dash;
   const spec: WakeSpec | undefined = wakeOf(e.who as Fighter['who']);
   if (!spec || !dash?.launched || (!dash.vx && !dash.vy)) return undefined;
   return {
     clip: spec.streak,
+    color: owner.wake.mirrored ? BLUE_STREAK : NORMAL_COLOR,
     x: e.x,
     y: e.y + dash.box.y * ART_SCALE,
     angle: Math.atan2(dash.vy, dash.vx),
