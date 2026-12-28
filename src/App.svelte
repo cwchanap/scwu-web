@@ -543,7 +543,7 @@
     arenaControlsLabel(
       controls,
       status.versus,
-      status.selecting ? undefined : status.fighters,
+      status.seats?.map((seat) => seat.key),
     ),
   );
   function press(event: PointerEvent, control: Control) {

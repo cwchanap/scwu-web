@@ -3907,7 +3907,7 @@ export const GUIDES_DATA = {
           {
             name: 'THE WAKE',
             input: 'run, back dash or high jump',
-            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too, and FIVE TIMES FASTER adds copies to other attacks and dashes. CATCH UP never leaves a copy. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
+            desc: 'Leaves a still red copy of him, the run and back dash once a second at most; RED WAKE, COMET RISE and steps ONE to FOUR leave one too, and FIVE TIMES FASTER adds copies to other attacks and dashes. CATCH UP and FIVE! call copies without leaving a new one. A super refused for lack of stock (NO SUPER) leaves none either. Up to four wait, each for 4 s; nothing hits them and they do nothing until called. ×5 lights with all four out.',
             cost: 0,
           },
         ],
@@ -3958,7 +3958,7 @@ export const GUIDES_DATA = {
           {
             name: 'FIVE TIMES FASTER',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'For 5 s every attack, dash, special and super he starts leaves a copy where it began, he walks and runs half as fast again, his visor and trim burn hot, and he trails red. CATCH UP leaves none meanwhile, and recovers as slowly as FIVE!.',
+            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE! and failed supers (NO SUPER). CATCH UP takes as long to recover as FIVE!',
             cost: 1,
           },
           {
