@@ -527,6 +527,42 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
     expect(match.effects.some((e) => e.dash)).toBe(false);
   });
 
+  // In a mirror match the 2P's copies, their trails and his own are blue, as his
+  // wake is; the 1P's are his red.
+  it.each([
+    ['1P', 0, { r: 8, g: -16, b: -12 }],
+    ['2P', 1, { r: -12, g: -16, b: 8 }],
+  ] as const)(
+    'draws the four and every trail of the %s of two in his own colour',
+    (_, seat, color) => {
+      const { match } = fight(200, 'fivetimes');
+      const caster = match.fighters[seat];
+      caster.stock = 3;
+      const trails = new Set<unknown>();
+      const copies = new Set<unknown>();
+      for (let t = 0; t < 500; t++) {
+        const input = t ? {} : KEYS.comet;
+        match.step(seat ? {} : input, seat ? input : {});
+        for (const action of [18094, 18095, 18096, 18097])
+          for (const e of objects(match, action)) {
+            // Not drawn before its first step.
+            if (e.age < 0) continue;
+            copies.add(action);
+            expect(e.color).toMatchObject(color);
+            if (!e.trail) continue;
+            trails.add(action);
+            expect(e.trail.spec).toMatchObject(color);
+          }
+        if (playing(caster) === 18091 && caster.trail) {
+          trails.add('his');
+          expect(caster.trail.spec).toMatchObject(color);
+        }
+      }
+      expect(copies.size).toBe(4);
+      expect(trails.size).toBe(5);
+    },
+  );
+
   // Stands the two at `at` and `gap` short of it, for as long as the camera
   // takes to follow: it holds them back until then.
   function stand(

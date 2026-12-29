@@ -164,6 +164,7 @@ import {
   echoWaits,
 } from './rules/echo';
 import {
+  wakeColored,
   wakeCommand,
   wakePaid,
   wakeDash,
@@ -2947,12 +2948,12 @@ export class Match {
         addPower(other, event.otherPower);
         break;
       case 'color': {
-        const { mode, r, g, b, fade } = event;
+        const { mode, r, g, b, fade } = wakeColored(self, event);
         actor.color = { mode, r, g, b, fade };
         break;
       }
       case 'trail':
-        actor.trail = startTrail(event);
+        actor.trail = startTrail(wakeColored(self, event));
         break;
       // Authored (HPA-1356): SHUWA's clock takes the writes to his lamp's.
       case 'variable':

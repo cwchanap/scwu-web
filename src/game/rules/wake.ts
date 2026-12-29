@@ -119,6 +119,20 @@ function wakeTint(f: Fighter, { tint }: WakeSpec): Color {
   return f.wake.mirrored ? { ...tint, r: tint.b, b: tint.r } : tint;
 }
 
+// A `color` or `trail` event of a script of his: one that writes his wake's
+// colour (FIVE-POINT COMET's copies) writes it as wakeTint has it. A stage's
+// object has no fighter.
+export function wakeColored<E extends { r: number; g: number; b: number }>(
+  f: Fighter | undefined,
+  event: E,
+): E {
+  const spec = f?.wake.mirrored && wakeOf(f.who);
+  if (!spec) return event;
+  const { r, g, b } = spec.tint;
+  if (event.r !== r || event.g !== g || event.b !== b) return event;
+  return { ...event, r: b, b: r };
+}
+
 // What quickens the fighter now: his spec's `faster` while his timed state runs.
 const faster = (f: Fighter) => (f.timed ? wakeOf(f.who)?.faster : undefined);
 
