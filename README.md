@@ -135,6 +135,8 @@ Specials and supers are motion commands (↓→ G, →↓↘ G, ↓→↓→ H, 
 
 The title opens SINGLE (story), VS and TEAM VS; the **Menu** button at the arena's top right (or a pad's Start) pauses the fight and chooses the fighter, opponent, stage, music and mode (free practice with a practice partner, Vs. CPU, or story), the practice toggles, the live Enemy HP bars option, the keyboard and pad bindings, and the cheat settings — HP, EN, damage, low-HP and B.R. rules — that apply from the next match or battle. With Cheat mode on, **Ctrl + Backquote** summons a CPU enemy or partner into the running match. Leaving the window pauses the match. Touch buttons cover every 1P control; a standard-mapped pad covers either player's; landscape is recommended on phones. Browser audio starts only after a real key press, click or tap, so a pad button alone may not unlock sound. The text outside the canvas reads English, 日本語 or 繁體中文: a first visit follows the browser's language, and the Menu's Language row (or the EN / 日本語 / 繁中 picker on the guide and profile pages) changes it for all three pages, saved on this device.
 
+To play the new bosses, pick **SAIBA** on cell 33 or highlight **3-TIMES** and press **EX** (default **E**) to switch to **5-TIMES**. In SINGLE, both can start STORY or B.R. MODE. They also appear as CPU bosses.
+
 [docs/gameplay.md](docs/gameplay.md) describes how each mode, move, chain, cancel, reaction and round rule plays.
 
 ## Evidence

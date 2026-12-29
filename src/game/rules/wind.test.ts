@@ -72,7 +72,7 @@ describe('the wind rule (HPA-1050)', () => {
   const round = (mode: Mode, who: Who[] = ['ryuko', 'ryuko']) => ({
     mode,
     versus: false,
-    natives: who.map((w) => fighter({ who: w })),
+    natives: who.map((w) => fighter({ who: w, present: true })),
   });
 
   describe('roundWind', () => {
@@ -95,15 +95,12 @@ describe('the wind rule (HPA-1050)', () => {
 
     // HPA-1051: a fighter whose spec has `game.wind` brings it.
     it('blows from behind a fighter who brings it, the 1P first', () => {
-      for (const mode of ['practice', 'cpu'] as const) {
+      for (const mode of ['practice', 'cpu', 'story'] as const) {
         const blows = (who: Who[]) => roundWind(round(mode, who), 'off');
         expect(blows(['saiba', 'ryuko'])).toEqual({ dir: 1, gale: false });
         expect(blows(['ryuko', 'saiba'])).toEqual({ dir: -1, gale: false });
         expect(blows(['saiba', 'saiba'])).toEqual({ dir: 1, gale: false });
       }
-      expect(roundWind(round('story', ['saiba', 'ryuko']), 'off')).toEqual(
-        WIND_OFF,
-      );
     });
 
     it('lets a free-practice setting other than Off win over it', () => {

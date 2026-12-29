@@ -4,7 +4,7 @@
   "seat": 33,
   "player": 54,
   "game": {
-    "modes": ["single"],
+    "modes": ["single", "story"],
     "keys": [
       ["iori", 15],
       ["dash", 13]
@@ -15,6 +15,7 @@
     "stage": "greek",
     "wind": true
   },
+  "story": "boss",
   "placedFirst": [
     "178",
     "179",
@@ -543,7 +544,7 @@
     "16": "voice-ko.wav"
   },
   "cues": [
-    { "clip": "sword-cut.wav", "at": { "178": 10 }, "replace": 39 },
+    { "clip": "sword-cut.wav", "at": { "178": 7 }, "replace": 39 },
     { "clip": "sword-cut.wav", "at": { "180": 10 }, "replace": 38 },
     {
       "clip": "sword-cut.wav",
@@ -593,7 +594,7 @@
       "at": { "32": 211, "32+2": 211, "32+3": 162, "33": 217, "34": 213 },
       "replace": 45
     },
-    { "clip": "voice-light.wav", "at": { "178": 10, "186": 5, "19005": 9 } },
+    { "clip": "voice-light.wav", "at": { "178": 7, "186": 5, "19005": 9 } },
     { "clip": "voice-medium.wav", "at": { "180": 10, "188": 6, "19006": 9 } },
     { "clip": "voice-heavy.wav", "at": { "181": 14, "189": 12, "19027": 5 } },
     { "clip": "voice-be-still.wav", "at": { "19000": 0 } },

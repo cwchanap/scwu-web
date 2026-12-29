@@ -118,13 +118,13 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       PUNCH,
       KICK,
       LUNGE,
-      FLASHBACK,
       COMMAND.REAP,
       PASS,
       PRY,
       WALL,
       CRASH,
       VOLTEKKA,
+      FLASHBACK,
       RECALL,
       ECHO,
     ])
@@ -170,6 +170,28 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
     expect(free[0].probability).toBeGreaterThanOrEqual(20);
   });
 
+  it('saves BLASTER VOLTEKKA in its blind spot and favours it from range', () => {
+    const [target, delta] = new Match('cpu', false, 1, ['ryuko', 'delta'])
+      .fighters;
+    const table = phaseOf('delta')!.cpu!;
+    const beams = (gap: number, stocks = 3) => {
+      delta.x = target.x + gap * 1.5;
+      delta.stock = stocks;
+      let casts = 0;
+      for (let seed = 1; seed <= 100; seed++) {
+        const cpu = new CpuVM(table, 100, seed, CPU_CONTROLS.delta);
+        if (cpu.input(delta, target).command === BLASTER_VOLTEKKA) casts++;
+      }
+      return casts;
+    };
+    expect(beams(120, 2)).toBe(0);
+    expect(beams(59)).toBe(0);
+    const close = beams(60);
+    expect(close).toBeGreaterThan(0);
+    expect(close).toBeLessThan(50);
+    expect(beams(120)).toBeGreaterThan(75);
+  });
+
   // The CPU draws one roll a slot: an entry matches by its odds, and the last
   // that does is played, none leaving him standing. A fighter on the ground
   // (flags 0 and 2: the opponent in the air) always has an entry in BLASTER's
@@ -193,7 +215,7 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       (e) => e.flags === 0 && e.probability === 100,
     )!;
     expect(walkIn.steps).toEqual([
-      { direction: FORWARD, command: WALL, duration: 60 },
+      { direction: FORWARD, command: WALL, duration: 40 },
     ]);
     expect(walkIn.min).toBeLessThanOrEqual(150);
     expect(walkIn.max).toBeGreaterThanOrEqual(1180);
@@ -328,14 +350,19 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
   if (!matches.has(key)) matches.set(key, play(versus, seed, side));
   return matches.get(key)!;
 };
-// Four whole matches against RYUKO's CPU, played by the first test that reads
-// them and shared. The CPU's rolls follow the tables, so a seed that played
-// every move below for one table may not for another: these two do for these.
-// FLASHBACK also needs a learned shard. Each phase’s row is tested below.
+// RYUKO draws out the calm chains and SAIBA presses him into BLASTER.
+// DORA draws out PAYBACK and ASTROMAN draws out a BLASTER ECHO.
+// FLASHBACK has its own tests with and without a learned shard.
+const opponents = [
+  ['ryuko', 1],
+  ['saiba', 2],
+  ['dora', 2],
+  ['astroman', 1],
+] as const;
 let sampled: Played[] | undefined;
 const sample = () =>
-  (sampled ??= [7, 11].flatMap((seed) =>
-    ([0, 1] as const).map((side) => match('ryuko', seed, side)),
+  (sampled ??= opponents.flatMap(([who, seed]) =>
+    ([0, 1] as const).map((side) => match(who, seed, side)),
   ));
 const union = (key: 'calm' | 'blaster') =>
   new Set(sample().flatMap((played) => [...played[key]]));
@@ -538,9 +565,9 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
         ticks: 100,
       });
       expect(taken).toEqual([
-        [17010, 16],
-        [17012, 20],
-        [17014, 34],
+        [17010, 26],
+        [17012, 24],
+        [17014, 42],
       ]);
       expect(delta.stock).toBe(stock);
     },
@@ -558,17 +585,17 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       },
       ticks: 150,
     });
-    expect(taken.map(([, damage]) => damage)).toEqual([16, 20, 11, 14, 24]);
+    expect(taken.map(([, damage]) => damage)).toEqual([26, 24, 18, 17, 29]);
     expect(delta.stock).toBe(0);
   });
 
   // Play just the stock-gated PASS row once. A late G used to start a
   // jab after ROUND, replacing the recording before ECHO could spend it.
   it.each([
-    { guard: false, x: 930, damage: 47 },
-    { guard: true, x: 930, damage: 14 },
-    // Near the wall the first repeated stab also reaches her for 4 chip.
-    { guard: true, x: 300, damage: 18 },
+    { guard: false, x: 930, damage: 66 },
+    { guard: true, x: 930, damage: 19 },
+    // Near the wall the first repeated stab also reaches her for 6 chip.
+    { guard: true, x: 300, damage: 25 },
   ])(
     'echoes the whole PASS chain at x=$x (guard $guard) for $damage more damage',
     ({ guard, x, damage }) => {
@@ -598,7 +625,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
           expect(echo?.steps.map((step) => step.key)).toEqual(PRESSED.pass);
           expect(delta.stock).toBe(0);
           const afterRound = ryuko.hp;
-          expect(afterRound).toBe(ryuko.maxHp - (guard ? 25 : 68));
+          expect(afterRound).toBe(ryuko.maxHp - (guard ? 36 : 94));
           // The recording alone is not enough. One tick too early and
           // every strike passes over her as she goes down.
           for (let t = 0; t < 100; t++) match.step(input);
@@ -618,7 +645,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
     const { keys, xs } = duel(1, { table: [walkIn], ticks: 400 });
     const [RAISE, STANCE, WALK, DROP] = [17040, 17041, 17042, 17043];
     expect(keys[0]).toBe(RAISE);
-    // The step lasts 60 ticks and up to 50 more, after the 20 of the raise.
+    // The step lasts 40 ticks and up to 50 more, including the 10 of the raise.
     expect(keys.filter((k) => k === WALK).length).toBeGreaterThanOrEqual(55);
     const dropped = keys.indexOf(DROP);
     expect(dropped).toBeGreaterThan(keys.indexOf(WALK));
@@ -703,7 +730,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
 
     // The new walk can close the gap before a CRASH roll. Check both
     // approaches with the full table and the same retreating target.
-    it.each([1, 2])(
+    it.each([9, 10])(
       'walks her down and reaches her with REAP (seed %i)',
       (seed) => {
         const { taken } = away(seed, false);
@@ -742,7 +769,8 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
       const flash = (seed: number, stock: number, shard: boolean) =>
         duel(seed, {
           table,
-          setup: (_, delta) => {
+          setup: (ryuko, delta) => {
+            delta.x = ryuko.x + 300;
             if (blaster) phaseBegin(delta, false);
             delta.stock = stock;
             if (shard)
@@ -896,8 +924,8 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
   // that is the leap: H steps (his kick's command) played the split chain
   // (186 to 189), which no row of this table means to play.
   it('takes a CRASH INTRUDE row that starts while he is busy to the leap once he is free, and plays no split chain', () => {
-    // VOLTEKKA from the end of its super flash (185 ticks), and BLASTER
-    // VOLTEKKA from its 280th tick (120 more).
+    // VOLTEKKA from the end of its super flash (135 ticks left), and BLASTER
+    // VOLTEKKA from its 280th tick (20 more).
     const busy: [number, number][] = [
       [PRESSED.voltekka[0], 50],
       [PRESSED.blaster[0], 280],

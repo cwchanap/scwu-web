@@ -2,9 +2,9 @@ import type { Who } from './characters';
 
 // HPA-1035 §7 — the owner-approved B.R. lineups (16 Nov 2026), converted
 // mechanically from the ticket table (one static table; no runtime solver).
-// Each pair is [leader, second] as approved. stage3 lists the five
-// bosses in entering order (the last sets the arena): the approved four, with
-// DELTA slotted in (authored, owner, 25 Dec 2026). Ordinary B.R. LONG
+// Each pair is [leader, second] as approved. Stage 3 keeps the order of the
+// first five bosses, with 5-TIMES and SAIBA inserted so each boss takes each
+// place five or six times. The last sets the arena. Ordinary B.R. LONG
 // seats its twelve enemies as six ordered pairs, seeding which member of
 // each pair enters first.
 export type LineupPair = readonly [Who, Who];
@@ -13,7 +13,7 @@ export type LineupPair = readonly [Who, Who];
 export interface BrAnotherLineup {
   stage1: readonly [LineupPair, LineupPair, LineupPair];
   stage2: readonly [LineupPair, LineupPair, LineupPair];
-  stage3: readonly [Who, Who, Who, Who, Who];
+  stage3: readonly [Who, Who, Who, Who, Who, Who, Who];
 }
 
 export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
@@ -30,7 +30,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['masa', 'times'],
       ['ziro', 'ogi'],
     ],
-    stage3: ['delta', 'zenka', 'dora', 'alpha', 'shinz'],
+    stage3: ['delta', 'zenka', 'dora', 'alpha', 'shinz', 'saiba', 'fivetimes'],
   },
   toppa: {
     stage1: [
@@ -43,7 +43,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['sww', 'gigi'],
       ['yinan', 'aya'],
     ],
-    stage3: ['delta', 'dora', 'alpha', 'shinz', 'zenka'],
+    stage3: ['saiba', 'delta', 'dora', 'fivetimes', 'alpha', 'shinz', 'zenka'],
   },
   ryuko: {
     stage1: [
@@ -56,7 +56,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['gigi', 'sww'],
       ['yinan', 'aya'],
     ],
-    stage3: ['shinz', 'alpha', 'dora', 'zenka', 'delta'],
+    stage3: ['shinz', 'fivetimes', 'alpha', 'dora', 'zenka', 'delta', 'saiba'],
   },
   zoma: {
     stage1: [
@@ -69,7 +69,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['yinan', 'aya'],
       ['ogi', 'ziro'],
     ],
-    stage3: ['alpha', 'dora', 'shinz', 'delta', 'zenka'],
+    stage3: ['alpha', 'dora', 'shinz', 'delta', 'saiba', 'fivetimes', 'zenka'],
   },
   kiki: {
     stage1: [
@@ -82,7 +82,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['gigi', 'sww'],
       ['aya', 'yinan'],
     ],
-    stage3: ['shinz', 'zenka', 'alpha', 'dora', 'delta'],
+    stage3: ['shinz', 'zenka', 'alpha', 'dora', 'saiba', 'delta', 'fivetimes'],
   },
   chung: {
     stage1: [
@@ -95,7 +95,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['sww', 'gigi'],
       ['masa', 'times'],
     ],
-    stage3: ['dora', 'alpha', 'shinz', 'zenka', 'delta'],
+    stage3: ['dora', 'alpha', 'saiba', 'shinz', 'zenka', 'fivetimes', 'delta'],
   },
   amiro: {
     stage1: [
@@ -108,7 +108,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['times', 'masa'],
       ['ogi', 'ziro'],
     ],
-    stage3: ['alpha', 'delta', 'zenka', 'dora', 'shinz'],
+    stage3: ['alpha', 'delta', 'zenka', 'saiba', 'dora', 'shinz', 'fivetimes'],
   },
   anmc: {
     stage1: [
@@ -121,7 +121,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['yinan', 'aya'],
       ['masa', 'times'],
     ],
-    stage3: ['zenka', 'delta', 'shinz', 'dora', 'alpha'],
+    stage3: ['fivetimes', 'saiba', 'zenka', 'delta', 'shinz', 'dora', 'alpha'],
   },
   giant: {
     stage1: [
@@ -134,7 +134,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['masa', 'times'],
       ['gigi', 'sww'],
     ],
-    stage3: ['alpha', 'shinz', 'delta', 'zenka', 'dora'],
+    stage3: ['alpha', 'fivetimes', 'shinz', 'delta', 'zenka', 'dora', 'saiba'],
   },
   suneo: {
     stage1: [
@@ -147,7 +147,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['times', 'masa'],
       ['yinan', 'aya'],
     ],
-    stage3: ['zenka', 'shinz', 'dora', 'delta', 'alpha'],
+    stage3: ['zenka', 'fivetimes', 'shinz', 'saiba', 'dora', 'delta', 'alpha'],
   },
   yo: {
     stage1: [
@@ -160,7 +160,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ogi', 'ziro'],
       ['aya', 'yinan'],
     ],
-    stage3: ['alpha', 'zenka', 'delta', 'dora', 'shinz'],
+    stage3: ['saiba', 'alpha', 'zenka', 'delta', 'fivetimes', 'dora', 'shinz'],
   },
   sin: {
     stage1: [
@@ -173,7 +173,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ogi', 'ziro'],
       ['sww', 'gigi'],
     ],
-    stage3: ['dora', 'shinz', 'delta', 'alpha', 'zenka'],
+    stage3: ['dora', 'shinz', 'saiba', 'fivetimes', 'delta', 'alpha', 'zenka'],
   },
   lizard: {
     stage1: [
@@ -186,7 +186,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['aya', 'yinan'],
       ['ziro', 'ogi'],
     ],
-    stage3: ['delta', 'alpha', 'dora', 'shinz', 'zenka'],
+    stage3: ['delta', 'alpha', 'dora', 'shinz', 'zenka', 'saiba', 'fivetimes'],
   },
   kay: {
     stage1: [
@@ -199,7 +199,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['yinan', 'aya'],
       ['ziro', 'ogi'],
     ],
-    stage3: ['delta', 'zenka', 'alpha', 'shinz', 'dora'],
+    stage3: ['saiba', 'fivetimes', 'delta', 'zenka', 'alpha', 'shinz', 'dora'],
   },
   dido: {
     stage1: [
@@ -212,7 +212,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['times', 'masa'],
       ['ogi', 'ziro'],
     ],
-    stage3: ['zenka', 'dora', 'alpha', 'shinz', 'delta'],
+    stage3: ['zenka', 'dora', 'saiba', 'fivetimes', 'alpha', 'shinz', 'delta'],
   },
   sakuya: {
     stage1: [
@@ -225,7 +225,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['aya', 'yinan'],
       ['sww', 'gigi'],
     ],
-    stage3: ['shinz', 'delta', 'zenka', 'dora', 'alpha'],
+    stage3: ['shinz', 'fivetimes', 'delta', 'zenka', 'dora', 'saiba', 'alpha'],
   },
   alex: {
     stage1: [
@@ -238,7 +238,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ziro', 'ogi'],
       ['gigi', 'sww'],
     ],
-    stage3: ['delta', 'zenka', 'alpha', 'dora', 'shinz'],
+    stage3: ['delta', 'zenka', 'saiba', 'alpha', 'dora', 'shinz', 'fivetimes'],
   },
   sou: {
     stage1: [
@@ -251,7 +251,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['aya', 'yinan'],
       ['times', 'masa'],
     ],
-    stage3: ['dora', 'alpha', 'delta', 'zenka', 'shinz'],
+    stage3: ['dora', 'saiba', 'fivetimes', 'alpha', 'delta', 'zenka', 'shinz'],
   },
   hiso: {
     stage1: [
@@ -264,7 +264,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['sww', 'gigi'],
       ['aya', 'yinan'],
     ],
-    stage3: ['shinz', 'dora', 'delta', 'alpha', 'zenka'],
+    stage3: ['shinz', 'dora', 'fivetimes', 'saiba', 'delta', 'alpha', 'zenka'],
   },
   erus: {
     stage1: [
@@ -277,7 +277,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ogi', 'ziro'],
       ['times', 'masa'],
     ],
-    stage3: ['zenka', 'shinz', 'delta', 'alpha', 'dora'],
+    stage3: ['zenka', 'shinz', 'delta', 'alpha', 'fivetimes', 'dora', 'saiba'],
   },
   feng: {
     stage1: [
@@ -290,7 +290,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['gigi', 'sww'],
       ['masa', 'times'],
     ],
-    stage3: ['shinz', 'zenka', 'dora', 'alpha', 'delta'],
+    stage3: ['fivetimes', 'shinz', 'zenka', 'saiba', 'dora', 'alpha', 'delta'],
   },
   sean: {
     stage1: [
@@ -303,7 +303,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['masa', 'times'],
       ['ziro', 'ogi'],
     ],
-    stage3: ['dora', 'zenka', 'alpha', 'delta', 'shinz'],
+    stage3: ['dora', 'zenka', 'alpha', 'delta', 'saiba', 'fivetimes', 'shinz'],
   },
   gon: {
     stage1: [
@@ -316,7 +316,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ogi', 'ziro'],
       ['sww', 'gigi'],
     ],
-    stage3: ['shinz', 'alpha', 'zenka', 'delta', 'dora'],
+    stage3: ['saiba', 'shinz', 'alpha', 'zenka', 'fivetimes', 'delta', 'dora'],
   },
   kate: {
     stage1: [
@@ -329,7 +329,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['masa', 'times'],
       ['sww', 'gigi'],
     ],
-    stage3: ['dora', 'delta', 'zenka', 'shinz', 'alpha'],
+    stage3: ['dora', 'delta', 'zenka', 'fivetimes', 'shinz', 'alpha', 'saiba'],
   },
   remu: {
     stage1: [
@@ -342,7 +342,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['sww', 'gigi'],
       ['times', 'masa'],
     ],
-    stage3: ['zenka', 'delta', 'dora', 'shinz', 'alpha'],
+    stage3: ['zenka', 'delta', 'dora', 'fivetimes', 'shinz', 'saiba', 'alpha'],
   },
   rear: {
     stage1: [
@@ -355,7 +355,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['masa', 'times'],
       ['yinan', 'aya'],
     ],
-    stage3: ['delta', 'shinz', 'dora', 'zenka', 'alpha'],
+    stage3: ['saiba', 'delta', 'shinz', 'dora', 'fivetimes', 'zenka', 'alpha'],
   },
   gigi: {
     stage1: [
@@ -368,7 +368,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ogi', 'ziro'],
       ['aya', 'yinan'],
     ],
-    stage3: ['shinz', 'delta', 'alpha', 'zenka', 'dora'],
+    stage3: ['saiba', 'shinz', 'delta', 'alpha', 'fivetimes', 'zenka', 'dora'],
   },
   sww: {
     stage1: [
@@ -381,7 +381,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['yinan', 'aya'],
       ['masa', 'times'],
     ],
-    stage3: ['alpha', 'dora', 'delta', 'zenka', 'shinz'],
+    stage3: ['alpha', 'saiba', 'fivetimes', 'dora', 'delta', 'zenka', 'shinz'],
   },
   ogi: {
     stage1: [
@@ -394,7 +394,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['yinan', 'aya'],
       ['gigi', 'sww'],
     ],
-    stage3: ['dora', 'shinz', 'zenka', 'delta', 'alpha'],
+    stage3: ['fivetimes', 'dora', 'shinz', 'zenka', 'delta', 'alpha', 'saiba'],
   },
   ziro: {
     stage1: [
@@ -407,7 +407,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['aya', 'yinan'],
       ['times', 'masa'],
     ],
-    stage3: ['shinz', 'dora', 'zenka', 'alpha', 'delta'],
+    stage3: ['shinz', 'saiba', 'dora', 'fivetimes', 'zenka', 'alpha', 'delta'],
   },
   masa: {
     stage1: [
@@ -420,7 +420,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ziro', 'ogi'],
       ['yinan', 'aya'],
     ],
-    stage3: ['dora', 'shinz', 'alpha', 'delta', 'zenka'],
+    stage3: ['fivetimes', 'dora', 'saiba', 'shinz', 'alpha', 'delta', 'zenka'],
   },
   times: {
     stage1: [
@@ -433,7 +433,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['gigi', 'sww'],
       ['ogi', 'ziro'],
     ],
-    stage3: ['delta', 'alpha', 'shinz', 'dora', 'zenka'],
+    stage3: ['delta', 'alpha', 'shinz', 'dora', 'saiba', 'fivetimes', 'zenka'],
   },
   yinan: {
     stage1: [
@@ -446,7 +446,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ziro', 'ogi'],
       ['times', 'masa'],
     ],
-    stage3: ['alpha', 'zenka', 'shinz', 'dora', 'delta'],
+    stage3: ['alpha', 'zenka', 'fivetimes', 'saiba', 'shinz', 'dora', 'delta'],
   },
   aya: {
     stage1: [
@@ -459,7 +459,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['times', 'masa'],
       ['gigi', 'sww'],
     ],
-    stage3: ['dora', 'delta', 'zenka', 'alpha', 'shinz'],
+    stage3: ['fivetimes', 'dora', 'delta', 'zenka', 'alpha', 'saiba', 'shinz'],
   },
   zmega: {
     stage1: [
@@ -472,7 +472,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['sww', 'gigi'],
       ['ziro', 'ogi'],
     ],
-    stage3: ['delta', 'alpha', 'shinz', 'zenka', 'dora'],
+    stage3: ['delta', 'alpha', 'fivetimes', 'shinz', 'saiba', 'zenka', 'dora'],
   },
   rario: {
     stage1: [
@@ -485,7 +485,7 @@ export const BR_ANOTHER_LINEUPS: Partial<Record<Who, BrAnotherLineup>> = {
       ['ziro', 'ogi'],
       ['gigi', 'sww'],
     ],
-    stage3: ['zenka', 'alpha', 'shinz', 'delta', 'dora'],
+    stage3: ['zenka', 'saiba', 'alpha', 'shinz', 'delta', 'fivetimes', 'dora'],
   },
 };
 

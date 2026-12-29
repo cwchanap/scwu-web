@@ -249,7 +249,7 @@ describe('5-TIMES: CATCH UP', () => {
     ];
     for (const [x, y] of spots) leave(match, one, x, y);
     call(match);
-    run(match, 12);
+    run(match, 8);
     expect(one.wake.waiting).toEqual([]);
     const dashes = called(match);
     // Nearest first, a spacing apart.
@@ -296,15 +296,15 @@ describe('5-TIMES: CATCH UP', () => {
     two.hp = hp;
     for (const x of [200, 202]) leave(match, one, x);
     call(match);
-    run(match, 28);
+    run(match, 24);
     return { match, one, two };
   }
 
-  it.each([18, 19, 20])(
+  it.each([58, 59, 60])(
     'knocks out %i HP on the second copy without another reaction',
     (hp) => {
       const { match, one, two } = overlappingCopies(hp);
-      expect([two.hp, one.damage]).toEqual([0, 20]);
+      expect([two.hp, one.damage]).toEqual([0, 60]);
       run(match, 1);
       expect([two.action, two.hitStop, one.power, two.power]).toEqual([
         'down',
@@ -316,14 +316,14 @@ describe('5-TIMES: CATCH UP', () => {
   );
 
   it('applies low-life reduction to the second copy and keeps the five strikes timed', () => {
-    // The first 18 takes Ryuko past 153, though she still shows 156 before its last strike.
-    const { match, one, two } = overlappingCopies(168);
+    // The first 50 takes Ryuko past 153, though she still shows 166 before its last strike.
+    const { match, one, two } = overlappingCopies(200);
     expect(one.hits).toBe(3);
     run(match, 3);
-    expect([one.hits, one.damage, two.hp]).toEqual([5, 28, 140]);
+    expect([one.hits, one.damage, two.hp]).toEqual([5, 80, 120]);
   });
 
-  it('splits four copies into five strikes for 72, the last of four knocking him down', () => {
+  it('splits four copies into five strikes for 200, the last of four knocking him down', () => {
     const { match, one, two } = fight();
     place(match, 1000, 700);
     for (const x of [200, 300, 400, 500]) leave(match, one, x);
@@ -334,10 +334,10 @@ describe('5-TIMES: CATCH UP', () => {
       match.step({}, {});
       if (two.hp < hp) losses.push([hp - two.hp, two.action]);
     }
-    expect(losses.map(([d]) => d)).toEqual([9, 9, 18, 18, 18]);
+    expect(losses.map(([d]) => d)).toEqual([25, 25, 50, 50, 50]);
     run(match, 1);
     expect(two.action).toBe('launchAway');
-    expect(match.fighters[0].damage).toBe(72);
+    expect(match.fighters[0].damage).toBe(200);
   });
 
   it('gives the knockdown to the last one that crosses him, of those a full call brings', () => {
@@ -370,13 +370,13 @@ describe('5-TIMES: CATCH UP', () => {
       match.step({}, {});
       expect(two.action).not.toBe('launchAway');
     }
-    expect(two.maxHp - two.hp).toBe(54);
+    expect(two.maxHp - two.hp).toBe(150);
   });
 
   it.each([
     // He is to the opponent's right, the afterimage behind him on the left.
-    ['held away from him, it is guarded', { left: true }, 5],
-    ['held away from the afterimage, it is not', { right: true }, 18],
+    ['held away from him, it is guarded', { left: true }, 15],
+    ['held away from the afterimage, it is not', { right: true }, 50],
   ] as const)(
     'judges guard from his side, from behind the opponent: %s',
     (_, input, loss) => {
@@ -458,12 +458,12 @@ describe('5-TIMES: CATCH UP', () => {
       { t: 0, op: 'box', slot: 0, x: -20, y: -100, w: 40, h: 100, kind: 7, damage: 10 },
     ]);
     expect(object.box).not.toBeNull();
-    expect(lost).toBe(18);
+    expect(lost).toBe(50);
   });
 
   it('is not used up on an object’s body', () => {
     const body = [{ x: -20, y: -100, w: 40, h: 100, kind: 3, taken: 100 }];
-    expect(inTheWay([], body).lost).toBe(18);
+    expect(inTheWay([], body).lost).toBe(50);
   });
 
   // His punch may be cancelled once it has connected, which a called one's
@@ -477,11 +477,11 @@ describe('5-TIMES: CATCH UP', () => {
     // Punching at nothing, out of his own reach, as it sets off.
     enter(match, one, 208);
     for (let t = 0; t < 30 && two.hp === two.maxHp; t++) match.step({}, {});
-    expect([two.maxHp - two.hp, playing(one)]).toEqual([4, 208]);
+    expect([two.maxHp - two.hp, playing(one)]).toEqual([10, 208]);
     // COMET RISE's key, which a connected punch takes.
     for (let t = 0; t < 8; t++) match.step({ drill: t % 2 === 0 }, {});
     run(match, 5);
-    expect(two.maxHp - two.hp).toBe(18);
+    expect(two.maxHp - two.hp).toBe(50);
     expect(playing(one)).toBe(208);
   });
 
@@ -492,7 +492,7 @@ describe('5-TIMES: CATCH UP', () => {
     for (const x of [80, 120]) leave(match, one, x, -250);
     call(match);
     untilFree(match);
-    expect(two.maxHp - two.hp).toBe(36);
+    expect(two.maxHp - two.hp).toBe(100);
     // Him against the left end, the opponent before him.
     run(match, 200);
     place(match, 80, 220);
@@ -500,7 +500,7 @@ describe('5-TIMES: CATCH UP', () => {
     leave(match, one, 700);
     call(match);
     untilFree(match);
-    expect(two.maxHp - two.hp).toBe(18);
+    expect(two.maxHp - two.hp).toBe(50);
   });
 
   it('holds both those that wait and those called through a super’s freeze', () => {
@@ -533,13 +533,13 @@ describe('5-TIMES: CATCH UP', () => {
     expect(two.wake.waiting).toHaveLength(2);
     untilFree(match);
     expect(two.wake.waiting).toHaveLength(2);
-    expect(two.maxHp - two.hp).toBe(72);
+    expect(two.maxHp - two.hp).toBe(200);
     expect(one.hp).toBe(one.maxHp);
   });
 
   it.each([
-    ['one', [100], 18, undefined],
-    ['all four', [100, 200, 300, 400], 72, 'launchAway'],
+    ['one', [100], 50, undefined],
+    ['all four', [100, 200, 300, 400], 200, 'launchAway'],
   ] as const)(
     'hits every opponent %s of its dashes cross, a summoned helper too',
     (_, spots, loss, downed) => {

@@ -165,6 +165,30 @@ const deltas = (match: Match) =>
   );
 
 describe('DELTA in a crowd', () => {
+  it('spends stocks before and after the crack as the opening B.R. boss', () => {
+    // ALEX's regular finale puts DELTA up against the player and two allies.
+    // Leave 1P idle and let both sides earn meter and take damage normally.
+    const match = Match.story(
+      'alex',
+      brAnotherStages('alex').stage3,
+      2,
+      undefined,
+      undefined,
+      true,
+    );
+    const delta = match.fighters[1];
+    expect(delta.who).toBe('delta');
+    const casts = new Map<number, number>();
+    for (let t = 0; t < 6000 && !match.winner && !delta.downed; t++) {
+      const stock = delta.stock;
+      match.step({});
+      if (delta.stock < stock)
+        casts.set(Number(delta.branch), stock - delta.stock);
+    }
+    expect(casts.get(17130)).toBe(3); // FULL RECALL
+    expect(casts.get(17160)).toBe(3); // BLASTER VOLTEKKA
+  });
+
   it('as the 1P in his story brawl, cracks, learns and leaves afterimages', () => {
     const match = Match.story('delta', brawl(), 3);
     const [one] = match.fighters;
@@ -185,7 +209,8 @@ describe('DELTA in a crowd', () => {
   it('as two CPU enemies, keeps each one’s memory, phase and CPU table his own', () => {
     const battle = structuredClone(brawl());
     battle.slots[0]!.player = battle.slots[1]!.player = DELTA;
-    const match = Match.story('ryuko', battle, 3);
+    // This draw gives both DELTAs a chance to learn before the scripted KOs.
+    const match = Match.story('ryuko', battle, 7);
     const [a, b] = deltas(match);
     let apart = 0;
     let learned = [0, 0];
@@ -218,7 +243,7 @@ describe('DELTA in a crowd', () => {
     ['zenka', () => bossBrAnotherStages('zenka').stage3],
     ['delta', () => bossBrAnotherStages('delta').stage3],
   ] as const)(
-    'on %s’s B.R. ANOTHER last stage, cracks among the five bosses',
+    'on %s’s B.R. ANOTHER last stage, cracks among the seven bosses',
     (who, stage3) => {
       const match = Match.story(who, stage3(), 3, undefined, undefined, true);
       const [one] = match.fighters;

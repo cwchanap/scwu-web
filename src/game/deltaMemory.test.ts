@@ -210,9 +210,9 @@ describe('DELTA’s move memory (HPA-1009)', () => {
     expect(third.sounds).not.toContain(MEMORY.chime);
     expect(third.held).toBe(30);
     expect(third.effects).toEqual(new Set([SPARK]));
-    // RIPOSTE: 35 damage on the stand-in body he strikes (100% for RYUKO) and a
+    // RIPOSTE: 45 damage on the stand-in body he strikes (100% for RYUKO) and a
     // knockdown, never a guard reaction.
-    expect(third.dealt).toBe(35);
+    expect(third.dealt).toBe(45);
     expect(third.actions.has('knockdown')).toBe(true);
     expect([...third.actions].some((a) => /guard|block/i.test(a))).toBe(false);
     expect(filled(f)).toEqual([{ state: 'learned', label: 'PUNCH' }]);
@@ -368,7 +368,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
       ticks: 90,
     });
     expect([caught.lost, caught.riposte]).toEqual([0, true]);
-    expect(caught.dealt).toBeGreaterThanOrEqual(35);
+    expect(caught.dealt).toBeGreaterThanOrEqual(45);
     expect(a.f.entry).toBe(0);
     expect(a.o.memory).toBeNull();
   });
@@ -450,7 +450,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
       const a = learned();
       const caught = a.meet(PUNCH, { mine: () => E, at: 30, ticks: 170 });
       expect([caught.lost, caught.riposte]).toEqual([0, true]);
-      expect(caught.dealt).toBeGreaterThanOrEqual(35);
+      expect(caught.dealt).toBeGreaterThanOrEqual(45);
       expect(caught.played).toEqual([
         WALL.raise,
         WALL.stance,
@@ -625,8 +625,8 @@ describe('DELTA’s catch (HPA-1009)', () => {
         // plays for 18 ticks (over + 1 to over + 18) with the wall still owed
         // to him; he is idle on over + 19 (walking, with forward held), and the
         // raise is entered on over + 20, as the tick after the riposte's end
-        // enters it, and the guard is up when its 20 ticks are played (over +
-        // 40). Let go of E on that tick (and stay off it) and it does not come.
+        // enters it, and the guard is up when its 10 ticks are played (over +
+        // 30). Let go of E on that tick (and stay off it) and it does not come.
         const swiped = (keys: Input, release = false) => {
           const { after, f } = meet(over, 40, (t) =>
             release && t >= over + 20 ? {} : keys,
@@ -648,11 +648,11 @@ describe('DELTA’s catch (HPA-1009)', () => {
             playing: WALL.raise,
             walled: false,
           });
-          expect(after(39), stand).toEqual({
+          expect(after(29), stand).toEqual({
             playing: WALL.raise,
             walled: false,
           });
-          expect(after(40), stand).toEqual({ playing: up, walled: false });
+          expect(after(30), stand).toEqual({ playing: up, walled: false });
           expect(guardWalkUp(f), stand).toBe(true);
         }
         const released = swiped(E, true);
@@ -903,7 +903,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     const a = learned();
     const caught = a.meet(PUNCH);
     expect(caught.armoured).toBe(true);
-    // Its box: 150 source px ahead (75 + 75), 35 damage, kind 0x43 (bit 0x40
+    // Its box: 150 source px ahead (75 + 75), 45 damage, kind 0x43 (bit 0x40
     // is no guard): the exporter's script.
     const script = (
       CHARACTERS.delta as unknown as {
@@ -922,11 +922,11 @@ describe('DELTA’s catch (HPA-1009)', () => {
       }
     ).scripts[`${RIPOSTE}`];
     const strike = script.events.find((e) => e.op === 'box' && e.w)!;
-    expect(strike).toMatchObject({ x: 75, w: 75, kind: 0x43, damage: 35 });
+    expect(strike).toMatchObject({ x: 75, w: 75, kind: 0x43, damage: 45 });
     expect(strike.kind! & 0x40).toBe(0x40);
     // The blow opens on the 16th tick, inside the 30 the attacker is held.
     expect(caught.held).toBe(30);
-    expect(caught.dealt).toBeGreaterThanOrEqual(35);
+    expect(caught.dealt).toBeGreaterThanOrEqual(45);
   });
 
   // Nothing avoids the riposte: the attacker it holds has a body in front of
@@ -983,7 +983,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     (height) => {
       const caught = caughtAt(height);
       expect(caught.riposted).toBe(true);
-      expect([caught.lost, caught.dealt]).toEqual([0, 35]);
+      expect([caught.lost, caught.dealt]).toEqual([0, 45]);
     },
   );
 
@@ -1029,7 +1029,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect(caught.swiped).toBe(false);
   });
 
-  it('reads the giant as one move: THREE MINUTES is one entry, and the riposte hurts him for 35 and never knocks him down', () => {
+  it('reads the giant as one move: THREE MINUTES is one entry, and the riposte hurts him for 45 and never knocks him down', () => {
     // SHUWA's giant form keeps the entry of the command that grew it, so its
     // chop and its stomp are the same move to DELTA, and a giant is held by
     // nothing (rules/giant.ts, formHolds): the blow lands, he stays standing.
@@ -1055,7 +1055,7 @@ describe('DELTA’s catch (HPA-1009)', () => {
     expect([first.lost > 0, second.lost > 0]).toEqual([true, true]);
     expect(filled(a.f)).toEqual([{ state: 'learned', label: 'THREE M' }]);
     expect([third.lost, third.riposte]).toEqual([0, true]);
-    expect(third.dealt).toBe(35);
+    expect(third.dealt).toBe(45);
     expect(third.actions.has('knockdown')).toBe(false);
     expect(a.o.form).not.toBeNull();
   });
@@ -1119,9 +1119,13 @@ describe('DELTA’s catch (HPA-1009)', () => {
 
   it('lets a learned move land while he attacks', () => {
     const a = learned();
-    // His own punch is under way (178) when theirs lands, and it does not
-    // reach them first.
-    const hit = a.meet(PUNCH, { mine: (t) => (t === 0 ? PUNCH : {}), at: 2 });
+    // He has begun LOW CUT when their punch reaches him. He can still
+    // be hit here, even with that punch learned.
+    const hit = a.meet(PUNCH, {
+      mine: (t) => (t === 8 ? { kick: true } : {}),
+      at: 2,
+    });
+    expect(hit.played).toContain(186);
     expect(hit.lost).toBeGreaterThan(0);
     expect(hit.dealt).toBe(0);
     expect(hit.riposte).toBe(false);

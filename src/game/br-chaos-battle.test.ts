@@ -226,7 +226,7 @@ describe('CHAOS permanent fighters', () => {
     toFight(match);
     const [one, first, second] = match.fighters;
     knockOut(match, first!, one!);
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
     let airborne = false;
     for (let i = 0; i < 500 && !match.corpses.length; i++) {
       airborne ||= first!.y < 0;
@@ -239,7 +239,7 @@ describe('CHAOS permanent fighters', () => {
     expect(match.corpses[0]?.fighter).toBe(first);
     expect(first!.action).toBe('koLand');
     expect(first!.y).toBe(0);
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
   });
 
   it('keeps a defeated enemy summon’s own palette on its corpse', () => {
@@ -531,7 +531,7 @@ describe('CHAOS permanent fighters', () => {
     expect(chung.present).toBe(false);
     expect(kiki.who).toBe('kiki');
     expect(kiki.downed || kiki.hp < mark).toBe(true);
-    expect(match.enemiesRemaining).toBe(46);
+    expect(match.enemiesRemaining).toBe(48);
     expect(one.hp).toBeGreaterThan(0);
 
     const readyAll = () => true;
@@ -703,10 +703,10 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', false, 49, 4, 53],
-    ['ryuko', true, 48, 5, 53],
-    ['zmega', false, 51, 2, 53],
-    ['zmega', true, 50, 3, 53],
+    ['ryuko', false, 51, 2, 53],
+    ['ryuko', true, 50, 3, 53],
+    ['zmega', false, 53, 0, 53],
+    ['zmega', true, 52, 1, 53],
   ] as const)(
     '%s with brNoPartner=%s starts with %i fighters and allows %i summons (%i total)',
     (who, brNoPartner, natives, summons, total) => {
@@ -741,10 +741,10 @@ describe('CHAOS permanent fighters', () => {
       const match = open('zmega');
       match.useCheats({ ...DEFAULT_CHEATS, enabled: true, brNoPartner });
       const { fighters } = match;
-      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 5 bosses and the
+      // Z-MEGA's 17 pairs, then the 10 prelude seats, the 7 bosses and the
       // mate (RARIO) on the 1P's side.
       const pairs = match.battle!.chaos!.pairCount;
-      const mate = pairs + 16;
+      const mate = pairs + 18;
       expect(pairs).toBe(34);
       for (const i of fighters.keys())
         for (const j of fighters.keys()) {
@@ -762,9 +762,11 @@ describe('CHAOS permanent fighters', () => {
       while (match.canSummon) expect(match.summon('zaku', -1)).toBeTruthy();
       expect(match.fighters).toHaveLength(53);
       expect(match.canSummon).toBe(false);
+      // With the partner the last seat is RARIO. Without it the last
+      // seat is the enemy summon added above.
       const last = 52;
       for (const other of [0, mate - 1]) {
-        const expected = other === 0;
+        const expected = brNoPartner ? other === 0 : other !== 0;
         expect(match['hostile'](last, other), `${last} → ${other}`).toBe(
           expected,
         );
@@ -776,8 +778,8 @@ describe('CHAOS permanent fighters', () => {
   });
 
   it.each([
-    ['ryuko', 47],
-    ['zmega', 49],
+    ['ryuko', 49],
+    ['zmega', 51],
   ] as const)(
     'wins %s’s full %i-enemy battle with stable seat identities',
     (who, total) => {

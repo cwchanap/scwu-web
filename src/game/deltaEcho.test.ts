@@ -952,9 +952,9 @@ describe.each([0, 1] as const)(
           d.step({}, d.toward);
           if (hp !== d.other.hp) echoed.push(hp - d.other.hp);
         }
-        // The unguarded blow is 16 and 11, the chip the same share of each.
+        // LUNGE deals 26 and its ECHO deals 18. A guard takes 40% of each.
         expect(echoed).toEqual([Math.round(real[0] * 0.7)]);
-        expect(echoed[0]).toBeLessThan(11);
+        expect(echoed[0]).toBe(7);
       });
 
       it('hurts through his stop: he is free within its own pose, and no blow of it holds, cancels or marks him', () => {
@@ -1137,7 +1137,7 @@ describe.each([0, 1] as const)(
           seen.add(playing(d.other));
         }
         expect(d.other.hp).toBeLessThan(LIFE);
-        expect(d.other.hp).toBe(LIFE - 11);
+        expect(d.other.hp).toBe(LIFE - 18);
         expect(seen.has(17060)).toBe(false);
         expect(d.other.memory!.met).toBe(1);
         expect(d.other.memory!.slots).toEqual([

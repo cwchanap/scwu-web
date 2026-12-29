@@ -10,7 +10,8 @@
       [-3, -141, 39, 52, 3, 100],
       [-2, -72, 39, 22, 2, 100]
     ],
-    "pass": [[-1, -92, 37, 102, 2, 120]]
+    "pass": [[-1, -92, 37, 102, 2, 120]],
+    "brace": [[-1, -92, 37, 102, 1, 120]]
   },
   "moves": {
     "178": {
@@ -19,7 +20,7 @@
         {
           "draw": "thrust-1",
           "ticks": 10,
-          "body": ["stand"]
+          "body": ["brace"]
         },
         {
           "draw": "thrust-2",
@@ -81,7 +82,7 @@
           "w": 70,
           "h": 16,
           "kind": 3,
-          "damage": 14
+          "damage": 22
         },
         {
           "t": 16,
@@ -148,7 +149,7 @@
         {
           "draw": "tip-1",
           "ticks": 10,
-          "body": ["stand"]
+          "body": ["brace"]
         },
         {
           "draw": "tip-2",
@@ -231,7 +232,7 @@
           "w": 72,
           "h": 16,
           "kind": 3,
-          "damage": 14
+          "damage": 22
         },
         {
           "t": 16,
@@ -395,7 +396,7 @@
           "y": -90,
           "w": 75,
           "h": 60,
-          "damage": 24
+          "damage": 36
         },
         {
           "t": 16,
@@ -1671,7 +1672,7 @@
         {
           "draw": "armed-crouch",
           "ticks": 6,
-          "body": ["crouch"]
+          "body": []
         },
         {
           "draw": "vault-1",
@@ -2070,12 +2071,12 @@
       "events": []
     },
     "17010": {
-      "name": "LUNGE (down forward punch): steps into a thrust, 16",
+      "name": "LUNGE (down forward punch): steps into a thrust, 26",
       "frames": [
         {
           "draw": "lunge-1",
           "ticks": 10,
-          "body": ["stand"]
+          "body": ["brace"]
         },
         {
           "draw": "lunge-2",
@@ -2147,7 +2148,7 @@
           "w": 70,
           "h": 10,
           "kind": 7,
-          "damage": 16
+          "damage": 26
         },
         {
           "t": 10,
@@ -2227,12 +2228,12 @@
       ]
     },
     "17012": {
-      "name": "SPLIT (G after LUNGE): the lance in two halves, a cross cut, 20",
+      "name": "SPLIT (G after LUNGE): the lance in two halves, a cross cut, 24",
       "frames": [
         {
           "draw": "split-1",
           "ticks": 8,
-          "body": ["stand"]
+          "body": ["brace"]
         },
         {
           "draw": "split-2",
@@ -2304,7 +2305,7 @@
           "w": 50,
           "h": 30,
           "kind": 7,
-          "damage": 20
+          "damage": 24
         },
         {
           "t": 8,
@@ -2379,7 +2380,7 @@
       ]
     },
     "17014": {
-      "name": "JOIN (G after SPLIT): the halves joined into one thrust, 34, knocks down",
+      "name": "JOIN (G after SPLIT): the halves joined into one thrust, 42, knocks down",
       "frames": [
         {
           "draw": "shears-1",
@@ -2450,7 +2451,7 @@
           "w": 50,
           "h": 14,
           "kind": 7,
-          "damage": 34
+          "damage": 42
         },
         {
           "t": 16,
@@ -2557,12 +2558,12 @@
       ]
     },
     "17020": {
-      "name": "PASS (down back punch): a low thrust as he steps in, 14",
+      "name": "PASS (down back punch): a low thrust as he steps in, 24",
       "frames": [
         {
           "draw": "pass-1",
           "ticks": 8,
-          "body": ["stand"]
+          "body": ["brace"]
         },
         {
           "draw": "pass-2",
@@ -2634,7 +2635,7 @@
           "w": 68,
           "h": 10,
           "kind": 7,
-          "damage": 14
+          "damage": 24
         },
         {
           "t": 8,
@@ -2709,12 +2710,12 @@
       ]
     },
     "17022": {
-      "name": "BACK (G after PASS): steps past the opponent and stabs backwards, 22",
+      "name": "BACK (G after PASS): steps past the opponent and stabs backwards, 28",
       "frames": [
         {
           "draw": "back-1",
           "ticks": 10,
-          "body": ["pass"]
+          "body": []
         },
         {
           "draw": "back-2",
@@ -2790,7 +2791,7 @@
           "w": 55,
           "h": 12,
           "kind": 7,
-          "damage": 22
+          "damage": 28
         },
         {
           "t": 10,
@@ -2857,7 +2858,7 @@
       ]
     },
     "17024": {
-      "name": "ROUND (G after BACK): spins and strikes on both sides, 32, knocks down",
+      "name": "ROUND (G after BACK): spins and strikes on both sides, 42, knocks down",
       "frames": [
         {
           "draw": "round-1",
@@ -2923,7 +2924,7 @@
           "w": 70,
           "h": 12,
           "kind": 7,
-          "damage": 32
+          "damage": 42
         },
         {
           "t": 14,
@@ -2933,7 +2934,7 @@
           "w": 52,
           "h": 12,
           "kind": 7,
-          "damage": 32,
+          "damage": 42,
           "slot": 1
         },
         {
@@ -3002,7 +3003,7 @@
       ]
     },
     "17030": {
-      "name": "CRASH INTRUDE (F, or down forward H): leaps off the screen; pass 1 at standing height, over a duck, 24",
+      "name": "CRASH INTRUDE (F, or down forward H): leaps off the screen; pass 1 at standing height, over a duck, 40",
       "frames": [
         {
           "draw": "crash-1",
@@ -3155,7 +3156,7 @@
         },
         {
           "draw": "crash-7",
-          "ticks": 34,
+          "ticks": 17,
           "body": ["stand"]
         }
       ],
@@ -3392,7 +3393,7 @@
           "w": 150,
           "h": 25,
           "kind": 519,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 75,
@@ -3410,7 +3411,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 77,
@@ -3420,7 +3421,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 78,
@@ -3430,7 +3431,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 79,
@@ -3440,7 +3441,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 80,
@@ -3450,7 +3451,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 81,
@@ -3460,7 +3461,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 82,
@@ -3470,7 +3471,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 83,
@@ -3480,7 +3481,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 84,
@@ -3490,7 +3491,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 85,
@@ -3500,7 +3501,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 86,
@@ -3510,7 +3511,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 87,
@@ -3520,7 +3521,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 88,
@@ -3530,7 +3531,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 89,
@@ -3540,7 +3541,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 90,
@@ -3550,7 +3551,7 @@
           "w": 150,
           "h": 25,
           "kind": 517,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 91,
@@ -3722,14 +3723,14 @@
           "op": "motion"
         },
         {
-          "t": 174,
+          "t": 157,
           "op": "variable",
           "index": 2
         }
       ]
     },
     "17031": {
-      "name": "CRASH INTRUDE, step 2 (H): pass 2 along the floor, coming back the other way, 24",
+      "name": "CRASH INTRUDE, step 2 (H): pass 2 along the floor, coming back the other way, 40",
       "frames": [
         {
           "image": 8191,
@@ -3881,7 +3882,7 @@
         },
         {
           "draw": "crash-7",
-          "ticks": 34,
+          "ticks": 17,
           "body": ["stand"]
         }
       ],
@@ -4118,7 +4119,7 @@
           "w": 150,
           "h": 12,
           "kind": 7,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 51,
@@ -4136,7 +4137,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 53,
@@ -4146,7 +4147,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 54,
@@ -4156,7 +4157,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 55,
@@ -4166,7 +4167,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 56,
@@ -4176,7 +4177,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 57,
@@ -4186,7 +4187,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 58,
@@ -4196,7 +4197,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 59,
@@ -4206,7 +4207,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 60,
@@ -4216,7 +4217,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 61,
@@ -4226,7 +4227,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 62,
@@ -4236,7 +4237,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 63,
@@ -4246,7 +4247,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 64,
@@ -4256,7 +4257,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 65,
@@ -4266,7 +4267,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 66,
@@ -4276,7 +4277,7 @@
           "w": 150,
           "h": 12,
           "kind": 5,
-          "damage": 24
+          "damage": 40
         },
         {
           "t": 67,
@@ -4448,14 +4449,14 @@
           "op": "motion"
         },
         {
-          "t": 150,
+          "t": 133,
           "op": "variable",
           "index": 2
         }
       ]
     },
     "17032": {
-      "name": "CRASH INTRUDE, step 3 (H): a dive at where the opponent stood when its line appeared, 36",
+      "name": "CRASH INTRUDE, step 3 (H): a dive at where the opponent stood when its line appeared, 60",
       "frames": [
         {
           "image": 8191,
@@ -4488,7 +4489,7 @@
         },
         {
           "draw": "crash-7",
-          "ticks": 34,
+          "ticks": 17,
           "body": ["stand"]
         }
       ],
@@ -4569,7 +4570,7 @@
           "w": 80,
           "h": 90,
           "kind": 7,
-          "damage": 36
+          "damage": 60
         },
         {
           "t": 65,
@@ -4643,7 +4644,7 @@
         },
         {
           "draw": "crash-7",
-          "ticks": 34,
+          "ticks": 17,
           "body": ["stand"]
         }
       ],
@@ -4678,18 +4679,18 @@
           "op": "motion"
         },
         {
-          "t": 63,
+          "t": 46,
           "op": "variable",
           "index": 2
         }
       ]
     },
     "17040": {
-      "name": "LANCE WALL: the lance raised in 0.2 s (not in BLASTER)",
+      "name": "LANCE WALL: the lance raised in 0.1 s (not in BLASTER)",
       "frames": [
         {
           "draw": "wall-1",
-          "ticks": 20,
+          "ticks": 10,
           "body": ["stand"]
         }
       ],
@@ -4920,11 +4921,11 @@
       ]
     },
     "17043": {
-      "name": "LANCE WALL: the lance dropped in 0.15 s",
+      "name": "LANCE WALL: the lance dropped in 0.08 s",
       "frames": [
         {
           "draw": "wall-1",
-          "ticks": 15,
+          "ticks": 8,
           "body": ["stand"]
         }
       ],
@@ -5282,7 +5283,7 @@
       "events": []
     },
     "17060": {
-      "name": "RIPOSTE: the answer to a learned move that reaches him free, 35, knocks down, nothing guards it (rules/memory.ts)",
+      "name": "RIPOSTE: the answer to a learned move that reaches him free, 45, knocks down, nothing guards it (rules/memory.ts)",
       "frames": [
         {
           "draw": "riposte-1",
@@ -5339,7 +5340,7 @@
           "w": 75,
           "h": 125,
           "kind": 67,
-          "damage": 35
+          "damage": 45
         },
         {
           "t": 16,
@@ -5581,7 +5582,7 @@
       "events": []
     },
     "17110": {
-      "name": "VOLTEKKA (down, forward, down, forward, G): the plates open for 1.0 s, then a beam as long as the screen fires for 130, nothing guards it, a hit before it fires stops it (1 stock)",
+      "name": "VOLTEKKA (down, forward, down, forward, G): the plates open for 0.5 s, then a beam as long as the screen fires for 130, nothing guards it, a hit before it fires stops it (1 stock)",
       "frames": [
         {
           "draw": "volt-1",
@@ -5595,13 +5596,13 @@
         },
         {
           "draw": "volt-2",
-          "ticks": 85,
+          "ticks": 35,
           "body": ["stand"]
         },
         {
           "draw": "volt-3",
           "ticks": 45,
-          "body": ["stand"]
+          "body": []
         },
         {
           "draw": "volt-4",
@@ -5696,17 +5697,17 @@
           "y": -125
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "sound",
           "index": 7
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "responses",
           "ids": [20, 20, 21, 20, 20, 21]
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "box",
           "x": 364,
           "y": -125,
@@ -5716,7 +5717,7 @@
           "damage": 26
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17111,
@@ -5725,7 +5726,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5734,7 +5735,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5743,7 +5744,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5752,7 +5753,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5761,7 +5762,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5770,7 +5771,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5779,7 +5780,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5788,7 +5789,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5797,7 +5798,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5806,7 +5807,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5815,7 +5816,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5824,7 +5825,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5833,7 +5834,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5842,7 +5843,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5851,7 +5852,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5860,7 +5861,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5869,7 +5870,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5878,7 +5879,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5887,7 +5888,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17112,
@@ -5896,7 +5897,7 @@
           "z": 0
         },
         {
-          "t": 150,
+          "t": 100,
           "op": "spawn",
           "flags": 37,
           "action": 17113,
@@ -5905,12 +5906,12 @@
           "z": 0
         },
         {
-          "t": 156,
+          "t": 106,
           "op": "responses",
           "ids": [20, 20, 21, 20, 20, 21]
         },
         {
-          "t": 156,
+          "t": 106,
           "op": "box",
           "x": 364,
           "y": -125,
@@ -5920,12 +5921,12 @@
           "damage": 26
         },
         {
-          "t": 162,
+          "t": 112,
           "op": "responses",
           "ids": [20, 20, 21, 20, 20, 21]
         },
         {
-          "t": 162,
+          "t": 112,
           "op": "box",
           "x": 364,
           "y": -125,
@@ -5935,12 +5936,12 @@
           "damage": 26
         },
         {
-          "t": 168,
+          "t": 118,
           "op": "responses",
           "ids": [20, 20, 21, 20, 20, 21]
         },
         {
-          "t": 168,
+          "t": 118,
           "op": "box",
           "x": 364,
           "y": -125,
@@ -5950,12 +5951,12 @@
           "damage": 26
         },
         {
-          "t": 174,
+          "t": 124,
           "op": "responses",
           "ids": [7, 7, 7, 7, 7, 7]
         },
         {
-          "t": 174,
+          "t": 124,
           "op": "box",
           "x": 364,
           "y": -125,
@@ -5965,11 +5966,11 @@
           "damage": 26
         },
         {
-          "t": 180,
+          "t": 130,
           "op": "box"
         },
         {
-          "t": 234,
+          "t": 184,
           "op": "variable",
           "index": 2
         }
@@ -6170,77 +6171,32 @@
       "frames": [
         {
           "draw": "ring-3",
-          "ticks": 7,
+          "ticks": 9,
           "body": []
         },
         {
           "draw": "ring-4",
-          "ticks": 7,
+          "ticks": 8,
           "body": []
         },
         {
           "draw": "spark-join-1",
-          "ticks": 6,
+          "ticks": 8,
           "body": []
         },
         {
           "draw": "ring-3",
-          "ticks": 7,
+          "ticks": 9,
           "body": []
         },
         {
           "draw": "ring-4",
-          "ticks": 7,
+          "ticks": 8,
           "body": []
         },
         {
           "draw": "spark-join-1",
-          "ticks": 6,
-          "body": []
-        },
-        {
-          "draw": "ring-3",
-          "ticks": 7,
-          "body": []
-        },
-        {
-          "draw": "ring-4",
-          "ticks": 7,
-          "body": []
-        },
-        {
-          "draw": "spark-join-1",
-          "ticks": 6,
-          "body": []
-        },
-        {
-          "draw": "ring-3",
-          "ticks": 7,
-          "body": []
-        },
-        {
-          "draw": "ring-4",
-          "ticks": 7,
-          "body": []
-        },
-        {
-          "draw": "spark-join-1",
-          "ticks": 6,
-          "body": []
-        },
-        {
-          "draw": "ring-3",
-          "ticks": 7,
-          "body": []
-        },
-        {
-          "draw": "ring-4",
-          "ticks": 7,
-          "body": []
-        },
-        {
-          "draw": "spark-join-1",
-          "ticks": 6,
+          "ticks": 8,
           "body": []
         }
       ],
@@ -6252,7 +6208,7 @@
       ]
     },
     "17120": {
-      "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, turned to him each time, up to 3, 55 each, guardable; the shards burn when it is over (1 stock)",
+      "name": "FLASHBACK (down, back, down, back, H): after 0.4 s a dashing cut for each learned shard, turned to him each time, up to 3, 64 each, guardable; the shards burn when it is over (1 stock)",
       "frames": [
         {
           "draw": "flash-1",
@@ -6420,7 +6376,7 @@
           "w": 140,
           "h": 90,
           "kind": 7,
-          "damage": 55
+          "damage": 64
         },
         {
           "t": 94,
@@ -6488,7 +6444,7 @@
           "w": 140,
           "h": 90,
           "kind": 7,
-          "damage": 55
+          "damage": 64
         },
         {
           "t": 110,
@@ -6556,7 +6512,7 @@
           "w": 140,
           "h": 90,
           "kind": 7,
-          "damage": 55
+          "damage": 64
         },
         {
           "t": 126,
@@ -6744,7 +6700,7 @@
       ]
     },
     "17140": {
-      "name": "PAYBACK: the shards flash for 0.4 s, then he crosses the whole screen lance first, 120 and a knockdown, 25 more for each move caught, guardable and jumpable; a guard or a miss leaves him open for 0.8 s",
+      "name": "PAYBACK: the shards flash for 0.4 s, then he crosses the whole screen lance first, 140 and a knockdown, 25 more for each move caught, guardable and jumpable; a guard or a miss leaves him open for 0.8 s",
       "frames": [
         {
           "draw": "payback-1",
@@ -6754,7 +6710,7 @@
         {
           "draw": "payback-2",
           "ticks": 18,
-          "body": ["pass"]
+          "body": []
         },
         {
           "draw": "payback-4",
@@ -6817,7 +6773,7 @@
           "w": 120,
           "h": 60,
           "kind": 7,
-          "damage": 120
+          "damage": 140
         },
         {
           "t": 40,
@@ -7192,7 +7148,7 @@
       "loop": 0
     },
     "17160": {
-      "name": "BLASTER VOLTEKKA (down, back, down, forward, G; BLASTER only, 3 stocks): he rises for 1.2 s, then beams fire in every direction for 1.3 s, ten hits of 26 and a guard takes a chip of each; nothing hits him while he rises or fires and within 60 px of his feet is safe",
+      "name": "BLASTER VOLTEKKA (down, back, down, forward, G; BLASTER only, 3 stocks): he rises for 1.2 s, then beams fire in every direction for 1.3 s, ten hits of 30 and a guard takes a chip of each; nothing hits him while he rises or fires and within 60 px of his feet is safe",
       "frames": [
         {
           "draw": "armed-idle",
@@ -7373,7 +7329,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 170,
@@ -7384,7 +7340,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 183,
@@ -7400,7 +7356,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 183,
@@ -7411,7 +7367,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 196,
@@ -7427,7 +7383,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 196,
@@ -7438,7 +7394,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 209,
@@ -7454,7 +7410,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 209,
@@ -7465,7 +7421,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 222,
@@ -7481,7 +7437,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 222,
@@ -7492,7 +7448,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 235,
@@ -7508,7 +7464,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 235,
@@ -7519,7 +7475,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 248,
@@ -7535,7 +7491,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 248,
@@ -7546,7 +7502,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 261,
@@ -7562,7 +7518,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 261,
@@ -7573,7 +7529,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 274,
@@ -7589,7 +7545,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 274,
@@ -7600,7 +7556,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 287,
@@ -7616,7 +7572,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 287,
@@ -7627,7 +7583,7 @@
           "w": 281,
           "h": 165,
           "kind": 7,
-          "damage": 26
+          "damage": 30
         },
         {
           "t": 299,

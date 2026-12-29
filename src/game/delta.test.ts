@@ -321,7 +321,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
   // travel and RYUKO's half width, and not 15 px past it.
   it.each([
     // [name, input, start, action, length, first hit's tick, damage, reach]
-    ['THRUST', (t: number) => ({ punch: t === 0 }), 0, 178, 38, 10, 14, 293],
+    ['THRUST', (t: number) => ({ punch: t === 0 }), 0, 178, 38, 10, 22, 293],
     ['LOW CUT', (t: number) => ({ kick: t === 0 }), 0, 186, 23, 4, 10, 214],
     ['BUTT-END JAB', crouching('punch'), 2, 185, 28, 10, 20, 257],
     ['LOW SWEEP', crouching('kick'), 2, 194, 27, 7, 24, 253],
@@ -384,8 +384,8 @@ describe('DELTA (authored, donor RYUKO)', () => {
   // The chain's later steps, entered as the gates enter them (a whiff's
   // length: a hit adds its contact pause): the lance's tip again for each.
   it.each([
-    ['OTHER TIP', 180, 38, 9, 14, 338],
-    ['OVERHEAD SLAM', 181, 54, 15, 24, 308],
+    ['OTHER TIP', 180, 38, 9, 22, 338],
+    ['OVERHEAD SLAM', 181, 54, 15, 36, 308],
     ['HIGH CUT', 188, 24, 4, 10, 194],
     ['SMALL JOIN', 189, 26, 5, 16, 197],
   ] as const)(
@@ -531,13 +531,13 @@ describe('DELTA (authored, donor RYUKO)', () => {
           [53, 181],
           [122, 'idle'],
         ],
-        // 14, 14 and the slam's 24.
+        // 22, 22 and the slam's 36.
         struck: [
-          [10, 14],
-          [37, 14],
-          [69, 24],
+          [10, 22],
+          [37, 22],
+          [69, 36],
         ],
-        damage: 14 + 14 + 24,
+        damage: 22 + 22 + 36,
         hits: 3,
         foreign: [],
       });
@@ -564,12 +564,12 @@ describe('DELTA (authored, donor RYUKO)', () => {
         [
           punches('punch', 'kick', 'kick'),
           [178, 179, 188, '188+100', 189],
-          14 + 10 + 16,
+          22 + 10 + 16,
         ],
         [
           kicks('kick', 'punch', 'punch'),
           [186, 187, 180, '180+100', 181],
-          10 + 14 + 24,
+          10 + 22 + 36,
         ],
       ] as const;
       for (const [input, steps, damage] of crossed) {
@@ -610,7 +610,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
   // (LOW CUT once rolled into HIGH CUT by itself.)
   it.each([0, 1])('plays one step for one press (side %i)', (side) => {
     for (const [button, steps, damage] of [
-      ['punch', [178, 179], 14],
+      ['punch', [178, 179], 22],
       ['kick', [186, 187], 10],
     ] as const) {
       for (const [theirs, dealt] of [
@@ -752,7 +752,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
   // step passes over (the slam's lower box, the join's, reach him past the
   // tip's, the cut's).
   it.each([
-    ['punches', 'punch', 180, 346, [180, 181, 'idle'], 24],
+    ['punches', 'punch', 180, 346, [180, 181, 'idle'], 36],
     ['kicks', 'kick', 188, 196, [188, 189, 'idle'], 16],
   ] as const)(
     'plays the third step once when the second misses and it lands, for a press on every other tick: %s',
@@ -907,7 +907,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
     for (const side of [0, 1]) {
       const low = play(181, 250, side, 120, { guard: true, crouch: true });
       const high = play(181, 250, side, 120, { guard: true });
-      expect(low.damage).toBe(24);
+      expect(low.damage).toBe(36);
       expect(high.damage).toBe(0);
     }
   });
@@ -969,8 +969,7 @@ describe('DELTA (authored, donor RYUKO)', () => {
       ]),
     ]);
     const played = new Set<number>();
-    // The first seed covers the punch chain, the second the kick chain.
-    for (const seed of [7, 2]) {
+    for (const seed of [23, 5, 6]) {
       for (const roster of [
         ['ryuko', 'delta'],
         ['delta', 'ryuko'],
@@ -1251,7 +1250,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
 
   describe('LUNGE, SPLIT and JOIN', () => {
     it.each([0, 1])(
-      'hits for 16, 20 and 34 with a press for each step, and JOIN knocks down (side %i)',
+      'hits for 26, 24 and 42 with a press for each step, and JOIN knocks down (side %i)',
       (side) => {
         const { rows, other } = skill(LUNGE, {
           side,
@@ -1266,8 +1265,8 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           JOIN,
           'idle',
         ]);
-        expect(losses(rows)).toEqual([16, 20, 34]);
-        expect(LIFE - other.hp).toBe(70);
+        expect(losses(rows)).toEqual([26, 24, 42]);
+        expect(LIFE - other.hp).toBe(92);
         // The first two hits stand RYUKO up; JOIN puts her down.
         expect(victims(rows)).toEqual([
           'idle',
@@ -1292,9 +1291,9 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
               theirs: () => ({ guard }),
             }).rows,
           );
-        expect(chain(270)).toEqual([16, 20, 34]);
-        expect(chain(270, true)).toEqual([6]);
-        expect(chain(300)).toEqual([16]);
+        expect(chain(270)).toEqual([26, 24, 42]);
+        expect(chain(270, true)).toEqual([10]);
+        expect(chain(300)).toEqual([26]);
       },
     );
 
@@ -1336,7 +1335,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     });
 
     it.each([0, 1])(
-      'chips 6, 8 and 13 through a guard, and a blocked JOIN leaves him open for 0.6 s (side %i)',
+      'chips 10, 9 and 16 through a guard, and a blocked JOIN leaves him open for 0.6 s (side %i)',
       (side) => {
         const theirs = () => ({ guard: true });
         const chain = { 14: G, 50: G };
@@ -1350,7 +1349,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           JOIN_BLOCKED,
           'idle',
         ]);
-        expect(losses(one.rows)).toEqual([6, 8, 13]);
+        expect(losses(one.rows)).toEqual([10, 9, 16]);
         expect(victims(one.rows)).not.toContain('knockdown');
         // Open: 60 ticks of it besides the pause of the block, and a button
         // pressed on each tick but the last twenty (a press just before he is
@@ -1393,10 +1392,10 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         });
       const hit = round(false);
       expect(hit.rows[3].action).toBe(ROUND);
-      expect(lost(hit.rows)).toEqual([[17, 32]]);
+      expect(lost(hit.rows)).toEqual([[17, 42]]);
       expect(victims(hit.rows)).toContain('knockdown');
       const blocked = round(true);
-      expect(losses(blocked.rows)).toEqual([12]);
+      expect(losses(blocked.rows)).toEqual([16]);
       expect(
         blocked.rows.filter((r) => r.action === ROUND_BLOCKED && !r.stop),
       ).toHaveLength(50);
@@ -1417,7 +1416,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     match.step({ command: 8 }, {});
     for (let t = 0; t < 16; t++) match.step({}, {});
     for (const rival of rivals) {
-      expect(rival.maxHp - rival.hp).toBe(32);
+      expect(rival.maxHp - rival.hp).toBe(42);
       expect(rival.action).toBe('sweep');
     }
   });
@@ -1503,14 +1502,14 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
                   ? { right: true }
                   : { left: true },
             });
-          expect(losses(defend(false).rows), String(gap)).toEqual([5, 22, 32]);
-          expect(losses(defend(true).rows), String(gap)).toEqual([5, 8, 12]);
+          expect(losses(defend(false).rows), String(gap)).toEqual([9, 28, 42]);
+          expect(losses(defend(true).rows), String(gap)).toEqual([9, 11, 16]);
         }
       },
     );
 
     it.each([0, 1])(
-      'hits for 14, 22 and 32 with a press for each step, and ROUND knocks down (side %i)',
+      'hits for 24, 28 and 42 with a press for each step, and ROUND knocks down (side %i)',
       (side) => {
         const { rows, other } = skill(PASS, {
           side,
@@ -1526,8 +1525,8 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           'turn',
           'idle',
         ]);
-        expect(losses(rows)).toEqual([14, 22, 32]);
-        expect(LIFE - other.hp).toBe(68);
+        expect(losses(rows)).toEqual([24, 28, 42]);
+        expect(LIFE - other.hp).toBe(94);
         expect(victims(rows)).toEqual([
           'idle',
           'hit',
@@ -1578,24 +1577,24 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         const hit = rows.find((r) => r.loss)!;
         // In front of him until the step, then behind him, he faces on.
         expect(rows[0].side).toBe(1);
-        expect(hit).toMatchObject({ loss: 22, side: -1 });
+        expect(hit).toMatchObject({ loss: 28, side: -1 });
         expect(hit.facing).toBe(rows[0].facing);
         expect(played(rows)).toEqual([BACK, 17023, 'turn', 'idle']);
         // He stands on the far side, turned to her, once it is over.
         expect(rows.at(-1)).toMatchObject({ side: 1 });
         // She guards held with the guard pose, whichever way she faces; held
         // back the old way it does not guard, and the new way it does (the
-        // chip of 22 at 40 is 8).
-        expect(losses(stab({ guard: true }).rows)).toEqual([8]);
-        expect(losses(stab({ [away]: true }).rows)).toEqual([22]);
-        expect(losses(stab({ [toward]: true }).rows)).toEqual([8]);
+        // chip of 28 at 40% is 11).
+        expect(losses(stab({ guard: true }).rows)).toEqual([11]);
+        expect(losses(stab({ [away]: true }).rows)).toEqual([28]);
+        expect(losses(stab({ [toward]: true }).rows)).toEqual([11]);
         // Before the step it is the old way that guards: LUNGE from the same
-        // side is chipped for 6 when the back is held away, and hits for 16
+        // side is chipped for 10 when the back is held away, and hits for 26
         // when it is held the other way.
         const lunge = (held: Input) =>
           skill(LUNGE, { side, gap: 105, theirs: () => held, ticks: 40 });
-        expect(losses(lunge({ [away]: true }).rows)).toEqual([6]);
-        expect(losses(lunge({ [toward]: true }).rows)).toEqual([16]);
+        expect(losses(lunge({ [away]: true }).rows)).toEqual([10]);
+        expect(losses(lunge({ [toward]: true }).rows)).toEqual([26]);
       },
     );
 
@@ -1615,17 +1614,17 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
                 d.other.facing = (-d.f.facing * (gap < 0 ? -1 : 1)) as 1 | -1;
             },
           });
-          expect(losses(rows), `${where}, side ${side}`).toEqual([32]);
+          expect(losses(rows), `${where}, side ${side}`).toEqual([42]);
           expect(victims(rows)).toEqual(
             expect.arrayContaining(['sweep', 'knockdown']),
           );
           expect(f.facing).not.toBe(0);
-          expect(other.hp).toBe(LIFE - 32);
+          expect(other.hp).toBe(LIFE - 42);
         }
       }
     });
 
-    it('chips 5, 8 and 12 through a guard, and a blocked ROUND leaves him open for 0.5 s', () => {
+    it('chips 9, 11 and 16 through a guard, and a blocked ROUND leaves him open for 0.5 s', () => {
       const theirs = () => ({ guard: true });
       const chain = { 14: G, 50: G };
       const one = skill(PASS, { theirs, presses: chain, ticks: 260 });
@@ -1639,7 +1638,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         'turn',
         'idle',
       ]);
-      expect(losses(one.rows)).toEqual([5, 8, 12]);
+      expect(losses(one.rows)).toEqual([9, 11, 16]);
       expect(victims(one.rows)).not.toContain('knockdown');
       const open = one.rows.filter((r) => r.action === ROUND_BLOCKED);
       expect(open.filter((r) => !r.stop)).toHaveLength(50);
@@ -1678,12 +1677,12 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     const stands = (rows: Rows) => rows.findIndex((r) => r.action === 'idle');
 
     it.each([0, 1])(
-      'plays three passes for 24, 24 and 36, each with its own press, the dive knocking down (side %i)',
+      'plays three passes for 40, 40 and 60, each with its own press, the dive knocking down (side %i)',
       (side) => {
         const { rows, other } = full({ side });
         expect(played(rows)).toEqual([...CRASH, 'idle']);
-        expect(losses(rows)).toEqual([24, 24, 36]);
-        expect(LIFE - other.hp).toBe(84);
+        expect(losses(rows)).toEqual([40, 40, 60]);
+        expect(LIFE - other.hp).toBe(140);
         expect(victims(rows)).toEqual(
           expect.arrayContaining(['hit', 'sweep', 'knockdown']),
         );
@@ -1697,14 +1696,14 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       for (const side of [0, 1]) {
         const one = skill(CRASH[0], { side, ticks: 260 });
         expect(played(one.rows)).toEqual([CRASH[0], 'idle']);
-        expect(losses(one.rows)).toEqual([24]);
+        expect(losses(one.rows)).toEqual([40]);
         const back = returns(one.rows, 85);
         expect(back).toBeGreaterThan(100);
         expect(one.rows[back].x).toBe(one.rows[0].x);
         // The same after the second pass.
         const two = skill(CRASH[0], { side, presses: { 100: H }, ticks: 330 });
         expect(played(two.rows)).toEqual([CRASH[0], CRASH[1], 'idle']);
-        expect(losses(two.rows)).toEqual([24, 24]);
+        expect(losses(two.rows)).toEqual([40, 40]);
         const again = returns(two.rows, 160);
         expect(again).toBeGreaterThan(170);
         expect(two.rows[again].x).toBe(two.rows[0].x);
@@ -1885,12 +1884,12 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
             return losses(rows);
           };
           expect(lost({ [away]: true }), `${key} away, side ${side}`).toEqual([
-            9,
+            16,
           ]);
           expect(
             lost({ [toward]: true }),
             `${key} toward, side ${side}`,
-          ).toEqual([24]);
+          ).toEqual([40]);
         }
       }
     });
@@ -1901,7 +1900,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     // crouch with boxes topping out at -175 to -285, a crouching RYUKO's at
     // -154), and its strip
     // reaches every standing fighter, KAY's idle head included.
-    it('first pass: costs 24 to any standing fighter, nothing to one holding down', () => {
+    it('first pass: costs 40 to any standing fighter, nothing to one holding down', () => {
       // Every fighter the game seats (the practice dummy and his own mirror
       // included), on both sides, at a 300 px gap: the ones it got wrong.
       const wrong: string[] = [];
@@ -1917,7 +1916,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
                 theirs: () => theirs,
               }).rows,
             );
-          if (first({}).join() !== '24')
+          if (first({}).join() !== '40')
             wrong.push(`${opponent} ${side} stands`);
           if (first({ crouch: true }).length)
             wrong.push(`${opponent} ${side} holds down`);
@@ -1947,7 +1946,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       for (const side of [0, 1]) {
         // The first pass (the lance at his head) passes over a crouching RYUKO.
         expect(losses(skill(CRASH[0], { side, ticks: 100 }).rows)).toEqual([
-          24,
+          40,
         ]);
         expect(
           losses(
@@ -1961,7 +1960,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         // The second (along the floor, back the other way) passes under a
         // jumping one, and over none that ducks.
         expect(losses(skill(CRASH[1], { side, ticks: 100 }).rows)).toEqual([
-          24,
+          40,
         ]);
         expect(
           losses(
@@ -1971,7 +1970,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
               theirs: () => ({ crouch: true }),
             }).rows,
           ),
-        ).toEqual([24]);
+        ).toEqual([40]);
         const jumped = skill(CRASH[1], {
           side,
           ticks: 100,
@@ -1986,9 +1985,9 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
 
     it('dives where RYUKO stood when the line showed, and hits whoever is still there', () => {
       for (const side of [0, 1]) {
-        // She stays: the dive hits her, for 36, and puts her down.
+        // She stays: the dive hits her, for 60, and puts her down.
         const stays = skill(CRASH[2], { side, ticks: 200 });
-        expect(losses(stays.rows)).toEqual([36]);
+        expect(losses(stays.rows)).toEqual([60]);
         expect(victims(stays.rows)).toEqual(
           expect.arrayContaining(['sweep', 'knockdown']),
         );
@@ -2052,7 +2051,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       }
     });
 
-    it('lands skidding, open for 0.5 s whether the pass hit or not', () => {
+    it('lands skidding, open for 0.33 s whether the pass hit or not', () => {
       for (const side of [0, 1]) {
         const away = side ? 'left' : 'right';
         for (const [name, run, skid] of [
@@ -2077,9 +2076,9 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           const down = landing(rows);
           const end = stands(rows);
           expect(down, name).toBeGreaterThan(0);
-          // From the first tick of the skid to the first he stands, 50 ticks
+          // From the first tick of the skid to the first he stands, 33 ticks
           // of the move (a pause, the dive's hit, holds its age).
-          expect(rows[end - 1].age - rows[down].age + 1, name).toBe(50);
+          expect(rows[end - 1].age - rows[down].age + 1, name).toBe(33);
           // He skids on 20 source px with it (a hit's push moves him too).
           if (skid)
             expect(
@@ -2090,10 +2089,10 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       }
     });
 
-    it('chips 9, 9 and 14 through a guard: each pass an ordinary hit that can be guarded', () => {
+    it('chips 16, 16 and 24 through a guard: each pass an ordinary hit that can be guarded', () => {
       const { rows } = full({ theirs: () => ({ guard: true }) });
       expect(played(rows)).toEqual([...CRASH, 'idle']);
-      expect(losses(rows)).toEqual([9, 9, 14]);
+      expect(losses(rows)).toEqual([16, 16, 24]);
       expect(victims(rows)).not.toContain('knockdown');
     });
 
@@ -2134,7 +2133,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
     };
 
     it.each([0, 1])(
-      'raises in 0.2 s, stands guarding while E is held, and drops in 0.15 s (side %i)',
+      'raises in 0.1 s, stands guarding while E is held, and drops in 0.08 s (side %i)',
       (side) => {
         const { rows, f } = hold(60, {}, { side, ticks: 100 });
         expect(played(rows)).toEqual([
@@ -2149,13 +2148,13 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           count(WALL.raise),
           count(WALL.stance),
           count(WALL.drop),
-        ]).toEqual([20, 40, 15]);
+        ]).toEqual([10, 50, 8]);
         expect(f.hp).toBe(500);
         // Let go before it is up, the raise plays out and then it drops.
         const early = hold(5, {}, { side, ticks: 100 });
         expect(played(early.rows)).toEqual([WALL.raise, WALL.drop, 'idle']);
         expect(early.rows.filter((r) => r.action === WALL.raise)).toHaveLength(
-          20,
+          10,
         );
       },
     );
@@ -2168,7 +2167,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
         rows.push([playing(d.f), guardWalkUp(d.f)]);
       }
       expect(rows.filter(([, up]) => up).map(([key]) => key)).toEqual(
-        Array(40).fill(WALL.stance),
+        Array(50).fill(WALL.stance),
       );
       expect(rows.some(([key, up]) => key === WALL.raise && up)).toBe(false);
       expect(rows.some(([key, up]) => key === WALL.drop && up)).toBe(false);

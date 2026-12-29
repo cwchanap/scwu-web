@@ -654,17 +654,17 @@
           {
             "direction": 0,
             "command": 15,
-            "duration": 40
+            "duration": 65
           },
           {
             "direction": 0,
             "command": 15,
-            "duration": 40
+            "duration": 65
           },
           {
             "direction": 0,
             "command": 15,
-            "duration": 40
+            "duration": 65
           }
         ]
       },
@@ -682,17 +682,17 @@
           {
             "direction": 0,
             "command": 15,
-            "duration": 40
+            "duration": 50
           },
           {
             "direction": 0,
             "command": 15,
-            "duration": 40
+            "duration": 50
           },
           {
             "direction": 0,
             "command": 15,
-            "duration": 40
+            "duration": 50
           },
           {
             "direction": 0,
@@ -708,30 +708,56 @@
       },
       {
         "flags": 0,
-        "probability": 15,
-        "min": 0,
-        "max": 1180,
-        "steps": [
-          {
-            "direction": 0,
-            "command": 4,
-            "duration": 1
-          }
-        ]
-      },
-      {
-        "flags": 0,
-        "probability": 5,
+        "probability": 35,
         "min": 0,
         "max": 1180,
         "steps": [
           {
             "direction": 0,
             "command": 2,
-            "duration": 1
+            "duration": 10
           }
         ],
         "needs": "learned"
+      },
+      {
+        "flags": 0,
+        "probability": 88,
+        "min": 120,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 4,
+            "duration": 20
+          }
+        ]
+      },
+      {
+        "flags": 2,
+        "probability": 88,
+        "min": 60,
+        "max": 1180,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 4,
+            "duration": 20
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 38,
+        "min": 60,
+        "max": 119,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 4,
+            "duration": 20
+          }
+        ]
       },
       {
         "flags": 0,
@@ -995,13 +1021,13 @@
     {
       "clip": "voltekka-charge.wav",
       "at": {
-        "17110": 50
+        "17110": 0
       }
     },
     {
       "clip": "voltekka-beam.wav",
       "at": {
-        "17110": 150
+        "17110": 100
       },
       "replace": 7
     },
@@ -1055,7 +1081,7 @@
     {
       "clip": "voice-voltekka.wav",
       "at": {
-        "17110": 150
+        "17110": 100
       }
     },
     {
@@ -1129,7 +1155,7 @@
         {
           "direction": 2,
           "command": 16,
-          "duration": 60
+          "duration": 40
         }
       ]
     },
@@ -1155,7 +1181,7 @@
         {
           "direction": 2,
           "command": 16,
-          "duration": 60
+          "duration": 40
         }
       ]
     },
@@ -1358,8 +1384,8 @@
     },
     {
       "flags": 0,
-      "probability": 12,
-      "min": 300,
+      "probability": 27,
+      "min": 200,
       "max": 1180,
       "steps": [
         {
@@ -1370,59 +1396,72 @@
         {
           "direction": 0,
           "command": 15,
-          "duration": 40
+          "duration": 65
         },
         {
           "direction": 0,
           "command": 15,
-          "duration": 40
+          "duration": 65
         },
         {
           "direction": 0,
           "command": 15,
-          "duration": 40
+          "duration": 65
         }
       ]
     },
     {
       "flags": 0,
-      "probability": 12,
-      "min": 120,
-      "max": 900,
+      "probability": 38,
+      "min": 225,
+      "max": 1180,
       "steps": [
         {
           "direction": 0,
           "command": 1,
-          "duration": 1
+          "duration": 20
         }
       ]
     },
     {
       "flags": 0,
-      "probability": 6,
+      "probability": 55,
       "min": 0,
-      "max": 400,
-      "steps": [
-        {
-          "direction": 0,
-          "command": 3,
-          "duration": 1
-        }
-      ]
-    },
-    {
-      "flags": 0,
-      "probability": 24,
-      "min": 100,
-      "max": 600,
+      "max": 520,
       "steps": [
         {
           "direction": 0,
           "command": 2,
-          "duration": 1
+          "duration": 12
         }
       ],
       "needs": "learned"
+    },
+    {
+      "flags": 0,
+      "probability": 36,
+      "min": 0,
+      "max": 370,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 3,
+          "duration": 20
+        }
+      ]
+    },
+    {
+      "flags": 2,
+      "probability": 28,
+      "min": 0,
+      "max": 370,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 3,
+          "duration": 16
+        }
+      ]
     },
     {
       "flags": 0,
