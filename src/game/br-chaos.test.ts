@@ -7,6 +7,7 @@ import { BOSSES, ROSTER } from './select';
 import { isGeneratedRoute, opensOnModeSelect, Story } from './story';
 import type { Battle, Slot } from './story';
 import { knockOut } from './testing';
+import { wingsBegin, wingsStep } from './rules/saiba';
 import { BR_CHAOS_DEMO, brChaosBattle, brChaosStory } from './br-chaos';
 import { BR_CHAOS_STAGES } from './br-stages';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
@@ -822,6 +823,30 @@ describe('brChaosBattle in Match', () => {
     knockOut(loss, loss.fighters[0]!, loss.fighters[1]!);
     for (let t = 0; t < 3; t++) loss.step();
     expect(loss).toMatchObject({ winner: 'opponent', lost: 1 });
+  });
+
+  it('keeps the wind off when a summoned SAIBA finishes BE STILL after the native falls', () => {
+    const match = open();
+    toFight(match);
+    const [one] = match.fighters;
+    const seat = match.natives.findIndex((f) => f.who === 'saiba');
+    expect(seat).toBeGreaterThan(bossLane);
+    for (let i = bossLane; i < seat; i++) {
+      knockOut(match, match.fighters[i], one);
+      const next = match.fighters[i + 1];
+      for (let t = 0; t < 2000 && !next.present; t++) match.step();
+      expect(next.present).toBe(true);
+    }
+    expect(match.wind.dir).toBe(-1);
+    const ally = match.summon('saiba', 1)!;
+    ally.branch = 19000;
+    wingsBegin(match, ally, ally.branch);
+    expect(match.wind.resume).toBe(-1);
+    knockOut(match, match.fighters[seat], one);
+    ally.age = 60;
+    wingsStep(match, ally, []);
+    expect(match.winner).toBeNull();
+    expect(match.wind).toEqual({ dir: 0, gale: false });
   });
 
   it('keeps native enemy stats — no boss toughness on the route', () => {
