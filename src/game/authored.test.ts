@@ -134,12 +134,12 @@ describe('DELTA’s seat', () => {
 
 // HPA-1053: SAIBA's select cell, read from her spec.
 describe('SAIBA’s seat', () => {
-  it('is cell 33, VS single only, on the Greek temple, with her own name lettering', () => {
+  it('is cell 33, VS single and story, on the Greek temple, with her own name lettering', () => {
     expect(authoredOf('saiba')).toMatchObject({
       name: 'SAIBA',
       seat: 33,
       player: 54,
-      modes: ['single'],
+      modes: ['single', 'story'],
       stage: 'greek',
     });
     expect(authoredOf('saiba')!.nameImage).toBeGreaterThan(0);
