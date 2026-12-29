@@ -363,8 +363,7 @@ describe('character select (object type 10, VS single)', () => {
         seat % LAYOUT.cols,
         Math.floor(seat / LAYOUT.cols),
       ];
-      // A second form (HPA-1080) leaves the cell to its own fighter here, and
-      // EX does not flip to it.
+      // EX can reach a second form with a story. TEAM VS keeps the base fighter.
       const base = GRID[seat]?.form === who ? GRID[seat]!.base : null;
       const story = new CharacterSelect([cell], true);
       story.step();
@@ -416,9 +415,15 @@ describe('character select (object type 10, VS single)', () => {
   });
 
   it('leaves locked cells empty and unchoosable', () => {
-    // VS single has no empty cell since SAIBA took 33 (HPA-1051), so a locked
-    // one is read on story's grid: hers, as she has no story.
-    const select = new CharacterSelect([[1, 4]], true);
+    // SAIBA's seat opens in SINGLE. TEAM VS still lacks her team card.
+    const select = new CharacterSelect(
+      [
+        [1, 4],
+        [0, 0],
+      ],
+      false,
+      teamDemo as Demo,
+    );
     select.step();
     expect(select.hover[0]).toBe(-1);
     run(select, tap({ punch: true }));
@@ -836,6 +841,7 @@ describe('story select (object type 10, story mode)', () => {
       );
       select.step();
       expect(select.hover).toEqual([seat, -1]);
+      if (GRID[seat]?.form === who) select.step({ ex: true });
       run(select, tap({ punch: true }));
       while (!select.done) select.step();
       expect(select.done).toEqual([who, who]);

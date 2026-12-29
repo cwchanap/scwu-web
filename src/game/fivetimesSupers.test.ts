@@ -8,9 +8,7 @@ import { Match } from './match';
 import { fighterPose } from './matchActors';
 import type { Fighter, Input } from './matchTypes';
 import { colorSwap, readout } from './rules';
-import { ROSTER } from './select';
 import { heldPlacement } from './standing';
-import type { Battle } from './story';
 import { objects, playing, scriptsOf, spawn } from './testing';
 import { wakeLeave } from './rules/wake';
 import type { Who } from './characters';
@@ -374,14 +372,14 @@ describe('5-TIMES: PIN 5', () => {
     return foe.maxHp - foe.hp;
   }
 
-  it('with none out, puts one grenade in front of him: 30', () => {
-    expect(pin(0, 200)).toBe(30);
+  it('with none out, puts one grenade in front of him for 44', () => {
+    expect(pin(0, 200)).toBe(44);
     // Past its blast it takes nothing.
     expect(pin(0, 500)).toBe(0);
   });
 
   it('is guarded for the chip of a skill, 30%', () => {
-    expect(pin(0, 200, { guard: true })).toBe(9);
+    expect(pin(0, 200, { guard: true })).toBe(13);
   });
 
   // The blast stands on the floor, not centred on it: its box ends 10 source px
@@ -390,17 +388,17 @@ describe('5-TIMES: PIN 5', () => {
     const boxes = scriptsOf('fivetimes')[18081].events.filter(
       (e) => e.op === 'box' && e.w,
     );
-    expect(boxes).toMatchObject([{ y: -50, h: 40 }]);
-    expect(pin(0, 200, { crouch: true })).toBe(30);
+    expect(boxes).toMatchObject([{ y: -50, w: 56, h: 40 }]);
+    expect(pin(0, 200, { crouch: true })).toBe(44);
   });
 
   it.each([1, 2, 3, 4])(
     'bursts one where each of %i stood, far from him: 30 each',
-    (out) => expect(pin(out, 700)).toBe(30 * out),
+    (out) => expect(pin(out, 700)).toBe(44 * out),
   );
 
-  it('adds the one in front to the four: all five on one spot take 150', () => {
-    expect(pin(4, 200)).toBe(150);
+  it('adds the one in front to the four: all five on one spot take 220', () => {
+    expect(pin(4, 200)).toBe(220);
   });
 
   it('puts each down where its afterimage stood, in the air too, to burst after a short fuse', () => {
@@ -458,7 +456,7 @@ describe('5-TIMES: PIN 5', () => {
       match.step({}, t === 40 ? { command: PUNCH } : {});
       if (objects(match, 18081).some((e) => e.box)) blast++;
     }
-    expect([blast, two.maxHp - two.hp]).toEqual([6, 30]);
+    expect([blast, two.maxHp - two.hp]).toEqual([6, 44]);
   });
 
   it('spends its blast on no object: YINAN’s dash copy stands in it, and she runs in after', () => {
@@ -474,7 +472,7 @@ describe('5-TIMES: PIN 5', () => {
     expect(two.hp).toBe(two.maxHp);
     two.x = one.x + 150;
     run(match, 3);
-    expect(two.maxHp - two.hp).toBe(30);
+    expect(two.maxHp - two.hp).toBe(44);
   });
 });
 
@@ -783,11 +781,9 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
     },
   );
 
-  // B.R. CHAOS's crowd: a grab meets one (rules/grab.ts). He has no route of
-  // his own there, so he takes RYUKO's seat.
+  // A grab in B.R. CHAOS meets one opponent (rules/grab.ts).
   it('takes one victim of a crowd', () => {
-    const battle = structuredClone(brChaosBattle('ryuko', 7)) as Battle;
-    Object.assign(battle.slots[0]!, { player: ROSTER.indexOf('fivetimes') });
+    const battle = brChaosBattle('fivetimes', 7);
     const match = Match.story(
       'fivetimes',
       battle,

@@ -224,17 +224,17 @@ describe.each([0, 1] as const)(
     });
 
     describe('VOLTEKKA', () => {
-      it('opens its plates for 1.0 s, then fires five hits of 26 for 130, and spends one stock', () => {
+      it('opens its plates for 0.5 s, then fires five hits of 26 for 130, and spends one stock', () => {
         const d = duel(side);
         const rows = trace(d, 260, at(0, { command: SUPER.voltekka }));
-        // The command is the first tick; the beam lands 100 ticks after
+        // The command is the first tick; the beam lands 50 ticks after
         // the flash.
         expect(losses(rows)).toEqual([
-          [FLASH + 100, 26],
-          [FLASH + 106, 26],
-          [FLASH + 112, 26],
-          [FLASH + 118, 26],
-          [FLASH + 124, 26],
+          [FLASH + 50, 26],
+          [FLASH + 56, 26],
+          [FLASH + 62, 26],
+          [FLASH + 68, 26],
+          [FLASH + 74, 26],
         ]);
         expect(total(rows)).toBe(130);
         expect(d.f.stock).toBe(d.f.maxStock - 1);
@@ -250,7 +250,7 @@ describe.each([0, 1] as const)(
             (key) => d.match.effects.filter((e) => e.clip === key).length,
           );
         d.step({ command: SUPER.voltekka });
-        d.run(FLASH + 98);
+        d.run(FLASH + 48);
         expect(drawn()).toEqual([0, 0, 0]);
         d.run(3);
         expect(drawn()).toEqual([1, 19, 1]);
@@ -295,7 +295,7 @@ describe.each([0, 1] as const)(
           for (let t = 1; t < 260; t++) {
             // He faces the opponent as it starts; one who then stands behind
             // him is never hit, and the beam still shows its 30 ticks.
-            if (behind && t === FLASH + 50)
+            if (behind && t === FLASH + 25)
               m.other.x = m.f.x - 120 * m.f.facing;
             m.step();
             sees.push([
@@ -335,13 +335,13 @@ describe.each([0, 1] as const)(
         }
       });
 
-      // The beam is five boxes over ticks 100 to 124, drawn 72 px tall; a
+      // The beam is five boxes over ticks 50 to 74, drawn 72 px tall; a
       // fighter clears it by being above the whole of that. `jumpOver` is the
-      // press ticks, 40 to 99 after the flash, on which `who` does, jumping `way` (0 straight
+      // press ticks, 0 to 49 after the flash, on which `who` does, jumping `way` (0 straight
       // up, 1 toward DELTA, -1 away from him).
       const jumpOver = (who: 'ryuko' | 'yinan', way: -1 | 0 | 1) => {
         const clear: number[] = [];
-        for (let press = 40; press < 100; press++) {
+        for (let press = 0; press < 50; press++) {
           const d = duel(side, 120, who);
           // Toward DELTA is the key he does not hold to go at the opponent.
           const key = way === 1 ? d.away : d.toward;
@@ -363,12 +363,12 @@ describe.each([0, 1] as const)(
         const window = jumpOver('ryuko', 0);
         // Pressed 21 to 29 ticks before the first hit it clears all five;
         // earlier it comes down into the last, later it is caught rising.
-        expect(window).toEqual([71, 72, 73, 74, 75, 76, 77, 78, 79]);
+        expect(window).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29]);
       });
 
       it('can be jumped by every fighter, straight up, toward him or away', () => {
         // Straight up is nine ticks (RYUKO) or eight (YINAN, the shortest
-        // jumper); toward him it goes over him, with 40 or more; away it is
+        // jumper); toward him it goes over him, with 29 or more; away it is
         // the tightest, with four or six.
         for (const who of ['ryuko', 'yinan'] as const) {
           expect(jumpOver(who, 0).length, `${who} up`).toBeGreaterThanOrEqual(
@@ -377,7 +377,7 @@ describe.each([0, 1] as const)(
           expect(
             jumpOver(who, 1).length,
             `${who} toward`,
-          ).toBeGreaterThanOrEqual(40);
+          ).toBeGreaterThanOrEqual(29);
           expect(
             jumpOver(who, -1).length,
             `${who} away`,
@@ -401,7 +401,7 @@ describe.each([0, 1] as const)(
         }
       });
 
-      it('is stopped by a hit during the 1.0 s, with the stock and the shards already spent: nothing fires', () => {
+      it('is stopped by a hit during the 0.5 s, with the stock and the shards already spent: nothing fires', () => {
         const d = duel(side, 60);
         learn(d.f, [ENTRY.punch, ENTRY.kick]);
         const rows = trace(
@@ -461,7 +461,7 @@ describe.each([0, 1] as const)(
         expect(seen.f.super).toBe(false);
       });
 
-      it('makes one dashing cut for each learned shard, up to three, 55 each, and spends one stock', () => {
+      it('makes one dashing cut for each learned shard, up to three, 64 each, and spends one stock', () => {
         for (const [entries, cuts] of [
           [[ENTRY.punch], 1],
           [[ENTRY.punch, ENTRY.kick], 2],
@@ -475,7 +475,7 @@ describe.each([0, 1] as const)(
           expect(
             losses(rows).map(([, loss]) => loss),
             String(cuts),
-          ).toEqual(Array(cuts).fill(55));
+          ).toEqual(Array(cuts).fill(64));
           expect(d.f.stock).toBe(d.f.maxStock - 1);
         }
       });
@@ -485,7 +485,7 @@ describe.each([0, 1] as const)(
         ['against the wall in front of him', 0, 1],
         ['against the wall behind him', 0, -1],
       ])(
-        'lands all three cuts on an opponent %s (165), guarded or not',
+        'lands all three cuts on an opponent %s (192), guarded or not',
         (_, gap, wall) => {
           for (const guard of [false, true]) {
             const d = duel(side, gap);
@@ -537,7 +537,7 @@ describe.each([0, 1] as const)(
               hp = d.other.hp;
             }
             expect(cuts, `${guard}`).toEqual(
-              guard ? [22, 22, 22] : [55, 55, 55],
+              guard ? [25, 25, 25] : [64, 64, 64],
             );
           }
         },
@@ -580,13 +580,13 @@ describe.each([0, 1] as const)(
         expect(hits.map((h) => h.from)).toEqual([1, -1, 1]);
       });
 
-      it('can be guarded: each cut costs a guard 22 and no more', () => {
+      it('can be guarded: each cut costs a guard 25 and no more', () => {
         const d = duel(side);
         learn(d.f, [ENTRY.punch, ENTRY.kick, ENTRY.hitUp]);
         const rows = trace(d, 260, at(0, { command: SUPER.flashback }), () => ({
           [d.hold]: true,
         }));
-        expect(losses(rows).map(([, loss]) => loss)).toEqual([22, 22, 22]);
+        expect(losses(rows).map(([, loss]) => loss)).toEqual([25, 25, 25]);
         expect(rows.some((r) => r.victim === 'block')).toBe(true);
       });
 
@@ -913,7 +913,7 @@ describe.each([0, 1] as const)(
         expect(d.f.memory!.full!.paying).toBe(false);
       });
 
-      it('ends in PAYBACK when the time is out: it crosses the screen and hits for 120 and a knockdown, once', () => {
+      it('ends in PAYBACK when the time is out: it crosses the screen and hits for 140 and a knockdown, once', () => {
         const d = duel(side);
         recall(d);
         const entered: number[] = [];
@@ -926,7 +926,7 @@ describe.each([0, 1] as const)(
         // The 500th tick of the time, as the ticket's 5 s say.
         expect(entered[0]).toBeGreaterThanOrEqual(CAST + RECALL.ticks - 2);
         expect(entered[0]).toBeLessThanOrEqual(CAST + RECALL.ticks + 2);
-        expect(total(rows)).toBe(120);
+        expect(total(rows)).toBe(140);
         expect(
           rows.some((r) => r.victim === 'knockdown' || r.victim === 'sweep'),
         ).toBe(true);
@@ -945,7 +945,7 @@ describe.each([0, 1] as const)(
         // The shards flash for 0.4 s, then he goes.
         expect(d.f.memory!.full!.flash).toBeGreaterThan(30);
         const rows = trace(d, 120);
-        expect(total(rows)).toBe(120);
+        expect(total(rows)).toBe(140);
         // Not entered a second time by the time running out later.
         d.run(RECALL.ticks);
         expect(
@@ -995,13 +995,13 @@ describe.each([0, 1] as const)(
       });
 
       it.each([
-        [0, 120],
-        [1, 145],
-        [2, 170],
-        [3, 195],
-        [5, 195],
+        [0, 140],
+        [1, 165],
+        [2, 190],
+        [3, 215],
+        [5, 215],
       ])(
-        'hits for 120 and 25 for each move caught, up to three: %i caught, %i',
+        'hits for 140 and 25 for each move caught, up to three: %i caught, %i',
         (caught, damage) => {
           const d = duel(side, 80);
           recall(d);
@@ -1033,8 +1033,8 @@ describe.each([0, 1] as const)(
         const rows = trace(d, 200, undefined, () => ({ [d.hold]: true }));
         const start = first(rows, (r) => r.action === PAYBACK_GUARDED)!;
         expect(start).toBeDefined();
-        // Guarded for chip, not the 120.
-        expect(total(rows)).toBe(48);
+        // Guarded for 40% chip.
+        expect(total(rows)).toBe(56);
         // Open for 80 of its own ticks, a hit of the opponent's landing in it.
         const open = rows.filter((r) => r.action === PAYBACK_GUARDED);
         expect(open.length).toBeGreaterThanOrEqual(OPEN);
@@ -1175,7 +1175,7 @@ describe.each([0, 1] as const)(
       // on and reaches him, and a PAYBACK begun there deals nothing), it waits
       // and lands when the super is over.
       it.each([70, 160])(
-        'waits out the shock of RYUKO’s B G and pays back its 120 once the super is over, at %i px',
+        'waits out the shock of RYUKO’s B G and pays back its 140 once the super is over, at %i px',
         (gap) => {
           const d = duel(side, gap);
           recall(d);
@@ -1211,7 +1211,7 @@ describe.each([0, 1] as const)(
           expect(foe).not.toBe('script');
           expect(foe).not.toBe('shock');
           // It lands in full, once, and the recall is over.
-          expect(dealt).toBe(120);
+          expect(dealt).toBe(140);
           expect(d.f.memory!.full ?? null).toBeNull();
           expect(burnt(d.f) + shards(d.f)).toBe(0);
         },
@@ -1521,7 +1521,7 @@ describe.each([0, 1] as const)(
         }
         // Jumped over during the wind-up, he lands behind it and is safe, and
         // he still faces the way he began as the beam fires.
-        for (const press of [5, 20, 40]) {
+        for (const press of [5, 10, 15]) {
           const d = duel(side, 100);
           const way = d.f.facing;
           let facing = 0;
@@ -1530,7 +1530,7 @@ describe.each([0, 1] as const)(
             d,
             FLASH + 220,
             (t) => {
-              if (t === FLASH + 110) {
+              if (t === FLASH + 60) {
                 facing = d.f.facing;
                 behind = Math.sign((d.other.x - d.f.x) * way);
               }

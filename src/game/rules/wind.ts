@@ -53,23 +53,43 @@ const SETTINGS: Record<WindSetting, Wind> = {
 
 // A round's wind, asked as it starts and again when the free-practice
 // option's wind changes (Match.usePractice). In free practice an option other
-// than Off wins. Else, in free practice, Vs. CPU and 2P versus, the first
-// seated fighter whose spec brings the wind (`game.wind`), the 1P first, makes
-// it blow from behind it, no gale; a summoned fighter holds no seat
-// (HPA-1051). Story and B.R. have none. The match owns and mutates its copy.
+// than Off wins. Otherwise the first active native wind fighter sets it,
+// with priority to 1P. A waiting B.R. reinforcement has no effect on the
+// earlier fights. Summons never set the wind.
 export function roundWind(
   match: { mode: Mode; versus: boolean; natives: readonly Fighter[] },
   setting: WindSetting,
 ): Wind {
-  if (match.mode === 'story') return { ...WIND_OFF };
   if (match.mode === 'practice' && !match.versus && setting !== 'off')
     return { ...SETTINGS[setting] };
-  const seat = match.natives.findIndex((f) => authoredOf(f.who)?.wind);
+  const seat = match.natives.findIndex(
+    (f) => f.present && !f.downed && authoredOf(f.who)?.wind,
+  );
   // A round starts with the 1P facing right and the 2P left. It is read off
   // the seat, since a changed option asks mid-round, when they may have turned
   // or changed sides.
   if (seat < 0) return { ...WIND_OFF };
   return { dir: seat === 0 ? 1 : -1, gale: false };
+}
+
+// Reassess only when a wind fighter enters or falls. In particular a late
+// mirror cannot turn the player's wind against her.
+export function updateStoryWind(
+  match: WindMatch & {
+    mode: Mode;
+    versus: boolean;
+    natives: readonly Fighter[];
+  },
+  fighter: Fighter,
+) {
+  if (match.mode !== 'story' || !authoredOf(fighter.who)?.wind) return;
+  if (
+    match.natives.some(
+      (f) => f !== fighter && f.present && !f.downed && authoredOf(f.who)?.wind,
+    )
+  )
+    return;
+  match.wind = roundWind(match, 'off');
 }
 
 // BE STILL reverses the direction captured on entry. Another cast may

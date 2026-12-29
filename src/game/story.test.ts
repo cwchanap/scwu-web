@@ -181,6 +181,53 @@ describe('story runner', () => {
     expect(story.retry()).toEqual(sean);
   });
 
+  it.each([
+    [
+      'saiba',
+      'fivetimes',
+      'space',
+      1,
+      20,
+      [18001, 18020, 18030, 18040, 18050, 18060],
+    ],
+    [
+      'fivetimes',
+      'saiba',
+      'skybridge',
+      -1,
+      7,
+      [178, 180, 181, 194, 200, 19005, 19006, 19007],
+    ],
+  ] as const)(
+    'opens %s against CPU %s, then DELTA',
+    (who, rival, stage, wind, seed, attacks) => {
+      const story = new Story(who);
+      expect(story.next()).toEqual({ kind: 'demo', demo: 3 });
+      const first = story.next();
+      if (first.kind !== 'battle') throw new Error('expected a duel');
+      expect(story.retry()).toEqual(first);
+      const match = Match.story(who, first.battle, seed);
+      expect(match.stage).toBe(stage);
+      expect(match.wind.dir).toBe(wind);
+      expect(match.fighters.map((f) => f.who)).toEqual([who, rival]);
+      // A real CPU against a standing player should reach the signature
+      // attacks, including the end of the chain, without forced commands.
+      const cpu = match.fighters[1];
+      const seen = new Set<number>();
+      for (let t = 0; t < 5000 && !match.winner; t++) {
+        match.step();
+        if (cpu.action === 'script') seen.add(Number(cpu.branch));
+      }
+      expect([...seen]).toEqual(expect.arrayContaining([...attacks]));
+      expect(match.winner).toBe('opponent');
+      const route = scenarioOf(who);
+      const next = Match.story(who, route[3] as Battle);
+      expect(next.stage).toBe('spacenight');
+      expect(next.fighters.map((f) => f.who)).toEqual([who, 'delta']);
+      expect(route.slice(4)).toEqual(scenarioOf('delta').slice(4));
+    },
+  );
+
   // SHIN-Z's and ALPHA's steps are battles, demos and an end: none jumps (type
   // 3), so the two steps DELTA adds at 22 move no jump's target. A type-3 step
   // reads the 1P's life and lost rounds, so both ways of winning a battle are
@@ -243,6 +290,8 @@ describe('story runner', () => {
         'astroman',
         'asura',
         'delta',
+        'fivetimes',
+        'saiba',
         'dora',
         'golf',
         'pachelo',
@@ -271,7 +320,7 @@ describe('story runner', () => {
   });
 
   it('keeps the mode-select predicate to its 34 regular fighters and the seventeenth pair', () => {
-    // The bosses (30, 32, 33, 45, 52) join the selector through BOSSES in
+    // The bosses (30, 32, 33, 45, 52, 53, 54) join the selector through BOSSES in
     // scene.ts, never through this predicate, whose callers build the
     // source-specific B.R. stories (authored, HPA-858). SHUWA and TOPPA
     // (HPA-1072) open on the Chii battle of the route they run.
@@ -1502,7 +1551,10 @@ describe('source route reachability', () => {
         if (eligible.includes(who)) {
           expect(scenarioOf(who), who).not.toBe(base);
           expect(base, who).toEqual(source(who));
-        } else if (who !== 'dora' && who !== 'delta') {
+        } else if (
+          who !== 'dora' &&
+          !(who in AUTHORED && BOSSES.some((boss) => boss === who))
+        ) {
           expect(scenarioOf(who), who).toBe(base);
         }
       }

@@ -1,39 +1,42 @@
 {
   "bodies": {
     "stand": [[-1, -92, 37, 102, 3, 120]],
-    "leap": [[-1, -92, 37, 102, 2, 120]]
+    "leap": [[-1, -92, 37, 102, 2, 120]],
+    "brace": [[-1, -92, 37, 102, 1, 120]]
   },
   "moves": {
     "221": {
       "name": "RED WAKE: he winds the axe back, dashes and swings; an afterimage stays where he began",
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 10, "body": ["stand"] },
-        { "image": 127, "dx": 51, "dy": 7, "ticks": 8, "body": ["stand"] },
-        { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 14, "body": ["stand"] }
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 6, "body": ["brace"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 8, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 1, "body": ["brace"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 17, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 8, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "window" },
         { "t": 0, "op": "handler", "slot": 2, "action": 18100 },
+        { "t": 0, "op": "handler", "slot": 3, "action": 18101 },
         { "t": 0, "op": "wake" },
         { "t": 0, "op": "power", "selfPower": 8 },
         { "t": 0, "op": "sound", "index": 2 },
-        { "t": 10, "op": "sound", "index": 57 },
-        { "t": 10, "op": "spawn", "flags": 5, "action": 315 },
-        { "t": 10, "op": "motion", "vx": 1500 },
-        { "t": 18, "op": "motion" },
-        { "t": 18, "op": "responses", "ids": [15, 15, 16, 25, 26, 27] },
+        { "t": 6, "op": "sound", "index": 57 },
+        { "t": 6, "op": "spawn", "flags": 5, "action": 315 },
+        { "t": 6, "op": "motion", "vx": 1500 },
+        { "t": 14, "op": "motion" },
+        { "t": 14, "op": "responses", "ids": [15, 15, 16, 25, 26, 27] },
         {
-          "t": 18,
+          "t": 14,
           "op": "box",
           "x": 115,
           "y": -76,
           "w": 55,
           "h": 49,
-          "kind": 7,
-          "damage": 24
+          "kind": 5,
+          "damage": 50
         },
-        { "t": 26, "op": "box" }
+        { "t": 22, "op": "box" }
       ]
     },
     "18100": {
@@ -44,11 +47,19 @@
       ],
       "events": [{ "t": 0, "op": "window", "mode": 2, "min": 40, "max": 50 }]
     },
+    "18101": {
+      "name": "RED WAKE on guard: the axe recoils before he can dash again",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 28, "body": ["stand"] }
+      ],
+      "events": [{ "t": 0, "op": "window" }]
+    },
     "233": {
       "name": "COMET RISE: 3-TIMES's rising crescent from where he stands; an afterimage stays where he cast it",
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["stand"] },
-        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["stand"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": ["brace"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": ["brace"] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 18, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 34, "body": ["stand"] }
       ],
@@ -96,7 +107,7 @@
           "w": 102,
           "h": 55,
           "kind": 6,
-          "damage": 18
+          "damage": 36
         },
         { "t": 1, "op": "motion" },
         { "t": 12, "op": "color", "mode": 2, "r": -13, "g": -16, "b": -9 },
@@ -131,7 +142,7 @@
       "name": "CATCH UP: he winds up, points and calls the wake; he holds the point until the last has arrived",
       "loop": 2,
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 12, "body": ["stand"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 8, "body": [] },
         { "draw": "call", "ticks": 2, "body": ["stand"] },
         { "draw": "call", "ticks": 2, "body": ["stand"] }
       ],
@@ -148,14 +159,14 @@
         { "t": 0, "op": "power", "selfPower": 8 },
         { "t": 0, "op": "sound", "index": 8, "gain": 0.48, "voice": true },
         {
-          "t": 12,
+          "t": 8,
           "op": "rally",
-          "damage": 18,
+          "damage": 50,
           "ids": [15, 15, 16, 25, 26, 27],
           "last": [17, 17, 18, 25, 26, 27]
         },
         {
-          "t": 14,
+          "t": 10,
           "op": "test",
           "selector": 105,
           "compare": 3,
@@ -206,9 +217,9 @@
     "18020": {
       "name": "ONE: a hop-in chop; an afterimage stays where he hopped from",
       "frames": [
-        { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": ["stand"] },
-        { "image": 119, "dx": 0, "dy": -30, "ticks": 5, "body": ["stand"] },
-        { "image": 127, "dx": 51, "dy": -13, "ticks": 5, "body": ["stand"] },
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": [] },
+        { "image": 119, "dx": 0, "dy": -30, "ticks": 5, "body": [] },
+        { "image": 127, "dx": 51, "dy": -13, "ticks": 5, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 16, "body": ["stand"] }
       ],
@@ -230,7 +241,7 @@
           "w": 60,
           "h": 70,
           "kind": 7,
-          "damage": 10
+          "damage": 16
         },
         { "t": 20, "op": "box" }
       ]
@@ -261,7 +272,7 @@
     "18030": {
       "name": "TWO: a spin cut; an afterimage stays where he began it",
       "frames": [
-        { "draw": "two-windup", "ticks": 10, "body": ["stand"] },
+        { "draw": "two-windup", "ticks": 10, "body": [] },
         { "draw": "two-cut", "ticks": 14, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 10, "body": ["stand"] }
       ],
@@ -284,7 +295,7 @@
           "w": 80,
           "h": 70,
           "kind": 7,
-          "damage": 10
+          "damage": 16
         },
         { "t": 16, "op": "box" }
       ]
@@ -315,7 +326,7 @@
     "18040": {
       "name": "THREE: a low axe sweep; an afterimage stays where he began it",
       "frames": [
-        { "image": 118, "dx": 0, "dy": 12, "ticks": 10, "body": ["stand"] },
+        { "image": 118, "dx": 0, "dy": 12, "ticks": 10, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 14, "body": ["stand"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 10, "body": ["stand"] }
       ],
@@ -339,7 +350,7 @@
           "w": 85,
           "h": 40,
           "kind": 7,
-          "damage": 10
+          "damage": 16
         },
         { "t": 18, "op": "box" }
       ]
@@ -372,8 +383,8 @@
       "end": "hold",
       "frames": [
         { "image": 118, "dx": 0, "dy": 12, "ticks": 4, "body": ["stand"] },
-        { "image": 119, "dx": 0, "dy": 0, "ticks": 6, "body": ["leap"] },
-        { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": ["leap"] },
+        { "image": 119, "dx": 0, "dy": 0, "ticks": 6, "body": [] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["leap"] },
         { "image": 129, "dx": 41, "dy": 5, "ticks": 6, "body": ["leap"] },
         { "image": 119, "dx": 0, "dy": 0, "ticks": 0, "body": ["leap"] }
@@ -405,7 +416,7 @@
           "w": 110,
           "h": 90,
           "kind": 7,
-          "damage": 12
+          "damage": 22
         },
         { "t": 20, "op": "box" }
       ]
@@ -468,7 +479,7 @@
         {
           "t": 2,
           "op": "rally",
-          "damage": 14,
+          "damage": 24,
           "ids": [15, 15, 16, 25, 26, 27],
           "last": [17, 17, 18, 25, 26, 27]
         },
@@ -493,10 +504,10 @@
     "18070": {
       "name": "FIVE TIMES FASTER: he shouts it, and for five seconds every move he starts leaves an afterimage and he walks and runs faster",
       "frames": [
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": ["stand"] },
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": ["stand"] },
-        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": ["stand"] },
-        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": ["stand"] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": [] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": [] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": [] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": [] },
         { "image": 133, "dx": 13, "dy": 7, "ticks": 18, "body": ["stand"] }
       ],
       "events": [
@@ -534,10 +545,10 @@
     "18080": {
       "name": "PIN 5: a grenade in front of him, and one where each afterimage stood, which is spent",
       "frames": [
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": ["stand"] },
-        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": ["stand"] },
-        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": ["stand"] },
-        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": ["stand"] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": [] },
+        { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": [] },
+        { "image": 131, "dx": 15, "dy": 7, "ticks": 7, "body": [] },
+        { "image": 132, "dx": 18, "dy": 7, "ticks": 7, "body": [] },
         { "image": 133, "dx": 13, "dy": 7, "ticks": 30, "body": ["stand"] }
       ],
       "events": [
@@ -610,10 +621,10 @@
           "op": "box",
           "x": 0,
           "y": -50,
-          "w": 40,
+          "w": 56,
           "h": 40,
           "kind": 4,
-          "damage": 30
+          "damage": 44
         },
         { "t": 28, "op": "box" }
       ]
@@ -621,9 +632,9 @@
     "18090": {
       "name": "FIVE-POINT COMET: a dash that grabs",
       "frames": [
-        { "image": 126, "dx": -14, "dy": 9, "ticks": 55, "body": ["stand"] },
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 6, "body": ["stand"] },
-        { "image": 117, "dx": 0, "dy": 10, "ticks": 6, "body": ["stand"] },
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 55, "body": [] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 6, "body": [] },
+        { "image": 117, "dx": 0, "dy": 10, "ticks": 6, "body": [] },
         { "image": 116, "dx": 0, "dy": 12, "ticks": 6, "body": ["stand"] },
         { "image": 113, "dx": 0, "dy": 12, "ticks": 6, "body": ["stand"] },
         { "image": 117, "dx": 0, "dy": 10, "ticks": 6, "body": ["stand"] },
@@ -904,18 +915,8 @@
     "18096": {
       "name": "FIVE-POINT COMET's afterimage 3 of four",
       "frames": [
-        {
-          "draw": "two-windup",
-          "ticks": 32,
-          "body": [],
-          "flip": true
-        },
-        {
-          "draw": "two-cut",
-          "ticks": 8,
-          "body": [],
-          "flip": true
-        }
+        { "draw": "two-windup", "ticks": 32, "body": [], "flip": true },
+        { "draw": "two-cut", "ticks": 8, "body": [], "flip": true }
       ],
       "events": [
         { "t": 0, "op": "color", "mode": 1, "r": 8, "g": -16, "b": -12 },
@@ -936,18 +937,8 @@
     "18097": {
       "name": "FIVE-POINT COMET's afterimage 4 of four",
       "frames": [
-        {
-          "draw": "two-windup",
-          "ticks": 40,
-          "body": [],
-          "flip": true
-        },
-        {
-          "draw": "two-cut",
-          "ticks": 8,
-          "body": [],
-          "flip": true
-        }
+        { "draw": "two-windup", "ticks": 40, "body": [], "flip": true },
+        { "draw": "two-cut", "ticks": 8, "body": [], "flip": true }
       ],
       "events": [
         { "t": 0, "op": "color", "mode": 1, "r": 8, "g": -16, "b": -12 },

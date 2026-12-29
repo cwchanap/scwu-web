@@ -2702,9 +2702,9 @@ describe("DELTA's authored export", () => {
     for (const key of ['riposte', 'spark', 'slash', 'swipe'] as const)
       expect(own.scripts[`${spec.memory![key]}`], key).toBeDefined();
     // The riposte's first box is how far it reaches (150 ahead: 75 + 75 wide),
-    // 35 damage, kind 0x43: no guard (0x40), chip and a hit that knocks down.
+    // 45 damage, kind 0x43 for no guard (0x40), chip and a hit that knocks down.
     const box = own.scripts['17060'].events.find((e) => e.op === 'box')!;
-    expect(box).toMatchObject({ x: 75, w: 75, kind: 67, damage: 35 });
+    expect(box).toMatchObject({ x: 75, w: 75, kind: 67, damage: 45 });
     // The spark and the slash are his own objects, like the armour's flash;
     // the swipe is a move of his, on his armoured drawings `cut-1` and `cut-2`,
     // that the rule plays: it spawns nothing, since the rule spawns the slash.
@@ -5150,8 +5150,8 @@ describe("5-TIMES's authored export", () => {
   const data = own as Data;
   const donor = times as Data;
 
-  it('has 550 life, five stocks and 30% chip', () => {
-    expect([data.life, data.stocks, data.chip]).toEqual([550, 5, 30]);
+  it('has 400 life, five stocks and 30% chip', () => {
+    expect([data.life, data.stocks, data.chip]).toEqual([400, 5, 30]);
   });
 
   it('leaves a wake at a run, a back dash and the high jump, and calls it with CATCH UP', () => {
@@ -5164,7 +5164,7 @@ describe("5-TIMES's authored export", () => {
       ['327', true, 0],
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap, t }]);
-    expect(events('18001', 'rally')).toMatchObject([{ damage: 18, t: 12 }]);
+    expect(events('18001', 'rally')).toMatchObject([{ damage: 50, t: 8 }]);
     // Its two sounds take numbers of the fighter's own.
     expect((data as { wake?: unknown }).wake).toEqual({
       ...spec.wake,
@@ -5172,7 +5172,7 @@ describe("5-TIMES's authored export", () => {
     });
   });
 
-  it("changes only the scripts its patches, its opening and its life call for, and keeps 3-TIMES's rolling win", () => {
+  it("changes only the patched scripts and opening, and keeps 3-TIMES's life marks and rolling win", () => {
     const changed = Object.keys(donor.scripts).filter(
       (k) =>
         JSON.stringify(data.scripts[k]) !== JSON.stringify(donor.scripts[k]),
@@ -5187,15 +5187,9 @@ describe("5-TIMES's authored export", () => {
         // run and the CPU's dash are above and below).
         '6',
         '12',
-        // The opening charge (`opening`), and the life marks of the reactions
-        // that test them, moved to 550 life.
+        // The opening charge. Both fighters have 400 life, so the reaction
+        // scripts that check the life marks stay the same.
         '71',
-        '77',
-        '78',
-        '79',
-        '82',
-        '83',
-        '84',
         // The VS card: no strangers, and one for the 2P too.
         ...['50', '50+8', '50+10', '50+12', '86', '86+4', '87', '87+4'],
         // His cues' round-start and victory lines, at their own gain.
@@ -5257,13 +5251,13 @@ describe("5-TIMES's authored export", () => {
     ]);
     // Each blow: RED WAKE, COMET RISE's two, then ONE to FOUR.
     for (const [key, damage] of [
-      ['221', 24],
+      ['221', 50],
       ['230', 14],
-      ['18012', 18],
-      ['18020', 10],
-      ['18030', 10],
-      ['18040', 10],
-      ['18050', 12],
+      ['18012', 36],
+      ['18020', 16],
+      ['18030', 16],
+      ['18040', 16],
+      ['18050', 22],
     ] as const)
       expect(
         [...new Set(events(key, 'box').map((e) => e.damage))].filter(Boolean),
@@ -5278,7 +5272,7 @@ describe("5-TIMES's authored export", () => {
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap: false, t }]);
     expect(events('18060', 'rally')).toMatchObject([
-      { damage: 14, last: [17, 17, 18, 25, 26, 27], t: 2 },
+      { damage: 24, last: [17, 17, 18, 25, 26, 27], t: 2 },
     ]);
     // FOUR's comes of the leap's top, not of a tick of the script.
     expect(events('18050', 'wake')).toEqual([]);
@@ -5694,21 +5688,21 @@ describe("SAIBA's authored export", () => {
         .filter(([, hits]) => hits.length),
     );
     expect(damage).toEqual({
-      '178': [16],
-      '180': [16],
-      '181': [26],
-      '182': [16],
-      '183': [16],
-      '184': [16],
-      '185': [20],
-      '186': [10],
-      '188': [12],
-      '189': [18],
-      '191': [14],
-      '192': [14],
-      '193': [14],
-      '194': [24],
-      '200': [15],
+      '178': [30],
+      '180': [30],
+      '181': [54],
+      '182': [28],
+      '183': [28],
+      '184': [28],
+      '185': [28],
+      '186': [14],
+      '188': [17],
+      '189': [25],
+      '191': [20],
+      '192': [20],
+      '193': [20],
+      '194': [44],
+      '200': [40],
       '19005': [16],
       '19006': [18],
       '19007': [30],
@@ -5727,9 +5721,9 @@ describe("SAIBA's authored export", () => {
   });
 
   // GO IN PEACE (HPA-1051): the turn downwind comes with him in front of her
-  // body, and the release 30 ticks later takes 36. She turns again for it, in
+  // body, and the release 30 ticks later takes 50. She turns again for it, in
   // case the wind was changed during the lift.
-  it('turns downwind on the throw, then lets him go and takes 36', () => {
+  it('turns downwind on the throw, then lets him go and takes 50', () => {
     expect(events('197', 'turn')).toEqual([
       { op: 'turn', downwind: 1, t: 14 },
       { op: 'turn', downwind: 1, t: 44 },
@@ -5737,6 +5731,6 @@ describe("SAIBA's authored export", () => {
     expect(events('197', 'hold').filter((e) => e.t === 14)).toMatchObject([
       { x: 0, y: -90 },
     ]);
-    expect(events('197', 'power')).toMatchObject([{ otherLife: -36, t: 44 }]);
+    expect(events('197', 'power')).toMatchObject([{ otherLife: -50, t: 44 }]);
   });
 });

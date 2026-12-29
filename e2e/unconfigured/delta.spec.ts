@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickPracticeFighters } from '../training';
 
 // DELTA (HPA-1008) in the production bundle: picked on the select screen's
 // seat 44 for practice, his own pack loads (500 life, no console errors), his
@@ -75,29 +76,24 @@ async function bootDelta(page: Page, pick = 'g', second = 'g') {
   });
   await page.goto('/');
 
-  // As toppa.spec.ts boots: G, S, G skip T2 and pick VS single. The 1P cursor
-  // leaves Ryuko's cell up, wrapping to the bottom row, and four right reach
-  // seat 44; G picks him, G seats Ryuko in 2P. His 500 life (Ryuko's 510 is
-  // the other seat) is the sign his own data loaded.
+  // Wrap up to the bottom row and move four places right to seat 44.
   const menu = page.getByRole('button', { name: 'Menu' });
-  const failed = page.getByText('Couldn’t enter the arena.');
   const health = page.locator('[aria-label="Match health"]');
-  await expect(async () => {
-    await page.reload();
-    await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-      timeout: 30_000,
-    });
-    for (const key of ['g', 's', 'g', 'w', 'd', 'd', 'd', 'd', pick, second]) {
-      await page.keyboard.press(key, { delay: 50 });
-      await page.waitForTimeout(90);
-    }
-    await expect(health).toContainText('500 510', { timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  const battle = await pickPracticeFighters(page, [
+    'w',
+    'd',
+    'd',
+    'd',
+    'd',
+    pick,
+    second,
+  ]);
+  expect(battle.seats[0].key).toBe('delta');
+  await expect(health).toContainText('500 510');
   const player = page.getByRole('meter', { name: 'Player health' });
   const opponent = page.getByRole('meter', { name: 'Opponent health' });
   await expect(player).toHaveText('500');
   await expect(opponent).toHaveText('510');
-  await expect(failed).toBeHidden();
   await menu.click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   await expect(dialog.locator('.card .pickname').nth(0)).toHaveText('DELTA');

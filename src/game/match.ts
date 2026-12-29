@@ -114,7 +114,7 @@ import {
   flightStep,
   turningWind,
 } from './rules/saiba';
-import { roundWind, windPush, windShot } from './rules/wind';
+import { roundWind, updateStoryWind, windPush, windShot } from './rules/wind';
 import { WIND_OFF } from './wind';
 import type { Wind } from './wind';
 import { guardWalkSlot, guardWalkStep } from './rules/guardwalk';
@@ -1341,6 +1341,7 @@ export class Match {
     if (this.fighters.indexOf(f) >= this.nativeCount) return;
     const { battle } = this;
     if (!battle) return;
+    updateStoryWind(this, f);
     const slot = this.slots[this.fighters.indexOf(f)];
     const caught = by || f.caught;
     const striker =

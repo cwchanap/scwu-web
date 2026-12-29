@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heldFrame, script } from './animations';
+import { heldFrame, hurtboxes, pushboxes, script } from './animations';
 import { authoredOf } from './authored';
 import { ART_SCALE, CHARACTERS, lifeOf } from './characters';
 import type { Who } from './characters';
@@ -100,19 +100,19 @@ function run(
 // two, a standing RYUKO's body) and what it takes. The air dash carries her
 // past a near opponent, so its gaps are far ones.
 const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
-  ['the cut', at([[0, P]]), 16, 295, 315],
-  ['the knee', at([[0, K]]), 10, 155, 180],
-  ['the low cut', crouching(P), 20, 310, 330],
-  ['the sweep', crouching(K), 24, 320, 340],
-  ['UPDRAFT', at([[0, U]]), 15, 275, 295],
-  ['GO IN PEACE', at([[0, T]]), 36, 150, 190],
+  ['the cut', at([[0, P]]), 30, 350, 370],
+  ['the knee', at([[0, K]]), 14, 155, 180],
+  ['the low cut', crouching(P), 28, 310, 330],
+  ['the sweep', crouching(K), 44, 320, 340],
+  ['UPDRAFT', at([[0, U]]), 40, 275, 295],
+  ['GO IN PEACE', at([[0, T]]), 50, 150, 190],
   [
     'the air cut',
     at([
       [0, J],
       [20, P],
     ]),
-    16,
+    28,
     250,
     275,
   ],
@@ -122,7 +122,7 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [0, J],
       [20, K],
     ]),
-    14,
+    20,
     170,
     200,
   ],
@@ -133,7 +133,7 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [12, J],
       [30, P],
     ]),
-    16,
+    28,
     245,
     270,
   ],
@@ -144,7 +144,7 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [12, J],
       [30, K],
     ]),
-    14,
+    20,
     175,
     200,
   ],
@@ -155,7 +155,7 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [15, AIR_DASH],
       [25, P],
     ]),
-    16,
+    28,
     400,
     800,
   ],
@@ -166,7 +166,7 @@ const ATTACKS: [string, (t: number) => Input, number, number, number][] = [
       [15, AIR_DASH],
       [25, K],
     ]),
-    14,
+    20,
     400,
     800,
   ],
@@ -225,6 +225,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     ]);
     expect(script(178, 'saiba').frames.map(face)).toEqual([
       'focus',
+      'grit', // First active tick, still braced.
       'grit',
       'focus',
       undefined,
@@ -271,7 +272,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       seat: 33,
       player: 54,
       donor: 'ryuko',
-      modes: ['single'],
+      modes: ['single', 'story'],
       lowLifeSupers: [],
       wind: true,
     });
@@ -303,6 +304,18 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       'P',
       'K',
     ]);
+  });
+
+  it('keeps her footing during CUT and BACKHAND, with THRUST open to a counter', () => {
+    for (const [key, safe] of [
+      [178, 8],
+      [180, 10],
+    ] as const) {
+      expect(pushboxes(key, safe - 1, 'saiba').length).toBeGreaterThan(0);
+      expect(hurtboxes(key, safe - 1, 'saiba')).toEqual([]);
+      expect(hurtboxes(key, safe, 'saiba').length).toBeGreaterThan(0);
+    }
+    expect(hurtboxes(181, 0, 'saiba').length).toBeGreaterThan(0);
   });
 
   it.each(ATTACKS)(
@@ -345,26 +358,50 @@ describe('SAIBA (authored, donor RYUKO)', () => {
 
   // Both chains, and their mix, run three steps on a hit and on a guard.
   it.each([
-    ['cut, backhand, thrust', PUNCHES(P, P, P), [178, 180, 181], [16, 16, 26]],
+    [
+      'cut, backhand, thrust',
+      PUNCHES(P, P, P),
+      [178, 180, 181],
+      [30, 30, 54],
+      34,
+    ],
     [
       'knee, heel, spinning kick',
       KICKS(K, K, K),
       [186, 188, 189],
-      [10, 12, 18],
+      [14, 17, 25],
+      0,
     ],
-    ['cut, backhand, spinning kick', PUNCHES(P, P, K), [178, 180, 189], null],
-  ] as const)('chains %s', (_name, input, steps, damage) => {
+    [
+      'cut, backhand, spinning kick',
+      PUNCHES(P, P, K),
+      [178, 180, 189],
+      [30, 30, 25],
+      18,
+    ],
+  ] as const)('chains %s', (_name, input, steps, damage, chip) => {
     for (const side of [0, 1]) {
       const hit = run(input, { side, gap: 100 });
       expect(hit.mine.filter((a) => steps.includes(a as never))).toEqual(steps);
-      expect(hit.struck).toEqual(damage ?? [16, 16, 18]);
+      expect(hit.struck).toEqual(damage);
       const guarded = run(input, { side, gap: 100, theirs: { guard: true } });
       expect(guarded.mine.filter((a) => steps.includes(a as never))).toEqual(
         steps,
       );
-      // Her basics lack the chip bit (4), so a guard stops them whole.
-      expect(guarded.other.hp).toBe(LIFE);
+      // Grounded sword hits chip individually. The kicks can still be fully blocked.
+      expect(guarded.other.hp).toBe(LIFE - chip);
     }
+  });
+
+  it.each([
+    ['low cut', P, 8],
+    ['sweep', K, 13],
+  ] as const)('chips a guard with the %s', (_, button, chip) => {
+    const guarded = run(crouching(button), {
+      gap: 100,
+      theirs: { guard: true },
+    });
+    expect(guarded.other.hp).toBe(LIFE - chip);
   });
 
   it.each([
@@ -394,8 +431,8 @@ describe('SAIBA (authored, donor RYUKO)', () => {
 
   it('launches with UPDRAFT and chases into an air hit', () => {
     for (const [button, damage] of [
-      [P, 16],
-      [K, 14],
+      [P, 28],
+      [K, 20],
     ] as const) {
       const chased = run(
         at([
@@ -406,7 +443,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       );
       expect(chased.his).toContain('launchUp');
       expect(chased.mine).toContain(RYUKO.hitUpJump);
-      expect(chased.struck).toEqual([15, damage]);
+      expect(chased.struck).toEqual([40, damage]);
     }
   });
 
@@ -428,7 +465,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
             turned = [other.x - f.x, other.y - f.y];
           facing = f.facing;
         }
-        expect(other.hp, `side ${side}`).toBe(LIFE - 36);
+        expect(other.hp, `side ${side}`).toBe(LIFE - 50);
         expect(f.facing).toBe(dir);
         expect((other.x - f.x) * dir).toBeGreaterThan(200);
         // She turns only when the wind is in front of her (her own blows the
@@ -457,7 +494,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
       const { dir } = match.wind;
       expect(f.facing).toBe(-dir);
       for (let i = 0; i < 160; i++) step({});
-      expect(other.hp).toBe(LIFE - 36);
+      expect(other.hp).toBe(LIFE - 50);
       expect(f.facing).toBe(dir);
       expect((other.x - f.x) * dir).toBeGreaterThan(200);
     }
@@ -476,7 +513,7 @@ describe('SAIBA (authored, donor RYUKO)', () => {
           other.x = f.x + 80 * facing;
           match.wind = { dir, gale: false };
           for (let t = 0; t < 250; t++) step(at([[0, T]])(t));
-          expect(other.hp).toBe(LIFE - 36);
+          expect(other.hp).toBe(LIFE - 50);
           for (const x of [f.x, other.x]) {
             expect(x).toBeGreaterThanOrEqual(0);
             expect(x).toBeLessThanOrEqual(width);
@@ -770,7 +807,7 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
     expect(f.x - match.cameraX).toBeCloseTo(side ? 75 : 885, 0);
   });
   it('stops GONE at the starting screen edge on a wide stage', () => {
-    // She has no story seat yet. Run the thrust on a wide battle with a
+    // Run the thrust on a wide battle with a
     // camera that has already scrolled away from its starting position.
     const match = Match.story('saiba', scenarioOf('delta')[5] as Battle);
     const f = match.fighters[0];
@@ -1012,6 +1049,8 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       [false, 170],
     ] as const) {
       const { wait, hits, f, other, dir } = cast('G.G.FHG', side, gap, upwind);
+      // CUT moves her forward while typing the super. Measure from the cast.
+      other.x = f.x + gap * dir;
       wait(290, { guard: true });
       if (!upwind && gap > 150) expect(hits).toEqual([]);
       else {

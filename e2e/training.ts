@@ -29,16 +29,13 @@ export const pressKey = async (page: Page, key: string) => {
   await page.waitForTimeout(90);
 };
 
-// Into a practice battle, as the smoke journeys: buttons skip T2, pick
-// VS single, both cursors rest on Ryuko and start.
-export const bootIntoBattle = async (page: Page) => {
-  const menu = page.getByRole('button', { name: 'Menu' });
+// VS single. Wait for the select screen before sending either player's
+// inputs, then check the live seats independently of the health meters.
+export const pickPracticeFighters = async (
+  page: Page,
+  picks: readonly string[],
+) => {
   await expectArenaReady(page);
-  const health = page.locator('[aria-label="Match health"]');
-  // One navigation, discovered by public status: skip T2, down to VS
-  // single and choose it, wait on the character select, then both
-  // cursors rest on Ryuko and start. The life meters stay an
-  // independent health assertion on the battle.
   for (const key of ['g', 's', 'g']) await pressKey(page, key);
   await waitForStatus(
     page,
@@ -50,8 +47,8 @@ export const bootIntoBattle = async (page: Page) => {
   // (select.ts tick 1): a press in that gap is spent resting, so let
   // Phaser's update run two frames before either side picks.
   await settleFrames(page);
-  for (const key of ['g', 'g']) await pressKey(page, key);
-  await waitForStatus(
+  for (const key of picks) await pressKey(page, key);
+  return waitForStatus(
     page,
     (s) =>
       s.screen === 'battle' &&
@@ -61,6 +58,13 @@ export const bootIntoBattle = async (page: Page) => {
     30_000,
     'the practice battle never showed live seats',
   );
+};
+
+export const bootIntoBattle = async (page: Page) => {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const health = page.locator('[aria-label="Match health"]');
+  // Both cursors start on RYUKO.
+  await pickPracticeFighters(page, ['g', 'g']);
   await expect(health).toContainText('510 510', { timeout: 10_000 });
   return { menu, dialog: page.getByRole('dialog', { name: 'Menu' }), health };
 };

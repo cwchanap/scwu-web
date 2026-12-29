@@ -916,10 +916,12 @@ describe.each([0, 1] as const)(
       it('leaves him open from the tick he is out of the move, as from one in which he acts: a throw of one tick lands on it', () => {
         // Its box is on tick 139: the move holds him, nothing lands.
         expect(met(CRACK_ALL - 7)).toBe(-1);
-        // On tick 140, which is the first he is free to act, as on the next.
+        // His jab protects its own startup. A kick, a step, or standing
+        // still leaves him exposed from the first free tick (140).
+        expect(met(CRACK_ALL - 6, { punch: true })).toBe(-1);
         for (const hold of [
           {},
-          { punch: true },
+          { kick: true },
           { right: true },
           { left: true },
         ])
@@ -933,6 +935,7 @@ describe.each([0, 1] as const)(
     describe('the end of the crack', () => {
       const PRESSES: Record<string, Input> = {
         'a punch': { punch: true },
+        'a kick': { kick: true },
         'a dash': { dash: true },
         VOLTEKKA: { command: SUPER.voltekka },
       };
@@ -940,7 +943,7 @@ describe.each([0, 1] as const)(
       // RYUKO, `gap` away, is reached by the burst (and dazed) or, out of
       // reach, is not (the move holds its pose to its own end). Pressed from
       // tick `from` of the crack on, every other tick: his move begins in
-      // the pose's last ticks or the first free one, and nothing is safe in it.
+      // the pose's last ticks or the first free one, without the crack's protection.
       it.each(Object.keys(PRESSES))(
         'makes %s pressed in the pose’s last ticks a move he can be hit in, with the first free tick as with the last',
         (name) => {
@@ -962,12 +965,18 @@ describe.each([0, 1] as const)(
                   key !== BURST_POSE
                 ) {
                   chosen = rel;
-                  // Never a move of his own while nothing can hit him.
+                  // The crack no longer protects him.
                   expect(phaseSafe(d.f), label).toBe(false);
                   const wanted = key;
-                  // The blow lands in it, once a super's flash is over, and
-                  // takes it from him.
+                  // The hit can interrupt as soon as the move's own
+                  // protection ends.
                   if (name === 'VOLTEKKA') d.run(FLASH);
+                  if (name === 'a punch') {
+                    // TAP reaches past the lance. Keep the tester outside
+                    // jab range so THRUST cannot interrupt the test hit.
+                    d.other.x = d.f.x + 600 * d.f.facing;
+                    d.run(10);
+                  }
                   const hp = d.f.hp;
                   enter(d.match, d.other, TAP);
                   d.run(3);
@@ -1564,11 +1573,11 @@ describe.each([0, 1] as const)(
         return { d, hits, rows, total: LIFE - d.other.hp };
       };
 
-      it('rises for 1.2 s, then beams ten hits of 26 for 260, with the stocks gone and the shards burnt', () => {
+      it('rises for 1.2 s, then beams ten hits of 30 for 300, with the stocks gone and the shards burnt', () => {
         const { d, rows, total } = fire(300);
         expect(rows).toHaveLength(10);
-        expect(rows.every(([, loss]) => loss === 26)).toBe(true);
-        expect(total).toBe(260);
+        expect(rows.every(([, loss]) => loss === 30)).toBe(true);
+        expect(total).toBe(300);
         // The first hit comes at the end of the rise, 120 ticks after the 50 of
         // the super flash.
         expect(rows[0][0]).toBeGreaterThanOrEqual(170);
@@ -1583,7 +1592,7 @@ describe.each([0, 1] as const)(
       it('reaches every way: a fighter on the other side, or at the far end, is hit as well', () => {
         for (const gap of [-300, 500]) {
           const { total } = fire(gap);
-          expect(total, String(gap)).toBe(260);
+          expect(total, String(gap)).toBe(300);
         }
       });
 
@@ -1591,19 +1600,17 @@ describe.each([0, 1] as const)(
         // 60 source px are 90 canvas px.
         expect(fire(60).total).toBe(0);
         expect(fire(85).total).toBe(0);
-        expect(fire(105).total).toBe(260);
+        expect(fire(105).total).toBe(300);
       });
 
-      it('can be guarded, where it takes about 100 in chip, and not walked through', () => {
+      it('can be guarded, where it takes 120 in chip, and not walked through', () => {
         const guard: Input = { [side === 0 ? 'right' : 'left']: true };
         const { total, d, rows } = fire(300, guard);
-        expect(total).toBeGreaterThanOrEqual(90);
-        expect(total).toBeLessThanOrEqual(110);
-        expect(total).toBeLessThan(260);
+        expect(total).toBe(120);
         expect(d.other.hp).toBeGreaterThan(0);
-        // Ten guarded hits of 10, a guard's stop making each wait a little.
+        // Ten guarded hits of 12, a guard's stop making each wait a little.
         expect(rows).toHaveLength(10);
-        expect(rows.every(([, loss]) => loss === 10)).toBe(true);
+        expect(rows.every(([, loss]) => loss === 12)).toBe(true);
       });
 
       it('cannot be hit while it rises or fires, and he lands open for 0.8 s', () => {
@@ -1811,7 +1818,8 @@ describe.each([0, 1] as const)(
 // tables play armoured skills and LANCE WALL too, which a blow does not stop or
 // make him reel from), so the test reads when he is first free, not the count.
 describe('DELTA’s crack for the CPU of the second seat', () => {
-  it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  // In seed 1 DELTA wins untouched. These openings all cross the threshold.
+  it.each([2, 3, 4, 5, 6, 7, 8, 9])(
     'comes as soon as he is on his feet, whatever his table would do (seed %i)',
     (seed) => {
       const match = new Match('cpu', false, seed, ['ryuko', 'delta']);

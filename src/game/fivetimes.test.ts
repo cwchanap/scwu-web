@@ -66,9 +66,9 @@ function ownPose(f: Fighter) {
 }
 
 describe('5-TIMES', () => {
-  it('has 550 life, desperate at 165, five stocks and 30% chip', () => {
+  it('has 400 life, desperate at 120, five stocks and 30% chip', () => {
     expect([lifeOf('fivetimes'), desperationOf('fivetimes')]).toEqual([
-      550, 165,
+      400, 120,
     ]);
     expect(CHARACTERS.fivetimes).toMatchObject({ stocks: 5, chip: 30 });
     // FIRE's 25, guarded: 30% of it against 3-TIMES's 20%.
@@ -105,7 +105,7 @@ describe('5-TIMES', () => {
     ['as the CPU', ['ryuko', 'fivetimes']],
     ['in the mirror', ['fivetimes', 'fivetimes']],
   ] as const)(
-    'reaches FIGHT at 550 life %s, picked on the select screen, with no stock as anyone',
+    'reaches FIGHT at 400 life %s, picked on the select screen, with no stock as anyone',
     (_, sides) => {
       const match = picked([...sides]);
       toFight(match);
@@ -265,8 +265,7 @@ describe('5-TIMES', () => {
     const { match, one, two } = fight(['fivetimes', 'fivetimes'], 400);
     match.mode = 'cpu';
     match.ticks = 5990;
-    one.hp = 500;
-    two.hp = 400;
+    two.hp = one.hp - 100;
     match.step({ kick: true }, { axe: true });
     for (let t = 0; t < 1000 && !match.resultReady; t++) {
       match.step({}, {});

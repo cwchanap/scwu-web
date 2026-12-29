@@ -170,7 +170,7 @@ describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
   it('puts PIN 5’s grenade on an opponent in its reach', () => {
     for (const gap of [60, 100, 160])
       expect(
-        share(row(PIN, 0), { gap }, ({ taken }) => taken === 30),
+        share(row(PIN, 0), { gap }, ({ taken }) => taken === 44),
         `${gap}`,
       ).toBeGreaterThan(0.95);
   });
@@ -266,7 +266,8 @@ function play(
 
 describe('CPU 5-TIMES plays whole matches (HPA-1081)', () => {
   it('uses CATCH UP, the five-step skill and each super against RYUKO', () => {
-    const sample = [7, 11].flatMap((seed) =>
+    // Seed 5 reaches the three-stock grab, including its caught branch.
+    const sample = [1, 5].flatMap((seed) =>
       ([0, 1] as const).map((side) => play('ryuko', seed, side)),
     );
     for (const played of sample) expect(played.dealt).toBeGreaterThan(0);

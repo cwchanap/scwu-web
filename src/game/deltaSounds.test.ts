@@ -502,16 +502,15 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     const press = { mine: (t: number) => ({ command: t === 2 ? 1 : 0 }) };
     // With no shard nothing burns, so nothing crackles.
     expect(heard(160, press)).toEqual([
-      ['17110', 50, 'voltekka-charge'],
-      ['17110', 150, 'voltekka-beam'],
+      ['17110', 0, 'voltekka-charge'],
+      ['17110', 100, 'voltekka-beam'],
     ]);
     expect(heard(160, { ...press, setup: learn(3) })).toEqual([
       ['17110', 0, 'shards-burn'],
-      ['17110', 50, 'voltekka-charge'],
-      ['17110', 150, 'voltekka-beam'],
+      ['17110', 0, 'voltekka-charge'],
+      ['17110', 100, 'voltekka-beam'],
     ]);
-    // The rising tone runs from the end of the super flash (50 ticks) to the
-    // beam.
+    // The rising tone runs through the flash and the open plates, right to the beam.
     expect(ticksOf('voltekka-charge')).toBe(100);
   });
 
@@ -690,7 +689,7 @@ describe('DELTA’s sounds (HPA-1011)', () => {
     [
       'VOLTEKKA’s call as the beam fires, not as the plates open',
       { key: 17110 },
-      [['17110', 150, 'voice-voltekka']],
+      [['17110', 100, 'voice-voltekka']],
     ],
     [
       'FLASHBACK, once for its three cuts',

@@ -2,6 +2,7 @@
 // COMET RISE and ONE · TWO · THREE · FOUR · FIVE!, pressed as a player does,
 // facing either way.
 import { describe, expect, it } from 'vitest';
+import { hurtboxes, pushboxes } from './animations';
 import { lifeOf } from './characters';
 import type { Who } from './characters';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
@@ -185,17 +186,17 @@ const WHOLE = [
   'idle',
 ];
 const ALL = [
-  ...Array<number>(15).fill(2), // ONE to THREE
-  3,
-  3,
-  2,
-  2,
-  2, // FOUR
-  7,
-  7,
-  14,
-  14,
-  14, // FIVE!
+  ...Array<number[]>(3).fill([4, 3, 3, 3, 3]).flat(), // ONE to THREE
+  5,
+  5,
+  4,
+  4,
+  4, // FOUR
+  12,
+  12,
+  24,
+  24,
+  24, // FIVE!
 ];
 
 describe('5-TIMES: the motions', () => {
@@ -277,10 +278,10 @@ describe('5-TIMES: five strikes per complete attack', () => {
       });
       two.hp = hp;
       match.step({ iori: true }, {});
-      run(match, 18);
+      run(match, 14);
       expect([one.hits, two.phase?.safe]).toEqual([1, true]);
       run(match, 12);
-      expect([one.hits, one.damage, two.hp]).toEqual([5, 24, hp - 24]);
+      expect([one.hits, one.damage, two.hp]).toEqual([5, 50, hp - 50]);
     },
   );
 
@@ -298,15 +299,15 @@ describe('5-TIMES: five strikes per complete attack', () => {
     const { match, one, two } = fight(1, 160, {
       sides: ['fivetimes', 'delta'],
     });
-    two.hp = 180;
+    two.hp = 210;
     match.step({ iori: true }, {});
-    run(match, 18);
-    expect(two.hp).toBe(175);
+    run(match, 14);
+    expect(two.hp).toBe(200);
     // A second attack crosses the mark before the next strike.
     two.hp = 150;
-    phaseHit(two, 175, two.hp);
+    phaseHit(two, 200, two.hp);
     run(match, 12);
-    expect([one.hits, one.damage, two.hp]).toEqual([1, 5, 150]);
+    expect([one.hits, one.damage, two.hp]).toEqual([1, 10, 150]);
   });
 
   it('skips reaction power and stops when the full RED WAKE is lethal', () => {
@@ -324,7 +325,7 @@ describe('5-TIMES: five strikes per complete attack', () => {
         two.hitStop,
       ];
     };
-    expect(finish(9)).toEqual(finish(1));
+    expect(finish(15)).toEqual(finish(1));
   });
 
   it('pauses a confirmed RED WAKE during a freeze, then finishes without another cancel', () => {
@@ -334,9 +335,9 @@ describe('5-TIMES: five strikes per complete attack', () => {
     run(match, 1);
     match.freeze = two.hitStop = 20;
     run(match, 19);
-    expect([one.hits, one.damage]).toEqual([1, 5]);
+    expect([one.hits, one.damage]).toEqual([1, 10]);
     run(match, 16);
-    expect([one.hits, one.damage, two.struck]).toEqual([5, 24, 5]);
+    expect([one.hits, one.damage, two.struck]).toEqual([5, 50, 5]);
   });
 
   it.each(DIRS)(
@@ -344,16 +345,16 @@ describe('5-TIMES: five strikes per complete attack', () => {
     (_, dir) => {
       const { match, one, two } = fight(dir);
       match.mode = 'cpu';
-      one.hp = 535;
-      // 535/550 beats 486/510, but would lose to 505/510 after just one hit.
+      one.hp = 380;
+      // 380/400 beats 460/510, but would lose to 500/510 after just one hit.
       match.step({ iori: true }, {});
-      run(match, 18);
-      expect([one.hits, two.hp]).toEqual([1, 505]);
+      run(match, 14);
+      expect([one.hits, two.hp]).toEqual([1, 500]);
       match.ticks = 5999;
       run(match, 3);
-      expect([match.winner, one.hits, two.hp]).toEqual(['player', 5, 486]);
+      expect([match.winner, one.hits, two.hp]).toEqual(['player', 5, 460]);
       run(match, 20);
-      expect(one.damage).toBe(24);
+      expect(one.damage).toBe(50);
     },
   );
 
@@ -400,8 +401,23 @@ describe('5-TIMES: five strikes per complete attack', () => {
 });
 
 describe('5-TIMES: RED WAKE', () => {
+  it('keeps contact through the first active tick and opens up on the next', () => {
+    expect(pushboxes(221, 14, 'fivetimes').length).toBeGreaterThan(0);
+    expect(hurtboxes(221, 14, 'fivetimes')).toEqual([]);
+    expect(hurtboxes(221, 15, 'fivetimes').length).toBeGreaterThan(0);
+  });
+
+  it.each(DIRS)('chips a corner guard only once, facing %s', (_, dir) => {
+    // The change from brace to stand is still the same swing. A box with
+    // kind bit 1 set would re-arm on the second display and chip twice.
+    const { match, two } = cornered(dir);
+    press(match, MOVES.redWake(dir), { guard: true });
+    for (let t = 0; t < 80; t++) match.step({}, { guard: true });
+    expect(two.maxHp - two.hp).toBe(15);
+  });
+
   it.each(DIRS)(
-    'dashes into five strikes for 24, leaving an afterimage where it began, facing %s',
+    'dashes into five strikes for 50, leaving an afterimage where it began, facing %s',
     (_, dir) => {
       for (const gap of [120, 260, 380]) {
         const { match, one, two } = fight(dir, gap);
@@ -412,7 +428,7 @@ describe('5-TIMES: RED WAKE', () => {
           match.step({}, {});
           if (two.hp < hp) hits.push(hp - two.hp);
         }
-        expect(hits, `${gap}`).toEqual([5, 5, 5, 5, 4]);
+        expect(hits, `${gap}`).toEqual([10, 10, 10, 10, 10]);
         expect(one.wake.waiting.map((w) => w.x)).toEqual([from]);
         expect(dir * (one.x - from)).toBeGreaterThan(gap / 3);
         expect(one.action).toBe('idle');
@@ -437,21 +453,24 @@ describe('5-TIMES: RED WAKE', () => {
         [900, false, false],
         [200, true, false],
       ] as const) {
-        const { match, one, two } = fight(dir, gap);
+        const { match, one } = fight(dir, gap);
         one.stock = 3;
         press(match, MOVES.redWake(dir), { guard });
         const mine: unknown[] = [];
-        let pressed = false;
-        for (let t = 0; t < 40; t++) {
-          // SB, as soon as the blow is in (or would have been).
-          const now: boolean = !pressed && (two.hp < two.maxHp || t === 30);
-          pressed ||= now;
-          match.step(now ? { musashi: true } : {}, { guard });
+        // The motion already played the first tick of RED WAKE. Press SB
+        // after the axe reaches. Only a clean hit can cancel into PIN 5.
+        for (let t = 1; t < 40; t++) {
+          match.step({ musashi: t === 15 }, { guard });
           if (mine.at(-1) !== playing(one)) mine.push(playing(one));
         }
         expect(mine, `${gap} ${guard}`).toEqual(
-          cancels ? [221, 18100, 18080] : [221],
+          cancels ? [221, 18100, 18080] : guard ? [221, 18101] : [221],
         );
+        // A miss can buffer PIN 5, but only once recovery has finished.
+        if (!cancels && !guard) {
+          match.step({}, {});
+          expect(playing(one)).toBe(18080);
+        }
       }
     },
   );
@@ -485,7 +504,7 @@ describe('5-TIMES: COMET RISE', () => {
         expect(
           hits.map(([took]) => took),
           `${gap}`,
-        ).toEqual([7, 7, 6, 6, 6]);
+        ).toEqual([7, 7, 12, 12, 12]);
         expect(hits[2][1]).toBe('launchAway');
         expect(most).toBe(1);
         // Where it was cast, which is where he stands.
@@ -510,7 +529,7 @@ describe('5-TIMES: COMET RISE', () => {
             match.step({}, {});
             if (two.hp < hp) hits.push(hp - two.hp);
           }
-          expect(hits, `${dir} ${gap}`).toEqual([7, 7, 6, 6, 6]);
+          expect(hits, `${dir} ${gap}`).toEqual([7, 7, 12, 12, 12]);
         }
     },
   );
@@ -523,7 +542,7 @@ describe('5-TIMES: COMET RISE', () => {
       match.step({}, { guard: true });
       if (two.hp < hp) hits.push(hp - two.hp);
     }
-    expect(hits).toEqual([4, 5]);
+    expect(hits).toEqual([4, 10]);
   });
 
   // Drawn additively, a crescent at full brightness that hangs still would hide
@@ -557,14 +576,14 @@ describe('5-TIMES: COMET RISE', () => {
     expect([hung().x, hung().y, hung().age]).toEqual(at);
     expect(two.maxHp - two.hp).toBe(14);
     run(match, 100);
-    expect(two.maxHp - two.hp).toBe(32);
+    expect(two.maxHp - two.hp).toBe(50);
     expect(crescents(match)).toEqual([]);
   });
 });
 
 describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
   it.each(DIRS)(
-    'takes 98, holds the victim from ONE to the last and ends behind it, facing %s',
+    'takes 166, holds the victim from ONE to the last and ends behind it, facing %s',
     (_, dir) => {
       for (const gap of [112, 160, 260, 360]) {
         const { rows, one, two } = five(fight(dir, gap), dir);
@@ -704,7 +723,7 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     // Until FIVE!'s recovery, past which H throws his grenade again.
     for (let t = 0; t < 400 && playing(it.one) !== 18061; t++)
       it.match.step(t % 2 ? { kick: true } : {}, {});
-    expect([playing(it.one), it.two.maxHp - it.two.hp]).toEqual([18061, 98]);
+    expect([playing(it.one), it.two.maxHp - it.two.hp]).toEqual([18061, 166]);
   });
 
   it.each(DIRS)(
@@ -812,9 +831,9 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
         guard: true,
       }));
       expect(played(rows)).toEqual(WHOLE);
-      expect(took(rows)).toEqual([3, 3, 3, 3, 4, 4, 4, 4]);
+      expect(took(rows)).toEqual([4, 4, 4, 6, 7, 7, 7, 7]);
       expect(rows.map((r) => r.theirs)).not.toContain('launchAway');
-      expect(two.maxHp - two.hp).toBe(28);
+      expect(two.maxHp - two.hp).toBe(46);
       // Stopping on a guard, he recovers as after any other step.
       const stopped = five(fight(dir), dir, [null, null, null, null], () => ({
         guard: true,
@@ -826,20 +845,20 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
   it.each(DIRS)(
     'holds one who guards too late, or lets the guard go too soon, facing %s',
     (_, dir) => {
-      // Guard and attack, mashed from the first blow on: still the whole 98.
+      // Guard and attack, mashed from the first blow on: still the whole 166.
       const late = five(fight(dir), dir, [20, 20, 20, 30], (row) =>
         row && blows([row]).length === 0 && row.hp < lifeOf('ryuko')
           ? { guard: row.t % 4 < 2, punch: row.t % 4 === 2 }
           : {},
       );
-      expect(late.two.maxHp - late.two.hp).toBe(98);
+      expect(late.two.maxHp - late.two.hp).toBe(166);
       expect(held(late.rows)).toBe(true);
       // Guarding ONE and nothing after: in block stun it goes on guarding,
       // FIVE!'s four from the other side too.
       const early = five(fight(dir), dir, [20, 20, 20, 30], (row) =>
         row && row.hp < lifeOf('ryuko') ? {} : { guard: true },
       );
-      expect(took(early.rows)).toEqual([3, 3, 3, 3, 4, 4, 4, 4]);
+      expect(took(early.rows)).toEqual([4, 4, 4, 6, 7, 7, 7, 7]);
     },
   );
 
@@ -857,7 +876,7 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     const { rows, two } = five(it, 1, [20, 20, 20, 30], () => undefined);
     expect(asked).toBeGreaterThan(0);
     expect(took(rows)).toEqual(ALL);
-    expect(two.maxHp - two.hp).toBe(98);
+    expect(two.maxHp - two.hp).toBe(166);
   });
 
   it('lands on another 5-TIMES, whose own afterimages stay', () => {
@@ -976,9 +995,21 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     expect(since).toBeGreaterThanOrEqual(8);
   });
 
+  it.each(['redWake', 'cometRise'] as const)(
+    'protects the startup of %s through the first swing or crescent release',
+    (move) => {
+      const { match, one } = fight(1, 900);
+      press(match, MOVES[move](1));
+      run(match, 4);
+      blow(match, one);
+      run(match, 7);
+      expect(one.hp).toBe(one.maxHp);
+      expect(playing(one)).toBe(move === 'redWake' ? 221 : 233);
+    },
+  );
+
   it.each([
     ['RED WAKE', 'redWake', 14],
-    ['COMET RISE, before the cast', 'cometRise', 5],
     ['COMET RISE, after it', 'cometRise', 20],
   ] as const)('is hit out of %s and left free', (_, move, after) => {
     const { match, one } = fight(1, 900);
@@ -997,8 +1028,8 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
     ['THREE', 18040, 1],
     ['FOUR', 18050, 1],
     ['FIVE!’s first', 18060, 1],
-    // On low life each of the four takes 8, not 14: the fourth kills.
-    ['FIVE!’s last', 18060, 28],
+    // Low life reduces each copy to 14. The fourth lands the KO.
+    ['FIVE!’s last', 18060, 50],
   ] as const)('ends the round with a KO by %s blow', (step, script, left) => {
     const it = fight();
     it.match.mode = 'cpu';
@@ -1070,7 +1101,7 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
         (row) => {
           if (row?.mine === script && !set) {
             set = true;
-            it.one.hp = 500;
+            it.one.hp = it.one.maxHp;
             it.two.hp = 300;
             it.match.ticks = 5995;
           }
@@ -1109,12 +1140,13 @@ describe('5-TIMES: no way round again', () => {
               guard: hit,
             });
             crescents(match).forEach((e) => cast.add(e));
-            // More than a guard's chip.
-            if (hp - two.hp > 5) open.push(hp - two.hp);
+            // A guard chips once per contact, for 4 and 10.
+            const loss = hp - two.hp;
+            if (loss && loss !== 4 && loss !== 10) open.push(loss);
           }
           const at = `gap ${gap} phase ${phase}`;
           expect(cast.size, at).toBeGreaterThan(1);
-          expect(open, at).toEqual([7, 7, 6, 6, 6]);
+          expect(open, at).toEqual([7, 7, 12, 12, 12]);
         }
     },
   );
@@ -1133,7 +1165,7 @@ describe('5-TIMES: no way round again', () => {
           let again = false;
           let replayed = false;
           let first = 0;
-          const second: number[] = [];
+          let second = 0;
           for (let t = 0; t < 700; t++) {
             const now = playing(one);
             if (!inputs.length && now !== last) {
@@ -1157,14 +1189,13 @@ describe('5-TIMES: no way round again', () => {
             const hp = two.hp;
             match.step(inputs.shift() ?? {}, { guard: two.hp < two.maxHp });
             replayed ||= again && playing(one) === 18020;
-            if (again && two.hp < hp) second.push(hp - two.hp);
+            if (again) second += hp - two.hp;
+            if (replayed && one.action === 'idle') break;
           }
           const at = `dash ${dash} wait ${wait}`;
-          expect([replayed, first], at).toEqual([true, 98]);
-          expect(
-            second.filter((took) => took > 4),
-            at,
-          ).toEqual([]);
+          expect([replayed, first], at).toEqual([true, 166]);
+          // ONE chips for 4. A clean hit starts at 4 too, then adds four strikes.
+          expect(second, at).toBeLessThanOrEqual(4);
         }
     },
     60_000,
