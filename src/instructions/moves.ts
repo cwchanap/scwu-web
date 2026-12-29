@@ -118,7 +118,7 @@ export const SHARED: FighterGuide['sections'] = [
         name: 'Character select',
         input:
           '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd><span class="sep">+</span>any attack',
-        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. On a cell marked ⇄, press <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) before choosing to switch forms. VS offers 5-TIMES on 3-TIMES's cell and SHIN-Z on Z-MEGA's. Story only offers the SHIN-Z switch. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
+        desc: "VS on the title's menu opens the original's select screen. A direction held repeats after half a second; <kbd>G</kbd>, <kbd>H</kbd>, <kbd>J</kbd> or <kbd>K</kbd> chooses the 1P fighter, then the same keys pick the opponent. On a cell marked ⇄, press <kbd>E</kbd> (2P <kbd>'</kbd>, pad LB) before choosing to switch forms. In both VS and Story, switch from 3-TIMES to 5-TIMES or from Z-MEGA to SHIN-Z. A GATE LOCK cell can't be chosen, though DoraEmon's can. A won Vs. CPU match returns here, and Character select in the Menu opens it again.",
         cost: 0,
       },
       {

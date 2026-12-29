@@ -93,9 +93,10 @@ export function updateStoryWind(
 }
 
 // BE STILL reverses the direction captured on entry. Another cast may
-// still be holding the stage quiet when this one finishes.
+// still be holding the stage quiet when this one finishes. If the last
+// native wind fighter fell, a summon’s pending reversal has no wind to turn.
 export function turnWind(match: WindMatch, from = match.wind.dir): void {
-  if (!from) return;
+  if (!from || (!match.wind.dir && !match.wind.resume)) return;
   const dir = from === 1 ? -1 : 1;
   if (match.wind.resume) match.wind.resume = dir;
   else match.wind.dir = dir;

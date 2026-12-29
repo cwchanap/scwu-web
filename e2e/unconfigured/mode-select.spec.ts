@@ -1490,7 +1490,10 @@ test('bosses: STORY MODE keeps the boss’s own story at native seats', async ({
   // Her own story opens on YO at native 480 — the boss route would seat
   // the drawn stage-1 pairs at twice native — and the duel is timed,
   // where a boss B.R. stage reads Unlimited.
-  await expect(player).toHaveAttribute('aria-valuemax', '600');
+  await expect(player).toHaveAttribute(
+    'aria-valuemax',
+    String(nativeStats('alpha').life),
+  );
   await expect(opponent).toHaveAttribute('aria-valuemax', '480', {
     timeout: 30_000,
   });
