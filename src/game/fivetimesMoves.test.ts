@@ -1122,29 +1122,43 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
 describe('5-TIMES: no way round again', () => {
   // COMET RISE's crescent launches, and against a wall the victim comes down
   // within reach of another. The key is mashed through the recovery, so a
-  // buffered press counts too: 233's last display is what gives the time.
-  it.each(SIZES.flatMap((foe) => DIRS.map((side) => [foe, ...side] as const)))(
-    'lets a cornered %s guard the COMET that follows COMET, facing %s',
-    (foe, _, dir) => {
+  // buffered press counts too. Trying PIN 5 without stock must not shorten it.
+  it.each(
+    SIZES.flatMap((foe) =>
+      DIRS.flatMap((side) =>
+        [false, true].map((pin) => [foe, ...side, pin] as const),
+      ),
+    ),
+  )(
+    'lets a cornered %s guard the COMET that follows COMET, facing %s (%i), empty PIN 5 = %s',
+    (foe, _, dir, pin) => {
       for (const gap of [240, 300, 360])
         for (const phase of [0, 1]) {
-          const { match, two } = cornered(dir, gap, ['fivetimes', foe]);
+          const { match, one, two } = cornered(dir, gap, ['fivetimes', foe]);
+          one.stock = one.power = 0;
           press(match, MOVES.cometRise(dir));
+          let refused = false;
+          let guarded = false;
           const open: number[] = [];
           // One crescent a cast.
           const cast = new Set<unknown>();
           for (let t = 0; t < 250; t++) {
             const hit = two.hp < two.maxHp;
             const hp = two.hp;
-            match.step(hit && t % 2 === phase ? { drill: true } : {}, {
-              guard: hit,
-            });
+            const input: Input = {};
+            if (pin && !refused) input.musashi = one.age >= 9;
+            else if (hit && t % 2 === phase) input.drill = true;
+            match.step(input, { guard: hit });
+            refused ||= playing(one) === 235;
+            guarded ||= hit && two.action === 'guard';
             crescents(match).forEach((e) => cast.add(e));
             // A guard chips once per contact, for 4 and 10.
             const loss = hp - two.hp;
             if (loss && loss !== 4 && loss !== 10) open.push(loss);
           }
-          const at = `gap ${gap} phase ${phase}`;
+          const at = `gap ${gap} phase ${phase} pin ${pin}`;
+          expect(refused, at).toBe(pin);
+          expect(guarded, at).toBe(true);
           expect(cast.size, at).toBeGreaterThan(1);
           expect(open, at).toEqual([7, 7, 12, 12, 12]);
         }

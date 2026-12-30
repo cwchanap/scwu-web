@@ -5203,6 +5203,8 @@ describe("5-TIMES's authored export", () => {
         '233',
         '230',
         ...[8, 14, 20].map((o) => `230+${o}`),
+        // NO SUPER holds the final pose longer after a failed cancel.
+        '235',
         // FIRE's crescent, in every timeline of it that moves.
         '227',
         ...[16, 24, 32, 40, 48, 56, 65, 73, 81, 89, 97].map((o) => `227+${o}`),

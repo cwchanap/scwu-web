@@ -87,6 +87,36 @@
         { "t": 8, "op": "window", "mode": 2, "min": 40, "max": 50 }
       ]
     },
+    "235": {
+      "name": "NO SUPER: hold the last pose so a failed cancel cannot skip COMET RISE's recovery",
+      "frames": [
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -23, "dy": 1, "ticks": 3, "body": ["stand"] },
+        { "image": 201, "dx": -13, "dy": 1, "ticks": 26, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "spawn",
+          "flags": 5,
+          "action": 307,
+          "x": 61,
+          "y": -148
+        },
+        { "t": 0, "op": "sound", "index": 33 },
+        { "t": 0, "op": "motion" },
+        { "t": 30, "op": "power", "selfPower": 10 }
+      ]
+    },
     "18012": {
       "name": "COMET RISE's crescent once it meets someone: it steps back to where it struck (the hit handler answers one flight step late) and hangs there, strikes again as its second display begins (the box's kind bit 1) for the launch, and flies on",
       "freeze": "hold",
