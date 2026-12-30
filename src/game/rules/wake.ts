@@ -86,6 +86,8 @@ export interface Waiting {
 // gave him, the scale of the motion he was last set in, and whether an earlier
 // seat fights as the same one.
 export interface Wake {
+  // Rebirth keeps the consumed poses for its opening, then only needs the count.
+  absorbed?: { copies: Waiting[]; ticks: number };
   waiting: Waiting[];
   gapped: number;
   stood: ObjectKey | null;
@@ -167,10 +169,10 @@ export function wakeEvent(f: Fighter, gap: boolean, now: number) {
   return wakeLeave(f, gap, now);
 }
 
-// Whether the move `key` is a call: one of its events is a `rally`.
+// Both calls and absorption use only copies left before the command.
 const calls = (f: Fighter, key: ObjectKey) =>
   exported(key, f.who) &&
-  script(key, f.who).events.some((e) => e.op === 'rally');
+  script(key, f.who).events.some((e) => e.op === 'rally' || e.op === 'absorb');
 
 // Whether the move `key` costs stocks: its script takes them, or refuses it.
 const costs = (f: Fighter, key: ObjectKey) =>
@@ -225,10 +227,20 @@ export const wakeBehind = (
     .length;
 
 // A `spend` event: every one that waits, oldest first, taken for the match.
-export function wakeSpend(f: Fighter): Waiting[] {
+export function wakeSpend(f: Fighter, fill: number[]) {
   const { waiting } = f.wake;
   f.wake.waiting = [];
-  return waiting;
+  // PIN 5 keeps planted copies and fills the empty positions around him.
+  const spots: Pick<Waiting, 'x' | 'y' | 'facing'>[] = [...waiting];
+  for (const offset of fill) {
+    if (spots.length >= fill.length) break;
+    spots.push({
+      x: f.x + offset * ART_SCALE * f.facing,
+      y: f.y,
+      facing: f.facing,
+    });
+  }
+  return spots;
 }
 
 // The state is over: he loses the trail the rule gave him, and a script it
@@ -439,6 +451,18 @@ export function wakeImages(f: Fighter): {
 }[] {
   const spec = wakeOf(f.who);
   if (!spec) return [];
+  const { absorbed } = f.wake;
+  if (absorbed && f.age < absorbed.ticks) {
+    const p = (f.age + 1) / absorbed.ticks;
+    return absorbed.copies.map(({ x, y, facing, pose }) => ({
+      x: x + (f.x - x) * p,
+      y: y + (f.y - y) * p,
+      facing,
+      pose,
+      color: { mode: 1, r: -24, g: 24, b: 0, fade: 0 },
+      alpha: 1 - p * 0.5,
+    }));
+  }
   return f.wake.waiting.map(({ left, ...w }) => ({
     ...w,
     color: wakeTint(f, spec),

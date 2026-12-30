@@ -77,7 +77,7 @@ export const ja: Dictionary = {
     solo: 'トレーニングアリーナ。{keys} ポーズは P。',
     versus: '{solo} 2P の操作は {keys}',
     fivetimes:
-      '{left} と {right} で移動、{jump} でジャンプ、{crouch} でしゃがみ、後ろ入れでガード、{dash} または左か右の二度押しでダッシュ、{punch} で突進斧振り、{kick} でグレネード、{throw} で強斧振り、{iori} で赤の航跡、{ex} で「集結」（分身を呼び戻す）。必殺技と超必殺技はコマンド入力。',
+      '{left} と {right} で移動、{jump} でジャンプ、{crouch} でしゃがみ、後ろ入れでガード、{dash} または左か右の二度押しでダッシュ、{punch} で突進斧振り、{kick} でグレネード、{throw} で強斧振り、{hitUp} で天割り斬り、ヒット時に {jump} で追撃、{iori} で赤の航跡、{ex} で「集結」（分身を呼び戻す）。必殺技と超必殺技はコマンド入力。',
     keys: '{left} と {right} で移動、{jump} でジャンプ・二段ジャンプ、{crouch} でしゃがみ、後ろ入れでガード、{punch} でパンチ、{kick} でキック、{hitUp} で打ち上げ、ヒット後に {jump} で追撃、{iori} で IORI（続けて押すと各追加技）、{dash} でダッシュ、左右の二度押しで地上・空中ダッシュ、{throw} でつかみ・投げ、{ex} で EX モード切り替え、コマンド入力で必殺技・超必殺技。',
     keysLast:
       '{left} と {right} で移動、{jump} でジャンプ・二段ジャンプ、{crouch} でしゃがみ、後ろ入れでガード、{punch} でパンチ、{kick} でキック、{hitUp} で打ち上げ、ヒット後に {jump} で追撃、{iori} で IORI（続けて押すと各追加技）、{dash} でダッシュ、左右の二度押しで地上・空中ダッシュ、{throw} でつかみ・投げ、{ex} で EX モード切り替え、そしてコマンド入力で必殺技・超必殺技。',

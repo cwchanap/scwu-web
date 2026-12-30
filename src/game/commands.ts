@@ -995,6 +995,13 @@ export function commanded(
   return false;
 }
 
+// 5-TIMES's double motions also accept the last direction and attack
+// together. Match at the same priority as the normal, separate press.
+const simultaneousFinish = entriesOf('fivetimes').map(({ near, steps }) => {
+  if (![18070, 238, 18120, 18080].includes(near)) return;
+  return [...steps.slice(0, -2), steps.at(-2)! | steps.at(-1)!];
+});
+
 // 0x410060, in free actions and op 0x1e windows: the first entry in table
 // order whose steps match and that has an action for the fighter. Airborne
 // it takes the air action, though none within 50 source pixels of the floor
@@ -1012,7 +1019,18 @@ export function scan(
     if (!entry.window) continue;
     // An entry without steps ends the scan (0x410141).
     if (!entry.steps.length) return null;
-    if (!commanded(history, entry.steps, entry.window, entry.params)) continue;
+    const together = who === 'fivetimes' && simultaneousFinish[index];
+    if (
+      !commanded(history, entry.steps, entry.window, entry.params) &&
+      !(together && commanded(history, together, entry.window))
+    )
+      continue;
+    // A neutral tap between the two motions can look like a dash. Leave
+    // both directions free for G or H instead of dashing and leaving a copy.
+    if (who === 'fivetimes' && (entry.near === 11 || entry.near === 12)) {
+      const [side] = entry.steps;
+      if (commanded(history, [side, 0x3004, side], entry.window)) continue;
+    }
     // 0x41073e: matching a command whose window exceeds 29 clears all but
     // the last 20 ticks, whether or not it has an action.
     if (entry.window > 29) history.fill(0, 0, history.length - 20);

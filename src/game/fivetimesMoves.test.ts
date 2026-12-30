@@ -227,6 +227,34 @@ describe('5-TIMES: the motions', () => {
   });
 });
 
+describe('5-TIMES: SKY CLEAVER', () => {
+  it.each(DIRS)(
+    'launches on K and chases with jump then G, facing %s',
+    (_, dir) => {
+      const { match, one, two } = fight(dir, 150);
+      match.step({ hitUp: true }, {});
+      expect(playing(one)).toBe(18110);
+      run(match, 12);
+      expect(two.action).toBe('launchUp');
+      for (let t = 13; t < 100; t++)
+        match.step({ jump: t === 30, punch: t === 54 }, {});
+      expect(one.damage).toBe(35 + 20);
+      expect(one.hits).toBe(6);
+    },
+  );
+
+  it('leaves him grounded on a miss or guard', () => {
+    for (const gap of [120, 500]) {
+      const { match, one, two } = fight(1, gap);
+      for (let t = 0; t < 40; t++) {
+        match.step({ hitUp: t === 0, jump: t === 30 }, { guard: true });
+        expect(playing(one)).not.toBe(18111);
+        expect(two.action).not.toBe('launchUp');
+      }
+    }
+  });
+});
+
 describe('5-TIMES: five strikes per complete attack', () => {
   it.each([
     ['G', 'punch', 0, [4, 3, 3, 2, 2]],
@@ -254,6 +282,26 @@ describe('5-TIMES: five strikes per complete attack', () => {
         expect(one.hits).toBe(5);
         expect(one.damage).toBe(two.maxHp - two.hp);
       }
+    },
+  );
+
+  it.each(['kick', 'axe', 'drill'] as const)(
+    'shows all five impacts of %s as the projectile hits',
+    (button) => {
+      const { match, two } = fight(1, 130);
+      const ticks: number[] = [];
+      const counts = new Set<number>();
+      for (let t = 0; t < 90; t++) {
+        const hp = two.hp;
+        match.step(t === 0 ? { [button]: true } : {}, {});
+        if (two.hp < hp) ticks.push(t);
+        for (const e of match.effects)
+          if (e.counter?.victim === two) counts.add(e.counter.count);
+      }
+      expect(ticks.map((t) => t - ticks[0])).toEqual(
+        button === 'drill' ? [0, 6, 13, 19, 25] : [0, 6, 12, 18, 24],
+      );
+      expect([...counts]).toEqual([2, 3, 4, 5]);
     },
   );
 
@@ -292,7 +340,7 @@ describe('5-TIMES: five strikes per complete attack', () => {
     two.hp = 151;
     match.step({ punch: true }, {});
     run(match, 40);
-    expect([one.hits, one.damage, two.hp]).toEqual([2, 7, 144]);
+    expect([one.hits, one.damage, two.hp]).toEqual([1, 4, 147]);
   });
 
   it('drops outstanding strikes when a separate hit starts DELTA’s phase', () => {
@@ -457,7 +505,7 @@ describe('5-TIMES: RED WAKE', () => {
         one.stock = 3;
         press(match, MOVES.redWake(dir), { guard });
         const mine: unknown[] = [];
-        // The motion already played the first tick of RED WAKE. Press SB
+        // The motion already played the first tick of RED WAKE. Press the super
         // after the axe reaches. Only a clean hit can cancel into PIN 5.
         for (let t = 1; t < 40; t++) {
           match.step({ musashi: t === 15 }, { guard });
@@ -1248,7 +1296,7 @@ describe('5-TIMES: no way round again', () => {
         // G and ONE met it open, and nothing after them did.
         expect([cancelled, open, guarded], `phase ${phase}`).toEqual([
           true,
-          7,
+          6,
           true,
         ]);
       }

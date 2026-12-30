@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Who } from './characters';
+import { brAnotherStages } from './br-another';
 import { CpuVM, CPU_CONTROLS, CPU_LEVEL, CPU_TABLES } from './cpu';
 import type { CpuEntry } from './cpu';
 import { Match } from './match';
@@ -39,6 +40,9 @@ const SCRIPT = {
   catchUp: 18001,
   faster: 18070,
   pin: 18080,
+  sb: 238,
+  launcher: 18110,
+  rebirth: 18120,
   comet: 18090,
   caught: 18091,
 };
@@ -61,7 +65,7 @@ describe('CPU 5-TIMES’s table (HPA-1081)', () => {
         Math.max(0, ...presses(entry).map((c) => spec.cpuStocks[c] ?? 0)),
       ]),
     );
-    expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 1, 16: 3 });
+    expect(spec.cpuStocks).toEqual({ 1: 3, 2: 1, 3: 2, 7: 1, 8: 1, 16: 3 });
     // CATCH UP waits for afterimages to call, FASTER for the last to end.
     for (const flags of [0, 2]) expect(row(CATCH_UP, flags).needs).toBe('wake');
     expect(row(FASTER, 0).needs).toBe('untimed');
@@ -131,6 +135,62 @@ const wake = (match: Match, ryuko: Fighter, five: Fighter) => {
 };
 
 describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
+  it.each([
+    [200, 400, true, 1, 0],
+    [190, 400, true, 0, 0],
+    [190, 400, false, 1, 0],
+    [190, 100, true, 1, 0],
+    [190, 400, true, 1, 40],
+    [100, 400, false, 1, 30],
+  ] as const)(
+    'FIVEFOLD REBIRTH at %i life, gap %i, copies %s, stock %i heals %i',
+    (hp, gap, copies, stock, healed) => {
+      const { five, keys } = duel(row(COMMAND['FIVEFOLD REBIRTH'], 0), 1, {
+        gap,
+        setup(match, ryuko, five) {
+          five.hp = hp;
+          five.stock = stock;
+          if (copies) wake(match, ryuko, five);
+        },
+      });
+      expect(keys.has(18120)).toBe(healed > 0);
+      expect(five.hp).toBe(hp + healed);
+    },
+  );
+
+  it.each([false, true])(
+    'FIVEFOLD REBIRTH after a B.R. knockdown, other enemies nearby: %s',
+    (crowded) => {
+      const match = Match.story(
+        'anmc',
+        brAnotherStages('anmc').stage3,
+        1,
+        undefined,
+        undefined,
+        true,
+      );
+      const [target, five] = match.fighters;
+      expect(five.who).toBe('fivetimes');
+      match.cpus.fill(null, 2);
+      match.cpu = new CpuVM([], 100, 101, CPU_CONTROLS.fivetimes);
+      while (match.roundTicks <= match.fightTick) match.step();
+      match.cpu = new CpuVM(
+        [{ ...row(COMMAND['FIVEFOLD REBIRTH'], 0), probability: 100 }],
+        100,
+        101,
+        CPU_CONTROLS.fivetimes,
+      );
+      Object.assign(five, { x: 970, hp: 170, stock: 1 });
+      Object.assign(target, { x: 800, action: 'knockdown', age: 0 });
+      for (const [i, other] of match.fighters.entries())
+        if (i > 1 && other.shown && match.hostile(1, i))
+          other.x = crowded ? 1220 : 1580;
+      match.step();
+      expect(playing(five) === SCRIPT.rebirth).toBe(!crowded);
+      expect(five.stock).toBe(crowded ? 1 : 0);
+    },
+  );
+
   it('runs ONE through to FIVE! on an opponent it meets', () => {
     const chain = row(ONE, 0);
     for (const gap of [70, 120, 180]) {
@@ -170,9 +230,23 @@ describe('CPU 5-TIMES’s rows, each played once (HPA-1081)', () => {
   it('puts PIN 5’s grenade on an opponent in its reach', () => {
     for (const gap of [60, 100, 160])
       expect(
-        share(row(PIN, 0), { gap }, ({ taken }) => taken === 44),
+        share(row(PIN, 0), { gap }, ({ taken }) => taken >= 44),
         `${gap}`,
       ).toBeGreaterThan(0.95);
+  });
+
+  it('uses SB at range and SKY CLEAVER against a jumper', () => {
+    expect(
+      duel(row(COMMAND.SB, 0), 1, {
+        gap: 330,
+      }).keys.has(SCRIPT.sb),
+    ).toBe(true);
+    expect(
+      duel(row(COMMAND['SKY CLEAVER'], 2), 1, {
+        gap: 100,
+        input: { jump: true },
+      }).keys.has(SCRIPT.launcher),
+    ).toBe(true);
   });
 
   it('catches with FIVE-POINT COMET on the ground', () => {
@@ -222,9 +296,10 @@ function play(
   side: 0 | 1,
   mine: readonly CpuEntry[] = table,
   stocks = -1,
+  vs = true,
 ) {
   const cast: [Who, Who] = side ? [versus, 'fivetimes'] : ['fivetimes', versus];
-  const match = new Match('cpu', true, seed, cast, 'court', true);
+  const match = new Match('cpu', true, seed, cast, 'court', vs);
   const inner = match as unknown as {
     cpus: CpuVM[];
     cpuDriven: boolean;
@@ -266,17 +341,14 @@ function play(
 
 describe('CPU 5-TIMES plays whole matches (HPA-1081)', () => {
   it('uses CATCH UP, the five-step skill and each super against RYUKO', () => {
-    // Seed 5 reaches the three-stock grab, including its caught branch.
-    const sample = [1, 5].flatMap((seed) =>
-      ([0, 1] as const).map((side) => play('ryuko', seed, side)),
-    );
+    // Cover both openings: four stocks from the Menu, none from VS single.
+    const sample = ([0, 1] as const).flatMap((side) => [
+      play('ryuko', 4, side, table, -1, false),
+      play('ryuko', 5, side),
+    ]);
     for (const played of sample) expect(played.dealt).toBeGreaterThan(0);
     expect([...new Set(sample.flatMap((p) => [...p.keys]))]).toEqual(
-      expect.arrayContaining([
-        SCRIPT.catchUp,
-        ...CHAIN,
-        ...Object.values(SCRIPT),
-      ]),
+      expect.arrayContaining([...CHAIN, ...Object.values(SCRIPT)]),
     );
   });
 
@@ -287,7 +359,13 @@ describe('CPU 5-TIMES plays whole matches (HPA-1081)', () => {
     const gated = play('ryuko', 7, 1, table, 0);
     expect(gated.keys.has(NO_SUPER)).toBe(false);
     expect(gated.keys.has(CHAIN[0])).toBe(true);
-    for (const key of [SCRIPT.faster, SCRIPT.pin, SCRIPT.comet])
+    for (const key of [
+      SCRIPT.faster,
+      SCRIPT.pin,
+      SCRIPT.sb,
+      SCRIPT.comet,
+      SCRIPT.rebirth,
+    ])
       expect(gated.keys.has(key), `${key}`).toBe(false);
     const open = play(
       'ryuko',

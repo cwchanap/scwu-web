@@ -4,6 +4,7 @@ import {
   animationDuration,
   animationFrame,
   entryColor,
+  NORMAL_COLOR,
   eventsAt,
   exported,
   idlePower,
@@ -179,7 +180,13 @@ import {
   wakeSpend,
   wakeStep,
 } from './rules/wake';
-import { BEAT, OFFSETS, strikes, type Flurry } from './rules/flurry';
+import {
+  SHOT_BEAT,
+  strikeBeat,
+  OFFSETS,
+  strikes,
+  type Flurry,
+} from './rules/flurry';
 import type { Cue } from './rules/wake';
 import { timedBegin, timedRead, timedStep } from './rules/timed';
 import { vaultBegin, vaultStep } from './rules/vault';
@@ -1478,6 +1485,11 @@ export class Match {
       this.passes(f, f, e),
     );
     if (test) return this.enterSource(f, test.action, test.offset);
+    // A hit replaces the recovery script, cancelling its remaining pulses.
+    if (f.wake.absorbed) {
+      f.wake.absorbed = undefined;
+      f.color = NORMAL_COLOR;
+    }
     if (f.wings && action !== 'script') foldWings(this, f);
     if (f.who === 'dora' && action !== 'script') f.pierceCastTick = undefined;
     if (action !== 'jump') f.jump = 0;
@@ -2534,6 +2546,28 @@ export class Match {
         if (actor === self && !this.winner && !this.picking)
           this.cue(owner, wakeEvent(self, event.gap, this.roundTicks));
         break;
+      case 'absorb':
+        if (actor === self) {
+          self.wake.absorbed = {
+            copies: self.wake.waiting,
+            ticks: event.ticks,
+          };
+          self.wake.waiting = [];
+        }
+        break;
+      case 'pulse':
+        if (
+          actor === self &&
+          self.wake.absorbed &&
+          self.hp > 0 &&
+          !this.winner &&
+          !this.picking
+        )
+          this.gainLife(
+            self,
+            lifeAmount(self, event.life + self.wake.absorbed.copies.length),
+          );
+        break;
       case 'rally':
         if (actor === self) {
           const { dashes, cue } = wakeRally(
@@ -2550,7 +2584,7 @@ export class Match {
       // object where it stood, in no slot, or is only gone.
       case 'spend':
         if (actor === self)
-          for (const { x, y, facing } of wakeSpend(self))
+          for (const { x, y, facing } of wakeSpend(self, event.fill))
             this.spawnObject(
               { x, y, facing, super: actor.super, entry: actor.entry },
               owner,
@@ -3711,6 +3745,11 @@ export class Match {
     // replace the drill fall and cancel the slam after the catch.
     if (piercerHolder(target)) return [];
     const attacker = this.fighters[owner];
+    // FIVE-POINT COMET's finishing blast strikes bystanders. The grab
+    // already paid its victim's damage on release.
+    const cometBlast =
+      'clip' in source && source.who === 'fivetimes' && source.clip === 18112;
+    if (cometBlast && target === attacker.grabbed) return [];
     if (!windReaches(attacker, source, target)) return [];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
@@ -3830,7 +3869,7 @@ export class Match {
           (source === attacker && opensHold(attacker.onHit, attacker.who)),
         // Authored (B.R. CHAOS multi-catch): whom the move this contact is of
         // has caught, who is all it meets until it ends (rules/grab.ts).
-        grabbed: attacker.grabbed,
+        grabbed: cometBlast ? null : attacker.grabbed,
         source,
         bonus: STRIKER_POWER[victim] ?? 0,
         own,
@@ -3990,6 +4029,20 @@ export class Match {
       : {};
   }
 
+  // A knockdown is a chance to heal even without copies. Otherwise
+  // wait for two copies or urgent need, and room away from every opponent.
+  private canRebirth(f: Fighter, seat: number) {
+    if (f.hp <= 0 || f.hp >= f.maxHp / 2) return false;
+    let knockdown = false;
+    for (const [i, foe] of this.fighters.entries()) {
+      if (!foe.shown || foe.hp <= 0 || !this.hostile(seat, i)) continue;
+      if (foe.action === 'knockdown' || foe.action === 'bounceDown') {
+        if (foe === f.target) knockdown = true;
+      } else if (Math.abs(foe.x - f.x) < 420) return false;
+    }
+    return knockdown || f.wake.waiting.length >= 2 || f.hp <= f.maxHp / 4;
+  }
+
   // 0x411867: the CPU (0x411270) runs at the start of its fighter's step,
   // which skips it while entering a queued action (0x412327), stopped
   // (0x412390) or held by op 0x07 (+0x40 at -1, 0x412397).
@@ -4013,6 +4066,7 @@ export class Match {
           learned: memoryRead(f, MEMORY_LEARNED),
           wind: this.wind.dir || this.wind.resume,
           br: this.br,
+          rebirth: f.who === 'fivetimes' && this.canRebirth(f, i),
           crowd:
             this.br &&
             this.fighters.some(
@@ -5516,7 +5570,7 @@ export class Match {
         if (this.freeze && target.hitStop > 0) return true;
         if (--burst.delay) return true;
       }
-      burst.delay = BEAT;
+      burst.delay = burst.beat;
       do {
         const loss = Math.ceil(burst.damage / burst.remaining);
         burst.damage -= loss;
@@ -5536,7 +5590,7 @@ export class Match {
       const last = !burst.remaining || !target.hp;
       // Use the light axe spark between contacts to keep launches legible.
       this.spark(f, 274, { x: x + facing * dx, y: y + dy, facing });
-      if (last) this.showCount(f, target, { x, y });
+      if (last || burst.beat === SHOT_BEAT) this.showCount(f, target, { x, y });
       return !last;
     });
   }
@@ -5697,18 +5751,21 @@ export class Match {
           : 1;
       const first = Math.ceil(total / times);
       const loss = this.applyLoss(target, first, { remaining: total - first });
-      if (times > 1)
+      const beat = times > 1 ? strikeBeat(source) : 0;
+      if (beat) {
         this.flurries.push({
           f,
           target,
           facing,
           x: x - target.x,
           y: y - target.y,
-          delay: BEAT,
+          delay: beat,
+          beat,
           remaining: times - 1,
           damage: total - loss,
           triggeredPhase: phaseSafe(target),
         });
+      }
 
       // Authored (HPA-1357): a giant that stands takes the damage and the
       // hit's spark, and no reaction: no stop, count, reeling or turn. So
@@ -5763,8 +5820,8 @@ export class Match {
         impact: effect,
         spark: { kind: box.kind, blocked },
       });
-      // One label per contact, once the last strike has landed.
-      if (!blocked && strength && times === 1)
+      // Count each spaced projectile impact. Short flurries share one label.
+      if (!blocked && strength && (!beat || beat === SHOT_BEAT))
         this.showCount(f, target, centre);
     }
     // 0x40f36a: a player's box meeting an object's body queues its hit

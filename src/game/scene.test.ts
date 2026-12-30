@@ -559,6 +559,42 @@ describe('DELTA visual feedback', () => {
   );
 });
 
+describe('5-TIMES skill effects', () => {
+  it('traces the five-point star during the KO stop and clears the wave after release', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [five, victim] = match.fighters;
+    const original = scene.add.image(0, 0, 'original');
+    const added = vi.spyOn(scene.add, 'image');
+    const visible = () =>
+      added.mock.results.map((r) => r.value).filter((s) => s.visible);
+    five.branch = 18091;
+    five.age = 70;
+    five.grabbed = victim;
+    victim.hp = 0;
+    match.endingTicks = 25;
+    match.effects = [];
+    fx.draw(match, []);
+    expect(visible().filter((s) => s.frame === 5)).toHaveLength(5);
+    five.age = 77;
+    const wave = spawn(match, 0, 18112, { x: 560, y: 0 });
+    match.effects = [wave];
+    wave.age = 5;
+    fx.draw(match, [original.setVisible(true)]);
+    const edges = visible()
+      .filter((s) => s.frame === 11)
+      .map((s) => s.x);
+    expect(edges[0]).toBeCloseTo(wave.x - WIDTH / 2);
+    expect(edges[1]).toBeCloseTo(wave.x + WIDTH / 2);
+    expect(visible().some((s) => s.frame === 5)).toBe(false);
+    match.effects = [];
+    fx.draw(match, []);
+    expect(visible()).toHaveLength(0);
+  });
+});
+
 describe('SHUWA and TOPPA skill effects', () => {
   it('keeps the original beam and drill when the optional sheet fails', () => {
     const { scene, view, preload, failFile } = boot();

@@ -3865,7 +3865,7 @@ export const GUIDES_DATA = {
     art: FACES.fivetimes,
     nameplate: 'fivetimes/139.png',
     role: "3-TIMES's commander form",
-    tag: 'Press EX on 3-TIMES to pick the commander. He has 400 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from every ground attack that hits or is guarded.',
+    tag: 'Press EX on 3-TIMES to pick the commander. He has 400 life, five stocks (four already charged when a Vs. CPU round from the Menu opens), 30% chip, quicker legs, and a cancel into a special or a super from G, H and J on hit or block.',
     ex: false,
     sections: [
       {
@@ -3876,7 +3876,7 @@ export const GUIDES_DATA = {
           {
             name: 'Dashing axe swing',
             input: '<kbd>G</kbd>',
-            desc: 'Five hits in three swings (2 + 2 + 1). On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
+            desc: 'Five separate axe swings. On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
             cost: 0,
           },
           {
@@ -3892,6 +3892,12 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
+            name: 'SKY CLEAVER',
+            input: '<kbd>K</kbd>',
+            desc: 'A rising axe strike that launches for 35 damage. On hit, press ↑ to chase, then <kbd>G</kbd> for five more hits.',
+            cost: 0,
+          },
+          {
             name: 'Air attack',
             input:
               '<kbd>G</kbd><span class="sep">/</span><kbd>J</kbd> or <kbd>H</kbd> in air',
@@ -3901,7 +3907,7 @@ export const GUIDES_DATA = {
           {
             name: 'Run',
             input: '<kbd>⇧</kbd> or <span class="motion">→→</span>',
-            desc: 'He walks and runs 30% faster than 3-TIMES. The run goes on while → is held; ↑ leaps into a high jump. No Hit Up, chuck, double jump or air dash.',
+            desc: 'He walks and runs 30% faster than 3-TIMES. The run goes on while → is held; ↑ leaps into a high jump. No throw, double jump or air dash.',
             cost: 0,
           },
           {
@@ -3958,20 +3964,32 @@ export const GUIDES_DATA = {
           {
             name: 'FIVE TIMES FASTER',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE! and failed supers (NO SUPER). During those 5 s, CATCH UP takes as long to recover as FIVE!',
+            desc: 'For 5 s he walks and runs 50% faster, his visor and trim glow, and he trails red. Attacks, dashes, specials and supers leave a copy where they start, except CATCH UP, FIVE!, FIVEFOLD REBIRTH and failed supers (NO SUPER). During those 5 s, CATCH UP takes as long to recover as FIVE!',
+            cost: 1,
+          },
+          {
+            name: 'FIVEFOLD REBIRTH',
+            input: '<span class="motion">↓←↓←</span><kbd>G</kbd>',
+            desc: 'Absorbs all waiting copies. Five pulses over 0.8 s restore 6 HP each, plus 1 per copy per pulse (30–50 HP total). After 0.2 s of invincibility, a hit stops the remaining pulses.',
             cost: 1,
           },
           {
             name: 'PIN 5',
-            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Sets a grenade ahead of him and one on each waiting copy, which is spent. After a short fuse all burst, each for 44. Guard them by holding away from him. With no copy out it is one grenade.',
+            input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
+            desc: 'Always sets five grenades. Each waiting copy becomes a grenade and the rest appear around him. After a short fuse, each wide blast deals 44. Hold away from him to guard.',
             cost: 1,
+          },
+          {
+            name: 'SB',
+            input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
+            desc: 'Throws five waves of 15 grenades, 75 in all. Use it at mid-range or farther so the first wave lands on the opponent.',
+            cost: 2,
           },
           {
             name: 'FIVE-POINT COMET',
             input:
               '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
-            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all.',
+            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all. The final shockwave reaches half a screen to either side of 5-TIMES, hitting each other enemy five times for 24 damage per hit (120 total).',
             cost: 3,
           },
         ],

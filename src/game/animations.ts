@@ -264,11 +264,13 @@ export type SourceEvent =
   // `damage` with the responses `ids`, the call's last contact with `last` when
   // all the spec's most were out.
   | { op: 'wake'; gap: boolean }
+  | { op: 'absorb'; ticks: number }
+  | { op: 'pulse'; life: number }
   | { op: 'rally'; damage: number; ids: number[]; last: number[] | null }
   // Authored (HPA-1081, rules/wake.ts): every afterimage that waits is taken:
   // each becomes the object `action` (priority `z`) where it stood, or with 0
   // is only gone.
-  | { op: 'spend'; action: number; offset: number; z: number }
+  | { op: 'spend'; action: number; offset: number; z: number; fill: number[] }
   // Authored (HPA-1080, rules/vault.ts): a leap over the opponent, `ticks`
   // long and `rise` px high, down `past` px beyond it (source px); with
   // `wake`, he leaves an afterimage at its top.

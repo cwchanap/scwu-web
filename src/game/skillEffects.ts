@@ -363,12 +363,121 @@ export class SkillEffects {
     this.stamp(colour + 1, x, y, 110 * power, size * (2.6 + burst), 0.9);
   }
 
+  // The axe gathers the five points after the cross-through. On a KO the
+  // actors stop on contact, but the round clock keeps drawing the seal.
+  private cometCut(f: Fighter, match: Match) {
+    const t = f.age;
+    if (t < 62 || t > 71) return;
+    const d = f.facing;
+    const x = f.x / ART_SCALE + 79 * d,
+      y = f.y / ART_SCALE - 127;
+    const impact = t >= 70;
+    const ko = impact && f.grabbed?.hp === 0 ? match.endingTicks : 0;
+    const k = Math.min(1, (t - 62) / 8);
+    const radius = ko ? 185 + 35 * Math.sin(ko * 0.065) : 180 * (1 - k);
+    this.shadeStage(0.87);
+    this.light(
+      GOLD,
+      x,
+      y,
+      100 + radius * 1.7,
+      d * (k + ko * 0.025),
+      0.8,
+      behind,
+    );
+    for (let i = 0; i < 5; i++) {
+      const angle = (2 * Math.PI * i) / 5 - Math.PI / 2 + d * (k - 1);
+      const px = x + Math.cos(angle) * radius;
+      const py = y + Math.sin(angle) * radius;
+      if (ko) {
+        // Join every second point, tracing one edge at a time.
+        const edge = Math.min(1, Math.max(0, (ko - ((i * 3) % 5) * 4) / 6));
+        const a = angle + (4 * Math.PI) / 5;
+        const dx = (x + Math.cos(a) * radius - px) * edge;
+        const dy = (y + Math.sin(a) * radius - py) * edge;
+        this.stamp(
+          5,
+          px + dx / 2,
+          py + dy / 2,
+          Math.hypot(dx, dy),
+          22,
+          0.95,
+          Math.atan2(dy, dx),
+          behind,
+        );
+      }
+      if (radius > 0) this.light(GOLD + 1, px, py, 46, angle, 0.95);
+    }
+    if (impact) {
+      this.stamp(GOLD + 1, x, y, 750, 48, 0.9, -d * 0.98);
+      this.light(GOLD + 1, x, y, 170, 0, 0.95);
+    }
+  }
+
+  // Object 18112 owns both the six live ticks and the fading shockwave.
+  // The star follows the axe. The ground wave spreads equally from his feet.
+  private cometBurst(e: Effect, star: Phaser.GameObjects.Image) {
+    const t = e.age;
+    const x = e.x / ART_SCALE,
+      y = e.y / ART_SCALE;
+    const rise = 1 - Math.pow(1 - Math.min(1, t / 12), 3);
+    const fade = Math.min(1, (48 - t) / 30);
+    const cx = x + e.facing * 55,
+      cy = y - 120 - 48 * rise;
+    this.shadeStage(0.82 * fade);
+    star
+      .setOrigin(0.5)
+      .setPosition(cx * ART_SCALE, GROUND + cy * ART_SCALE)
+      .setDepth(behind)
+      .setScale((0.4 + rise + t * 0.003) * ART_SCALE)
+      .setRotation(e.facing * (rise - 1) * 0.6);
+    this.light(
+      GOLD,
+      cx,
+      cy,
+      165 + 330 * rise,
+      -e.facing * t * 0.06,
+      fade,
+      behind,
+    );
+    if (t < 16) {
+      this.light(GOLD + 1, cx, cy, 160 + 15 * t, t * 0.08, 1 - t / 16);
+      this.stamp(GOLD + 1, cx, cy, 900, 52, 1 - t / 16, -e.facing * 0.98);
+    }
+    const reach = WIDTH / (2 * ART_SCALE);
+    const radius = reach * Math.min(1, (t + 1) / 6);
+    this.stamp(GOLD, x, y - 8, radius * 4.3, 64 + 3 * t, fade, 0, behind);
+    for (const side of [-1, 1]) {
+      const edge = x + side * radius;
+      this.stamp(GROUND_BURST, edge, y - 12, 176, 120 * fade, fade, 0, behind);
+      this.light(GOLD + 1, edge, y - 14, 76 * fade, side * t * 0.09, fade);
+    }
+    // Five hot fragments arc up and out, leaving tapered streaks.
+    for (let i = -2; i <= 2; i++) {
+      const vx = i * 3.4;
+      const vy = -16 + Math.abs(i) * 4;
+      const px = cx + t * vx,
+        py = cy + t * (vy + t * 0.14);
+      this.stamp(
+        GOLD + 1,
+        px,
+        py,
+        200 * fade,
+        17,
+        fade,
+        Math.atan2(vy + t * 0.28, vx),
+      );
+      this.light(GOLD + 1, px, py, 42 * fade, i + t * 0.1, fade);
+    }
+  }
+
   private fighter(f: Fighter, match: Match) {
     const x = f.x / ART_SCALE,
       y = f.y / ART_SCALE,
       d = f.facing,
       t = f.age;
-    if (f.who === 'shuwa') {
+    if (f.who === 'fivetimes' && f.branch === 18091) this.cometCut(f, match);
+    else if (f.who === 'shuwa') {
       if (ray(f)) {
         // The alternate startup (265/279) fires ten ticks earlier.
         const charge = t + (f.branch === 265 || f.branch === 279 ? 10 : 0);
@@ -935,7 +1044,12 @@ export class SkillEffects {
     this.clear();
     if (!this.scene.textures.exists(SKILL_SHEET)) return;
     const { fighters, effects } = match;
-    if (!fighters.some((f) => f.who === 'shuwa' || f.who === 'toppa')) return;
+    if (
+      !fighters.some(
+        (f) => f.who === 'shuwa' || f.who === 'toppa' || f.who === 'fivetimes',
+      )
+    )
+      return;
     for (const f of fighters) if (f.present && f.shown) this.fighter(f, match);
     // Each count spawns a label and digits at the same age. Keep the newest
     // group together through rapid supers and TOPPA's chained skills.
@@ -971,6 +1085,8 @@ export class SkillEffects {
       }
       if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
+      else if (e.who === 'fivetimes' && e.clip === 18112)
+        this.cometBurst(e, sprite);
     });
   }
 }

@@ -187,8 +187,9 @@ describe('story runner', () => {
       'fivetimes',
       'space',
       1,
-      20,
-      [18001, 18020, 18030, 18040, 18050, 18060],
+      // This opening uses SB and PIN 5, then CATCH UP and the full chain.
+      2,
+      [238, 18080, 18001, 18020, 18030, 18040, 18050, 18060],
     ],
     [
       'fivetimes',

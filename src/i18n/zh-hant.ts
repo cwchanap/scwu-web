@@ -77,7 +77,7 @@ export const zhHant: Dictionary = {
     solo: '訓練場。{keys} 按 P 暫停。',
     versus: '{solo} 2P 使用：{keys}',
     fivetimes:
-      '{left} 與 {right} 移動，{jump} 跳躍，{crouch} 蹲下，按住後方防禦，按 {dash} 或連按兩下左或右方向鍵即可衝刺，{punch} 衝刺揮斧，{kick} 投擲手榴彈，{throw} 重揮斧，{iori} 赤色航跡，{ex} 集結（召回分身）。輸入指令可使出必殺技與超必殺技。',
+      '{left} 與 {right} 移動，{jump} 跳躍，{crouch} 蹲下，按住後方防禦，按 {dash} 或連按兩下左或右方向鍵即可衝刺，{punch} 衝刺揮斧，{kick} 投擲手榴彈，{throw} 重揮斧，{hitUp} 裂空斧，命中後按 {jump} 跳起追擊，{iori} 赤色航跡，{ex} 集結（召回分身）。輸入指令可使出必殺技與超必殺技。',
     keys: '{left} 與 {right} 移動，{jump} 跳躍或二段跳，{crouch} 蹲下，按住後方防禦，{punch} 出拳，{kick} 出腳，{hitUp} 挑空後按 {jump} 追擊，{iori} 發動 IORI、再按一次接續各追加招式，{dash} 衝刺，左或右連按兩下可在地面或空中衝刺，{throw} 抓取與投擲，{ex} 切換 EX 模式，指令輸入可使出必殺技與超必殺技。',
     keysLast:
       '{left} 與 {right} 移動，{jump} 跳躍或二段跳，{crouch} 蹲下，按住後方防禦，{punch} 出拳，{kick} 出腳，{hitUp} 挑空後按 {jump} 追擊，{iori} 發動 IORI、再按一次接續各追加招式，{dash} 衝刺，左或右連按兩下可在地面或空中衝刺，{throw} 抓取與投擲，{ex} 切換 EX 模式，以及指令輸入可使出必殺技與超必殺技。',
