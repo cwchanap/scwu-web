@@ -560,6 +560,27 @@ describe('DELTA visual feedback', () => {
 });
 
 describe('5-TIMES skill effects', () => {
+  it('dims stacked SB flashes and sparks without dimming a PIN 5 explosion', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const at = { x: 600, y: -100 };
+    const effects = [324, 275, 324].map((clip) => spawn(match, 0, clip, at));
+    effects[0].originBranch = 238;
+    effects[1].originBranch = 240;
+    effects[1].spark = { kind: 4, blocked: false };
+    effects[2].originBranch = 18080;
+    match.effects = effects;
+    const sprites = effects.map((e) => {
+      e.age = 5;
+      return scene.add.image(0, 0, 'original').setAlpha(1);
+    });
+    (view.skillEffects as SkillEffects).draw(match, sprites);
+    expect(sprites[0].alpha).toBeLessThan(0.25);
+    expect(sprites[1].alpha).toBeLessThan(0.25);
+    expect(sprites[2].alpha).toBe(1);
+  });
+
   it('traces the five-point star during the KO stop and clears the wave after release', () => {
     const { scene, view, artIn } = boot();
     artIn();

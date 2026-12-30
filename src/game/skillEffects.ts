@@ -1085,8 +1085,19 @@ export class SkillEffects {
       }
       if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
-      else if (e.who === 'fivetimes' && e.clip === 18112)
-        this.cometBurst(e, sprite);
+      else if (e.who === 'fivetimes') {
+        // SB stacks dozens of additive explosions and contact sparks.
+        // Keep the first flash of each hit, then let the fighter show through.
+        if (e.clip === 18112) this.cometBurst(e, sprite);
+        else if (e.originBranch === 238 && e.clip === 324)
+          sprite.setAlpha(sprite.alpha * 0.14);
+        else if (
+          e.spark &&
+          Number(e.originBranch) >= 240 &&
+          Number(e.originBranch) <= 246
+        )
+          sprite.setAlpha(sprite.alpha * Math.max(0, 0.35 - e.age / 30));
+      }
     });
   }
 }
