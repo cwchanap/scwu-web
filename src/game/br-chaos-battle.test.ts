@@ -707,6 +707,8 @@ describe('CHAOS permanent fighters', () => {
     ['ryuko', true, 50, 3, 53],
     ['zmega', false, 53, 0, 53],
     ['zmega', true, 52, 1, 53],
+    ['rario', false, 53, 0, 53],
+    ['rario', true, 52, 1, 53],
   ] as const)(
     '%s with brNoPartner=%s starts with %i fighters and allows %i summons (%i total)',
     (who, brNoPartner, natives, summons, total) => {
