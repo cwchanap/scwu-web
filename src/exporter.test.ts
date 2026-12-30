@@ -5195,11 +5195,11 @@ describe("5-TIMES's authored export", () => {
         // His cues' round-start and victory lines, at their own gain.
         ...['44', '45+5', '46', '46+7', '46+9', '46+11'],
         ...['49', '49+4', '49+7', '52', '52+4', '52+8', '64', '65', '94'],
-        // Five axe swings and SB's five waves of lighter grenades.
+        // Five axe swings, SB's lighter grenades and their flashes (241–242).
         '208',
         '238',
         ...Object.keys(donor.scripts).filter((key) =>
-          /^24[013456](?:\+|$)/.test(key),
+          /^24[0-6](?:\+|$)/.test(key),
         ),
         // The grenade's cancels.
         '211',
