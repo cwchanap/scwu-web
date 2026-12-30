@@ -436,6 +436,17 @@ describe('5-TIMES: bomb commands', () => {
     },
   );
 
+  it.each(['left', 'right'] as const)(
+    'keeps the %s dash when down preceded the two matched taps',
+    (side) => {
+      const { match, one } = fight(300);
+      const tap = { [side]: true };
+      for (const input of [tap, { crouch: true }, tap, {}, tap])
+        match.step(input, {});
+      expect(playing(one)).toBe(side === 'left' ? 12 : 11);
+    },
+  );
+
   it('fires five consecutive SB spreads of fifteen live grenades', () => {
     const { match, one, two } = fight(400);
     const waves = new Set<unknown>();
@@ -587,6 +598,31 @@ describe('5-TIMES: PIN 5', () => {
       run(match, 62);
       expect(objects(match, 18081).filter((e) => e.box)).toHaveLength(5);
       expect(one.wake.waiting).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    [-1, 1280],
+    [1, 1280],
+    [1, 1920],
+  ])(
+    'detonates all five grenades facing %i at the edge of a %i-wide stage',
+    (dir, width) => {
+      // Place both fighters before the first step sets the camera walls.
+      const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+      match.stageWidth = width;
+      const [one, two] = match.fighters;
+      one.stock = 3;
+      const edge = dir === 1 ? width * 1.5 : 0;
+      one.x = edge - dir * 220;
+      two.x = edge - dir * 75;
+      run(match, 4);
+      expect(one.facing).toBe(dir);
+      match.step(KEYS.pin, {});
+      run(match, 62);
+      const blasts = objects(match, 18081).filter((e) => e.box);
+      expect(blasts).toHaveLength(5);
+      expect(blasts.map((e) => e.x)).toContain(edge - dir * 75);
     },
   );
 

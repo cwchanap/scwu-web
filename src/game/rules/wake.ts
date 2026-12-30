@@ -5,7 +5,7 @@ import type { WakeSpec } from '../characters';
 import { FIGHTER_Z, fighterPose, newEffect, startTrail } from '../matchActors';
 import { struck } from '../matchReactions';
 import type { Effect, Fighter, ScriptBox, Trail } from '../matchTypes';
-import { SOURCE_VELOCITY_SCALE } from '../matchWorld';
+import { clampStageX, SOURCE_VELOCITY_SCALE } from '../matchWorld';
 
 // Authored (HPA-1080): the wake, a match rule kept outside match.ts like DELTA's
 // afterimage. A fighter leaves still afterimages of himself where he has been,
@@ -227,7 +227,7 @@ export const wakeBehind = (
     .length;
 
 // A `spend` event: every one that waits, oldest first, taken for the match.
-export function wakeSpend(f: Fighter, fill: number[]) {
+export function wakeSpend(f: Fighter, fill: number[], stageWidth: number) {
   const { waiting } = f.wake;
   f.wake.waiting = [];
   // PIN 5 keeps planted copies and fills the empty positions around him.
@@ -235,7 +235,7 @@ export function wakeSpend(f: Fighter, fill: number[]) {
   for (const offset of fill) {
     if (spots.length >= fill.length) break;
     spots.push({
-      x: f.x + offset * ART_SCALE * f.facing,
+      x: clampStageX(f.x + offset * ART_SCALE * f.facing, stageWidth),
       y: f.y,
       facing: f.facing,
     });

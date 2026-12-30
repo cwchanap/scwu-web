@@ -935,6 +935,7 @@ export function commanded(
   steps: readonly number[],
   window: number,
   params: readonly number[] = [],
+  stopAtDown = false,
 ) {
   let k = steps.length - 1;
   while (k >= 0 && !(steps[k] & 0x2000)) k--;
@@ -952,6 +953,10 @@ export function commanded(
   let backLeft = 0;
   for (let t = now; t > now - window; t--) {
     const word = history[t] ?? 0;
+    // For 5-TIMES, down between dash taps belongs to a double motion.
+    // Only check while tracing back from the second tap to the first.
+    if (stopAtDown && k < steps.length - 1 && (word & 15) === DOWN)
+      return false;
     const type = steps[k] >> 14;
     let matched = false;
     if (!type) matched = stepMatches(steps[k], word, history[t - 1] ?? 0);
@@ -1020,17 +1025,13 @@ export function scan(
     // An entry without steps ends the scan (0x410141).
     if (!entry.steps.length) return null;
     const together = who === 'fivetimes' && simultaneousFinish[index];
+    const dash =
+      who === 'fivetimes' && (entry.near === 11 || entry.near === 12);
     if (
-      !commanded(history, entry.steps, entry.window, entry.params) &&
+      !commanded(history, entry.steps, entry.window, entry.params, dash) &&
       !(together && commanded(history, together, entry.window))
     )
       continue;
-    // A neutral tap between the two motions can look like a dash. Leave
-    // both directions free for G or H instead of dashing and leaving a copy.
-    if (who === 'fivetimes' && (entry.near === 11 || entry.near === 12)) {
-      const [side] = entry.steps;
-      if (commanded(history, [side, 0x3004, side], entry.window)) continue;
-    }
     // 0x41073e: matching a command whose window exceeds 29 clears all but
     // the last 20 ticks, whether or not it has an action.
     if (entry.window > 29) history.fill(0, 0, history.length - 20);
