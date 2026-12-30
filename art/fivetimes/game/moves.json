@@ -668,7 +668,7 @@
           "x": { "type": 4, "amplitude": 4, "frames": 15 },
           "y": { "type": 4, "amplitude": 8, "frames": 15 }
         },
-        { "t": 22, "op": "responses", "ids": [76, 76, 76, 34, 35, 36] },
+        { "t": 22, "op": "responses", "ids": [43, 43, 43, 34, 35, 36] },
         {
           "t": 22,
           "op": "box",

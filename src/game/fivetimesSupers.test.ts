@@ -395,9 +395,14 @@ describe('5-TIMES: bomb commands', () => {
     },
   );
 
-  it.each([1, -1])(
-    'accepts the final direction and button together before a shorter move, facing %i',
-    (dir) => {
+  it.each([
+    [1, false],
+    [-1, false],
+    [1, true],
+    [-1, true],
+  ] as const)(
+    'accepts the final direction and button together facing %i (spaced %s)',
+    (dir, spaced) => {
       for (const [forward, button, action] of [
         [true, 'kick', 238],
         [true, 'punch', FASTER],
@@ -410,7 +415,10 @@ describe('5-TIMES: bomb commands', () => {
         run(match, 4);
         const side = forward === (dir === 1) ? 'right' : 'left';
         const down = { crouch: true };
-        for (const input of [down, {}, { [side]: true }, {}, down, {}])
+        const tap = { [side]: true };
+        for (const input of spaced
+          ? [down, {}, tap, {}, down, {}]
+          : [down, tap, down])
           match.step(input, {});
         match.step({ [side]: true, [button]: true }, {});
         expect(playing(one)).toBe(action);
@@ -451,10 +459,16 @@ describe('5-TIMES: bomb commands', () => {
     const { match, one, two } = fight(400);
     const waves = new Set<unknown>();
     const bombs = new Set<unknown>();
+    let flashes = 0;
     const counts: number[] = [];
     for (let t = 0; t < 260; t++) {
       match.step(t ? {} : KEYS.sb, {});
       for (const e of match.effects) {
+        // Overlapping explosions must stay behind the fighter during hit reactions.
+        if (e.clip === 324) {
+          flashes++;
+          expect(e.z).toBeLessThan(two.z);
+        }
         if (e.clip === 239 && !waves.has(e)) {
           waves.add(e);
           counts.push(0);
@@ -469,6 +483,7 @@ describe('5-TIMES: bomb commands', () => {
       }
     }
     expect(counts).toEqual([15, 15, 15, 15, 15]);
+    expect(flashes).toBeGreaterThan(0);
     expect(one.stock).toBe(1);
     expect(two.hp).toBeLessThan(two.maxHp);
   });
@@ -523,6 +538,23 @@ describe('5-TIMES: FIVEFOLD REBIRTH', () => {
       expect(one.color.g).toBe(0);
     },
   );
+
+  it('clears copies in flight when the round ends during absorption', () => {
+    const match = new Match('cpu', false, 3, ['fivetimes', 'ryuko']);
+    match.cpu.level = 0;
+    run(match, 2);
+    const [one, two] = match.fighters;
+    one.stock = 1;
+    leave(match, one, one.x - 200);
+    match.step(KEYS.rebirth, {});
+    expect(wakeImages(one)).toHaveLength(1);
+    two.hp = 0;
+    run(match, 5);
+    expect(match.winner).toBe('player');
+    expect(playing(one)).toBe(18120);
+    expect(wakeImages(one)).toHaveLength(0);
+    expect(one.wake.absorbed).toBeUndefined();
+  });
 
   it('scales the base heal and each absorbed copy with the effective life bar', () => {
     const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
@@ -581,6 +613,25 @@ describe('5-TIMES: PIN 5', () => {
     expect([one.wake.waiting.length, one.stock]).toEqual([0, 2]);
     return foe.maxHp - foe.hp;
   }
+
+  it.each([-1, 1])(
+    'lets a cornered opponent escape a second PIN 5 facing %i',
+    (dir) => {
+      const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+      const [one, two] = match.fighters;
+      two.x = dir === 1 ? 1845 : 75;
+      one.x = two.x - dir * 90;
+      run(match, 5);
+      one.stock = 2;
+      press(match, KEYS.pin);
+      expect(two.maxHp - two.hp).toBe(176);
+      const hp = two.hp;
+      press(match, KEYS.pin, { guard: true });
+      run(match, 30, {}, { guard: true });
+      expect(one.stock).toBe(0);
+      expect(two.hp).toBe(hp);
+    },
+  );
 
   it('with no copies, covers both close and distant opponents', () => {
     expect(pin(0, 200)).toBe(88);
@@ -1030,8 +1081,8 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
     },
   );
 
-  it('accepts new shockwave contacts for six ticks at half-screen range', () => {
-    const { match } = fight();
+  it('opens a half-screen shockwave for six ticks excluding the grab victim', () => {
+    const { match, two } = fight();
     const ages = [];
     match.step(KEYS.comet, {});
     for (let t = 0; t < 300; t++) {
@@ -1040,11 +1091,37 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
       if (!burst || burst.age < 0) continue;
       ages.push(burst.age);
       if (burst.age < 6) {
+        expect(burst.met).toContain(two);
         expect(burst.box?.w).toBe(320);
         expect(burst.box?.damage).toBe(240);
       } else expect(burst.box).toBeNull();
     }
     expect(ages).toEqual(Array.from({ length: 48 }, (_, i) => i));
+  });
+
+  it.each([
+    [5, 240],
+    [6, 0],
+  ])('checks a second enemy entering on shockwave tick %i', (tick, damage) => {
+    const { match, one, two } = fight();
+    one.x = 1370;
+    two.x = 1570;
+    run(match, 2);
+    const first = match.summon('ryuko', -1)!;
+    const late = match.summon('ryuko', -1)!;
+    match.cpus.fill(null, 2);
+    for (let t = 0; t < 200; t++) {
+      const [wave] = objects(match, 18112);
+      if (playing(one) === 18091 && one.age === 68) {
+        first.x = one.x - 150;
+        late.x = one.x - 730;
+      }
+      if (wave?.age === tick - 1) late.x = wave.x - 350;
+      match.step(t ? {} : KEYS.comet, {});
+    }
+    expect(first.maxHp - first.hp).toBe(240);
+    expect(late.maxHp - late.hp).toBe(damage);
+    expect(two.maxHp - two.hp).toBe(200);
   });
 
   it.each([-1, 1])(

@@ -1485,8 +1485,9 @@ export class Match {
       this.passes(f, f, e),
     );
     if (test) return this.enterSource(f, test.action, test.offset);
-    // A hit replaces the recovery script, cancelling its remaining pulses.
-    if (f.wake.absorbed) {
+    // The last pulse tints him even if round-end cleanup already cleared
+    // the absorbed copies. Always reset the tint on leaving REBIRTH.
+    if (f.who === 'fivetimes' && f.branch === 18120) {
       f.wake.absorbed = undefined;
       f.color = NORMAL_COLOR;
     }
@@ -3439,6 +3440,12 @@ export class Match {
     // timed state (rules/bound.ts).
     const bind = stage || parent.echo ? null : binds(clip, who);
     if (bind) child.bound = boundTo(this.fighters[owner], bind);
+    // The released victim has already taken the grab's damage. Keep that
+    // exclusion on the wave even if another fighter interrupts its owner.
+    if (who === 'fivetimes' && clip === 18112) {
+      const victim = this.fighters[owner].grabbed;
+      child.met = victim ? [victim] : [];
+    }
     this.take(child);
     return child;
   }
@@ -3719,9 +3726,7 @@ export class Match {
   // reaches it (0x40f0d0): a box takes every victim it reaches that tick.
   private boxContact(source: Fighter | Effect, owner: number) {
     if (source.connected) return [];
-    // Authored (HPA-1080): a called afterimage meets each fighter it crosses
-    // once, so it never counts as connected.
-    const met = 'clip' in source ? source.dash?.met : undefined;
+    const met = 'clip' in source ? source.met : undefined;
     return this.fighters.flatMap((target, i) =>
       this.hostile(owner, i) && target.shown && !met?.includes(target)
         ? this.contact(source, owner, target)
@@ -3753,7 +3758,6 @@ export class Match {
     // already paid its victim's damage on release.
     const cometBlast =
       'clip' in source && source.who === 'fivetimes' && source.clip === 18112;
-    if (cometBlast && target === attacker.grabbed) return [];
     if (!windReaches(attacker, source, target)) return [];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
@@ -5699,7 +5703,7 @@ export class Match {
         this.queueKey(target, counter);
         continue;
       }
-      if ('clip' in source && source.dash) source.dash.met.push(target);
+      if ('clip' in source && source.met) source.met.push(target);
       else source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
