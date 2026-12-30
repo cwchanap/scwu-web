@@ -1170,7 +1170,7 @@
           "w": 320,
           "h": 145,
           "kind": 4,
-          "damage": 120
+          "damage": 240
         },
         { "t": 6, "op": "box" },
         { "t": 0, "op": "sound", "index": 53 },

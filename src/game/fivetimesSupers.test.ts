@@ -1041,14 +1041,14 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
       ages.push(burst.age);
       if (burst.age < 6) {
         expect(burst.box?.w).toBe(320);
-        expect(burst.box?.damage).toBe(120);
+        expect(burst.box?.damage).toBe(240);
       } else expect(burst.box).toBeNull();
     }
     expect(ages).toEqual(Array.from({ length: 48 }, (_, i) => i));
   });
 
   it.each([-1, 1])(
-    'hits each bystander five times for 24, sparing allies and distant foes (direction %i)',
+    'hits each bystander five times for 48, sparing allies and distant foes (direction %i)',
     (direction) => {
       const { match, one, two } = fight();
       // Finish near a wall to leave more than half a screen behind the grab.
@@ -1071,7 +1071,7 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
         match.step(t ? {} : KEYS.comet, {});
         others.forEach((f, i) => {
           if (f.hp === hp[i]) return;
-          expect(hp[i] - f.hp).toBe(24);
+          expect(hp[i] - f.hp).toBe(48);
           impacts[i].push(t);
           expect(f.struck).toBe(impacts[i].length);
         });
@@ -1084,7 +1084,7 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
         [],
       ]);
       expect(two.maxHp - two.hp).toBe(200);
-      expect(others.map((f) => f.maxHp - f.hp)).toEqual([120, 120, 0, 0]);
+      expect(others.map((f) => f.maxHp - f.hp)).toEqual([240, 240, 0, 0]);
     },
   );
 
@@ -1115,7 +1115,7 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
     const {
       match,
       one,
-      foes: [victim, other],
+      foes: [other, victim],
     } = chaos(true);
     victim.hp = 29;
     victim.x = 800;
@@ -1129,17 +1129,18 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
         losses.push(hp - other.hp);
       }
     }
-    expect(losses).toEqual([24, 24, 24, 24, 24]);
+    expect(losses).toEqual([48, 48, 48, 48, 48]);
     expect(playing(one)).toBe('idle');
   });
 
   // A grab in B.R. CHAOS meets one opponent (rules/grab.ts).
-  it('takes one victim of a crowd', () => {
+  it('grabs one enemy and recovers after the blast knocks out another', () => {
     const { match, one, foes } = chaos();
     const crowd = () => foes.forEach((f, k) => (f.x = 800 + k * 10));
     crowd();
     let held = 0;
-    for (let t = 0; t < 200; t++) {
+    // The shockwave now KOs ZAKU, adding a pause before recovery.
+    for (let t = 0; t < 240; t++) {
       match.step(t ? {} : KEYS.comet);
       if (t < 50) crowd();
       held = Math.max(
@@ -1148,6 +1149,7 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
       );
     }
     expect(held).toBe(1);
+    expect(foes[1].hp).toBe(0);
     expect(playing(one)).toBe('idle');
   });
 });

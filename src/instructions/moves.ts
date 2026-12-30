@@ -3989,7 +3989,7 @@ export const GUIDES_DATA = {
             name: 'FIVE-POINT COMET',
             input:
               '<kbd>G</kbd><kbd>G</kbd><span class="motion">→</span><kbd>H</kbd><kbd>G</kbd>',
-            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all. The final shockwave reaches half a screen to either side of 5-TIMES, hitting each other enemy five times for 24 damage per hit (120 total).',
+            desc: 'For three stocks: a dash that grabs and cannot be guarded. On a catch any copies are spent and four new ones appear at the points of a star around the opponent; they and he cross through in turn, then a last crescent knocks down, about 200 in all. The final shockwave reaches half a screen to either side of 5-TIMES, hitting each other enemy five times for 48 damage per hit (240 total).',
             cost: 3,
           },
         ],
