@@ -5614,7 +5614,7 @@ export const GUIDES_DATA = {
           {
             name: 'VOLTEKKA',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'After the flash, his armour opens for half a second. Hit him then to interrupt and cost him the stock. His beam covers the whole screen ahead of him for five unblockable hits, 130 in total, and a knockdown. Jump over it or get behind him.',
+            desc: 'After the flash, his armour opens for half a second. Hit him then to interrupt and cost him the stock. His beam covers the whole screen ahead of him for five unblockable hits, 130 in total, and a knockdown. Jump over it or get behind him. He is invulnerable while firing and for 0.15 s after the beam ends.',
             cost: 1,
           },
           {

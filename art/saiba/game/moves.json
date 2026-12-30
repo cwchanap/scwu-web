@@ -26,7 +26,7 @@
       ],
       "events": [
         { "t": 0, "op": "window", "mode": 2, "type": 1, "action": 19050 },
-        { "t": 10, "op": "window", "mode": 1, "min": 30, "max": 50 },
+        { "t": 7, "op": "window", "mode": 1, "min": 30, "max": 50 },
         { "t": 0, "op": "variable", "index": 2, "value": 1 },
         { "op": "motion", "t": 0, "vx": 600 },
         { "t": 7, "op": "handler", "slot": 2, "action": 179 },

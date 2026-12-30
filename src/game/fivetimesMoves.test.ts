@@ -1146,7 +1146,8 @@ describe('5-TIMES: no way round again', () => {
             const hit = two.hp < two.maxHp;
             const hp = two.hp;
             const input: Input = {};
-            if (pin && !refused) input.musashi = one.age >= 9;
+            // Try PIN 5 from the first tick of the super window.
+            if (pin && !refused) input.musashi = one.age >= 8;
             else if (hit && t % 2 === phase) input.drill = true;
             match.step(input, { guard: hit });
             refused ||= playing(one) === 235;

@@ -791,6 +791,17 @@ describe.each([0, 1])('SAIBA, seat %i', (side) => {
       }
     },
   );
+  it('allows SANCTUS during CUT startup but not once the sword misses', () => {
+    // Finish the motion just before the first active frame, then just after it.
+    const early = cast('G.G..FHG', side, 500);
+    expect(early.moves).toEqual([178, 19050]);
+    expect(early.f.stock).toBe(0);
+
+    const late = cast('G.G...FHG', side, 500);
+    expect(late.moves).toEqual([178]);
+    expect(late.f.stock).toBe(3);
+  });
+
   it('keeps the wings through both cuts, thrusts through the opponent and stops at the wall', () => {
     const { match, f, other, tick, wait, hits, dir } = cast('DBG', side, 135);
     wait(16);

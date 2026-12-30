@@ -165,6 +165,14 @@ function recall(d: Duel) {
   d.run(CAST);
 }
 
+it('protects DELTA through VOLTEKKA and 15 ticks after the beam ends', () => {
+  const vulnerable = (tick: number) =>
+    hurtboxes(VOLTEKKA as ObjectKey, tick, 'delta').length > 0;
+  expect(vulnerable(99)).toBe(true);
+  for (let t = 100; t < 145; t++) expect(vulnerable(t), String(t)).toBe(false);
+  expect(vulnerable(145)).toBe(true);
+});
+
 describe.each([0, 1] as const)(
   'DELTA’s supers (HPA-1010), as player %i',
   (side) => {
