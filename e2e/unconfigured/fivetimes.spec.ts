@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { pickPracticeFighters, pressKey } from '../training';
 
-test('5-TIMES loads through EX and hits with RED WAKE in practice', async ({
+test('5-TIMES loads through EX and hits with RED WAKE and SKY CLEAVER in practice', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -33,5 +33,14 @@ test('5-TIMES loads through EX and hits with RED WAKE in practice', async ({
     await expect(opponent).toHaveText('460', { timeout: 1_500 });
   }).toPass({ timeout: 20_000 });
   await page.screenshot({ path: test.info().outputPath('red-wake.png') });
+  // Walk back into range for a stock-free launcher.
+  await expect(async () => {
+    await page.keyboard.down('d');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('d');
+    await pressKey(page, 'k');
+    await expect(opponent).toHaveText('425', { timeout: 1_500 });
+  }).toPass({ timeout: 20_000 });
+  await page.screenshot({ path: test.info().outputPath('sky-cleaver.png') });
   expect(errors).toEqual([]);
 });

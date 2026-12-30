@@ -5195,6 +5195,12 @@ describe("5-TIMES's authored export", () => {
         // His cues' round-start and victory lines, at their own gain.
         ...['44', '45+5', '46', '46+7', '46+9', '46+11'],
         ...['49', '49+4', '49+7', '52', '52+4', '52+8', '64', '65', '94'],
+        // Five axe swings and SB's five waves of lighter grenades.
+        '208',
+        '238',
+        ...Object.keys(donor.scripts).filter((key) =>
+          /^24[013456](?:\+|$)/.test(key),
+        ),
         // The grenade's cancels.
         '211',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
@@ -5225,18 +5231,20 @@ describe("5-TIMES's authored export", () => {
         }
       ).commands.entries;
     const mine = entries(data);
-    // Entries 4 (SHORYU) and 6 (DASH P) keep their inputs; CATCH UP and the
-    // chain are 7 and 8, on his quarter back. His supers (HPA-1081) take the
-    // donor's: Rambu's, SB's and MESATSU's two.
+    // Both double motions precede their single-motion counterparts.
     for (const [entry, name, near] of [
       [1, 'FIVE-POINT COMET', 18090],
       [2, 'FIVE TIMES FASTER', 18070],
-      [3, 'PIN 5', 18080],
+      [3, 'SB', 238],
       [16, '---cpu---', 18090],
       [4, 'COMET RISE', 233],
       [6, 'RED WAKE', 221],
-      [7, 'CATCH UP', 18001],
-      [8, 'ONE to FIVE!', 18020],
+      [7, 'FIVEFOLD REBIRTH', 18120],
+      [10, 'CATCH UP', 18001],
+      [19, 'Dash F', 11],
+      [8, 'PIN 5', 18080],
+      [9, 'ONE to FIVE!', 18020],
+      [13, 'SKY CLEAVER', 18110],
     ] as const)
       expect(mine[entry - 1]).toMatchObject({ name, near });
     expect(mine[3].steps).toEqual(entries(donor)[3].steps);

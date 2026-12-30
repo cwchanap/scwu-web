@@ -2,7 +2,8 @@
   "bodies": {
     "stand": [[-1, -92, 37, 102, 3, 120]],
     "leap": [[-1, -92, 37, 102, 2, 120]],
-    "brace": [[-1, -92, 37, 102, 1, 120]]
+    "brace": [[-1, -92, 37, 102, 1, 120]],
+    "axe": [[3, -86, 27, 96, 3, 120]]
   },
   "moves": {
     "221": {
@@ -573,7 +574,7 @@
       ]
     },
     "18080": {
-      "name": "PIN 5: a grenade in front of him, and one where each afterimage stood, which is spent",
+      "name": "PIN 5: five grenades, using waiting copies first",
       "frames": [
         { "image": 130, "dx": 12, "dy": 10, "ticks": 5, "body": [] },
         { "image": 130, "dx": 12, "dy": 10, "ticks": 7, "body": [] },
@@ -610,7 +611,13 @@
         { "t": 12, "op": "sound", "index": 4, "gain": 0.54, "voice": true },
         { "t": 19, "op": "sound", "index": 57 },
         { "t": 26, "op": "variable", "index": 13 },
-        { "t": 26, "op": "spend", "action": 18081, "z": 90 },
+        {
+          "t": 26,
+          "op": "spend",
+          "action": 18081,
+          "z": 90,
+          "fill": [245, -45, 390, -190]
+        },
         {
           "t": 26,
           "op": "spawn",
@@ -641,6 +648,22 @@
         { "t": 22, "op": "sound", "index": 53 },
         {
           "t": 22,
+          "op": "spawn",
+          "flags": 5,
+          "action": 324,
+          "x": -48,
+          "y": -64
+        },
+        {
+          "t": 22,
+          "op": "spawn",
+          "flags": 5,
+          "action": 324,
+          "x": 48,
+          "y": -64
+        },
+        {
+          "t": 22,
           "op": "screen",
           "x": { "type": 4, "amplitude": 4, "frames": 15 },
           "y": { "type": 4, "amplitude": 8, "frames": 15 }
@@ -650,9 +673,9 @@
           "t": 22,
           "op": "box",
           "x": 0,
-          "y": -50,
-          "w": 56,
-          "h": 40,
+          "y": -76,
+          "w": 95,
+          "h": 76,
           "kind": 4,
           "damage": 44
         },
@@ -711,9 +734,12 @@
       "frames": [
         { "image": 126, "dx": -14, "dy": 9, "ticks": 52, "body": [] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": [] },
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 10, "body": [] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 2, "body": [] },
+        { "draw": "two-windup", "ticks": 6, "body": [] },
+        { "draw": "two-cut", "ticks": 2, "body": [] },
         { "draw": "comet-finish", "ticks": 30, "body": ["stand"] },
-        { "image": 113, "dx": 0, "dy": 12, "ticks": 12, "body": ["stand"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 7, "body": ["stand"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 5, "body": ["stand"] }
       ],
       "events": [
         { "t": 0, "op": "apply", "response": 30, "x": 95, "y": -30 },
@@ -882,7 +908,8 @@
           "x": 95,
           "y": -30
         },
-        { "t": 70, "op": "power", "otherLife": -55, "otherPower": 10 }
+        { "t": 70, "op": "power", "otherLife": -55, "otherPower": 10 },
+        { "t": 71, "op": "spawn", "flags": 5, "action": 18112, "x": 0, "y": 0 }
       ]
     },
     "18093": {
@@ -984,6 +1011,262 @@
           "b": -12
         },
         { "t": 40, "op": "motion", "vx": -2250, "vy": -1000 }
+      ]
+    },
+    "208": {
+      "name": "Dashing axe: five swings from one G",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 4, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 2, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 2, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 2, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 2, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 2, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 2, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 2, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 2, "body": ["axe"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 2, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 5, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 5, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 50 },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 4, "op": "motion", "vx": 500, "ax": 50 },
+        { "t": 4, "op": "spawn", "flags": 5, "action": 312, "x": 0, "y": 0 },
+        { "t": 6, "op": "sound", "index": 50 },
+        { "t": 7, "op": "motion" },
+        { "t": 7, "op": "responses", "ids": [39, 39, 40, 34, 35, 40] },
+        {
+          "t": 7,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 4
+        },
+        { "t": 9, "op": "box" },
+        { "t": 12, "op": "sound", "index": 50 },
+        {
+          "t": 13,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 3
+        },
+        { "t": 15, "op": "box" },
+        { "t": 18, "op": "sound", "index": 50 },
+        {
+          "t": 19,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 3
+        },
+        { "t": 21, "op": "box" },
+        { "t": 24, "op": "sound", "index": 50 },
+        {
+          "t": 25,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 2
+        },
+        { "t": 27, "op": "box" },
+        { "t": 30, "op": "sound", "index": 50 },
+        { "t": 31, "op": "responses", "ids": [8, 8, 9, 22, 23, 9] },
+        {
+          "t": 31,
+          "op": "box",
+          "x": 115,
+          "y": -76,
+          "w": 55,
+          "h": 49,
+          "kind": 3,
+          "damage": 2
+        },
+        { "t": 36, "op": "box" },
+        { "t": 36, "op": "variable", "index": 2 }
+      ]
+    },
+    "18110": {
+      "name": "SKY CLEAVER (Hit Up): raise the axe, then leap after a confirmed hit",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 5, "body": ["brace"] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 16, "body": ["axe"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 8, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "power", "selfPower": 5 },
+        { "t": 0, "op": "variable", "index": 2, "value": 1 },
+        { "t": 5, "op": "motion", "vx": 400 },
+        { "t": 5, "op": "sound", "index": 50 },
+        { "t": 8, "op": "motion" },
+        { "t": 8, "op": "sound", "index": 58 },
+        { "t": 8, "op": "spawn", "flags": 5, "action": 313, "x": 0, "y": 0 },
+        { "t": 8, "op": "handler", "slot": 2, "action": 18111 },
+        { "t": 8, "op": "responses", "ids": [19, 19, 17, 25, 26, 17] },
+        {
+          "t": 8,
+          "op": "box",
+          "x": 85,
+          "y": -130,
+          "w": 73,
+          "h": 119,
+          "kind": 1,
+          "damage": 35
+        },
+        { "t": 18, "op": "box" },
+        { "t": 18, "op": "variable", "index": 2 }
+      ]
+    },
+    "18111": {
+      "name": "SKY CLEAVER on hit: jump to chase",
+      "frames": [
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["axe"] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 16, "body": ["axe"] },
+        { "image": 113, "dx": 0, "dy": 12, "ticks": 8, "body": ["axe"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        { "t": 0, "op": "variable", "index": 2 },
+        { "t": 5, "op": "command", "action": 6, "window": 20, "steps": [8203] }
+      ]
+    },
+    "18112": {
+      "name": "FIVE-POINT COMET: the finishing blast around the commander",
+      "own": true,
+      "freeze": "hold",
+      "placed": true,
+      "frames": [
+        { "draw": "comet-star", "ticks": 48, "body": [], "at": [0, -120] }
+      ],
+      "events": [
+        { "t": 0, "op": "responses", "ids": [76, 76, 76, 34, 35, 36] },
+        {
+          "t": 0,
+          "op": "box",
+          "y": -85,
+          "w": 320,
+          "h": 145,
+          "kind": 4,
+          "damage": 120
+        },
+        { "t": 6, "op": "box" },
+        { "t": 0, "op": "sound", "index": 53 },
+        { "t": 0, "op": "color", "mode": 2, "g": 12, "b": -9 },
+        { "t": 18, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 6 },
+        { "t": 24, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 12 },
+        { "t": 30, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 18 },
+        { "t": 36, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 24 },
+        { "t": 42, "op": "color", "mode": 2, "g": 12, "b": -9, "fade": 28 }
+      ]
+    },
+    "18120": {
+      "name": "FIVEFOLD REBIRTH",
+      "frames": [
+        { "image": 126, "dx": -14, "dy": 9, "ticks": 5, "body": [] },
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 5, "body": [] },
+        { "image": 127, "dx": 51, "dy": 7, "ticks": 5, "body": [] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 5, "body": [] },
+        { "image": 128, "dx": 60, "dy": 2, "ticks": 60, "body": ["stand"] }
+      ],
+      "events": [
+        { "t": 0, "op": "window" },
+        {
+          "t": 0,
+          "op": "test",
+          "selector": 143,
+          "compare": 1,
+          "value": 100,
+          "action": 235
+        },
+        { "t": 0, "op": "stock", "target": 235, "add": -1 },
+        { "t": 0, "op": "absorb", "ticks": 15 },
+        { "t": 0, "op": "sound", "index": 51 },
+        { "t": 15, "op": "pulse", "life": 6 },
+        { "t": 15, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 15, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 19, "op": "color" },
+        { "t": 31, "op": "pulse", "life": 6 },
+        { "t": 31, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 31, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 35, "op": "color" },
+        { "t": 47, "op": "pulse", "life": 6 },
+        { "t": 47, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 47, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 51, "op": "color" },
+        { "t": 63, "op": "pulse", "life": 6 },
+        { "t": 63, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 63, "op": "sound", "index": 57, "gain": 0.27 },
+        { "t": 67, "op": "color" },
+        { "t": 79, "op": "pulse", "life": 6 },
+        { "t": 79, "op": "color", "mode": 1, "r": -12, "g": 23, "b": 4 },
+        { "t": 79, "op": "sound", "index": 57, "gain": 0.65 },
+        { "t": 79, "op": "spawn", "flags": 5, "action": 18121, "y": -90 }
+      ]
+    },
+    "18121": {
+      "name": "FIVEFOLD REBIRTH burst",
+      "own": true,
+      "frames": [{ "draw": "comet-star", "ticks": 16, "body": [] }],
+      "events": [
+        {
+          "t": 0,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 0
+        },
+        {
+          "t": 6,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 8
+        },
+        {
+          "t": 10,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 16
+        },
+        {
+          "t": 14,
+          "op": "color",
+          "mode": 2,
+          "r": -28,
+          "g": 22,
+          "b": 0,
+          "fade": 25
+        }
       ]
     }
   }

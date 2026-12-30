@@ -563,10 +563,12 @@ MOVE_EVENTS = {
     # the spec's `wake.gap` after the last so left); `rally` calls those that wait to dash to him, each hitting for `damage`
     # with the responses `ids` (as `responses` gives them), the call's last contact with `last` when all `wake.most` were out.
     "wake": dict(gap=False),
+    "absorb": dict(ticks=0),
+    "pulse": dict(life=0),
     "rally": dict(damage=0, ids=[0] * 6, last=None),
     # (HPA-1081) `spend` takes every afterimage that waits: each becomes the object `action` (priority `z`) where it stood,
-    # or with action 0 is only gone.
-    "spend": dict(action=0, offset=0, z=0),
+    # or with action 0 is only gone. Fill missing copies at these forward offsets, in source px.
+    "spend": dict(action=0, offset=0, z=0, fill=[]),
     # (HPA-1080, src/game/rules/vault.ts) `vault` leaps the owner over the opponent it met, in an arc of `ticks` ticks,
     # `rise` px high, down `past` px beyond it (source px). With `wake`, he leaves an afterimage at its top, whichever
     # script he is in by then.
@@ -1068,7 +1070,7 @@ def phase_swaps(who, swaps, name):
 
 
 # The conditions of its fighter's state an authored CPU entry may ask for (`needs`, src/game/rules/needs.ts).
-CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "learned", "br", "brCrowd", "outsideBr", "dark",
+CPU_NEEDS = ("piercer", "hole", "lowLife", "untimed", "wake", "rebirth", "learned", "br", "brCrowd", "outsideBr", "dark",
              "downwind", "upwind")
 
 
@@ -1246,7 +1248,7 @@ def export_authored(fighter, folder, donors, originals=()):
     results = {k: v for k, v in source.get("resultScripts", {}).items() if k not in spec.get("results", {})}
     if not echo and any(e["op"] == "echo" for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves make an afterimage, which needs an echo block to say what it repeats; refusing to export.")
-    if not wake and any(e["op"] in ("wake", "rally", "spend") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
+    if not wake and any(e["op"] in ("wake", "rally", "spend", "absorb", "pulse") or e["op"] == "vault" and e["wake"] for script in scripts.values() for e in script["events"]):
         sys.exit(f"{who}'s moves leave or call a wake, which needs a wake block; refusing to export.")
     own = fighter_scripts(scripts, [*roots, *moves, *(form_keys(form) if form else []), *(guard_keys(guard) if guard else []),
                                     *(memory_keys(memory) if memory else []), *(phase_keys(phase) if phase else []),

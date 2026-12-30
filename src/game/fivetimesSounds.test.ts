@@ -89,7 +89,7 @@ describe('5-TIMES: his lines', () => {
   // What a player hears: the round's opening, then a round won.
   it('says both at 0.54 in a match', () => {
     // A seed that takes the usual lines, not the alternates.
-    const match = new Match('cpu', true, 2, ['fivetimes', 'ryuko']);
+    const match = new Match('cpu', true, 7, ['fivetimes', 'ryuko']);
     match.cpu.level = 0;
     const [one, two] = match.fighters;
     const opening: Match['sounds'] = [];

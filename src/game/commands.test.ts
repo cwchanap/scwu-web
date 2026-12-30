@@ -134,8 +134,6 @@ describe('recovered command recognizer', () => {
       'astroman hitUp',
       'rario hitUp',
       'rario throw',
-      // 3-TIMES's commander form keeps his gaps (HPA-1080).
-      'fivetimes hitUp',
     ]);
   });
 

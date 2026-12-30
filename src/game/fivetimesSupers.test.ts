@@ -1,8 +1,9 @@
-// 5-TIMES's three supers (HPA-1081): FIVE TIMES FASTER, PIN 5 and FIVE-POINT
+// 5-TIMES's supers: FIVE TIMES FASTER, FIVEFOLD REBIRTH, PIN 5, SB and FIVE-POINT
 // COMET, each on the wake (rules/wake.ts).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { brChaosBattle } from './br-chaos';
+import { DEFAULT_CHEATS } from './cheats';
 import { CHARACTERS } from './characters';
 import { Match } from './match';
 import { fighterPose } from './matchActors';
@@ -10,14 +11,16 @@ import type { Fighter, Input } from './matchTypes';
 import { colorSwap, readout } from './rules';
 import { heldPlacement } from './standing';
 import { objects, playing, scriptsOf, spawn } from './testing';
-import { wakeLeave } from './rules/wake';
+import { wakeImages, wakeLeave } from './rules/wake';
 import type { Who } from './characters';
 
 const [FASTER, PIN, COMET, NO_SUPER] = [18070, 18080, 18090, 235];
-// The three supers by their keys (spec.json `game.keys`).
+// The supers by their keys (spec.json `game.keys`).
 const KEYS = {
   faster: { getterBeam: true },
+  rebirth: { command: 7 },
   pin: { musashi: true },
+  sb: { megaBeam: true },
   comet: { changeAttack: true },
 } as const;
 
@@ -61,7 +64,9 @@ function quicken(match: Match) {
 describe('5-TIMES: the supers', () => {
   it.each([
     ['FIVE TIMES FASTER', KEYS.faster, FASTER, 1],
+    ['FIVEFOLD REBIRTH', KEYS.rebirth, 18120, 1],
     ['PIN 5', KEYS.pin, PIN, 1],
+    ['SB', KEYS.sb, 238, 2],
     ['FIVE-POINT COMET', KEYS.comet, COMET, 3],
   ] as const)('%s takes its stocks', (_, input, script, cost) => {
     const { match, one } = fight(900);
@@ -71,7 +76,9 @@ describe('5-TIMES: the supers', () => {
 
   it.each([
     ['FIVE TIMES FASTER', KEYS.faster, FASTER, 0],
+    ['FIVEFOLD REBIRTH', KEYS.rebirth, 18120, 0],
     ['PIN 5', KEYS.pin, PIN, 0],
+    ['SB', KEYS.sb, 238, 1],
     ['FIVE-POINT COMET', KEYS.comet, COMET, 2],
   ] as const)(
     '%s with too little stock plays No super and spends nothing',
@@ -94,6 +101,7 @@ describe('5-TIMES: FIVE TIMES FASTER', () => {
   it.each([
     ['FIVE TIMES FASTER', KEYS.faster, 1],
     ['PIN 5', KEYS.pin, 1],
+    ['SB', KEYS.sb, 2],
     ['FIVE-POINT COMET', KEYS.comet, 3],
   ] as const)(
     'leaves one for %s only once it is paid for',
@@ -361,6 +369,197 @@ describe('5-TIMES: FIVE TIMES FASTER', () => {
   });
 });
 
+describe('5-TIMES: bomb commands', () => {
+  it.each([1, -1])(
+    'reads both double motions before FIRE or ONE, facing %i',
+    (dir) => {
+      for (const [forward, action] of [
+        [true, 238],
+        [false, PIN],
+      ] as const) {
+        const { match, one, two } = fight(300);
+        one.x = 960;
+        two.x = 960 + dir * 300;
+        run(match, 4);
+        const side = forward === (dir === 1) ? 'right' : 'left';
+        for (const key of [
+          { crouch: true },
+          { [side]: true },
+          { crouch: true },
+          { [side]: true },
+          { kick: true },
+        ])
+          match.step(key, {});
+        expect(playing(one)).toBe(action);
+      }
+    },
+  );
+
+  it.each([1, -1])(
+    'accepts the final direction and button together before a shorter move, facing %i',
+    (dir) => {
+      for (const [forward, button, action] of [
+        [true, 'kick', 238],
+        [true, 'punch', FASTER],
+        [false, 'kick', PIN],
+        [false, 'punch', 18120],
+      ] as const) {
+        const { match, one, two } = fight();
+        one.x = 960;
+        two.x = 960 + dir * 300;
+        run(match, 4);
+        const side = forward === (dir === 1) ? 'right' : 'left';
+        const down = { crouch: true };
+        for (const input of [down, {}, { [side]: true }, {}, down, {}])
+          match.step(input, {});
+        match.step({ [side]: true, [button]: true }, {});
+        expect(playing(one)).toBe(action);
+      }
+    },
+  );
+
+  it.each(['left', 'right'] as const)(
+    'reserves spaced double motions for supers but keeps the %s dash',
+    (side) => {
+      const down = { crouch: true };
+      const tap = { [side]: true };
+      const { match, one } = fight(300);
+      for (const input of [down, {}, tap, {}, down, {}, tap, {}])
+        match.step(input, {});
+      expect(one.wake.waiting).toHaveLength(0);
+      match.step({ kick: true }, {});
+      expect(playing(one)).toBe(side === 'left' ? PIN : 238);
+
+      const dash = fight(300);
+      for (const input of [tap, {}, tap]) dash.match.step(input, {});
+      expect(playing(dash.one)).toBe(side === 'left' ? 12 : 11);
+    },
+  );
+
+  it('fires five consecutive SB spreads of fifteen live grenades', () => {
+    const { match, one, two } = fight(400);
+    const waves = new Set<unknown>();
+    const bombs = new Set<unknown>();
+    const counts: number[] = [];
+    for (let t = 0; t < 260; t++) {
+      match.step(t ? {} : KEYS.sb, {});
+      for (const e of match.effects) {
+        if (e.clip === 239 && !waves.has(e)) {
+          waves.add(e);
+          counts.push(0);
+        }
+        if (
+          [240, 243, 244, 245, 246].includes(Number(e.clip)) &&
+          !bombs.has(e)
+        ) {
+          bombs.add(e);
+          counts[counts.length - 1]++;
+        }
+      }
+    }
+    expect(counts).toEqual([15, 15, 15, 15, 15]);
+    expect(one.stock).toBe(1);
+    expect(two.hp).toBeLessThan(two.maxHp);
+  });
+});
+
+describe('5-TIMES: FIVEFOLD REBIRTH', () => {
+  it.each([-1, 1])(
+    'recognizes the double motion and keeps CATCH UP and the dash, facing %i',
+    (dir) => {
+      const back = dir === 1 ? { left: true } : { right: true };
+      const forward = dir === 1 ? { right: true } : { left: true };
+      const single = [{ crouch: true }, {}, back, {}];
+      for (const [keys, action] of [
+        [[...single, ...single, { punch: true }], 18120],
+        [[...single, { punch: true }], 18001],
+        [[forward, {}, forward], 11],
+      ] as const) {
+        const { match, one, two } = fight();
+        one.x = 960;
+        two.x = 960 + dir * 300;
+        run(match, 4);
+        leave(match, one, one.x - 150);
+        for (const key of keys) match.step(key, {});
+        expect(playing(one)).toBe(action);
+      }
+    },
+  );
+
+  it.each([0, 1, 2, 3, 4])(
+    'consumes %i copies for five pulses over 80 ticks',
+    (copies) => {
+      const { match, one } = fight();
+      one.hp = 150;
+      for (let n = 0; n < copies; n++) leave(match, one, one.x - 200 - n * 20);
+      for (let t = 0; t < 80; t++) {
+        match.step(t ? {} : KEYS.rebirth, {});
+        expect(one.hp).toBe(150 + Math.floor((t + 1) / 16) * (6 + copies));
+        if (t % 16 === 15) expect(one.color.g).toBeGreaterThan(0);
+        if (t === 7 && copies) {
+          expect(one.wake.waiting).toHaveLength(0);
+          const [image] = wakeImages(one);
+          expect(image.color.g).toBeGreaterThan(0);
+          expect(image.x).toBeGreaterThan(one.x - 200);
+          expect(image.x).toBeLessThan(one.x);
+        }
+      }
+      expect(wakeImages(one)).toHaveLength(0);
+      expect(match.effects.some((e) => e.clip === 18121)).toBe(true);
+      match.step({}, {});
+      expect(playing(one)).toBe('idle');
+      expect(one.wake.absorbed).toBeUndefined();
+      expect(one.color.g).toBe(0);
+    },
+  );
+
+  it('scales the base heal and each absorbed copy with the effective life bar', () => {
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    match.useCheats({
+      ...DEFAULT_CHEATS,
+      enabled: true,
+      playerHpMultiplier: 2,
+    });
+    run(match, 2);
+    const [one] = match.fighters;
+    expect(one.maxHp).toBe(800);
+    one.hp = 400;
+    leave(match, one, 700);
+    press(match, KEYS.rebirth);
+    expect(one.hp).toBe(470);
+  });
+
+  it('caps at 400 and does not create a free copy during FIVE TIMES FASTER', () => {
+    const { match, one } = fight();
+    quicken(match);
+    one.hp = 300;
+    press(match, KEYS.rebirth);
+    expect(one.hp).toBe(330);
+    one.hp = 399;
+    press(match, KEYS.rebirth);
+    expect(one.hp).toBe(400);
+  });
+
+  it('ignores an opening punch but a later hit stops healing without refunding the copies', () => {
+    const { match, one } = fight(145);
+    one.hp = 150;
+    leave(match, one, 700);
+    match.step(KEYS.rebirth, { punch: true });
+    run(match, 28);
+    expect(one.hp).toBe(157);
+    match.step({}, { punch: true });
+    run(match, 13);
+    expect(one.action).toBe('hit');
+    const interrupted = one.hp;
+    expect(interrupted).toBeLessThan(164);
+    run(match, 70);
+    expect(one.hp).toBe(interrupted);
+    expect(one.stock).toBe(2);
+    expect(one.wake.waiting).toHaveLength(0);
+    expect(one.wake.absorbed).toBeUndefined();
+  });
+});
+
 describe('5-TIMES: PIN 5', () => {
   // The life one PIN 5 takes with `out` waiting on the opponent, from `gap`.
   function pin(out: number, gap: number, two: Input = {}) {
@@ -372,29 +571,41 @@ describe('5-TIMES: PIN 5', () => {
     return foe.maxHp - foe.hp;
   }
 
-  it('with none out, puts one grenade in front of him for 44', () => {
-    expect(pin(0, 200)).toBe(44);
+  it('with no copies, covers both close and distant opponents', () => {
+    expect(pin(0, 200)).toBe(88);
+    expect(pin(0, 500)).toBe(88);
     // Past its blast it takes nothing.
-    expect(pin(0, 500)).toBe(0);
+    expect(pin(0, 850)).toBe(0);
   });
+
+  it.each([0, 1, 2, 3, 4])(
+    'sets off exactly five blasts with %i copies',
+    (count) => {
+      const { match, one } = fight(850);
+      for (let i = 0; i < count; i++) leave(match, one, 300 + i * 70);
+      match.step(KEYS.pin, {});
+      run(match, 62);
+      expect(objects(match, 18081).filter((e) => e.box)).toHaveLength(5);
+      expect(one.wake.waiting).toHaveLength(0);
+    },
+  );
 
   it('is guarded for the chip of a skill, 30%', () => {
-    expect(pin(0, 200, { guard: true })).toBe(13);
+    expect(pin(0, 200, { guard: true })).toBe(26);
   });
 
-  // The blast stands on the floor, not centred on it: its box ends 10 source px
-  // over where the grenade rests, and still finds one ducking.
+  // The expanded blast reaches the floor and catches crouching fighters.
   it('bursts above the floor, on a crouching opponent too', () => {
     const boxes = scriptsOf('fivetimes')[18081].events.filter(
       (e) => e.op === 'box' && e.w,
     );
-    expect(boxes).toMatchObject([{ y: -50, w: 56, h: 40 }]);
-    expect(pin(0, 200, { crouch: true })).toBe(44);
+    expect(boxes).toMatchObject([{ y: -76, w: 95, h: 76 }]);
+    expect(pin(0, 150, { crouch: true })).toBe(44);
   });
 
   it.each([1, 2, 3, 4])(
-    'bursts one where each of %i stood, far from him: 30 each',
-    (out) => expect(pin(out, 700)).toBe(44 * out),
+    'bursts one where each of %i stood, far from him: 44 each',
+    (out) => expect(pin(out, 850)).toBe(44 * out),
   );
 
   it('adds the one in front to the four: all five on one spot take 220', () => {
@@ -413,6 +624,8 @@ describe('5-TIMES: PIN 5', () => {
     expect(at).toEqual([
       [400, 0],
       [900, -240],
+      [one.x + 245 * 1.5, 0],
+      [one.x - 45 * 1.5, 0],
       [one.x + 150, 0],
     ]);
     two.x = 1600;
@@ -441,7 +654,7 @@ describe('5-TIMES: PIN 5', () => {
       return { seen, hp: two.hp };
     };
     const still = paths({ dir: 0, gale: false });
-    expect(still.seen.some((at) => at.length === 6)).toBe(true);
+    expect(still.seen.some((at) => at.length === 10)).toBe(true);
     expect(paths({ dir, gale: true })).toEqual(still);
   });
 
@@ -449,18 +662,18 @@ describe('5-TIMES: PIN 5', () => {
   // nothing but a fighter uses up its blast.
   it('bursts through a box that beats a shot, ASTROMAN’s punch as it starts', () => {
     const PUNCH = 7; // of his command table
-    const { match, two } = fight(200, 'astroman');
+    const { match, two } = fight(150, 'astroman');
     match.step(KEYS.pin, {});
     let blast = 0;
     for (let t = 1; t < 95; t++) {
       match.step({}, t === 40 ? { command: PUNCH } : {});
       if (objects(match, 18081).some((e) => e.box)) blast++;
     }
-    expect([blast, two.maxHp - two.hp]).toEqual([6, 44]);
+    expect([blast, two.maxHp - two.hp]).toEqual([6, 132]);
   });
 
   it('spends its blast on no object: YINAN’s dash copy stands in it, and she runs in after', () => {
-    const { match, one, two } = fight(700, 'yinan');
+    const { match, one, two } = fight(850, 'yinan');
     match.step(KEYS.pin, {});
     run(match, 40);
     const copy = spawn(match, 1, 21, { x: one.x + 150, y: 0 }, undefined, 22);
@@ -781,8 +994,65 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
     },
   );
 
-  // A grab in B.R. CHAOS meets one opponent (rules/grab.ts).
-  it('takes one victim of a crowd', () => {
+  it('accepts new shockwave contacts for six ticks at half-screen range', () => {
+    const { match } = fight();
+    const ages = [];
+    match.step(KEYS.comet, {});
+    for (let t = 0; t < 300; t++) {
+      match.step({}, {});
+      const [burst] = objects(match, 18112);
+      if (!burst || burst.age < 0) continue;
+      ages.push(burst.age);
+      if (burst.age < 6) {
+        expect(burst.box?.w).toBe(320);
+        expect(burst.box?.damage).toBe(120);
+      } else expect(burst.box).toBeNull();
+    }
+    expect(ages).toEqual(Array.from({ length: 48 }, (_, i) => i));
+  });
+
+  it.each([-1, 1])(
+    'hits each bystander five times for 24, sparing allies and distant foes (direction %i)',
+    (direction) => {
+      const { match, one, two } = fight();
+      // Finish near a wall to leave more than half a screen behind the grab.
+      one.x = 960 + 410 * direction;
+      two.x = one.x + 200 * direction;
+      run(match, 2);
+      const others = ([-1, -1, 1, -1] as const).map((side) =>
+        match.summon('ryuko', side)!,
+      );
+      match.cpus.fill(null, 2);
+      const impacts = others.map(() => [] as number[]);
+      for (let t = 0; t < 200; t++) {
+        // Bring the crowd in just before the crescent releases its victim.
+        if (playing(one) === 18091 && one.age === 68) {
+          others.forEach(
+            (f, i) => (f.x = one.x + direction * [-465, 145, -130, -730][i]),
+          );
+        }
+        const hp = others.map((f) => f.hp);
+        match.step(t ? {} : KEYS.comet, {});
+        others.forEach((f, i) => {
+          if (f.hp === hp[i]) return;
+          expect(hp[i] - f.hp).toBe(24);
+          impacts[i].push(t);
+          expect(f.struck).toBe(impacts[i].length);
+        });
+      }
+      const beats = [0, 6, 12, 18, 24];
+      expect(impacts.map((ticks) => ticks.map((t) => t - ticks[0]))).toEqual([
+        beats,
+        beats,
+        [],
+        [],
+      ]);
+      expect(two.maxHp - two.hp).toBe(200);
+      expect(others.map((f) => f.maxHp - f.hp)).toEqual([120, 120, 0, 0]);
+    },
+  );
+
+  function chaos(still = false) {
     const battle = brChaosBattle('fivetimes', 7);
     const match = Match.story(
       'fivetimes',
@@ -792,14 +1062,44 @@ describe('5-TIMES: FIVE-POINT COMET', () => {
       undefined,
       true,
     );
+    // An opening CPU command can carry the bystander out of range.
+    if (still) for (const cpu of match.cpus) if (cpu) cpu.level = 0;
     while (match.roundTicks <= match.fightTick) match.step();
     const [one] = match.fighters;
     const foes = match.fighters.filter(
-      (f, i) => i && match.hostile(0, i) && f.hp > 0,
+      (f, i) => f.present && match.hostile(0, i) && f.hp > 0,
     );
     expect(foes.length).toBeGreaterThan(1);
     one.stock = 3;
     one.x = 600;
+    return { match, one, foes };
+  }
+
+  it('still hits the other active enemy in B.R. CHAOS when the grab kills', () => {
+    const {
+      match,
+      one,
+      foes: [victim, other],
+    } = chaos(true);
+    victim.hp = 29;
+    victim.x = 800;
+    other.x = 980;
+    const losses: number[] = [];
+    for (let t = 0; t < 200; t++) {
+      const hp = other.hp;
+      match.step(t ? {} : KEYS.comet);
+      if (other.hp < hp) {
+        expect(victim.hp).toBe(0);
+        losses.push(hp - other.hp);
+      }
+    }
+    expect(losses).toEqual([24, 24, 24, 24, 24]);
+    expect(playing(one)).toBe('idle');
+  });
+
+  // A grab in B.R. CHAOS meets one opponent (rules/grab.ts).
+  it('takes one victim of a crowd', () => {
+    const { match, one, foes } = chaos();
     const crowd = () => foes.forEach((f, k) => (f.x = 800 + k * 10));
     crowd();
     let held = 0;
