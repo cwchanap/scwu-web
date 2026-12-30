@@ -2584,7 +2584,11 @@ export class Match {
       // object where it stood, in no slot, or is only gone.
       case 'spend':
         if (actor === self)
-          for (const { x, y, facing } of wakeSpend(self, event.fill))
+          for (const { x, y, facing } of wakeSpend(
+            self,
+            event.fill,
+            this.stageWidth,
+          ))
             this.spawnObject(
               { x, y, facing, super: actor.super, entry: actor.entry },
               owner,
