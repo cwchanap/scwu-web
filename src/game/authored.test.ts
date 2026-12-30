@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AUTHORED_SETTINGS, authoredOf, numberAuthored } from './authored';
 import {
   AUTHORED,
@@ -184,6 +184,18 @@ describe('generated stubs', () => {
     expect(isGeneratedStub([1])).toBe(true);
     expect(isGeneratedStub({})).toBe(true);
     expect(isGeneratedStub({ life: 500 })).toBe(false);
+  });
+
+  it('loads the command scanner when a preview omits 5-TIMES', async () => {
+    // Re-evaluate only commands.ts, leaving the shared roster intact.
+    vi.doMock('./characters', () => ({ CHARACTERS: ORIGINALS }));
+    try {
+      const url = './commands.ts?preview';
+      const { entriesOf } = await import(/* @vite-ignore */ url);
+      expect(entriesOf('ryuko')).toBe(ORIGINALS.ryuko.commands.entries);
+    } finally {
+      vi.doUnmock('./characters');
+    }
   });
 
   it('keeps real exports and records {} stubs as omitted', () => {

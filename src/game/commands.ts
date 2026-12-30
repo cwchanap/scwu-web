@@ -1002,7 +1002,9 @@ export function commanded(
 
 // 5-TIMES's double motions also accept the last direction and attack
 // together. Match at the same priority as the normal, separate press.
-const simultaneousFinish = entriesOf('fivetimes').map(({ near, steps }) => {
+// A preview can omit 5-TIMES until main publishes his export.
+const fiveEntries = CHARACTERS.fivetimes ? entriesOf('fivetimes') : [];
+const simultaneousFinish = fiveEntries.map(({ near, steps }) => {
   if (![18070, 238, 18120, 18080].includes(near)) return;
   return [...steps.slice(0, -2), steps.at(-2)! | steps.at(-1)!];
 });
