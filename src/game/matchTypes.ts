@@ -452,6 +452,8 @@ export interface Effect {
   // Authored (HPA-1080): a called afterimage of its owner's wake on its way
   // (rules/wake.ts).
   dash?: Dash;
+  // Called copies and FIVE-POINT COMET's shockwave hit each fighter once.
+  met?: Fighter[];
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };

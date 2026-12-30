@@ -112,8 +112,6 @@ export interface Dash {
   facing: -1 | 1;
   box: ScriptBox;
   last: number[] | null;
-  // The fighters it has hit: each once.
-  met: Fighter[];
 }
 
 // The colour of his afterimages and trails.
@@ -279,6 +277,7 @@ export function wakeStep(f: Fighter, mirrored: boolean) {
 // The round is decided.
 export function wakeEnd(f: Fighter) {
   f.wake.waiting = [];
+  f.wake.absorbed = undefined;
   slowDown(f);
 }
 
@@ -324,6 +323,7 @@ export function wakeRally(
         slot: -1,
         color: wakeTint(f, spec),
         responses: event.ids,
+        met: [],
         dash: {
           call: now,
           pose: w.pose,
@@ -335,7 +335,6 @@ export function wakeRally(
           facing: dx > 0 ? 1 : dx < 0 ? -1 : w.facing,
           box: { ...spec.box, damage: event.damage },
           last: full ? (event.last ?? null) : null,
-          met: [],
         },
       });
     });
@@ -397,7 +396,7 @@ export function wakeResponses(
       o !== e &&
       o.owner === e.owner &&
       o.dash?.call === call &&
-      !o.dash.met.includes(target) &&
+      !o.met?.includes(target) &&
       (touches(o, target) ? i > at : crosses(o, target)),
   );
   return more ? e.responses : last;

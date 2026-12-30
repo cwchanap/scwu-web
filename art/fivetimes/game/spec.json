@@ -48,7 +48,7 @@
         "far": 18070,
         "air": 0,
         "crouch": 18070,
-        "steps": [12288, 12292, 12288, 12290, 12288, 12301, 12288, 12290, 8320]
+        "steps": [12292, 12290, 12292, 12290, 8320]
       },
       "3": {
         "window": 50,
@@ -449,6 +449,20 @@
       "op": "box",
       "damage": 20,
       "set": { "damage": 6 }
+    },
+    {
+      "script": "241",
+      "variants": true,
+      "op": "spawn",
+      "action": 324,
+      "set": { "flags": 6, "z": 70 }
+    },
+    {
+      "script": "242",
+      "variants": true,
+      "op": "spawn",
+      "action": 324,
+      "set": { "flags": 6, "z": 70 }
     },
     {
       "script": "241",
