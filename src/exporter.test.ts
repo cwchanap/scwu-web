@@ -634,7 +634,7 @@ describe('exporter fingerprint', () => {
           '        return str(exit)',
           'cases = dict(missing={}, low=dict(scale=1), high=dict(scale=100), zero=dict(scale=0),',
           '             negative=dict(scale=-1), over=dict(scale=101), boolean=dict(scale=True),',
-          '             decimal=dict(scale=55.5), text=dict(scale="55"))',
+          '             decimal=dict(scale=55.5), text=dict(scale="55"), nullValue=dict(scale=None))',
           'print(json.dumps({k: call(v) for k, v in cases.items()}))',
         ].join('\n'),
       ),
@@ -649,6 +649,7 @@ describe('exporter fingerprint', () => {
       'boolean',
       'decimal',
       'text',
+      'nullValue',
     ])
       expect(out[key], key).toContain("NEWBIE's stats.scale is ");
   });
