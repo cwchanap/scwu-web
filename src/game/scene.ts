@@ -2522,7 +2522,7 @@ export class TrainingScene extends Phaser.Scene {
     return key;
   }
 
-  private paletted(image: number, who: Container, palette: number) {
+  private paletted(image: number, who: Container, palette: number): string {
     const key = this.imageKey(who, image);
     const head =
       who === 'saiba' ? CHARACTERS.saiba.headPivots?.[image] : undefined;
@@ -2537,6 +2537,18 @@ export class TrainingScene extends Phaser.Scene {
       source.width,
       source.height,
     )!;
+    // SAIBA's head and shoulder fit samples across Zenka's cut. Crop the
+    // fitted hit pose so both pieces keep the pixels along the seam.
+    if (who === 'saiba' && (image === 421 || image === 363)) {
+      const hit = this.paletted(47, who, palette);
+      const fitted = this.textures
+        .get(hit)
+        .getSourceImage() as HTMLCanvasElement;
+      const x = image === 421 ? 0 : source.width - fitted.width;
+      canvas.context.drawImage(fitted, x, 0);
+      canvas.refresh();
+      return recolored;
+    }
     canvas.context.drawImage(source, 0, 0);
     const pixels = canvas.getData(0, 0, source.width, source.height);
     if (head) {
