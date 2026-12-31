@@ -1614,10 +1614,14 @@ it('plays a sound an event gives a gain at that volume, told each time, and a vo
     { owner: 0, index: 20001, gain: 0.68 },
     { owner: 1, index: 20001, gain: 0.68 },
   );
-  const landing = added.get('fivetimes-sound-20001')!;
-  expect(landing.play).toHaveBeenLastCalledWith({ volume: 0.34 });
+  const voices = view.voices as typeof added;
+  const left = voices.get('0:fivetimes-sound-20001')!;
+  const right = voices.get('1:fivetimes-sound-20001')!;
+  expect(left.play).toHaveBeenCalledExactlyOnceWith({ volume: 0.34 });
+  expect(right.play).toHaveBeenCalledExactlyOnceWith({ volume: 0.34 });
   tick({ owner: 1, index: 20001, gain: 0.68 });
-  expect(landing.play).toHaveBeenLastCalledWith({ volume: 0.68 });
+  expect(left.play).toHaveBeenCalledOnce();
+  expect(right.play).toHaveBeenNthCalledWith(2, { volume: 0.68 });
   // A gain multiplies the volume the spec gives the clip (DELTA's thrust).
   scene.match = new Match('practice', false, 0, ['delta', 'ryuko']);
   tick({ owner: 0, index: 20000, gain: 0.5 });
