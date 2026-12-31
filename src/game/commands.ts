@@ -953,7 +953,7 @@ export function commanded(
   let backLeft = 0;
   for (let t = now; t > now - window; t--) {
     const word = history[t] ?? 0;
-    // For 5-TIMES, down between dash taps belongs to a double motion.
+    // For 5-TIMES and DELTA, down between dash taps belongs to a motion.
     // Only check while tracing back from the second tap to the first.
     if (stopAtDown && k < steps.length - 1 && (word & 15) === DOWN)
       return false;
@@ -1000,14 +1000,23 @@ export function commanded(
   return false;
 }
 
-// 5-TIMES's double motions also accept the last direction and attack
-// together. Match at the same priority as the normal, separate press.
-// A preview can omit 5-TIMES until main publishes his export.
-const fiveEntries = CHARACTERS.fivetimes ? entriesOf('fivetimes') : [];
-const simultaneousFinish = fiveEntries.map(({ near, steps }) => {
-  if (![18070, 238, 18120, 18080].includes(near)) return;
-  return [...steps.slice(0, -2), steps.at(-2)! | steps.at(-1)!];
-});
+// Accept the last direction and button together at the same priority as a
+// separate press. DELTA's longer H motions must still beat their suffixes.
+function simultaneousFinishes(who: Who, actions: number[]) {
+  if (!CHARACTERS[who]) return [];
+  return entriesOf(who).map(({ near, steps }) => {
+    if (!actions.includes(near)) return;
+    return [...steps.slice(0, -2), steps.at(-2)! | steps.at(-1)!];
+  });
+}
+const fiveFinishes = simultaneousFinishes(
+  'fivetimes',
+  [18070, 238, 18120, 18080],
+);
+const deltaFinishes = simultaneousFinishes(
+  'delta',
+  [17120, 17130, 17064, 17180],
+);
 
 // 0x410060, in free actions and op 0x1e windows: the first entry in table
 // order whose steps match and that has an action for the fighter. Airborne
@@ -1022,13 +1031,20 @@ export function scan(
 ): { entry: number; stance: Stance } | null {
   if (fighter.landing) return null;
   const now = history[history.length - 1];
+  const finishes =
+    who === 'delta'
+      ? deltaFinishes
+      : who === 'fivetimes'
+        ? fiveFinishes
+        : undefined;
   for (const [index, entry] of entriesOf(who).entries()) {
     if (!entry.window) continue;
     // An entry without steps ends the scan (0x410141).
     if (!entry.steps.length) return null;
-    const together = who === 'fivetimes' && simultaneousFinish[index];
+    const together = finishes?.[index];
     const dash =
-      who === 'fivetimes' && (entry.near === 11 || entry.near === 12);
+      (who === 'fivetimes' && (entry.near === 11 || entry.near === 12)) ||
+      (who === 'delta' && (entry.near === 13 || entry.near === 14));
     if (
       !commanded(history, entry.steps, entry.window, entry.params, dash) &&
       !(together && commanded(history, together, entry.window))

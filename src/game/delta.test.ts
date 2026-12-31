@@ -212,14 +212,14 @@ describe('DELTA (authored, donor RYUKO)', () => {
     });
   });
 
-  it("keeps RYUKO's numbering with his entries; the rest of the specials are inert", () => {
+  it('prioritizes each H counter over its shorter motion and keeps all three double jumps', () => {
     const entries = entriesOf('delta');
     const names = entries.map(({ name }) => name);
     const blank = '--------';
     // His lance skills (HPA-1009: LUNGE, PASS, CRASH INTRUDE and LANCE WALL,
     // on RYUKO's skill, skill and EX rows), his supers (HPA-1010: VOLTEKKA,
     // FLASHBACK, FULL RECALL and BLASTER VOLTEKKA, on the first four rows, as TOPPA's), his
-    // jump 2 (10 to 12), dashes (13, 14), Hit Up (VAULT), Chuck (PRY), P and K.
+    // jump 2 (21 to 23), dashes (13, 14), Hit Up (VAULT), Chuck (PRY), P and K.
     // HPA-1010's ECHO is on the fifth row, with the supers.
     expect([5, 8, 14, 15].map((entry) => names[entry])).toEqual([
       'LUNGE',
@@ -235,26 +235,21 @@ describe('DELTA (authored, donor RYUKO)', () => {
       'ECHO',
     ]);
     expect(names.slice(9, 14)).toEqual([
-      'Jump 2',
-      'Jump 2 F',
-      'Jump 2 B',
+      'SKY BREAK',
+      'REAP',
+      blank,
       'DASH F',
       'DASH B',
     ]);
     expect(names.slice(16, 20)).toEqual(['VAULT', 'PRY', 'P', 'K']);
-    expect(names.slice(6, 8)).toEqual(['REAP', 'ROUND']);
-    // Everything else is gone: RYUKO's other skills and supers and the rows
-    // after K.
-    for (const entry of [20, 21, 22]) {
-      expect(names[entry], `entry ${entry}`).toBe(blank);
-      expect(entries[entry]).toMatchObject({
-        air: 0,
-        near: 0,
-        far: 0,
-        crouch: 0,
-        steps: [0x2000],
-      });
-    }
+    expect(names.slice(6, 8)).toEqual(['CROSS GUARD', 'ROUND']);
+    expect(
+      entries.slice(20).map(({ name, air, steps }) => ({ name, air, steps })),
+    ).toEqual(
+      entriesOf('ryuko')
+        .slice(9, 12)
+        .map(({ name, air, steps }) => ({ name, air, steps })),
+    );
     // His keys are CRASH INTRUDE's (F), LANCE WALL's (E, held) and the dash's.
     expect(KEYS.delta).toEqual([
       ['iori', 15],
@@ -1463,7 +1458,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           side,
           gap,
           theirs: () => theirs,
-          presses: { 0: { command: 7 } },
+          presses: { 0: { command: 11 } },
         });
       const standing = reap({ guard: true });
       expect(lost(standing.rows)).toEqual([[18, 40]]);
@@ -1476,7 +1471,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
       const jab = skill(null, {
         side,
         gap: 100,
-        presses: { 0: { command: 7 } },
+        presses: { 0: { command: 11 } },
         theirs: (t) =>
           t < 61 ? { guard: true, crouch: true } : t === 61 ? G : {},
         ticks: 100,

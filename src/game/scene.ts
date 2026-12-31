@@ -2,13 +2,13 @@ import Phaser from 'phaser';
 import { fitSaibaHead } from './saibaSprite';
 import { drawSaibaExpression } from './saibaExpression';
 import { commanderCard, drawCommanderCard } from './commanderCutIn';
-import { BattleMix } from './battleMix';
+import { deltaImages, inCrashFlight, skyBreakPose } from './saibaDeltaEffects';
+import { BattleMix, type VoiceFocus } from './battleMix';
 import { HeavenPiercer, piercerSink } from './heavenPiercer';
 import {
   loadSkillEffects,
   SkillEffects,
   SKILL_SHEET,
-  inCrashFlight,
   deltaAccent,
   deltaCountShift,
   fadeVoltekka,
@@ -100,6 +100,7 @@ import {
   NORMAL_COLOR,
   script,
 } from './animations';
+import { hitReaction } from './hitReactions';
 import type { Color, ObjectKey, Pose } from './animations';
 import {
   afterimageColor,
@@ -158,6 +159,9 @@ const kindOf = (id: string, key: string) =>
   id.endsWith(MARKED) ? 'line' : soundKinds.get(key);
 // The sound a cached voice's id names, past its owner.
 const soundOf = (id: string) => id.split(':')[1];
+// These two authored fighters keep their KO at the donor's slot 16.
+const knockoutCry = (key: string) =>
+  key === 'saiba-sound-16' || key === 'delta-sound-16';
 
 declare const __SCWU_E2E__: boolean;
 
@@ -2187,11 +2191,13 @@ export class TrainingScene extends Phaser.Scene {
       // A marked line keeps its gain, past the lines' lift (HPA-1081).
       id.endsWith(MARKED)
         ? 'marked'
-        : kind === 'line'
-          ? 'line'
-          : kind || voicedFighters.has(who)
-            ? 'effect'
-            : 'opponent',
+        : knockoutCry(key)
+          ? 'ko'
+          : kind === 'line'
+            ? 'line'
+            : kind || voicedFighters.has(who)
+              ? 'effect'
+              : 'opponent',
     );
   }
 
@@ -2274,15 +2280,18 @@ export class TrainingScene extends Phaser.Scene {
 
   private refreshBattleMix() {
     if (!this.battleMix) return;
-    let speaking = false;
+    let focus: VoiceFocus = 'normal';
     for (const id of this.lastLine.values()) {
       const voice = this.voices.get(id);
       if (voice?.isPlaying && kindOf(id, voice.key) === 'line') {
-        speaking = true;
-        break;
+        if (knockoutCry(voice.key)) {
+          focus = 'ko';
+          break;
+        }
+        focus = 'line';
       }
     }
-    this.battleMix.duck(speaking);
+    this.battleMix.duck(focus);
   }
 
   // `gain` scales this one playback's volume, where its event gives one, and
@@ -2862,6 +2871,45 @@ export class TrainingScene extends Phaser.Scene {
     });
   }
 
+  // These two inherited RYUKO's VS photograph. Frame their select
+  // portraits inside the moving 220 × 240 panel, pushing in on each line.
+  private vsPortrait(
+    sprite: Phaser.GameObjects.Image,
+    effect: Effect,
+    pose: Pose,
+  ) {
+    if (
+      !effect.screen ||
+      (effect.who !== 'saiba' && effect.who !== 'delta') ||
+      (effect.clip !== 54 && effect.clip !== 55) ||
+      pose.image !== 2003
+    )
+      return false;
+    this.paint(
+      sprite,
+      { ...pose, image: 419 },
+      this.faded(effect, effect.owner),
+      effect.who,
+      this.paletteOf(effect.who, effect.owner),
+    );
+    const line = script(effect.clip, effect.who).events.find(
+      (e) => e.op === 'sound',
+    );
+    const elapsed = Math.max(0, effect.age - (line?.t ?? 0));
+    const zoom = 1 + 0.14 * Math.sin(Math.PI * Math.min(1, elapsed / 24));
+    const scale = (218 * ART_SCALE * zoom) / sprite.width;
+    const width = Math.floor((218 * ART_SCALE) / scale);
+    const height = Math.floor((238 * ART_SCALE) / scale);
+    sprite
+      .setScrollFactor(0)
+      .setOrigin(0.5, 0)
+      .setPosition(effect.x, effect.y - 239 * ART_SCALE)
+      .setScale(scale)
+      .setFlip(effect.facing === -1, false)
+      .setCrop(Math.floor((sprite.width - width) / 2), 0, width, height);
+    return true;
+  }
+
   private place(
     sprite: Phaser.GameObjects.Image,
     who: Container,
@@ -2900,7 +2948,10 @@ export class TrainingScene extends Phaser.Scene {
         height: image.height,
       });
     }
-    return drawnPose(f, fighterPose(f));
+    const pose = drawnPose(f, fighterPose(f));
+    return f.who === 'delta' && f.branch === 17181
+      ? skyBreakPose(pose, f.age)
+      : pose;
   }
 
   update(_time: number, delta: number) {
@@ -3115,7 +3166,9 @@ export class TrainingScene extends Phaser.Scene {
           this.blacks[i].setVisible(false);
           return;
         }
-        const pose = this.pose(i);
+        const original = this.pose(i);
+        const reaction = hitReaction(f, original);
+        const pose = reaction?.pose ?? original;
         // Authored (HPA-1009): an authored fighter who shows nothing (DELTA's
         // CRASH INTRUDE, off the screen) casts no shadow.
         this.shadows[i].setVisible(
@@ -3149,6 +3202,9 @@ export class TrainingScene extends Phaser.Scene {
           sink && p.flip_x && this.game.renderer.type === Phaser.CANVAS
             ? pose.width * p.scale
             : 0;
+        // Rotate around the drawing's centre, restoring the usual top-left
+        // origin as soon as a reaction ends or is interrupted.
+        const pivot = reaction?.angle ? 0.5 : 0;
         // SHUWA's chest lamp shows his clock (HPA-1356), and DELTA's full
         // recall glows white (HPA-1010).
         this.paint(
@@ -3161,7 +3217,12 @@ export class TrainingScene extends Phaser.Scene {
         )
           .setDepth(depthOf(f.z, i))
           .setScale(ART_SCALE * p.scale)
-          .setPosition((p.left - back) * ART_SCALE, (p.top + sink) * ART_SCALE)
+          .setOrigin(pivot)
+          .setRotation(reaction?.angle ?? 0)
+          .setPosition(
+            (p.left - back + pivot * pose.width * p.scale) * ART_SCALE,
+            (p.top + sink + pivot * pose.height * p.scale) * ART_SCALE,
+          )
           .setFlip(p.flip_x, p.flip_y);
         if (sink)
           sprite.setCrop(
@@ -3220,7 +3281,8 @@ export class TrainingScene extends Phaser.Scene {
         // (0x404df1), and one yet to step has no display.
         sprite.setVisible(!!effect && effect.age >= 0);
         if (!effect || effect.age < 0) return;
-        // A pooled sprite may have drawn a rotated sweep on the last frame.
+        // A pooled sprite may have drawn a VS portrait or a rotated sweep.
+        if (sprite.isCropped) sprite.setCrop();
         sprite.setScale(ART_SCALE).setRotation(0);
         if (
           olderCount(effect, effects) ||
@@ -3272,22 +3334,8 @@ export class TrainingScene extends Phaser.Scene {
         const pose =
           dashPose(effect) ??
           animationFrame(effect.clip, effect.age, effect.who);
-        // DELTA's card scripts still show RYUKO (2003). Fit his taller
-        // select portrait to the same frame, anchored at the bottom.
-        if (effect.screen && effect.who === 'delta' && pose.image === 2003) {
-          this.paint(
-            sprite,
-            { ...pose, image: 419 },
-            this.faded(effect, effect.owner),
-            effect.who,
-            this.paletteOf(effect.who, effect.owner),
-          )
-            .setDepth(objectDepth(effect, setup))
-            .setScrollFactor(0)
-            .setOrigin(0.5, 1)
-            .setScale((ART_SCALE * pose.height) / sprite.height)
-            .setPosition(effect.x, effect.y + pose.dy * ART_SCALE)
-            .setFlip(effect.facing === -1, false);
+        if (this.vsPortrait(sprite, effect, pose)) {
+          sprite.setDepth(objectDepth(effect, setup));
           return;
         }
         // A KGT object draws its display's top left at its offset (0x40d39b),
@@ -3415,17 +3463,19 @@ export class TrainingScene extends Phaser.Scene {
           }));
         },
       );
-      // Authored (HPA-1080): the still afterimages of a wake (rules/wake.ts),
-      // behind both players, from the same sprites.
+      // Draw DELTA’s attack trail and the waiting copies from rules/wake.ts
+      // behind the fighters, using their original poses and palettes.
       const waiting = this.match.fighters.flatMap((f, index) =>
-        wakeImages(f).map((image, i) => ({
-          ...image,
-          who: f.who,
-          fighter: f.who,
-          palette: this.paletteOf(f.who, index),
-          depth: depthOf(FIGHTER_Z - 2, index) + i * 1e-10,
-          screen: false,
-        })),
+        (f.who === 'delta' ? deltaImages(f) : wakeImages(f)).map(
+          (image, i) => ({
+            ...image,
+            who: f.who,
+            fighter: f.who,
+            palette: this.paletteOf(f.who, index),
+            depth: depthOf(FIGHTER_Z - 2, index) + i * 1e-10,
+            screen: false,
+          }),
+        ),
       );
       const stills: ((typeof afterimages)[number] & { alpha?: number })[] = [
         ...waiting,

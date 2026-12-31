@@ -2378,22 +2378,22 @@ describe("DELTA's authored export", () => {
         17053, 17054, 17055, 17056,
         // His move memory's RIPOSTE, the spark of a catch, the slash of a cut
         // and the swipe after it (HPA-1009).
-        17060, 17061, 17062, 17063,
+        17060, 17061, 17062, 17063, 17064, 17065,
         // The lance's own effects: the arcs, the join's spark and the streaks.
         17070, 17071, 17072, 17073, 17074, 17075, 17076,
         // The entrance walk and its non-attacking projection.
         17080, 17081,
         // His supers (HPA-1010): VOLTEKKA and its three beam objects,
-        // its charge, FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
+        // FLASHBACK and its early end, FULL RECALL, PAYBACK with the tail
         // after a hit, the skid after a guard and the trail.
-        17110, 17111, 17112, 17113, 17114, 17120, 17121, 17130, 17140, 17141,
-        17142, 17143,
+        17110, 17111, 17112, 17113, 17120, 17121, 17130, 17140, 17141, 17142,
+        17143,
         // His crack at 30% life and BLASTER (HPA-1010): the crack, the ring
         // closing and the burst going out, the burst pose it reaches someone
         // in, the dazed stars and BLASTER's aura; BLASTER VOLTEKKA and its rays.
         17150, 17151, 17152, 17153, 17154, 17155, 17160, 17161, 17162,
         // His ECHO (HPA-1010) and its ring.
-        17170, 17171,
+        17170, 17171, 17180, 17181,
       ].map(String),
     );
     // Each stage is entered from the strike it follows, on a hit and on a
@@ -2789,6 +2789,8 @@ describe("DELTA's authored export", () => {
       spark: 17061,
       slash: 17062,
       swipe: 17063,
+      parry: { stance: 17064, ticks: 24, strike: 17065 },
+      stockParry: { stance: 17180, ticks: 60, strike: 17181 },
       // Clips of his own (HPA-1011), which the export numbers as it numbers
       // the cues' (the numbers are checked in deltaSounds.test.ts).
       chime: 'shard-learned.wav',
@@ -2992,6 +2994,8 @@ describe("DELTA's authored export", () => {
             'def swap(m): m["tell"] = "no-such-swap"',
             'def extra(m): m["reach"] = 150',
             'def no_box(mv): mv["17060"] = dict(mv["17060"], events=[e for e in mv["17060"]["events"] if e["op"] != "box"])',
+            'def parry_empty(m): m["parry"]["ticks"] = 0',
+            'def parry_late(m): m["parry"]["strike"] = m["riposte"]',
             'def r_lacks(m): del m["recall"]["bonus"]',
             'def r_zero(m): m["recall"]["ticks"] = 0',
             'def r_extra(m): m["recall"]["speed"] = 2',
@@ -2999,7 +3003,7 @@ describe("DELTA's authored export", () => {
             'def r_swap(m): m["recall"]["swap"] = "no-such-swap"',
             'def r_glow(m): m["recall"]["glow"] = dict(mode=0, r=10)',
             'def r_none(m): del m["recall"]',
-            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
+            'print(json.dumps(dict(good=run(), lacks=run(lacks), empty=run(empty), zero=run(zero), six=run(six), fraction=run(fraction), lost=run(lost), sound=run(sound), number=run(number), swap=run(swap), extra=run(extra), box=run(change_moves=no_box), slash=run(no_slash), parry_empty=run(parry_empty), parry_late=run(parry_late), r_lacks=run(r_lacks), r_zero=run(r_zero), r_extra=run(r_extra), r_lost=run(r_lost), r_swap=run(r_swap), r_glow=run(r_glow), r_none=run(r_none))))',
           ].join('\n'),
         ),
       ) as Record<string, string>;
@@ -3023,6 +3027,8 @@ describe("DELTA's authored export", () => {
       expect(refused.swap).toContain('not one of its swaps');
       expect(refused.extra).toContain("['reach']");
       expect(refused.box).toContain('has no box');
+      expect(refused.parry_empty).toContain('positive integers');
+      expect(refused.parry_late).toContain('immediate hit box');
       // The full recall (HPA-1010) is optional, and checked when there.
       expect(refused.r_none).toBe('exported');
       expect(refused.r_lacks).toContain("recall lacks ['bonus']");
@@ -5867,7 +5873,7 @@ describe("SAIBA's authored export", () => {
   it('adds her own sounds to the donor’s, the cues’ clips in order', () => {
     expect(own.sounds.map((s) => s.index)).toEqual([
       ...ryuko.sounds.map((s) => s.index),
-      ...Array.from({ length: 32 }, (_, i) => 20000 + i),
+      ...Array.from({ length: 33 }, (_, i) => 20000 + i),
     ]);
     expect(events('19104', 'sound')).toHaveLength(1);
   });

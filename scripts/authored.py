@@ -790,7 +790,13 @@ def memory_keys(memory):
     """The scripts a move memory plays (spec.json `memory`), which only the runtime enters: the riposte it answers with,
     the spark it shows at a catch, the slash it shows at a cut or turned-aside move and the swipe it plays there, and the
     payback its full recall ends in."""
-    return [memory[k] for k in ("riposte", "spark", "slash", "swipe")] + ([memory["recall"]["payback"]] if "recall" in memory else [])
+    keys = [memory[k] for k in ("riposte", "spark", "slash", "swipe")]
+    if "recall" in memory:
+        keys.append(memory["recall"]["payback"])
+    for name in ("parry", "stockParry"):
+        if name in memory:
+            keys.extend(memory[name][k] for k in ("stance", "strike"))
+    return keys
 
 
 def memory_data(who, spec, scripts, folder):
@@ -815,6 +821,18 @@ def memory_data(who, spec, scripts, folder):
         sys.exit(f"{who}'s memory lacks {lost}; refusing to export.")
     if bad := [k for k in MEMORY_FIELDS if k not in MEMORY_CLIPS and (type(memory[k]) is not int or memory[k] < 1)]:
         sys.exit(f"{who}'s memory has {bad}, which are not whole numbers from 1; refusing to export.")
+    for name in ("parry", "stockParry"):
+        if name not in memory:
+            continue
+        parry = memory[name]
+        if (not isinstance(parry, dict) or set(parry) != {"stance", "ticks", "strike"}
+                or any(type(n) is not int or n < 1 for n in parry.values())):
+            sys.exit(f"{who}'s memory {name} needs positive integers for stance, ticks and strike; refusing to export.")
+        strike = scripts.get(str(parry["strike"]), {})
+        if name == "parry" and not any(e["op"] == "box" and e["w"] and e["t"] == 0 for e in strike.get("events", [])):
+            sys.exit(f"{who}'s parry needs a strike with an immediate hit box; refusing to export.")
+        if name == "stockParry" and not any(e["op"] == "apply" and e["t"] == 0 for e in strike.get("events", [])):
+            sys.exit(f"{who}'s stockParry needs a strike that seizes the attacker immediately; refusing to export.")
     if "recall" in memory:
         recall = memory["recall"]
         if not isinstance(recall, dict):
@@ -844,7 +862,7 @@ def memory_data(who, spec, scripts, folder):
         sys.exit(f"{who}'s memory plays the clips {lost}, which its sound/ folder lacks; refusing to export.")
     if "tell" in memory and memory["tell"] not in spec.get("swaps", {}):
         sys.exit(f"{who}'s memory tell {memory['tell']!r} is not one of its swaps; refusing to export.")
-    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall"}):
+    if extra := sorted(set(memory) - set(MEMORY_FIELDS) - {"tell", "recall", "parry", "stockParry"}):
         sys.exit(f"{who}'s memory has {extra}, which are not memory settings; refusing to export.")
     return dict(memory)
 

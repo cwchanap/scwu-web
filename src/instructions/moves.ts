@@ -5503,7 +5503,7 @@ export const GUIDES_DATA = {
     art: FACES.delta,
     nameplate: 'delta/464.png',
     role: 'New fighter with 550 life',
-    tag: 'A lance fighter with 550 life and five stocks. His armour shows only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, spends his stocks on five supers, and cracks into BLASTER when his life falls to 30%.',
+    tag: 'A lance fighter with 550 life and five stocks. His armour shows only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, and cracks into BLASTER when his life falls to 30%.',
     ex: false,
     sections: [
       {
@@ -5521,7 +5521,7 @@ export const GUIDES_DATA = {
           {
             name: 'Guard',
             input: 'hold away',
-            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard. Blocked lance skills, FLASHBACK, PAYBACK and BLASTER VOLTEKKA deal 40% chip. ECHO follows the move it repeats.',
+            desc: 'Jumping attacks break a crouching guard. His armour comes on as he guards. His basic attacks do not chip a guard. Blocked lance skills, VOLTEKKA, FLASHBACK, PAYBACK and BLASTER VOLTEKKA deal 40% chip. ECHO follows the move it repeats.',
             cost: 0,
           },
           {
@@ -5617,6 +5617,12 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
+            name: 'CROSS GUARD',
+            input: '<span class="motion">→↓←</span><kbd>H</kbd>',
+            desc: 'Delta crosses his blades for 0.24 seconds. A melee strike triggers an immediate counter for 45 damage and knockdown. No stock or shards needed. Throws and shots get through. A miss leaves him open for 0.28 seconds.',
+            cost: 0,
+          },
+          {
             name: 'LANCE WALL',
             input: 'hold <kbd>E</kbd>',
             desc: 'The lance spins in front of him, up after 0.1 seconds. He walks forward behind it at half speed, but cannot jump, attack or walk back until it is down. It guards any blockable strike or shot from the front, high or low, and he takes no reaction. A throw gets through, and so does anything from behind, which ends the guard. Not through FULL RECALL or in BLASTER.',
@@ -5630,21 +5636,27 @@ export const GUIDES_DATA = {
         cost: true,
         rows: [
           {
+            name: 'SKY BREAK',
+            input: '<span class="motion">→↓→</span><kbd>H</kbd>',
+            desc: 'Press H with or just after the final → to spend one stock and brace for 0.6 seconds. A melee strike triggers a five-second invincible counter. A thrust, launch, three aerial cuts and a dive deal 90 damage in six hits and knock down. Throws and shots get through. A miss leaves him open for 0.32 seconds.',
+            cost: 1,
+          },
+          {
             name: 'VOLTEKKA',
             input: '<span class="motion">↓→↓→</span><kbd>G</kbd>',
-            desc: 'After the flash, his armour opens for half a second. Hit him then to interrupt and cost him the stock. His beam covers the whole screen ahead of him for five unblockable hits, 130 in total, and a knockdown. Jump over it or get behind him. He is invulnerable while firing and for 0.15 s after the beam ends.',
+            desc: 'Fires immediately across the screen. Five hits deal 130 damage and knock down. Block standing or crouching to take 10 per hit. Delta is invulnerable during the beam and for 0.15 seconds afterward.',
             cost: 1,
           },
           {
             name: 'FLASHBACK',
             input: '<span class="motion">↓←↓←</span><kbd>H</kbd>',
-            desc: 'Needs a learned shard: with none he does nothing and spends nothing. He cuts once for each learned shard, up to three, turning to the opponent and dashing through each time, so every cut lands wherever he stands. A guard can stop a cut. Each cut deals 64, or 25 through guard.',
-            cost: 1,
+            desc: 'Spend learned shards instead of stock. Delta turns and dashes through the opponent once per learned shard, up to three times. Each cut deals 50 damage or 20 on guard. The shards burn when the move ends.',
+            cost: 0,
           },
           {
             name: 'FULL RECALL',
             input: '<span class="motion">↓→↓→</span><kbd>H</kbd>',
-            desc: 'Above 30% life only. For up to 5 seconds every move counts as learned: strikes are caught and shots cut, but he cannot guard or raise LANCE WALL and starts no other super. It ends in PAYBACK, 140 and a knockdown, plus 25 for each move he caught, up to three (215 at most), or at once if the command is entered again. If a hit cracks him (BLASTER) before PAYBACK starts, he loses the finisher.',
+            desc: 'Requires more than 30% life. For 5 seconds, stay grounded and free to counter melee strikes at any reach and cut shots. Throws still land. Guard, LANCE WALL and other supers are disabled. PAYBACK deals 140 plus 25 per catch, up to 215. Repeat the command to fire early. On timeout he waits for a downed opponent to rise. A crystal break cancels the finisher.',
             cost: 3,
           },
           {

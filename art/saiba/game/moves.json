@@ -1719,6 +1719,102 @@
       ],
       "events": [],
       "own": true
+    },
+    "19060": {
+      "name": "Entrance: lift on the wind, fold the wings and land with the gust",
+      "frames": [
+        { "draw": "peace-1", "ticks": 8, "body": [] },
+        { "draw": "peace-2", "ticks": 8, "body": [] },
+        { "draw": "peace-3", "ticks": 8, "body": [] },
+        { "draw": "sanctus-5", "ticks": 6, "body": [] },
+        { "draw": "sanctus-6", "ticks": 6, "body": [], "at": [0, -11] },
+        { "draw": "sanctus-7", "ticks": 6, "body": [], "at": [0, -21] },
+        { "draw": "sanctus-8", "ticks": 8, "body": [], "at": [0, -29] },
+        { "draw": "sanctus-9", "ticks": 9, "body": [], "at": [0, -33] },
+        { "draw": "sanctus-8", "ticks": 9, "body": [], "at": [0, -32] },
+        { "draw": "sanctus-7", "ticks": 7, "body": [], "at": [0, -28] },
+        { "draw": "advent-1", "ticks": 7, "body": [], "at": [0, -21] },
+        { "draw": "advent-4", "ticks": 6, "body": [], "at": [0, -11] },
+        { "draw": "advent-5", "ticks": 12, "body": [] },
+        { "draw": "advent-6", "ticks": 8, "body": [] },
+        { "draw": "peace-3", "ticks": 6, "body": [] },
+        { "draw": "peace-2", "ticks": 5, "body": [] },
+        { "draw": "idle", "ticks": 6, "body": [] }
+      ],
+      "events": [
+        {
+          "t": 20,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19100,
+          "x": 0,
+          "y": -118
+        },
+        {
+          "t": 37,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19102,
+          "x": -105,
+          "y": -175
+        },
+        {
+          "t": 44,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19102,
+          "x": 94,
+          "y": -215
+        },
+        {
+          "t": 56,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19102,
+          "x": -48,
+          "y": -230
+        },
+        {
+          "t": 83,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19102,
+          "x": -96,
+          "y": -135
+        },
+        {
+          "t": 88,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19150,
+          "x": 15,
+          "y": 0
+        },
+        {
+          "t": 88,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19151,
+          "x": -65,
+          "y": 0
+        },
+        {
+          "t": 90,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19102,
+          "x": 58,
+          "y": -165
+        },
+        {
+          "t": 103,
+          "op": "spawn",
+          "flags": 5,
+          "action": 19100,
+          "x": 0,
+          "y": -118
+        }
+      ]
     }
   }
 }

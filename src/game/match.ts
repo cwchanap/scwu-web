@@ -136,6 +136,7 @@ import {
   memoryWall,
   recallBegin,
   recallPayback,
+  stockCounterHit,
 } from './rules/memory';
 import {
   cutObject,
@@ -1048,7 +1049,9 @@ export class Match {
     const key = KEYS[f.who].find(
       ([control]) => input[control] && !this.previous[i][control],
     );
-    if (key || clear) history.fill(0);
+    // An explicit command supplies its whole motion, just like a shortcut.
+    // A prior walk must not turn an injected ↓→H into DELTA's →↓→H.
+    if (key || clear || input.command) history.fill(0);
     if (key) [this.keyed[i], this.spent[i]] = [true, -1];
     // The word mirrors by +0xdf51 (0x414368), which the step's retarget turns
     // along with this tick's word (0x40e6df): it reads the nearest now.
@@ -2992,6 +2995,10 @@ export class Match {
                 this.delete(e),
               )
             : 0;
+          // SKY BREAK's first five contacts keep the striker suspended.
+          // The dive releases the hold (stop -1) before its lethal hit.
+          const counter = actor === self && stockCounterHit(self, other);
+          const heldHit = counter && other.hitStop === -1;
           const damage = this.loseLife(
             other,
             outgoingDamage(
@@ -3000,9 +3007,29 @@ export class Match {
               other,
               clockDamage(this, self, actor, -event.otherLife) + bonus,
             ),
+            1,
+            heldHit,
           );
           self.hits++;
           self.damage += damage;
+          if (counter) {
+            other.struck++;
+            // A held fighter never enters a hit pose. Play just the sound
+            // from their own light/heavy reaction until the dive takes over.
+            if (heldHit) {
+              const pose = other.struck % 2 ? 'hit' : 'hitHeavy';
+              const sound = animationFrame(pose, 0, other.who).events?.find(
+                (e) => e.op === 'sound',
+              );
+              if (sound)
+                this.runEvent(other, this.fighters.indexOf(other), sound);
+            }
+            // The count floats up. Keep it beside the passes and below the HUD.
+            this.showCount(self, other, {
+              x: other.x + self.facing * 150,
+              y: Math.max(-285, other.y - 120),
+            });
+          }
           if (other.hp === 0) this.knockOut(other);
         }
         addPower(self, event.selfPower);
@@ -4113,7 +4140,7 @@ export class Match {
     // With no target it clears its history and enters nothing (0x4112a1).
     // Authored (SCWU-81): the CPU's entries may ask of the match the marks
     // closing, lamp and low-life line (rules/needs.ts), read only when one does.
-    const input = (this.inputs[i] = f.target
+    const choice = f.target
       ? this.cpus[i]!.input(f, f.target, () => ({
           closing: marksClosing(this.effects, i),
           dark: lampState(this, f) === 'dark',
@@ -4132,7 +4159,10 @@ export class Match {
                 this.hostile(i, j),
             ),
         }))
-      : {});
+      : {};
+    // Still advance the CPU's random sequence for the following round.
+    // At zero life an instant attack must not fire before the result is read.
+    const input = (this.inputs[i] = f.hp > 0 ? choice : {});
     this.record(i, input, true);
     return input;
   }
