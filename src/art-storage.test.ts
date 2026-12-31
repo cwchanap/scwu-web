@@ -2,27 +2,28 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Every PNG and WAV under art/ is a DVC payload, the game/ files the exporter
-// reads included; Git holds their pointers and all text. A pointer may not
-// cover text: not art/ or a subject as a whole, nor a whole game/ folder or
-// its ui/ (the spec, palettes.json and the other JSON the exporter reads),
-// nor a single file other than a PNG or WAV.
+// Git holds the text files and DVC pointers under art/. Whole subjects,
+// game/ and ui/ include metadata, so they cannot be directory targets.
+const artBinary = /\.(png|wav|mp3)$/i;
+
 export function findArtStorageViolations(tracked: string[]): string[] {
-  return tracked.filter(
-    (path) =>
-      /\.(png|wav)$/i.test(path) ||
-      /^art\.dvc$/i.test(path) ||
-      /^art\/[^/]+\/game(\/ui)?\.dvc$/i.test(path) ||
-      (/^art\/.*\.[^./]+\.dvc$/i.test(path) &&
-        !/\.(png|wav)\.dvc$/i.test(path)) ||
-      (/^art\/[^/]+\.dvc$/i.test(path) && !/\.(png|wav)\.dvc$/i.test(path)),
-  );
+  return tracked.filter((path) => {
+    if (!/\.dvc$/i.test(path)) return artBinary.test(path);
+    const target = path.slice(0, -4);
+    if (artBinary.test(target)) return false;
+    return (
+      /^art(?:\/[^/]+(?:\/game(?:\/ui)?)?)?$/i.test(target) ||
+      /\.[^./]+$/.test(target)
+    );
+  });
 }
 
 describe('findArtStorageViolations', () => {
   it.each([
     'art/shuwa/sprites/idle.PNG',
     'art/toppa/fx/boom.WAV',
+    'art/stages/game/deck.mp3',
+    'art/stages/source/track.MP3',
     'art/newfighter/sprites/idle.png',
     'art/shuwa/game/drawings/idle.png',
     'art/hud/game/en-700.PNG',
@@ -42,6 +43,7 @@ describe('findArtStorageViolations', () => {
   it.each([
     'art/shuwa/game/drawings.dvc',
     'art/shuwa/game/ui/tile.png.dvc',
+    'art/stages/game/deck.mp3.dvc',
     'art/shuwa/game/spec.json',
     'art/shuwa/sprites/idle.png.dvc',
     'art/shuwa/sprites/idle.PNG.dvc',

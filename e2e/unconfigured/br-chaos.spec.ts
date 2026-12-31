@@ -184,7 +184,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
     if (!confirm || !/\/(stage|fighter)-/.test(url)) return route.continue();
     if (!openingFinished) {
       pending.add(url);
-      sawStage ||= /\/stage-(?:deck|rift)\.bin(?:[?#]|$)/.test(url);
+      sawStage ||= /\/stage-thunderbell\.bin(?:[?#]|$)/.test(url);
     } else {
       const who = /\/fighter-([a-z0-9-]+)\.bin/.exec(url)?.[1];
       if (who && !held && !bossLane.has(who)) {
@@ -200,7 +200,7 @@ test('CHAOS pauses while a due reinforcement pack is held, then resumes', async 
   });
 
   try {
-    // Seed 13 opens the pair lane on KIKI and CHUNG (HPA-1072).
+    // Seed 13 opens on Thunder Bell with KIKI and CHUNG (HPA-1072).
     await page.goto('/?seed=13');
     await enterChaos(page, () => {
       confirm = true;

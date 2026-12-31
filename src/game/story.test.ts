@@ -28,7 +28,7 @@ import {
   brLongBattle,
 } from './br-another';
 import { BR_LONG_LINEUPS } from './br-lineups';
-import { BR_LONG_STAGES } from './br-stages';
+import { BR_STAGES } from './br-stages';
 import { STAGE_ORDER } from './stages';
 
 const at = (story: Story) => story.step;
@@ -1698,9 +1698,9 @@ describe('B.R. LONG route', () => {
       expect(at(story), who).toBe(1);
       expect(next.kind, who).toBe('battle');
       if (next.kind !== 'battle') continue;
-      // A stage of the LONG pool (HPA-1236), bit 0 keeping the Continue
+      // A stage of the shared B.R. pool, bit 0 keeping the Continue
       // screen on a player KO.
-      expect(BR_LONG_STAGES, who).toContain(STAGE_ORDER[next.battle.stage - 1]);
+      expect(BR_STAGES, who).toContain(STAGE_ORDER[next.battle.stage - 1]);
       expect(next.battle.flags & 1, who).toBe(1);
       // The route marker survives the walk, a retry replays the same
       // lineup and a winner's run ends at the title.

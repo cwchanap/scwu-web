@@ -2,7 +2,7 @@ import { CHARACTERS, desperationOf, OMITTED_AUTHORED } from './characters';
 import type { Who } from './characters';
 import { BR_ANOTHER_LINEUPS, BR_LONG_LINEUPS } from './br-lineups';
 import { BOSSES, ROSTER } from './select';
-import { BR_LONG_STAGES, onStage, pickStage } from './br-stages';
+import { onStage, pickStage } from './br-stages';
 import { rand } from './standing';
 import type { Battle, Slot, Step } from './story';
 
@@ -416,12 +416,12 @@ export const brAnotherStory = (who: Who): readonly Step[] => {
 // fight all 17 seeded pairs alone. The ordinary route keeps its six
 // approved pairs in row order, seeds their entering order within each pair,
 // and seats its delayed and immediate partners. The run's seed also picks
-// its stage from the LONG pool (HPA-1236).
+// its stage from the shared B.R. pool.
 export const brLongPartner = (who: Who): Who =>
   who === 'zmega' ? 'rario' : 'zmega';
 export const brLongBattle = (who: Who, seed = 0): Battle => {
   const roles = sourceStep('ryuko', 63);
-  const stage = pickStage(BR_LONG_STAGES, seed);
+  const stage = pickStage(seed);
   const shuffle = seededShuffle(seed);
   if (BOSSES.some((boss) => boss === who)) {
     const players = shufflePairs(BR_PAIR_POOL, shuffle).flat();

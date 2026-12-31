@@ -1,6 +1,10 @@
 {
-  "skybridge": { "name": "Expo Skybridge", "music": "sakura" },
-  "beach": { "name": "Summer Shore", "music": "sakura" },
-  "deck": { "name": "Z Carrier Deck", "music": "brboss" },
-  "rift": { "name": "Chaos Rift", "music": "brboss" }
+  "skybridge": { "name": "Expo Skybridge", "cueSource": "sakura" },
+  "beach": { "name": "Summer Shore", "cueSource": "sakura" },
+  "deck": { "name": "Z Carrier Deck", "cueSource": "brboss" },
+  "rift": { "name": "Chaos Rift", "cueSource": "brboss" },
+  "hanami": { "name": "Lantern Ferry", "cueSource": "sakura" },
+  "lasttrain": { "name": "Petal Line", "cueSource": "sakura" },
+  "orrery": { "name": "Eclipse Throne", "cueSource": "brboss" },
+  "thunderbell": { "name": "Thunder Bell", "cueSource": "brboss" }
 }

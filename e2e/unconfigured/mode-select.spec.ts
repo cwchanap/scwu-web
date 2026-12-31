@@ -840,10 +840,9 @@ test('mode select: two-step routes by keyboard, Enter, Escape and taps', async (
 // CHAOS is the regular step's third sign (HPA-770). Its confirm — before
 // any skip input — loads demo 23 alone: the red DANGER!! HERE COMES NEW
 // CHALLENGER screen, no dialogue or boss-roll demo. The battle then opens
-// on a stage of the CHAOS pool (Z Carrier Deck or Chaos Rift, the run
-// seed's pick; HPA-1236) with the canvas counter and the
-// accessible status both reading the same 49 enemies for Ryuko.
-test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with the counter', async ({
+// on Summer Shore (seed 10), formerly exclusive to LONG, with its own
+// theme. The canvas and accessible status both count 49 enemies for Ryuko.
+test('regular B.R.: the third CHAOS sign enters demo 23 and Summer Shore with its theme and counter', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -861,7 +860,7 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with t
     confirmRoute,
     shown,
     skipToBattle,
-  } = await openArena(page);
+  } = await openArena(page, '/?seed=10');
 
   await press('g');
   await press('g');
@@ -888,15 +887,12 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with t
   expect(await routeCursorOver(ROW4, 'c')).toBeLessThan(70);
 
   const demos: string[] = [];
-  let stageOk = false;
   page.on('request', (request) => {
     const index = /\/packs\/demo-(\d+)\.bin/.exec(request.url())?.[1];
     if (index) demos.push(index);
   });
-  page.on('response', (response) => {
-    if (/\/packs\/stage-(?:deck|rift)\.bin(?:[?#]|$)/.test(response.url()))
-      stageOk = response.ok();
-  });
+  const stage = page.waitForResponse('**/packs/stage-beach.bin');
+  const theme = page.waitForResponse('**/sounds/beach.mp3');
   const demo23 = page.waitForResponse('**/packs/demo-23.bin', {
     timeout: 30_000,
   });
@@ -911,7 +907,8 @@ test('regular B.R.: the third CHAOS sign enters demo 23 and a CHAOS stage with t
   expect(demos).toEqual(['23']);
 
   await skipToBattle();
-  await expect.poll(() => stageOk, { timeout: 30_000 }).toBe(true);
+  expect((await stage).ok()).toBe(true);
+  expect((await theme).ok()).toBe(true);
   expect(demos).toEqual(['23']);
   await expect(player).toHaveAttribute('aria-valuemax', '510');
   await expect(health).toContainText('Enemies left: 49', { timeout: 30_000 });
@@ -1021,7 +1018,7 @@ test('regular B.R.: four signs walk and wrap to a tapped LONG, then a remembered
   // centre at 750, the spot the walk's arrow sits over — picks and
   // confirms it like a button. The keyboard confirm of a remembered
   // regular LONG stays in the next test. The twelve-enemy brawl on a
-  // stage of the LONG pool: SWW first (460), untimed — Ryuko's 510 bar
+  // stage of the shared B.R. pool: SWW first (460), untimed — Ryuko's 510 bar
   // beside it.
   // The partner's own initial trace: the screencast watch starts before
   // the confirming tap and keeps
@@ -1210,7 +1207,7 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
     skipToBattle,
     backToModeSelect,
     watchAlly,
-  } = await openArena(page);
+  } = await openArena(page, '/?seed=6');
 
   // Ryuko's B.R. route step: three rights to LONG, Enter starts it —
   // the keyboard confirm (the previous test taps the same sign). The
@@ -1237,8 +1234,13 @@ test('regular→boss: the remembered LONG lands on the boss route step', async (
   await press('d');
   await shown('route select', 'br-long');
   await expect.poll(() => boards(B4_LONG, B4_CHAOS), VIEW).toBeGreaterThan(30);
+  // Seed 6 brings LONG to Z Carrier Deck, formerly exclusive to CHAOS.
+  const stage = page.waitForResponse('**/packs/stage-deck.bin');
+  const theme = page.waitForResponse('**/sounds/deck.mp3');
   await confirmRoute(() => press('Enter'));
   const regularLong = await skipToBattle();
+  expect((await stage).ok()).toBe(true);
+  expect((await theme).ok()).toBe(true);
   const openingHostiles = regularLong.seats.filter((r) => r.side === 'hostile');
   expect(
     openingHostiles

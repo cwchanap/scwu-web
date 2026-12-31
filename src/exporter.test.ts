@@ -1186,14 +1186,14 @@ describe('exporter fingerprint', () => {
 // order after the 18 originals.
 const authoredStages = JSON.parse(
   readFileSync('art/stages/game/stages.json', 'utf8'),
-) as Record<string, { name: string; music: string }>;
+) as Record<string, { name: string; cueSource: string }>;
 
 // The stage catalog (generated stage-catalog.json, src/game/stages.ts): the
 // pinned 18-stage order with the authored stages after it, each stage's name
 // and width, and the thumbnail derived from its lowest-indexed exported
 // frame.
 describe('stage catalog', () => {
-  it('pins the 18 stages in export order, then the four authored ones', () => {
+  it('pins the 18 stages in export order, then the authored ones', () => {
     expect(STAGE_ORDER).toEqual([
       'court',
       'train',
@@ -1217,6 +1217,10 @@ describe('stage catalog', () => {
       'beach',
       'deck',
       'rift',
+      'hanami',
+      'lasttrain',
+      'orrery',
+      'thunderbell',
     ]);
     expect(STAGE_ORDER.slice(18)).toEqual(Object.keys(authoredStages));
   });
@@ -1229,16 +1233,16 @@ describe('stage catalog', () => {
   });
 
   it('takes an authored stage’s name from stages.json and its width from its picture', () => {
-    const widths = { skybridge: 1280, beach: 1280, deck: 1920, rift: 1280 };
     for (const [stage, spec] of Object.entries(authoredStages)) {
-      const key = stage as keyof typeof widths;
+      const key = stage as keyof typeof STAGES;
+      const width = key === 'deck' ? 1920 : 1280;
       expect(STAGE_CATALOG[key].name, stage).toBe(spec.name);
       expect(STAGES[key].name, stage).toBe(spec.name);
-      expect(STAGE_CATALOG[key].width, stage).toBe(widths[key]);
+      expect(STAGE_CATALOG[key].width, stage).toBe(width);
       expect(STAGES[key].images, stage).toEqual([
         {
           index: 0,
-          width: widths[key],
+          width,
           height: 960,
           filename: `stages/${stage}/0.png`,
           own: true,
@@ -1247,10 +1251,10 @@ describe('stage catalog', () => {
     }
   });
 
-  it('shows an authored stage’s picture held at its top left, scrolled with the floor, and plays its music stage’s track', () => {
+  it('shows an authored stage’s picture held at its top left, scrolled with the floor, and loops its own theme', () => {
     for (const [stage, spec] of Object.entries(authoredStages)) {
       const record = STAGES[stage as keyof typeof STAGES];
-      const donor = STAGES[spec.music as keyof typeof STAGES];
+      const donor = STAGES[spec.cueSource as keyof typeof STAGES];
       const [picture, ...music] = record.objects;
       expect(picture!.z, stage).toBe(0xc);
       const scroll = record.scroll as Record<string, number[]>;
@@ -1261,7 +1265,7 @@ describe('stage catalog', () => {
         events: [],
         frames: [{ image: 0, dx: 0, dy: 0, duration: 0 }],
       });
-      // The music stage's objects that only cue its track, as they are.
+      // Keep the source’s playback timing and replace only the audio.
       expect(music.length, stage).toBeGreaterThan(0);
       const donorScripts = donor.scripts as Record<string, unknown>;
       const donorScroll = donor.scroll as Record<string, number[]>;
@@ -1274,9 +1278,15 @@ describe('stage catalog', () => {
       for (const [key, script] of Object.entries(scripts))
         if (key !== String(picture!.action))
           expect(script, `${stage} ${key}`).toEqual(donorScripts[key]);
-      expect(record.sounds, stage).toEqual(
-        donor.sounds.filter((sound) => sound.loop),
-      );
+      const filename = `sounds/${stage}.mp3`;
+      expect(record.sounds, stage).toEqual([
+        {
+          index: donor.sounds.find((sound) => sound.loop)!.index,
+          loop: true,
+          filename,
+        },
+      ]);
+      expect(manifest.files, stage).toContain(filename);
     }
   });
 
