@@ -9,4 +9,17 @@ here=${BASH_SOURCE[0]%/*}
 if [ "$here" = "${BASH_SOURCE[0]}" ]; then here=.; fi
 CDPATH='' cd -- "$here/.."
 . scripts/dvc_pointers.sh
-exec "${DVC:-dvc}" pull "$@" "${pointers[@]}"
+pull=("${DVC:-dvc}" pull "$@" "${pointers[@]}")
+if [[ ${GITHUB_ACTIONS:-} != true ]]; then exec "${pull[@]}"; fi
+
+# Drive can exhaust the CI service account's per-minute quota mid-pull.
+# Retry once on the same runner so DVC reuses the files already cached.
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+status=0
+"${pull[@]}" 2>&1 | tee "$log" || status=$?
+if (( status == 0 )); then exit 0; fi
+grep -Eq 'rateLimitExceeded|userRateLimitExceeded|Units per minute per user' "$log" || exit "$status"
+echo "Google Drive rate limit reached. Retrying the asset pull in 65 seconds." >&2
+sleep 65
+"${pull[@]}"
