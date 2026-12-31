@@ -3374,8 +3374,9 @@ export class Match {
       this.battle &&
       !this.br &&
       this.fighters.length === 2 &&
-      this.fighters.some((f) => f.who === 'fivetimes' && f.opening) &&
-      this.fighters.some((f) => f.who === 'saiba')
+      // DoraEmon has no card and needs the camera walls for his charge.
+      this.fighters[1].who !== 'dora' &&
+      this.fighters.some((f) => f.who === 'fivetimes' && f.opening)
     );
   }
 
@@ -5218,7 +5219,7 @@ export class Match {
     // modes it moves halfway to its aim each tick (0x40b022–0x40b080).
     const view = this.view();
     const aim = this.aim();
-    // The Commander and SAIBA each step 430 pixels in from a stage wall.
+    // The Commander and his Story rivals step in from the stage walls.
     // Clamping that setup to the viewport makes them pass each other
     // behind the panels and salute with their backs to one another.
     stageWalls = Boolean(

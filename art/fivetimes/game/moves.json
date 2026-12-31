@@ -1506,7 +1506,7 @@
         { "image": 122, "dx": 0, "dy": 7, "ticks": 10, "body": [] },
         { "image": 118, "dx": 0, "dy": 7, "ticks": 8, "body": [] },
         { "image": 113, "dx": 0, "dy": 12, "ticks": 9, "body": [] },
-        { "draw": "call", "ticks": 45, "body": [] },
+        { "draw": "comet-finish", "ticks": 45, "body": [] },
         { "draw": "two-windup", "ticks": 16, "body": [] },
         { "draw": "two-cut", "ticks": 6, "body": [] },
         { "draw": "comet-finish", "ticks": 39, "body": [] },
