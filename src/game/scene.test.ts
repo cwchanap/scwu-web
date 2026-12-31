@@ -565,27 +565,37 @@ describe('DELTA visual feedback', () => {
 });
 
 describe('5-TIMES skill effects', () => {
-  it('carries the SKY CLEAVER trail upward through contact, then fades it out', () => {
+  it('hands a late SKY CLEAVER hit to the crescent without restarting the trail', () => {
     const { scene, view, artIn } = boot();
     artIn();
     const fx = view.skillEffects as SkillEffects;
     const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
-    const [five] = match.fighters;
+    const [five, target] = match.fighters;
+    target.x = five.x + 345;
     const added = vi.spyOn(scene.add, 'image');
-    const visible = () =>
-      added.mock.results.map((r) => r.value).filter((s) => s.visible);
-    match.effects = [];
-    five.branch = 18110;
-    five.age = 6;
-    fx.draw(match, []);
-    const low = visible()[0].y;
-    five.branch = 18111;
-    five.age = 4;
-    fx.draw(match, []);
-    expect(visible()[0].y).toBeLessThan(low);
-    five.age = 17;
-    fx.draw(match, []);
-    expect(visible()).toHaveLength(0);
+    const arc = scene.add.graphics();
+    vi.spyOn(scene.add, 'graphics').mockReturnValue(arc);
+    const edge = vi.spyOn(arc, 'lineTo');
+    const draw = () => {
+      fx.draw(
+        match,
+        match.effects.map(() => scene.add.image(0, 0, 'original')),
+      );
+      return added.mock.results
+        .map((r) => r.value)
+        .filter((s) => s.visible && s.frame === 5);
+    };
+    // Ryuko walks into the box near the end of its active window.
+    for (let t = 0; t <= 16; t++)
+      match.step({ hitUp: t === 0 }, { left: true });
+    expect([five.branch, five.age]).toEqual([18110, 16]);
+    const trail = draw();
+    expect(trail.length).toBeGreaterThan(0);
+    const tip = Math.min(...trail.map((s) => s.y));
+    match.step({}, {});
+    expect(five.branch).toBe(18111);
+    expect(draw()).toHaveLength(0);
+    expect(edge.mock.calls.some(([, y]) => y <= tip)).toBe(true);
   });
 
   it.each([1, -1] as const)(

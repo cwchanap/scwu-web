@@ -365,8 +365,7 @@ export class SkillEffects {
     this.stamp(colour + 1, x, y, 110 * power, size * (2.6 + burst), 0.9);
   }
 
-  // Trace the axe from the floor up past the opponent. The hit branch
-  // starts on contact, so its first frame continues the active swing.
+  // Trace the swing until a clean hit hands it off to the wider crescent.
   private skyCleaver(x: number, y: number, d: number, t: number) {
     if (t < 4 || t >= 24) return;
     const head = Math.min(1, (t - 4) / 10);
@@ -408,7 +407,8 @@ export class SkillEffects {
     this.shadeStage(0.48 * fade);
     const arc = (this.cleaverArc ??= this.scene.add.graphics().setDepth(front));
     const start = 1.41 - lift * 2.4;
-    const end = -0.24 - sweep * 0.91 - Math.min(1, lift * 2) * 0.89;
+    // Start above the trail's highest point even on a late hit.
+    const end = -0.5 - sweep * 0.65 - Math.min(1, lift * 2) * 0.89;
     const band = (radius: number, width: number, colour: number) => {
       arc.fillStyle(colour, fade).beginPath();
       for (let i = 0; i <= 48; i++) {
@@ -569,10 +569,8 @@ export class SkillEffects {
       t = f.age;
     if (f.who === 'fivetimes') {
       if (f.branch === 18091) this.cometCut(f, match);
-      else if (f.branch === 18110 || f.branch === 18111) {
-        if (f.branch === 18111) this.skyCleaverArc(x, y, d, t - f.hitStop);
-        this.skyCleaver(x, y, d, f.branch === 18111 ? t + 9 : t);
-      }
+      else if (f.branch === 18110) this.skyCleaver(x, y, d, t);
+      else if (f.branch === 18111) this.skyCleaverArc(x, y, d, t - f.hitStop);
     } else if (f.who === 'shuwa') {
       if (ray(f)) {
         // The alternate startup (265/279) fires ten ticks earlier.

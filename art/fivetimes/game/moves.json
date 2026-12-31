@@ -120,6 +120,13 @@
         { "t": 20, "op": "window", "mode": 2, "min": 40, "max": 50 },
         { "t": 20, "op": "sound", "index": 58 },
         {
+          "t": 20,
+          "op": "screen",
+          "x": { "type": 4, "amplitude": 8, "frames": 5 },
+          "y": { "type": 4, "amplitude": 5, "frames": 5 }
+        },
+        { "t": 33, "op": "sound", "index": 58 },
+        {
           "t": 33,
           "op": "spawn",
           "flags": 5,
@@ -127,6 +134,7 @@
           "x": 59,
           "y": -102
         },
+        { "t": 46, "op": "sound", "index": 58 },
         {
           "t": 46,
           "op": "spawn",
@@ -135,6 +143,7 @@
           "x": 59,
           "y": -102
         },
+        { "t": 59, "op": "sound", "index": 58 },
         {
           "t": 59,
           "op": "spawn",
@@ -143,6 +152,7 @@
           "x": 59,
           "y": -102
         },
+        { "t": 72, "op": "sound", "index": 58 },
         {
           "t": 72,
           "op": "spawn",
