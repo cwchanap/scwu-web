@@ -86,7 +86,11 @@ import {
   wakeStreak,
   sunk,
 } from './rules';
-import { GENERATED_PALETTE_BASE, generatedColor } from './palettes';
+import {
+  GENERATED_PALETTE_BASE,
+  generatedColor,
+  shuwaSuitSeams,
+} from './palettes';
 import {
   animationFrame,
   BLACK,
@@ -2597,6 +2601,11 @@ export class TrainingScene extends Phaser.Scene {
         colors.set(edge, outline);
     }
     const { data } = pixels;
+    if (
+      who === 'shuwa' &&
+      [7000, 7001, 7002, 7010, 7011, 7012, 7013].includes(image)
+    )
+      shuwaSuitSeams(data, source.width);
     for (let i = 0; i < data.length; i += 4) {
       const color = colors.get(
         (data[i] << 16) | (data[i + 1] << 8) | data[i + 2],

@@ -411,6 +411,9 @@ cut from the game.
   `clipImages`) give two drawings.
 - `blockImpact` names the `images` IDs for standing, low and airborne contact (`stand`, `low`, `air`). The held guard
   stays separate. The block keeps its boxes, events and timing as it returns to that guard.
+- `hitImpact` gives grounded hits their own drawings and sounds. `flinches` names two alternating voice clips.
+  Each light contact plays the next sequence in `chain`, cycling back to the first. Heavy hits play `heavy`.
+  Each sequence contains one or more `[image, ticks]` pairs using an `images` ID and a positive whole tick count.
 - `results` supplies `winStand`, `win` and `draw` as sequences of `[image, ticks]` pairs. The shared lead-in
   `winStand` plays once. The scene holds the last pose. Add voice lines with `cues` on the chosen frame. A donor's result pose
   that plays from a script instead (3-TIMES's rolling win) stays unless `results` replaces it.

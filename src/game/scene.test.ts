@@ -5210,11 +5210,13 @@ describe('mode select (HPA-765)', () => {
     ]);
   });
 
-  it('colours every torn En300 edge with SHUWA’s suit outline', () => {
+  it('colours SHUWA’s torn, guard and recoil seams with the suit outline', () => {
     const { view } = boot();
     const textures = view.textures as Phaser.Textures.TextureManager;
     const create = textures.createCanvas;
-    const edges = [0x782808, 0x906018, 0x580810, 0xa81018];
+    // The first brown borders the suit. The last belongs to the lantern
+    // except on the torn En300 drawing, where every edge belongs to the suit.
+    const edges = [0x782808, 0x906018, 0x580810, 0xa81018, 0x906018];
     const rgba = (c: number) => [c >> 16, (c >> 8) & 255, c & 255, 255];
     let rendered: Phaser.Textures.CanvasTexture;
     textures.get = () =>
@@ -5236,12 +5238,24 @@ describe('mode select (HPA-765)', () => {
       who: Who,
       palette: number,
     ) => string;
-    const outline = CHARACTERS.shuwa.palettes.find(([c]) => c === edges[0])!;
-    for (let palette = 1; palette < outline.length; palette++) {
+    for (let palette = 1; palette <= GENERATED_PALETTE_BASE; palette++) {
+      const mapped = (color: number) =>
+        palette === GENERATED_PALETTE_BASE
+          ? generatedColor(color, palette)
+          : CHARACTERS.shuwa.palettes.find(([c]) => c === color)![palette];
+      const outline = rgba(mapped(edges[0]));
       recolor.call(view, 421, 'shuwa', palette);
       expect([...rendered!.getData(0, 0, edges.length, 1).data]).toEqual(
-        edges.flatMap(() => rgba(outline[palette])),
+        edges.flatMap(() => outline),
       );
+      for (const image of [7000, 7001, 7002, 7010, 7011, 7012, 7013]) {
+        recolor.call(view, image, 'shuwa', palette);
+        expect([...rendered!.getData(0, 0, edges.length, 1).data]).toEqual([
+          ...outline,
+          ...outline,
+          ...edges.slice(2).flatMap((c) => rgba(mapped(c))),
+        ]);
+      }
     }
   });
 
