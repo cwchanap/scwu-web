@@ -194,6 +194,11 @@ export type FighterData = typeof ryuko & {
   // colour swaps it shows on his drawings (export_authored).
   lamp?: Lamp;
   swaps?: Swaps;
+  hitImpact?: {
+    flinches: [number, number];
+    chain: import('./animations').Pose[][];
+    heavy: import('./animations').Pose[];
+  };
   // Authored (HPA-1357): a second body, which the match plays by rules/giant.ts.
   form?: Form;
   // Authored (HPA-1008): an armour he wears while he attacks or defends

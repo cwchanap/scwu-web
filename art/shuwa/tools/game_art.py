@@ -250,7 +250,7 @@ def main(raw, refs_dir, round7, data, assets, out):
     committed = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
     # Keep each custom pose with its own anchor. If either is missing, take both from the game art.
     fixed = ("lantern-low", "lantern-lift", "lantern-high", "spent", "lights-out", "brace", "brace-low", "brace-air",
-             "en300-bare", "en300-gear")
+             "en300-bare", "en300-gear", "recoil-head", "recoil-body", "recoil-stagger", "recoil-recover")
     game = HERE / "game"
     game_anchors = json.loads((game / "anchors.json").read_text())
     for name in fixed:

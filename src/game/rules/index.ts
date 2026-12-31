@@ -1,4 +1,5 @@
 import type { Color, Pose } from '../animations';
+import { CHARACTERS, type FighterData } from '../characters';
 import type { Fighter } from '../matchTypes';
 import { armourFlashFrame, armourPose } from './armour';
 import { clockPips, clockSwap } from './clock';
@@ -101,9 +102,40 @@ export function readout(match: ClockMatch, f: Fighter): Readout | undefined {
 export const sunk = (f: Fighter, height: number): number =>
   plantedSink(f, height);
 
-// The drawing the fighter shows for `pose` (scene.ts): its armour's twin of
-// it while the armour is on, else the pose itself.
-export const drawnPose = (f: Fighter, pose: Pose): Pose => armourPose(f, pose);
+// Keep the reaction's timeline and boxes. The feet stay planted even when
+// the underlying rapid-hit script alternates standing and airborne frames.
+export function drawnPose(f: Fighter, pose: Pose): Pose {
+  const impact = (CHARACTERS[f.who] as FighterData).hitImpact;
+  if (
+    impact &&
+    !pose.held &&
+    f.y === 0 &&
+    (f.action === 'hit' ||
+      f.action === 'hitRapid' ||
+      f.action === 'hitHeavy' ||
+      f.action === 'hitPull')
+  ) {
+    // The next contact is counted one tick before its reaction starts.
+    const contact = Math.max(0, f.contactsTaken - (f.pending ? 1 : 0) - 1);
+    const sequence =
+      f.action === 'hitHeavy'
+        ? impact.heavy
+        : impact.chain[
+            f.action === 'hitPull' ? 1 : contact % impact.chain.length
+          ];
+    // Reaction age freezes in hit-stop and resets on the next hit.
+    let age = f.age;
+    let frame = sequence[0];
+    for (const next of sequence) {
+      frame = next;
+      if (age < frame.duration) break;
+      age -= frame.duration;
+    }
+    const { image, width, height, dx, dy } = frame;
+    return { ...pose, image, packed_image: image, width, height, dx, dy };
+  }
+  return armourPose(f, pose);
+}
 
 // The frame drawn over the fighter this tick (scene.ts), placed in source px
 // from him: its armour's flash while one plays, else none.

@@ -226,16 +226,23 @@ describe('DRILL TOSS (↓←G)', () => {
     expect(r.f.hp).toBe(440);
   });
 
-  it.each([
-    ['alex', 267],
-    ['shuwa', 12267],
-  ] as const)('lets %s catch the drill and fire back', (who, caught) => {
-    const r = rig(0, 510, 'practice', who);
+  it('lets ALEX catch the drill and fire back', () => {
+    const r = rig(0, 510, 'practice', 'alex');
     const hp = [r.f.hp, r.other.hp];
     motion('d b b+G').forEach((input, i) => r.step(input, { iori: i === 2 }));
-    r.until(() => playing(r.other) === caught, 40);
+    r.until(() => playing(r.other) === 267, 40);
     r.until(() => r.f.hp < hp[0], 40);
     expect(r.other.hp).toBe(hp[1]);
+  });
+
+  it('hits SHUWA through the reach of ULTRA CATCH', () => {
+    const r = rig(0, 510, 'practice', 'shuwa');
+    const hp = r.other.hp;
+    motion('d b b+G').forEach((input, i) => r.step(input, { iori: i === 2 }));
+    expect(playing(r.other)).toBe(16010);
+    r.idle(100);
+    expect(r.f.hp).toBe(440);
+    expect(r.other.hp).toBeLessThan(hp);
   });
 
   it.each([

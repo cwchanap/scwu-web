@@ -1,6 +1,6 @@
 {
   "air-guard": { "anchor": [33, 158], "size": [85, 158] },
-  "air-hit": { "anchor": [41, 179], "size": [97, 144] },
+  "air-hit": { "anchor": [41, 144], "size": [97, 144] },
   "air-hit-up": { "anchor": [41, 164], "size": [97, 144] },
   "ankle": { "anchor": [63, 125], "size": [158, 125] },
   "aura-1": { "anchor": [64, 231], "size": [131, 225] },
@@ -111,6 +111,10 @@
   "puff-1": { "anchor": [14, 12], "size": [28, 12] },
   "puff-2": { "anchor": [21, 18], "size": [42, 18] },
   "puff-3": { "anchor": [23, 22], "size": [46, 19] },
+  "recoil-body": { "anchor": [92, 210], "size": [184, 210] },
+  "recoil-head": { "anchor": [92, 210], "size": [184, 210] },
+  "recoil-recover": { "anchor": [92, 210], "size": [184, 210] },
+  "recoil-stagger": { "anchor": [92, 210], "size": [184, 210] },
   "salute": { "anchor": [57, 177], "size": [101, 178] },
   "screw-1": { "anchor": [65, 151], "size": [176, 151] },
   "screw-2": { "anchor": [60, 178], "size": [121, 178] },

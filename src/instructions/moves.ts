@@ -5178,7 +5178,7 @@ export const GUIDES_DATA = {
     art: FACES.shuwa,
     nameplate: 'shuwa/464.png',
     role: 'New fighter with 480 life',
-    tag: 'A new fighter with 480 life and basic attacks of his own, still on RYUKO’s throw, with moves borrowed from DoraEmon, ALEX, ZOMA and REMU. His chest lamp is a three-minute clock that every skill hangs on. In story mode and B.R. he runs RYUKO’s route with TOPPA at his side.',
+    tag: 'Walk in behind ULTRA SLASH and catch a guarding opponent with ULTRA CATCH. Use Chuck to win back time on the chest lamp, or spend the red minute firing stronger beams. SHUWA teams up with TOPPA in Story and B.R.',
     ex: false,
     sections: [
       {
@@ -5276,9 +5276,9 @@ export const GUIDES_DATA = {
             cost: 0,
           },
           {
-            name: 'BARRIER',
+            name: 'ULTRA CATCH',
             input: '<span class="motion">↓→</span><kbd>H</kbd> or <kbd>F</kbd>',
-            desc: 'A wall of light at his palms. A projectile that meets it flies back at the thrower.',
+            desc: 'Step in, lift a grounded opponent overhead through guard and slam them down for 40 damage (32 with a dark lamp). Reaches farther than Chuck. Jump to escape or punish a miss.',
             cost: 0,
           },
           {

@@ -1047,7 +1047,7 @@ export function scan(
             ? 'near'
             : 'far';
     // Authored (HPA-1356): SHUWA's SWING (←↓→H) and ULTRA SWING (→↓←→↓←G)
-    // do nothing, rather than BARRIER's ↓→H or ULTRA SLASH's ↓←G inside
+    // do nothing, rather than ULTRA CATCH's ↓→H or ULTRA SLASH's ↓←G inside
     // them. The motion is used up: the ticks before this one keep only the
     // buttons held now, so neither it nor its press enters anything later.
     if (stance && entry.swallows?.includes(stance)) {

@@ -195,7 +195,8 @@ describe('DELTA in a crowd', () => {
     let on = 0;
     let echoed = 0;
     let learned = 0;
-    run(match, 5, (t) => {
+    // OGI lands a clean opener before SHUWA can interrupt him.
+    run(match, 1, (t) => {
       if (t >= 600) brink(one);
       if (one.phase?.on) on++;
       if (match.effects.some((e) => e.echo)) echoed++;
@@ -204,6 +205,27 @@ describe('DELTA in a crowd', () => {
     expect(on).toBeGreaterThan(CRACKED);
     expect(echoed).toBeGreaterThan(0);
     expect(learned).toBeGreaterThan(0);
+  }, 120_000);
+
+  it('keeps the two throws separate when SHUWA catches OGI as GON throws DELTA', () => {
+    const match = Match.story('delta', brawl(), 3);
+    const [one, gon, ogi] = match.fighters;
+    const shuwa = match.fighters.find((f) => f.who === 'shuwa')!;
+    let heldLife = 0;
+    let slammed = false;
+    run(match, 5, (t) => {
+      if (t >= 600) brink(one);
+      if (one.held?.holder === gon && ogi.held?.holder === shuwa)
+        heldLife = ogi.hp;
+      if (heldLife && !slammed && ogi.action === 'slamBounce') {
+        expect(ogi.held).toBeNull();
+        expect(heldLife - ogi.hp).toBe(40);
+        // GON's throw cannot teach DELTA a move.
+        expect(one.memory?.slots ?? []).toHaveLength(0);
+        slammed = true;
+      }
+    });
+    expect(slammed).toBe(true);
   }, 120_000);
 
   it('as two CPU enemies, keeps each one’s memory, phase and CPU table his own', () => {

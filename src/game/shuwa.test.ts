@@ -143,7 +143,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       'SHUWATCH',
       'SPECIUM',
     ]);
-    expect(names.slice(14, 16)).toEqual(['BARRIER', 'RECHARGE']);
+    expect(names.slice(14, 16)).toEqual(['ULTRA CATCH', 'RECHARGE']);
     expect(entriesOf('shuwa')[21]).toMatchObject({
       air: 0,
       near: 0,
@@ -162,7 +162,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
         crouch: 0,
         swallows: ['near', 'far'],
       });
-    // His keys: Ryuko's where his moves keep her numbers, BARRIER on F (her
+    // His keys: Ryuko's where his moves keep her numbers, ULTRA CATCH on F (her
     // IORI key) and RECHARGE on E (her EX key).
     expect(KEYS.shuwa).toEqual([
       ['getterBeam', 4],
@@ -470,12 +470,9 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     ['d b d b b+K', 'FLASH BEAM', 200, 16000],
     ['d f d f f+P', 'SPECIUM RAY', 200, 264],
     ['d f d f f+K', 'THREE MINUTES', 200, 292],
-    // HPA-1305's: SPECIUM is her EX Fire (231), the others grafted
-    // (export_authored graft: DoraEmon's 278, ALEX's 261, ZOMA's 229, REMU's
-    // 347 at 11000, 12000, 13000 and 14000 on).
     ['d f f+P', 'SPECIUM', 200, 231],
     ['f d df df+P', 'SHUWATCH', 200, 11278],
-    ['d f f+K', 'BARRIER', 200, 12261],
+    ['d f f+K', 'ULTRA CATCH', 200, 16010],
     ['d n d d+P', 'RECHARGE', 200, 13229],
     ['f d b f f+P', 'GIANT STEP', 250, 14347],
   ] as const)('enters %s as %s', (text, _name, gap, action) => {
@@ -536,14 +533,14 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 
   // HPA-1356 took out SWING (←↓→H) and ULTRA SWING (→↓←→↓←G), RYUKO's
   // grabs: their full motions do nothing, near or far, though they end in
-  // BARRIER's ↓→H and ULTRA SLASH's ↓←G, which still play on their own. RYUKO keeps
+  // ULTRA CATCH's ↓→H and ULTRA SLASH's ↓←G, which still play on their own. RYUKO keeps
   // her DST on that motion, and her DST and CGA keys do nothing for him.
   // The third presses H once he stands again: used up, the held H plays no
   // kick on the next tick either.
   it.each([
-    ['b d f f+K', 'd f f+K', 'BARRIER', 12261],
+    ['b d f f+K', 'd f f+K', 'ULTRA CATCH', 16010],
     ['f d b f d b b+P', 'd b b+P', 'ULTRA SLASH', 226],
-    ['b d f n n n n f+K', 'd f f+K', 'BARRIER', 12261],
+    ['b d f n n n n f+K', 'd f f+K', 'ULTRA CATCH', 16010],
   ] as const)(
     'does nothing for %s, yet %s still plays %s',
     (removed, inner, _name, action) => {
@@ -574,11 +571,11 @@ describe('SHUWA (authored, donor RYUKO)', () => {
   });
 
   // His keys for the new moves: DRILL's for SHUWATCH, MUSASHI's for GIANT
-  // STEP (a stock), IORI's (F) for BARRIER and EX's (E) for RECHARGE.
+  // STEP (a stock), IORI's (F) for ULTRA CATCH and EX's (E) for RECHARGE.
   it.each([
     ['drill', 'SHUWATCH', 11278, 3],
     ['musashi', 'GIANT STEP', 14347, 2],
-    ['iori', 'BARRIER', 12261, 3],
+    ['iori', 'ULTRA CATCH', 16010, 3],
     ['ex', 'RECHARGE', 13229, 3],
   ] as const)('enters %s as %s', (key, _name, action, stock) => {
     const his = run('shuwa', (t) => ({ [key]: t === 2 }), {
@@ -627,21 +624,70 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     ]);
   });
 
-  it("sends RYUKO's Spinning Axe back with BARRIER (ALEX's REFLACT 261)", () => {
-    // Her axe (227) thrown from 300 away meets the wall at tick 25: he turns
-    // it (12267) into his own shot (12269), which knocks her down.
-    const { match, f, other } = duel('shuwa', 0, 300);
-    const path = new Set<unknown>();
-    const shots = new Set<unknown>();
-    for (let t = 0; t < 300; t++) {
-      match.step({ iori: t === 2 }, { axe: t === 0 });
-      path.add(playing(f));
-      for (const e of objects(match, 12269, 0)) shots.add(e.clip);
+  it.each([0, 1])(
+    'lifts a guarding opponent and slams once on side %i',
+    (side) => {
+      const { f, other, step } = duel('shuwa', side, 230);
+      f.stock = 0;
+      for (let t = 0; t < 240; t++) {
+        step({ iori: t === 0 }, { guard: true });
+        if (t === 15) expect(playing(f)).toBe(16011);
+        if (t === 29) {
+          expect(other.held?.pose).toBe(5);
+          expect(other.y).toBe(-400.5);
+        }
+        if (t === 52) expect(other.hp).toBe(LIFE);
+        if (t === 53) expect(other.hp).toBe(LIFE - 40);
+        if (t === 55) expect(other.action).toBe('slamBounce');
+        if (t === 83) expect(playing(f)).toBe('idle');
+      }
+      expect([playing(f), other.held, other.hp, f.stock, f.clock]).toEqual([
+        'idle',
+        null,
+        LIFE - 40,
+        0,
+        239,
+      ]);
+    },
+  );
+
+  it('reaches past Chuck but leaves a missed catch open for 34 ticks', () => {
+    const grab = (t: number) => ({ iori: t === 0 });
+    expect(
+      run('shuwa', grab, {
+        gap: 270,
+        ticks: 100,
+        theirs: { guard: true, crouch: true },
+      }).damage,
+    ).toBe(40);
+    expect(run('shuwa', grab, { gap: 280, ticks: 100 })).toMatchObject({
+      path: [
+        [0, 16010],
+        [52, 'idle'],
+      ],
+      damage: 0,
+    });
+    expect(
+      run('shuwa', (t) => ({ throw: t === 0 }), { gap: 270, ticks: 100 })
+        .damage,
+    ).toBe(0);
+  });
+
+  it('loses the reach to a faster jab', () => {
+    const { f, other, step } = duel('shuwa', 0, 150);
+    for (let t = 0; t < 100; t++) step({ iori: t === 0 }, { punch: t === 0 });
+    expect(f.hp).toBeLessThan(480);
+    expect([other.hp, other.held, playing(f)]).toEqual([LIFE, null, 'idle']);
+  });
+
+  it('misses a jumper and recovers without reflecting an incoming axe', () => {
+    for (const theirs of [{ jump: true }, { axe: true }]) {
+      const { f, other, step } = duel('shuwa', 0, theirs.jump ? 150 : 460);
+      for (let t = 0; t < 200; t++)
+        step({ iori: t === 0 }, t === 0 ? theirs : {});
+      expect([playing(f), other.hp]).toEqual(['idle', LIFE]);
+      if (theirs.axe) expect(f.hp).toBeLessThan(480);
     }
-    expect([...path]).toEqual(['idle', 12261, 12267]);
-    expect(shots.size).toBeGreaterThan(0);
-    expect(f.hp).toBe(480);
-    expect(other.hp).toBeLessThan(LIFE);
   });
 
   // Her intros' op 0x16s jump to Chage Character (37) while down is held,
@@ -694,7 +740,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
 
   it('plays Vs. CPU rounds from his CPU table, never a move he lacks', () => {
     // RYUKO's moves his new entries replaced: MUSASHI (GIANT STEP), DRILL
-    // (SHUWATCH), IORI and CPU IORI (BARRIER) and EX (RECHARGE); and the
+    // (SHUWATCH), IORI and CPU IORI (ULTRA CATCH) and EX (RECHARGE); and the
     // grabs he lost (HPA-1356), DST (214, 220 far) and CGA (319).
     const lacks = [
       RYUKO.dst,
@@ -711,7 +757,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     const moves = new Set<unknown>();
     // Seeds whose rounds reach every move of his table: ULTRA SLASH from
     // mid range (200 to 450), SPECIUM from far (400 to 700).
-    for (const seed of [6, 12, 17, 3]) {
+    for (const seed of [6, 12, 17, 5]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       for (let t = 0; t < 8000 && !match.resultReady; t++) {
@@ -724,11 +770,12 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       expect.arrayContaining([
         RYUKO.axeThrow,
         RYUKO.hitUp,
-        // HPA-1305's SPECIUM, SHUWATCH and BARRIER. GIANT STEP (14347), a
+        // SPECIUM, SHUWATCH and ULTRA CATCH. GIANT STEP (14347), a
         // rare entry, has a test of its own below.
         RYUKO.exFire,
         11278,
-        12261,
+        16010,
+        16011,
         13229,
         16000,
       ]),
@@ -779,7 +826,7 @@ describe('SHUWA (authored, donor RYUKO)', () => {
     // form) costs one and goes when he has it. Seeded rounds with his stocks
     // held at two: the giant never starts, the beam does.
     const played = new Set<unknown>();
-    for (const seed of [3, 5, 10, 17]) {
+    for (const seed of [3, 5, 10, 13]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'shuwa']);
       const shuwa: Fighter = match.fighters[1];
       shuwa.stock = 2;
@@ -1400,31 +1447,26 @@ describe('ULTRA SLASH (HPA-1360)', () => {
     }
   });
 
-  it.each([
-    ["ALEX's REFLACT", 'alex', 261, 267],
-    ["an opposing SHUWA's BARRIER", 'shuwa', 12261, 12267],
-  ] as const)(
-    'is caught by %s, but flies on and grinds the catcher',
-    (_, who, raise, caught) => {
-      // Pinned (HPA-1360 review): a reflector raised 400 away as the ring
-      // nears meets its body and plays its catch, whose return shot breaks on
-      // the ring as any shot does and never reaches him. The ring flies on as
-      // if nothing had caught it and grinds the catcher: 7 (20% more against
-      // the catch's attacking pose) and four of 6.
-      const reflect = (t: number): Input => ({ iori: t === 30 });
-      const plain = slash(() => ({}), { gap: 400, opponent: who });
-      const { match, f, path, ring, struck } = slash(reflect, {
-        gap: 400,
-        opponent: who,
-      });
-      expect(path).toEqual(['idle', raise, caught, 'hitRapid', 'idle']);
-      expect(f.hp).toBe(lifeOf('shuwa'));
-      expect(ring).toEqual(plain.ring);
-      expect(struck).toEqual(plain.struck);
-      expect(struck).toHaveLength(5);
-      expect(lifeOf(who) - match.fighters[1].hp).toBe(31);
-    },
-  );
+  it("flies through ALEX's REFLACT and grinds him", () => {
+    const opponent = 'alex';
+    // Pinned (HPA-1360 review): a reflector raised 400 away as the ring
+    // nears meets its body and plays its catch, whose return shot breaks on
+    // the ring as any shot does and never reaches him. The ring flies on as
+    // if nothing had caught it and grinds the catcher: 7 (20% more against
+    // the catch's attacking pose) and four of 6.
+    const reflect = (t: number): Input => ({ iori: t === 30 });
+    const plain = slash(() => ({}), { gap: 400, opponent });
+    const { match, f, path, ring, struck } = slash(reflect, {
+      gap: 400,
+      opponent,
+    });
+    expect(path).toEqual(['idle', 261, 267, 'hitRapid', 'idle']);
+    expect(f.hp).toBe(lifeOf('shuwa'));
+    expect(ring).toEqual(plain.ring);
+    expect(struck).toEqual(plain.struck);
+    expect(struck).toHaveLength(5);
+    expect(lifeOf(opponent) - match.fighters[1].hp).toBe(31);
+  });
 
   it("breaks an opponent's shot and flies on", () => {
     // Its bodies are RYUKO's axe's, which her axe's own box meets: her axe
@@ -1489,6 +1531,7 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     sounds: Record<string, string>;
     cues: { clip: string }[];
     lamp: { beep: string };
+    hitImpact: { flinches: string[] };
   };
   const SOUNDS = new URL('../../art/shuwa/game/sound/', import.meta.url);
   // The clip behind each of his sounds: spec.sounds' own numbers, then the
@@ -1501,7 +1544,13 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     ]),
   );
   const mapped = new Set(Object.values(spec.sounds));
-  [...new Set([...spec.cues.map((c) => c.clip), spec.lamp.beep])]
+  [
+    ...new Set([
+      ...spec.cues.map((c) => c.clip),
+      spec.lamp.beep,
+      ...spec.hitImpact.flinches,
+    ]),
+  ]
     .filter((clip) => !mapped.has(clip))
     .forEach((clip, n) => names.set(20000 + n, clip.replace('.wav', '')));
   // What he sounds like through `ticks`: the clip of each cue of his, or
@@ -1550,9 +1599,12 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
   // donor's sounds he keeps (`#<n>`).
   const his = (played: string[]) => played.filter((s) => !s.startsWith('#'));
 
-  it('has every clip behind one of his sounds, published as his own', () => {
+  it('publishes every active clip and leaves the three retired reflector clips out', () => {
     const clips = readdirSync(SOUNDS).map((file) => file.replace('.wav', ''));
-    expect([...new Set(names.values())].sort()).toEqual(clips.sort());
+    const retired = ['barrier-rise', 'barrier-reflect', 'voice-jp-barrier'];
+    expect([...new Set(names.values())].sort()).toEqual(
+      clips.filter((clip) => !retired.includes(clip)).sort(),
+    );
     const published = new Map(
       CHARACTERS.shuwa.sounds.map((s) => [s.index, s.filename]),
     );
@@ -1569,6 +1621,12 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
       motion('d f f+P'),
       { gap: 300 },
       ['specium-shot', 'voice-jp-specium'],
+    ],
+    [
+      'FLASH BEAM',
+      motion('d b d b b+K'),
+      { gap: 300, ticks: 150 },
+      ['voice-jp-flash-beam', 'specium-shot'],
     ],
     [
       'SPECIUM RAY',
@@ -1613,15 +1671,13 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     expect(his(heard(mine, undefined, options))).toEqual(expected);
   });
 
-  it('raises BARRIER and rings when it deflects a hit', () => {
-    const played = heard(at(2, { iori: true }), at(0, { axe: true }), {
-      gap: 300,
-      ticks: 300,
-    });
-    expect(his(played)).toEqual([
-      'barrier-rise',
-      'barrier-reflect',
-      'voice-jp-barrier',
+  it('reserves the shout and stomp for a successful ULTRA CATCH', () => {
+    const grab = at(2, { iori: true });
+    expect(his(heard(grab, undefined, { gap: 400 }))).toEqual(['chuck-whoosh']);
+    expect(his(heard(grab))).toEqual([
+      'chuck-whoosh',
+      'voice-heavy',
+      'giant-stomp',
     ]);
   });
 
@@ -1653,13 +1709,17 @@ describe("SHUWA's voice and sounds (HPA-1307)", () => {
     const punches = (t: number) => ({ punch: [20, 40, 60].includes(t) });
     expect(his(heard(() => ({}), punches, { gap: 80, ticks: 200 }))).toEqual([
       'voice-flinch',
+      'lantern-rattle',
+      'voice-flinch-alt',
+      'lantern-rattle',
       'voice-flinch',
-      'voice-flinch',
+      'lantern-rattle',
       'voice-hit',
+      'knee-clunk',
     ]);
     expect(
       his(heard(() => ({}), punches, { gap: 80, ticks: 200, hp: 5 })),
-    ).toEqual(['voice-ko']);
+    ).toEqual(['voice-ko', 'lantern-rattle']);
     // The light reactions RYUKO's clips play nothing on (the whole cast is
     // silent there): his yelp, a clip cue on each one's first frame.
     for (const action of ['hit', 'airHit', 'jumpHit']) {
@@ -2801,7 +2861,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       expect([playing(f), f.form]).toEqual(['idle', null]);
       // The worker can cast as soon as he finishes shrinking.
       step({ iori: true });
-      expect(playing(f)).toBe(12261);
+      expect(playing(f)).toBe(16010);
     });
 
     it('is as small after it: a worker who flinches and walks', () => {
@@ -3115,7 +3175,7 @@ describe('THREE MINUTES, the giant (HPA-1357)', () => {
       // nothing is set up for it, so the stocks he spends are the ones he has
       // banked, from three, by being hit and by hitting. GIANT STEP (SCWU-81)
       // spends one now and then, so not every seed banks three.
-      const seed = 12;
+      const seed = 16;
       const match = new Match(
         'cpu',
         true,

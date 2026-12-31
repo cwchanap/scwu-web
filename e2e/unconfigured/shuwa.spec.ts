@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { setOpponent } from '../training';
+import { pickPracticeFighters, setOpponent } from '../training';
 
-// SHUWA (HPA-1304, HPA-1305, HPA-1308), the one authored fighter: his pack,
+// SHUWA (HPA-1304, HPA-1305, HPA-1308): his pack,
 // drawings and placement are exported apart from the source roster, so this
 // journey proves the production bundle seats and plays him — picked on the
 // select screen's seat 42 in a non-default scheme for practice in 1P, then
@@ -14,6 +14,20 @@ import { setOpponent } from '../training';
 // records the length of every buffer started, and a clip is heard when one
 // of its length (which decoding keeps) was. seconds() reads that length from
 // the committed WAV; the packed bytes are the Vitest suite's.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const played: number[] = [];
+    (window as unknown as { played: number[] }).played = played;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (
+      ...args: Parameters<typeof start>
+    ) {
+      if (this.buffer) played.push(this.buffer.duration);
+      return start.apply(this, args);
+    };
+  });
+});
+
 const seconds = (clip: string) => {
   const wav = readFileSync(
     new URL(`../../art/shuwa/game/sound/${clip}.wav`, import.meta.url),
@@ -32,28 +46,23 @@ const heard = (page: Page, clip: string) =>
     seconds(clip),
   );
 
-// Into a practice battle, as smoke.spec.ts boots: buttons skip T2 and pick
-// VS single, then `picks` drives the select screen and the battle starts
-// once the health line reads `life`.
-const bootIntoBattle = async (page: Page, picks: string[], life: string) => {
+// Wait for the fighter packs before reading the meters, which show the
+// default pair during loading. Capture his portrait before J confirms it.
+const bootIntoBattle = async (page: Page, capture = false) => {
   const menu = page.getByRole('button', { name: 'Menu' });
   const failed = page.getByText('Couldn’t enter the arena.');
   const health = page.locator('[aria-label="Match health"]');
-  await expect(async () => {
-    await page.reload();
-    await expect(menu.and(page.locator(':enabled')).or(failed)).toBeVisible({
-      timeout: 30_000,
-    });
-    for (const key of ['g', 's', 'g', ...picks]) {
-      if (key === 'hover')
-        await page.screenshot({
-          path: test.info().outputPath('shuwa-select.png'),
-        });
-      else await page.keyboard.press(key, { delay: 50 });
-      await page.waitForTimeout(90);
-    }
-    await expect(health).toContainText(life, { timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  const portrait = () =>
+    page.screenshot({ path: test.info().outputPath('shuwa-select.png') });
+  await pickPracticeFighters(page, [
+    'w',
+    'd',
+    'd',
+    ...(capture ? [portrait] : []),
+    'j',
+    'g',
+  ]);
+  await expect(health).toContainText('480 510');
   return { menu, failed, health };
 };
 
@@ -229,14 +238,11 @@ test('SHUWA can fire FLASH BEAM with a dark lamp and recharge manually', async (
 }) => {
   await page.clock.install();
   await page.goto('/');
-  const { health } = await bootIntoBattle(
-    page,
-    ['w', 'd', 'd', 'j', 'g'],
-    '480 510',
-  );
+  const { health } = await bootIntoBattle(page);
   const opponent = page.getByRole('meter', { name: 'Opponent health' });
   const beam = async (hp: number) => {
     await expect(health).toContainText('Action: idle');
+    const calls = await heard(page, 'voice-jp-flash-beam');
     // Keep ↓←↓← H inside the 50-tick window even on slow renderers.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     for (const key of ['s', 'a', 's', 'a']) {
@@ -247,6 +253,7 @@ test('SHUWA can fire FLASH BEAM with a dark lamp and recharge manually', async (
     await page.keyboard.press('h');
     await page.clock.resume();
     await expect(opponent).toHaveText(String(hp), { timeout: 10_000 });
+    expect(await heard(page, 'voice-jp-flash-beam')).toBe(calls + 1);
   };
   await beam(510 - 60);
   await expect
@@ -270,27 +277,12 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.addInitScript(() => {
-    const played: number[] = [];
-    (window as unknown as { played: number[] }).played = played;
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (
-      ...args: Parameters<typeof start>
-    ) {
-      if (this.buffer) played.push(this.buffer.duration);
-      return start.apply(this, args);
-    };
-  });
   await page.goto('/');
   // Practice: the 1P cursor leaves Ryuko's cell up, wrapping to the
   // bottom row, and two right reach seat 42, where his portrait and name
   // stand (captured). J picks him in scheme 4; G seats Ryuko in 2P. His 480
   // life (Ryuko's 510 is the other seat) is the sign his own data loaded.
-  const { menu, failed, health } = await bootIntoBattle(
-    page,
-    ['w', 'd', 'd', 'hover', 'j', 'g'],
-    '480 510',
-  );
+  const { menu, failed, health } = await bootIntoBattle(page, true);
   const dialog = page.getByRole('dialog', { name: 'Menu' });
   const seats = dialog.locator('.card .pickname');
   const player = page.getByRole('meter', { name: 'Player health' });
@@ -349,7 +341,7 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   expect(full).toMatchObject({ blue: full.frames, red: 0 });
   expect(await pips(page), 'a full, still lamp').toBe('lit lit lit');
 
-  // BARRIER (F) starts it. A minute is about 4 s: the pip furthest from
+  // ULTRA CATCH (F) starts it. A minute is about 4 s: the pip furthest from
   // his face goes dark first, the last one blinks red and beeps, and after
   // three the lamp is dark on his chest and on the HUD.
   const beeps = await heard(page, 'lamp-beep');
@@ -374,14 +366,14 @@ test('SHUWA fights in practice and as the Vs. CPU opponent', async ({
   expect(dark, 'his chest lamp out').toMatchObject({ blue: 0, red: 0 });
   await page.screenshot({ path: test.info().outputPath('shuwa-dark.png') });
 
-  // A dark lamp leaves BARRIER on F. Only the explicit E press refills it.
+  // A dark lamp leaves ULTRA CATCH on F. Only the explicit E press refills it.
   const recharged = await heard(page, 'voice-jp-recharge');
-  const barriers = await heard(page, 'barrier-rise');
+  const reaches = await heard(page, 'chuck-whoosh');
   await expect(async () => {
     await page.keyboard.press('f');
     await expect
-      .poll(() => heard(page, 'barrier-rise'), { timeout: 1_000 })
-      .toBeGreaterThan(barriers);
+      .poll(() => heard(page, 'chuck-whoosh'), { timeout: 1_000 })
+      .toBeGreaterThan(reaches);
   }).toPass({ timeout: 10_000 });
   await expect(health).toContainText('Action: idle');
   await expect.poll(() => pips(page)).toBe('dark dark dark');

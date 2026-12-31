@@ -33,7 +33,7 @@ export const pressKey = async (page: Page, key: string) => {
 // inputs, then check the live seats independently of the health meters.
 export const pickPracticeFighters = async (
   page: Page,
-  picks: readonly string[],
+  picks: readonly (string | (() => Promise<unknown>))[],
 ) => {
   await expectArenaReady(page);
   for (const key of ['g', 's', 'g']) await pressKey(page, key);
@@ -47,7 +47,10 @@ export const pickPracticeFighters = async (
   // (select.ts tick 1): a press in that gap is spent resting, so let
   // Phaser's update run two frames before either side picks.
   await settleFrames(page);
-  for (const key of picks) await pressKey(page, key);
+  for (const pick of picks) {
+    if (typeof pick === 'string') await pressKey(page, pick);
+    else await pick();
+  }
   return waitForStatus(
     page,
     (s) =>

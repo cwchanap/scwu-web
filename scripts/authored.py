@@ -1338,6 +1338,12 @@ def export_authored(fighter, folder, donors, originals=()):
 
     for name, sequence in spec.get("results", {}).items():
         clips[name] = [pose(image, ticks) for image, ticks in sequence]
+    # Grounded recoil changes drawings per contact, independently of the reaction's timeline.
+    if impact := spec.get("hitImpact"):
+        def recoil(sequence):
+            return [pose(image, ticks) for image, ticks in sequence]
+
+        data["hitImpact"] = dict(chain=[recoil(sequence) for sequence in impact["chain"]], heavy=recoil(impact["heavy"]))
     if impact := spec.get("blockImpact"):
         for name, frames in list(clips.items()):
             if not re.search(r"^(?:guard|crouchGuard|airGuard)$|Block|^block|TimeStopGuard|^timeStopGuard", name):
@@ -1600,6 +1606,8 @@ def export_authored(fighter, folder, donors, originals=()):
         wake["sounds"] = {k: own_sound(clip) for k, clip in wake["sounds"].items()}
     if lamp:
         data["lamp"]["beep"] = own_sound(lamp["beep"])
+    if impact := spec.get("hitImpact"):
+        data["hitImpact"]["flinches"] = [own_sound(clip) for clip in impact["flinches"]]
     # `volumes` ({clip: volume, 0 to 1}, HPA-1011) lowers a clip the mixer plays (scene.ts): as written, under every
     # number the clip has, for a clip some cue, `sounds` or memory plays.
     volumes = spec.get("volumes", {})
@@ -1614,7 +1622,7 @@ def export_authored(fighter, folder, donors, originals=()):
     data["soundVolumes"] = {n: volumes[clip] for n, clip in clips_by_index.items() if clip in volumes}
     # Reactions share the fighter's voice channel, but sit below move calls and KOs.
     data["voiceSounds"] = {
-        n: "reaction" if clip in ("voice-flinch.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
+        n: "reaction" if clip in ("voice-flinch.wav", "voice-flinch-alt.wav", "voice-hit.wav", "voice-knockdown.wav") else "line"
         for n, clip in clips_by_index.items() if clip.startswith("voice-")
     }
     # (HPA-1081) Events that mark lines make him a voiced fighter with no `voice-` clip of his (scene.ts).

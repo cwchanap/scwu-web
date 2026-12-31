@@ -588,6 +588,23 @@ export class SkillEffects {
           );
       }
       switch (f.branch) {
+        case 16011: {
+          // ULTRA CATCH: light gathers between the raised hands, then bursts at the slam.
+          const { colour, power } = flashLight(match, f);
+          if (t >= 14 && t < 30) {
+            const charge = (t - 14) / 16;
+            this.light(
+              colour,
+              x,
+              y - 233,
+              36 + 64 * charge,
+              d * t * 0.15,
+              power,
+            );
+          }
+          this.impact(x + 103 * d, t - 38, 156 * power, colour);
+          break;
+        }
         case 16000: {
           // FLASH BEAM
           const { colour, power } = flashLight(match, f);
@@ -904,14 +921,10 @@ export class SkillEffects {
         break;
       }
       case 233:
-      case 12269:
         this.light(BLUE, x + 30 * d, y, 86, d * t * 0.18, 0.9);
         break;
       case 227: // ULTRA SLASH
         this.light(BLUE, x + d * 58, y, 100, d * t * 0.14, 0.74);
-        break;
-      case 12263: // BARRIER
-        this.stamp(BLUE, x + 63 * d, y, 176, 175, 0.85);
         break;
     }
   }
