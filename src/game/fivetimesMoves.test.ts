@@ -1180,6 +1180,22 @@ describe('5-TIMES: ONE · TWO · THREE · FOUR · FIVE!', () => {
 // first hit on the victim holds guard: it must get the guard up before the
 // next one.
 describe('5-TIMES: no way round again', () => {
+  it.each(PLACES)('lets %s guard a second G, %s', (foe, place) => {
+    for (const [, dir] of DIRS) {
+      const { match, two } = facingA(foe, place, 115, dir);
+      let blocked = false;
+      for (let t = 0; t < 160; t++) {
+        match.step({ punch: t % 2 === 0 }, { guard: two.hp < two.maxHp });
+        if (blocks.has(two.action)) {
+          blocked = true;
+          break;
+        }
+      }
+      expect(two.maxHp - two.hp).toBe(75);
+      expect(blocked).toBe(true);
+    }
+  });
+
   // COMET RISE's crescent launches, and against a wall the victim comes down
   // within reach of another. The key is mashed through the recovery, so a
   // buffered press counts too. Trying PIN 5 without stock must not shorten it.
@@ -1192,7 +1208,7 @@ describe('5-TIMES: no way round again', () => {
   )(
     'lets a cornered %s guard the COMET that follows COMET, facing %s (%i), empty PIN 5 = %s',
     (foe, _, dir, pin) => {
-      for (const gap of [240, 300, 360])
+      for (const gap of [240, 300, 360, 480])
         for (const phase of [0, 1]) {
           const { match, one, two } = cornered(dir, gap, ['fivetimes', foe]);
           one.stock = one.power = 0;
