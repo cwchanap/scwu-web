@@ -71,19 +71,19 @@ describe('authored fighters', () => {
 
   it.each([
     ['delta', 1],
-    ['fivetimes', 4],
-    ['saiba', 5],
-    ['shuwa', 6],
-    ['toppa', 6],
+    ['fivetimes', 12],
+    ['saiba', 16],
+    ['shuwa', 19],
+    ['toppa', 19],
   ] as const)(
-    'keeps the authored share of a punch at desperation: %s loses %i',
+    'keeps the authored share of a crouching punch at desperation: %s loses %i',
     (who, loss) => {
       const match = new Match('practice', false, 0, ['ryuko', who]);
       const [striker, victim] = match.fighters;
       victim.x = striker.x + 200;
       pose(match, victim, 'idle', 12);
       victim.hp = match.lifeLineMark(victim);
-      strike(match, striker, RYUKO.punch);
+      strike(match, striker, RYUKO.crouchPunch);
       match.step();
       match.step();
       expect(match.lifeLineMark(victim) - victim.hp).toBe(loss);

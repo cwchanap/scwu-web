@@ -619,6 +619,40 @@ describe('exporter fingerprint', () => {
     expect(refused.shared).toContain('share a `player` number');
   });
 
+  it('refuses an authored stats.scale outside 1 to 100', () => {
+    // authored.check_stats: standard library only, so this runs on CI too.
+    const out = JSON.parse(
+      python(
+        [
+          'import json, sys',
+          'sys.path.insert(0, "scripts")',
+          'import authored',
+          'def call(stats):',
+          '    try:',
+          '        authored.check_stats("NEWBIE", dict(stats=stats))',
+          '    except SystemExit as exit:',
+          '        return str(exit)',
+          'cases = dict(missing={}, low=dict(scale=1), high=dict(scale=100), zero=dict(scale=0),',
+          '             negative=dict(scale=-1), over=dict(scale=101), boolean=dict(scale=True),',
+          '             decimal=dict(scale=55.5), text=dict(scale="55"))',
+          'print(json.dumps({k: call(v) for k, v in cases.items()}))',
+        ].join('\n'),
+      ),
+    );
+    expect(out.missing).toBeNull();
+    expect(out.low).toBeNull();
+    expect(out.high).toBeNull();
+    for (const key of [
+      'zero',
+      'negative',
+      'over',
+      'boolean',
+      'decimal',
+      'text',
+    ])
+      expect(out[key], key).toContain("NEWBIE's stats.scale is ");
+  });
+
   it("builds an authored fighter's story from its route's scenario, and refuses a spec that cannot", () => {
     // authored.story_scenario (HPA-1072, art/shuwa/README.md's `story`): the
     // standard library only, so this runs on CI too. The route is a

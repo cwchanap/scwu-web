@@ -5502,8 +5502,8 @@ export const GUIDES_DATA = {
   delta: {
     art: FACES.delta,
     nameplate: 'delta/464.png',
-    role: 'New fighter with 500 life',
-    tag: 'A lance fighter with 500 life and five stocks. His armour shows only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, spends his stocks on five supers, and cracks into BLASTER when his life falls to 30%.',
+    role: 'New fighter with 550 life',
+    tag: 'A lance fighter with 550 life and five stocks. His armour shows only while he attacks or guards. He walks in behind LANCE WALL, remembers the moves that open on him and catches them, spends his stocks on five supers, and cracks into BLASTER when his life falls to 30%.',
     ex: false,
     sections: [
       {
