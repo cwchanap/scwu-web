@@ -40,3 +40,15 @@ test('serves the published EN digits and stage thumbnails', async ({
     expect((await response.body()).subarray(1, 4).toString(), path).toBe('PNG');
   }
 });
+
+test('serves each authored stage’s own music', async ({ request }) => {
+  const stages = JSON.parse(
+    readFileSync('art/stages/game/stages.json', 'utf8'),
+  );
+  for (const key of Object.keys(stages)) {
+    const response = await request.get(`/assets/sounds/${key}.mp3`);
+    expect(response.ok(), key).toBe(true);
+    const theme = readFileSync(`art/stages/game/${key}.mp3`);
+    expect((await response.body()).equals(theme), key).toBe(true);
+  }
+});

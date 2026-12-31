@@ -2,7 +2,7 @@
 
 Everything under `art/` is drawn or recorded for this port; nothing here may be cut from the game (the exporter test
 compares hashes with `public/assets`). Each folder holds one subject: its tools, prompts and notes, and a `game/` folder
-with the files the exporter reads. Every PNG/WAV, in `game/` or not, is DVC-tracked (below) and all text stays in Git,
+with the files the exporter reads. DVC tracks every PNG, WAV and MP3 under `art/` (below). Text stays in Git,
 so a fresh clone holds only the binaries' pointers until `bun run assets:pull` (game art) or `dvc pull -j 4` (all).
 
 ## What the exporter reads
@@ -15,16 +15,17 @@ The `game/` folders and the individual shared drawings their anchor tables name.
 - `<fighter>/game/spec.json` and the files it names for an authored fighter (below).
 - A drawing with `source` in `game/anchors.json` uses the existing PNG under the fighter’s `sprites/` or `fx/` folder. The other drawings live in `game/drawings/`. The asset pull, fingerprint and CI archive use `scripts/shared_drawings.py` to include just those extra files.
 
-`stages/game/<stage>.png` (the four B.R. stage backgrounds, `stages/README.md`) is not read yet: HPA-1236 adds the stages.
+`scripts/authored_stages.py` reads the B.R. backgrounds and their looping themes from `stages/game/` (see `stages/README.md`).
 
 Drafts, raw drawings, previews, docs and tools stay outside `game/`.
 
 ## Binaries in DVC
 
-PNG and WAV files anywhere under `art/`, `game/` included, are tracked by DVC pointers committed to Git, not as Git
-payloads; textual metadata (`anchors.json`, `frames.json`, specs) stays in Git, and `src/art-storage.test.ts` enforces
-the boundary. In `game/`, a binaries-only folder (`drawings/`, `fx/`, `sound/`) is one directory target and a binary
-beside text (`ui/*.png`) a file target; the exporter names any it finds missing. A fresh clone therefore lacks the reference PNGs until the pinned DVC
+DVC tracks PNG, WAV and MP3 files throughout `art/`, including `game/`. Git stores the pointers and textual
+metadata (`anchors.json`, `frames.json`, specs). The fast test in `src/art-storage.test.ts` enforces this rule.
+In `game/`, a folder containing only binaries (`drawings/`, `fx/`, `sound/`) is one directory target. A binary beside text
+(e.g. a stage theme next to `stages.json`) gets its own pointer. The exporter names any missing assets.
+A fresh clone lacks the reference PNGs until the pinned DVC
 tools are installed with uv, local auth is configured in the gitignored `.dvc/config.local` — which stores the credential
 file _path_ (a post-OAuth tokens JSON under `~/.config/dvc/`), not a token; on a first-ever login it instead holds the
 owner-provisioned OAuth client ID/secret and the first pull writes that tokens file — and `dvc pull -j 4` runs — the full setup (incl. activating the venv, so `dvc` resolves on the

@@ -9,7 +9,7 @@ import type { Battle, Slot } from './story';
 import { knockOut } from './testing';
 import { wingsBegin, wingsStep } from './rules/saiba';
 import { BR_CHAOS_DEMO, brChaosBattle, brChaosStory } from './br-chaos';
-import { BR_CHAOS_STAGES } from './br-stages';
+import { BR_STAGES } from './br-stages';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import { parseSeed } from './runSeed';
 import {
@@ -369,7 +369,7 @@ describe('brChaosBattle slots and header', () => {
       const donor = sourceStep(who, finaleIndex(who));
       expect(battle.type, who).toBe(1);
       const stage = STAGE_ORDER[battle.stage - 1]!;
-      expect(BR_CHAOS_STAGES, who).toContain(stage);
+      expect(BR_STAGES, who).toContain(stage);
       const shift = middleShift(STAGE_CATALOG[stage].width);
       expect(battle.rounds, who).toBe(1);
       expect(battle.time, who).toBe(0);
@@ -713,7 +713,7 @@ describe('the immutable CHAOS snapshot', () => {
     expect(slot.player).toBe(brChaosBattle('ryuko', 7).slots[0]!.player);
     expect(entry.player).toBe(6);
     expect(battle.slots).toHaveLength(50);
-    expect(BR_CHAOS_STAGES).toContain(STAGE_ORDER[battle.stage - 1]!);
+    expect(BR_STAGES).toContain(STAGE_ORDER[battle.stage - 1]!);
   });
 
   it('keeps the frozen snapshot readable through a whole match, cheats or not', () => {
