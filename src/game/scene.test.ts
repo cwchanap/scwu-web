@@ -193,6 +193,11 @@ const boot = (onMenu?: () => void, seed?: number) => {
       'clear',
       'fillStyle',
       'fillRect',
+      'beginPath',
+      'moveTo',
+      'lineTo',
+      'closePath',
+      'fillPath',
     ])
       o[method] = (...args: unknown[]) => {
         if (method === 'setTexture' && typeof args[0] === 'string')
@@ -590,6 +595,10 @@ describe('5-TIMES skill effects', () => {
       artIn();
       const fx = view.skillEffects as SkillEffects;
       const added = vi.spyOn(scene.add, 'image');
+      const arc = scene.add.graphics();
+      vi.spyOn(scene.add, 'graphics').mockReturnValue(arc);
+      const edge = vi.spyOn(arc, 'lineTo');
+      const clear = vi.spyOn(arc, 'clear');
       for (const result of ['hit', 'guard', 'miss']) {
         const side = d === 1 ? 0 : 1;
         const match = new Match(
@@ -607,6 +616,8 @@ describe('5-TIMES skill effects', () => {
           else match.step({ hitUp }, { guard });
         };
         const draw = () => {
+          edge.mockClear();
+          clear.mockClear();
           fx.draw(
             match,
             match.effects.map(() =>
@@ -620,6 +631,7 @@ describe('5-TIMES skill effects', () => {
         for (let t = 0; t < 12; t++) step(t === 0);
         const rings = draw();
         if (result !== 'hit') {
+          expect(edge).not.toHaveBeenCalled();
           expect(rings).toHaveLength(0);
           continue;
         }
@@ -629,12 +641,26 @@ describe('5-TIMES skill effects', () => {
         expect(rings).toHaveLength(1);
         expect(rings[0].x).toBeCloseTo(spark.x);
         expect(rings[0].y).toBeCloseTo(GROUND + spark.y);
+        expect(
+          edge.mock.calls.some(([x]) => d * (x - five.x) > 160 * ART_SCALE),
+        ).toBe(true);
         const radius = rings[0].scaleY;
         for (let t = 0; t < 7; t++) step();
         expect(five.hitStop).toBeGreaterThan(0);
         expect(draw()[0].scaleY).toBeGreaterThan(radius);
         for (let t = 0; t < 15; t++) step();
         expect(draw()).toHaveLength(0);
+        // The crescent outlasts the contact spark and passes overhead as
+        // the victim lifts off. The next idle frame clears it completely.
+        for (let t = 0; t < 14; t++) step();
+        draw();
+        expect(
+          edge.mock.calls.some(([, y]) => y < GROUND - 300 * ART_SCALE),
+        ).toBe(true);
+        for (let t = 0; t < 32; t++) step();
+        draw();
+        expect(clear).toHaveBeenCalled();
+        expect(edge).not.toHaveBeenCalled();
       }
     },
   );
