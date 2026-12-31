@@ -71,9 +71,9 @@ describe('5-TIMES', () => {
       400, 120,
     ]);
     expect(CHARACTERS.fivetimes).toMatchObject({ stocks: 5, chip: 30 });
-    // FIRE's 25, guarded: 30% of it against 3-TIMES's 20%.
+    // FIRE chips per blade, rounded down. 5-TIMES throws five, 3-TIMES one.
     for (const [who, chip] of [
-      ['fivetimes', 7],
+      ['fivetimes', 5 * 7],
       ['times', 5],
     ] as const) {
       const { match, one } = fight(['ryuko', who], 250);
@@ -231,9 +231,17 @@ describe('5-TIMES', () => {
         match.step();
         for (const f of match.fighters) {
           ownPose(f);
-          if (f.action === 'win')
-            results.add(`win ${String(f.branch).split('+')[0]}`);
-          else if (f.action === 'draw') results.add('draw');
+          if (f.action === 'win') {
+            // Win 94 can roll into another branch or play voice 23
+            // on its default timeline without setting a branch.
+            if (
+              String(f.branch).startsWith('94+') ||
+              match.sounds.some(
+                (s) => s.owner === 0 && s.index === 23 && s.voice,
+              )
+            )
+              results.add('win 94');
+          } else if (f.action === 'draw') results.add('draw');
         }
       }
       expect(over()).toBe(true);
@@ -241,6 +249,8 @@ describe('5-TIMES', () => {
     toFight(match);
     // A KO mid-move, his grenade in the air.
     match.step({ kick: true });
+    for (let t = 0; t < 15; t++) match.step({}, {});
+    expect(objects(match, 212, 0)).toHaveLength(1);
     ko(1);
     play(() => match.round === 2);
     expect([match.wins, results.has('win 94')]).toEqual([[1, 0], true]);

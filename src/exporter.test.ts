@@ -5201,8 +5201,18 @@ describe("5-TIMES's authored export", () => {
         ...Object.keys(donor.scripts).filter((key) =>
           /^24[0-6](?:\+|$)/.test(key),
         ),
-        // The grenade's cancels.
-        '211',
+        // Grenade release, flight and detonation, and FIRE's cast.
+        ...[
+          '211',
+          '212',
+          '212+10',
+          '212+17',
+          '212+24',
+          '212+31',
+          '212+41',
+          '213',
+        ],
+        '226',
         // RED WAKE and COMET RISE, his own scripts in their place, and the
         // crescent COMET RISE casts, in every timeline of it with a box.
         '221',
@@ -5252,18 +5262,18 @@ describe("5-TIMES's authored export", () => {
 
     const events = (key: string, op: string) =>
       data.scripts[key].events.filter((e) => e.op === op);
-    // COMET RISE's one crescent, which its hit or its guard sends into its
-    // second strike.
-    expect(events('233', 'spawn').map((e) => e.action)).toEqual([313, 230]);
-    expect(events('230', 'handler').map((e) => [e.slot, e.action])).toEqual([
-      [2, 18012],
-      [3, 18012],
+    // The last of the five rising crescents launches.
+    expect(events('233', 'spawn').map((e) => e.action)).toEqual([
+      313, 230, 230, 230, 230, 18012,
     ]);
-    // Each blow: RED WAKE, COMET RISE's two, then ONE to FOUR.
     for (const [key, damage] of [
+      ['208', 20],
+      ['212', 20],
+      ['213', 20],
+      ['227', 25],
       ['221', 50],
-      ['230', 14],
-      ['18012', 36],
+      ['230', 50],
+      ['18012', 50],
       ['18020', 16],
       ['18030', 16],
       ['18040', 16],

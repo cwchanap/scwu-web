@@ -3876,13 +3876,13 @@ export const GUIDES_DATA = {
           {
             name: 'Dashing axe swing',
             input: '<kbd>G</kbd>',
-            desc: 'Five separate axe swings. On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
+            desc: 'Five axe swings for 20 damage each. On hit or block, cancel into <kbd>J</kbd>, a special or a super.',
             cost: 0,
           },
           {
             name: 'Grenade',
             input: '<kbd>H</kbd>',
-            desc: 'A bouncing grenade that hits five times. On hit or block before recovery, cancel into a special or a super.',
+            desc: 'Throw five bouncing grenades for 20 damage each. On hit or block before recovery, cancel into a special or a super.',
             cost: 0,
           },
           {
@@ -3932,13 +3932,13 @@ export const GUIDES_DATA = {
           {
             name: 'COMET RISE',
             input: '<span class="motion">→↓↘</span><kbd>G</kbd>',
-            desc: 'He stays grounded and leaves a copy. The rising crescent hits twice, pauses, then hits three times and launches. Cancel into a super once cast. He is invincible as he fires. The first two hits deal 14 in total and the last three deal 36.',
+            desc: 'Leave a copy and swing five times from the ground. Each rising crescent deals 50 damage. The fifth launches. Invincible on startup. Cancel into a super after the first shot.',
             cost: 0,
           },
           {
             name: 'FIRE',
             input: '<span class="motion">↓→</span><kbd>H</kbd>',
-            desc: 'A five-hit pink crescent that flies 15% faster than 3-TIMES’s.',
+            desc: 'Fire five pink crescents for 25 damage each. They fly 15% faster than 3-TIMES’s.',
             cost: 0,
           },
           {

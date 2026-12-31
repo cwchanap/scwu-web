@@ -560,6 +560,29 @@ describe('DELTA visual feedback', () => {
 });
 
 describe('5-TIMES skill effects', () => {
+  it('carries the SKY CLEAVER trail upward through contact, then fades it out', () => {
+    const { scene, view, artIn } = boot();
+    artIn();
+    const fx = view.skillEffects as SkillEffects;
+    const match = new Match('practice', false, 3, ['fivetimes', 'ryuko']);
+    const [five] = match.fighters;
+    const added = vi.spyOn(scene.add, 'image');
+    const visible = () =>
+      added.mock.results.map((r) => r.value).filter((s) => s.visible);
+    match.effects = [];
+    five.branch = 18110;
+    five.age = 6;
+    fx.draw(match, []);
+    const low = visible()[0].y;
+    five.branch = 18111;
+    five.age = 4;
+    fx.draw(match, []);
+    expect(visible()[0].y).toBeLessThan(low);
+    five.age = 17;
+    fx.draw(match, []);
+    expect(visible()).toHaveLength(0);
+  });
+
   it('dims stacked SB flashes and sparks without dimming a PIN 5 explosion', () => {
     const { scene, view, artIn } = boot();
     artIn();
