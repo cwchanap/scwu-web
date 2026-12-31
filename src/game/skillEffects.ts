@@ -24,7 +24,8 @@ export function loadSkillEffects(load: Phaser.Loader.LoaderPlugin) {
 
 // The first row is the spinning bit. The four beam frames have a blue and
 // an amber pair. The round lights occupy the central half of their cell.
-const BLUE = 7,
+const AMBER_BEAM = 5,
+  BLUE = 7,
   GOLD = 9,
   GROUND_BURST = 11;
 const ray = (f: Fighter) =>
@@ -365,6 +366,53 @@ export class SkillEffects {
     this.stamp(colour + 1, x, y, 110 * power, size * (2.6 + burst), 0.9);
   }
 
+  // Five points converge on the armour, then fan out along the axe stroke.
+  private commander(x: number, y: number, d: number, t: number) {
+    if (t < 38 || t >= 235) return;
+    const fade = Math.min(1, (t - 38) / 20, (235 - t) / 38);
+    this.shadeStage(0.64 * fade);
+    this.impact(x, t - 102, 170, GOLD);
+    const release = Math.max(0, (t - 190) / 45);
+    const radius = 121 * Math.min(1, Math.max(0, t - 102) / 30) + 185 * release;
+    // Frame the raised axe and keep the outer points inside the stage.
+    const cx = x + 23 * d;
+    const cy = y - 133;
+    for (let i = 0; i < 5; i++) {
+      const fall = Math.max(0, (102 - t) / (64 - i * 6));
+      if (fall > 1) continue;
+      const theta = i * Math.PI * 0.4 + (t - 102) * 0.023;
+      const px = cx + d * (radius * Math.sin(theta) + fall * (i - 2) * 82);
+      const py = cy - radius * Math.cos(theta) - 350 * fall * fall;
+      const size = 38 + 15 * Math.sin(i + 0.14 * t);
+      this.light(GOLD + 1, px, py, size, theta, fade, behind);
+      this.stamp(GOLD + 1, px, py, 130, 9, fade, theta, behind);
+      if (fall > 0)
+        this.stamp(AMBER_BEAM, px, py - 55, 110, 13, fade, Math.PI / 2, behind);
+      else if (radius > 0 && release < 0.5) {
+        // Connect every second light. The beam bisects the two radii.
+        const step = (2 * Math.PI) / 5;
+        const angle = theta + step;
+        const mid = radius * Math.cos(step);
+        this.stamp(
+          AMBER_BEAM,
+          cx + d * mid * Math.sin(angle),
+          cy - mid * Math.cos(angle),
+          2 * radius * Math.sin(step),
+          9,
+          0.76 * (1 - release * 2),
+          d * angle,
+          behind,
+        );
+      }
+    }
+    const shine = 1 - Math.abs(t - 141) / 16;
+    if (shine > 0) {
+      this.stamp(GOLD + 1, x + 45 * d, y - 143, 330, 9, shine);
+      this.light(GOLD + 1, x + 45 * d, y - 143, 34, 0, shine);
+    }
+    if (t >= 186) this.skyCleaver(x, y, d, t - 182);
+  }
+
   // Trace the swing until a clean hit hands it off to the wider crescent.
   private skyCleaver(x: number, y: number, d: number, t: number) {
     if (t < 4 || t >= 24) return;
@@ -568,7 +616,8 @@ export class SkillEffects {
       d = f.facing,
       t = f.age;
     if (f.who === 'fivetimes') {
-      if (f.branch === 18091) this.cometCut(f, match);
+      if (f.branch === 53) this.commander(x, y, d, t);
+      else if (f.branch === 18091) this.cometCut(f, match);
       else if (f.branch === 18110) this.skyCleaver(x, y, d, t);
       // The planted arc spawns on the first tick after hit-stop and draws
       // from the next tick, so it can finish even if he jumps to chase.

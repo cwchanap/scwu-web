@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { fitSaibaHead } from './saibaSprite';
 import { drawSaibaExpression } from './saibaExpression';
+import { commanderCard, drawCommanderCard } from './commanderCutIn';
 import { BattleMix } from './battleMix';
 import { HeavenPiercer, piercerSink } from './heavenPiercer';
 import {
@@ -3224,6 +3225,23 @@ export class TrainingScene extends Phaser.Scene {
           timedHidden(effect, this.match.fighters[effect.owner])
         ) {
           sprite.setVisible(false);
+          return;
+        }
+        const card = commanderCard(effect);
+        if (card) {
+          if (card === 'layer') sprite.setVisible(false);
+          else
+            drawCommanderCard(
+              this,
+              sprite.setDepth(objectDepth(effect, setup)),
+              card,
+              this.paletted(
+                2003,
+                'fivetimes',
+                this.paletteOf(effect.who, effect.owner),
+              ),
+              effect.age,
+            );
           return;
         }
         const accent = deltaAccent(effect);

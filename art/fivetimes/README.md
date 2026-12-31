@@ -9,6 +9,11 @@ The interactive sheet on HPA-1076 switches the portrait and poses between all ei
 
 ## Game art
 
+The VS cut-in uses the selected palette for both the portrait and the fighter.
+`src/game/commanderCutIn.ts` draws the card. Opening 53 in `game/moves.json` assembles
+the armour and plays `call`, `two-windup`, `two-cut` and `comet-finish` as a salute.
+The five lights in `src/game/skillEffects.ts` follow that opening’s ticks.
+
 - `game/ui/` contains the VS card's portrait (214 × 219), cell 29 tile (24 × 60), HUD face (70 × 21), lettering (115 × 20)
   and eight schemes in `palettes.json`. The first colour in each row is the Commander source colour.
   Apply the schemes to the portrait, the new poses and the accented shared poses. Keep the other UI and
