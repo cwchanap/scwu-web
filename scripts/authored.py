@@ -1069,6 +1069,31 @@ def phase_swaps(who, swaps, name):
     return out
 
 
+def check_hit_impact(who, impact, drawings):
+    """A recoil needs at least one frame to draw, and the mixer alternates exactly two flinches."""
+    if not isinstance(impact, dict):
+        sys.exit(f"{who}'s hitImpact must be an object.")
+    flinches = impact.get("flinches")
+    if (not isinstance(flinches, list) or len(flinches) != 2
+            or not all(isinstance(clip, str) and clip for clip in flinches)):
+        sys.exit(f"{who}'s hitImpact.flinches must name two clips.")
+    chain = impact.get("chain")
+    if not isinstance(chain, list) or not chain:
+        sys.exit(f"{who}'s hitImpact.chain must contain at least one recoil sequence.")
+
+    def check_sequence(name, sequence):
+        if not isinstance(sequence, list) or not sequence:
+            sys.exit(f"{who}'s hitImpact.{name} must contain at least one frame.")
+        for i, frame in enumerate(sequence):
+            if (not isinstance(frame, list) or len(frame) != 2 or type(frame[0]) is not int
+                    or frame[0] not in drawings or type(frame[1]) is not int or frame[1] <= 0):
+                sys.exit(f"{who}'s hitImpact.{name}[{i}] needs a known drawing and a positive integer tick count.")
+
+    for i, sequence in enumerate(chain):
+        check_sequence(f"chain[{i}]", sequence)
+    check_sequence("heavy", impact.get("heavy"))
+
+
 def check_stats(who, spec):
     """The optional desperation share of spec.json `stats.scale` (the percent of each low-life loss the fighter still
     takes), a whole number from 1 to 100 when present. JSON true is a Python int, but no share."""
@@ -1339,7 +1364,10 @@ def export_authored(fighter, folder, donors, originals=()):
     for name, sequence in spec.get("results", {}).items():
         clips[name] = [pose(image, ticks) for image, ticks in sequence]
     # Grounded recoil changes drawings per contact, independently of the reaction's timeline.
-    if impact := spec.get("hitImpact"):
+    if "hitImpact" in spec:
+        impact = spec["hitImpact"]
+        check_hit_impact(who, impact, drawings)
+
         def recoil(sequence):
             return [pose(image, ticks) for image, ticks in sequence]
 

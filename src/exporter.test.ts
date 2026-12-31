@@ -619,6 +619,34 @@ describe('exporter fingerprint', () => {
     expect(refused.shared).toContain('share a `player` number');
   });
 
+  it('rejects malformed hitImpact sequences and voice pairs before export', () => {
+    const out = JSON.parse(
+      python(`
+import json, sys
+sys.path.insert(0, "scripts")
+import authored
+def check(**changes):
+    impact = dict(chain=[[[7010, 1]]], heavy=[[7011, 2]], flinches=["a.wav", "b.wav"])
+    impact.update(changes)
+    try:
+        authored.check_hit_impact("NEWBIE", impact, {7010, 7011})
+    except SystemExit as error:
+        return str(error)
+print(json.dumps([
+    check(), check(chain=[]), check(chain=[[]]), check(heavy=[]),
+    check(heavy=[[7011]]), check(heavy=[[7012, 1]]),
+    check(chain=[[[7010, 0]]]), check(heavy=[[7011, -1]]),
+    check(heavy=[[7011, True]]), check(heavy=[[7011, 1.5]]),
+    check(flinches=["a.wav"]), check(flinches=["a.wav", "b.wav", "c.wav"]),
+    check(flinches=["a.wav", None]),
+]))
+`),
+    );
+    expect(out[0]).toBeNull();
+    for (const error of out.slice(1))
+      expect(error).toContain("NEWBIE's hitImpact");
+  });
+
   it('refuses an authored stats.scale outside 1 to 100', () => {
     // authored.check_stats: standard library only, so this runs on CI too.
     const out = JSON.parse(

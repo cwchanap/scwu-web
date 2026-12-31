@@ -1496,6 +1496,10 @@ export class Match {
     if (action !== 'jump') f.jump = 0;
     // KO Normal's PC 607 adds ten stop ticks to the other fighter.
     if (action === 'down' && this.koHolds(f)) this.pauseOthers(f, 10);
+    // Several contacts can queue one reaction before the next tick.
+    if (action === 'hit' || action === 'hitRapid' || action === 'hitPull')
+      f.recoilIndex =
+        action === 'hitPull' ? 1 : Math.max(0, f.contactsTaken - 1);
     f.rapidHits =
       action === 'hitRapid' || action === 'airHitRapid' ? f.rapidHits + 1 : 0;
     f.action = action;

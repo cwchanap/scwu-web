@@ -171,8 +171,8 @@ Notes on the others:
 clip at one tick of one script, keeping or replacing what was there (the second). Her own scripts (16000 and up) have
 no sound of CHUNG's to swap, so they only use cues. The export publishes the first as `sounds/toppa-<number>.wav`. A cue of
 a clip `sounds` already maps plays that number (the first it lists: `voice-light` 9, `voice-heavy` 19, `voice-hit` 24, `voice-toppa` 4, `voice-win` 7), so
-no clip is packed twice for a cue; the other 32 cues' clips are published as `sounds/toppa-20000.wav` to `-20031.wav`,
-in the order they first appear in `cues`.
+no clip is packed twice for a cue. The other 35 clips run from `sounds/toppa-20000.wav` through `-20034.wav`.
+The alternate flinch follows the clips in `cues`. The [HEAVEN PIERCER table](#heaven-piercer) lists its eight voice cues.
 
 | Clip              | CHUNG's sound (`sounds`) | Plays on                                                     |
 | ----------------- | ------------------------ | ------------------------------------------------------------ |
@@ -185,11 +185,14 @@ in the order they first appear in `cues`.
 | `voice-ko`        | 27                       | KO                                                           |
 | `voice-win`       | 7                        | Her win                                                      |
 
-| Clip               | Cue (script, tick)                                    | Plays on                                                          |
+| Clip               | Cue (script tick or reaction frame)                   | Plays on                                                          |
 | ------------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
 | `voice-light`      | 181: 1, 192: 7, 204: 15, 206: 11, 208-210: 16         | WRENCH TAP, SHIN KICK, ANKLE DRILL, SLIDE TACKLE, WRENCH OVERHEAD |
 | `voice-heavy`      | 185: 13                                               | HAND DRILL JAB                                                    |
-| `voice-flinch`     | First light and rapid frames, replacing 26 on pose 88 | Light and rapid hits                                              |
+| `voice-flinch`     | First light and rapid frames, replacing 26 on pose 88 | Odd light contacts and rapid hits 1 and 13                        |
+| `voice-flinch-alt` | `hitImpact.flinches[1]`                               | Even light contacts and rapid hit 7                               |
+| `helmet-tok`       | Frame 1 of `hit`, frame 4 of `hitHeavy` and `79+15`   | Helmet tap on light and heavy hits                                |
+| `wrench-drop`      | Frame 0 of `down` and `knockdown`                     | Wrench landing on KO or knockdown                                 |
 | `voice-hit`        | Frame 0 of poses `79+15` and `80+16`                  | Heavy reaction poses                                              |
 | `voice-join`       | 32, 33                                                | Entrance                                                          |
 | `voice-screw-in`   | 222: 0                                                | SCREW-IN                                                          |
@@ -198,6 +201,7 @@ in the order they first appear in `cues`.
 | `voice-blast`      | 16040: 0                                              | DRILL · PACK · BLAST                                              |
 | `voice-fire`       | 16110: 0                                              | FIRE IN THE HOLE with a hole                                      |
 | `wrench-clank`     | 181: 6, 183: 16, 208-210: 18, 16033: 10               | WRENCH TAP, WRENCH BACKHAND, WRENCH OVERHEAD, PACK                |
+| `wrench-clank`     | Frame 2 of clip `hitHeavy` and pose `79+15`           | Wrench twist on a heavy hit                                       |
 | `drill-hand`       | 185: 13, 204: 15, 16050: 10, 16106: 0                 | HAND DRILL JAB, ANKLE DRILL, DIG, GIGA DRILL (one stock)          |
 | `hardhat-bonk`     | 215: 15, 16052: 12                                    | HARD HAT, DIG's headbutt                                          |
 | `screw-in`         | 222: 0                                                | SCREW-IN (the plant)                                              |

@@ -115,14 +115,10 @@ export function drawnPose(f: Fighter, pose: Pose): Pose {
       f.action === 'hitHeavy' ||
       f.action === 'hitPull')
   ) {
-    // The next contact is counted one tick before its reaction starts.
-    const contact = Math.max(0, f.contactsTaken - (f.pending ? 1 : 0) - 1);
     const sequence =
       f.action === 'hitHeavy'
         ? impact.heavy
-        : impact.chain[
-            f.action === 'hitPull' ? 1 : contact % impact.chain.length
-          ];
+        : impact.chain[f.recoilIndex % impact.chain.length];
     // Reaction age freezes in hit-stop and resets on the next hit.
     let age = f.age;
     let frame = sequence[0];

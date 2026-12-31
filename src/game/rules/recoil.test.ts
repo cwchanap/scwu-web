@@ -56,6 +56,33 @@ describe.each(['shuwa', 'toppa'] as const)(
       expect(target.action).toBe('idle');
     });
 
+    it.each([0, 1, 2])(
+      'keeps the active recoil while a reaction with %i new contacts is pending',
+      (contacts) => {
+        const { match, target } = duel();
+        const hit = {
+          action: 'hitRapid',
+          stop: 0,
+          attackerStop: 0,
+          power: 0,
+        } as const;
+        const image = () => drawnPose(target, fighterPose(target)).image;
+        target.contactsTaken = 2;
+        target.pending = hit;
+        match.step({}, {});
+        expect(image()).toBe(7011);
+
+        // Only the last reaction is queued, even when two attackers connect.
+        target.contactsTaken += contacts;
+        target.pending = hit;
+        expect(image()).toBe(7011);
+        match.step({}, {});
+        expect(image()).toBe(
+          (who === 'shuwa' ? [7011, 7010, 7011] : [7011, 7012, 7010])[contacts],
+        );
+      },
+    );
+
     it('holds each rapid recoil until the next pulse and launches on hit 20', () => {
       const { match, target } = duel();
       const calls = [];
