@@ -3369,6 +3369,16 @@ export class Match {
       );
   }
 
+  private get commanderOpening() {
+    return (
+      this.battle &&
+      !this.br &&
+      this.fighters.length === 2 &&
+      this.fighters.some((f) => f.who === 'fivetimes' && f.opening) &&
+      this.fighters.some((f) => f.who === 'saiba')
+    );
+  }
+
   /** @internal */
   spawnObject(
     parent: Spawner,
@@ -3382,12 +3392,23 @@ export class Match {
     // demo 23's global 10 and intro branch intact (MASA and 3-TIMES read
     // them); only these screen banners are not spawned.
     if (
-      this.br &&
       'action' in parent &&
       parent.action === 'script' &&
       vsIntroCutIn(event)
-    )
-      return;
+    ) {
+      if (this.br) return;
+      // Story has no 2P face to select the right-hand opening. Move
+      // only the rival's two card layers to their matching 2P scripts
+      // (SAIBA 54 → 55, 5-TIMES 86 → 87), keeping both stage paths.
+      if (owner === 1 && this.commanderOpening)
+        event = {
+          ...event,
+          action: event.action + 1,
+          x: 640,
+          y: 450,
+          z: event.z + 2,
+        };
+    }
     // A stage object's children are stage objects (0x412c40): on the stage
     // whatever flag 0x40 says (0x412b38), in no slot (0x412a7b, 0x412c99),
     // and scrolled by their own start records.
@@ -5200,13 +5221,8 @@ export class Match {
     // The Commander and SAIBA each step 430 pixels in from a stage wall.
     // Clamping that setup to the viewport makes them pass each other
     // behind the panels and salute with their backs to one another.
-    const commanderDuel =
-      this.battle &&
-      this.fighters.length === 2 &&
-      this.fighters.some((f) => f.who === 'fivetimes' && f.opening) &&
-      this.fighters.some((f) => f.who === 'saiba');
     stageWalls = Boolean(
-      this.battle && (!(this.battle.letterings & 4) || commanderDuel),
+      this.battle && (!(this.battle.letterings & 4) || this.commanderOpening),
     );
     // Authored (HPA-1236): while a seat plays its opening under the camera's
     // walls (the Vs. modes), the camera keeps to the middle 1280 of a wider

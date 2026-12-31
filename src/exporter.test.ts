@@ -5329,10 +5329,10 @@ describe("5-TIMES's authored export", () => {
     ] as const)
       expect(events(key, 'wake'), key).toEqual([{ op: 'wake', gap, t }]);
     expect(events('18001', 'rally')).toMatchObject([{ damage: 50, t: 8 }]);
-    // Its two sounds take numbers of the fighter's own.
+    // The four entrance clips precede the two wake effects.
     expect((data as { wake?: unknown }).wake).toEqual({
       ...spec.wake,
-      sounds: { leave: 20000, return: 20001 },
+      sounds: { leave: 20004, return: 20005 },
     });
   });
 
@@ -5627,7 +5627,7 @@ describe("5-TIMES's authored export", () => {
     () => {
       const theirs = new Map(times.images.map((i) => [i.index, i]));
       let accented = 0;
-      let kept = 0;
+      const kept: number[] = [];
       for (const image of own.images) {
         if (!image.filename.startsWith('fivetimes/')) continue;
         const source = theirs.get(image.index);
@@ -5637,7 +5637,7 @@ describe("5-TIMES's authored export", () => {
           expect(read(image.filename), image.filename).toEqual(
             read(source.filename),
           );
-          kept++;
+          kept.push(image.index);
           continue;
         }
         const [a, b] = [source, image].map((i) => decodePng(read(i.filename)));
@@ -5647,9 +5647,10 @@ describe("5-TIMES's authored export", () => {
             throw new Error(`${image.filename}'s silhouette differs at ${at}`);
         accented++;
       }
-      // Most of the pictures 3-TIMES draws in palettes of their own are the
-      // cameos of its supers, which his leave unshown (HPA-1081).
-      expect([accented > 40, kept >= 6]).toEqual([true, true]);
+      // The opening still references 264 during its hidden setup.
+      // The five guest portraits from the old entrance are unreachable.
+      expect(accented).toBe(43);
+      expect(kept).toEqual([264]);
     },
   );
 

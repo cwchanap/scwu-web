@@ -1580,19 +1580,20 @@ it('plays a sound an event gives a gain at that volume, told each time, and a vo
     scene.match.sounds = sounds;
     (view.playMatchSounds as () => void)();
   };
-  const [one, three, back] = [8, 3, 20001].map((i) => `fivetimes-sound-${i}`);
+  const recall = CHARACTERS.fivetimes.wake!.sounds!.return;
+  const [one, three, back] = [8, 3, recall].map((i) => `fivetimes-sound-${i}`);
   tick({ owner: 0, index: 8, gain: 0.32, voice: true });
   expect(added.get(one)!.play).toHaveBeenLastCalledWith({ volume: 0.32 });
   // The next line stops the last; an effect stops neither.
   const stops = added.get(one)!.stop.mock.calls.length;
-  tick({ owner: 0, index: 20001, gain: 0.5 });
+  tick({ owner: 0, index: recall, gain: 0.5 });
   expect(added.get(back)!.play).toHaveBeenLastCalledWith({ volume: 0.5 });
   expect(added.get(one)!.stop).toHaveBeenCalledTimes(stops);
   tick({ owner: 0, index: 3, gain: 0.35, voice: true });
   expect(added.get(one)!.stop).toHaveBeenCalledTimes(stops + 1);
   expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 0.35 });
   // A cached sound is told its volume again, its own without a gain.
-  tick({ owner: 0, index: 20001, gain: 1 });
+  tick({ owner: 0, index: recall, gain: 1 });
   expect(added.get(back)!.play).toHaveBeenLastCalledWith({ volume: 1 });
   // The same number played unmarked is another voice, at its own level as
   // before, and no line: it stops none. The marked one is cached apart.
@@ -1616,6 +1617,16 @@ it('plays a sound an event gives a gain at that volume, told each time, and a vo
   );
   expect(marked.play).toHaveBeenLastCalledWith({ volume: 0.16 });
   expect(added.get(three)!.play).toHaveBeenLastCalledWith({ volume: 1 });
+  // Both entrances hit the floor in sync. Each copy plays at half gain.
+  for (const fighter of scene.match.fighters) fighter.branch = 18130;
+  tick(
+    { owner: 0, index: 20001, gain: 0.68 },
+    { owner: 1, index: 20001, gain: 0.68 },
+  );
+  const landing = added.get('fivetimes-sound-20001')!;
+  expect(landing.play).toHaveBeenLastCalledWith({ volume: 0.34 });
+  tick({ owner: 1, index: 20001, gain: 0.68 });
+  expect(landing.play).toHaveBeenLastCalledWith({ volume: 0.68 });
   // A gain multiplies the volume the spec gives the clip (DELTA's thrust).
   scene.match = new Match('practice', false, 0, ['delta', 'ryuko']);
   tick({ owner: 0, index: 20000, gain: 0.5 });
