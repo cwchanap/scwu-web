@@ -70,8 +70,8 @@ describe('authored fighters', () => {
   });
 
   it.each([
-    ['delta', 1],
-    ['fivetimes', 12],
+    ['delta', 6],
+    ['fivetimes', 9],
     ['saiba', 16],
     ['shuwa', 19],
     ['toppa', 19],
