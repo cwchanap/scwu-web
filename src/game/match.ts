@@ -1542,6 +1542,7 @@ export class Match {
       f.entry = 0;
       f.broke = null;
       f.grabbed = null;
+      f.cast++;
     }
     f.entered = null;
     if (action !== 'superHeld') f.held = null;
@@ -2498,6 +2499,7 @@ export class Match {
           z: event.z,
           super: Boolean(actor.super),
           entry: actor.entry,
+          cast: actor.cast,
         });
         break;
       // Authored (HPA-1267): a timed state (rules/timed.ts).
@@ -2597,7 +2599,14 @@ export class Match {
             this.stageWidth,
           ))
             this.spawnObject(
-              { x, y, facing, super: actor.super, entry: actor.entry },
+              {
+                x,
+                y,
+                facing,
+                super: actor.super,
+                entry: actor.entry,
+                cast: actor.cast,
+              },
               owner,
               { ...event, flags: 6, x: 0, y: 0, slot: 0 },
             );
@@ -2621,6 +2630,7 @@ export class Match {
         if (child) {
           child.super = self.super;
           child.entry = actor.entry;
+          child.cast = actor.cast;
           chargeStick(self, this.effects, child);
         }
         break;
@@ -3353,6 +3363,7 @@ export class Match {
           facing: f.facing,
           super: fuse.super,
           entry: fuse.entry,
+          cast: fuse.cast,
           mark,
           burst: true,
         },
@@ -3461,6 +3472,7 @@ export class Match {
       // and for the move it was, which the move memory reads).
       super: parent.super,
       entry: parent.entry,
+      cast: parent.cast,
       // Authored (HPA-1267): so are a floor mark's.
       mark: parent.mark,
       burst: parent.burst,
@@ -4250,6 +4262,7 @@ export class Match {
     // Authored (B.R. CHAOS multi-catch): a command is a new move, which may
     // grab anyone: the one it cancels had its victim (rules/grab.ts).
     f.grabbed = null;
+    f.cast++;
     // Authored (HPA-1236): a command ends the seat's opening walls (wallsOf),
     // as a CPU can move straight out of its opening's last display.
     f.opening = false;
@@ -4439,7 +4452,9 @@ export class Match {
       [action, stop, attackerStop, own] = [
         'launchAway',
         13,
-        13,
+        // Authored: a blow that stops nobody (a splash, an afterimage's) still
+        // does not.
+        attackerStop && 13,
         twin(f.who, HISA),
       ];
     // FB's op 0x16 (PC 1443) enters heavy air hit off the floor after its op
@@ -5725,8 +5740,8 @@ export class Match {
     // refuses, which land nothing and take no handler either.
     const refused = new Set<(typeof contacts)[number]>();
     // The splashes of a grabbing move on bystanders, which leave the object
-    // and the grabber as they are for the victim: the box stays unspent, and no
-    // hit handler or stop comes of them.
+    // and the grabber as they are for the victim: the box stays unspent, no hit
+    // handler or stop comes of them, and no cancel opens.
     const splashes = new Set<(typeof contacts)[number]>();
     for (const contact of contacts) {
       const {
@@ -5784,7 +5799,7 @@ export class Match {
       if (!error && !echoed && memoryMeets(this, contact, cut)) continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
-      if (f.contact && !echoed) f.contact = 2;
+      if (f.contact && !echoed && !splashes.has(contact)) f.contact = 2;
       if (error) continue;
       if (!reaction && !timeline) {
         // Authored (HPA-1357): a giant keeps facing where he faces, and so
@@ -5799,7 +5814,7 @@ export class Match {
       // (rules/grab.ts). An object's grab links no hold of the owner's
       // (`meet`), so it names none.
       if (body && contact.grab) f.grabbed ??= target;
-      if (damaging) source.hitStop = 0;
+      if (damaging && !splashes.has(contact)) source.hitStop = 0;
       // Authored (HPA-1357): a super's hit ends a giant's form before it
       // lands, so he takes it as himself (rules/giant.ts).
       formHit(target, source);

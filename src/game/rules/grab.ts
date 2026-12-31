@@ -58,7 +58,7 @@ export function oneGrab<
 // Authored: whether an object is of the move its owner holds a victim with now,
 // not a projectile an earlier move left in flight.
 export const ofGrab = (e: Effect, owner: Fighter | undefined) =>
-  Boolean(owner?.grabbed) && e.entry === owner?.entry;
+  Boolean(owner?.grabbed) && e.cast === owner?.cast;
 
 // Authored (B.R. CHAOS multi-catch): a move whose hit handler (op 0x02 slot 2)
 // holds whom it met, by op 0x07 or 0x14 on +0xdef9: SUNEO's 311 strikes with
