@@ -9,7 +9,7 @@ import { fighterPose } from './matchActors';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
 import { CharacterSelect, ROSTER } from './select';
-import { Story } from './story';
+import { scenarioOf } from './story';
 import { objects, playing } from './testing';
 
 type Side = 'fivetimes' | 'times' | 'ryuko';
@@ -146,7 +146,7 @@ describe('5-TIMES', () => {
       [78, 20006],
       [95, 20003],
       [102, 122],
-      [129, 20000],
+      [129, 20006],
       [196, 20006],
     ]) {
       at(101 + age);
@@ -179,28 +179,45 @@ describe('5-TIMES', () => {
     expect(boss.stock).toBe(4);
   });
 
-  it.each(['saiba', 'fivetimes'] as const)(
-    'lands facing the rival in %s’s opening Story duel',
-    (who) => {
-      const story = new Story(who);
-      story.next();
-      const first = story.next();
-      if (first.kind !== 'battle') throw new Error('expected a duel');
+  it.each([
+    ['saiba', 'fivetimes', 54, '87+4'],
+    ['fivetimes', 'saiba', '86+4', 55],
+    ['fivetimes', 'delta', '86+4', 55],
+    ['fivetimes', 'zenka', '86+4', 72],
+    ['fivetimes', 'alpha', '86+4', 77],
+    ['fivetimes', 'shinz', '86+4', 62],
+    ['fivetimes', 'dora', '86+4', null],
+  ] as const)(
+    'lands facing the rival in the %s vs %s Story duel',
+    (who, rival, left, right) => {
+      const duel = scenarioOf(who).find(
+        (step) =>
+          step.type === 1 && step.slots[0]?.player === ROSTER.indexOf(rival),
+      );
+      if (duel?.type !== 1) throw new Error('expected a duel');
       // The menu leaves a nonzero mode in global 3. This plays the
       // behind-panel movement that a direct Story constructor skips.
       const globals = Object.assign(Array<number>(64).fill(0), { 3: 40 });
-      const match = Match.story(who, first.battle, 3, undefined, globals);
+      const match = Match.story(who, duel, 3, undefined, globals);
       const [one, two] = match.fighters;
       const boss = one.who === 'fivetimes' ? one : two;
       while (match.roundTicks < 70) match.step();
-      const [left, right] = who === 'saiba' ? [54, '87+4'] : ['86+4', 55];
-      expect(match.effects.map((e) => e.clip)).toEqual(
-        expect.arrayContaining([left, right]),
+      expect(match.effects).toContainEqual(
+        expect.objectContaining({ owner: 0, clip: left }),
       );
+      // DoraEmon has no portrait card.
+      if (right !== null)
+        expect(match.effects).toContainEqual(
+          expect.objectContaining({ owner: 1, clip: right }),
+        );
       while (match.roundTicks < 238) match.step();
-      expect(fighterPose(boss).image).toBe(20000);
+      expect(fighterPose(boss).image).toBe(20006);
       expect(one.x).toBeLessThan(two.x);
       expect([one.facing, two.facing]).toEqual([1, -1]);
+      if (rival === 'dora') {
+        while (!match.roundActive && match.roundTicks < 650) match.step();
+        expect(two.stock).toBe(4);
+      }
     },
   );
 
@@ -227,8 +244,8 @@ describe('5-TIMES', () => {
       if (boss.branch !== 18130) expect(fighterPose(boss).image).toBe(0);
       else poses.add(fighterPose(boss).image);
     }
-    for (const image of [162, 122, 20000, 20006])
-      expect(poses.has(image)).toBe(true);
+    for (const image of [162, 122, 20006]) expect(poses.has(image)).toBe(true);
+    expect(poses.has(20000)).toBe(false); // The signal to his copies is for attacks.
     expect(boss.action).toBe('idle');
   });
 
