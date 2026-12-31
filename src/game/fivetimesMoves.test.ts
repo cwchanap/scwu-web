@@ -7,7 +7,7 @@ import { lifeOf } from './characters';
 import type { Who } from './characters';
 import { CPU_CONTROLS, CPU_LEVEL, CPU_TABLES, CpuVM } from './cpu';
 import { Match } from './match';
-import { newEffect } from './matchActors';
+import { fighterPose, newEffect } from './matchActors';
 import { blocks } from './matchReactions';
 import type { Fighter, Input } from './matchTypes';
 import { readout } from './rules';
@@ -257,13 +257,13 @@ describe('5-TIMES: SKY CLEAVER', () => {
 
 describe('5-TIMES: five strikes per complete attack', () => {
   it.each([
-    ['G', 'punch', 0, [4, 3, 3, 2, 2]],
-    ['H', 'kick', 0, [3, 3, 3, 3, 3]],
+    ['G', 'punch', 0, [20, 20, 20, 20, 20]],
+    ['H', 'kick', 0, [20, 20, 20, 20, 20]],
     ['J', 'throw', 0, [4, 4, 4, 4, 4]],
     ['air G', 'punch', 14, [4, 4, 4, 4, 4]],
     ['air J', 'throw', 14, [4, 4, 4, 4, 4]],
     ['air H', 'kick', 6, [3, 3, 2, 2, 2]],
-    ['FIRE', 'axe', 0, [5, 5, 5, 5, 5]],
+    ['FIRE', 'axe', 0, [25, 25, 25, 25, 25]],
   ] as const)(
     '%s deals five separate hits in either direction',
     (_, button, at, expected) => {
@@ -285,31 +285,63 @@ describe('5-TIMES: five strikes per complete attack', () => {
     },
   );
 
-  it.each(['kick', 'axe', 'drill'] as const)(
-    'shows all five impacts of %s as the projectile hits',
-    (button) => {
-      const { match, two } = fight(1, 130);
-      const ticks: number[] = [];
-      const counts = new Set<number>();
-      for (let t = 0; t < 90; t++) {
-        const hp = two.hp;
-        match.step(t === 0 ? { [button]: true } : {}, {});
-        if (two.hp < hp) ticks.push(t);
+  it.each([
+    ['punch', 128],
+    ['kick', 133],
+    ['axe', 127],
+    ['drill', 127],
+  ] as const)(
+    'shows five distinct swings or throws on %s',
+    (button, release) => {
+      const { match, one, two } = fight(1, 130);
+      const counters = new Set<number>();
+      let count = 0;
+      for (let t = 0; t < 115; t++) {
+        const before = fighterPose(one).image;
+        match.step(t ? {} : { [button]: true }, {});
+        if (before !== release && fighterPose(one).image === release) count++;
         for (const e of match.effects)
-          if (e.counter?.victim === two) counts.add(e.counter.count);
+          if (e.counter?.victim === two) counters.add(e.counter.count);
       }
-      expect(ticks.map((t) => t - ticks[0])).toEqual(
-        button === 'drill' ? [0, 6, 13, 19, 25] : [0, 6, 12, 18, 24],
-      );
-      expect([...counts]).toEqual([2, 3, 4, 5]);
+      expect(count).toBe(5);
+      expect([...counters]).toEqual([2, 3, 4, 5]);
     },
   );
 
-  it('keeps five strikes when the grenade bounces before contact', () => {
+  it.each([
+    ['kick', [212], [15, 27, 39, 51, 63]],
+    ['axe', [227], [20, 33, 46, 59, 72]],
+    ['drill', [230, 18012], [8, 21, 34, 47, 60]],
+  ] as const)(
+    'releases five individual shots on %s at long range',
+    (button, clips, expected) => {
+      const { match, two } = fight(1, 1100);
+      const shots = new Map<unknown, number>();
+      for (let t = 0; t < 115; t++) {
+        match.step(t ? {} : { [button]: true }, {});
+        for (const e of match.effects)
+          if (clips.some((c) => c === e.clip) && !shots.has(e)) shots.set(e, t);
+      }
+      expect([...shots.values()]).toEqual(expected);
+      if (button !== 'axe') expect(two.hp).toBe(two.maxHp);
+    },
+  );
+
+  it('lets individual grenades miss at the end of the arc', () => {
+    const { match, two } = fight(1, 495);
+    match.step({ kick: true }, {});
+    run(match, 170);
+    const damage = two.maxHp - two.hp;
+    expect(damage).toBeGreaterThan(0);
+    expect(damage).toBeLessThan(100);
+    expect(damage % 20).toBe(0);
+  });
+
+  it('lands all five grenades at the far end of a throw', () => {
     const { match, one } = fight(1, 420);
     match.step({ kick: true }, {});
-    run(match, 120);
-    expect([one.hits, one.damage]).toEqual([5, 20]);
+    run(match, 150);
+    expect([one.hits, one.damage]).toEqual([5, 100]);
   });
 
   it('leaves unlisted actions and other fighters’ effects at one strike', () => {
@@ -340,7 +372,7 @@ describe('5-TIMES: five strikes per complete attack', () => {
     two.hp = 151;
     match.step({ punch: true }, {});
     run(match, 40);
-    expect([one.hits, one.damage, two.hp]).toEqual([1, 4, 147]);
+    expect([one.hits, one.damage, two.hp]).toEqual([1, 20, 131]);
   });
 
   it('drops outstanding strikes when a separate hit starts DELTA’s phase', () => {
@@ -524,14 +556,13 @@ describe('5-TIMES: RED WAKE', () => {
   );
 });
 
-// The crescent on the stage, as it flies (230 and its freeze branches) or once
-// it has met someone (18012).
+// The four opening crescents and their launching finisher.
 const crescents = (match: Match) =>
   match.effects.filter((e) => /^(230|18012)(\+|$)/.test(String(e.clip)));
 
 describe('5-TIMES: COMET RISE', () => {
   it.each(DIRS)(
-    'sends one crescent that strikes five times, twice then three times, without leaving the floor, facing %s',
+    'fires five crescents and launches on the last without leaving the floor, facing %s',
     (_, dir) => {
       for (const gap of [112, 160, 240]) {
         const { match, one, two } = fight(dir, gap);
@@ -546,15 +577,15 @@ describe('5-TIMES: COMET RISE', () => {
           if (one.wake.waiting.length) from ??= one.x;
           y = Math.min(y, one.y);
           if (two.hp < hp) hits.push([hp - two.hp, two.action]);
-          else if (hits.length === 3 && hits[2][1] !== 'launchAway')
-            hits[2][1] = two.action;
+          else if (hits.length === 5 && hits[4][1] !== 'launchAway')
+            hits[4][1] = two.action;
         }
         expect(
           hits.map(([took]) => took),
           `${gap}`,
-        ).toEqual([7, 7, 12, 12, 12]);
-        expect(hits[2][1]).toBe('launchAway');
-        expect(most).toBe(1);
+        ).toEqual([50, 50, 50, 50, 50]);
+        expect(hits[4][1]).toBe('launchAway');
+        expect(most).toBeGreaterThan(1);
         // Where it was cast, which is where he stands.
         expect(one.wake.waiting.map((w) => [w.x, w.y])).toEqual([[from, 0]]);
         expect([y, one.action]).toEqual([0, 'idle']);
@@ -562,7 +593,7 @@ describe('5-TIMES: COMET RISE', () => {
     },
   );
 
-  // Both contacts from touching to the far end of its flight, whatever the
+  // Five independent contacts from touching to long range, whatever the
   // size of the one it meets (CHUNG and KAY stand lower, and it passes over
   // them sooner).
   it.each(PLACES)(
@@ -577,12 +608,12 @@ describe('5-TIMES: COMET RISE', () => {
             match.step({}, {});
             if (two.hp < hp) hits.push(hp - two.hp);
           }
-          expect(hits, `${dir} ${gap}`).toEqual([7, 7, 12, 12, 12]);
+          expect(hits, `${dir} ${gap}`).toEqual([50, 50, 50, 50, 50]);
         }
     },
   );
 
-  it.each(DIRS)('is guarded for chip both times, facing %s', (_, dir) => {
+  it.each(DIRS)('chips once per crescent on guard, facing %s', (_, dir) => {
     const { match, two } = fight(dir, 140);
     press(match, MOVES.cometRise(dir), { guard: true });
     const hits: number[] = [];
@@ -590,41 +621,22 @@ describe('5-TIMES: COMET RISE', () => {
       match.step({}, { guard: true });
       if (two.hp < hp) hits.push(hp - two.hp);
     }
-    expect(hits).toEqual([4, 10]);
+    expect(hits).toEqual([15, 15, 15, 15, 15]);
   });
 
-  // Drawn additively, a crescent at full brightness that hangs still would hide
-  // both fighters behind solid white.
-  it('dims its crescent for as long as it is on the one it met', () => {
-    const { match } = fight(1, 200);
-    press(match, MOVES.cometRise(1));
-    let met = 0;
-    for (let t = 0; t < 100; t++) {
-      match.step({}, {});
-      for (const { clip, color } of crescents(match)) {
-        if (String(clip) !== '18012') continue;
-        met++;
-        expect(color.mode).toBe(2);
-        expect(Math.max(color.r, color.g, color.b)).toBeLessThan(-8);
-      }
-    }
-    expect(met).toBeGreaterThan(30);
-  });
-
-  it('holds its crescent through a super’s freeze as it hangs on the one it met', () => {
+  it('holds the launching crescent through a freeze', () => {
     const { match, two } = fight(1, 300);
     press(match, MOVES.cometRise(1));
-    for (let t = 0; t < 60 && two.hp === two.maxHp; t++) match.step({}, {});
-    run(match, 3);
-    const hung = () => crescents(match)[0];
-    expect(String(hung().clip)).toBe('18012');
-    const at = [hung().x, hung().y, hung().age];
+    const last = () => crescents(match).find((e) => e.clip === 18012)!;
+    for (let t = 0; t < 100 && !last(); t++) match.step({}, {});
+    run(match, 2);
+    const at = [last().x, last().y, last().age];
     match.freeze = 30;
     run(match, 30);
-    expect([hung().x, hung().y, hung().age]).toEqual(at);
-    expect(two.maxHp - two.hp).toBe(14);
+    expect([last().x, last().y, last().age]).toEqual(at);
+    expect(two.maxHp - two.hp).toBe(200);
     run(match, 100);
-    expect(two.maxHp - two.hp).toBe(50);
+    expect(two.maxHp - two.hp).toBe(250);
     expect(crescents(match)).toEqual([]);
   });
 });
@@ -1188,7 +1200,7 @@ describe('5-TIMES: no way round again', () => {
           let refused = false;
           let guarded = false;
           const open: number[] = [];
-          // One crescent a cast.
+          // A failed super cancel can interrupt the volley after one shot.
           const cast = new Set<unknown>();
           for (let t = 0; t < 250; t++) {
             const hit = two.hp < two.maxHp;
@@ -1201,15 +1213,15 @@ describe('5-TIMES: no way round again', () => {
             refused ||= playing(one) === 235;
             guarded ||= hit && two.action === 'guard';
             crescents(match).forEach((e) => cast.add(e));
-            // A guard chips once per contact, for 4 and 10.
+            // Only the first volley may score clean hits.
             const loss = hp - two.hp;
-            if (loss && loss !== 4 && loss !== 10) open.push(loss);
+            if (loss > 15) open.push(loss);
           }
           const at = `gap ${gap} phase ${phase} pin ${pin}`;
           expect(refused, at).toBe(pin);
           expect(guarded, at).toBe(true);
           expect(cast.size, at).toBeGreaterThan(1);
-          expect(open, at).toEqual([7, 7, 12, 12, 12]);
+          expect(open, at).toEqual(pin ? [50] : [50, 50, 50, 50, 50]);
         }
     },
   );

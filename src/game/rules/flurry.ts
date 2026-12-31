@@ -8,14 +8,8 @@ export function strikes(f: Fighter, source: Fighter | Effect) {
   if ('clip' in source) {
     if (source.who !== f.who) return 1;
     if (source.strikes) return source.strikes;
-    // Grenade (including its bounce) and FIRE. COMET RISE changes
-    // from the travelling crescent to the launch on its second contact.
-    const clip = parseInt(String(source.clip), 10);
-    if (clip === 212 || clip === 213 || clip === 227) return 5;
-    if (clip === 18112) return 5; // FIVE-POINT COMET's shockwave
-    if (clip === 230) return 2;
-    if (clip === 18012) return 3;
-    return 1;
+    // Only FIVE-POINT COMET's shockwave splits a projectile contact.
+    return source.clip === 18112 ? 5 : 1;
   }
   switch (source.branch) {
     case 210: // J
@@ -46,7 +40,7 @@ export interface Flurry {
   triggeredPhase: boolean;
 }
 
-// Keep grenade and crescent strikes far enough apart to see each impact.
+// Space the shockwave strikes far enough apart to see each impact.
 export const SHOT_BEAT = 6;
 export function strikeBeat(source: Fighter | Effect) {
   // Air shots and returning copies with explicit shares use the melee beat.

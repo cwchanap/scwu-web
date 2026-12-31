@@ -363,6 +363,39 @@ export class SkillEffects {
     this.stamp(colour + 1, x, y, 110 * power, size * (2.6 + burst), 0.9);
   }
 
+  // Trace the axe from the floor up past the opponent. The hit branch
+  // starts on contact, so its first frame continues the active swing.
+  private skyCleaver(x: number, y: number, d: number, t: number) {
+    if (t < 4 || t >= 24) return;
+    const head = Math.min(1, (t - 4) / 10);
+    const fade = Math.min(1, (24 - t) / 10);
+    const point = (p: number) => {
+      const angle = 1.24 - 2.85 * p;
+      return [
+        x + d * (38 + 123 * Math.cos(angle)),
+        y - 123 + 115 * Math.sin(angle),
+      ];
+    };
+    const [tipX, tipY] = point(head);
+    this.light(GOLD + 1, tipX, tipY, 56 * fade, -d * head, fade);
+    for (let i = 0; i < 12; i++) {
+      const p = head - i / 14;
+      if (p <= 0) break;
+      const [ax, ay] = point(p);
+      const [bx, by] = point(Math.max(0, p - 1 / 14));
+      const k = fade * (1 - i / 12);
+      this.stamp(
+        5,
+        (ax + bx) / 2,
+        (ay + by) / 2,
+        45,
+        9 + 29 * k,
+        k,
+        Math.atan2(ay - by, ax - bx),
+      );
+    }
+  }
+
   // The axe gathers the five points after the cross-through. On a KO the
   // actors stop on contact, but the round clock keeps drawing the seal.
   private cometCut(f: Fighter, match: Match) {
@@ -476,8 +509,11 @@ export class SkillEffects {
       y = f.y / ART_SCALE,
       d = f.facing,
       t = f.age;
-    if (f.who === 'fivetimes' && f.branch === 18091) this.cometCut(f, match);
-    else if (f.who === 'shuwa') {
+    if (f.who === 'fivetimes') {
+      if (f.branch === 18091) this.cometCut(f, match);
+      else if (f.branch === 18110 || f.branch === 18111)
+        this.skyCleaver(x, y, d, f.branch === 18111 ? t + 9 : t);
+    } else if (f.who === 'shuwa') {
       if (ray(f)) {
         // The alternate startup (265/279) fires ten ticks earlier.
         const charge = t + (f.branch === 265 || f.branch === 279 ? 10 : 0);
