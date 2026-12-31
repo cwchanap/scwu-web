@@ -3527,6 +3527,15 @@ describe("TOPPA's authored export", () => {
     ]);
     expect(stands.get('air-hit')).toEqual([202]);
     expect(stands.get('en300-held')).toEqual([202, 202]);
+    for (const script of ['105', '107']) {
+      const held = toppa.scripts[script].frames.filter(
+        (f) => f.image === 10202,
+      );
+      expect(held).toMatchObject([
+        { dx: 7, dy: 0 },
+        { dx: 7, dy: 0 },
+      ]);
+    }
     expect(sprites.hit.anchor[1]).toBe(sprites.hit.size[1]);
     expect(stands.get('air-hit-up')).toEqual([203]);
     expect(stands.get('fly')).toEqual([205]);
