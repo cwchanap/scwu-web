@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { animationFrame, script } from './animations';
 import { CHARACTERS, desperationOf, lifeOf } from './characters';
+import { commanderCard } from './commanderCutIn';
 import { fighterPose } from './matchActors';
 import { Match } from './match';
 import type { Fighter, Input } from './matchTypes';
@@ -124,6 +125,35 @@ describe('5-TIMES', () => {
       );
     },
   );
+
+  it('assembles both Commanders in a VS mirror and clears the cut-in before FIGHT', () => {
+    const match = picked(['fivetimes', 'fivetimes']);
+    const at = (tick: number) => {
+      while (match.roundTicks < tick) match.step();
+    };
+    at(70);
+    const cards = match.effects.map(commanderCard).filter(Boolean);
+    expect(cards.filter((c) => c !== 'layer').sort()).toEqual([
+      'left',
+      'right',
+    ]);
+    expect(cards.filter((c) => c === 'layer')).toHaveLength(4);
+    for (const [age, image] of [
+      [46, 162],
+      [96, 155],
+      [129, 20000],
+      [196, 20006],
+    ]) {
+      at(101 + age);
+      for (const fighter of match.fighters) {
+        expect(fighter.branch).toBe(53);
+        expect(fighterPose(fighter).image).toBe(image);
+      }
+    }
+    at(351);
+    expect(match.effects.some(commanderCard)).toBe(false);
+    expect(match.fighters.map((f) => f.action)).toEqual(['idle', 'idle']);
+  });
 
   it('walks and runs 1.3 times as fast as 3-TIMES', () => {
     const pace = (who: Side, input: Input, from: number, ticks: number) => {

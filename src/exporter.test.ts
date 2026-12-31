@@ -5237,6 +5237,8 @@ describe("5-TIMES's authored export", () => {
         // The opening charge. Both fighters have 400 life, so the reaction
         // scripts that check the life marks stay the same.
         '71',
+        // Commander armour assembly in place of the guest entrance.
+        '53',
         // The VS card: no strangers, and one for the 2P too.
         ...['50', '50+8', '50+10', '50+12', '86', '86+4', '87', '87+4'],
         // His cues' round-start and victory lines, at their own gain.
