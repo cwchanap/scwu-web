@@ -169,6 +169,16 @@
   "disc-3": { "anchor": [110, 110], "size": [220, 220] },
   "disc-4": { "anchor": [92, 110], "size": [183, 220] },
   "down": { "anchor": [156, 92], "size": [312, 102], "crystal": [127, 56] },
+  "en300-bare": {
+    "anchor": [99, 208],
+    "size": [160, 213],
+    "crystal": [97, 76]
+  },
+  "en300-gear": {
+    "anchor": [164, 166],
+    "size": [154, 164],
+    "crystal": [104, 23]
+  },
   "fall": { "anchor": [58, 279], "size": [150, 248], "crystal": [82, 110] },
   "fall-low": { "anchor": [58, 248], "size": [150, 248], "crystal": [82, 110] },
   "flash-1": { "anchor": [94, 175], "size": [178, 175], "crystal": [108, 96] },

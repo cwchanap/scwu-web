@@ -3250,6 +3250,8 @@ export class TrainingScene extends Phaser.Scene {
           effect.facing,
           this.faded(effect, effect.owner),
           this.paletteOf(effect.who, effect.owner),
+          // ZENKA's Clothes off spawns the other half of SAIBA's body.
+          effect.who === 'saiba' && pose.image === 421 ? 'saiba' : undefined,
         );
         fadeVoltekka(effect, sprite);
       });

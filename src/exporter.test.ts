@@ -3416,10 +3416,13 @@ describe("TOPPA's authored export", () => {
     for (const r of donor.idle.records)
       if (r[0] === 0x0c)
         first((r[3] | (r[4] << 8)) & 8191, ((r[7] | (r[8] << 8)) << 16) >> 16);
-    // The images each drawing stands in for, with the clips' (`clipImages`).
+    // Include substitutions in scripts and clips, such as the En300 grab.
     const stands = new Map<string, number[]>();
     for (const [image, name] of [
       ...Object.entries(spec.images),
+      ...Object.values(spec.scriptImages ?? {}).flatMap((images) =>
+        Object.entries(images),
+      ),
       ...Object.values(spec.clipImages ?? {}).flatMap((images) =>
         Object.entries(images),
       ),
@@ -3464,6 +3467,7 @@ describe("TOPPA's authored export", () => {
       -35, -20, -35, -8,
     ]);
     expect(stands.get('air-hit')).toEqual([202]);
+    expect(stands.get('en300-held')).toEqual([202, 202]);
     expect(stands.get('air-hit-up')).toEqual([203]);
     expect(stands.get('fly')).toEqual([205]);
     expect(stands.get('fly-low')).toEqual([206]);

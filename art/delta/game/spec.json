@@ -232,11 +232,12 @@
     "360": "idle",
     "361": "idle",
     "362": "idle",
-    "363": "hit",
+    "363": "en300-bare",
     "364": "idle-2",
     "365": "idle-3",
     "366": "win",
     "420": "timeover",
+    "421": "en300-gear",
     "422": "idle",
     "423": "hit",
     "3001": "idle",
@@ -265,6 +266,7 @@
       "win": "armed-win"
     },
     "hurt": [
+      "en300-bare",
       "hit",
       "air-hit",
       "air-hit-up",
@@ -1547,6 +1549,13 @@
     "5": 1
   },
   "patch": [
+    {
+      "script": "102",
+      "variants": true,
+      "op": "motion",
+      "vx": -5,
+      "set": { "vx": -30, "vy": -5 }
+    },
     {
       "script": "32",
       "add": {
