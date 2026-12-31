@@ -222,8 +222,12 @@ export function rearm(actor: Fighter | Effect, index: ObjectKey, age: number) {
     0,
   );
   const t = scriptTick(index, age, actor.who);
-  if (kinds & 2 && script(index, actor.who).frames.some((f) => f.t === t))
+  if (kinds & 2 && script(index, actor.who).frames.some((f) => f.t === t)) {
     actor.connected = false;
+    // One that waits for its victim to play its hit handler re-arms on every
+    // loop until then: it strikes a bystander once (AMIRO's 374).
+    if ('clip' in actor && !actor.onHit) actor.splashed = undefined;
+  }
 }
 // The source timeline an actor is playing, if one.
 const activeTimeline = (actor: Fighter | Effect) =>

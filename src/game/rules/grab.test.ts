@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { leavesHeld, oneGrab, opensHold } from './grab';
 
 // Authored (B.R. CHAOS multi-catch): a source that grabs meets one fighter, the
-// nearest, grab or not; a move that has caught a victim meets only him.
+// nearest, grab or not; a move that has caught a victim meets only him, but for
+// the splash of its objects.
 const a = {};
 const b = {};
 type Fighter = object;
@@ -11,8 +12,8 @@ const contact = (
   at: number,
   grab: boolean,
   // The fighter hit, and the victim of the move the contact is of.
-  { target = {}, grabbed = null as Fighter | null } = {},
-) => ({ source, target, at, grabs: grab, grabbed });
+  { target = {}, grabbed = null as Fighter | null, splash = false } = {},
+) => ({ source, target, at, grabs: grab, grabbed, splash });
 const near = ({ at }: { at: number }) => Math.abs(at);
 
 it('keeps the nearest of the contacts of a source that grabs, and drops the others', () => {
@@ -101,19 +102,42 @@ it('drops a grab of a move on another fighter than the victim it has caught', ()
   expect(oneGrab([bystander], near)).toEqual([]);
 });
 
-it('a move with a victim meets nobody else, from any source: a blow, a body or an object', () => {
+it('a move with a victim meets nobody else, from any source, but for a splash', () => {
   // A throw's ending (KAY's 225 strike, Musashi's finishing box) on the
-  // fighter beside the victim, held or let go, and a shot of the same owner.
+  // fighter beside the victim, held or let go, and an object's blow that is no
+  // splash (a shock).
   const blow = contact(a, 65, false, { target: other, grabbed: victim });
   expect(oneGrab([blow], near)).toEqual([]);
   const shot = contact({}, 65, false, { target: other, grabbed: victim });
   expect(oneGrab([shot], near)).toEqual([]);
-  const grab = contact({}, 65, true, { target: other, grabbed: victim });
+  const grab = contact({}, 65, true, {
+    target: other,
+    grabbed: victim,
+    splash: true,
+  });
   expect(oneGrab([grab], near)).toEqual([]);
   // His own contacts on the victim stand, a blow or a grab, whatever lies behind.
   const him = contact(a, 130, false, { target: victim, grabbed: victim });
   const again = contact(b, 130, true, { target: victim, grabbed: victim });
   expect(oneGrab([blow, him, shot, again, grab], near)).toEqual([him, again]);
+});
+
+it('keeps the splash of a move with a victim on everyone, him first where it grabs', () => {
+  // ALPHA's SCC explosion, GON's KUREN blast: the bystander stands nearer.
+  const near5 = contact(b, 5, false, {
+    target: other,
+    grabbed: victim,
+    splash: true,
+  });
+  const him = contact(b, 60, false, {
+    target: victim,
+    grabbed: victim,
+    splash: true,
+  });
+  expect(oneGrab([near5, him], near)).toEqual([near5, him]);
+  // An object that grabs again keeps the victim, not the nearer bystander.
+  const again = contact(b, 60, true, { target: victim, grabbed: victim });
+  expect(oneGrab([near5, again], near)).toEqual([again]);
 });
 
 it('leaves another fighter’s move its own catch', () => {

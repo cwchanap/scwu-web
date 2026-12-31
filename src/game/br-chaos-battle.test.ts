@@ -993,6 +993,15 @@ describe('CHAOS grabs', () => {
     freed: true,
   };
 
+  // A bystander the objects of the move strike: he takes a reaction, and is
+  // never held.
+  const SPLASHED = {
+    held: false,
+    superHeld: false,
+    queued: true,
+    freed: true,
+  };
+
   // The one caught was held, then let go with the throw's damage, all as in a
   // one-on-one (`alone`: the same move with the other fighter out of reach);
   // the other was never touched, over the whole move.
@@ -1116,9 +1125,10 @@ describe('CHAOS grabs', () => {
   // on a bystander, who was put in the hold, thrown or struck, and a later
   // grab took the nearer of the two. The move keeps its one victim
   // (`Fighter.grabbed`), who is first among what it reaches, and from then
-  // until it ends its blows, throws and shots meet no one else: the bystander
-  // is never held, thrown or hurt over the whole move, its finishing blows
-  // included, and the victim gets what a one-on-one gives him.
+  // until it ends its blows and throws meet no one else: the bystander is never
+  // held, thrown or hurt over the whole move, its finishing blows included, and
+  // the victim gets what a one-on-one gives him. Only the move's objects strike
+  // the bystander too: DST's missiles.
   const ONE_VICTIM = [
     // [name, who, move, the bystander's gap]
     ['FENG Chuck 228 (ending 236, apply)', 'feng', 228, 65],
@@ -1173,8 +1183,11 @@ describe('CHAOS grabs', () => {
       expect(lone[1]).toEqual(UNTOUCHED);
       expect(foes[0]).toEqual(lone[0]);
       // The bystander is never in the hold, queued a reaction, thrown or hurt,
-      // before the victim is let go or after.
-      expect(foes[1]).toEqual(UNTOUCHED);
+      // before the victim is let go or after, but by the missiles.
+      if (move === RYUKO.dst) {
+        expect(foes[1]).toMatchObject(SPLASHED);
+        expect(foes[1]!.total).toBeGreaterThan(0);
+      } else expect(foes[1]).toEqual(UNTOUCHED);
     },
   );
 
@@ -1217,7 +1230,8 @@ describe('CHAOS grabs', () => {
       expect(lone[0]!.total).toBeGreaterThan(100);
       expect(lone[1]).toEqual(UNTOUCHED);
       expect(foes[0]).toEqual(lone[0]);
-      expect(foes[1]).toEqual(UNTOUCHED);
+      // The super's objects reach the farther one, whom it never holds.
+      expect(foes[1]).toMatchObject(SPLASHED);
     },
   );
 
@@ -1264,11 +1278,9 @@ describe('CHAOS grabs', () => {
       expect(life[i]! - f.hp, f.who).toBeGreaterThan(0);
   });
 
-  // A shot of the grabber's in flight as his move catches a fighter is a
-  // source of its own: its contacts are read before the catch names the
-  // victim, so on the tick of the catch it still hits whom it reaches, and
-  // from the next tick it passes through all but the victim.
-  it('lets a shot of the grabber’s hit another on the tick of the catch, not after', () => {
+  // A shot of the grabber's in flight as his move catches a fighter hits whom it
+  // reaches, on the tick of the catch and after.
+  it('lets a shot of the grabber’s hit another while he holds his victim', () => {
     const run = (spawnAt: number, victim: number) => {
       const { match, one, leader, zaku } = crowd();
       Object.assign(leader, { x: 1000, y: 0, facing: 1 as const });
@@ -1294,10 +1306,9 @@ describe('CHAOS grabs', () => {
     // With no one caught, the axe hits ZAKU on either tick.
     expect(run(0, OUT_OF_REACH)).toEqual({ caught: -1, lost: 30 });
     expect(run(1, OUT_OF_REACH)).toEqual({ caught: -1, lost: 30 });
-    // The Chuck catches the 1P on its first tick: an axe meeting ZAKU then
-    // hits him, one meeting him a tick later passes through.
+    // The Chuck catches the 1P on its first tick.
     expect(run(0, 100)).toEqual({ caught: 0, lost: 30 });
-    expect(run(1, 100)).toEqual({ caught: 0, lost: 0 });
+    expect(run(1, 100)).toEqual({ caught: 0, lost: 30 });
   });
 
   it('keeps a strike on every fighter it reaches', () => {

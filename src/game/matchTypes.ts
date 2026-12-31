@@ -458,6 +458,9 @@ export interface Effect {
   dash?: Dash;
   // Called copies and FIVE-POINT COMET's shockwave hit each fighter once.
   met?: Fighter[];
+  // Bystanders a grabbing move's object has struck since its box last armed:
+  // they do not use the box up, which stays for the victim (rules/grab.ts).
+  splashed?: Fighter[];
   // Where a check that jumped out of a call returns once its target runs
   // out (0x4125ea): the timeline, its tick and the events to pass over.
   resume?: { clip: ObjectKey; t: number; skip: number };
