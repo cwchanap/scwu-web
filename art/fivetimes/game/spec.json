@@ -336,6 +336,12 @@
     { "script": "327", "add": { "op": "wake", "gap": true, "t": 0 } },
     { "script": "11", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
     { "script": "327", "op": "motion", "vx": 800, "set": { "vx": 1040 } },
+    { "script": "227", "variants": true, "op": "color", "set": { "fade": 16 } },
+    { "script": "227", "variants": true, "op": "trail", "set": { "fade": 31 } },
+    { "script": "228", "variants": true, "op": "color", "set": { "fade": 25 } },
+    { "script": "228", "variants": true, "op": "trail", "set": { "fade": 31 } },
+    { "script": "230", "variants": true, "op": "color", "set": { "fade": 23 } },
+    { "script": "230", "variants": true, "op": "trail", "set": { "fade": 31 } },
     {
       "script": "227",
       "variants": true,

@@ -570,7 +570,10 @@ export class SkillEffects {
     if (f.who === 'fivetimes') {
       if (f.branch === 18091) this.cometCut(f, match);
       else if (f.branch === 18110) this.skyCleaver(x, y, d, t);
-      else if (f.branch === 18111) this.skyCleaverArc(x, y, d, t - f.hitStop);
+      // The planted arc spawns on the first tick after hit-stop and draws
+      // from the next tick, so it can finish even if he jumps to chase.
+      else if (f.branch === 18111 && t <= 1)
+        this.skyCleaverArc(x, y, d, t - f.hitStop);
     } else if (f.who === 'shuwa') {
       if (ray(f)) {
         // The alternate startup (265/279) fires ten ticks earlier.
@@ -1180,6 +1183,16 @@ export class SkillEffects {
       if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
       else if (e.who === 'fivetimes') {
+        if (e.clip === 18113) {
+          sprite.setVisible(false);
+          this.skyCleaverArc(
+            e.x / ART_SCALE,
+            e.y / ART_SCALE,
+            e.facing,
+            e.age + 2,
+          );
+          return;
+        }
         if (
           e.originBranch === 18110 &&
           e.spark &&

@@ -187,8 +187,8 @@ describe('story runner', () => {
       'fivetimes',
       'space',
       1,
-      // Seed 41 reaches SB, CATCH UP and PIN 5 before the full five-step chain.
-      41,
+      // This opening reaches SB, CATCH UP and PIN 5 before the full five-step chain.
+      87,
       [238, 18080, 18001, 18020, 18030, 18040, 18050, 18060],
     ],
     [
