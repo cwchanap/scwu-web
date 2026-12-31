@@ -45,7 +45,8 @@
   "stats": {
     "life": 480,
     "stocks": 3,
-    "chip": 20
+    "chip": 20,
+    "scale": 65
   },
   "commands": {
     "keep": [2, 4, 10, 11, 12, 13, 14, 17, 18, 19, 20],

@@ -371,7 +371,7 @@ The rules above, measured again on the new look's sprites:
 for him. He is the third authored fighter and the first new boss, on RYUKO's export as SHUWA is: her command table
 (jump 2 and its F and B, dash and back dash, Chuck, Hit Up, P and K), her reactions as a victim, her walk, jumps, guards,
 knockdown and get-up on his drawings, the sounds of the moves he keeps (his own effects and voice are HPA-1007's, `sound/`, wired in HPA-1011, below) and her shared Counter Hit (174), which shows his
-`tip-2` drawings (images 304 to 306). Life 500, five stocks, guard chip 40 (percent, as every fighter's), walk 230 and the
+`tip-2` drawings (images 304 to 306). Life 550, five stocks, guard chip 40 (percent, as every fighter's), walk 230 and the
 double jump and air dash she has: all through the spec's `stats` or her export, nothing new in the engine. Seat 44, the last
 GATE LOCK cell. He opened in VS single alone; since 25 Dec 2026 he is the fifth boss (`modes: ["single", "story"]`, `"story":
 "boss"`), offered by story mode and B.R. as the other bosses are (`docs/gameplay.md`).
@@ -554,14 +554,14 @@ Three supers, `commands.new` entries 1 to 3 (VOLTEKKA ↓→↓→G, FLASHBACK �
   the dash 18, `payback-4` the open pose 80 (0.8 s); 17141 the tail after a hit (`payback-3`, 25) and 17142 the skid after a guard (`payback-4`, 80);
   17143 the trail object (`trail-1` to `-3`, two loops, 6 frames of 3 ticks = 18: the dash's own ticks, 40 to 58, so it is gone as `payback-2` is, and not behind him as he skids to a stop in `payback-4`).
 
-`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 150, `payback` 17140, `flash` 40, `bonus` 25,
+`spec.json` adds `swaps.white` (the recall's crystals) and `memory.recall` (`ticks` 500, `above` 165, `payback` 17140, `flash` 40, `bonus` 25,
 `max` 3, `swap` white, `glow`), the contract of `art/shuwa/README.md`, "The game's spec". The scripts are written by a throwaway generator and
 kept as data; the rule they use is `src/game/rules/memory.ts`.
 
 ### The crack, BLASTER and BLASTER VOLTEKKA (`moves.json` and `spec.json`, HPA-1010 part 2)
 
 All authored (`docs/evidence.md`, "DELTA's crack at 30% life"). The `phase` block of `spec.json` (the contract is `art/shuwa/README.md`,
-"The game's spec") names the crack, 17150, at 150 life, with the settings of BLASTER: `stocks` 3, the green `tint`, the `vents` swap,
+"The game's spec") names the crack, 17150, at 165 life, with the settings of BLASTER: `stocks` 3, the green `tint`, the `vents` swap,
 `aura` 17155, `memory` five slots learned at the first landing, no `guard`, `walk` 350 and `armour`; `commands.new` entry 4 is
 BLASTER VOLTEKKA (↓←↓→G).
 

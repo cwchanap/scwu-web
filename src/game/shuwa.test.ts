@@ -120,9 +120,13 @@ const firstMove = (path: [number, unknown][]) =>
   path.find(([, action]) => typeof action === 'number')?.[1];
 
 describe('SHUWA (authored, donor RYUKO)', () => {
-  it("takes spec.json's 480 life, three stocks and chip 20", () => {
+  it("takes spec.json's 480 life, three stocks, chip 20 and 35% desperation cut", () => {
     expect(lifeOf('shuwa')).toBe(480);
-    expect(CHARACTERS.shuwa).toMatchObject({ stocks: 3, chip: 20 });
+    expect(CHARACTERS.shuwa).toMatchObject({
+      stocks: 3,
+      chip: 20,
+      scale: 65,
+    });
     expect(duel('shuwa').f).toMatchObject({ who: 'shuwa', hp: 480 });
   });
 

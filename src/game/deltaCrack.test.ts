@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { memoryOf, phaseOf, swapsOf } from './characters';
+import { lifeOf, memoryOf, phaseOf, swapsOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, inject } from './commands';
 import { CpuVM } from './cpu';
@@ -47,8 +47,8 @@ const SUPER = { voltekka: 1, fullRecall: 3, blaster: 4 };
 // His command entries LUNGE and CRASH INTRUDE (spec.json commands).
 const LUNGE_ENTRY = 6;
 const CRASH_ENTRY = 15;
-const LIFE = 500;
-const MARK = 150;
+const LIFE = 550;
+const MARK = 165;
 const SPEC = phaseOf('delta')!;
 const MEMORY = memoryOf('delta')!;
 const CRACK_TICKS = 100;
@@ -245,7 +245,7 @@ describe.each([0, 1] as const)(
   'DELTA’s crack and BLASTER (HPA-1010), as player %i',
   (side) => {
     describe('the spec and its command', () => {
-      it('gives the crack at 150 of 500 life, 3 stocks, the burst and its look, and a memory of five shards learned at the first landing', () => {
+      it('gives the crack at 165 of 550 life, 3 stocks, the burst and its look, and a memory of five shards learned at the first landing', () => {
         expect(SPEC).toMatchObject({
           at: MARK,
           move: CRACK,
@@ -313,7 +313,7 @@ describe.each([0, 1] as const)(
     });
 
     describe('the crack', () => {
-      it('comes after the hit that takes him to 150: the hit lands, he reels, the move starts, the ring is made 0.2 s in, the burst comes at 1.0 s and he can act at 1.4 s', () => {
+      it('comes after the hit that takes him to 165: the hit lands, he reels, the move starts, the ring is made 0.2 s in, the burst comes at 1.0 s and he can act at 1.4 s', () => {
         const d = duel(side);
         d.f.stock = 1;
         blow(d);
@@ -392,7 +392,7 @@ describe.each([0, 1] as const)(
         both.run(4);
         expect(both.f.hp).toBe(MARK);
 
-        // Launched to 150, then struck again in the air and as he lies:
+        // Launched to 165, then struck again in the air and as he lies:
         // nothing, whatever lands on him while he waits for his crack.
         const air = duel(side);
         blow(air, SMASH);
@@ -462,7 +462,7 @@ describe.each([0, 1] as const)(
         expect(d.f.hp).toBe(MARK);
       });
 
-      it('is begun by a hit to exactly 150, by chip through a guard, and by a throw; not by one that takes the life, nor from below 150', () => {
+      it('is begun by a hit to exactly 165, by chip through a guard, and by a throw; not by one that takes the life, nor from below 165', () => {
         const exact = duel(side);
         exact.f.hp = MARK + 10;
         enter(exact.match, exact.other, TAP);
@@ -470,7 +470,7 @@ describe.each([0, 1] as const)(
         expect(exact.f.hp).toBe(MARK);
         expect(exact.f.phase).not.toBeNull();
 
-        // 151 and a hit of chip: below 150 with no damage but chip.
+        // 166 and a hit of chip: below 165 with no damage but chip.
         const chip = duel(side);
         chip.f.hp = MARK + 1;
         enter(chip.match, chip.other, TAP);
@@ -487,7 +487,7 @@ describe.each([0, 1] as const)(
         expect(drawn(ko, RING)).toBe(0);
         expect(ko.f.stock).toBeLessThan(3);
 
-        // Above 150 after the hit: nothing yet.
+        // Above 165 after the hit: nothing yet.
         const above = duel(side);
         blow(above, TAP, MARK + 11);
         above.run(250);
@@ -495,7 +495,7 @@ describe.each([0, 1] as const)(
         expect(above.f.stock).toBeLessThan(3);
       });
 
-      it('is begun by a throw: the grab takes him to 150 and the crack comes after the getting up', () => {
+      it('is begun by a throw: the grab takes him to 165 and the crack comes after the getting up', () => {
         const d = duel(side, 60);
         d.f.hp = MARK + 20;
         d.step();
@@ -506,7 +506,7 @@ describe.each([0, 1] as const)(
         expect(blaster(d)).toBeGreaterThan(0);
       });
 
-      it('is once a round: a second crossing of 150 does nothing, and the round after has a crack again', () => {
+      it('is once a round: a second crossing of 165 does nothing, and the round after has a crack again', () => {
         const d = duel(side);
         blow(d);
         expect(blaster(d)).toBeGreaterThan(0);
@@ -535,7 +535,7 @@ describe.each([0, 1] as const)(
         expect(colorSwap(d.match, next) ?? '').not.toContain('vents');
         expect(glow(next)).toBeUndefined();
         expect(aura(next)).toBeUndefined();
-        // And from 150 it cracks again.
+        // And from 165 it cracks again.
         while (d.match.roundTicks <= d.match.fightTick) d.step();
         const rival = d.match.fighters[1 - side];
         next.hp = MARK + 10;
@@ -590,10 +590,10 @@ describe.each([0, 1] as const)(
         expect(blaster(d)).toBeGreaterThan(0);
         expect(d.f.hp).toBe(taken);
         expect(d.f.phase!.on).toBe(true);
-        expect(d.other.hp).toBeGreaterThan(LIFE - 1);
+        expect(d.other.hp).toBeGreaterThan(lifeOf('ryuko') - 1);
       });
 
-      it('does not turn a behind-the-wall blow into a loss: LANCE WALL’s chip takes him to 150 and the crack replaces the wall', () => {
+      it('does not turn a behind-the-wall blow into a loss: LANCE WALL’s chip takes him to 165 and the crack replaces the wall', () => {
         const d = duel(side);
         d.f.hp = MARK + 1;
         // The key held: the lance goes up and stays.
@@ -714,7 +714,7 @@ describe.each([0, 1] as const)(
     });
 
     describe('the crack, for a fighter who presses on the tick of the blow', () => {
-      // A command he enters on the very tick of the blow that takes him to 150
+      // A command he enters on the very tick of the blow that takes him to 165
       // is knocked out by it, and the buffer keeps it: it must not come out
       // as his reaction ends, while he is due and nothing can stop it. What he
       // enters is typed as a player types it or pressed by key (the HUD's
@@ -853,7 +853,7 @@ describe.each([0, 1] as const)(
 
     describe('the crack, for a fighter who guards', () => {
       // RYUKO's axe is guarded with a chip of 6, twice, 30 ticks apart: from
-      // 160 the second takes him to 148 as he stands in the guard reaction of
+      // 175 the second takes him to 163 as he stands in the guard reaction of
       // the first. A Hit Up pressed as it lands is read by that reaction's
       // checks and would answer with COUNTER HIT, while he is due.
       const AXE = 226;
@@ -1228,7 +1228,7 @@ describe.each([0, 1] as const)(
 
         it('does not daze the other DELTA who cracks on the same tick: each is safe from the burst of the other', () => {
           // A RYUKO for each of them (the summons strike one DELTA apiece) hits
-          // them to 150 together, and the two bursts meet 150 px apart.
+          // them to 165 together, and the two bursts meet 150 px apart.
           const d = duel(side, 150, 'delta');
           const [mine, theirs] = [d.f, d.other];
           const hitters = [
@@ -1285,7 +1285,7 @@ describe.each([0, 1] as const)(
         });
       });
 
-      it('does not hurt him: DELTA’s own life stays at 150 through it, and the hit that began it is the last he took', () => {
+      it('does not hurt him: DELTA’s own life stays at 165 through it, and the hit that began it is the last he took', () => {
         const d = duel(side);
         blow(d);
         d.run(CRACK_ALL + 60);
@@ -1666,7 +1666,7 @@ describe.each([0, 1] as const)(
   },
 );
 
-// A multi-hit super of another fighter: TOPPA's GIGA DRILL takes him to 150
+// A multi-hit super of another fighter: TOPPA's GIGA DRILL takes him to 165
 // with its first hit, and the drill's other hits find him safe.
 describe.each([0, 1] as const)(
   'DELTA’s crack against a multi-hit super, as player %i',
@@ -1692,7 +1692,7 @@ describe.each([0, 1] as const)(
       };
       // With life to spare, the drill hits him more than once...
       expect(drill(MARK + 100).rows.length).toBeGreaterThan(1);
-      // ...and from 150 and a little, its first hit crosses 150: only that one.
+      // ...and from 165 and a little, its first hit crosses 165: only that one.
       const { d, rows } = drill(MARK + 5);
       expect(rows).toHaveLength(1);
       expect(d.f.hp).toBeLessThanOrEqual(MARK);
@@ -1895,7 +1895,7 @@ describe('DELTA’s crack for the CPU of the second seat', () => {
 
 // The moves that once left DELTA due for the crack for the rest of the round,
 // safe and frozen (HPA-1010, review): each is played by the opponent 70 px away
-// on the first two ticks, DELTA at 155 life doing nothing. Some leave him idle a
+// on the first two ticks, DELTA at 170 life doing nothing. Some leave him idle a
 // few px below the floor (a hold or a rush), the others in the shock that loops
 // until a strike ends it, which none can while he is safe. A command is the
 // entry of the HUD's list.
@@ -1912,7 +1912,7 @@ const STUCK: [Who, string, Input][] = [
   ['alpha', 'cmd 3', { command: 3 }],
 ];
 
-// DELTA at `hp` (155) life, `rival` 70 px away with a full gauge pressing `input`
+// DELTA at `hp` (170) life, `rival` 70 px away with a full gauge pressing `input`
 // on the first two ticks, DELTA jumping on tick `jumpAt` if it is given: the
 // ticks until his crack begins (-1: never within `limit`), what he was seen in
 // while due, how low he stood, and how high when a shock took him.
@@ -2020,14 +2020,14 @@ describe.each([0, 1] as const)(
 // 0x14 reach whoever the attacker last hit, and they lifted him out of the
 // crack: no burst, no BLASTER, no stocks, and the crack was spent. Nothing
 // seizes a fighter whose crack is on. Each is played by the opponent 70 px away
-// on the first two ticks, DELTA at 151, so its first hit crosses the mark. KAY's
-// cmd 1 holds him when a later hit crosses it (DELTA at 210), and its later holds
+// on the first two ticks, DELTA at 166, so its first hit crosses the mark. KAY's
+// cmd 1 holds him when a later hit crosses it (DELTA at 225), and its later holds
 // must still reach him and let him go: refused, he stayed frozen in the hold.
 const HOLDS: [Who, string, Input, number][] = [
   ['chung', 'cmd 3', { command: 3 }, MARK + 1],
   ['erus', 'cmd 5', { command: 5 }, MARK + 1],
   ['suneo', 'cmd 4', { command: 4 }, MARK + 1],
-  ['kay', 'cmd 1', { command: 1 }, 210],
+  ['kay', 'cmd 1', { command: 1 }, 225],
 ];
 
 describe.each([0, 1] as const)(

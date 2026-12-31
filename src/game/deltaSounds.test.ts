@@ -581,12 +581,12 @@ describe('DELTA’s sounds (HPA-1011)', () => {
   });
 
   it('rings the crack’s tone for its 0.8 s, as the ring closes, then bursts', () => {
-    // A hit that takes him from 160 to the 150 of his 500 cracks him.
+    // A hit that takes him from 175 to the 165 of his 550 cracks him.
     const crack = heard(400, {
       gap: 100,
       theirs: presses([5], G),
       setup: ({ f }) => {
-        f.hp = 160;
+        f.hp = 175;
       },
     });
     // The blow that cracked him was met clean and noted: its shard burns as
@@ -742,7 +742,7 @@ describe('DELTA’s sounds (HPA-1011)', () => {
       gap: 100,
       theirs: presses([5], G),
       setup: ({ f }) => {
-        f.hp = 160;
+        f.hp = 175;
       },
     });
     expect(crack).toEqual([['17150', 20, 'voice-crack']]);

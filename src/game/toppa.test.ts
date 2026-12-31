@@ -124,9 +124,13 @@ function victim(input: (t: number) => Input, ticks = 400) {
 }
 
 describe('TOPPA (authored, donor CHUNG)', () => {
-  it("takes spec.json's 440 life, three stocks and chip 20", () => {
+  it("takes spec.json's 440 life, three stocks, chip 20 and 35% desperation cut", () => {
     expect(lifeOf('toppa')).toBe(440);
-    expect(CHARACTERS.toppa).toMatchObject({ stocks: 3, chip: 20 });
+    expect(CHARACTERS.toppa).toMatchObject({
+      stocks: 3,
+      chip: 20,
+      scale: 65,
+    });
     expect(duel('toppa').f).toMatchObject({ who: 'toppa', hp: 440 });
   });
 

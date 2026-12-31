@@ -199,10 +199,10 @@ function victim(input: (t: number) => Input, ticks = 400) {
 }
 
 describe('DELTA (authored, donor RYUKO)', () => {
-  it("takes spec.json's 500 life, five stocks and chip 40, and seat 44", () => {
-    expect(lifeOf('delta')).toBe(500);
-    expect(CHARACTERS.delta).toMatchObject({ stocks: 5, chip: 40 });
-    expect(duel('delta').f).toMatchObject({ who: 'delta', hp: 500 });
+  it("takes spec.json's 550 life, five stocks, chip 40 and 95% desperation cut, and seat 44", () => {
+    expect(lifeOf('delta')).toBe(550);
+    expect(CHARACTERS.delta).toMatchObject({ stocks: 5, chip: 40, scale: 5 });
+    expect(duel('delta').f).toMatchObject({ who: 'delta', hp: 550 });
     expect(authoredOf('delta')).toMatchObject({
       name: 'DELTA',
       seat: 44,
@@ -976,6 +976,9 @@ describe('DELTA (authored, donor RYUKO)', () => {
       ] as const) {
         const match = new Match('cpu', false, seed, [...roster]);
         const delta: Fighter = match.fighters[roster.indexOf('delta')];
+        // An idle DELTA starts at the brink of defeat: his 95% desperation
+        // cut would otherwise stretch these drawing checks past the clock.
+        if (roster[0] === 'delta') delta.hp = 2;
         const foreign = new Set<number>();
         const shown = new Set<unknown>();
         for (let t = 0; t < 9000 && !match.resultReady; t++) {
@@ -1061,6 +1064,9 @@ describe('DELTA (authored, donor RYUKO)', () => {
     for (const seed of [7, 10]) {
       const match = new Match('cpu', false, seed, ['delta', 'ryuko']);
       const f = match.fighters[0];
+      // The check is the lie drawings, not how long the 95% desperation cut
+      // takes to grind through a full bar.
+      f.hp = 30;
       for (let t = 0; t < 9000 && !match.resultReady; t++) {
         match.step({});
         // He remembers nothing, so the CPU's moves land (see above).
@@ -2027,7 +2033,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
             if (t === 0) enter(d.match, d.other, RYUKO.punch);
           },
         });
-        expect(crouching.rows.at(-1)!.hp).toBeLessThan(500);
+        expect(crouching.rows.at(-1)!.hp).toBeLessThan(550);
         // Off screen the 50 ticks of lead go by with nothing touching him, and
         // buttons pressed all through them (but the next step's, which the
         // gate takes only after the pass) change nothing.
@@ -2045,7 +2051,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           before: strikes,
           presses: mash,
         });
-        expect(off.rows.every((r) => r.hp === 500)).toBe(true);
+        expect(off.rows.every((r) => r.hp === 550)).toBe(true);
         expect(played(off.rows)).toEqual([CRASH[0]]);
         expect(off.rows.slice(24, 74).every((r) => r.blank)).toBe(true);
       }
@@ -2149,7 +2155,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
           count(WALL.stance),
           count(WALL.drop),
         ]).toEqual([10, 50, 8]);
-        expect(f.hp).toBe(500);
+        expect(f.hp).toBe(550);
         // Let go before it is up, the raise plays out and then it drops.
         const early = hold(5, {}, { side, ticks: 100 });
         expect(played(early.rows)).toEqual([WALL.raise, WALL.drop, 'idle']);
@@ -2290,7 +2296,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
                 ? [WALL.raise, WALL.stance, WALL.walk]
                 : [WALL.raise, WALL.stance],
             );
-            expect(rows.at(-1)!.hp, label).toBe(500 - lose);
+            expect(rows.at(-1)!.hp, label).toBe(550 - lose);
             expect(rows.at(-1)!.struck, label).toBe(0);
             // The strike did land, on his guard: it stopped the striker.
             expect(
@@ -2335,7 +2341,7 @@ describe('DELTA’s lance skills (HPA-1009)', () => {
             (r) => r.action !== WALL.raise && r.action !== WALL.stance,
           );
           expect(at, label).toBeGreaterThan(40);
-          expect(rows.at(-1)!.hp, label).toBeLessThan(500);
+          expect(rows.at(-1)!.hp, label).toBeLessThan(550);
           // The guard is over: E is held, and nothing raises it again until
           // it is pressed again.
           const over = rows.slice(at).map((r) => r.action);
@@ -2425,7 +2431,7 @@ describe('DELTA’s armour', () => {
       expect(new Set(frames.map((fr) => fr.image)).size).toBe(3);
       // He draws THRUST's armoured drawings throughout.
       expect(new Set(drawn.slice(1, 30))).toEqual(new Set([20000, 20001]));
-      expect(f.hp).toBe(500);
+      expect(f.hp).toBe(550);
     }
   });
 
@@ -2481,7 +2487,7 @@ describe('DELTA’s armour', () => {
       },
       theirs: (t) => ({ punch: t === 52 }),
     });
-    expect(f.hp).toBe(500 - 10);
+    expect(f.hp).toBe(550 - 10);
     expect(armour[59]).toBe(14);
     expect(armour[60]).toBe(13);
     expect(armour[61]).toBe(0);
@@ -2513,7 +2519,7 @@ describe('DELTA’s armour', () => {
       },
       theirs: (t) => ({ throw: t === 22 }),
     });
-    expect(f.hp).toBeLessThan(500);
+    expect(f.hp).toBeLessThan(550);
     const held = stops.flatMap((stop, t) => (stop < 0 ? [t] : []));
     expect(held).toHaveLength(60);
     const off = flashes.find(([, way]) => way === 'off')!;
@@ -2545,7 +2551,7 @@ describe('DELTA’s armour', () => {
     // Blocked: no damage, no chip from punches, and the armour is neither
     // dropped nor counted down while the guard and its blocks play (the
     // block action holds its drawing 137 ticks here).
-    expect(f.hp).toBe(500);
+    expect(f.hp).toBe(550);
     expect(armour.slice(1, 137).every((value) => value === 41)).toBe(true);
     expect(flashes.filter(([, way]) => way === 'off').map(([t]) => t)).toEqual([
       137 + 41,
@@ -2561,7 +2567,7 @@ describe('DELTA’s armour', () => {
       before: (t, { other, f }) => {
         if (t === 50) {
           other.x = f.x + 60 * f.facing;
-          f.hp = 5;
+          f.hp = 1;
         }
       },
       theirs: (t) => ({ punch: t === 52 }),
@@ -2618,7 +2624,7 @@ describe('DELTA’s armour', () => {
   it('comes off in a round decided while he wears it, as the win begins', () => {
     // Vs. CPU, DELTA the CPU (HPA-1011: his tables attack, so he knocks the
     // idle RYUKO out in the middle of a move he wears it in) and takes the
-    // round with 500 life.
+    // round with 550 life.
     for (const seed of [7, 10]) {
       const match = new Match('cpu', false, seed, ['ryuko', 'delta']);
       const f = match.fighters[1];

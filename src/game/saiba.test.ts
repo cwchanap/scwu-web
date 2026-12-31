@@ -263,9 +263,13 @@ describe('SAIBA (authored, donor RYUKO)', () => {
     expect(held.top + (pose.dy + pose.height) * held.scale).toBeCloseTo(150);
   });
 
-  it("takes spec.json's 520 life, five stocks and chip 30, and seat 33", () => {
+  it("takes spec.json's 520 life, five stocks, chip 30 and 45% desperation cut, and seat 33", () => {
     expect(lifeOf('saiba')).toBe(520);
-    expect(CHARACTERS.saiba).toMatchObject({ stocks: 5, chip: 30 });
+    expect(CHARACTERS.saiba).toMatchObject({
+      stocks: 5,
+      chip: 30,
+      scale: 55,
+    });
     expect(duel().f).toMatchObject({ who: 'saiba', hp: 520 });
     expect(authoredOf('saiba')).toMatchObject({
       name: 'SAIBA',
