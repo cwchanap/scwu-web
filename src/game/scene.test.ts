@@ -9774,6 +9774,25 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
   });
 
+  it.each([0, 1])('shows DELTA’s own portrait on VS card %i', (owner) => {
+    const { view, update, pool } = draw();
+    const m = new Match('practice', false, 3, ['delta', 'delta']);
+    view.match = m;
+    const card = spawn(m, owner, 54 + owner, {
+      x: owner ? 640 : 0,
+      y: owner ? 450 : 270,
+      facing: owner ? -1 : 1,
+    });
+    card.screen = true;
+    card.age = 40;
+    update();
+    expect(pool('effectSprites')[m.effects.indexOf(card)]).toMatchObject({
+      visible: true,
+      texture: 'delta-419',
+      flipX: owner === 1,
+    });
+  });
+
   it('keeps the lamp on SHUWA’s torn En300 suit in sync with his clock', () => {
     const { view, update, pool } = draw();
     const m = new Match('practice', false, 3, ['shuwa', 'zenka']);
