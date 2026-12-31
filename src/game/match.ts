@@ -1051,7 +1051,7 @@ export class Match {
     );
     // An explicit command supplies its whole motion, just like a shortcut.
     // A prior walk must not turn an injected ↓→H into DELTA's →↓→H.
-    if (key || clear || input.command) history.fill(0);
+    if (key || clear || (f.who === 'delta' && input.command)) history.fill(0);
     if (key) [this.keyed[i], this.spent[i]] = [true, -1];
     // The word mirrors by +0xdf51 (0x414368), which the step's retarget turns
     // along with this tick's word (0x40e6df): it reads the nearest now.
