@@ -226,7 +226,7 @@
         { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
         { "image": 127, "dx": 51, "dy": 7, "ticks": 4, "body": ["axe"] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 10, "body": ["axe"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 34, "body": ["axe"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 42, "body": ["axe"] }
       ],
       "events": [
         { "t": 0, "op": "window", "min": 40, "max": 50 },
@@ -1209,7 +1209,7 @@
         { "image": 126, "dx": -14, "dy": 9, "ticks": 3, "body": ["axe"] },
         { "image": 127, "dx": 51, "dy": 7, "ticks": 3, "body": ["axe"] },
         { "image": 128, "dx": 60, "dy": 2, "ticks": 8, "body": ["axe"] },
-        { "image": 129, "dx": 41, "dy": 5, "ticks": 12, "body": ["axe"] }
+        { "image": 129, "dx": 41, "dy": 5, "ticks": 18, "body": ["axe"] }
       ],
       "events": [
         { "t": 0, "op": "window", "mode": 1, "min": 22, "max": 50 },
