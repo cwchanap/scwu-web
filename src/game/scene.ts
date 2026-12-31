@@ -3254,6 +3254,24 @@ export class TrainingScene extends Phaser.Scene {
         const pose =
           dashPose(effect) ??
           animationFrame(effect.clip, effect.age, effect.who);
+        // DELTA's card scripts still show RYUKO (2003). Fit his taller
+        // select portrait to the same frame, anchored at the bottom.
+        if (effect.screen && effect.who === 'delta' && pose.image === 2003) {
+          this.paint(
+            sprite,
+            { ...pose, image: 419 },
+            this.faded(effect, effect.owner),
+            effect.who,
+            this.paletteOf(effect.who, effect.owner),
+          )
+            .setDepth(objectDepth(effect, setup))
+            .setScrollFactor(0)
+            .setOrigin(0.5, 1)
+            .setScale((ART_SCALE * pose.height) / sprite.height)
+            .setPosition(effect.x, effect.y + pose.dy * ART_SCALE)
+            .setFlip(effect.facing === -1, false);
+          return;
+        }
         // A KGT object draws its display's top left at its offset (0x40d39b),
         // with no player's fader or palette.
         if (effect.who === 'kgt') {
