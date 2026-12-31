@@ -603,7 +603,11 @@
       "gain": 0.54,
       "voice": true,
       "at": { "94": 52, "clip:win": 0 }
-    }
+    },
+    { "clip": "commander-descent.wav", "gain": 0.57, "at": { "18130": 0 } },
+    { "clip": "commander-landing.wav", "gain": 0.68, "at": { "18130": 60 } },
+    { "clip": "commander-star.wav", "gain": 0.26, "at": { "18130": 68 } },
+    { "clip": "commander-axe.wav", "gain": 0.42, "at": { "18130": 139 } }
   ],
   "cpu": [
     {

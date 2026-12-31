@@ -192,6 +192,11 @@ describe('5-TIMES', () => {
       const match = Match.story(who, first.battle, 3, undefined, globals);
       const [one, two] = match.fighters;
       const boss = one.who === 'fivetimes' ? one : two;
+      while (match.roundTicks < 70) match.step();
+      const [left, right] = who === 'saiba' ? [54, '87+4'] : ['86+4', 55];
+      expect(match.effects.map((e) => e.clip)).toEqual(
+        expect.arrayContaining([left, right]),
+      );
       while (match.roundTicks < 238) match.step();
       expect(fighterPose(boss).image).toBe(20000);
       expect(one.x).toBeLessThan(two.x);

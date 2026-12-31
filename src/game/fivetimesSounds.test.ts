@@ -1,5 +1,5 @@
 // 5-TIMES's sounds (HPA-1081, art/fivetimes/sound/README.md): his lines on
-// the donor's numbers, each at its own gain, and the wake's two effects.
+// the donor's numbers, each at its own gain, the entrance and the wake.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from './characters';
@@ -99,6 +99,27 @@ describe('5-TIMES: his lines', () => {
         key,
       ).toEqual([key.startsWith('clip:') ? line : { ...line, t }]);
     }
+  });
+
+  it('syncs the Commander effects with the descent, impact, five pulses and salute', () => {
+    const match = new Match('cpu', true, 7, ['ryuko', 'fivetimes']);
+    const boss = match.fighters[1];
+    const heard = [];
+    for (let t = 0; t < 300; t++) {
+      match.step();
+      if (boss.branch !== 18130) continue;
+      for (const cue of match.sounds) {
+        if (cue.owner === 1)
+          heard.push([boss.age, cue.index, cue.gain, !!cue.voice]);
+      }
+    }
+    expect(heard).toEqual([
+      [0, 20000, 0.57, false],
+      [60, 20001, 0.68, false],
+      [68, 20002, 0.26, false],
+      [87, 30, 0.54, true],
+      [139, 20003, 0.42, false],
+    ]);
   });
 
   // What a player hears: the round's opening, then a round won.

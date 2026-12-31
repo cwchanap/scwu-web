@@ -2249,8 +2249,10 @@ export class TrainingScene extends Phaser.Scene {
       }
       // Mirror entrances play the same waveform in sync. Share its gain
       // while keeping each owner's channel independently interruptible.
+      const entrance = who === 'fivetimes' && fighters[owner].branch === 18130;
       const copies =
-        (voice || soundKinds.get(key) === 'line') && sounds.length > 1
+        (entrance || voice || soundKinds.get(key) === 'line') &&
+        sounds.length > 1
           ? sounds.filter(
               (cue) =>
                 cue.index === index &&

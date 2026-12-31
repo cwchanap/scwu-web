@@ -1515,17 +1515,13 @@
       ],
       "events": [
         { "t": 0, "op": "color", "mode": 2, "r": 8, "g": -12, "b": 3 },
-        { "t": 0, "op": "sound", "index": 51, "gain": 0.5 },
         { "t": 30, "op": "color", "mode": 0 },
-        { "t": 60, "op": "sound", "index": 56, "gain": 0.55 },
         {
           "t": 60,
           "op": "screen",
           "y": { "type": 4, "amplitude": 5, "frames": 9 }
         },
-        { "t": 87, "op": "sound", "index": 30, "gain": 0.54, "voice": true },
-        { "t": 132, "op": "sound", "index": 50, "gain": 0.45 },
-        { "t": 148, "op": "sound", "index": 58, "gain": 0.55 }
+        { "t": 87, "op": "sound", "index": 30, "gain": 0.54, "voice": true }
       ]
     }
   }
