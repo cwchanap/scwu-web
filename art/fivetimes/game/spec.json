@@ -344,17 +344,17 @@
       "set": { "vx": 1380 }
     },
     {
-      "script": "212",
-      "variants": true,
-      "op": "box",
-      "damage": 15,
-      "set": { "damage": 20 }
-    },
-    {
       "script": "213",
       "variants": true,
       "op": "box",
-      "damage": 15,
+      "damage": 20,
+      "set": { "damage": 15 }
+    },
+    {
+      "script": "227",
+      "variants": true,
+      "op": "box",
+      "damage": 25,
       "set": { "damage": 20 }
     },
     {
@@ -362,7 +362,7 @@
       "variants": true,
       "op": "box",
       "damage": 25,
-      "set": { "damage": 50 }
+      "set": { "damage": 20 }
     },
     {
       "script": "230",
