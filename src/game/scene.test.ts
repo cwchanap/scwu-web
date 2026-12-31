@@ -5054,6 +5054,41 @@ describe('mode select (HPA-765)', () => {
     ]);
   });
 
+  it('colours every torn En300 edge with SHUWA’s suit outline', () => {
+    const { view } = boot();
+    const textures = view.textures as Phaser.Textures.TextureManager;
+    const create = textures.createCanvas;
+    const edges = [0x782808, 0x906018, 0x580810, 0xa81018];
+    const rgba = (c: number) => [c >> 16, (c >> 8) & 255, c & 255, 255];
+    let rendered: Phaser.Textures.CanvasTexture;
+    textures.get = () =>
+      ({
+        getSourceImage: () => ({ width: edges.length, height: 1 }),
+      }) as Phaser.Textures.Texture;
+    textures.createCanvas = (key, w, h) => {
+      rendered = create(key, w, h)!;
+      return rendered.putData(
+        {
+          data: new Uint8ClampedArray(edges.flatMap(rgba)),
+        } as ImageData,
+        0,
+        0,
+      );
+    };
+    const recolor = view.recolored as (
+      image: number,
+      who: Who,
+      palette: number,
+    ) => string;
+    const outline = CHARACTERS.shuwa.palettes.find(([c]) => c === edges[0])!;
+    for (let palette = 1; palette < outline.length; palette++) {
+      recolor.call(view, 421, 'shuwa', palette);
+      expect([...rendered!.getData(0, 0, edges.length, 1).data]).toEqual(
+        edges.flatMap(() => rgba(outline[palette])),
+      );
+    }
+  });
+
   it("paints SHUWA's drawings in his chest lamp's colour swap (HPA-1356)", () => {
     const { view } = boot();
     type Canvas = {
@@ -9552,6 +9587,28 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     view.select = new CharacterSelect();
     update();
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
+  });
+
+  it('keeps the lamp on SHUWA’s torn En300 suit in sync with his clock', () => {
+    const { view, update, pool } = draw();
+    const m = new Match('practice', false, 3, ['shuwa', 'zenka']);
+    view.match = m;
+    const [shuwa] = m.fighters;
+    Object.assign(shuwa, { action: 'script', branch: 101, age: 230 });
+    const suit = spawn(m, 0, 102, shuwa);
+    suit.age = 0;
+    for (const [clock, ticks, suffix] of [
+      [800, 0, '@red'],
+      [800, 25, ''],
+      [1200, 50, '@dark'],
+    ] as const) {
+      shuwa.clock = clock;
+      m.ticks = ticks;
+      update();
+      expect(pool('effectSprites')[m.effects.indexOf(suit)]).toMatchObject({
+        texture: `shuwa-421${suffix}`,
+      });
+    }
   });
 
   it('joins both halves of SAIBA at her body scale in En300', () => {

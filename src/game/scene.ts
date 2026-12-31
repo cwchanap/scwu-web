@@ -2580,6 +2580,13 @@ export class TrainingScene extends Phaser.Scene {
             : generatedColor(row[0], palette),
       ]),
     );
+    // The torn suit also uses lantern and giant-stripe shades along its
+    // edges. Those pixels belong to the suit outline in alternate schemes.
+    if (who === 'shuwa' && image === 421) {
+      const outline = colors.get(0x782808)!;
+      for (const edge of [0x906018, 0x580810, 0xa81018])
+        colors.set(edge, outline);
+    }
     const { data } = pixels;
     for (let i = 0; i < data.length; i += 4) {
       const color = colors.get(
@@ -2844,6 +2851,7 @@ export class TrainingScene extends Phaser.Scene {
     color = pose.color ?? NORMAL_COLOR,
     palette = 0,
     fighter?: Who,
+    swap?: string,
   ) {
     const px = x / ART_SCALE,
       py = y / ART_SCALE;
@@ -2851,7 +2859,7 @@ export class TrainingScene extends Phaser.Scene {
       fighter && fighterPlacement(fighter, pose, px, py, facing === -1);
     const p =
       body ?? placement(pose, pose.width, pose.height, px, py, facing === -1);
-    this.paint(sprite, pose, color, who, palette)
+    this.paint(sprite, pose, color, who, palette, swap)
       .setOrigin(0)
       .setScale(ART_SCALE * (body?.scale ?? 1))
       .setPosition(p.left * ART_SCALE, p.top * ART_SCALE)
@@ -3264,6 +3272,9 @@ export class TrainingScene extends Phaser.Scene {
           this.paletteOf(effect.who, effect.owner),
           // ZENKA's Clothes off spawns the other half of SAIBA's body.
           effect.who === 'saiba' && pose.image === 421 ? 'saiba' : undefined,
+          effect.who === 'shuwa' && pose.image === 421
+            ? colorSwap(this.match, this.match.fighters[effect.owner])
+            : undefined,
         );
         fadeVoltekka(effect, sprite);
       });
