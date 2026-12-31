@@ -24,7 +24,7 @@
   "down": { "anchor": [92, 93], "size": [185, 93] },
   "drill-1": { "anchor": [52, 158], "size": [116, 158] },
   "drill-2": { "anchor": [62, 149], "size": [158, 149] },
-  "en300-held": { "anchor": [103, 144], "size": [97, 144] },
+  "en300-held": { "anchor": [41, 144], "size": [97, 144] },
   "en300-left": { "anchor": [-9, 149], "size": [62, 144] },
   "en300-right": { "anchor": [-21, 143], "size": [35, 144] },
   "fall": { "anchor": [71, 175], "size": [126, 175] },
