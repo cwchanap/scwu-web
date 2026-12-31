@@ -123,12 +123,15 @@ type SoundTrack =
 // The shout, the opponent's reaction and several hits can all play together.
 const mix = { line: 1, reaction: 0.8, effect: 0.35, music: 0.25 };
 const voicedFighters = new Set<string>();
+const flinches = new Set<string>();
 const soundKinds = new Map<string, 'line' | 'reaction' | 'effect'>();
 // A fighter's own sounds a spec's `volumes` lowers (HPA-1011), by key.
 const soundVolumes = new Map<string, number>();
 for (const [who, fighter] of Object.entries(AUTHORED)) {
   for (const [index, volume] of Object.entries(fighter.soundVolumes ?? {}))
     soundVolumes.set(`${who}-sound-${index}`, volume);
+  for (const index of fighter.hitImpact?.flinches ?? [])
+    flinches.add(`${who}-sound-${index}`);
   const voiced = Object.keys(fighter.voiceSounds ?? {}).length;
   // One whose events mark his lines is voiced too (HPA-1081, 5-TIMES): no sound
   // of his is a line by its number, so none takes a kind here.
@@ -2289,8 +2292,14 @@ export class TrainingScene extends Phaser.Scene {
     if (kind === 'line' || kind === 'reaction') {
       // A chain can reach its next shout before the last has finished.
       const last = this.lastLine.get(owner);
-      // Rapid hits can land three ticks apart. Let the same yelp finish.
-      if (kind === 'reaction' && last === id && this.voices.get(id)?.isPlaying)
+      // Let a short yelp finish even when the next hit selects its other take.
+      // A heavy reaction or launch can still interrupt either take.
+      if (
+        kind === 'reaction' &&
+        last &&
+        (last === id || (flinches.has(key) && flinches.has(soundOf(last)))) &&
+        this.voices.get(last)?.isPlaying
+      )
         return;
       if (last && last !== id) this.voices.get(last)?.stop();
       this.lastLine.set(owner, id);

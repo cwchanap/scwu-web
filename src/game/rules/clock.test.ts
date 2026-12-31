@@ -134,7 +134,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     ['THREE MINUTES', { megaBeam: true }, 292],
     ['GIANT STEP', { musashi: true }, 14347],
     ['SHUWATCH', { drill: true }, 11278],
-    ['BARRIER', { iori: true }, 12261],
+    ['ULTRA CATCH', { iori: true }, 16010],
   ] as const)(
     'casts %s with the usual stock cost even when dark',
     (_name, input, action) => {
@@ -154,6 +154,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     ['GIANT STEP', { musashi: true }, 250, 80],
     ['SPECIUM RAY', { getterBeam: true }, 300, 80],
     ['ULTRA SLASH', ring, 300, 25],
+    ['ULTRA CATCH', { iori: true }, 180, 32],
     ['punch', { punch: true }, 100, 10],
   ] as const)(
     'deals the dark-lamp damage for %s',
@@ -348,7 +349,7 @@ describe('the three-minute clock (HPA-1356)', () => {
     });
     // His drawings and the grafted moves', not RYUKO's effects he shows.
     expect(swapsOf('shuwa')!.images).toEqual(
-      expect.arrayContaining([1, 467, 11293, 12235, 13117]),
+      expect.arrayContaining([1, 467, 11293, 13117, 20031, 20032]),
     );
     expect(swapsOf('shuwa')!.images).not.toContain(308);
   });

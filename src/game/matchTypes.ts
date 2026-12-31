@@ -101,6 +101,8 @@ export interface Fighter {
   struck: number;
   // Damage decay counts each contact once, even when it displays several hits.
   contactsTaken: number;
+  // Consecutive rapid reactions, independent of preceding punches or kicks.
+  rapidHits: number;
   hits: number;
   damage: number;
   power: number;

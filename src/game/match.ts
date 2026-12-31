@@ -37,7 +37,7 @@ import {
   SEAT_GATES,
   twin,
 } from './characters';
-import type { Stage, Who } from './characters';
+import type { FighterData, Stage, Who } from './characters';
 import { middleShift, STAGE_CATALOG, STAGE_ORDER } from './stages';
 import {
   BACK_DASH,
@@ -1496,6 +1496,8 @@ export class Match {
     if (action !== 'jump') f.jump = 0;
     // KO Normal's PC 607 adds ten stop ticks to the other fighter.
     if (action === 'down' && this.koHolds(f)) this.pauseOthers(f, 10);
+    f.rapidHits =
+      action === 'hitRapid' || action === 'airHitRapid' ? f.rapidHits + 1 : 0;
     f.action = action;
     f.age = 0;
     f.connected = false;
@@ -2978,7 +2980,12 @@ export class Match {
             : 0;
           const damage = this.loseLife(
             other,
-            outgoingDamage(this, self, other, -event.otherLife + bonus),
+            outgoingDamage(
+              this,
+              self,
+              other,
+              clockDamage(this, self, actor, -event.otherLife) + bonus,
+            ),
           );
           self.hits++;
           self.damage += damage;
@@ -4828,7 +4835,24 @@ export class Match {
     const events = [...entry, ...(pose.events ?? [])];
     f.entered = pose;
     if (f.action === 'script') return;
-    for (const event of events) this.runEvent(f, index, event);
+    const flinches = (CHARACTERS[f.who] as FighterData).hitImpact?.flinches;
+    for (const event of events) {
+      if (event.op === 'sound' && flinches && event.index === flinches[0]) {
+        // Voice only the first, seventh and thirteenth pulses. All impact
+        // effects still play, and a launch can always take the voice channel.
+        const rapid = f.rapidHits;
+        if (rapid && rapid !== 1 && rapid !== 7 && rapid !== 13) continue;
+        const alternate = rapid
+          ? rapid === 7
+          : f.contactsTaken > 0 && f.contactsTaken % 2 === 0;
+        this.sounds.push({
+          owner: index,
+          index: flinches[alternate ? 1 : 0],
+          // Use the mixer's existing priority for calls during a flurry.
+          ...(rapid ? { voice: true } : {}),
+        });
+      } else this.runEvent(f, index, event);
+    }
   }
 
   step(

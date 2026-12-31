@@ -1054,6 +1054,8 @@ describe('SHUWA and TOPPA skill effects', () => {
       [13229, 20],
       [13229, 60],
       [11278, 20],
+      [16011, 20],
+      [16011, 40],
       [14347, 35],
       ['14347+32', 5],
       [292, 10],
@@ -1156,7 +1158,7 @@ describe('SHUWA and TOPPA skill effects', () => {
     artIn();
     const fx = view.skillEffects as SkillEffects;
     const match = new Match('practice', false, 3, ['shuwa', 'toppa']);
-    match.effects = [271, 233, 12269, 227, 12263].map((clip) => {
+    match.effects = [271, 233, 227].map((clip) => {
       const effect = spawn(match, 0, clip, { x: 600, y: -100 });
       effect.age = 5;
       return effect;
@@ -1503,6 +1505,13 @@ it('mixes authored voices above effects and only interrupts the same fighter’s
   expect(added.get('shuwa-sound-16')?.volume).toBe(1);
   play('shuwa-sound-15');
   expect(added.get('shuwa-sound-15')?.volume).toBe(0.8);
+  const [firstFlinch, secondFlinch] = CHARACTERS.toppa.hitImpact!.flinches;
+  play(`toppa-sound-${firstFlinch}`, 1);
+  play(`toppa-sound-${secondFlinch}`, 1);
+  expect(added.has(`toppa-sound-${secondFlinch}`)).toBe(false);
+  added.get(`toppa-sound-${firstFlinch}`)!.isPlaying = false;
+  play(`toppa-sound-${secondFlinch}`, 1);
+  expect(added.get(`toppa-sound-${secondFlinch}`)?.volume).toBe(0.8);
   play('toppa-sound-27', 1);
   expect(added.get('toppa-sound-27')?.volume).toBe(1);
 });

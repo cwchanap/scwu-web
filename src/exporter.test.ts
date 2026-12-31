@@ -1412,6 +1412,7 @@ interface Spec {
   images: Record<string, string>;
   scriptImages?: Record<string, Record<string, string>>;
   clipImages?: Record<string, Record<string, string>>;
+  placedFirst?: string[];
   results?: Record<string, [number, number][]>;
   blockImpact?: Record<string, number>;
   fx?: number[];
@@ -3432,9 +3433,27 @@ describe("TOPPA's authored export", () => {
     expect(unplaced).toEqual([199, 136]);
   });
 
+  it('centres air hits, sweeps and knockouts on the same launch anchor', () => {
+    for (const clip of [
+      'airHit',
+      'airHitHeavy',
+      'sweep',
+      'launchAway',
+      'ko',
+      'koAgain',
+    ]) {
+      expect(toppa.clips[clip][0], clip).toMatchObject({ image: 202, dx: 7 });
+    }
+    expect(toppa.clips.sweep.slice(0, 3)).toMatchObject([
+      { dx: 7 },
+      { dx: -3 },
+      { dx: 7 },
+    ]);
+  });
+
   // Her sprites anchor on her soles, but his air and flight images hover above
   // his position point (the dy of the image's first placement, as the
-  // exporter takes it: his scripts, his clips, then his idle program), so a
+  // exporter takes it: placedFirst, scripts, clips, then idle), so a
   // drawing standing in for one takes its sprite's anchor moved down by that
   // hover, and lands where his image stood (game_art.py). One anchor serves
   // all of a drawing's images, so images that hover alike share a drawing and
@@ -3447,6 +3466,7 @@ describe("TOPPA's authored export", () => {
     const first = (image: number, dy: number) =>
       hover.has(image) || hover.set(image, dy);
     for (const frames of [
+      ...(spec.placedFirst ?? []).map((key) => donor.scripts[key].frames),
       ...Object.values(donor.scripts).map((script) => script.frames),
       ...Object.values(donor.clips),
     ])
@@ -3503,7 +3523,7 @@ describe("TOPPA's authored export", () => {
       );
     // The launch poses 202 and 203 and the flights 205 and 206 hover apart.
     expect([202, 203, 205, 206].map((image) => hover.get(image))).toEqual([
-      -35, -20, -35, -8,
+      0, -20, -35, -8,
     ]);
     expect(stands.get('air-hit')).toEqual([202]);
     expect(stands.get('en300-held')).toEqual([202, 202]);
@@ -3528,7 +3548,7 @@ describe("TOPPA's authored export", () => {
   });
 
   // HPA-1267, part 1 (the holes): BORE and MOLE RUN are entries 7 and 8 of her
-  // table, MOLE RUN also on F (the key SHUWA's BARRIER takes), both skills
+  // table, MOLE RUN also on F (the key SHUWA's ULTRA CATCH takes), both skills
   // (level 31), and each press the donor's entries of those numbers had.
   it('puts BORE (↓↓G) and MOLE RUN (↓↓H) in entries 7 and 8, MOLE RUN on F too', () => {
     const entries = toppa.commands.entries as unknown as Record<

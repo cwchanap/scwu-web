@@ -1,15 +1,23 @@
 # TOPPA's voice and sounds
 
-Her voice and effects use 40 ElevenLabs clips, including eight HEAVEN PIERCER calls. Every clip was generated from the
+Her voice uses ElevenLabs recordings, including eight HEAVEN PIERCER calls. Every clip was generated from the
 prompts below, so nothing is cut from the game or from any show (she nods to Gurren Lagann, but no clip imitates or
 reuses its audio). The WAVs live in `../game/sound/`, beside where her exported art will sit, like SHUWA's; this folder
 only holds the README.
 
-The fighter spec maps all 40 clips to her actions. Her landing, counters, hit reactions and KO use the corresponding
+The fighter spec maps all 43 clips to her actions. Her landing, counters, hit reactions and KO use the corresponding
 sound numbers. Move-specific cues cover attacks, tools, supers and the victory line. Files prefixed `voice-` get
 a separate playback level from effects. The scene plays one line at a time per fighter.
 
-All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Hit and launch clips play at 80% volume. The game boosts quieter syllables in move calls, dialogue and KOs and lowers competing sounds while they play.
+All game clips are mono 16-bit PCM at 22,050 Hz with peaks below −1 dBFS. Most hit and launch clips play at 80% volume. Rapid flinches use the priority channel at full volume. The game boosts quieter syllables in move calls, dialogue and KOs and lowers competing sounds while they play.
+
+## Repeated hits
+
+The alternate `voice-flinch-alt.wav` uses TOPPA in ElevenLabs `eleven_v4`. The prompt was `[high startled squeak of pain] ひゃっ！` (generation `uvGB8MWJcX1S8WKtlE8P`). The 0.441 s edit keeps the first yelp.
+
+Sound supplied the hollow helmet tap and the landing impact. The helmet taps after a light hit and on the last heavy display. Her existing wrench clank accents the twist six moving ticks into a heavy hit. Two staggered copies layered over the new impact make the landing clatter.
+
+Light contacts alternate the two takes while the mixer lets a playing flinch finish. A rapid sequence starts fresh and plays the first take on hit 1, the alternate on hit 7 and the first again on hit 13. The launch and KO keep their own calls.
 
 ## HEAVEN PIERCER
 
@@ -181,7 +189,7 @@ in the order they first appear in `cues`.
 | ------------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
 | `voice-light`      | 181: 1, 192: 7, 204: 15, 206: 11, 208-210: 16         | WRENCH TAP, SHIN KICK, ANKLE DRILL, SLIDE TACKLE, WRENCH OVERHEAD |
 | `voice-heavy`      | 185: 13                                               | HAND DRILL JAB                                                    |
-| `voice-flinch`     | First light hit and rapid hit frames                  | Light and rapid hits                                              |
+| `voice-flinch`     | First light and rapid frames, replacing 26 on pose 88 | Light and rapid hits                                              |
 | `voice-hit`        | Frame 0 of poses `79+15` and `80+16`                  | Heavy reaction poses                                              |
 | `voice-join`       | 32, 33                                                | Entrance                                                          |
 | `voice-screw-in`   | 222: 0                                                | SCREW-IN                                                          |
@@ -208,7 +216,7 @@ in the order they first appear in `cues`.
 | `spiral-on`        | 16150: 0, 16152: 0                                    | SPIRAL ON                                                         |
 | `voice-spiral-on`  | 16150: 0, 16152: 0                                    | SPIRAL ON                                                         |
 
-All 40 clips are used. `toppa.test.ts` walks every script she can reach, her opening and reactions' twins among them, and fails if one cues a
+All 43 clips are used. `toppa.test.ts` walks every script she can reach, her opening and reactions' twins among them, and fails if one cues a
 CHUNG voice she has no clip for; it also plays a round of VS single and of the Menu's Vs. CPU from tick 0 and fails if
 her intro or anything after plays a file of CHUNG's voice.
 
