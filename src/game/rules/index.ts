@@ -102,9 +102,21 @@ export function readout(match: ClockMatch, f: Fighter): Readout | undefined {
 export const sunk = (f: Fighter, height: number): number =>
   plantedSink(f, height);
 
-// Keep the reaction's timeline and boxes. The feet stay planted even when
-// the underlying rapid-hit script alternates standing and airborne frames.
 export function drawnPose(f: Fighter, pose: Pose): Pose {
+  // ULTRA CATCH lifts pose 5 by the torso. These two drawings sit above
+  // the palms at their normal grip. Leave other throws and physics alone.
+  const holder = f.held?.holder;
+  if (
+    pose.held &&
+    f.held?.pose === 5 &&
+    holder?.who === 'shuwa' &&
+    holder.branch === 16011
+  ) {
+    if (f.who === 'toppa') return { ...pose, dy: pose.dy + 26 };
+    if (f.who === 'chung') return { ...pose, dy: pose.dy + 42 };
+  }
+  // Keep the reaction's timeline and boxes. The feet stay planted even when
+  // the underlying rapid-hit script alternates standing and airborne frames.
   const impact = (CHARACTERS[f.who] as FighterData).hitImpact;
   if (
     impact &&

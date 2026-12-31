@@ -17,7 +17,7 @@ import type { Effect, Fighter, Input } from './matchTypes';
 import { animationDuration, script } from './animations';
 import { bytesOf, parsePack } from './packs';
 import { lampState } from './rules/clock';
-import { colorSwap, readout } from './rules/index';
+import { colorSwap, drawnPose, readout } from './rules/index';
 import { WIND } from './wind';
 import type { Wind } from './wind';
 import {
@@ -650,6 +650,23 @@ describe('SHUWA (authored, donor RYUKO)', () => {
       ]);
     },
   );
+
+  it.each([
+    ['toppa', 26],
+    ['chung', 42],
+    ['ryuko', 0],
+  ] as const)('rests %s on his hands throughout ULTRA CATCH', (who, drop) => {
+    for (const side of [0, 1]) {
+      const { other, step } = duel('shuwa', side, 230, who);
+      for (let t = 0; t <= 55; t++) {
+        step({ iori: t === 0 });
+        const pose = fighterPose(other);
+        const offset = t >= 26 && t < 49 ? drop : 0;
+        expect(drawnPose(other, pose).dy).toBe(pose.dy + offset);
+      }
+      expect(other.action).toBe('slamBounce');
+    }
+  });
 
   it('reaches past Chuck but leaves a missed catch open for 34 ticks', () => {
     const grab = (t: number) => ({ iori: t === 0 });
