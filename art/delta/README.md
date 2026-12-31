@@ -371,7 +371,7 @@ The rules above, measured again on the new look's sprites:
 for him. He is the third authored fighter and the first new boss, on RYUKO's export as SHUWA is: her command table
 (jump 2 and its F and B, dash and back dash, Chuck, Hit Up, P and K), her reactions as a victim, her walk, jumps, guards,
 knockdown and get-up on his drawings, the sounds of the moves he keeps (his own effects and voice are HPA-1007's, `sound/`, wired in HPA-1011, below) and her shared Counter Hit (174), which shows his
-`tip-2` drawings (images 304 to 306). Life 550, five stocks, guard chip 40 (percent, as every fighter's), walk 230 and the
+`tip-2` drawings (images 304 to 306). Life 550, five stocks, desperation scale 5, guard chip 40 (percent, as every fighter's), walk 230 and the
 double jump and air dash she has: all through the spec's `stats` or her export, nothing new in the engine. Seat 44, the last
 GATE LOCK cell. He opened in VS single alone; since 25 Dec 2026 he is the fifth boss (`modes: ["single", "story"]`, `"story":
 "boss"`), offered by story mode and B.R. as the other bosses are (`docs/gameplay.md`).
