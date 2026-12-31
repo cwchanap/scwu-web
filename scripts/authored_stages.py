@@ -70,7 +70,8 @@ def background(width):
 def export(originals):
     """Export each stage's picture and theme and return its record and width in stages.json order."""
     stages = json.loads((FOLDER / "stages.json").read_text(encoding="utf8"))
-    (PUBLIC / "sounds").mkdir(parents=True, exist_ok=True)
+    sounds = PUBLIC / "sounds"
+    sounds.mkdir(parents=True, exist_ok=True)
     out = {}
     for key, spec in stages.items():
         if key in originals:
@@ -97,9 +98,10 @@ def export(originals):
             sys.exit(f"{donor['name']} has no sound-only object for {key}; refusing to export.")
         action = 1 + max(int(k.split("+")[0]) for k in keys)
         cued = {e["index"] for k in keys for e in donor["scripts"][k]["events"] if e["op"] == "sound"}
-        loops = [s for s in donor["sounds"] if s["index"] in cued and s["loop"]]
-        if len(loops) != 1:
-            sys.exit(f"{key} needs a cue source with one looping track; refusing to export.")
+        # A missing sound means stop-all in the game. Never drop a cued jingle.
+        tracks = [s for s in donor["sounds"] if s["index"] in cued]
+        if len(tracks) != 1 or not tracks[0]["loop"]:
+            sys.exit(f"{key}: {spec['cueSource']} must cue exactly one playable sound and it must loop; refusing to export.")
         theme = FOLDER / f"{key}.mp3"
         if not theme.is_file() or not theme.stat().st_size:
             sys.exit(f"Missing or empty stage theme: {theme}")
@@ -111,7 +113,11 @@ def export(originals):
             scroll={action: [100, 100], **{o["action"]: donor["scroll"][o["action"]] for o in objects}},
             scripts={str(action): background(width), **{k: donor["scripts"][k] for k in sorted(keys)}},
             images=[dict(index=0, width=width, height=height, filename=f"stages/{key}/0.png", own=True)],
-            sounds=[dict(loops[0], filename=filename)],
+            sounds=[dict(tracks[0], filename=filename)],
         )
         out[key] = (record, width)
+    # Authored stage themes are the only MP3s in the generated sounds folder.
+    for stale in sounds.glob("*.mp3"):
+        if stale.stem not in out:
+            stale.unlink()
     return out
