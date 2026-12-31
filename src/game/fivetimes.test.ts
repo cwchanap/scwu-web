@@ -73,7 +73,7 @@ describe('5-TIMES', () => {
     expect(CHARACTERS.fivetimes).toMatchObject({ stocks: 5, chip: 30 });
     // FIRE chips per blade, rounded down. 5-TIMES throws five, 3-TIMES one.
     for (const [who, chip] of [
-      ['fivetimes', 5 * 7],
+      ['fivetimes', 5 * 6],
       ['times', 5],
     ] as const) {
       const { match, one } = fight(['ryuko', who], 250);

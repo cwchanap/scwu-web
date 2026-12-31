@@ -257,13 +257,13 @@ describe('5-TIMES: SKY CLEAVER', () => {
 
 describe('5-TIMES: five strikes per complete attack', () => {
   it.each([
-    ['G', 'punch', 0, [20, 20, 20, 20, 20]],
-    ['H', 'kick', 0, [20, 20, 20, 20, 20]],
+    ['G', 'punch', 0, [15, 15, 15, 15, 15]],
+    ['H', 'kick', 0, [15, 15, 15, 15, 15]],
     ['J', 'throw', 0, [4, 4, 4, 4, 4]],
     ['air G', 'punch', 14, [4, 4, 4, 4, 4]],
     ['air J', 'throw', 14, [4, 4, 4, 4, 4]],
     ['air H', 'kick', 6, [3, 3, 2, 2, 2]],
-    ['FIRE', 'axe', 0, [25, 25, 25, 25, 25]],
+    ['FIRE', 'axe', 0, [20, 20, 20, 20, 20]],
   ] as const)(
     '%s deals five separate hits in either direction',
     (_, button, at, expected) => {
@@ -333,15 +333,15 @@ describe('5-TIMES: five strikes per complete attack', () => {
     run(match, 170);
     const damage = two.maxHp - two.hp;
     expect(damage).toBeGreaterThan(0);
-    expect(damage).toBeLessThan(100);
-    expect(damage % 20).toBe(0);
+    expect(damage).toBeLessThan(75);
+    expect(damage % 15).toBe(0);
   });
 
   it('lands all five grenades at the far end of a throw', () => {
     const { match, one } = fight(1, 420);
     match.step({ kick: true }, {});
     run(match, 150);
-    expect([one.hits, one.damage]).toEqual([5, 100]);
+    expect([one.hits, one.damage]).toEqual([5, 75]);
   });
 
   it('leaves unlisted actions and other fighters’ effects at one strike', () => {
@@ -372,7 +372,7 @@ describe('5-TIMES: five strikes per complete attack', () => {
     two.hp = 151;
     match.step({ punch: true }, {});
     run(match, 40);
-    expect([one.hits, one.damage, two.hp]).toEqual([1, 20, 131]);
+    expect([one.hits, one.damage, two.hp]).toEqual([1, 15, 136]);
   });
 
   it('drops outstanding strikes when a separate hit starts DELTA’s phase', () => {
@@ -583,7 +583,7 @@ describe('5-TIMES: COMET RISE', () => {
         expect(
           hits.map(([took]) => took),
           `${gap}`,
-        ).toEqual([50, 50, 50, 50, 50]);
+        ).toEqual([20, 20, 20, 20, 20]);
         expect(hits[4][1]).toBe('launchAway');
         expect(most).toBeGreaterThan(1);
         // Where it was cast, which is where he stands.
@@ -608,7 +608,7 @@ describe('5-TIMES: COMET RISE', () => {
             match.step({}, {});
             if (two.hp < hp) hits.push(hp - two.hp);
           }
-          expect(hits, `${dir} ${gap}`).toEqual([50, 50, 50, 50, 50]);
+          expect(hits, `${dir} ${gap}`).toEqual([20, 20, 20, 20, 20]);
         }
     },
   );
@@ -621,7 +621,7 @@ describe('5-TIMES: COMET RISE', () => {
       match.step({}, { guard: true });
       if (two.hp < hp) hits.push(hp - two.hp);
     }
-    expect(hits).toEqual([15, 15, 15, 15, 15]);
+    expect(hits).toEqual([6, 6, 6, 6, 6]);
   });
 
   it('holds the launching crescent through a freeze', () => {
@@ -634,9 +634,9 @@ describe('5-TIMES: COMET RISE', () => {
     match.freeze = 30;
     run(match, 30);
     expect([last().x, last().y, last().age]).toEqual(at);
-    expect(two.maxHp - two.hp).toBe(200);
+    expect(two.maxHp - two.hp).toBe(80);
     run(match, 100);
-    expect(two.maxHp - two.hp).toBe(250);
+    expect(two.maxHp - two.hp).toBe(100);
     expect(crescents(match)).toEqual([]);
   });
 });
@@ -1215,13 +1215,13 @@ describe('5-TIMES: no way round again', () => {
             crescents(match).forEach((e) => cast.add(e));
             // Only the first volley may score clean hits.
             const loss = hp - two.hp;
-            if (loss > 15) open.push(loss);
+            if (loss > 6) open.push(loss);
           }
           const at = `gap ${gap} phase ${phase} pin ${pin}`;
           expect(refused, at).toBe(pin);
           expect(guarded, at).toBe(true);
           expect(cast.size, at).toBeGreaterThan(1);
-          expect(open, at).toEqual(pin ? [50] : [50, 50, 50, 50, 50]);
+          expect(open, at).toEqual(pin ? [20] : [20, 20, 20, 20, 20]);
         }
     },
   );
