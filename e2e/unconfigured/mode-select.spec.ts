@@ -1416,7 +1416,7 @@ test('bosses: B.R. MODE opens the three-sign route step, CHAOS starts partnerles
   for (const [key, hp] of [
     ['saiba', 520],
     ['fivetimes', 400],
-    ['delta', 500],
+    ['delta', 550],
   ] as const)
     expect(hostiles.find((r) => r.key === key)?.maxHp, key).toBe(hp);
   expect(bossChaos.enemiesLeft).toBe(50);
@@ -1657,7 +1657,7 @@ for (const [who, rival] of [
 
 // Each boss keeps their native life against the three doubled pairs.
 for (const [who, name, hp] of [
-  ['delta', 'DELTA', 500],
+  ['delta', 'DELTA', 550],
   ['saiba', 'SAIBA', 520],
   ['fivetimes', '5-TIMES', 400],
 ] as const) {

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { pickPracticeFighters } from '../training';
 
 // DELTA (HPA-1008) in the production bundle: picked on the select screen's
-// seat 44 for practice, his own pack loads (500 life, no console errors), his
+// seat 44 for practice, his own pack loads (550 life, no console errors), his
 // standing punch lands on Ryuko and the armour he wears while he fights goes
 // on with his first attack and off again after it. Picked there in another
 // scheme (J, scheme 4) he opens the match on his home stage, Space Night, and
@@ -89,10 +89,10 @@ async function bootDelta(page: Page, pick = 'g', second = 'g') {
     second,
   ]);
   expect(battle.seats[0].key).toBe('delta');
-  await expect(health).toContainText('500 510');
+  await expect(health).toContainText('550 510');
   const player = page.getByRole('meter', { name: 'Player health' });
   const opponent = page.getByRole('meter', { name: 'Opponent health' });
-  await expect(player).toHaveText('500');
+  await expect(player).toHaveText('550');
   await expect(opponent).toHaveText('510');
   await menu.click();
   const dialog = page.getByRole('dialog', { name: 'Menu' });
