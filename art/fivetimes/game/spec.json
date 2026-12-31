@@ -216,6 +216,38 @@
   },
   "stateSwap": "faster",
   "patch": [
+    {
+      "script": "52",
+      "add": { "t": 50, "op": "life", "target": 18130, "below": false }
+    },
+    {
+      "script": "52+4",
+      "add": { "t": 0, "op": "life", "target": 18130, "below": false }
+    },
+    {
+      "script": "52+8",
+      "add": { "t": 50, "op": "life", "target": 18130, "below": false }
+    },
+    {
+      "script": "65",
+      "add": { "t": 50, "op": "life", "target": 18130, "below": false }
+    },
+    { "script": "51", "op": "test", "t": 50, "drop": true },
+    { "script": "51", "add": { "t": 92, "op": "variable", "index": 2 } },
+    {
+      "script": "51",
+      "add": { "t": 92, "op": "life", "target": 18130, "below": false }
+    },
+    { "script": "52+11", "add": { "t": 92, "op": "variable", "index": 2 } },
+    {
+      "script": "52+11",
+      "add": { "t": 92, "op": "life", "target": 18130, "below": false }
+    },
+    { "script": "52+16", "add": { "t": 42, "op": "variable", "index": 2 } },
+    {
+      "script": "52+16",
+      "add": { "t": 42, "op": "life", "target": 18130, "below": false }
+    },
     { "script": "86", "op": "test", "action": 88, "drop": true },
     { "script": "87", "op": "test", "action": 88, "drop": true },
     {

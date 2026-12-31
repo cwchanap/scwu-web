@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { animationFrame } from './animations';
 import { ART_SCALE } from './characters';
-import { FIGHTER_Z } from './matchActors';
+import { commanderHeight, FIGHTER_Z } from './matchActors';
 import { STAGE_PIERCER } from './rules/piercer';
 import { GROUND, HEIGHT, WIDTH } from './matchWorld';
 import type { Match } from './match';
@@ -367,20 +367,49 @@ export class SkillEffects {
   }
 
   // Five points converge on the armour, then fan out along the axe stroke.
-  private commander(x: number, y: number, d: number, t: number) {
-    if (t < 38 || t >= 235) return;
-    const fade = Math.min(1, (t - 38) / 20, (235 - t) / 38);
-    this.shadeStage(0.64 * fade);
-    this.impact(x, t - 102, 170, GOLD);
-    const release = Math.max(0, (t - 190) / 45);
-    const radius = 121 * Math.min(1, Math.max(0, t - 102) / 30) + 185 * release;
+  private commander(
+    x: number,
+    y: number,
+    d: number,
+    t: number,
+    inFight: boolean,
+  ) {
+    if (t < 0 || t >= 193) return;
+    const fade = Math.min(1, t / 16, (193 - t) / 38);
+    if (!inFight) this.shadeStage(0.64 * fade);
+    if (t < 60) {
+      const height = commanderHeight(t);
+      const core = y - height - 91;
+      // A column follows the falling axe. Its target ring contracts
+      // into the landing point before the floor burst spreads outward.
+      this.stamp(AMBER_BEAM, x, core - 196, 430, 91, fade, Math.PI / 2, behind);
+      this.light(GOLD, x, core, 229, t * 0.08, fade, behind);
+      this.stamp(
+        GOLD,
+        x,
+        y - 3,
+        119 + height,
+        26 + height / 6,
+        fade,
+        0,
+        behind,
+      );
+    }
+    this.impact(x, t - 60, 270, GOLD);
+    if (t >= 60 && t < 86) {
+      const shock = (t - 60) / 26;
+      this.stamp(GROUND_BURST, x, y, 364 + 192 * shock, 184, 1 - shock);
+      this.stamp(AMBER_BEAM, x, y - 12, 444, 60 * (1 - shock), 1 - shock);
+    }
+    const release = Math.max(0, (t - 148) / 45);
+    const radius = 121 * Math.min(1, Math.max(0, t - 60) / 30) + 185 * release;
     // Frame the raised axe and keep the outer points inside the stage.
     const cx = x + 23 * d;
     const cy = y - 133;
     for (let i = 0; i < 5; i++) {
-      const fall = Math.max(0, (102 - t) / (64 - i * 6));
+      const fall = Math.max(0, (60 - t) / (60 - i * 5));
       if (fall > 1) continue;
-      const theta = i * Math.PI * 0.4 + (t - 102) * 0.023;
+      const theta = i * Math.PI * 0.4 + (t - 60) * 0.023;
       const px = cx + d * (radius * Math.sin(theta) + fall * (i - 2) * 82);
       const py = cy - radius * Math.cos(theta) - 350 * fall * fall;
       const size = 38 + 15 * Math.sin(i + 0.14 * t);
@@ -405,12 +434,12 @@ export class SkillEffects {
         );
       }
     }
-    const shine = 1 - Math.abs(t - 141) / 16;
+    const shine = 1 - Math.abs(t - 99) / 16;
     if (shine > 0) {
       this.stamp(GOLD + 1, x + 45 * d, y - 143, 330, 9, shine);
       this.light(GOLD + 1, x + 45 * d, y - 143, 34, 0, shine);
     }
-    if (t >= 186) this.skyCleaver(x, y, d, t - 182);
+    if (t >= 144) this.skyCleaver(x, y, d, t - 140);
   }
 
   // Trace the swing until a clean hit hands it off to the wider crescent.
@@ -616,7 +645,7 @@ export class SkillEffects {
       d = f.facing,
       t = f.age;
     if (f.who === 'fivetimes') {
-      if (f.branch === 53) this.commander(x, y, d, t);
+      if (f.branch === 18130) this.commander(x, y, d, t, match.roundActive);
       else if (f.branch === 18091) this.cometCut(f, match);
       else if (f.branch === 18110) this.skyCleaver(x, y, d, t);
       // The planted arc spawns on the first tick after hit-stop and draws
