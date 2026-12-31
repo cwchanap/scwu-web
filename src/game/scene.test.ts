@@ -4955,6 +4955,45 @@ describe('mode select (HPA-765)', () => {
     expect(recolor.call(view, 4, 'saiba', 1)).toBe('saiba-4@1');
   });
 
+  it('cuts SAIBA’s En300 halves from the same fitted hit texture', () => {
+    const { view } = boot();
+    const drawImage = vi.fn();
+    const textures = view.textures as Phaser.Textures.TextureManager;
+    const create = textures.createCanvas;
+    Object.assign(textures, {
+      get: (key: string) => ({
+        getSourceImage: () => {
+          const image = Number(key.split('-')[1].split('@')[0]);
+          const size = CHARACTERS.saiba.images.find((i) => i.index === image)!;
+          return { key, width: size.width, height: size.height };
+        },
+      }),
+      createCanvas: (key: string, w: number, h: number) => {
+        const canvas = create(key, w, h)!;
+        canvas.context.drawImage = drawImage;
+        return canvas;
+      },
+    });
+    const recolor = view.recolored as (
+      image: number,
+      who: Who,
+      palette: number,
+    ) => string;
+    for (const palette of [0, 2]) {
+      for (const [image, offset] of [
+        [421, 0],
+        [363, -132],
+      ]) {
+        recolor.call(view, image, 'saiba', palette);
+        expect(drawImage).toHaveBeenLastCalledWith(
+          expect.objectContaining({ key: `saiba-47@${palette}` }),
+          offset,
+          0,
+        );
+      }
+    }
+  });
+
   it('paints fixed and generated palettes through the recolour cache', () => {
     const { view } = boot();
     type Canvas = {
