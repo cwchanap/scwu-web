@@ -372,7 +372,7 @@ describe('5-TIMES: five strikes per complete attack', () => {
     expect(strikes(one, newEffect({ who: 'times', clip: 212 }))).toBe(1);
   });
 
-  it.each([151, 165])(
+  it.each([166, 176])(
     'finishes RED WAKE through DELTA’s phase at %i HP',
     (hp) => {
       const { match, one, two } = fight(1, 160, {
@@ -391,25 +391,25 @@ describe('5-TIMES: five strikes per complete attack', () => {
     const { match, one, two } = fight(1, 130, {
       sides: ['fivetimes', 'delta'],
     });
-    two.hp = 151;
+    two.hp = 166;
     match.step({ punch: true }, {});
     run(match, 40);
-    expect([one.hits, one.damage, two.hp]).toEqual([1, 15, 136]);
+    expect([one.hits, one.damage, two.hp]).toEqual([1, 15, 151]);
   });
 
   it('drops outstanding strikes when a separate hit starts DELTA’s phase', () => {
     const { match, one, two } = fight(1, 160, {
       sides: ['fivetimes', 'delta'],
     });
-    two.hp = 210;
+    two.hp = 216;
     match.step({ iori: true }, {});
     run(match, 14);
-    expect(two.hp).toBe(200);
+    expect(two.hp).toBe(206);
     // A second attack crosses the mark before the next strike.
-    two.hp = 150;
-    phaseHit(two, 200, two.hp);
+    two.hp = 165;
+    phaseHit(two, 206, two.hp);
     run(match, 12);
-    expect([one.hits, one.damage, two.hp]).toEqual([1, 10, 150]);
+    expect([one.hits, one.damage, two.hp]).toEqual([1, 10, 165]);
   });
 
   it('skips reaction power and stops when the full RED WAKE is lethal', () => {

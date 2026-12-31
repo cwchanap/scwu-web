@@ -93,7 +93,7 @@ describe.each([0, 1] as const)('DELTA’s effects, as player %i', (side) => {
       stepTo(start + 199);
       expect(playing(f)).toBe('idle');
       expect(projection()).toBeUndefined();
-      expect(f.hp).toBe(500);
+      expect(f.hp).toBe(550);
       expect(match.fighters[1 - side].hp).toBe(510);
     },
   );

@@ -922,20 +922,20 @@ describe('BR Another approved lineups', () => {
     expect(desperationOf('dora')).toBe(180);
     expect(desperationOf('saiba')).toBe(156);
     expect(desperationOf('fivetimes')).toBe(120);
-    expect(desperationOf('delta')).toBe(150);
+    expect(desperationOf('delta')).toBe(165);
     const times = brAnotherStages('times').stage3;
     expect(times.slots.map((s) => s?.player)).toEqual([
       52, 32, 33, 45, 54, 53, 30, 28, 31, 46,
     ]);
     expect(times.slots.map((s) => s?.below)).toEqual([
-      0, 150, 150, 240, 180, 156, 120, 120, 120, 120,
+      0, 165, 150, 240, 180, 156, 120, 120, 120, 120,
     ]);
     const masa = brAnotherStages('masa').stage3;
     expect(masa.slots.map((s) => s?.player)).toEqual([
       53, 45, 54, 33, 32, 52, 30, 29, 31, 46,
     ]);
     expect(masa.slots.map((s) => s?.below)).toEqual([
-      0, 120, 180, 156, 240, 150, 150, 135, 135, 135,
+      0, 120, 180, 156, 240, 150, 165, 135, 135, 135,
     ]);
     for (const who of ELIGIBLE)
       for (const battle of built(brAnotherStages(who))) {

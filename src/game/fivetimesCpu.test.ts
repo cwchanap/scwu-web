@@ -347,8 +347,13 @@ describe('CPU 5-TIMES plays whole matches (HPA-1081)', () => {
       play('ryuko', 5, side),
     ]);
     for (const played of sample) expect(played.dealt).toBeGreaterThan(0);
+    // 18091 is the catch's outcome, not a CPU decision; the controlled row
+    // above covers whether FIVE-POINT COMET connects.
+    const decisions = Object.values(SCRIPT).filter(
+      (key) => key !== SCRIPT.caught,
+    );
     expect([...new Set(sample.flatMap((p) => [...p.keys]))]).toEqual(
-      expect.arrayContaining([...CHAIN, ...Object.values(SCRIPT)]),
+      expect.arrayContaining([...CHAIN, ...decisions]),
     );
   });
 
