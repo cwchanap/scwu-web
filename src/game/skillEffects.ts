@@ -168,11 +168,13 @@ export class SkillEffects {
   private used = 0;
   private shade?: Phaser.GameObjects.Rectangle;
   private rayLines?: Phaser.GameObjects.Graphics;
+  private cleaverArc?: Phaser.GameObjects.Graphics;
   constructor(private scene: Phaser.Scene) {}
 
   clear() {
     this.shade?.setVisible(false).setAlpha(0);
     this.rayLines?.clear();
+    this.cleaverArc?.clear();
     while (this.used) this.pool[--this.used].setVisible(false);
   }
 
@@ -396,6 +398,37 @@ export class SkillEffects {
     }
   }
 
+  // Follow the confirmed swing through hit-stop (negative ticks) and the
+  // launch. A solid edge stays readable against bright additive hit sparks.
+  private skyCleaverArc(x: number, y: number, d: number, t: number) {
+    if (t >= 19) return;
+    const lift = Math.max(0, t) / 19;
+    const sweep = Math.max(0, Math.min(1, 1 + t / 33));
+    const fade = 1 - lift * lift;
+    this.shadeStage(0.48 * fade);
+    const arc = (this.cleaverArc ??= this.scene.add.graphics().setDepth(front));
+    const start = 1.41 - lift * 2.4;
+    const end = -0.24 - sweep * 0.91 - Math.min(1, lift * 2) * 0.89;
+    const band = (radius: number, width: number, colour: number) => {
+      arc.fillStyle(colour, fade).beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const p = i <= 24 ? i / 24 : (48 - i) / 24;
+        const angle = start + (end - start) * p;
+        const r = radius + (i <= 24 ? width : -width) * Math.sin(p * Math.PI);
+        const px = (x + d * (27 + r * Math.cos(angle))) * ART_SCALE;
+        const py = GROUND + (y - 168 + r * Math.sin(angle)) * ART_SCALE;
+        if (i === 0) arc.moveTo(px, py);
+        else arc.lineTo(px, py);
+      }
+      arc.closePath().fillPath();
+    };
+    band(160, 25, 0x651346);
+    band(160, 22, 0xff5418);
+    band(163, 16, 0xffc322);
+    band(166, 10, 0xfffee0);
+    band(197, 3, 0xffce35);
+  }
+
   // The contact spark keeps ticking while the fighters freeze. Anchor the
   // cut at the overlap and fan five sparks up along the launch.
   private skyCleaverHit(e: Effect) {
@@ -405,19 +438,19 @@ export class SkillEffects {
     const p = e.age / 21;
     const fade = 1 - p;
     const spread = 1 - fade * fade;
-    const flash = 1 - e.age / 12;
-    this.light(GOLD, x, y, 52 + 178 * spread, d * p, 0.8 * fade);
+    const flash = 1 - e.age / 17;
+    this.light(GOLD, x, y, 94 + 214 * spread, d * p, fade);
     if (flash > 0) {
       this.light(GOLD + 1, x, y, 132 * flash, -d * 0.28, flash);
       this.stamp(GOLD + 1, x, y, 596, 44 * flash, flash, -d * 1.1);
     }
     for (let i = -2; i <= 2; i++) {
       const angle = -1.3 + i * 0.48;
-      const radius = (i % 2 ? 142 : 202) * spread + 16;
+      const radius = (i % 2 ? 165 : 224) * spread + 16;
       const sx = x + d * radius * Math.cos(angle);
       const sy = y + radius * Math.sin(angle) + 26 * p * p;
-      this.stamp(GOLD + 1, sx, sy, 224 * fade, 18, fade, d * angle);
-      this.light(GOLD + 1, sx, sy, 34 * fade, d * p, fade);
+      this.stamp(GOLD + 1, sx, sy, 260 * fade, 25, fade, d * angle);
+      this.light(GOLD + 1, sx, sy, 48 * fade, d * p, fade);
     }
   }
 
@@ -536,8 +569,10 @@ export class SkillEffects {
       t = f.age;
     if (f.who === 'fivetimes') {
       if (f.branch === 18091) this.cometCut(f, match);
-      else if (f.branch === 18110 || f.branch === 18111)
+      else if (f.branch === 18110 || f.branch === 18111) {
+        if (f.branch === 18111) this.skyCleaverArc(x, y, d, t - f.hitStop);
         this.skyCleaver(x, y, d, f.branch === 18111 ? t + 9 : t);
+      }
     } else if (f.who === 'shuwa') {
       if (ray(f)) {
         // The alternate startup (265/279) fires ten ticks earlier.
