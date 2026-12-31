@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { guardWalkOf } from './characters';
 import type { Who } from './characters';
 import { firstStrike } from './matchReactions';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
+import { guardWalkUp } from './rules/guardwalk';
 import { ROSTER } from './select';
 import { Story, routeLife } from './story';
 import type { Route } from './story';
@@ -19,12 +21,7 @@ const GLOBALS = { 1: 100, 2: 100, 3: 10, 4: 50, 10: 10000 };
 // The route's `nth` battle, every enemy a `foe` (Ryuko's punch sets the counter
 // off), at the tick two of them stand in it: a seat may wait for the one before
 // it to run low. All CPUs are off (a 2P input turns them off).
-const brawl = (
-  who: 'alpha' | 'gon',
-  route: Route | null,
-  nth: number,
-  foe: Who,
-) => {
+const brawl = (who: Who, route: Route | null, nth: number, foe: Who) => {
   const story = new Story(who, route, 7);
   const life =
     route === 'br-zero' || route === 'br-another'
@@ -129,5 +126,32 @@ describe('a catch’s explosion strikes the enemies around its victim', () => {
       bystander: 110,
       held: false,
     });
+  });
+
+  it('stops neither HISO nor his victim (219) as a DELTA behind his LANCE WALL takes the shot (225)', () => {
+    const { match, one, victim, bystander } = brawl(
+      'hiso',
+      'br-chaos',
+      1,
+      'delta',
+    );
+    for (const f of match.fighters) {
+      if (!f.present) continue;
+      match.action(f, 'idle', true);
+      Object.assign(f, { x: 40, y: 0, vx: 0, vy: 0, hitStop: 5000 });
+    }
+    Object.assign(one, { x: 700, facing: 1, stock: 3, hitStop: 0 });
+    Object.assign(victim, { x: 760, facing: -1, hp: LIFE, hitStop: 0 });
+    enter(match, one, 219, firstStrike('hiso', 219, 'ryuko').from - 1);
+    for (let t = 0; t < 100 && !one.grabbed; t++) match.step({}, {});
+    expect(one.grabbed).toBe(victim);
+    enter(match, bystander, guardWalkOf('delta')!.stance);
+    Object.assign(bystander, { x: victim.x + 45, facing: -1, hp: LIFE });
+    bystander.hitStop = 5000;
+    for (let t = 0; t < 200 && bystander.hp === LIFE; t++) match.step({}, {});
+    // The chip of a blocked shot, and he stands.
+    expect(bystander.hp).toBe(LIFE - 1);
+    expect(guardWalkUp(bystander)).toBe(true);
+    expect([one.hitStop, victim.hitStop]).toEqual([0, 0]);
   });
 });

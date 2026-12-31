@@ -5854,6 +5854,7 @@ export class Match {
       }
       f.damage += loss;
       if (!blocked) f.hits++;
+      const stop = splashes.has(contact) ? 0 : attackerStop;
       // A loss that empties life, a chip's too (0x40e7c0), queues the lose
       // action instead (0x40e84b), so the reaction's records never run: no
       // op 0x15 power, no op 0x1a stops. The last box to reach the victim
@@ -5864,16 +5865,12 @@ export class Match {
       // victim KOs again, scoring again, but a box without damage takes
       // nothing and so doesn't (0x40f689, 0x40f747).
       if (loss && target.hp === 0) this.knockOut(target);
-      else if (stands)
-        this.standStruck(target, reaction, own, attackerStop, bonus);
+      else if (stands) this.standStruck(target, reaction, own, stop, bonus);
       else if (!(this.br && target.hp === 0)) {
         // Authored (HPA-1080): his own timeline is a script as the leap's are.
         target.vault = null;
         if (timeline) this.queueKey(target, timeline);
-        else {
-          const stop = splashes.has(contact) ? 0 : attackerStop;
-          this.queue(target, reaction!, hitStop, stop, bonus, own);
-        }
+        else this.queue(target, reaction!, hitStop, stop, bonus, own);
       }
       if (!blocked && !stands && f.who === 'saiba')
         wingHit(this, f, source, target);
