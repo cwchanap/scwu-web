@@ -6,6 +6,7 @@ import type { Who } from '../characters';
 import type { Effect, Fighter, Mode } from '../matchTypes';
 import { sourceKey } from '../matchActors';
 import { frozenReactions, guards } from '../matchReactions';
+import { ofGrab } from './grab';
 import { WIND, WIND_OFF } from '../wind';
 import type { Wind, WindSetting } from '../wind';
 
@@ -331,7 +332,6 @@ export function windShot(match: WindMatch, e: Effect): boolean {
   }
   if (match.wind.dir === 0) return false;
   const owner = match.fighters?.[e.owner];
-  const grabMove = Boolean(owner?.grabbed) && e.entry === owner?.entry;
   if (
     e.owner < 0 ||
     e.stage ||
@@ -341,7 +341,7 @@ export function windShot(match: WindMatch, e: Effect): boolean {
     e.dash ||
     !boxed(e) ||
     e.vx === 0 ||
-    grabMove
+    ofGrab(e, owner)
   )
     return false;
   // The gale doubles the downwind aid; into the wind a shot flies at ×0.5,

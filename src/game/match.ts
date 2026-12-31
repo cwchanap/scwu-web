@@ -98,7 +98,7 @@ import {
   STAGE_PIERCER,
   PIERCER_IMPACT,
 } from './rules/piercer';
-import { leavesHeld, oneGrab, opensHold } from './rules/grab';
+import { leavesHeld, ofGrab, oneGrab, opensHold } from './rules/grab';
 import {
   wingMove,
   novaChip,
@@ -3726,9 +3726,12 @@ export class Match {
   // reaches it (0x40f0d0): a box takes every victim it reaches that tick.
   private boxContact(source: Fighter | Effect, owner: number) {
     if (source.connected) return [];
-    const met = 'clip' in source ? source.met : undefined;
+    const { met, splashed } = 'clip' in source ? source : {};
     return this.fighters.flatMap((target, i) =>
-      this.hostile(owner, i) && target.shown && !met?.includes(target)
+      this.hostile(owner, i) &&
+      target.shown &&
+      !met?.includes(target) &&
+      !splashed?.includes(target)
         ? this.contact(source, owner, target)
         : [],
     );
@@ -3754,10 +3757,6 @@ export class Match {
     // replace the drill fall and cancel the slam after the catch.
     if (piercerHolder(target)) return [];
     const attacker = this.fighters[owner];
-    // FIVE-POINT COMET's finishing blast strikes bystanders. The grab
-    // already paid its victim's damage on release.
-    const cometBlast =
-      'clip' in source && source.who === 'fivetimes' && source.clip === 18112;
     if (!windReaches(attacker, source, target)) return [];
     // Authored (HPA-1009): the attacker a catch holds has a body for the
     // riposte whatever his drawing shows, and no guard of his move holds
@@ -3876,8 +3875,11 @@ export class Match {
           (guarding && this.grabsUnguarded(source, target, crouching)) ||
           (source === attacker && opensHold(attacker.onHit, attacker.who)),
         // Authored (B.R. CHAOS multi-catch): whom the move this contact is of
-        // has caught, who is all it meets until it ends (rules/grab.ts).
-        grabbed: cometBlast ? null : attacker.grabbed,
+        // has caught, who is all it meets until it ends but for the splash of
+        // its objects (rules/grab.ts). A shock is none: the move that would
+        // take its victim out of it (ZIRO's 433) never takes a bystander.
+        grabbed: attacker.grabbed,
+        splash: 'clip' in source && reaction?.action !== 'shock',
         source,
         bonus: STRIKER_POWER[victim] ?? 0,
         own,
@@ -5619,8 +5621,8 @@ export class Match {
     // attacks can trade.
     // Authored (B.R. CHAOS multi-catch): a source that grabs meets one fighter,
     // the nearest along the floor, guarding or free, and a move that has caught
-    // one meets only him until it ends; the contacts dropped meet nothing
-    // (rules/grab.ts).
+    // one meets only him until it ends, but for the splash of its objects; the
+    // contacts dropped meet nothing (rules/grab.ts).
     const contacts = oneGrab(
       [
         ...this.fighters.flatMap((f, i) =>
@@ -5667,6 +5669,10 @@ export class Match {
     // Authored (HPA-1010): the contacts a fighter the first of them made safe
     // refuses, which land nothing and take no handler either.
     const refused = new Set<(typeof contacts)[number]>();
+    // The splashes of a grabbing move on bystanders, which leave the object
+    // and the grabber as they are for the victim: the box stays unspent, and no
+    // hit handler or stop comes of them.
+    const splashes = new Set<(typeof contacts)[number]>();
     for (const contact of contacts) {
       const {
         f,
@@ -5704,7 +5710,10 @@ export class Match {
         continue;
       }
       if ('clip' in source && source.met) source.met.push(target);
-      else source.connected = true;
+      else if ('clip' in source && ofGrab(source, f) && target !== f.grabbed) {
+        splashes.add(contact);
+        (source.splashed ??= []).push(target);
+      } else source.connected = true;
       // Authored (HPA-1009): a learned move that reaches a free fighter is
       // caught, cut or turned aside: it meets nothing and does nothing, and any
       // other clean opener is noted (rules/memory.ts).
@@ -5803,7 +5812,10 @@ export class Match {
         // Authored (HPA-1080): his own timeline is a script as the leap's are.
         target.vault = null;
         if (timeline) this.queueKey(target, timeline);
-        else this.queue(target, reaction!, hitStop, attackerStop, bonus, own);
+        else {
+          const stop = splashes.has(contact) ? 0 : attackerStop;
+          this.queue(target, reaction!, hitStop, stop, bonus, own);
+        }
       }
       if (!blocked && !stands && f.who === 'saiba')
         wingHit(this, f, source, target);
@@ -5909,7 +5921,8 @@ export class Match {
     for (const contact of contacts) {
       const { f, blocked, source, error } = contact;
       if (error || refused.has(contact)) continue;
-      if ('clip' in source) this.handle(source, blocked);
+      if ('clip' in source && !splashes.has(contact))
+        this.handle(source, blocked);
       const handler = blocked ? f.onGuard : f.onHit;
       const met = this.met(f);
       if (
