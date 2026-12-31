@@ -40,6 +40,21 @@ function leave(match: Match, f: Fighter, x: number) {
 }
 
 describe('5-TIMES: his lines', () => {
+  it('cues every FIRE blade and shakes the screen only on the first release', () => {
+    const { match } = fight();
+    const cues: number[] = [];
+    const shakes: number[] = [];
+    for (let t = 0; t < 105; t++) {
+      const before = match.quake;
+      match.step({ axe: t === 0 }, {});
+      for (const sound of match.sounds)
+        if (sound.owner === 0 && sound.index === 58) cues.push(t);
+      if (match.quake !== before) shakes.push(t);
+    }
+    expect(cues).toEqual([20, 33, 46, 59, 72]);
+    expect(shakes).toEqual([20]);
+  });
+
   it.each([
     ['ONE', 18020, 8, 0.32],
     ['TWO', 18030, 3, 0.35],
