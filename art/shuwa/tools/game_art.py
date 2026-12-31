@@ -250,7 +250,8 @@ def main(raw, refs_dir, round7, data, assets, out):
     committed = json.loads((out / "anchors.json").read_text()) if (out / "anchors.json").exists() else {}
     # These poses were authored at game size. Preserve them across a rebuild of the raw batches: an existing custom
     # output keeps its copies, while a fresh one starts from the committed drawings.
-    fixed = ("lantern-low", "lantern-lift", "lantern-high", "spent", "lights-out", "brace", "brace-low", "brace-air")
+    fixed = ("lantern-low", "lantern-lift", "lantern-high", "spent", "lights-out", "brace", "brace-low", "brace-air",
+             "en300-bare", "en300-gear")
     fixed_dir = out / "drawings" if committed else HERE / "game/drawings"
     table = committed or json.loads((HERE / "game/anchors.json").read_text())
     for name in fixed:

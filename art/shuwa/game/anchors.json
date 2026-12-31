@@ -39,6 +39,8 @@
   "drop-1": { "anchor": [81, 157], "size": [167, 162] },
   "drop-2": { "anchor": [99, 127], "size": [190, 130] },
   "drop-3": { "anchor": [90, 91], "size": [170, 94] },
+  "en300-bare": { "anchor": [61, 187], "size": [125, 188] },
+  "en300-gear": { "anchor": [147, 144], "size": [140, 135] },
   "fly-61": { "anchor": [119, 147], "size": [227, 97] },
   "getup-69": { "anchor": [78, 152], "size": [152, 162] },
   "giant-chop-1": { "anchor": [124, 325], "size": [248, 325] },

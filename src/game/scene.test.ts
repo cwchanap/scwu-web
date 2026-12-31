@@ -9515,6 +9515,22 @@ describe('scene phase aura and dazed stars (HPA-1010)', () => {
     expect(pool('auraSprites').every((s) => !s.visible)).toBe(true);
   });
 
+  it('joins both halves of SAIBA at her body scale in En300', () => {
+    const { view, update, pool } = draw();
+    const m = new Match('practice', false, 3, ['saiba', 'zenka']);
+    view.match = m;
+    const [saiba] = m.fighters;
+    // At the cut, before the two motion records move the pieces apart.
+    Object.assign(saiba, { action: 'script', branch: 101, age: 230 });
+    const left = spawn(m, 0, 102, saiba);
+    left.age = 0;
+    update();
+    const body = pool('sprites')[0];
+    const part = pool('effectSprites')[m.effects.indexOf(left)];
+    expect(part).toMatchObject({ visible: true, y: body.y, scale: body.scale });
+    expect(part.x + 132 * part.scale).toBeCloseTo(body.x);
+  });
+
   it.each(['back', 'air'])(
     'scales SAIBA’s %s dash trail with her body and restores full size for object trails',
     (dash) => {

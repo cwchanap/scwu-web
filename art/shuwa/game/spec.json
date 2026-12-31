@@ -223,11 +223,12 @@
     "360": "lantern-high",
     "361": "lantern-high",
     "362": "lantern-lift",
-    "363": "hit-47",
+    "363": "en300-bare",
     "364": "idle-b",
     "365": "idle-c",
     "366": "idle-a",
     "420": "timeover",
+    "421": "en300-gear",
     "422": "idle-a",
     "423": "hit-47",
     "429": "p-fire",
@@ -263,6 +264,15 @@
   ],
   "drop": {},
   "moves": "moves.json",
+  "patch": [
+    {
+      "script": "102",
+      "variants": true,
+      "op": "motion",
+      "vx": -5,
+      "set": { "vx": -30, "vy": -5 }
+    }
+  ],
   "cutInputs": [37, 237, 238],
   "ui": {
     "portrait": "ui/portrait.png",

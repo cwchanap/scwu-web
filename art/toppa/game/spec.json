@@ -109,6 +109,10 @@
     }
   },
   "cutInputs": [35],
+  "scriptImages": {
+    "105": { "202": "en300-held" },
+    "107": { "202": "en300-held" }
+  },
   "clipImages": {
     "airGuard": { "131": "air-guard" },
     "airBlockHeavy": { "131": "air-guard" },
@@ -136,7 +140,8 @@
     "129": "dash-back",
     "130": "guard",
     "131": "crouch-guard",
-    "132": "hit",
+    "132": "en300-right",
+    "133": "en300-left",
     "136": "hit",
     "199": "hit",
     "200": "hit",
