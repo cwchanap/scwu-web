@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Who } from './characters';
 import { firstStrike } from './matchReactions';
 import { Match } from './match';
 import type { Fighter } from './matchTypes';
@@ -15,10 +16,15 @@ import { RYUKO, enter } from './testing';
 const LIFE = 5000;
 const GLOBALS = { 1: 100, 2: 100, 3: 10, 4: 50, 10: 10000 };
 
-// The route's `nth` battle, every enemy a Ryuko (whose punch sets the counter
+// The route's `nth` battle, every enemy a `foe` (Ryuko's punch sets the counter
 // off), at the tick two of them stand in it: a seat may wait for the one before
 // it to run low. All CPUs are off (a 2P input turns them off).
-const brawl = (who: 'alpha' | 'gon', route: Route | null, nth: number) => {
+const brawl = (
+  who: 'alpha' | 'gon',
+  route: Route | null,
+  nth: number,
+  foe: Who,
+) => {
   const story = new Story(who, route, 7);
   const life =
     route === 'br-zero' || route === 'br-another'
@@ -32,7 +38,7 @@ const brawl = (who: 'alpha' | 'gon', route: Route | null, nth: number) => {
     if (next.kind !== 'battle' || --left) continue;
     const battle = structuredClone(next.battle);
     for (const slot of battle.slots)
-      if (slot) slot.player = ROSTER.indexOf('ryuko');
+      if (slot) slot.player = ROSTER.indexOf(foe);
     // The globals the character select leaves, under which KUREN ends in its
     // stronger blast.
     const globals = Object.assign(Array<number>(64).fill(0), GLOBALS);
@@ -50,8 +56,13 @@ const brawl = (who: 'alpha' | 'gon', route: Route | null, nth: number) => {
 
 // The 1P's catch on `victim`, with `bystander` 45 px behind him and everyone
 // else out of the way: the life each lost.
-const splash = (who: 'alpha' | 'gon', route: Route | null, nth: number) => {
-  const { match, one, victim, bystander } = brawl(who, route, nth);
+const splash = (
+  who: 'alpha' | 'gon',
+  route: Route | null,
+  nth: number,
+  foe: Who = 'ryuko',
+) => {
+  const { match, one, victim, bystander } = brawl(who, route, nth, foe);
   const gap = who === 'gon' ? 70 : 60;
   for (const f of match.fighters) {
     if (!f.present) continue;
@@ -65,6 +76,16 @@ const splash = (who: 'alpha' | 'gon', route: Route | null, nth: number) => {
   if (who === 'alpha')
     enter(match, one, 329, firstStrike('alpha', 329, 'ryuko').from - 1);
   else enter(match, one, 376);
+  if (foe === 'delta') {
+    // The bystander has learned SCC, his list's first command.
+    one.entry = 1;
+    bystander.memory = {
+      slots: [{ who: 'alpha', entry: 1, count: 2, met: 1 }],
+      met: 1,
+      burnt: 0,
+      recall: 0,
+    };
+  }
   let held = false;
   for (let t = 0; t < 900; t++) {
     if (who === 'gon' && t === 12) enter(match, victim, RYUKO.punch);
@@ -85,6 +106,14 @@ describe('a catch’s explosion strikes the enemies around its victim', () => {
     expect(splash('alpha', route, nth)).toEqual({
       victim: 180,
       bystander: 80,
+      held: false,
+    });
+  });
+
+  it('leaves the victim the explosion a DELTA who learned the move turns aside', () => {
+    expect(splash('alpha', 'br-chaos', 1, 'delta')).toEqual({
+      victim: 180,
+      bystander: 0,
       held: false,
     });
   });

@@ -5777,8 +5777,11 @@ export class Match {
       // a called one's (rules/wake.ts), which, carrying no command entry, a
       // memory never knows either.
       const echoed = 'clip' in source && (source.echo || source.dash);
-      if (!error && !echoed && memoryMeets(this, contact, (e) => this.cut(e)))
-        continue;
+      // A splash he turns aside stays for the victim it is meant for.
+      const cut = (e: Effect) => {
+        if (!splashes.has(contact)) this.cut(e);
+      };
+      if (!error && !echoed && memoryMeets(this, contact, cut)) continue;
       // 0x40f384 raises the striker's player's armed counter before the
       // response is read, its objects' contacts too.
       if (f.contact && !echoed) f.contact = 2;
