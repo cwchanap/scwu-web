@@ -41,7 +41,7 @@
     "life": 550,
     "stocks": 5,
     "chip": 40,
-    "scale": 5
+    "scale": 20
   },
   "opening": {
     "script": 39,
