@@ -396,6 +396,31 @@ export class SkillEffects {
     }
   }
 
+  // The contact spark keeps ticking while the fighters freeze. Anchor the
+  // cut at the overlap and fan five sparks up along the launch.
+  private skyCleaverHit(e: Effect) {
+    const x = e.x / ART_SCALE,
+      y = e.y / ART_SCALE,
+      d = e.facing;
+    const p = e.age / 21;
+    const fade = 1 - p;
+    const spread = 1 - fade * fade;
+    const flash = 1 - e.age / 12;
+    this.light(GOLD, x, y, 52 + 178 * spread, d * p, 0.8 * fade);
+    if (flash > 0) {
+      this.light(GOLD + 1, x, y, 132 * flash, -d * 0.28, flash);
+      this.stamp(GOLD + 1, x, y, 596, 44 * flash, flash, -d * 1.1);
+    }
+    for (let i = -2; i <= 2; i++) {
+      const angle = -1.3 + i * 0.48;
+      const radius = (i % 2 ? 142 : 202) * spread + 16;
+      const sx = x + d * radius * Math.cos(angle);
+      const sy = y + radius * Math.sin(angle) + 26 * p * p;
+      this.stamp(GOLD + 1, sx, sy, 224 * fade, 18, fade, d * angle);
+      this.light(GOLD + 1, sx, sy, 34 * fade, d * p, fade);
+    }
+  }
+
   // The axe gathers the five points after the cross-through. On a KO the
   // actors stop on contact, but the round clock keeps drawing the seal.
   private cometCut(f: Fighter, match: Match) {
@@ -1122,6 +1147,16 @@ export class SkillEffects {
       if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
       else if (e.who === 'fivetimes') {
+        if (
+          e.originBranch === 18110 &&
+          e.spark &&
+          !e.spark.blocked &&
+          e.clip === e.impact
+        ) {
+          sprite.setVisible(false);
+          this.skyCleaverHit(e);
+          return;
+        }
         // SB stacks dozens of additive explosions and contact sparks.
         // Keep the first flash of each hit, then let the fighter show through.
         if (e.clip === 18112) this.cometBurst(e, sprite);

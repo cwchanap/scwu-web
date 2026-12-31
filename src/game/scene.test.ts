@@ -583,6 +583,62 @@ describe('5-TIMES skill effects', () => {
     expect(visible()).toHaveLength(0);
   });
 
+  it.each([1, -1] as const)(
+    'draws one SKY CLEAVER burst at a clean hit facing %i and none on guard or miss',
+    (d) => {
+      const { scene, view, artIn } = boot();
+      artIn();
+      const fx = view.skillEffects as SkillEffects;
+      const added = vi.spyOn(scene.add, 'image');
+      for (const result of ['hit', 'guard', 'miss']) {
+        const side = d === 1 ? 0 : 1;
+        const match = new Match(
+          'practice',
+          false,
+          3,
+          side ? ['ryuko', 'fivetimes'] : ['fivetimes', 'ryuko'],
+        );
+        const five = match.fighters[side];
+        match.fighters[1 - side].x =
+          five.x + d * (result === 'miss' ? 460 : 150);
+        const step = (hitUp = false) => {
+          const guard = result === 'guard';
+          if (side) match.step({ guard }, { hitUp });
+          else match.step({ hitUp }, { guard });
+        };
+        const draw = () => {
+          fx.draw(
+            match,
+            match.effects.map(() =>
+              scene.add.image(0, 0, 'original').setVisible(true),
+            ),
+          );
+          return added.mock.results
+            .map((r) => r.value)
+            .filter((s) => s.visible && s.frame === 9);
+        };
+        for (let t = 0; t < 12; t++) step(t === 0);
+        const rings = draw();
+        if (result !== 'hit') {
+          expect(rings).toHaveLength(0);
+          continue;
+        }
+        const spark = match.effects.find(
+          (e) => e.spark && e.clip === e.impact,
+        )!;
+        expect(rings).toHaveLength(1);
+        expect(rings[0].x).toBeCloseTo(spark.x);
+        expect(rings[0].y).toBeCloseTo(GROUND + spark.y);
+        const radius = rings[0].scaleY;
+        for (let t = 0; t < 7; t++) step();
+        expect(five.hitStop).toBeGreaterThan(0);
+        expect(draw()[0].scaleY).toBeGreaterThan(radius);
+        for (let t = 0; t < 15; t++) step();
+        expect(draw()).toHaveLength(0);
+      }
+    },
+  );
+
   it('dims stacked SB flashes and sparks without dimming a PIN 5 explosion', () => {
     const { scene, view, artIn } = boot();
     artIn();
