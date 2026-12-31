@@ -50,7 +50,8 @@ import type { MoveMemory } from '../characters';
 //   close with it, cutObject in rules/marks.ts), and the `slash` shows where it
 //   met him, with the `cut` sound;
 // - turned aside: the attacker's own strike from beyond the riposte's reach:
-//   the slash too, with the `clang`, nothing more;
+//   the slash too, with the `clang`. During FULL RECALL the immediate parry
+//   strike also catches these long melee attacks.
 // - caught: the attacker's own strike within the riposte's reach: the attacker
 //   freezes for CATCH_FREEZE ticks and he enters the `riposte`, with the
 //   `spark` where it met him and the `clang`. Nothing avoids it: for the
@@ -275,10 +276,21 @@ export function moveLabel(who: Who, entry: number): string | undefined {
 }
 
 // Whether the fighter is in his riposte, or in his swipe.
-const riposting = (f: Fighter) =>
-  f.action === 'script' && f.branch === memoryOf(f.who)?.riposte;
+const riposting = (f: Fighter) => {
+  const spec = memoryOf(f.who);
+  return (
+    f.action === 'script' &&
+    !!spec &&
+    (f.branch === spec.riposte || f.branch === spec.parry?.strike)
+  );
+};
 const swiping = (f: Fighter) =>
   f.action === 'script' && f.branch === memoryOf(f.who)?.swipe;
+
+export const stockCounterHit = (f: Fighter, target: Fighter) =>
+  f.action === 'script' &&
+  f.caught === target &&
+  f.branch === memoryOf(f.who)?.stockParry?.strike;
 
 // Whether the fighter is free: on his feet in neutral (standing, walking,
 // turning, crouching or guarding), behind a walking guard or in the swipe he
@@ -466,6 +478,11 @@ export function memoryPayback(f: Fighter, other?: Fighter) {
     !full ||
     full.paying ||
     full.ticks > 0 ||
+    // A late catch knocks the attacker down. Let them rise before the
+    // automatic dash. The expired timer grants no extra catches.
+    other?.action === 'sweep' ||
+    other?.action === 'knockdown' ||
+    other?.action === 'getUp' ||
     f.pending ||
     f.hitStop > 0 ||
     f.y < 0 ||
@@ -657,9 +674,12 @@ export function caughtBodies(
   source: Fighter | Effect,
   target: Fighter,
 ) {
-  if (source !== f || !riposting(f) || f.memory?.riposteTarget !== target)
+  if (source !== f || !riposting(f) || typeof f.branch !== 'number')
     return undefined;
-  const hit = lance(f, memoryOf(f.who)!.riposte);
+  // The extended strike belongs to the caught attacker alone.
+  if (f.memory?.riposteTarget !== target)
+    return f.branch === memoryOf(f.who)?.parry?.strike ? [] : undefined;
+  const hit = lance(f, f.branch);
   const idle = hurtboxes('idle', 0, target.who);
   const bottom = Math.max(...idle.map((b) => b.y + b.h));
   const lower = Math.max(0, hit.y - hit.h - bottom + 1 - target.y / 1.5);
@@ -687,16 +707,29 @@ export function memoryMeets(
     return false;
   const owner = match.fighters.indexOf(target);
   const slot = slotOf(target, attacker.who, entry);
+  const { parry, stockParry } = spec;
+  const melee = source === attacker;
+  const stance = target.branch === stockParry?.stance ? stockParry : parry;
+  const manual =
+    melee &&
+    stance &&
+    target.action === 'script' &&
+    target.branch === stance.stance &&
+    target.age < stance.ticks;
   if (
-    answers(target, spec, slot) &&
-    memoryFree(target) &&
+    (manual || (answers(target, spec, slot) && memoryFree(target))) &&
     (!target.pending ||
       ('key' in target.pending && target.pending.key === spec.swipe))
   ) {
     if (slot) slot.met = ++target.memory!.met;
     const walled = guardWalkUp(target);
-    const caught =
-      source === attacker && reaches(target, attacker, spec.riposte);
+    const close = melee && reaches(target, attacker, spec.riposte);
+    const counter = manual
+      ? stance
+      : melee && !close && running(target.memory?.full)
+        ? parry
+        : undefined;
+    const caught = !!counter || close;
     const facing = toward(target, attacker);
     // The spark where a catch met him, else the slash across what he cut or
     // turned aside, at the contact and facing the attacker as he does.
@@ -729,11 +762,10 @@ export function memoryMeets(
     // He turns to the attacker and answers, with the riposte, or with the swipe
     // where he plays it; behind a walking guard he stays as he is (it never
     // turns). The answer is no move of his list.
-    const answer = caught
-      ? spec.riposte
-      : SWIPES_FROM.has(target.action)
-        ? spec.swipe
-        : undefined;
+    let answer: number | undefined;
+    if (counter) answer = counter.strike;
+    else if (close) answer = spec.riposte;
+    else if (SWIPES_FROM.has(target.action)) answer = spec.swipe;
     if (!walled || caught) target.facing = facing;
     if (answer !== undefined) {
       target.entry = 0;
@@ -744,12 +776,14 @@ export function memoryMeets(
     // A wall still owed to him (a catch in the swipe after a riposte that
     // began behind it) stays owed through this riposte too.
     if (caught) {
-      attacker.hitStop = CATCH_FREEZE;
-      Object.assign(target.memory!, {
-        riposteTarget: attacker,
-        walled: walled || Boolean(target.memory!.walled),
-      });
-      if (target.memory!.full) target.memory!.full.caught++;
+      // A stance answers on the next tick. As in GON's KURENCOUNTER, the
+      // stock answer uses the contact pair to hold and release the striker.
+      attacker.hitStop = counter ? 1 : CATCH_FREEZE;
+      if (counter && counter === stockParry) target.caught = attacker;
+      const memory = held(target);
+      memory.riposteTarget = attacker;
+      memory.walled = walled || Boolean(memory.walled);
+      if (running(memory.full)) memory.full.caught++;
       markActing(target);
     }
     return true;

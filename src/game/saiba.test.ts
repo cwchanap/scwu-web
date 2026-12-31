@@ -178,6 +178,50 @@ const KICKS = (...presses: Input[]) =>
   at(presses.map((input, i) => [[0, 10, 40][i], input]));
 
 describe('SAIBA (authored, donor RYUKO)', () => {
+  it.each([false, true])(
+    'lands with the gust and returns to the starting mark before play (VS %s)',
+    (vs) => {
+      for (const side of [0, 1]) {
+        const match = new Match(
+          'cpu',
+          true,
+          0,
+          side ? ['delta', 'saiba'] : ['saiba', 'delta'],
+          'greek',
+          vs,
+        );
+        const f = match.fighters[side];
+        const stepTo = (tick: number) => {
+          while (match.roundTicks < tick) match.step({}, {});
+        };
+        const start = vs ? 230 : 125;
+        stepTo(start);
+        expect(playing(f)).toBe(19060);
+        const mark = f.x;
+        stepTo(start + 55);
+        expect(
+          match.effects.some((e) => e.owner === side && e.clip === 19102),
+        ).toBe(true);
+        stepTo(start + 88);
+        expect(
+          match.effects.some((e) => e.owner === side && e.clip === 19150),
+        ).toBe(true);
+        expect(match.sounds.some((s) => s.owner === side)).toBe(true);
+        stepTo(start + 125);
+        expect(playing(f)).toBe('idle');
+        expect(f.x).toBe(mark);
+        expect(f.wings).toBeFalsy();
+        // The last feather settles just after her feet do.
+        stepTo(start + 130);
+        expect(
+          match.effects.some(
+            (e) => e.owner === side && Number(e.clip) >= 19100,
+          ),
+        ).toBe(false);
+      }
+    },
+  );
+
   it('stands as tall as RYUKO and mirrors about her feet', () => {
     const { f, other } = duel();
     const pose = fighterPose(f);

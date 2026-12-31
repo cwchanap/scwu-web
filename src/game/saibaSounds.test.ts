@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { script } from './animations';
 import type { ObjectKey } from './animations';
-import { CHARACTERS } from './characters';
+import { CHARACTERS, isVoiceSound } from './characters';
 import { Match } from './match';
 import type { Input } from './matchTypes';
 import { bytesOf, parsePack } from './packs';
@@ -92,8 +92,8 @@ const G: Input = { punch: true };
 const H: Input = { kick: true };
 
 describe('SAIBA’s sounds (HPA-1053)', () => {
-  it('publishes each of her 35 clips as a sound of her own, and marks her voice', () => {
-    expect(files).toHaveLength(35);
+  it('publishes each of her 38 clips as a sound of her own, and marks her voice', () => {
+    expect(files).toHaveLength(38);
     expect([...new Set(names.values())].sort()).toEqual(
       files.map((file) => file.replace('.wav', '')).sort(),
     );
@@ -110,7 +110,9 @@ describe('SAIBA’s sounds (HPA-1053)', () => {
           .filter(([, clip]) => isVoice(clip))
           .map(([index, clip]) => [
             index,
-            clip === 'voice-hit' ? 'reaction' : 'line',
+            ['voice-flinch', 'voice-hit', 'voice-knockdown'].includes(clip)
+              ? 'reaction'
+              : 'line',
           ]),
       ),
     );
@@ -142,7 +144,7 @@ describe('SAIBA’s sounds (HPA-1053)', () => {
     const number = new Map([...names].map(([n, clip]) => [`${clip}.wav`, n]));
     for (const cue of spec.cues)
       for (const [key, t] of Object.entries(cue.at)) {
-        if (key.startsWith('clip:')) continue;
+        if (key.startsWith('clip:') || key.startsWith('pose:')) continue;
         const there = script(key as ObjectKey, 'saiba').events.flatMap((e) =>
           e.op === 'sound' && e.t === t ? [e.index] : [],
         );
@@ -283,7 +285,7 @@ describe('SAIBA’s sounds (HPA-1053)', () => {
       theirs: presses([5], G),
       setup: ({ f }) => (f.hp = 157),
     });
-    expect(heard).toEqual(['gale-howl']);
+    expect(heard).toEqual(['voice-flinch', 'gale-howl']);
   });
 
   // Practice and Vs. CPU rounds (32) and VS single's, whose first round has an
@@ -314,19 +316,52 @@ describe('SAIBA’s sounds (HPA-1053)', () => {
         expect(
           heard.map((n) => names.get(n)).filter(Boolean),
           `round ${round}`,
-        ).toEqual(['gust']);
+        ).toEqual(!vs || round === 1 ? ['voice-join', 'gust'] : ['gust']);
         expect(heard).not.toContain(45);
         (match as unknown as { nextRound(): void }).nextRound();
       }
     },
   );
 
-  it('gasps on a knockdown, sighs on the KO and wonders where she is on a win', () => {
+  it.each(['saiba', 'delta'] as const)(
+    'staggers the two cut-in lines with %s in the first seat',
+    (first) => {
+      const match = new Match(
+        'cpu',
+        true,
+        0,
+        [first, first === 'saiba' ? 'delta' : 'saiba'],
+        'greek',
+        true,
+      );
+      const lines = [];
+      for (let t = 0; t < match.fightTick; t++) {
+        match.step({}, {});
+        for (const { owner, index } of match.sounds) {
+          if (owner < 0) continue;
+          const who = match.fighters[owner].who;
+          if (isVoiceSound(who, index)) lines.push([owner, t]);
+        }
+      }
+      expect(lines).toEqual([
+        [0, 26],
+        [1, 116],
+      ]);
+    },
+  );
+
+  it('flinches at a jab, cries on a knockdown and keeps her KO and win lines', () => {
+    expect(clips(100, { gap: 100, theirs: presses([5], G) })).toEqual([
+      'voice-flinch',
+    ]);
+    expect(
+      clips(100, { gap: 300, theirs: presses([5], { axe: true }) }),
+    ).toEqual(['voice-hit']);
     for (const theirs of [
       presses([5], { hitUp: true }),
       (t: number) => ({ crouch: t < 9, kick: t === 8 }),
     ])
-      expect(clips(200, { gap: 100, theirs })).toEqual(['voice-hit']);
+      expect(clips(200, { gap: 100, theirs })).toEqual(['voice-knockdown']);
     expect(
       clips(500, {
         gap: 100,

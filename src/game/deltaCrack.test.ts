@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { lifeOf, memoryOf, phaseOf, swapsOf } from './characters';
+import { memoryOf, phaseOf, swapsOf } from './characters';
 import type { Who } from './characters';
 import { entriesOf, inject } from './commands';
 import { CpuVM } from './cpu';
@@ -574,23 +574,24 @@ describe.each([0, 1] as const)(
         expect(colorSwap(d.match, d.f)).toBe('vents');
       });
 
-      it('is begun in his own super: the hit during VOLTEKKA’s wind-up stops it and the crack comes after', () => {
+      it('begins when VOLTEKKA is punished in recovery after all five hits', () => {
         const d = duel(side);
         d.f.hp = MARK + 10;
+        const rival = d.other.hp;
         d.f.stock = d.f.maxStock;
         d.step({ command: SUPER.voltekka });
         d.run(FLASH + 20);
         expect(playing(d.f)).toBe(VOLTEKKA);
         enter(d.match, d.other, TAP);
         d.run(3);
-        // The blow takes more than its 10 from him as he opens his plates.
+        // The blow takes more than its 10 during recovery.
         expect(d.f.hp).toBeLessThanOrEqual(MARK);
         expect(d.f.hp).toBeGreaterThan(MARK - 15);
         const taken = d.f.hp;
         expect(blaster(d)).toBeGreaterThan(0);
         expect(d.f.hp).toBe(taken);
         expect(d.f.phase!.on).toBe(true);
-        expect(d.other.hp).toBeGreaterThan(lifeOf('ryuko') - 1);
+        expect(d.other.hp).toBe(rival - 130);
       });
 
       it('does not turn a behind-the-wall blow into a loss: LANCE WALL’s chip takes him to 165 and the crack replaces the wall', () => {
@@ -804,6 +805,13 @@ describe.each([0, 1] as const)(
               blowKey,
               rel,
             );
+            // An immediate beam protects him if it wins the race.
+            if (name.startsWith('VOLTEKKA') && rel >= 0) {
+              expect(crack, label).toBe(-1);
+              expect(d.f.hp, label).toBe(MARK + 10);
+              expect(d.f.stock, label).toBe(d.f.maxStock - 1);
+              continue;
+            }
             // The crack comes as it does with no press, and no move of his own
             // is played in the ticks of the reaction, the crack or after it.
             expect(crack, label).toBe(base.crack);
@@ -970,7 +978,7 @@ describe.each([0, 1] as const)(
                   const wanted = key;
                   // The hit can interrupt as soon as the move's own
                   // protection ends.
-                  if (name === 'VOLTEKKA') d.run(FLASH);
+                  if (name === 'VOLTEKKA') d.until(() => d.f.age >= 45);
                   if (name === 'a punch') {
                     // TAP reaches past the lance. Keep the tester outside
                     // jab range so THRUST cannot interrupt the test hit.
@@ -992,7 +1000,7 @@ describe.each([0, 1] as const)(
         },
       );
 
-      it('stops VOLTEKKA pressed in the pose’s last ticks with a hit in its wind-up, as VOLTEKKA pressed later', () => {
+      it('fires immediately after the crack and can be punished once the plates close', () => {
         for (const from of [CRACK_ALL - 8, CRACK_ALL + 12]) {
           const d = duel(side, 120);
           d.f.stock = d.f.maxStock;
@@ -1006,18 +1014,13 @@ describe.each([0, 1] as const)(
             if (playing(d.f) === VOLTEKKA) begun = rel;
           }
           expect(begun, String(from)).toBeGreaterThan(0);
-          // RYUKO, free of the daze, punches him in the wind-up.
-          d.other.action = 'idle';
-          d.other.stunTicks = 0;
-          d.run(FLASH + 20);
+          d.until(() => d.f.age >= 45);
+          expect(d.other.hp, String(from)).toBeLessThan(hp);
           const lost = d.f.hp;
           enter(d.match, d.other, TAP);
           d.run(3);
           expect(d.f.hp, String(from)).toBeLessThan(lost);
           expect(playing(d.f), String(from)).not.toBe(VOLTEKKA);
-          d.run(300);
-          // No beam: RYUKO has lost nothing.
-          expect(d.other.hp, String(from)).toBeGreaterThanOrEqual(hp);
         }
       });
     });

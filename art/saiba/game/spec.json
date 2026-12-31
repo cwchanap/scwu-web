@@ -538,12 +538,12 @@
   ],
   "cpuStocks": { "1": 3, "2": 1, "3": 1, "4": 2, "5": 3, "16": 3 },
   "sounds": {
-    "1": "voice-hit.wav",
+    "1": "voice-flinch.wav",
     "6": "voice-heavy.wav",
     "10": "voice-heavy.wav",
     "12": "voice-heavy.wav",
     "14": "voice-hit.wav",
-    "15": "voice-hit.wav",
+    "15": "voice-knockdown.wav",
     "16": "voice-ko.wav"
   },
   "cues": [
@@ -591,7 +591,10 @@
     },
     { "clip": "feathers.wav", "at": { "19101": 0 } },
     { "clip": "gale-howl.wav", "at": { "19104": 0 } },
-    { "clip": "gust.wav", "at": { "19116": 0, "30": 318, "31": 313 } },
+    {
+      "clip": "gust.wav",
+      "at": { "19116": 0, "30": 318, "31": 313, "19060": 88 }
+    },
     {
       "clip": "gust.wav",
       "at": { "32": 211, "32+2": 211, "32+3": 162, "33": 217, "34": 213 },
@@ -610,7 +613,73 @@
     { "clip": "voice-fear-not.wav", "at": { "19040": 0 } },
     { "clip": "voice-cosmo-nova.wav", "at": { "19045": 0 } },
     { "clip": "voice-win.wav", "at": { "clip:win": 1 } },
-    { "clip": "voice-hit.wav", "at": { "clip:launchUp": 0, "clip:sweep": 0 } }
+    {
+      "clip": "voice-join.wav",
+      "at": { "54": 20, "55": 110, "32": 120, "32+2": 120, "32+3": 71 }
+    },
+    {
+      "clip": "voice-flinch.wav",
+      "at": {
+        "clip:hit": 0,
+        "clip:airHit": 0,
+        "clip:jumpHit": 0,
+        "pose:83": 0,
+        "pose:83+18": 0,
+        "pose:84": 0,
+        "pose:84+18": 0
+      }
+    },
+    {
+      "clip": "voice-knockdown.wav",
+      "at": { "clip:launchUp": 0, "clip:sweep": 0 }
+    },
+    { "clip": "voice-hit.wav", "at": { "pose:75+16": 0, "pose:76+17": 0 } }
   ],
-  "volumes": { "sword-cut.wav": 0.85, "change.wav": 0.7, "feathers.wav": 0.6 }
+  "volumes": { "sword-cut.wav": 0.85, "change.wav": 0.7, "feathers.wav": 0.6 },
+  "patch": [
+    {
+      "script": "32",
+      "add": {
+        "t": 123,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 19060
+      }
+    },
+    {
+      "script": "32+2",
+      "add": {
+        "t": 123,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 19060
+      }
+    },
+    {
+      "script": "32+3",
+      "add": {
+        "t": 74,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 19060
+      }
+    },
+    {
+      "script": "33",
+      "add": {
+        "t": 129,
+        "op": "test",
+        "selector": 0,
+        "compare": 1,
+        "value": 0,
+        "action": 19060
+      }
+    }
+  ]
 }

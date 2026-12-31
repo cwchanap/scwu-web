@@ -48,7 +48,7 @@
     "en": 400
   },
   "commands": {
-    "keep": [10, 11, 12, 13, 14, 17, 18, 19, 20],
+    "keep": [13, 14, 17, 18, 19, 20],
     "names": {
       "6": "LUNGE",
       "9": "PASS",
@@ -61,8 +61,13 @@
       "3": "FULL RECALL",
       "4": "BLASTER VOLTEKKA",
       "5": "ECHO",
-      "7": "REAP",
-      "8": "ROUND"
+      "7": "CROSS GUARD",
+      "8": "ROUND",
+      "21": "Jump 2",
+      "22": "Jump 2 F",
+      "23": "Jump 2 B",
+      "10": "SKY BREAK",
+      "11": "REAP"
     },
     "new": {
       "6": {
@@ -139,11 +144,11 @@
       },
       "7": {
         "window": 40,
-        "near": 17016,
-        "far": 17016,
+        "near": 17064,
+        "far": 17064,
         "air": 0,
-        "crouch": 17016,
-        "steps": [12288, 12292, 8214]
+        "crouch": 17064,
+        "steps": [12288, 12290, 12288, 12292, 12288, 12294, 8208]
       },
       "8": {
         "window": 30,
@@ -152,6 +157,46 @@
         "air": 0,
         "crouch": 17024,
         "steps": [12292, 12289, 8324]
+      },
+      "21": {
+        "window": 10,
+        "air": 10,
+        "near": 0,
+        "far": 0,
+        "crouch": 0,
+        "steps": [12289, 8200]
+      },
+      "22": {
+        "window": 10,
+        "air": 11,
+        "near": 0,
+        "far": 0,
+        "crouch": 0,
+        "steps": [12289, 8201]
+      },
+      "23": {
+        "window": 10,
+        "air": 12,
+        "near": 0,
+        "far": 0,
+        "crouch": 0,
+        "steps": [12289, 8199]
+      },
+      "10": {
+        "window": 40,
+        "near": 17180,
+        "far": 17180,
+        "air": 0,
+        "crouch": 17180,
+        "steps": [12288, 12290, 12288, 12292, 12288, 12290, 8208]
+      },
+      "11": {
+        "window": 40,
+        "near": 17016,
+        "far": 17016,
+        "air": 0,
+        "crouch": 17016,
+        "steps": [12288, 12292, 8214]
       }
     }
   },
@@ -165,7 +210,9 @@
     "17160": 41,
     "17170": 41,
     "17016": 31,
-    "17024": 31
+    "17024": 31,
+    "17064": 31,
+    "17180": 41
   },
   "cutInputs": [37],
   "clipImages": {
@@ -321,6 +368,16 @@
         "b": 10,
         "fade": 0
       }
+    },
+    "parry": {
+      "stance": 17064,
+      "ticks": 24,
+      "strike": 17065
+    },
+    "stockParry": {
+      "stance": 17180,
+      "ticks": 60,
+      "strike": 17181
     }
   },
   "swaps": {
@@ -602,7 +659,7 @@
         "steps": [
           {
             "direction": 0,
-            "command": 7,
+            "command": 11,
             "duration": 1
           }
         ]
@@ -843,6 +900,32 @@
             "duration": 1
           }
         ]
+      },
+      {
+        "flags": 2,
+        "probability": 35,
+        "min": 0,
+        "max": 145,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 10,
+            "duration": 1
+          }
+        ]
+      },
+      {
+        "flags": 0,
+        "probability": 18,
+        "min": 0,
+        "max": 120,
+        "steps": [
+          {
+            "direction": 0,
+            "command": 7,
+            "duration": 1
+          }
+        ]
       }
     ]
   },
@@ -893,12 +976,12 @@
     ]
   },
   "sounds": {
-    "1": "voice-hit.wav",
+    "1": "voice-flinch.wav",
     "6": "voice-heavy.wav",
     "10": "voice-heavy.wav",
     "12": "voice-heavy.wav",
     "14": "voice-hit.wav",
-    "15": "voice-hit.wav",
+    "15": "voice-knockdown.wav",
     "16": "voice-ko.wav"
   },
   "volumes": {
@@ -916,7 +999,8 @@
         "178": 10,
         "17010": 10,
         "17020": 8,
-        "17120": 94
+        "17120": 94,
+        "17181": 24
       },
       "replace": 39
     },
@@ -950,7 +1034,8 @@
         "184": 9,
         "185": 8,
         "17060": 16,
-        "17016": 18
+        "17016": 18,
+        "17065": 0
       },
       "replace": 37
     },
@@ -959,7 +1044,8 @@
       "at": {
         "181": 16,
         "17024": 14,
-        "17032": 65
+        "17032": 65,
+        "17181": 422
       },
       "replace": 37
     },
@@ -995,7 +1081,8 @@
       "clip": "lance-spin.wav",
       "at": {
         "17041": 4,
-        "17042": 4
+        "17042": 4,
+        "17181": 60
       }
     },
     {
@@ -1010,7 +1097,22 @@
     {
       "clip": "fly-by.wav",
       "at": {
-        "17032": 51
+        "17032": 51,
+        "17080": 51,
+        "17181": 116
+      }
+    },
+    {
+      "clip": "lance-slam.wav",
+      "at": {
+        "17080": 82
+      }
+    },
+    {
+      "clip": "join.wav",
+      "at": {
+        "17080": 147,
+        "17065": 12
       }
     },
     {
@@ -1024,13 +1126,14 @@
     {
       "clip": "voltekka-charge.wav",
       "at": {
-        "17110": 0
+        "17160": 70,
+        "17181": 286
       }
     },
     {
       "clip": "voltekka-beam.wav",
       "at": {
-        "17110": 100
+        "17110": 0
       },
       "replace": 7
     },
@@ -1072,19 +1175,22 @@
     {
       "clip": "voice-heavy.wav",
       "at": {
-        "189": 6
+        "189": 6,
+        "17181": 390
       }
     },
     {
       "clip": "voice-riposte.wav",
       "at": {
-        "17060": 0
+        "17060": 0,
+        "17065": 0,
+        "17181": 0
       }
     },
     {
       "clip": "voice-voltekka.wav",
       "at": {
-        "17110": 100
+        "17110": 0
       }
     },
     {
@@ -1131,10 +1237,38 @@
       }
     },
     {
-      "clip": "voice-hit.wav",
+      "clip": "voice-join.wav",
+      "at": {
+        "54": 20,
+        "55": 110,
+        "32": 25,
+        "32+2": 25
+      }
+    },
+    {
+      "clip": "voice-flinch.wav",
+      "at": {
+        "clip:hit": 0,
+        "clip:airHit": 0,
+        "clip:jumpHit": 0,
+        "pose:83": 0,
+        "pose:83+18": 0,
+        "pose:84": 0,
+        "pose:84+18": 0
+      }
+    },
+    {
+      "clip": "voice-knockdown.wav",
       "at": {
         "clip:launchUp": 0,
         "clip:sweep": 0
+      }
+    },
+    {
+      "clip": "voice-hit.wav",
+      "at": {
+        "pose:75+16": 0,
+        "pose:76+17": 0
       }
     },
     {
@@ -1146,6 +1280,54 @@
         "34": 213
       },
       "replace": 45
+    },
+    {
+      "clip": "fly-by.wav",
+      "at": {
+        "17181": 143
+      }
+    },
+    {
+      "clip": "fly-by.wav",
+      "at": {
+        "17181": 193
+      }
+    },
+    {
+      "clip": "fly-by.wav",
+      "at": {
+        "17181": 243
+      }
+    },
+    {
+      "clip": "fly-by.wav",
+      "at": {
+        "17181": 390
+      }
+    },
+    {
+      "clip": "lance-split.wav",
+      "at": {
+        "17181": 157
+      }
+    },
+    {
+      "clip": "lance-split.wav",
+      "at": {
+        "17181": 207
+      }
+    },
+    {
+      "clip": "lance-split.wav",
+      "at": {
+        "17181": 257
+      }
+    },
+    {
+      "clip": "burst.wav",
+      "at": {
+        "17181": 422
+      }
     }
   ],
   "cpu": [
@@ -1367,7 +1549,7 @@
       "steps": [
         {
           "direction": 0,
-          "command": 7,
+          "command": 11,
           "duration": 1
         }
       ]
@@ -1540,14 +1722,40 @@
         }
       ],
       "fixedTiming": true
+    },
+    {
+      "flags": 2,
+      "probability": 35,
+      "min": 0,
+      "max": 145,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 10,
+          "duration": 1
+        }
+      ]
+    },
+    {
+      "flags": 0,
+      "probability": 18,
+      "min": 0,
+      "max": 120,
+      "steps": [
+        {
+          "direction": 0,
+          "command": 7,
+          "duration": 1
+        }
+      ]
     }
   ],
   "cpuStocks": {
     "1": 1,
-    "2": 1,
     "3": 3,
     "4": 3,
-    "5": 1
+    "5": 1,
+    "10": 1
   },
   "patch": [
     {

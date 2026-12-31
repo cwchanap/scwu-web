@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { SaibaDeltaEffects } from './saibaDeltaEffects';
 import { animationFrame } from './animations';
 import { ART_SCALE } from './characters';
 import { commanderHeight, FIGHTER_Z } from './matchActors';
@@ -69,19 +70,6 @@ const countGlyph = (e: Effect) =>
 // A struck fighter drops one layer below the normal fighter layer.
 const behind = depthOf(FIGHTER_Z - 2, 0),
   front = depthOf(84, 0);
-
-// CRASH INTRUDE offsets the drawing away from the fighter's position.
-// Only the launch stance and planted landing have a body at that position.
-export function inCrashFlight(f: Fighter) {
-  return (
-    f.who === 'delta' &&
-    f.action === 'script' &&
-    typeof f.branch === 'number' &&
-    f.branch >= 17030 &&
-    f.branch <= 17033 &&
-    !animationFrame(f.branch, f.age, f.who).body?.length
-  );
-}
 
 // Hide superseded lettering only on screen. Freeing the objects early would
 // change the slot order of later spawns. Simultaneous hits can share an age.
@@ -168,14 +156,22 @@ export class SkillEffects {
   private pool: Phaser.GameObjects.Image[] = [];
   private used = 0;
   private shade?: Phaser.GameObjects.Rectangle;
+  private shards?: Phaser.GameObjects.Graphics;
+  private dropLines?: Phaser.GameObjects.Graphics;
   private rayLines?: Phaser.GameObjects.Graphics;
   private cleaverArc?: Phaser.GameObjects.Graphics;
-  constructor(private scene: Phaser.Scene) {}
+  private accents: SaibaDeltaEffects;
+  constructor(private scene: Phaser.Scene) {
+    this.accents = new SaibaDeltaEffects(scene, this);
+  }
 
   clear() {
     this.shade?.setVisible(false).setAlpha(0);
     this.rayLines?.clear();
     this.cleaverArc?.clear();
+    this.dropLines?.clear();
+    this.shards?.clear();
+    this.accents.clear();
     while (this.used) this.pool[--this.used].setVisible(false);
   }
 
@@ -206,7 +202,7 @@ export class SkillEffects {
       );
   }
 
-  private light(
+  light(
     frame: number,
     x: number,
     y: number,
@@ -219,7 +215,7 @@ export class SkillEffects {
   }
 
   // A low shock wave travels along the floor while the central spray fades.
-  private impact(x: number, age: number, size: number, colour: number) {
+  impact(x: number, age: number, size: number, colour: number) {
     if (age < 0 || age >= 22) return;
     const t = age / 22;
     this.stamp(
@@ -242,8 +238,70 @@ export class SkillEffects {
     );
   }
 
+  private reaction(f: Fighter) {
+    const { who, action, age, facing } = f;
+    if ((who !== 'delta' && who !== 'saiba') || f.hp <= 0 || f.held) return;
+    const x = f.x / ART_SCALE;
+    if (
+      action === 'knockdown' ||
+      action === 'bounceDown' ||
+      action === 'slamBounce'
+    ) {
+      if (who === 'delta') this.impact(x, age, 110, BLUE);
+      else this.impact(x, age, 78, GOLD);
+    }
+    if (who === 'saiba' && action === 'getUp' && age >= 7 && age < 19) {
+      const fade = (19 - age) / 12;
+      this.light(
+        GOLD + 1,
+        x + facing * 70,
+        -1,
+        46 * fade,
+        facing * age * 0.13,
+        fade,
+      );
+    }
+
+    // A single fan of crystal splinters on heavy recoil. Rapid hits keep
+    // their own contact sparks and never accumulate particles.
+    if (
+      who !== 'delta' ||
+      age >= 19 ||
+      (action !== 'hitHeavy' && action !== 'jumpHit' && action !== 'launchUp')
+    )
+      return;
+    const g = (this.shards ??= this.scene.add.graphics().setDepth(front));
+    const t = age / 19;
+    for (let i = 0; i < 7; i++) {
+      const a = i * 0.43 - 1.5;
+      const dx = -facing * Math.cos(a),
+        dy = Math.sin(a);
+      const distance = 116 + (i % 3) * 24 + 117 * t;
+      const px = f.x + dx * distance,
+        py = GROUND + f.y - 184 + dy * distance + 72 * t * t;
+      const length = (i % 2 ? 22 : 36) * (1 - t);
+      const width = length / 5;
+      g.fillStyle(0x23dfb6, 1 - t).fillTriangle(
+        px + dx * length,
+        py + dy * length,
+        px - width * dy,
+        py + width * dx,
+        px + width * dy,
+        py - width * dx,
+      );
+      g.fillStyle(0xe0ffff, 1 - t).fillTriangle(
+        px + dx * length,
+        py + dy * length,
+        px - width * dy,
+        py + width * dx,
+        px - dx * width,
+        py - dy * width,
+      );
+    }
+  }
+
   // Between the stage (12) and HUD (15+). Simultaneous rays share one shade.
-  private shadeStage(alpha: number) {
+  shadeStage(alpha: number) {
     this.shade ??= this.scene.add
       .rectangle(0, 0, WIDTH, HEIGHT, 0x060923)
       .setAlpha(0)
@@ -636,6 +694,113 @@ export class SkillEffects {
         Math.atan2(vy + t * 0.28, vx),
       );
       this.light(GOLD + 1, px, py, 42 * fade, i + t * 0.1, fade);
+    }
+  }
+
+  // DELTA's entrance. The stage dims behind the seal, never over either
+  // fighter. All light and debris run on the same clock as the landing.
+  private lanceDrop(f: Fighter) {
+    const t = f.age;
+    if (t < 21 || t >= 191) return;
+    const x = f.x / ART_SCALE;
+    const d = f.facing;
+    // Just above the shade, under the diving Echo (z 14) and HUD.
+    const layer = depthOf(14, 1);
+    const g = (this.dropLines ??= this.scene.add.graphics().setDepth(layer));
+    const mint = 0x31ffc1;
+    const ice = 0xe0ffff;
+    const fall = t - 82;
+    const power = Math.min(1, (t - 21) / 24, (122 - t) / 40);
+    if (power > 0) {
+      this.shadeStage(0.48 * power);
+      // A pair of rings closes around the landing point, then races out.
+      for (const lag of [0, 8]) {
+        const age = fall - lag;
+        const radius = age < 0 ? 54 - age * 1.5 : 54 + 6 * age;
+        const alpha = power * Math.max(0, 1 - Math.max(0, age) / 28);
+        g.lineStyle(4, lag ? ice : mint, alpha).strokeEllipse(
+          f.x,
+          GROUND,
+          radius * 3,
+          radius * 0.48,
+        );
+      }
+      this.stamp(BLUE, x, -4, 540, 64, power, 0, layer);
+    }
+    if (fall < 0) {
+      // The points rise at different speeds around a spinning column.
+      for (let i = 0; i < 12; i++) {
+        const angle = i * 2.4 + t * 0.06;
+        const h = ((t - 21) * (3 + (i % 4)) + i * 43) % 360;
+        const px = f.x + d * Math.cos(angle) * (140 - h * 0.23);
+        const py = GROUND - h;
+        g.fillStyle(i % 3 ? mint : ice, power * (1 - h / 360)).fillTriangle(
+          px - 4,
+          py,
+          px,
+          py - 24 - i * 3,
+          px + 4,
+          py,
+        );
+      }
+      // The ring climbs to meet the descending lance.
+      const charge = Math.min(1, (t - 21) / 30);
+      const height = 50 + 202 * charge;
+      const cx = x - d * height * 0.25;
+      this.light(BLUE, cx, -height, 80 + 165 * charge, t * 0.06, power, layer);
+      this.stamp(BLUE + 1, cx, -height, 520, 22, power, 0, layer);
+    }
+    if (t >= 52 && fall < 12) {
+      // A tapered wake behind the armour, shrinking away on contact.
+      const length = Math.min(1, (t - 52) / 29, 1 - fall / 12);
+      const tip = f.x + d * 95;
+      for (const [width, colour] of [
+        [100, 0x00bcac],
+        [60, mint],
+        [24, ice],
+      ]) {
+        const top = tip - d * 190;
+        g.fillStyle(colour, 0.82 * length).fillTriangle(
+          top - width * length,
+          0,
+          top + width * length,
+          0,
+          tip,
+          GROUND,
+        );
+      }
+    }
+    this.impact(x, fall, 185, BLUE);
+    if (fall >= 0 && fall < 45) {
+      const k = fall / 45;
+      for (let i = 0; i < 18; i++) {
+        const vx = (i % 2 ? -1 : 1) * (70 + ((i * 97) % 250));
+        const vy = 260 + ((i * 157) % 720);
+        const px = f.x + vx * k;
+        const py = GROUND - vy * k * (1 - k);
+        g.fillStyle(i % 3 ? mint : ice, 1 - k).fillTriangle(
+          px - 5,
+          py,
+          px + 5,
+          py,
+          px + vx * 0.08,
+          py - vy * 0.08 * (1 - 2 * k),
+        );
+      }
+    }
+    if (t >= 136) {
+      const split = t - 147;
+      const flare = Math.max(0, 1 - Math.abs(split) / 12);
+      this.stamp(BLUE + 1, x, -116, 600 * flare, 78, flare);
+      this.light(
+        BLUE,
+        x - d * Math.max(0, split) * 1.5,
+        -116 - Math.max(0, split) * 2,
+        260,
+        t * 0.06,
+        (191 - t) / 55,
+        layer,
+      );
     }
   }
 
@@ -1232,13 +1397,25 @@ export class SkillEffects {
     this.clear();
     if (!this.scene.textures.exists(SKILL_SHEET)) return;
     const { fighters, effects } = match;
+    for (const f of fighters) {
+      if (!f.present || !f.shown) continue;
+      if (f.who === 'delta' && f.branch === 17080) this.lanceDrop(f);
+      this.reaction(f);
+      if (f.who === 'saiba') this.accents.saiba(f);
+      else if (f.who === 'delta') this.accents.delta(f);
+      else this.fighter(f, match);
+    }
     if (
       !fighters.some(
-        (f) => f.who === 'shuwa' || f.who === 'toppa' || f.who === 'fivetimes',
+        (f) =>
+          f.who === 'shuwa' ||
+          f.who === 'toppa' ||
+          f.who === 'fivetimes' ||
+          f.who === 'saiba' ||
+          f.who === 'delta',
       )
     )
       return;
-    for (const f of fighters) if (f.present && f.shown) this.fighter(f, match);
     // Each count spawns a label and digits at the same age. Keep the newest
     // group together through rapid supers and TOPPA's chained skills.
     const rapid =
@@ -1258,7 +1435,7 @@ export class SkillEffects {
       });
     effects.forEach((e, i) => {
       const sprite = sprites[i];
-      if (!sprite.visible || e.screen || e.age < 0) return;
+      if (!sprite?.visible || e.screen || e.age < 0) return;
       if (singleCount && countGlyph(e)) {
         if (e.age > newest) sprite.setVisible(false);
         else if (rapid) sprite.y -= 96 * ART_SCALE;
@@ -1271,7 +1448,9 @@ export class SkillEffects {
         // they obscure the launch and the next contact.
         sprite.setAlpha(sprite.alpha * Math.max(0, 0.6 - e.age / 24));
       }
-      if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
+      if (e.who === 'saiba' || e.who === 'delta')
+        this.accents.effect(e, sprite, owner);
+      else if (e.who === 'shuwa') this.shuwa(e, owner, sprite, match);
       else if (e.who === 'toppa') this.toppa(e, sprite);
       else if (e.who === 'fivetimes') {
         if (e.clip === 18113) {

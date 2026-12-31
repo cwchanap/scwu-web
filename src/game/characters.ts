@@ -270,6 +270,8 @@ export type Armour = {
   flash: { on: number; off: number; x: number; y: number };
   crystals: Record<string, [number, number]>;
 };
+type Parry = { stance: number; ticks: number; strike: number };
+
 // A fighter's move memory (HPA-1009, rules/memory.ts; spec.json `memory`): how
 // many moves it keeps (`slots`), how many times one must open it to count as
 // learned (`learnAt`), the scripts of what it answers a learned move with
@@ -293,6 +295,8 @@ export type MoveMemory = {
   burn: number;
   tell?: string;
   recall?: FullRecallSpec;
+  parry?: Parry;
+  stockParry?: Parry;
 };
 // A fighter's full recall (HPA-1010, rules/memory.ts; spec.json
 // `memory.recall`): for `ticks` ticks every move counts as learned, and it

@@ -54,6 +54,8 @@ const PRESSED = {
   // (H pressed in the first's last ticks) and the dive (H in the second's).
   crash: [17030, 17031, 17032],
   wall: [17040, 17042],
+  crossGuard: [17064, 17065],
+  skyBreak: [17180, 17181],
   voltekka: [17110],
   recall: [17130, 17140],
   echo: [17170],
@@ -87,11 +89,11 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
         'own rows',
       ).toEqual(own.map((entry) => [entry, gate(entry)]));
     }
-    // One stock for VOLTEKKA, FLASHBACK and ECHO, three for FULL RECALL and
+    // One stock for VOLTEKKA, SKY BREAK and ECHO, three for FULL RECALL and
     // BLASTER VOLTEKKA; nothing else is gated.
     expect(spec.cpuStocks).toEqual({
       [VOLTEKKA]: 1,
-      [FLASHBACK]: 1,
+      [COMMAND['SKY BREAK']]: 1,
       [RECALL]: 3,
       [BLASTER_VOLTEKKA]: 3,
       [ECHO]: 1,
@@ -125,6 +127,8 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       CRASH,
       VOLTEKKA,
       FLASHBACK,
+      COMMAND['SKY BREAK'],
+      COMMAND['CROSS GUARD'],
       RECALL,
       ECHO,
     ])
@@ -144,6 +148,8 @@ describe('CPU DELTA’s tables (HPA-1011)', () => {
       CRASH,
       BLASTER_VOLTEKKA,
       FLASHBACK,
+      COMMAND['SKY BREAK'],
+      COMMAND['CROSS GUARD'],
       ECHO,
     ])
       expect(
@@ -352,12 +358,14 @@ const match = (versus: Who, seed: number, side: 0 | 1) => {
 };
 // RYUKO draws out the calm chains and SAIBA presses him into BLASTER.
 // DORA draws out PAYBACK and ASTROMAN draws out a BLASTER ECHO.
+// Against REAR the calm CPU catches strikes with both counters and plays ECHO.
 // FLASHBACK has its own tests with and without a learned shard.
 const opponents = [
   ['ryuko', 1],
   ['saiba', 2],
   ['dora', 2],
   ['astroman', 1],
+  ['rear', 1],
 ] as const;
 let sampled: Played[] | undefined;
 const sample = () =>
@@ -383,6 +391,8 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
         ...PRESSED.pry,
         ...PRESSED.wall,
         ...PRESSED.crash,
+        ...PRESSED.crossGuard,
+        ...PRESSED.skyBreak,
         ...PRESSED.voltekka,
         ...PRESSED.recall,
         ...PRESSED.echo,
@@ -445,7 +455,7 @@ describe('CPU DELTA plays whole matches (HPA-1011)', () => {
       ...PRESSED.recall,
       ...PRESSED.echo,
       ...PRESSED.blaster,
-      ...PRESSED.flashback,
+      ...PRESSED.skyBreak,
     ])
       expect(gated.calm.has(key) || gated.blaster.has(key), `${key}`).toBe(
         false,
@@ -694,12 +704,12 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
   });
 
   // A player who only guards gets PRY (a throw gets through a guard) and
-  // VOLTEKKA (no guard stops the beam); one who keeps away gets CRASH INTRUDE
+  // VOLTEKKA (a guard takes chip); one who keeps away gets CRASH INTRUDE
   // from afar, where nothing else of his reaches. He is given three stocks
   // first, which his CPU cannot see (its entries only wait for them).
   it('gives a player who only guards PRY and VOLTEKKA', () => {
     const seen = new Set<number>();
-    for (const seed of [1, 2, 3, 4]) {
+    for (const seed of [1, 2, 3, 4, 7]) {
       const { keys, ryuko } = duel(seed, {
         input: { left: true, crouch: true },
         setup: (_, delta) => (delta.stock = 3),
@@ -753,10 +763,10 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
 
   // FLASHBACK as the only entry the CPU rolls, in either phase. The
   // phase begins without the CPU, which would give it the whole table, and his
-  // stock is set after it, since the phase grants him some. Both the stock
-  // gate and the learned-shard condition must hold for the CPU to pick it.
+  // stock is set after it, since the phase grants him some. Only the learned
+  // shard is required to use the move.
   it.each([false, true])(
-    'plays FLASHBACK only with a stock and a learned shard (Blaster %s)',
+    'plays FLASHBACK with a learned shard even at zero stock (Blaster %s)',
     (blaster) => {
       const rows = pressing(
         blaster ? phaseOf('delta')!.cpu! : CPU_TABLES.delta,
@@ -791,13 +801,13 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
           ticks: 600,
         });
       for (const seed of [1, 2, 3, 4]) {
-        const played = flash(seed, 1, true);
+        const played = flash(seed, 0, true);
         expect(played.keys, `seed ${seed}`).toContain(PRESSED.flashback[0]);
         expect(played.delta.stock, `seed ${seed}`).toBe(0);
         expect(!!played.delta.phase?.on, `seed ${seed}`).toBe(blaster);
         for (const [stock, shard] of [
           [1, false],
-          [0, true],
+          [0, false],
         ] as const) {
           const { keys, delta } = flash(seed, stock, shard);
           const label = `seed ${seed} stock ${stock} shard ${shard}`;
@@ -924,7 +934,7 @@ describe('CPU DELTA against what a player does (HPA-1011)', () => {
   // that is the leap: H steps (his kick's command) played the split chain
   // (186 to 189), which no row of this table means to play.
   it('takes a CRASH INTRUDE row that starts while he is busy to the leap once he is free, and plays no split chain', () => {
-    // VOLTEKKA from the end of its super flash (135 ticks left), and BLASTER
+    // VOLTEKKA in recovery (35 ticks left), and BLASTER
     // VOLTEKKA from its 280th tick (20 more).
     const busy: [number, number][] = [
       [PRESSED.voltekka[0], 50],
