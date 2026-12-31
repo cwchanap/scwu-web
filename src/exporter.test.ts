@@ -1153,6 +1153,24 @@ const authoredStages = JSON.parse(
   readFileSync('art/stages/game/stages.json', 'utf8'),
 ) as Record<string, { name: string; cueSource: string }>;
 
+// Run the standalone exporter against the generated originals in a scratch
+// directory. It needs only the game art and stage records available in CI.
+const stageExport = (test: string) =>
+  python(`
+import json, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, "scripts")
+import authored_stages as stages
+records = json.loads(Path("src/game/generated/stages.json").read_text(encoding="utf8"))
+specs = json.loads((stages.FOLDER / "stages.json").read_text(encoding="utf8"))
+originals = {s["cueSource"]: records[s["cueSource"]] for s in specs.values()}
+for stage in originals.values():
+    stage["scroll"] = {int(k): v for k, v in stage["scroll"].items()}
+with tempfile.TemporaryDirectory() as tmp:
+    stages.PUBLIC = Path(tmp)
+${test}
+`);
+
 // The stage catalog (generated stage-catalog.json, src/game/stages.ts): the
 // pinned 18-stage order with the authored stages after it, each stage's name
 // and width, and the thumbnail derived from its lowest-indexed exported
@@ -1253,6 +1271,38 @@ describe('stage catalog', () => {
       ]);
       expect(manifest.files, stage).toContain(filename);
     }
+  });
+
+  it('rejects a copied music script that cues a jingle alongside the loop', () => {
+    expect(
+      stageExport(`
+    source = next(iter(originals.values()))
+    source["sounds"].append(dict(index=99, loop=False))
+    _, keys = stages.music_objects(source)
+    source["scripts"][min(keys)]["events"].append(dict(op="sound", index=99))
+    try:
+        stages.export(originals)
+    except SystemExit as error:
+        print(error)
+`),
+    ).toContain('must cue exactly one playable sound and it must loop');
+  });
+
+  it('removes retired stage themes and keeps the current themes and WAVs', () => {
+    const files = stageExport(`
+    sounds = stages.PUBLIC / "sounds"
+    sounds.mkdir()
+    (sounds / "retired.mp3").touch()
+    (sounds / "sakura-1.wav").touch()
+    stages.export(originals)
+    print(" ".join(sorted(path.name for path in sounds.iterdir())))
+`);
+    expect(files.split(' ')).toEqual(
+      [
+        'sakura-1.wav',
+        ...Object.keys(authoredStages).map((key) => `${key}.mp3`),
+      ].sort(),
+    );
   });
 
   it('derives each thumbnail from the lowest-indexed exported frame (streetnight 4, the rest 0)', () => {
