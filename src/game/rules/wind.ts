@@ -305,7 +305,7 @@ const boxed = (e: Effect) =>
 // victim: it is part of the throw's or super's choreography — the doll
 // chasing EN Chuck's victim, *viper fire striking VIPER FINAL's — placed to
 // meet a victim who cannot move, which the wind must not blow wide. The
-// object carries the move's command entry as Effect.entry, so an earlier
+// object carries the move's count as Effect.cast, so an earlier
 // move's shot still in flight keeps the wind.
 export function windShot(match: WindMatch, e: Effect): boolean {
   // A stalled shot comes first, before the moving test and the wind-off

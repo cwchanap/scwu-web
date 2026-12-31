@@ -491,6 +491,7 @@ export const fighter = (
   striker: null,
   caught: null,
   grabbed: null,
+  cast: 0,
   reached: [],
   broke: null,
   struckBy: null,

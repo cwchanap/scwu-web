@@ -17,7 +17,7 @@ import { BOSS_PLAYERS, STAGE_ONE_POOL, STAGE_TWO_PAIRS } from './br-another';
 import { brChaosBattle } from './br-chaos';
 import { ROSTER } from './select';
 import type { Slot } from './story';
-import { RYUKO, enter, knockOut, spawn, strike } from './testing';
+import { RYUKO, enter, knockOut, objects, spawn, strike } from './testing';
 
 // A seed whose pair lane opens on KIKI and CHUNG (seats 2 and 3), the pair
 // the lane tests below were written against; the pool's seeded order moves
@@ -1310,6 +1310,40 @@ describe('CHAOS grabs', () => {
     expect(run(0, 100)).toEqual({ caught: 0, lost: 30 });
     expect(run(1, 100)).toEqual({ caught: 0, lost: 30 });
   });
+
+  // The shot may be of the same command as the grab, or both of none.
+  it.each([0, 6])(
+    'spends an axe an earlier move threw on the bystander it hits, both moves of entry %i',
+    (entry) => {
+      const { match, one, leader, zaku } = crowd();
+      for (const [f, x] of [
+        [leader, 1000],
+        [one, 400],
+        [zaku, 1500],
+      ] as const) {
+        match.action(f, 'idle', true);
+        const facing: -1 | 1 = f === leader ? 1 : -1;
+        Object.assign(f, { x, y: 0, facing, hitStop: f === leader ? 0 : 500 });
+      }
+      enter(match, leader, RYUKO.axeThrow);
+      leader.entry = entry;
+      for (let t = 0; t < 40 && !objects(match, RYUKO.axe, 1).length; t++)
+        match.step({}, {});
+      const [axe] = objects(match, RYUKO.axe, 1);
+      while (axe!.x < 1250) match.step({}, {});
+      // The axe flies above a ZAKU on the floor.
+      zaku.y = -80;
+      match.action(leader, 'idle', true);
+      Object.assign(one, { x: leader.x + 100, y: 0 });
+      strike(match, leader, RYUKO.grab);
+      leader.entry = entry;
+      const life = zaku.hp;
+      for (let t = 0; t < 100 && zaku.hp === life; t++) match.step({}, {});
+      expect(leader.grabbed).toBe(one);
+      expect(life - zaku.hp).toBe(30);
+      expect(axe!.connected).toBe(true);
+    },
+  );
 
   it('keeps a strike on every fighter it reaches', () => {
     const { match, one, leader, zaku } = crowd();

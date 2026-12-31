@@ -52,8 +52,8 @@ const brawl = (who: Who, route: Route | null, nth: number, foe: Who) => {
 };
 
 // The 1P's catch on `victim`, with `bystander` 45 px behind him and everyone
-// else out of the way: the life each lost.
-const splash = (
+// else out of the way.
+const start = (
   who: 'alpha' | 'gon',
   route: Route | null,
   nth: number,
@@ -83,6 +83,14 @@ const splash = (
       recall: 0,
     };
   }
+  return { match, one, victim, bystander };
+};
+const scc = () => start('alpha', 'br-chaos', 1);
+
+// Played to its end: the life each lost.
+const splash = (...setup: Parameters<typeof start>) => {
+  const [who] = setup;
+  const { match, one, victim, bystander } = start(...setup);
   let held = false;
   for (let t = 0; t < 900; t++) {
     if (who === 'gon' && t === 12) enter(match, victim, RYUKO.punch);
@@ -153,5 +161,44 @@ describe('a catch’s explosion strikes the enemies around its victim', () => {
     expect(bystander.hp).toBe(LIFE - 1);
     expect(guardWalkUp(bystander)).toBe(true);
     expect([one.hitStop, victim.hitStop]).toEqual([0, 0]);
+  });
+
+  it('leaves the grabber’s cancel and the object’s own stop as they were', () => {
+    const before = scc();
+    let ticks = 0;
+    while (before.bystander.hp === LIFE) {
+      before.match.step({}, {});
+      ticks++;
+    }
+    // Again, but he stands clear until the blast's box is out and stopped.
+    const { match, one, bystander } = scc();
+    for (let t = 1; t < ticks; t++) match.step({}, {});
+    const { x } = bystander;
+    bystander.x = 40;
+    match.step({}, {});
+    one.contact = 1;
+    for (const e of match.effects) if (e.owner === 0) e.hitStop = 9;
+    bystander.x = x;
+    match.step({}, {});
+    expect(bystander.hp).toBe(LIFE - 80);
+    const blast = match.effects.find((e) => e.splashed?.length)!;
+    expect([one.contact, blast.hitStop]).toEqual([1, 8]);
+  });
+
+  it('stops nobody else as a splash’s HIT UP becomes HISA (variable 8 above 99)', () => {
+    const { match, one, victim, bystander } = scc();
+    bystander.variables[8] = 100;
+    bystander.pending = {
+      action: 'launchUp',
+      stop: 10,
+      attackerStop: 0,
+      power: 0,
+    };
+    const stops = [one.hitStop, victim.hitStop];
+    (match as unknown as { enterPending(f: Fighter): void }).enterPending(
+      bystander,
+    );
+    expect(bystander.action).toBe('launchAway');
+    expect([one.hitStop, victim.hitStop]).toEqual(stops);
   });
 });

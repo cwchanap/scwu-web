@@ -374,18 +374,18 @@ describe('the wind rule (HPA-1050)', () => {
     });
 
     it('exempts only the grabbing move’s objects while its owner holds a victim', () => {
-      const owner = fighter({ action: 'script', entry: 18 });
+      const owner = fighter({ action: 'script', cast: 2 });
       owner.grabbed = fighter();
       const m = { ...windMatch(-1), fighters: [owner] };
-      const own = effect({ entry: 18, vx: 4 });
-      const earlier = effect({ entry: 6, vx: 4 });
+      const own = effect({ cast: 2, vx: 4 });
+      const earlier = effect({ cast: 1, vx: 4 });
       expect(windShot(m, own)).toBe(false);
       expect(own.x).toBe(0);
       expect(windShot(m, earlier)).toBe(false);
       expect(earlier.x).toBeCloseTo(-2);
       // The same line decides the gale's upwind travel log.
-      const galeOwn = effect({ entry: 18, vx: 4 });
-      const galeEarlier = effect({ entry: 6, vx: 4 });
+      const galeOwn = effect({ cast: 2, vx: 4 });
+      const galeEarlier = effect({ cast: 1, vx: 4 });
       const galeMatch = { ...windMatch(-1, true), fighters: [owner] };
       windShot(galeMatch, galeOwn);
       windShot(galeMatch, galeEarlier);
