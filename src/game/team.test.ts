@@ -2043,7 +2043,7 @@ describe('boss B.R. ANOTHER', () => {
   it.each([
     ['gigi', 'saiba', 520, 156],
     ['anmc', 'fivetimes', 400, 120],
-    ['alex', 'delta', 500, 150],
+    ['alex', 'delta', 550, 165],
   ] as const)(
     'uses native boss life and a strict 30% entry threshold against %s',
     (who, boss, life, mark) => {

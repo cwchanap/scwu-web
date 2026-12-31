@@ -2675,7 +2675,7 @@ describe("DELTA's authored export", () => {
       // His full recall and its payback (HPA-1010).
       recall: {
         ticks: 500,
-        above: 150,
+        above: 165,
         payback: 17140,
         flash: 40,
         bonus: 25,
