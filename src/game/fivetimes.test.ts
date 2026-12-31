@@ -66,11 +66,15 @@ function ownPose(f: Fighter) {
 }
 
 describe('5-TIMES', () => {
-  it('has 400 life, desperate at 120, five stocks and 30% chip', () => {
+  it('has 400 life, desperate at 120, five stocks, 30% chip and a 60% desperation cut', () => {
     expect([lifeOf('fivetimes'), desperationOf('fivetimes')]).toEqual([
       400, 120,
     ]);
-    expect(CHARACTERS.fivetimes).toMatchObject({ stocks: 5, chip: 30 });
+    expect(CHARACTERS.fivetimes).toMatchObject({
+      stocks: 5,
+      chip: 30,
+      scale: 40,
+    });
     // FIRE chips per blade, rounded down. 5-TIMES throws five, 3-TIMES one.
     for (const [who, chip] of [
       ['fivetimes', 5 * 6],

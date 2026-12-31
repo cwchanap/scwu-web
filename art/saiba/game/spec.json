@@ -34,7 +34,7 @@
     "200",
     "202"
   ],
-  "stats": { "life": 520, "stocks": 5, "chip": 30 },
+  "stats": { "life": 520, "stocks": 5, "chip": 30, "scale": 55 },
   "commands": {
     "keep": [10, 11, 12, 13, 14, 17, 18, 19, 20],
     "names": { "17": "UPDRAFT", "18": "GO IN PEACE" },

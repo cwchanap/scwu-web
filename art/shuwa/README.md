@@ -373,7 +373,7 @@ cut from the game.
   (`br-another.ts`), and each of his own seatings is a row of `br-lineups.ts`.
 - `placedFirst`: the scripts whose frames place a donor image first (`ref(m)`, "Placing a drawing" below), the moves his
   drawings were drawn against (`tools/donor_data.py`'s order).
-- `stats`: `life`, `stocks`, `chip`. `perStock`, `scale`, `decay`, `start` and `charge` stay the donor's.
+- `stats`: `life`, `stocks`, `chip` and, when his desperation damage share differs from the donor's, `scale` (the share of damage he still takes at low life: 40 is a 60% cut). `perStock`, `decay`, `start` and `charge` stay the donor's.
 - `opening` (optional): `{script, en}`, the EN his gauge charges to as a round opens, in place of the donor's. `script` is the
   donor's opening charge (RYUKO's is 39, 3-TIMES's 71) and `en` an even share of its steps, up to his full gauge. DELTA's is
   400, as the bosses'. It charges only where the donor's script does: not in VS single from CHAR SELECT.

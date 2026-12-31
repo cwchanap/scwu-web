@@ -16,6 +16,7 @@ import type { Who } from './characters';
 import { cellOf } from './grid';
 import { Match } from './match';
 import { BOSSES, ROSTER } from './select';
+import { pose, RYUKO, strike } from './testing';
 import { scenarioOf } from './story';
 
 // Every authored fighter's folder: art/<key>/game/spec.json (art/README.md),
@@ -67,6 +68,27 @@ describe('authored fighters', () => {
     }
     expect(authoredOf('ryuko')).toBeUndefined();
   });
+
+  it.each([
+    ['delta', 1],
+    ['fivetimes', 4],
+    ['saiba', 5],
+    ['shuwa', 6],
+    ['toppa', 6],
+  ] as const)(
+    'keeps the authored share of a punch at desperation: %s loses %i',
+    (who, loss) => {
+      const match = new Match('practice', false, 0, ['ryuko', who]);
+      const [striker, victim] = match.fighters;
+      victim.x = striker.x + 200;
+      pose(match, victim, 'idle', 12);
+      victim.hp = match.lifeLineMark(victim);
+      strike(match, striker, RYUKO.punch);
+      match.step();
+      match.step();
+      expect(match.lifeLineMark(victim) - victim.hp).toBe(loss);
+    },
+  );
 
   it('names real controls in its keys and labels, and takes its donor from the originals', () => {
     // The controls a command entry or a button enters.

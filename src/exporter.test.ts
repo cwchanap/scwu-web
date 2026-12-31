@@ -1401,7 +1401,7 @@ interface Spec {
   };
   grafts?: { base: number; images: Record<string, string> }[];
   swaps?: Record<string, Record<string, string>>;
-  stats?: { life: number; stocks: number; chip: number };
+  stats?: { life: number; stocks: number; chip: number; scale?: number };
   game?: { keys?: [string, number][]; stage?: string };
   guardWalk?: {
     key: string;
@@ -2182,6 +2182,7 @@ describe("DELTA's authored export", () => {
     life: number;
     stocks: number;
     chip: number;
+    scale: number;
     guardWalk?: Record<string, unknown>;
     memory?: Record<string, unknown>;
     soundVolumes?: Record<string, number>;
@@ -2212,11 +2213,14 @@ describe("DELTA's authored export", () => {
     ).toBe('spacenight');
   });
 
-  it('takes his life, stocks and guard chip from the spec: 500, five and 40', () => {
-    expect(spec.stats).toEqual({ life: 500, stocks: 5, chip: 40 });
-    expect([exported.life, exported.stocks, exported.chip]).toEqual([
-      500, 5, 40,
-    ]);
+  it('takes his life, stocks, guard chip and desperation share from the spec: 550, five, 40 and 5%', () => {
+    expect(spec.stats).toEqual({ life: 550, stocks: 5, chip: 40, scale: 5 });
+    expect([
+      exported.life,
+      exported.stocks,
+      exported.chip,
+      exported.scale,
+    ]).toEqual([550, 5, 40, 5]);
   });
 
   // His own scripts replace RYUKO's under the same key, or sit under a key her
@@ -5146,6 +5150,7 @@ describe("5-TIMES's authored export", () => {
     life: number;
     stocks: number;
     chip: number;
+    scale: number;
     resultScripts: Record<string, string>;
     scripts: Record<
       string,
@@ -5155,8 +5160,10 @@ describe("5-TIMES's authored export", () => {
   const data = own as Data;
   const donor = times as Data;
 
-  it('has 400 life, five stocks and 30% chip', () => {
-    expect([data.life, data.stocks, data.chip]).toEqual([400, 5, 30]);
+  it('has 400 life, five stocks, 30% chip and a 60% desperation cut', () => {
+    expect([data.life, data.stocks, data.chip, data.scale]).toEqual([
+      400, 5, 30, 40,
+    ]);
   });
 
   it('leaves a wake at a run, a back dash and the high jump, and calls it with CATCH UP', () => {
@@ -5652,14 +5659,17 @@ describe("SAIBA's authored export", () => {
       number
     >[];
 
-  it('takes her life, stocks and guard chip from the spec: 520, five and 30', () => {
+  it('takes her life, stocks, guard chip and desperation share from the spec: 520, five, 30 and 55', () => {
     const data = own as Export & {
       life: number;
       stocks: number;
       chip: number;
+      scale: number;
     };
-    expect(spec.stats).toEqual({ life: 520, stocks: 5, chip: 30 });
-    expect([data.life, data.stocks, data.chip]).toEqual([520, 5, 30]);
+    expect(spec.stats).toEqual({ life: 520, stocks: 5, chip: 30, scale: 55 });
+    expect([data.life, data.stocks, data.chip, data.scale]).toEqual([
+      520, 5, 30, 55,
+    ]);
   });
 
   it('keeps the crown and collar in the spec across both forms', () => {

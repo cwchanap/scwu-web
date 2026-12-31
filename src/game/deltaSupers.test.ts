@@ -35,7 +35,7 @@ const MEMORY = memoryOf('delta')!;
 const RECALL = MEMORY.recall!;
 // RYUKO's entries: punch, kick and Hit Up (the shards the tests give him).
 const ENTRY = { punch: 19, kick: 20, hitUp: 17, axe: 5 };
-const LIFE = 500;
+const LIFE = 550;
 // The ticks the cast's super flash takes before a super's own first pose.
 const FLASH = 50;
 // The 0.4 s a PAYBACK flashes its shards and the 0.8 s it leaves him open.
@@ -723,12 +723,12 @@ describe.each([0, 1] as const)(
     });
 
     describe('FULL RECALL', () => {
-      it('needs three stocks and more than 150 life, and with less does nothing and costs nothing', () => {
+      it('needs three stocks and more than 165 life, and with less does nothing and costs nothing', () => {
         for (const [stock, hp, starts] of [
-          [3, 500, true],
-          [5, 151, true],
-          [2, 500, false],
-          [5, 150, false],
+          [3, 550, true],
+          [5, 166, true],
+          [2, 550, false],
+          [5, 165, false],
           [5, 1, false],
         ] as const) {
           const d = duel(side);
@@ -745,8 +745,8 @@ describe.each([0, 1] as const)(
             expect(d.match.freeze).toBe(0);
           }
         }
-        // The mark is a spec value: 150 of 500, 30%.
-        expect(RECALL.above).toBe(150);
+        // The mark is a spec value: 165 of 550, 30%.
+        expect(RECALL.above).toBe(165);
         expect(RECALL.above / LIFE).toBeCloseTo(0.3);
       });
 

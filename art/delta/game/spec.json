@@ -38,9 +38,10 @@
     "202"
   ],
   "stats": {
-    "life": 500,
+    "life": 550,
     "stocks": 5,
-    "chip": 40
+    "chip": 40,
+    "scale": 5
   },
   "opening": {
     "script": 39,
@@ -307,7 +308,7 @@
     "tell": "dark",
     "recall": {
       "ticks": 500,
-      "above": 150,
+      "above": 165,
       "payback": 17140,
       "flash": 40,
       "bonus": 25,
@@ -337,7 +338,7 @@
     }
   },
   "phase": {
-    "at": 150,
+    "at": 165,
     "move": 17150,
     "stocks": 3,
     "tint": {
